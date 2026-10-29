@@ -7,7 +7,7 @@ export async function settleExecutionReservation(input: {
   record: ExecutionRecord;
   amountKopecks: number;
 }): Promise<"COMMITTED" | "RELEASED" | "HELD"> {
-  if (input.amountKopecks <= 0) throw new Error("Settlement amount must be positive");
+  if (!Number.isSafeInteger(input.amountKopecks) || input.amountKopecks <= 0) throw new Error("Settlement amount must be a positive integer");
 
   if (input.record.result === "UNCERTAIN") {
     await input.store.appendAuditEvent({
