@@ -44,14 +44,19 @@ export class PostgresExecutionStore implements ExecutionStore {
       [p.id,p.decisionId,p.actionType,JSON.stringify(p.target),JSON.stringify(p.payload),p.payloadHash,
        JSON.stringify(p.preconditions),p.maxCommitmentKopecks??null,p.idempotencyKey,p.requiresApproval,p.expiresAt,p.createdAt],
     );
-    const existing = await this.pool.query<{ payload_hash: string; idempotency_key: string; max_commitment_kopecks: string | null; requires_approval: boolean }>(
-      "SELECT payload_hash, idempotency_key, max_commitment_kopecks::text, requires_approval FROM action_plans WHERE id=$1",
+    const existing = await this.pool.query<{ decision_id:string; action_type:string; target:Record<string,string>; payload:Record<string,unknown>; payload_hash:string; preconditions:Record<string,unknown>; idempotency_key:string|null; max_commitment_kopecks:string|null; requires_approval:boolean; expires_at:string; created_at:string }>(
+      "SELECT decision_id,action_type,target,payload,payload_hash,preconditions,idempotency_key,max_commitment_kopecks::text,requires_approval,expires_at,created_at FROM action_plans WHERE id=$1",
       [p.id],
     );
     const row = existing.rows[0];
-    if (!row || row.payload_hash !== p.payloadHash || row.idempotency_key !== p.idempotencyKey ||
+    if (!row || row.decision_id!==p.decisionId || row.action_type!==p.actionType ||
+        JSON.stringify(row.target)!==JSON.stringify(p.target) || JSON.stringify(row.payload)!==JSON.stringify(p.payload) ||
+        row.payload_hash !== p.payloadHash || JSON.stringify(row.preconditions)!==JSON.stringify(p.preconditions) ||
+        row.idempotency_key !== (p.idempotencyKey??null) ||
         row.max_commitment_kopecks !== (p.maxCommitmentKopecks ?? null)?.toString() ||
-        row.requires_approval !== p.requiresApproval) {
+        row.requires_approval !== p.requiresApproval ||
+        new Date(row.expires_at).toISOString()!==new Date(p.expiresAt).toISOString() ||
+        new Date(row.created_at).toISOString()!==new Date(p.createdAt).toISOString()) {
       throw new Error("Action plan identity conflict");
     }
   }
