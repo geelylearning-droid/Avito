@@ -1,0 +1,69 @@
+import type { Decision } from "../../domain/model.js";
+import type { FunnelSnapshot } from "../analytics/funnel.js";
+
+export interface EconomicPriority {
+  decisionId: string;
+  expectedValueKopecks?: number;
+  expectedIncrementalDeals?: number;
+  roiOnAction?: number;
+  evidenceComplete: boolean;
+  missing: string[];
+}
+
+export function estimateEconomicPriority(input: {
+  decision: Decision;
+  funnel: FunnelSnapshot;
+  targetStageRate?: number;
+  expectedRevenuePerDealKopecks?: number;
+  actionCostKopecks?: number;
+}): EconomicPriority {
+  const missing: string[] = [];
+  if (input.targetStageRate === undefined) missing.push("targetStageRate");
+  if (input.expectedRevenuePerDealKopecks === undefined) missing.push("expectedRevenuePerDealKopecks");
+
+  const stage = input.decision.expectedEffect.stage;
+  let denominator: number | undefined;
+  let currentNumerator: number | undefined;
+  if (stage === "IMPRESSION_TO_VIEW") { denominator=input.funnel.impressions; currentNumerator=input.funnel.views; }
+  else if (stage === "VIEW_TO_CONTACT") { denominator=input.funnel.views; currentNumerator=input.funnel.contacts; }
+  else if (stage === "CONTACT_TO_QUALIFIED") { denominator=input.funnel.contacts; currentNumerator=input.funnel.qualifiedLeads; }
+  else if (stage === "QUALIFIED_TO_VIEWING") { denominator=input.funnel.qualifiedLeads; currentNumerator=input.funnel.viewings; }
+  else if (stage === "VIEWING_TO_RESERVATION") { denominator=input.funnel.viewings; currentNumerator=input.funnel.reservations; }
+  else if (stage === "RESERVATION_TO_DEAL") { denominator=input.funnel.reservations; currentNumerator=input.funnel.deals; }
+  else missing.push("supportedStage");
+
+  if (denominator === undefined || denominator <= 0) missing.push("stageDenominator");
+  if (currentNumerator === undefined) missing.push("stageNumerator");
+  if (missing.length) return {decisionId:input.decision.id,evidenceComplete:false,missing};
+
+  const currentRate = currentNumerator! / denominator!;
+  const stageGain = Math.max(0, input.targetStageRate! - currentRate);
+  let downstreamRate = 1;
+  const chain: Array<[number|undefined,number|undefined]> = [
+    [input.funnel.qualifiedLeads,input.funnel.contacts],
+    [input.funnel.viewings,input.funnel.qualifiedLeads],
+    [input.funnel.reservations,input.funnel.viewings],
+    [input.funnel.deals,input.funnel.reservations],
+  ];
+  const start = stage === "IMPRESSION_TO_VIEW" ? 0 : stage === "VIEW_TO_CONTACT" ? 0 :
+    stage === "CONTACT_TO_QUALIFIED" ? 1 : stage === "QUALIFIED_TO_VIEWING" ? 2 :
+    stage === "VIEWING_TO_RESERVATION" ? 3 : 4;
+  for (let i=start;i<chain.length;i++) {
+    const [n,d]=chain[i]!;
+    if (n === undefined || d === undefined || d <= 0) {
+      return {decisionId:input.decision.id,evidenceComplete:false,missing:["downstreamConversion"]};
+    }
+    downstreamRate *= n/d;
+  }
+  const expectedIncrementalDeals = denominator! * stageGain * downstreamRate;
+  const expectedValueKopecks = expectedIncrementalDeals * input.expectedRevenuePerDealKopecks!;
+  const cost = input.actionCostKopecks ?? input.decision.costKopecks ?? 0;
+  return {
+    decisionId:input.decision.id,
+    expectedValueKopecks,
+    expectedIncrementalDeals,
+    roiOnAction: cost > 0 ? (expectedValueKopecks-cost)/cost : undefined,
+    evidenceComplete:true,
+    missing:[],
+  };
+}
