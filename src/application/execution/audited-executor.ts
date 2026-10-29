@@ -51,7 +51,7 @@ export async function executeWithAudit(input: {
       return previous;
     }
 
-    if (reconciled.result === "UNCERTAIN") {
+    if (reconciled.result === "UNCERTAIN" || reconciled.result === "IN_PROGRESS") {
       await input.store.saveExecutionRecord(reconciled);
       return reconciled;
     }
@@ -133,7 +133,7 @@ export async function executeWithAudit(input: {
 
   await input.store.saveExecutionRecord(record);
 
-  const settlement = amount > 0 && record.result !== "UNCERTAIN"
+  const settlement = amount > 0 && record.result !== "UNCERTAIN" && record.result !== "IN_PROGRESS"
     ? await input.store.settleReservation({
         actionPlanId: input.context.plan.id,
         executionRecordId: record.id,
