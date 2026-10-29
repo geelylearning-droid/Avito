@@ -321,3 +321,27 @@ test("atomic execution claim blocks concurrent remote mutation", async () => {
   assert.equal(executeCalls,0);
   assert.ok(events.includes("EXECUTION_CONCURRENT_REPLAY_BLOCKED"));
 });
+
+
+test("remote executor cannot replace durable attempt identity", async () => {
+  const saved:any[]=[];
+  const store:any={
+    async saveActionPlan(){},async findExecutionRecord(){return null;},async saveApproval(){},
+    async saveExecutionRecord(r:any){saved.push({...r});},async appendFinancialEntry(){},async appendAuditEvent(){},
+    async committedTodayKopecks(){return 0;},async claimExecution(){return true;},
+    async reserveBudget(){return {reserved:true,reservedTotalKopecks:100};},
+    async settleReservation(){return "COMMITTED";},
+  };
+  const result=await executeWithAudit({
+    store,context:{plan:plan(),preflightStatus:"READY",autonomyLevel:"L2",committedTodayKopecks:0,now:"2026-10-29T12:00:00Z"},
+    policy:policy(),executor:{
+      async execute(){return {id:"remote-id",actionPlanId:"other-plan",result:"SUCCEEDED" as const,startedAt:"2099-01-01T00:00:00Z",completedAt:"2026-10-29T12:00:01Z"};},
+      async reconcile(_p:any,r:any){return r;},
+    },
+  });
+  assert.equal(saved.length,2);
+  assert.equal(result.id,saved[0].id);
+  assert.equal(result.actionPlanId,"p");
+  assert.equal(result.startedAt,"2026-10-29T12:00:00Z");
+  assert.equal(saved[1].id,saved[0].id);
+});
