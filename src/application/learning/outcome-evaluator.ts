@@ -77,10 +77,12 @@ export function evaluateOutcome(input: {
   const absoluteChange = observed - baseline;
   const relativeChange = baseline > 0 ? absoluteChange / baseline : undefined;
   const interval = confidenceIntervalForDifference(input.baseline, input.observed);
+  const relativeLow = interval && baseline > 0 ? interval.low / baseline : undefined;
+  const relativeHigh = interval && baseline > 0 ? interval.high / baseline : undefined;
 
   let verdict: OutcomeVerdict = "NO_CLEAR_CHANGE";
-  if (relativeChange !== undefined && interval && interval.low >= threshold) verdict = "IMPROVED";
-  if (relativeChange !== undefined && interval && interval.high <= -threshold) verdict = "WORSENED";
+  if (relativeChange !== undefined && relativeLow !== undefined && relativeLow >= threshold) verdict = "IMPROVED";
+  if (relativeChange !== undefined && relativeHigh !== undefined && relativeHigh <= -threshold) verdict = "WORSENED";
 
   return {
     id: input.id,
