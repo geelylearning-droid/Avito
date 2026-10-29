@@ -1,49 +1,79 @@
 # Avito Operation Registry
 
-This file is the working registry for operations the product actually intends to call.
+This registry contains only operations/capabilities supported by the evidence currently available to this project.
 
-Do not add guessed paths. Populate exact method/path/schema from the verified source immediately before implementing an adapter.
+**Safety rule:** an endpoint is not executable merely because an older audit says it existed. Exact method/path/request/response must be copied from the official bundled OpenAPI/reference snapshot or reverified live before an adapter is enabled.
+
+## Evidence levels
+
+- `CONFIRMED_EXACT` — exact method/path/contract available from official evidence in this repository.
+- `CONFIRMED_SCHEMA_AUDIT` — prior audit explicitly verified the capability/contract against the bundled official OpenAPI, but this repository does not yet contain enough source material to reproduce the exact path.
+- `NEEDS_SOURCE_IMPORT` — capability is relevant, but exact contract must be imported/verified.
+- `HUMAN_OR_EXTERNAL` — supplied by CRM/operator/another system, not inferred from Avito.
+- `NOT_EXECUTABLE` — must not be wired to a mutation adapter.
 
 ## Account identity
 
 ```yaml
 capability: account_identity
-evidence_status: CONFIRMED_SNAPSHOT
+evidence_status: CONFIRMED_EXACT
 method: GET
 path: /core/v1/accounts/self
 mutation: false
 financial: false
-account_verified: false
-notes: Used as an early read-only connectivity/scope check.
+adapter_enabled: true
+notes: Existing read-only connectivity/scope check.
 ```
 
 ## Item inventory
 
 ```yaml
 capability: list_items
-evidence_status: CONFIRMED_SNAPSHOT
-method: TBD_FROM_CURRENT_SCHEMA
-path: TBD_FROM_CURRENT_SCHEMA
+evidence_status: NEEDS_SOURCE_IMPORT
+method: TBD_FROM_OFFICIAL_SCHEMA
+path: TBD_FROM_OFFICIAL_SCHEMA
 mutation: false
 financial: false
-account_verified: false
-notes: Exact current operation must be copied from the current verified schema, not reconstructed from older code.
+adapter_enabled: false
+notes: Previous project audits verified item-list operations against an official bundled schema, but the exact contract is not reproduced here yet.
 ```
 
-## Stats v2
+## Stats v2 — item metrics
 
 ```yaml
 capability: item_statistics
-evidence_status: CONFIRMED_SNAPSHOT
+evidence_status: CONFIRMED_SCHEMA_AUDIT
 method: POST
-path: TBD_FROM_CURRENT_SCHEMA
+path: TBD_FROM_OFFICIAL_SCHEMA
 mutation: false
 financial: false
-account_verified: false
+adapter_enabled: false
 known_response_shape: result.groupings[].metrics[{slug,value}]
-required_grouping_for_item_metrics: item
-rate_limit: VERIFY_CURRENT; supplied audit reported one request/minute for relevant stats operation
-notes: Contract-test official-shaped fixtures. Unknown metrics/shape must fail visibly.
+known_grouping_semantics:
+  day: time series by day, not per-item rows
+  item: required when item-level grouping is needed
+notes:
+  - Do not parse metrics as object properties.
+  - Unknown response shapes fail closed.
+  - Read-only POST may use bounded retry policy distinct from mutation retry policy.
+```
+
+## Stats v2 — spendings
+
+```yaml
+capability: spendings
+evidence_status: CONFIRMED_SCHEMA_AUDIT
+method: POST
+path: TBD_FROM_OFFICIAL_SCHEMA
+mutation: false
+financial: false
+adapter_enabled: false
+known_response_shape: result.groupings[].spendings[{slug,value,services}]
+known_constraints:
+  itemIDs_filter: supported in audited schema
+  response_grouping: date-oriented; do_not_assume_per_item_spend
+  rate_limit: prior schema audit reported one request per minute
+notes: Per-listing CPL must not be fabricated from an account/date spending response that lacks per-item attribution.
 ```
 
 ## Qualified leads
@@ -54,33 +84,85 @@ evidence_status: HUMAN_OR_EXTERNAL
 provider: CRM/company funnel
 mutation: false
 financial: false
-notes: Never substitute Avito contacts for qualified leads.
+adapter_enabled: false
+notes: Avito contacts are not qualified leads.
 ```
 
-## Paid promotion
+## Paid promotion / CPX
 
 ```yaml
 capability: paid_promotion
-evidence_status: NEEDS_LIVE_VERIFICATION
-method: TBD_FROM_CURRENT_SCHEMA
-path: TBD_FROM_CURRENT_SCHEMA
+evidence_status: CONFIRMED_SCHEMA_AUDIT
+method: TBD_FROM_OFFICIAL_SCHEMA
+path: TBD_FROM_OFFICIAL_SCHEMA
 mutation: true
 financial: true
-account_verified: false
+adapter_enabled: false
+known_request_constraint:
+  itemIds: array[1..100]
+known_negative_evidence:
+  item_ids: invalid_field_in_prior_implementation
 default_autonomy: L2
-notes: Requires live eligibility/preflight, approval, monetary limits, concurrency-safe reservation and reconciliation.
+notes:
+  - Exact operation path and bid/service schemas must be imported from official reference before implementation.
+  - Requires preflight, immutable ActionPlan, matching approval, financial caps, audit log and reconciliation.
+  - Never blindly retry an uncertain paid mutation.
+```
+
+## Publication / item mutation
+
+```yaml
+capability: publish_or_edit_listing
+evidence_status: NEEDS_SOURCE_IMPORT
+method: TBD_FROM_OFFICIAL_SCHEMA
+path: TBD_FROM_OFFICIAL_SCHEMA
+mutation: true
+financial: possibly
+adapter_enabled: false
+default_autonomy: L2
+notes:
+  - Do not infer that direct publication/editing is available for this real-estate account.
+  - Autoload may be the applicable integration path; account/category eligibility must be verified.
+  - Human execution remains the fallback when no allowed API path is confirmed.
+```
+
+## Autoload
+
+```yaml
+capability: autoload
+evidence_status: NEEDS_SOURCE_IMPORT
+adapter_enabled: false
+notes:
+  - Legacy methods have a retirement/migration schedule in the supplied API materials.
+  - Exact current upload/feed/status operations must be verified before implementation.
+  - Generated XML must be valid XML 1.0 and category-specific; no guessed category mapping.
 ```
 
 ## Messenger send
 
 ```yaml
 capability: send_message
-evidence_status: NEEDS_LIVE_VERIFICATION
-method: TBD_FROM_CURRENT_SCHEMA
-path: TBD_FROM_CURRENT_SCHEMA
+evidence_status: NEEDS_SOURCE_IMPORT
+method: TBD_FROM_OFFICIAL_SCHEMA
+path: TBD_FROM_OFFICIAL_SCHEMA
 mutation: true
 financial: false
-account_verified: false
+adapter_enabled: false
 default_autonomy: L2
-notes: Verify scope, rate limits, privacy/compliance and exact current contract.
+notes: Verify scopes, privacy requirements, rate limits and exact request schema before enabling.
 ```
+
+## Adapter enablement gate
+
+A mutation adapter may be enabled only when all are true:
+
+1. exact official method/path/request/response are present in project references;
+2. required OAuth mode/scopes are known;
+3. account/category eligibility is verified;
+4. contract tests use official-shaped fixtures;
+5. preflight returns `READY`;
+6. Execution Safety Layer permits the autonomy level;
+7. paid actions have explicit monetary caps and approval;
+8. uncertain completion has a documented reconciliation path.
+
+Until then the capability stays fail-closed.
