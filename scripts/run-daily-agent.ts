@@ -68,6 +68,33 @@ async function main() {
       [runId,startedAt],
     );
     try {
+      const experimentProgressResult=await pool.query<{
+        listing_id:string;
+        experiment_id:string;
+        status:"PLANNED"|"RUNNING"|"COMPLETED"|"CANCELLED";
+        verdict:"IMPROVED"|"WORSENED"|"NO_CLEAR_CHANGE"|"INSUFFICIENT_DATA"|null;
+      }>(`
+        SELECT DISTINCT ON (e.listing_id)
+          e.listing_id,
+          e.id AS experiment_id,
+          e.status,
+          o.verdict
+        FROM experiments e
+        LEFT JOIN LATERAL (
+          SELECT verdict
+          FROM outcomes
+          WHERE decision_id=e.decision_id
+          ORDER BY evaluated_at DESC
+          LIMIT 1
+        ) o ON true
+        ORDER BY e.listing_id, e.experiment_from DESC NULLS LAST, e.id DESC
+      `);
+      const experiments=experimentProgressResult.rows.map((row) => ({
+        listingId:row.listing_id,
+        experimentId:row.experiment_id,
+        status:row.status,
+        ...(row.verdict ? { verdict:row.verdict } : {}),
+      }));
       const contentStore=new PostgresContentVersionStore(pool);
       const baseProvider=new PostgresDailyAgentDataProvider(pool,contentStore);
       const evidence=new PostgresAgentEvidenceProvider(pool);
@@ -75,7 +102,7 @@ async function main() {
       const workStateStore=new PostgresWorkStateStore(pool);
       const mediaAnalyzer=new ListingMediaAnalysisService(pool,new OpenAIVisionMediaAnalyzer(createResponsesClient(apiKey),visionModel));
       const result=await runScheduledDailyAgent({
-        provider,copywriter:new OpenAICopywriterModel(apiKey,copyModel),workStateStore,mediaAnalyzer,now:startedAt,
+        provider,copywriter:new OpenAICopywriterModel(apiKey,copyModel),workStateStore,mediaAnalyzer,experiments,now:startedAt,
         lookbackDays:Number(process.env.AGENT_LOOKBACK_DAYS || 14),
         testDays:Number(process.env.AGENT_TEST_DAYS || 7),
         mediaAnalysisLimit:Number(process.env.MEDIA_ANALYSIS_LIMIT || 50),
