@@ -266,3 +266,41 @@ test("invalid evaluation timestamp fails closed and leaves experiment running", 
   assert.equal(result.verdict,"INSUFFICIENT_DATA");
   assert.equal(savedExperiment.status,"RUNNING");
 });
+
+
+test("forged caller plan cannot shorten stored window or change material threshold", async () => {
+  let savedOutcome:any;
+  let savedExperiment:any;
+  let evidence:any;
+  const trusted = trustedEvents("e7", 130000);
+  const registered:any = {
+    id:"e7",decisionId:"d7",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
+    hypothesisKey:"IMPRESSION_TO_VIEW:COVER",primaryMetric:"IMPRESSION_TO_VIEW",
+    baselineFrom:"2026-10-01T00:00:00Z",baselineTo:"2026-10-08T00:00:00Z",
+    testFrom:"2026-10-08T00:00:00Z",testTo:"2026-10-20T00:00:00Z",
+    minimumDenominator:50,materialChange:0.20,controls:[],mutationAllowed:false,design:"CONTROLLED",createdAt:"2026-10-01T00:00:00Z",
+  };
+  const forged = {...registered,testTo:"2026-10-15T00:00:00Z",materialChange:0.01};
+  const store:any = {
+    getExperiment: async () => storedPlan(registered),
+    saveOutcome: async (outcome:any) => { savedOutcome=outcome; },
+    saveExperiment: async (experiment:any) => { savedExperiment=experiment; },
+    getLearningEvidence: async () => evidence,
+    saveLearningEvidence: async (next:any) => { evidence=next; },
+    getControlledAssignments: async () => trusted.assignments,
+    getControlledExposures: async () => trusted.exposures,
+    getControlledUnitContexts: async () => trusted.contexts,
+  };
+  const result = await completeExperimentLearning({
+    store,plan:forged,
+    baseline:{listingId:"l1",impressions:1,views:1},observed:{listingId:"l1",impressions:1,views:1},
+    control:{listingId:"l1",impressions:65000,views:6500},treatment:{listingId:"l1",impressions:65000,views:7800},
+    evaluatedAt:"2026-10-16T00:00:00Z",
+  });
+  assert.equal(result.verdict,"INSUFFICIENT_DATA");
+  assert.equal(savedOutcome.learningEligible,false);
+  assert.equal(savedExperiment.status,"RUNNING");
+  assert.equal(savedExperiment.experimentTo,"2026-10-20T00:00:00Z");
+  assert.equal(savedExperiment.materialChange,0.20);
+  assert.equal(evidence,undefined);
+});
