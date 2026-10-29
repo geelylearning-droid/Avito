@@ -1,0 +1,20 @@
+import type { LeadEvent, PlatformMetricWindow, Property } from "../../domain/model.js";
+import type { PortfolioListingInput } from "./portfolio-optimizer.js";
+
+export interface DailyAgentDataset {
+  items: readonly PortfolioListingInput[];
+  properties: readonly Property[];
+  windows: readonly PlatformMetricWindow[];
+  leads: readonly LeadEvent[];
+}
+
+export interface DailyAgentDataProvider {
+  loadDataset(input: { from: string; to: string; capturedAt: string }): Promise<DailyAgentDataset>;
+}
+
+export class SnapshotDailyAgentDataProvider implements DailyAgentDataProvider {
+  constructor(private readonly load: (input: { from: string; to: string; capturedAt: string }) => Promise<DailyAgentDataset>) {}
+  loadDataset(input: { from: string; to: string; capturedAt: string }): Promise<DailyAgentDataset> {
+    return this.load(input);
+  }
+}
