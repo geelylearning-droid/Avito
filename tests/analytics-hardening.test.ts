@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildFunnel } from "../src/application/analytics/funnel.js";
+import { cohortKey, sameComparableCohort } from "../src/application/analytics/cohorts.js";
+
+test("overlapping metric windows fail closed", () => {
+  const windows:any[] = [
+    {id:"1",listingId:"l",from:"2026-10-01",to:"2026-10-10",source:"avito",capturedAt:"2026-10-11",views:10},
+    {id:"2",listingId:"l",from:"2026-10-05",to:"2026-10-12",source:"avito",capturedAt:"2026-10-13",views:20},
+  ];
+  assert.throws(() => buildFunnel("l", windows, []), /Overlapping metric windows/);
+});
+
+test("Avito contacts do not become qualified leads", () => {
+  const windows:any[] = [{id:"1",listingId:"l",from:"2026-10-01",to:"2026-10-02",source:"avito",capturedAt:"2026-10-03",contacts:7}];
+  assert.equal(buildFunnel("l", windows, []).qualifiedLeads, undefined);
+});
+
+test("default price cohort band is one million rubles", () => {
+  const base:any = {propertyType:"apartment",complex:"X",rooms:2,areaM2:60,status:"AVAILABLE",features:[],advantages:[],disadvantages:[],infrastructureFacts:[],transportFacts:[],targetAudiences:[],provenance:{},createdAt:"x",updatedAt:"x"};
+  assert.equal(cohortKey({...base,priceKopecks:10_500_000_00}).priceBand,10);
+  assert.equal(sameComparableCohort({...base,priceKopecks:10_100_000_00},{...base,priceKopecks:10_900_000_00}),true);
+});
