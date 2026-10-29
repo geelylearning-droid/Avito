@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { FunnelSnapshot } from "../analytics/funnel.js";
 import { evidenceStrength, updateLearningEvidence, type LearningEvidence } from "../learning/evidence-learning.js";
 import type { LearningStore, ExperimentRecord } from "../../infrastructure/db/learning-contracts.js";
@@ -69,7 +70,7 @@ export async function completeExperimentLearning(input: {
           evaluatedAt: input.evaluatedAt,
         })
       : {
-          id: crypto.randomUUID(),
+          id: randomUUID(),
           decisionId: input.plan.decisionId,
           metric: input.plan.primaryMetric,
           baseline: {},
