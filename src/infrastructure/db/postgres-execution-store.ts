@@ -34,17 +34,28 @@ export class PostgresExecutionStore implements ExecutionStore {
            COALESCE(SUM(CASE WHEN l.entry_type='RESERVED' THEN l.amount_kopecks ELSE 0 END),0) AS reserved,
            COALESCE(SUM(CASE WHEN l.entry_type='COMMITTED' THEN l.amount_kopecks ELSE 0 END),0) AS committed,
            COALESCE(SUM(CASE WHEN l.entry_type='REFUNDED' THEN l.amount_kopecks ELSE 0 END),0) AS refunded,
-           BOOL_OR(l.entry_type='RELEASED') AS released
+           COALESCE(SUM(CASE WHEN l.entry_type='RELEASED' THEN l.amount_kopecks ELSE 0 END),0) AS released,
+           COUNT(*) FILTER (WHERE l.entry_type='RESERVED') AS reserved_count,
+           COUNT(*) FILTER (WHERE l.entry_type='COMMITTED') AS committed_count,
+           COUNT(*) FILTER (WHERE l.entry_type='RELEASED') AS released_count
          FROM plans p JOIN financial_ledger l ON l.action_plan_id=p.action_plan_id AND l.occurred_at < $2
          GROUP BY p.action_plan_id
        )
        SELECT COALESCE(SUM(CASE
          WHEN refunded > committed THEN NULL
-         WHEN committed > 0 AND released THEN NULL
+         WHEN reserved_count <> 1 OR committed_count > 1 OR released_count > 1 THEN NULL
+         WHEN committed > 0 AND released > 0 THEN NULL
+         WHEN committed > 0 AND committed <> reserved THEN NULL
+         WHEN released > 0 AND released <> reserved THEN NULL
+         WHEN refunded > 0 AND committed = 0 THEN NULL
          WHEN committed > 0 THEN committed-refunded
-         WHEN released THEN 0
+         WHEN released > 0 THEN 0
          ELSE reserved END),0)::text AS total,
-         COALESCE(BOOL_OR(refunded > committed OR (committed > 0 AND released)),false) AS invalid
+         COALESCE(BOOL_OR(
+           refunded > committed OR reserved_count <> 1 OR committed_count > 1 OR released_count > 1 OR
+           (committed > 0 AND released > 0) OR (committed > 0 AND committed <> reserved) OR
+           (released > 0 AND released <> reserved) OR (refunded > 0 AND committed = 0)
+         ),false) AS invalid
        FROM amounts`,
       [dayStart, dayEnd],
     );
