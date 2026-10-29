@@ -11,7 +11,7 @@ export async function recoverStaleExecutions(input: {
   claimLeaseMinutes?: number;
   limit?: number;
 }): Promise<{ discovered: number; claimed: number; reconciled: number; held: number; failed: number }> {
-  if (!input.store.listRecoverableExecutions || !input.store.claimRecovery) {
+  if (!input.store.listRecoverableExecutions || !input.store.claimRecovery || !input.store.activeReservationKopecks) {
     throw new Error("Execution store does not support recovery");
   }
   const nowMs=Date.parse(input.now);
@@ -30,7 +30,7 @@ export async function recoverStaleExecutions(input: {
     try{
       if(!await input.store.claimRecovery(record.id,input.now,claimStaleBefore)) continue;
       claimed+=1;
-      const amount=record.committedKopecks??0;
+      const amount=await input.store.activeReservationKopecks(record.actionPlanId);
       const result=await reconcileUncertainExecution({
         store:input.store,resolver:input.resolver,record,amountKopecks:amount,now:input.now,
       });
