@@ -1,3 +1,4 @@
+import type { LeadEvent } from "../../domain/model.js";
 import type { DailyAgentDataProvider, DailyAgentDataset } from "../../application/agent/daily-agent-data-provider.js";
 import type { ContentVersionStore } from "./postgres-content-version-store.js";
 
@@ -15,6 +16,10 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
       [input.from, input.to],
     )).rows;
     const media = listings.length ? (await this.db.query("SELECT * FROM listing_media WHERE listing_id = ANY($1) ORDER BY listing_id,position", [listings.map((x) => x.id)])).rows : [];
+    const leads = listings.length ? (await this.db.query(
+      "SELECT * FROM lead_events WHERE occurred_at >= $1 AND occurred_at <= $2 AND listing_id = ANY($3) ORDER BY occurred_at",
+      [input.from, input.to, listings.map((x) => x.id)],
+    )).rows : [];
     const mappedProperties = properties.map((p) => ({
       id:p.id, complex:p.complex_name ?? undefined, address:p.address ?? undefined, propertyType:p.property_type,
       rooms:p.rooms ?? undefined, areaM2:p.area_m2 == null ? undefined : Number(p.area_m2), floor:p.floor ?? undefined,
@@ -56,7 +61,13 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
         spendKopecks:w.spend_kopecks == null ? undefined : Number(w.spend_kopecks), revenueKopecks:w.revenue_kopecks == null ? undefined : Number(w.revenue_kopecks),
         source:w.source, capturedAt:new Date(w.captured_at).toISOString(),
       })),
-      leads:[],
+      leads:leads.map((event): LeadEvent => ({
+        id:event.id, personKey:event.person_key, stage:event.stage,
+        occurredAt:new Date(event.occurred_at).toISOString(), source:event.source,
+        ...(event.property_id ? { propertyId:event.property_id } : {}),
+        ...(event.listing_id ? { listingId:event.listing_id } : {}),
+        ...(event.first_response_seconds == null ? {} : { firstResponseSeconds:Number(event.first_response_seconds) }),
+      })),
     };
   }
 }
