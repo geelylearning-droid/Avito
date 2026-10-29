@@ -268,6 +268,7 @@ export class PostgresExecutionStore implements ExecutionStore {
         .reduce((sum, r) => sum + Number(r.amount_kopecks), 0);
 
       if (hasCommitted) {
+        if (input.result !== "SUCCEEDED") throw new Error("Committed reservation cannot be resolved as non-success");
         await client.query("COMMIT");
         return "COMMITTED";
       }
@@ -275,6 +276,7 @@ export class PostgresExecutionStore implements ExecutionStore {
         throw new Error("Financial ledger has both released and active reservation entries");
       }
       if (hasReleased || reservedAmount === 0) {
+        if (input.result === "SUCCEEDED") throw new Error("Released reservation cannot be resolved as success");
         await client.query("COMMIT");
         return "RELEASED";
       }
