@@ -304,3 +304,33 @@ test("forged caller plan cannot shorten stored window or change material thresho
   assert.equal(savedExperiment.materialChange,0.20);
   assert.equal(evidence,undefined);
 });
+
+
+test("caller cannot evaluate a stored experiment under another listing identity", async () => {
+  let savedOutcome:any;
+  let evidence:any;
+  const registered:any = {
+    id:"e8",decisionId:"d8",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
+    hypothesisKey:"IMPRESSION_TO_VIEW:COVER",primaryMetric:"IMPRESSION_TO_VIEW",
+    baselineFrom:"2026-10-01T00:00:00Z",baselineTo:"2026-10-08T00:00:00Z",
+    testFrom:"2026-10-08T00:00:00Z",testTo:"2026-10-15T00:00:00Z",
+    minimumDenominator:50,materialChange:0.05,controls:[],mutationAllowed:false,design:"BEFORE_AFTER",createdAt:"2026-10-01T00:00:00Z",
+  };
+  const forged = {...registered,listingId:"l-other"};
+  const store:any = {
+    getExperiment: async () => storedPlan(registered),
+    saveOutcome: async (outcome:any) => { savedOutcome=outcome; },
+    saveExperiment: async () => {},
+    getLearningEvidence: async () => evidence,
+    saveLearningEvidence: async (next:any) => { evidence=next; },
+  };
+  const result = await completeExperimentLearning({
+    store,plan:forged,
+    baseline:{listingId:"l-other",impressions:5000,views:500},
+    observed:{listingId:"l-other",impressions:5000,views:900},
+    evaluatedAt:"2026-10-16T00:00:00Z",
+  });
+  assert.equal(result.verdict,"INSUFFICIENT_DATA");
+  assert.equal(savedOutcome.learningEligible,false);
+  assert.equal(evidence,undefined);
+});
