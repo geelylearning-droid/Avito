@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildDeterministicDraft } from "../src/application/content/content-engine.js";
+import { validateContent } from "../src/application/content/content-validator.js";
+
+const property = {
+  id: "p1", propertyType: "apartment", status: "AVAILABLE",
+  features: [], advantages: [], disadvantages: [], infrastructureFacts: [],
+  transportFacts: [], targetAudiences: [], provenance: {},
+  createdAt: "2026-10-29T00:00:00Z", updatedAt: "2026-10-29T00:00:00Z",
+} as const;
+
+test("draft uses only supplied non-AI property facts", () => {
+  const facts = [
+    { key: "rooms", value: 2, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "areaM2", value: 61.4, provenance: { source: "property_system" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "complex", value: "К15", provenance: { source: "ai" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+  const draft = buildDeterministicDraft({ property, facts });
+  assert.match(draft.content.title, /2-комн/);
+  assert.match(draft.content.title, /61.4/);
+  assert.doesNotMatch(draft.content.title, /К15/);
+  assert.equal(validateContent(draft.content, facts).status, "PASSED");
+});
+
+test("AI provenance cannot validate a property claim", () => {
+  const content = buildDeterministicDraft({ property, facts: [] }).content;
+  content.claims.push({
+    claim: "view=на Кремль",
+    provenance: { source: "ai", observedAt: "2026-10-29T00:00:00Z" },
+  });
+  assert.equal(validateContent(content, []).status, "BLOCKED");
+});
