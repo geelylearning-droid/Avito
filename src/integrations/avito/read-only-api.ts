@@ -11,20 +11,38 @@ export class AvitoReadOnlyApi implements InventorySource {
   }
 
   private async request(path: string, init: RequestInit, refreshed = false): Promise<unknown> {
-    const token = await this.oauth.accessToken(refreshed);
-    const response = await this.fetchImpl(this.config.baseUrl + path, {
-      ...init,
-      headers: { authorization: "Bearer " + token, accept: "application/json", ...(init.headers ?? {}) },
-      signal: AbortSignal.timeout(this.config.timeoutMs),
-    });
-    if (response.status === 401 && !refreshed) {
-      this.oauth.invalidate();
-      return this.request(path, init, true);
-    }
-    if (!response.ok) throw new AvitoIntegrationError("Avito read failed with HTTP " + response.status, "HTTP", response.status);
-    return response.json();
-  }
+    let attempt = 0;
+    while (attempt < 3) {
+      const token = await this.oauth.accessToken(refreshed);
+      const response = await this.fetchImpl(this.config.baseUrl + path, {
+        ...init,
+        headers: { authorization: "Bearer " + token, accept: "application/json", ...(init.headers ?? {}) },
+        signal: AbortSignal.timeout(this.config.timeoutMs),
+      });
 
+      if (response.status === 401 && !refreshed) {
+        this.oauth.invalidate();
+        return this.request(path, init, true);
+      }
+
+      if (response.ok) return response.json();
+
+      const retryable = response.status === 429 || response.status === 500 || response.status === 502 ||
+        response.status === 503 || response.status === 504;
+      if (!retryable || attempt === 2) {
+        throw new AvitoIntegrationError("Avito read failed with HTTP " + response.status, "HTTP", response.status);
+      }
+
+      const retryAfter = Number(response.headers.get("retry-after") ?? "");
+      const delayMs = Number.isFinite(retryAfter) && retryAfter >= 0
+        ? Math.min(retryAfter * 1000, 2000)
+        : [200, 500][attempt] ?? 500;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      attempt += 1;
+    }
+
+    throw new AvitoIntegrationError("Avito read retry loop exhausted", "HTTP");
+  }
   async readPage(page: number): Promise<InventoryPage> {
     const raw = await this.request("/core/v1/items?page=" + page + "&per_page=100", { method: "GET" }) as any;
     if (!raw || !Array.isArray(raw.resources) || !raw.meta) throw new AvitoIntegrationError("Invalid items response", "CONTRACT");
