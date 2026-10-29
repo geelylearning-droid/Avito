@@ -62,6 +62,9 @@ export async function completeExperimentLearning(input: {
   exposures?: readonly ControlledExposure[];
 }): Promise<ExperimentLearningResult> {
   const isControlled = input.plan.design === "CONTROLLED";
+  const evaluatedAtMs = Date.parse(input.evaluatedAt);
+  const testToMs = Date.parse(input.plan.testTo);
+  const evaluationWindowClosed = Number.isFinite(evaluatedAtMs) && Number.isFinite(testToMs) && evaluatedAtMs >= testToMs;
   const controlledEvidence = isControlled
     ? deriveControlledEvidence({
         experimentId: input.plan.id,
@@ -70,7 +73,19 @@ export async function completeExperimentLearning(input: {
       }).evidence
     : undefined;
 
-  const outcome = isControlled
+  const outcome = !evaluationWindowClosed
+    ? {
+        id: randomUUID(),
+        decisionId: input.plan.decisionId,
+        metric: input.plan.primaryMetric,
+        baseline: {},
+        observed: {},
+        verdict: "INSUFFICIENT_DATA" as const,
+        causalClaimAllowed: false,
+        learningEligible: false,
+        evaluatedAt: input.evaluatedAt,
+      }
+    : isControlled
     ? input.control && input.treatment && controlledEvidence
       ? evaluateControlledExperiment({
           plan: input.plan,
@@ -98,7 +113,11 @@ export async function completeExperimentLearning(input: {
       });
 
   await input.store.saveOutcome(outcome);
-  await input.store.saveExperiment(experimentRecord(input.plan, "COMPLETED", controlledEvidence));
+  await input.store.saveExperiment(experimentRecord(
+    input.plan,
+    evaluationWindowClosed ? "COMPLETED" : "RUNNING",
+    controlledEvidence,
+  ));
 
   if (outcome.verdict === "INSUFFICIENT_DATA" || !outcome.learningEligible) return { verdict: outcome.verdict };
 
