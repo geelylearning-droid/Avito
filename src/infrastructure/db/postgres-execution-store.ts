@@ -57,6 +57,56 @@ export class PostgresExecutionStore implements ExecutionStore {
     );
   }
 
+  async reserveBudget(input: {
+    actionPlanId: string;
+    amountKopecks: number;
+    dayKey: string;
+    dailyCapKopecks: number;
+    occurredAt: string;
+  }): Promise<{ reserved: boolean; reservedTotalKopecks: number }> {
+    if (input.amountKopecks <= 0) throw new Error("Reservation amount must be positive");
+    if (input.dailyCapKopecks < 0) throw new Error("Daily cap must be non-negative");
+
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const lockKey = await client.query<{ key: string }>(
+        "SELECT hashtext($1)::text AS key",
+        ["avito-budget:" + input.dayKey],
+      );
+      await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [lockKey.rows[0]!.key]);
+
+      const total = await client.query<{ total: string }>(
+        `SELECT COALESCE(SUM(CASE
+           WHEN entry_type IN ('RESERVED','COMMITTED') THEN amount_kopecks
+           WHEN entry_type IN ('RELEASED','REFUNDED') THEN -amount_kopecks
+           ELSE 0 END),0)::text AS total
+         FROM financial_ledger
+         WHERE occurred_at::date = $1::date`,
+        [input.dayKey],
+      );
+      const current = Number(total.rows[0]?.total ?? 0);
+      if (current + input.amountKopecks > input.dailyCapKopecks) {
+        await client.query("ROLLBACK");
+        return { reserved: false, reservedTotalKopecks: current };
+      }
+
+      await client.query(
+        `INSERT INTO financial_ledger
+         (id,action_plan_id,entry_type,amount_kopecks,occurred_at,note)
+         VALUES (gen_random_uuid(),$1,'RESERVED',$2,$3,'atomic budget reservation')`,
+        [input.actionPlanId,input.amountKopecks,input.occurredAt],
+      );
+      await client.query("COMMIT");
+      return { reserved: true, reservedTotalKopecks: current + input.amountKopecks };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async committedTodayKopecks(from: string, to: string): Promise<number> {
     const result = await this.pool.query(
       `SELECT COALESCE(SUM(CASE
