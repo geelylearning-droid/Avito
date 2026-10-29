@@ -13,7 +13,7 @@ export interface ExperimentFactorSelection {
   reason: "DEFAULT" | "REPEATED_IMPROVEMENT" | "AVOID_REPEATED_WORSENING";
 }
 
-const candidatesByStage: Record<FunnelStage, readonly ExperimentFactor[]> = {
+export const experimentFactorCandidatesByStage: Record<FunnelStage, readonly ExperimentFactor[]> = {
   IMPRESSION_TO_VIEW: ["COVER", "TITLE"],
   VIEW_TO_CONTACT: ["DESCRIPTION", "TITLE"],
   CONTACT_TO_QUALIFIED: ["OFFER", "DESCRIPTION"],
@@ -38,7 +38,7 @@ export function selectExperimentFactor(input: {
   defaultFactor: ExperimentFactor;
   evidence?: readonly FactorEvidence[];
 }): ExperimentFactorSelection {
-  const candidates = candidatesByStage[input.stage];
+  const candidates = experimentFactorCandidatesByStage[input.stage];
   if (!candidates.includes(input.defaultFactor)) {
     return { factor: input.defaultFactor, reason: "DEFAULT" };
   }
