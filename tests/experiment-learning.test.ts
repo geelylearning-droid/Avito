@@ -3,6 +3,15 @@ import test from "node:test";
 import { completeExperimentLearning } from "../src/application/experiments/learning-cycle.js";
 import { scoreHypothesis } from "../src/application/learning/hypothesis-ranking.js";
 
+function storedPlan(plan:any) {
+  return {
+    id:plan.id,decisionId:plan.decisionId,listingId:plan.listingId,hypothesisKey:plan.hypothesisKey,
+    status:"RUNNING",changedFactor:plan.factor,design:plan.design,primaryMetric:plan.primaryMetric,
+    minimumDenominator:plan.minimumDenominator,materialChange:plan.materialChange,controls:plan.controls,
+    baselineFrom:plan.baselineFrom,baselineTo:plan.baselineTo,experimentFrom:plan.testFrom,experimentTo:plan.testTo,controlNotes:{},
+  };
+}
+
 function trustedEvents(experimentId:string, count:number, contaminate=false) {
   const assignments = Array.from({length:count}, (_, index) => ({
     experimentId, unitId:"u"+index,
@@ -31,6 +40,7 @@ test("observational experiment persists outcome but does not update evidence", a
     baselineFrom:"2026-10-01",baselineTo:"2026-10-08",testFrom:"2026-10-08",testTo:"2026-10-15",
     minimumDenominator:50,materialChange:0.05,controls:[],mutationAllowed:false,design:"BEFORE_AFTER",createdAt:"2026-10-01",
   };
+  store.getExperiment = async () => storedPlan(plan);
   const result = await completeExperimentLearning({
     store, plan,
     baseline:{listingId:"l1",impressions:5000,views:500},
@@ -82,6 +92,7 @@ test("controlled experiment updates learning only after causal gate passes", asy
     baselineFrom:"2026-10-01",baselineTo:"2026-10-08",testFrom:"2026-10-08",testTo:"2026-10-15",
     minimumDenominator:50,materialChange:0.05,controls:[],mutationAllowed:false,design:"CONTROLLED",createdAt:"2026-10-01",
   };
+  store.getExperiment = async () => storedPlan(plan);
   const result = await completeExperimentLearning({
     store,
     plan,
@@ -125,6 +136,7 @@ test("controlled experiment with contamination never updates learning", async ()
     baselineFrom:"2026-10-01",baselineTo:"2026-10-08",testFrom:"2026-10-08",testTo:"2026-10-15",
     minimumDenominator:50,materialChange:0.05,controls:[],mutationAllowed:false,design:"CONTROLLED",createdAt:"2026-10-01",
   };
+  store.getExperiment = async () => storedPlan(plan);
   const result = await completeExperimentLearning({
     store,
     plan,
@@ -175,6 +187,7 @@ test("derived assignment evidence overrides forged caller flags", async () => {
   const exposures = assignments.map(({assignedAt,...assignment}) => ({...assignment,exposedAt:assignedAt}));
   exposures[0] = {...exposures[0]!,variantId:"wrong"};
 
+  store.getExperiment = async () => storedPlan(plan);
   const result = await completeExperimentLearning({
     store,plan,
     baseline:{listingId:"l1",impressions:1,views:1},
@@ -214,6 +227,7 @@ test("experiment cannot complete or learn before test window closes", async () =
     testFrom:"2026-10-08T00:00:00Z",testTo:"2026-10-15T00:00:00Z",
     minimumDenominator:50,materialChange:0.05,controls:[],mutationAllowed:false,design:"CONTROLLED",createdAt:"2026-10-01T00:00:00Z",
   };
+  store.getExperiment = async () => storedPlan(plan);
   const result = await completeExperimentLearning({
     store,plan,
     baseline:{listingId:"l1",impressions:1,views:1},
@@ -242,6 +256,7 @@ test("invalid evaluation timestamp fails closed and leaves experiment running", 
     baselineFrom:"2026-10-01",baselineTo:"2026-10-08",testFrom:"2026-10-08",testTo:"2026-10-15",
     minimumDenominator:50,materialChange:0.05,controls:[],mutationAllowed:false,design:"BEFORE_AFTER",createdAt:"2026-10-01",
   };
+  store.getExperiment = async () => storedPlan(plan);
   const result = await completeExperimentLearning({
     store,plan,
     baseline:{listingId:"l1",impressions:5000,views:500},
