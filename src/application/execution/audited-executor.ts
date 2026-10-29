@@ -6,6 +6,15 @@ import { evaluateExecutionGate } from "./guardrails.js";
 import type { ExecutionContext, ExecutionPolicy, MutationExecutor } from "./types.js";
 import { MutationUncertainError } from "./types.js";
 
+function utcDayBounds(now: string): { dayStart: string; dayEnd: string } {
+  const date = new Date(now);
+  if (Number.isNaN(date.getTime())) throw new Error("Invalid execution timestamp");
+  const dayStartDate = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const dayEndDate = new Date(dayStartDate);
+  dayEndDate.setUTCDate(dayEndDate.getUTCDate() + 1);
+  return { dayStart: dayStartDate.toISOString(), dayEnd: dayEndDate.toISOString() };
+}
+
 export async function executeWithAudit(input: {
   executor: MutationExecutor;
   store: ExecutionStore;
@@ -26,10 +35,12 @@ export async function executeWithAudit(input: {
 
   const amount = input.context.plan.maxCommitmentKopecks ?? 0;
   if (amount > 0) {
+    const { dayStart, dayEnd } = utcDayBounds(input.context.now);
     const reservation = await input.store.reserveBudget({
       actionPlanId: input.context.plan.id,
       amountKopecks: amount,
-      dayKey: input.context.now,
+      dayKey: dayStart,
+      dayEnd,
       dailyCapKopecks: input.policy.dailyFinancialCapKopecks,
       occurredAt: input.context.now,
     });
