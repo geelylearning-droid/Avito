@@ -110,7 +110,7 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async saveExecutionRecord(r: ExecutionRecord): Promise<void> {
-    await this.pool.query(
+    const result = await this.pool.query(
       `INSERT INTO execution_records
        (id,action_plan_id,result,started_at,completed_at,external_correlation_id,committed_kopecks,sanitized_error,reconciled_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
@@ -127,6 +127,7 @@ export class PostgresExecutionStore implements ExecutionStore {
       [r.id,r.actionPlanId,r.result,r.startedAt,r.completedAt??null,r.externalCorrelationId??null,
        r.committedKopecks??null,r.sanitizedError??null,r.reconciledAt??null],
     );
+    if ((result.rowCount ?? 0) !== 1) throw new Error("Execution record transition rejected");
   }
 
   async appendFinancialEntry(e: FinancialLedgerEntry): Promise<void> {
