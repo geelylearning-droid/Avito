@@ -28,6 +28,13 @@ function confidence(denominator?: number): BottleneckSignal["confidence"] {
   return "HIGH";
 }
 
+function combinedConfidence(listingDenominator?: number, cohortDenominator?: number): BottleneckSignal["confidence"] {
+  const order: BottleneckSignal["confidence"][] = ["INSUFFICIENT_DATA", "LOW", "MEDIUM", "HIGH"];
+  const listing = confidence(listingDenominator);
+  const cohort = confidence(cohortDenominator);
+  return order[Math.min(order.indexOf(listing), order.indexOf(cohort))]!;
+}
+
 export function funnelRates(f: FunnelSnapshot): Record<FunnelStage, number | undefined> {
   return {
     IMPRESSION_TO_VIEW: rate(f.views, f.impressions),
@@ -62,12 +69,20 @@ export function compareWithCohort(
         ? undefined
         : (listingRate - cohortRate) / cohortRate;
 
+    const cohortDenominators: Record<FunnelStage, number | undefined> = {
+      IMPRESSION_TO_VIEW: cohort.impressions,
+      VIEW_TO_CONTACT: cohort.views,
+      CONTACT_TO_QUALIFIED: cohort.contacts,
+      QUALIFIED_TO_VIEWING: cohort.qualifiedLeads,
+      VIEWING_TO_RESERVATION: cohort.viewings,
+      RESERVATION_TO_DEAL: cohort.reservations,
+    };
     return {
       stage,
       listingRate,
       cohortRate,
       relativeGap,
-      confidence: confidence(denominators[stage]),
+      confidence: combinedConfidence(denominators[stage], cohortDenominators[stage]),
     };
   });
 }
