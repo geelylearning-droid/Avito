@@ -10,6 +10,7 @@ test("recovery claims records before reconciliation and never executes mutations
    {id:"e2",actionPlanId:"p2",result:"IN_PROGRESS",startedAt:"2026-10-29T10:00:00Z",committedKopecks:200},
   ];},
   async claimRecovery(id:string){claimed.push(id);return id==="e1";},
+  async activeReservationKopecks(id:string){return id==="p1"?100:200;},
   async saveExecutionRecord(){},
   async settleReservation(x:any){settled.push(x.actionPlanId);return "COMMITTED";},
   async appendAuditEvent(){},
@@ -27,6 +28,7 @@ test("unknown remote state remains financially held",async()=>{
  const store:any={
   async listRecoverableExecutions(){return [{id:"e1",actionPlanId:"p1",result:"IN_PROGRESS",startedAt:"2026-10-29T10:00:00Z",committedKopecks:100}];},
   async claimRecovery(){return true;},
+  async activeReservationKopecks(){return 100;},
   async settleReservation(){throw new Error("must stay held");},
   async appendAuditEvent(){},
  };
@@ -37,4 +39,19 @@ test("unknown remote state remains financially held",async()=>{
  assert.equal(result.held,1);
  assert.equal(result.reconciled,0);
  assert.equal(result.failed,0);
+});
+
+
+test("recovery ignores committedKopecks and uses active reservation",async()=>{
+ let settledAmount=0;
+ const store:any={
+  async listRecoverableExecutions(){return [{id:"e1",actionPlanId:"p1",result:"IN_PROGRESS",startedAt:"2026-10-29T10:00:00Z",committedKopecks:1}];},
+  async claimRecovery(){return true;},
+  async activeReservationKopecks(){return 700;},
+  async saveExecutionRecord(){},
+  async settleReservation(x:any){settledAmount=x.amountKopecks;return "COMMITTED";},
+  async appendAuditEvent(){},
+ };
+ await recoverStaleExecutions({store,resolver:{async resolve(){return "SUCCEEDED";}},now:"2026-10-29T12:00:00Z"});
+ assert.equal(settledAmount,700);
 });
