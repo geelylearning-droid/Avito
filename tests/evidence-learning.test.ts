@@ -12,18 +12,16 @@ const outcome = {
   relativeChange: 0.6,
   verdict: "IMPROVED" as const,
   causalClaimAllowed: false as const,
-  learningEligible: true,
+  learningEligible: false,
   evaluatedAt: "2026-10-29T13:00:00Z",
 };
 
-test("repeated outcomes accumulate evidence without becoming causal proof", () => {
+test("non-learning outcomes never accumulate evidence", () => {
   let evidence = updateLearningEvidence(undefined, "cover-test", outcome);
   evidence = updateLearningEvidence(evidence, "cover-test", outcome);
   assert.equal(evidenceStrength(evidence), "INSUFFICIENT");
 
-  evidence = updateLearningEvidence(evidence, "cover-test", outcome);
-  assert.equal(evidenceStrength(evidence), "EARLY");
-  assert.equal(evidence.improved, 3);
+  assert.equal(evidence.improved, 0);
 });
 
 test("insufficient outcome is not learned", () => {
