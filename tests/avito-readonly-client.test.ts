@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { AvitoConfig } from "../src/integrations/avito/config.js";
 import { AvitoReadOnlyClient } from "../src/integrations/avito/client.js";
+import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
 
 const config: AvitoConfig = {
   baseUrl: "https://api.avito.ru",
@@ -79,4 +80,33 @@ test("401 refreshes token once and retries once", async () => {
   assert.equal((await client.getAccountIdentity()).id, 7);
   assert.equal(tokenCalls, 2);
   assert.equal(accountCalls, 2);
+});
+
+
+test("Stats v2 pagination advances offset and filters requested item ids", async () => {
+  let calls = 0;
+  const fakeFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/token")) {
+      return new Response(JSON.stringify({ access_token: "test-token", expires_in: 3600 }), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    }
+    if (url.includes("/stats/v2/accounts/123/items")) {
+      const body = JSON.parse(String(init?.body)) as { offset: number };
+      calls += 1;
+      const groupings = body.offset === 0
+        ? Array.from({ length: 1000 }, (_, i) => ({ id: i + 1, metrics: [{ slug: "views", value: 1 }] }))
+        : [{ id: 2001, metrics: [{ slug: "views", value: 2 }] }];
+      return new Response(JSON.stringify({ result: { groupings } }), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    }
+    throw new Error("unexpected request " + url);
+  };
+
+  const api = new AvitoReadOnlyApi(config, fakeFetch);
+  const metrics = await api.itemStats(123, [2001], "2026-10-01", "2026-10-02");
+  assert.equal(calls, 2);
+  assert.deepEqual(metrics.map((m) => m.itemId), [2001]);
 });
