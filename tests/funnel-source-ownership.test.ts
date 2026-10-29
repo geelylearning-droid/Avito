@@ -5,7 +5,6 @@ import { buildFunnel } from "../src/application/analytics/funnel.js";
 
 function window(input: Partial<PlatformMetricWindow> & Pick<PlatformMetricWindow, "id" | "source">): PlatformMetricWindow {
   return {
-    id: input.id,
     listingId: "listing-1",
     from: "2026-10-01T00:00:00.000Z",
     to: "2026-10-02T00:00:00.000Z",
