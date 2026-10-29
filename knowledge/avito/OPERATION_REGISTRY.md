@@ -29,25 +29,25 @@ notes: Existing read-only connectivity/scope check.
 
 ```yaml
 capability: list_items
-evidence_status: NEEDS_SOURCE_IMPORT
-method: TBD_FROM_OFFICIAL_SCHEMA
-path: TBD_FROM_OFFICIAL_SCHEMA
+evidence_status: CONFIRMED_EXACT
+method: GET
+path: /core/v1/items
 mutation: false
 financial: false
-adapter_enabled: false
-notes: Previous project audits verified item-list operations against an official bundled schema, but the exact contract is not reproduced here yet.
+adapter_enabled: true
+notes: Bundled official OpenAPI operation getItemsInfo, scope items:info.
 ```
 
 ## Stats v2 — item metrics
 
 ```yaml
 capability: item_statistics
-evidence_status: CONFIRMED_SCHEMA_AUDIT
+evidence_status: CONFIRMED_EXACT
 method: POST
-path: TBD_FROM_OFFICIAL_SCHEMA
+path: /stats/v2/accounts/{user_id}/items
 mutation: false
 financial: false
-adapter_enabled: false
+adapter_enabled: true
 known_response_shape: result.groupings[].metrics[{slug,value}]
 known_grouping_semantics:
   day: time series by day, not per-item rows
@@ -70,7 +70,7 @@ financial: false
 adapter_enabled: false
 known_response_shape: result.groupings[].spendings[{slug,value,services}]
 known_constraints:
-  itemIDs_filter: supported in audited schema
+  itemIDs_filter: not exposed by bundled official itemAnalytics schema; adapter filters validated item-group rows locally
   response_grouping: date-oriented; do_not_assume_per_item_spend
   rate_limit: prior schema audit reported one request per minute
 notes: Per-listing CPL must not be fabricated from an account/date spending response that lacks per-item attribution.
