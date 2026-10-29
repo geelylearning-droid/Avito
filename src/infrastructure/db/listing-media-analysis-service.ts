@@ -8,7 +8,7 @@ export class ListingMediaAnalysisService {
 
   async analyzePending(limit = 50): Promise<{ analyzed: number; failed: number }> {
     const r = await this.db.query(
-      "SELECT id,source_url FROM listing_media WHERE source_url IS NOT NULL AND (quality_score IS NULL OR brightness_score IS NULL OR clutter_score IS NULL) ORDER BY captured_at DESC LIMIT $1",
+      "SELECT id,source_url FROM listing_media WHERE source_url IS NOT NULL AND analysis_attempts < 3 AND (quality_score IS NULL OR brightness_score IS NULL OR clutter_score IS NULL) ORDER BY captured_at DESC LIMIT $1",
       [limit],
     );
     let analyzed = 0;
@@ -22,8 +22,11 @@ export class ListingMediaAnalysisService {
            assessment.scene ?? null,assessment.hasTextOverlay ?? null,assessment.hasWatermark ?? null,
            assessment.attractivenessScore ?? null,assessment.informationScore ?? null],
         );
+        await this.db.query("UPDATE listing_media SET analysis_attempts=analysis_attempts+1,last_analysis_error=NULL,last_analysis_at=NOW() WHERE id=$1", [row.id]);
         analyzed += 1;
-      } catch {
+      } catch (error) {
+        const message = error instanceof Error ? error.message.slice(0,500) : "media_analysis_failed";
+        await this.db.query("UPDATE listing_media SET analysis_attempts=analysis_attempts+1,last_analysis_error=$2,last_analysis_at=NOW() WHERE id=$1", [row.id,message]);
         failed += 1;
       }
     }
