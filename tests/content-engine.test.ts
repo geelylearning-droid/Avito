@@ -31,3 +31,21 @@ test("AI provenance cannot validate a property claim", () => {
   });
   assert.equal(validateContent(content, []).status, "BLOCKED");
 });
+
+
+test("derived facts require explicit verification before entering copy", () => {
+  const facts = [
+    { key: "complex", value: "К15", provenance: { source: "derived" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+  const draft = buildDeterministicDraft({ property, facts });
+  assert.doesNotMatch(draft.content.title, /К15/);
+  assert.equal(validateContent(draft.content, facts).status, "PASSED");
+});
+
+test("verified derived facts may be used", () => {
+  const facts = [
+    { key: "complex", value: "К15", provenance: { source: "derived" as const, observedAt: "2026-10-29T00:00:00Z", verifiedAt: "2026-10-29T01:00:00Z" } },
+  ];
+  const draft = buildDeterministicDraft({ property, facts });
+  assert.match(draft.content.title, /К15/);
+});
