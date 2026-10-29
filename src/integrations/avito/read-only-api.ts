@@ -40,9 +40,9 @@ export class AvitoReadOnlyApi implements InventorySource {
     if (!itemIds.length) return [];
     const raw = await this.request("/stats/v2/accounts/" + userId + "/items", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ dateFrom, dateTo, metrics:["impressions","views","contacts","allSpending","promoSpending","presenceSpending"], grouping:"item", limit:1000, offset:0, filters:{ itemIDs:itemIds } }),
+      // The bundled official schema exposes categoryIDs/employeeIDs filters for itemAnalytics, not itemIDs.\n      // Request item grouping and filter validated item-level rows locally.\n      body: JSON.stringify({ dateFrom, dateTo, metrics:["impressions","views","contacts","allSpending","promoSpending","presenceSpending"], grouping:"item", limit:1000, offset:0 }),
     });
-    return normalizeItemStatsV2(raw);
+    return normalizeItemStatsV2(raw).filter((metric) => new Set(itemIds).has(metric.itemId));
   }
 
   async cpxPromotions(itemIDs: number[]): Promise<unknown> {
