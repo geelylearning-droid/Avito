@@ -1,5 +1,5 @@
 import type { VerifiedPropertyFact } from "../../application/content/content-engine.js";
-import type { LeadEvent } from "../../domain/model.js";
+import type { LeadEvent, SourceKind } from "../../domain/model.js";
 import type { AgentEvidenceProvider } from "../../application/agent/agent-evidence-provider.js";
 
 export class PostgresAgentEvidenceProvider implements AgentEvidenceProvider {
@@ -20,7 +20,7 @@ export class PostgresAgentEvidenceProvider implements AgentEvidenceProvider {
 
   async loadFacts(propertyId: string): Promise<readonly VerifiedPropertyFact[]> {
     const r = await this.db.query(
-      "SELECT source_record_id,observed_at,verified_at,confidence,payload FROM source_records WHERE entity_type='property_fact' AND entity_id=$1 AND verified_at IS NOT NULL ORDER BY observed_at DESC",
+      "SELECT source,source_record_id,observed_at,verified_at,confidence,payload FROM source_records WHERE entity_type='property_fact' AND entity_id=$1 AND verified_at IS NOT NULL ORDER BY observed_at DESC",
       [propertyId],
     );
     const seen = new Set<string>();
@@ -28,10 +28,13 @@ export class PostgresAgentEvidenceProvider implements AgentEvidenceProvider {
     for (const x of r.rows) {
       const key = x.payload?.key;
       const value = x.payload?.value;
+      const source = x.source as string;
+      const validSources: SourceKind[] = ["property_system", "crm", "avito", "operator", "derived", "ai"];
+      if (!validSources.includes(source as SourceKind) || source === "ai") continue;
       if (typeof key !== "string" || (typeof value !== "string" && typeof value !== "number") || seen.has(key)) continue;
       seen.add(key);
       facts.push({ key, value, provenance: {
-        source:x.payload?.source ?? "property_system", ...(x.source_record_id ? { sourceRecordId:x.source_record_id } : {}),
+        source:source as SourceKind, ...(x.source_record_id ? { sourceRecordId:x.source_record_id } : {}),
         observedAt:new Date(x.observed_at).toISOString(), verifiedAt:new Date(x.verified_at).toISOString(),
         ...(x.confidence == null ? {} : { confidence:Number(x.confidence) }),
       }});
