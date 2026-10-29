@@ -52,7 +52,13 @@ export async function executeWithAudit(input: {
     // call execute() again: the remote mutation may already have succeeded.
     let reconciled: ExecutionRecord;
     try {
-      reconciled = await input.executor.reconcile(input.context.plan, previous);
+      const remoteReconciled = await input.executor.reconcile(input.context.plan, previous);
+      reconciled = {
+        ...remoteReconciled,
+        id: previous.id,
+        actionPlanId: previous.actionPlanId,
+        startedAt: previous.startedAt,
+      };
     } catch (error) {
       await input.store.appendAuditEvent({
         id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_RECONCILIATION_UNCERTAIN",
