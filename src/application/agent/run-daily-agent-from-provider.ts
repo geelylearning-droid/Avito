@@ -1,0 +1,21 @@
+import type { CopywriterModel } from "../content/ai-copywriter.js";
+import type { WorkStateStore } from "../../infrastructure/db/postgres-work-state-store.js";
+import type { DailyAgentDataProvider } from "./daily-agent-data-provider.js";
+import type { ExperimentProgress } from "./portfolio-work-state.js";
+import { runDailyAgentCycle } from "./daily-agent-cycle.js";
+
+export async function runDailyAgentFromProvider(input: {
+  provider: DailyAgentDataProvider; copywriter: CopywriterModel; workStateStore: WorkStateStore;
+  experiments?: readonly ExperimentProgress[]; now: string;
+  baselineFrom: string; baselineTo: string; testFrom: string; testTo: string; limit?: number;
+}) {
+  const dataset = await input.provider.loadDataset({
+    from: input.baselineFrom, to: input.baselineTo, capturedAt: input.now,
+  });
+  return runDailyAgentCycle({
+    ...dataset, copywriter: input.copywriter, workStateStore: input.workStateStore,
+    experiments: input.experiments, now: input.now, baselineFrom: input.baselineFrom,
+    baselineTo: input.baselineTo, testFrom: input.testFrom, testTo: input.testTo,
+    ...(input.limit ? { limit: input.limit } : {}),
+  });
+}
