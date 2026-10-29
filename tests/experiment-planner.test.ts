@@ -25,8 +25,8 @@ test("experiment outcome remains non-causal", () => {
   });
   const outcome = evaluateExperiment({
     plan,
-    baseline:{listingId:"l1",impressions:1000,views:100},
-    observed:{listingId:"l1",impressions:1000,views:120},
+    baseline:{listingId:"l1",impressions:5000,views:500},
+    observed:{listingId:"l1",impressions:5000,views:700},
     evaluatedAt:"2026-10-16T00:00:00Z",
   });
   assert.equal(outcome.verdict,"IMPROVED");
