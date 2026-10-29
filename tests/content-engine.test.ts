@@ -67,6 +67,17 @@ test("title falls back to a complete room title instead of a partial token", () 
     { key: "areaM2", value: 999.9, provenance: { source: "property_system" as const, observedAt: "2026-10-29T00:00:00Z" } },
     { key: "complex", value: "Очень Длинный Жилой Комплекс", provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
   ];
-  const draft = buildDeterministicDraft({ property, facts, maxTitleLength: 15 });
+  const draft = buildDeterministicDraft({ property, facts, maxTitleLength: 20 });
   assert.equal(draft.content.title, "2-комн. квартира");
+});
+
+
+test("title builder fails closed when configured limit cannot fit the minimal title", () => {
+  const facts = [
+    { key: "rooms", value: 2, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+  assert.throws(
+    () => buildDeterministicDraft({ property, facts, maxTitleLength: 10 }),
+    /maxTitleLength 10 is too short/,
+  );
 });
