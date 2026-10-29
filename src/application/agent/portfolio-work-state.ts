@@ -2,7 +2,7 @@ import type { PortfolioOptimizationResult, PortfolioOptimizationItem } from "./p
 
 export type ListingWorkStatus =
   | "OBSERVING" | "ACTION_REQUIRED" | "EXPERIMENT_PLANNED"
-  | "EXPERIMENT_RUNNING" | "WAITING_FOR_DATA" | "RESOLVED" | "NEXT_HYPOTHESIS";
+  | "EXPERIMENT_RUNNING" | "WAITING_FOR_DATA" | "RESOLVED" | "NEXT_HYPOTHESIS" | "ANALYSIS_FAILED";
 
 export interface ListingWorkState {
   listingId: string;
@@ -71,5 +71,17 @@ export function reconcilePortfolioWork(input: {
     states.push({ listingId: item.listingId, status, ...(old?.experimentId ? { experimentId: old.experimentId } : {}), updatedAt: input.now });
     ready.push(item);
   }
+
+  for (const failure of input.optimization.failures) {
+    const old = previous.get(failure.listingId);
+    states.push({
+      listingId: failure.listingId,
+      status: "ANALYSIS_FAILED",
+      ...(old?.experimentId ? { experimentId: old.experimentId } : {}),
+      updatedAt: input.now,
+      note: failure.reason,
+    });
+  }
+
   return { ready, suppressed, states };
 }
