@@ -77,22 +77,48 @@ export class PostgresExecutionStore implements ExecutionStore {
       );
       await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [lockKey.rows[0]!.key]);
 
-      const existing = await client.query<{ total: string }>(
-        `SELECT COALESCE(SUM(CASE
-           WHEN entry_type='RESERVED' THEN amount_kopecks
-           WHEN entry_type='RELEASED' THEN -amount_kopecks
-           ELSE 0 END),0)::text AS total
-         FROM financial_ledger WHERE action_plan_id=$1`,
+      // A single action plan is single-use. Once it has reached a terminal
+      // financial state, it must not acquire another reservation.
+      const terminal = await client.query(
+        `SELECT 1
+         FROM financial_ledger
+         WHERE action_plan_id=$1
+           AND entry_type IN ('COMMITTED','RELEASED','REFUNDED')
+         LIMIT 1`,
         [input.actionPlanId],
       );
-      const existingReservation = Number(existing.rows[0]?.total ?? 0);
-      if (existingReservation > 0) {
+      if (terminal.rowCount) {
         const current = await client.query<{ total: string }>(
           `SELECT COALESCE(SUM(CASE
              WHEN entry_type IN ('RESERVED','COMMITTED') THEN amount_kopecks
              WHEN entry_type IN ('RELEASED','REFUNDED') THEN -amount_kopecks
              ELSE 0 END),0)::text AS total
-           FROM financial_ledger WHERE occurred_at::date = $1::date`,
+           FROM financial_ledger
+           WHERE occurred_at::date = $1::date`,
+          [input.dayKey],
+        );
+        await client.query("COMMIT");
+        return { reserved: false, reservedTotalKopecks: Number(current.rows[0]?.total ?? 0) };
+      }
+
+      // An active reservation is idempotent for the same action plan.
+      const active = await client.query<{ total: string }>(
+        `SELECT COALESCE(SUM(CASE
+           WHEN entry_type='RESERVED' THEN amount_kopecks
+           WHEN entry_type IN ('RELEASED','REFUNDED') THEN -amount_kopecks
+           ELSE 0 END),0)::text AS total
+         FROM financial_ledger
+         WHERE action_plan_id=$1`,
+        [input.actionPlanId],
+      );
+      if (Number(active.rows[0]?.total ?? 0) > 0) {
+        const current = await client.query<{ total: string }>(
+          `SELECT COALESCE(SUM(CASE
+             WHEN entry_type IN ('RESERVED','COMMITTED') THEN amount_kopecks
+             WHEN entry_type IN ('RELEASED','REFUNDED') THEN -amount_kopecks
+             ELSE 0 END),0)::text AS total
+           FROM financial_ledger
+           WHERE occurred_at::date = $1::date`,
           [input.dayKey],
         );
         await client.query("COMMIT");
@@ -129,7 +155,6 @@ export class PostgresExecutionStore implements ExecutionStore {
       client.release();
     }
   }
-
 
   async settleReservation(input: {
     actionPlanId: string;
