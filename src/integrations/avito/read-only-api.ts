@@ -4,15 +4,54 @@ import { normalizeItemStatsV2, type AvitoItemMetric } from "./stats.js";
 import { AvitoIntegrationError } from "./types.js";
 import type { InventoryPage, InventorySource } from "../../application/ingestion/inventory-sync.js";
 
+type Sleep = (ms: number) => Promise<void>;
+type Now = () => number;
+
 export class AvitoReadOnlyApi implements InventorySource {
   private readonly oauth: AvitoOAuthClient;
-  constructor(private readonly config: AvitoConfig, private readonly fetchImpl: typeof fetch = fetch) {
+  private readonly sleepImpl: Sleep;
+  private readonly nowImpl: Now;
+  private statsGate: Promise<void> = Promise.resolve();
+  private statsNextAllowedAt = 0;
+
+  constructor(
+    private readonly config: AvitoConfig,
+    private readonly fetchImpl: typeof fetch = fetch,
+    sleepImpl: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    nowImpl: Now = () => Date.now(),
+  ) {
     this.oauth = new AvitoOAuthClient(config, fetchImpl);
+    this.sleepImpl = sleepImpl;
+    this.nowImpl = nowImpl;
   }
 
-  private async request(path: string, init: RequestInit, refreshed = false): Promise<unknown> {
+  private async waitForStatsSlot(): Promise<void> {
+    const previous = this.statsGate;
+    let release!: () => void;
+    this.statsGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    await previous;
+    try {
+      const waitMs = Math.max(0, this.statsNextAllowedAt - this.nowImpl());
+      if (waitMs > 0) await this.sleepImpl(waitMs);
+      this.statsNextAllowedAt = this.nowImpl() + this.config.statsMinIntervalMs;
+    } finally {
+      release();
+    }
+  }
+
+  private async request(
+    path: string,
+    init: RequestInit,
+    refreshed = false,
+    rateLimited = false,
+  ): Promise<unknown> {
     let attempt = 0;
     while (attempt < 3) {
+      if (rateLimited) await this.waitForStatsSlot();
+
       const token = await this.oauth.accessToken(refreshed);
       const response = await this.fetchImpl(this.config.baseUrl + path, {
         ...init,
@@ -22,7 +61,7 @@ export class AvitoReadOnlyApi implements InventorySource {
 
       if (response.status === 401 && !refreshed) {
         this.oauth.invalidate();
-        return this.request(path, init, true);
+        return this.request(path, init, true, rateLimited);
       }
 
       if (response.ok) return response.json();
@@ -34,15 +73,21 @@ export class AvitoReadOnlyApi implements InventorySource {
       }
 
       const retryAfter = Number(response.headers.get("retry-after") ?? "");
-      const delayMs = Number.isFinite(retryAfter) && retryAfter >= 0
-        ? Math.min(retryAfter * 1000, 2000)
+      const retryAfterMs = Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter * 1000 : 0;
+      if (rateLimited && retryAfterMs > 0) {
+        this.statsNextAllowedAt = Math.max(this.statsNextAllowedAt, this.nowImpl() + retryAfterMs);
+      }
+
+      const backoffMs = Number.isFinite(retryAfter) && retryAfter >= 0
+        ? Math.min(retryAfterMs, 2000)
         : [200, 500][attempt] ?? 500;
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      await this.sleepImpl(backoffMs);
       attempt += 1;
     }
 
     throw new AvitoIntegrationError("Avito read retry loop exhausted", "HTTP");
   }
+
   async readPage(page: number): Promise<InventoryPage> {
     const raw = await this.request("/core/v1/items?page=" + page + "&per_page=100", { method: "GET" }) as any;
     if (!raw || !Array.isArray(raw.resources) || !raw.meta) throw new AvitoIntegrationError("Invalid items response", "CONTRACT");
@@ -68,7 +113,7 @@ export class AvitoReadOnlyApi implements InventorySource {
         // The bundled official schema exposes categoryIDs/employeeIDs filters for itemAnalytics, not itemIDs.
         // Request item grouping and filter validated item-level rows locally.
         body: JSON.stringify({ dateFrom, dateTo, metrics:["impressions","views","contacts","allSpending","promoSpending","presenceSpending"], grouping:"item", limit:pageSize, offset }),
-      });
+      }, false, true);
       const pageMetrics = normalizeItemStatsV2(raw);
       for (const metric of pageMetrics) {
         if (requested.has(metric.itemId) && !seen.has(metric.itemId)) {
@@ -82,6 +127,7 @@ export class AvitoReadOnlyApi implements InventorySource {
 
     return result;
   }
+
   async cpxPromotions(itemIDs: number[]): Promise<unknown> {
     if (itemIDs.length < 1 || itemIDs.length > 200) throw new AvitoIntegrationError("CPX itemIDs must contain 1..200 items", "CONTRACT");
     return this.request("/cpxpromo/1/getPromotionsByItemIds", {
