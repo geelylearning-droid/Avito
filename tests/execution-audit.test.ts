@@ -1,31 +1,60 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { executeWithAudit } from "../src/application/execution/audited-executor.js";
+import { reconcileUncertainExecution } from "../src/application/execution/reconcile-uncertain.js";
 
-test("successful paid execution writes committed ledger entry", async () => {
-  const events: string[] = [];
-  const ledger: unknown[] = [];
-  const store = {
-    async saveActionPlan() {}, async saveApproval() {}, async saveExecutionRecord() {},
-    async appendFinancialEntry(e: unknown) { ledger.push(e); },
-    async appendAuditEvent(e: { eventType: string }) { events.push(e.eventType); },
-    async committedTodayKopecks() { return 0; },
-  };
-  const plan = {
+function plan() {
+  return {
     id:"p",decisionId:"d",actionType:"PROMOTE",target:{listingId:"l"},payload:{},payloadHash:"h",
     preconditions:{},maxCommitmentKopecks:100,idempotencyKey:"i",requiresApproval:false,
     expiresAt:"2026-10-30T00:00:00Z",createdAt:"2026-10-29T00:00:00Z",
   };
+}
+
+function policy() {
+  return {executionEnabled:true,allowedAutonomyLevels:["L2" as const],dailyFinancialCapKopecks:1000,
+    perActionFinancialCapKopecks:500,requireApprovalForFinancialActions:false};
+}
+
+test("successful paid execution settles reservation as committed", async () => {
+  const events: string[] = [];
+  const settlements: string[] = [];
+  const store = {
+    async saveActionPlan() {}, async saveApproval() {}, async saveExecutionRecord() {},
+    async appendFinancialEntry() {},
+    async appendAuditEvent(e: {eventType:string}) {events.push(e.eventType);},
+    async committedTodayKopecks() {return 0;},
+    async reserveBudget() {return {reserved:true,reservedTotalKopecks:100};},
+    async settleReservation(e: {result:string}) {settlements.push(e.result); return "COMMITTED" as const;},
+  };
   const record = await executeWithAudit({
-    store,
-    context:{plan,preflightStatus:"READY",autonomyLevel:"L2",committedTodayKopecks:0,now:"2026-10-29T12:00:00Z"},
-    policy:{executionEnabled:true,allowedAutonomyLevels:["L2"],dailyFinancialCapKopecks:1000,perActionFinancialCapKopecks:500,requireApprovalForFinancialActions:false},
+    store, context:{plan:plan(),preflightStatus:"READY",autonomyLevel:"L2",committedTodayKopecks:0,now:"2026-10-29T12:00:00Z"},
+    policy:policy(),
     executor:{
       async execute(){return {id:"e",actionPlanId:"p",result:"SUCCEEDED" as const,startedAt:"2026-10-29T12:00:00Z",completedAt:"2026-10-29T12:00:01Z",committedKopecks:100};},
-      async reconcile(_p: unknown,r: any){return r;},
+      async reconcile(_p,r){return r;},
     },
   });
   assert.equal(record.result,"SUCCEEDED");
-  assert.equal(ledger.length,1);
+  assert.deepEqual(settlements,["SUCCEEDED"]);
   assert.deepEqual(events,["EXECUTION_REQUESTED","EXECUTION_SUCCEEDED"]);
+});
+
+test("uncertain reconciliation stays held when remote state is unknown", async () => {
+  const events:string[]=[];
+  const store:any = {
+    async appendAuditEvent(e:any){events.push(e.eventType);},
+    async settleReservation(){throw new Error("must remain held");},
+    async saveExecutionRecord(){},
+  };
+  const record:any={id:"e",actionPlanId:"p",result:"UNCERTAIN",startedAt:"2026-10-29T12:00:00Z"};
+  const result=await reconcileUncertainExecution({
+    store,
+    resolver:{async resolve(){return "UNKNOWN" as const;}},
+    record,
+    amountKopecks:100,
+    now:"2026-10-29T12:05:00Z",
+  });
+  assert.equal(result.settlement,"HELD");
+  assert.equal(events[0],"UNCERTAIN_RECONCILIATION_INCONCLUSIVE");
 });
