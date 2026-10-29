@@ -1,0 +1,83 @@
+import type { Pool } from "pg";
+import type { Decision } from "../../domain/model.js";
+import type { DecisionJournalEntry } from "../../application/learning/decision-journal.js";
+import type { DecisionOutcome } from "../../application/learning/outcome-evaluator.js";
+import type { LearningEvidence } from "../../application/learning/evidence-learning.js";
+import type { ExperimentRecord, LearningStore } from "./learning-contracts.js";
+
+export class PostgresLearningStore implements LearningStore {
+  constructor(private readonly pool: Pool) {}
+
+  async saveDecision(d: Decision): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO decisions
+       (id,property_id,listing_id,problem,evidence,hypothesis,recommended_action,expected_effect,
+        confidence,cost_kopecks,risk,autonomy_level,measurement_plan,rollback_condition,policy_version,created_at)
+       VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15,$16)
+       ON CONFLICT (id) DO NOTHING`,
+      [d.id,d.propertyId??null,d.listingId??null,d.problem,JSON.stringify(d.evidence),d.hypothesis,
+       JSON.stringify(d.recommendedAction),JSON.stringify(d.expectedEffect),d.confidence,d.costKopecks??null,
+       d.risk,d.autonomyLevel,JSON.stringify(d.measurementPlan),JSON.stringify(d.rollbackCondition),d.policyVersion,d.createdAt],
+    );
+  }
+
+  async appendJournal(e: DecisionJournalEntry): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO decision_journal
+       (id,decision_id,disposition,actor,reason,decided_at,measurement_started_at,evaluated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [e.id,e.decision.id,e.disposition,e.actor??null,e.reason??null,e.decidedAt??null,
+       e.measurementStartedAt??null,e.evaluatedAt??null],
+    );
+  }
+
+  async saveOutcome(o: DecisionOutcome): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO outcomes
+       (id,decision_id,metric,baseline,observed,absolute_change,relative_change,verdict,causal_claim_allowed,evaluated_at)
+       VALUES ($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7,$8,false,$9)
+       ON CONFLICT (id) DO NOTHING`,
+      [o.id,o.decisionId,o.metric,JSON.stringify(o.baseline),JSON.stringify(o.observed),
+       o.absoluteChange??null,o.relativeChange??null,o.verdict,o.evaluatedAt],
+    );
+  }
+
+  async getLearningEvidence(key: string): Promise<LearningEvidence | undefined> {
+    const result = await this.pool.query(
+      `SELECT hypothesis_key,observations,improved,worsened,unclear
+       FROM learning_evidence WHERE hypothesis_key=$1`,
+      [key],
+    );
+    const r = result.rows[0];
+    return r ? {
+      hypothesisKey: r.hypothesis_key,
+      observations: Number(r.observations),
+      improved: Number(r.improved),
+      worsened: Number(r.worsened),
+      unclear: Number(r.unclear),
+    } : undefined;
+  }
+
+  async saveLearningEvidence(e: LearningEvidence): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO learning_evidence(hypothesis_key,observations,improved,worsened,unclear)
+       VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (hypothesis_key) DO UPDATE SET
+         observations=EXCLUDED.observations, improved=EXCLUDED.improved,
+         worsened=EXCLUDED.worsened, unclear=EXCLUDED.unclear, updated_at=now()`,
+      [e.hypothesisKey,e.observations,e.improved,e.worsened,e.unclear],
+    );
+  }
+
+  async saveExperiment(e: ExperimentRecord): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO experiments
+       (id,decision_id,listing_id,hypothesis_key,status,changed_factor,baseline_from,baseline_to,
+        experiment_from,experiment_to,control_notes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)
+       ON CONFLICT (id) DO NOTHING`,
+      [e.id,e.decisionId,e.listingId,e.hypothesisKey,e.status,e.changedFactor,e.baselineFrom??null,
+       e.baselineTo??null,e.experimentFrom??null,e.experimentTo??null,JSON.stringify(e.controlNotes)],
+    );
+  }
+}
