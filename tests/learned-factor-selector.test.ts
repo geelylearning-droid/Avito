@@ -31,3 +31,16 @@ test("weak evidence cannot override safe default", async () => {
  assert.equal(choice.factor,"COVER");
  assert.equal(choice.source,"DEFAULT");
 });
+
+
+test("larger evidence can beat a smaller perfect record", async () => {
+ const titleKey=contextualHypothesisKey("IMPRESSION_TO_VIEW","TITLE",property);
+ const coverKey=contextualHypothesisKey("IMPRESSION_TO_VIEW","COVER",property);
+ const store:any={getLearningEvidence:async(key:string)=>{
+   if(key===titleKey) return {hypothesisKey:key,observations:10,improved:9,worsened:1,unclear:0};
+   if(key===coverKey) return {hypothesisKey:key,observations:100,improved:70,worsened:30,unclear:0};
+   return undefined;
+ }};
+ const choice=await selectLearnedFactor({store,stage:"IMPRESSION_TO_VIEW",property,defaultFactor:"COVER"});
+ assert.equal(choice.factor,"COVER");
+});
