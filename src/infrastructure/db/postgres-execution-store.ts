@@ -137,6 +137,16 @@ export class PostgresExecutionStore implements ExecutionStore {
     }));
   }
 
+  async activeReservationKopecks(actionPlanId: string): Promise<number> {
+    const result = await this.pool.query<{ total: string }>(
+      "SELECT COALESCE(SUM(amount_kopecks),0)::text AS total FROM financial_ledger WHERE action_plan_id=$1 AND entry_type='RESERVED'",
+      [actionPlanId],
+    );
+    const total=Number(result.rows[0]?.total ?? 0);
+    if(!Number.isSafeInteger(total)||total<0) throw new Error("Invalid reserved amount");
+    return total;
+  }
+
   async claimRecovery(executionRecordId: string, claimedAt: string, staleBefore: string): Promise<boolean> {
     const claimedMs = Date.parse(claimedAt);
     const staleMs = Date.parse(staleBefore);
