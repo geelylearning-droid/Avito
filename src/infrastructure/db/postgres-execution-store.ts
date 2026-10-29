@@ -132,12 +132,29 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async appendFinancialEntry(e: FinancialLedgerEntry): Promise<void> {
-    await this.pool.query(
+    if (e.entryType !== "REFUNDED") {
+      throw new Error("Direct financial ledger writes are restricted to refunds");
+    }
+    if (!e.executionRecordId) throw new Error("Refund must reference an execution record");
+    if (e.amountKopecks <= 0) throw new Error("Refund amount must be positive");
+
+    const result = await this.pool.query(
       `INSERT INTO financial_ledger
        (id,action_plan_id,execution_record_id,entry_type,amount_kopecks,occurred_at,note)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING`,
-      [e.id,e.actionPlanId,e.executionRecordId??null,e.entryType,e.amountKopecks,e.occurredAt,e.note??null],
+       SELECT $1,$2,$3,'REFUNDED',$4,$5,$6
+       WHERE EXISTS (
+         SELECT 1 FROM execution_records
+         WHERE id=$3 AND action_plan_id=$2 AND result='SUCCEEDED'
+       )
+       AND $4 <= COALESCE((
+         SELECT SUM(CASE WHEN entry_type='COMMITTED' THEN amount_kopecks WHEN entry_type='REFUNDED' THEN -amount_kopecks ELSE 0 END)
+         FROM financial_ledger WHERE action_plan_id=$2 AND execution_record_id=$3
+       ),0)
+       ON CONFLICT (id) DO NOTHING
+       RETURNING id`,
+      [e.id,e.actionPlanId,e.executionRecordId,e.amountKopecks,e.occurredAt,e.note??null],
     );
+    if ((result.rowCount ?? 0) !== 1) throw new Error("Refund rejected by financial ledger invariants");
   }
 
   async appendAuditEvent(e: ExecutionAuditEvent): Promise<void> {
