@@ -34,6 +34,14 @@ export class PostgresExecutionStore implements ExecutionStore {
        VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING`,
       [a.id,a.actionPlanId,a.approvedBy,a.approvedAt,a.expiresAt,a.payloadHash,a.maxCommitmentKopecks??null],
     );
+    const existing = await this.pool.query<{ action_plan_id: string; payload_hash: string }>(
+      "SELECT action_plan_id, payload_hash FROM approvals WHERE id=$1",
+      [a.id],
+    );
+    const row = existing.rows[0];
+    if (!row || row.action_plan_id !== a.actionPlanId || row.payload_hash !== a.payloadHash) {
+      throw new Error("Approval record mismatch");
+    }
   }
 
   async saveExecutionRecord(r: ExecutionRecord): Promise<void> {
