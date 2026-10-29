@@ -430,25 +430,28 @@ export class PostgresExecutionStore implements ExecutionStore {
 
       if (state.rowCount === 0) throw new Error("Cannot settle action plan without reservation");
 
-      const hasCommitted = state.rows.some((r) => r.entry_type === "COMMITTED");
-      const hasReleased = state.rows.some((r) => r.entry_type === "RELEASED" || r.entry_type === "REFUNDED");
-      const reservedValues=state.rows.filter((r)=>r.entry_type==="RESERVED").map((r)=>safeLedgerNumber(r.amount_kopecks));
-      if(reservedValues.length>1) throw new Error("Multiple reservations found for action plan");
+      const values=(type:string)=>state.rows.filter((r)=>r.entry_type===type).map((r)=>safeLedgerNumber(r.amount_kopecks));
+      const reservedValues=values("RESERVED"),committedValues=values("COMMITTED"),releasedValues=values("RELEASED");
+      if(reservedValues.length>1||committedValues.length>1||releasedValues.length>1) throw new Error("Duplicate terminal financial ledger entries");
       const reservedAmount=reservedValues[0] ?? 0;
+      const committedAmount=committedValues[0];
+      const releasedAmount=releasedValues[0];
 
-      if (hasCommitted) {
+      if (committedAmount!==undefined) {
+        if(releasedAmount!==undefined||reservedAmount===0||committedAmount!==reservedAmount) throw new Error("Invalid committed financial ledger state");
         if (input.result !== "SUCCEEDED") throw new Error("Committed reservation cannot be resolved as non-success");
+        if(input.amountKopecks!==reservedAmount) throw new Error("Settlement amount does not match committed reservation");
         await client.query("COMMIT");
         return "COMMITTED";
       }
-      if (hasReleased && reservedAmount > 0) {
-        throw new Error("Financial ledger has both released and active reservation entries");
-      }
-      if (hasReleased || reservedAmount === 0) {
+      if (releasedAmount!==undefined) {
+        if(reservedAmount===0||releasedAmount!==reservedAmount) throw new Error("Invalid released financial ledger state");
         if (input.result === "SUCCEEDED") throw new Error("Released reservation cannot be resolved as success");
+        if(input.amountKopecks!==reservedAmount) throw new Error("Settlement amount does not match released reservation");
         await client.query("COMMIT");
         return "RELEASED";
       }
+      if (reservedAmount === 0) throw new Error("Cannot settle action plan without reservation");
       if (reservedAmount !== input.amountKopecks) {
         throw new Error("Settlement amount does not match the active reservation");
       }
