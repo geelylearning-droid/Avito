@@ -166,3 +166,24 @@ A mutation adapter may be enabled only when all are true:
 8. uncertain completion has a documented reconciliation path.
 
 Until then the capability stays fail-closed.
+
+
+## Exact contracts imported from bundled OpenAPI — 2026-10-29
+
+The bundled official OpenAPI resolves several previous TBD entries:
+
+- `GET /core/v1/items` — operation `getItemsInfo`, scope `items:info`.
+- `POST /stats/v2/accounts/{user_id}/items` — `itemAnalytics`, scope `stats:read`.
+- `POST /stats/v2/accounts/{user_id}/spendings` — `accountSpendings`, scope `stats:read`.
+- `GET /cpxpromo/1/getBids/{itemId}` — `getBids`, scope `cpxpromo:read`.
+- `POST /cpxpromo/1/getPromotionsByItemIds` — `getPromotionsByItemIds`, scope `cpxpromo:read`.
+- `POST /cpxpromo/1/setManual` — `saveManualBid`, scope `cpxpromo:edit`.
+- `POST /cpxpromo/1/setAuto` — `saveAutoBid`, scope `cpxpromo:edit`.
+- `POST /cpxpromo/1/remove` — `removePromotion`, scope `cpxpromo:edit`.
+- `POST /core/v1/items/{item_id}/update_price` — `updatePrice`.
+- `POST /autoload/v1/upload` — `upload`.
+- `GET /autoload/v4/uploads/current` — `getCurrentUpload`.
+
+**Contract correction:** the bundled OpenAPI schema for `getPromotionsByItemIds` uses `itemIDs` with 1..200 entries. This takes precedence over earlier audit notes mentioning `itemIds` / 1..100.
+
+Read operations can be wired under their scopes. Mutation/financial operations remain fail-closed until the execution safety gates are satisfied.
