@@ -3,9 +3,10 @@ import type { WorkStateStore } from "../../infrastructure/db/postgres-work-state
 import type { DailyAgentDataProvider } from "./daily-agent-data-provider.js";
 import type { ExperimentProgress } from "./portfolio-work-state.js";
 import { runDailyAgentCycle } from "./daily-agent-cycle.js";
+import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
 
 export async function runDailyAgentFromProvider(input: {
-  provider: DailyAgentDataProvider; copywriter: CopywriterModel; workStateStore: WorkStateStore;
+  provider: DailyAgentDataProvider; copywriter: CopywriterModel; workStateStore: WorkStateStore; learningProvider?: ExperimentLearningProvider;
   experiments?: readonly ExperimentProgress[]; now: string;
   baselineFrom: string; baselineTo: string; testFrom: string; testTo: string; limit?: number; analysisLimit?: number;
 }) {
@@ -14,7 +15,7 @@ export async function runDailyAgentFromProvider(input: {
   });
   return runDailyAgentCycle({
     ...dataset, copywriter: input.copywriter, workStateStore: input.workStateStore,
-    experiments: input.experiments, now: input.now, baselineFrom: input.baselineFrom,
+    experiments: input.experiments, ...(input.learningProvider ? { learningProvider: input.learningProvider } : {}), now: input.now, baselineFrom: input.baselineFrom,
     baselineTo: input.baselineTo, testFrom: input.testFrom, testTo: input.testTo,
     ...(input.limit !== undefined ? { limit: input.limit } : {}),
     ...(input.analysisLimit !== undefined ? { analysisLimit: input.analysisLimit } : {}),
