@@ -1,0 +1,83 @@
+import { randomUUID } from "node:crypto";
+import type { ContentVersion, Property, Provenance, UUID } from "../../domain/model.js";
+
+export interface VerifiedPropertyFact {
+  key: string;
+  value: string | number;
+  provenance: Provenance;
+}
+
+export interface ContentDraftInput {
+  property: Property;
+  listingId?: UUID;
+  facts: readonly VerifiedPropertyFact[];
+  audience?: string;
+  maxTitleLength?: number;
+}
+
+export interface ContentDraft {
+  content: ContentVersion;
+  usedFactKeys: string[];
+}
+
+function factMap(facts: readonly VerifiedPropertyFact[]): Map<string, VerifiedPropertyFact> {
+  return new Map(facts.map((fact) => [fact.key, fact]));
+}
+
+function usableFact(fact: VerifiedPropertyFact | undefined): fact is VerifiedPropertyFact {
+  return !!fact && fact.provenance.source !== "ai";
+}
+
+function text(value: string | number): string {
+  return String(value).trim();
+}
+
+export function buildDeterministicDraft(input: ContentDraftInput): ContentDraft {
+  const facts = factMap(input.facts);
+  const maxTitle = input.maxTitleLength ?? 50;
+  const rooms = facts.get("rooms");
+  const area = facts.get("areaM2");
+  const complex = facts.get("complex");
+  const floor = facts.get("floor");
+  const floorsTotal = facts.get("floorsTotal");
+  const address = facts.get("address");
+
+  const titleParts: string[] = [];
+  if (usableFact(rooms)) titleParts.push(`${text(rooms.value)}-комн. квартира`);
+  else titleParts.push("Квартира");
+  if (usableFact(area)) titleParts.push(`${text(area.value)} м²`);
+  if (usableFact(complex)) titleParts.push(text(complex.value));
+
+  let title = titleParts.join(", ");
+  if (title.length > maxTitle) title = title.slice(0, maxTitle).trimEnd();
+
+  const lines: string[] = [];
+  if (usableFact(area)) lines.push(`Площадь: ${text(area.value)} м².`);
+  if (usableFact(floor) && usableFact(floorsTotal)) {
+    lines.push(`Этаж: ${text(floor.value)} из ${text(floorsTotal.value)}.`);
+  }
+  if (usableFact(complex)) lines.push(`Жилой комплекс: ${text(complex.value)}.`);
+  if (usableFact(address)) lines.push(`Адрес: ${text(address.value)}.`);
+
+  const used = [rooms, area, complex, floor, floorsTotal, address]
+    .filter(usableFact)
+    .map((fact) => fact.key);
+
+  return {
+    content: {
+      id: randomUUID(),
+      propertyId: input.property.id,
+      ...(input.listingId ? { listingId: input.listingId } : {}),
+      title,
+      description: lines.join("\n"),
+      ...(input.audience ? { audience: input.audience } : {}),
+      sellingPoints: [],
+      claims: input.facts
+        .filter((fact) => used.includes(fact.key))
+        .map((fact) => ({ claim: `${fact.key}=${text(fact.value)}`, provenance: fact.provenance })),
+      complianceStatus: "PENDING",
+      createdAt: new Date().toISOString(),
+    },
+    usedFactKeys: used,
+  };
+}
