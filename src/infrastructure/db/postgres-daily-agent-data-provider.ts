@@ -11,6 +11,7 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
     const listings = (await this.db.query("SELECT * FROM listings WHERE platform='avito' AND state NOT IN ('ARCHIVED','EXPIRED')")).rows;
     const properties = (await this.db.query("SELECT * FROM properties WHERE id = ANY($1)", [listings.map((x) => x.property_id)])).rows;
     const windows = (await this.db.query("SELECT * FROM metric_windows WHERE window_to >= $1 AND window_from <= $2", [input.from,input.to])).rows;
+    const media = listings.length ? (await this.db.query("SELECT * FROM listing_media WHERE listing_id = ANY($1) ORDER BY listing_id,position", [listings.map((x) => x.id)])).rows : [];
     const mappedProperties = properties.map((p) => ({
       id:p.id, complex:p.complex_name ?? undefined, address:p.address ?? undefined, propertyType:p.property_type,
       rooms:p.rooms ?? undefined, areaM2:p.area_m2 == null ? undefined : Number(p.area_m2), floor:p.floor ?? undefined,
@@ -28,7 +29,14 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
     for (const listing of mappedListings) {
       const currentContent = await this.content.getCurrentForListing(listing.id);
       if (!currentContent) continue;
-      items.push({ listing, currentContent, facts:[] });
+      const listingMedia = media.filter((m) => m.listing_id === listing.id).map((m) => ({
+        id:m.id, position:Number(m.position), kind:m.kind,
+        ...(m.width == null ? {} : { width:Number(m.width) }), ...(m.height == null ? {} : { height:Number(m.height) }),
+        ...(m.quality_score == null ? {} : { qualityScore:Number(m.quality_score) }),
+        ...(m.brightness_score == null ? {} : { brightnessScore:Number(m.brightness_score) }),
+        ...(m.clutter_score == null ? {} : { clutterScore:Number(m.clutter_score) }),
+      }));
+      items.push({ listing, currentContent, facts:[], ...(listingMedia.length ? { media:listingMedia } : {}) });
     }
     return {
       items, properties:mappedProperties,
