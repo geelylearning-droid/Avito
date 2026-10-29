@@ -10,6 +10,8 @@ import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vis
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { runScheduledDailyAgent } from "../src/application/agent/scheduled-daily-agent.js";
 import { classifyDailyAgentRunOutcome } from "../src/application/agent/daily-run-outcome.js";
+import { PostgresLearningStore } from "../src/infrastructure/db/postgres-learning-store.js";
+import { StoreExperimentLearningProvider } from "../src/application/agent/experiment-learning-provider.js";
 
 const { Pool } = pg;
 // Stable lock key: it must not change at midnight, otherwise a run that crosses
@@ -106,9 +108,10 @@ async function main() {
       const evidence=new PostgresAgentEvidenceProvider(pool);
       const provider=new EvidenceHydratedDailyAgentDataProvider(baseProvider,evidence);
       const workStateStore=new PostgresWorkStateStore(pool);
+      const learningProvider=new StoreExperimentLearningProvider(new PostgresLearningStore(pool));
       const mediaAnalyzer=new ListingMediaAnalysisService(pool,new OpenAIVisionMediaAnalyzer(createResponsesClient(apiKey),visionModel));
       const result=await runScheduledDailyAgent({
-        provider,copywriter:new OpenAICopywriterModel(apiKey,copyModel),workStateStore,mediaAnalyzer,experiments,now:startedAt,
+        provider,copywriter:new OpenAICopywriterModel(apiKey,copyModel),workStateStore,learningProvider,mediaAnalyzer,experiments,now:startedAt,
         lookbackDays:Number(process.env.AGENT_LOOKBACK_DAYS || 14),
         testDays:Number(process.env.AGENT_TEST_DAYS || 7),
         mediaAnalysisLimit:Number(process.env.MEDIA_ANALYSIS_LIMIT || 50),
@@ -134,6 +137,7 @@ async function main() {
           ...(item.result.proposal ? { proposal:item.result.proposal } : {}),
           ...(item.result.experiment ? { experiment:item.result.experiment } : {}),
           ...(item.result.coverExperiment ? { coverExperiment:item.result.coverExperiment } : {}),
+          ...(item.result.factorSelection ? { factorSelection:item.result.factorSelection } : {}),
         })),
         actionableListings:result.optimization.actionable,
         queuedActions:result.optimization.queue.length,
