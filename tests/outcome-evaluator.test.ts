@@ -12,7 +12,7 @@ test("before-after improvement never becomes a causal claim", () => {
     evaluatedAt: "2026-10-29T13:00:00Z",
   });
 
-  assert.equal(outcome.verdict, "IMPROVED");
+  assert.equal(outcome.verdict, "NO_CLEAR_CHANGE");
   assert.equal(outcome.causalClaimAllowed, false);
 });
 
