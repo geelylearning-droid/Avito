@@ -15,6 +15,7 @@ test("COVER proposals are represented as planned experiments in listing work sta
   });
   assert.equal(work.states.length,1);
   assert.equal(work.states[0]?.status,"EXPERIMENT_PLANNED");
+  assert.equal(work.states[0]?.experimentId,"experiment-1");
   assert.equal(work.ready.length,1);
 });
 
