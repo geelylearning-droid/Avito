@@ -3,7 +3,7 @@ import type {
   PlatformMetricWindow,
   UUID,
 } from "../../domain/model.js";
-import type { AvitoItemMetrics } from "../../integrations/avito/stats.js";
+import type { AvitoItemMetric } from "../../integrations/avito/stats.js";
 
 export function toMetricWindow(
   id: UUID,
