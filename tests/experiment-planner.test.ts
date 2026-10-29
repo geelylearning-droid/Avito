@@ -82,13 +82,13 @@ test("controlled experiment becomes causally eligible only with valid evidence a
     exposureVerified:true,
     contaminationDetected:false,
     balanceVerified:true,
-    controlDenominator:5000,
-    treatmentDenominator:5000,
+    controlDenominator:65000,
+    treatmentDenominator:65000,
   };
   const outcome = evaluateControlledExperiment({
     plan,
-    control:{listingId:"l1",impressions:5000,views:500},
-    treatment:{listingId:"l1",impressions:5000,views:700},
+    control:{listingId:"l1",impressions:65000,views:6500},
+    treatment:{listingId:"l1",impressions:65000,views:9100},
     evidence,
     evaluatedAt:"2026-10-16T00:00:00Z",
   });
