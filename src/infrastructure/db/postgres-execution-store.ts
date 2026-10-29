@@ -439,6 +439,8 @@ export class PostgresExecutionStore implements ExecutionStore {
        FROM financial_ledger WHERE occurred_at >= $1 AND occurred_at < $2`,
       [from,to],
     );
-    return Number(result.rows[0]?.total ?? 0);
+    const total=Number(result.rows[0]?.total ?? 0);
+    if(!Number.isSafeInteger(total)||total<0) throw new Error("Invalid committed daily total");
+    return total;
   }
 }
