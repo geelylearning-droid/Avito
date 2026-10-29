@@ -55,6 +55,10 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async saveActionPlan(p: ActionPlan): Promise<void> {
+    if(p.maxCommitmentKopecks!==undefined&&(!Number.isSafeInteger(p.maxCommitmentKopecks)||p.maxCommitmentKopecks<0)) throw new Error("Invalid action plan financial commitment");
+    const createdMs=Date.parse(p.createdAt),expiresMs=Date.parse(p.expiresAt);
+    if(!Number.isFinite(createdMs)||!Number.isFinite(expiresMs)||expiresMs<=createdMs) throw new Error("Invalid action plan lifetime");
+    if(!p.payloadHash.trim()) throw new Error("Action plan payload hash is required");
     await this.pool.query(
       `INSERT INTO action_plans
        (id,decision_id,action_type,target,payload,payload_hash,preconditions,max_commitment_kopecks,
@@ -82,6 +86,10 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async saveApproval(a: Approval): Promise<void> {
+    if(!a.approvedBy.trim()||!a.payloadHash.trim()) throw new Error("Invalid approval identity");
+    if(a.maxCommitmentKopecks!==undefined&&(!Number.isSafeInteger(a.maxCommitmentKopecks)||a.maxCommitmentKopecks<0)) throw new Error("Invalid approval financial commitment");
+    const approvedMs=Date.parse(a.approvedAt),expiresMs=Date.parse(a.expiresAt);
+    if(!Number.isFinite(approvedMs)||!Number.isFinite(expiresMs)||expiresMs<=approvedMs) throw new Error("Invalid approval lifetime");
     await this.pool.query(
       `INSERT INTO approvals
        (id,action_plan_id,approved_by,approved_at,expires_at,payload_hash,max_commitment_kopecks)
