@@ -11,6 +11,7 @@ import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywri
 import { runScheduledDailyAgent } from "../src/application/agent/scheduled-daily-agent.js";
 
 const { Pool } = pg;
+const DAILY_AGENT_LOCK_KEY = [20261029, 1] as const;
 
 function required(name:string):string {
   const value=process.env[name]?.trim();
@@ -40,8 +41,25 @@ async function main() {
   const visionModel=process.env.OPENAI_VISION_MODEL?.trim() || "gpt-4.1-mini";
   const copyModel=process.env.OPENAI_COPY_MODEL?.trim() || visionModel;
   const pool=new Pool({connectionString,max:4,connectionTimeoutMillis:10000,idleTimeoutMillis:10000});
+  let lockClient: Awaited<ReturnType<typeof pool.connect>> | undefined;
+  let lockAcquired=false;
   try {
     await pool.query("SELECT 1");
+    // Session-level lock on a dedicated connection prevents overlapping runs across processes/hosts.
+    lockClient=await pool.connect();
+    const lockResult=await lockClient.query<{locked:boolean}>(
+      "SELECT pg_try_advisory_lock($1, $2) AS locked",
+      [...DAILY_AGENT_LOCK_KEY],
+    );
+    lockAcquired=Boolean(lockResult.rows[0]?.locked);
+    if(!lockAcquired) {
+      console.log(JSON.stringify({
+        status:"SKIPPED",
+        reason:"another daily agent run is already active",
+      },null,2));
+      return;
+    }
+
     const runId=randomUUID();
     const startedAt=new Date().toISOString();
     await pool.query(
@@ -90,7 +108,16 @@ async function main() {
       }
       throw error;
     }
-  } finally { await pool.end(); }
+  } finally {
+    try {
+      if(lockClient && lockAcquired) {
+        await lockClient.query("SELECT pg_advisory_unlock($1, $2)",[...DAILY_AGENT_LOCK_KEY]);
+      }
+    } finally {
+      lockClient?.release();
+      await pool.end();
+    }
+  }
 }
 
 main().catch((error)=>{
