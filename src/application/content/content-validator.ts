@@ -18,6 +18,24 @@ export function validateContent(
   if (/\b(скидка|акция|выгодно)\b/i.test(content.title)) issues.push("unverified_promotional_title");
   if (content.title === content.title.toUpperCase() && /[А-ЯA-Z]/.test(content.title)) issues.push("title_all_caps");
 
+  const trustedKeys = new Set(facts.filter((f) => f.provenance.source !== "ai").map((f) => f.key));
+  const semanticRequirements: Array<[string, string[]]> = [
+    ["rooms", ["комнат", "комн."]],
+    ["areaM2", ["м²", "кв. м", "площад"]],
+    ["floor", ["этаж"]],
+    ["complex", ["жилой комплекс", "жк "]],
+    ["address", ["адрес", "улиц", "проспект"]],
+    ["transport", ["метро", "остановк", "транспорт"]],
+    ["view", ["вид из окна", "вид на "]],
+    ["renovation", ["ремонт", "отделк"]],
+  ];
+  for (const [key, terms] of semanticRequirements) {
+    if (trustedKeys.has(key)) continue;
+    if (terms.some((term) => content.title.toLowerCase().includes(term) || content.description.toLowerCase().includes(term))) {
+      issues.push(`ungrounded_semantic_claim:${key}`);
+    }
+  }
+
   const allowed = new Set(facts.filter((f) => f.provenance.source !== "ai").map((f) => `${f.key}=${String(f.value).trim()}`));
   for (const claim of content.claims) {
     if (!allowed.has(claim.claim)) issues.push(`unsupported_claim:${claim.claim}`);
