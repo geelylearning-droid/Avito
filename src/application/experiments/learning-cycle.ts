@@ -3,7 +3,8 @@ import type { FunnelSnapshot } from "../analytics/funnel.js";
 import { evidenceStrength, updateLearningEvidence, type LearningEvidence } from "../learning/evidence-learning.js";
 import type { LearningStore, ExperimentRecord } from "../../infrastructure/db/learning-contracts.js";
 import { evaluateControlledExperiment, evaluateExperiment } from "./experiment-evaluator.js";
-import type { ExperimentPlan, ControlledExperimentEvidence } from "./experiment-planner.js";
+import type { ExperimentPlan, ControlledExperimentEvidence, ControlledAssignment } from "./experiment-planner.js";
+import { deriveControlledEvidence, type ControlledExposure } from "./controlled-evidence.js";
 import type { Property } from "../../domain/model.js";
 import { contextualHypothesisKey, globalHypothesisKey } from "../learning/contextual-hypothesis.js";
 
@@ -57,16 +58,26 @@ export async function completeExperimentLearning(input: {
   control?: FunnelSnapshot;
   treatment?: FunnelSnapshot;
   controlledEvidence?: ControlledExperimentEvidence;
+  assignments?: readonly ControlledAssignment[];
+  exposures?: readonly ControlledExposure[];
 }): Promise<ExperimentLearningResult> {
   const isControlled = input.plan.design === "CONTROLLED";
+  const derivedControlledEvidence = isControlled && input.assignments && input.exposures
+    ? deriveControlledEvidence({
+        experimentId: input.plan.id,
+        assignments: input.assignments,
+        exposures: input.exposures,
+      }).evidence
+    : undefined;
+  const controlledEvidence = derivedControlledEvidence ?? input.controlledEvidence;
 
   const outcome = isControlled
-    ? input.control && input.treatment && input.controlledEvidence
+    ? input.control && input.treatment && controlledEvidence
       ? evaluateControlledExperiment({
           plan: input.plan,
           control: input.control,
           treatment: input.treatment,
-          evidence: input.controlledEvidence,
+          evidence: controlledEvidence,
           evaluatedAt: input.evaluatedAt,
         })
       : {
@@ -88,7 +99,7 @@ export async function completeExperimentLearning(input: {
       });
 
   await input.store.saveOutcome(outcome);
-  await input.store.saveExperiment(experimentRecord(input.plan, "COMPLETED", input.controlledEvidence));
+  await input.store.saveExperiment(experimentRecord(input.plan, "COMPLETED", controlledEvidence));
 
   if (outcome.verdict === "INSUFFICIENT_DATA" || !outcome.learningEligible) return { verdict: outcome.verdict };
 
