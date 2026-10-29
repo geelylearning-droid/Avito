@@ -42,6 +42,7 @@ export function deriveControlledEvidence(input: {
   balanceTolerance?: number;
   contexts?: readonly ControlledUnitContext[];
   covariateTolerance?: number;
+  testFrom?: string;
 }): ControlledEvidenceDerivation {
   const relevantAssignments = input.assignments.filter((assignment) => assignment.experimentId === input.experimentId);
   const relevantExposures = input.exposures.filter((exposure) => exposure.experimentId === input.experimentId);
@@ -86,7 +87,12 @@ export function deriveControlledEvidence(input: {
   let covariatesBalanced = input.contexts !== undefined && input.contexts.length > 0;
   if (covariatesBalanced && input.contexts) {
     const relevantContexts = input.contexts.filter((context) => context.experimentId === input.experimentId);
-    const byContextUnit = new Map(relevantContexts.map((context) => [context.unitId, context]));
+    const testFromMs = input.testFrom ? Date.parse(input.testFrom) : undefined;
+    const validContexts = relevantContexts.filter((context) => {
+      const capturedMs = Date.parse(context.capturedAt);
+      return Number.isFinite(capturedMs) && (testFromMs === undefined || (Number.isFinite(testFromMs) && capturedMs <= testFromMs));
+    });
+    const byContextUnit = new Map(validContexts.map((context) => [context.unitId, context]));
     const numericKeys = ["priceKopecks","listingAgeDays"] as const;
     const covariateTolerance = input.covariateTolerance ?? 0.10;
     for (const key of numericKeys) {
