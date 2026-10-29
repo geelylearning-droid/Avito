@@ -1,11 +1,27 @@
 import { randomUUID } from "node:crypto";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import type { ActionPlan, ExecutionRecord } from "../../domain/model.js";
 import type { Approval } from "../../application/execution/types.js";
 import type { ExecutionAuditEvent, ExecutionStore, FinancialLedgerEntry } from "./execution-contracts.js";
 
 export class PostgresExecutionStore implements ExecutionStore {
   constructor(private readonly pool: Pool) {}
+
+  private async dailyFinancialExposure(client: PoolClient, dayStart: string, dayEnd: string): Promise<number> {
+    const result = await client.query<{ total: string }>(
+      `SELECT COALESCE(SUM(CASE
+         WHEN entry_type IN ('RESERVED','COMMITTED') THEN amount_kopecks
+         ELSE 0 END),0)::text AS total
+       FROM (
+         SELECT DISTINCT ON (action_plan_id) action_plan_id, entry_type, amount_kopecks
+         FROM financial_ledger
+         WHERE occurred_at >= $1 AND occurred_at < $2
+         ORDER BY action_plan_id, occurred_at DESC, id DESC
+       ) latest`,
+      [dayStart, dayEnd],
+    );
+    return Number(result.rows[0]?.total ?? 0);
+  }
 
   async saveActionPlan(p: ActionPlan): Promise<void> {
     await this.pool.query(
@@ -105,17 +121,9 @@ export class PostgresExecutionStore implements ExecutionStore {
         [input.actionPlanId],
       );
       if (terminal.rowCount) {
-        const current = await client.query<{ total: string }>(
-          `SELECT COALESCE(SUM(CASE
-             WHEN entry_type IN ('RESERVED','COMMITTED') THEN amount_kopecks
-             WHEN entry_type IN ('RELEASED','REFUNDED') THEN -amount_kopecks
-             ELSE 0 END),0)::text AS total
-           FROM financial_ledger
-           WHERE occurred_at >= $1 AND occurred_at < $2`,
-          [input.dayKey, input.dayEnd],
-        );
+        const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd);
         await client.query("COMMIT");
-        return { reserved: false, reservedTotalKopecks: Number(current.rows[0]?.total ?? 0) };
+        return { reserved: false, reservedTotalKopecks: current };
       }
 
       // An active reservation is idempotent for the same action plan.
@@ -129,29 +137,12 @@ export class PostgresExecutionStore implements ExecutionStore {
         [input.actionPlanId],
       );
       if (Number(active.rows[0]?.total ?? 0) > 0) {
-        const current = await client.query<{ total: string }>(
-          `SELECT COALESCE(SUM(CASE
-             WHEN entry_type IN ('RESERVED','COMMITTED') THEN amount_kopecks
-             WHEN entry_type IN ('RELEASED','REFUNDED') THEN -amount_kopecks
-             ELSE 0 END),0)::text AS total
-           FROM financial_ledger
-           WHERE occurred_at >= $1 AND occurred_at < $2`,
-          [input.dayKey, input.dayEnd],
-        );
+        const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd);
         await client.query("COMMIT");
-        return { reserved: true, reservedTotalKopecks: Number(current.rows[0]?.total ?? 0) };
+        return { reserved: true, reservedTotalKopecks: current };
       }
 
-      const total = await client.query<{ total: string }>(
-        `SELECT COALESCE(SUM(CASE
-           WHEN entry_type IN ('RESERVED','COMMITTED') THEN amount_kopecks
-           WHEN entry_type IN ('RELEASED','REFUNDED') THEN -amount_kopecks
-           ELSE 0 END),0)::text AS total
-         FROM financial_ledger
-         WHERE occurred_at >= $1 AND occurred_at < $2`,
-        [input.dayKey, input.dayEnd],
-      );
-      const current = Number(total.rows[0]?.total ?? 0);
+      const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd);
       if (current + input.amountKopecks > input.dailyCapKopecks) {
         await client.query("ROLLBACK");
         return { reserved: false, reservedTotalKopecks: current };
