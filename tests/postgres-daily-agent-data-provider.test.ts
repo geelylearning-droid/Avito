@@ -22,8 +22,8 @@ test("daily provider selects the latest capture for each metric-window snapshot"
   const metricsQuery = queries.find((query) => query.sql.includes("metric_windows"));
 
   assert.ok(listingsQuery);
-  assert.match(listingsQuery.sql, /p\\.status='AVAILABLE'/);
-  assert.match(listingsQuery.sql, /p\\.available IS DISTINCT FROM FALSE/);
+  assert.ok(listingsQuery.sql.includes("p.status='AVAILABLE'"));
+  assert.ok(listingsQuery.sql.includes("p.available IS DISTINCT FROM FALSE"));
   assert.match(listingsQuery.sql, /l\\.state IN \\('PUBLISHED','ACTIVE','PROMOTED','EXPIRING'\\)/);
 
   assert.ok(metricsQuery);
