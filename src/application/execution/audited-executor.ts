@@ -99,6 +99,15 @@ export async function executeWithAudit(input: {
     if (!reservation.reserved) throw new Error("Daily financial budget reservation rejected");
   }
 
+  const claimed = await input.store.claimExecution(input.context.plan.id, input.context.now);
+  if (!claimed) {
+    await input.store.appendAuditEvent({
+      id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_CONCURRENT_REPLAY_BLOCKED",
+      actorType: "SYSTEM", occurredAt: input.context.now, payload: {},
+    });
+    throw new Error("Action plan execution already claimed");
+  }
+
   let record: ExecutionRecord;
   try {
     record = await executeSafely(input.executor, input.context, input.policy);

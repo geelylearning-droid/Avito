@@ -25,6 +25,7 @@ export interface ExecutionStore {
   saveApproval(approval: Approval): Promise<void>;
   saveExecutionRecord(record: ExecutionRecord): Promise<void>;
   findExecutionRecord(actionPlanId: UUID): Promise<ExecutionRecord | null>;
+  claimExecution(actionPlanId: UUID, claimedAt: ISODateTime): Promise<boolean>;
   appendFinancialEntry(entry: FinancialLedgerEntry): Promise<void>;
   appendAuditEvent(event: ExecutionAuditEvent): Promise<void>;
   committedTodayKopecks(dayStart: ISODateTime, dayEnd: ISODateTime): Promise<number>;

@@ -32,6 +32,7 @@ test("uncertain execution replay reconciles without executing again", async () =
     async saveExecutionRecord(record: any) { saved = record; }, async appendFinancialEntry() {},
     async appendAuditEvent(e: { eventType: string }) { events.push(e.eventType); },
     async committedTodayKopecks() { return 0; },
+    async claimExecution() { return true; },
     async reserveBudget() { throw new Error("must not reserve on replay"); },
     async settleReservation(e: { result: string }) { settled.push(e.result); return "COMMITTED" as const; },
   };
@@ -63,6 +64,7 @@ test("execution replay never invokes the remote mutation twice", async () => {
     async saveExecutionRecord() {}, async appendFinancialEntry() {},
     async appendAuditEvent(e: { eventType: string }) { events.push(e.eventType); },
     async committedTodayKopecks() { return 0; },
+    async claimExecution() { return true; },
     async reserveBudget() { throw new Error("must not reserve on replay"); },
     async settleReservation() { throw new Error("must not settle on replay"); },
   };
@@ -88,6 +90,7 @@ test("successful paid execution settles reservation as committed", async () => {
     async appendFinancialEntry() {},
     async appendAuditEvent(e: {eventType:string}) {events.push(e.eventType);},
     async committedTodayKopecks() {return 0;},
+    async claimExecution() { return true; },
     async reserveBudget() {return {reserved:true,reservedTotalKopecks:100};},
     async settleReservation(e: {result:string}) {settlements.push(e.result); return "COMMITTED" as const;},
   };
@@ -132,6 +135,7 @@ test("paid uncertain mutation is recorded without releasing reservation", async 
     async appendFinancialEntry() {},
     async appendAuditEvent(e: { eventType: string }) { events.push(e.eventType); },
     async committedTodayKopecks() { return 0; },
+    async claimExecution() { return true; },
     async reserveBudget() { return { reserved: true, reservedTotalKopecks: 100 }; },
     async settleReservation() { throw new Error("settlement must not run"); },
   };
@@ -158,6 +162,7 @@ test("reconciliation failure remains uncertain and held", async () => {
     async appendFinancialEntry() {},
     async appendAuditEvent(e: { eventType: string }) { events.push(e.eventType); },
     async committedTodayKopecks() { return 0; },
+    async claimExecution() { return true; },
     async reserveBudget() { return { reserved: true, reservedTotalKopecks: 100 }; },
     async settleReservation() { throw new Error("settlement must not run"); },
   };
@@ -187,6 +192,7 @@ test("deterministic paid executor failure releases reservation", async () => {
     async appendFinancialEntry() {},
     async appendAuditEvent(e: { eventType: string }) { events.push(e.eventType); },
     async committedTodayKopecks() { return 0; },
+    async claimExecution() { return true; },
     async reserveBudget() { return { reserved: true, reservedTotalKopecks: 100 }; },
     async settleReservation(e: { result: string }) { settlements.push(e.result); return "RELEASED" as const; },
   };
@@ -211,6 +217,7 @@ test("blocked execution is rejected before financial reservation", async () => {
     async saveActionPlan() {}, async findExecutionRecord() { return null; }, async saveApproval() {}, async saveExecutionRecord() {},
     async appendFinancialEntry() {}, async appendAuditEvent() {},
     async committedTodayKopecks() { return 0; },
+    async claimExecution() { return true; },
     async reserveBudget() { reserved = true; return { reserved: true, reservedTotalKopecks: 100 }; },
     async settleReservation() { return "RELEASED" as const; },
   };
@@ -267,6 +274,7 @@ test("execution record persistence failure never settles a paid reservation", as
     async saveExecutionRecord() { throw new Error("database unavailable"); },
     async appendFinancialEntry() {}, async appendAuditEvent() {},
     async committedTodayKopecks() { return 0; },
+    async claimExecution() { return true; },
     async reserveBudget(input: { dayEnd?: string }) {
       assert.equal(input.dayEnd, "2026-10-30T00:00:00.000Z");
       return { reserved: true, reservedTotalKopecks: 100 };
@@ -289,4 +297,27 @@ test("execution record persistence failure never settles a paid reservation", as
     /database unavailable/,
   );
   assert.equal(settled, false);
+});
+
+
+test("atomic execution claim blocks concurrent remote mutation", async () => {
+  let executeCalls=0;
+  const events:string[]=[];
+  const store:any={
+    async saveActionPlan(){},async findExecutionRecord(){return null;},async saveApproval(){},
+    async saveExecutionRecord(){},async appendFinancialEntry(){},
+    async appendAuditEvent(e:any){events.push(e.eventType);},async committedTodayKopecks(){return 0;},
+    async reserveBudget(){return {reserved:true,reservedTotalKopecks:100};},
+    async claimExecution(){return false;},
+    async settleReservation(){throw new Error("must not settle");},
+  };
+  await assert.rejects(()=>executeWithAudit({
+    store,context:{plan:plan(),preflightStatus:"READY",autonomyLevel:"L2",committedTodayKopecks:0,now:"2026-10-29T12:00:00Z"},
+    policy:policy(),executor:{
+      async execute(){executeCalls++;throw new Error("must not execute");},
+      async reconcile(_p:any,r:any){return r;},
+    },
+  }),/already claimed/);
+  assert.equal(executeCalls,0);
+  assert.ok(events.includes("EXECUTION_CONCURRENT_REPLAY_BLOCKED"));
 });

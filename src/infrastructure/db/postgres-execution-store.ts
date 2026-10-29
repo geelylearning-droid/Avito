@@ -92,6 +92,17 @@ export class PostgresExecutionStore implements ExecutionStore {
       sanitizedError: row.sanitized_error ?? undefined, reconciledAt: row.reconciled_at ?? undefined,
     };
   }
+  async claimExecution(actionPlanId: string, claimedAt: string): Promise<boolean> {
+    const result = await this.pool.query(
+      `INSERT INTO execution_claims(action_plan_id,claimed_at)
+       VALUES ($1,$2)
+       ON CONFLICT (action_plan_id) DO NOTHING
+       RETURNING action_plan_id`,
+      [actionPlanId, claimedAt],
+    );
+    return (result.rowCount ?? 0) === 1;
+  }
+
   async saveExecutionRecord(r: ExecutionRecord): Promise<void> {
     await this.pool.query(
       `INSERT INTO execution_records
