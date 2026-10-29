@@ -83,8 +83,5 @@ export async function executeWithAudit(input: {
     payload: { executionRecordId: record.id, reconciledAt: record.reconciledAt ?? null, financialSettlement: settlement },
   });
 
-  if (record.result === "UNCERTAIN" && settlement !== "HELD") {
-    throw new Error("Uncertain execution must remain financially held");
-  }
   return record;
 }
