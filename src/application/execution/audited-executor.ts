@@ -35,12 +35,11 @@ export async function executeWithAudit(input: {
 
   const amount = input.context.plan.maxCommitmentKopecks ?? 0;
   if (amount > 0) {
-    const { dayStart, dayEnd } = utcDayBounds(input.context.now);
+    const { dayStart } = utcDayBounds(input.context.now);
     const reservation = await input.store.reserveBudget({
       actionPlanId: input.context.plan.id,
       amountKopecks: amount,
       dayKey: dayStart,
-      dayEnd,
       dailyCapKopecks: input.policy.dailyFinancialCapKopecks,
       occurredAt: input.context.now,
     });
