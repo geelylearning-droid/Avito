@@ -14,7 +14,7 @@ function assignments(count:number) {
 
 test("controlled evidence is derived from matching assignments and exposures", () => {
   const assigned = assignments(100);
-  const exposures = assigned.map(({assignedAt, ...assignment}) => assignment);
+  const exposures = assigned.map(({assignedAt, ...assignment}) => ({...assignment, exposedAt:assignedAt}));
   const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures});
   assert.equal(result.evidence.assignmentIntegrity,true);
   assert.equal(result.evidence.exposureVerified,true);
@@ -26,7 +26,7 @@ test("controlled evidence is derived from matching assignments and exposures", (
 
 test("mismatched variant marks contamination and blocks verified exposure", () => {
   const assigned = assignments(100);
-  const exposures = assigned.map(({assignedAt, ...assignment}) => assignment);
+  const exposures = assigned.map(({assignedAt, ...assignment}) => ({...assignment, exposedAt:assignedAt}));
   exposures[0] = {...exposures[0]!, variantId:"wrong"};
   const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures});
   assert.equal(result.evidence.contaminationDetected,true);
@@ -44,7 +44,7 @@ test("conflicting assignment destroys assignment integrity", () => {
 
 test("missing exposures cannot be declared verified", () => {
   const assigned = assignments(100);
-  const exposures = assigned.slice(0,99).map(({assignedAt, ...assignment}) => assignment);
+  const exposures = assigned.slice(0,99).map(({assignedAt, ...assignment}) => ({...assignment, exposedAt:assignedAt}));
   const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures});
   assert.equal(result.evidence.exposureVerified,false);
   assert.equal(result.evidence.treatmentDenominator,49);
