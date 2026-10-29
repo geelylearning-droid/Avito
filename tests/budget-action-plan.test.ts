@@ -33,3 +33,21 @@ test("approval is bound to exact action payload",()=>{
  assert.equal(approval.payloadHash,"abc");
  assert.equal(approval.maxCommitmentKopecks,500);
 });
+
+
+test("approval cannot outlive or start after the action plan",()=>{
+ const plan:any={
+  id:"a1",decisionId:"d1",actionType:"PORTFOLIO_BUDGET_ACTION",target:{listingId:"l1"},
+  payload:{allocatedKopecks:500},payloadHash:"abc",preconditions:{},maxCommitmentKopecks:500,
+  idempotencyKey:"x",requiresApproval:true,expiresAt:"2026-10-30T10:00:00Z",createdAt:"2026-10-29T10:00:00Z"
+ };
+ assert.throws(()=>buildApprovalRequest({
+  plan,approvedBy:"operator",approvedAt:"2026-10-29T11:00:00Z",expiresAt:"2026-10-31T00:00:00Z"
+ }),/cannot outlive/);
+ assert.throws(()=>buildApprovalRequest({
+  plan,approvedBy:"operator",approvedAt:"2026-10-30T11:00:00Z",expiresAt:"2026-10-30T12:00:00Z"
+ }),/expired action plan/);
+ assert.throws(()=>buildApprovalRequest({
+  plan,approvedBy:"operator",approvedAt:"bad",expiresAt:"2026-10-29T12:00:00Z"
+ }),/timestamps must be valid/);
+});
