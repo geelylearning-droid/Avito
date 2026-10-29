@@ -1,15 +1,15 @@
 import type { Property } from "../../domain/model.js";
 
 export interface CohortPolicy {
+  version: string;
   priceBandKopecks: number;
   areaBandM2: number;
-  version: string;
 }
 
 export const DEFAULT_COHORT_POLICY: CohortPolicy = {
+  version: "cohort-v2-2026-10-29",
   priceBandKopecks: 100_000_000,
   areaBandM2: 10,
-  version: "cohort-v2",
 };
 
 export interface CohortKey {
@@ -26,20 +26,36 @@ export function cohortKey(property: Property, policy = DEFAULT_COHORT_POLICY): C
     complex: property.complex,
     propertyType: property.propertyType,
     rooms: property.rooms,
-    priceBand: property.priceKopecks === undefined ? undefined : Math.floor(property.priceKopecks / policy.priceBandKopecks),
-    areaBand: property.areaM2 === undefined ? undefined : Math.floor(property.areaM2 / policy.areaBandM2),
+    priceBand: property.priceKopecks === undefined
+      ? undefined
+      : Math.floor(property.priceKopecks / policy.priceBandKopecks),
+    areaBand: property.areaM2 === undefined
+      ? undefined
+      : Math.floor(property.areaM2 / policy.areaBandM2),
     policyVersion: policy.version,
   };
 }
 
-export function sameComparableCohort(a: Property, b: Property, policy = DEFAULT_COHORT_POLICY): boolean {
+export function sameComparableCohort(
+  a: Property,
+  b: Property,
+  policy = DEFAULT_COHORT_POLICY,
+): boolean {
   const left = cohortKey(a, policy);
   const right = cohortKey(b, policy);
-  if (left.complex === undefined || left.rooms === undefined || left.priceBand === undefined || left.areaBand === undefined) return false;
-  if (right.complex === undefined || right.rooms === undefined || right.priceBand === undefined || right.areaBand === undefined) return false;
-  return left.propertyType === right.propertyType &&
+  return (
+    left.propertyType === right.propertyType &&
+    left.complex !== undefined &&
+    right.complex !== undefined &&
     left.complex === right.complex &&
+    left.rooms !== undefined &&
+    right.rooms !== undefined &&
     left.rooms === right.rooms &&
+    left.priceBand !== undefined &&
+    right.priceBand !== undefined &&
     left.priceBand === right.priceBand &&
-    left.areaBand === right.areaBand;
+    left.areaBand !== undefined &&
+    right.areaBand !== undefined &&
+    left.areaBand === right.areaBand
+  );
 }
