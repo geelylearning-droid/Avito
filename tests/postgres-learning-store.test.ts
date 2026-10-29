@@ -17,6 +17,8 @@ test("experiment persistence updates lifecycle state instead of freezing PLANNED
   });
   assert.match(calls[0]!.sql,/ON CONFLICT \(id\) DO UPDATE SET/);
   assert.match(calls[0]!.sql,/status=EXCLUDED\.status/);
+  assert.match(calls[0]!.sql,/baseline_from=experiments\.baseline_from/);
+  assert.doesNotMatch(calls[0]!.sql,/primary_metric=EXCLUDED\.primary_metric/);
   assert.match(calls[0]!.sql,/experiments\.status='RUNNING' AND EXCLUDED\.status IN \('COMPLETED','CANCELLED'\)/);
   assert.equal(calls[0]!.values[4],"COMPLETED");
 });
