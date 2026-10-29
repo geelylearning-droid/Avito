@@ -1,7 +1,7 @@
 import type { Decision, Property } from "../../domain/model.js";
 import type { LearningStore } from "../../infrastructure/db/learning-contracts.js";
 import { planExperiment, type ExperimentPlan, type ExperimentFactor } from "./experiment-planner.js";
-import { selectLearnedFactor, type LearnedFactorChoice } from "./learned-factor-selector.js";
+import { selectExperimentFactor, type FactorSelection } from "./factor-selector.js";
 import type { FunnelStage } from "../analytics/bottlenecks.js";
 
 const defaults: Record<FunnelStage, ExperimentFactor> = {
@@ -15,7 +15,7 @@ const defaults: Record<FunnelStage, ExperimentFactor> = {
 
 export interface LearnedExperimentPlan {
   plan: ExperimentPlan;
-  choice: LearnedFactorChoice;
+  choice: FactorSelection;
 }
 
 export async function planExperimentWithLearning(input: {
@@ -30,11 +30,10 @@ export async function planExperimentWithLearning(input: {
   const stage = input.decision.expectedEffect.stage;
   if (typeof stage !== "string" || !(stage in defaults)) throw new Error("Decision has no supported funnel stage");
   const typedStage = stage as FunnelStage;
-  const choice = await selectLearnedFactor({
-    store:input.store,
-    stage:typedStage,
-    property:input.property,
-    defaultFactor:defaults[typedStage],
+  const choice = await selectExperimentFactor({
+    store: input.store,
+    stage: typedStage,
+    property: input.property,
   });
   const plan = planExperiment({
     decision:input.decision,
