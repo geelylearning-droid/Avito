@@ -175,7 +175,7 @@ export interface Decision {
   createdAt: ISODateTime;
 }
 
-export type ExecutionResult = "SUCCEEDED" | "FAILED" | "UNCERTAIN" | "CANCELLED";
+export type ExecutionResult = "IN_PROGRESS" | "SUCCEEDED" | "FAILED" | "UNCERTAIN" | "CANCELLED";
 
 export interface ActionPlan {
   id: UUID;
