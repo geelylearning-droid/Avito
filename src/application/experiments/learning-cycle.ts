@@ -65,8 +65,7 @@ export async function completeExperimentLearning(input: {
   assignments?: readonly ControlledAssignment[];
   exposures?: readonly ControlledExposure[];
 }): Promise<ExperimentLearningResult> {
-  const stored = await input.store.getExperiment(plan.id);
-  const notes = stored?.controlNotes ?? {};
+  const stored = await input.store.getExperiment(input.plan.id);
   const trustedPlan: ExperimentPlan | undefined = stored &&
     stored.design && stored.primaryMetric && stored.minimumDenominator && stored.materialChange &&
     stored.baselineFrom && stored.baselineTo && stored.experimentFrom && stored.experimentTo
