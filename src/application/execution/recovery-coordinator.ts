@@ -37,7 +37,10 @@ export async function recoverStaleExecutions(input: {
       if(result.settlement==="HELD") held+=1; else reconciled+=1;
     }catch(error){
       failed+=1;
-      if(input.onError) await input.onError({executionRecordId:record.id,actionPlanId:record.actionPlanId,error});
+      if(input.onError) {
+        try { await input.onError({executionRecordId:record.id,actionPlanId:record.actionPlanId,error}); }
+        catch { /* recovery error reporting must not abort the remaining batch */ }
+      }
     }
   }
   return {discovered:records.length,claimed,reconciled,held,failed};
