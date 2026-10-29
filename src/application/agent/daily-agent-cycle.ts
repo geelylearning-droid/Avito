@@ -3,11 +3,12 @@ import { optimizePortfolio, type PortfolioListingInput } from "./portfolio-optim
 import { reconcilePortfolioWork, type ExperimentProgress } from "./portfolio-work-state.js";
 import { buildWorkQueueBrief } from "./work-queue-brief.js";
 import type { WorkStateStore } from "../../infrastructure/db/postgres-work-state-store.js";
+import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
 
 export async function runDailyAgentCycle(input: {
   items: readonly PortfolioListingInput[];
   properties: readonly any[]; windows: readonly any[]; leads: readonly any[];
-  copywriter: CopywriterModel; workStateStore: WorkStateStore;
+  copywriter: CopywriterModel; workStateStore: WorkStateStore; learningProvider?: ExperimentLearningProvider;
   experiments?: readonly ExperimentProgress[]; now: string;
   baselineFrom: string; baselineTo: string; testFrom: string; testTo: string; limit?: number; analysisLimit?: number;
 }) {
@@ -21,6 +22,7 @@ export async function runDailyAgentCycle(input: {
     copywriter: input.copywriter, createdAt: input.now, baselineFrom: input.baselineFrom,
     baselineTo: input.baselineTo, testFrom: input.testFrom, testTo: input.testTo,
     blockedExperimentListingIds: activeExperimentListingIds,
+    ...(input.learningProvider ? { learningProvider: input.learningProvider } : {}),
     ...(input.limit !== undefined ? { limit: input.limit } : {}),
     ...(input.analysisLimit !== undefined ? { analysisLimit: input.analysisLimit } : {}),
   });
