@@ -18,7 +18,11 @@ function item(id: string): PortfolioListingInput {
 }
 
 const common = {
-  properties: [],
+  properties: ["one", "two", "three"].map((id) => ({
+    id: `property-${id}`, propertyType: "apartment", status: "AVAILABLE" as const,
+    features: [], advantages: [], disadvantages: [], infrastructureFacts: [], transportFacts: [],
+    targetAudiences: [], provenance: {}, createdAt: "2026-10-01T00:00:00.000Z", updatedAt: "2026-10-01T00:00:00.000Z",
+  })),
   windows: [],
   leads: [],
   copywriter: {} as never,
