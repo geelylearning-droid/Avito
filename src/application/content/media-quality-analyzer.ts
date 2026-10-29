@@ -9,6 +9,7 @@ export interface MediaQualityAssessment {
   hasWatermark?: boolean;
   attractivenessScore?: number;
   informationScore?: number;
+  visualFeedback?: string;
 }
 
 export interface MediaQualityAnalyzer {
@@ -31,5 +32,6 @@ export function normalizeAssessment(value: MediaQualityAssessment): MediaQuality
     ...(value.hasWatermark == null ? {} : { hasWatermark:value.hasWatermark }),
     ...(value.attractivenessScore == null ? {} : { attractivenessScore:normalizeMediaScore(value.attractivenessScore) }),
     ...(value.informationScore == null ? {} : { informationScore:normalizeMediaScore(value.informationScore) }),
+    ...(typeof value.visualFeedback === "string" ? { visualFeedback:value.visualFeedback.slice(0,1000) } : {}),
   };
 }
