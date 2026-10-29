@@ -108,7 +108,7 @@ export function assignControlledUnit(input: {
     unitId: input.unitId,
     arm,
     variantId: arm === "CONTROL" ? input.controlVariantId : input.treatmentVariantId,
-    assignedAt,
+    assignedAt: input.assignedAt,
   };
 }
 
