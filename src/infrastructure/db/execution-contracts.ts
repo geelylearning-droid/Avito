@@ -1,0 +1,30 @@
+import type { ActionPlan, ExecutionRecord, ISODateTime, UUID } from "../../domain/model.js";
+import type { Approval } from "../../application/execution/types.js";
+
+export interface FinancialLedgerEntry {
+  id: UUID;
+  actionPlanId: UUID;
+  executionRecordId?: UUID;
+  entryType: "RESERVED" | "COMMITTED" | "RELEASED" | "REFUNDED";
+  amountKopecks: number;
+  occurredAt: ISODateTime;
+  note?: string;
+}
+
+export interface ExecutionAuditEvent {
+  id: UUID;
+  actionPlanId?: UUID;
+  eventType: string;
+  actorType: "AI" | "HUMAN" | "SYSTEM";
+  occurredAt: ISODateTime;
+  payload: Record<string, unknown>;
+}
+
+export interface ExecutionStore {
+  saveActionPlan(plan: ActionPlan): Promise<void>;
+  saveApproval(approval: Approval): Promise<void>;
+  saveExecutionRecord(record: ExecutionRecord): Promise<void>;
+  appendFinancialEntry(entry: FinancialLedgerEntry): Promise<void>;
+  appendAuditEvent(event: ExecutionAuditEvent): Promise<void>;
+  committedTodayKopecks(dayStart: ISODateTime, dayEnd: ISODateTime): Promise<number>;
+}
