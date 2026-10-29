@@ -13,7 +13,7 @@ function assertPositiveInteger(name: string, value: number): void {
 
 export async function runScheduledDailyAgent(input: {
   provider: DailyAgentDataProvider; copywriter: CopywriterModel; workStateStore: WorkStateStore;
-  now: string; lookbackDays?: number; testDays?: number; limit?: number;
+  now: string; lookbackDays?: number; testDays?: number; limit?: number; analysisLimit?: number;
   mediaAnalyzer?: PendingMediaAnalyzer; mediaAnalysisLimit?: number;
 }) {
   const now = new Date(input.now);
@@ -27,6 +27,7 @@ export async function runScheduledDailyAgent(input: {
   assertPositiveInteger("testDays", testDays);
   assertPositiveInteger("mediaAnalysisLimit", mediaAnalysisLimit);
   if (input.limit !== undefined) assertPositiveInteger("limit", input.limit);
+  if (input.analysisLimit !== undefined) assertPositiveInteger("analysisLimit", input.analysisLimit);
 
   const day = 86400000;
   const baselineTo = now.toISOString();
@@ -43,6 +44,7 @@ export async function runScheduledDailyAgent(input: {
     provider:input.provider, copywriter:input.copywriter, workStateStore:input.workStateStore,
     now:input.now, baselineFrom, baselineTo, testFrom, testTo,
     ...(input.limit !== undefined ? { limit: input.limit } : {}),
+    ...(input.analysisLimit !== undefined ? { analysisLimit: input.analysisLimit } : {}),
   });
   return { ...result, ...(mediaAnalysis ? { mediaAnalysis } : {}) };
 }
