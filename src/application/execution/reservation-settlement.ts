@@ -14,7 +14,7 @@ export async function settleExecutionReservation(input: {
     actionPlanId: input.actionPlanId,
     executionRecordId: input.record.id,
     amountKopecks: input.amountKopecks,
-    result: input.record.result,
+    result: input.record.result === "IN_PROGRESS" ? "UNCERTAIN" : input.record.result,
     occurredAt: input.record.completedAt ?? input.record.startedAt,
   });
 }
