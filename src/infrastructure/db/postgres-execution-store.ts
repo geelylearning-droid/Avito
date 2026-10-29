@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import type { ActionPlan, ExecutionRecord } from "../../domain/model.js";
 import type { Approval } from "../../application/execution/types.js";
@@ -76,6 +77,28 @@ export class PostgresExecutionStore implements ExecutionStore {
       );
       await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [lockKey.rows[0]!.key]);
 
+      const existing = await client.query<{ total: string }>(
+        `SELECT COALESCE(SUM(CASE
+           WHEN entry_type='RESERVED' THEN amount_kopecks
+           WHEN entry_type='RELEASED' THEN -amount_kopecks
+           ELSE 0 END),0)::text AS total
+         FROM financial_ledger WHERE action_plan_id=$1`,
+        [input.actionPlanId],
+      );
+      const existingReservation = Number(existing.rows[0]?.total ?? 0);
+      if (existingReservation > 0) {
+        const current = await client.query<{ total: string }>(
+          `SELECT COALESCE(SUM(CASE
+             WHEN entry_type IN ('RESERVED','COMMITTED') THEN amount_kopecks
+             WHEN entry_type IN ('RELEASED','REFUNDED') THEN -amount_kopecks
+             ELSE 0 END),0)::text AS total
+           FROM financial_ledger WHERE occurred_at::date = $1::date`,
+          [input.dayKey],
+        );
+        await client.query("COMMIT");
+        return { reserved: true, reservedTotalKopecks: Number(current.rows[0]?.total ?? 0) };
+      }
+
       const total = await client.query<{ total: string }>(
         `SELECT COALESCE(SUM(CASE
            WHEN entry_type IN ('RESERVED','COMMITTED') THEN amount_kopecks
@@ -94,8 +117,8 @@ export class PostgresExecutionStore implements ExecutionStore {
       await client.query(
         `INSERT INTO financial_ledger
          (id,action_plan_id,entry_type,amount_kopecks,occurred_at,note)
-         VALUES (gen_random_uuid(),$1,'RESERVED',$2,$3,'atomic budget reservation')`,
-        [input.actionPlanId,input.amountKopecks,input.occurredAt],
+         VALUES ($1,$2,'RESERVED',$3,$4,'atomic budget reservation')`,
+        [randomUUID(),input.actionPlanId,input.amountKopecks,input.occurredAt],
       );
       await client.query("COMMIT");
       return { reserved: true, reservedTotalKopecks: current + input.amountKopecks };
