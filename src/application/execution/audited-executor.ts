@@ -4,6 +4,7 @@ import type { ExecutionStore } from "../../infrastructure/db/execution-contracts
 import { executeSafely } from "./safe-executor.js";
 import { evaluateExecutionGate } from "./guardrails.js";
 import type { ExecutionContext, ExecutionPolicy, MutationExecutor } from "./types.js";
+import { MutationUncertainError } from "./types.js";
 
 export async function executeWithAudit(input: {
   executor: MutationExecutor;
@@ -57,28 +58,38 @@ export async function executeWithAudit(input: {
     return record;
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown_error";
-    if (amount > 0) {
-      const record: ExecutionRecord = {
-        id: randomUUID(),
-        actionPlanId: input.context.plan.id,
-        result: "UNCERTAIN",
-        startedAt: input.context.now,
-        sanitizedError: message,
-      };
-      await input.store.saveExecutionRecord(record);
-      await input.store.appendAuditEvent({
-        id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_UNCERTAIN",
-        actorType: "SYSTEM", occurredAt: input.context.now,
-        payload: { executionRecordId: record.id, reason: message },
-      });
-      return record;
-    }
+    const uncertain = error instanceof MutationUncertainError;
+
+    const record: ExecutionRecord = {
+      id: randomUUID(),
+      actionPlanId: input.context.plan.id,
+      result: uncertain ? "UNCERTAIN" : "FAILED",
+      startedAt: input.context.now,
+      sanitizedError: message,
+    };
+    await input.store.saveExecutionRecord(record);
+
+    const settlement = amount > 0
+      ? await input.store.settleReservation({
+          actionPlanId: input.context.plan.id,
+          executionRecordId: record.id,
+          amountKopecks: amount,
+          result: record.result,
+          occurredAt: input.context.now,
+        })
+      : "NONE";
+
     await input.store.appendAuditEvent({
-      id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_BLOCKED_OR_FAILED",
-      actorType: "SYSTEM", occurredAt: input.context.now,
-      payload: { error: message },
+      id: randomUUID(),
+      actionPlanId: input.context.plan.id,
+      eventType: uncertain ? "EXECUTION_UNCERTAIN" : "EXECUTION_FAILED",
+      actorType: "SYSTEM",
+      occurredAt: input.context.now,
+      payload: { executionRecordId: record.id, reason: message, financialSettlement: settlement },
     });
+
+    if (uncertain) return record;
+    if (amount > 0) return record;
     throw error;
   }
 }
-
