@@ -6,6 +6,7 @@ export interface AvitoObserveSnapshot {
   accountId: number;
   inventory: InventorySnapshot;
   metrics: AvitoItemMetric[];
+  promotions: unknown[];
   capturedAt: string;
 }
 
@@ -35,5 +36,10 @@ export async function observeAvito(input: {
     metrics.push(...await input.api.itemStats(input.accountId, batch, input.dateFrom, input.dateTo));
   }
 
-  return { accountId: input.accountId, inventory, metrics, capturedAt: input.capturedAt };
+  const promotions: unknown[] = [];
+  for (const batch of chunks(itemIds, 200)) {
+    if (batch.length > 0) promotions.push(await input.api.cpxPromotions(batch));
+  }
+
+  return { accountId: input.accountId, inventory, metrics, promotions, capturedAt: input.capturedAt };
 }
