@@ -161,22 +161,23 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async activeReservationKopecks(actionPlanId: string): Promise<number> {
-    const result = await this.pool.query<{ total: string }>(
-      "SELECT COALESCE(SUM(amount_kopecks),0)::text AS total FROM financial_ledger WHERE action_plan_id=$1 AND entry_type='RESERVED'",
+    const result=await this.pool.query<{reserved_count:string;reserved_total:string;terminal_count:string}>(
+      `SELECT
+         COUNT(*) FILTER (WHERE entry_type='RESERVED')::text AS reserved_count,
+         COALESCE(SUM(amount_kopecks) FILTER (WHERE entry_type='RESERVED'),0)::text AS reserved_total,
+         COUNT(*) FILTER (WHERE entry_type IN ('COMMITTED','RELEASED'))::text AS terminal_count
+       FROM financial_ledger WHERE action_plan_id=$1`,
       [actionPlanId],
     );
-    const total=Number(result.rows[0]?.total ?? 0);
-    if(!Number.isSafeInteger(total)||total<0) throw new Error("Invalid reserved amount");
-    const terminal=await this.pool.query(
-      "SELECT 1 FROM financial_ledger WHERE action_plan_id=$1 AND entry_type IN ('COMMITTED','RELEASED') LIMIT 1",
-      [actionPlanId],
-    );
-    if(terminal.rowCount) throw new Error("Recoverable execution has terminal financial state");
-    const reservations=await this.pool.query(
-      "SELECT 1 FROM financial_ledger WHERE action_plan_id=$1 AND entry_type='RESERVED' LIMIT 2",
-      [actionPlanId],
-    );
-    if((reservations.rowCount??0)>1) throw new Error("Multiple reservations found for action plan");
+    const row=result.rows[0];
+    const count=Number(row?.reserved_count ?? 0);
+    const total=Number(row?.reserved_total ?? 0);
+    const terminal=Number(row?.terminal_count ?? 0);
+    if(!Number.isSafeInteger(count)||count<0||!Number.isSafeInteger(total)||total<0||!Number.isSafeInteger(terminal)||terminal<0) {
+      throw new Error("Invalid reservation state");
+    }
+    if(terminal>0) throw new Error("Recoverable execution has terminal financial state");
+    if(count>1) throw new Error("Multiple reservations found for action plan");
     return total;
   }
 
