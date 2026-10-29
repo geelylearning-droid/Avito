@@ -26,8 +26,12 @@ const directMetrics: AnomalyMetric[] = ["impressions", "views", "contacts", "spe
 function values(windows: readonly PlatformMetricWindow[], metric: AnomalyMetric): number[] {
   return windows
     .map((window) => {
-      if (directMetrics.includes(metric)) return window[metric] as number | undefined;
-      return ratios(window)[metric === "viewRate" ? "viewRate" : "contactConversion"];
+      if (metric === "impressions") return window.impressions;
+      if (metric === "views") return window.views;
+      if (metric === "contacts") return window.contacts;
+      if (metric === "spendKopecks") return window.spendKopecks;
+      if (metric === "viewRate") return ratios(window).viewRate;
+      return ratios(window).contactConversion;
     })
     .filter((value): value is number => value !== undefined && Number.isFinite(value));
 }
