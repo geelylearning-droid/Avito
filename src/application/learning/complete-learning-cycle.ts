@@ -12,6 +12,7 @@ export async function completeLearningCycle(input: {
   baseline: MeasurementPoint;
   observed: MeasurementPoint;
   evaluatedAt: ISODateTime;
+  learningEligible?: boolean;
 }): Promise<void> {
   const outcome = evaluateOutcome({
     id: input.outcomeId,
@@ -20,11 +21,12 @@ export async function completeLearningCycle(input: {
     baseline: input.baseline,
     observed: input.observed,
     evaluatedAt: input.evaluatedAt,
+    learningEligible: false,
   });
 
   await input.store.saveOutcome(outcome);
 
-  if (outcome.verdict === "INSUFFICIENT_DATA") return;
+  if (outcome.verdict === "INSUFFICIENT_DATA" || !outcome.learningEligible) return;
 
   const previous = await input.store.getLearningEvidence(input.hypothesisKey);
   const next = updateLearningEvidence(previous, input.hypothesisKey, outcome);
