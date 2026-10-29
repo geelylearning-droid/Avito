@@ -9,29 +9,29 @@ export class PostgresExecutionStore implements ExecutionStore {
 
   private async dailyFinancialExposure(client: PoolClient, dayStart: string, dayEnd: string): Promise<number> {
     const result = await client.query<{ total: string }>(
-      `SELECT COALESCE(SUM(CASE
-         WHEN latest.entry_type IN ('RESERVED','COMMITTED') THEN latest.amount_kopecks
-         ELSE 0 END),0)::text AS total
-       FROM (
-         SELECT DISTINCT ON (r.action_plan_id)
-           r.action_plan_id, latest.entry_type, latest.amount_kopecks
-         FROM financial_ledger r
-         JOIN LATERAL (
-           SELECT entry_type, amount_kopecks
-           FROM financial_ledger
-           WHERE action_plan_id = r.action_plan_id
-             AND occurred_at < $2
-           ORDER BY occurred_at DESC, id DESC
-           LIMIT 1
-         ) latest ON TRUE
-         WHERE r.entry_type = 'RESERVED'
-           AND r.occurred_at >= $1
-           AND r.occurred_at < $2
-         ORDER BY r.action_plan_id, r.occurred_at ASC, r.id ASC
-       ) latest`,
+      `WITH plans AS (
+         SELECT DISTINCT action_plan_id
+         FROM financial_ledger
+         WHERE entry_type='RESERVED' AND occurred_at >= $1 AND occurred_at < $2
+       ),
+       amounts AS (
+         SELECT p.action_plan_id,
+           COALESCE(SUM(CASE WHEN l.entry_type='RESERVED' THEN l.amount_kopecks ELSE 0 END),0) AS reserved,
+           COALESCE(SUM(CASE WHEN l.entry_type='COMMITTED' THEN l.amount_kopecks ELSE 0 END),0) AS committed,
+           COALESCE(SUM(CASE WHEN l.entry_type='REFUNDED' THEN l.amount_kopecks ELSE 0 END),0) AS refunded,
+           BOOL_OR(l.entry_type='RELEASED') AS released
+         FROM plans p JOIN financial_ledger l ON l.action_plan_id=p.action_plan_id AND l.occurred_at < $2
+         GROUP BY p.action_plan_id
+       )
+       SELECT COALESCE(SUM(CASE
+         WHEN committed > 0 THEN GREATEST(committed-refunded,0)
+         WHEN released THEN 0
+         ELSE reserved END),0)::text AS total FROM amounts`,
       [dayStart, dayEnd],
     );
-    return Number(result.rows[0]?.total ?? 0);
+    const total=Number(result.rows[0]?.total ?? 0);
+    if(!Number.isSafeInteger(total)||total<0) throw new Error("Invalid daily financial exposure");
+    return total;
   }
 
   async saveActionPlan(p: ActionPlan): Promise<void> {
