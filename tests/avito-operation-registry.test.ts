@@ -9,14 +9,14 @@ test("only exact account identity operation is executable", () => {
 
 test("paid promotion remains disabled until exact official contract is imported", () => {
   assert.throws(
-    () => requireExecutableOperation(AVITO_OPERATIONS.paidPromotion),
+    () => requireExecutableOperation(AVITO_OPERATIONS.cpxSetManual),
     /not executable/,
   );
 });
 
 test("publication remains disabled instead of guessing an endpoint", () => {
   assert.throws(
-    () => requireExecutableOperation(AVITO_OPERATIONS.publishOrEdit),
+    () => requireExecutableOperation(AVITO_OPERATIONS.autoloadUpload),
     /not executable/,
   );
 });
