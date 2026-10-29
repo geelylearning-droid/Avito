@@ -1,7 +1,8 @@
 import type { CopywriterModel } from "../content/ai-copywriter.js";
 import type { DailyAgentDataProvider } from "./daily-agent-data-provider.js";
 import type { WorkStateStore } from "../../infrastructure/db/postgres-work-state-store.js";
-import { runDailyAgentFromProvider } from "./run-daily-agent-from-provider.js";\nimport type { ExperimentProgress } from "./portfolio-work-state.js";
+import { runDailyAgentFromProvider } from "./run-daily-agent-from-provider.js";
+import type { ExperimentProgress } from "./portfolio-work-state.js";
 
 export interface PendingMediaAnalyzer { analyzePending(limit?: number): Promise<{ analyzed:number; failed:number }>; }
 
@@ -13,7 +14,8 @@ function assertPositiveInteger(name: string, value: number): void {
 
 export async function runScheduledDailyAgent(input: {
   provider: DailyAgentDataProvider; copywriter: CopywriterModel; workStateStore: WorkStateStore;
-  now: string; lookbackDays?: number; testDays?: number; limit?: number; analysisLimit?: number;\n  experiments?: readonly ExperimentProgress[];
+  now: string; lookbackDays?: number; testDays?: number; limit?: number; analysisLimit?: number;
+  experiments?: readonly ExperimentProgress[];
   mediaAnalyzer?: PendingMediaAnalyzer; mediaAnalysisLimit?: number;
 }) {
   const now = new Date(input.now);
