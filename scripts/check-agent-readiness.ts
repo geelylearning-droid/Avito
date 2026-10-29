@@ -6,7 +6,7 @@ const { Pool } = pg;
 
 const REQUIRED_TABLES=[
   "listings","properties","metric_windows","listing_media","content_versions",
-  "lead_events","source_records","listing_work_states","agent_run_history","experiments","outcomes",
+  "lead_events","source_records","listing_work_states","agent_run_history","experiments","outcomes","learning_evidence",
 ];
 
 async function main() {
