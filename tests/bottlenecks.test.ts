@@ -39,3 +39,13 @@ test("small denominator cannot become a bottleneck recommendation", () => {
   assert.equal(signal?.confidence, "INSUFFICIENT_DATA");
   assert.equal(weakestComparableStage(signals), undefined);
 });
+
+
+test("does not flag a bottleneck when every comparable rate meets or exceeds cohort", () => {
+  const signals = compareWithCohort(
+    { listingId: "listing", impressions: 1000, views: 200, contacts: 40, qualifiedLeads: 20 },
+    { listingId: "cohort", impressions: 1000, views: 100, contacts: 20, qualifiedLeads: 10 },
+  );
+  assert.ok(signals.some((signal) => (signal.relativeGap ?? -1) >= 0));
+  assert.equal(weakestComparableStage(signals), undefined);
+});
