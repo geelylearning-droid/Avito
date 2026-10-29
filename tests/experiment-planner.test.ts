@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planExperiment } from "../src/application/experiments/experiment-planner.js";
+import { planExperiment, assignControlledUnit, controlledEvidenceEligible } from "../src/application/experiments/experiment-planner.js";
 import { evaluateExperiment } from "../src/application/experiments/experiment-evaluator.js";
 
 const decision:any = {
@@ -39,4 +39,31 @@ test("overlapping experiment periods are rejected", () => {
     baselineFrom:"2026-10-01", baselineTo:"2026-10-10",
     testFrom:"2026-10-09", testTo:"2026-10-15",
   }), /must not overlap/);
+});
+
+
+test("controlled design assigns the same unit deterministically", () => {
+  const a = assignControlledUnit({
+    experimentId:"e1", unitId:"u1", controlVariantId:"c1", treatmentVariantId:"t1", assignedAt:"2026-10-29",
+  });
+  const b = assignControlledUnit({
+    experimentId:"e1", unitId:"u1", controlVariantId:"c1", treatmentVariantId:"t1", assignedAt:"2026-10-30",
+  });
+  assert.equal(a.arm, b.arm);
+  assert.equal(a.variantId, b.variantId);
+});
+
+test("controlled evidence requires both arms, exposure, balance and no contamination", () => {
+  const base = {
+    design:"CONTROLLED" as const,
+    assignmentIntegrity:true,
+    exposureVerified:true,
+    contaminationDetected:false,
+    balanceVerified:true,
+    controlDenominator:100,
+    treatmentDenominator:100,
+  };
+  assert.equal(controlledEvidenceEligible(base, 50), true);
+  assert.equal(controlledEvidenceEligible({...base, contaminationDetected:true}, 50), false);
+  assert.equal(controlledEvidenceEligible({...base, treatmentDenominator:49}, 50), false);
 });
