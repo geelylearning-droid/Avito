@@ -80,3 +80,40 @@ test("impossible downstream conversion fails closed",()=>{
  assert.equal(result.evidenceComplete,false);
  assert.ok(result.missing.includes("downstreamConversion"));
 });
+
+
+test("timestamped economic evidence older than policy window fails closed",()=>{
+ const stale=estimateEconomicPriority({
+  decision:{...decision,createdAt:"2026-10-30T00:00:00Z"},
+  funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
+  targetStageRate:.08,
+  expectedRevenuePerDealKopecks:10_000_000,
+  evidenceObservedAt:"2026-09-01T00:00:00Z",
+  evaluatedAt:"2026-10-30T00:00:00Z",
+ });
+ assert.equal(stale.evidenceComplete,false);
+ assert.ok(stale.missing.includes("freshEconomicEvidence"));
+
+ const fresh=estimateEconomicPriority({
+  decision:{...decision,createdAt:"2026-10-30T00:00:00Z"},
+  funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
+  targetStageRate:.08,
+  expectedRevenuePerDealKopecks:10_000_000,
+  evidenceObservedAt:"2026-10-20T00:00:00Z",
+  evaluatedAt:"2026-10-30T00:00:00Z",
+ });
+ assert.equal(fresh.evidenceComplete,true);
+});
+
+test("future-dated economic evidence fails closed",()=>{
+ const result=estimateEconomicPriority({
+  decision:{...decision,createdAt:"2026-10-30T00:00:00Z"},
+  funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
+  targetStageRate:.08,
+  expectedRevenuePerDealKopecks:10_000_000,
+  evidenceObservedAt:"2026-11-01T00:00:00Z",
+  evaluatedAt:"2026-10-30T00:00:00Z",
+ });
+ assert.equal(result.evidenceComplete,false);
+ assert.ok(result.missing.includes("freshEconomicEvidence"));
+});
