@@ -56,6 +56,12 @@ export function evaluateExecutionGate(
     } else {
       if(!context.approval.id.trim()) reasons.push("missing_approval_id");
       if(!context.approval.approvedBy.trim()) reasons.push("missing_approval_actor");
+      const authorizedActors=policy.authorizedApprovalActors;
+      if(authorizedActors){
+        const normalizedActors=authorizedActors.map((actor)=>actor.trim()).filter(Boolean);
+        if(normalizedActors.length===0) reasons.push("approval_actor_policy_empty");
+        else if(!normalizedActors.includes(context.approval.approvedBy.trim())) reasons.push("approval_actor_not_authorized");
+      }
       if (context.approval.actionPlanId !== context.plan.id) reasons.push("approval_plan_mismatch");
       if (context.approval.payloadHash !== context.plan.payloadHash) reasons.push("approval_payload_mismatch");
       const approvedAtMs = Date.parse(context.approval.approvedAt);
