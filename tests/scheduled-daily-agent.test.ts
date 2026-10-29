@@ -51,3 +51,34 @@ for (const [field, value] of [
     assert.deepEqual(fixture.getCalls(), { providerCalls: 0, mediaCalls: 0 });
   });
 }
+
+
+test("paid media analysis excludes listings with active experiments", async () => {
+  let received: readonly string[] | undefined;
+  const listing = (id:string) => ({
+    id, propertyId:"00000000-0000-0000-0000-000000000001", platform:"AVITO", externalId:id,
+    status:"ACTIVE", createdAt:"2026-10-01T00:00:00Z", updatedAt:"2026-10-01T00:00:00Z",
+  } as any);
+  const content = (listingId:string) => ({
+    id:listingId+"-content", propertyId:"00000000-0000-0000-0000-000000000001", listingId,
+    title:"x", description:"x", sellingPoints:[], claims:[], complianceStatus:"PASSED",
+    createdAt:"2026-10-01T00:00:00Z",
+  } as any);
+  const provider = {
+    loadDataset: async () => ({
+      items:[
+        { listing:listing("00000000-0000-0000-0000-000000000010"), currentContent:content("00000000-0000-0000-0000-000000000010"), facts:[] },
+        { listing:listing("00000000-0000-0000-0000-000000000011"), currentContent:content("00000000-0000-0000-0000-000000000011"), facts:[] },
+      ],
+      properties:[], windows:[], leads:[],
+    }),
+  };
+  await runScheduledDailyAgent({
+    provider, copywriter:{} as never,
+    workStateStore:{ getListingWorkStates:async()=>[], saveListingWorkStates:async()=>{} },
+    mediaAnalyzer:{ analyzePending:async (_limit, ids) => { received=ids; return { analyzed:0, failed:0 }; } },
+    experiments:[{ listingId:"00000000-0000-0000-0000-000000000010", experimentId:"e1", status:"RUNNING" }],
+    now:"2026-10-29T12:00:00.000Z",
+  });
+  assert.deepEqual(received, ["00000000-0000-0000-0000-000000000011"]);
+});
