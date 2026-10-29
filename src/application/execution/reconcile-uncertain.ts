@@ -50,6 +50,11 @@ export async function reconcileUncertainExecution(input: {
     completedAt: input.record.completedAt ?? input.now,
   };
 
+  // Persist the reconciled execution record before settling money. If the
+  // settlement transaction fails, the record remains available for a safe,
+  // idempotent reconciliation retry rather than losing the observed remote state.
+  await input.store.saveExecutionRecord(reconciledRecord);
+
   const settlement = await input.store.settleReservation({
     actionPlanId: reconciledRecord.actionPlanId,
     executionRecordId: reconciledRecord.id,
@@ -57,8 +62,6 @@ export async function reconcileUncertainExecution(input: {
     result: state,
     occurredAt: input.now,
   });
-
-  await input.store.saveExecutionRecord(reconciledRecord);
   await input.store.appendAuditEvent({
     id: randomUUID(),
     actionPlanId: input.record.actionPlanId,
