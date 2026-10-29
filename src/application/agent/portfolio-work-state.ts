@@ -15,7 +15,7 @@ export interface ListingWorkState {
 export interface ExperimentProgress {
   experimentId: string;
   listingId: string;
-  status: "PLANNED" | "RUNNING" | "COMPLETED";
+  status: "PLANNED" | "RUNNING" | "COMPLETED" | "CANCELLED";
   verdict?: "IMPROVED" | "WORSENED" | "NO_CLEAR_CHANGE" | "INSUFFICIENT_DATA";
 }
 
