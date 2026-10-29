@@ -274,6 +274,7 @@ test("execution record persistence failure never settles a paid reservation", as
     async saveExecutionRecord() { throw new Error("database unavailable"); },
     async appendFinancialEntry() {}, async appendAuditEvent() {},
     async committedTodayKopecks() { return 0; },
+    async claimExecution() { return true; },
     async reserveBudget(input: { dayEnd?: string }) {
       assert.equal(input.dayEnd, "2026-10-30T00:00:00.000Z");
       return { reserved: true, reservedTotalKopecks: 100 };
