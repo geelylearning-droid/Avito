@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { evaluateExecutionGate } from "../src/application/execution/guardrails.js";
 import { executeWithAudit } from "../src/application/execution/audited-executor.js";
 import { reconcileUncertainExecution } from "../src/application/execution/reconcile-uncertain.js";
 import { MutationUncertainError } from "../src/application/execution/types.js";
@@ -163,4 +164,12 @@ test("blocked execution is rejected before financial reservation", async () => {
     }),
   );
   assert.equal(reserved, false);
+});
+
+
+test("financial approval must carry an explicit cap", () => {
+  const ctx = { plan: plan(), preflightStatus: "READY" as const, autonomyLevel: "L2" as const, committedTodayKopecks: 0, now: "2026-10-29T12:00:00Z", approval: { id: "a", actionPlanId: "p", approvedBy: "operator", approvedAt: "2026-10-29T12:01:00Z", expiresAt: "2026-10-29T13:00:00Z", payloadHash: "hash" } };
+  const result = evaluateExecutionGate(ctx, policy());
+  assert.equal(result.allowed, false);
+  assert.ok(result.reasons.includes("approval_financial_cap_missing"));
 });
