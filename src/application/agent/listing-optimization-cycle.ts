@@ -6,6 +6,8 @@ import { proposeStrategyContent, type StrategyContentProposal } from "../decisio
 import { buildContentExperimentBundle, type ContentExperimentBundle } from "../decisions/content-experiment-bundle.js";
 import { proposeCoverExperiment, type CoverExperimentProposal } from "../decisions/cover-experiment-proposal.js";
 import type { ListingMediaCandidate } from "../content/cover-intelligence.js";
+import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
+import { experimentFactorCandidatesByStage, selectExperimentFactor, type ExperimentFactorSelection } from "../learning/experiment-factor-policy.js";
 
 export interface ListingOptimizationCycleResult {
   analysis: AnalyzeAndDecideResult["analysis"];
@@ -16,6 +18,7 @@ export interface ListingOptimizationCycleResult {
   coverExperiment?: CoverExperimentProposal;
   status: "OBSERVE" | "READY_FOR_REVIEW";
   summary: string;
+  factorSelection?: ExperimentFactorSelection;
 }
 
 export async function optimizeListing(input: {
@@ -34,6 +37,7 @@ export async function optimizeListing(input: {
   testFrom: string;
   testTo: string;
   blockedByActiveExperiment?: boolean;
+  learningProvider?: ExperimentLearningProvider;
 }): Promise<ListingOptimizationCycleResult> {
   const result = analyzeAndDecide(input);
   if (!result.decision) {
@@ -50,18 +54,36 @@ export async function optimizeListing(input: {
   }
   const property = input.properties.find((p) => p.id === input.target.propertyId);
   if (!property) throw new Error("Target property not found");
-  if (result.strategy.primaryLevers.includes("COVER") && input.media?.length) {
+  const stage = result.analysis.weakest!.stage;
+  let factorEvidence;
+  if (input.learningProvider) {
+    try {
+      factorEvidence = await input.learningProvider.loadFactorEvidence(stage, property);
+    } catch {
+      // Learning is advisory: storage/read failures must not stop the daily optimizer.
+      factorEvidence = undefined;
+    }
+  }
+  const factorSelection = selectExperimentFactor({
+    stage,
+    defaultFactor: experimentFactorCandidatesByStage[stage][0]!,
+    evidence: factorEvidence,
+  });
+  if (factorSelection.factor === "COVER" && result.strategy.primaryLevers.includes("COVER") && input.media?.length) {
     const coverExperiment = proposeCoverExperiment({ decision: result.decision, media: input.media,
       baselineFrom: input.baselineFrom, baselineTo: input.baselineTo, testFrom: input.testFrom, testTo: input.testTo });
     if (coverExperiment) return { analysis: result.analysis, strategy: result.strategy, decision: result.decision,
-      coverExperiment, status:"READY_FOR_REVIEW", summary: coverExperiment.recommendation.reason };
+      coverExperiment, factorSelection, status:"READY_FOR_REVIEW", summary: coverExperiment.recommendation.reason };
   }
   const proposal = await proposeStrategyContent({
     model: input.copywriter, strategy: result.strategy, decision: result.decision,
     property, current: input.currentContent, facts: input.facts,
+    ...(factorSelection.factor === "TITLE" || factorSelection.factor === "DESCRIPTION" || factorSelection.factor === "OFFER"
+      ? { preferredFactor: factorSelection.factor }
+      : {}),
   });
   if (!proposal) {
-    return { analysis: result.analysis, strategy: result.strategy, decision: result.decision, status: "READY_FOR_REVIEW", summary: result.strategy.nextAction };
+    return { analysis: result.analysis, strategy: result.strategy, decision: result.decision, factorSelection, status: "READY_FOR_REVIEW", summary: result.strategy.nextAction };
   }
   const experiment = buildContentExperimentBundle({
     decision: result.decision, proposal,
@@ -70,7 +92,7 @@ export async function optimizeListing(input: {
   });
   return {
     analysis: result.analysis, strategy: result.strategy, decision: result.decision,
-    proposal, experiment, status: "READY_FOR_REVIEW",
+    proposal, experiment, factorSelection, status: "READY_FOR_REVIEW",
     summary: `${result.strategy.diagnosis} Следующее действие: ${result.strategy.nextAction}`,
   };
 }
