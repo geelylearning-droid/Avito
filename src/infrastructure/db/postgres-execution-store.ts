@@ -178,7 +178,7 @@ export class PostgresExecutionStore implements ExecutionStore {
       `SELECT
          COUNT(*) FILTER (WHERE entry_type='RESERVED')::text AS reserved_count,
          COALESCE(SUM(amount_kopecks) FILTER (WHERE entry_type='RESERVED'),0)::text AS reserved_total,
-         COUNT(*) FILTER (WHERE entry_type IN ('COMMITTED','RELEASED'))::text AS terminal_count
+         COUNT(*) FILTER (WHERE entry_type IN ('COMMITTED','RELEASED','REFUNDED'))::text AS terminal_count
        FROM financial_ledger WHERE action_plan_id=$1`,
       [actionPlanId],
     );
