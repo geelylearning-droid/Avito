@@ -84,3 +84,41 @@ test("daily provider includes CRM lead events in the analysis dataset", async ()
     source: "crm", firstResponseSeconds: 120,
   }]);
 });
+
+test("daily provider merges same-period Avito and CRM metrics without double-counting windows", async () => {
+  const from = "2026-10-20T00:00:00.000Z";
+  const to = "2026-10-21T00:00:00.000Z";
+  const capturedAtAvito = "2026-10-21T01:00:00.000Z";
+  const capturedAtCrm = "2026-10-21T02:00:00.000Z";
+  const db = {
+    async query(sql: string) {
+      if (sql.includes("FROM metric_windows")) {
+        return { rows: [
+          {
+            id: "window-avito", listing_id: "listing-1", external_item_id: "external-1",
+            window_from: from, window_to: to, impressions: 1000, views: 200, contacts: 20,
+            qualified_leads: null, spend_kopecks: 5000, revenue_kopecks: null,
+            source: "avito", captured_at: capturedAtAvito,
+          },
+          {
+            id: "window-crm", listing_id: "listing-1", external_item_id: "external-1",
+            window_from: from, window_to: to, impressions: null, views: null, contacts: null,
+            qualified_leads: 8, spend_kopecks: null, revenue_kopecks: 200000,
+            source: "crm", captured_at: capturedAtCrm,
+          },
+        ] };
+      }
+      return { rows: [] };
+    },
+  };
+  const provider = new PostgresDailyAgentDataProvider(db as never, {} as never);
+
+  const dataset = await provider.loadDataset({ from, to, capturedAt: capturedAtCrm });
+
+  assert.equal(dataset.windows.length, 1);
+  assert.deepEqual(dataset.windows[0], {
+    id: "window-avito", listingId: "listing-1", externalItemId: "external-1",
+    from, to, impressions: 1000, views: 200, contacts: 20, qualifiedLeads: 8,
+    spendKopecks: 5000, revenueKopecks: 200000, source: "avito", capturedAt: capturedAtCrm,
+  });
+});
