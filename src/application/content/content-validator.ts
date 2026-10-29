@@ -20,6 +20,9 @@ export function validateContent(
 
   const trustedFacts = facts.filter((f) => f.provenance.source !== "ai" && (f.provenance.source !== "derived" || !!f.provenance.verifiedAt));
   const trustedKeys = new Set(trustedFacts.map((f) => f.key));
+  const claimedKeys = new Set(content.claims.map((claim) => claim.claim.split("=")[0]));
+  const body = `${content.title}\\n${content.description}`.toLowerCase();
+  const normalizedNumber = (value: string): string | null => {\n    const match = value.replace(",", ".").match(/\\d+(?:\\.\\d+)?/);\n    return match?.[0] ?? null;\n  };\n  const factIsMentioned = (fact: VerifiedPropertyFact): boolean => {\n    const value = String(fact.value).trim().toLowerCase();\n    if (!value) return false;\n    if (body.includes(value)) return true;\n    const number = normalizedNumber(value);\n    return !!number && body.replace(",", ".").includes(number);\n  };
   const semanticRequirements: Array<[string, string[]]> = [
     ["rooms", ["комнат", "комн."]],
     ["areaM2", ["м²", "кв. м", "площад"]],
@@ -31,7 +34,7 @@ export function validateContent(
     ["renovation", ["ремонт", "отделк"]],
   ];
   for (const [key, terms] of semanticRequirements) {
-    if (trustedKeys.has(key)) continue;
+    if (trustedKeys.has(key) && claimedKeys.has(key)) continue;
     if (terms.some((term) => content.title.toLowerCase().includes(term) || content.description.toLowerCase().includes(term))) {
       issues.push(`ungrounded_semantic_claim:${key}`);
     }
