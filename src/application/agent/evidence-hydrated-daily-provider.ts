@@ -9,7 +9,9 @@ export class EvidenceHydratedDailyAgentDataProvider implements DailyAgentDataPro
 
   async loadDataset(input: { from: string; to: string; capturedAt: string }): Promise<DailyAgentDataset> {
     const dataset = await this.base.loadDataset(input);
-    const leads = await this.evidence.loadLeads(dataset.items.map((x) => x.listing.id), input.from, input.to);
+    const leads = dataset.leads.length
+      ? dataset.leads
+      : await this.evidence.loadLeads(dataset.items.map((x) => x.listing.id), input.from, input.to);
     const items = await Promise.all(dataset.items.map(async (item) => ({
       ...item,
       facts: await this.evidence.loadFacts(item.listing.propertyId),
