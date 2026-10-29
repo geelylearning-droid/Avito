@@ -67,7 +67,7 @@ export function reconcilePortfolioWork(input: {
       continue;
     }
     const old = previous.get(item.listingId);
-    const status: ListingWorkStatus = item.result.experiment ? "EXPERIMENT_PLANNED" : "ACTION_REQUIRED";
+    const status: ListingWorkStatus = item.result.experiment || item.result.coverExperiment ? "EXPERIMENT_PLANNED" : "ACTION_REQUIRED";
     states.push({ listingId: item.listingId, status, ...(old?.experimentId ? { experimentId: old.experimentId } : {}), updatedAt: input.now });
     ready.push(item);
   }
