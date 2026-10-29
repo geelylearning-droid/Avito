@@ -4,6 +4,7 @@ import type { CopywriterModel } from "../content/ai-copywriter.js";
 import type { ListingMediaCandidate } from "../content/cover-intelligence.js";
 import { optimizeListing, type ListingOptimizationCycleResult } from "./listing-optimization-cycle.js";
 import { toOperatorActionCard, type OperatorActionCard } from "./operator-action-card.js";
+import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
 
 export interface PortfolioListingInput {
   listing: Listing;
@@ -67,6 +68,7 @@ export async function optimizePortfolio(input: {
   limit?: number;
   analysisLimit?: number;
   blockedExperimentListingIds?: ReadonlySet<string>;
+  learningProvider?: ExperimentLearningProvider;
 }): Promise<PortfolioOptimizationResult> {
   const listings = input.items.map((item) => item.listing);
   const itemsToAnalyze = input.analysisLimit === undefined
@@ -81,6 +83,7 @@ export async function optimizePortfolio(input: {
       baselineFrom: input.baselineFrom, baselineTo: input.baselineTo,
       testFrom: input.testFrom, testTo: input.testTo,
       blockedByActiveExperiment: input.blockedExperimentListingIds?.has(item.listing.id) ?? false,
+      ...(input.learningProvider ? { learningProvider: input.learningProvider } : {}),
     });
     return {
       listingId: item.listing.id, propertyId: item.listing.propertyId,
