@@ -464,14 +464,22 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async committedTodayKopecks(from: string, to: string): Promise<number> {
-    const result = await this.pool.query(
-      `SELECT COALESCE(SUM(CASE
-         WHEN entry_type='COMMITTED' THEN amount_kopecks
-         WHEN entry_type='REFUNDED' THEN -amount_kopecks
-         ELSE 0 END),0)::text AS total
-       FROM financial_ledger WHERE occurred_at >= $1 AND occurred_at < $2`,
+    const fromMs=Date.parse(from),toMs=Date.parse(to);
+    if(!Number.isFinite(fromMs)||!Number.isFinite(toMs)||fromMs>=toMs) throw new Error("Invalid committed daily window");
+    const result = await this.pool.query<{total:string;invalid:boolean}>(
+      `WITH per_plan AS (
+         SELECT action_plan_id,
+           COALESCE(SUM(amount_kopecks) FILTER (WHERE entry_type='COMMITTED'),0) AS committed,
+           COALESCE(SUM(amount_kopecks) FILTER (WHERE entry_type='REFUNDED'),0) AS refunded
+         FROM financial_ledger WHERE occurred_at >= $1 AND occurred_at < $2
+         GROUP BY action_plan_id
+       )
+       SELECT COALESCE(SUM(committed-refunded),0)::text AS total,
+              COALESCE(BOOL_OR(refunded>committed),false) AS invalid
+       FROM per_plan`,
       [from,to],
     );
+    if(result.rows[0]?.invalid) throw new Error("Invalid committed daily ledger state");
     const total=Number(result.rows[0]?.total ?? 0);
     if(!Number.isSafeInteger(total)||total<0) throw new Error("Invalid committed daily total");
     return total;
