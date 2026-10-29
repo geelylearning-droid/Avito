@@ -18,7 +18,8 @@ export function validateContent(
   if (/\b(скидка|акция|выгодно)\b/i.test(content.title)) issues.push("unverified_promotional_title");
   if (content.title === content.title.toUpperCase() && /[А-ЯA-Z]/.test(content.title)) issues.push("title_all_caps");
 
-  const trustedKeys = new Set(facts.filter((f) => f.provenance.source !== "ai").map((f) => f.key));
+  const trustedFacts = facts.filter((f) => f.provenance.source !== "ai" && (f.provenance.source !== "derived" || !!f.provenance.verifiedAt));
+  const trustedKeys = new Set(trustedFacts.map((f) => f.key));
   const semanticRequirements: Array<[string, string[]]> = [
     ["rooms", ["комнат", "комн."]],
     ["areaM2", ["м²", "кв. м", "площад"]],
@@ -36,7 +37,7 @@ export function validateContent(
     }
   }
 
-  const allowed = new Set(facts.filter((f) => f.provenance.source !== "ai").map((f) => `${f.key}=${String(f.value).trim()}`));
+  const allowed = new Set(trustedFacts.map((f) => `${f.key}=${String(f.value).trim()}`));
   for (const claim of content.claims) {
     if (!allowed.has(claim.claim)) issues.push(`unsupported_claim:${claim.claim}`);
     if (claim.provenance.source === "ai") issues.push(`ai_as_fact_source:${claim.claim}`);
