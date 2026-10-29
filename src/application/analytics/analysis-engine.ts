@@ -1,0 +1,60 @@
+import type { LeadEvent, PlatformMetricWindow, Property, Listing } from "../../domain/model.js";
+import { buildFunnel, type FunnelSnapshot } from "./funnel.js";
+import { compareWithCohort, weakestComparableStage, type BottleneckSignal } from "./bottlenecks.js";
+import { sameComparableCohort } from "./cohorts.js";
+
+export interface ListingAnalysis {
+  listingId: string;
+  funnel: FunnelSnapshot;
+  cohortSize: number;
+  signals: BottleneckSignal[];
+  weakest?: BottleneckSignal;
+}
+
+function aggregateCohort(listingId: string, funnels: FunnelSnapshot[]): FunnelSnapshot {
+  const sum = (key: keyof FunnelSnapshot): number | undefined => {
+    const values = funnels.map((f) => f[key]).filter((v): v is number => typeof v === "number");
+    return values.length ? values.reduce((a, b) => a + b, 0) : undefined;
+  };
+  return {
+    listingId,
+    impressions: sum("impressions"), views: sum("views"), contacts: sum("contacts"),
+    qualifiedLeads: sum("qualifiedLeads"), viewings: sum("viewings"),
+    reservations: sum("reservations"), deals: sum("deals"),
+    spendKopecks: sum("spendKopecks"), revenueKopecks: sum("revenueKopecks"),
+  };
+}
+
+export function analyzeListing(input: {
+  target: Listing;
+  listings: readonly Listing[];
+  properties: readonly Property[];
+  windows: readonly PlatformMetricWindow[];
+  leads: readonly LeadEvent[];
+}): ListingAnalysis {
+  const propertyById = new Map(input.properties.map((p) => [p.id, p]));
+  const targetProperty = propertyById.get(input.target.propertyId);
+  if (!targetProperty) throw new Error("Target property not found");
+
+  const targetFunnel = buildFunnel(input.target.id, input.windows, input.leads);
+  const comparableListings = input.listings.filter((listing) => {
+    if (listing.id === input.target.id) return false;
+    const property = propertyById.get(listing.propertyId);
+    return property ? sameComparableCohort(targetProperty, property) : false;
+  });
+
+  const cohortFunnels = comparableListings.map((listing) => buildFunnel(listing.id, input.windows, input.leads));
+  if (cohortFunnels.length === 0) {
+    return { listingId: input.target.id, funnel: targetFunnel, cohortSize: 0, signals: [] };
+  }
+
+  const cohort = aggregateCohort("cohort:" + input.target.id, cohortFunnels);
+  const signals = compareWithCohort(targetFunnel, cohort);
+  return {
+    listingId: input.target.id,
+    funnel: targetFunnel,
+    cohortSize: cohortFunnels.length,
+    signals,
+    weakest: weakestComparableStage(signals),
+  };
+}
