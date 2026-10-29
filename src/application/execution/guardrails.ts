@@ -13,9 +13,15 @@ export function evaluateExecutionGate(
   const commitment = context.plan.maxCommitmentKopecks ?? 0;
   const nowMs = Date.parse(context.now);
   const planExpiryMs = Date.parse(context.plan.expiresAt);
+  const validMoney = (value: number): boolean => Number.isSafeInteger(value) && value >= 0;
 
   if (!Number.isFinite(nowMs)) reasons.push("invalid_execution_timestamp");
   if (!Number.isFinite(planExpiryMs)) reasons.push("invalid_action_plan_expiry");
+
+  if (!validMoney(commitment)) reasons.push("invalid_action_commitment");
+  if (!validMoney(context.committedTodayKopecks)) reasons.push("invalid_committed_today");
+  if (!validMoney(policy.perActionFinancialCapKopecks)) reasons.push("invalid_per_action_cap");
+  if (!validMoney(policy.dailyFinancialCapKopecks)) reasons.push("invalid_daily_cap");
 
   if (!policy.executionEnabled) reasons.push("execution_disabled");
   if (context.preflightStatus !== "READY") reasons.push("preflight_not_ready");
@@ -25,8 +31,11 @@ export function evaluateExecutionGate(
   if (Number.isFinite(nowMs) && Number.isFinite(planExpiryMs) && planExpiryMs <= nowMs) reasons.push("action_plan_expired");
   if (!context.plan.idempotencyKey) reasons.push("missing_idempotency_key");
 
-  if (commitment > policy.perActionFinancialCapKopecks) reasons.push("per_action_cap_exceeded");
-  if (context.committedTodayKopecks + commitment > policy.dailyFinancialCapKopecks) {
+  if (validMoney(commitment) && validMoney(policy.perActionFinancialCapKopecks) &&
+      commitment > policy.perActionFinancialCapKopecks) reasons.push("per_action_cap_exceeded");
+  if (validMoney(commitment) && validMoney(context.committedTodayKopecks) &&
+      validMoney(policy.dailyFinancialCapKopecks) &&
+      context.committedTodayKopecks + commitment > policy.dailyFinancialCapKopecks) {
     reasons.push("daily_cap_exceeded");
   }
 
@@ -47,6 +56,8 @@ export function evaluateExecutionGate(
       if (!Number.isFinite(approvalExpiryMs)) reasons.push("invalid_approval_expiry");
       if (Number.isFinite(nowMs) && Number.isFinite(approvedAtMs) && approvedAtMs > nowMs) reasons.push("approval_not_yet_valid");
       if (Number.isFinite(nowMs) && Number.isFinite(approvalExpiryMs) && approvalExpiryMs <= nowMs) reasons.push("approval_expired");
+      if (context.approval.maxCommitmentKopecks !== undefined &&
+          !validMoney(context.approval.maxCommitmentKopecks)) reasons.push("invalid_approval_financial_cap");
       if (commitment > 0 && context.approval.maxCommitmentKopecks === undefined) {
         reasons.push("approval_financial_cap_missing");
       } else if (
