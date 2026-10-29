@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { estimateEconomicPriority } from "../src/application/decisions/economic-priority.js";
+import { rankDecisions } from "../src/application/decisions/rank-decisions.js";
+
+const decision:any={id:"d1",expectedEffect:{stage:"VIEW_TO_CONTACT"},confidence:.8,risk:"LOW",costKopecks:10000};
+
+test("economic value uses downstream observed conversion",()=>{
+ const result=estimateEconomicPriority({
+  decision,
+  funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
+  targetStageRate:.08,
+  expectedRevenuePerDealKopecks:10_000_000,
+ });
+ assert.equal(result.evidenceComplete,true);
+ assert.ok((result.expectedIncrementalDeals??0)>0);
+ assert.ok((result.expectedValueKopecks??0)>0);
+});
+
+test("missing downstream evidence does not invent value",()=>{
+ const result=estimateEconomicPriority({
+  decision,
+  funnel:{listingId:"l1",views:1000,contacts:50},
+  targetStageRate:.08,
+  expectedRevenuePerDealKopecks:10_000_000,
+ });
+ assert.equal(result.evidenceComplete,false);
+ assert.equal(result.expectedValueKopecks,undefined);
+});
+
+test("ranking favors evidenced higher economic value",()=>{
+ const d2:any={...decision,id:"d2"};
+ const ranked=rankDecisions([decision,d2],[
+  {decisionId:"d1",expectedValueKopecks:100000,evidenceComplete:true,missing:[]},
+  {decisionId:"d2",expectedValueKopecks:10000000,evidenceComplete:true,missing:[]},
+ ]);
+ assert.equal(ranked[0]?.decision.id,"d2");
+});
