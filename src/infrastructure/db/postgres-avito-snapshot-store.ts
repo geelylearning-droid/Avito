@@ -45,8 +45,8 @@ export class PostgresAvitoSnapshotStore implements AvitoSnapshotStore {
         const listingId = found.rows[0]?.id;
         if (typeof listingId !== "string") continue;
         const media = extractInventoryMedia(item.externalItemId, item.raw);
-        if (!media.length) continue;
         await client.query("DELETE FROM listing_media WHERE listing_id=$1", [listingId]);
+        if (!media.length) continue;
         for (const m of media) {
           await client.query(
             "INSERT INTO listing_media(id,listing_id,position,kind,source_url,captured_at) VALUES ($1,$2,$3,$4,$5,$6)",
