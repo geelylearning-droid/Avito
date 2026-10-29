@@ -158,6 +158,13 @@ export class PostgresExecutionStore implements ExecutionStore {
   }): Promise<{ reserved: boolean; reservedTotalKopecks: number }> {
     if (input.amountKopecks <= 0) throw new Error("Reservation amount must be positive");
     if (input.dailyCapKopecks < 0) throw new Error("Daily cap must be non-negative");
+    const occurredAtMs = Date.parse(input.occurredAt);
+    const dayStartMs = Date.parse(input.dayKey);
+    const dayEndMs = Date.parse(input.dayEnd);
+    if (!Number.isFinite(occurredAtMs) || !Number.isFinite(dayStartMs) || !Number.isFinite(dayEndMs) ||
+        dayStartMs >= dayEndMs || occurredAtMs < dayStartMs || occurredAtMs >= dayEndMs) {
+      throw new Error("Reservation timestamp is outside the requested budget day");
+    }
 
     const client = await this.pool.connect();
     try {
