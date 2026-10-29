@@ -43,7 +43,7 @@ test("learning evidence rejects observational outcomes", async () => {
   const outcome = {
     id:"o5", decisionId:"d5", metric:"IMPRESSION_TO_VIEW",
     baseline:{value:0.10,denominator:5000}, observed:{value:0.14,denominator:5000},
-    verdict:"IMPROVED" as const, causalClaimAllowed:false, learningEligible:false,
+    verdict:"IMPROVED" as const, causalClaimAllowed:false as const, learningEligible:false,
     evaluatedAt:"2026-10-29T13:00:00Z",
   };
   assert.deepEqual(updateLearningEvidence(base, base.hypothesisKey, outcome), base);
