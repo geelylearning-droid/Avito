@@ -50,7 +50,7 @@ export function buildDeterministicDraft(input: ContentDraftInput): ContentDraft 
 
   const candidates = [
     titleParts.join(", "),
-    [titleParts[0], usableFact(area) ? `${text(area.value)} м²` : undefined, usableFact(complex) ? text(complex.value) : undefined]
+    [titleParts[0], usableFact(area) ? `${text(area.value)} м²` : undefined]
       .filter((part): part is string => !!part)
       .join(", "),
     [titleParts[0], usableFact(complex) ? text(complex.value) : undefined]
