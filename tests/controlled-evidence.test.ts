@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { deriveControlledEvidence } from "../src/application/experiments/controlled-evidence.js";
 
+function contextsFor(assigned: ReturnType<typeof assignments>) {
+  return assigned.map((assignment) => ({experimentId:"e1",unitId:assignment.unitId,priceKopecks:10_000_000,promoted:false,listingAgeDays:10,propertyType:"APARTMENT",capturedAt:"2026-10-08T00:00:00Z"}));
+}
+
 function assignments(count:number) {
   return Array.from({length:count}, (_, index) => ({
     experimentId:"e1",
@@ -15,7 +19,7 @@ function assignments(count:number) {
 test("controlled evidence is derived from matching assignments and exposures", () => {
   const assigned = assignments(100);
   const exposures = assigned.map(({assignedAt, ...assignment}) => ({...assignment, exposedAt:assignedAt}));
-  const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures});
+  const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures,contexts:contextsFor(assigned)});
   assert.equal(result.evidence.assignmentIntegrity,true);
   assert.equal(result.evidence.exposureVerified,true);
   assert.equal(result.evidence.contaminationDetected,false);
@@ -73,4 +77,14 @@ test("controlled evidence accepts balanced covariates", () => {
   }));
   const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures,contexts});
   assert.equal(result.evidence.balanceVerified,true);
+});
+
+
+test("controlled evidence fails closed when trusted context is absent", () => {
+  const assigned = assignments(100);
+  const exposures = assigned.map(({assignedAt,...assignment}) => ({...assignment,exposedAt:assignedAt}));
+  const missing = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures});
+  const empty = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures,contexts:[]});
+  assert.equal(missing.evidence.balanceVerified,false);
+  assert.equal(empty.evidence.balanceVerified,false);
 });
