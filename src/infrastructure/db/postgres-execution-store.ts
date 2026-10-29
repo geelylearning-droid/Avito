@@ -496,15 +496,29 @@ export class PostgresExecutionStore implements ExecutionStore {
     const fromMs=Date.parse(from),toMs=Date.parse(to);
     if(!Number.isFinite(fromMs)||!Number.isFinite(toMs)||fromMs>=toMs) throw new Error("Invalid committed daily window");
     const result = await this.pool.query<{total:string;invalid:boolean}>(
-      `WITH per_plan AS (
-         SELECT action_plan_id,
-           COALESCE(SUM(amount_kopecks) FILTER (WHERE entry_type='COMMITTED'),0) AS committed,
-           COALESCE(SUM(amount_kopecks) FILTER (WHERE entry_type='REFUNDED'),0) AS refunded
-         FROM financial_ledger WHERE occurred_at >= $1 AND occurred_at < $2
-         GROUP BY action_plan_id
+      `WITH committed_plans AS (
+         SELECT DISTINCT action_plan_id
+         FROM financial_ledger
+         WHERE entry_type='COMMITTED' AND occurred_at >= $1 AND occurred_at < $2
+       ),
+       per_plan AS (
+         SELECT p.action_plan_id,
+           COALESCE(SUM(l.amount_kopecks) FILTER (WHERE l.entry_type='RESERVED'),0) AS reserved,
+           COALESCE(SUM(l.amount_kopecks) FILTER (WHERE l.entry_type='COMMITTED' AND l.occurred_at >= $1 AND l.occurred_at < $2),0) AS committed,
+           COALESCE(SUM(l.amount_kopecks) FILTER (WHERE l.entry_type='REFUNDED' AND l.occurred_at < $2),0) AS refunded,
+           COALESCE(SUM(l.amount_kopecks) FILTER (WHERE l.entry_type='RELEASED'),0) AS released,
+           COUNT(*) FILTER (WHERE l.entry_type='RESERVED') AS reserved_count,
+           COUNT(*) FILTER (WHERE l.entry_type='COMMITTED') AS committed_count,
+           COUNT(*) FILTER (WHERE l.entry_type='RELEASED') AS released_count
+         FROM committed_plans p
+         JOIN financial_ledger l ON l.action_plan_id=p.action_plan_id AND l.occurred_at < $2
+         GROUP BY p.action_plan_id
        )
        SELECT COALESCE(SUM(committed-refunded),0)::text AS total,
-              COALESCE(BOOL_OR(refunded>committed),false) AS invalid
+              COALESCE(BOOL_OR(
+                refunded>committed OR reserved_count<>1 OR committed_count<>1 OR released_count>0 OR
+                committed<>reserved OR released>0
+              ),false) AS invalid
        FROM per_plan`,
       [from,to],
     );
