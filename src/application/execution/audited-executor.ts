@@ -35,73 +35,56 @@ export async function executeWithAudit(input: {
 
   const amount = input.context.plan.maxCommitmentKopecks ?? 0;
   if (amount > 0) {
-    const { dayStart } = utcDayBounds(input.context.now);
+    const { dayStart, dayEnd } = utcDayBounds(input.context.now);
     const reservation = await input.store.reserveBudget({
       actionPlanId: input.context.plan.id,
       amountKopecks: amount,
       dayKey: dayStart,
+      dayEnd,
       dailyCapKopecks: input.policy.dailyFinancialCapKopecks,
       occurredAt: input.context.now,
     });
     if (!reservation.reserved) throw new Error("Daily financial budget reservation rejected");
   }
 
+  let record: ExecutionRecord;
   try {
-    const record = await executeSafely(input.executor, input.context, input.policy);
-    await input.store.saveExecutionRecord(record);
-
-    const settlement = amount > 0
-      ? await input.store.settleReservation({
-          actionPlanId: input.context.plan.id,
-          executionRecordId: record.id,
-          amountKopecks: amount,
-          result: record.result,
-          occurredAt: record.completedAt ?? input.context.now,
-        })
-      : "NONE";
-
-    await input.store.appendAuditEvent({
-      id: randomUUID(), actionPlanId: input.context.plan.id, eventType: `EXECUTION_${record.result}`,
-      actorType: "SYSTEM", occurredAt: record.completedAt ?? input.context.now,
-      payload: { executionRecordId: record.id, reconciledAt: record.reconciledAt ?? null, financialSettlement: settlement },
-    });
-    return record;
+    record = await executeSafely(input.executor, input.context, input.policy);
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown_error";
     const uncertain = error instanceof MutationUncertainError;
-
-    const record: ExecutionRecord = {
+    record = {
       id: randomUUID(),
       actionPlanId: input.context.plan.id,
       result: uncertain ? "UNCERTAIN" : "FAILED",
       startedAt: input.context.now,
       sanitizedError: message,
     };
-    await input.store.saveExecutionRecord(record);
-
-    // UNCERTAIN means the remote mutation may have happened. Keep the
-    // reservation held until reconciliation resolves the remote state.
-    const settlement = !uncertain && amount > 0
-      ? await input.store.settleReservation({
-          actionPlanId: input.context.plan.id,
-          executionRecordId: record.id,
-          amountKopecks: amount,
-          result: "FAILED",
-          occurredAt: input.context.now,
-        })
-      : "HELD";
-
-    await input.store.appendAuditEvent({
-      id: randomUUID(),
-      actionPlanId: input.context.plan.id,
-      eventType: uncertain ? "EXECUTION_UNCERTAIN" : "EXECUTION_FAILED",
-      actorType: "SYSTEM",
-      occurredAt: input.context.now,
-      payload: { executionRecordId: record.id, reason: message, financialSettlement: settlement },
-    });
-
-    if (uncertain) return record;
-    if (amount > 0) return record;
-    throw error;
   }
+
+  await input.store.saveExecutionRecord(record);
+
+  const settlement = amount > 0
+    ? await input.store.settleReservation({
+        actionPlanId: input.context.plan.id,
+        executionRecordId: record.id,
+        amountKopecks: amount,
+        result: record.result,
+        occurredAt: record.completedAt ?? input.context.now,
+      })
+    : "NONE";
+
+  await input.store.appendAuditEvent({
+    id: randomUUID(),
+    actionPlanId: input.context.plan.id,
+    eventType: "EXECUTION_" + record.result,
+    actorType: "SYSTEM",
+    occurredAt: record.completedAt ?? input.context.now,
+    payload: { executionRecordId: record.id, reconciledAt: record.reconciledAt ?? null, financialSettlement: settlement },
+  });
+
+  if (record.result === "UNCERTAIN" && settlement !== "HELD") {
+    throw new Error("Uncertain execution must remain financially held");
+  }
+  return record;
 }
