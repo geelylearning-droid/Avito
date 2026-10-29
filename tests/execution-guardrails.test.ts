@@ -125,3 +125,21 @@ test("future action plan and missing approval actor fail closed",()=>{
  assert.ok(gate.reasons.includes("action_plan_not_yet_valid"));
  assert.ok(gate.reasons.includes("missing_approval_actor"));
 });
+
+
+test("approval actor allowlist rejects unauthorized operator",()=>{
+ const approval={id:"a1",actionPlanId:"plan1",approvedBy:"unknown",approvedAt:"2026-10-29T11:00:00Z",expiresAt:"2026-10-29T13:00:00Z",payloadHash:"hash",maxCommitmentKopecks:1000};
+ const gate=evaluateExecutionGate({
+  plan,preflightStatus:"READY",autonomyLevel:"L2",committedTodayKopecks:0,now:"2026-10-29T12:00:00Z",approval,
+ },{...policy,authorizedApprovalActors:["finance-admin","owner"]});
+ assert.equal(gate.allowed,false);
+ assert.ok(gate.reasons.includes("approval_actor_not_authorized"));
+});
+
+test("configured approval actor allowlist accepts authorized operator",()=>{
+ const approval={id:"a1",actionPlanId:"plan1",approvedBy:"owner",approvedAt:"2026-10-29T11:00:00Z",expiresAt:"2026-10-29T13:00:00Z",payloadHash:"hash",maxCommitmentKopecks:1000};
+ const gate=evaluateExecutionGate({
+  plan,preflightStatus:"READY",autonomyLevel:"L2",committedTodayKopecks:0,now:"2026-10-29T12:00:00Z",approval,
+ },{...policy,authorizedApprovalActors:["finance-admin","owner"]});
+ assert.equal(gate.allowed,true);
+});
