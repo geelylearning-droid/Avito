@@ -74,6 +74,27 @@ export class PostgresExecutionStore implements ExecutionStore {
     }
   }
 
+  async findActionPlan(actionPlanId: string): Promise<ActionPlan | null> {
+    const result = await this.pool.query<{
+      id:string; decision_id:string; action_type:string; target:Record<string,string>;
+      payload:Record<string,unknown>; payload_hash:string; preconditions:Record<string,unknown>;
+      max_commitment_kopecks:string|null; idempotency_key:string|null; requires_approval:boolean;
+      expires_at:string; created_at:string;
+    }>(
+      "SELECT id,decision_id,action_type,target,payload,payload_hash,preconditions,max_commitment_kopecks::text,idempotency_key,requires_approval,expires_at,created_at FROM action_plans WHERE id=$1",
+      [actionPlanId],
+    );
+    const row=result.rows[0];
+    if(!row) return null;
+    return {
+      id:row.id,decisionId:row.decision_id,actionType:row.action_type,target:row.target,payload:row.payload,
+      payloadHash:row.payload_hash,preconditions:row.preconditions,
+      maxCommitmentKopecks:row.max_commitment_kopecks===null?undefined:Number(row.max_commitment_kopecks),
+      idempotencyKey:row.idempotency_key??undefined,requiresApproval:row.requires_approval,
+      expiresAt:row.expires_at,createdAt:row.created_at,
+    };
+  }
+
   async findExecutionRecord(actionPlanId: string): Promise<ExecutionRecord | null> {
     const result = await this.pool.query<{
       id: string; result: ExecutionRecord["result"]; started_at: string; completed_at: string | null;
