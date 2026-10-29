@@ -39,6 +39,21 @@ export function reconcilePortfolioWork(input: {
 
   for (const item of [...input.optimization.queue, ...input.optimization.observing]) {
     const active = experiments.get(item.listingId);
+    const old = previous.get(item.listingId);
+    if (!active && old && (old.status === "EXPERIMENT_PLANNED" || old.status === "EXPERIMENT_RUNNING")) {
+      states.push({
+        listingId: item.listingId,
+        status: old.status,
+        ...(old.experimentId ? { experimentId: old.experimentId } : {}),
+        updatedAt: input.now,
+        ...(old.note ? { note: old.note } : {}),
+      });
+      suppressed.push({
+        item,
+        reason: "Для объявления уже сохранен план эксперимента; сначала завершите или отклоните его, прежде чем создавать новый.",
+      });
+      continue;
+    }
     if (active?.status === "PLANNED" || active?.status === "RUNNING") {
       const status: ListingWorkStatus = active.status === "PLANNED" ? "EXPERIMENT_PLANNED" : "EXPERIMENT_RUNNING";
       states.push({ listingId: item.listingId, status, experimentId: active.experimentId, updatedAt: input.now });
@@ -66,7 +81,6 @@ export function reconcilePortfolioWork(input: {
       states.push({ listingId: item.listingId, status: "OBSERVING", updatedAt: input.now });
       continue;
     }
-    const old = previous.get(item.listingId);
     const status: ListingWorkStatus = item.result.experiment || item.result.coverExperiment ? "EXPERIMENT_PLANNED" : "ACTION_REQUIRED";
     const experimentId = item.result.experiment?.plan.id ?? item.result.coverExperiment?.plan.id ?? old?.experimentId;
     states.push({ listingId: item.listingId, status, ...(experimentId ? { experimentId } : {}), updatedAt: input.now });
