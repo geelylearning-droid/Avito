@@ -369,3 +369,19 @@ test("terminal replay repairs settlement without repeating remote mutation", asy
   assert.equal(executeCalls,0);
   assert.deepEqual(settlements,["SUCCEEDED"]);
 });
+
+
+test("recovery reconciliation rejects terminal records and malformed money", async () => {
+  const store:any={};
+  const resolver:any={async resolve(){return "UNKNOWN";}};
+  await assert.rejects(reconcileUncertainExecution({
+    store,resolver,
+    record:{id:"e",actionPlanId:"p",result:"SUCCEEDED",startedAt:"2026-10-29T12:00:00Z"},
+    amountKopecks:100,now:"2026-10-29T12:05:00Z",
+  }),/Only uncertain or in-progress/);
+  await assert.rejects(reconcileUncertainExecution({
+    store,resolver,
+    record:{id:"e",actionPlanId:"p",result:"UNCERTAIN",startedAt:"2026-10-29T12:00:00Z"},
+    amountKopecks:Number.NaN,now:"2026-10-29T12:05:00Z",
+  }),/non-negative integer/);
+});
