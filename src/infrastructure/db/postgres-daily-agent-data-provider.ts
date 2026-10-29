@@ -10,7 +10,10 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
   async loadDataset(input: { from: string; to: string; capturedAt: string }): Promise<DailyAgentDataset> {
     const listings = (await this.db.query("SELECT * FROM listings WHERE platform='avito' AND state NOT IN ('ARCHIVED','EXPIRED')")).rows;
     const properties = (await this.db.query("SELECT * FROM properties WHERE id = ANY($1)", [listings.map((x) => x.property_id)])).rows;
-    const windows = (await this.db.query("SELECT * FROM metric_windows WHERE window_to >= $1 AND window_from <= $2", [input.from,input.to])).rows;
+    const windows = (await this.db.query(
+      "SELECT DISTINCT ON (listing_id, source, window_from, window_to) * FROM metric_windows WHERE window_to >= $1 AND window_from <= $2 ORDER BY listing_id, source, window_from, window_to, captured_at DESC, id DESC",
+      [input.from, input.to],
+    )).rows;
     const media = listings.length ? (await this.db.query("SELECT * FROM listing_media WHERE listing_id = ANY($1) ORDER BY listing_id,position", [listings.map((x) => x.id)])).rows : [];
     const mappedProperties = properties.map((p) => ({
       id:p.id, complex:p.complex_name ?? undefined, address:p.address ?? undefined, propertyType:p.property_type,
