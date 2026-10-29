@@ -116,6 +116,32 @@ export class PostgresExecutionStore implements ExecutionStore {
     }));
   }
 
+  async claimRecovery(executionRecordId: string, claimedAt: string, staleBefore: string): Promise<boolean> {
+    const claimedMs = Date.parse(claimedAt);
+    const staleMs = Date.parse(staleBefore);
+    if (!Number.isFinite(claimedMs) || !Number.isFinite(staleMs) || staleMs >= claimedMs) {
+      throw new Error("Invalid recovery claim timestamps");
+    }
+    const result = await this.pool.query(
+      `INSERT INTO execution_recovery_claims(execution_record_id,claimed_at)
+       SELECT $1,$2
+       WHERE EXISTS (
+         SELECT 1 FROM execution_records
+         WHERE id=$1 AND result IN ('IN_PROGRESS','UNCERTAIN')
+       )
+       ON CONFLICT (execution_record_id) DO UPDATE
+       SET claimed_at=EXCLUDED.claimed_at
+       WHERE execution_recovery_claims.claimed_at < $3
+         AND EXISTS (
+           SELECT 1 FROM execution_records
+           WHERE id=EXCLUDED.execution_record_id AND result IN ('IN_PROGRESS','UNCERTAIN')
+         )
+       RETURNING execution_record_id`,
+      [executionRecordId,claimedAt,staleBefore],
+    );
+    return (result.rowCount ?? 0) === 1;
+  }
+
   async claimExecution(actionPlanId: string, claimedAt: string, staleBefore?: string): Promise<boolean> {
     const result = await this.pool.query(
       `INSERT INTO execution_claims(action_plan_id,claimed_at)
