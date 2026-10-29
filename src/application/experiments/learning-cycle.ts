@@ -31,6 +31,7 @@ export function experimentRecord(plan: ExperimentPlan, status: ExperimentRecord[
       materialChange: plan.materialChange,
       controls: plan.controls,
       mutationAllowed: plan.mutationAllowed,
+      design: plan.design,
     },
   };
 }
@@ -57,7 +58,7 @@ export async function completeExperimentLearning(input: {
   await input.store.saveOutcome(outcome);
   await input.store.saveExperiment(experimentRecord(input.plan, "COMPLETED"));
 
-  if (outcome.verdict === "INSUFFICIENT_DATA") return { verdict: outcome.verdict };
+  if (outcome.verdict === "INSUFFICIENT_DATA" || !outcome.learningEligible) return { verdict: outcome.verdict };
 
   const globalKey = globalHypothesisKey(input.plan.stage, input.plan.factor);
   const previousGlobal = await input.store.getLearningEvidence(globalKey);
