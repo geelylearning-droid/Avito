@@ -78,3 +78,17 @@ test("recovery continues when error reporter itself fails",async()=>{
  assert.deepEqual(attempted,["p2"]);
  assert.deepEqual(result,{discovered:2,claimed:2,reconciled:1,held:0,failed:1});
 });
+
+
+test("recovery rejects duplicate records from store",async()=>{
+ const record={id:"e1",actionPlanId:"p1",result:"UNCERTAIN",startedAt:"2026-10-29T10:00:00Z"};
+ const store:any={
+  async listRecoverableExecutions(){return [record,record];},
+  async claimRecovery(){return true;},
+  async activeReservationKopecks(){return 100;},
+ };
+ await assert.rejects(
+  recoverStaleExecutions({store,resolver:{async resolve(){return "UNKNOWN";}},now:"2026-10-29T12:00:00Z"}),
+  /duplicate execution record/,
+ );
+});
