@@ -28,7 +28,7 @@ export async function executeWithAudit(input: {
   // settle the existing record instead of risking a duplicate paid action.
   const previous = await input.store.findExecutionRecord(input.context.plan.id);
   if (previous) {
-    if (previous.result !== "UNCERTAIN") {
+    if (previous.result !== "UNCERTAIN" && previous.result !== "IN_PROGRESS") {
       await input.store.appendAuditEvent({
         id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_REPLAY_BLOCKED",
         actorType: "SYSTEM", occurredAt: input.context.now,
@@ -37,7 +37,7 @@ export async function executeWithAudit(input: {
       return previous;
     }
 
-    // An uncertain replay must reconcile the existing remote attempt. Never
+    // An uncertain or in-progress replay must reconcile the existing remote attempt. Never
     // call execute() again: the remote mutation may already have succeeded.
     let reconciled: ExecutionRecord;
     try {
@@ -108,6 +108,14 @@ export async function executeWithAudit(input: {
     throw new Error("Action plan execution already claimed");
   }
 
+  const attempt: ExecutionRecord = {
+    id: randomUUID(),
+    actionPlanId: input.context.plan.id,
+    result: "IN_PROGRESS",
+    startedAt: input.context.now,
+  };
+  await input.store.saveExecutionRecord(attempt);
+
   let record: ExecutionRecord;
   try {
     record = await executeSafely(input.executor, input.context, input.policy);
@@ -115,7 +123,7 @@ export async function executeWithAudit(input: {
     const message = error instanceof Error ? error.message : "unknown_error";
     const uncertain = error instanceof MutationUncertainError;
     record = {
-      id: randomUUID(),
+      id: attempt.id,
       actionPlanId: input.context.plan.id,
       result: uncertain ? "UNCERTAIN" : "FAILED",
       startedAt: input.context.now,
