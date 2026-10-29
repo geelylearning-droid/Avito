@@ -10,16 +10,17 @@ export async function runScheduledDailyAgent(input: {
   now: string; lookbackDays?: number; testDays?: number; limit?: number;
   mediaAnalyzer?: PendingMediaAnalyzer; mediaAnalysisLimit?: number;
 }) {
-  if (input.mediaAnalyzer) await input.mediaAnalyzer.analyzePending(input.mediaAnalysisLimit ?? 50);
+  const mediaAnalysis = input.mediaAnalyzer ? await input.mediaAnalyzer.analyzePending(input.mediaAnalysisLimit ?? 50) : undefined;
   const now = new Date(input.now);
   const day = 86400000;
   const baselineTo = now.toISOString();
   const baselineFrom = new Date(now.getTime() - (input.lookbackDays ?? 14) * day).toISOString();
   const testFrom = baselineTo;
   const testTo = new Date(now.getTime() + (input.testDays ?? 7) * day).toISOString();
-  return runDailyAgentFromProvider({
+  const result = await runDailyAgentFromProvider({
     provider:input.provider, copywriter:input.copywriter, workStateStore:input.workStateStore,
     now:input.now, baselineFrom, baselineTo, testFrom, testTo,
     ...(input.limit ? { limit:input.limit } : {}),
   });
+  return { ...result, ...(mediaAnalysis ? { mediaAnalysis } : {}) };
 }
