@@ -74,3 +74,13 @@ test("controlled evidence accepts balanced covariates", () => {
   const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures,contexts});
   assert.equal(result.evidence.balanceVerified,true);
 });
+
+
+test("controlled evidence fails closed when trusted context is absent", () => {
+  const assigned = assignments(100);
+  const exposures = assigned.map(({assignedAt,...assignment}) => ({...assignment,exposedAt:assignedAt}));
+  const missing = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures});
+  const empty = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures,contexts:[]});
+  assert.equal(missing.evidence.balanceVerified,false);
+  assert.equal(empty.evidence.balanceVerified,false);
+});
