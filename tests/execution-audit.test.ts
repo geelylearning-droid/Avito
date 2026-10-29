@@ -18,11 +18,40 @@ function policy() {
     perActionFinancialCapKopecks:500,requireApprovalForFinancialActions:false};
 }
 
+test("execution replay never invokes the remote mutation twice", async () => {
+  let executeCalls = 0;
+  const events: string[] = [];
+  const existing = {
+    id: "e-existing", actionPlanId: "p", result: "SUCCEEDED" as const,
+    startedAt: "2026-10-29T11:00:00Z", completedAt: "2026-10-29T11:00:01Z",
+  };
+  const store = {
+    async saveActionPlan() {}, async findExecutionRecord() { return existing; }, async saveApproval() {},
+    async saveExecutionRecord() {}, async appendFinancialEntry() {},
+    async appendAuditEvent(e: { eventType: string }) { events.push(e.eventType); },
+    async committedTodayKopecks() { return 0; },
+    async reserveBudget() { throw new Error("must not reserve on replay"); },
+    async settleReservation() { throw new Error("must not settle on replay"); },
+  };
+  const record = await executeWithAudit({
+    store,
+    context: { plan: plan(), preflightStatus: "READY", autonomyLevel: "L2", committedTodayKopecks: 0, now: "2026-10-29T12:00:00Z" },
+    policy: policy(),
+    executor: {
+      async execute() { executeCalls += 1; throw new Error("must not execute"); },
+      async reconcile(_p, r) { return r; },
+    },
+  });
+  assert.equal(record.id, "e-existing");
+  assert.equal(executeCalls, 0);
+  assert.deepEqual(events, ["EXECUTION_REPLAY_BLOCKED"]);
+});
+
 test("successful paid execution settles reservation as committed", async () => {
   const events: string[] = [];
   const settlements: string[] = [];
   const store = {
-    async saveActionPlan() {}, async saveApproval() {}, async saveExecutionRecord() {},
+    async saveActionPlan() {}, async findExecutionRecord() { return null; }, async saveApproval() {}, async saveExecutionRecord() {},
     async appendFinancialEntry() {},
     async appendAuditEvent(e: {eventType:string}) {events.push(e.eventType);},
     async committedTodayKopecks() {return 0;},
@@ -65,7 +94,7 @@ test("paid uncertain mutation is recorded without releasing reservation", async 
   let saved: any;
   const events: string[] = [];
   const store = {
-    async saveActionPlan() {}, async saveApproval() {},
+    async saveActionPlan() {}, async findExecutionRecord() { return null; }, async saveApproval() {},
     async saveExecutionRecord(record: any) { saved = record; },
     async appendFinancialEntry() {},
     async appendAuditEvent(e: { eventType: string }) { events.push(e.eventType); },
@@ -91,7 +120,7 @@ test("reconciliation failure remains uncertain and held", async () => {
   let saved: any;
   const events: string[] = [];
   const store = {
-    async saveActionPlan() {}, async saveApproval() {},
+    async saveActionPlan() {}, async findExecutionRecord() { return null; }, async saveApproval() {},
     async saveExecutionRecord(record: any) { saved = record; },
     async appendFinancialEntry() {},
     async appendAuditEvent(e: { eventType: string }) { events.push(e.eventType); },
@@ -120,7 +149,7 @@ test("deterministic paid executor failure releases reservation", async () => {
   const settlements: string[] = [];
   const events: string[] = [];
   const store = {
-    async saveActionPlan() {}, async saveApproval() {},
+    async saveActionPlan() {}, async findExecutionRecord() { return null; }, async saveApproval() {},
     async saveExecutionRecord(record: any) { saved = record; },
     async appendFinancialEntry() {},
     async appendAuditEvent(e: { eventType: string }) { events.push(e.eventType); },
@@ -146,7 +175,7 @@ test("deterministic paid executor failure releases reservation", async () => {
 test("blocked execution is rejected before financial reservation", async () => {
   let reserved = false;
   const store = {
-    async saveActionPlan() {}, async saveApproval() {}, async saveExecutionRecord() {},
+    async saveActionPlan() {}, async findExecutionRecord() { return null; }, async saveApproval() {}, async saveExecutionRecord() {},
     async appendFinancialEntry() {}, async appendAuditEvent() {},
     async committedTodayKopecks() { return 0; },
     async reserveBudget() { reserved = true; return { reserved: true, reservedTotalKopecks: 100 }; },
@@ -201,7 +230,7 @@ test("financial approval must carry an explicit cap", () => {
 test("execution record persistence failure never settles a paid reservation", async () => {
   let settled = false;
   const store = {
-    async saveActionPlan() {}, async saveApproval() {},
+    async saveActionPlan() {}, async findExecutionRecord() { return null; }, async saveApproval() {},
     async saveExecutionRecord() { throw new Error("database unavailable"); },
     async appendFinancialEntry() {}, async appendAuditEvent() {},
     async committedTodayKopecks() { return 0; },
