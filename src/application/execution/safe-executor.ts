@@ -14,16 +14,12 @@ export async function executeSafely(
   }
 
   const result = await executor.execute(context.plan);
-  if(!["SUCCEEDED","FAILED","CANCELLED","UNCERTAIN","IN_PROGRESS"].includes(result.result)) {
-    throw new Error("Mutation executor returned invalid result");
-  }
   if(result.result !== "UNCERTAIN") return result;
 
   // Never blindly retry a mutation after an uncertain response.
   // Reconcile remote state using the immutable plan/idempotency identity first.
   try {
     const reconciled=await executor.reconcile(context.plan, result);
-    if(!["SUCCEEDED","FAILED","CANCELLED","UNCERTAIN","IN_PROGRESS"].includes(reconciled.result)) throw new Error("Mutation reconciliation returned invalid result");
     return reconciled;
   } catch (error) {
     throw new MutationUncertainError(
