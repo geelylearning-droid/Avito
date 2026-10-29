@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { planExperiment, assignControlledUnit, controlledEvidenceEligible } from "../src/application/experiments/experiment-planner.js";
-import { evaluateExperiment } from "../src/application/experiments/experiment-evaluator.js";
+import { evaluateExperiment, evaluateControlledExperiment } from "../src/application/experiments/experiment-evaluator.js";
 
 const decision:any = {
   id:"d1", listingId:"l1", expectedEffect:{stage:"IMPRESSION_TO_VIEW"}, createdAt:"2026-10-29T00:00:00Z",
@@ -66,4 +66,60 @@ test("controlled evidence requires both arms, exposure, balance and no contamina
   assert.equal(controlledEvidenceEligible(base, 50), true);
   assert.equal(controlledEvidenceEligible({...base, contaminationDetected:true}, 50), false);
   assert.equal(controlledEvidenceEligible({...base, treatmentDenominator:49}, 50), false);
+});
+
+
+test("controlled experiment becomes causally eligible only with valid evidence and decisive effect", () => {
+  const plan = planExperiment({
+    decision,
+    baselineFrom:"2026-10-01T00:00:00Z", baselineTo:"2026-10-08T00:00:00Z",
+    testFrom:"2026-10-08T00:00:00Z", testTo:"2026-10-15T00:00:00Z",
+    design:"CONTROLLED",
+  });
+  const evidence = {
+    design:"CONTROLLED" as const,
+    assignmentIntegrity:true,
+    exposureVerified:true,
+    contaminationDetected:false,
+    balanceVerified:true,
+    controlDenominator:5000,
+    treatmentDenominator:5000,
+  };
+  const outcome = evaluateControlledExperiment({
+    plan,
+    control:{listingId:"l1",impressions:5000,views:500},
+    treatment:{listingId:"l1",impressions:5000,views:700},
+    evidence,
+    evaluatedAt:"2026-10-16T00:00:00Z",
+  });
+  assert.equal(outcome.verdict,"IMPROVED");
+  assert.equal(outcome.causalClaimAllowed,true);
+  assert.equal(outcome.learningEligible,true);
+});
+
+test("controlled experiment is not causal when assignment evidence fails", () => {
+  const plan = planExperiment({
+    decision,
+    baselineFrom:"2026-10-01T00:00:00Z", baselineTo:"2026-10-08T00:00:00Z",
+    testFrom:"2026-10-08T00:00:00Z", testTo:"2026-10-15T00:00:00Z",
+    design:"CONTROLLED",
+  });
+  const outcome = evaluateControlledExperiment({
+    plan,
+    control:{listingId:"l1",impressions:5000,views:500},
+    treatment:{listingId:"l1",impressions:5000,views:700},
+    evidence:{
+      design:"CONTROLLED",
+      assignmentIntegrity:false,
+      exposureVerified:true,
+      contaminationDetected:false,
+      balanceVerified:true,
+      controlDenominator:5000,
+      treatmentDenominator:5000,
+    },
+    evaluatedAt:"2026-10-16T00:00:00Z",
+  });
+  assert.equal(outcome.verdict,"INSUFFICIENT_DATA");
+  assert.equal(outcome.causalClaimAllowed,false);
+  assert.equal(outcome.learningEligible,false);
 });

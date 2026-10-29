@@ -20,7 +20,7 @@ export interface DecisionOutcome {
   absoluteChange?: number;
   relativeChange?: number;
   verdict: OutcomeVerdict;
-  causalClaimAllowed: false;
+  causalClaimAllowed: boolean;
   learningEligible: boolean;
   evaluatedAt: ISODateTime;
 }

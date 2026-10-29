@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { FunnelSnapshot } from "../analytics/funnel.js";
 import { funnelRates, type FunnelStage } from "../analytics/bottlenecks.js";
-import { evaluateOutcome, type DecisionOutcome } from "../learning/outcome-evaluator.js";
-import type { ExperimentPlan } from "./experiment-planner.js";
+import { evaluateOutcome, type DecisionOutcome, type MeasurementPoint } from "../learning/outcome-evaluator.js";
+import type { ExperimentPlan, ControlledExperimentEvidence } from "./experiment-planner.js";
+import { controlledEvidenceEligible } from "./experiment-planner.js";
 
 function denominator(f: FunnelSnapshot, stage: FunnelStage): number | undefined {
   switch (stage) {
@@ -13,6 +14,22 @@ function denominator(f: FunnelSnapshot, stage: FunnelStage): number | undefined 
     case "VIEWING_TO_RESERVATION": return f.viewings;
     case "RESERVATION_TO_DEAL": return f.reservations;
   }
+}
+
+function controlledInterval(control: MeasurementPoint, treatment: MeasurementPoint): { low: number; high: number } | undefined {
+  if (control.value === undefined || control.denominator === undefined ||
+      treatment.value === undefined || treatment.denominator === undefined ||
+      control.denominator <= 0 || treatment.denominator <= 0) return undefined;
+  const pControl = control.value;
+  const pTreatment = treatment.value;
+  if (pControl < 0 || pControl > 1 || pTreatment < 0 || pTreatment > 1) return undefined;
+  const delta = pTreatment - pControl;
+  const se = Math.sqrt(
+    (pControl * (1 - pControl)) / control.denominator +
+    (pTreatment * (1 - pTreatment)) / treatment.denominator,
+  );
+  const margin = 1.96 * se;
+  return { low: delta - margin, high: delta + margin };
 }
 
 export function evaluateExperiment(input: {
@@ -33,4 +50,73 @@ export function evaluateExperiment(input: {
     minimumDenominator: input.plan.minimumDenominator,
     materialChange: input.plan.materialChange,
   });
+}
+
+export function evaluateControlledExperiment(input: {
+  plan: ExperimentPlan;
+  control: FunnelSnapshot;
+  treatment: FunnelSnapshot;
+  evidence: ControlledExperimentEvidence;
+  evaluatedAt: string;
+}): DecisionOutcome {
+  const controlDenominator = denominator(input.control, input.plan.primaryMetric);
+  const treatmentDenominator = denominator(input.treatment, input.plan.primaryMetric);
+  const ratesControl = funnelRates(input.control);
+  const ratesTreatment = funnelRates(input.treatment);
+  const control: MeasurementPoint = {
+    value: ratesControl[input.plan.primaryMetric],
+    denominator: controlDenominator,
+  };
+  const treatment: MeasurementPoint = {
+    value: ratesTreatment[input.plan.primaryMetric],
+    denominator: treatmentDenominator,
+  };
+
+  const denominatorIntegrity =
+    controlDenominator === input.evidence.controlDenominator &&
+    treatmentDenominator === input.evidence.treatmentDenominator;
+  const eligibleEvidence = controlledEvidenceEligible(
+    input.evidence,
+    input.plan.minimumDenominator,
+  ) && denominatorIntegrity;
+
+  if (!eligibleEvidence || control.value === undefined || treatment.value === undefined) {
+    return {
+      id: randomUUID(),
+      decisionId: input.plan.decisionId,
+      metric: input.plan.primaryMetric,
+      baseline: control,
+      observed: treatment,
+      verdict: "INSUFFICIENT_DATA",
+      causalClaimAllowed: false,
+      learningEligible: false,
+      evaluatedAt: input.evaluatedAt,
+    };
+  }
+
+  const absoluteChange = treatment.value - control.value;
+  const relativeChange = control.value > 0 ? absoluteChange / control.value : undefined;
+  const interval = controlledInterval(control, treatment);
+  const relativeLow = interval && control.value > 0 ? interval.low / control.value : undefined;
+  const relativeHigh = interval && control.value > 0 ? interval.high / control.value : undefined;
+  const threshold = input.plan.materialChange;
+
+  let verdict: DecisionOutcome["verdict"] = "NO_CLEAR_CHANGE";
+  if (relativeLow !== undefined && relativeLow >= threshold) verdict = "IMPROVED";
+  if (relativeHigh !== undefined && relativeHigh <= -threshold) verdict = "WORSENED";
+
+  const statisticallyDecisive = verdict === "IMPROVED" || verdict === "WORSENED";
+  return {
+    id: randomUUID(),
+    decisionId: input.plan.decisionId,
+    metric: input.plan.primaryMetric,
+    baseline: control,
+    observed: treatment,
+    absoluteChange,
+    relativeChange,
+    verdict,
+    causalClaimAllowed: statisticallyDecisive,
+    learningEligible: statisticallyDecisive,
+    evaluatedAt: input.evaluatedAt,
+  };
 }

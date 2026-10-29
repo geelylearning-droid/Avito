@@ -1,8 +1,9 @@
+import { randomUUID } from "node:crypto";
 import type { FunnelSnapshot } from "../analytics/funnel.js";
 import { evidenceStrength, updateLearningEvidence, type LearningEvidence } from "../learning/evidence-learning.js";
 import type { LearningStore, ExperimentRecord } from "../../infrastructure/db/learning-contracts.js";
-import { evaluateExperiment } from "./experiment-evaluator.js";
-import type { ExperimentPlan } from "./experiment-planner.js";
+import { evaluateControlledExperiment, evaluateExperiment } from "./experiment-evaluator.js";
+import type { ExperimentPlan, ControlledExperimentEvidence } from "./experiment-planner.js";
 import type { Property } from "../../domain/model.js";
 import { contextualHypothesisKey, globalHypothesisKey } from "../learning/contextual-hypothesis.js";
 
@@ -12,7 +13,11 @@ export interface ExperimentLearningResult {
   evidenceStrength?: "INSUFFICIENT" | "EARLY" | "REPEATED";
 }
 
-export function experimentRecord(plan: ExperimentPlan, status: ExperimentRecord["status"]): ExperimentRecord {
+export function experimentRecord(
+  plan: ExperimentPlan,
+  status: ExperimentRecord["status"],
+  controlledEvidence?: ControlledExperimentEvidence,
+): ExperimentRecord {
   return {
     id: plan.id,
     decisionId: plan.decisionId,
@@ -33,6 +38,7 @@ export function experimentRecord(plan: ExperimentPlan, status: ExperimentRecord[
       controls: plan.controls,
       mutationAllowed: plan.mutationAllowed,
       design: plan.design,
+      ...(controlledEvidence ? { controlledEvidence } : {}),
     },
   };
 }
@@ -48,16 +54,41 @@ export async function completeExperimentLearning(input: {
   observed: FunnelSnapshot;
   evaluatedAt: string;
   property?: Property;
+  control?: FunnelSnapshot;
+  treatment?: FunnelSnapshot;
+  controlledEvidence?: ControlledExperimentEvidence;
 }): Promise<ExperimentLearningResult> {
-  const outcome = evaluateExperiment({
-    plan: input.plan,
-    baseline: input.baseline,
-    observed: input.observed,
-    evaluatedAt: input.evaluatedAt,
-  });
+  const isControlled = input.plan.design === "CONTROLLED";
+
+  const outcome = isControlled
+    ? input.control && input.treatment && input.controlledEvidence
+      ? evaluateControlledExperiment({
+          plan: input.plan,
+          control: input.control,
+          treatment: input.treatment,
+          evidence: input.controlledEvidence,
+          evaluatedAt: input.evaluatedAt,
+        })
+      : {
+          id: randomUUID(),
+          decisionId: input.plan.decisionId,
+          metric: input.plan.primaryMetric,
+          baseline: {},
+          observed: {},
+          verdict: "INSUFFICIENT_DATA" as const,
+          causalClaimAllowed: false,
+          learningEligible: false,
+          evaluatedAt: input.evaluatedAt,
+        }
+    : evaluateExperiment({
+        plan: input.plan,
+        baseline: input.baseline,
+        observed: input.observed,
+        evaluatedAt: input.evaluatedAt,
+      });
 
   await input.store.saveOutcome(outcome);
-  await input.store.saveExperiment(experimentRecord(input.plan, "COMPLETED"));
+  await input.store.saveExperiment(experimentRecord(input.plan, "COMPLETED", input.controlledEvidence));
 
   if (outcome.verdict === "INSUFFICIENT_DATA" || !outcome.learningEligible) return { verdict: outcome.verdict };
 
