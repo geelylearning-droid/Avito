@@ -5,22 +5,44 @@ import { runDailyAgentFromProvider } from "./run-daily-agent-from-provider.js";
 
 export interface PendingMediaAnalyzer { analyzePending(limit?: number): Promise<{ analyzed:number; failed:number }>; }
 
+function assertPositiveInteger(name: string, value: number): void {
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new Error(`${name} must be a positive safe integer`);
+  }
+}
+
 export async function runScheduledDailyAgent(input: {
   provider: DailyAgentDataProvider; copywriter: CopywriterModel; workStateStore: WorkStateStore;
   now: string; lookbackDays?: number; testDays?: number; limit?: number;
   mediaAnalyzer?: PendingMediaAnalyzer; mediaAnalysisLimit?: number;
 }) {
-  const mediaAnalysis = input.mediaAnalyzer ? await input.mediaAnalyzer.analyzePending(input.mediaAnalysisLimit ?? 50) : undefined;
   const now = new Date(input.now);
+  if (!Number.isFinite(now.getTime())) {
+    throw new Error("now must be a valid date-time");
+  }
+  const lookbackDays = input.lookbackDays ?? 14;
+  const testDays = input.testDays ?? 7;
+  const mediaAnalysisLimit = input.mediaAnalysisLimit ?? 50;
+  assertPositiveInteger("lookbackDays", lookbackDays);
+  assertPositiveInteger("testDays", testDays);
+  assertPositiveInteger("mediaAnalysisLimit", mediaAnalysisLimit);
+  if (input.limit !== undefined) assertPositiveInteger("limit", input.limit);
+
   const day = 86400000;
   const baselineTo = now.toISOString();
-  const baselineFrom = new Date(now.getTime() - (input.lookbackDays ?? 14) * day).toISOString();
+  const baselineFrom = new Date(now.getTime() - lookbackDays * day).toISOString();
   const testFrom = baselineTo;
-  const testTo = new Date(now.getTime() + (input.testDays ?? 7) * day).toISOString();
+  const testTo = new Date(now.getTime() + testDays * day).toISOString();
+  if (!Number.isFinite(Date.parse(baselineFrom)) || !Number.isFinite(Date.parse(testTo))) {
+    throw new Error("date window is outside the supported range");
+  }
+
+  // Validate configuration before making paid model calls or mutating work state.
+  const mediaAnalysis = input.mediaAnalyzer ? await input.mediaAnalyzer.analyzePending(mediaAnalysisLimit) : undefined;
   const result = await runDailyAgentFromProvider({
     provider:input.provider, copywriter:input.copywriter, workStateStore:input.workStateStore,
     now:input.now, baselineFrom, baselineTo, testFrom, testTo,
-    ...(input.limit ? { limit:input.limit } : {}),
+    ...(input.limit !== undefined ? { limit: input.limit } : {}),
   });
   return { ...result, ...(mediaAnalysis ? { mediaAnalysis } : {}) };
 }
