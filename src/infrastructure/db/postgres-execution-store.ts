@@ -78,6 +78,7 @@ export class PostgresExecutionStore implements ExecutionStore {
     actionPlanId: string;
     amountKopecks: number;
     dayKey: string;
+    dayEnd: string;
     dailyCapKopecks: number;
     occurredAt: string;
   }): Promise<{ reserved: boolean; reservedTotalKopecks: number }> {
