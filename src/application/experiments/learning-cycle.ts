@@ -3,6 +3,8 @@ import { evidenceStrength, updateLearningEvidence, type LearningEvidence } from 
 import type { LearningStore, ExperimentRecord } from "../../infrastructure/db/learning-contracts.js";
 import { evaluateExperiment } from "./experiment-evaluator.js";
 import type { ExperimentPlan } from "./experiment-planner.js";
+import type { Property } from "../../domain/model.js";
+import { contextualHypothesisKey, globalHypothesisKey } from "../learning/contextual-hypothesis.js";
 
 export interface ExperimentLearningResult {
   verdict: "IMPROVED" | "WORSENED" | "NO_CLEAR_CHANGE" | "INSUFFICIENT_DATA";
@@ -43,6 +45,7 @@ export async function completeExperimentLearning(input: {
   baseline: FunnelSnapshot;
   observed: FunnelSnapshot;
   evaluatedAt: string;
+  property?: Property;
 }): Promise<ExperimentLearningResult> {
   const outcome = evaluateExperiment({
     plan: input.plan,
@@ -56,13 +59,23 @@ export async function completeExperimentLearning(input: {
 
   if (outcome.verdict === "INSUFFICIENT_DATA") return { verdict: outcome.verdict };
 
-  const previous = await input.store.getLearningEvidence(input.plan.hypothesisKey);
-  const next = updateLearningEvidence(previous, input.plan.hypothesisKey, outcome);
-  await input.store.saveLearningEvidence(next);
+  const globalKey = globalHypothesisKey(input.plan.stage, input.plan.factor);
+  const previousGlobal = await input.store.getLearningEvidence(globalKey);
+  const nextGlobal = updateLearningEvidence(previousGlobal, globalKey, outcome);
+  await input.store.saveLearningEvidence(nextGlobal);
+
+  let primary = nextGlobal;
+  if (input.property) {
+    const contextKey = contextualHypothesisKey(input.plan.stage, input.plan.factor, input.property);
+    const previousContext = await input.store.getLearningEvidence(contextKey);
+    const nextContext = updateLearningEvidence(previousContext, contextKey, outcome);
+    await input.store.saveLearningEvidence(nextContext);
+    primary = nextContext;
+  }
 
   return {
     verdict: outcome.verdict,
-    evidence: next,
-    evidenceStrength: evidenceStrength(next),
+    evidence: primary,
+    evidenceStrength: evidenceStrength(primary),
   };
 }
