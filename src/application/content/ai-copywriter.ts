@@ -1,4 +1,5 @@
 import type { ContentVersion, Property, UUID } from "../../domain/model.js";
+import { validateContent } from "./content-validator.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 
 export interface CopyVariant {
@@ -50,6 +51,9 @@ export function variantToContentVersion(
   input: CopywriterInput,
 ): ContentVersion {
   const byKey = new Map(input.facts.map((fact) => [fact.key, fact]));
+  if (variant.title.length > (input.maxTitleLength ?? 50)) {
+    throw new Error("Copy variant title exceeds maximum length");
+  }
   const claims = variant.usedFactKeys.map((key) => {
     const fact = byKey.get(key);
     if (!fact || fact.provenance.source === "ai") {
@@ -58,7 +62,7 @@ export function variantToContentVersion(
     return { claim: `${key}=${String(fact.value).trim()}`, provenance: fact.provenance };
   });
 
-  return {
+  const content: ContentVersion = {
     id: crypto.randomUUID(),
     propertyId: input.property.id,
     ...(input.listingId ? { listingId: input.listingId } : {}),
@@ -71,4 +75,10 @@ export function variantToContentVersion(
     complianceStatus: "PENDING",
     createdAt: new Date().toISOString(),
   };
+
+  const validation = validateContent(content, input.facts);
+  if (validation.status === "BLOCKED") {
+    throw new Error(`Generated copy failed validation: ${validation.issues.join(",")}`);
+  }
+  return content;
 }
