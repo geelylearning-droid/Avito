@@ -54,10 +54,14 @@ export function buildGallery(
     (byId.get(right.id)?.coverScore ?? 0) - (byId.get(left.id)?.coverScore ?? 0)
   )[0];
 
+  const orderedPhotoIds = cover
+    ? [cover.id, ...usable.filter((photo) => photo.id !== cover.id).map((photo) => photo.id)]
+    : usable.map((photo) => photo.id);
+
   return {
     id: crypto.randomUUID(),
     propertyId,
-    orderedPhotoIds: usable.map((p) => p.id),
+    orderedPhotoIds,
     ...(cover ? { coverPhotoId: cover.id } : {}),
     createdAt,
     rationale: [
