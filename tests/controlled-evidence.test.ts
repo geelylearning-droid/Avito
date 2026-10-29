@@ -36,7 +36,7 @@ test("mismatched variant marks contamination and blocks verified exposure", () =
 test("conflicting assignment destroys assignment integrity", () => {
   const assigned = assignments(100);
   assigned.push({...assigned[0]!, arm:"TREATMENT", variantId:"t1"});
-  const exposures = assigned.slice(0,100).map(({assignedAt, ...assignment}) => assignment);
+  const exposures = assigned.slice(0,100).map(({assignedAt, ...assignment}) => ({...assignment, exposedAt:assignedAt}));
   const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures});
   assert.equal(result.evidence.assignmentIntegrity,false);
   assert.equal(result.evidence.exposureVerified,false);
