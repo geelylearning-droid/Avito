@@ -68,12 +68,15 @@ export class PostgresExecutionStore implements ExecutionStore {
        VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING`,
       [a.id,a.actionPlanId,a.approvedBy,a.approvedAt,a.expiresAt,a.payloadHash,a.maxCommitmentKopecks??null],
     );
-    const existing = await this.pool.query<{ action_plan_id: string; payload_hash: string; max_commitment_kopecks: string | null }>(
-      "SELECT action_plan_id, payload_hash, max_commitment_kopecks::text FROM approvals WHERE id=$1",
+    const existing = await this.pool.query<{ action_plan_id:string; approved_by:string; approved_at:string; expires_at:string; payload_hash:string; max_commitment_kopecks:string|null }>(
+      "SELECT action_plan_id,approved_by,approved_at,expires_at,payload_hash,max_commitment_kopecks::text FROM approvals WHERE id=$1",
       [a.id],
     );
     const row = existing.rows[0];
-    if (!row || row.action_plan_id !== a.actionPlanId || row.payload_hash !== a.payloadHash ||
+    if (!row || row.action_plan_id !== a.actionPlanId || row.approved_by!==a.approvedBy ||
+        new Date(row.approved_at).toISOString()!==new Date(a.approvedAt).toISOString() ||
+        new Date(row.expires_at).toISOString()!==new Date(a.expiresAt).toISOString() ||
+        row.payload_hash !== a.payloadHash ||
         row.max_commitment_kopecks !== (a.maxCommitmentKopecks ?? null)?.toString()) {
       throw new Error("Approval record mismatch");
     }
