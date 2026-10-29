@@ -132,8 +132,9 @@ export class PostgresLearningStore implements LearningStore {
          baseline_to=EXCLUDED.baseline_to,
          experiment_from=EXCLUDED.experiment_from,
          experiment_to=EXCLUDED.experiment_to
-       WHERE experiments.status NOT IN ('COMPLETED','CANCELLED')
-          OR experiments.status = EXCLUDED.status`,
+       WHERE experiments.status = EXCLUDED.status
+          OR (experiments.status='PLANNED' AND EXCLUDED.status IN ('RUNNING','COMPLETED','CANCELLED'))
+          OR (experiments.status='RUNNING' AND EXCLUDED.status IN ('COMPLETED','CANCELLED'))`,
       [e.id,e.decisionId,e.listingId,e.hypothesisKey,e.status,e.changedFactor,e.baselineFrom??null,
        e.baselineTo??null,e.experimentFrom??null,e.experimentTo??null,JSON.stringify(e.controlNotes)],
     );
