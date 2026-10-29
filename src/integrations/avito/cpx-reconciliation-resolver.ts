@@ -24,11 +24,11 @@ function classify(raw: unknown, itemId: number): RemoteExecutionState {
     const x=value as Record<string,unknown>;
     return x.itemID===itemId || x.itemId===itemId || x.id===itemId;
   });
-  if(!row) return "FAILED";
+  if(!row) return "UNKNOWN";
   const x=row as Record<string,unknown>;
   const active=x.active ?? x.isActive ?? x.enabled;
   if(active===true) return "SUCCEEDED";
-  if(active===false) return "FAILED";
+  if(active===false) return "UNKNOWN";
   return "UNKNOWN";
 }
 
