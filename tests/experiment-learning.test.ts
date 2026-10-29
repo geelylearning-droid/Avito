@@ -187,3 +187,62 @@ test("derived assignment evidence overrides forged caller flags", async () => {
   assert.equal(savedOutcome.learningEligible,false);
   assert.equal(evidence,undefined);
 });
+
+
+test("experiment cannot complete or learn before test window closes", async () => {
+  let evidence:any;
+  let savedExperiment:any;
+  let savedOutcome:any;
+  const trusted = trustedEvents("e5", 100);
+  const store:any = {
+    saveOutcome: async (outcome:any) => { savedOutcome = outcome; },
+    saveExperiment: async (experiment:any) => { savedExperiment = experiment; },
+    getLearningEvidence: async () => evidence,
+    saveLearningEvidence: async (next:any) => { evidence = next; },
+    getControlledAssignments: async () => trusted.assignments,
+    getControlledExposures: async () => trusted.exposures,
+  };
+  const plan:any = {
+    id:"e5",decisionId:"d5",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
+    hypothesisKey:"IMPRESSION_TO_VIEW:COVER",primaryMetric:"IMPRESSION_TO_VIEW",
+    baselineFrom:"2026-10-01T00:00:00Z",baselineTo:"2026-10-08T00:00:00Z",
+    testFrom:"2026-10-08T00:00:00Z",testTo:"2026-10-15T00:00:00Z",
+    minimumDenominator:50,materialChange:0.05,controls:[],mutationAllowed:false,design:"CONTROLLED",createdAt:"2026-10-01T00:00:00Z",
+  };
+  const result = await completeExperimentLearning({
+    store,plan,
+    baseline:{listingId:"l1",impressions:1,views:1},
+    observed:{listingId:"l1",impressions:1,views:1},
+    control:{listingId:"l1",impressions:5000,views:500},
+    treatment:{listingId:"l1",impressions:5000,views:700},
+    evaluatedAt:"2026-10-14T23:59:59Z",
+  });
+  assert.equal(result.verdict,"INSUFFICIENT_DATA");
+  assert.equal(savedOutcome.learningEligible,false);
+  assert.equal(savedExperiment.status,"RUNNING");
+  assert.equal(evidence,undefined);
+});
+
+test("invalid evaluation timestamp fails closed and leaves experiment running", async () => {
+  let savedExperiment:any;
+  const store:any = {
+    saveOutcome: async () => {},
+    saveExperiment: async (experiment:any) => { savedExperiment = experiment; },
+    getLearningEvidence: async () => undefined,
+    saveLearningEvidence: async () => {},
+  };
+  const plan:any = {
+    id:"e6",decisionId:"d6",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
+    hypothesisKey:"IMPRESSION_TO_VIEW:COVER",primaryMetric:"IMPRESSION_TO_VIEW",
+    baselineFrom:"2026-10-01",baselineTo:"2026-10-08",testFrom:"2026-10-08",testTo:"2026-10-15",
+    minimumDenominator:50,materialChange:0.05,controls:[],mutationAllowed:false,design:"BEFORE_AFTER",createdAt:"2026-10-01",
+  };
+  const result = await completeExperimentLearning({
+    store,plan,
+    baseline:{listingId:"l1",impressions:5000,views:500},
+    observed:{listingId:"l1",impressions:5000,views:700},
+    evaluatedAt:"not-a-date",
+  });
+  assert.equal(result.verdict,"INSUFFICIENT_DATA");
+  assert.equal(savedExperiment.status,"RUNNING");
+});
