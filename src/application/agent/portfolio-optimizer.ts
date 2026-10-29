@@ -1,6 +1,7 @@
 import type { ContentVersion, LeadEvent, Listing, PlatformMetricWindow, Property } from "../../domain/model.js";
 import type { VerifiedPropertyFact, } from "../content/content-engine.js";
 import type { CopywriterModel } from "../content/ai-copywriter.js";
+import type { ListingMediaCandidate } from "../content/cover-intelligence.js";
 import { optimizeListing, type ListingOptimizationCycleResult } from "./listing-optimization-cycle.js";
 import { toOperatorActionCard, type OperatorActionCard } from "./operator-action-card.js";
 
@@ -8,6 +9,7 @@ export interface PortfolioListingInput {
   listing: Listing;
   currentContent: ContentVersion;
   facts: readonly VerifiedPropertyFact[];
+  media?: readonly ListingMediaCandidate[];
 }
 
 export interface PortfolioOptimizationItem {
@@ -50,7 +52,7 @@ export async function optimizePortfolio(input: {
     const result = await optimizeListing({
       target: item.listing, listings, properties: input.properties,
       windows: input.windows, leads: input.leads,
-      currentContent: item.currentContent, facts: item.facts,
+      currentContent: item.currentContent, facts: item.facts, ...(item.media ? { media:item.media } : {}),
       copywriter: input.copywriter, createdAt: input.createdAt,
       baselineFrom: input.baselineFrom, baselineTo: input.baselineTo,
       testFrom: input.testFrom, testTo: input.testTo,

@@ -4,6 +4,8 @@ import type { CopywriterModel } from "../content/ai-copywriter.js";
 import { analyzeAndDecide, type AnalyzeAndDecideResult } from "../decisions/analyze-and-decide.js";
 import { proposeStrategyContent, type StrategyContentProposal } from "../decisions/strategy-content-proposal.js";
 import { buildContentExperimentBundle, type ContentExperimentBundle } from "../decisions/content-experiment-bundle.js";
+import { proposeCoverExperiment, type CoverExperimentProposal } from "../decisions/cover-experiment-proposal.js";
+import type { ListingMediaCandidate } from "../content/cover-intelligence.js";
 
 export interface ListingOptimizationCycleResult {
   analysis: AnalyzeAndDecideResult["analysis"];
@@ -11,6 +13,7 @@ export interface ListingOptimizationCycleResult {
   decision?: AnalyzeAndDecideResult["decision"];
   proposal?: StrategyContentProposal;
   experiment?: ContentExperimentBundle;
+  coverExperiment?: CoverExperimentProposal;
   status: "OBSERVE" | "READY_FOR_REVIEW";
   summary: string;
 }
@@ -24,6 +27,7 @@ export async function optimizeListing(input: {
   currentContent: ContentVersion;
   facts: readonly VerifiedPropertyFact[];
   copywriter: CopywriterModel;
+  media?: readonly ListingMediaCandidate[];
   createdAt: string;
   baselineFrom: string;
   baselineTo: string;
@@ -36,6 +40,12 @@ export async function optimizeListing(input: {
   }
   const property = input.properties.find((p) => p.id === input.target.propertyId);
   if (!property) throw new Error("Target property not found");
+  if (result.strategy.primaryLevers.includes("COVER") && input.media?.length) {
+    const coverExperiment = proposeCoverExperiment({ decision: result.decision, media: input.media,
+      baselineFrom: input.baselineFrom, baselineTo: input.baselineTo, testFrom: input.testFrom, testTo: input.testTo });
+    if (coverExperiment) return { analysis: result.analysis, strategy: result.strategy, decision: result.decision,
+      coverExperiment, status:"READY_FOR_REVIEW", summary: coverExperiment.recommendation.reason };
+  }
   const proposal = await proposeStrategyContent({
     model: input.copywriter, strategy: result.strategy, decision: result.decision,
     property, current: input.currentContent, facts: input.facts,
