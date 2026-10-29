@@ -5,7 +5,7 @@ import { runDailyAgentFromProvider } from "./run-daily-agent-from-provider.js";
 import type { ExperimentProgress } from "./portfolio-work-state.js";
 import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
 
-export interface PendingMediaAnalyzer { analyzePending(limit?: number): Promise<{ analyzed:number; failed:number }>; }
+export interface PendingMediaAnalyzer { analyzePending(limit?: number, listingIds?: readonly string[]): Promise<{ analyzed:number; failed:number }>; }
 
 function assertPositiveInteger(name: string, value: number): void {
   if (!Number.isSafeInteger(value) || value <= 0) {
@@ -42,8 +42,20 @@ export async function runScheduledDailyAgent(input: {
     throw new Error("date window is outside the supported range");
   }
 
-  // Validate configuration before making paid model calls or mutating work state.
-  const mediaAnalysis = input.mediaAnalyzer ? await input.mediaAnalyzer.analyzePending(mediaAnalysisLimit) : undefined;
+  // Load the portfolio first so paid vision calls can be restricted to listings that are
+  // actually eligible for today's optimization. Active experiments do not need new media analysis.
+  let mediaAnalysis: { analyzed:number; failed:number } | undefined;
+  if (input.mediaAnalyzer) {
+    const preview = await input.provider.loadDataset({ from:baselineFrom, to:baselineTo, capturedAt:input.now });
+    const active = new Set((input.experiments ?? [])
+      .filter((experiment) => experiment.status === "PLANNED" || experiment.status === "RUNNING")
+      .map((experiment) => experiment.listingId));
+    const relevant = preview.items
+      .slice(0, input.analysisLimit ?? preview.items.length)
+      .map((item) => item.listing.id)
+      .filter((listingId) => !active.has(listingId));
+    mediaAnalysis = await input.mediaAnalyzer.analyzePending(mediaAnalysisLimit, relevant);
+  }
   const result = await runDailyAgentFromProvider({
     provider:input.provider, copywriter:input.copywriter, workStateStore:input.workStateStore,
     now:input.now, experiments:input.experiments, ...(input.learningProvider ? { learningProvider:input.learningProvider } : {}), baselineFrom, baselineTo, testFrom, testTo,
