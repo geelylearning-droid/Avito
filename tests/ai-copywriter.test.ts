@@ -89,7 +89,7 @@ test("declaring one trusted fact does not authorize other factual claims", async
 
   const [reviewed] = await createReviewedVariants(model, { property, facts });
   assert.equal(reviewed?.content.complianceStatus, "REVIEW");
-  assert.ok(reviewed?.critique.issues.some((issue) => issue.includes("ungrounded_semantic_claim:transport")));
+  assert.ok(reviewed?.critique.issues.some((issue) => issue.code.includes("ungrounded_semantic_claim:transport")));
 });
 
 test("a declared fact must be represented by its value in generated copy", async () => {
@@ -110,5 +110,5 @@ test("a declared fact must be represented by its value in generated copy", async
 
   const [reviewed] = await createReviewedVariants(model, { property, facts });
   assert.equal(reviewed?.content.complianceStatus, "REVIEW");
-  assert.ok(reviewed?.critique.issues.some((issue) => issue.startsWith("claim_not_mentioned:transport=")));
+  assert.ok(reviewed?.critique.issues.some((issue) => issue.code.startsWith("claim_not_mentioned:transport=")));
 });
