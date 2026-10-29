@@ -34,11 +34,11 @@ export class PostgresLearningStore implements LearningStore {
   async saveOutcome(o: DecisionOutcome): Promise<void> {
     await this.pool.query(
       `INSERT INTO outcomes
-       (id,decision_id,metric,baseline,observed,absolute_change,relative_change,verdict,causal_claim_allowed,evaluated_at)
-       VALUES ($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7,$8,false,$9)
+       (id,decision_id,metric,baseline,observed,absolute_change,relative_change,verdict,causal_claim_allowed,learning_eligible,evaluated_at)
+       VALUES ($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10,$11)
        ON CONFLICT (id) DO NOTHING`,
       [o.id,o.decisionId,o.metric,JSON.stringify(o.baseline),JSON.stringify(o.observed),
-       o.absoluteChange??null,o.relativeChange??null,o.verdict,o.evaluatedAt],
+       o.absoluteChange??null,o.relativeChange??null,o.verdict,o.causalClaimAllowed,o.learningEligible,o.evaluatedAt],
     );
   }
 
