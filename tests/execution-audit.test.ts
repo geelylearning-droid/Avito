@@ -371,3 +371,25 @@ test("terminal replay repairs settlement without repeating remote mutation", asy
 });
 
 
+
+
+test("invalid runtime executor result is rejected before terminal persistence",async()=>{
+ const saved:any[]=[]; let settled=false;
+ const store:any={
+  async saveActionPlan(){},async findExecutionRecord(){return null;},async saveApproval(){},
+  async saveExecutionRecord(r:any){saved.push({...r});},async appendFinancialEntry(){},async appendAuditEvent(){},
+  async committedTodayKopecks(){return 0;},async claimExecution(){return true;},
+  async reserveBudget(){return {reserved:true,reservedTotalKopecks:100};},
+  async settleReservation(){settled=true;return "COMMITTED";},
+ };
+ await assert.rejects(()=>executeWithAudit({
+  store,context:{plan:plan(),preflightStatus:"READY",autonomyLevel:"L2",committedTodayKopecks:0,now:"2026-10-29T12:00:00Z"},
+  policy:policy(),executor:{
+   async execute(){return {id:"remote",actionPlanId:"p",result:"BROKEN" as any,startedAt:"2026-10-29T12:00:00Z"};},
+   async reconcile(_p:any,r:any){return r;},
+  },
+ }),/Invalid execution result/);
+ assert.equal(saved.length,1);
+ assert.equal(saved[0].result,"IN_PROGRESS");
+ assert.equal(settled,false);
+});
