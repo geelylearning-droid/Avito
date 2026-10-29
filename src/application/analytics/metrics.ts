@@ -46,3 +46,21 @@ export function avitoStatsToMetricWindow(
 
   return out;
 }
+
+
+export interface PerformanceMetrics {
+  viewRate?: number;
+  contactConversion?: number;
+  costPerContactKopecks?: number;
+  cpqlKopecks?: number;
+}
+
+export function derivePerformance(metric: PlatformMetricWindow): PerformanceMetrics {
+  const r = ratios(metric);
+  return {
+    viewRate: r.viewRate,
+    contactConversion: r.contactConversion,
+    costPerContactKopecks: r.costPerContactKopecks,
+    cpqlKopecks: r.costPerQualifiedLeadKopecks,
+  };
+}
