@@ -4,6 +4,8 @@ import type { DecisionJournalEntry } from "../../application/learning/decision-j
 import type { DecisionOutcome } from "../../application/learning/outcome-evaluator.js";
 import type { LearningEvidence } from "../../application/learning/evidence-learning.js";
 import type { ExperimentRecord, LearningStore } from "./learning-contracts.js";
+import type { ControlledAssignment } from "../../application/experiments/experiment-planner.js";
+import type { ControlledExposure } from "../../application/experiments/controlled-evidence.js";
 
 export class PostgresLearningStore implements LearningStore {
   constructor(private readonly pool: Pool) {}
@@ -67,6 +69,54 @@ export class PostgresLearningStore implements LearningStore {
          worsened=EXCLUDED.worsened, unclear=EXCLUDED.unclear, updated_at=now()`,
       [e.hypothesisKey,e.observations,e.improved,e.worsened,e.unclear],
     );
+  }
+
+  async saveControlledAssignment(a: ControlledAssignment): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO experiment_assignments(experiment_id,unit_id,arm,variant_id,assigned_at)
+       VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (experiment_id,unit_id) DO NOTHING`,
+      [a.experimentId,a.unitId,a.arm,a.variantId,a.assignedAt],
+    );
+  }
+
+  async saveControlledExposure(e: ControlledExposure): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO experiment_exposures(experiment_id,unit_id,arm,variant_id,exposed_at)
+       VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (experiment_id,unit_id,exposed_at) DO NOTHING`,
+      [e.experimentId,e.unitId,e.arm,e.variantId,e.exposedAt],
+    );
+  }
+
+  async getControlledAssignments(experimentId: string): Promise<ControlledAssignment[]> {
+    const result = await this.pool.query(
+      `SELECT experiment_id,unit_id,arm,variant_id,assigned_at
+       FROM experiment_assignments WHERE experiment_id=$1 ORDER BY unit_id`,
+      [experimentId],
+    );
+    return result.rows.map((row) => ({
+      experimentId: row.experiment_id,
+      unitId: row.unit_id,
+      arm: row.arm,
+      variantId: row.variant_id,
+      assignedAt: row.assigned_at instanceof Date ? row.assigned_at.toISOString() : String(row.assigned_at),
+    }));
+  }
+
+  async getControlledExposures(experimentId: string): Promise<ControlledExposure[]> {
+    const result = await this.pool.query(
+      `SELECT experiment_id,unit_id,arm,variant_id,exposed_at
+       FROM experiment_exposures WHERE experiment_id=$1 ORDER BY exposed_at,unit_id`,
+      [experimentId],
+    );
+    return result.rows.map((row) => ({
+      experimentId: row.experiment_id,
+      unitId: row.unit_id,
+      arm: row.arm,
+      variantId: row.variant_id,
+      exposedAt: row.exposed_at instanceof Date ? row.exposed_at.toISOString() : String(row.exposed_at),
+    }));
   }
 
   async saveExperiment(e: ExperimentRecord): Promise<void> {
