@@ -17,6 +17,12 @@ export function evaluateExecutionGate(
 
   if (!Number.isFinite(nowMs)) reasons.push("invalid_execution_timestamp");
   if (!Number.isFinite(planExpiryMs)) reasons.push("invalid_action_plan_expiry");
+  const planCreatedMs=Date.parse(context.plan.createdAt);
+  if(!Number.isFinite(planCreatedMs)) reasons.push("invalid_action_plan_created_at");
+  if(Number.isFinite(planCreatedMs)&&Number.isFinite(planExpiryMs)&&planExpiryMs<=planCreatedMs) reasons.push("invalid_action_plan_lifetime");
+  if(Number.isFinite(planCreatedMs)&&Number.isFinite(nowMs)&&planCreatedMs>nowMs) reasons.push("action_plan_not_yet_valid");
+  if(!context.plan.id.trim()) reasons.push("missing_action_plan_id");
+  if(!context.plan.payloadHash.trim()) reasons.push("missing_payload_hash");
 
   if (!validMoney(commitment)) reasons.push("invalid_action_commitment");
   if (!validMoney(context.committedTodayKopecks)) reasons.push("invalid_committed_today");
@@ -48,12 +54,16 @@ export function evaluateExecutionGate(
     if (!context.approval) {
       reasons.push("approval_missing");
     } else {
+      if(!context.approval.id.trim()) reasons.push("missing_approval_id");
+      if(!context.approval.approvedBy.trim()) reasons.push("missing_approval_actor");
       if (context.approval.actionPlanId !== context.plan.id) reasons.push("approval_plan_mismatch");
       if (context.approval.payloadHash !== context.plan.payloadHash) reasons.push("approval_payload_mismatch");
       const approvedAtMs = Date.parse(context.approval.approvedAt);
       const approvalExpiryMs = Date.parse(context.approval.expiresAt);
       if (!Number.isFinite(approvedAtMs)) reasons.push("invalid_approval_timestamp");
       if (!Number.isFinite(approvalExpiryMs)) reasons.push("invalid_approval_expiry");
+      if(Number.isFinite(approvedAtMs)&&Number.isFinite(approvalExpiryMs)&&approvalExpiryMs<=approvedAtMs) reasons.push("invalid_approval_lifetime");
+      if(Number.isFinite(approvalExpiryMs)&&Number.isFinite(planExpiryMs)&&approvalExpiryMs>planExpiryMs) reasons.push("approval_outlives_action_plan");
       if (Number.isFinite(nowMs) && Number.isFinite(approvedAtMs) && approvedAtMs > nowMs) reasons.push("approval_not_yet_valid");
       if (Number.isFinite(nowMs) && Number.isFinite(approvalExpiryMs) && approvalExpiryMs <= nowMs) reasons.push("approval_expired");
       if (context.approval.maxCommitmentKopecks !== undefined &&
