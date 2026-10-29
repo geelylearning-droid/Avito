@@ -3,7 +3,7 @@ import type { DecisionJournalEntry } from "../../application/learning/decision-j
 import type { DecisionOutcome } from "../../application/learning/outcome-evaluator.js";
 import type { LearningEvidence } from "../../application/learning/evidence-learning.js";
 import type { ControlledAssignment } from "../../application/experiments/experiment-planner.js";
-import type { ControlledExposure } from "../../application/experiments/controlled-evidence.js";
+import type { ControlledExposure, ControlledUnitContext } from "../../application/experiments/controlled-evidence.js";
 
 export interface ExperimentRecord {
   id: UUID;
@@ -31,4 +31,6 @@ export interface LearningStore {
   saveControlledExposure(exposure: ControlledExposure): Promise<void>;
   getControlledAssignments(experimentId: UUID): Promise<ControlledAssignment[]>;
   getControlledExposures(experimentId: UUID): Promise<ControlledExposure[]>;
+  saveControlledUnitContext(context: ControlledUnitContext): Promise<void>;
+  getControlledUnitContexts(experimentId: UUID): Promise<ControlledUnitContext[]>;
 }

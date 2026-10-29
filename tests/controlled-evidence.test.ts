@@ -57,7 +57,7 @@ test("controlled evidence rejects materially imbalanced covariates", () => {
   const contexts = assigned.map((assignment,index) => ({
     experimentId:"e1",unitId:assignment.unitId,
     priceKopecks: assignment.arm === "CONTROL" ? 10_000_000 : 13_000_000,
-    promoted:false,listingAgeDays:10,propertyType:"APARTMENT",
+    promoted:false,listingAgeDays:10,propertyType:"APARTMENT",capturedAt:"2026-10-08T00:00:00Z",
   }));
   const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures,contexts});
   assert.equal(result.evidence.balanceVerified,false);
@@ -69,7 +69,7 @@ test("controlled evidence accepts balanced covariates", () => {
   const contexts = assigned.map((assignment,index) => ({
     experimentId:"e1",unitId:assignment.unitId,
     priceKopecks:10_000_000 + (index % 2) * 10_000,
-    promoted:index % 4 < 2,listingAgeDays:10 + (index % 3),propertyType:"APARTMENT",
+    promoted:index % 4 < 2,listingAgeDays:10 + (index % 3),propertyType:"APARTMENT",capturedAt:"2026-10-08T00:00:00Z",
   }));
   const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures,contexts});
   assert.equal(result.evidence.balanceVerified,true);
