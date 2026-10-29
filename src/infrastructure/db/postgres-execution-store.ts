@@ -110,8 +110,8 @@ export class PostgresExecutionStore implements ExecutionStore {
              WHEN entry_type IN ('RELEASED','REFUNDED') THEN -amount_kopecks
              ELSE 0 END),0)::text AS total
            FROM financial_ledger
-           WHERE occurred_at::date = $1::date`,
-          [input.dayKey],
+           WHERE occurred_at >= $1 AND occurred_at < $2`,
+          [input.dayKey, input.dayEnd],
         );
         await client.query("COMMIT");
         return { reserved: false, reservedTotalKopecks: Number(current.rows[0]?.total ?? 0) };
@@ -134,8 +134,8 @@ export class PostgresExecutionStore implements ExecutionStore {
              WHEN entry_type IN ('RELEASED','REFUNDED') THEN -amount_kopecks
              ELSE 0 END),0)::text AS total
            FROM financial_ledger
-           WHERE occurred_at::date = $1::date`,
-          [input.dayKey],
+           WHERE occurred_at >= $1 AND occurred_at < $2`,
+          [input.dayKey, input.dayEnd],
         );
         await client.query("COMMIT");
         return { reserved: true, reservedTotalKopecks: Number(current.rows[0]?.total ?? 0) };
@@ -147,8 +147,8 @@ export class PostgresExecutionStore implements ExecutionStore {
            WHEN entry_type IN ('RELEASED','REFUNDED') THEN -amount_kopecks
            ELSE 0 END),0)::text AS total
          FROM financial_ledger
-         WHERE occurred_at::date = $1::date`,
-        [input.dayKey],
+         WHERE occurred_at >= $1 AND occurred_at < $2`,
+        [input.dayKey, input.dayEnd],
       );
       const current = Number(total.rows[0]?.total ?? 0);
       if (current + input.amountKopecks > input.dailyCapKopecks) {
