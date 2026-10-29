@@ -16,7 +16,7 @@ export function toMetricWindow(
   return {
     id,
     listingId,
-    externalItemId: metric.itemId,
+    externalItemId: String(metric.itemId),
     from,
     to,
     ...(metric.impressions === undefined
