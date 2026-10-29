@@ -30,3 +30,16 @@ test("does not allocate negative expected ROI",()=>{
  assert.equal(plan.allocations.length,0);
  assert.equal(plan.skipped[0]?.reason,"non_positive_expected_roi");
 });
+
+
+test("rejects non-integer money and non-finite economic values",()=>{
+ assert.throws(()=>optimizePortfolioBudget(Number.NaN,1000,[]),/Invalid budget cap/);
+ assert.throws(()=>optimizePortfolioBudget(1000,10.5,[]),/Invalid budget cap/);
+ const plan=optimizePortfolioBudget(1000,1000,[
+  {decision:decision("fractional"),requestedKopecks:100.5,economic:{decisionId:"fractional",expectedValueKopecks:300,evidenceComplete:true,missing:[]}},
+  {decision:decision("nan"),requestedKopecks:100,economic:{decisionId:"nan",expectedValueKopecks:Number.NaN,evidenceComplete:true,missing:[]}},
+ ]);
+ assert.equal(plan.allocations.length,0);
+ assert.equal(plan.skipped.find(x=>x.decisionId==="fractional")?.reason,"budget_guardrail");
+ assert.equal(plan.skipped.find(x=>x.decisionId==="nan")?.reason,"invalid_expected_value");
+});
