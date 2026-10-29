@@ -39,3 +39,20 @@ test("insufficient data produces no decision", () => {
 
   assert.equal(decision, undefined);
 });
+
+
+test("non-negative cohort gap produces no optimization decision", () => {
+  const decision = decisionFromBottleneck({
+    listingId: "listing-1",
+    createdAt: "2026-10-29T12:00:00Z",
+    policyVersion: "l1-v1",
+    signal: {
+      stage: "VIEW_TO_CONTACT",
+      listingRate: 0.12,
+      cohortRate: 0.1,
+      relativeGap: 0.2,
+      confidence: "HIGH",
+    },
+  });
+  assert.equal(decision, undefined);
+});
