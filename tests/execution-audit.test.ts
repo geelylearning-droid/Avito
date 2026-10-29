@@ -85,3 +85,27 @@ test("paid executor failure is recorded as uncertain without releasing reservati
   assert.equal(saved.result, "UNCERTAIN");
   assert.deepEqual(events, ["EXECUTION_REQUESTED", "EXECUTION_UNCERTAIN"]);
 });
+
+
+test("blocked execution is rejected before financial reservation", async () => {
+  let reserved = false;
+  const store = {
+    async saveActionPlan() {}, async saveApproval() {}, async saveExecutionRecord() {},
+    async appendFinancialEntry() {}, async appendAuditEvent() {},
+    async committedTodayKopecks() { return 0; },
+    async reserveBudget() { reserved = true; return { reserved: true, reservedTotalKopecks: 100 }; },
+    async settleReservation() { return "RELEASED" as const; },
+  };
+  await assert.rejects(
+    () => executeWithAudit({
+      store,
+      context: { plan: plan(), preflightStatus: "BLOCKED", autonomyLevel: "L2", committedTodayKopecks: 0, now: "2026-10-29T12:00:00Z" },
+      policy: policy(),
+      executor: {
+        async execute() { throw new Error("must not execute"); },
+        async reconcile(_p, record) { return record; },
+      },
+    }),
+  );
+  assert.equal(reserved, false);
+});
