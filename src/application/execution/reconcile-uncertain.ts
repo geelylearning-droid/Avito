@@ -22,8 +22,11 @@ export async function reconcileUncertainExecution(input: {
   settlement: "COMMITTED" | "RELEASED" | "HELD";
   record: ExecutionRecord;
 }> {
-  if (input.record.result !== "UNCERTAIN") {
-    throw new Error("Only UNCERTAIN execution records may be reconciled");
+  if (input.record.result !== "UNCERTAIN" && input.record.result !== "IN_PROGRESS") {
+    throw new Error("Only UNCERTAIN or IN_PROGRESS execution records may be reconciled");
+  }
+  if (!Number.isSafeInteger(input.amountKopecks) || input.amountKopecks < 0) {
+    throw new Error("Reconciliation amount must be a non-negative integer");
   }
 
   const state = await input.resolver.resolve({
@@ -55,7 +58,7 @@ export async function reconcileUncertainExecution(input: {
   // idempotent reconciliation retry rather than losing the observed remote state.
   await input.store.saveExecutionRecord(reconciledRecord);
 
-  const settlement = await input.store.settleReservation({
+  const settlement = input.amountKopecks === 0 ? (state === "SUCCEEDED" ? "COMMITTED" : "RELEASED") : await input.store.settleReservation({
     actionPlanId: reconciledRecord.actionPlanId,
     executionRecordId: reconciledRecord.id,
     amountKopecks: input.amountKopecks,
