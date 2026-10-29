@@ -93,6 +93,29 @@ export class PostgresExecutionStore implements ExecutionStore {
       sanitizedError: row.sanitized_error ?? undefined, reconciledAt: row.reconciled_at ?? undefined,
     };
   }
+  async listRecoverableExecutions(staleBefore: string, limit = 100): Promise<ExecutionRecord[]> {
+    if (!Number.isSafeInteger(limit) || limit <= 0) throw new Error("Recovery limit must be a positive integer");
+    const staleMs = Date.parse(staleBefore);
+    if (!Number.isFinite(staleMs)) throw new Error("Invalid recovery timestamp");
+    const result = await this.pool.query<{
+      id:string; action_plan_id:string; result:ExecutionRecord["result"]; started_at:string; completed_at:string|null;
+      external_correlation_id:string|null; committed_kopecks:string|null; sanitized_error:string|null; reconciled_at:string|null;
+    }>(
+      `SELECT id,action_plan_id,result,started_at,completed_at,external_correlation_id,
+              committed_kopecks::text,sanitized_error,reconciled_at
+       FROM execution_records
+       WHERE result IN ('IN_PROGRESS','UNCERTAIN') AND started_at < $1
+       ORDER BY started_at ASC,id ASC LIMIT $2`,
+      [staleBefore,limit],
+    );
+    return result.rows.map((row)=>({
+      id:row.id,actionPlanId:row.action_plan_id,result:row.result,startedAt:row.started_at,
+      completedAt:row.completed_at??undefined,externalCorrelationId:row.external_correlation_id??undefined,
+      committedKopecks:row.committed_kopecks===null?undefined:Number(row.committed_kopecks),
+      sanitizedError:row.sanitized_error??undefined,reconciledAt:row.reconciled_at??undefined,
+    }));
+  }
+
   async claimExecution(actionPlanId: string, claimedAt: string, staleBefore?: string): Promise<boolean> {
     const result = await this.pool.query(
       `INSERT INTO execution_claims(action_plan_id,claimed_at)
