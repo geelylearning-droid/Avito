@@ -25,7 +25,7 @@ function factMap(facts: readonly VerifiedPropertyFact[]): Map<string, VerifiedPr
 }
 
 function usableFact(fact: VerifiedPropertyFact | undefined): fact is VerifiedPropertyFact {
-  return !!fact && fact.provenance.source !== "ai";
+  return !!fact && fact.provenance.source !== "ai" && (fact.provenance.source !== "derived" || !!fact.provenance.verifiedAt);
 }
 
 function text(value: string | number): string {
