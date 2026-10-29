@@ -11,10 +11,16 @@ export async function runDailyAgentCycle(input: {
   experiments?: readonly ExperimentProgress[]; now: string;
   baselineFrom: string; baselineTo: string; testFrom: string; testTo: string; limit?: number; analysisLimit?: number;
 }) {
+  const activeExperimentListingIds = new Set(
+    (input.experiments ?? [])
+      .filter((experiment) => experiment.status === "PLANNED" || experiment.status === "RUNNING")
+      .map((experiment) => experiment.listingId),
+  );
   const optimization = await optimizePortfolio({
     items: input.items, properties: input.properties, windows: input.windows, leads: input.leads,
     copywriter: input.copywriter, createdAt: input.now, baselineFrom: input.baselineFrom,
     baselineTo: input.baselineTo, testFrom: input.testFrom, testTo: input.testTo,
+    blockedExperimentListingIds: activeExperimentListingIds,
     ...(input.limit !== undefined ? { limit: input.limit } : {}),
     ...(input.analysisLimit !== undefined ? { analysisLimit: input.analysisLimit } : {}),
   });
