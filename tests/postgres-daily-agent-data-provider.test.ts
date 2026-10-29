@@ -18,7 +18,13 @@ test("daily provider selects the latest capture for each metric-window snapshot"
   const to = "2026-10-29T00:00:00.000Z";
 
   const dataset = await provider.loadDataset({ from, to, capturedAt: to });
+  const listingsQuery = queries.find((query) => query.sql.includes("FROM listings"));
   const metricsQuery = queries.find((query) => query.sql.includes("metric_windows"));
+
+  assert.ok(listingsQuery);
+  assert.match(listingsQuery.sql, /p\\.status='AVAILABLE'/);
+  assert.match(listingsQuery.sql, /p\\.available IS DISTINCT FROM FALSE/);
+  assert.match(listingsQuery.sql, /l\\.state IN \\('PUBLISHED','ACTIVE','PROMOTED','EXPIRING'\\)/);
 
   assert.ok(metricsQuery);
   assert.match(metricsQuery.sql, /SELECT DISTINCT ON \(listing_id, source, window_from, window_to\)/);
