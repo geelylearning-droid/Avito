@@ -173,3 +173,35 @@ test("financial approval must carry an explicit cap", () => {
   assert.equal(result.allowed, false);
   assert.ok(result.reasons.includes("approval_financial_cap_missing"));
 });
+
+
+test("execution record persistence failure never settles a paid reservation", async () => {
+  let settled = false;
+  const store = {
+    async saveActionPlan() {}, async saveApproval() {},
+    async saveExecutionRecord() { throw new Error("database unavailable"); },
+    async appendFinancialEntry() {}, async appendAuditEvent() {},
+    async committedTodayKopecks() { return 0; },
+    async reserveBudget(input: { dayEnd?: string }) {
+      assert.equal(input.dayEnd, "2026-10-30T00:00:00.000Z");
+      return { reserved: true, reservedTotalKopecks: 100 };
+    },
+    async settleReservation() { settled = true; return "RELEASED" as const; },
+  };
+
+  await assert.rejects(
+    () => executeWithAudit({
+      store,
+      context: { plan: plan(), preflightStatus: "READY", autonomyLevel: "L2", committedTodayKopecks: 0, now: "2026-10-29T12:00:00Z" },
+      policy: policy(),
+      executor: {
+        async execute() {
+          throw new Error("validation failed before remote request");
+        },
+        async reconcile(_p, record) { return record; },
+      },
+    }),
+    /database unavailable/,
+  );
+  assert.equal(settled, false);
+});
