@@ -57,6 +57,7 @@ export function evaluateExecutionGate(
       if(!context.approval.id.trim()) reasons.push("missing_approval_id");
       if(!context.approval.approvedBy.trim()) reasons.push("missing_approval_actor");
       const authorizedActors=policy.authorizedApprovalActors;
+      if(financial&&policy.requireApprovalForFinancialActions&&!authorizedActors) reasons.push("approval_actor_policy_missing");
       if(authorizedActors){
         const normalizedActors=authorizedActors.map((actor)=>actor.trim()).filter(Boolean);
         if(normalizedActors.length===0) reasons.push("approval_actor_policy_empty");
