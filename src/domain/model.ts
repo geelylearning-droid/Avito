@@ -49,12 +49,12 @@ export interface Property {
   status: PropertyStatus;
   available?: boolean;
   appearedAt?: ISODateTime;
-  features: string[];
-  advantages: string[];
-  disadvantages: string[];
-  infrastructureFacts: string[];
-  transportFacts: string[];
-  targetAudiences: string[];
+  features: readonly string[];
+  advantages: readonly string[];
+  disadvantages: readonly string[];
+  infrastructureFacts: readonly string[];
+  transportFacts: readonly string[];
+  targetAudiences: readonly string[];
   provenance: Record<string, Provenance>;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
