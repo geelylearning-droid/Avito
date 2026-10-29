@@ -9,13 +9,14 @@ export async function runDailyAgentCycle(input: {
   properties: readonly any[]; windows: readonly any[]; leads: readonly any[];
   copywriter: CopywriterModel; workStateStore: WorkStateStore;
   experiments?: readonly ExperimentProgress[]; now: string;
-  baselineFrom: string; baselineTo: string; testFrom: string; testTo: string; limit?: number;
+  baselineFrom: string; baselineTo: string; testFrom: string; testTo: string; limit?: number; analysisLimit?: number;
 }) {
   const optimization = await optimizePortfolio({
     items: input.items, properties: input.properties, windows: input.windows, leads: input.leads,
     copywriter: input.copywriter, createdAt: input.now, baselineFrom: input.baselineFrom,
     baselineTo: input.baselineTo, testFrom: input.testFrom, testTo: input.testTo,
-    ...(input.limit ? { limit: input.limit } : {}),
+    ...(input.limit !== undefined ? { limit: input.limit } : {}),
+    ...(input.analysisLimit !== undefined ? { analysisLimit: input.analysisLimit } : {}),
   });
   const previousStates = await input.workStateStore.getListingWorkStates(input.items.map((x) => x.listing.id));
   const work = reconcilePortfolioWork({ optimization, previousStates, experiments: input.experiments, now: input.now });
