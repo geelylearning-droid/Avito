@@ -56,3 +56,30 @@ test("completed experiment without a trustworthy verdict is fail-closed", () => 
   assert.equal(result.ready.length, 0);
   assert.equal(result.states[0]?.status, "WAITING_FOR_DATA");
 });
+
+
+test("improved experiment can re-enter after three-day stability window when a fresh bottleneck remains", () => {
+  const result = reconcilePortfolioWork({
+    optimization: { analyzed: 1, failed: 0, failures: [], actionable: 1, queue: [item(true)], observing: [] },
+    experiments: [{
+      listingId: "l1", experimentId: "e1", status: "COMPLETED", verdict: "IMPROVED",
+      evaluatedAt: "2026-10-25T00:00:00Z",
+    }],
+    now: "2026-10-29T00:00:00Z",
+  });
+  assert.equal(result.ready.length, 1);
+  assert.notEqual(result.states[0]?.status, "RESOLVED");
+});
+
+test("unclear experiment can be reconsidered after three-day waiting window", () => {
+  const result = reconcilePortfolioWork({
+    optimization: { analyzed: 1, failed: 0, failures: [], actionable: 1, queue: [item(true)], observing: [] },
+    experiments: [{
+      listingId: "l1", experimentId: "e1", status: "COMPLETED", verdict: "NO_CLEAR_CHANGE",
+      evaluatedAt: "2026-10-25T00:00:00Z",
+    }],
+    now: "2026-10-29T00:00:00Z",
+  });
+  assert.equal(result.ready.length, 1);
+  assert.notEqual(result.states[0]?.status, "WAITING_FOR_DATA");
+});
