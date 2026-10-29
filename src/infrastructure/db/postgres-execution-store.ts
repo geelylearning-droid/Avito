@@ -238,6 +238,13 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async saveExecutionRecord(r: ExecutionRecord): Promise<void> {
+    if(!r.id.trim()||!r.actionPlanId.trim()) throw new Error("Invalid execution record identity");
+    if(r.committedKopecks!==undefined&&(!Number.isSafeInteger(r.committedKopecks)||r.committedKopecks<0)) throw new Error("Invalid execution record commitment");
+    const startedMs=Date.parse(r.startedAt);
+    const completedMs=r.completedAt===undefined?undefined:Date.parse(r.completedAt);
+    const reconciledMs=r.reconciledAt===undefined?undefined:Date.parse(r.reconciledAt);
+    if(!Number.isFinite(startedMs)||(completedMs!==undefined&&(!Number.isFinite(completedMs)||completedMs<startedMs))||
+       (reconciledMs!==undefined&&(!Number.isFinite(reconciledMs)||reconciledMs<startedMs))) throw new Error("Invalid execution record timestamps");
     const result = await this.pool.query(
       `INSERT INTO execution_records
        (id,action_plan_id,result,started_at,completed_at,external_correlation_id,committed_kopecks,sanitized_error,reconciled_at)
