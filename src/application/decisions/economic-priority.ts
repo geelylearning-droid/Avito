@@ -16,8 +16,21 @@ export function estimateEconomicPriority(input: {
   targetStageRate?: number;
   expectedRevenuePerDealKopecks?: number;
   actionCostKopecks?: number;
+  evidenceObservedAt?: string;
+  evaluatedAt?: string;
+  maxEvidenceAgeDays?: number;
 }): EconomicPriority {
   const missing: string[] = [];
+  if (input.evidenceObservedAt !== undefined) {
+    const observedMs = Date.parse(input.evidenceObservedAt);
+    const evaluatedMs = Date.parse(input.evaluatedAt ?? input.decision.createdAt);
+    const maxAgeDays = input.maxEvidenceAgeDays ?? 30;
+    if (!Number.isFinite(observedMs) || !Number.isFinite(evaluatedMs) ||
+        !Number.isFinite(maxAgeDays) || maxAgeDays <= 0 ||
+        observedMs > evaluatedMs || evaluatedMs - observedMs > maxAgeDays * 86400000) {
+      missing.push("freshEconomicEvidence");
+    }
+  }
   const validRate = (value: number | undefined) => value !== undefined && Number.isFinite(value) && value >= 0 && value <= 1;
   if (!validRate(input.targetStageRate)) missing.push("targetStageRate");
   if (input.expectedRevenuePerDealKopecks === undefined ||
