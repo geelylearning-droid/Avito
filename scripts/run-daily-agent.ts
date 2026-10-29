@@ -9,6 +9,7 @@ import { ListingMediaAnalysisService } from "../src/infrastructure/db/listing-me
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { runScheduledDailyAgent } from "../src/application/agent/scheduled-daily-agent.js";
+import { classifyDailyAgentRunOutcome } from "../src/application/agent/daily-run-outcome.js";
 
 const { Pool } = pg;
 const DAILY_AGENT_LOCK_KEY = [20261029, 1] as const;
@@ -81,8 +82,9 @@ async function main() {
         analysisLimit:process.env.AGENT_LISTING_LIMIT ? Number(process.env.AGENT_LISTING_LIMIT) : undefined,
       });
       const finishedAt=new Date().toISOString();
+      const status = classifyDailyAgentRunOutcome({ analyzed: result.optimization.analyzed, failed: result.optimization.failed });
       const summary={
-        runId,startedAt,finishedAt,status:"SUCCEEDED",
+        runId,startedAt,finishedAt,status,
         mediaAnalysis:result.mediaAnalysis ?? {analyzed:0,failed:0},
         analyzedListings:result.optimization.analyzed,
         attemptedListings:result.optimization.analyzed + result.optimization.failed,
@@ -95,9 +97,10 @@ async function main() {
         brief:result.brief,
       };
       await pool.query(
-        "UPDATE agent_run_history SET finished_at=$2,status='SUCCEEDED',summary=$3::jsonb,error=NULL WHERE id=$1",
-        [runId,finishedAt,JSON.stringify(summary)],
+        "UPDATE agent_run_history SET finished_at=$2,status=$3,summary=$4::jsonb,error=$5 WHERE id=$1",
+        [runId,finishedAt,status,JSON.stringify(summary),status === "FAILED" ? "All attempted listing analyses failed" : null],
       );
+      if (status === "FAILED") process.exitCode = 1;
       console.log(JSON.stringify(summary,null,2));
     } catch(error) {
       const finishedAt=new Date().toISOString();
