@@ -24,7 +24,7 @@ export async function completeLearningCycle(input: {
 
   await input.store.saveOutcome(outcome);
 
-  if (outcome.verdict === "INSUFFICIENT_DATA") return;
+  if (outcome.verdict === "INSUFFICIENT_DATA" || !outcome.learningEligible) return;
 
   const previous = await input.store.getLearningEvidence(input.hypothesisKey);
   const next = updateLearningEvidence(previous, input.hypothesisKey, outcome);
