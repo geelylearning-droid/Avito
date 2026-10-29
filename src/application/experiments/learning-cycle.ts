@@ -70,6 +70,7 @@ export async function completeExperimentLearning(input: {
         experimentId: input.plan.id,
         assignments: await input.store.getControlledAssignments(input.plan.id),
         exposures: await input.store.getControlledExposures(input.plan.id),
+        contexts: await input.store.getControlledUnitContexts(input.plan.id),
       }).evidence
     : undefined;
 
