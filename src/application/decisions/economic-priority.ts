@@ -18,8 +18,13 @@ export function estimateEconomicPriority(input: {
   actionCostKopecks?: number;
 }): EconomicPriority {
   const missing: string[] = [];
-  if (input.targetStageRate === undefined) missing.push("targetStageRate");
-  if (input.expectedRevenuePerDealKopecks === undefined) missing.push("expectedRevenuePerDealKopecks");
+  const validRate = (value: number | undefined) => value !== undefined && Number.isFinite(value) && value >= 0 && value <= 1;
+  if (!validRate(input.targetStageRate)) missing.push("targetStageRate");
+  if (input.expectedRevenuePerDealKopecks === undefined ||
+      !Number.isSafeInteger(input.expectedRevenuePerDealKopecks) ||
+      input.expectedRevenuePerDealKopecks <= 0) missing.push("expectedRevenuePerDealKopecks");
+  if (input.actionCostKopecks !== undefined &&
+      (!Number.isSafeInteger(input.actionCostKopecks) || input.actionCostKopecks < 0)) missing.push("actionCostKopecks");
 
   const stage = input.decision.expectedEffect.stage;
   let denominator: number | undefined;
@@ -36,6 +41,9 @@ export function estimateEconomicPriority(input: {
   if (currentNumerator === undefined) missing.push("stageNumerator");
   if (missing.length) return {decisionId:input.decision.id,evidenceComplete:false,missing};
 
+  if (!Number.isFinite(currentNumerator!) || currentNumerator! < 0 || currentNumerator! > denominator!) {
+    return {decisionId:input.decision.id,evidenceComplete:false,missing:["stageNumerator"]};
+  }
   const currentRate = currentNumerator! / denominator!;
   const stageGain = Math.max(0, input.targetStageRate! - currentRate);
   let downstreamRate = 1;
@@ -53,10 +61,17 @@ export function estimateEconomicPriority(input: {
     if (n === undefined || d === undefined || d <= 0) {
       return {decisionId:input.decision.id,evidenceComplete:false,missing:["downstreamConversion"]};
     }
+    if (!Number.isFinite(n) || !Number.isFinite(d) || n < 0 || n > d) {
+      return {decisionId:input.decision.id,evidenceComplete:false,missing:["downstreamConversion"]};
+    }
     downstreamRate *= n/d;
   }
   const expectedIncrementalDeals = denominator! * stageGain * downstreamRate;
-  const expectedValueKopecks = expectedIncrementalDeals * input.expectedRevenuePerDealKopecks!;
+  const rawExpectedValue = expectedIncrementalDeals * input.expectedRevenuePerDealKopecks!;
+  if (!Number.isFinite(rawExpectedValue) || rawExpectedValue < 0 || rawExpectedValue > Number.MAX_SAFE_INTEGER) {
+    return {decisionId:input.decision.id,evidenceComplete:false,missing:["expectedValue"]};
+  }
+  const expectedValueKopecks = Math.floor(rawExpectedValue);
   const cost = input.actionCostKopecks ?? input.decision.costKopecks ?? 0;
   return {
     decisionId:input.decision.id,
