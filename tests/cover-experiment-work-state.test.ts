@@ -17,3 +17,27 @@ test("COVER proposals are represented as planned experiments in listing work sta
   assert.equal(work.states[0]?.status,"EXPERIMENT_PLANNED");
   assert.equal(work.ready.length,1);
 });
+
+test("listing analysis failures are persisted as an explicit work state", () => {
+  const work = reconcilePortfolioWork({
+    optimization: {
+      analyzed: 0, failed: 1, failures: [{
+        listingId: "listing-failed", propertyId: "property-failed", reason: "Target property not found",
+      }], actionable: 0, queue: [], observing: [],
+    },
+    previousStates: [{
+      listingId: "listing-failed", status: "ACTION_REQUIRED",
+      experimentId: "experiment-1", updatedAt: "2026-10-28T00:00:00.000Z",
+    }],
+    now: "2026-10-29T00:00:00.000Z",
+  });
+
+  assert.equal(work.states.length, 1);
+  assert.deepEqual(work.states[0], {
+    listingId: "listing-failed", status: "ANALYSIS_FAILED",
+    experimentId: "experiment-1", updatedAt: "2026-10-29T00:00:00.000Z",
+    note: "Target property not found",
+  });
+  assert.equal(work.ready.length, 0);
+  assert.equal(work.suppressed.length, 0);
+});
