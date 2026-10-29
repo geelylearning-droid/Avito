@@ -88,3 +88,14 @@ test("controlled evidence fails closed when trusted context is absent", () => {
   assert.equal(missing.evidence.balanceVerified,false);
   assert.equal(empty.evidence.balanceVerified,false);
 });
+
+
+test("post-treatment context snapshots cannot establish balance", () => {
+  const assigned = assignments(100);
+  const exposures = assigned.map(({assignedAt,...assignment}) => ({...assignment,exposedAt:assignedAt}));
+  const contexts = contextsFor(assigned).map((context) => ({...context,capturedAt:"2026-10-09T00:00:00Z"}));
+  const result = deriveControlledEvidence({
+    experimentId:"e1",assignments:assigned,exposures,contexts,testFrom:"2026-10-08T00:00:00Z",
+  });
+  assert.equal(result.evidence.balanceVerified,false);
+});
