@@ -6,10 +6,16 @@ export class ListingMediaAnalysisService {
     private readonly analyzer: MediaQualityAnalyzer,
   ) {}
 
-  async analyzePending(limit = 50): Promise<{ analyzed: number; failed: number }> {
+  async analyzePending(limit = 50, listingIds?: readonly string[]): Promise<{ analyzed: number; failed: number }> {
+    if (listingIds && listingIds.length === 0) return { analyzed: 0, failed: 0 };
     const r = await this.db.query(
-      "SELECT id,source_url FROM listing_media WHERE source_url IS NOT NULL AND analysis_attempts < 3 AND (quality_score IS NULL OR brightness_score IS NULL OR clutter_score IS NULL) ORDER BY captured_at DESC LIMIT $1",
-      [limit],
+      `SELECT id,source_url FROM listing_media
+       WHERE source_url IS NOT NULL
+         AND analysis_attempts < 3
+         AND (quality_score IS NULL OR brightness_score IS NULL OR clutter_score IS NULL)
+         AND ($2::uuid[] IS NULL OR listing_id = ANY($2::uuid[]))
+       ORDER BY captured_at DESC LIMIT $1`,
+      [limit, listingIds ? [...listingIds] : null],
     );
     let analyzed = 0;
     let failed = 0;
