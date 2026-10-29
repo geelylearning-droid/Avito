@@ -8,6 +8,8 @@ export function buildApprovalRequest(input: {
   expiresAt: string;
 }): Approval {
   if (!input.plan.requiresApproval) throw new Error("Approval is not required by this action plan");
+  if (!input.approvedBy.trim()) throw new Error("Approval actor is required");
+  if (!input.plan.payloadHash.trim()) throw new Error("Action plan payload hash is required");
   const approvedAtMs = Date.parse(input.approvedAt);
   const expiresAtMs = Date.parse(input.expiresAt);
   const planExpiresAtMs = Date.parse(input.plan.expiresAt);
