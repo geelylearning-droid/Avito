@@ -33,12 +33,14 @@ export class PostgresExecutionStore implements ExecutionStore {
       [p.id,p.decisionId,p.actionType,JSON.stringify(p.target),JSON.stringify(p.payload),p.payloadHash,
        JSON.stringify(p.preconditions),p.maxCommitmentKopecks??null,p.idempotencyKey,p.requiresApproval,p.expiresAt,p.createdAt],
     );
-    const existing = await this.pool.query<{ payload_hash: string; idempotency_key: string }>(
-      "SELECT payload_hash, idempotency_key FROM action_plans WHERE id=$1",
+    const existing = await this.pool.query<{ payload_hash: string; idempotency_key: string; max_commitment_kopecks: string | null; requires_approval: boolean }>(
+      "SELECT payload_hash, idempotency_key, max_commitment_kopecks::text, requires_approval FROM action_plans WHERE id=$1",
       [p.id],
     );
     const row = existing.rows[0];
-    if (!row || row.payload_hash !== p.payloadHash || row.idempotency_key !== p.idempotencyKey) {
+    if (!row || row.payload_hash !== p.payloadHash || row.idempotency_key !== p.idempotencyKey ||
+        row.max_commitment_kopecks !== (p.maxCommitmentKopecks ?? null)?.toString() ||
+        row.requires_approval !== p.requiresApproval) {
       throw new Error("Action plan identity conflict");
     }
   }
@@ -50,12 +52,13 @@ export class PostgresExecutionStore implements ExecutionStore {
        VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING`,
       [a.id,a.actionPlanId,a.approvedBy,a.approvedAt,a.expiresAt,a.payloadHash,a.maxCommitmentKopecks??null],
     );
-    const existing = await this.pool.query<{ action_plan_id: string; payload_hash: string }>(
-      "SELECT action_plan_id, payload_hash FROM approvals WHERE id=$1",
+    const existing = await this.pool.query<{ action_plan_id: string; payload_hash: string; max_commitment_kopecks: string | null }>(
+      "SELECT action_plan_id, payload_hash, max_commitment_kopecks::text FROM approvals WHERE id=$1",
       [a.id],
     );
     const row = existing.rows[0];
-    if (!row || row.action_plan_id !== a.actionPlanId || row.payload_hash !== a.payloadHash) {
+    if (!row || row.action_plan_id !== a.actionPlanId || row.payload_hash !== a.payloadHash ||
+        row.max_commitment_kopecks !== (a.maxCommitmentKopecks ?? null)?.toString()) {
       throw new Error("Approval record mismatch");
     }
   }
