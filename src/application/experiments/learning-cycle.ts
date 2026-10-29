@@ -65,26 +65,52 @@ export async function completeExperimentLearning(input: {
   assignments?: readonly ControlledAssignment[];
   exposures?: readonly ControlledExposure[];
 }): Promise<ExperimentLearningResult> {
-  const isControlled = input.plan.design === "CONTROLLED";
+  const stored = await input.store.getExperiment(plan.id);
+  const notes = stored?.controlNotes ?? {};
+  const trustedPlan: ExperimentPlan | undefined = stored &&
+    stored.design && stored.primaryMetric && stored.minimumDenominator && stored.materialChange &&
+    stored.baselineFrom && stored.baselineTo && stored.experimentFrom && stored.experimentTo
+    ? {
+        ...input.plan,
+        decisionId: stored.decisionId,
+        listingId: stored.listingId,
+        hypothesisKey: stored.hypothesisKey,
+        factor: stored.changedFactor as ExperimentPlan["factor"],
+        stage: stored.primaryMetric as ExperimentPlan["stage"],
+        primaryMetric: stored.primaryMetric as ExperimentPlan["primaryMetric"],
+        design: stored.design,
+        minimumDenominator: stored.minimumDenominator,
+        materialChange: stored.materialChange,
+        controls: [...(stored.controls ?? [])],
+        baselineFrom: stored.baselineFrom,
+        baselineTo: stored.baselineTo,
+        testFrom: stored.experimentFrom,
+        testTo: stored.experimentTo,
+        mutationAllowed: false,
+      }
+    : undefined;
+  const plan = trustedPlan ?? input.plan;
+  const trustedRegistration = trustedPlan !== undefined;
+  const isControlled = plan.design === "CONTROLLED";
   const evaluatedAtMs = Date.parse(input.evaluatedAt);
-  const testToMs = Date.parse(input.plan.testTo);
+  const testToMs = Date.parse(plan.testTo);
   const evaluationWindowClosed = Number.isFinite(evaluatedAtMs) && Number.isFinite(testToMs) && evaluatedAtMs >= testToMs;
   const controlledEvidence = isControlled
     ? deriveControlledEvidence({
-        experimentId: input.plan.id,
-        assignments: await input.store.getControlledAssignments(input.plan.id),
-        exposures: await input.store.getControlledExposures(input.plan.id),
-        contexts: await input.store.getControlledUnitContexts(input.plan.id),
-        testFrom: input.plan.testFrom,
-        testTo: input.plan.testTo,
+        experimentId: plan.id,
+        assignments: await input.store.getControlledAssignments(plan.id),
+        exposures: await input.store.getControlledExposures(plan.id),
+        contexts: await input.store.getControlledUnitContexts(plan.id),
+        testFrom: plan.testFrom,
+        testTo: plan.testTo,
       }).evidence
     : undefined;
 
-  const outcome = !evaluationWindowClosed
+  const outcome = !trustedRegistration || !evaluationWindowClosed
     ? {
         id: randomUUID(),
-        decisionId: input.plan.decisionId,
-        metric: input.plan.primaryMetric,
+        decisionId: plan.decisionId,
+        metric: plan.primaryMetric,
         baseline: {},
         observed: {},
         verdict: "INSUFFICIENT_DATA" as const,
@@ -95,7 +121,7 @@ export async function completeExperimentLearning(input: {
     : isControlled
     ? input.control && input.treatment && controlledEvidence
       ? evaluateControlledExperiment({
-          plan: input.plan,
+          plan,
           control: input.control,
           treatment: input.treatment,
           evidence: controlledEvidence,
@@ -103,8 +129,8 @@ export async function completeExperimentLearning(input: {
         })
       : {
           id: randomUUID(),
-          decisionId: input.plan.decisionId,
-          metric: input.plan.primaryMetric,
+          decisionId: plan.decisionId,
+          metric: plan.primaryMetric,
           baseline: {},
           observed: {},
           verdict: "INSUFFICIENT_DATA" as const,
@@ -113,7 +139,7 @@ export async function completeExperimentLearning(input: {
           evaluatedAt: input.evaluatedAt,
         }
     : evaluateExperiment({
-        plan: input.plan,
+        plan,
         baseline: input.baseline,
         observed: input.observed,
         evaluatedAt: input.evaluatedAt,
@@ -121,21 +147,21 @@ export async function completeExperimentLearning(input: {
 
   await input.store.saveOutcome(outcome);
   await input.store.saveExperiment(experimentRecord(
-    input.plan,
-    evaluationWindowClosed ? "COMPLETED" : "RUNNING",
+    plan,
+    trustedRegistration && evaluationWindowClosed ? "COMPLETED" : "RUNNING",
     controlledEvidence,
   ));
 
   if (outcome.verdict === "INSUFFICIENT_DATA" || !outcome.learningEligible) return { verdict: outcome.verdict };
 
-  const globalKey = globalHypothesisKey(input.plan.stage, input.plan.factor);
+  const globalKey = globalHypothesisKey(plan.stage, plan.factor);
   const previousGlobal = await input.store.getLearningEvidence(globalKey);
   const nextGlobal = updateLearningEvidence(previousGlobal, globalKey, outcome);
   await input.store.saveLearningEvidence(nextGlobal);
 
   let primary = nextGlobal;
   if (input.property) {
-    const contextKey = contextualHypothesisKey(input.plan.stage, input.plan.factor, input.property);
+    const contextKey = contextualHypothesisKey(plan.stage, plan.factor, input.property);
     const previousContext = await input.store.getLearningEvidence(contextKey);
     const nextContext = updateLearningEvidence(previousContext, contextKey, outcome);
     await input.store.saveLearningEvidence(nextContext);
