@@ -57,7 +57,9 @@ async function main() {
     });
     console.log(JSON.stringify({
       runAt:now,mediaAnalysis:result.mediaAnalysis ?? null,
-      analyzedListings:result.optimization?.analyzedListings?.length ?? result.optimization?.items?.length ?? null,
+      analyzedListings:result.optimization?.analyzed ?? null,
+      actionableListings:result.optimization?.actionable ?? null,
+      queuedActions:result.optimization?.queue?.length ?? null,
       brief:result.brief ?? null,
     },null,2));
   } finally { await pool.end(); }
