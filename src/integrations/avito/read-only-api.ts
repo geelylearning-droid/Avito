@@ -38,13 +38,32 @@ export class AvitoReadOnlyApi implements InventorySource {
 
   async itemStats(userId: number, itemIds: number[], dateFrom: string, dateTo: string): Promise<AvitoItemMetric[]> {
     if (!itemIds.length) return [];
-    const raw = await this.request("/stats/v2/accounts/" + userId + "/items", {
-      method: "POST", headers: { "content-type": "application/json" },
-      // The bundled official schema exposes categoryIDs/employeeIDs filters for itemAnalytics, not itemIDs.\n      // Request item grouping and filter validated item-level rows locally.\n      body: JSON.stringify({ dateFrom, dateTo, metrics:["impressions","views","contacts","allSpending","promoSpending","presenceSpending"], grouping:"item", limit:1000, offset:0 }),
-    });
-    return normalizeItemStatsV2(raw).filter((metric) => new Set(itemIds).has(metric.itemId));
-  }
+    const requested = new Set(itemIds);
+    const result: AvitoItemMetric[] = [];
+    const seen = new Set<number>();
+    const pageSize = 1000;
 
+    for (let page = 0; page < 100; page += 1) {
+      const offset = page * pageSize;
+      const raw = await this.request("/stats/v2/accounts/" + userId + "/items", {
+        method: "POST", headers: { "content-type": "application/json" },
+        // The bundled official schema exposes categoryIDs/employeeIDs filters for itemAnalytics, not itemIDs.
+        // Request item grouping and filter validated item-level rows locally.
+        body: JSON.stringify({ dateFrom, dateTo, metrics:["impressions","views","contacts","allSpending","promoSpending","presenceSpending"], grouping:"item", limit:pageSize, offset }),
+      });
+      const pageMetrics = normalizeItemStatsV2(raw);
+      for (const metric of pageMetrics) {
+        if (requested.has(metric.itemId) && !seen.has(metric.itemId)) {
+          seen.add(metric.itemId);
+          result.push(metric);
+        }
+      }
+      if (pageMetrics.length < pageSize) break;
+      if (page === 99) throw new AvitoIntegrationError("Stats v2 pagination exceeded safety limit", "CONTRACT");
+    }
+
+    return result;
+  }
   async cpxPromotions(itemIDs: number[]): Promise<unknown> {
     if (itemIDs.length < 1 || itemIDs.length > 200) throw new AvitoIntegrationError("CPX itemIDs must contain 1..200 items", "CONTRACT");
     return this.request("/cpxpromo/1/getPromotionsByItemIds", {
