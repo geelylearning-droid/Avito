@@ -33,7 +33,7 @@ function best(scores: Array<{ factor: ExperimentFactor; score: HypothesisScore }
   return scores
     .filter((x) => x.score.eligibleForRecommendationBias)
     .sort((a, b) =>
-      (b.score.successRate ?? 0) - (a.score.successRate ?? 0) ||
+      (b.score.lowerConfidenceBound ?? 0) - (a.score.lowerConfidenceBound ?? 0) ||
       b.score.observations - a.score.observations
     )[0];
 }
