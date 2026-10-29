@@ -12,7 +12,7 @@ import { runScheduledDailyAgent } from "../src/application/agent/scheduled-daily
 import { classifyDailyAgentRunOutcome } from "../src/application/agent/daily-run-outcome.js";
 
 const { Pool } = pg;
-const DAILY_AGENT_LOCK_KEY = [20261029, 1] as const;
+// Stable lock key: it must not change at midnight, otherwise a run that crosses\n// the day boundary could overlap with the next scheduled run.\nconst DAILY_AGENT_LOCK_KEY = [761829342, 1] as const;
 
 function required(name:string):string {
   const value=process.env[name]?.trim();
