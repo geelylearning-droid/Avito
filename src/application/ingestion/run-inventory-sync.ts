@@ -21,26 +21,31 @@ export async function runInventorySync(
 
   try {
     const snapshot = await readCompleteInventory(source, now);
-    await observeStore.finishInventorySync(run.id, snapshot);
 
+    // Keep the sync run STARTED until the missing-evidence reconciliation also
+    // succeeds. Otherwise a reconciliation failure could leave a false
+    // SUCCEEDED run that can no longer be marked FAILED.
     const listings = await listingStore.listTrackedAvitoListings();
     const plan = planInventoryReconciliation(snapshot, listings);
-    if (!plan.mayMarkMissing) return;
 
-    const seen = new Set(plan.seenExternalItemIds);
-    for (const listing of listings) {
-      const externalId = listing.externalItemId;
-      if (!externalId) continue;
+    if (plan.mayMarkMissing) {
+      const seen = new Set(plan.seenExternalItemIds);
+      for (const listing of listings) {
+        const externalId = listing.externalItemId;
+        if (!externalId) continue;
 
-      if (seen.has(externalId)) {
-        await observeStore.clearMissingEvidence(listing.id);
-        continue;
+        if (seen.has(externalId)) {
+          await observeStore.clearMissingEvidence(listing.id);
+          continue;
+        }
+
+        const previous = await observeStore.getMissingEvidence(listing.id);
+        const next = registerCompleteMiss(previous, externalId, now);
+        await observeStore.saveMissingEvidence(listing.id, next, run.id);
       }
-
-      const previous = await observeStore.getMissingEvidence(listing.id);
-      const next = registerCompleteMiss(previous, externalId, now);
-      await observeStore.saveMissingEvidence(listing.id, next, run.id);
     }
+
+    await observeStore.finishInventorySync(run.id, snapshot);
   } catch (error) {
     await observeStore.failSyncRun(
       run.id,
