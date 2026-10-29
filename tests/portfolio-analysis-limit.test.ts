@@ -63,7 +63,7 @@ test("one invalid listing does not abort analysis of the rest of the portfolio",
   assert.deepEqual(result.failures, [{
     listingId: "missing-property",
     propertyId: "property-missing-property",
-    reason: "Listing analysis failed; inspect source data and runtime logs.",
+    reason: "Target property not found",
   }]);
   assert.equal(result.observing.length, 2);
 });
