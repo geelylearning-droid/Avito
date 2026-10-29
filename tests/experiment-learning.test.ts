@@ -48,3 +48,81 @@ test("learning evidence rejects observational outcomes", async () => {
   };
   assert.deepEqual(updateLearningEvidence(base, base.hypothesisKey, outcome), base);
 });
+
+
+test("controlled experiment updates learning only after causal gate passes", async () => {
+  let evidence:any;
+  let savedOutcome:any;
+  let savedExperiment:any;
+  const store:any = {
+    saveOutcome: async (outcome:any) => { savedOutcome = outcome; },
+    saveExperiment: async (experiment:any) => { savedExperiment = experiment; },
+    getLearningEvidence: async () => evidence,
+    saveLearningEvidence: async (next:any) => { evidence = next; },
+  };
+  const plan:any = {
+    id:"e2",decisionId:"d2",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
+    hypothesisKey:"IMPRESSION_TO_VIEW:COVER",primaryMetric:"IMPRESSION_TO_VIEW",
+    baselineFrom:"2026-10-01",baselineTo:"2026-10-08",testFrom:"2026-10-08",testTo:"2026-10-15",
+    minimumDenominator:50,materialChange:0.05,controls:[],mutationAllowed:false,design:"CONTROLLED",createdAt:"2026-10-01",
+  };
+  const result = await completeExperimentLearning({
+    store,
+    plan,
+    baseline:{listingId:"l1",impressions:1,views:1},
+    observed:{listingId:"l1",impressions:1,views:1},
+    control:{listingId:"l1",impressions:5000,views:500},
+    treatment:{listingId:"l1",impressions:5000,views:700},
+    controlledEvidence:{
+      design:"CONTROLLED",
+      assignmentIntegrity:true,
+      exposureVerified:true,
+      contaminationDetected:false,
+      balanceVerified:true,
+      controlDenominator:5000,
+      treatmentDenominator:5000,
+    },
+    evaluatedAt:"2026-10-16T00:00:00Z",
+  });
+  assert.equal(result.verdict,"IMPROVED");
+  assert.equal(savedOutcome.causalClaimAllowed,true);
+  assert.equal(savedOutcome.learningEligible,true);
+  assert.equal(evidence?.observations,1);
+  assert.equal(savedExperiment.controlNotes.controlledEvidence.controlDenominator,5000);
+});
+
+test("controlled experiment with contamination never updates learning", async () => {
+  let evidence:any;
+  const store:any = {
+    saveOutcome: async () => {},
+    saveExperiment: async () => {},
+    getLearningEvidence: async () => evidence,
+    saveLearningEvidence: async (next:any) => { evidence = next; },
+  };
+  const plan:any = {
+    id:"e3",decisionId:"d3",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
+    hypothesisKey:"IMPRESSION_TO_VIEW:COVER",primaryMetric:"IMPRESSION_TO_VIEW",
+    baselineFrom:"2026-10-01",baselineTo:"2026-10-08",testFrom:"2026-10-08",testTo:"2026-10-15",
+    minimumDenominator:50,materialChange:0.05,controls:[],mutationAllowed:false,design:"CONTROLLED",createdAt:"2026-10-01",
+  };
+  const result = await completeExperimentLearning({
+    store,
+    plan,
+    baseline:{listingId:"l1",impressions:1,views:1},
+    observed:{listingId:"l1",impressions:1,views:1},
+    control:{listingId:"l1",impressions:5000,views:500},
+    treatment:{listingId:"l1",impressions:5000,views:700},
+    controlledEvidence:{
+      design:"CONTROLLED",
+      assignmentIntegrity:true,
+      exposureVerified:true,
+      contaminationDetected:true,
+      balanceVerified:true,
+      controlDenominator:5000,
+      treatmentDenominator:5000,
+    },
+    evaluatedAt:"2026-10-16T00:00:00Z",
+  });
+  assert.equal(result.verdict,"INSUFFICIENT_DATA");
+  assert.equal(evidence,undefined);
+});
