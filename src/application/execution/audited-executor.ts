@@ -69,15 +69,17 @@ export async function executeWithAudit(input: {
     };
     await input.store.saveExecutionRecord(record);
 
-    const settlement = amount > 0
+    // UNCERTAIN means the remote mutation may have happened. Keep the
+    // reservation held until reconciliation resolves the remote state.
+    const settlement = !uncertain && amount > 0
       ? await input.store.settleReservation({
           actionPlanId: input.context.plan.id,
           executionRecordId: record.id,
           amountKopecks: amount,
-          result: record.result,
+          result: "FAILED",
           occurredAt: input.context.now,
         })
-      : "NONE";
+      : "HELD";
 
     await input.store.appendAuditEvent({
       id: randomUUID(),
