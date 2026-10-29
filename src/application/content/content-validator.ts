@@ -20,6 +20,19 @@ export function validateContent(
 
   const trustedFacts = facts.filter((f) => f.provenance.source !== "ai" && (f.provenance.source !== "derived" || !!f.provenance.verifiedAt));
   const trustedKeys = new Set(trustedFacts.map((f) => f.key));
+  const claimedKeys = new Set(content.claims.map((claim) => claim.claim.split("=")[0] ?? ""));
+  const body = `${content.title}\n${content.description}`.toLowerCase();
+  const normalizedNumber = (value: string): string | null => {
+    const match = value.replace(",", ".").match(/\d+(?:\.\d+)?/);
+    return match?.[0] ?? null;
+  };
+  const factIsMentioned = (fact: VerifiedPropertyFact): boolean => {
+    const value = String(fact.value).trim().toLowerCase();
+    if (!value) return false;
+    if (body.includes(value)) return true;
+    const number = normalizedNumber(value);
+    return !!number && body.replace(",", ".").includes(number);
+  };
   const semanticRequirements: Array<[string, string[]]> = [
     ["rooms", ["комнат", "комн."]],
     ["areaM2", ["м²", "кв. м", "площад"]],
@@ -31,7 +44,7 @@ export function validateContent(
     ["renovation", ["ремонт", "отделк"]],
   ];
   for (const [key, terms] of semanticRequirements) {
-    if (trustedKeys.has(key)) continue;
+    if (trustedKeys.has(key) && claimedKeys.has(key)) continue;
     if (terms.some((term) => content.title.toLowerCase().includes(term) || content.description.toLowerCase().includes(term))) {
       issues.push(`ungrounded_semantic_claim:${key}`);
     }
@@ -41,6 +54,12 @@ export function validateContent(
   for (const claim of content.claims) {
     if (!allowed.has(claim.claim)) issues.push(`unsupported_claim:${claim.claim}`);
     if (claim.provenance.source === "ai") issues.push(`ai_as_fact_source:${claim.claim}`);
+    const claimKey = claim.claim.split("=")[0] ?? "";
+    const fact = trustedFacts.find(
+      (candidate) => candidate.key === claimKey &&
+        `${candidate.key}=${String(candidate.value).trim()}` === claim.claim,
+    );
+    if (fact && !factIsMentioned(fact)) issues.push(`claim_not_mentioned:${claim.claim}`);
   }
 
   return {
