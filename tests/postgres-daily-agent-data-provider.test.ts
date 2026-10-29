@@ -25,6 +25,8 @@ test("daily provider selects the latest capture for each metric-window snapshot"
   assert.ok(listingsQuery.sql.includes("p.status='AVAILABLE'"));
   assert.ok(listingsQuery.sql.includes("p.available IS DISTINCT FROM FALSE"));
   assert.ok(listingsQuery.sql.includes("l.state IN ('PUBLISHED','ACTIVE','PROMOTED','EXPIRING')"));
+  assert.ok(listingsQuery.sql.includes("LEFT JOIN listing_work_states ws"));
+  assert.ok(listingsQuery.sql.includes("ORDER BY COALESCE(ws.updated_at, to_timestamp(0)), l.id"));
 
   assert.ok(metricsQuery);
   assert.match(metricsQuery.sql, /SELECT DISTINCT ON \(listing_id, source, window_from, window_to\)/);
