@@ -4,6 +4,15 @@ import type { ActionPlan, ExecutionRecord } from "../../domain/model.js";
 import type { Approval } from "../../application/execution/types.js";
 import type { ExecutionAuditEvent, ExecutionStore, FinancialLedgerEntry } from "./execution-contracts.js";
 
+function jsonEqual(a: unknown,b: unknown): boolean {
+  const normalize=(value:unknown):unknown=>{
+    if(Array.isArray(value)) return value.map(normalize);
+    if(value&&typeof value==="object") return Object.fromEntries(Object.entries(value as Record<string,unknown>).sort(([x],[y])=>x.localeCompare(y)).map(([k,v])=>[k,normalize(v)]));
+    return value;
+  };
+  return JSON.stringify(normalize(a))===JSON.stringify(normalize(b));
+}
+
 export class PostgresExecutionStore implements ExecutionStore {
   constructor(private readonly pool: Pool) {}
 
@@ -50,8 +59,8 @@ export class PostgresExecutionStore implements ExecutionStore {
     );
     const row = existing.rows[0];
     if (!row || row.decision_id!==p.decisionId || row.action_type!==p.actionType ||
-        JSON.stringify(row.target)!==JSON.stringify(p.target) || JSON.stringify(row.payload)!==JSON.stringify(p.payload) ||
-        row.payload_hash !== p.payloadHash || JSON.stringify(row.preconditions)!==JSON.stringify(p.preconditions) ||
+        !jsonEqual(row.target,p.target) || !jsonEqual(row.payload,p.payload) ||
+        row.payload_hash !== p.payloadHash || !jsonEqual(row.preconditions,p.preconditions) ||
         row.idempotency_key !== (p.idempotencyKey??null) ||
         row.max_commitment_kopecks !== (p.maxCommitmentKopecks ?? null)?.toString() ||
         row.requires_approval !== p.requiresApproval ||
