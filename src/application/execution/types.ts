@@ -1,5 +1,14 @@
 import type { ActionPlan, ExecutionRecord, ISODateTime, UUID } from "../../domain/model.js";
 
+export class MutationUncertainError extends Error {
+  readonly uncertain = true;
+
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "MutationUncertainError";
+  }
+}
+
 export interface Approval {
   id: UUID;
   actionPlanId: UUID;
