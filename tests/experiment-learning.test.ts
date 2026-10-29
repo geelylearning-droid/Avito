@@ -148,7 +148,7 @@ test("derived assignment evidence overrides forged caller flags", async () => {
     arm:(index % 2 === 0 ? "CONTROL" : "TREATMENT") as "CONTROL" | "TREATMENT",
     variantId:index % 2 === 0 ? "c1" : "t1", assignedAt:"2026-10-08",
   }));
-  const exposures = assignments.map(({assignedAt,...assignment}) => assignment);
+  const exposures = assignments.map(({assignedAt,...assignment}) => ({...assignment,exposedAt:assignedAt}));
   exposures[0] = {...exposures[0]!,variantId:"wrong"};
 
   const result = await completeExperimentLearning({

@@ -10,6 +10,7 @@ export interface ControlledExposure {
   unitId: UUID;
   arm: ExperimentArm;
   variantId: UUID;
+  exposedAt: string;
 }
 
 export interface ControlledEvidenceDerivation {

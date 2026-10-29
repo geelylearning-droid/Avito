@@ -2,6 +2,8 @@ import type { Decision, ISODateTime, UUID } from "../../domain/model.js";
 import type { DecisionJournalEntry } from "../../application/learning/decision-journal.js";
 import type { DecisionOutcome } from "../../application/learning/outcome-evaluator.js";
 import type { LearningEvidence } from "../../application/learning/evidence-learning.js";
+import type { ControlledAssignment } from "../../application/experiments/experiment-planner.js";
+import type { ControlledExposure } from "../../application/experiments/controlled-evidence.js";
 
 export interface ExperimentRecord {
   id: UUID;
@@ -25,4 +27,8 @@ export interface LearningStore {
   getLearningEvidence(hypothesisKey: string): Promise<LearningEvidence | undefined>;
   saveLearningEvidence(evidence: LearningEvidence): Promise<void>;
   saveExperiment(experiment: ExperimentRecord): Promise<void>;
+  saveControlledAssignment(assignment: ControlledAssignment): Promise<void>;
+  saveControlledExposure(exposure: ControlledExposure): Promise<void>;
+  getControlledAssignments(experimentId: UUID): Promise<ControlledAssignment[]>;
+  getControlledExposures(experimentId: UUID): Promise<ControlledExposure[]>;
 }
