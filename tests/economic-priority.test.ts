@@ -36,3 +36,47 @@ test("ranking favors evidenced higher economic value",()=>{
  ]);
  assert.equal(ranked[0]?.decision.id,"d2");
 });
+
+
+test("invalid target rates and monetary evidence fail closed",()=>{
+ for (const targetStageRate of [-0.1,1.1,Number.NaN]) {
+  const result=estimateEconomicPriority({
+   decision,
+   funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
+   targetStageRate,
+   expectedRevenuePerDealKopecks:10_000_000,
+  });
+  assert.equal(result.evidenceComplete,false);
+  assert.ok(result.missing.includes("targetStageRate"));
+ }
+ const fractionalRevenue=estimateEconomicPriority({
+  decision,
+  funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
+  targetStageRate:.08,
+  expectedRevenuePerDealKopecks:100.5,
+ });
+ assert.equal(fractionalRevenue.evidenceComplete,false);
+ assert.ok(fractionalRevenue.missing.includes("expectedRevenuePerDealKopecks"));
+});
+
+test("impossible funnel counts cannot create artificial ROI",()=>{
+ const result=estimateEconomicPriority({
+  decision,
+  funnel:{listingId:"l1",views:100,contacts:150,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
+  targetStageRate:.8,
+  expectedRevenuePerDealKopecks:10_000_000,
+ });
+ assert.equal(result.evidenceComplete,false);
+ assert.ok(result.missing.includes("stageNumerator"));
+});
+
+test("impossible downstream conversion fails closed",()=>{
+ const result=estimateEconomicPriority({
+  decision,
+  funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:60,viewings:10,reservations:5,deals:2},
+  targetStageRate:.08,
+  expectedRevenuePerDealKopecks:10_000_000,
+ });
+ assert.equal(result.evidenceComplete,false);
+ assert.ok(result.missing.includes("downstreamConversion"));
+});
