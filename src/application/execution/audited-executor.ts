@@ -20,6 +20,9 @@ export async function executeWithAudit(input: {
     payload: { payloadHash: input.context.plan.payloadHash, autonomyLevel: input.context.autonomyLevel },
   });
 
+  const gate = evaluateExecutionGate(input.context, input.policy);
+  if (!gate.allowed) throw new Error(gate.reasons.join(","));
+
   const amount = input.context.plan.maxCommitmentKopecks ?? 0;
   if (amount > 0) {
     const reservation = await input.store.reserveBudget({
