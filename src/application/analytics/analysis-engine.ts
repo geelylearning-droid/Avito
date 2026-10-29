@@ -2,6 +2,7 @@ import type { LeadEvent, PlatformMetricWindow, Property, Listing } from "../../d
 import { buildFunnel, type FunnelSnapshot } from "./funnel.js";
 import { compareWithCohort, weakestComparableStage, type BottleneckSignal } from "./bottlenecks.js";
 import { sameComparableCohort } from "./cohorts.js";
+import { detectAnomalies, type AnomalySignal } from "./anomalies.js";
 
 export interface ListingAnalysis {
   listingId: string;
@@ -9,6 +10,7 @@ export interface ListingAnalysis {
   cohortSize: number;
   signals: BottleneckSignal[];
   weakest?: BottleneckSignal;
+  anomalies: AnomalySignal[];
 }
 
 function aggregateCohort(listingId: string, funnels: FunnelSnapshot[]): FunnelSnapshot {
@@ -45,16 +47,23 @@ export function analyzeListing(input: {
 
   const cohortFunnels = comparableListings.map((listing) => buildFunnel(listing.id, input.windows, input.leads));
   if (cohortFunnels.length === 0) {
-    return { listingId: input.target.id, funnel: targetFunnel, cohortSize: 0, signals: [] };
+    const targetWindows = input.windows.filter((window) => window.listingId === input.target.id).sort((a, b) => a.from.localeCompare(b.from));
+    const current = targetWindows.at(-1);
+    const anomalies = current ? detectAnomalies(current, targetWindows.slice(0, -1)) : [];
+    return { listingId: input.target.id, funnel: targetFunnel, cohortSize: 0, signals: [], anomalies };
   }
 
   const cohort = aggregateCohort("cohort:" + input.target.id, cohortFunnels);
   const signals = compareWithCohort(targetFunnel, cohort);
+  const targetWindows = input.windows.filter((window) => window.listingId === input.target.id).sort((a, b) => a.from.localeCompare(b.from));
+  const current = targetWindows.at(-1);
+  const anomalies = current ? detectAnomalies(current, targetWindows.slice(0, -1)) : [];
   return {
     listingId: input.target.id,
     funnel: targetFunnel,
     cohortSize: cohortFunnels.length,
     signals,
     weakest: weakestComparableStage(signals),
+    anomalies,
   };
 }
