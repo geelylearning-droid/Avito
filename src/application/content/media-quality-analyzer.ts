@@ -4,6 +4,11 @@ export interface MediaQualityAssessment {
   clutterScore: number;
   width?: number;
   height?: number;
+  scene?: "INTERIOR" | "EXTERIOR" | "FLOORPLAN" | "OTHER";
+  hasTextOverlay?: boolean;
+  hasWatermark?: boolean;
+  attractivenessScore?: number;
+  informationScore?: number;
 }
 
 export interface MediaQualityAnalyzer {
@@ -22,5 +27,9 @@ export function normalizeAssessment(value: MediaQualityAssessment): MediaQuality
     clutterScore:normalizeMediaScore(value.clutterScore),
     ...(value.width && value.width > 0 ? { width:Math.round(value.width) } : {}),
     ...(value.height && value.height > 0 ? { height:Math.round(value.height) } : {}),
+    ...(value.scene ? { scene:value.scene } : {}), ...(value.hasTextOverlay == null ? {} : { hasTextOverlay:value.hasTextOverlay }),
+    ...(value.hasWatermark == null ? {} : { hasWatermark:value.hasWatermark }),
+    ...(value.attractivenessScore == null ? {} : { attractivenessScore:normalizeMediaScore(value.attractivenessScore) }),
+    ...(value.informationScore == null ? {} : { informationScore:normalizeMediaScore(value.informationScore) }),
   };
 }
