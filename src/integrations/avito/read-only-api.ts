@@ -1,0 +1,54 @@
+import type { AvitoConfig } from "./config.js";
+import { AvitoOAuthClient } from "./oauth.js";
+import { normalizeItemStatsV2, type AvitoItemMetric } from "./stats.js";
+import { AvitoIntegrationError } from "./types.js";
+import type { InventoryPage, InventorySource } from "../../application/ingestion/inventory-sync.js";
+
+export class AvitoReadOnlyApi implements InventorySource {
+  private readonly oauth: AvitoOAuthClient;
+  constructor(private readonly config: AvitoConfig, private readonly fetchImpl: typeof fetch = fetch) {
+    this.oauth = new AvitoOAuthClient(config, fetchImpl);
+  }
+
+  private async request(path: string, init: RequestInit, refreshed = false): Promise<unknown> {
+    const token = await this.oauth.accessToken(refreshed);
+    const response = await this.fetchImpl(this.config.baseUrl + path, {
+      ...init,
+      headers: { authorization: "Bearer " + token, accept: "application/json", ...(init.headers ?? {}) },
+      signal: AbortSignal.timeout(this.config.timeoutMs),
+    });
+    if (response.status === 401 && !refreshed) {
+      this.oauth.invalidate();
+      return this.request(path, init, true);
+    }
+    if (!response.ok) throw new AvitoIntegrationError("Avito read failed with HTTP " + response.status, "HTTP", response.status);
+    return response.json();
+  }
+
+  async readPage(page: number): Promise<InventoryPage> {
+    const raw = await this.request("/core/v1/items?page=" + page + "&per_page=100", { method: "GET" }) as any;
+    if (!raw || !Array.isArray(raw.resources) || !raw.meta) throw new AvitoIntegrationError("Invalid items response", "CONTRACT");
+    const items = raw.resources.map((x: any) => {
+      if (!Number.isSafeInteger(x?.id) || x.id <= 0) throw new AvitoIntegrationError("Invalid item id", "CONTRACT");
+      return { externalItemId: String(x.id), status: typeof x.status === "string" ? x.status : undefined, raw: Object.freeze({ ...x }) };
+    });
+    if (!Number.isSafeInteger(raw.meta.pages) || raw.meta.pages < page) throw new AvitoIntegrationError("Invalid pagination metadata", "CONTRACT");
+    return { items, page, isLastPage: page >= raw.meta.pages };
+  }
+
+  async itemStats(userId: number, itemIds: number[], dateFrom: string, dateTo: string): Promise<AvitoItemMetric[]> {
+    if (!itemIds.length) return [];
+    const raw = await this.request("/stats/v2/accounts/" + userId + "/items", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ dateFrom, dateTo, metrics:["impressions","views","contacts","allSpending","promoSpending","presenceSpending"], grouping:"item", limit:1000, offset:0, filters:{ itemIDs:itemIds } }),
+    });
+    return normalizeItemStatsV2(raw);
+  }
+
+  async cpxPromotions(itemIDs: number[]): Promise<unknown> {
+    if (itemIDs.length < 1 || itemIDs.length > 200) throw new AvitoIntegrationError("CPX itemIDs must contain 1..200 items", "CONTRACT");
+    return this.request("/cpxpromo/1/getPromotionsByItemIds", {
+      method:"POST", headers:{ "content-type":"application/json" }, body:JSON.stringify({ itemIDs }),
+    });
+  }
+}
