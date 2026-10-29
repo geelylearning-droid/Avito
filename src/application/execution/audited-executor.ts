@@ -120,7 +120,13 @@ export async function executeWithAudit(input: {
 
   let record: ExecutionRecord;
   try {
-    record = await executeSafely(input.executor, input.context, input.policy);
+    const remoteRecord = await executeSafely(input.executor, input.context, input.policy);
+    record = {
+      ...remoteRecord,
+      id: attempt.id,
+      actionPlanId: attempt.actionPlanId,
+      startedAt: attempt.startedAt,
+    };
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown_error";
     const uncertain = error instanceof MutationUncertainError;
