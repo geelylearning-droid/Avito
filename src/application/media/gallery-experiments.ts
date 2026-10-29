@@ -26,6 +26,11 @@ export function assertGalleryExperiment(
   if (baseline.coverPhotoId !== candidate.coverPhotoId) {
     throw new Error("ORDER experiment must keep the same cover");
   }
+  const sameSet =
+    [...baseline.orderedPhotoIds].sort().join("|") === [...candidate.orderedPhotoIds].sort().join("|");
+  if (!sameSet) {
+    throw new Error("ORDER experiment must keep the same photo set");
+  }
   if (baseline.orderedPhotoIds.join("|") === candidate.orderedPhotoIds.join("|")) {
     throw new Error("ORDER experiment must change gallery order");
   }
