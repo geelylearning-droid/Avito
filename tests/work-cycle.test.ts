@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canTransition, nextAfterExecution, transitionCycle, type WorkCycle } from "../src/application/agent/work-cycle.js";
+import { nextAfterPreflight, canTransition, nextAfterExecution, transitionCycle, type WorkCycle } from "../src/application/agent/work-cycle.js";
 
 test("autonomous cycle follows observe to execution and learning", () => {
   let cycle: WorkCycle = { id: "c1", state: "OBSERVE", updatedAt: "2026-10-29T12:00:00Z" };
