@@ -13,22 +13,47 @@ export interface FunnelSnapshot {
   revenueKopecks?: number;
 }
 
+type MetricKey = "impressions" | "views" | "contacts" | "qualifiedLeads" | "spendKopecks" | "revenueKopecks";
+
 function sumKnown(values: Array<number | undefined>): number | undefined {
   const known = values.filter((value): value is number => value !== undefined);
   return known.length === 0 ? undefined : known.reduce((sum, value) => sum + value, 0);
 }
 
 function assertNonOverlappingWindows(windows: readonly PlatformMetricWindow[]): void {
-  const sorted = [...windows].sort((a, b) => a.from.localeCompare(b.from));
-  for (let i = 1; i < sorted.length; i += 1) {
-    const previous = sorted[i - 1]!;
-    const current = sorted[i]!;
-    if (current.from < previous.to) {
-      throw new Error(
-        `Overlapping metric windows for listing ${current.listingId}: ${previous.from}..${previous.to} overlaps ${current.from}..${current.to}`,
-      );
+  // Different systems can legitimately report the same time window. Validate
+  // overlap only within one source; cross-source rows are not additive evidence.
+  const bySource = new Map<string, PlatformMetricWindow[]>();
+  for (const window of windows) {
+    const sourceWindows = bySource.get(window.source) ?? [];
+    sourceWindows.push(window);
+    bySource.set(window.source, sourceWindows);
+  }
+
+  for (const [source, sourceWindows] of bySource) {
+    const sorted = [...sourceWindows].sort((a, b) => a.from.localeCompare(b.from));
+    for (let i = 1; i < sorted.length; i += 1) {
+      const previous = sorted[i - 1]!;
+      const current = sorted[i]!;
+      if (current.from < previous.to) {
+        throw new Error(
+          `Overlapping metric windows for listing ${current.listingId} from source ${source}: ${previous.from}..${previous.to} overlaps ${current.from}..${current.to}`,
+        );
+      }
     }
   }
+}
+
+function sumFromSources(
+  windows: readonly PlatformMetricWindow[],
+  metric: MetricKey,
+  sourcePriority: readonly PlatformMetricWindow["source"][],
+): number | undefined {
+  for (const source of sourcePriority) {
+    const total = sumKnown(windows.filter((window) => window.source === source).map((window) => window[metric]));
+    if (total !== undefined) return total;
+  }
+  return undefined;
 }
 
 export function buildFunnel(
@@ -48,14 +73,17 @@ export function buildFunnel(
 
   return {
     listingId,
-    impressions: sumKnown(relevant.map((x) => x.impressions)),
-    views: sumKnown(relevant.map((x) => x.views)),
-    contacts: sumKnown(relevant.map((x) => x.contacts)),
-    qualifiedLeads: stageCount("QUALIFIED") ?? sumKnown(relevant.map((x) => x.qualifiedLeads)),
+    // Avito owns platform traffic and spend metrics. Never add them to CRM or
+    // derived copies of the same observation.
+    impressions: sumFromSources(relevant, "impressions", ["avito"]),
+    views: sumFromSources(relevant, "views", ["avito"]),
+    contacts: sumFromSources(relevant, "contacts", ["avito"]),
+    // CRM events are authoritative for lead stages; metric windows are fallback.
+    qualifiedLeads: stageCount("QUALIFIED") ?? sumFromSources(relevant, "qualifiedLeads", ["crm", "derived", "avito"]),
     viewings: stageCount("VIEWING"),
     reservations: stageCount("RESERVATION"),
     deals: stageCount("DEAL"),
-    spendKopecks: sumKnown(relevant.map((x) => x.spendKopecks)),
-    revenueKopecks: sumKnown(relevant.map((x) => x.revenueKopecks)),
+    spendKopecks: sumFromSources(relevant, "spendKopecks", ["avito"]),
+    revenueKopecks: sumFromSources(relevant, "revenueKopecks", ["crm", "derived", "avito"]),
   };
 }
