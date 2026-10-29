@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { optimizePortfolioBudget } from "../src/application/budget/portfolio-optimizer.js";
+
+const decision=(id:string):any=>({id});
+
+test("allocates higher ROI first without exceeding total budget",()=>{
+ const plan=optimizePortfolioBudget(1000,800,[
+  {decision:decision("a"),requestedKopecks:600,economic:{decisionId:"a",expectedValueKopecks:1200,evidenceComplete:true,missing:[]}},
+  {decision:decision("b"),requestedKopecks:400,economic:{decisionId:"b",expectedValueKopecks:1600,evidenceComplete:true,missing:[]}},
+ ]);
+ assert.equal(plan.allocations[0]?.decisionId,"b");
+ assert.ok(plan.allocatedKopecks<=1000);
+ assert.equal(plan.executionAllowed,false);
+});
+
+test("rejects incomplete economics and actions above cap",()=>{
+ const plan=optimizePortfolioBudget(1000,500,[
+  {decision:decision("a"),requestedKopecks:300,economic:{decisionId:"a",evidenceComplete:false,missing:["downstreamConversion"]}},
+  {decision:decision("b"),requestedKopecks:700,economic:{decisionId:"b",expectedValueKopecks:2000,evidenceComplete:true,missing:[]}},
+ ]);
+ assert.equal(plan.allocations.length,0);
+ assert.equal(plan.skipped.length,2);
+});
+
+test("does not allocate negative expected ROI",()=>{
+ const plan=optimizePortfolioBudget(1000,1000,[
+  {decision:decision("a"),requestedKopecks:500,economic:{decisionId:"a",expectedValueKopecks:400,evidenceComplete:true,missing:[]}},
+ ]);
+ assert.equal(plan.allocations.length,0);
+ assert.equal(plan.skipped[0]?.reason,"non_positive_expected_roi");
+});
