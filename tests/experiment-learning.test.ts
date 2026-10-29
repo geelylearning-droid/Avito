@@ -63,7 +63,7 @@ test("learning evidence rejects observational outcomes", async () => {
 
 test("controlled experiment updates learning only after causal gate passes", async () => {
   let evidence:any;
-  const trusted = trustedEvents("e2", 10000);
+  const trusted = trustedEvents("e2", 130000);
   let savedOutcome:any;
   let savedExperiment:any;
   const store:any = {
@@ -85,8 +85,8 @@ test("controlled experiment updates learning only after causal gate passes", asy
     plan,
     baseline:{listingId:"l1",impressions:1,views:1},
     observed:{listingId:"l1",impressions:1,views:1},
-    control:{listingId:"l1",impressions:5000,views:500},
-    treatment:{listingId:"l1",impressions:5000,views:700},
+    control:{listingId:"l1",impressions:65000,views:6500},
+    treatment:{listingId:"l1",impressions:65000,views:9100},
     controlledEvidence:{
       design:"CONTROLLED",
       assignmentIntegrity:true,
@@ -102,7 +102,7 @@ test("controlled experiment updates learning only after causal gate passes", asy
   assert.equal(savedOutcome.causalClaimAllowed,true);
   assert.equal(savedOutcome.learningEligible,true);
   assert.equal(evidence?.observations,1);
-  assert.equal(savedExperiment.controlNotes.controlledEvidence.controlDenominator,5000);
+  assert.equal(savedExperiment.controlNotes.controlledEvidence.controlDenominator,65000);
 });
 
 test("controlled experiment with contamination never updates learning", async () => {
