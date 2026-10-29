@@ -29,6 +29,12 @@ export async function reconcileUncertainExecution(input: {
     throw new Error("Reconciliation amount must be a non-negative integer");
   }
 
+  const nowMs = Date.parse(input.now);
+  const startedMs = Date.parse(input.record.startedAt);
+  if (!Number.isFinite(nowMs) || !Number.isFinite(startedMs) || nowMs < startedMs) {
+    throw new Error("Invalid reconciliation timestamp");
+  }
+
   const state = await input.resolver.resolve({
     actionPlanId: input.record.actionPlanId,
     executionRecord: input.record,
