@@ -9,7 +9,8 @@
     "avito:check": "tsx scripts/avito-connectivity-check.ts",
     "migrate": "tsx scripts/migrate.ts",
     "agent:daily": "tsx scripts/run-daily-agent.ts",
-    "agent:history": "tsx scripts/show-agent-history.ts"
+    "agent:history": "tsx scripts/show-agent-history.ts",
+    "agent:check": "tsx scripts/check-agent-readiness.ts"
   },
   "engines": {
     "node": ">=22"
