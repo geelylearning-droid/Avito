@@ -123,11 +123,13 @@ test("read-only Avito API retries transient 503 responses", async () => {
     }
     accountCalls += 1;
     if (accountCalls < 3) return new Response("temporary", { status: 503 });
-    return new Response(JSON.stringify({ id: 9 }), {
+    return new Response(JSON.stringify({ resources: [{ id: 77 }], meta: { pages: 1 } }), {
       status: 200, headers: { "content-type": "application/json" },
     });
   };
 
   const api = new AvitoReadOnlyApi(config, fakeFetch);
-  assert.equal((await api.itemStats(123, [], "2026-10-01", "2026-10-02")).length, 0);
+  const page = await api.readPage(1);
+  assert.equal(page.items[0]?.externalItemId, "77");
+  assert.equal(accountCalls, 3);
 });
