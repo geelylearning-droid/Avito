@@ -53,3 +53,26 @@ test("daily cap blocks otherwise approved action", () => {
   assert.equal(gate.allowed, false);
   assert.ok(gate.reasons.includes("daily_cap_exceeded"));
 });
+
+
+test("invalid timestamps fail closed instead of bypassing expiry", () => {
+  const gate = evaluateExecutionGate({
+    plan:{...plan,expiresAt:"not-a-date"}, preflightStatus:"READY", autonomyLevel:"L2",
+    committedTodayKopecks:0, now:"not-a-date",
+    approval:{id:"a1",actionPlanId:"plan1",approvedBy:"operator",approvedAt:"bad",expiresAt:"bad",payloadHash:"hash",maxCommitmentKopecks:1000},
+  }, policy);
+  assert.equal(gate.allowed,false);
+  assert.ok(gate.reasons.includes("invalid_execution_timestamp"));
+  assert.ok(gate.reasons.includes("invalid_action_plan_expiry"));
+  assert.ok(gate.reasons.includes("invalid_approval_timestamp"));
+  assert.ok(gate.reasons.includes("invalid_approval_expiry"));
+});
+
+test("future-dated approval is not yet valid", () => {
+  const gate = evaluateExecutionGate({
+    plan,preflightStatus:"READY",autonomyLevel:"L2",committedTodayKopecks:0,now:"2026-10-29T12:00:00Z",
+    approval:{id:"a1",actionPlanId:"plan1",approvedBy:"operator",approvedAt:"2026-10-29T12:30:00Z",expiresAt:"2026-10-29T13:00:00Z",payloadHash:"hash",maxCommitmentKopecks:1000},
+  }, policy);
+  assert.equal(gate.allowed,false);
+  assert.ok(gate.reasons.includes("approval_not_yet_valid"));
+});
