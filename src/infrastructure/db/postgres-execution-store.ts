@@ -20,6 +20,7 @@ export class PostgresExecutionStore implements ExecutionStore {
            SELECT entry_type, amount_kopecks
            FROM financial_ledger
            WHERE action_plan_id = r.action_plan_id
+             AND occurred_at < $2
            ORDER BY occurred_at DESC, id DESC
            LIMIT 1
          ) latest ON TRUE
