@@ -144,6 +144,27 @@ export class PostgresLearningStore implements LearningStore {
     }));
   }
 
+  async getExperiment(experimentId: string): Promise<ExperimentRecord | undefined> {
+    const result = await this.pool.query(
+      "SELECT * FROM experiments WHERE id=$1",
+      [experimentId],
+    );
+    const row = result.rows[0];
+    if (!row) return undefined;
+    const iso = (value: unknown) => value instanceof Date ? value.toISOString() : value == null ? undefined : String(value);
+    return {
+      id: row.id, decisionId: row.decision_id, listingId: row.listing_id, hypothesisKey: row.hypothesis_key,
+      status: row.status, changedFactor: row.changed_factor, design: row.design ?? undefined,
+      primaryMetric: row.primary_metric ?? undefined,
+      minimumDenominator: row.minimum_denominator == null ? undefined : Number(row.minimum_denominator),
+      materialChange: row.material_change == null ? undefined : Number(row.material_change),
+      controls: Array.isArray(row.controls) ? row.controls : [],
+      baselineFrom: iso(row.baseline_from), baselineTo: iso(row.baseline_to),
+      experimentFrom: iso(row.experiment_from), experimentTo: iso(row.experiment_to),
+      controlNotes: row.control_notes ?? {},
+    };
+  }
+
   async saveExperiment(e: ExperimentRecord): Promise<void> {
     await this.pool.query(
       `INSERT INTO experiments

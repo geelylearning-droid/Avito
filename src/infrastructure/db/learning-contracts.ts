@@ -31,6 +31,7 @@ export interface LearningStore {
   getLearningEvidence(hypothesisKey: string): Promise<LearningEvidence | undefined>;
   saveLearningEvidence(evidence: LearningEvidence): Promise<void>;
   saveExperiment(experiment: ExperimentRecord): Promise<void>;
+  getExperiment(experimentId: UUID): Promise<ExperimentRecord | undefined>;
   saveControlledAssignment(assignment: ControlledAssignment): Promise<void>;
   saveControlledExposure(exposure: ControlledExposure): Promise<void>;
   getControlledAssignments(experimentId: UUID): Promise<ControlledAssignment[]>;
