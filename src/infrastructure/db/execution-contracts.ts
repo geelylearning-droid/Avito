@@ -27,4 +27,11 @@ export interface ExecutionStore {
   appendFinancialEntry(entry: FinancialLedgerEntry): Promise<void>;
   appendAuditEvent(event: ExecutionAuditEvent): Promise<void>;
   committedTodayKopecks(dayStart: ISODateTime, dayEnd: ISODateTime): Promise<number>;
+  reserveBudget(input: {
+    actionPlanId: UUID;
+    amountKopecks: number;
+    dayKey: string;
+    dailyCapKopecks: number;
+    occurredAt: ISODateTime;
+  }): Promise<{ reserved: boolean; reservedTotalKopecks: number }>;
 }
