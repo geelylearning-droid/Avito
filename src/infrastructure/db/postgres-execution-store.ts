@@ -134,7 +134,7 @@ export class PostgresExecutionStore implements ExecutionStore {
   async appendFinancialEntry(e: FinancialLedgerEntry): Promise<void> {
     if (e.entryType !== "REFUNDED") throw new Error("Direct financial ledger writes are restricted to refunds");
     if (!e.executionRecordId) throw new Error("Refund must reference an execution record");
-    if (e.amountKopecks <= 0) throw new Error("Refund amount must be positive");
+    if (!Number.isSafeInteger(e.amountKopecks) || e.amountKopecks <= 0) throw new Error("Refund amount must be a positive integer");
 
     const client = await this.pool.connect();
     try {
@@ -179,8 +179,8 @@ export class PostgresExecutionStore implements ExecutionStore {
     dailyCapKopecks: number;
     occurredAt: string;
   }): Promise<{ reserved: boolean; reservedTotalKopecks: number }> {
-    if (input.amountKopecks <= 0) throw new Error("Reservation amount must be positive");
-    if (input.dailyCapKopecks < 0) throw new Error("Daily cap must be non-negative");
+    if (!Number.isSafeInteger(input.amountKopecks) || input.amountKopecks <= 0) throw new Error("Reservation amount must be a positive integer");
+    if (!Number.isSafeInteger(input.dailyCapKopecks) || input.dailyCapKopecks < 0) throw new Error("Daily cap must be a non-negative integer");
     const occurredAtMs = Date.parse(input.occurredAt);
     const dayStartMs = Date.parse(input.dayKey);
     const dayEndMs = Date.parse(input.dayEnd);
@@ -259,7 +259,7 @@ export class PostgresExecutionStore implements ExecutionStore {
     result: "SUCCEEDED" | "FAILED" | "UNCERTAIN" | "CANCELLED";
     occurredAt: string;
   }): Promise<"COMMITTED" | "RELEASED" | "HELD"> {
-    if (input.amountKopecks <= 0) throw new Error("Settlement amount must be positive");
+    if (!Number.isSafeInteger(input.amountKopecks) || input.amountKopecks <= 0) throw new Error("Settlement amount must be a positive integer");
 
     if (input.result === "UNCERTAIN") {
       await this.appendAuditEvent({
