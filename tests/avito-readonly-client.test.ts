@@ -9,6 +9,7 @@ const config: AvitoConfig = {
   clientId: "test-id",
   clientSecret: "test-secret",
   timeoutMs: 5000,
+  statsMinIntervalMs: 0,
 };
 
 test("account identity uses OAuth then account/self", async () => {
@@ -112,7 +113,69 @@ test("Stats v2 pagination advances offset and filters requested item ids", async
 });
 
 
-test("read-only Avito API retries transient 503 responses", async () => {
+test("Stats v2 requests are throttled between pages", async () => {
+  let now = 0;
+  const sleeps: number[] = [];
+  const fakeFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/token")) {
+      return new Response(JSON.stringify({ access_token: "test-token", expires_in: 3600 }), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    }
+    assert.ok(url.includes("/stats/v2/accounts/123/items"));
+    const body = JSON.parse(String(init?.body)) as { offset: number };
+    const groupings = body.offset === 0
+      ? Array.from({ length: 1000 }, (_, i) => ({ id: i + 1, metrics: [{ slug: "views", value: 1 }] }))
+      : [{ id: 2001, metrics: [{ slug: "views", value: 2 }] }];
+    return new Response(JSON.stringify({ result: { groupings } }), {
+      status: 200, headers: { "content-type": "application/json" },
+    });
+  };
+
+  const api = new AvitoReadOnlyApi(
+    { ...config, statsMinIntervalMs: 100 },
+    fakeFetch,
+    async (ms) => { sleeps.push(ms); now += ms; },
+    () => now,
+  );
+  await api.itemStats(123, [2001], "2026-10-01", "2026-10-02");
+  assert.deepEqual(sleeps, [100]);
+});
+
+test("concurrent Stats v2 calls share one throttle", async () => {
+  let now = 0;
+  const sleeps: number[] = [];
+  let statsCalls = 0;
+  const fakeFetch: typeof fetch = async (input) => {
+    const url = String(input);
+    if (url.endsWith("/token")) {
+      return new Response(JSON.stringify({ access_token: "test-token", expires_in: 3600 }), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    }
+    assert.ok(url.includes("/stats/v2/accounts/123/items"));
+    statsCalls += 1;
+    return new Response(JSON.stringify({
+      result: { groupings: [{ id: 2001, metrics: [{ slug: "views", value: statsCalls }] }] },
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+
+  const api = new AvitoReadOnlyApi(
+    { ...config, statsMinIntervalMs: 100 },
+    fakeFetch,
+    async (ms) => { sleeps.push(ms); now += ms; },
+    () => now,
+  );
+  await Promise.all([
+    api.itemStats(123, [2001], "2026-10-01", "2026-10-02"),
+    api.itemStats(123, [2001], "2026-10-01", "2026-10-02"),
+  ]);
+  assert.equal(statsCalls, 2);
+  assert.deepEqual(sleeps, [100]);
+});
+
+test("read-only Avito API retries transient 503 responses, without stats throttling", async () => {
   let accountCalls = 0;
   const fakeFetch: typeof fetch = async (input) => {
     const url = String(input);
