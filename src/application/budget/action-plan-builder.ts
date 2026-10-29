@@ -8,6 +8,14 @@ export function buildBudgetActionPlans(input: {
   createdAt: string;
   expiresAt: string;
 }): ActionPlan[] {
+  if (input.budgetPlan.executionAllowed !== false) {
+    throw new Error("Budget plan execution permission must be explicitly disabled");
+  }
+  const createdMs=Date.parse(input.createdAt);
+  const expiresMs=Date.parse(input.expiresAt);
+  if(!Number.isFinite(createdMs)||!Number.isFinite(expiresMs)||expiresMs<=createdMs) {
+    throw new Error("Invalid budget action plan lifetime");
+  }
   const decisions = new Map(input.decisions.map((d) => [d.id, d]));
   return input.budgetPlan.allocations.flatMap((allocation) => {
     const decision = decisions.get(allocation.decisionId);
