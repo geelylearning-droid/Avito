@@ -2,17 +2,17 @@
 
 ## 2026-10-29
 
-The current project repository does not yet contain the bundled official OpenAPI snapshot/reference sections needed to reproduce exact contracts for item inventory, Stats v2, spendings, CPX promotion, Autoload and publication/editing.
+The repository contains a compact extraction of the bundled official OpenAPI snapshot in `skills/avito-api/references/VERIFIED_CONTRACTS.md`. The snapshot is authoritative for exact field spelling and request limits until a newer official source is verified.
 
-Evidence available from the user's prior audit material says that 12 API paths in the older audited project were checked against its bundled official OpenAPI snapshot. That audit also records these contract facts:
+Snapshot metadata says the source was fetched 2026-10-03; a refresh attempt on 2026-10-18 returned 429, so the freshness boundary is recorded explicitly.
 
-- Stats v2 item response uses `result.groupings[].metrics[]` entries shaped as `{slug,value}`.
-- `grouping: day` is a day series, not item grouping.
-- Spendings uses `groupings[].spendings[{slug,value,services}]`; an `itemIDs` filter did not imply per-item rows in the response.
-- The audited promotion request schema used `itemIds`, 1..100 elements; `item_ids` was a bug in the older implementation.
-- Contacts must not be substituted for qualified leads.
+Verified defensive facts currently used by the implementation:
+
+- Stats v2 item analytics requires `dateFrom`, `dateTo`, `metrics`, `grouping`, `limit`, and `offset`.
+- The bundled Stats v2 item filter exposes `categoryIDs` and `employeeIDs`, not `itemIDs`; the adapter therefore requests item grouping and filters validated rows locally.
+- Stats v2 response uses `result.groupings[].metrics[]` entries shaped as `{slug,value}`; unknown shapes fail closed.
+- CPX `getPromotionsByItemIds` uses `itemIDs` with 1..200 integer IDs; earlier `itemIds` / 1..100 notes are superseded.
+- Contacts are not qualified leads.
 - Mutation POSTs must not be blindly retried after uncertain completion.
 
-These facts are useful for defensive design, but they do **not** authorize an endpoint in this repository. Exact mutation paths remain disabled until the official source files are imported and checked.
-
-This project intentionally prefers an unavailable capability over an invented API.
+Exact mutation operations remain fail-closed until execution safety gates are satisfied. The project prefers an unavailable capability over an invented API.
