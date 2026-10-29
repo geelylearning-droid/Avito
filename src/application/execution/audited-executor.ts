@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { ExecutionRecord } from "../../domain/model.js";
 import type { ExecutionStore } from "../../infrastructure/db/execution-contracts.js";
 import { executeSafely } from "./safe-executor.js";
+import { evaluateExecutionGate } from "./guardrails.js";
 import type { ExecutionContext, ExecutionPolicy, MutationExecutor } from "./types.js";
 
 export async function executeWithAudit(input: {
