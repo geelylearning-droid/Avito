@@ -89,7 +89,7 @@ export class PostgresExecutionStore implements ExecutionStore {
     return {
       id:row.id,decisionId:row.decision_id,actionType:row.action_type,target:row.target,payload:row.payload,
       payloadHash:row.payload_hash,preconditions:row.preconditions,
-      maxCommitmentKopecks:row.max_commitment_kopecks===null?undefined:Number(row.max_commitment_kopecks),
+      maxCommitmentKopecks:row.max_commitment_kopecks===null?undefined:(()=>{const value=Number(row.max_commitment_kopecks);if(!Number.isSafeInteger(value)||value<0)throw new Error("Invalid persisted action plan commitment");return value;})(),
       idempotencyKey:row.idempotency_key??undefined,requiresApproval:row.requires_approval,
       expiresAt:row.expires_at,createdAt:row.created_at,
     };
