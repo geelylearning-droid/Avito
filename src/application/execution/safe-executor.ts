@@ -1,4 +1,5 @@
 import type { ExecutionRecord } from "../../domain/model.js";
+import { MutationUncertainError } from "./types.js";
 import type { ExecutionContext, ExecutionPolicy, MutationExecutor } from "./types.js";
 import { evaluateExecutionGate } from "./guardrails.js";
 
@@ -17,5 +18,12 @@ export async function executeSafely(
 
   // Never blindly retry a mutation after an uncertain response.
   // Reconcile remote state using the immutable plan/idempotency identity first.
-  return executor.reconcile(context.plan, result);
+  try {
+    return await executor.reconcile(context.plan, result);
+  } catch (error) {
+    throw new MutationUncertainError(
+      error instanceof Error ? `Uncertain mutation reconciliation failed: ${error.message}` : "Uncertain mutation reconciliation failed",
+      { cause: error },
+    );
+  }
 }
