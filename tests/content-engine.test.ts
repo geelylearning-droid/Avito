@@ -49,3 +49,24 @@ test("verified derived facts may be used", () => {
   const draft = buildDeterministicDraft({ property, facts });
   assert.match(draft.content.title, /К15/);
 });
+
+
+test("title truncation never cuts a trusted fact when a shorter complete candidate fits", () => {
+  const facts = [
+    { key: "rooms", value: 3, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "areaM2", value: 84.2, provenance: { source: "property_system" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "complex", value: "ЖК Очень Длинное Название", provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+  const draft = buildDeterministicDraft({ property, facts, maxTitleLength: 30 });
+  assert.equal(draft.content.title, "3-комн. квартира, 84.2 м²");
+});
+
+test("title falls back to a complete room title instead of a partial token", () => {
+  const facts = [
+    { key: "rooms", value: 2, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "areaM2", value: 999.9, provenance: { source: "property_system" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "complex", value: "Очень Длинный Жилой Комплекс", provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+  const draft = buildDeterministicDraft({ property, facts, maxTitleLength: 15 });
+  assert.equal(draft.content.title, "2-комн. квартира");
+});
