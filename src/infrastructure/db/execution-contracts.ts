@@ -28,6 +28,7 @@ export interface ExecutionStore {
   findActionPlan?(actionPlanId: UUID): Promise<ActionPlan | null>;
   listRecoverableExecutions?(staleBefore: ISODateTime, limit?: number): Promise<ExecutionRecord[]>;
   claimRecovery?(executionRecordId: UUID, claimedAt: ISODateTime, staleBefore: ISODateTime): Promise<boolean>;
+  activeReservationKopecks?(actionPlanId: UUID): Promise<number>;
   claimExecution(actionPlanId: UUID, claimedAt: ISODateTime, staleBefore?: ISODateTime): Promise<boolean>;
   appendFinancialEntry(entry: FinancialLedgerEntry): Promise<void>;
   appendAuditEvent(event: ExecutionAuditEvent): Promise<void>;
