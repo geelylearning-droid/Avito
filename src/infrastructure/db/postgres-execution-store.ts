@@ -130,6 +130,39 @@ export class PostgresExecutionStore implements ExecutionStore {
     }
   }
 
+
+  async settleReservation(input: {
+    actionPlanId: string;
+    executionRecordId: string;
+    amountKopecks: number;
+    result: "SUCCEEDED" | "FAILED" | "UNCERTAIN" | "CANCELLED";
+    occurredAt: string;
+  }): Promise<"COMMITTED" | "RELEASED" | "HELD"> {
+    if (input.amountKopecks < 0) throw new Error("Settlement amount must be non-negative");
+    if (input.result === "UNCERTAIN") {
+      await this.appendAuditEvent({
+        id: randomUUID(),
+        actionPlanId: input.actionPlanId,
+        eventType: "FINANCIAL_RESERVATION_HELD",
+        actorType: "SYSTEM",
+        occurredAt: input.occurredAt,
+        payload: { executionRecordId: input.executionRecordId, reason: "remote_state_uncertain" },
+      });
+      return "HELD";
+    }
+    const entryType = input.result === "SUCCEEDED" ? "COMMITTED" : "RELEASED";
+    await this.appendFinancialEntry({
+      id: randomUUID(),
+      actionPlanId: input.actionPlanId,
+      executionRecordId: input.executionRecordId,
+      entryType,
+      amountKopecks: input.amountKopecks,
+      occurredAt: input.occurredAt,
+      note: entryType === "COMMITTED" ? "reservation settled" : "reservation released",
+    });
+    return entryType;
+  }
+
   async committedTodayKopecks(from: string, to: string): Promise<number> {
     const result = await this.pool.query(
       `SELECT COALESCE(SUM(CASE
