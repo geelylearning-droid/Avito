@@ -1,0 +1,24 @@
+import type { CopywriterModel } from "../content/ai-copywriter.js";
+import { optimizePortfolio, type PortfolioListingInput } from "./portfolio-optimizer.js";
+import { reconcilePortfolioWork, type ExperimentProgress } from "./portfolio-work-state.js";
+import { buildWorkQueueBrief } from "./work-queue-brief.js";
+import type { WorkStateStore } from "../../infrastructure/db/postgres-work-state-store.js";
+
+export async function runDailyAgentCycle(input: {
+  items: readonly PortfolioListingInput[];
+  properties: readonly any[]; windows: readonly any[]; leads: readonly any[];
+  copywriter: CopywriterModel; workStateStore: WorkStateStore;
+  experiments?: readonly ExperimentProgress[]; now: string;
+  baselineFrom: string; baselineTo: string; testFrom: string; testTo: string; limit?: number;
+}) {
+  const optimization = await optimizePortfolio({
+    items: input.items, properties: input.properties, windows: input.windows, leads: input.leads,
+    copywriter: input.copywriter, createdAt: input.now, baselineFrom: input.baselineFrom,
+    baselineTo: input.baselineTo, testFrom: input.testFrom, testTo: input.testTo,
+    ...(input.limit ? { limit: input.limit } : {}),
+  });
+  const previousStates = await input.workStateStore.getListingWorkStates(input.items.map((x) => x.listing.id));
+  const work = reconcilePortfolioWork({ optimization, previousStates, experiments: input.experiments, now: input.now });
+  await input.workStateStore.saveListingWorkStates(work.states);
+  return { optimization, work, brief: buildWorkQueueBrief(work) };
+}
