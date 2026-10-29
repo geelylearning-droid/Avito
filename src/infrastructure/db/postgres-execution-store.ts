@@ -73,6 +73,25 @@ export class PostgresExecutionStore implements ExecutionStore {
     }
   }
 
+  async findExecutionRecord(actionPlanId: string): Promise<ExecutionRecord | null> {
+    const result = await this.pool.query<{
+      id: string; result: ExecutionRecord["result"]; started_at: string; completed_at: string | null;
+      external_correlation_id: string | null; committed_kopecks: string | null; sanitized_error: string | null; reconciled_at: string | null;
+    }>(
+      "SELECT id,result,started_at,completed_at,external_correlation_id,committed_kopecks::text,sanitized_error,reconciled_at " +
+      "FROM execution_records WHERE action_plan_id=$1 " +
+      "ORDER BY COALESCE(completed_at, started_at) DESC, id DESC LIMIT 1",
+      [actionPlanId],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      id: row.id, actionPlanId, result: row.result, startedAt: row.started_at,
+      completedAt: row.completed_at ?? undefined, externalCorrelationId: row.external_correlation_id ?? undefined,
+      committedKopecks: row.committed_kopecks === null ? undefined : Number(row.committed_kopecks),
+      sanitizedError: row.sanitized_error ?? undefined, reconciledAt: row.reconciled_at ?? undefined,
+    };
+  }
   async saveExecutionRecord(r: ExecutionRecord): Promise<void> {
     await this.pool.query(
       `INSERT INTO execution_records
