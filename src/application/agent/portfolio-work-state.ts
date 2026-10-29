@@ -17,6 +17,7 @@ export interface ExperimentProgress {
   listingId: string;
   status: "PLANNED" | "RUNNING" | "COMPLETED" | "CANCELLED";
   verdict?: "IMPROVED" | "WORSENED" | "NO_CLEAR_CHANGE" | "INSUFFICIENT_DATA";
+  evaluatedAt?: string;
 }
 
 export interface PortfolioWorkQueue {
