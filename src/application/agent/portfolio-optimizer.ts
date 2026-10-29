@@ -30,7 +30,7 @@ export interface PortfolioOptimizationResult {
 function priority(result: ListingOptimizationCycleResult): number {
   if (!result.decision) return 0;
   const gap = Math.abs(result.analysis.weakest?.relativeGap ?? 0);
-  const experimentBonus = result.experiment ? 1.15 : 1;
+  const experimentBonus = result.experiment || result.coverExperiment ? 1.15 : 1;
   return result.decision.confidence * (1 + Math.min(gap, 2)) * experimentBonus;
 }
 
