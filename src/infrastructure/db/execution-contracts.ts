@@ -25,7 +25,6 @@ export interface ExecutionStore {
   saveApproval(approval: Approval): Promise<void>;
   saveExecutionRecord(record: ExecutionRecord): Promise<void>;
   findExecutionRecord(actionPlanId: UUID): Promise<ExecutionRecord | null>;
-  findActionPlan?(actionPlanId: UUID): Promise<ActionPlan | null>;
   listRecoverableExecutions?(staleBefore: ISODateTime, limit?: number): Promise<ExecutionRecord[]>;
   claimExecution(actionPlanId: UUID, claimedAt: ISODateTime, staleBefore?: ISODateTime): Promise<boolean>;
   appendFinancialEntry(entry: FinancialLedgerEntry): Promise<void>;
