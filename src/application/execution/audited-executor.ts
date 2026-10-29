@@ -68,6 +68,13 @@ export async function executeWithAudit(input: {
       return previous;
     }
 
+    if(!["SUCCEEDED","FAILED","CANCELLED","UNCERTAIN","IN_PROGRESS"].includes(reconciled.result)) {
+      throw new Error("Invalid reconciled execution result");
+    }
+    if(reconciled.completedAt&&Date.parse(reconciled.completedAt)<Date.parse(reconciled.startedAt)) {
+      throw new Error("Invalid reconciled execution timestamps");
+    }
+
     if (reconciled.result === "UNCERTAIN" || reconciled.result === "IN_PROGRESS") {
       await input.store.saveExecutionRecord(reconciled);
       return reconciled;
@@ -163,6 +170,9 @@ export async function executeWithAudit(input: {
     };
   }
 
+  if(!["SUCCEEDED","FAILED","CANCELLED","UNCERTAIN","IN_PROGRESS"].includes(record.result)) {
+    throw new Error("Invalid execution result");
+  }
   await input.store.saveExecutionRecord(record);
 
   const settlement = amount > 0 && record.result !== "UNCERTAIN" && record.result !== "IN_PROGRESS"
