@@ -69,3 +69,46 @@ test("AI variant with an ungrounded sentence is sent to review", async () => {
   const [reviewed] = await createReviewedVariants(model, { property, facts });
   assert.equal(reviewed?.content.complianceStatus, "REVIEW");
 });
+
+
+test("declaring one trusted fact does not authorize other factual claims", async () => {
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "LIFESTYLE",
+        title: "2-комн. квартира",
+        description: "Рядом метро в двух минутах пешком.",
+        usedFactKeys: ["areaM2"],
+      }];
+    },
+  };
+  const facts = [
+    { key: "areaM2", value: 61.4, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "transport", value: "10 минут пешком", provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+
+  const [reviewed] = await createReviewedVariants(model, { property, facts });
+  assert.equal(reviewed?.content.complianceStatus, "REVIEW");
+  assert.ok(reviewed?.validation.issues.some((issue) => issue.includes("ungrounded_semantic_claim:transport")));
+});
+
+test("a declared fact must be represented by its value in generated copy", async () => {
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира рядом с метро",
+        description: "Площадь объекта 61.4 м².",
+        usedFactKeys: ["areaM2", "transport"],
+      }];
+    },
+  };
+  const facts = [
+    { key: "areaM2", value: 61.4, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "transport", value: "10 минут пешком", provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+
+  const [reviewed] = await createReviewedVariants(model, { property, facts });
+  assert.equal(reviewed?.content.complianceStatus, "REVIEW");
+  assert.ok(reviewed?.validation.issues.some((issue) => issue.startsWith("claim_not_mentioned:transport=")));
+});
