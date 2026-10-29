@@ -66,7 +66,7 @@ test("execution replay never invokes the remote mutation twice", async () => {
     async committedTodayKopecks() { return 0; },
     async claimExecution() { return true; },
     async reserveBudget() { throw new Error("must not reserve on replay"); },
-    async settleReservation() { throw new Error("must not settle on replay"); },
+    async settleReservation() { return "COMMITTED" as const; },
   };
   const record = await executeWithAudit({
     store,
@@ -344,4 +344,28 @@ test("remote executor cannot replace durable attempt identity", async () => {
   assert.equal(result.actionPlanId,"p");
   assert.equal(result.startedAt,"2026-10-29T12:00:00Z");
   assert.equal(saved[1].id,saved[0].id);
+});
+
+
+test("terminal replay repairs settlement without repeating remote mutation", async () => {
+  let executeCalls=0;
+  const settlements:string[]=[];
+  const existing={id:"e-existing",actionPlanId:"p",result:"SUCCEEDED" as const,startedAt:"2026-10-29T11:00:00Z",completedAt:"2026-10-29T11:00:01Z"};
+  const store:any={
+    async saveActionPlan(){},async findExecutionRecord(){return existing;},async saveApproval(){},
+    async saveExecutionRecord(){},async appendFinancialEntry(){},async appendAuditEvent(){},
+    async committedTodayKopecks(){return 0;},async claimExecution(){throw new Error("must not claim");},
+    async reserveBudget(){throw new Error("must not reserve");},
+    async settleReservation(e:any){settlements.push(e.result);return "COMMITTED";},
+  };
+  const result=await executeWithAudit({
+    store,context:{plan:plan(),preflightStatus:"READY",autonomyLevel:"L2",committedTodayKopecks:0,now:"2026-10-29T12:00:00Z"},
+    policy:policy(),executor:{
+      async execute(){executeCalls++;throw new Error("must not execute");},
+      async reconcile(_p:any,r:any){return r;},
+    },
+  });
+  assert.equal(result.result,"SUCCEEDED");
+  assert.equal(executeCalls,0);
+  assert.deepEqual(settlements,["SUCCEEDED"]);
 });
