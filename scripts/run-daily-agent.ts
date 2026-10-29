@@ -87,6 +87,7 @@ async function main() {
         analyzedListings:result.optimization.analyzed,
         attemptedListings:result.optimization.analyzed + result.optimization.failed,
         failedListings:result.optimization.failed,
+        partial:result.optimization.failed > 0,
         analysisFailures:result.optimization.failures,
         actionableListings:result.optimization.actionable,
         queuedActions:result.optimization.queue.length,
