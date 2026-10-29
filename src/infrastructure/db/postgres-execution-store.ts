@@ -17,6 +17,14 @@ export class PostgresExecutionStore implements ExecutionStore {
       [p.id,p.decisionId,p.actionType,JSON.stringify(p.target),JSON.stringify(p.payload),p.payloadHash,
        JSON.stringify(p.preconditions),p.maxCommitmentKopecks??null,p.idempotencyKey,p.requiresApproval,p.expiresAt,p.createdAt],
     );
+    const existing = await this.pool.query<{ payload_hash: string; idempotency_key: string }>(
+      "SELECT payload_hash, idempotency_key FROM action_plans WHERE id=$1",
+      [p.id],
+    );
+    const row = existing.rows[0];
+    if (!row || row.payload_hash !== p.payloadHash || row.idempotency_key !== p.idempotencyKey) {
+      throw new Error("Action plan identity conflict");
+    }
   }
 
   async saveApproval(a: Approval): Promise<void> {
