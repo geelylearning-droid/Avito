@@ -33,10 +33,20 @@ export async function optimizeListing(input: {
   baselineTo: string;
   testFrom: string;
   testTo: string;
+  blockedByActiveExperiment?: boolean;
 }): Promise<ListingOptimizationCycleResult> {
   const result = analyzeAndDecide(input);
   if (!result.decision) {
     return { analysis: result.analysis, strategy: result.strategy, status: "OBSERVE", summary: result.strategy.nextAction };
+  }
+  if (input.blockedByActiveExperiment) {
+    return {
+      analysis: result.analysis,
+      strategy: result.strategy,
+      decision: result.decision,
+      status: "READY_FOR_REVIEW",
+      summary: "Для объявления уже идет эксперимент; новую мутацию до его завершения не генерируем.",
+    };
   }
   const property = input.properties.find((p) => p.id === input.target.propertyId);
   if (!property) throw new Error("Target property not found");
