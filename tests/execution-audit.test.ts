@@ -18,6 +18,39 @@ function policy() {
     perActionFinancialCapKopecks:500,requireApprovalForFinancialActions:false};
 }
 
+test("uncertain execution replay reconciles without executing again", async () => {
+  let executeCalls = 0;
+  let saved: any;
+  let settled: string[] = [];
+  const events: string[] = [];
+  const existing = {
+    id: "e-existing", actionPlanId: "p", result: "UNCERTAIN" as const,
+    startedAt: "2026-10-29T11:00:00Z",
+  };
+  const store = {
+    async saveActionPlan() {}, async findExecutionRecord() { return existing; }, async saveApproval() {},
+    async saveExecutionRecord(record: any) { saved = record; }, async appendFinancialEntry() {},
+    async appendAuditEvent(e: { eventType: string }) { events.push(e.eventType); },
+    async committedTodayKopecks() { return 0; },
+    async reserveBudget() { throw new Error("must not reserve on replay"); },
+    async settleReservation(e: { result: string }) { settled.push(e.result); return "COMMITTED" as const; },
+  };
+  const record = await executeWithAudit({
+    store,
+    context: { plan: plan(), preflightStatus: "READY", autonomyLevel: "L2", committedTodayKopecks: 0, now: "2026-10-29T12:00:00Z" },
+    policy: policy(),
+    executor: {
+      async execute() { executeCalls += 1; throw new Error("must not execute"); },
+      async reconcile(_p, r) { return { ...r, result: "SUCCEEDED" as const, completedAt: "2026-10-29T12:01:00Z", reconciledAt: "2026-10-29T12:01:00Z" }; },
+    },
+  });
+  assert.equal(record.result, "SUCCEEDED");
+  assert.equal(executeCalls, 0);
+  assert.equal(saved.result, "SUCCEEDED");
+  assert.deepEqual(settled, ["SUCCEEDED"]);
+  assert.deepEqual(events, ["EXECUTION_RECONCILED"]);
+});
+
 test("execution replay never invokes the remote mutation twice", async () => {
   let executeCalls = 0;
   const events: string[] = [];
