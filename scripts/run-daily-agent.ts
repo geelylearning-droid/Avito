@@ -82,10 +82,11 @@ async function main() {
           e.listing_id,
           e.id AS experiment_id,
           e.status,
-          o.verdict
+          o.verdict,
+          o.evaluated_at
         FROM experiments e
         LEFT JOIN LATERAL (
-          SELECT verdict
+          SELECT verdict,evaluated_at
           FROM outcomes
           WHERE decision_id=e.decision_id
           ORDER BY evaluated_at DESC
@@ -97,6 +98,7 @@ async function main() {
         listingId:row.listing_id,
         experimentId:row.experiment_id,
         status:row.status,
+        ...(row.evaluated_at ? { evaluatedAt:new Date(row.evaluated_at).toISOString() } : {}),
         ...(row.verdict
           ? { verdict:row.verdict }
           : row.status === "COMPLETED"
