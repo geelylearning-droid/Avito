@@ -198,15 +198,23 @@ export class PostgresExecutionStore implements ExecutionStore {
 
       const hasCommitted = state.rows.some((r) => r.entry_type === "COMMITTED");
       const hasReleased = state.rows.some((r) => r.entry_type === "RELEASED" || r.entry_type === "REFUNDED");
-      const hasReserved = state.rows.some((r) => r.entry_type === "RESERVED");
+      const reservedAmount = state.rows
+        .filter((r) => r.entry_type === "RESERVED")
+        .reduce((sum, r) => sum + Number(r.amount_kopecks), 0);
 
       if (hasCommitted) {
         await client.query("COMMIT");
         return "COMMITTED";
       }
-      if (hasReleased || !hasReserved) {
+      if (hasReleased && reservedAmount > 0) {
+        throw new Error("Financial ledger has both released and active reservation entries");
+      }
+      if (hasReleased || reservedAmount === 0) {
         await client.query("COMMIT");
         return "RELEASED";
+      }
+      if (reservedAmount !== input.amountKopecks) {
+        throw new Error("Settlement amount does not match the active reservation");
       }
 
       const entryType = input.result === "SUCCEEDED" ? "COMMITTED" : "RELEASED";
