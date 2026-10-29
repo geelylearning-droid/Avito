@@ -42,3 +42,24 @@ test("listing analysis failures are persisted as an explicit work state", () => 
   assert.equal(work.ready.length, 0);
   assert.equal(work.suppressed.length, 0);
 });
+
+test("an existing planned experiment suppresses duplicate plans across daily runs", () => {
+  const item = {
+    listingId:"listing-1",propertyId:"property-1",priorityScore:1,
+    result:{decision:{id:"decision-2"},coverExperiment:{plan:{id:"new-experiment"}},status:"READY_FOR_REVIEW"},
+    card:{status:"REVIEW_EXPERIMENT"},
+  } as unknown as PortfolioOptimizationItem;
+  const work = reconcilePortfolioWork({
+    optimization:{analyzed:1,failed:0,failures:[],actionable:1,queue:[item],observing:[]},
+    previousStates:[{
+      listingId:"listing-1",status:"EXPERIMENT_PLANNED",
+      experimentId:"existing-experiment",updatedAt:"2026-10-28T00:00:00.000Z",
+    }],
+    now:"2026-10-29T00:00:00.000Z",
+  });
+
+  assert.equal(work.ready.length,0);
+  assert.equal(work.suppressed.length,1);
+  assert.equal(work.states[0]?.status,"EXPERIMENT_PLANNED");
+  assert.equal(work.states[0]?.experimentId,"existing-experiment");
+});
