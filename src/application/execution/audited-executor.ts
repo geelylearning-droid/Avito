@@ -56,10 +56,27 @@ export async function executeWithAudit(input: {
     });
     return record;
   } catch (error) {
+    const message = error instanceof Error ? error.message : "unknown_error";
+    if (amount > 0) {
+      const record: ExecutionRecord = {
+        id: randomUUID(),
+        actionPlanId: input.context.plan.id,
+        result: "UNCERTAIN",
+        startedAt: input.context.now,
+        sanitizedError: message,
+      };
+      await input.store.saveExecutionRecord(record);
+      await input.store.appendAuditEvent({
+        id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_UNCERTAIN",
+        actorType: "SYSTEM", occurredAt: input.context.now,
+        payload: { executionRecordId: record.id, reason: message },
+      });
+      return record;
+    }
     await input.store.appendAuditEvent({
       id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_BLOCKED_OR_FAILED",
       actorType: "SYSTEM", occurredAt: input.context.now,
-      payload: { error: error instanceof Error ? error.message : "unknown_error" },
+      payload: { error: message },
     });
     throw error;
   }
