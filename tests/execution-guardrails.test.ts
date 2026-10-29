@@ -105,3 +105,23 @@ test("malformed monetary values cannot bypass execution caps", () => {
   assert.equal(badPolicy.allowed,false);
   assert.ok(badPolicy.reasons.includes("invalid_daily_cap"));
 });
+
+
+test("approval cannot outlive its action plan",()=>{
+ const gate=evaluateExecutionGate({
+  plan,preflightStatus:"READY",autonomyLevel:"L2",committedTodayKopecks:0,now:"2026-10-29T12:00:00Z",
+  approval:{id:"a1",actionPlanId:"plan1",approvedBy:"operator",approvedAt:"2026-10-29T11:00:00Z",expiresAt:"2026-10-30T01:00:00Z",payloadHash:"hash",maxCommitmentKopecks:1000},
+ },policy);
+ assert.equal(gate.allowed,false);
+ assert.ok(gate.reasons.includes("approval_outlives_action_plan"));
+});
+
+test("future action plan and missing approval actor fail closed",()=>{
+ const gate=evaluateExecutionGate({
+  plan:{...plan,createdAt:"2026-10-29T13:00:00Z"},preflightStatus:"READY",autonomyLevel:"L2",committedTodayKopecks:0,now:"2026-10-29T12:00:00Z",
+  approval:{id:"a1",actionPlanId:"plan1",approvedBy:"",approvedAt:"2026-10-29T11:00:00Z",expiresAt:"2026-10-29T13:00:00Z",payloadHash:"hash",maxCommitmentKopecks:1000},
+ },policy);
+ assert.equal(gate.allowed,false);
+ assert.ok(gate.reasons.includes("action_plan_not_yet_valid"));
+ assert.ok(gate.reasons.includes("missing_approval_actor"));
+});
