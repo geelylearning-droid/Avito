@@ -1,4 +1,4 @@
-import pg from "pg";
+import pg, { type PoolClient } from "pg";
 import { randomUUID } from "node:crypto";
 import { PostgresContentVersionStore } from "../src/infrastructure/db/postgres-content-version-store.js";
 import { PostgresDailyAgentDataProvider } from "../src/infrastructure/db/postgres-daily-agent-data-provider.js";
@@ -41,7 +41,7 @@ async function main() {
   const visionModel=process.env.OPENAI_VISION_MODEL?.trim() || "gpt-4.1-mini";
   const copyModel=process.env.OPENAI_COPY_MODEL?.trim() || visionModel;
   const pool=new Pool({connectionString,max:4,connectionTimeoutMillis:10000,idleTimeoutMillis:10000});
-  let lockClient: Awaited<ReturnType<typeof pool.connect>> | undefined;
+  let lockClient: PoolClient | undefined;
   let lockAcquired=false;
   try {
     await pool.query("SELECT 1");
