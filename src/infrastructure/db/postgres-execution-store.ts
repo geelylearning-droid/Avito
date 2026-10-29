@@ -249,6 +249,7 @@ export class PostgresExecutionStore implements ExecutionStore {
     if (e.entryType !== "REFUNDED") throw new Error("Direct financial ledger writes are restricted to refunds");
     if (!e.executionRecordId) throw new Error("Refund must reference an execution record");
     if (!Number.isSafeInteger(e.amountKopecks) || e.amountKopecks <= 0) throw new Error("Refund amount must be a positive integer");
+    if (!Number.isFinite(Date.parse(e.occurredAt))) throw new Error("Refund timestamp must be valid");
 
     const client = await this.pool.connect();
     try {
