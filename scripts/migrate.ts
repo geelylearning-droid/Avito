@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import pg from "pg";
+import { isMigrationFile } from "../src/infrastructure/db/migration-file-filter.js";
 
 const { Pool } = pg;
 const lockId = 761829341;
@@ -26,7 +27,7 @@ async function main(): Promise<void> {
     await client.query("ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum text");
 
     const dir = resolve("migrations");
-    const files = (await readdir(dir)).filter((x) => /^\\d+.*\\.sql$/.test(x)).sort();
+    const files = (await readdir(dir)).filter(isMigrationFile).sort();
 
     for (const filename of files) {
       const sql = await readFile(resolve(dir, filename), "utf8");
