@@ -1,0 +1,75 @@
+import type { PortfolioOptimizationResult, PortfolioOptimizationItem } from "./portfolio-optimizer.js";
+
+export type ListingWorkStatus =
+  | "OBSERVING" | "ACTION_REQUIRED" | "EXPERIMENT_PLANNED"
+  | "EXPERIMENT_RUNNING" | "WAITING_FOR_DATA" | "RESOLVED" | "NEXT_HYPOTHESIS";
+
+export interface ListingWorkState {
+  listingId: string;
+  status: ListingWorkStatus;
+  experimentId?: string;
+  updatedAt: string;
+  note?: string;
+}
+
+export interface ExperimentProgress {
+  experimentId: string;
+  listingId: string;
+  status: "PLANNED" | "RUNNING" | "COMPLETED";
+  verdict?: "IMPROVED" | "WORSENED" | "NO_CLEAR_CHANGE" | "INSUFFICIENT_DATA";
+}
+
+export interface PortfolioWorkQueue {
+  ready: PortfolioOptimizationItem[];
+  suppressed: Array<{ item: PortfolioOptimizationItem; reason: string }>;
+  states: ListingWorkState[];
+}
+
+export function reconcilePortfolioWork(input: {
+  optimization: PortfolioOptimizationResult;
+  previousStates?: readonly ListingWorkState[];
+  experiments?: readonly ExperimentProgress[];
+  now: string;
+}): PortfolioWorkQueue {
+  const previous = new Map((input.previousStates ?? []).map((s) => [s.listingId, s]));
+  const experiments = new Map((input.experiments ?? []).map((e) => [e.listingId, e]));
+  const suppressed: PortfolioWorkQueue["suppressed"] = [];
+  const ready: PortfolioOptimizationItem[] = [];
+  const states: ListingWorkState[] = [];
+
+  for (const item of [...input.optimization.queue, ...input.optimization.observing]) {
+    const active = experiments.get(item.listingId);
+    if (active?.status === "PLANNED" || active?.status === "RUNNING") {
+      const status: ListingWorkStatus = active.status === "PLANNED" ? "EXPERIMENT_PLANNED" : "EXPERIMENT_RUNNING";
+      states.push({ listingId: item.listingId, status, experimentId: active.experimentId, updatedAt: input.now });
+      suppressed.push({ item, reason: "Для объявления уже есть активный эксперимент; новую гипотезу пока не создаем." });
+      continue;
+    }
+    if (active?.status === "COMPLETED") {
+      if (active.verdict === "IMPROVED") {
+        states.push({ listingId: item.listingId, status: "RESOLVED", experimentId: active.experimentId, updatedAt: input.now, note: "Эксперимент улучшил целевую метрику." });
+        suppressed.push({ item, reason: "Последний эксперимент улучшил метрику; сначала наблюдаем устойчивость результата." });
+        continue;
+      }
+      if (active.verdict === "INSUFFICIENT_DATA" || active.verdict === "NO_CLEAR_CHANGE") {
+        states.push({ listingId: item.listingId, status: "WAITING_FOR_DATA", experimentId: active.experimentId, updatedAt: input.now });
+        suppressed.push({ item, reason: "Результат эксперимента пока не дает основания запускать следующую мутацию." });
+        continue;
+      }
+      if (active.verdict === "WORSENED") {
+        states.push({ listingId: item.listingId, status: "NEXT_HYPOTHESIS", experimentId: active.experimentId, updatedAt: input.now });
+        ready.push(item);
+        continue;
+      }
+    }
+    if (!item.result.decision) {
+      states.push({ listingId: item.listingId, status: "OBSERVING", updatedAt: input.now });
+      continue;
+    }
+    const old = previous.get(item.listingId);
+    const status: ListingWorkStatus = item.result.experiment ? "EXPERIMENT_PLANNED" : "ACTION_REQUIRED";
+    states.push({ listingId: item.listingId, status, ...(old?.experimentId ? { experimentId: old.experimentId } : {}), updatedAt: input.now });
+    ready.push(item);
+  }
+  return { ready, suppressed, states };
+}
