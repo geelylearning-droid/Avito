@@ -39,6 +39,7 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
         ...(m.has_watermark == null ? {} : { hasWatermark:m.has_watermark }),
         ...(m.attractiveness_score == null ? {} : { attractivenessScore:Number(m.attractiveness_score) }),
         ...(m.information_score == null ? {} : { informationScore:Number(m.information_score) }),
+        ...(m.visual_feedback == null ? {} : { visualFeedback:String(m.visual_feedback) }),
       }));
       items.push({ listing, currentContent, facts:[], ...(listingMedia.length ? { media:listingMedia } : {}) });
     }

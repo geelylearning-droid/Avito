@@ -12,6 +12,7 @@ export interface ListingMediaCandidate {
   hasWatermark?: boolean;
   attractivenessScore?: number;
   informationScore?: number;
+  visualFeedback?: string;
 }
 
 export interface CoverRecommendation {
@@ -19,6 +20,7 @@ export interface CoverRecommendation {
   recommendedCoverId?: string;
   shouldChange: boolean;
   reason: string;
+  improvementAdvice?: string;
 }
 
 function score(media: ListingMediaCandidate): number {
@@ -36,15 +38,17 @@ function score(media: ListingMediaCandidate): number {
 }
 
 export function recommendCover(media: readonly ListingMediaCandidate[]): CoverRecommendation {
-  if (!media.length) return { shouldChange:false, reason:"Нет медиаматериалов для анализа обложки." };
+  if (!media.length) return { shouldChange:false, reason:"Нет медиаматериалов для анализа обложки.", improvementAdvice:"Добавьте качественные фотографии объекта; первым кадром используйте самый информативный реальный снимок." };
   const current = [...media].sort((a,b) => a.position - b.position)[0];
   const ranked = [...media].sort((a,b) => score(b) - score(a));
   const best = ranked[0]!;
   const gain = score(best) - score(current!);
   if (best.id === current!.id || gain < 0.15) {
     return { currentCoverId:current!.id, recommendedCoverId:current!.id, shouldChange:false,
-      reason:"Текущая обложка не уступает альтернативам достаточно сильно для отдельного теста." };
+      reason:"Текущая обложка не уступает альтернативам достаточно сильно для отдельного теста.",
+      improvementAdvice:current!.visualFeedback ?? "Существенно лучшей альтернативы нет. Проверьте, что первый кадр светлый, резкий, без лишнего текста и показывает главное преимущество объекта." };
   }
   return { currentCoverId:current!.id, recommendedCoverId:best.id, shouldChange:true,
-    reason:"Есть заметно более сильный кандидат для первого фото; проверить замену отдельным COVER-экспериментом." };
+    reason:"Есть заметно более сильный кандидат для первого фото; проверить замену отдельным COVER-экспериментом.",
+    improvementAdvice:best.visualFeedback ?? "Используйте выбранный кадр и проверьте изменение отдельно, не меняя одновременно заголовок или цену." };
 }
