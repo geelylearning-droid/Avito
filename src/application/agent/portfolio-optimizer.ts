@@ -66,6 +66,7 @@ export async function optimizePortfolio(input: {
   testTo: string;
   limit?: number;
   analysisLimit?: number;
+  blockedExperimentListingIds?: ReadonlySet<string>;
 }): Promise<PortfolioOptimizationResult> {
   const listings = input.items.map((item) => item.listing);
   const itemsToAnalyze = input.analysisLimit === undefined
@@ -79,6 +80,7 @@ export async function optimizePortfolio(input: {
       copywriter: input.copywriter, createdAt: input.createdAt,
       baselineFrom: input.baselineFrom, baselineTo: input.baselineTo,
       testFrom: input.testFrom, testTo: input.testTo,
+      blockedByActiveExperiment: input.blockedExperimentListingIds?.has(item.listing.id) ?? false,
     });
     return {
       listingId: item.listing.id, propertyId: item.listing.propertyId,
