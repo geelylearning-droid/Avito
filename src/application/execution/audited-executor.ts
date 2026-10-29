@@ -22,6 +22,19 @@ export async function executeWithAudit(input: {
   policy: ExecutionPolicy;
 }): Promise<ExecutionRecord> {
   await input.store.saveActionPlan(input.context.plan);
+
+  // An action plan is immutable and single-use. If an execution record already
+  // exists, never invoke the remote mutation again: retries must reconcile or
+  // settle the existing record instead of risking a duplicate paid action.
+  const previous = await input.store.findExecutionRecord(input.context.plan.id);
+  if (previous) {
+    await input.store.appendAuditEvent({
+      id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_REPLAY_BLOCKED",
+      actorType: "SYSTEM", occurredAt: input.context.now,
+      payload: { executionRecordId: previous.id, result: previous.result },
+    });
+    return previous;
+  }
   if (input.context.approval) await input.store.saveApproval(input.context.approval);
 
   await input.store.appendAuditEvent({
