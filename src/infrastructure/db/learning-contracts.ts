@@ -13,6 +13,10 @@ export interface ExperimentRecord {
   status: "PLANNED" | "RUNNING" | "COMPLETED" | "CANCELLED";
   changedFactor: string;
   design?: "BEFORE_AFTER" | "CONTROLLED";
+  primaryMetric?: string;
+  minimumDenominator?: number;
+  materialChange?: number;
+  controls?: readonly string[];
   baselineFrom?: ISODateTime;
   baselineTo?: ISODateTime;
   experimentFrom?: ISODateTime;
