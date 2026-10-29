@@ -42,10 +42,16 @@ async function main() {
     const migrations=await pool.query<{filename:string}>("SELECT filename FROM schema_migrations");
     const applied=new Set(migrations.rows.map(x=>x.filename));
     const absent=migrationFiles.filter(x=>!applied.has(x));
+    const known=new Set(migrationFiles);
+    const unexpected=[...applied].filter(x=>!known.has(x)).sort();
     checks.push({
       name:"migrations",
-      ok:absent.length===0,
-      detail:absent.length?("not recorded: "+absent.join(", ")):"all migration files are recorded",
+      ok:absent.length===0 && unexpected.length===0,
+      detail:absent.length
+        ? ("not recorded: "+absent.join(", "))
+        : unexpected.length
+          ? ("database has migrations missing from repository: "+unexpected.join(", "))
+          : "repository and database migration records match",
     });
     }
   } catch(error) {
