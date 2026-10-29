@@ -1,4 +1,7 @@
 import pg from "pg";
+import { readdir } from "node:fs/promises";
+import { resolve } from "node:path";
+import { isMigrationFile } from "../src/infrastructure/db/migration-file-filter.js";
 const { Pool } = pg;
 
 const REQUIRED_TABLES=[
@@ -35,14 +38,15 @@ async function main() {
     if(!migrationTable.rows[0]?.relation) {
       checks.push({name:"migrations",ok:false,detail:"schema_migrations table missing; run npm run migrate"});
     } else {
-      const migrations=await pool.query<{filename:string}>(
-        "SELECT filename FROM schema_migrations WHERE filename = ANY($1)",
-        [["0011_listing_media.sql","0012_media_semantics.sql","0013_media_analysis_state.sql","0014_media_visual_feedback.sql","0015_agent_run_history.sql"]],
-      );
-      const applied=new Set(migrations.rows.map(x=>x.filename));
-      const expected=["0011_listing_media.sql","0012_media_semantics.sql","0013_media_analysis_state.sql","0014_media_visual_feedback.sql","0015_agent_run_history.sql"];
-      const absent=expected.filter(x=>!applied.has(x));
-      checks.push({name:"media_and_run_history_migrations",ok:absent.length===0,detail:absent.length?("not recorded: "+absent.join(", ")):"all required migrations recorded"});
+      const migrationFiles=(await readdir(resolve("migrations"))).filter(isMigrationFile).sort();
+    const migrations=await pool.query<{filename:string}>("SELECT filename FROM schema_migrations");
+    const applied=new Set(migrations.rows.map(x=>x.filename));
+    const absent=migrationFiles.filter(x=>!applied.has(x));
+    checks.push({
+      name:"migrations",
+      ok:absent.length===0,
+      detail:absent.length?("not recorded: "+absent.join(", ")):"all migration files are recorded",
+    });
     }
   } catch(error) {
     checks.push({name:"database_connection",ok:false,detail:error instanceof Error?error.message:"connection failed"});
