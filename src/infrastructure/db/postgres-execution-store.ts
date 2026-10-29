@@ -4,6 +4,12 @@ import type { ActionPlan, ExecutionRecord } from "../../domain/model.js";
 import type { Approval } from "../../application/execution/types.js";
 import type { ExecutionAuditEvent, ExecutionStore, FinancialLedgerEntry } from "./execution-contracts.js";
 
+function safeLedgerNumber(value:string):number {
+  const parsed=Number(value);
+  if(!Number.isSafeInteger(parsed)||parsed<0) throw new Error("Invalid persisted execution amount");
+  return parsed;
+}
+
 function jsonEqual(a: unknown,b: unknown): boolean {
   const normalize=(value:unknown):unknown=>{
     if(Array.isArray(value)) return value.map(normalize);
@@ -127,7 +133,7 @@ export class PostgresExecutionStore implements ExecutionStore {
     return {
       id: row.id, actionPlanId, result: row.result, startedAt: row.started_at,
       completedAt: row.completed_at ?? undefined, externalCorrelationId: row.external_correlation_id ?? undefined,
-      committedKopecks: row.committed_kopecks === null ? undefined : Number(row.committed_kopecks),
+      committedKopecks: row.committed_kopecks === null ? undefined : safeLedgerNumber(row.committed_kopecks),
       sanitizedError: row.sanitized_error ?? undefined, reconciledAt: row.reconciled_at ?? undefined,
     };
   }
@@ -149,7 +155,7 @@ export class PostgresExecutionStore implements ExecutionStore {
     return result.rows.map((row)=>({
       id:row.id,actionPlanId:row.action_plan_id,result:row.result,startedAt:row.started_at,
       completedAt:row.completed_at??undefined,externalCorrelationId:row.external_correlation_id??undefined,
-      committedKopecks:row.committed_kopecks===null?undefined:Number(row.committed_kopecks),
+      committedKopecks:row.committed_kopecks===null?undefined:safeLedgerNumber(row.committed_kopecks),
       sanitizedError:row.sanitized_error??undefined,reconciledAt:row.reconciled_at??undefined,
     }));
   }
