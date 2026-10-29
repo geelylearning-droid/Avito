@@ -50,6 +50,12 @@ export function transitionCycle(
   return { ...cycle, state: to, updatedAt, ...(reason === undefined ? {} : { reason }) };
 }
 
+export function nextAfterPreflight(status: "READY" | "NEEDS_HUMAN_REVIEW" | "BLOCKED", requiresApproval: boolean): WorkCycleState {
+  if (status === "BLOCKED") return "BLOCKED";
+  if (status === "NEEDS_HUMAN_REVIEW" || requiresApproval) return "AWAIT_APPROVAL";
+  return "EXECUTE";
+}
+
 export function nextAfterExecution(result: "SUCCEEDED" | "FAILED" | "UNCERTAIN"): WorkCycleState {
   if (result === "UNCERTAIN") return "RECONCILE";
   if (result === "FAILED") return "MEASURE";
