@@ -49,3 +49,23 @@ test("reviewed variants preserve non-AI provenance", async () => {
   assert.equal(reviewed?.content.claims[0]?.provenance.source, "crm");
   assert.notEqual(reviewed?.content.complianceStatus, "BLOCKED");
 });
+
+
+test("AI variant with an ungrounded sentence is sent to review", async () => {
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "LIFESTYLE",
+        title: "2-комн. квартира",
+        description: "Квартира площадью 61.4 м². Рядом метро в двух минутах пешком, хотя такого факта в источниках нет.",
+        usedFactKeys: ["areaM2"],
+      }];
+    },
+  };
+  const facts = [
+    { key: "areaM2", value: 61.4, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+
+  const [reviewed] = await createReviewedVariants(model, { property, facts });
+  assert.equal(reviewed?.content.complianceStatus, "REVIEW");
+});
