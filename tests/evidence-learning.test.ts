@@ -12,6 +12,7 @@ const outcome = {
   relativeChange: 0.6,
   verdict: "IMPROVED" as const,
   causalClaimAllowed: false as const,
+  learningEligible: true,
   evaluatedAt: "2026-10-29T13:00:00Z",
 };
 
@@ -29,6 +30,15 @@ test("insufficient outcome is not learned", () => {
   const evidence = updateLearningEvidence(undefined, "x", {
     ...outcome,
     verdict: "INSUFFICIENT_DATA",
+  });
+  assert.equal(evidence.observations, 0);
+});
+
+
+test("observational outcome is not learned", () => {
+  const evidence = updateLearningEvidence(undefined, "cover-test", {
+    ...outcome,
+    learningEligible: false,
   });
   assert.equal(evidence.observations, 0);
 });

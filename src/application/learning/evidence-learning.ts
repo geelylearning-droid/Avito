@@ -21,7 +21,7 @@ export function updateLearningEvidence(
     unclear: 0,
   };
 
-  if (outcome.verdict === "INSUFFICIENT_DATA") return base;
+  if (outcome.verdict === "INSUFFICIENT_DATA" || !outcome.learningEligible) return base;
 
   return {
     ...base,

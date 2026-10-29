@@ -21,6 +21,7 @@ export interface DecisionOutcome {
   relativeChange?: number;
   verdict: OutcomeVerdict;
   causalClaimAllowed: false;
+  learningEligible: boolean;
   evaluatedAt: ISODateTime;
 }
 
@@ -68,6 +69,7 @@ export function evaluateOutcome(input: {
       observed: input.observed,
       verdict: "INSUFFICIENT_DATA",
       causalClaimAllowed: false,
+      learningEligible: false,
       evaluatedAt: input.evaluatedAt,
     };
   }
@@ -94,6 +96,7 @@ export function evaluateOutcome(input: {
     relativeChange,
     verdict,
     causalClaimAllowed: false,
+    learningEligible: false,
     evaluatedAt: input.evaluatedAt,
   };
 }

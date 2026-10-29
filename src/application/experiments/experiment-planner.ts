@@ -20,6 +20,7 @@ export interface ExperimentPlan {
   materialChange: number;
   controls: string[];
   mutationAllowed: false;
+  design: "BEFORE_AFTER";
   createdAt: ISODateTime;
 }
 
@@ -64,6 +65,7 @@ export function planExperiment(input: {
     materialChange: 0.05,
     controls: ["price","promotion","listing_age","seasonality","weekday","property_changes"],
     mutationAllowed: false,
+    design: "BEFORE_AFTER",
     createdAt: input.decision.createdAt,
   };
 }
