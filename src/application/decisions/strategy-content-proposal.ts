@@ -25,6 +25,7 @@ export async function proposeStrategyContent(input: {
   current: ContentVersion;
   facts: readonly VerifiedPropertyFact[];
   maxTitleLength?: number;
+  preferredFactor?: StrategyContentProposal["experimentFactor"];
 }): Promise<StrategyContentProposal | undefined> {
   const hasUsableFacts = input.facts.some((fact) =>
     fact.provenance.source !== "ai" &&
@@ -32,7 +33,7 @@ export async function proposeStrategyContent(input: {
   );
   if (!hasUsableFacts) return undefined;
 
-  const factor = factorFor(input.strategy);
+  const factor = input.preferredFactor ?? factorFor(input.strategy);
   if (!factor) return undefined;
 
   const copyInput: CopywriterInput = {
