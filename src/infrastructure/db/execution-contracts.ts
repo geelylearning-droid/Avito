@@ -31,6 +31,7 @@ export interface ExecutionStore {
     actionPlanId: UUID;
     amountKopecks: number;
     dayKey: string;
+    dayEnd: ISODateTime;
     dailyCapKopecks: number;
     occurredAt: ISODateTime;
   }): Promise<{ reserved: boolean; reservedTotalKopecks: number }>;
