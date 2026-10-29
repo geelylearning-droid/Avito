@@ -72,6 +72,7 @@ export async function completeExperimentLearning(input: {
         exposures: await input.store.getControlledExposures(input.plan.id),
         contexts: await input.store.getControlledUnitContexts(input.plan.id),
         testFrom: input.plan.testFrom,
+        testTo: input.plan.testTo,
       }).evidence
     : undefined;
 
