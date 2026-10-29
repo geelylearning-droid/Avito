@@ -4,6 +4,7 @@ import { funnelRates, type FunnelStage } from "../analytics/bottlenecks.js";
 import { evaluateOutcome, type DecisionOutcome, type MeasurementPoint } from "../learning/outcome-evaluator.js";
 import type { ExperimentPlan, ControlledExperimentEvidence } from "./experiment-planner.js";
 import { controlledEvidenceEligible } from "./experiment-planner.js";
+import { requiredSamplePerArm, powerRequirementMet } from "./experiment-power.js";
 
 function denominator(f: FunnelSnapshot, stage: FunnelStage): number | undefined {
   switch (stage) {
@@ -79,8 +80,15 @@ export function evaluateControlledExperiment(input: {
     input.evidence,
     input.plan.minimumDenominator,
   ) && denominatorIntegrity;
+  const controlRate = ratesControl[input.plan.primaryMetric];
+  const powerPlan = controlRate !== undefined && controlRate > 0 && controlRate < 1
+    ? requiredSamplePerArm({ baselineRate: controlRate, relativeEffect: input.plan.materialChange })
+    : undefined;
+  const adequatelyPowered = powerPlan !== undefined &&
+    controlDenominator !== undefined && treatmentDenominator !== undefined &&
+    powerRequirementMet(powerPlan, controlDenominator, treatmentDenominator);
 
-  if (!eligibleEvidence || control.value === undefined || treatment.value === undefined) {
+  if (!eligibleEvidence || !adequatelyPowered || control.value === undefined || treatment.value === undefined) {
     return {
       id: randomUUID(),
       decisionId: input.plan.decisionId,
