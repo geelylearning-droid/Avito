@@ -1,0 +1,205 @@
+export type UUID = string;
+export type ISODateTime = string;
+export type MoneyKopecks = number;
+
+export type SourceKind =
+  | "property_system"
+  | "crm"
+  | "avito"
+  | "operator"
+  | "derived"
+  | "ai";
+
+export interface Provenance {
+  source: SourceKind;
+  sourceRecordId?: string;
+  observedAt: ISODateTime;
+  verifiedAt?: ISODateTime;
+  confidence?: number;
+}
+
+export type AutonomyLevel = "L0" | "L1" | "L2" | "L3";
+
+export type PropertyStatus =
+  | "AVAILABLE"
+  | "RESERVED"
+  | "SOLD"
+  | "UNAVAILABLE"
+  | "UNKNOWN";
+
+export interface GeoPoint {
+  lat: number;
+  lon: number;
+}
+
+export interface Property {
+  id: UUID;
+  avitoItemId?: string;
+  complex?: string;
+  address?: string;
+  geo?: GeoPoint;
+  propertyType: string;
+  rooms?: number;
+  areaM2?: number;
+  kitchenAreaM2?: number;
+  floor?: number;
+  floorsTotal?: number;
+  priceKopecks?: MoneyKopecks;
+  pricePerM2Kopecks?: MoneyKopecks;
+  status: PropertyStatus;
+  available?: boolean;
+  appearedAt?: ISODateTime;
+  features: string[];
+  advantages: string[];
+  disadvantages: string[];
+  infrastructureFacts: string[];
+  transportFacts: string[];
+  targetAudiences: string[];
+  provenance: Record<string, Provenance>;
+  createdAt: ISODateTime;
+  updatedAt: ISODateTime;
+}
+
+export type ListingState =
+  | "DRAFT"
+  | "VALIDATION"
+  | "READY"
+  | "PUBLISHED"
+  | "MODERATION"
+  | "ACTIVE"
+  | "PROMOTED"
+  | "EXPIRING"
+  | "EXPIRED"
+  | "REPUBLISH_REVIEW"
+  | "REJECTED"
+  | "BLOCKED"
+  | "NEEDS_HUMAN_REVIEW"
+  | "ARCHIVED";
+
+export interface Listing {
+  id: UUID;
+  propertyId: UUID;
+  platform: "avito";
+  externalItemId?: string;
+  state: ListingState;
+  contentVersionId?: UUID;
+  mediaVersionId?: UUID;
+  moderationReason?: string;
+  publishedAt?: ISODateTime;
+  activatedAt?: ISODateTime;
+  expiresAt?: ISODateTime;
+  archivedAt?: ISODateTime;
+  lastPlatformSyncAt?: ISODateTime;
+  autonomyLevel: AutonomyLevel;
+  createdAt: ISODateTime;
+  updatedAt: ISODateTime;
+}
+
+export interface ClaimEvidence {
+  claim: string;
+  provenance: Provenance;
+}
+
+export interface ContentVersion {
+  id: UUID;
+  propertyId: UUID;
+  listingId?: UUID;
+  title: string;
+  description: string;
+  audience?: string;
+  sellingPoints: string[];
+  claims: ClaimEvidence[];
+  generator?: { provider?: string; model?: string; promptVersion?: string };
+  complianceStatus: "PENDING" | "PASSED" | "REVIEW" | "BLOCKED";
+  createdAt: ISODateTime;
+}
+
+export interface PlatformMetricWindow {
+  id: UUID;
+  listingId: UUID;
+  externalItemId?: string;
+  from: ISODateTime;
+  to: ISODateTime;
+  impressions?: number;
+  views?: number;
+  contacts?: number;
+  qualifiedLeads?: number;
+  spendKopecks?: MoneyKopecks;
+  revenueKopecks?: MoneyKopecks;
+  source: "avito" | "crm" | "derived";
+  capturedAt: ISODateTime;
+}
+
+export type LeadStage =
+  | "CONTACT"
+  | "QUALIFIED"
+  | "VIEWING"
+  | "RESERVATION"
+  | "DEAL"
+  | "LOST";
+
+export interface LeadEvent {
+  id: UUID;
+  propertyId?: UUID;
+  listingId?: UUID;
+  personKey: string;
+  stage: LeadStage;
+  occurredAt: ISODateTime;
+  source: "crm" | "operator" | "avito";
+  firstResponseSeconds?: number;
+}
+
+export interface DecisionEvidence {
+  kind: string;
+  reference: string;
+  observedAt?: ISODateTime;
+  value?: unknown;
+}
+
+export interface Decision {
+  id: UUID;
+  propertyId?: UUID;
+  listingId?: UUID;
+  problem: string;
+  evidence: DecisionEvidence[];
+  hypothesis: string;
+  recommendedAction: Record<string, unknown>;
+  expectedEffect: Record<string, unknown>;
+  confidence: number;
+  costKopecks?: MoneyKopecks;
+  risk: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  autonomyLevel: AutonomyLevel;
+  measurementPlan: Record<string, unknown>;
+  rollbackCondition: Record<string, unknown>;
+  policyVersion: string;
+  createdAt: ISODateTime;
+}
+
+export type ExecutionResult = "SUCCEEDED" | "FAILED" | "UNCERTAIN" | "CANCELLED";
+
+export interface ActionPlan {
+  id: UUID;
+  decisionId: UUID;
+  actionType: string;
+  target: Record<string, string>;
+  payload: Record<string, unknown>;
+  payloadHash: string;
+  preconditions: Record<string, unknown>;
+  maxCommitmentKopecks?: MoneyKopecks;
+  idempotencyKey?: string;
+  requiresApproval: boolean;
+  expiresAt: ISODateTime;
+  createdAt: ISODateTime;
+}
+
+export interface ExecutionRecord {
+  id: UUID;
+  actionPlanId: UUID;
+  result: ExecutionResult;
+  startedAt: ISODateTime;
+  completedAt?: ISODateTime;
+  externalCorrelationId?: string;
+  committedKopecks?: MoneyKopecks;
+  sanitizedError?: string;
+  reconciledAt?: ISODateTime;
+}
