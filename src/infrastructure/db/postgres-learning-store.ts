@@ -147,20 +147,21 @@ export class PostgresLearningStore implements LearningStore {
   async saveExperiment(e: ExperimentRecord): Promise<void> {
     await this.pool.query(
       `INSERT INTO experiments
-       (id,decision_id,listing_id,hypothesis_key,status,changed_factor,baseline_from,baseline_to,
+       (id,decision_id,listing_id,hypothesis_key,status,changed_factor,design,primary_metric,minimum_denominator,material_change,controls,baseline_from,baseline_to,
         experiment_from,experiment_to,control_notes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14,$15,$16::jsonb)
        ON CONFLICT (id) DO UPDATE SET
          status=EXCLUDED.status,
          control_notes=EXCLUDED.control_notes,
-         baseline_from=EXCLUDED.baseline_from,
-         baseline_to=EXCLUDED.baseline_to,
-         experiment_from=EXCLUDED.experiment_from,
-         experiment_to=EXCLUDED.experiment_to
+         baseline_from=experiments.baseline_from,
+         baseline_to=experiments.baseline_to,
+         experiment_from=experiments.experiment_from,
+         experiment_to=experiments.experiment_to
        WHERE experiments.status = EXCLUDED.status
           OR (experiments.status='PLANNED' AND EXCLUDED.status IN ('RUNNING','COMPLETED','CANCELLED'))
           OR (experiments.status='RUNNING' AND EXCLUDED.status IN ('COMPLETED','CANCELLED'))`,
-      [e.id,e.decisionId,e.listingId,e.hypothesisKey,e.status,e.changedFactor,e.baselineFrom??null,
+      [e.id,e.decisionId,e.listingId,e.hypothesisKey,e.status,e.changedFactor,e.design??null,e.primaryMetric??null,
+       e.minimumDenominator??null,e.materialChange??null,JSON.stringify(e.controls??[]),e.baselineFrom??null,
        e.baselineTo??null,e.experimentFrom??null,e.experimentTo??null,JSON.stringify(e.controlNotes)],
     );
   }
