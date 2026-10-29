@@ -48,8 +48,18 @@ export function buildDeterministicDraft(input: ContentDraftInput): ContentDraft 
   if (usableFact(area)) titleParts.push(`${text(area.value)} м²`);
   if (usableFact(complex)) titleParts.push(text(complex.value));
 
-  let title = titleParts.join(", ");
-  if (title.length > maxTitle) title = title.slice(0, maxTitle).trimEnd();
+  const candidates = [
+    titleParts.join(", "),
+    [titleParts[0], usableFact(area) ? `${text(area.value)} м²` : undefined, usableFact(complex) ? text(complex.value) : undefined]
+      .filter((part): part is string => !!part)
+      .join(", "),
+    [titleParts[0], usableFact(complex) ? text(complex.value) : undefined]
+      .filter((part): part is string => !!part)
+      .join(", "),
+    titleParts[0]!,
+  ].filter((candidate, index, all) => candidate.length > 0 && all.indexOf(candidate) === index);
+
+  const title = candidates.find((candidate) => candidate.length <= maxTitle) ?? candidates.at(-1)!.slice(0, maxTitle).trimEnd();
 
   const lines: string[] = [];
   if (usableFact(area)) lines.push(`Площадь: ${text(area.value)} м².`);
