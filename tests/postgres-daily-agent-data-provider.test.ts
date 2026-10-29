@@ -29,6 +29,7 @@ test("daily provider selects the latest capture for each metric-window snapshot"
   assert.ok(listingsQuery.sql.includes("ORDER BY COALESCE(ws.updated_at, to_timestamp(0)), l.id"));
 
   assert.ok(metricsQuery);
+  assert.ok(metricsQuery.sql.includes("WHERE window_from >= $1 AND window_to <= $2"));
   assert.match(metricsQuery.sql, /SELECT DISTINCT ON \(listing_id, source, window_from, window_to\)/);
   assert.match(metricsQuery.sql, /ORDER BY listing_id, source, window_from, window_to, captured_at DESC, id DESC/);
   assert.deepEqual(metricsQuery.params, [from, to]);
