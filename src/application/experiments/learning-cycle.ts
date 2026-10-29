@@ -1,0 +1,68 @@
+import type { FunnelSnapshot } from "../analytics/funnel.js";
+import { evidenceStrength, updateLearningEvidence, type LearningEvidence } from "../learning/evidence-learning.js";
+import type { LearningStore, ExperimentRecord } from "../../infrastructure/db/learning-contracts.js";
+import { evaluateExperiment } from "./experiment-evaluator.js";
+import type { ExperimentPlan } from "./experiment-planner.js";
+
+export interface ExperimentLearningResult {
+  verdict: "IMPROVED" | "WORSENED" | "NO_CLEAR_CHANGE" | "INSUFFICIENT_DATA";
+  evidence?: LearningEvidence;
+  evidenceStrength?: "INSUFFICIENT" | "EARLY" | "REPEATED";
+}
+
+export function experimentRecord(plan: ExperimentPlan, status: ExperimentRecord["status"]): ExperimentRecord {
+  return {
+    id: plan.id,
+    decisionId: plan.decisionId,
+    listingId: plan.listingId,
+    hypothesisKey: plan.hypothesisKey,
+    status,
+    changedFactor: plan.factor,
+    baselineFrom: plan.baselineFrom,
+    baselineTo: plan.baselineTo,
+    experimentFrom: plan.testFrom,
+    experimentTo: plan.testTo,
+    controlNotes: {
+      stage: plan.stage,
+      primaryMetric: plan.primaryMetric,
+      minimumDenominator: plan.minimumDenominator,
+      materialChange: plan.materialChange,
+      controls: plan.controls,
+      mutationAllowed: plan.mutationAllowed,
+    },
+  };
+}
+
+export async function registerExperiment(store: LearningStore, plan: ExperimentPlan): Promise<void> {
+  await store.saveExperiment(experimentRecord(plan, "PLANNED"));
+}
+
+export async function completeExperimentLearning(input: {
+  store: LearningStore;
+  plan: ExperimentPlan;
+  baseline: FunnelSnapshot;
+  observed: FunnelSnapshot;
+  evaluatedAt: string;
+}): Promise<ExperimentLearningResult> {
+  const outcome = evaluateExperiment({
+    plan: input.plan,
+    baseline: input.baseline,
+    observed: input.observed,
+    evaluatedAt: input.evaluatedAt,
+  });
+
+  await input.store.saveOutcome(outcome);
+  await input.store.saveExperiment(experimentRecord(input.plan, "COMPLETED"));
+
+  if (outcome.verdict === "INSUFFICIENT_DATA") return { verdict: outcome.verdict };
+
+  const previous = await input.store.getLearningEvidence(input.plan.hypothesisKey);
+  const next = updateLearningEvidence(previous, input.plan.hypothesisKey, outcome);
+  await input.store.saveLearningEvidence(next);
+
+  return {
+    verdict: outcome.verdict,
+    evidence: next,
+    evidenceStrength: evidenceStrength(next),
+  };
+}
