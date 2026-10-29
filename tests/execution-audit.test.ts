@@ -86,6 +86,34 @@ test("paid uncertain mutation is recorded without releasing reservation", async 
   assert.deepEqual(events, ["EXECUTION_REQUESTED", "EXECUTION_UNCERTAIN"]);
 });
 
+test("reconciliation failure remains uncertain and held", async () => {
+  let saved: any;
+  const events: string[] = [];
+  const store = {
+    async saveActionPlan() {}, async saveApproval() {},
+    async saveExecutionRecord(record: any) { saved = record; },
+    async appendFinancialEntry() {},
+    async appendAuditEvent(e: { eventType: string }) { events.push(e.eventType); },
+    async committedTodayKopecks() { return 0; },
+    async reserveBudget() { return { reserved: true, reservedTotalKopecks: 100 }; },
+    async settleReservation() { throw new Error("settlement must not run"); },
+  };
+  const result = await executeWithAudit({
+    store,
+    context: { plan: plan(), preflightStatus: "READY", autonomyLevel: "L2", committedTodayKopecks: 0, now: "2026-10-29T12:00:00Z" },
+    policy: policy(),
+    executor: {
+      async execute() {
+        return { id: "e", actionPlanId: "p", result: "UNCERTAIN" as const, startedAt: "2026-10-29T12:00:00Z" };
+      },
+      async reconcile() { throw new Error("remote state lookup unavailable"); },
+    },
+  });
+  assert.equal(result.result, "UNCERTAIN");
+  assert.equal(saved.result, "UNCERTAIN");
+  assert.deepEqual(events, ["EXECUTION_REQUESTED", "EXECUTION_UNCERTAIN"]);
+});
+
 test("deterministic paid executor failure releases reservation", async () => {
   let saved: any;
   const settlements: string[] = [];
