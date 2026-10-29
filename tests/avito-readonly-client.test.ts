@@ -110,3 +110,24 @@ test("Stats v2 pagination advances offset and filters requested item ids", async
   assert.equal(calls, 2);
   assert.deepEqual(metrics.map((m) => m.itemId), [2001]);
 });
+
+
+test("read-only Avito API retries transient 503 responses", async () => {
+  let accountCalls = 0;
+  const fakeFetch: typeof fetch = async (input) => {
+    const url = String(input);
+    if (url.endsWith("/token")) {
+      return new Response(JSON.stringify({ access_token: "test-token", expires_in: 3600 }), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    }
+    accountCalls += 1;
+    if (accountCalls < 3) return new Response("temporary", { status: 503 });
+    return new Response(JSON.stringify({ id: 9 }), {
+      status: 200, headers: { "content-type": "application/json" },
+    });
+  };
+
+  const api = new AvitoReadOnlyApi(config, fakeFetch);
+  assert.equal((await api.itemStats(123, [], "2026-10-01", "2026-10-02")).length, 0);
+});
