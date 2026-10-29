@@ -26,6 +26,12 @@ export async function proposeStrategyContent(input: {
   facts: readonly VerifiedPropertyFact[];
   maxTitleLength?: number;
 }): Promise<StrategyContentProposal | undefined> {
+  const hasUsableFacts = input.facts.some((fact) =>
+    fact.provenance.source !== "ai" &&
+    (fact.provenance.source !== "derived" || Boolean(fact.provenance.verifiedAt)),
+  );
+  if (!hasUsableFacts) return undefined;
+
   const factor = factorFor(input.strategy);
   if (!factor) return undefined;
 
