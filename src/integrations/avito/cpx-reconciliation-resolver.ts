@@ -36,11 +36,10 @@ function classify(raw: unknown, itemId: number, intent: "SET" | "REMOVE"): Remot
 }
 
 export class AvitoCpxReconciliationResolver implements RemoteExecutionResolver {
-  constructor(private readonly reader:CpxPromotionStateReader, private readonly intents?:CpxActionIntentReader){}
+  constructor(private readonly reader:CpxPromotionStateReader, private readonly intents:CpxActionIntentReader){}
   async resolve(input:{actionPlanId:string;executionRecord:ExecutionRecord}):Promise<RemoteExecutionState>{
     const itemId=itemIdFromRecord(input.executionRecord);
     try{
-      if(!this.intents) return classify(await this.reader.cpxPromotions([itemId]),itemId,"SET");
       const plan=await this.intents.findActionPlan(input.actionPlanId);
       if(!plan) return "UNKNOWN";
       const op=String(plan.payload.avitoOperation ?? plan.payload.operation ?? plan.actionType).toLowerCase();
