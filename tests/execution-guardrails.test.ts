@@ -76,3 +76,32 @@ test("future-dated approval is not yet valid", () => {
   assert.equal(gate.allowed,false);
   assert.ok(gate.reasons.includes("approval_not_yet_valid"));
 });
+
+
+test("malformed monetary values cannot bypass execution caps", () => {
+  const approval = {
+    id:"a1",actionPlanId:"plan1",approvedBy:"operator",
+    approvedAt:"2026-10-29T11:00:00Z",expiresAt:"2026-10-29T13:00:00Z",
+    payloadHash:"hash",maxCommitmentKopecks:1000,
+  };
+  const nanCommitment = evaluateExecutionGate({
+    plan:{...plan,maxCommitmentKopecks:Number.NaN}, preflightStatus:"READY", autonomyLevel:"L2",
+    committedTodayKopecks:0, now:"2026-10-29T12:00:00Z", approval,
+  }, policy);
+  assert.equal(nanCommitment.allowed,false);
+  assert.ok(nanCommitment.reasons.includes("invalid_action_commitment"));
+
+  const fractionalCommitted = evaluateExecutionGate({
+    plan, preflightStatus:"READY", autonomyLevel:"L2",
+    committedTodayKopecks:1.5, now:"2026-10-29T12:00:00Z", approval,
+  }, policy);
+  assert.equal(fractionalCommitted.allowed,false);
+  assert.ok(fractionalCommitted.reasons.includes("invalid_committed_today"));
+
+  const badPolicy = evaluateExecutionGate({
+    plan, preflightStatus:"READY", autonomyLevel:"L2",
+    committedTodayKopecks:0, now:"2026-10-29T12:00:00Z", approval,
+  }, {...policy,dailyFinancialCapKopecks:Number.NaN});
+  assert.equal(badPolicy.allowed,false);
+  assert.ok(badPolicy.reasons.includes("invalid_daily_cap"));
+});
