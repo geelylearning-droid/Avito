@@ -84,6 +84,6 @@ export function buildFunnel(
     reservations: stageCount("RESERVATION"),
     deals: stageCount("DEAL"),
     spendKopecks: sumFromSources(relevant, "spendKopecks", ["avito"]),
-    revenueKopecks: sumFromSources(relevant, "revenueKopecks", ["crm", "derived"]),
+    revenueKopecks: sumFromSources(relevant, "revenueKopecks", ["crm", "derived", "avito"]),
   };
 }
