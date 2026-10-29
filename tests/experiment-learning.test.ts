@@ -126,3 +126,44 @@ test("controlled experiment with contamination never updates learning", async ()
   assert.equal(result.verdict,"INSUFFICIENT_DATA");
   assert.equal(evidence,undefined);
 });
+
+
+test("derived assignment evidence overrides forged caller flags", async () => {
+  let evidence:any;
+  let savedOutcome:any;
+  const store:any = {
+    saveOutcome: async (outcome:any) => { savedOutcome = outcome; },
+    saveExperiment: async () => {},
+    getLearningEvidence: async () => evidence,
+    saveLearningEvidence: async (next:any) => { evidence = next; },
+  };
+  const plan:any = {
+    id:"e4",decisionId:"d4",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
+    hypothesisKey:"IMPRESSION_TO_VIEW:COVER",primaryMetric:"IMPRESSION_TO_VIEW",
+    baselineFrom:"2026-10-01",baselineTo:"2026-10-08",testFrom:"2026-10-08",testTo:"2026-10-15",
+    minimumDenominator:50,materialChange:0.05,controls:[],mutationAllowed:false,design:"CONTROLLED",createdAt:"2026-10-01",
+  };
+  const assignments = Array.from({length:100}, (_, index) => ({
+    experimentId:"e4", unitId:"u"+index,
+    arm:(index % 2 === 0 ? "CONTROL" : "TREATMENT") as "CONTROL" | "TREATMENT",
+    variantId:index % 2 === 0 ? "c1" : "t1", assignedAt:"2026-10-08",
+  }));
+  const exposures = assignments.map(({assignedAt,...assignment}) => assignment);
+  exposures[0] = {...exposures[0]!,variantId:"wrong"};
+
+  const result = await completeExperimentLearning({
+    store,plan,
+    baseline:{listingId:"l1",impressions:1,views:1},
+    observed:{listingId:"l1",impressions:1,views:1},
+    control:{listingId:"l1",impressions:50,views:5},
+    treatment:{listingId:"l1",impressions:50,views:10},
+    controlledEvidence:{
+      design:"CONTROLLED",assignmentIntegrity:true,exposureVerified:true,
+      contaminationDetected:false,balanceVerified:true,controlDenominator:50,treatmentDenominator:50,
+    },
+    assignments,exposures,evaluatedAt:"2026-10-16",
+  });
+  assert.equal(result.verdict,"INSUFFICIENT_DATA");
+  assert.equal(savedOutcome.learningEligible,false);
+  assert.equal(evidence,undefined);
+});
