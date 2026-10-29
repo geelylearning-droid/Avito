@@ -23,7 +23,7 @@ export class PostgresExecutionStore implements ExecutionStore {
   constructor(private readonly pool: Pool) {}
 
   private async dailyFinancialExposure(client: PoolClient, dayStart: string, dayEnd: string): Promise<number> {
-    const result = await client.query<{ total: string }>(
+    const result = await client.query<{ total: string; invalid: boolean }>(
       `WITH plans AS (
          SELECT DISTINCT action_plan_id
          FROM financial_ledger
@@ -39,11 +39,16 @@ export class PostgresExecutionStore implements ExecutionStore {
          GROUP BY p.action_plan_id
        )
        SELECT COALESCE(SUM(CASE
-         WHEN committed > 0 THEN GREATEST(committed-refunded,0)
+         WHEN refunded > committed THEN NULL
+         WHEN committed > 0 AND released THEN NULL
+         WHEN committed > 0 THEN committed-refunded
          WHEN released THEN 0
-         ELSE reserved END),0)::text AS total FROM amounts`,
+         ELSE reserved END),0)::text AS total,
+         COALESCE(BOOL_OR(refunded > committed OR (committed > 0 AND released)),false) AS invalid
+       FROM amounts`,
       [dayStart, dayEnd],
     );
+    if(result.rows[0]?.invalid) throw new Error("Invalid daily financial ledger state");
     const total=Number(result.rows[0]?.total ?? 0);
     if(!Number.isSafeInteger(total)||total<0) throw new Error("Invalid daily financial exposure");
     return total;
