@@ -99,3 +99,21 @@ test("post-treatment context snapshots cannot establish balance", () => {
   });
   assert.equal(result.evidence.balanceVerified,false);
 });
+
+
+test("assignment after test start destroys assignment integrity", () => {
+  const assigned = assignments(100);
+  assigned[0] = {...assigned[0]!,assignedAt:"2026-10-09T00:00:00Z"};
+  const exposures = assigned.map(({assignedAt,...assignment}) => ({...assignment,exposedAt:"2026-10-10T00:00:00Z"}));
+  const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures,contexts:contextsFor(assigned),testFrom:"2026-10-08T00:00:00Z",testTo:"2026-10-15T00:00:00Z"});
+  assert.equal(result.evidence.assignmentIntegrity,false);
+});
+
+test("exposure outside test window is contamination", () => {
+  const assigned = assignments(100).map((assignment) => ({...assignment,assignedAt:"2026-10-08T00:00:00Z"}));
+  const exposures = assigned.map(({assignedAt,...assignment}) => ({...assignment,exposedAt:"2026-10-10T00:00:00Z"}));
+  exposures[0] = {...exposures[0]!,exposedAt:"2026-10-16T00:00:00Z"};
+  const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures,contexts:contextsFor(assigned),testFrom:"2026-10-08T00:00:00Z",testTo:"2026-10-15T00:00:00Z"});
+  assert.equal(result.evidence.contaminationDetected,true);
+  assert.equal(result.evidence.exposureVerified,false);
+});

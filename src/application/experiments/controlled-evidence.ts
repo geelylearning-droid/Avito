@@ -43,13 +43,19 @@ export function deriveControlledEvidence(input: {
   contexts?: readonly ControlledUnitContext[];
   covariateTolerance?: number;
   testFrom?: string;
+  testTo?: string;
 }): ControlledEvidenceDerivation {
   const relevantAssignments = input.assignments.filter((assignment) => assignment.experimentId === input.experimentId);
   const relevantExposures = input.exposures.filter((exposure) => exposure.experimentId === input.experimentId);
+  const testFromMs = input.testFrom ? Date.parse(input.testFrom) : undefined;
+  const testToMs = input.testTo ? Date.parse(input.testTo) : undefined;
+  const validWindow = testFromMs === undefined || testToMs === undefined || (Number.isFinite(testFromMs) && Number.isFinite(testToMs) && testFromMs < testToMs);
   const byUnit = new Map<string, ControlledAssignment>();
-  let assignmentIntegrity = relevantAssignments.length > 0;
+  let assignmentIntegrity = relevantAssignments.length > 0 && validWindow;
 
   for (const assignment of relevantAssignments) {
+    const assignedMs = Date.parse(assignment.assignedAt);
+    if (!Number.isFinite(assignedMs) || (testFromMs !== undefined && (!Number.isFinite(testFromMs) || assignedMs > testFromMs))) assignmentIntegrity = false;
     const key = assignmentKey(assignment);
     const previous = byUnit.get(key);
     if (previous && (previous.arm !== assignment.arm || previous.variantId !== assignment.variantId)) {
@@ -65,6 +71,11 @@ export function deriveControlledEvidence(input: {
   let exposedTreatment = 0;
 
   for (const exposure of relevantExposures) {
+    const exposedMs = Date.parse(exposure.exposedAt);
+    if (!Number.isFinite(exposedMs) || (testFromMs !== undefined && exposedMs < testFromMs) || (testToMs !== undefined && exposedMs > testToMs)) {
+      contaminationDetected = true;
+      continue;
+    }
     const key = exposure.experimentId + ":" + exposure.unitId;
     const assignment = byUnit.get(key);
     if (!assignment || assignment.arm !== exposure.arm || assignment.variantId !== exposure.variantId) {
@@ -87,7 +98,6 @@ export function deriveControlledEvidence(input: {
   let covariatesBalanced = input.contexts !== undefined && input.contexts.length > 0;
   if (covariatesBalanced && input.contexts) {
     const relevantContexts = input.contexts.filter((context) => context.experimentId === input.experimentId);
-    const testFromMs = input.testFrom ? Date.parse(input.testFrom) : undefined;
     const validContexts = relevantContexts.filter((context) => {
       const capturedMs = Date.parse(context.capturedAt);
       return Number.isFinite(capturedMs) && (testFromMs === undefined || (Number.isFinite(testFromMs) && capturedMs <= testFromMs));
