@@ -5,6 +5,9 @@ import { AvitoIntegrationError } from "./types.js";
 export interface CpxPromotionStateReader {
   cpxPromotions(itemIDs: number[]): Promise<unknown>;
 }
+export interface CpxActionIntentReader {
+  findActionPlan(actionPlanId: string): Promise<import("../../domain/model.js").ActionPlan | null>;
+}
 
 function itemIdFromRecord(record: ExecutionRecord): number {
   const raw = record.externalCorrelationId;
