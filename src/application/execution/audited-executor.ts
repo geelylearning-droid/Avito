@@ -64,7 +64,7 @@ export async function executeWithAudit(input: {
 
   await input.store.saveExecutionRecord(record);
 
-  const settlement = amount > 0
+  const settlement = amount > 0 && record.result !== "UNCERTAIN"
     ? await input.store.settleReservation({
         actionPlanId: input.context.plan.id,
         executionRecordId: record.id,
