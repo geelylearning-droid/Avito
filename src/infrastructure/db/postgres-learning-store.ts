@@ -75,7 +75,15 @@ export class PostgresLearningStore implements LearningStore {
        (id,decision_id,listing_id,hypothesis_key,status,changed_factor,baseline_from,baseline_to,
         experiment_from,experiment_to,control_notes)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)
-       ON CONFLICT (id) DO NOTHING`,
+       ON CONFLICT (id) DO UPDATE SET
+         status=EXCLUDED.status,
+         control_notes=EXCLUDED.control_notes,
+         baseline_from=EXCLUDED.baseline_from,
+         baseline_to=EXCLUDED.baseline_to,
+         experiment_from=EXCLUDED.experiment_from,
+         experiment_to=EXCLUDED.experiment_to
+       WHERE experiments.status NOT IN ('COMPLETED','CANCELLED')
+          OR experiments.status = EXCLUDED.status`,
       [e.id,e.decisionId,e.listingId,e.hypothesisKey,e.status,e.changedFactor,e.baselineFrom??null,
        e.baselineTo??null,e.experimentFrom??null,e.experimentTo??null,JSON.stringify(e.controlNotes)],
     );
