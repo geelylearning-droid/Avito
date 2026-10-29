@@ -6,6 +6,7 @@ export async function recoverStaleExecutions(input: {
   store: ExecutionStore;
   resolver: RemoteExecutionResolver;
   now: ISODateTime;
+  onError?: (input: { executionRecordId: string; actionPlanId: string; error: unknown }) => void | Promise<void>;
   staleAfterMinutes?: number;
   claimLeaseMinutes?: number;
   limit?: number;
@@ -34,8 +35,9 @@ export async function recoverStaleExecutions(input: {
         store:input.store,resolver:input.resolver,record,amountKopecks:amount,now:input.now,
       });
       if(result.settlement==="HELD") held+=1; else reconciled+=1;
-    }catch{
+    }catch(error){
       failed+=1;
+      if(input.onError) await input.onError({executionRecordId:record.id,actionPlanId:record.actionPlanId,error});
     }
   }
   return {discovered:records.length,claimed,reconciled,held,failed};
