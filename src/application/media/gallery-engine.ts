@@ -64,7 +64,7 @@ export function buildGallery(
       "exact_duplicates_removed",
       "misleading_visual_changes_excluded",
       "role_then_information_order",
-      "cover_selected_by_assessed_cover_score",
+      "cover_selected_by_assessed_cover_score_and_placed_first",
     ],
   };
 }
