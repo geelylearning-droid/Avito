@@ -20,6 +20,7 @@ export function experimentRecord(plan: ExperimentPlan, status: ExperimentRecord[
     hypothesisKey: plan.hypothesisKey,
     status,
     changedFactor: plan.factor,
+    design: plan.design,
     baselineFrom: plan.baselineFrom,
     baselineTo: plan.baselineTo,
     experimentFrom: plan.testFrom,

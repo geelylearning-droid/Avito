@@ -3,6 +3,26 @@ import type { Decision, ISODateTime, UUID } from "../../domain/model.js";
 import type { FunnelStage } from "../analytics/bottlenecks.js";
 
 export type ExperimentFactor = "TITLE" | "COVER" | "DESCRIPTION" | "OFFER" | "CRM_PROCESS";
+export type ExperimentDesign = "BEFORE_AFTER" | "CONTROLLED";
+export type ExperimentArm = "CONTROL" | "TREATMENT";
+
+export interface ControlledExperimentEvidence {
+  design: "CONTROLLED";
+  assignmentIntegrity: boolean;
+  exposureVerified: boolean;
+  contaminationDetected: boolean;
+  balanceVerified: boolean;
+  controlDenominator: number;
+  treatmentDenominator: number;
+}
+
+export interface ControlledAssignment {
+  experimentId: UUID;
+  unitId: UUID;
+  arm: ExperimentArm;
+  variantId: UUID;
+  assignedAt: ISODateTime;
+}
 
 export interface ExperimentPlan {
   id: UUID;
@@ -20,7 +40,7 @@ export interface ExperimentPlan {
   materialChange: number;
   controls: string[];
   mutationAllowed: false;
-  design: "BEFORE_AFTER";
+  design: ExperimentDesign;
   createdAt: ISODateTime;
 }
 
@@ -40,6 +60,7 @@ export function planExperiment(input: {
   testFrom: ISODateTime;
   testTo: ISODateTime;
   factor?: ExperimentFactor;
+  design?: ExperimentDesign;
 }): ExperimentPlan {
   if (!input.decision.listingId) throw new Error("Experiment requires listingId");
   const stage = input.decision.expectedEffect.stage;
@@ -65,7 +86,37 @@ export function planExperiment(input: {
     materialChange: 0.05,
     controls: ["price","promotion","listing_age","seasonality","weekday","property_changes"],
     mutationAllowed: false,
-    design: "BEFORE_AFTER",
+    design: input.design ?? "BEFORE_AFTER",
     createdAt: input.decision.createdAt,
   };
+}
+
+
+export function assignControlledUnit(input: {
+  experimentId: UUID;
+  unitId: UUID;
+  controlVariantId: UUID;
+  treatmentVariantId: UUID;
+  assignedAt: ISODateTime;
+}): ControlledAssignment {
+  if (input.controlVariantId === input.treatmentVariantId) throw new Error("Control and treatment variants must differ");
+  let hash = 0;
+  for (const char of input.experimentId + ":" + input.unitId) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  const arm: ExperimentArm = hash % 2 === 0 ? "CONTROL" : "TREATMENT";
+  return {
+    experimentId: input.experimentId,
+    unitId: input.unitId,
+    arm,
+    variantId: arm === "CONTROL" ? input.controlVariantId : input.treatmentVariantId,
+    assignedAt: input.assignedAt,
+  };
+}
+
+export function controlledEvidenceEligible(evidence: ControlledExperimentEvidence, minimumDenominator: number): boolean {
+  return evidence.assignmentIntegrity &&
+    evidence.exposureVerified &&
+    !evidence.contaminationDetected &&
+    evidence.balanceVerified &&
+    evidence.controlDenominator >= minimumDenominator &&
+    evidence.treatmentDenominator >= minimumDenominator;
 }

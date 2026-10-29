@@ -10,6 +10,7 @@ export interface ExperimentRecord {
   hypothesisKey: string;
   status: "PLANNED" | "RUNNING" | "COMPLETED" | "CANCELLED";
   changedFactor: string;
+  design?: "BEFORE_AFTER" | "CONTROLLED";
   baselineFrom?: ISODateTime;
   baselineTo?: ISODateTime;
   experimentFrom?: ISODateTime;
