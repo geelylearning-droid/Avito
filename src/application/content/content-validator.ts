@@ -54,6 +54,11 @@ export function validateContent(
   for (const claim of content.claims) {
     if (!allowed.has(claim.claim)) issues.push(`unsupported_claim:${claim.claim}`);
     if (claim.provenance.source === "ai") issues.push(`ai_as_fact_source:${claim.claim}`);
+    const fact = trustedFacts.find(
+      (candidate) => candidate.key === claim.claim.split("=")[0] &&
+        `${candidate.key}=${String(candidate.value).trim()}` === claim.claim,
+    );
+    if (fact && !factIsMentioned(fact)) issues.push(`claim_not_mentioned:${claim.claim}`);
   }
 
   return {
