@@ -5,7 +5,7 @@ import type { DecisionOutcome } from "../../application/learning/outcome-evaluat
 import type { LearningEvidence } from "../../application/learning/evidence-learning.js";
 import type { ExperimentRecord, LearningStore } from "./learning-contracts.js";
 import type { ControlledAssignment } from "../../application/experiments/experiment-planner.js";
-import type { ControlledExposure } from "../../application/experiments/controlled-evidence.js";
+import type { ControlledExposure, ControlledUnitContext } from "../../application/experiments/controlled-evidence.js";
 
 export class PostgresLearningStore implements LearningStore {
   constructor(private readonly pool: Pool) {}
@@ -116,6 +116,31 @@ export class PostgresLearningStore implements LearningStore {
       arm: row.arm,
       variantId: row.variant_id,
       exposedAt: row.exposed_at instanceof Date ? row.exposed_at.toISOString() : String(row.exposed_at),
+    }));
+  }
+
+  async saveControlledUnitContext(c: ControlledUnitContext): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO experiment_unit_contexts(experiment_id,unit_id,price_kopecks,promoted,listing_age_days,property_type,captured_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
+       ON CONFLICT (experiment_id,unit_id) DO NOTHING`,
+      [c.experimentId,c.unitId,c.priceKopecks??null,c.promoted??null,c.listingAgeDays??null,c.propertyType??null,c.capturedAt],
+    );
+  }
+
+  async getControlledUnitContexts(experimentId: string): Promise<ControlledUnitContext[]> {
+    const result = await this.pool.query(
+      `SELECT experiment_id,unit_id,price_kopecks,promoted,listing_age_days,property_type,captured_at
+       FROM experiment_unit_contexts WHERE experiment_id=$1 ORDER BY unit_id`,
+      [experimentId],
+    );
+    return result.rows.map((row) => ({
+      experimentId: row.experiment_id, unitId: row.unit_id,
+      priceKopecks: row.price_kopecks == null ? undefined : Number(row.price_kopecks),
+      promoted: row.promoted == null ? undefined : Boolean(row.promoted),
+      listingAgeDays: row.listing_age_days == null ? undefined : Number(row.listing_age_days),
+      propertyType: row.property_type ?? undefined,
+      capturedAt: row.captured_at instanceof Date ? row.captured_at.toISOString() : String(row.captured_at),
     }));
   }
 
