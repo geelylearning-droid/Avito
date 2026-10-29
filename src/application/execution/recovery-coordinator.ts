@@ -25,6 +25,12 @@ export async function recoverStaleExecutions(input: {
   const staleBefore=new Date(nowMs-staleAfter*60000).toISOString();
   const claimStaleBefore=new Date(nowMs-lease*60000).toISOString();
   const records=await input.store.listRecoverableExecutions(staleBefore,limit);
+  if(records.length>limit) throw new Error("Recovery store returned more records than requested");
+  const seen=new Set<string>();
+  for(const record of records){
+    if(seen.has(record.id)) throw new Error("Recovery store returned duplicate execution record");
+    seen.add(record.id);
+  }
   let claimed=0,reconciled=0,held=0,failed=0;
   for(const record of records){
     try{
