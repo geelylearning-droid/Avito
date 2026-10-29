@@ -17,7 +17,7 @@ function itemIdFromRecord(record: ExecutionRecord): number {
   return id;
 }
 
-function classify(raw: unknown, itemId: number): RemoteExecutionState {
+function classify(raw: unknown, itemId: number, intent: "SET" | "REMOVE"): RemoteExecutionState {
   if(!raw || typeof raw!=="object") return "UNKNOWN";
   const root=raw as Record<string,unknown>;
   const candidates=[root.promotions,root.result,root.items].find(Array.isArray) as unknown[]|undefined;
@@ -27,20 +27,28 @@ function classify(raw: unknown, itemId: number): RemoteExecutionState {
     const x=value as Record<string,unknown>;
     return x.itemID===itemId || x.itemId===itemId || x.id===itemId;
   });
-  if(!row) return "UNKNOWN";
+  if(!row) return intent==="REMOVE" ? "SUCCEEDED" : "UNKNOWN";
   const x=row as Record<string,unknown>;
   const active=x.active ?? x.isActive ?? x.enabled;
-  if(active===true) return "SUCCEEDED";
-  if(active===false) return "UNKNOWN";
+  if(active===true) return intent==="SET" ? "SUCCEEDED" : "UNKNOWN";
+  if(active===false) return intent==="REMOVE" ? "SUCCEEDED" : "UNKNOWN";
   return "UNKNOWN";
 }
 
 export class AvitoCpxReconciliationResolver implements RemoteExecutionResolver {
-  constructor(private readonly reader:CpxPromotionStateReader){}
+  constructor(private readonly reader:CpxPromotionStateReader, private readonly intents?:CpxActionIntentReader){}
   async resolve(input:{actionPlanId:string;executionRecord:ExecutionRecord}):Promise<RemoteExecutionState>{
     const itemId=itemIdFromRecord(input.executionRecord);
     try{
-      return classify(await this.reader.cpxPromotions([itemId]),itemId);
+      if(!this.intents) return classify(await this.reader.cpxPromotions([itemId]),itemId,"SET");
+      const plan=await this.intents.findActionPlan(input.actionPlanId);
+      if(!plan) return "UNKNOWN";
+      const op=String(plan.payload.avitoOperation ?? plan.payload.operation ?? plan.actionType).toLowerCase();
+      const intent: "SET" | "REMOVE" | undefined =
+        op.includes("setmanual") || op.includes("set_manual") || op.includes("setauto") || op.includes("set_auto") ? "SET" :
+        op.includes("remove") ? "REMOVE" : undefined;
+      if(!intent) return "UNKNOWN";
+      return classify(await this.reader.cpxPromotions([itemId]),itemId,intent);
     }catch{
       return "UNKNOWN";
     }
