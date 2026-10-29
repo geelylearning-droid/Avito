@@ -132,29 +132,35 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async appendFinancialEntry(e: FinancialLedgerEntry): Promise<void> {
-    if (e.entryType !== "REFUNDED") {
-      throw new Error("Direct financial ledger writes are restricted to refunds");
-    }
+    if (e.entryType !== "REFUNDED") throw new Error("Direct financial ledger writes are restricted to refunds");
     if (!e.executionRecordId) throw new Error("Refund must reference an execution record");
     if (e.amountKopecks <= 0) throw new Error("Refund amount must be positive");
 
-    const result = await this.pool.query(
-      `INSERT INTO financial_ledger
-       (id,action_plan_id,execution_record_id,entry_type,amount_kopecks,occurred_at,note)
-       SELECT $1,$2,$3,'REFUNDED',$4,$5,$6
-       WHERE EXISTS (
-         SELECT 1 FROM execution_records
-         WHERE id=$3 AND action_plan_id=$2 AND result='SUCCEEDED'
-       )
-       AND $4 <= COALESCE((
-         SELECT SUM(CASE WHEN entry_type='COMMITTED' THEN amount_kopecks WHEN entry_type='REFUNDED' THEN -amount_kopecks ELSE 0 END)
-         FROM financial_ledger WHERE action_plan_id=$2 AND execution_record_id=$3
-       ),0)
-       ON CONFLICT (id) DO NOTHING
-       RETURNING id`,
-      [e.id,e.actionPlanId,e.executionRecordId,e.amountKopecks,e.occurredAt,e.note??null],
-    );
-    if ((result.rowCount ?? 0) !== 1) throw new Error("Refund rejected by financial ledger invariants");
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const lockKey = await client.query<{ key: string }>("SELECT hashtext($1)::text AS key", ["avito-refund:" + e.executionRecordId]);
+      await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [lockKey.rows[0]!.key]);
+      const result = await client.query(
+        `INSERT INTO financial_ledger
+         (id,action_plan_id,execution_record_id,entry_type,amount_kopecks,occurred_at,note)
+         SELECT $1,$2,$3,'REFUNDED',$4,$5,$6
+         WHERE EXISTS (SELECT 1 FROM execution_records WHERE id=$3 AND action_plan_id=$2 AND result='SUCCEEDED')
+         AND $4 <= COALESCE((
+           SELECT SUM(CASE WHEN entry_type='COMMITTED' THEN amount_kopecks WHEN entry_type='REFUNDED' THEN -amount_kopecks ELSE 0 END)
+           FROM financial_ledger WHERE action_plan_id=$2 AND execution_record_id=$3
+         ),0)
+         ON CONFLICT (id) DO NOTHING RETURNING id`,
+        [e.id,e.actionPlanId,e.executionRecordId,e.amountKopecks,e.occurredAt,e.note??null],
+      );
+      if ((result.rowCount ?? 0) !== 1) throw new Error("Refund rejected by financial ledger invariants");
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async appendAuditEvent(e: ExecutionAuditEvent): Promise<void> {
