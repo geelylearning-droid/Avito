@@ -8,7 +8,8 @@
     "test": "node --import tsx --test tests/**/*.test.ts",
     "avito:check": "tsx scripts/avito-connectivity-check.ts",
     "migrate": "tsx scripts/migrate.ts",
-    "agent:daily": "tsx scripts/run-daily-agent.ts"
+    "agent:daily": "tsx scripts/run-daily-agent.ts",
+    "agent:history": "tsx scripts/show-agent-history.ts"
   },
   "engines": {
     "node": ">=22"
