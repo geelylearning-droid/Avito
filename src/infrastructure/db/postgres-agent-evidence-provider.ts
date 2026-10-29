@@ -2,6 +2,8 @@ import type { VerifiedPropertyFact } from "../../application/content/content-eng
 import type { LeadEvent, SourceKind } from "../../domain/model.js";
 import type { AgentEvidenceProvider } from "../../application/agent/agent-evidence-provider.js";
 
+const validSources: SourceKind[] = ["property_system", "crm", "avito", "operator", "derived", "ai"];
+
 export class PostgresAgentEvidenceProvider implements AgentEvidenceProvider {
   constructor(private readonly db: { query(sql: string, params?: unknown[]): Promise<{ rows: any[] }> }) {}
 
@@ -29,7 +31,6 @@ export class PostgresAgentEvidenceProvider implements AgentEvidenceProvider {
       const key = x.payload?.key;
       const value = x.payload?.value;
       const source = x.source as string;
-      const validSources: SourceKind[] = ["property_system", "crm", "avito", "operator", "derived", "ai"];
       if (!validSources.includes(source as SourceKind) || source === "ai") continue;
       if (typeof key !== "string" || (typeof value !== "string" && typeof value !== "number") || seen.has(key)) continue;
       seen.add(key);
