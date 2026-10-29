@@ -58,3 +58,30 @@ test("uncertain reconciliation stays held when remote state is unknown", async (
   assert.equal(result.settlement,"HELD");
   assert.equal(events[0],"UNCERTAIN_RECONCILIATION_INCONCLUSIVE");
 });
+
+
+test("paid executor failure is recorded as uncertain without releasing reservation", async () => {
+  let saved: any;
+  const events: string[] = [];
+  const store = {
+    async saveActionPlan() {}, async saveApproval() {},
+    async saveExecutionRecord(record: any) { saved = record; },
+    async appendFinancialEntry() {},
+    async appendAuditEvent(e: { eventType: string }) { events.push(e.eventType); },
+    async committedTodayKopecks() { return 0; },
+    async reserveBudget() { return { reserved: true, reservedTotalKopecks: 100 }; },
+    async settleReservation() { throw new Error("settlement must not run"); },
+  };
+  const result = await executeWithAudit({
+    store,
+    context: { plan: plan(), preflightStatus: "READY", autonomyLevel: "L2", committedTodayKopecks: 0, now: "2026-10-29T12:00:00Z" },
+    policy: policy(),
+    executor: {
+      async execute() { throw new Error("network completion unknown"); },
+      async reconcile(_p, record) { return record; },
+    },
+  });
+  assert.equal(result.result, "UNCERTAIN");
+  assert.equal(saved.result, "UNCERTAIN");
+  assert.deepEqual(events, ["EXECUTION_REQUESTED", "EXECUTION_UNCERTAIN"]);
+});
