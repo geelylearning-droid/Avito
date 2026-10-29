@@ -37,6 +37,12 @@ export function reconcilePortfolioWork(input: {
   const suppressed: PortfolioWorkQueue["suppressed"] = [];
   const ready: PortfolioOptimizationItem[] = [];
   const states: ListingWorkState[] = [];
+  const nowMs = Date.parse(input.now);
+  const observationWindowClosed = (experiment: ExperimentProgress): boolean => {
+    if (!experiment.evaluatedAt || !Number.isFinite(nowMs)) return false;
+    const evaluatedMs = Date.parse(experiment.evaluatedAt);
+    return Number.isFinite(evaluatedMs) && nowMs - evaluatedMs >= 3 * 86400000;
+  };
 
   for (const item of [...input.optimization.queue, ...input.optimization.observing]) {
     const active = experiments.get(item.listingId);
@@ -62,12 +68,12 @@ export function reconcilePortfolioWork(input: {
       continue;
     }
     if (active?.status === "COMPLETED") {
-      if (active.verdict === "IMPROVED") {
+      if (active.verdict === "IMPROVED" && !observationWindowClosed(active)) {
         states.push({ listingId: item.listingId, status: "RESOLVED", experimentId: active.experimentId, updatedAt: input.now, note: "Эксперимент улучшил целевую метрику." });
         suppressed.push({ item, reason: "Последний эксперимент улучшил метрику; сначала наблюдаем устойчивость результата." });
         continue;
       }
-      if (active.verdict === "INSUFFICIENT_DATA" || active.verdict === "NO_CLEAR_CHANGE") {
+      if ((active.verdict === "INSUFFICIENT_DATA" || active.verdict === "NO_CLEAR_CHANGE") && !observationWindowClosed(active)) {
         states.push({ listingId: item.listingId, status: "WAITING_FOR_DATA", experimentId: active.experimentId, updatedAt: input.now });
         suppressed.push({ item, reason: "Результат эксперимента пока не дает основания запускать следующую мутацию." });
         continue;
