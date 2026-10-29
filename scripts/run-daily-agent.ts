@@ -77,6 +77,7 @@ async function main() {
         experiment_id:string;
         status:"PLANNED"|"RUNNING"|"COMPLETED"|"CANCELLED";
         verdict:"IMPROVED"|"WORSENED"|"NO_CLEAR_CHANGE"|"INSUFFICIENT_DATA"|null;
+        evaluated_at:Date|string|null;
       }>(`
         SELECT DISTINCT ON (e.listing_id)
           e.listing_id,
