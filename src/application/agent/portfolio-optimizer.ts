@@ -20,8 +20,16 @@ export interface PortfolioOptimizationItem {
   card: OperatorActionCard;
 }
 
+export interface PortfolioOptimizationFailure {
+  listingId: string;
+  propertyId: string;
+  reason: string;
+}
+
 export interface PortfolioOptimizationResult {
   analyzed: number;
+  failed: number;
+  failures: PortfolioOptimizationFailure[];
   actionable: number;
   queue: PortfolioOptimizationItem[];
   observing: PortfolioOptimizationItem[];
@@ -52,7 +60,7 @@ export async function optimizePortfolio(input: {
   const itemsToAnalyze = input.analysisLimit === undefined
     ? input.items
     : input.items.slice(0, input.analysisLimit);
-  const results = await Promise.all(itemsToAnalyze.map(async (item) => {
+  const settled = await Promise.allSettled(itemsToAnalyze.map(async (item) => {
     const result = await optimizeListing({
       target: item.listing, listings, properties: input.properties,
       windows: input.windows, leads: input.leads,
@@ -66,12 +74,22 @@ export async function optimizePortfolio(input: {
       priorityScore: priority(result), result, card: toOperatorActionCard(result),
     };
   }));
+  const results = settled.flatMap((entry) => entry.status === "fulfilled" ? [entry.value] : []);
+  const failures = settled.flatMap((entry, index) => entry.status === "rejected"
+    ? [{
+      listingId: itemsToAnalyze[index]!.listing.id,
+      propertyId: itemsToAnalyze[index]!.listing.propertyId,
+      reason: "Listing analysis failed; inspect source data and runtime logs.",
+    }]
+    : []);
 
   const actionable = results.filter((item) => item.result.decision)
     .sort((a,b) => b.priorityScore - a.priorityScore);
   const limit = Math.max(1, input.limit ?? 10);
   return {
     analyzed: results.length,
+    failed: failures.length,
+    failures,
     actionable: actionable.length,
     queue: actionable.slice(0, limit),
     observing: results.filter((item) => !item.result.decision),
