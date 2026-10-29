@@ -58,7 +58,7 @@ export async function reconcileUncertainExecution(input: {
   // idempotent reconciliation retry rather than losing the observed remote state.
   await input.store.saveExecutionRecord(reconciledRecord);
 
-  const settlement = input.amountKopecks === 0 ? (state === "SUCCEEDED" ? "COMMITTED" : "RELEASED") : await input.store.settleReservation({
+  const settlement: "COMMITTED" | "RELEASED" | "HELD" = input.amountKopecks === 0 ? (state === "SUCCEEDED" ? "COMMITTED" : "RELEASED") : await input.store.settleReservation({
     actionPlanId: reconciledRecord.actionPlanId,
     executionRecordId: reconciledRecord.id,
     amountKopecks: input.amountKopecks,
