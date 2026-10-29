@@ -21,3 +21,12 @@ test("default price cohort band is one million rubles", () => {
   assert.equal(cohortKey({...base,priceKopecks:10_500_000_00}).priceBand,10);
   assert.equal(sameComparableCohort({...base,priceKopecks:10_100_000_00},{...base,priceKopecks:10_900_000_00}),true);
 });
+
+
+test("bottleneck confidence cannot exceed the cohort sample confidence", () => {
+  const { compareWithCohort } = require("../src/application/analytics/bottlenecks.js") as typeof import("../src/application/analytics/bottlenecks.js");
+  const listing = { listingId: "l", impressions: 1000, views: 100, contacts: 20 };
+  const cohort = { listingId: "c", impressions: 10, views: 2, contacts: 1 };
+  const signal = compareWithCohort(listing, cohort).find((x) => x.stage === "IMPRESSION_TO_VIEW");
+  assert.equal(signal?.confidence, "INSUFFICIENT_DATA");
+});
