@@ -24,6 +24,22 @@ export interface DecisionOutcome {
   evaluatedAt: ISODateTime;
 }
 
+function confidenceIntervalForDifference(baseline: MeasurementPoint, observed: MeasurementPoint): { low: number; high: number } | undefined {
+  if (baseline.value === undefined || baseline.denominator === undefined ||
+      observed.value === undefined || observed.denominator === undefined ||
+      baseline.denominator <= 0 || observed.denominator <= 0) return undefined;
+  const p1 = baseline.value;
+  const p2 = observed.value;
+  if (p1 < 0 || p1 > 1 || p2 < 0 || p2 > 1) return undefined;
+  const se = Math.sqrt(
+    (p1 * (1 - p1)) / baseline.denominator +
+    (p2 * (1 - p2)) / observed.denominator,
+  );
+  const delta = p2 - p1;
+  const margin = 1.96 * se;
+  return { low: delta - margin, high: delta + margin };
+}
+
 function sufficient(point: MeasurementPoint, minimumDenominator: number): boolean {
   return point.value !== undefined &&
     point.denominator !== undefined &&
@@ -60,10 +76,13 @@ export function evaluateOutcome(input: {
   const observed = input.observed.value as number;
   const absoluteChange = observed - baseline;
   const relativeChange = baseline > 0 ? absoluteChange / baseline : undefined;
+  const interval = confidenceIntervalForDifference(input.baseline, input.observed);
+  const relativeLow = interval && baseline > 0 ? interval.low / baseline : undefined;
+  const relativeHigh = interval && baseline > 0 ? interval.high / baseline : undefined;
 
   let verdict: OutcomeVerdict = "NO_CLEAR_CHANGE";
-  if (relativeChange !== undefined && relativeChange >= threshold) verdict = "IMPROVED";
-  if (relativeChange !== undefined && relativeChange <= -threshold) verdict = "WORSENED";
+  if (relativeChange !== undefined && relativeLow !== undefined && relativeLow >= threshold) verdict = "IMPROVED";
+  if (relativeChange !== undefined && relativeHigh !== undefined && relativeHigh <= -threshold) verdict = "WORSENED";
 
   return {
     id: input.id,

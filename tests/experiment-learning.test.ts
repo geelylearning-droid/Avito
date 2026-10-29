@@ -21,8 +21,8 @@ test("completed experiment persists outcome and updates evidence", async () => {
   };
   const result = await completeExperimentLearning({
     store, plan,
-    baseline:{listingId:"l1",impressions:1000,views:100},
-    observed:{listingId:"l1",impressions:1000,views:120},
+    baseline:{listingId:"l1",impressions:5000,views:500},
+    observed:{listingId:"l1",impressions:5000,views:700},
     evaluatedAt:"2026-10-16",
   });
   assert.equal(result.verdict,"IMPROVED");

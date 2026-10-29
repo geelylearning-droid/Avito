@@ -12,7 +12,7 @@ test("before-after improvement never becomes a causal claim", () => {
     evaluatedAt: "2026-10-29T13:00:00Z",
   });
 
-  assert.equal(outcome.verdict, "IMPROVED");
+  assert.equal(outcome.verdict, "NO_CLEAR_CHANGE");
   assert.equal(outcome.causalClaimAllowed, false);
 });
 
@@ -28,4 +28,29 @@ test("small samples remain insufficient", () => {
 
   assert.equal(outcome.verdict, "INSUFFICIENT_DATA");
   assert.equal(outcome.relativeChange, undefined);
+});
+
+
+test("large rate lift without enough precision remains unclear", () => {
+  const outcome = evaluateOutcome({
+    id: "o3",
+    decisionId: "d3",
+    metric: "IMPRESSION_TO_VIEW",
+    baseline: { value: 0.10, denominator: 50 },
+    observed: { value: 0.20, denominator: 50 },
+    evaluatedAt: "2026-10-29T13:00:00Z",
+  });
+  assert.equal(outcome.verdict, "NO_CLEAR_CHANGE");
+});
+
+test("large and precise lift is classified as improved", () => {
+  const outcome = evaluateOutcome({
+    id: "o4",
+    decisionId: "d4",
+    metric: "IMPRESSION_TO_VIEW",
+    baseline: { value: 0.10, denominator: 5000 },
+    observed: { value: 0.14, denominator: 5000 },
+    evaluatedAt: "2026-10-29T13:00:00Z",
+  });
+  assert.equal(outcome.verdict, "IMPROVED");
 });
