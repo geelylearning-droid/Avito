@@ -1,6 +1,65 @@
-import type { LeadEvent } from "../../domain/model.js";
+import type { LeadEvent, PlatformMetricWindow } from "../../domain/model.js";
 import type { DailyAgentDataProvider, DailyAgentDataset } from "../../application/agent/daily-agent-data-provider.js";
 import type { ContentVersionStore } from "./postgres-content-version-store.js";
+
+
+const sourcePriority: Record<PlatformMetricWindow["source"], number> = {
+  avito: 0,
+  crm: 1,
+  derived: 2,
+};
+
+function mapMetricWindows(rows: any[]): PlatformMetricWindow[] {
+  const mapped: PlatformMetricWindow[] = rows.map((row) => ({
+    id: row.id,
+    listingId: row.listing_id,
+    ...(row.external_item_id ? { externalItemId: row.external_item_id } : {}),
+    from: new Date(row.window_from).toISOString(),
+    to: new Date(row.window_to).toISOString(),
+    ...(row.impressions == null ? {} : { impressions: Number(row.impressions) }),
+    ...(row.views == null ? {} : { views: Number(row.views) }),
+    ...(row.contacts == null ? {} : { contacts: Number(row.contacts) }),
+    ...(row.qualified_leads == null ? {} : { qualifiedLeads: Number(row.qualified_leads) }),
+    ...(row.spend_kopecks == null ? {} : { spendKopecks: Number(row.spend_kopecks) }),
+    ...(row.revenue_kopecks == null ? {} : { revenueKopecks: Number(row.revenue_kopecks) }),
+    source: row.source as PlatformMetricWindow["source"],
+    capturedAt: new Date(row.captured_at).toISOString(),
+  }));
+  const groups = new Map<string, PlatformMetricWindow[]>();
+  for (const window of mapped) {
+    const key = `${window.listingId}|${window.from}|${window.to}`;
+    groups.set(key, [...(groups.get(key) ?? []), window]);
+  }
+
+  return [...groups.values()].map((group) => {
+    const ordered = [...group].sort((a, b) =>
+      sourcePriority[a.source] - sourcePriority[b.source] ||
+      b.capturedAt.localeCompare(a.capturedAt));
+    const pick = (
+      field: "impressions" | "views" | "contacts" | "qualifiedLeads" | "spendKopecks" | "revenueKopecks",
+      priorities: PlatformMetricWindow["source"][],
+    ): number | undefined => {
+      for (const source of priorities) {
+        const found = group.find((window) => window.source === source && window[field] !== undefined);
+        if (found) return found[field];
+      }
+      return undefined;
+    };
+    const latestCapture = group.reduce((latest, window) =>
+      window.capturedAt > latest ? window.capturedAt : latest, group[0]!.capturedAt);
+    const primary = ordered[0]!;
+    return {
+      ...primary,
+      ...(pick("impressions", ["avito", "crm", "derived"]) === undefined ? {} : { impressions: pick("impressions", ["avito", "crm", "derived"]) }),
+      ...(pick("views", ["avito", "crm", "derived"]) === undefined ? {} : { views: pick("views", ["avito", "crm", "derived"]) }),
+      ...(pick("contacts", ["avito", "crm", "derived"]) === undefined ? {} : { contacts: pick("contacts", ["avito", "crm", "derived"]) }),
+      ...(pick("qualifiedLeads", ["crm", "avito", "derived"]) === undefined ? {} : { qualifiedLeads: pick("qualifiedLeads", ["crm", "avito", "derived"]) }),
+      ...(pick("spendKopecks", ["avito", "crm", "derived"]) === undefined ? {} : { spendKopecks: pick("spendKopecks", ["avito", "crm", "derived"]) }),
+      ...(pick("revenueKopecks", ["crm", "derived", "avito"]) === undefined ? {} : { revenueKopecks: pick("revenueKopecks", ["crm", "derived", "avito"]) }),
+      capturedAt: latestCapture,
+    };
+  });
+}
 
 export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
   constructor(
@@ -53,14 +112,7 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
     }
     return {
       items, properties:mappedProperties,
-      windows:windows.map((w) => ({
-        id:w.id, listingId:w.listing_id, externalItemId:w.external_item_id ?? undefined,
-        from:new Date(w.window_from).toISOString(), to:new Date(w.window_to).toISOString(),
-        impressions:w.impressions == null ? undefined : Number(w.impressions), views:w.views == null ? undefined : Number(w.views),
-        contacts:w.contacts == null ? undefined : Number(w.contacts), qualifiedLeads:w.qualified_leads == null ? undefined : Number(w.qualified_leads),
-        spendKopecks:w.spend_kopecks == null ? undefined : Number(w.spend_kopecks), revenueKopecks:w.revenue_kopecks == null ? undefined : Number(w.revenue_kopecks),
-        source:w.source, capturedAt:new Date(w.captured_at).toISOString(),
-      })),
+      windows: mapMetricWindows(windows),
       leads:leads.map((event): LeadEvent => ({
         id:event.id, personKey:event.person_key, stage:event.stage,
         occurredAt:new Date(event.occurred_at).toISOString(), source:event.source,
