@@ -26,3 +26,53 @@ test("daily provider selects the latest capture for each metric-window snapshot"
   assert.deepEqual(metricsQuery.params, [from, to]);
   assert.deepEqual(dataset.windows, []);
 });
+
+test("daily provider includes CRM lead events in the analysis dataset", async () => {
+  const from = "2026-10-15T00:00:00.000Z";
+  const to = "2026-10-29T00:00:00.000Z";
+  const listing = {
+    id: "listing-1", property_id: "property-1", external_item_id: "external-1",
+    state: "ACTIVE", autonomy_level: "L1",
+    created_at: from, updated_at: to,
+  };
+  const property = {
+    id: "property-1", property_type: "apartment", status: "AVAILABLE",
+    created_at: from, updated_at: to,
+  };
+  const event = {
+    id: "lead-1", property_id: "property-1", listing_id: "listing-1",
+    person_key: "person-1", stage: "VIEWING", occurred_at: "2026-10-20T12:00:00.000Z",
+    source: "crm", first_response_seconds: 120,
+  };
+  const queries: Array<{ sql: string; params?: unknown[] }> = [];
+  const db = {
+    async query(sql: string, params?: unknown[]) {
+      queries.push({ sql, params });
+      if (sql.includes("FROM listings")) return { rows: [listing] };
+      if (sql.includes("FROM properties")) return { rows: [property] };
+      if (sql.includes("FROM lead_events")) return { rows: [event] };
+      return { rows: [] };
+    },
+  };
+  const content = {
+    async getCurrentForListing() {
+      return {
+        id: "content-1", propertyId: "property-1", listingId: "listing-1",
+        title: "Квартира", description: "Описание", sellingPoints: [], claims: [],
+        complianceStatus: "PASSED" as const, createdAt: from,
+      };
+    },
+  };
+  const provider = new PostgresDailyAgentDataProvider(db as never, content as never);
+
+  const dataset = await provider.loadDataset({ from, to, capturedAt: to });
+  const leadsQuery = queries.find((query) => query.sql.includes("FROM lead_events"));
+
+  assert.ok(leadsQuery);
+  assert.deepEqual(leadsQuery.params, [from, to, ["listing-1"]]);
+  assert.deepEqual(dataset.leads, [{
+    id: "lead-1", propertyId: "property-1", listingId: "listing-1",
+    personKey: "person-1", stage: "VIEWING", occurredAt: "2026-10-20T12:00:00.000Z",
+    source: "crm", firstResponseSeconds: 120,
+  }]);
+});
