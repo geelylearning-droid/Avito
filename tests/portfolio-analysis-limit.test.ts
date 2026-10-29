@@ -51,3 +51,19 @@ test("without analysisLimit, all supplied listings are analyzed", async () => {
   assert.equal(result.analyzed, 3);
   assert.equal(result.observing.length, 3);
 });
+
+
+test("one invalid listing does not abort analysis of the rest of the portfolio", async () => {
+  const result = await optimizePortfolio({
+    ...common,
+    items: [item("one"), item("missing-property"), item("three")],
+  });
+  assert.equal(result.analyzed, 2);
+  assert.equal(result.failed, 1);
+  assert.deepEqual(result.failures, [{
+    listingId: "missing-property",
+    propertyId: "property-missing-property",
+    reason: "Listing analysis failed; inspect source data and runtime logs.",
+  }]);
+  assert.equal(result.observing.length, 2);
+});

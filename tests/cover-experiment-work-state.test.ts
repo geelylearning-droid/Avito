@@ -10,7 +10,7 @@ test("COVER proposals are represented as planned experiments in listing work sta
     card:{status:"REVIEW_EXPERIMENT"},
   } as unknown as PortfolioOptimizationItem;
   const work = reconcilePortfolioWork({
-    optimization:{analyzed:1,actionable:1,queue:[item],observing:[]},
+    optimization:{analyzed:1,failed:0,failures:[],actionable:1,queue:[item],observing:[]},
     now:"2026-10-29T00:00:00.000Z",
   });
   assert.equal(work.states.length,1);
