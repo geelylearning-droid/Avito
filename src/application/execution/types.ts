@@ -25,6 +25,7 @@ export interface ExecutionPolicy {
   dailyFinancialCapKopecks: number;
   perActionFinancialCapKopecks: number;
   requireApprovalForFinancialActions: boolean;
+  authorizedApprovalActors?: readonly string[];
 }
 
 export interface ExecutionContext {
