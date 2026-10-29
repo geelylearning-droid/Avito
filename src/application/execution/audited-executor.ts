@@ -85,7 +85,9 @@ export async function executeWithAudit(input: {
   const gate = evaluateExecutionGate(input.context, input.policy);
   if (!gate.allowed) throw new Error(gate.reasons.join(","));
 
-  const claimed = await input.store.claimExecution(input.context.plan.id, input.context.now);
+  const nowMs = Date.parse(input.context.now);
+  const staleBefore = new Date(nowMs - 15 * 60 * 1000).toISOString();
+  const claimed = await input.store.claimExecution(input.context.plan.id, input.context.now, staleBefore);
   if (!claimed) {
     await input.store.appendAuditEvent({
       id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_CONCURRENT_REPLAY_BLOCKED",
