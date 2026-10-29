@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
+import type { CopywriterModel } from "../src/application/content/ai-copywriter.js";
+
+const property = {
+  id: "p1", propertyType: "apartment", status: "AVAILABLE",
+  features: [], advantages: [], disadvantages: [], infrastructureFacts: [],
+  transportFacts: [], targetAudiences: [], provenance: {},
+  createdAt: "2026-10-29T00:00:00Z", updatedAt: "2026-10-29T00:00:00Z",
+} as const;
+
+test("AI variant cannot smuggle an unsupported fact key into claims", async () => {
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира",
+        description: "Описание объекта с неподтвержденным видом, которое должно быть остановлено до публикации.",
+        usedFactKeys: ["view"],
+      }];
+    },
+  };
+
+  await assert.rejects(
+    () => createReviewedVariants(model, { property, facts: [] }),
+    /unsupported fact/,
+  );
+});
+
+test("reviewed variants preserve non-AI provenance", async () => {
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "2-комн. квартира, 61.4 м²",
+        description: "Квартира площадью 61.4 м². Две комнаты. Факты получены из карточки объекта и не дополнены предположениями.",
+        usedFactKeys: ["rooms", "areaM2"],
+      }];
+    },
+  };
+  const facts = [
+    { key: "rooms", value: 2, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "areaM2", value: 61.4, provenance: { source: "property_system" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+
+  const [reviewed] = await createReviewedVariants(model, { property, facts });
+  assert.equal(reviewed?.content.claims.length, 2);
+  assert.equal(reviewed?.content.claims[0]?.provenance.source, "crm");
+  assert.notEqual(reviewed?.content.complianceStatus, "BLOCKED");
+});
