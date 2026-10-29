@@ -3,6 +3,17 @@ import test from "node:test";
 import { completeExperimentLearning } from "../src/application/experiments/learning-cycle.js";
 import { scoreHypothesis } from "../src/application/learning/hypothesis-ranking.js";
 
+function trustedEvents(experimentId:string, count:number, contaminate=false) {
+  const assignments = Array.from({length:count}, (_, index) => ({
+    experimentId, unitId:"u"+index,
+    arm:(index % 2 === 0 ? "CONTROL" : "TREATMENT") as "CONTROL" | "TREATMENT",
+    variantId:index % 2 === 0 ? "c1" : "t1", assignedAt:"2026-10-08T00:00:00Z",
+  }));
+  const exposures = assignments.map(({assignedAt,...assignment}) => ({...assignment,exposedAt:assignedAt}));
+  if (contaminate && exposures.length) exposures[0] = {...exposures[0]!,variantId:"wrong"};
+  return {assignments,exposures};
+}
+
 test("observational experiment persists outcome but does not update evidence", async () => {
   let evidence:any;
   let outcomes = 0;
@@ -52,6 +63,7 @@ test("learning evidence rejects observational outcomes", async () => {
 
 test("controlled experiment updates learning only after causal gate passes", async () => {
   let evidence:any;
+  const trusted = trustedEvents("e2", 10000);
   let savedOutcome:any;
   let savedExperiment:any;
   const store:any = {
@@ -59,6 +71,8 @@ test("controlled experiment updates learning only after causal gate passes", asy
     saveExperiment: async (experiment:any) => { savedExperiment = experiment; },
     getLearningEvidence: async () => evidence,
     saveLearningEvidence: async (next:any) => { evidence = next; },
+    getControlledAssignments: async () => trusted.assignments,
+    getControlledExposures: async () => trusted.exposures,
   };
   const plan:any = {
     id:"e2",decisionId:"d2",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
@@ -93,11 +107,14 @@ test("controlled experiment updates learning only after causal gate passes", asy
 
 test("controlled experiment with contamination never updates learning", async () => {
   let evidence:any;
+  const trusted = trustedEvents("e3", 10000, true);
   const store:any = {
     saveOutcome: async () => {},
     saveExperiment: async () => {},
     getLearningEvidence: async () => evidence,
     saveLearningEvidence: async (next:any) => { evidence = next; },
+    getControlledAssignments: async () => trusted.assignments,
+    getControlledExposures: async () => trusted.exposures,
   };
   const plan:any = {
     id:"e3",decisionId:"d3",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
@@ -130,12 +147,15 @@ test("controlled experiment with contamination never updates learning", async ()
 
 test("derived assignment evidence overrides forged caller flags", async () => {
   let evidence:any;
+  const trusted = trustedEvents("e4", 100, true);
   let savedOutcome:any;
   const store:any = {
     saveOutcome: async (outcome:any) => { savedOutcome = outcome; },
     saveExperiment: async () => {},
     getLearningEvidence: async () => evidence,
     saveLearningEvidence: async (next:any) => { evidence = next; },
+    getControlledAssignments: async () => trusted.assignments,
+    getControlledExposures: async () => trusted.exposures,
   };
   const plan:any = {
     id:"e4",decisionId:"d4",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",

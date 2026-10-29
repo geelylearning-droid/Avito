@@ -62,14 +62,13 @@ export async function completeExperimentLearning(input: {
   exposures?: readonly ControlledExposure[];
 }): Promise<ExperimentLearningResult> {
   const isControlled = input.plan.design === "CONTROLLED";
-  const derivedControlledEvidence = isControlled && input.assignments && input.exposures
+  const controlledEvidence = isControlled
     ? deriveControlledEvidence({
         experimentId: input.plan.id,
-        assignments: input.assignments,
-        exposures: input.exposures,
+        assignments: await input.store.getControlledAssignments(input.plan.id),
+        exposures: await input.store.getControlledExposures(input.plan.id),
       }).evidence
     : undefined;
-  const controlledEvidence = derivedControlledEvidence ?? input.controlledEvidence;
 
   const outcome = isControlled
     ? input.control && input.treatment && controlledEvidence
