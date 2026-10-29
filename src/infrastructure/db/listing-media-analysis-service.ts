@@ -17,8 +17,10 @@ export class ListingMediaAnalysisService {
       try {
         const assessment = normalizeAssessment(await this.analyzer.analyze({ mediaId:row.id, sourceUrl:row.source_url }));
         await this.db.query(
-          "UPDATE listing_media SET quality_score=$2,brightness_score=$3,clutter_score=$4,width=COALESCE($5,width),height=COALESCE($6,height) WHERE id=$1",
-          [row.id,assessment.qualityScore,assessment.brightnessScore,assessment.clutterScore,assessment.width ?? null,assessment.height ?? null],
+          "UPDATE listing_media SET quality_score=$2,brightness_score=$3,clutter_score=$4,width=COALESCE($5,width),height=COALESCE($6,height),scene=$7,has_text_overlay=$8,has_watermark=$9,attractiveness_score=$10,information_score=$11 WHERE id=$1",
+          [row.id,assessment.qualityScore,assessment.brightnessScore,assessment.clutterScore,assessment.width ?? null,assessment.height ?? null,
+           assessment.scene ?? null,assessment.hasTextOverlay ?? null,assessment.hasWatermark ?? null,
+           assessment.attractivenessScore ?? null,assessment.informationScore ?? null],
         );
         analyzed += 1;
       } catch {

@@ -7,6 +7,11 @@ export interface ListingMediaCandidate {
   qualityScore?: number;
   brightnessScore?: number;
   clutterScore?: number;
+  scene?: "INTERIOR" | "EXTERIOR" | "FLOORPLAN" | "OTHER";
+  hasTextOverlay?: boolean;
+  hasWatermark?: boolean;
+  attractivenessScore?: number;
+  informationScore?: number;
 }
 
 export interface CoverRecommendation {
@@ -22,7 +27,12 @@ function score(media: ListingMediaCandidate): number {
   const brightness = media.brightnessScore ?? 0.5;
   const clutter = media.clutterScore ?? 0.5;
   const landscape = media.width && media.height && media.width >= media.height ? 0.1 : 0;
-  return quality * 0.45 + brightness * 0.2 + (1 - clutter) * 0.2 + kind + landscape;
+  const attractive = media.attractivenessScore ?? 0.5;
+  const informative = media.informationScore ?? 0.5;
+  const scene = media.scene === "INTERIOR" ? 0.12 : media.scene === "EXTERIOR" ? 0.05 : 0;
+  const overlayPenalty = media.hasTextOverlay ? 0.12 : 0;
+  const watermarkPenalty = media.hasWatermark ? 0.18 : 0;
+  return quality * 0.3 + brightness * 0.1 + (1 - clutter) * 0.12 + attractive * 0.18 + informative * 0.12 + kind + landscape + scene - overlayPenalty - watermarkPenalty;
 }
 
 export function recommendCover(media: readonly ListingMediaCandidate[]): CoverRecommendation {
