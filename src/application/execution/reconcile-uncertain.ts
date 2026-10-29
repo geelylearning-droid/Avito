@@ -40,6 +40,8 @@ export async function reconcileUncertainExecution(input: {
     executionRecord: input.record,
   });
 
+  if (!["SUCCEEDED","FAILED","UNKNOWN"].includes(state)) throw new Error("Invalid remote reconciliation state");
+
   if (state === "UNKNOWN") {
     await input.store.appendAuditEvent({
       id: randomUUID(),
