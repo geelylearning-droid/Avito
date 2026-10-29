@@ -11,7 +11,8 @@ function trustedEvents(experimentId:string, count:number, contaminate=false) {
   }));
   const exposures = assignments.map(({assignedAt,...assignment}) => ({...assignment,exposedAt:assignedAt}));
   if (contaminate && exposures.length) exposures[0] = {...exposures[0]!,variantId:"wrong"};
-  return {assignments,exposures};
+  const contexts = assignments.map((assignment) => ({experimentId,unitId:assignment.unitId,priceKopecks:10_000_000,promoted:false,listingAgeDays:10,propertyType:"APARTMENT",capturedAt:"2026-10-08T00:00:00Z"}));
+  return {assignments,exposures,contexts};
 }
 
 test("observational experiment persists outcome but does not update evidence", async () => {
@@ -73,7 +74,7 @@ test("controlled experiment updates learning only after causal gate passes", asy
     saveLearningEvidence: async (next:any) => { evidence = next; },
     getControlledAssignments: async () => trusted.assignments,
     getControlledExposures: async () => trusted.exposures,
-    getControlledUnitContexts: async () => [],
+    getControlledUnitContexts: async () => trusted.contexts,
   };
   const plan:any = {
     id:"e2",decisionId:"d2",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
@@ -116,7 +117,7 @@ test("controlled experiment with contamination never updates learning", async ()
     saveLearningEvidence: async (next:any) => { evidence = next; },
     getControlledAssignments: async () => trusted.assignments,
     getControlledExposures: async () => trusted.exposures,
-    getControlledUnitContexts: async () => [],
+    getControlledUnitContexts: async () => trusted.contexts,
   };
   const plan:any = {
     id:"e3",decisionId:"d3",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
@@ -158,7 +159,7 @@ test("derived assignment evidence overrides forged caller flags", async () => {
     saveLearningEvidence: async (next:any) => { evidence = next; },
     getControlledAssignments: async () => trusted.assignments,
     getControlledExposures: async () => trusted.exposures,
-    getControlledUnitContexts: async () => [],
+    getControlledUnitContexts: async () => trusted.contexts,
   };
   const plan:any = {
     id:"e4",decisionId:"d4",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
@@ -204,7 +205,7 @@ test("experiment cannot complete or learn before test window closes", async () =
     saveLearningEvidence: async (next:any) => { evidence = next; },
     getControlledAssignments: async () => trusted.assignments,
     getControlledExposures: async () => trusted.exposures,
-    getControlledUnitContexts: async () => [],
+    getControlledUnitContexts: async () => trusted.contexts,
   };
   const plan:any = {
     id:"e5",decisionId:"d5",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
