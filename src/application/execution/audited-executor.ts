@@ -28,12 +28,51 @@ export async function executeWithAudit(input: {
   // settle the existing record instead of risking a duplicate paid action.
   const previous = await input.store.findExecutionRecord(input.context.plan.id);
   if (previous) {
+    if (previous.result !== "UNCERTAIN") {
+      await input.store.appendAuditEvent({
+        id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_REPLAY_BLOCKED",
+        actorType: "SYSTEM", occurredAt: input.context.now,
+        payload: { executionRecordId: previous.id, result: previous.result },
+      });
+      return previous;
+    }
+
+    // An uncertain replay must reconcile the existing remote attempt. Never
+    // call execute() again: the remote mutation may already have succeeded.
+    let reconciled: ExecutionRecord;
+    try {
+      reconciled = await input.executor.reconcile(input.context.plan, previous);
+    } catch (error) {
+      await input.store.appendAuditEvent({
+        id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_RECONCILIATION_UNCERTAIN",
+        actorType: "SYSTEM", occurredAt: input.context.now,
+        payload: { executionRecordId: previous.id, error: error instanceof Error ? error.message : "unknown_error" },
+      });
+      return previous;
+    }
+
+    if (reconciled.result === "UNCERTAIN") {
+      await input.store.saveExecutionRecord(reconciled);
+      return reconciled;
+    }
+
+    await input.store.saveExecutionRecord(reconciled);
+    const amount = input.context.plan.maxCommitmentKopecks ?? 0;
+    if (amount > 0) {
+      await input.store.settleReservation({
+        actionPlanId: input.context.plan.id,
+        executionRecordId: reconciled.id,
+        amountKopecks: amount,
+        result: reconciled.result,
+        occurredAt: reconciled.completedAt ?? input.context.now,
+      });
+    }
     await input.store.appendAuditEvent({
-      id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_REPLAY_BLOCKED",
+      id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_RECONCILED",
       actorType: "SYSTEM", occurredAt: input.context.now,
-      payload: { executionRecordId: previous.id, result: previous.result },
+      payload: { executionRecordId: reconciled.id, result: reconciled.result },
     });
-    return previous;
+    return reconciled;
   }
   if (input.context.approval) await input.store.saveApproval(input.context.approval);
 
