@@ -27,7 +27,7 @@ function classify(raw: unknown, itemId: number, intent: "SET" | "REMOVE"): Remot
     const x=value as Record<string,unknown>;
     return x.itemID===itemId || x.itemId===itemId || x.id===itemId;
   });
-  if(!row) return intent==="REMOVE" ? "SUCCEEDED" : "UNKNOWN";
+  if(!row) return "UNKNOWN";
   const x=row as Record<string,unknown>;
   const active=x.active ?? x.isActive ?? x.enabled;
   if(active===true) return intent==="SET" ? "SUCCEEDED" : "UNKNOWN";
