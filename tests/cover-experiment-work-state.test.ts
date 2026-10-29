@@ -63,3 +63,28 @@ test("an existing planned experiment suppresses duplicate plans across daily run
   assert.equal(work.states[0]?.status,"EXPERIMENT_PLANNED");
   assert.equal(work.states[0]?.experimentId,"existing-experiment");
 });
+
+
+test("a cancelled experiment does not block a replacement proposal", () => {
+  const item = {
+    listingId:"listing-cancelled",propertyId:"property-cancelled",priorityScore:1,
+    result:{decision:{id:"decision-new"},coverExperiment:{plan:{id:"replacement-experiment"}},status:"READY_FOR_REVIEW"},
+    card:{status:"REVIEW_EXPERIMENT"},
+  } as unknown as PortfolioOptimizationItem;
+  const work = reconcilePortfolioWork({
+    optimization:{analyzed:1,failed:0,failures:[],actionable:1,queue:[item],observing:[]},
+    previousStates:[{
+      listingId:"listing-cancelled",status:"EXPERIMENT_PLANNED",
+      experimentId:"cancelled-experiment",updatedAt:"2026-10-28T00:00:00.000Z",
+    }],
+    experiments:[{
+      listingId:"listing-cancelled",experimentId:"cancelled-experiment",status:"CANCELLED",
+    }],
+    now:"2026-10-29T00:00:00.000Z",
+  });
+
+  assert.equal(work.ready.length,1);
+  assert.equal(work.suppressed.length,0);
+  assert.equal(work.states[0]?.status,"EXPERIMENT_PLANNED");
+  assert.equal(work.states[0]?.experimentId,"replacement-experiment");
+});
