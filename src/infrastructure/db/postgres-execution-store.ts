@@ -144,6 +144,11 @@ export class PostgresExecutionStore implements ExecutionStore {
     );
     const total=Number(result.rows[0]?.total ?? 0);
     if(!Number.isSafeInteger(total)||total<0) throw new Error("Invalid reserved amount");
+    const terminal=await this.pool.query(
+      "SELECT 1 FROM financial_ledger WHERE action_plan_id=$1 AND entry_type IN ('COMMITTED','RELEASED') LIMIT 1",
+      [actionPlanId],
+    );
+    if(terminal.rowCount) throw new Error("Recoverable execution has terminal financial state");
     return total;
   }
 
