@@ -33,9 +33,9 @@ export async function selectLearnedFactor(input: {
     const contextScore = context ? scoreHypothesis(context) : undefined;
     const globalScore = global ? scoreHypothesis(global) : undefined;
     if (contextScore?.eligibleForRecommendationBias) {
-      choices.push({factor, source:"CONTEXTUAL", score:contextScore, rank:2 + (contextScore.successRate ?? 0)});
+      choices.push({factor, source:"CONTEXTUAL", score:contextScore, rank:2 + (contextScore.lowerConfidenceBound ?? 0)});
     } else if (globalScore?.eligibleForRecommendationBias) {
-      choices.push({factor, source:"GLOBAL", score:globalScore, rank:1 + (globalScore.successRate ?? 0)});
+      choices.push({factor, source:"GLOBAL", score:globalScore, rank:1 + (globalScore.lowerConfidenceBound ?? 0)});
     }
   }
   choices.sort((a,b) => b.rank - a.rank);
