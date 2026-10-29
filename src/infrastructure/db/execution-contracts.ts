@@ -34,4 +34,11 @@ export interface ExecutionStore {
     dailyCapKopecks: number;
     occurredAt: ISODateTime;
   }): Promise<{ reserved: boolean; reservedTotalKopecks: number }>;
+  settleReservation(input: {
+    actionPlanId: UUID;
+    executionRecordId: UUID;
+    amountKopecks: number;
+    result: "SUCCEEDED" | "FAILED" | "UNCERTAIN" | "CANCELLED";
+    occurredAt: ISODateTime;
+  }): Promise<"COMMITTED" | "RELEASED" | "HELD">;
 }
