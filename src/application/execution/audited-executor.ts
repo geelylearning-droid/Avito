@@ -29,10 +29,21 @@ export async function executeWithAudit(input: {
   const previous = await input.store.findExecutionRecord(input.context.plan.id);
   if (previous) {
     if (previous.result !== "UNCERTAIN" && previous.result !== "IN_PROGRESS") {
+      const amount = input.context.plan.maxCommitmentKopecks ?? 0;
+      let settlement: "COMMITTED" | "RELEASED" | "HELD" | "NONE" = "NONE";
+      if (amount > 0) {
+        settlement = await input.store.settleReservation({
+          actionPlanId: input.context.plan.id,
+          executionRecordId: previous.id,
+          amountKopecks: amount,
+          result: previous.result,
+          occurredAt: previous.completedAt ?? input.context.now,
+        });
+      }
       await input.store.appendAuditEvent({
         id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_REPLAY_BLOCKED",
         actorType: "SYSTEM", occurredAt: input.context.now,
-        payload: { executionRecordId: previous.id, result: previous.result },
+        payload: { executionRecordId: previous.id, result: previous.result, financialSettlement: settlement },
       });
       return previous;
     }
