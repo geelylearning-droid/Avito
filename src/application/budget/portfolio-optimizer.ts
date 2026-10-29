@@ -26,7 +26,8 @@ export function optimizePortfolioBudget(
   perActionCapKopecks: number,
   candidates: readonly BudgetCandidate[],
 ): PortfolioBudgetPlan {
-  if (budgetKopecks < 0 || perActionCapKopecks < 0) throw new Error("Invalid budget cap");
+  if (!Number.isSafeInteger(budgetKopecks) || !Number.isSafeInteger(perActionCapKopecks) ||
+      budgetKopecks < 0 || perActionCapKopecks < 0) throw new Error("Invalid budget cap");
 
   let remaining = budgetKopecks;
   const allocations: PortfolioBudgetPlan["allocations"] = [];
@@ -38,8 +39,12 @@ export function optimizePortfolioBudget(
       skipped.push({ decisionId: candidate.decision.id, reason: "incomplete_economic_evidence" });
       return [];
     }
-    if (candidate.requestedKopecks <= 0 || candidate.requestedKopecks > perActionCapKopecks) {
+    if (!Number.isSafeInteger(candidate.requestedKopecks) || candidate.requestedKopecks <= 0 || candidate.requestedKopecks > perActionCapKopecks) {
       skipped.push({ decisionId: candidate.decision.id, reason: "budget_guardrail" });
+      return [];
+    }
+    if (!Number.isSafeInteger(value) || value < 0) {
+      skipped.push({ decisionId: candidate.decision.id, reason: "invalid_expected_value" });
       return [];
     }
     const roi = (value - candidate.requestedKopecks) / candidate.requestedKopecks;
