@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import type { AvitoObserveSnapshot } from "../../application/ingestion/avito-observe-cycle.js";
 import type { AvitoSnapshotStore } from "../../application/ingestion/avito-snapshot-store.js";
+import { extractInventoryMedia } from "../../application/ingestion/avito-media-extractor.js";
 
 async function tx<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
@@ -37,6 +38,21 @@ export class PostgresAvitoSnapshotStore implements AvitoSnapshotStore {
            ON CONFLICT (sync_run_id,external_item_id) DO NOTHING`,
           [runId,item.externalItemId,item.status ?? null,snapshot.capturedAt,JSON.stringify(item.raw)],
         );
+      }
+
+      for (const item of snapshot.inventory.items) {
+        const found = await client.query("SELECT id FROM listings WHERE platform='avito' AND external_item_id=$1 LIMIT 1", [item.externalItemId]);
+        const listingId = found.rows[0]?.id;
+        if (typeof listingId !== "string") continue;
+        const media = extractInventoryMedia(item.externalItemId, item.raw);
+        if (!media.length) continue;
+        await client.query("DELETE FROM listing_media WHERE listing_id=$1", [listingId]);
+        for (const m of media) {
+          await client.query(
+            "INSERT INTO listing_media(id,listing_id,position,kind,source_url,captured_at) VALUES ($1,$2,$3,$4,$5,$6)",
+            [m.id,listingId,m.position,m.kind,m.sourceUrl,snapshot.capturedAt],
+          );
+        }
       }
 
       for (const metric of snapshot.metrics) {
