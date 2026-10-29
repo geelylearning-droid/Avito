@@ -149,6 +149,11 @@ export class PostgresExecutionStore implements ExecutionStore {
       [actionPlanId],
     );
     if(terminal.rowCount) throw new Error("Recoverable execution has terminal financial state");
+    const reservations=await this.pool.query(
+      "SELECT 1 FROM financial_ledger WHERE action_plan_id=$1 AND entry_type='RESERVED' LIMIT 2",
+      [actionPlanId],
+    );
+    if((reservations.rowCount??0)>1) throw new Error("Multiple reservations found for action plan");
     return total;
   }
 
