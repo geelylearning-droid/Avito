@@ -110,16 +110,24 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async saveExecutionRecord(r: ExecutionRecord): Promise<void> {
-    await this.pool.query(
+    const result = await this.pool.query(
       `INSERT INTO execution_records
        (id,action_plan_id,result,started_at,completed_at,external_correlation_id,committed_kopecks,sanitized_error,reconciled_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
        ON CONFLICT (id) DO UPDATE SET result=EXCLUDED.result, completed_at=EXCLUDED.completed_at,
        external_correlation_id=EXCLUDED.external_correlation_id, committed_kopecks=EXCLUDED.committed_kopecks,
-       sanitized_error=EXCLUDED.sanitized_error, reconciled_at=EXCLUDED.reconciled_at`,
+       sanitized_error=EXCLUDED.sanitized_error, reconciled_at=EXCLUDED.reconciled_at
+       WHERE execution_records.action_plan_id=EXCLUDED.action_plan_id
+         AND execution_records.started_at=EXCLUDED.started_at
+         AND (
+           execution_records.result='IN_PROGRESS'
+           OR (execution_records.result='UNCERTAIN' AND EXCLUDED.result IN ('UNCERTAIN','SUCCEEDED','FAILED','CANCELLED'))
+           OR execution_records.result=EXCLUDED.result
+         )`,
       [r.id,r.actionPlanId,r.result,r.startedAt,r.completedAt??null,r.externalCorrelationId??null,
        r.committedKopecks??null,r.sanitizedError??null,r.reconciledAt??null],
     );
+    if ((result.rowCount ?? 0) !== 1) throw new Error("Execution record transition rejected");
   }
 
   async appendFinancialEntry(e: FinancialLedgerEntry): Promise<void> {
