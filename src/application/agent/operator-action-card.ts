@@ -7,6 +7,13 @@ export interface OperatorActionCard {
   recommendedAction: string;
   doNotDo: readonly string[];
   confidence?: number;
+  mediaExperiment?: {
+    factor: "COVER";
+    controlMediaId: string;
+    treatmentMediaId: string;
+    testFrom: string;
+    testTo: string;
+  };
   experiment?: {
     factor: string;
     metric: string;
@@ -23,6 +30,17 @@ export function toOperatorActionCard(result: ListingOptimizationCycleResult): Op
       status: "OBSERVE", headline: "Пока не менять объявление",
       diagnosis: result.strategy.diagnosis, recommendedAction: result.strategy.nextAction,
       doNotDo: result.strategy.avoid,
+    };
+  }
+  if (result.coverExperiment) {
+    const cover = result.coverExperiment;
+    return {
+      status:"REVIEW_EXPERIMENT", headline:"Готов эксперимент: COVER",
+      diagnosis:result.strategy.diagnosis,
+      recommendedAction: cover.recommendation.improvementAdvice ?? cover.recommendation.reason,
+      doNotDo:result.strategy.avoid, confidence:result.decision.confidence,
+      mediaExperiment:{ factor:"COVER", controlMediaId:cover.controlMediaId, treatmentMediaId:cover.treatmentMediaId,
+        testFrom:cover.plan.testFrom, testTo:cover.plan.testTo },
     };
   }
   if (!result.experiment) {
