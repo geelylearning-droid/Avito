@@ -78,7 +78,7 @@ async function main() {
         lookbackDays:Number(process.env.AGENT_LOOKBACK_DAYS || 14),
         testDays:Number(process.env.AGENT_TEST_DAYS || 7),
         mediaAnalysisLimit:Number(process.env.MEDIA_ANALYSIS_LIMIT || 50),
-        limit:process.env.AGENT_LISTING_LIMIT ? Number(process.env.AGENT_LISTING_LIMIT) : undefined,
+        analysisLimit:process.env.AGENT_LISTING_LIMIT ? Number(process.env.AGENT_LISTING_LIMIT) : undefined,
       });
       const finishedAt=new Date().toISOString();
       const summary={
