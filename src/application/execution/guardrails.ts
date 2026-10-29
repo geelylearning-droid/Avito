@@ -39,8 +39,8 @@ export function evaluateExecutionGate(
       if (Date.parse(context.approval.expiresAt) <= Date.parse(context.now)) reasons.push("approval_expired");
       if (
         commitment > 0 &&
-        context.approval.maxCommitmentKopecks !== undefined &&
-        commitment > context.approval.maxCommitmentKopecks
+        (context.approval.maxCommitmentKopecks === undefined ||
+          commitment > context.approval.maxCommitmentKopecks)
       ) reasons.push("approval_financial_cap_exceeded");
     }
   }
