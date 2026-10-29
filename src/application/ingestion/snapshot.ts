@@ -8,7 +8,7 @@ import type { AvitoItemMetric } from "../../integrations/avito/stats.js";
 export function toMetricWindow(
   id: UUID,
   listingId: UUID,
-  metric: AvitoItemMetrics,
+  metric: AvitoItemMetric,
   from: ISODateTime,
   to: ISODateTime,
   capturedAt: ISODateTime,
