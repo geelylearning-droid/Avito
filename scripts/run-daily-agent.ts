@@ -1,4 +1,5 @@
 import pg from "pg";
+import { randomUUID } from "node:crypto";
 import { PostgresContentVersionStore } from "../src/infrastructure/db/postgres-content-version-store.js";
 import { PostgresDailyAgentDataProvider } from "../src/infrastructure/db/postgres-daily-agent-data-provider.js";
 import { PostgresAgentEvidenceProvider } from "../src/infrastructure/db/postgres-agent-evidence-provider.js";
@@ -41,27 +42,54 @@ async function main() {
   const pool=new Pool({connectionString,max:4,connectionTimeoutMillis:10000,idleTimeoutMillis:10000});
   try {
     await pool.query("SELECT 1");
-    const contentStore=new PostgresContentVersionStore(pool);
-    const baseProvider=new PostgresDailyAgentDataProvider(pool,contentStore);
-    const evidence=new PostgresAgentEvidenceProvider(pool);
-    const provider=new EvidenceHydratedDailyAgentDataProvider(baseProvider,evidence);
-    const workStateStore=new PostgresWorkStateStore(pool);
-    const mediaAnalyzer=new ListingMediaAnalysisService(pool,new OpenAIVisionMediaAnalyzer(createResponsesClient(apiKey),visionModel));
-    const now=new Date().toISOString();
-    const result=await runScheduledDailyAgent({
-      provider,copywriter:new OpenAICopywriterModel(apiKey,copyModel),workStateStore,mediaAnalyzer,now,
-      lookbackDays:Number(process.env.AGENT_LOOKBACK_DAYS || 14),
-      testDays:Number(process.env.AGENT_TEST_DAYS || 7),
-      mediaAnalysisLimit:Number(process.env.MEDIA_ANALYSIS_LIMIT || 50),
-      limit:process.env.AGENT_LISTING_LIMIT ? Number(process.env.AGENT_LISTING_LIMIT) : undefined,
-    });
-    console.log(JSON.stringify({
-      runAt:now,mediaAnalysis:result.mediaAnalysis ?? null,
-      analyzedListings:result.optimization?.analyzed ?? null,
-      actionableListings:result.optimization?.actionable ?? null,
-      queuedActions:result.optimization?.queue?.length ?? null,
-      brief:result.brief ?? null,
-    },null,2));
+    const runId=randomUUID();
+    const startedAt=new Date().toISOString();
+    await pool.query(
+      "INSERT INTO agent_run_history(id,started_at,status) VALUES ($1,$2,'RUNNING')",
+      [runId,startedAt],
+    );
+    try {
+      const contentStore=new PostgresContentVersionStore(pool);
+      const baseProvider=new PostgresDailyAgentDataProvider(pool,contentStore);
+      const evidence=new PostgresAgentEvidenceProvider(pool);
+      const provider=new EvidenceHydratedDailyAgentDataProvider(baseProvider,evidence);
+      const workStateStore=new PostgresWorkStateStore(pool);
+      const mediaAnalyzer=new ListingMediaAnalysisService(pool,new OpenAIVisionMediaAnalyzer(createResponsesClient(apiKey),visionModel));
+      const result=await runScheduledDailyAgent({
+        provider,copywriter:new OpenAICopywriterModel(apiKey,copyModel),workStateStore,mediaAnalyzer,now:startedAt,
+        lookbackDays:Number(process.env.AGENT_LOOKBACK_DAYS || 14),
+        testDays:Number(process.env.AGENT_TEST_DAYS || 7),
+        mediaAnalysisLimit:Number(process.env.MEDIA_ANALYSIS_LIMIT || 50),
+        limit:process.env.AGENT_LISTING_LIMIT ? Number(process.env.AGENT_LISTING_LIMIT) : undefined,
+      });
+      const finishedAt=new Date().toISOString();
+      const summary={
+        runId,startedAt,finishedAt,status:"SUCCEEDED",
+        mediaAnalysis:result.mediaAnalysis ?? {analyzed:0,failed:0},
+        analyzedListings:result.optimization.analyzed,
+        actionableListings:result.optimization.actionable,
+        queuedActions:result.optimization.queue.length,
+        observingListings:result.optimization.observing.length,
+        brief:result.brief,
+      };
+      await pool.query(
+        "UPDATE agent_run_history SET finished_at=$2,status='SUCCEEDED',summary=$3::jsonb,error=NULL WHERE id=$1",
+        [runId,finishedAt,JSON.stringify(summary)],
+      );
+      console.log(JSON.stringify(summary,null,2));
+    } catch(error) {
+      const finishedAt=new Date().toISOString();
+      const message=(error instanceof Error?error.message:"unknown error").slice(0,2000);
+      try {
+        await pool.query(
+          "UPDATE agent_run_history SET finished_at=$2,status='FAILED',error=$3 WHERE id=$1",
+          [runId,finishedAt,message],
+        );
+      } catch(persistError) {
+        console.error("Could not persist failed run:",persistError instanceof Error?persistError.message:"unknown error");
+      }
+      throw error;
+    }
   } finally { await pool.end(); }
 }
 
