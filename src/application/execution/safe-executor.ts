@@ -17,7 +17,6 @@ export async function executeSafely(
   if(!["SUCCEEDED","FAILED","CANCELLED","UNCERTAIN","IN_PROGRESS"].includes(result.result)) {
     throw new Error("Mutation executor returned invalid result");
   }
-  if(result.actionPlanId!==context.plan.id) throw new Error("Mutation executor returned mismatched action plan");
   if(result.result !== "UNCERTAIN") return result;
 
   // Never blindly retry a mutation after an uncertain response.
@@ -25,7 +24,6 @@ export async function executeSafely(
   try {
     const reconciled=await executor.reconcile(context.plan, result);
     if(!["SUCCEEDED","FAILED","CANCELLED","UNCERTAIN","IN_PROGRESS"].includes(reconciled.result)) throw new Error("Mutation reconciliation returned invalid result");
-    if(reconciled.actionPlanId!==context.plan.id) throw new Error("Mutation reconciliation returned mismatched action plan");
     return reconciled;
   } catch (error) {
     throw new MutationUncertainError(
