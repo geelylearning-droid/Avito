@@ -281,6 +281,7 @@ export class PostgresExecutionStore implements ExecutionStore {
     if (!e.executionRecordId) throw new Error("Refund must reference an execution record");
     if (!Number.isSafeInteger(e.amountKopecks) || e.amountKopecks <= 0) throw new Error("Refund amount must be a positive integer");
     if (!Number.isFinite(Date.parse(e.occurredAt))) throw new Error("Refund timestamp must be valid");
+    if(!e.id.trim()||!e.actionPlanId.trim()||!e.executionRecordId.trim()) throw new Error("Refund identity is required");
 
     const client = await this.pool.connect();
     try {
@@ -299,7 +300,18 @@ export class PostgresExecutionStore implements ExecutionStore {
          ON CONFLICT (id) DO NOTHING RETURNING id`,
         [e.id,e.actionPlanId,e.executionRecordId,e.amountKopecks,e.occurredAt,e.note??null],
       );
-      if ((result.rowCount ?? 0) !== 1) throw new Error("Refund rejected by financial ledger invariants");
+      if ((result.rowCount ?? 0) !== 1) {
+        const existing=await client.query<{action_plan_id:string;execution_record_id:string|null;entry_type:string;amount_kopecks:string;occurred_at:string;note:string|null}>(
+          `SELECT action_plan_id,execution_record_id,entry_type,amount_kopecks::text,occurred_at::text,note
+           FROM financial_ledger WHERE id=$1`,[e.id],
+        );
+        const row=existing.rows[0];
+        if(!row||row.action_plan_id!==e.actionPlanId||row.execution_record_id!==e.executionRecordId||
+           row.entry_type!=="REFUNDED"||safeLedgerNumber(row.amount_kopecks)!==e.amountKopecks||
+           Date.parse(row.occurred_at)!==Date.parse(e.occurredAt)||(row.note??null)!==(e.note??null)) {
+          throw new Error("Refund rejected by financial ledger invariants");
+        }
+      }
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK");
