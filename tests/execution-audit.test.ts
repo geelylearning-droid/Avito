@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { executeWithAudit } from "../src/application/execution/audited-executor.js";
 import { reconcileUncertainExecution } from "../src/application/execution/reconcile-uncertain.js";
+import { MutationUncertainError } from "../src/application/execution/types.js";
 
 function plan() {
   return {
@@ -59,8 +60,7 @@ test("uncertain reconciliation stays held when remote state is unknown", async (
   assert.equal(events[0],"UNCERTAIN_RECONCILIATION_INCONCLUSIVE");
 });
 
-
-test("paid executor failure is recorded as uncertain without releasing reservation", async () => {
+test("paid uncertain mutation is recorded without releasing reservation", async () => {
   let saved: any;
   const events: string[] = [];
   const store = {
@@ -77,7 +77,7 @@ test("paid executor failure is recorded as uncertain without releasing reservati
     context: { plan: plan(), preflightStatus: "READY", autonomyLevel: "L2", committedTodayKopecks: 0, now: "2026-10-29T12:00:00Z" },
     policy: policy(),
     executor: {
-      async execute() { throw new Error("network completion unknown"); },
+      async execute() { throw new MutationUncertainError("network completion unknown"); },
       async reconcile(_p, record) { return record; },
     },
   });
@@ -86,6 +86,33 @@ test("paid executor failure is recorded as uncertain without releasing reservati
   assert.deepEqual(events, ["EXECUTION_REQUESTED", "EXECUTION_UNCERTAIN"]);
 });
 
+test("deterministic paid executor failure releases reservation", async () => {
+  let saved: any;
+  const settlements: string[] = [];
+  const events: string[] = [];
+  const store = {
+    async saveActionPlan() {}, async saveApproval() {},
+    async saveExecutionRecord(record: any) { saved = record; },
+    async appendFinancialEntry() {},
+    async appendAuditEvent(e: { eventType: string }) { events.push(e.eventType); },
+    async committedTodayKopecks() { return 0; },
+    async reserveBudget() { return { reserved: true, reservedTotalKopecks: 100 }; },
+    async settleReservation(e: { result: string }) { settlements.push(e.result); return "RELEASED" as const; },
+  };
+  const result = await executeWithAudit({
+    store,
+    context: { plan: plan(), preflightStatus: "READY", autonomyLevel: "L2", committedTodayKopecks: 0, now: "2026-10-29T12:00:00Z" },
+    policy: policy(),
+    executor: {
+      async execute() { throw new Error("validation failed before remote request"); },
+      async reconcile(_p, record) { return record; },
+    },
+  });
+  assert.equal(result.result, "FAILED");
+  assert.equal(saved.result, "FAILED");
+  assert.deepEqual(settlements, ["FAILED"]);
+  assert.deepEqual(events, ["EXECUTION_REQUESTED", "EXECUTION_FAILED"]);
+});
 
 test("blocked execution is rejected before financial reservation", async () => {
   let reserved = false;
