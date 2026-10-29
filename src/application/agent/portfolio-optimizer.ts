@@ -38,10 +38,10 @@ export interface PortfolioOptimizationResult {
 function safeFailureReason(error: unknown): string {
   const message = error instanceof Error ? error.message : "Unknown error";
   return message
-    .replace(/Bearer\\s+\\S+/gi, "Bearer [REDACTED]")
-    .replace(/\\b(?:sk|rk|pk)-[A-Za-z0-9_-]{12,}\\b/g, "[REDACTED]")
-    .replace(/(password|token|api[_-]?key)\\s*[:=]\\s*[^,\\s]+/gi, "$1=[REDACTED]")
-    .replace(/[\\r\\n]+/g, " ")
+    .replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]")
+    .replace(/\b(?:sk|rk|pk)-[A-Za-z0-9_-]{12,}\b/g, "[REDACTED]")
+    .replace(/(password|token|api[_-]?key)\s*[:=]\s*[^,\s]+/gi, "$1=[REDACTED]")
+    .replace(/[\r\n]+/g, " ")
     .slice(0, 300)
     .trim() || "Unknown error";
 }
