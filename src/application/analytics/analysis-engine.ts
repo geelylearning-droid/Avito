@@ -18,6 +18,8 @@ function aggregateCohort(listingId: string, funnels: FunnelSnapshot[]): FunnelSn
     const values = funnels.map((f) => f[key]).filter((v): v is number => typeof v === "number");
     return values.length ? values.reduce((a, b) => a + b, 0) : undefined;
   };
+  // Keep cohort rates exposure-weighted: aggregate counts first, then derive conversion.
+  // This prevents a tiny listing from having the same influence as a high-volume listing.
   return {
     listingId,
     impressions: sum("impressions"), views: sum("views"), contacts: sum("contacts"),
