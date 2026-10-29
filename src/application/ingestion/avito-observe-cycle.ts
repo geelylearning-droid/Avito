@@ -31,10 +31,9 @@ export async function observeAvito(input: {
     throw new Error("Inventory contains invalid Avito item id");
   }
 
-  const metrics: AvitoItemMetric[] = [];
-  for (const batch of chunks(itemIds, 1000)) {
-    metrics.push(...await input.api.itemStats(input.accountId, batch, input.dateFrom, input.dateTo));
-  }
+  const metrics: AvitoItemMetric[] = itemIds.length > 0
+    ? await input.api.itemStats(input.accountId, itemIds, input.dateFrom, input.dateTo)
+    : [];
 
   const promotions: unknown[] = [];
   for (const batch of chunks(itemIds, 200)) {
