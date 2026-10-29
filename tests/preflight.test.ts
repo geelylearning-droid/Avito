@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runPreflight } from "../src/application/compliance/preflight.js";
+import type { PreflightInput } from "../src/application/compliance/preflight.js";
 
 const listing = {
   id: "l1", propertyId: "p1", platform: "avito", state: "DRAFT", autonomyLevel: "L1",
@@ -12,7 +13,7 @@ const property = {
   targetAudiences: [], provenance: {}, createdAt: "2026-10-29T00:00:00Z", updatedAt: "2026-10-29T00:00:00Z",
 } as const;
 
-function base() {
+function base(): PreflightInput {
   return {
     listing, property,
     content: { status: "PASSED" as const, issues: [] },
