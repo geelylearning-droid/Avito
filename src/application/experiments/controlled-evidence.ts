@@ -13,6 +13,15 @@ export interface ControlledExposure {
   exposedAt: string;
 }
 
+export interface ControlledUnitContext {
+  experimentId: UUID;
+  unitId: UUID;
+  priceKopecks?: number;
+  promoted?: boolean;
+  listingAgeDays?: number;
+  propertyType?: string;
+}
+
 export interface ControlledEvidenceDerivation {
   evidence: ControlledExperimentEvidence;
   assignedControl: number;
@@ -30,6 +39,8 @@ export function deriveControlledEvidence(input: {
   assignments: readonly ControlledAssignment[];
   exposures: readonly ControlledExposure[];
   balanceTolerance?: number;
+  contexts?: readonly ControlledUnitContext[];
+  covariateTolerance?: number;
 }): ControlledEvidenceDerivation {
   const relevantAssignments = input.assignments.filter((assignment) => assignment.experimentId === input.experimentId);
   const relevantExposures = input.exposures.filter((exposure) => exposure.experimentId === input.experimentId);
@@ -70,7 +81,38 @@ export function deriveControlledEvidence(input: {
   const totalAssigned = assignedControl + assignedTreatment;
   const tolerance = input.balanceTolerance ?? 0.10;
   const controlShare = totalAssigned > 0 ? assignedControl / totalAssigned : 0;
-  const balanceVerified = totalAssigned > 0 && Math.abs(controlShare - 0.5) <= tolerance;
+  const allocationBalanced = totalAssigned > 0 && Math.abs(controlShare - 0.5) <= tolerance;
+  let covariatesBalanced = true;
+  if (input.contexts) {
+    const relevantContexts = input.contexts.filter((context) => context.experimentId === input.experimentId);
+    const byContextUnit = new Map(relevantContexts.map((context) => [context.unitId, context]));
+    const numericKeys = ["priceKopecks","listingAgeDays"] as const;
+    const covariateTolerance = input.covariateTolerance ?? 0.10;
+    for (const key of numericKeys) {
+      const controlValues = assigned.filter((a) => a.arm === "CONTROL").map((a) => byContextUnit.get(a.unitId)?.[key]).filter((v): v is number => v !== undefined);
+      const treatmentValues = assigned.filter((a) => a.arm === "TREATMENT").map((a) => byContextUnit.get(a.unitId)?.[key]).filter((v): v is number => v !== undefined);
+      if (controlValues.length !== assignedControl || treatmentValues.length !== assignedTreatment) { covariatesBalanced = false; break; }
+      const cm = controlValues.reduce((s,v)=>s+v,0)/controlValues.length;
+      const tm = treatmentValues.reduce((s,v)=>s+v,0)/treatmentValues.length;
+      const scale = Math.max(Math.abs(cm),1);
+      if (Math.abs(tm-cm)/scale > covariateTolerance) { covariatesBalanced = false; break; }
+    }
+    if (covariatesBalanced) {
+      for (const key of ["promoted","propertyType"] as const) {
+        const controlValues = assigned.filter((a) => a.arm === "CONTROL").map((a) => byContextUnit.get(a.unitId)?.[key]);
+        const treatmentValues = assigned.filter((a) => a.arm === "TREATMENT").map((a) => byContextUnit.get(a.unitId)?.[key]);
+        if (controlValues.some((v)=>v===undefined) || treatmentValues.some((v)=>v===undefined)) { covariatesBalanced=false; break; }
+        const categories = new Set([...controlValues,...treatmentValues]);
+        for (const category of categories) {
+          const cp=controlValues.filter((v)=>v===category).length/controlValues.length;
+          const tp=treatmentValues.filter((v)=>v===category).length/treatmentValues.length;
+          if (Math.abs(cp-tp)>covariateTolerance) { covariatesBalanced=false; break; }
+        }
+        if (!covariatesBalanced) break;
+      }
+    }
+  }
+  const balanceVerified = allocationBalanced && covariatesBalanced;
   const exposureVerified =
     assignmentIntegrity &&
     !contaminationDetected &&
