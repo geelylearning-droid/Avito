@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildFunnel } from "../src/application/analytics/funnel.js";
 import { cohortKey, sameComparableCohort } from "../src/application/analytics/cohorts.js";
+import { compareWithCohort } from "../src/application/analytics/bottlenecks.js";
 
 test("overlapping metric windows fail closed", () => {
   const windows:any[] = [
@@ -24,7 +25,6 @@ test("default price cohort band is one million rubles", () => {
 
 
 test("bottleneck confidence cannot exceed the cohort sample confidence", () => {
-  const { compareWithCohort } = require("../src/application/analytics/bottlenecks.js") as typeof import("../src/application/analytics/bottlenecks.js");
   const listing = { listingId: "l", impressions: 1000, views: 100, contacts: 20 };
   const cohort = { listingId: "c", impressions: 10, views: 2, contacts: 1 };
   const signal = compareWithCohort(listing, cohort).find((x) => x.stage === "IMPRESSION_TO_VIEW");
