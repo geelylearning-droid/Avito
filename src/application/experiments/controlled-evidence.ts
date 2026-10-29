@@ -84,7 +84,7 @@ export function deriveControlledEvidence(input: {
   const controlShare = totalAssigned > 0 ? assignedControl / totalAssigned : 0;
   const allocationBalanced = totalAssigned > 0 && Math.abs(controlShare - 0.5) <= tolerance;
   let covariatesBalanced = true;
-  if (input.contexts) {
+  if (input.contexts && input.contexts.length > 0) {
     const relevantContexts = input.contexts.filter((context) => context.experimentId === input.experimentId);
     const byContextUnit = new Map(relevantContexts.map((context) => [context.unitId, context]));
     const numericKeys = ["priceKopecks","listingAgeDays"] as const;
