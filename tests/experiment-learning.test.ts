@@ -73,6 +73,7 @@ test("controlled experiment updates learning only after causal gate passes", asy
     saveLearningEvidence: async (next:any) => { evidence = next; },
     getControlledAssignments: async () => trusted.assignments,
     getControlledExposures: async () => trusted.exposures,
+    getControlledUnitContexts: async () => [],
   };
   const plan:any = {
     id:"e2",decisionId:"d2",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
@@ -115,6 +116,7 @@ test("controlled experiment with contamination never updates learning", async ()
     saveLearningEvidence: async (next:any) => { evidence = next; },
     getControlledAssignments: async () => trusted.assignments,
     getControlledExposures: async () => trusted.exposures,
+    getControlledUnitContexts: async () => [],
   };
   const plan:any = {
     id:"e3",decisionId:"d3",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
@@ -156,6 +158,7 @@ test("derived assignment evidence overrides forged caller flags", async () => {
     saveLearningEvidence: async (next:any) => { evidence = next; },
     getControlledAssignments: async () => trusted.assignments,
     getControlledExposures: async () => trusted.exposures,
+    getControlledUnitContexts: async () => [],
   };
   const plan:any = {
     id:"e4",decisionId:"d4",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
@@ -201,6 +204,7 @@ test("experiment cannot complete or learn before test window closes", async () =
     saveLearningEvidence: async (next:any) => { evidence = next; },
     getControlledAssignments: async () => trusted.assignments,
     getControlledExposures: async () => trusted.exposures,
+    getControlledUnitContexts: async () => [],
   };
   const plan:any = {
     id:"e5",decisionId:"d5",listingId:"l1",stage:"IMPRESSION_TO_VIEW",factor:"COVER",
