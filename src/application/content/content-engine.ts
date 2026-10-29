@@ -59,7 +59,11 @@ export function buildDeterministicDraft(input: ContentDraftInput): ContentDraft 
     titleParts[0]!,
   ].filter((candidate, index, all) => candidate.length > 0 && all.indexOf(candidate) === index);
 
-  const title = candidates.find((candidate) => candidate.length <= maxTitle) ?? candidates.at(-1)!.slice(0, maxTitle).trimEnd();
+  const fittingTitles = candidates.filter((candidate) => candidate.length <= maxTitle);
+  if (fittingTitles.length === 0) {
+    throw new Error(`maxTitleLength ${maxTitle} is too short for a valid listing title`);
+  }
+  const title = fittingTitles.reduce((best, candidate) => candidate.length > best.length ? candidate : best);
 
   const lines: string[] = [];
   if (usableFact(area)) lines.push(`Площадь: ${text(area.value)} м².`);
