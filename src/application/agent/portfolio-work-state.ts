@@ -73,7 +73,11 @@ export function reconcilePortfolioWork(input: {
       }
       if (active.verdict === "WORSENED") {
         states.push({ listingId: item.listingId, status: "NEXT_HYPOTHESIS", experimentId: active.experimentId, updatedAt: input.now });
-        ready.push(item);
+        if (item.result.decision) {
+          ready.push(item);
+        } else {
+          suppressed.push({ item, reason: "Эксперимент ухудшил метрику, но текущий анализ не сформировал новую подтвержденную гипотезу; сначала продолжаем наблюдение." });
+        }
         continue;
       }
     }
