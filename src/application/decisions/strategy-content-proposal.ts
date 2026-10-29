@@ -39,10 +39,18 @@ export async function proposeStrategyContent(input: {
   const variants = await generateCopyVariants(input.model, copyInput);
   if (!variants.length) throw new Error("Copywriter returned no variants");
 
-  const treatmentBase = variantToContentVersion(variants[0]!, copyInput);
-  const treatment: ContentVersion = factor === "TITLE"
-    ? { ...treatmentBase, description: input.current.description }
-    : { ...treatmentBase, title: input.current.title };
+  let treatment: ContentVersion | undefined;
+  for (const variant of variants) {
+    const base = variantToContentVersion(variant, copyInput);
+    const candidate: ContentVersion = factor === "TITLE"
+      ? { ...base, description: input.current.description }
+      : { ...base, title: input.current.title };
+    const changed = factor === "TITLE"
+      ? candidate.title.trim() !== input.current.title.trim()
+      : candidate.description.trim() !== input.current.description.trim();
+    if (changed) { treatment = candidate; break; }
+  }
+  if (!treatment) return undefined;
   // Enforce one-factor experiments at proposal time instead of relying on a later operator.
   return {
     lever: factor === "TITLE" ? "TITLE" : "OFFER",
