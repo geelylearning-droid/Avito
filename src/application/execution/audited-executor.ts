@@ -85,6 +85,15 @@ export async function executeWithAudit(input: {
   const gate = evaluateExecutionGate(input.context, input.policy);
   if (!gate.allowed) throw new Error(gate.reasons.join(","));
 
+  const claimed = await input.store.claimExecution(input.context.plan.id, input.context.now);
+  if (!claimed) {
+    await input.store.appendAuditEvent({
+      id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_CONCURRENT_REPLAY_BLOCKED",
+      actorType: "SYSTEM", occurredAt: input.context.now, payload: {},
+    });
+    throw new Error("Action plan execution already claimed");
+  }
+
   const amount = input.context.plan.maxCommitmentKopecks ?? 0;
   if (amount > 0) {
     const { dayStart, dayEnd } = utcDayBounds(input.context.now);
@@ -97,15 +106,6 @@ export async function executeWithAudit(input: {
       occurredAt: input.context.now,
     });
     if (!reservation.reserved) throw new Error("Daily financial budget reservation rejected");
-  }
-
-  const claimed = await input.store.claimExecution(input.context.plan.id, input.context.now);
-  if (!claimed) {
-    await input.store.appendAuditEvent({
-      id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_CONCURRENT_REPLAY_BLOCKED",
-      actorType: "SYSTEM", occurredAt: input.context.now, payload: {},
-    });
-    throw new Error("Action plan execution already claimed");
   }
 
   const attempt: ExecutionRecord = {
