@@ -338,7 +338,10 @@ export class PostgresExecutionStore implements ExecutionStore {
          WHERE action_plan_id=$1`,
         [input.actionPlanId],
       );
-      if (Number(active.rows[0]?.total ?? 0) > 0) {
+      const activeTotal=Number(active.rows[0]?.total ?? 0);
+      if(!Number.isSafeInteger(activeTotal)||activeTotal<0) throw new Error("Invalid active reservation total");
+      if (activeTotal > 0) {
+        if(activeTotal!==input.amountKopecks) throw new Error("Existing reservation amount mismatch");
         const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd);
         await client.query("COMMIT");
         return { reserved: true, reservedTotalKopecks: current };
@@ -408,9 +411,9 @@ export class PostgresExecutionStore implements ExecutionStore {
 
       const hasCommitted = state.rows.some((r) => r.entry_type === "COMMITTED");
       const hasReleased = state.rows.some((r) => r.entry_type === "RELEASED" || r.entry_type === "REFUNDED");
-      const reservedAmount = state.rows
-        .filter((r) => r.entry_type === "RESERVED")
-        .reduce((sum, r) => sum + Number(r.amount_kopecks), 0);
+      const reservedValues=state.rows.filter((r)=>r.entry_type==="RESERVED").map((r)=>safeLedgerNumber(r.amount_kopecks));
+      if(reservedValues.length>1) throw new Error("Multiple reservations found for action plan");
+      const reservedAmount=reservedValues[0] ?? 0;
 
       if (hasCommitted) {
         if (input.result !== "SUCCEEDED") throw new Error("Committed reservation cannot be resolved as non-success");
