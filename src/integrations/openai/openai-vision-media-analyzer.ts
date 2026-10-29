@@ -9,12 +9,12 @@ const INSTRUCTIONS = `Analyze this real-estate listing photo for use as the firs
 Return only a JSON object with:
 qualityScore, brightnessScore, clutterScore, attractivenessScore, informationScore (each 0..1),
 scene (INTERIOR, EXTERIOR, FLOORPLAN, OTHER),
-hasTextOverlay, hasWatermark, width, height.
+hasTextOverlay, hasWatermark, width, height, visualFeedback.
 Scores: quality = sharpness/composition/technical quality; brightness = 1 for balanced readable exposure, 0 for too dark/washed out;
 clutter = 1 for visually cluttered, 0 for clean; attractiveness = appeal to a home buyer without inventing property quality;
 information = how clearly the image communicates the property.
 Do not infer facts about the property. Text overlay means added promotional text; watermark means visible branding/watermark.
-If uncertain, use middle scores and OTHER. Width and height should be pixels when inferable, otherwise omit them.`;
+If uncertain, use middle scores and OTHER. visualFeedback should briefly explain the biggest weakness and a concrete improvement to the shot (or say that the photo is already suitable). Do not claim a missing room or feature exists. Width and height should be pixels when inferable, otherwise omit them.`;
 
 function parseAssessment(raw: string): MediaQualityAssessment {
   const parsed = JSON.parse(raw) as Record<string, unknown>;
@@ -35,6 +35,7 @@ function parseAssessment(raw: string): MediaQualityAssessment {
     clutterScore:numeric("clutterScore"), attractivenessScore:numeric("attractivenessScore"),
     informationScore:numeric("informationScore"), scene, hasTextOverlay:parsed.hasTextOverlay,
     hasWatermark:parsed.hasWatermark,
+    ...(typeof parsed.visualFeedback === "string" ? { visualFeedback:parsed.visualFeedback } : {}),
     ...(typeof parsed.width === "number" ? { width:parsed.width } : {}),
     ...(typeof parsed.height === "number" ? { height:parsed.height } : {}),
   });
