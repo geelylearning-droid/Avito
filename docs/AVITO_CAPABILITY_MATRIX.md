@@ -1,0 +1,112 @@
+# Avito Capability Matrix
+
+**Status date:** 2026-10-29  
+**Purpose:** define what the AI-авитолог may design around without inventing platform capabilities.
+
+## Evidence labels
+
+- **CONFIRMED_SNAPSHOT** — present in the bundled official Avito OpenAPI/reference snapshot and/or independently checked against that snapshot in prior audits.
+- **CONFIRMED_REFERENCE** — supported by the supplied Avito integration/reference material, but live account acceptance still needs testing.
+- **NEEDS_LIVE_VERIFICATION** — contract/reference exists or is plausible, but account/product access, current schema, limits or behavior must be verified.
+- **HUMAN_OR_EXTERNAL** — not an Avito API fact; requires CRM/operator/account manager or another system.
+- **NOT_ALLOWED_DESIGN** — must not be implemented as an evasion mechanism.
+
+A snapshot is not proof that an endpoint is enabled for our specific account today.
+
+## Capability table
+
+| Product need | Status | Evidence / constraint | Initial autonomy |
+|---|---|---|---|
+| OAuth / service authentication | CONFIRMED_SNAPSHOT | API reference includes authorization; credentials must remain secret | L0 infrastructure |
+| Read own account identity | CONFIRMED_SNAPSHOT | Prior audit verified the account/self path among used official paths | L0 |
+| Read/list Avito items | CONFIRMED_SNAPSHOT | Used and checked against bundled official schema | L0 |
+| Read item/platform status | CONFIRMED_REFERENCE | Listing read path exists; exact status mapping must be normalized, not copied into domain blindly | L0 |
+| Read item statistics | CONFIRMED_SNAPSHOT | Stats v2 exists; official-shaped response is `result.groupings[].metrics[{slug,value}]` | L0 |
+| Group statistics by item | CONFIRMED_SNAPSHOT | Prior audit identified `grouping: item` as required for per-item metrics | L0 |
+| Read impressions/views/contacts | CONFIRMED_SNAPSHOT | Present in Stats v2 metrics used in official-shaped audit fixtures | L0 |
+| Read per-item spend via Stats metrics | CONFIRMED_SNAPSHOT | `allSpending`, `promoSpending`, `presenceSpending` identified in schema; units/account behavior still need live verification | L0 |
+| Qualified leads | HUMAN_OR_EXTERNAL | Avito contacts are not qualified leads; qualification must come from CRM/company funnel | L0 ingestion |
+| Deals/revenue/margin | HUMAN_OR_EXTERNAL | CRM/accounting source required | L0 ingestion |
+| Read spendings time series | CONFIRMED_SNAPSHOT | `stats/v2/.../spendings` exists, but audit found it is date-grouped rather than a per-item replacement | L0, only if needed |
+| Stats rate limits | NEEDS_LIVE_VERIFICATION | Bundled schema/audit reported one request/minute for relevant stats operation; design conservatively and verify current limit | L0 |
+| Edit listing fields | CONFIRMED_REFERENCE | Existing integration materials include listing mutations; exact permitted fields/endpoint must be looked up before implementation | L2 |
+| Change price | CONFIRMED_REFERENCE | A price mutation was among previously checked integration paths; account/category behavior still requires contract + live test | L2 |
+| Autoload feed / lifecycle | CONFIRMED_REFERENCE | Autoload is a documented product area in supplied snapshot | L2 |
+| Legacy Autoload methods | NEEDS_LIVE_VERIFICATION | Supplied docs contained migration/deprecation schedule; current replacement must be reverified before coding | L2 |
+| Promotion information | CONFIRMED_REFERENCE | Promotion product paths are present in supplied materials | L0 |
+| CPX promotion | CONFIRMED_REFERENCE | Prior implementation/audit used CPX preflight against live permitted range | L2 |
+| Start/change paid promotion | NEEDS_LIVE_VERIFICATION | Capability exists in reference layer, but product/account eligibility and exact current contract must be verified | L2 default |
+| Autonomous paid promotion | NEEDS_LIVE_VERIFICATION | Product capability alone is insufficient; requires company policy + budget/concurrency guardrails | L3 only after proof |
+| Messenger | CONFIRMED_REFERENCE | Messenger is a documented Business API section in supplied skill snapshot | L0/L2 depending operation |
+| Read chats/messages | NEEDS_LIVE_VERIFICATION | Verify scopes, account availability, privacy and current endpoint before implementation | L0 |
+| Send messages | NEEDS_LIVE_VERIFICATION | Mutation requires verified API, compliance, rate limits and human/autonomy policy | L2 |
+| Tariff/composition data | CONFIRMED_REFERENCE | Tariff-related section exists; real-estate relevance/account availability must be verified | L0 |
+| Realty reports / real-estate analytics | NEEDS_LIVE_VERIFICATION | Identified in supplied references as a potentially useful product; do not depend on it until verified | L0 |
+| Auto-strategy | NEEDS_LIVE_VERIFICATION | Mentioned in prior reference analysis; exact availability and suitability require verification | L0/L2 |
+| Moderation reason | NEEDS_LIVE_VERIFICATION | Use only reasons actually exposed by the platform/integration; never infer hidden moderation logic as fact | L0 |
+| Fix rejected listing | CONFIRMED_REFERENCE | Agent can prepare compliant edits; execution depends on verified edit/publish capability | L1/L2 |
+| Bypass moderation/block | NOT_ALLOWED_DESIGN | Explicitly prohibited by project policy | Never |
+| CAPTCHA bypass | NOT_ALLOWED_DESIGN | Explicitly prohibited | Never |
+| Rate-limit bypass | NOT_ALLOWED_DESIGN | Respect documented/current limits | Never |
+| Device/fingerprint masking | NOT_ALLOWED_DESIGN | Not part of legitimate integration | Never |
+| Duplicate rotation to evade rules | NOT_ALLOWED_DESIGN | Compliance architecture forbids it | Never |
+| Automatic republish | NEEDS_LIVE_VERIFICATION | Only if explicitly supported/permitted for the listing/account; otherwise human workflow | L2 |
+| Photo upload/reorder | NEEDS_LIVE_VERIFICATION | Product requirement exists; exact current Avito/Autoload mechanism must be verified | L2 |
+| Web scraping avito.ru as primary integration | NOT_ALLOWED_DESIGN | Product is designed around official/allowed integrations, not anti-bot evasion | Never |
+
+## Critical semantic findings already established from supplied sources
+
+### Statistics
+
+The supplied audit against the bundled official schema established that Stats v2 metrics are arrays of `{slug,value}` under groupings. A previous implementation that treated `metrics` as an object silently produced zeros. Therefore the new project must build contract tests from official-shaped fixtures before any live sync.
+
+For per-listing analytics, the supplied audit determined that `grouping: day` is a time series and not a substitute for per-item grouping. Per-item metrics should use the contract's item grouping.
+
+### Spend
+
+The supplied audit found that the separate spendings response is date-grouped and should not be assumed to provide one row per listing. Per-item cost metrics such as `allSpending` were identified in Stats v2. Their units and real-account behavior must be verified before production financial decisions.
+
+### Contacts vs qualified leads
+
+Contacts from Avito are not qualified leads. The canonical system must never silently substitute contacts for qualified leads. CPQL/budget rules requiring qualified leads remain disabled when lead data is unknown.
+
+## Implementation rule
+
+Before implementing any Avito operation, create/update an entry in the operation registry with:
+
+```yaml
+operation:
+  capability:
+  evidence_status:
+  source:
+  verified_at:
+  method:
+  path:
+  auth:
+  request_schema:
+  response_schema:
+  rate_limit:
+  mutation: false
+  financial: false
+  idempotency:
+  account_verified: false
+  notes:
+```
+
+No `path` should be guessed from memory.
+
+## Live acceptance gates
+
+A capability can move from reference/snapshot confidence to **ACCOUNT_VERIFIED** only after:
+
+1. current documentation/contract is checked;
+2. intended account credentials/scopes are configured outside Git;
+3. a read-only or sandbox/test-account check succeeds where possible;
+4. response is captured in sanitized contract fixtures;
+5. rate-limit/error behavior is documented;
+6. for mutations, preconditions and reconciliation are implemented;
+7. for financial mutations, approval + monetary limits + concurrency safety are proven.
+
+## Sources used for this matrix
+
+This matrix is intentionally conservative. It is based on the user-provided Avito API/reference bundles and prior independent audits stored with the project context. It does **not** claim that the bundled snapshot proves current account entitlement on 2026-10-29. Live/current verification remains a separate gate.
