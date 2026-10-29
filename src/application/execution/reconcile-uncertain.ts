@@ -1,0 +1,72 @@
+import { randomUUID } from "node:crypto";
+import type { ExecutionRecord, ISODateTime } from "../../domain/model.js";
+import type { ExecutionStore } from "../../infrastructure/db/execution-contracts.js";
+
+export type RemoteExecutionState = "SUCCEEDED" | "FAILED" | "UNKNOWN";
+
+export interface RemoteExecutionResolver {
+  resolve(input: {
+    actionPlanId: string;
+    executionRecord: ExecutionRecord;
+  }): Promise<RemoteExecutionState>;
+}
+
+export async function reconcileUncertainExecution(input: {
+  store: ExecutionStore;
+  resolver: RemoteExecutionResolver;
+  record: ExecutionRecord;
+  amountKopecks: number;
+  now: ISODateTime;
+}): Promise<{
+  state: RemoteExecutionState;
+  settlement: "COMMITTED" | "RELEASED" | "HELD";
+  record: ExecutionRecord;
+}> {
+  if (input.record.result !== "UNCERTAIN") {
+    throw new Error("Only UNCERTAIN execution records may be reconciled");
+  }
+
+  const state = await input.resolver.resolve({
+    actionPlanId: input.record.actionPlanId,
+    executionRecord: input.record,
+  });
+
+  if (state === "UNKNOWN") {
+    await input.store.appendAuditEvent({
+      id: randomUUID(),
+      actionPlanId: input.record.actionPlanId,
+      eventType: "UNCERTAIN_RECONCILIATION_INCONCLUSIVE",
+      actorType: "SYSTEM",
+      occurredAt: input.now,
+      payload: { executionRecordId: input.record.id, settlement: "HELD" },
+    });
+    return { state, settlement: "HELD", record: input.record };
+  }
+
+  const reconciledRecord: ExecutionRecord = {
+    ...input.record,
+    result: state,
+    reconciledAt: input.now,
+    completedAt: input.record.completedAt ?? input.now,
+  };
+
+  const settlement = await input.store.settleReservation({
+    actionPlanId: reconciledRecord.actionPlanId,
+    executionRecordId: reconciledRecord.id,
+    amountKopecks: input.amountKopecks,
+    result: state,
+    occurredAt: input.now,
+  });
+
+  await input.store.saveExecutionRecord(reconciledRecord);
+  await input.store.appendAuditEvent({
+    id: randomUUID(),
+    actionPlanId: input.record.actionPlanId,
+    eventType: "UNCERTAIN_RECONCILED",
+    actorType: "SYSTEM",
+    occurredAt: input.now,
+    payload: { executionRecordId: input.record.id, remoteState: state, settlement },
+  });
+
+  return { state, settlement, record: reconciledRecord };
+}
