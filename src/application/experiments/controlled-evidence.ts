@@ -20,6 +20,7 @@ export interface ControlledUnitContext {
   promoted?: boolean;
   listingAgeDays?: number;
   propertyType?: string;
+  capturedAt: string;
 }
 
 export interface ControlledEvidenceDerivation {
