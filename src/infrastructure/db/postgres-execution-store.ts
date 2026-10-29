@@ -163,7 +163,8 @@ export class PostgresExecutionStore implements ExecutionStore {
     result: "SUCCEEDED" | "FAILED" | "UNCERTAIN" | "CANCELLED";
     occurredAt: string;
   }): Promise<"COMMITTED" | "RELEASED" | "HELD"> {
-    if (input.amountKopecks < 0) throw new Error("Settlement amount must be non-negative");
+    if (input.amountKopecks <= 0) throw new Error("Settlement amount must be positive");
+
     if (input.result === "UNCERTAIN") {
       await this.appendAuditEvent({
         id: randomUUID(),
@@ -175,17 +176,62 @@ export class PostgresExecutionStore implements ExecutionStore {
       });
       return "HELD";
     }
-    const entryType = input.result === "SUCCEEDED" ? "COMMITTED" : "RELEASED";
-    await this.appendFinancialEntry({
-      id: randomUUID(),
-      actionPlanId: input.actionPlanId,
-      executionRecordId: input.executionRecordId,
-      entryType,
-      amountKopecks: input.amountKopecks,
-      occurredAt: input.occurredAt,
-      note: entryType === "COMMITTED" ? "reservation settled" : "reservation released",
-    });
-    return entryType;
+
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const lockKey = await client.query<{ key: string }>(
+        "SELECT hashtext($1)::text AS key",
+        ["avito-action-plan:" + input.actionPlanId],
+      );
+      await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [lockKey.rows[0]!.key]);
+
+      const state = await client.query<{ entry_type: string; amount_kopecks: string }>(
+        `SELECT entry_type, amount_kopecks::text
+         FROM financial_ledger
+         WHERE action_plan_id=$1
+         ORDER BY occurred_at DESC, id DESC`,
+        [input.actionPlanId],
+      );
+
+      if (state.rowCount === 0) throw new Error("Cannot settle action plan without reservation");
+
+      const hasCommitted = state.rows.some((r) => r.entry_type === "COMMITTED");
+      const hasReleased = state.rows.some((r) => r.entry_type === "RELEASED" || r.entry_type === "REFUNDED");
+      const hasReserved = state.rows.some((r) => r.entry_type === "RESERVED");
+
+      if (hasCommitted) {
+        await client.query("COMMIT");
+        return "COMMITTED";
+      }
+      if (hasReleased || !hasReserved) {
+        await client.query("COMMIT");
+        return "RELEASED";
+      }
+
+      const entryType = input.result === "SUCCEEDED" ? "COMMITTED" : "RELEASED";
+      await client.query(
+        `INSERT INTO financial_ledger
+         (id,action_plan_id,execution_record_id,entry_type,amount_kopecks,occurred_at,note)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [
+          randomUUID(),
+          input.actionPlanId,
+          input.executionRecordId,
+          entryType,
+          input.amountKopecks,
+          input.occurredAt,
+          entryType === "COMMITTED" ? "atomic reservation settlement" : "atomic reservation release",
+        ],
+      );
+      await client.query("COMMIT");
+      return entryType;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async committedTodayKopecks(from: string, to: string): Promise<number> {
