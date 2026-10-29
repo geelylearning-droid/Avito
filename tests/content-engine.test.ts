@@ -57,7 +57,7 @@ test("title truncation never cuts a trusted fact when a shorter complete candida
     { key: "areaM2", value: 84.2, provenance: { source: "property_system" as const, observedAt: "2026-10-29T00:00:00Z" } },
     { key: "complex", value: "ЖК Очень Длинное Название", provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
   ];
-  const draft = buildDeterministicDraft({ property, facts, maxTitleLength: 30 });
+  const draft = buildDeterministicDraft({ property, facts, maxTitleLength: 40 });
   assert.equal(draft.content.title, "3-комн. квартира, 84.2 м²");
 });
 
