@@ -1,0 +1,270 @@
+# Architecture — AI-авитолог
+
+## 1. Цель системы
+
+AI-авитолог — автономная система управления Avito как performance-каналом недвижимости, а не просто генератор объявлений.
+
+Цикл:
+
+```text
+Observe → Analyze → Decide → Act → Measure → Learn → Report → Repeat
+```
+
+Целевая функция: максимизировать качественные обращения, сделки и экономический результат при контролируемых расходах, соблюдении правил Avito и минимальном ручном участии.
+
+## 2. Архитектурные принципы
+
+1. **Facts first.** AI не имеет права превращать неизвестное значение в факт.
+2. **Source of truth.** Каждое поле имеет источник и provenance.
+3. **Fail closed.** Неопределённость в compliance, деньгах или mutation блокирует действие либо переводит его человеку.
+4. **Read ≠ write.** Аналитика отделена от исполнительного контура.
+5. **Decision ≠ execution.** Решение сначала становится формализованным объектом с evidence, confidence, risk и rollback.
+6. **Paid actions are guarded.** Бюджетные действия требуют лимитов и соответствующего уровня автономности.
+7. **No moderation bypass.** Отклонения исправляются допустимым способом, а не обходятся.
+8. **Unknown ≠ zero.** Отсутствующая метрика не интерпретируется как ноль.
+9. **Comparable first.** Performance оценивается относительно релевантных когорт.
+10. **Learning requires evidence.** Корреляция после изменения не считается причинным доказательством.
+
+## 3. Верхнеуровневая схема
+
+```text
+                    ┌─────────────────────────┐
+                    │ Property / CRM Sources  │
+                    └────────────┬────────────┘
+                                 │
+                       Ingestion + Provenance
+                                 │
+                    ┌────────────▼────────────┐
+                    │ Property Knowledge Core │
+                    └─────┬─────────────┬─────┘
+                          │             │
+             ┌────────────▼───┐   ┌────▼─────────────┐
+             │ Content Engine │   │ Photo Intelligence│
+             └────────┬───────┘   └────┬─────────────┘
+                      └──────────┬──────┘
+                                 ▼
+                    ┌─────────────────────────┐
+                    │ Compliance / Preflight  │
+                    └────────────┬────────────┘
+                                 ▼
+                    ┌─────────────────────────┐
+                    │ Publication Lifecycle   │
+                    └────────────┬────────────┘
+                                 │ official/allowed integration
+                                 ▼
+                    ┌─────────────────────────┐
+                    │          Avito          │
+                    └────────────┬────────────┘
+                                 ▼
+                    ┌─────────────────────────┐
+                    │ Metrics + Lead + CRM ETL│
+                    └────────────┬────────────┘
+                                 ▼
+          ┌──────────────────────────────────────────┐
+          │ Cohorts + Funnel + Performance Analytics │
+          └──────────────────────┬───────────────────┘
+                                 ▼
+                    ┌─────────────────────────┐
+                    │     Decision Engine     │
+                    └────────────┬────────────┘
+                                 ▼
+                    ┌─────────────────────────┐
+                    │ Guardrails / Risk Engine│
+                    └────────────┬────────────┘
+                       L0/L1/L2/L3 policy
+                                 ▼
+                    ┌─────────────────────────┐
+                    │ Approval / Execution    │
+                    └────────────┬────────────┘
+                                 ▼
+                    ┌─────────────────────────┐
+                    │ Journal + Outcomes      │
+                    └────────────┬────────────┘
+                                 ▼
+                    ┌─────────────────────────┐
+                    │ Experiment / Learning   │
+                    └────────────┬────────────┘
+                                 └──────────────► next cycle
+```
+
+## 4. Домены
+
+### Property Knowledge Core
+Canonical model объекта, availability, commercial facts, media, provenance и история изменений.
+
+### Content Engine
+Selling points, audience, title/description variants, evidence-aware copy, versioning.
+
+### Photo Intelligence
+Quality, room classification, duplicates, cover ranking, gallery order and experiment history.
+
+### Compliance Engine
+Versioned rules, source/date/severity, duplicate detection, content/photo/data/budget preflight and moderation incidents.
+
+### Publication & Lifecycle
+State machine объявления, permitted transitions, idempotency, sync and reconciliation.
+
+### Performance Marketing
+Impressions/views/contacts/qualified leads/spend/revenue only when supported by real sources. Derived metrics preserve unknown semantics.
+
+### Cohort Engine
+Comparable groups by ЖК, geography, price, rooms, area, market type, class, lifecycle and time.
+
+### Decision Engine
+Produces explicit problem/evidence/hypothesis/action/effect/confidence/cost/risk/autonomy/measurement/rollback.
+
+### Guardrails
+Independent deterministic layer between recommendation and execution.
+
+### Execution
+Official/allowed mutations only. Mutation requests must be auditable, bounded and idempotent where possible.
+
+### Decision Journal
+Immutable history of recommendation, approval, execution result and evidence snapshot.
+
+### Outcome Evaluator
+Measures post-action results with defined windows and uncertainty.
+
+### Experiment & Learning
+Controlled hypotheses; does not learn causal rules from simple before/after correlation.
+
+### Reporting
+Dashboard, regular reports, anomaly alerts and human work queue.
+
+## 5. Автономность
+
+| Class | Meaning | Default examples |
+|---|---|---|
+| L0 | Observe | sync, metrics, anomaly detection |
+| L1 | Recommend | content/budget recommendations |
+| L2 | Approve & Execute | publication, material edits, promotion changes |
+| L3 | Autonomous | only reversible low-risk actions inside explicit policy |
+
+L3 is opt-in. Paid actions and irreversible/high-impact mutations should default to L2 until production evidence justifies narrower autonomous policies.
+
+## 6. Publication state machine
+
+```text
+DRAFT
+  ↓
+VALIDATION
+  ├──→ NEEDS_HUMAN_REVIEW
+  ↓
+READY
+  ↓
+PUBLISHED → MODERATION
+               ├──→ REJECTED
+               ├──→ BLOCKED
+               └──→ ACTIVE
+                       ├──→ PROMOTED
+                       ├──→ EXPIRING → EXPIRED → REPUBLISH_REVIEW
+                       └──→ ARCHIVED
+```
+
+Actual transitions must be constrained by verified Avito capabilities; this diagram is the internal domain model, not a claim that every transition has a public API.
+
+## 7. Data ownership
+
+Each canonical value should carry at least:
+
+```text
+value
+source
+source_record_id
+observed_at
+verified_at?
+confidence?
+```
+
+Priority is field-specific. CRM/property inventory may own availability and margin; Avito owns Avito-side status and platform metrics; human/operator may own verified qualitative facts.
+
+## 8. Integration boundary
+
+`integrations/avito` is an anti-corruption layer. Domain code must not depend directly on arbitrary Avito response shapes.
+
+For each operation classify capability as:
+- CONFIRMED_OFFICIAL
+- AVAILABLE_INTEGRATION
+- NEEDS_VERIFICATION
+- NOT_SAFE_OR_UNAVAILABLE
+
+No guessed endpoints.
+
+## 9. Safety boundary
+
+Before a mutation:
+
+```text
+candidate action
+→ policy/autonomy check
+→ compliance
+→ current-state reconciliation
+→ budget/risk limits
+→ idempotency/precondition
+→ approval if required
+→ execution
+→ result reconciliation
+→ journal
+```
+
+An uncertain mutation outcome must not be blindly repeated.
+
+## 10. Initial repository target
+
+```text
+src/
+  domain/
+    property/
+    listing/
+    content/
+    photos/
+    compliance/
+    performance/
+    cohorts/
+    decisions/
+    experiments/
+  application/
+    ingestion/
+    publication/
+    analytics/
+    orchestration/
+    reporting/
+  integrations/
+    avito/
+    crm/
+    notifications/
+  infrastructure/
+    db/
+    queue/
+    observability/
+  safety/
+    guardrails/
+    approval/
+    execution/
+tests/
+docs/
+skills/
+knowledge/
+migrations/
+scripts/
+config/
+```
+
+This is the target architecture. Empty implementation directories are added only when work begins; documentation defines boundaries first.
+
+## 11. Definition of production-ready
+
+Production-ready does **not** mean “code compiles”. At minimum:
+- current API contracts verified;
+- read-only smoke against the intended account;
+- migration tests on real PostgreSQL;
+- mutation mock/contract tests;
+- rate-limit behavior tested;
+- concurrency-safe budget/execution controls;
+- secrets management;
+- observability and alerts;
+- backup/recovery strategy;
+- approval UX;
+- incident/rollback procedures;
+- acceptance tests for unknown-data semantics;
+- explicit evidence that no prohibited automation path exists.
