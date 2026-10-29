@@ -10,13 +10,23 @@ export class PostgresExecutionStore implements ExecutionStore {
   private async dailyFinancialExposure(client: PoolClient, dayStart: string, dayEnd: string): Promise<number> {
     const result = await client.query<{ total: string }>(
       `SELECT COALESCE(SUM(CASE
-         WHEN entry_type IN ('RESERVED','COMMITTED') THEN amount_kopecks
+         WHEN latest.entry_type IN ('RESERVED','COMMITTED') THEN latest.amount_kopecks
          ELSE 0 END),0)::text AS total
        FROM (
-         SELECT DISTINCT ON (action_plan_id) action_plan_id, entry_type, amount_kopecks
-         FROM financial_ledger
-         WHERE occurred_at >= $1 AND occurred_at < $2
-         ORDER BY action_plan_id, occurred_at DESC, id DESC
+         SELECT DISTINCT ON (r.action_plan_id)
+           r.action_plan_id, latest.entry_type, latest.amount_kopecks
+         FROM financial_ledger r
+         JOIN LATERAL (
+           SELECT entry_type, amount_kopecks
+           FROM financial_ledger
+           WHERE action_plan_id = r.action_plan_id
+           ORDER BY occurred_at DESC, id DESC
+           LIMIT 1
+         ) latest ON TRUE
+         WHERE r.entry_type = 'RESERVED'
+           AND r.occurred_at >= $1
+           AND r.occurred_at < $2
+         ORDER BY r.action_plan_id, r.occurred_at ASC, r.id ASC
        ) latest`,
       [dayStart, dayEnd],
     );
