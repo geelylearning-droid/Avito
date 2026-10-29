@@ -92,6 +92,13 @@ export async function executeWithAudit(input: {
     return reconciled;
   }
   if (input.context.approval) await input.store.saveApproval(input.context.approval);
+  const persistedPlan=input.store.findActionPlan?await input.store.findActionPlan(input.context.plan.id):null;
+  if(input.store.findActionPlan && !persistedPlan) throw new Error("Persisted action plan unavailable after save");
+  if(persistedPlan && (persistedPlan.payloadHash!==input.context.plan.payloadHash ||
+      persistedPlan.idempotencyKey!==input.context.plan.idempotencyKey ||
+      persistedPlan.maxCommitmentKopecks!==input.context.plan.maxCommitmentKopecks)) {
+    throw new Error("Persisted action plan identity mismatch");
+  }
 
   await input.store.appendAuditEvent({
     id: randomUUID(), actionPlanId: input.context.plan.id, eventType: "EXECUTION_REQUESTED",
