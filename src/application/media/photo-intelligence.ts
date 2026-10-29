@@ -64,3 +64,34 @@ export function validateAssessment(a: PhotoAssessment): PhotoAssessment {
   if (a.roles.length === 0) return { ...a, roles: ["OTHER"] };
   return a;
 }
+
+
+export interface LegacyPhotoCheck {
+  id: UUID;
+  sha256?: string;
+  width?: number;
+  height?: number;
+  sourceVerified?: boolean;
+  isVisualization?: boolean;
+  role?: PhotoRole;
+}
+
+export function assessPhotoQuality(photo: LegacyPhotoCheck): { quality: "PASS" | "REVIEW" | "BLOCK"; issues: string[] } {
+  const issues: string[] = [];
+  if (photo.sourceVerified === false) return { quality: "BLOCK", issues: ["unverified_source"] };
+  if (photo.isVisualization) issues.push("visualization_requires_label");
+  return { quality: issues.length ? "REVIEW" : "PASS", issues };
+}
+
+export function findExactDuplicates(
+  photos: readonly LegacyPhotoCheck[],
+): UUID[][] {
+  const groups = new Map<string, UUID[]>();
+  for (const photo of photos) {
+    if (!photo.sha256) continue;
+    const ids = groups.get(photo.sha256) ?? [];
+    ids.push(photo.id);
+    groups.set(photo.sha256, ids);
+  }
+  return [...groups.values()].filter((ids) => ids.length > 1);
+}
