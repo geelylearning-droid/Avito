@@ -46,9 +46,13 @@ export async function optimizePortfolio(input: {
   testFrom: string;
   testTo: string;
   limit?: number;
+  analysisLimit?: number;
 }): Promise<PortfolioOptimizationResult> {
   const listings = input.items.map((item) => item.listing);
-  const results = await Promise.all(input.items.map(async (item) => {
+  const itemsToAnalyze = input.analysisLimit === undefined
+    ? input.items
+    : input.items.slice(0, input.analysisLimit);
+  const results = await Promise.all(itemsToAnalyze.map(async (item) => {
     const result = await optimizeListing({
       target: item.listing, listings, properties: input.properties,
       windows: input.windows, leads: input.leads,
