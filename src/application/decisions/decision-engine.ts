@@ -44,7 +44,7 @@ const stageActions: Record<FunnelStage, { problem: string; hypothesis: string; a
 
 export function decisionFromBottleneck(context: DecisionContext): Decision | undefined {
   const { signal } = context;
-  if (signal.confidence === "INSUFFICIENT_DATA" || signal.relativeGap === undefined) return undefined;
+  if (signal.confidence === "INSUFFICIENT_DATA" || signal.relativeGap === undefined || signal.relativeGap >= 0) return undefined;
 
   const template = stageActions[signal.stage];
   const confidence = signal.confidence === "HIGH" ? 0.85 : signal.confidence === "MEDIUM" ? 0.7 : 0.5;

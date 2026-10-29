@@ -89,6 +89,6 @@ export function compareWithCohort(
 
 export function weakestComparableStage(signals: readonly BottleneckSignal[]): BottleneckSignal | undefined {
   return signals
-    .filter((signal) => signal.relativeGap !== undefined && signal.confidence !== "INSUFFICIENT_DATA")
+    .filter((signal) => signal.relativeGap !== undefined && signal.relativeGap < 0 && signal.confidence !== "INSUFFICIENT_DATA")
     .sort((a, b) => (a.relativeGap ?? 0) - (b.relativeGap ?? 0))[0];
 }
