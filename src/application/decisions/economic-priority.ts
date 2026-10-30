@@ -1,6 +1,17 @@
 import type { Decision } from "../../domain/model.js";
 import type { FunnelSnapshot } from "../analytics/funnel.js";
 
+export function cohortTargetRate(stage: string, cohort: FunnelSnapshot): number | undefined {
+  const rate=(n:number|undefined,d:number|undefined):number|undefined => n===undefined||d===undefined||d<=0?undefined:n/d;
+  if(stage==="IMPRESSION_TO_VIEW") return rate(cohort.views,cohort.impressions);
+  if(stage==="VIEW_TO_CONTACT") return rate(cohort.contacts,cohort.views);
+  if(stage==="CONTACT_TO_QUALIFIED") return rate(cohort.qualifiedLeads,cohort.contacts);
+  if(stage==="QUALIFIED_TO_VIEWING") return rate(cohort.viewings,cohort.qualifiedLeads);
+  if(stage==="VIEWING_TO_RESERVATION") return rate(cohort.reservations,cohort.viewings);
+  if(stage==="RESERVATION_TO_DEAL") return rate(cohort.deals,cohort.reservations);
+  return undefined;
+}
+
 export interface EconomicPriority {
   decisionId: string;
   expectedValueKopecks?: number;
