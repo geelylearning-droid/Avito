@@ -1,3 +1,15 @@
+export interface AvitoCpxBidInfo {
+  itemId: number;
+  actionTypeId: number;
+  selectedType: "manual" | "auto" | string;
+  minBidPenny?: number;
+  maxBidPenny?: number;
+  minLimitPenny?: number;
+  maxLimitPenny?: number;
+  recBidPenny?: number;
+  raw: Readonly<Record<string, unknown>>;
+}
+
 import type { AvitoConfig } from "./config.js";
 import { AvitoOAuthClient } from "./oauth.js";
 import { normalizeItemStatsV2, type AvitoItemMetric } from "./stats.js";
@@ -126,6 +138,34 @@ export class AvitoReadOnlyApi implements InventorySource {
     }
 
     return result;
+  }
+
+  async cpxBids(itemId: number): Promise<AvitoCpxBidInfo> {
+    if (!Number.isSafeInteger(itemId) || itemId <= 0) {
+      throw new AvitoIntegrationError("CPX itemId must be a positive safe integer", "CONTRACT");
+    }
+    const raw = await this.request("/cpxpromo/1/getBids/" + itemId, { method: "GET" }) as any;
+    if (!raw || !Number.isSafeInteger(raw.actionTypeID) || raw.actionTypeID <= 0 || typeof raw.selectedType !== "string") {
+      throw new AvitoIntegrationError("Invalid CPX bids response", "CONTRACT");
+    }
+    const numeric = (value: unknown, field: string): number | undefined => {
+      if (value === undefined || value === null) return undefined;
+      if (!Number.isSafeInteger(value) || (value as number) < 0) {
+        throw new AvitoIntegrationError("Invalid CPX " + field, "CONTRACT");
+      }
+      return value as number;
+    };
+    return {
+      itemId,
+      actionTypeId: raw.actionTypeID,
+      selectedType: raw.selectedType,
+      ...(numeric(raw.manual?.minBidPenny, "minBidPenny") === undefined ? {} : { minBidPenny: numeric(raw.manual.minBidPenny, "minBidPenny") }),
+      ...(numeric(raw.manual?.maxBidPenny, "maxBidPenny") === undefined ? {} : { maxBidPenny: numeric(raw.manual.maxBidPenny, "maxBidPenny") }),
+      ...(numeric(raw.manual?.minLimitPenny, "minLimitPenny") === undefined ? {} : { minLimitPenny: numeric(raw.manual.minLimitPenny, "minLimitPenny") }),
+      ...(numeric(raw.manual?.maxLimitPenny, "maxLimitPenny") === undefined ? {} : { maxLimitPenny: numeric(raw.manual.maxLimitPenny, "maxLimitPenny") }),
+      ...(numeric(raw.manual?.recBidPenny, "recBidPenny") === undefined ? {} : { recBidPenny: numeric(raw.manual.recBidPenny, "recBidPenny") }),
+      raw: Object.freeze({ ...raw }),
+    };
   }
 
   async cpxPromotions(itemIDs: number[]): Promise<unknown> {
