@@ -5,6 +5,7 @@ import type { ListingMediaCandidate } from "../content/cover-intelligence.js";
 import { optimizeListing, type ListingOptimizationCycleResult } from "./listing-optimization-cycle.js";
 import { toOperatorActionCard, type OperatorActionCard } from "./operator-action-card.js";
 import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
+import type { EconomicPriority } from "../decisions/economic-priority.js";
 
 export interface PortfolioListingInput {
   listing: Listing;
@@ -47,11 +48,14 @@ function safeFailureReason(error: unknown): string {
     .trim() || "Unknown error";
 }
 
-function priority(result: ListingOptimizationCycleResult): number {
+function priority(result: ListingOptimizationCycleResult, economic?: EconomicPriority): number {
   if (!result.decision) return 0;
   const gap = Math.abs(result.analysis.weakest?.relativeGap ?? 0);
   const experimentBonus = result.experiment || result.coverExperiment ? 1.15 : 1;
-  return result.decision.confidence * (1 + Math.min(gap, 2)) * experimentBonus;
+  const value = economic?.evidenceComplete ? economic.expectedValueKopecks ?? 0 : 0;
+  const valueWeight = value > 0 ? Math.log10(value + 10) : 1;
+  const evidenceWeight = economic?.evidenceComplete === true ? 1 : 0.5;
+  return result.decision.confidence * (1 + Math.min(gap, 2)) * experimentBonus * valueWeight * evidenceWeight;
 }
 
 export async function optimizePortfolio(input: {
@@ -69,7 +73,9 @@ export async function optimizePortfolio(input: {
   analysisLimit?: number;
   blockedExperimentListingIds?: ReadonlySet<string>;
   learningProvider?: ExperimentLearningProvider;
+  economics?: readonly EconomicPriority[];
 }): Promise<PortfolioOptimizationResult> {
+  const economicsByDecisionId = new Map((input.economics ?? []).map((item) => [item.decisionId,item]));
   const listings = input.items.map((item) => item.listing);
   const itemsToAnalyze = input.analysisLimit === undefined
     ? input.items
@@ -87,7 +93,7 @@ export async function optimizePortfolio(input: {
     });
     return {
       listingId: item.listing.id, propertyId: item.listing.propertyId,
-      priorityScore: priority(result), result, card: toOperatorActionCard(result),
+      priorityScore: priority(result,result.decision ? economicsByDecisionId.get(result.decision.id) : undefined), result, card: toOperatorActionCard(result),
     };
   }));
   const results = settled.flatMap((entry) => entry.status === "fulfilled" ? [entry.value] : []);
