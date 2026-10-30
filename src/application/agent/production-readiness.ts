@@ -23,6 +23,7 @@ export function assessProductionReadiness(input:{dataset:DailyAgentDataset;shado
   {key:"avito_metric_coverage",passed:listingIds.size>0&&listingsWithAvito.size===listingIds.size,critical:true,detail:`${listingsWithAvito.size}/${listingIds.size} listings have Avito evidence`},
   {key:"spend_evidence",passed:listingIds.size>0&&listingsWithSpend.size===listingIds.size,critical:true,detail:`${listingsWithSpend.size}/${listingIds.size} listings have Avito spend evidence`},
   {key:"fresh_avito_capture",passed:listingIds.size>0&&ingestion.staleAvitoListings.length===0,critical:true,detail:`${ingestion.staleAvitoListings.length} listings have stale or invalid Avito capture`},
+  {key:"continuous_avito_evidence",passed:listingIds.size>0&&ingestion.nonContiguousAvitoListings.length===0,critical:true,detail:`${ingestion.nonContiguousAvitoListings.length} listings have gapped or overlapping Avito windows`},
   {key:"crm_events",passed:input.dataset.leads.length>0,critical:false,detail:`${input.dataset.leads.length} CRM/lead events`},
   {key:"direct_financial_outcomes",passed:directFinance.length>0,critical:false,detail:`${directFinance.length} direct listing financial outcomes`},
   {key:"economic_readiness",passed:input.shadow?.dataReadiness.grade==="READY",critical:false,detail:input.shadow?`${input.shadow.dataReadiness.score}/100`:"shadow report unavailable"},
