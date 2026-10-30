@@ -24,6 +24,10 @@ Observe → Analyze → Decide → Act → Measure → Learn → Report → Repe
 8. **Unknown ≠ zero.** Отсутствующая метрика не интерпретируется как ноль.
 9. **Comparable first.** Performance оценивается относительно релевантных когорт.
 10. **Learning requires evidence.** Корреляция после изменения не считается причинным доказательством.
+11. **Platform leverage, not platform duplication.** If Avito already provides a reliable metric or capability and it is available through an official/allowed interface, ingest and reuse it instead of rebuilding the same product feature. Internal computation is justified only when it adds agency-specific economic meaning, provenance, history, validation, or decision value.
+12. **Agency intelligence layer.** The product sits above Avito: Avito owns platform delivery and platform-native measurements; the agency layer joins those signals with CRM outcomes, margin, experiments and portfolio constraints to optimize ROMI.
+13. **Build-value gate.** A proposed feature is implemented only when at least one is true: it adds information unavailable from Avito, joins Avito data with agency-owned outcomes, improves causal/economic decision quality, enables safe execution, or creates durable proprietary learning. UI duplication and vanity analytics are rejected by default.
+
 
 ## 3. Верхнеуровневая схема
 
@@ -105,7 +109,7 @@ Versioned rules, source/date/severity, duplicate detection, content/photo/data/b
 State machine объявления, permitted transitions, idempotency, sync and reconciliation.
 
 ### Performance Marketing
-Impressions/views/contacts/qualified leads/spend/revenue only when supported by real sources. Derived metrics preserve unknown semantics.
+Avito-native impressions/views/contacts/spend and other verified platform metrics are ingested from Avito rather than recreated for product parity. Agency-owned qualified leads/viewings/reservations/deals/margin come from CRM or other authoritative business sources. The intelligence layer joins both sides into unit economics, ROMI and marginal-return decisions. Derived metrics preserve unknown semantics.
 
 ### Cohort Engine
 Comparable groups by ЖК, geography, price, rooms, area, market type, class, lifecycle and time.
