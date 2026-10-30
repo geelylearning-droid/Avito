@@ -118,6 +118,8 @@ async function main() {
       const promotionEnabled=process.env.AGENT_PROMOTION_OPTIMIZATION === "true";
       const mediaAnalyzer=new ListingMediaAnalysisService(pool,new OpenAIVisionMediaAnalyzer(createResponsesClient(apiKey),visionModel));
       let promotionPortfolio: ReturnType<typeof buildDailyPromotionPortfolio> | undefined;
+  let doseExperimentsCreated: Array<{id:string;scopeKey?:string;listingCount:number;status:string}> = [];
+  let doseEvidence: Array<{experimentId:string;observations:number;status:string}> = [];
       if (promotionEnabled) {
         const incrementalSpendKopecks=Number(process.env.AGENT_PROMOTION_INCREMENT_KOPECKS ?? 0);
         const availableAdditionalBudgetKopecks=Number(process.env.AGENT_PROMOTION_DAILY_BUDGET_KOPECKS ?? 0);
@@ -135,7 +137,7 @@ async function main() {
         const validatedPatterns=await learningStore.listValidatedPromotionPatterns(startedAt);
         const doseExperimentDays=Number(process.env.AGENT_PROMOTION_DOSE_DAYS || 7);
         const doseMinimumListingsPerArm=Number(process.env.AGENT_PROMOTION_DOSE_MIN_LISTINGS_PER_ARM || 10);
-        const doseEvidence=await collectRunningPromotionDoseEvidence({
+        doseEvidence=await collectRunningPromotionDoseEvidence({
           store:learningStore,
           dataset:promotionDataset,
           now:startedAt,
@@ -150,6 +152,7 @@ async function main() {
             measurementDays:doseExperimentDays,
           },
         });
+        doseExperimentsCreated=doseExperiments.map((experiment) => ({id:experiment.id,scopeKey:experiment.scopeKey,listingCount:experiment.assignments.length,status:experiment.status}));
         promotionPortfolio=buildDailyPromotionPortfolio({
           windows:promotionDataset.windows,
           leads:promotionDataset.leads,
@@ -233,13 +236,7 @@ async function main() {
           unallocatedBudgetKopecks:promotionPortfolio.allocation.unallocatedBudgetKopecks,
           planId:promotionPortfolio.plan?.id,
           executionBlocked:promotionPortfolio.plan?.preconditions.platformMutationContract === "UNVERIFIED",
-          doseExperimentsCreated:doseExperiments.map((experiment) => ({
-            id:experiment.id,
-            scopeKey:experiment.scopeKey,
-            listingCount:experiment.assignments.length,
-            status:experiment.status,
-            executionBlocked:true,
-          })),
+          doseExperimentsCreated:doseExperimentsCreated.map((experiment) => ({...experiment,executionBlocked:true})),
           doseEvidence,
         } } : {}),
       };
