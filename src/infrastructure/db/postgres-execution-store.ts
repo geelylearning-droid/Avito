@@ -516,8 +516,8 @@ export class PostgresExecutionStore implements ExecutionStore {
       );
       await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [lockKey.rows[0]!.key]);
 
-      const state = await client.query<{ entry_type: string; amount_kopecks: string; occurred_at:string }>(
-        `SELECT entry_type, amount_kopecks::text, occurred_at::text
+      const state = await client.query<{ entry_type: string; amount_kopecks: string; occurred_at:string; execution_record_id:string|null }>(
+        `SELECT entry_type, amount_kopecks::text, occurred_at::text, execution_record_id
          FROM financial_ledger
          WHERE action_plan_id=$1
          ORDER BY occurred_at DESC, id DESC`,
@@ -544,6 +544,9 @@ export class PostgresExecutionStore implements ExecutionStore {
       if(releasedMs!==undefined&&!Number.isFinite(releasedMs)) throw new Error("Invalid release timestamp");
       if(releasedAmount!==undefined&&refundedAmount>0) throw new Error("Released reservation cannot have refunds");
       const reservationRow=state.rows.find((r)=>r.entry_type==="RESERVED");
+      if(state.rows.some((r)=>r.entry_type!=="RESERVED"&&r.execution_record_id!==input.executionRecordId)) {
+        throw new Error("Financial settlement execution identity mismatch");
+      }
       const reservationMs=reservationRow?Date.parse(reservationRow.occurred_at):NaN;
       const settlementMs=Date.parse(input.occurredAt);
       if(!Number.isFinite(reservationMs)||settlementMs<reservationMs) throw new Error("Settlement cannot predate reservation");
