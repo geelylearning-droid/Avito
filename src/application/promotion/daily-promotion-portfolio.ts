@@ -70,13 +70,14 @@ function buildOpportunity(funnel: FunnelSnapshot, marginKopecks: number | undefi
     expectedDealRate: dealRate ?? 0,
     economicValuePerDealKopecks: valuePerDeal ?? 0,
     confidence: confidence(funnel, marginKopecks),
+    fullRomiEvidence,
     status: valuePerDeal && expectedAdditionalImpressions > 0 ? "ELIGIBLE" : "INSUFFICIENT_DATA",
     ...(patternKey ? { patternKey } : {}),
     ...(patternKey ? (() => { const curve = causalDoseResponseCurves?.find((candidate) => candidate.scopeKey === patternKey && candidate.status === "VALIDATED" && candidate.causalEligible === true); return curve ? { causalDoseResponseCurve: curve } : {}; })() : {}),
   };
 }
 
-function buildCutCandidate(funnel: FunnelSnapshot, marginKopecks: number | undefined, policy: PromotionPortfolioPolicy): BudgetCutCandidate {
+function buildCutCandidate(funnel: FunnelSnapshot, marginKopecks: number | undefined, fullRomiEvidence: boolean, policy: PromotionPortfolioPolicy): BudgetCutCandidate {
   return {
     listingId: funnel.listingId,
     currentSpendKopecks: funnel.spendKopecks ?? 0,
@@ -120,7 +121,12 @@ export function buildDailyPromotionPortfolio(
     if (economics?.status !== "FULL_ROMI") return buildOpportunity(funnel, undefined, input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves);
     return buildOpportunity(funnel, marginFor(funnel.listingId), input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves);
   });
-  const cuts = funnels.map((funnel) => buildCutCandidate(funnel, marginFor(funnel.listingId), input.policy));
+  const cuts = funnels.map((funnel) => buildCutCandidate(
+    funnel,
+    marginFor(funnel.listingId),
+    economicSnapshot.listings.get(funnel.listingId)?.unitEconomics.status === "FULL_ROMI",
+    input.policy,
+  ));
   const decisionId = randomUUID();
 
   const allocation = buildBudgetReallocationActionPlan({
