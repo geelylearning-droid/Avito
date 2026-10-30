@@ -9,6 +9,7 @@ export interface ListingEconomicSnapshot {
   dealEconomics?: ListingDealEconomics;
   unitEconomics: ListingUnitEconomics;
   financialEvidence: "DIRECT_ONLY" | "NO_DIRECT_FINANCIAL_OUTCOME";
+  financialDealCount?: number;
 }
 
 export interface EconomicSnapshot {
@@ -32,6 +33,7 @@ export function buildEconomicSnapshot(input: {
   for (const listingId of input.listingIds) {
     const funnel = buildFunnel(listingId, input.windows, input.leads);
     const dealEconomics = financialAttribution.byListing.get(listingId);
+    const financialDealCount = financialAttribution.attributed.filter((row) => row.attribution.listingId === listingId).length;
     const listingAttributions = financialAttribution.attributed
       .filter((row) => row.attribution.listingId === listingId)
       .map((row) => row.attribution);
@@ -53,11 +55,12 @@ export function buildEconomicSnapshot(input: {
       attributedRate: listingAttributions.length / allKnown.length,
       directRate: listingAttributions.length / allKnown.length,
     };
-    const unitEconomics = buildListingUnitEconomics(funnel, attribution, dealEconomics?.marginKopecks);
+    const unitEconomics = buildListingUnitEconomics(funnel, attribution, dealEconomics?.marginKopecks, financialDealCount);
     listings.set(listingId, {
       listingId,
       funnel,
       ...(dealEconomics ? { dealEconomics } : {}),
+      ...(financialDealCount > 0 ? { financialDealCount } : {}),
       unitEconomics,
       financialEvidence: dealEconomics ? "DIRECT_ONLY" : "NO_DIRECT_FINANCIAL_OUTCOME",
     });
