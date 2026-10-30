@@ -52,3 +52,14 @@ test("rejects observations from an unassigned listing",()=>{
  assert.equal(result.status,"REJECTED");
  assert.equal(result.causalEligible,false);
 });
+
+
+test("rejects causal evidence when realized spend drifts from randomized dose",()=>{
+ const e=buildPromotionDoseExperiment({decisionId:"decision-spend-drift",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
+ const observations=e.assignments.map(a=>({listingId:a.listingId,arm:a.arm,spendKopecks:a.targetSpendKopecks,impressions:100,marginKopecks:1000,observedAt:"2026-11-06T00:00:00Z" as const}));
+ observations[0]={...observations[0]!,spendKopecks:observations[0]!.spendKopecks+1};
+ const result=evaluatePromotionDoseExperiment(e,observations,"2026-11-06T00:00:00Z");
+ assert.equal(result.status,"REJECTED");
+ assert.equal(result.causalEligible,false);
+ assert.match(result.limitations[0]!,/spend/);
+});
