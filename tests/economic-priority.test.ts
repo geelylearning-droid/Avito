@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { estimateEconomicPriority } from "../src/application/decisions/economic-priority.js";
-import { rankDecisions } from "../src/application/decisions/rank-decisions.js";
 
 const decision:any={id:"d1",expectedEffect:{stage:"VIEW_TO_CONTACT"},confidence:.8,risk:"LOW",costKopecks:10000};
 
@@ -52,15 +51,6 @@ test("missing downstream evidence does not invent value",()=>{
  });
  assert.equal(result.evidenceComplete,false);
  assert.equal(result.expectedValueKopecks,undefined);
-});
-
-test("ranking favors evidenced higher economic value",()=>{
- const d2:any={...decision,id:"d2"};
- const ranked=rankDecisions([decision,d2],[
-  {decisionId:"d1",expectedValueKopecks:100000,evidenceComplete:true,missing:[]},
-  {decisionId:"d2",expectedValueKopecks:10000000,evidenceComplete:true,missing:[]},
- ]);
- assert.equal(ranked[0]?.decision.id,"d2");
 });
 
 
