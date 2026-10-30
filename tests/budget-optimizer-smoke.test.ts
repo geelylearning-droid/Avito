@@ -2,11 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildPromotionBudgetActionPlan, rankBudgetOpportunities, type BudgetOpportunity } from "../src/application/promotion/budget-optimizer.js";
 
+const causalResponseModel = {
+  listingId: "listing-a", status: "CAUSAL_READY" as const, causalEligible: true,
+  diminishingReturns: false, evidencePoints: 4, limitations: [],
+  segments: [{ fromSpendKopecks: 0, toSpendKopecks: 1_000_000, incrementalSpendKopecks: 1_000_000, incrementalImpressions: 500_000, impressionsPerRuble: 50 }],
+};
+
 const base: BudgetOpportunity = {
   listingId: "listing-a", currentSpendKopecks: 100000, proposedAdditionalSpendKopecks: 10000,
   expectedAdditionalImpressions: 5000, expectedViewRate: 0.12, expectedContactRate: 0.05,
   expectedQualifiedRate: 0.5, expectedViewingRate: 0.5, expectedReservationRate: 0.2,
-  expectedDealRate: 0.5, economicValuePerDealKopecks: 10000000, confidence: "HIGH", status: "ELIGIBLE",
+  expectedDealRate: 0.5, economicValuePerDealKopecks: 10000000, confidence: "HIGH", status: "ELIGIBLE", marginalResponseModel: causalResponseModel,
 };
 const context = { availableAdditionalBudgetKopecks: 15000, decisionId: "decision-1", createdAt: "2026-10-30T12:00:00.000Z", expiresAt: "2026-10-30T12:15:00.000Z" };
 
@@ -54,6 +60,7 @@ test("budget ranking uses only fresh high-confidence validated pattern for exact
       confidence: "HIGH" as const,
       status: "ELIGIBLE" as const,
       patternKey: "apartments:comfort:evening",
+      marginalResponseModel: {...causalResponseModel, listingId:"listing-pattern"},
     }],
     decisionId: "decision-pattern",
     createdAt: "2026-10-30T00:00:00Z",
@@ -96,6 +103,7 @@ test("stale or mismatched validated patterns do not affect ranking", () => {
     confidence: "HIGH" as const,
     status: "ELIGIBLE" as const,
     patternKey: "target",
+    marginalResponseModel: {...causalResponseModel, listingId:"listing-pattern-2"},
   };
   const result = rankBudgetOpportunities({
     availableAdditionalBudgetKopecks: 100000,
@@ -145,7 +153,7 @@ test("uses only a causally authorized response curve for marginal impressions", 
   assert.equal(ranked[0]!.expectedAdditionalImpressions, 7500);
 });
 
-test("observational response curves cannot change budget ranking", () => {
+test("observational response curves cannot authorize budget ranking", () => {
   const responseModel = {
     listingId: "listing-a",
     status: "OBSERVATIONAL_HYPOTHESIS" as const,
@@ -160,7 +168,7 @@ test("observational response curves cannot change budget ranking", () => {
   };
   const opportunity = { ...base, marginalResponseModel: responseModel };
   const ranked = rankBudgetOpportunities({ ...context, opportunities: [opportunity] });
-  assert.equal(ranked[0]!.expectedAdditionalImpressions, base.expectedAdditionalImpressions);
+  assert.equal(ranked.length, 0);
 });
 
 test("does not linearly overstate margin when a causal curve receives a partial allocation", () => {
