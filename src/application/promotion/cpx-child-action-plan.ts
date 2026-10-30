@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import type { ActionPlan, ISODateTime } from "../../domain/model.js";
 import type { PromotionChildMutation, PromotionExecutionBatch } from "./portfolio-execution-batch.js";
 
