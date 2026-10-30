@@ -135,7 +135,6 @@ async function main() {
         }
         const promotionDataset=await baseProvider.loadDataset({from:new Date(new Date(startedAt).getTime()-Number(process.env.AGENT_LOOKBACK_DAYS || 14)*86400000).toISOString(),to:startedAt,capturedAt:startedAt});
         const validatedPatterns=await learningStore.listValidatedPromotionPatterns(startedAt);
-        const causalDoseResponseCurves=await learningStore.listValidatedPromotionDoseCurves(startedAt);
         const doseExperimentDays=Number(process.env.AGENT_PROMOTION_DOSE_DAYS || 7);
         const doseMinimumListingsPerArm=Number(process.env.AGENT_PROMOTION_DOSE_MIN_LISTINGS_PER_ARM || 10);
         doseEvidence=await collectRunningPromotionDoseEvidence({
@@ -154,6 +153,10 @@ async function main() {
           },
         });
         doseExperimentsCreated=doseExperiments.map((experiment) => ({id:experiment.id,scopeKey:experiment.scopeKey,listingCount:experiment.assignments.length,status:experiment.status}));
+        // Evidence collection can close a running experiment during this same cycle.
+        // Reload only after collection/evaluation so newly validated causal curves
+        // are immediately eligible for today's budget decision.
+        const causalDoseResponseCurves=await learningStore.listValidatedPromotionDoseCurves(startedAt);
         promotionPortfolio=buildDailyPromotionPortfolio({
           windows:promotionDataset.windows,
           leads:promotionDataset.leads,
