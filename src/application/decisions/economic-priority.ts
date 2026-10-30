@@ -48,7 +48,7 @@ export function estimateEconomicPriority(input: {
   const targetStageRate=input.targetStageRate ?? (input.cohortFunnel ? cohortTargetRate(String(input.decision.expectedEffect.stage ?? ""),input.cohortFunnel) : undefined);
   if (!validRate(targetStageRate)) missing.push("targetStageRate");
   const valuePerDeal = input.expectedMarginPerDealKopecks ?? input.expectedRevenuePerDealKopecks;
-  if (valuePerDeal === undefined || !Number.isSafeInteger(valuePerDeal) || valuePerDeal <= 0) missing.push("expectedValuePerDealKopecks");
+  if (valuePerDeal === undefined || !Number.isSafeInteger(valuePerDeal) || valuePerDeal <= 0) missing.push(input.expectedMarginPerDealKopecks !== undefined ? "expectedMarginPerDealKopecks" : "expectedRevenuePerDealKopecks");
   if (input.actionCostKopecks !== undefined &&
       (!Number.isSafeInteger(input.actionCostKopecks) || input.actionCostKopecks < 0)) missing.push("actionCostKopecks");
 
