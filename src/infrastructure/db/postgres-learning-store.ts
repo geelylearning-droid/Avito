@@ -380,6 +380,23 @@ export class PostgresLearningStore implements LearningStore {
     );
   }
 
+  async listPromotionDoseExperiments(scopeKey?: string, statuses?: readonly PromotionDoseExperiment["status"][]): Promise<PromotionDoseExperiment[]> {
+    const params: unknown[] = [];
+    const where: string[] = [];
+    if (scopeKey !== undefined) { params.push(scopeKey); where.push(`scope_key=${params.length}`); }
+    if (statuses && statuses.length) { params.push(statuses); where.push(`status = ANY(${params.length})`); }
+    const result = await this.pool.query(
+      `SELECT id FROM promotion_dose_experiments${where.length ? " WHERE " + where.join(" AND ") : ""} ORDER BY created_at DESC`,
+      params,
+    );
+    const experiments: PromotionDoseExperiment[] = [];
+    for (const row of result.rows) {
+      const experiment = await this.getPromotionDoseExperiment(row.id);
+      if (experiment) experiments.push(experiment);
+    }
+    return experiments;
+  }
+
   async getPromotionDoseExperiment(id: string): Promise<PromotionDoseExperiment | undefined> {
     const e=await this.pool.query(`SELECT * FROM promotion_dose_experiments WHERE id=$1`,[id]); const row=e.rows[0]; if(!row)return undefined;
     const a=await this.pool.query(`SELECT listing_id,arm,target_spend_kopecks,assigned_at FROM promotion_dose_assignments WHERE experiment_id=$1 ORDER BY listing_id`,[id]);
