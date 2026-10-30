@@ -52,6 +52,7 @@ export interface LearningStore {
   listValidatedPromotionPatterns(now: ISODateTime): Promise<PromotionPattern[]>;
   savePromotionDoseExperiment(experiment: PromotionDoseExperiment): Promise<void>;
   getPromotionDoseExperiment(experimentId: UUID): Promise<PromotionDoseExperiment | undefined>;
+  listPromotionDoseExperiments(scopeKey?: string, statuses?: readonly PromotionDoseExperiment["status"][]): Promise<PromotionDoseExperiment[]>;
   savePromotionDoseObservation(experimentId: UUID, observation: PromotionDoseObservation): Promise<void>;
   getPromotionDoseObservations(experimentId: UUID): Promise<PromotionDoseObservation[]>;
   savePromotionDoseEvaluation(experimentId: UUID, evaluation: CausalDoseResponseCurve, evaluatedAt: ISODateTime): Promise<void>;
