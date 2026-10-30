@@ -1,12 +1,62 @@
+export interface AvitoCpxBudgetValue {
+  valuePenny: number;
+  minForecast: number;
+  maxForecast: number;
+  compare: number;
+}
+
+export interface AvitoCpxBid {
+  valuePenny: number;
+  minForecast: number;
+  maxForecast: number;
+  compare: number;
+}
+
+export interface AvitoCpxManualPromotion {
+  bidPenny: number | null;
+  limitPenny: number | null;
+}
+
+export interface AvitoCpxAutoPromotion {
+  budgetPenny: number | null;
+  budgetType: string | null;
+}
+
 export interface AvitoCpxBidInfo {
   itemId: number;
   actionTypeId: number;
   selectedType: "manual" | "auto" | string;
-  minBidPenny?: number;
-  maxBidPenny?: number;
-  minLimitPenny?: number;
-  maxLimitPenny?: number;
-  recBidPenny?: number;
+  manual: {
+    bidPenny: number | null;
+    limitPenny: number | null;
+    minBidPenny: number;
+    maxBidPenny: number;
+    minLimitPenny: number;
+    maxLimitPenny: number;
+    recBidPenny: number;
+    bids: AvitoCpxBid[];
+  } | null;
+  auto: {
+    budgetPenny: number | null;
+    budgetType: string | null;
+    minBudgetPenny: number;
+    maxBudgetPenny: number;
+    dailyBudget: AvitoCpxBudgetValue;
+    weeklyBudget: AvitoCpxBudgetValue;
+    monthlyBudget: AvitoCpxBudgetValue;
+  } | null;
+  raw: Readonly<Record<string, unknown>>;
+}
+
+export interface AvitoCpxPromotionItem {
+  itemId: number;
+  actionTypeId: number;
+  manualPromotion: AvitoCpxManualPromotion | null;
+  autoPromotion: AvitoCpxAutoPromotion | null;
+}
+
+export interface AvitoCpxPromotions {
+  items: AvitoCpxPromotionItem[];
   raw: Readonly<Record<string, unknown>>;
 }
 
@@ -145,33 +195,97 @@ export class AvitoReadOnlyApi implements InventorySource {
       throw new AvitoIntegrationError("CPX itemId must be a positive safe integer", "CONTRACT");
     }
     const raw = await this.request("/cpxpromo/1/getBids/" + itemId, { method: "GET" }) as any;
-    if (!raw || !Number.isSafeInteger(raw.actionTypeID) || raw.actionTypeID <= 0 || typeof raw.selectedType !== "string") {
+    if (!raw || !Number.isSafeInteger(raw.actionTypeID) || raw.actionTypeID <= 0 ||
+        typeof raw.selectedType !== "string" || !("manual" in raw) || !("auto" in raw)) {
       throw new AvitoIntegrationError("Invalid CPX bids response", "CONTRACT");
     }
-    const numeric = (value: unknown, field: string): number | undefined => {
-      if (value === undefined || value === null) return undefined;
+
+    const money = (value: unknown, field: string, nullable = false): number | null => {
+      if (value === null && nullable) return null;
       if (!Number.isSafeInteger(value) || (value as number) < 0) {
         throw new AvitoIntegrationError("Invalid CPX " + field, "CONTRACT");
       }
       return value as number;
     };
-    return {
-      itemId,
-      actionTypeId: raw.actionTypeID,
-      selectedType: raw.selectedType,
-      ...(numeric(raw.manual?.minBidPenny, "minBidPenny") === undefined ? {} : { minBidPenny: numeric(raw.manual.minBidPenny, "minBidPenny") }),
-      ...(numeric(raw.manual?.maxBidPenny, "maxBidPenny") === undefined ? {} : { maxBidPenny: numeric(raw.manual.maxBidPenny, "maxBidPenny") }),
-      ...(numeric(raw.manual?.minLimitPenny, "minLimitPenny") === undefined ? {} : { minLimitPenny: numeric(raw.manual.minLimitPenny, "minLimitPenny") }),
-      ...(numeric(raw.manual?.maxLimitPenny, "maxLimitPenny") === undefined ? {} : { maxLimitPenny: numeric(raw.manual.maxLimitPenny, "maxLimitPenny") }),
-      ...(numeric(raw.manual?.recBidPenny, "recBidPenny") === undefined ? {} : { recBidPenny: numeric(raw.manual.recBidPenny, "recBidPenny") }),
-      raw: Object.freeze({ ...raw }),
-    };
+    const bid = (value: any): AvitoCpxBid => ({
+      valuePenny: money(value?.valuePenny, "bid.valuePenny")!,
+      minForecast: money(value?.minForecast, "bid.minForecast")!,
+      maxForecast: money(value?.maxForecast, "bid.maxForecast")!,
+      compare: money(value?.compare, "bid.compare")!,
+    });
+    const budget = (value: any): AvitoCpxBudgetValue => ({
+      valuePenny: money(value?.valuePenny, "budget.valuePenny")!,
+      minForecast: money(value?.minForecast, "budget.minForecast")!,
+      maxForecast: money(value?.maxForecast, "budget.maxForecast")!,
+      compare: money(value?.compare, "budget.compare")!,
+    });
+
+    let manual: AvitoCpxBidInfo["manual"] = null;
+    if (raw.manual !== null) {
+      if (!Array.isArray(raw.manual.bids) || raw.manual.bids.length < 1) {
+        throw new AvitoIntegrationError("Invalid CPX manual bids", "CONTRACT");
+      }
+      manual = {
+        bidPenny: money(raw.manual.bidPenny, "manual.bidPenny", true),
+        limitPenny: money(raw.manual.limitPenny, "manual.limitPenny", true),
+        minBidPenny: money(raw.manual.minBidPenny, "manual.minBidPenny")!,
+        maxBidPenny: money(raw.manual.maxBidPenny, "manual.maxBidPenny")!,
+        minLimitPenny: money(raw.manual.minLimitPenny, "manual.minLimitPenny")!,
+        maxLimitPenny: money(raw.manual.maxLimitPenny, "manual.maxLimitPenny")!,
+        recBidPenny: money(raw.manual.recBidPenny, "manual.recBidPenny")!,
+        bids: raw.manual.bids.map(bid),
+      };
+    }
+
+    let auto: AvitoCpxBidInfo["auto"] = null;
+    if (raw.auto !== null) {
+      if (typeof raw.auto !== "object") throw new AvitoIntegrationError("Invalid CPX auto response", "CONTRACT");
+      auto = {
+        budgetPenny: money(raw.auto.budgetPenny, "auto.budgetPenny", true),
+        budgetType: raw.auto.budgetType === null ? null : String(raw.auto.budgetType),
+        minBudgetPenny: money(raw.auto.minBudgetPenny, "auto.minBudgetPenny")!,
+        maxBudgetPenny: money(raw.auto.maxBudgetPenny, "auto.maxBudgetPenny")!,
+        dailyBudget: budget(raw.auto.dailyBudget),
+        weeklyBudget: budget(raw.auto.weeklyBudget),
+        monthlyBudget: budget(raw.auto.monthlyBudget),
+      };
+    }
+
+    return { itemId, actionTypeId: raw.actionTypeID, selectedType: raw.selectedType, manual, auto, raw: Object.freeze({ ...raw }) };
   }
 
-  async cpxPromotions(itemIDs: number[]): Promise<unknown> {
-    if (itemIDs.length < 1 || itemIDs.length > 200) throw new AvitoIntegrationError("CPX itemIDs must contain 1..200 items", "CONTRACT");
-    return this.request("/cpxpromo/1/getPromotionsByItemIds", {
+  async cpxPromotions(itemIDs: number[]): Promise<AvitoCpxPromotions> {
+    if (itemIDs.length < 1 || itemIDs.length > 200 || itemIDs.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+      throw new AvitoIntegrationError("CPX itemIDs must contain 1..200 positive safe integers", "CONTRACT");
+    }
+    const raw = await this.request("/cpxpromo/1/getPromotionsByItemIds", {
       method:"POST", headers:{ "content-type":"application/json" }, body:JSON.stringify({ itemIDs }),
+    }) as any;
+    if (!raw || !Array.isArray(raw.items) || raw.items.length < 1 || raw.items.length > 200) {
+      throw new AvitoIntegrationError("Invalid CPX promotions response", "CONTRACT");
+    }
+    const items = raw.items.map((item: any): AvitoCpxPromotionItem => {
+      if (!Number.isSafeInteger(item?.itemID) || item.itemID <= 0 ||
+          !Number.isSafeInteger(item?.actionTypeID) || item.actionTypeID <= 0) {
+        throw new AvitoIntegrationError("Invalid CPX promotion item identity", "CONTRACT");
+      }
+      const parseManual = (value: any): AvitoCpxManualPromotion | null => value === null ? null : {
+        bidPenny: moneyNullable(value?.bidPenny, "promotion.manual.bidPenny"),
+        limitPenny: moneyNullable(value?.limitPenny, "promotion.manual.limitPenny"),
+      };
+      const parseAuto = (value: any): AvitoCpxAutoPromotion | null => value === null ? null : {
+        budgetPenny: moneyNullable(value?.budgetPenny, "promotion.auto.budgetPenny"),
+        budgetType: value?.budgetType === null ? null : String(value?.budgetType),
+      };
+      const moneyNullable = (value: unknown, field: string): number | null => {
+        if (value === null) return null;
+        if (!Number.isSafeInteger(value) || (value as number) < 0) throw new AvitoIntegrationError("Invalid CPX " + field, "CONTRACT");
+        return value as number;
+      };
+      return { itemId:item.itemID, actionTypeId:item.actionTypeID, manualPromotion:parseManual(item.manualPromotion), autoPromotion:parseAuto(item.autoPromotion) };
     });
+    return { items, raw: Object.freeze({ ...raw }) };
   }
+
+
 }
