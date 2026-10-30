@@ -96,7 +96,7 @@ export async function optimizePortfolio(input: {
     const canonicalEconomics = input.economicSnapshot?.listings.get(item.listing.id)?.unitEconomics;
     return {
       listingId: item.listing.id, propertyId: item.listing.propertyId,
-      priorityScore: priority(result,result.decision ? economicsByDecisionId.get(result.decision.id) : undefined) * (canonicalEconomics?.status === "FULL_ROMI" ? 1 : 0.5), result, card: toOperatorActionCard(result),
+      priorityScore: priority(result,result.decision ? economicsByDecisionId.get(result.decision.id) : undefined) * (canonicalEconomics?.status === "FULL_ROMI" ? 1 : 0), result, card: toOperatorActionCard(result),
     };
   }));
   const results = settled.flatMap((entry) => entry.status === "fulfilled" ? [entry.value] : []);
