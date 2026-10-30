@@ -125,8 +125,6 @@ export interface PlatformMetricWindow {
   contacts?: number;
   qualifiedLeads?: number;
   spendKopecks?: MoneyKopecks;
-  revenueKopecks?: MoneyKopecks;
-  marginKopecks?: MoneyKopecks;
   source: "avito" | "crm" | "derived";
   capturedAt: ISODateTime;
 }
