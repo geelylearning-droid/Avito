@@ -1,0 +1,38 @@
+import type { ActionPlan, ExecutionRecord, ISODateTime } from "../../domain/model.js";
+import type { PromotionExecutionBatch } from "./portfolio-execution-batch.js";
+import { buildPromotionChildActionPlan } from "./cpx-child-action-plan.js";
+import { evaluatePromotionBatchGate, type PromotionBatchProgress, type PromotionChildExecutionState } from "./portfolio-reconciliation-gate.js";
+
+export interface PromotionChildRunner { run(plan:ActionPlan):Promise<ExecutionRecord>; }
+export interface PromotionBatchRunResult {
+ status:"BLOCKED"|"FAILED"|"UNCERTAIN"|"SUCCEEDED";
+ progress:PromotionBatchProgress; executedChildIds:string[]; reason:string;
+}
+function mapState(record:ExecutionRecord):PromotionChildExecutionState {
+ if(record.result==="SUCCEEDED") return "SUCCEEDED";
+ if(record.result==="FAILED"||record.result==="CANCELLED") return "FAILED";
+ return "UNCERTAIN";
+}
+export async function runPromotionExecutionBatch(input:{
+ parent:ActionPlan; batch:PromotionExecutionBatch; runner:PromotionChildRunner;
+ now:ISODateTime; expiresAt:ISODateTime; initialProgress?:PromotionBatchProgress;
+}):Promise<PromotionBatchRunResult>{
+ const childStates:{[id:string]:PromotionChildExecutionState}={...(input.initialProgress?.childStates??{})};
+ const executedChildIds:string[]=[];
+ for(;;){
+  const gate=evaluatePromotionBatchGate(input.batch,{childStates});
+  if(gate.status==="BLOCKED"||gate.status==="FAILED"||gate.status==="UNCERTAIN"||gate.status==="SUCCEEDED")
+   return {status:gate.status,progress:{childStates},executedChildIds,reason:gate.reason};
+  for(const id of gate.nextChildIds){
+   const child=input.batch.children.find(c=>c.id===id);
+   if(!child) return {status:"BLOCKED",progress:{childStates},executedChildIds,reason:"released_child_missing_from_batch"};
+   const plan=buildPromotionChildActionPlan({parent:input.parent,batch:input.batch,child,createdAt:input.now,expiresAt:input.expiresAt});
+   const record=await input.runner.run(plan);
+   childStates[id]=mapState(record); executedChildIds.push(id);
+   if(childStates[id]!=="SUCCEEDED"){
+    const stopped=evaluatePromotionBatchGate(input.batch,{childStates});
+    return {status:stopped.status==="FAILED"?"FAILED":stopped.status==="UNCERTAIN"?"UNCERTAIN":"BLOCKED",progress:{childStates},executedChildIds,reason:stopped.reason};
+   }
+  }
+ }
+}
