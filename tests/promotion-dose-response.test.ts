@@ -34,3 +34,12 @@ test("rejects a dose design whose realized spend order is not increasing",()=>{
  const result=evaluatePromotionDoseExperiment(e,obs,"2026-11-06T00:00:00Z");
  assert.equal(result.status,"REJECTED");assert.equal(result.causalEligible,false);
 });
+
+
+test("rejects contaminated observations that contradict randomized assignment",()=>{
+ const e=buildPromotionDoseExperiment({decisionId:"d",listingIds:ids("l",1000),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
+ const a=e.assignments[0]!;
+ const wrong=a.arm==="HIGH"?"LOW":"HIGH";
+ const result=evaluatePromotionDoseExperiment(e,[{listingId:a.listingId,arm:wrong,spendKopecks:10000,impressions:100,marginKopecks:1000,observedAt:"2026-11-06T00:00:00Z"}],"2026-11-06T00:00:00Z");
+ assert.equal(result.status,"REJECTED");assert.equal(result.causalEligible,false);
+});
