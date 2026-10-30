@@ -5,7 +5,7 @@ import { buildBudgetReallocationActionPlan, type BudgetCutCandidate, type Budget
 import type { BudgetOpportunity } from "./budget-optimizer.js";
 import type { PromotionPattern } from "../experiments/pattern-knowledge.js";
 import type { CausalDoseResponseCurve } from "../experiments/promotion-dose-response.js";
-import { attributeDealFinancialOutcomes } from "../analytics/deal-financial-attribution.js";
+import { buildEconomicSnapshot } from "../analytics/economic-snapshot.js";
 
 export interface PromotionPortfolioPolicy {
   incrementalSpendPerListingKopecks: number;
@@ -109,9 +109,12 @@ export function buildDailyPromotionPortfolio(
     throw new Error("minimumProtectedSpendKopecks must be a non-negative safe integer");
   }
 
-  const funnels = input.listingIds.map((listingId) => buildFunnel(listingId, input.windows, input.leads));
-  const financialAttribution = attributeDealFinancialOutcomes({ outcomes: input.dealFinancialOutcomes ?? [] });
-  const marginFor = (listingId: UUID) => financialAttribution.byListing.get(listingId)?.marginKopecks;
+  const economicSnapshot = buildEconomicSnapshot({
+    listingIds: input.listingIds, windows: input.windows, leads: input.leads,
+    dealFinancialOutcomes: input.dealFinancialOutcomes ?? [],
+  });
+  const funnels = input.listingIds.map((listingId) => economicSnapshot.listings.get(listingId)!.funnel);
+  const marginFor = (listingId: UUID) => economicSnapshot.listings.get(listingId)?.dealEconomics?.marginKopecks;
   const opportunities = funnels.map((funnel) => buildOpportunity(funnel, marginFor(funnel.listingId), input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves));
   const cuts = funnels.map((funnel) => buildCutCandidate(funnel, marginFor(funnel.listingId), input.policy));
   const decisionId = randomUUID();
