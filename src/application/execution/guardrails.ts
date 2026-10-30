@@ -17,6 +17,8 @@ export function evaluateExecutionGate(
   const allowedLevels=policy.allowedAutonomyLevels;
   const validAllowedLevels=Array.isArray(allowedLevels)&&allowedLevels.length>0&&
     allowedLevels.every((level)=>level==="L2"||level==="L3")&&new Set(allowedLevels).size===allowedLevels.length;
+  const validApprovalRequirement=typeof policy.requireApprovalForFinancialActions==="boolean";
+  const validExecutionEnabled=typeof policy.executionEnabled==="boolean";
 
   if (!Number.isFinite(nowMs)) reasons.push("invalid_execution_timestamp");
   if (!Number.isFinite(planExpiryMs)) reasons.push("invalid_action_plan_expiry");
@@ -32,7 +34,9 @@ export function evaluateExecutionGate(
   if (!validMoney(policy.perActionFinancialCapKopecks)) reasons.push("invalid_per_action_cap");
   if (!validMoney(policy.dailyFinancialCapKopecks)) reasons.push("invalid_daily_cap");
 
-  if (!policy.executionEnabled) reasons.push("execution_disabled");
+  if(!validExecutionEnabled) reasons.push("invalid_execution_enabled_policy");
+  if (policy.executionEnabled!==true) reasons.push("execution_disabled");
+  if(!validApprovalRequirement) reasons.push("invalid_financial_approval_policy");
   if(!validAllowedLevels) reasons.push("invalid_allowed_autonomy_levels");
   if (context.preflightStatus !== "READY") reasons.push("preflight_not_ready");
   if (!validAllowedLevels||!allowedLevels.includes(context.autonomyLevel as "L2" | "L3")) {
@@ -52,7 +56,7 @@ export function evaluateExecutionGate(
   const financial = commitment > 0;
   const approvalRequired =
     context.plan.requiresApproval ||
-    (financial && policy.requireApprovalForFinancialActions);
+    (financial && policy.requireApprovalForFinancialActions===true);
 
   if (approvalRequired) {
     if (!context.approval) {
