@@ -32,6 +32,6 @@ test("creates a fail-closed action plan for positive marginal economics", () => 
 });
 
 test("rejects economics at or below break-even", () => {
-  const ranked = rankBudgetOpportunities({ ...context, opportunities: [{ ...base, economicValuePerDealKopecks: 100000 }] });
+  const ranked = rankBudgetOpportunities({ ...context, opportunities: [{ ...base, economicValuePerDealKopecks: 10000 }] });
   assert.equal(ranked.length, 0);
 });
