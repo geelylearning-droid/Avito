@@ -500,6 +500,13 @@ export class PostgresExecutionStore implements ExecutionStore {
       const refundedAmount=refundedValues.reduce((sum,value)=>{const next=sum+value;if(!Number.isSafeInteger(next)) throw new Error("Invalid refunded financial ledger total");return next;},0);
       if(refundedAmount>0&&committedAmount===undefined) throw new Error("Refund exists without committed reservation");
       if(committedAmount!==undefined&&refundedAmount>committedAmount) throw new Error("Refund exceeds committed reservation");
+      const committedRow=state.rows.find((r)=>r.entry_type==="COMMITTED");
+      const releasedRow=state.rows.find((r)=>r.entry_type==="RELEASED");
+      const committedMs=committedRow?Date.parse(committedRow.occurred_at):undefined;
+      const releasedMs=releasedRow?Date.parse(releasedRow.occurred_at):undefined;
+      const refundTimes=state.rows.filter((r)=>r.entry_type==="REFUNDED").map((r)=>Date.parse(r.occurred_at));
+      if(committedMs!==undefined&&(!Number.isFinite(committedMs)||refundTimes.some((t)=>!Number.isFinite(t)||t<committedMs))) throw new Error("Refund cannot predate commitment");
+      if(releasedMs!==undefined&&!Number.isFinite(releasedMs)) throw new Error("Invalid release timestamp");
       if(releasedAmount!==undefined&&refundedAmount>0) throw new Error("Released reservation cannot have refunds");
       const reservationRow=state.rows.find((r)=>r.entry_type==="RESERVED");
       const reservationMs=reservationRow?Date.parse(reservationRow.occurred_at):NaN;
