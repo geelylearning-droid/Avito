@@ -5,12 +5,13 @@ import { buildWorkQueueBrief } from "./work-queue-brief.js";
 import type { WorkStateStore } from "../../infrastructure/db/postgres-work-state-store.js";
 import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
 import type { EconomicPriority } from "../decisions/economic-priority.js";
+import type { EconomicSnapshot } from "../analytics/economic-snapshot.js";
 
 export async function runDailyAgentCycle(input: {
   items: readonly PortfolioListingInput[];
   properties: readonly any[]; windows: readonly any[]; leads: readonly any[];
   copywriter: CopywriterModel; workStateStore: WorkStateStore; learningProvider?: ExperimentLearningProvider;
-  experiments?: readonly ExperimentProgress[]; economics?: readonly EconomicPriority[]; now: string;
+  experiments?: readonly ExperimentProgress[]; economics?: readonly EconomicPriority[]; economicSnapshot?: EconomicSnapshot; now: string;
   baselineFrom: string; baselineTo: string; testFrom: string; testTo: string; limit?: number; analysisLimit?: number;
 }) {
   const activeExperimentListingIds = new Set(
@@ -25,6 +26,7 @@ export async function runDailyAgentCycle(input: {
     blockedExperimentListingIds: activeExperimentListingIds,
     ...(input.learningProvider ? { learningProvider: input.learningProvider } : {}),
     ...(input.economics ? { economics: input.economics } : {}),
+    ...(input.economicSnapshot ? { economicSnapshot: input.economicSnapshot } : {}),
     ...(input.limit !== undefined ? { limit: input.limit } : {}),
     ...(input.analysisLimit !== undefined ? { analysisLimit: input.analysisLimit } : {}),
   });
