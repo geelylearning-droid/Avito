@@ -46,7 +46,7 @@ test("stats ingestion rejects incomplete snapshots instead of treating missing l
       async listTrackedListings(){ return [{id:"listing-1",externalItemId:"101"},{id:"listing-2",externalItemId:"102"}]; },
       async saveMetricWindows(){ saved=true; },
     },
-  }),/response is incomplete/);
+  }),/response is incomplete.*missing=102/);
   assert.equal(saved,false);
 });
 
@@ -80,4 +80,12 @@ test("stats sync rejects malformed or future evidence windows before calling sou
  await assert.rejects(()=>syncAvitoStats({source,store,accountId:1,from:"bad",to:"2026-10-30T00:00:00Z",capturedAt:"2026-10-30T01:00:00Z"}));
  await assert.rejects(()=>syncAvitoStats({source,store,accountId:1,from:"2026-10-29T00:00:00Z",to:"2026-10-31T00:00:00Z",capturedAt:"2026-10-30T01:00:00Z"}));
  assert.equal(calls,0);
+});
+
+test("stats ingestion reports unexpected source ids",async()=>{
+ await assert.rejects(syncAvitoStats({
+  accountId:42,from:"2026-10-01T00:00:00Z",to:"2026-10-02T00:00:00Z",capturedAt:"2026-10-02T00:05:00Z",
+  source:{async itemStats(){return [{itemId:999,impressions:1,views:1,contacts:0,allSpendingKopecks:1}]}},
+  store:{async listTrackedListings(){return [{id:"listing-1",externalItemId:"101"}]},async saveMetricWindows(){}},
+ }),/missing=101; unexpected=999/);
 });
