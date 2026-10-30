@@ -37,6 +37,7 @@ export async function runDailyAgentCycle(input: {
   const conversionObservations=input.items.map((item) => buildListingConversionObservation({
     listingId:item.listing.id,
     content:item.currentContent,
+    facts:item.facts,
     ...(item.media ? { media:item.media } : {}),
     leads:input.leads,
     windows:input.windows,
