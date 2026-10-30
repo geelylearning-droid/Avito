@@ -27,3 +27,11 @@ test("stale complete metrics still block production shadow",()=>{
  const r=assessProductionReadiness({capturedAt:"2026-10-30T12:00:00Z",dataset:{items:[item("a")],properties:[],windows:[{id:"w",listingId:"a",from:"1",to:"2",source:"avito",capturedAt:"2026-10-27T00:00:00Z",spendKopecks:1}],leads:[]}});
  assert.equal(r.status,"BLOCKED"); assert.ok(r.blockers.includes("fresh_avito_capture"));
 });
+
+test("gapped Avito windows block production shadow even when spend is present",()=>{
+ const r=assessProductionReadiness({capturedAt:"2026-10-30T12:00:00Z",dataset:{items:[item("a")],properties:[],windows:[
+  {id:"1",listingId:"a",from:"2026-10-01",to:"2026-10-10",source:"avito",capturedAt:"2026-10-30T11:00:00Z",spendKopecks:1},
+  {id:"2",listingId:"a",from:"2026-10-20",to:"2026-10-30",source:"avito",capturedAt:"2026-10-30T11:00:00Z",spendKopecks:1}
+ ],leads:[]}});
+ assert.equal(r.status,"BLOCKED");assert.ok(r.blockers.includes("continuous_avito_evidence"));
+});
