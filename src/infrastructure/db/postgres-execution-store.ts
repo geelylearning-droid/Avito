@@ -351,6 +351,10 @@ export class PostgresExecutionStore implements ExecutionStore {
            FROM financial_ledger WHERE action_plan_id=$2 AND execution_record_id=$3
              AND occurred_at <= $5
          ),0)
+         AND $4 <= COALESCE((
+           SELECT SUM(CASE WHEN entry_type='COMMITTED' THEN amount_kopecks WHEN entry_type='REFUNDED' THEN -amount_kopecks ELSE 0 END)
+           FROM financial_ledger WHERE action_plan_id=$2 AND execution_record_id=$3
+         ),0)
          ON CONFLICT (id) DO NOTHING RETURNING id`,
         [e.id,e.actionPlanId,e.executionRecordId,e.amountKopecks,e.occurredAt,e.note??null],
       );
