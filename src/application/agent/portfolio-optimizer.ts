@@ -6,6 +6,7 @@ import { optimizeListing, type ListingOptimizationCycleResult } from "./listing-
 import { toOperatorActionCard, type OperatorActionCard } from "./operator-action-card.js";
 import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
 import type { EconomicPriority } from "../decisions/economic-priority.js";
+import type { EconomicSnapshot } from "../analytics/economic-snapshot.js";
 
 export interface PortfolioListingInput {
   listing: Listing;
@@ -74,6 +75,7 @@ export async function optimizePortfolio(input: {
   blockedExperimentListingIds?: ReadonlySet<string>;
   learningProvider?: ExperimentLearningProvider;
   economics?: readonly EconomicPriority[];
+  economicSnapshot?: EconomicSnapshot;
 }): Promise<PortfolioOptimizationResult> {
   const economicsByDecisionId = new Map((input.economics ?? []).map((item) => [item.decisionId,item]));
   const listings = input.items.map((item) => item.listing);
@@ -91,9 +93,10 @@ export async function optimizePortfolio(input: {
       blockedByActiveExperiment: input.blockedExperimentListingIds?.has(item.listing.id) ?? false,
       ...(input.learningProvider ? { learningProvider: input.learningProvider } : {}),
     });
+    const canonicalEconomics = input.economicSnapshot?.listings.get(item.listing.id)?.unitEconomics;
     return {
       listingId: item.listing.id, propertyId: item.listing.propertyId,
-      priorityScore: priority(result,result.decision ? economicsByDecisionId.get(result.decision.id) : undefined), result, card: toOperatorActionCard(result),
+      priorityScore: priority(result,result.decision ? economicsByDecisionId.get(result.decision.id) : undefined) * (canonicalEconomics?.status === "FULL_ROMI" ? 1 : 0.5), result, card: toOperatorActionCard(result),
     };
   }));
   const results = settled.flatMap((entry) => entry.status === "fulfilled" ? [entry.value] : []);
