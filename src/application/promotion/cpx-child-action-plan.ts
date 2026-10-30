@@ -31,7 +31,7 @@ export function buildPromotionChildActionPlan(input:{
  };
  const payloadHash=hash(payload);
  return{
-   id:randomUUID(),
+   id:hash([input.parent.id,input.child.id]),
    decisionId:input.parent.decisionId,
    actionType:input.child.operation==="SET_MANUAL"?"CPX_SET_MANUAL":input.child.operation==="SET_AUTO"?"CPX_SET_AUTO":"CPX_REMOVE",
    target:{scope:"promotion-listing",listingId:input.child.listingId,itemId:String(input.child.itemId)},
