@@ -1,4 +1,5 @@
 import type { FunnelSnapshot } from "./funnel.js";
+import type { AttributionCoverage } from "./crm-attribution.js";
 
 export interface ListingUnitEconomics {
   listingId:string;
@@ -28,15 +29,18 @@ function ratio(n:number|undefined,d:number|undefined):number|undefined {
  const v=n/d; return Number.isFinite(v)&&v>=0?v:undefined;
 }
 
-export function buildListingUnitEconomics(f:FunnelSnapshot):ListingUnitEconomics {
+export function buildListingUnitEconomics(f:FunnelSnapshot, attribution?:AttributionCoverage):ListingUnitEconomics {
  const limitations:string[]=[];
  if(f.spendKopecks===undefined) limitations.push("spend_unknown");
  if(f.qualifiedLeads===undefined) limitations.push("qualified_leads_unknown");
  if(f.deals===undefined) limitations.push("deals_unknown");
  if(f.marginKopecks===undefined) limitations.push("margin_unknown");
+ if(attribution&&attribution.total>0&&attribution.attributedRate<1) limitations.push("outcome_attribution_incomplete");
+ if(attribution&&attribution.total>0&&attribution.directRate<1) limitations.push("outcome_attribution_not_fully_direct");
  const romi=f.spendKopecks!==undefined&&f.spendKopecks>0&&f.marginKopecks!==undefined
    ? (f.marginKopecks-f.spendKopecks)/f.spendKopecks : undefined;
- const status:ListingUnitEconomics["status"]=romi!==undefined&&f.deals!==undefined
+ const attributionEligible=!attribution||attribution.total===0||(attribution.attributedRate===1&&attribution.directRate===1);
+ const status:ListingUnitEconomics["status"]=romi!==undefined&&f.deals!==undefined&&attributionEligible
    ?"FULL_ROMI":f.qualifiedLeads!==undefined||f.viewings!==undefined||f.reservations!==undefined||f.deals!==undefined
    ?"DOWNSTREAM_PROXY":f.spendKopecks!==undefined&&(f.contacts!==undefined||f.views!==undefined)
    ?"PLATFORM_ONLY":"INSUFFICIENT_DATA";
