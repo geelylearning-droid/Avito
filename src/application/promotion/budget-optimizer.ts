@@ -203,12 +203,7 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity, inputNow:
   confidenceAdjustedMarginalRomI: number;
 }> {
   const dose = opportunity.causalDoseResponseCurve;
-  const doseUsable = dose?.status === "VALIDATED" &&
-    dose.causalEligible === true &&
-    dose.scopeKey !== undefined &&
-    dose.scopeKey === opportunity.patternKey &&
-    dose.staleAfter !== undefined &&
-    inputNow < dose.staleAfter;
+  const doseUsable = dose !== undefined && hasCausalResponseEvidence(opportunity,inputNow);
   const responseSegments = doseUsable ? dose.segments : undefined;
   const fullSpend = opportunity.proposedAdditionalSpendKopecks;
   const effectiveMarginPerImpression = opportunity.expectedAdditionalImpressions > 0
