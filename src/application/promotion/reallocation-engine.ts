@@ -54,7 +54,6 @@ function hash(value: unknown): string {
 export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput): BudgetReallocationResult {
   const minimumConfidence = input.minimumConfidence ?? "MEDIUM";
   const cuts = input.cutCandidates
-    .filter((candidate) => candidate.directFinancialEvidence !== false)
     .filter((candidate) => confidenceRank(candidate.confidence) >= confidenceRank(minimumConfidence))
     .filter((candidate) => positiveMoney(candidate.currentSpendKopecks))
     .map((candidate) => {
