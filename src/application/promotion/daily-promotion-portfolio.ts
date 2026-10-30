@@ -121,12 +121,11 @@ export function buildDailyPromotionPortfolio(
     if (economics?.status !== "FULL_ROMI") return buildOpportunity(funnel, undefined, input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves);
     return buildOpportunity(funnel, marginFor(funnel.listingId), input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves);
   });
-  const cuts = funnels.map((funnel) => buildCutCandidate(
-    funnel,
-    marginFor(funnel.listingId),
-    economicSnapshot.listings.get(funnel.listingId)?.unitEconomics.status === "FULL_ROMI",
-    input.policy,
-  ));
+  const cuts = funnels.map((funnel) => {
+    const snapshot = economicSnapshot.listings.get(funnel.listingId);
+    const directFinancialEvidence = snapshot?.financialEvidence === "DIRECT_ONLY" && snapshot.dealEconomics !== undefined;
+    return buildCutCandidate(funnel, marginFor(funnel.listingId), directFinancialEvidence, input.policy);
+  });
   const decisionId = randomUUID();
 
   const allocation = buildBudgetReallocationActionPlan({
