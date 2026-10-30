@@ -1,0 +1,27 @@
+import type { DailyAgentDataset } from "./daily-agent-data-provider.js";
+import type { ShadowProductionReport } from "./shadow-production-report.js";
+
+export interface ProductionReadiness {
+ status:"READY_FOR_SHADOW"|"BLOCKED";
+ score:number;
+ checks:Array<{key:string;passed:boolean;critical:boolean;detail:string}>;
+ blockers:string[];
+}
+export function assessProductionReadiness(input:{dataset:DailyAgentDataset;shadow?:ShadowProductionReport}):ProductionReadiness{
+ const listingIds=new Set(input.dataset.items.map(x=>x.listing.id));
+ const avitoWindows=input.dataset.windows.filter(x=>x.source==="avito"&&listingIds.has(x.listingId));
+ const listingsWithAvito=new Set(avitoWindows.map(x=>x.listingId));
+ const windowsWithSpend=avitoWindows.filter(x=>x.spendKopecks!==undefined);
+ const directFinance=(input.dataset.dealFinancialOutcomes??[]).filter(x=>x.listingId&&listingIds.has(x.listingId));
+ const checks=[
+  {key:"active_listings",passed:listingIds.size>0,critical:true,detail:`${listingIds.size} listings with current content`},
+  {key:"avito_metric_coverage",passed:listingIds.size>0&&listingsWithAvito.size===listingIds.size,critical:true,detail:`${listingsWithAvito.size}/${listingIds.size} listings have Avito evidence`},
+  {key:"spend_evidence",passed:windowsWithSpend.length>0,critical:true,detail:`${windowsWithSpend.length} Avito windows include spend`},
+  {key:"crm_events",passed:input.dataset.leads.length>0,critical:false,detail:`${input.dataset.leads.length} CRM/lead events`},
+  {key:"direct_financial_outcomes",passed:directFinance.length>0,critical:false,detail:`${directFinance.length} direct listing financial outcomes`},
+  {key:"economic_readiness",passed:input.shadow?.dataReadiness.grade==="READY",critical:false,detail:input.shadow?`${input.shadow.dataReadiness.score}/100`:"shadow report unavailable"},
+ ];
+ const blockers=checks.filter(x=>x.critical&&!x.passed).map(x=>x.key);
+ const score=Math.round(100*checks.filter(x=>x.passed).length/checks.length);
+ return{status:blockers.length?"BLOCKED":"READY_FOR_SHADOW",score,checks,blockers};
+}
