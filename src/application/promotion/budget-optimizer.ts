@@ -197,39 +197,88 @@ export function rankBudgetOpportunities(input: BudgetAllocationInput): RankedBud
     .sort((a, b) => b.marginalMarginPerRuble - a.marginalMarginPerRuble);
 }
 
+function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
+  listingId: UUID;
+  additionalSpendKopecks: number;
+  expectedAdditionalMarginKopecks: number;
+  marginalRomI: number;
+}> {
+  const dose = opportunity.causalDoseResponseCurve;
+  const doseUsable = dose?.status === "VALIDATED" &&
+    dose.causalEligible === true &&
+    dose.scopeKey !== undefined &&
+    dose.scopeKey === opportunity.patternKey;
+  const marginal = opportunity.marginalResponseModel;
+  const marginalUsable = marginal?.status === "CAUSAL_READY" && marginal.causalEligible === true;
+  const responseSegments = doseUsable ? dose.segments : marginalUsable ? marginal.segments : undefined;
+  const fullSpend = opportunity.proposedAdditionalSpendKopecks;
+  const effectiveMarginPerImpression = opportunity.expectedAdditionalImpressions > 0
+    ? opportunity.expectedAdditionalMarginKopecks / opportunity.expectedAdditionalImpressions
+    : 0;
+
+  if (responseSegments) {
+    const tranches: Array<{listingId:UUID;additionalSpendKopecks:number;expectedAdditionalMarginKopecks:number;marginalRomI:number}> = [];
+    let cursorSpend = opportunity.currentSpendKopecks;
+    let remaining = fullSpend;
+    for (const segment of responseSegments) {
+      if (remaining <= 0) break;
+      if (cursorSpend < segment.fromSpendKopecks) cursorSpend = segment.fromSpendKopecks;
+      if (cursorSpend >= segment.toSpendKopecks) continue;
+      const amount = Math.min(remaining, segment.toSpendKopecks - cursorSpend);
+      if (amount <= 0) continue;
+      const impressions = segment.impressionsPerRuble * (amount / 100);
+      const margin = Math.round(impressions * effectiveMarginPerImpression);
+      if (margin > amount) {
+        const marginalMarginPerRuble = margin / amount;
+        tranches.push({
+          listingId: opportunity.listingId,
+          additionalSpendKopecks: amount,
+          expectedAdditionalMarginKopecks: margin,
+          marginalRomI: marginalMarginPerRuble - 1,
+        });
+      }
+      remaining -= amount;
+      cursorSpend += amount;
+    }
+    if (remaining === 0 && tranches.length > 0) return tranches;
+  }
+
+  if (opportunity.expectedAdditionalMarginKopecks <= 0) return [];
+  return [{
+    listingId: opportunity.listingId,
+    additionalSpendKopecks: fullSpend,
+    expectedAdditionalMarginKopecks: opportunity.expectedAdditionalMarginKopecks,
+    marginalRomI: opportunity.marginalRomI,
+  }];
+}
+
 export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): BudgetAllocationResult {
   if (!positiveSafeMoney(input.availableAdditionalBudgetKopecks)) {
     return { ranked: [], allocatedAdditionalBudgetKopecks: 0, unallocatedBudgetKopecks: 0 };
   }
 
   const ranked = rankBudgetOpportunities(input);
+  const tranches = ranked
+    .flatMap(buildAllocationTranches)
+    .sort((a, b) => b.marginalRomI - a.marginalRomI);
+
   let remaining = input.availableAdditionalBudgetKopecks;
-  const allocations = ranked.map((opportunity) => {
-    const amount = Math.min(remaining, opportunity.proposedAdditionalSpendKopecks);
-    remaining -= amount;
-    return {
-      listingId: opportunity.listingId,
+  const allocations = [];
+  for (const tranche of tranches) {
+    if (remaining <= 0) break;
+    const amount = Math.min(remaining, tranche.additionalSpendKopecks);
+    if (amount <= 0) continue;
+    const expectedMargin = amount === tranche.additionalSpendKopecks
+      ? tranche.expectedAdditionalMarginKopecks
+      : Math.round(tranche.expectedAdditionalMarginKopecks * (amount / tranche.additionalSpendKopecks));
+    allocations.push({
+      listingId: tranche.listingId,
       additionalSpendKopecks: amount,
-      marginalRomI: opportunity.marginalRomI,
-      expectedAdditionalMarginKopecks: (() => {
-        if (!((opportunity.causalDoseResponseCurve?.status === "VALIDATED" && opportunity.causalDoseResponseCurve.causalEligible === true && opportunity.causalDoseResponseCurve.scopeKey === opportunity.patternKey) || (opportunity.marginalResponseModel?.status === "CAUSAL_READY" && opportunity.marginalResponseModel.causalEligible === true))) {
-          return Math.round(
-            opportunity.expectedAdditionalMarginKopecks * (amount / opportunity.proposedAdditionalSpendKopecks),
-          );
-        }
-        const impressions = responseAdjustedImpressions(opportunity, amount);
-        const deals =
-          impressions *
-          opportunity.expectedViewRate *
-          opportunity.expectedContactRate *
-          opportunity.expectedQualifiedRate *
-          opportunity.expectedViewingRate *
-          opportunity.expectedReservationRate *
-          opportunity.expectedDealRate;
-        return Math.round(deals * opportunity.economicValuePerDealKopecks);
-      })(),
-    };
-  }).filter((allocation) => allocation.additionalSpendKopecks > 0);
+      marginalRomI: tranche.marginalRomI,
+      expectedAdditionalMarginKopecks: expectedMargin,
+    });
+    remaining -= amount;
+  }
 
   if (allocations.length === 0) {
     return {
@@ -241,6 +290,7 @@ export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): Bu
 
   const payload: Record<string, unknown> = {
     allocationPolicy: "MARGINAL_EXPECTED_MARGIN_PER_RUBLE",
+    allocationGranularity: "CAUSAL_RESPONSE_SEGMENT",
     allocations,
     rankedCandidates: ranked.map((item) => ({
       listingId: item.listingId,

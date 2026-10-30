@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rankBudgetOpportunities } from "../src/application/promotion/budget-optimizer.js";
+import { buildPromotionBudgetActionPlan, rankBudgetOpportunities } from "../src/application/promotion/budget-optimizer.js";
 
 const curve=(scopeKey:string)=>({
   experimentId:"00000000-0000-4000-8000-000000000001",
@@ -56,4 +56,22 @@ test("does not transfer a validated dose curve across scopes",()=>{
   });
   assert.equal(ranked.length,1);
   assert.equal(ranked[0]!.expectedAdditionalImpressions,500);
+});
+
+
+test("allocates diminishing causal tranches before a weaker alternative",()=>{
+  const a={...base,listingId:"00000000-0000-4000-8000-000000000030",patternKey:"PROPERTY_TYPE:APARTMENT",causalDoseResponseCurve:curve("PROPERTY_TYPE:APARTMENT")};
+  const b={...base,listingId:"00000000-0000-4000-8000-000000000031",expectedAdditionalImpressions:800,patternKey:"PROPERTY_TYPE:STUDIO"};
+  const result=buildPromotionBudgetActionPlan({
+    availableAdditionalBudgetKopecks:15000,
+    opportunities:[a,b],
+    decisionId:"00000000-0000-4000-8000-000000000032",
+    createdAt:"2026-10-30T00:00:00Z",
+    expiresAt:"2026-10-31T00:00:00Z",
+  });
+  const allocations=result.plan?.payload.allocations as Array<{listingId:string;additionalSpendKopecks:number}>|undefined;
+  assert.deepEqual(allocations?.map((x)=>[x.listingId,x.additionalSpendKopecks]),[
+    ["00000000-0000-4000-8000-000000000030",10000],
+    ["00000000-0000-4000-8000-000000000031",5000],
+  ]);
 });
