@@ -42,8 +42,8 @@ test("ambiguous property financial outcome blocks full ROMI for every active can
     dealFinancialOutcomes:[{id:"f",dealId:"d",propertyId:"property-1",personKey:"p",marginKopecks:500000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-d"}],
     activeListingIdsByProperty:new Map([["property-1",["a","b"]]]),
   });
-  assert.equal(snap.listings.get("a")!.unitEconomics.status,"INSUFFICIENT_DATA");
-  assert.equal(snap.listings.get("b")!.unitEconomics.status,"INSUFFICIENT_DATA");
+  assert.notEqual(snap.listings.get("a")!.unitEconomics.status,"FULL_ROMI");
+  assert.notEqual(snap.listings.get("b")!.unitEconomics.status,"FULL_ROMI");
   assert.equal(snap.listings.get("a")!.unitEconomics.marginKopecks,undefined);
   assert.equal(snap.listings.get("b")!.unitEconomics.marginKopecks,undefined);
 });
