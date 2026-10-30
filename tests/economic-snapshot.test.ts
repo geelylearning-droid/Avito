@@ -31,3 +31,19 @@ test("economic snapshot refuses full ROMI for property inferred finance",()=>{
   assert.equal(item.unitEconomics.marginKopecks,undefined);
   assert.equal(item.financialEvidence,"NO_DIRECT_FINANCIAL_OUTCOME");
 });
+
+
+test("ambiguous property financial outcome blocks full ROMI for every active candidate listing", () => {
+  const windows = ["a","b"].map((listingId) => ({id:"w-"+listingId,listingId,source:"avito" as const,from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",impressions:1000,views:100,contacts:10,spendKopecks:10000,capturedAt:"2026-10-30T00:00:00Z"}));
+  const snap = buildEconomicSnapshot({
+    listingIds:["a","b"],
+    windows,
+    leads:[],
+    dealFinancialOutcomes:[{id:"f",dealId:"d",propertyId:"property-1",personKey:"p",marginKopecks:500000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-d"}],
+    activeListingIdsByProperty:new Map([["property-1",["a","b"]]]),
+  });
+  assert.equal(snap.listings.get("a")!.unitEconomics.status,"INSUFFICIENT_DATA");
+  assert.equal(snap.listings.get("b")!.unitEconomics.status,"INSUFFICIENT_DATA");
+  assert.equal(snap.listings.get("a")!.unitEconomics.marginKopecks,undefined);
+  assert.equal(snap.listings.get("b")!.unitEconomics.marginKopecks,undefined);
+});
