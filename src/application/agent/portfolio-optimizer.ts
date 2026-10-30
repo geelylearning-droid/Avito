@@ -55,7 +55,7 @@ function priority(result: ListingOptimizationCycleResult, economic?: EconomicPri
   const experimentBonus = result.experiment || result.coverExperiment ? 1.15 : 1;
   const value = economic?.evidenceComplete ? economic.expectedValueKopecks ?? 0 : 0;
   const valueWeight = value > 0 ? Math.log10(value + 10) : 1;
-  const evidenceWeight = economic?.evidenceComplete === true ? 1 : 0.5;
+  const evidenceWeight = economic?.evidenceComplete === true && economic.causalEvidence === true ? 1 : 0;
   return result.decision.confidence * (1 + Math.min(gap, 2)) * experimentBonus * valueWeight * evidenceWeight;
 }
 
