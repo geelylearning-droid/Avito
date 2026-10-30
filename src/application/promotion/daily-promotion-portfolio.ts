@@ -5,6 +5,7 @@ import { buildBudgetReallocationActionPlan, type BudgetCutCandidate, type Budget
 import type { BudgetOpportunity } from "./budget-optimizer.js";
 import type { PromotionPattern } from "../experiments/pattern-knowledge.js";
 import type { CausalDoseResponseCurve } from "../experiments/promotion-dose-response.js";
+import { attributeDealFinancialOutcomes } from "../analytics/deal-financial-attribution.js";
 
 export interface PromotionPortfolioPolicy {
   incrementalSpendPerListingKopecks: number;
@@ -109,7 +110,8 @@ export function buildDailyPromotionPortfolio(
   }
 
   const funnels = input.listingIds.map((listingId) => buildFunnel(listingId, input.windows, input.leads));
-  const marginFor = (listingId: UUID) => input.dealFinancialOutcomes?.filter((x) => x.listingId === listingId).reduce((sum, x) => sum + x.marginKopecks, 0);
+  const financialAttribution = attributeDealFinancialOutcomes({ outcomes: input.dealFinancialOutcomes ?? [] });
+  const marginFor = (listingId: UUID) => financialAttribution.byListing.get(listingId)?.marginKopecks;
   const opportunities = funnels.map((funnel) => buildOpportunity(funnel, marginFor(funnel.listingId), input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves));
   const cuts = funnels.map((funnel) => buildCutCandidate(funnel, marginFor(funnel.listingId), input.policy));
   const decisionId = randomUUID();
