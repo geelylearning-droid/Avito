@@ -47,8 +47,8 @@ export interface ExperimentEvaluation {
   };
 }
 
-function finiteNonNegative(value: number): boolean {
-  return Number.isFinite(value) && value >= 0;
+function finite(value: number): boolean {
+  return Number.isFinite(value);
 }
 
 function mean(values: readonly number[]): number | undefined {
@@ -135,7 +135,7 @@ export function evaluatePromotionExperiment(
     if (observation.observedAt < experiment.measurementWindow.startsAt || observation.observedAt > experiment.measurementWindow.endsAt) {
       continue;
     }
-    if (!finiteNonNegative(observation.spendKopecks) || !finiteNonNegative(observation.marginKopecks)) {
+    if (!Number.isSafeInteger(observation.spendKopecks) || observation.spendKopecks < 0 || !finite(observation.marginKopecks)) {
       continue;
     }
     const target = treatmentIds.has(observation.listingId)
