@@ -4,6 +4,7 @@ import { buildPromotionExperiment, type PromotionExperiment } from "./promotion-
 export interface BuildBudgetExperimentInput {
   actionPlan: ActionPlan;
   controlListingIds: readonly UUID[];
+  scopeKey?: string;
   startsAt: ISODateTime;
   endsAt: ISODateTime;
   createdAt: ISODateTime;
@@ -41,6 +42,7 @@ export function buildPromotionExperimentForBudgetPlan(
     decisionId: input.actionPlan.decisionId,
     treatmentListingIds: uniqueTreatmentIds,
     controlListingIds: uniqueControlIds,
+    scopeKey: input.scopeKey,
     startsAt: input.startsAt,
     endsAt: input.endsAt,
     createdAt: input.createdAt,
