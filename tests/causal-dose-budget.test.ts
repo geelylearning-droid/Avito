@@ -61,7 +61,7 @@ test("does not transfer a validated dose curve across scopes",()=>{
 
 test("allocates diminishing causal tranches before a weaker alternative",()=>{
   const a={...base,listingId:"00000000-0000-4000-8000-000000000030",patternKey:"PROPERTY_TYPE:APARTMENT",causalDoseResponseCurve:curve("PROPERTY_TYPE:APARTMENT")};
-  const b={...base,listingId:"00000000-0000-4000-8000-000000000031",expectedAdditionalImpressions:800,patternKey:"PROPERTY_TYPE:STUDIO"};
+  const b={...base,listingId:"00000000-0000-4000-8000-000000000031",expectedAdditionalImpressions:10,economicValuePerDealKopecks:2000,patternKey:"PROPERTY_TYPE:STUDIO"};
   const result=buildPromotionBudgetActionPlan({
     availableAdditionalBudgetKopecks:15000,
     opportunities:[a,b],

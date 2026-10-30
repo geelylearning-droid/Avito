@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { ActionPlan, ISODateTime, MoneyKopecks, UUID } from "../../domain/model.js";
 import type { PromotionPattern } from "../experiments/pattern-knowledge.js";
-import type { CausalDoseResponseCurve } from "../experiments/promotion-dose-response.js";
+import type { CausalDoseResponseCurve, CausalDoseSegment } from "../experiments/promotion-dose-response.js";
 
 export type BudgetOpportunityStatus = "INSUFFICIENT_DATA" | "NO_POSITIVE_MARGIN" | "ELIGIBLE";
 
@@ -227,7 +227,10 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
       const amount = Math.min(remaining, segment.toSpendKopecks - cursorSpend);
       if (amount <= 0) continue;
       const impressions = segment.impressionsPerRuble * (amount / 100);
-      const margin = Math.round(impressions * effectiveMarginPerImpression);
+      const causalSegment = doseUsable ? segment as CausalDoseSegment : undefined;
+      const margin = causalSegment
+        ? Math.round(causalSegment.marginPerRuble * (amount / 100))
+        : Math.round(impressions * effectiveMarginPerImpression);
       if (margin > amount) {
         const marginalMarginPerRuble = margin / amount;
         tranches.push({
