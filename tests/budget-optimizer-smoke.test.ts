@@ -50,9 +50,9 @@ test("budget ranking uses only fresh high-confidence validated pattern for exact
       expectedViewingRate: 0.5,
       expectedReservationRate: 0.5,
       expectedDealRate: 0.5,
-      economicValuePerDealKopecks: 100000,
-      confidence: "HIGH",
-      status: "ELIGIBLE",
+      economicValuePerDealKopecks: 500000,
+      confidence: "HIGH" as const,
+      status: "ELIGIBLE" as const,
       patternKey: "apartments:comfort:evening",
     }],
     decisionId: "decision-pattern",
@@ -63,18 +63,59 @@ test("budget ranking uses only fresh high-confidence validated pattern for exact
       sourceExperimentId: "exp-1",
       scopeKey: "apartments:comfort:evening",
       statement: "validated",
-      status: "VALIDATED",
+      status: "VALIDATED" as const,
       effect: 0.2,
-      confidence: "HIGH",
+      confidence: "HIGH" as const,
       sample: { treatment: 30, control: 30 },
       observedAt: "2026-10-20T00:00:00Z",
       validatedAt: "2026-10-20T00:00:00Z",
       staleAfter: "2026-11-20T00:00:00Z",
-      limitations: [],
+      limitations: [] as string[],
     }],
   };
   const ranked = rankBudgetOpportunities(input);
   assert.equal(ranked.length, 1);
   assert.equal(ranked[0]?.appliedPatternId, "pattern-validated");
-  assert.equal(ranked[0]?.expectedAdditionalMarginKopecks, 37500);
+  assert.equal(ranked[0]?.expectedAdditionalMarginKopecks, 375000);
+});
+
+test("stale or mismatched validated patterns do not affect ranking", () => {
+  const base = {
+    listingId: "listing-pattern-2",
+    currentSpendKopecks: 100000,
+    proposedAdditionalSpendKopecks: 100000,
+    expectedAdditionalImpressions: 1000,
+    expectedViewRate: 0.1,
+    expectedContactRate: 0.1,
+    expectedQualifiedRate: 0.5,
+    expectedViewingRate: 0.5,
+    expectedReservationRate: 0.5,
+    expectedDealRate: 0.5,
+    economicValuePerDealKopecks: 100000,
+    confidence: "HIGH" as const,
+    status: "ELIGIBLE" as const,
+    patternKey: "target",
+  };
+  const result = rankBudgetOpportunities({
+    availableAdditionalBudgetKopecks: 100000,
+    opportunities: [base],
+    decisionId: "decision-pattern-2",
+    createdAt: "2026-10-30T00:00:00Z",
+    expiresAt: "2026-11-01T00:00:00Z",
+    validatedPatterns: [
+      {
+        id: "stale", sourceExperimentId: "exp-stale", scopeKey: "target", statement: "stale",
+        status: "VALIDATED" as const, effect: 1, confidence: "HIGH" as const,
+        sample: { treatment: 30, control: 30 }, observedAt: "2026-09-01T00:00:00Z",
+        staleAfter: "2026-10-01T00:00:00Z", limitations: [] as string[],
+      },
+      {
+        id: "wrong-scope", sourceExperimentId: "exp-wrong", scopeKey: "other", statement: "wrong",
+        status: "VALIDATED", effect: 1, confidence: "HIGH",
+        sample: { treatment: 30, control: 30 }, observedAt: "2026-10-29T00:00:00Z",
+        staleAfter: "2026-11-30T00:00:00Z", limitations: [] as string[],
+      },
+    ],
+  });
+  assert.equal(result[0]?.appliedPatternId, undefined);
 });
