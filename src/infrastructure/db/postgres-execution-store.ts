@@ -380,6 +380,10 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async appendAuditEvent(e: ExecutionAuditEvent): Promise<void> {
+    if(!e.id.trim()) throw new Error("Audit event identity is required");
+    if(e.actionPlanId!==undefined&&!e.actionPlanId.trim()) throw new Error("Audit action plan identity is invalid");
+    if(!e.eventType.trim()||!e.actorType.trim()) throw new Error("Audit event metadata is required");
+    if(!Number.isFinite(Date.parse(e.occurredAt))) throw new Error("Audit event timestamp must be valid");
     await this.pool.query(
       `INSERT INTO execution_audit_log(id,action_plan_id,event_type,actor_type,occurred_at,payload)
        VALUES ($1,$2,$3,$4,$5,$6::jsonb) ON CONFLICT (id) DO NOTHING`,
