@@ -126,6 +126,12 @@ function operationFor(plan: ActionPlan) {
   switch (plan.actionType) {
     case "AVITO_UPDATE_PRICE":
       return AVITO_OPERATIONS.updatePrice;
+    case "CPX_SET_MANUAL":
+      return AVITO_OPERATIONS.cpxSetManual;
+    case "CPX_SET_AUTO":
+      return AVITO_OPERATIONS.cpxSetAuto;
+    case "CPX_REMOVE":
+      return AVITO_OPERATIONS.cpxRemove;
     default:
       throw new AvitoIntegrationError("Unsupported Avito mutation action: " + plan.actionType, "CONTRACT");
   }
