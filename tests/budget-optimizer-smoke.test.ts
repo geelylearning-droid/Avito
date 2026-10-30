@@ -120,3 +120,45 @@ test("stale or mismatched validated patterns do not affect ranking", () => {
   });
   assert.equal(result[0]?.appliedPatternId, undefined);
 });
+
+test("uses only a causally authorized response curve for marginal impressions", () => {
+  const responseModel = {
+    listingId: "listing-a",
+    status: "CAUSAL_READY" as const,
+    causalEligible: true,
+    diminishingReturns: true,
+    evidencePoints: 4,
+    limitations: [],
+    segments: [
+      { fromSpendKopecks: 100000, toSpendKopecks: 200000, incrementalSpendKopecks: 100000, incrementalImpressions: 10000, impressionsPerRuble: 10 },
+      { fromSpendKopecks: 200000, toSpendKopecks: 300000, incrementalSpendKopecks: 100000, incrementalImpressions: 5000, impressionsPerRuble: 5 },
+    ],
+  };
+  const opportunity = {
+    ...base,
+    currentSpendKopecks: 150000,
+    proposedAdditionalSpendKopecks: 100000,
+    expectedAdditionalImpressions: 999999,
+    marginalResponseModel: responseModel,
+  };
+  const ranked = rankBudgetOpportunities({ ...context, opportunities: [opportunity] });
+  assert.equal(ranked[0]!.expectedAdditionalImpressions, 7500);
+});
+
+test("observational response curves cannot change budget ranking", () => {
+  const responseModel = {
+    listingId: "listing-a",
+    status: "OBSERVATIONAL_HYPOTHESIS" as const,
+    causalEligible: false,
+    diminishingReturns: true,
+    evidencePoints: 4,
+    limitations: [],
+    segments: [
+      { fromSpendKopecks: 100000, toSpendKopecks: 200000, incrementalSpendKopecks: 100000, incrementalImpressions: 1000000, impressionsPerRuble: 1000 },
+      { fromSpendKopecks: 200000, toSpendKopecks: 300000, incrementalSpendKopecks: 100000, incrementalImpressions: 1000000, impressionsPerRuble: 1000 },
+    ],
+  };
+  const opportunity = { ...base, marginalResponseModel: responseModel };
+  const ranked = rankBudgetOpportunities({ ...context, opportunities: [opportunity] });
+  assert.equal(ranked[0]!.expectedAdditionalImpressions, base.expectedAdditionalImpressions);
+});

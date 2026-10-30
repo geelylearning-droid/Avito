@@ -19,6 +19,8 @@ export interface BudgetOpportunity {
   confidence: "LOW" | "MEDIUM" | "HIGH" | "INSUFFICIENT_DATA";
   status: BudgetOpportunityStatus;
   patternKey?: string;
+  /** Optional causally authorized response curve. Observational curves are ignored. */
+  marginalResponseModel?: import("./marginal-response.js").MarginalResponseModel;
 }
 
 export interface BudgetAllocationInput {
@@ -110,9 +112,30 @@ function latestValidatedPattern(input: BudgetAllocationInput, opportunity: Budge
     .sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0];
 }
 
+function responseAdjustedImpressions(opportunity: BudgetOpportunity): number {
+  const model = opportunity.marginalResponseModel;
+  if (!model || model.status !== "CAUSAL_READY" || model.causalEligible !== true) {
+    return opportunity.expectedAdditionalImpressions;
+  }
+  let remainingSpend = opportunity.proposedAdditionalSpendKopecks;
+  let cursorSpend = opportunity.currentSpendKopecks;
+  let impressions = 0;
+  for (const segment of model.segments) {
+    if (remainingSpend <= 0) break;
+    if (cursorSpend < segment.fromSpendKopecks || cursorSpend >= segment.toSpendKopecks) continue;
+    const usableSpend = Math.min(remainingSpend, segment.toSpendKopecks - cursorSpend);
+    if (usableSpend <= 0) continue;
+    impressions += segment.impressionsPerRuble * (usableSpend / 100);
+    remainingSpend -= usableSpend;
+    cursorSpend += usableSpend;
+  }
+  return remainingSpend === 0 ? impressions : opportunity.expectedAdditionalImpressions;
+}
+
 function rankOpportunity(input: BudgetAllocationInput, opportunity: BudgetOpportunity): RankedBudgetOpportunity | undefined {
+  const expectedAdditionalImpressions = responseAdjustedImpressions(opportunity);
   const expectedAdditionalDeals =
-    opportunity.expectedAdditionalImpressions *
+    expectedAdditionalImpressions *
     opportunity.expectedViewRate *
     opportunity.expectedContactRate *
     opportunity.expectedQualifiedRate *
@@ -135,6 +158,7 @@ function rankOpportunity(input: BudgetAllocationInput, opportunity: BudgetOpport
 
   return {
     ...opportunity,
+    expectedAdditionalImpressions,
     expectedAdditionalDeals,
     expectedAdditionalMarginKopecks,
     marginalMarginPerRuble,
