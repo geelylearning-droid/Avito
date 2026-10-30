@@ -33,7 +33,7 @@ export async function reconcilePromotionBatchProgress(input:{
  store:ExecutionStore; parent:ActionPlan; batch:PromotionExecutionBatch; resolver:RemoteExecutionResolver;
  now:ISODateTime; expiresAt:ISODateTime;
 }):Promise<PromotionBatchProgress>{
- const progress=await loadPromotionBatchProgress(input);
+ const progress:PromotionBatchProgress={childStates:{...(await loadPromotionBatchProgress(input)).childStates}};
  for(const child of input.batch.children){
   if(progress.childStates[child.id]!=="UNCERTAIN") continue;
   const plan=buildPromotionChildActionPlan({parent:input.parent,batch:input.batch,child,createdAt:input.now,expiresAt:input.expiresAt});
