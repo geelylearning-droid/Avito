@@ -26,8 +26,7 @@ function aggregateCohort(listingId: string, funnels: FunnelSnapshot[]): FunnelSn
     impressions: sum("impressions"), views: sum("views"), contacts: sum("contacts"),
     qualifiedLeads: sum("qualifiedLeads"), viewings: sum("viewings"),
     reservations: sum("reservations"), deals: sum("deals"),
-    spendKopecks: sum("spendKopecks"), revenueKopecks: sum("revenueKopecks"),
-    marginKopecks: sum("marginKopecks"),
+    spendKopecks: sum("spendKopecks"),
   };
 }
 
