@@ -252,6 +252,11 @@ export class PostgresExecutionStore implements ExecutionStore {
     if (!Number.isFinite(claimedMs) || !Number.isFinite(staleMs) || staleMs >= claimedMs) {
       throw new Error("Invalid recovery claim timestamps");
     }
+    const record=await this.pool.query<{action_plan_id:string}>(
+      "SELECT action_plan_id FROM execution_records WHERE id=$1 AND result IN ('IN_PROGRESS','UNCERTAIN') AND started_at < $2",
+      [executionRecordId,staleBefore],
+    );
+    if(!record.rows[0]?.action_plan_id) return false;
     const result = await this.pool.query(
       `INSERT INTO execution_recovery_claims(execution_record_id,claimed_at)
        SELECT $1,$2
