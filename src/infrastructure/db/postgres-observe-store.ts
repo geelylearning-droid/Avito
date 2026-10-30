@@ -78,13 +78,13 @@ export class PostgresObserveStore implements ObserveStore {
     await this.pool.query(
       `INSERT INTO metric_windows
        (id,listing_id,external_item_id,window_from,window_to,impressions,views,contacts,
-        qualified_leads,spend_kopecks,revenue_kopecks,source,captured_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+        qualified_leads,spend_kopecks,source,captured_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
        ON CONFLICT (listing_id,source,window_from,window_to,captured_at) DO NOTHING`,
       [
         metric.id, metric.listingId, metric.externalItemId ?? null, metric.from, metric.to,
         metric.impressions ?? null, metric.views ?? null, metric.contacts ?? null,
-        metric.qualifiedLeads ?? null, metric.spendKopecks ?? null, metric.revenueKopecks ?? null,
+        metric.qualifiedLeads ?? null, metric.spendKopecks ?? null,
         metric.source, metric.capturedAt,
       ],
     );
