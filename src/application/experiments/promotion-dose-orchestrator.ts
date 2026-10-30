@@ -98,13 +98,17 @@ function aggregateWindow(windows: readonly PlatformMetricWindow[], financialOutc
     window.from >= from &&
     window.to <= to,
   );
-  const sum = (values: Array<number | undefined>) => {
-    const known = values.filter((value): value is number => value !== undefined);
-    return known.length ? known.reduce((a, b) => a + b, 0) : undefined;
-  };
+  const avito = relevant.filter((w) => w.source === "avito").sort((a, b) => a.from.localeCompare(b.from));
+  const hasGap = avito.length === 0 || avito[0]!.from > from ||
+    avito.some((window, index) => index > 0 && window.from > avito[index - 1]!.to) ||
+    avito.reduce((latest, window) => window.to > latest ? window.to : latest, avito[0]!.to) < to;
+  const sumComplete = (values: Array<number | undefined>) =>
+    values.length > 0 && values.every((value): value is number => value !== undefined)
+      ? values.reduce((a, b) => a + b, 0)
+      : undefined;
   return {
-    impressions: sum(relevant.filter((w) => w.source === "avito").map((w) => w.impressions)),
-    spendKopecks: sum(relevant.filter((w) => w.source === "avito").map((w) => w.spendKopecks)),
+    impressions: hasGap ? undefined : sumComplete(avito.map((w) => w.impressions)),
+    spendKopecks: hasGap ? undefined : sumComplete(avito.map((w) => w.spendKopecks)),
     marginKopecks: sum(financialOutcomes.filter((outcome) => outcome.listingId === listingId && outcome.occurredAt >= from && outcome.occurredAt < to).map((outcome) => outcome.marginKopecks)),
   };
 }
