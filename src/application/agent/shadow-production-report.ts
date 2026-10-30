@@ -24,5 +24,5 @@ export function buildShadowProductionReport(input:{optimization:PortfolioOptimiz
  if(a.directRate<1) blockers.push("financial_attribution_not_fully_direct");
  if(economics.insufficientData>0) blockers.push("listings_with_insufficient_economic_data");
  if(economics.fullRomi===0) blockers.push("no_listing_with_full_romi");
- return{generatedAt:input.generatedAt,mode:"SHADOW",analyzedListings:input.optimization.analyzed,economics,attribution:{total:a.total,direct:a.direct,ambiguous:a.ambiguous,unattributed:a.unattributed,directRate:a.directRate},recommendations:input.optimization.queue.map(x=>({listingId:x.listingId,economicStatus:x.economicStatus,budgetScalingEligible:x.budgetScalingEligible,decisionStatus:x.card.status,priorityScore:Number(x.priorityScore.toFixed(3))})),blockers};
+ return{generatedAt:input.generatedAt,mode:"SHADOW",analyzedListings:input.optimization.analyzed,economics,attribution:{total:a.total,direct:a.direct,ambiguous:a.ambiguous,unattributed:a.unattributed,directRate:a.directRate},recommendations:input.optimization.queue.map(x=>({listingId:x.listingId,economicStatus:x.economicStatus ?? "INSUFFICIENT_DATA",budgetScalingEligible:x.budgetScalingEligible,decisionStatus:x.card.status,priorityScore:Number(x.priorityScore.toFixed(3))})),blockers};
 }
