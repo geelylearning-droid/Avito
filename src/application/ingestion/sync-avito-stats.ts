@@ -30,6 +30,14 @@ export async function syncAvitoStats(input: {
   }
   if(itemIds.length===0) return {requested:0,received:0,saved:0};
   const metrics=await input.source.itemStats(input.accountId,itemIds,input.from,input.to);
+  const returnedIds=new Set<number>();
+  for(const metric of metrics) {
+    if(returnedIds.has(metric.itemId)) throw new Error("Avito stats returned duplicate item id");
+    returnedIds.add(metric.itemId);
+  }
+  if(returnedIds.size !== itemIds.length || itemIds.some((itemId) => !returnedIds.has(itemId))) {
+    throw new Error("Avito stats response is incomplete for tracked listings");
+  }
   const rows=metrics.map((metric) => {
     const listing=byExternalId.get(String(metric.itemId));
     if(!listing) throw new Error("Avito stats returned an untracked item id");
