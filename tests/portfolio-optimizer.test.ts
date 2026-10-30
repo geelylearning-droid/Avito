@@ -43,3 +43,28 @@ test("rejects non-integer money and non-finite economic values",()=>{
  assert.equal(plan.skipped.find(x=>x.decisionId==="fractional")?.reason,"budget_guardrail");
  assert.equal(plan.skipped.find(x=>x.decisionId==="nan")?.reason,"invalid_expected_value");
 });
+
+
+test("marginal ROMI evidence overrides historical average ROI for allocation order",()=>{
+ const plan=optimizePortfolioBudget(1000,800,[
+  {decision:decision("historically-strong"),requestedKopecks:500,economic:{decisionId:"historically-strong",expectedValueKopecks:1500,evidenceComplete:true,missing:[]},marginal:{listingId:"l1",additionalSpendKopecks:500,expectedIncrementalMarginKopecks:600,marginalRomi:0.2,confidence:0.9,eligible:true}},
+  {decision:decision("next-ruble-strong"),requestedKopecks:500,economic:{decisionId:"next-ruble-strong",expectedValueKopecks:900,evidenceComplete:true,missing:[]},marginal:{listingId:"l2",additionalSpendKopecks:500,expectedIncrementalMarginKopecks:1000,marginalRomi:1,confidence:0.8,eligible:true}},
+ ]);
+ assert.equal(plan.allocations[0]?.decisionId,"next-ruble-strong");
+});
+
+test("portfolio refuses marginal scaling without full ROMI evidence",()=>{
+ const plan=optimizePortfolioBudget(1000,800,[
+  {decision:decision("a"),requestedKopecks:500,economic:{decisionId:"a",expectedValueKopecks:1500,evidenceComplete:true,missing:[]},marginal:{listingId:"l1",additionalSpendKopecks:500,confidence:0.8,eligible:false,reason:"full_romi_history_required"}},
+ ]);
+ assert.equal(plan.allocations.length,0);
+ assert.equal(plan.skipped[0]?.reason,"full_romi_history_required");
+});
+
+test("portfolio refuses marginal estimate calculated for a different spend increment",()=>{
+ const plan=optimizePortfolioBudget(1000,800,[
+  {decision:decision("a"),requestedKopecks:500,economic:{decisionId:"a",expectedValueKopecks:1500,evidenceComplete:true,missing:[]},marginal:{listingId:"l1",additionalSpendKopecks:400,expectedIncrementalMarginKopecks:800,marginalRomi:1,confidence:0.8,eligible:true}},
+ ]);
+ assert.equal(plan.allocations.length,0);
+ assert.equal(plan.skipped[0]?.reason,"marginal_spend_mismatch");
+});
