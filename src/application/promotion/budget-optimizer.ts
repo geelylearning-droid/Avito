@@ -205,7 +205,9 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
   const doseUsable = dose?.status === "VALIDATED" &&
     dose.causalEligible === true &&
     dose.scopeKey !== undefined &&
-    dose.scopeKey === opportunity.patternKey;
+    dose.scopeKey === opportunity.patternKey &&
+    dose.staleAfter !== undefined &&
+    opportunity.causalDoseResponseCurve?.staleAfter !== undefined;
   const responseSegments = doseUsable ? dose.segments : undefined;
   const fullSpend = opportunity.proposedAdditionalSpendKopecks;
   const effectiveMarginPerImpression = opportunity.expectedAdditionalImpressions > 0
