@@ -4,7 +4,6 @@ import type { WorkStateStore } from "../../infrastructure/db/postgres-work-state
 import { runDailyAgentFromProvider } from "./run-daily-agent-from-provider.js";
 import type { ExperimentProgress } from "./portfolio-work-state.js";
 import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
-import type { EconomicPriority } from "../decisions/economic-priority.js";
 
 export interface PendingMediaAnalyzer { analyzePending(limit?: number, listingIds?: readonly string[]): Promise<{ analyzed:number; failed:number }>; }
 
@@ -19,7 +18,6 @@ export async function runScheduledDailyAgent(input: {
   now: string; lookbackDays?: number; testDays?: number; limit?: number; analysisLimit?: number;
   experiments?: readonly ExperimentProgress[];
   learningProvider?: ExperimentLearningProvider;
-  economics?: readonly EconomicPriority[];
   mediaAnalyzer?: PendingMediaAnalyzer; mediaAnalysisLimit?: number;
 }) {
   const now = new Date(input.now);
