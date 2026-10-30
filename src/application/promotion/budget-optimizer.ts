@@ -227,7 +227,9 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
       const amount = Math.min(remaining, segment.toSpendKopecks - cursorSpend);
       if (amount <= 0) continue;
       const impressions = segment.impressionsPerRuble * (amount / 100);
-      const margin = Math.round(impressions * effectiveMarginPerImpression);
+      const margin = doseUsable && "marginPerRuble" in segment
+        ? Math.round(segment.marginPerRuble * (amount / 100))
+        : Math.round(impressions * effectiveMarginPerImpression);
       if (margin > amount) {
         const marginalMarginPerRuble = margin / amount;
         tranches.push({
