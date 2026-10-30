@@ -102,13 +102,14 @@ function aggregateWindow(windows: readonly PlatformMetricWindow[], financialOutc
   const hasGap = avito.length === 0 || avito[0]!.from > from ||
     avito.some((window, index) => index > 0 && window.from > avito[index - 1]!.to) ||
     avito.reduce((latest, window) => window.to > latest ? window.to : latest, avito[0]!.to) < to;
+  const hasOverlap = avito.some((window,index)=>index>0 && window.from < avito[index-1]!.to);
   const sumComplete = (values: Array<number | undefined>) =>
     values.length > 0 && values.every((value): value is number => value !== undefined)
       ? values.reduce((a, b) => a + b, 0)
       : undefined;
   return {
-    impressions: hasGap ? undefined : sumComplete(avito.map((w) => w.impressions)),
-    spendKopecks: hasGap ? undefined : sumComplete(avito.map((w) => w.spendKopecks)),
+    impressions: hasGap || hasOverlap ? undefined : sumComplete(avito.map((w) => w.impressions)),
+    spendKopecks: hasGap || hasOverlap ? undefined : sumComplete(avito.map((w) => w.spendKopecks)),
     marginKopecks: sumComplete(financialOutcomes.filter((outcome) => outcome.listingId === listingId && outcome.occurredAt >= from && outcome.occurredAt < to).map((outcome) => outcome.marginKopecks)),
   };
 }
