@@ -18,6 +18,7 @@ export interface PortfolioBudgetPlan {
     allocatedKopecks: number;
     expectedValueKopecks: number;
     expectedRoi: number;
+    confidenceAdjustedScore: number;
   }>;
   skipped: Array<{ decisionId: string; reason: string }>;
   executionAllowed: false;
@@ -76,6 +77,7 @@ export function optimizePortfolioBudget(
       allocatedKopecks: item.candidate.requestedKopecks,
       expectedValueKopecks: item.value,
       expectedRoi: item.roi,
+      confidenceAdjustedScore: item.score,
     });
     remaining -= item.candidate.requestedKopecks;
   }
