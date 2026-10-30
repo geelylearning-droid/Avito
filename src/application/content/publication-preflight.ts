@@ -9,7 +9,8 @@ export type PublicationBlocker =
   | "title_missing"
   | "description_missing"
   | "media_missing"
-  | "media_invalid";
+  | "media_invalid"
+  | "external_item_exists";
 
 export interface PublicationPreflight {
   ready: boolean;
@@ -54,7 +55,7 @@ export function preflightPublication(input: {
   }
 
   if (input.listing.externalItemId) {
-    warnings.push("У объявления уже есть внешний ID; для повторной публикации нужен отдельный режим обновления.");
+    blockers.push("external_item_exists");
   }
   if (input.media.some((media) => media.hasWatermark)) {
     warnings.push("В медиаматериалах обнаружен водяной знак; проверьте его влияние на качество карточки.");
