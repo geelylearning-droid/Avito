@@ -287,6 +287,8 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async saveExecutionRecord(r: ExecutionRecord): Promise<void> {
+    const allowedResults: readonly ExecutionRecord["result"][]=["IN_PROGRESS","UNCERTAIN","SUCCEEDED","FAILED","CANCELLED"];
+    if(!allowedResults.includes(r.result)) throw new Error("Invalid execution record result");
     if(!r.id.trim()||!r.actionPlanId.trim()) throw new Error("Invalid execution record identity");
     if(r.committedKopecks!==undefined&&(!Number.isSafeInteger(r.committedKopecks)||r.committedKopecks<0)) throw new Error("Invalid execution record commitment");
     const startedMs=Date.parse(r.startedAt);
@@ -309,7 +311,7 @@ export class PostgresExecutionStore implements ExecutionStore {
        WHERE execution_records.action_plan_id=EXCLUDED.action_plan_id
          AND execution_records.started_at=EXCLUDED.started_at
          AND (
-           execution_records.result='IN_PROGRESS'
+           (execution_records.result='IN_PROGRESS' AND EXCLUDED.result IN ('IN_PROGRESS','UNCERTAIN','SUCCEEDED','FAILED','CANCELLED'))
            OR (execution_records.result='UNCERTAIN' AND EXCLUDED.result IN ('UNCERTAIN','SUCCEEDED','FAILED','CANCELLED'))
            OR execution_records.result=EXCLUDED.result
          )`,
