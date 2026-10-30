@@ -27,6 +27,7 @@ export function estimateEconomicPriority(input: {
   targetStageRate?: number;
   cohortFunnel?: FunnelSnapshot;
   expectedMarginPerDealKopecks?: number;
+  observedMarginKopecks?: number;
   actionCostKopecks?: number;
   evidenceObservedAt?: string;
   evaluatedAt?: string;
