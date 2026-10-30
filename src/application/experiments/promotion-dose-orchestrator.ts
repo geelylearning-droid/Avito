@@ -115,7 +115,10 @@ export async function collectRunningPromotionDoseEvidence(input: {
   now: ISODateTime;
 }): Promise<Array<{ experimentId: UUID; observations: number; status: string }>> {
   const running = await input.store.listPromotionDoseExperiments(undefined, ["RUNNING"]);
-  const financialAttribution = attributeDealFinancialOutcomes({ outcomes: input.dataset.dealFinancialOutcomes ?? [] });
+  const financialAttribution = attributeDealFinancialOutcomes({
+    outcomes: input.dataset.dealFinancialOutcomes ?? [],
+    activeListingIdsByProperty: input.dataset.activeListingIdsByProperty,
+  });
   const result: Array<{ experimentId: UUID; observations: number; status: string }> = [];
 
   for (const experiment of running) {
