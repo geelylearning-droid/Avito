@@ -19,6 +19,19 @@ test("impression-to-view value includes view-to-contact as downstream conversion
  assert.equal(result.expectedValueKopecks,4_000_000);
 });
 
+test("observed margin per deal is preferred over revenue when no explicit margin is configured",()=>{
+ const result=estimateEconomicPriority({
+  decision,
+  funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2,marginKopecks:3_000_000,revenueKopecks:20_000_000},
+  targetStageRate:.08,
+  expectedRevenuePerDealKopecks:10_000_000,
+ });
+ assert.equal(result.evidenceComplete,true);
+ // 30 incremental contacts × 50% × 40% × 50% × 40% = 1.2 deals × 1.5m margin.
+ assert.ok(Math.abs((result.expectedIncrementalDeals??0)-1.2)<1e-12);
+ assert.equal(result.expectedValueKopecks,1_800_000);
+});
+
 test("economic value uses downstream observed conversion",()=>{
  const result=estimateEconomicPriority({
   decision,
