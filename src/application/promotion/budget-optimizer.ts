@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { ActionPlan, ISODateTime, MoneyKopecks, UUID } from "../../domain/model.js";
 import type { PromotionPattern } from "../experiments/pattern-knowledge.js";
 import type { CausalDoseResponseCurve, CausalDoseSegment } from "../experiments/promotion-dose-response.js";
+import { confidenceAdjustedMarginalRomi } from "../budget/economic-score.js";
 
 export type BudgetOpportunityStatus = "INSUFFICIENT_DATA" | "NO_POSITIVE_MARGIN" | "ELIGIBLE";
 
@@ -184,7 +185,7 @@ function rankOpportunity(input: BudgetAllocationInput, opportunity: BudgetOpport
     expectedAdditionalMarginKopecks,
     marginalMarginPerRuble,
     marginalRomI: marginalMarginPerRuble - 1,
-    confidenceAdjustedMarginalRomI: (marginalMarginPerRuble - 1) * (opportunity.confidence === "HIGH" ? 1 : opportunity.confidence === "MEDIUM" ? 0.6 : 0.25),
+    confidenceAdjustedMarginalRomI: confidenceAdjustedMarginalRomi(marginalMarginPerRuble - 1, opportunity.confidence),
     status: "ELIGIBLE",
     appliedPatternId: pattern?.id,
     patternAdjustedExpectedAdditionalMarginKopecks: pattern ? patternAdjustedExpectedAdditionalMarginKopecks : undefined,
