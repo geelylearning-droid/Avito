@@ -92,6 +92,7 @@ export function buildDailyPromotionPortfolio(
     windows: readonly PlatformMetricWindow[];
     leads: readonly LeadEvent[];
     dealFinancialOutcomes?: readonly DealFinancialOutcome[];
+    activeListingIdsByProperty?: ReadonlyMap<UUID, readonly UUID[]>;
     listingIds: readonly UUID[];
     policy: PromotionPortfolioPolicy;
     validatedPatterns?: readonly PromotionPattern[];
@@ -113,6 +114,7 @@ export function buildDailyPromotionPortfolio(
   const economicSnapshot = buildEconomicSnapshot({
     listingIds: input.listingIds, windows: input.windows, leads: input.leads,
     dealFinancialOutcomes: input.dealFinancialOutcomes ?? [],
+    activeListingIdsByProperty: input.activeListingIdsByProperty,
   });
   const funnels = input.listingIds.map((listingId) => economicSnapshot.listings.get(listingId)!.funnel);
   const marginFor = (listingId: UUID) => economicSnapshot.listings.get(listingId)?.dealEconomics?.marginKopecks;
