@@ -318,7 +318,15 @@ export class PostgresExecutionStore implements ExecutionStore {
         `INSERT INTO financial_ledger
          (id,action_plan_id,execution_record_id,entry_type,amount_kopecks,occurred_at,note)
          SELECT $1,$2,$3,'REFUNDED',$4,$5,$6
-         WHERE EXISTS (SELECT 1 FROM execution_records WHERE id=$3 AND action_plan_id=$2 AND result='SUCCEEDED')
+         WHERE EXISTS (
+           SELECT 1 FROM execution_records
+           WHERE id=$3 AND action_plan_id=$2 AND result='SUCCEEDED'
+             AND completed_at IS NOT NULL AND completed_at <= $5
+         )
+         AND EXISTS (
+           SELECT 1 FROM financial_ledger
+           WHERE action_plan_id=$2 AND execution_record_id=$3 AND entry_type='COMMITTED' AND occurred_at <= $5
+         )
          AND $4 <= COALESCE((
            SELECT SUM(CASE WHEN entry_type='COMMITTED' THEN amount_kopecks WHEN entry_type='REFUNDED' THEN -amount_kopecks ELSE 0 END)
            FROM financial_ledger WHERE action_plan_id=$2 AND execution_record_id=$3
