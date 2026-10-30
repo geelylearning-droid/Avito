@@ -10,8 +10,6 @@ export interface FunnelSnapshot {
   reservations?: number;
   deals?: number;
   spendKopecks?: number;
-  revenueKopecks?: number;
-  marginKopecks?: number;
 }
 
 type MetricKey = keyof Pick<PlatformMetricWindow,"impressions"|"views"|"contacts"|"qualifiedLeads"|"spendKopecks">;
