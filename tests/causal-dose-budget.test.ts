@@ -75,3 +75,19 @@ test("allocates diminishing causal tranches before a weaker alternative",()=>{
     ["00000000-0000-4000-8000-000000000031",5000],
   ]);
 });
+
+
+test("confidence can outweigh a higher raw marginal ROMI",()=>{
+  const highRaw={...base,listingId:"00000000-0000-4000-8000-000000000040",confidence:"MEDIUM" as const,expectedAdditionalImpressions:1000,economicValuePerDealKopecks:20};
+  const reliable={...base,listingId:"00000000-0000-4000-8000-000000000041",confidence:"HIGH" as const,expectedAdditionalImpressions:750,economicValuePerDealKopecks:20};
+  const ranked=rankBudgetOpportunities({
+    availableAdditionalBudgetKopecks:10000,
+    opportunities:[highRaw,reliable],
+    decisionId:"00000000-0000-4000-8000-000000000042",
+    createdAt:"2026-10-30T00:00:00Z",
+    expiresAt:"2026-10-31T00:00:00Z",
+  });
+  assert.equal(ranked[0]?.listingId,reliable.listingId);
+  assert.ok((ranked[1]?.marginalRomI ?? 0)>(ranked[0]?.marginalRomI ?? 0));
+  assert.ok((ranked[0]?.confidenceAdjustedMarginalRomI ?? 0)>(ranked[1]?.confidenceAdjustedMarginalRomI ?? 0));
+});
