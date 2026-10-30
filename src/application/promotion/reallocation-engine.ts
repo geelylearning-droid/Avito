@@ -54,7 +54,6 @@ export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput
   const cuts = input.cutCandidates
     .filter((candidate) => confidenceRank(candidate.confidence) >= confidenceRank(minimumConfidence))
     .filter((candidate) => positiveMoney(candidate.currentSpendKopecks))
-    .filter((candidate) => candidate.currentExpectedMarginKopecks >= 0)
     .map((candidate) => {
       const protectedSpend = Math.min(candidate.currentSpendKopecks, Math.max(0, candidate.minimumProtectedSpendKopecks));
       const reducible = candidate.currentSpendKopecks - protectedSpend;

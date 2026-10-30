@@ -46,3 +46,23 @@ test("budget reallocation does not cut spend when expected ROMI is positive", ()
   assert.equal(result.cuts.length, 0);
   assert.equal(result.plan, undefined);
 });
+
+test("budget reallocation cuts loss-making spend", () => {
+  const result = buildBudgetReallocationActionPlan({
+    availableAdditionalBudgetKopecks: 0,
+    opportunities: [],
+    cutCandidates: [{
+      listingId: "loss-1",
+      currentSpendKopecks: 100000,
+      currentExpectedMarginKopecks: -20000,
+      minimumProtectedSpendKopecks: 10000,
+      confidence: "HIGH",
+    }],
+    decisionId: "decision-loss",
+    createdAt: "2026-10-30T00:00:00Z",
+    expiresAt: "2026-10-31T00:00:00Z",
+  });
+
+  assert.equal(result.releasedBudgetKopecks, 90000);
+  assert.equal(result.cuts[0]?.currentRomI, -1.2);
+});
