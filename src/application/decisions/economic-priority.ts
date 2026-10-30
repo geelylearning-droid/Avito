@@ -18,6 +18,7 @@ export interface EconomicPriority {
   expectedIncrementalDeals?: number;
   roiOnAction?: number;
   evidenceComplete: boolean;
+  causalEvidence: boolean;
   missing: string[];
 }
 
@@ -32,8 +33,10 @@ export function estimateEconomicPriority(input: {
   evidenceObservedAt?: string;
   evaluatedAt?: string;
   maxEvidenceAgeDays?: number;
+  causalExpectedIncrementalDeals?: number;
 }): EconomicPriority {
   const missing: string[] = [];
+  if (input.causalExpectedIncrementalDeals === undefined || !Number.isFinite(input.causalExpectedIncrementalDeals) || input.causalExpectedIncrementalDeals < 0) missing.push("causalExpectedIncrementalDeals");
   if (input.evidenceObservedAt !== undefined) {
     const observedMs = Date.parse(input.evidenceObservedAt);
     const evaluatedMs = Date.parse(input.evaluatedAt ?? input.decision.createdAt);
@@ -67,10 +70,10 @@ export function estimateEconomicPriority(input: {
 
   if (denominator === undefined || denominator <= 0) missing.push("stageDenominator");
   if (currentNumerator === undefined) missing.push("stageNumerator");
-  if (missing.length) return {decisionId:input.decision.id,evidenceComplete:false,missing};
+  if (missing.length) return {decisionId:input.decision.id,evidenceComplete:false,causalEvidence:false,missing};
 
   if (!Number.isFinite(currentNumerator!) || currentNumerator! < 0 || currentNumerator! > denominator!) {
-    return {decisionId:input.decision.id,evidenceComplete:false,missing:["stageNumerator"]};
+    return {decisionId:input.decision.id,evidenceComplete:false,causalEvidence:false,missing:["stageNumerator"]};
   }
   const currentRate = currentNumerator! / denominator!;
   const stageGain = Math.max(0, targetStageRate! - currentRate);
@@ -88,17 +91,19 @@ export function estimateEconomicPriority(input: {
   for (let i=start;i<chain.length;i++) {
     const [n,d]=chain[i]!;
     if (n === undefined || d === undefined || d <= 0) {
-      return {decisionId:input.decision.id,evidenceComplete:false,missing:["downstreamConversion"]};
+      return {decisionId:input.decision.id,evidenceComplete:false,causalEvidence:false,missing:["downstreamConversion"]};
     }
     if (!Number.isFinite(n) || !Number.isFinite(d) || n < 0 || n > d) {
-      return {decisionId:input.decision.id,evidenceComplete:false,missing:["downstreamConversion"]};
+      return {decisionId:input.decision.id,evidenceComplete:false,causalEvidence:false,missing:["downstreamConversion"]};
     }
     downstreamRate *= n/d;
   }
-  const expectedIncrementalDeals = denominator! * stageGain * downstreamRate;
+  const observationalProjectedDeals = denominator! * stageGain * downstreamRate;
+  if (!Number.isFinite(observationalProjectedDeals)) return {decisionId:input.decision.id,evidenceComplete:false,causalEvidence:false,missing:["observationalProjection"]};
+  const expectedIncrementalDeals = input.causalExpectedIncrementalDeals!;
   const rawExpectedValue = expectedIncrementalDeals * valuePerDeal!;
   if (!Number.isFinite(rawExpectedValue) || rawExpectedValue < 0 || rawExpectedValue > Number.MAX_SAFE_INTEGER) {
-    return {decisionId:input.decision.id,evidenceComplete:false,missing:["expectedValue"]};
+    return {decisionId:input.decision.id,evidenceComplete:false,causalEvidence:false,missing:["expectedValue"]};
   }
   const expectedValueKopecks = Math.round(rawExpectedValue);
   const cost = input.actionCostKopecks ?? input.decision.costKopecks ?? 0;
@@ -108,6 +113,7 @@ export function estimateEconomicPriority(input: {
     expectedIncrementalDeals,
     roiOnAction: cost > 0 ? (expectedValueKopecks-cost)/cost : undefined,
     evidenceComplete:true,
+    causalEvidence:true,
     missing:[],
   };
 }
