@@ -28,6 +28,7 @@ test("child idempotency is stable across plan creation retries",()=>{
  const a=buildPromotionChildActionPlan({parent,batch,child:add,createdAt:"2026-10-30T12:10:00Z",expiresAt:"2026-10-30T13:10:00Z"});
  const b=buildPromotionChildActionPlan({parent,batch,child:add,createdAt:"2026-10-30T12:20:00Z",expiresAt:"2026-10-30T13:20:00Z"});
  assert.equal(a.idempotencyKey,b.idempotencyKey);
+ assert.equal(a.id,b.id);
 });
 
 test("child plan fails closed for unverified mutation contract",()=>{
