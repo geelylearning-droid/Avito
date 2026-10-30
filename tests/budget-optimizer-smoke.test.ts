@@ -78,3 +78,44 @@ test("budget ranking uses only fresh high-confidence validated pattern for exact
   assert.equal(ranked[0]?.appliedPatternId, "pattern-validated");
   assert.equal(ranked[0]?.expectedAdditionalMarginKopecks, 37500);
 });
+
+test("stale or mismatched validated patterns do not affect ranking", () => {
+  const base = {
+    listingId: "listing-pattern-2",
+    currentSpendKopecks: 100000,
+    proposedAdditionalSpendKopecks: 100000,
+    expectedAdditionalImpressions: 1000,
+    expectedViewRate: 0.1,
+    expectedContactRate: 0.1,
+    expectedQualifiedRate: 0.5,
+    expectedViewingRate: 0.5,
+    expectedReservationRate: 0.5,
+    expectedDealRate: 0.5,
+    economicValuePerDealKopecks: 100000,
+    confidence: "HIGH" as const,
+    status: "ELIGIBLE" as const,
+    patternKey: "target",
+  };
+  const result = rankBudgetOpportunities({
+    availableAdditionalBudgetKopecks: 100000,
+    opportunities: [base],
+    decisionId: "decision-pattern-2",
+    createdAt: "2026-10-30T00:00:00Z",
+    expiresAt: "2026-11-01T00:00:00Z",
+    validatedPatterns: [
+      {
+        id: "stale", sourceExperimentId: "exp-stale", scopeKey: "target", statement: "stale",
+        status: "VALIDATED", effect: 1, confidence: "HIGH",
+        sample: { treatment: 30, control: 30 }, observedAt: "2026-09-01T00:00:00Z",
+        staleAfter: "2026-10-01T00:00:00Z", limitations: [],
+      },
+      {
+        id: "wrong-scope", sourceExperimentId: "exp-wrong", scopeKey: "other", statement: "wrong",
+        status: "VALIDATED", effect: 1, confidence: "HIGH",
+        sample: { treatment: 30, control: 30 }, observedAt: "2026-10-29T00:00:00Z",
+        staleAfter: "2026-11-30T00:00:00Z", limitations: [],
+      },
+    ],
+  });
+  assert.equal(result[0]?.appliedPatternId, undefined);
+});
