@@ -384,7 +384,12 @@ export class PostgresExecutionStore implements ExecutionStore {
     if(e.actionPlanId!==undefined&&!e.actionPlanId.trim()) throw new Error("Audit action plan identity is invalid");
     if(!e.eventType.trim()||!e.actorType.trim()) throw new Error("Audit event metadata is required");
     if(!Number.isFinite(Date.parse(e.occurredAt))) throw new Error("Audit event timestamp must be valid");
-    const payload=JSON.stringify(e.payload);
+    let payload:string;
+    try {
+      payload=JSON.stringify(e.payload);
+    } catch {
+      throw new Error("Audit event payload must be JSON serializable");
+    }
     if(payload===undefined) throw new Error("Audit event payload must be JSON serializable");
     const result=await this.pool.query(
       `INSERT INTO execution_audit_log(id,action_plan_id,event_type,actor_type,occurred_at,payload)
