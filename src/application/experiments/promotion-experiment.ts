@@ -119,17 +119,41 @@ export function evaluatePromotionExperiment(
   observations: readonly PromotionEconomicObservation[],
   now: ISODateTime,
 ): ExperimentEvaluation {
-  const treatment = observations
-    .filter((o) => o.group === "TREATMENT" && experiment.treatmentListingIds.includes(o.listingId))
-    .filter((o) => finiteNonNegative(o.spendKopecks) && finiteNonNegative(o.marginKopecks))
-    .map((o) => o.spendKopecks > 0 ? o.marginKopecks / o.spendKopecks : undefined)
-    .filter((v): v is number => v !== undefined);
-  const control = observations
-    .filter((o) => o.group === "CONTROL" && experiment.controlListingIds.includes(o.listingId))
-    .filter((o) => finiteNonNegative(o.spendKopecks) && finiteNonNegative(o.marginKopecks))
-    .map((o) => o.spendKopecks > 0 ? o.marginKopecks / o.spendKopecks : undefined)
-    .filter((v): v is number => v !== undefined);
+  const treatmentIds = new Set(experiment.treatmentListingIds);
+  const controlIds = new Set(experiment.controlListingIds);
+  const treatmentByListing = new Map<UUID, { spendKopecks: number; marginKopecks: number }>();
+  const controlByListing = new Map<UUID, { spendKopecks: number; marginKopecks: number }>();
 
+  if (experiment.treatmentListingIds.some((id) => controlIds.has(id))) {
+    throw new Error("Treatment and control groups must be disjoint");
+  }
+
+  for (const observation of observations) {
+    if (observation.observedAt < experiment.measurementWindow.startsAt || observation.observedAt > experiment.measurementWindow.endsAt) {
+      continue;
+    }
+    if (!finiteNonNegative(observation.spendKopecks) || !finiteNonNegative(observation.marginKopecks)) {
+      continue;
+    }
+    const target = treatmentIds.has(observation.listingId)
+      ? treatmentByListing
+      : controlIds.has(observation.listingId)
+        ? controlByListing
+        : undefined;
+    if (!target) continue;
+    const current = target.get(observation.listingId) ?? { spendKopecks: 0, marginKopecks: 0 };
+    current.spendKopecks += observation.spendKopecks;
+    current.marginKopecks += observation.marginKopecks;
+    target.set(observation.listingId, current);
+  }
+
+  const ratios = (values: Map<UUID, { spendKopecks: number; marginKopecks: number }>): number[] =>
+    [...values.values()]
+      .filter((value) => value.spendKopecks > 0)
+      .map((value) => value.marginKopecks / value.spendKopecks);
+
+  const treatment = ratios(treatmentByListing);
+  const control = ratios(controlByListing);
   const sampleSize = { treatment: treatment.length, control: control.length };
   const treatmentMean = mean(treatment);
   const controlMean = mean(control);
@@ -142,11 +166,14 @@ export function evaluatePromotionExperiment(
       treatmentMeanMarginPerRuble: treatmentMean,
       controlMeanMarginPerRuble: controlMean,
       sampleSize,
-      evidence: ["Недостаточно независимых экономических наблюдений для статистической валидации"],
+      evidence: ["Недостаточно независимых listing-наблюдений для статистической валидации"],
     };
   }
 
-  const standardError = Math.sqrt(variance(treatment, treatmentMean) / treatment.length + variance(control, controlMean) / control.length);
+  const standardError = Math.sqrt(
+    variance(treatment, treatmentMean) / treatment.length +
+    variance(control, controlMean) / control.length,
+  );
   const z = standardError > 0 ? (treatmentMean - controlMean) / standardError : 0;
   const pValue = standardError > 0 ? twoSidedNormalPValue(z) : treatmentMean === controlMean ? 1 : 0;
   const relativeLift = controlMean > 0 ? (treatmentMean - controlMean) / controlMean : undefined;
@@ -164,6 +191,7 @@ export function evaluatePromotionExperiment(
     "Relative lift=" + (relativeLift === undefined ? "unknown" : relativeLift.toFixed(4)),
     "p-value=" + pValue.toFixed(4),
     "Treatment ROMI=" + actualTreatmentRomI.toFixed(4) + "; control ROMI=" + actualControlRomI.toFixed(4),
+    "Observations aggregated per listing over the measurement window",
   ];
 
   return {
@@ -187,6 +215,7 @@ export function evaluatePromotionExperiment(
         "Статистический тест не доказывает причинность",
         "Нужен контроль сопоставимости групп и проверка внешних изменений",
         "Нельзя переносить результат на другие сегменты без отдельной валидации",
+        "Единица независимого наблюдения — объявление за весь measurement window",
       ],
     } : undefined,
   };
