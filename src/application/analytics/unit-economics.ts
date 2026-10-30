@@ -35,11 +35,12 @@ export function buildListingUnitEconomics(f:FunnelSnapshot, attribution?:Attribu
  if(f.qualifiedLeads===undefined) limitations.push("qualified_leads_unknown");
  if(f.deals===undefined) limitations.push("deals_unknown");
  if(f.marginKopecks===undefined) limitations.push("margin_unknown");
+ if(!attribution&&f.deals!==undefined) limitations.push("outcome_attribution_unknown");
  if(attribution&&attribution.total>0&&attribution.attributedRate<1) limitations.push("outcome_attribution_incomplete");
  if(attribution&&attribution.total>0&&attribution.directRate<1) limitations.push("outcome_attribution_not_fully_direct");
  const romi=f.spendKopecks!==undefined&&f.spendKopecks>0&&f.marginKopecks!==undefined
    ? (f.marginKopecks-f.spendKopecks)/f.spendKopecks : undefined;
- const attributionEligible=!attribution||attribution.total===0||(attribution.attributedRate===1&&attribution.directRate===1);
+ const attributionEligible=f.deals===undefined||Boolean(attribution&&attribution.total>0&&attribution.attributedRate===1&&attribution.directRate===1);
  const status:ListingUnitEconomics["status"]=romi!==undefined&&f.deals!==undefined&&attributionEligible
    ?"FULL_ROMI":f.qualifiedLeads!==undefined||f.viewings!==undefined||f.reservations!==undefined||f.deals!==undefined
    ?"DOWNSTREAM_PROXY":f.spendKopecks!==undefined&&(f.contacts!==undefined||f.views!==undefined)
