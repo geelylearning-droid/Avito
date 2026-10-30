@@ -308,6 +308,7 @@ async function main() {
         ...(result.shadowReport ? {shadowReport:result.shadowReport} : {}),
         ...(shadowTrend ? {shadowTrend} : {}),
         decisionQuality,
+        productionReadiness:result.productionReadiness,
         ...(managementIntelligence ? {managementIntelligence} : {}),
         ...(promotionPortfolio ? { promotionPortfolio: {
           decisionId:promotionPortfolio.decisionId,
