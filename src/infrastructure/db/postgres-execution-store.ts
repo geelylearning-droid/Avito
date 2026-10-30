@@ -631,6 +631,17 @@ export class PostgresExecutionStore implements ExecutionStore {
         throw new Error("Settlement amount does not match the active reservation");
       }
 
+      const execution=await client.query<{result:string;completed_at:string|null}>(
+        `SELECT result,completed_at::text FROM execution_records WHERE id=$1 AND action_plan_id=$2`,
+        [input.executionRecordId,input.actionPlanId],
+      );
+      const executionRow=execution.rows[0];
+      const executionCompletedMs=executionRow?.completed_at?Date.parse(executionRow.completed_at):NaN;
+      const expectedResult=input.result==="SUCCEEDED"?"SUCCEEDED":input.result;
+      if(!executionRow||executionRow.result!==expectedResult||!Number.isFinite(executionCompletedMs)||settlementMs<executionCompletedMs) {
+        throw new Error("Settlement does not match completed execution state");
+      }
+
       const entryType = input.result === "SUCCEEDED" ? "COMMITTED" : "RELEASED";
       await client.query(
         `INSERT INTO financial_ledger
