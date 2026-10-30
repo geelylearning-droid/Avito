@@ -29,5 +29,5 @@ export async function runDailyAgentFromProvider(input: {
     ...(input.limit !== undefined ? { limit: input.limit } : {}),
     ...(input.analysisLimit !== undefined ? { analysisLimit: input.analysisLimit } : {}),
   });
-  return {...result,productionReadiness:assessProductionReadiness({dataset,...(result.shadowReport?{shadow:result.shadowReport}:{})})};
+  return {...result,productionReadiness:assessProductionReadiness({dataset,capturedAt:input.now,...(result.shadowReport?{shadow:result.shadowReport}:{})})};
 }
