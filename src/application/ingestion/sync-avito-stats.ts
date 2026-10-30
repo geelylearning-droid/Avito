@@ -39,6 +39,12 @@ export async function syncAvitoStats(input: {
     throw new Error("Avito stats response is incomplete for tracked listings");
   }
   const rows=metrics.map((metric) => {
+    for(const [name,value] of Object.entries({
+      impressions:metric.impressions,views:metric.views,contacts:metric.contacts,allSpendingKopecks:metric.allSpendingKopecks,
+    })) {
+      if(value === undefined) throw new Error("Avito stats response is missing required metric " + name);
+      if(!Number.isSafeInteger(value) || value < 0) throw new Error("Avito stats response has invalid required metric " + name);
+    }
     const listing=byExternalId.get(String(metric.itemId));
     if(!listing) throw new Error("Avito stats returned an untracked item id");
     return {id:randomUUID(),listingId:listing.id,externalItemId:listing.externalItemId,metric};
