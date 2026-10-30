@@ -193,3 +193,20 @@ export async function reconcilePromotionDoseActivationState(input:{
   }
   return changed;
 }
+
+export async function activatePromotionDoseExperimentAfterExecution(input: {
+  store: LearningStore;
+  experimentId: UUID;
+  execution: { result: "SUCCEEDED" | "FAILED" | "CANCELLED" | "UNCERTAIN" | "IN_PROGRESS"; reconciledAt?: ISODateTime; completedAt?: ISODateTime };
+  now: ISODateTime;
+}): Promise<boolean> {
+  if (input.execution.result !== "SUCCEEDED") return false;
+  const confirmedAt=input.execution.reconciledAt ?? input.execution.completedAt;
+  if (!confirmedAt || !Number.isFinite(Date.parse(confirmedAt))) return false;
+  if (Date.parse(confirmedAt) > Date.parse(input.now)) return false;
+  const experiment=await input.store.getPromotionDoseExperiment(input.experimentId);
+  if (!experiment || experiment.status !== "PLANNED") return false;
+  if (Date.parse(confirmedAt) < Date.parse(experiment.measurementWindow.startsAt) ||
+      Date.parse(confirmedAt) >= Date.parse(experiment.measurementWindow.endsAt)) return false;
+  return input.store.markPromotionDoseExperimentRunning(input.experimentId, confirmedAt);
+}
