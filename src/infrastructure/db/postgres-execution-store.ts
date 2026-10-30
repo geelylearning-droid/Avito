@@ -547,6 +547,8 @@ export class PostgresExecutionStore implements ExecutionStore {
       const reservationMs=reservationRow?Date.parse(reservationRow.occurred_at):NaN;
       const settlementMs=Date.parse(input.occurredAt);
       if(!Number.isFinite(reservationMs)||settlementMs<reservationMs) throw new Error("Settlement cannot predate reservation");
+      if(committedMs!==undefined&&committedMs<reservationMs) throw new Error("Commitment cannot predate reservation");
+      if(releasedMs!==undefined&&releasedMs<reservationMs) throw new Error("Release cannot predate reservation");
 
       if (committedAmount!==undefined) {
         if(releasedAmount!==undefined||reservedAmount===0||committedAmount!==reservedAmount) throw new Error("Invalid committed financial ledger state");
