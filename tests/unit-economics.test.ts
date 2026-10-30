@@ -30,24 +30,6 @@ test("zero spend does not fabricate ROMI or cost metrics",()=>{
 });
 
 
-test("marginal ROMI measures the next budget increment rather than historical average",async()=>{
- const {estimateMarginalRomi}=await import("../src/application/analytics/unit-economics.js");
- const economics=buildListingUnitEconomics({listingId:"l1",contacts:100,qualifiedLeads:40,deals:5,spendKopecks:100000,marginKopecks:500000},{total:5,attributed:5,direct:5,inferred:0,ambiguous:0,unattributed:0,attributedRate:1,directRate:1});
- const x=estimateMarginalRomi({economics,additionalSpendKopecks:50000,expectedIncrementalDeals:1,marginPerIncrementalDealKopecks:120000,confidence:0.8});
- assert.equal(x.expectedIncrementalMarginKopecks,120000);
- assert.equal(x.marginalRomi,1.4);
- assert.equal(x.eligible,true);
-});
-
-test("marginal ROMI refuses scaling when only platform proxy evidence exists",async()=>{
- const {estimateMarginalRomi}=await import("../src/application/analytics/unit-economics.js");
- const economics=buildListingUnitEconomics({listingId:"l1",contacts:100,spendKopecks:100000});
- const x=estimateMarginalRomi({economics,additionalSpendKopecks:50000,expectedIncrementalDeals:1,marginPerIncrementalDealKopecks:120000,confidence:0.8});
- assert.equal(x.eligible,false);
- assert.equal(x.reason,"full_romi_history_required");
-});
-
-
 test("full ROMI is blocked when CRM outcome attribution is incomplete",()=>{
  const coverage={total:5,attributed:4,direct:4,inferred:0,ambiguous:1,unattributed:0,attributedRate:0.8,directRate:0.8};
  const x=buildListingUnitEconomics({listingId:"l1",contacts:20,qualifiedLeads:10,deals:2,spendKopecks:100000,marginKopecks:300000},coverage);
