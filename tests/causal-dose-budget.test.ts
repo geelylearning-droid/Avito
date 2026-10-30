@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rankBudgetOpportunities } from "../src/application/promotion/budget-optimizer.js";
+import { buildPromotionBudgetActionPlan, rankBudgetOpportunities } from "../src/application/promotion/budget-optimizer.js";
 
 const curve=(scopeKey:string)=>({
   experimentId:"00000000-0000-4000-8000-000000000001",
