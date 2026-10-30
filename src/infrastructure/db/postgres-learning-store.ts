@@ -194,7 +194,10 @@ export class PostgresLearningStore implements LearningStore {
        (id,action_plan_id,decision_id,treatment_listing_ids,control_listing_ids,scope_key,primary_metric,expected_direction,
         minimum_relative_lift,measurement_starts_at,measurement_ends_at,status,created_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
-       ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status`,
+       ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status
+       WHERE promotion_experiments.status = EXCLUDED.status
+          OR promotion_experiments.status NOT IN ('VALIDATED','REJECTED','STALE')
+          OR (promotion_experiments.status='VALIDATED' AND EXCLUDED.status='STALE')`,
       [e.id,e.actionPlanId,e.decisionId,e.treatmentListingIds,e.controlListingIds,e.scopeKey??null,e.primaryMetric,
        e.expectedEffect.direction,e.expectedEffect.minimumRelativeLift,e.measurementWindow.startsAt,e.measurementWindow.endsAt,
        e.status,e.createdAt],
