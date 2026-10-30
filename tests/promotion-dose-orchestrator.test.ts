@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { LearningStore } from "../src/infrastructure/db/learning-contracts.js";
-import { planPromotionDoseExperiments } from "../src/application/experiments/promotion-dose-orchestrator.js";
+import { collectRunningPromotionDoseEvidence, planPromotionDoseExperiments } from "../src/application/experiments/promotion-dose-orchestrator.js";
 
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
 const dataset=()=>{
@@ -26,4 +26,63 @@ test("does not start another dose experiment while a validated curve is fresh",a
   const created=await planPromotionDoseExperiments({store,dataset:dataset(),now:"2026-10-30T00:00:00Z",policy:{minimumListingsPerArm:10,incrementalSpendKopecks:10000,measurementDays:7}});
   assert.equal(created.length,0);
   assert.equal(store.saved.length,0);
+});
+
+
+test("zero-deal assigned listing is retained as zero margin when CRM and finance reconcile",async()=>{
+  const listingId=id(1);
+  const experiment:any={
+    id:id(900),decisionId:id(901),scopeKey:"PROPERTY_TYPE:APARTMENT",
+    assignments:[{experimentId:id(900),listingId,arm:"CONTROL",targetSpendKopecks:0,assignedAt:"2026-10-30T00:00:00Z"}],
+    measurementWindow:{startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-10-31T00:00:00Z"},
+    createdAt:"2026-10-30T00:00:00Z",minimumListingsPerArm:10,status:"RUNNING",
+  };
+  const observations:any[]=[];
+  const store:any={
+    listPromotionDoseExperiments:async()=>[experiment],
+    savePromotionDoseObservation:async(_experimentId:string,observation:any)=>observations.push(observation),
+    getPromotionDoseExperiment:async()=>experiment,
+    getPromotionDoseObservations:async()=>observations,
+    savePromotionDoseEvaluation:async()=>{},
+    savePromotionDoseExperiment:async()=>{},
+  };
+  await collectRunningPromotionDoseEvidence({
+    store,
+    now:"2026-10-30T12:00:00Z",
+    dataset:{
+      items:[],properties:[],leads:[],dealFinancialOutcomes:[],
+      windows:[{id:id(700),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-30T12:00:00Z",impressions:10,spendKopecks:0,source:"avito",capturedAt:"2026-10-30T12:00:00Z"}],
+    },
+  });
+  assert.equal(observations.length,1);
+  assert.equal(observations[0].marginKopecks,0);
+});
+
+test("dose evidence excludes listing when CRM deal count is not reconciled to direct finance",async()=>{
+  const listingId=id(1);
+  const experiment:any={
+    id:id(900),decisionId:id(901),scopeKey:"PROPERTY_TYPE:APARTMENT",
+    assignments:[{experimentId:id(900),listingId,arm:"CONTROL",targetSpendKopecks:0,assignedAt:"2026-10-30T00:00:00Z"}],
+    measurementWindow:{startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-10-31T00:00:00Z"},
+    createdAt:"2026-10-30T00:00:00Z",minimumListingsPerArm:10,status:"RUNNING",
+  };
+  const observations:any[]=[];
+  const store:any={
+    listPromotionDoseExperiments:async()=>[experiment],
+    savePromotionDoseObservation:async(_experimentId:string,observation:any)=>observations.push(observation),
+    getPromotionDoseExperiment:async()=>experiment,
+    getPromotionDoseObservations:async()=>observations,
+    savePromotionDoseEvaluation:async()=>{},
+    savePromotionDoseExperiment:async()=>{},
+  };
+  await collectRunningPromotionDoseEvidence({
+    store,
+    now:"2026-10-30T12:00:00Z",
+    dataset:{
+      items:[],properties:[],dealFinancialOutcomes:[],
+      leads:[{id:id(800),listingId,personKey:"p1",stage:"DEAL",occurredAt:"2026-10-30T10:00:00Z",source:"crm"}],
+      windows:[{id:id(700),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-30T12:00:00Z",impressions:10,spendKopecks:0,source:"avito",capturedAt:"2026-10-30T12:00:00Z"}],
+    },
+  });
+  assert.equal(observations.length,0);
 });
