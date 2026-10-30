@@ -65,11 +65,14 @@ export async function planPromotionDoseExperiments(input: {
   const targets = doseTargets(input.policy.incrementalSpendKopecks);
 
   for (const cohort of cohorts) {
-    const existing = await input.store.listPromotionDoseExperiments(
-      cohort.scopeKey,
-      ["PLANNED", "RUNNING", "INSUFFICIENT_DATA"],
-    );
-    if (existing.some((experiment) => Date.parse(experiment.measurementWindow.endsAt) > Date.parse(input.now))) continue;
+    const existing = await input.store.listPromotionDoseExperiments(cohort.scopeKey);
+    if (existing.some((experiment) => {
+      if (["PLANNED", "RUNNING", "INSUFFICIENT_DATA"].includes(experiment.status)) {
+        return Date.parse(experiment.measurementWindow.endsAt) > Date.parse(input.now);
+      }
+      return experiment.status === "VALIDATED" && Date.parse(experiment.measurementWindow.endsAt) <= Date.parse(input.now)
+        && Date.parse(experiment.measurementWindow.endsAt) + 30 * 86_400_000 > Date.parse(input.now);
+    })) continue;
 
     const experiment = buildPromotionDoseExperiment({
       decisionId: randomUUID(),
