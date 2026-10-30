@@ -306,7 +306,7 @@ export class PostgresLearningStore implements LearningStore {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13::jsonb)
        ON CONFLICT (source_experiment_id) DO UPDATE SET
          id=EXCLUDED.id,scope_key=EXCLUDED.scope_key,statement=EXCLUDED.statement,status=EXCLUDED.status,
-         effect=EXCLUDED.effect,confidence=EXCLUDED.confidence,sample=EXCLUDED.sample,observed_at=EXCLUDED.observed_at,
+         effect=EXCLUDED.effect,confidence=EXCLUDED.confidence,causal_eligible=EXCLUDED.causal_eligible,sample=EXCLUDED.sample,observed_at=EXCLUDED.observed_at,
          validated_at=EXCLUDED.validated_at,stale_after=EXCLUDED.stale_after,limitations=EXCLUDED.limitations`,
       [pattern.id,pattern.sourceExperimentId,pattern.scopeKey??null,pattern.statement,pattern.status,pattern.effect,pattern.confidence,
        pattern.causalEligible,JSON.stringify(pattern.sample),pattern.observedAt,pattern.validatedAt??null,pattern.staleAfter??null,JSON.stringify(pattern.limitations)],
@@ -354,6 +354,7 @@ export class PostgresLearningStore implements LearningStore {
       status: row.status,
       effect: Number(row.effect),
       confidence: row.confidence,
+      causalEligible: Boolean(row.causal_eligible),
       sample: row.sample,
       observedAt: row.observed_at instanceof Date ? row.observed_at.toISOString() : String(row.observed_at),
       validatedAt: row.validated_at instanceof Date ? row.validated_at.toISOString() : row.validated_at == null ? undefined : String(row.validated_at),
