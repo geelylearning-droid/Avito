@@ -112,12 +112,12 @@ function latestValidatedPattern(input: BudgetAllocationInput, opportunity: Budge
     .sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0];
 }
 
-function responseAdjustedImpressions(opportunity: BudgetOpportunity): number {
+function responseAdjustedImpressions(opportunity: BudgetOpportunity, spendKopecks = opportunity.proposedAdditionalSpendKopecks): number {
   const model = opportunity.marginalResponseModel;
   if (!model || model.status !== "CAUSAL_READY" || model.causalEligible !== true) {
     return opportunity.expectedAdditionalImpressions;
   }
-  let remainingSpend = opportunity.proposedAdditionalSpendKopecks;
+  let remainingSpend = spendKopecks;
   let cursorSpend = opportunity.currentSpendKopecks;
   let impressions = 0;
   for (const segment of model.segments) {
@@ -191,9 +191,23 @@ export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): Bu
       listingId: opportunity.listingId,
       additionalSpendKopecks: amount,
       marginalRomI: opportunity.marginalRomI,
-      expectedAdditionalMarginKopecks: Math.round(
-        opportunity.expectedAdditionalMarginKopecks * (amount / opportunity.proposedAdditionalSpendKopecks),
-      ),
+      expectedAdditionalMarginKopecks: (() => {
+        if (opportunity.marginalResponseModel?.status !== "CAUSAL_READY" || opportunity.marginalResponseModel.causalEligible !== true) {
+          return Math.round(
+            opportunity.expectedAdditionalMarginKopecks * (amount / opportunity.proposedAdditionalSpendKopecks),
+          );
+        }
+        const impressions = responseAdjustedImpressions(opportunity, amount);
+        const deals =
+          impressions *
+          opportunity.expectedViewRate *
+          opportunity.expectedContactRate *
+          opportunity.expectedQualifiedRate *
+          opportunity.expectedViewingRate *
+          opportunity.expectedReservationRate *
+          opportunity.expectedDealRate;
+        return Math.round(deals * opportunity.economicValuePerDealKopecks);
+      })(),
     };
   }).filter((allocation) => allocation.additionalSpendKopecks > 0);
 

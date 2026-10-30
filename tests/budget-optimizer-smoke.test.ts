@@ -162,3 +162,40 @@ test("observational response curves cannot change budget ranking", () => {
   const ranked = rankBudgetOpportunities({ ...context, opportunities: [opportunity] });
   assert.equal(ranked[0]!.expectedAdditionalImpressions, base.expectedAdditionalImpressions);
 });
+
+test("does not linearly overstate margin when a causal curve receives a partial allocation", () => {
+  const responseModel = {
+    listingId: "listing-a",
+    status: "CAUSAL_READY" as const,
+    causalEligible: true,
+    diminishingReturns: true,
+    evidencePoints: 4,
+    limitations: [],
+    segments: [
+      { fromSpendKopecks: 100000, toSpendKopecks: 200000, incrementalSpendKopecks: 100000, incrementalImpressions: 10000, impressionsPerRuble: 10 },
+      { fromSpendKopecks: 200000, toSpendKopecks: 300000, incrementalSpendKopecks: 100000, incrementalImpressions: 5000, impressionsPerRuble: 5 },
+    ],
+  };
+  const opportunity = {
+    ...base,
+    currentSpendKopecks: 150000,
+    proposedAdditionalSpendKopecks: 100000,
+    expectedAdditionalImpressions: 15000,
+    economicValuePerDealKopecks: 10000000,
+    expectedViewRate: 0.1,
+    expectedContactRate: 0.1,
+    expectedQualifiedRate: 1,
+    expectedViewingRate: 1,
+    expectedReservationRate: 1,
+    expectedDealRate: 1,
+    marginalResponseModel: responseModel,
+  };
+  const result = buildPromotionBudgetActionPlan({
+    ...context,
+    availableAdditionalBudgetKopecks: 50000,
+    opportunities: [opportunity],
+  });
+  assert.equal(result.allocatedAdditionalBudgetKopecks, 50000);
+  // 50k at 10 impressions/ruble = 5,000 impressions; downstream value = 5,000 * .1 * .1 * 10,000,000.
+  assert.equal(result.plan?.payload && (result.plan.payload as { allocations: Array<{ expectedAdditionalMarginKopecks: number }> }).allocations[0]?.expectedAdditionalMarginKopecks, 500000000);
+});
