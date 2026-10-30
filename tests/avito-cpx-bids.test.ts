@@ -60,7 +60,7 @@ test("typed CPX bid read fails closed on malformed numeric limits", async () => 
     timeoutMs:5000,
     statsMinIntervalMs:0,
   },fetchImpl as typeof fetch);
-  await assert.rejects(()=>api.cpxBids(123456),/Invalid CPX minBidPenny/);
+  await assert.rejects(()=>api.cpxBids(123456),/Invalid CPX manual bids/);
 });
 
 test("typed CPX promotion read validates current manual and auto state", async () => {
