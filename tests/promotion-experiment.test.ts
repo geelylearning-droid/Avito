@@ -70,3 +70,20 @@ test("experiment rejects overlapping treatment and control groups", () => {
   });
   assert.throws(() => evaluatePromotionExperiment(experiment, [], "2026-11-06T00:00:00Z"), /disjoint/);
 });
+
+test("negative margin observations remain valid evidence for loss-making promotion", () => {
+  const experiment = buildPromotionExperiment({
+    actionPlanId:"plan-loss", decisionId:"decision-loss",
+    treatmentListingIds:ids("t",10), controlListingIds:ids("c",10),
+    startsAt:"2026-10-30T00:00:00Z", endsAt:"2026-11-06T00:00:00Z", createdAt:"2026-10-30T00:00:00Z",
+  });
+  const observations: PromotionEconomicObservation[] = [
+    ...ids("t",10).map((listingId) => ({listingId,group:"TREATMENT" as const,spendKopecks:10000,marginKopecks:-2000,observedAt:"2026-11-06T00:00:00Z"})),
+    ...ids("c",10).map((listingId) => ({listingId,group:"CONTROL" as const,spendKopecks:10000,marginKopecks:-1000,observedAt:"2026-11-06T00:00:00Z"})),
+  ];
+  const result = evaluatePromotionExperiment(experiment, observations, "2026-11-06T00:00:00Z");
+  assert.equal(result.sampleSize.treatment,10);
+  assert.equal(result.sampleSize.control,10);
+  assert.equal(result.actualTreatmentRomI,-1.2);
+  assert.equal(result.actualControlRomI,-1.1);
+});
