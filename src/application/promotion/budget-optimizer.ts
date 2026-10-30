@@ -79,10 +79,20 @@ function hash(value: unknown): string {
   return createHash("sha256").update(stableJson(value)).digest("hex");
 }
 
+function hasCausalResponseEvidence(opportunity: BudgetOpportunity): boolean {
+  const dose = opportunity.causalDoseResponseCurve;
+  if (dose?.status === "VALIDATED" && dose.causalEligible === true && dose.scopeKey !== undefined && dose.scopeKey === opportunity.patternKey) return true;
+  const marginal = opportunity.marginalResponseModel;
+  return marginal?.status === "CAUSAL_READY" && marginal.causalEligible === true;
+}
+
 function isEligible(input: BudgetAllocationInput, opportunity: BudgetOpportunity): boolean {
   const minimumConfidence = input.minimumConfidence ?? "MEDIUM";
   const confidenceRank = { INSUFFICIENT_DATA: 0, LOW: 1, MEDIUM: 2, HIGH: 3 } as const;
   if (opportunity.confidence === "INSUFFICIENT_DATA") return false;
+  // Historical spend/impressions and funnel rates are observational. They may form a hypothesis,
+  // but must never authorize the next advertising ruble without causal response evidence.
+  if (!hasCausalResponseEvidence(opportunity)) return false;
   if (confidenceRank[opportunity.confidence] < confidenceRank[minimumConfidence]) return false;
   if (!positiveSafeMoney(opportunity.proposedAdditionalSpendKopecks)) return false;
   if (opportunity.expectedAdditionalImpressions <= 0) return false;
@@ -333,6 +343,7 @@ export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): Bu
       budgetOptimization: "POSITIVE_MARGINAL_MARGIN_ONLY",
       minimumConfidence: input.minimumConfidence ?? "MEDIUM",
       allocationCount: allocations.length,
+      causalResponseEvidenceRequired: true,
       platformMutationContract: "UNVERIFIED",
       executionMustFailClosedUntilContractVerified: true,
     },
