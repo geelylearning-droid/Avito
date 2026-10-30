@@ -144,6 +144,7 @@ function responseAdjustedImpressions(opportunity: BudgetOpportunity, spendKopeck
       cursorSpend += usableSpend;
     }
     if (remainingSpend === 0) return impressions;
+    return 0;
   }
   const model = opportunity.marginalResponseModel;
   if (!model || model.status !== "CAUSAL_READY" || model.causalEligible !== true) {
@@ -161,7 +162,7 @@ function responseAdjustedImpressions(opportunity: BudgetOpportunity, spendKopeck
     remainingSpend -= usableSpend;
     cursorSpend += usableSpend;
   }
-  return remainingSpend === 0 ? impressions : opportunity.expectedAdditionalImpressions;
+  return remainingSpend === 0 ? impressions : 0;
 }
 
 function rankOpportunity(input: BudgetAllocationInput, opportunity: BudgetOpportunity): RankedBudgetOpportunity | undefined {
@@ -261,7 +262,7 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
     if (remaining === 0 && tranches.length > 0) return tranches;
   }
 
-  if (opportunity.expectedAdditionalMarginKopecks <= 0) return [];
+  // A causally eligible opportunity must be fully covered by its causal response segments.\n  // Never fall back to observational expected margin when the causal curve cannot price the tranche.\n  if (!doseUsable && !marginalUsable) return [];\n  if (opportunity.expectedAdditionalMarginKopecks <= 0) return [];
   return [{
     listingId: opportunity.listingId,
     additionalSpendKopecks: fullSpend,
