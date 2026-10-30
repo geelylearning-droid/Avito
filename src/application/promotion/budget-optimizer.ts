@@ -242,7 +242,7 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
           additionalSpendKopecks: amount,
           expectedAdditionalMarginKopecks: margin,
           marginalRomI: marginalMarginPerRuble - 1,
-          confidenceAdjustedMarginalRomI: (marginalMarginPerRuble - 1) * (opportunity.confidence === "HIGH" ? 1 : opportunity.confidence === "MEDIUM" ? 0.6 : 0.25),
+          confidenceAdjustedMarginalRomI: confidenceAdjustedMarginalRomi(marginalMarginPerRuble - 1, opportunity.confidence),
         });
       }
       remaining -= amount;
