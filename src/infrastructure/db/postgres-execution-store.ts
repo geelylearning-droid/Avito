@@ -177,8 +177,9 @@ export class PostgresExecutionStore implements ExecutionStore {
        (reconciledMs!==undefined&&(!Number.isFinite(reconciledMs)||reconciledMs<startedMs))||
        (completedMs!==undefined&&reconciledMs!==undefined&&reconciledMs<completedMs)) throw new Error("Persisted execution record has invalid timestamps");
     if(row.result==="IN_PROGRESS"&&(completedMs!==undefined||reconciledMs!==undefined)) throw new Error("Persisted in-progress execution has terminal timestamps");
-    if(row.result==="UNCERTAIN"&&reconciledMs!==undefined) throw new Error("Persisted uncertain execution is already reconciled");
+    if(row.result==="UNCERTAIN"&&(completedMs!==undefined||reconciledMs!==undefined)) throw new Error("Persisted uncertain execution has terminal timestamps");
     if((row.result==="SUCCEEDED"||row.result==="FAILED"||row.result==="CANCELLED")&&completedMs===undefined) throw new Error("Persisted terminal execution has no completion timestamp");
+    if(reconciledMs!==undefined&&row.result!=="SUCCEEDED"&&row.result!=="FAILED"&&row.result!=="CANCELLED") throw new Error("Persisted non-terminal execution is marked reconciled");
     return {
       id: row.id, actionPlanId, result: row.result, startedAt: row.started_at,
       completedAt: row.completed_at ?? undefined, externalCorrelationId: row.external_correlation_id ?? undefined,
