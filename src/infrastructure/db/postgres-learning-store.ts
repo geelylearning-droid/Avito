@@ -302,14 +302,14 @@ export class PostgresLearningStore implements LearningStore {
   async savePromotionPattern(pattern: PromotionPattern): Promise<void> {
     await this.pool.query(
       `INSERT INTO promotion_patterns
-       (id,source_experiment_id,scope_key,statement,status,effect,confidence,sample,observed_at,validated_at,stale_after,limitations)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12::jsonb)
+       (id,source_experiment_id,scope_key,statement,status,effect,confidence,causal_eligible,sample,observed_at,validated_at,stale_after,limitations)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13::jsonb)
        ON CONFLICT (source_experiment_id) DO UPDATE SET
          id=EXCLUDED.id,scope_key=EXCLUDED.scope_key,statement=EXCLUDED.statement,status=EXCLUDED.status,
          effect=EXCLUDED.effect,confidence=EXCLUDED.confidence,sample=EXCLUDED.sample,observed_at=EXCLUDED.observed_at,
          validated_at=EXCLUDED.validated_at,stale_after=EXCLUDED.stale_after,limitations=EXCLUDED.limitations`,
       [pattern.id,pattern.sourceExperimentId,pattern.scopeKey??null,pattern.statement,pattern.status,pattern.effect,pattern.confidence,
-       JSON.stringify(pattern.sample),pattern.observedAt,pattern.validatedAt??null,pattern.staleAfter??null,JSON.stringify(pattern.limitations)],
+       pattern.causalEligible,JSON.stringify(pattern.sample),pattern.observedAt,pattern.validatedAt??null,pattern.staleAfter??null,JSON.stringify(pattern.limitations)],
     );
   }
 
@@ -329,6 +329,7 @@ export class PostgresLearningStore implements LearningStore {
       status: row.status,
       effect: Number(row.effect),
       confidence: row.confidence,
+      causalEligible: Boolean(row.causal_eligible),
       sample: row.sample,
       observedAt: iso(row.observed_at)!,
       validatedAt: iso(row.validated_at),
@@ -340,7 +341,7 @@ export class PostgresLearningStore implements LearningStore {
   async listValidatedPromotionPatterns(now: string): Promise<PromotionPattern[]> {
     const result = await this.pool.query(
       `SELECT * FROM promotion_patterns
-       WHERE status='VALIDATED' AND confidence='HIGH'
+       WHERE status='VALIDATED' AND confidence='HIGH' AND causal_eligible=true
          AND (stale_after IS NULL OR stale_after > $1)
        ORDER BY observed_at DESC`,
       [now],
