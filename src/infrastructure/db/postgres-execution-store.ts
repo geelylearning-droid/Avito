@@ -480,8 +480,8 @@ export class PostgresExecutionStore implements ExecutionStore {
       );
       await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [lockKey.rows[0]!.key]);
 
-      const state = await client.query<{ entry_type: string; amount_kopecks: string }>(
-        `SELECT entry_type, amount_kopecks::text
+      const state = await client.query<{ entry_type: string; amount_kopecks: string; occurred_at:string }>(
+        `SELECT entry_type, amount_kopecks::text, occurred_at::text
          FROM financial_ledger
          WHERE action_plan_id=$1
          ORDER BY occurred_at DESC, id DESC`,
@@ -491,11 +491,19 @@ export class PostgresExecutionStore implements ExecutionStore {
       if (state.rowCount === 0) throw new Error("Cannot settle action plan without reservation");
 
       const values=(type:string)=>state.rows.filter((r)=>r.entry_type===type).map((r)=>safeLedgerNumber(r.amount_kopecks));
-      const reservedValues=values("RESERVED"),committedValues=values("COMMITTED"),releasedValues=values("RELEASED");
+      const reservedValues=values("RESERVED"),committedValues=values("COMMITTED"),releasedValues=values("RELEASED"),refundedValues=values("REFUNDED");
       if(reservedValues.length>1||committedValues.length>1||releasedValues.length>1) throw new Error("Duplicate terminal financial ledger entries");
       const reservedAmount=reservedValues[0] ?? 0;
       const committedAmount=committedValues[0];
       const releasedAmount=releasedValues[0];
+      const refundedAmount=refundedValues.reduce((sum,value)=>{const next=sum+value;if(!Number.isSafeInteger(next)) throw new Error("Invalid refunded financial ledger total");return next;},0);
+      if(refundedAmount>0&&committedAmount===undefined) throw new Error("Refund exists without committed reservation");
+      if(committedAmount!==undefined&&refundedAmount>committedAmount) throw new Error("Refund exceeds committed reservation");
+      if(releasedAmount!==undefined&&refundedAmount>0) throw new Error("Released reservation cannot have refunds");
+      const reservationRow=state.rows.find((r)=>r.entry_type==="RESERVED");
+      const reservationMs=reservationRow?Date.parse(reservationRow.occurred_at):NaN;
+      const settlementMs=Date.parse(input.occurredAt);
+      if(!Number.isFinite(reservationMs)||settlementMs<reservationMs) throw new Error("Settlement cannot predate reservation");
 
       if (committedAmount!==undefined) {
         if(releasedAmount!==undefined||reservedAmount===0||committedAmount!==reservedAmount) throw new Error("Invalid committed financial ledger state");
