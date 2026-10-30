@@ -33,7 +33,9 @@ export async function reconcilePromotionBatchProgress(input:{
  store:ExecutionStore; parent:ActionPlan; batch:PromotionExecutionBatch; resolver:RemoteExecutionResolver;
  now:ISODateTime; expiresAt:ISODateTime;
 }):Promise<PromotionBatchProgress>{
- const progress:PromotionBatchProgress={childStates:{...(await loadPromotionBatchProgress(input)).childStates}};
+ const loaded=await loadPromotionBatchProgress(input);
+ const childStates:Record<string,PromotionChildExecutionState>={...loaded.childStates};
+ const progress:PromotionBatchProgress={childStates};
  for(const child of input.batch.children){
   if(progress.childStates[child.id]!=="UNCERTAIN") continue;
   const plan=buildPromotionChildActionPlan({parent:input.parent,batch:input.batch,child,createdAt:input.now,expiresAt:input.expiresAt});
@@ -48,7 +50,7 @@ export async function reconcilePromotionBatchProgress(input:{
    if(amount!==commitment) throw new Error("Promotion reconciliation reservation mismatch");
   }
   const result=await reconcileUncertainExecution({store:input.store,resolver:input.resolver,record,amountKopecks:amount,now:input.now});
-  progress.childStates[child.id]=result.state==="SUCCEEDED"?"SUCCEEDED":result.state==="FAILED"?"FAILED":"UNCERTAIN";
+  childStates[child.id]=result.state==="SUCCEEDED"?"SUCCEEDED":result.state==="FAILED"?"FAILED":"UNCERTAIN";
  }
  return progress;
 }
