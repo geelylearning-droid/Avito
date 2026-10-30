@@ -178,21 +178,6 @@ export async function collectRunningPromotionDoseEvidence(input: {
 }
 
 
-export async function reconcilePromotionDoseActivationState(input:{
-  store:LearningStore;
-  executionResults:Readonly<Record<UUID,"SUCCEEDED"|"FAILED"|"CANCELLED"|"UNCERTAIN"|"IN_PROGRESS"|undefined>>;
-}):Promise<Array<{experimentId:UUID;status:PromotionDoseExperiment["status"]}>>{
-  const planned=await input.store.listPromotionDoseExperiments(undefined,["PLANNED"]);
-  const changed:Array<{experimentId:UUID;status:PromotionDoseExperiment["status"]}>=[];
-  for(const experiment of planned){
-    const result=input.executionResults[experiment.id];
-    if(result!=="SUCCEEDED") continue;
-    const activated=await input.store.markPromotionDoseExperimentRunning(experiment.id,experiment.measurementWindow.startsAt);
-    if(activated) changed.push({experimentId:experiment.id,status:"RUNNING"});
-  }
-  return changed;
-}
-
 export async function activatePromotionDoseExperimentAfterExecution(input: {
   store: LearningStore;
   experimentId: UUID;
