@@ -207,3 +207,38 @@ test("does not linearly overstate margin when a causal curve receives a partial 
   // 50k at 10 impressions/ruble = 5,000 impressions; downstream value = 5,000 * .1 * .1 * 10,000,000.
   assert.equal(result.plan?.payload && (result.plan.payload as { allocations: Array<{ expectedAdditionalMarginKopecks: number }> }).allocations[0]?.expectedAdditionalMarginKopecks, 500000000);
 });
+
+
+test("causal budget optimizer does not fall back to observational margin when response curve does not cover the requested tranche", () => {
+  const result = buildPromotionBudgetActionPlan({
+    availableAdditionalBudgetKopecks: 10000,
+    decisionId: "decision-uncovered",
+    createdAt: "2026-10-30T00:00:00.000Z",
+    expiresAt: "2026-10-31T00:00:00.000Z",
+    opportunities: [{
+      listingId:"listing-uncovered",
+      currentSpendKopecks:0,
+      proposedAdditionalSpendKopecks:10000,
+      expectedAdditionalImpressions:1000,
+      expectedViewRate:0.1,
+      expectedContactRate:0.1,
+      expectedQualifiedRate:0.5,
+      expectedViewingRate:0.5,
+      expectedReservationRate:0.5,
+      expectedDealRate:0.5,
+      economicValuePerDealKopecks:100000,
+      confidence:"HIGH",
+      status:"ELIGIBLE",
+      patternKey:"scope-uncovered",
+      causalDoseResponseCurve:{
+        experimentId:"exp-uncovered",
+        scopeKey:"scope-uncovered",
+        status:"VALIDATED",
+        causalEligible:true,
+        segments:[{fromSpendKopecks:0,toSpendKopecks:5000,incrementalSpendKopecks:5000,incrementalMarginKopecks:10000,impressionsPerRuble:10}],
+      },
+    }],
+  });
+  assert.equal(result.ranked.length,0);
+  assert.equal(result.allocatedAdditionalBudgetKopecks,0);
+});
