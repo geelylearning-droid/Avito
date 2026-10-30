@@ -158,6 +158,7 @@ async function main() {
           windows:promotionDataset.windows,
           leads:promotionDataset.leads,
           dealFinancialOutcomes:promotionDataset.dealFinancialOutcomes,
+          activeListingIdsByProperty:promotionDataset.activeListingIdsByProperty,
           listingIds:promotionDataset.items.map((item) => item.listing.id),
           policy:{incrementalSpendPerListingKopecks:incrementalSpendKopecks,availableAdditionalBudgetKopecks,minimumProtectedSpendKopecks},
           validatedPatterns,
