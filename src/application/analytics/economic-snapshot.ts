@@ -36,7 +36,11 @@ export function buildEconomicSnapshot(input: {
       .filter((row) => row.attribution.listingId === listingId)
       .map((row) => row.attribution);
     const unresolvedForListing = financialAttribution.unresolved
-      .filter((row) => row.attribution.listingId === listingId)
+      .filter((row) => {
+        if (row.attribution.listingId === listingId) return true;
+        if (row.attribution.status !== "AMBIGUOUS" || row.outcome.propertyId === undefined) return false;
+        return input.activeListingIdsByProperty?.get(row.outcome.propertyId)?.includes(listingId) === true;
+      })
       .map((row) => row.attribution);
     const allKnown = [...listingAttributions, ...unresolvedForListing];
     const attribution = allKnown.length === 0 ? undefined : {
