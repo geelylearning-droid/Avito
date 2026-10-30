@@ -79,10 +79,11 @@ function hash(value: unknown): string {
 
 function hasCausalResponseEvidence(opportunity: BudgetOpportunity, inputNow: ISODateTime): boolean {
   const dose = opportunity.causalDoseResponseCurve;
-  if (dose?.status === "VALIDATED" && dose.causalEligible === true && dose.scopeKey !== undefined && dose.scopeKey === opportunity.patternKey) {
-    if (dose.staleAfter !== undefined && inputNow < dose.staleAfter) return true;
-  }
-  return false;
+  if (dose?.status !== "VALIDATED" || dose.causalEligible !== true || dose.scopeKey === undefined || dose.scopeKey !== opportunity.patternKey) return false;
+  if (dose.validatedAt === undefined || dose.staleAfter === undefined) return false;
+  const nowMs=Date.parse(inputNow),validatedMs=Date.parse(dose.validatedAt),staleMs=Date.parse(dose.staleAfter);
+  return Number.isFinite(nowMs) && Number.isFinite(validatedMs) && Number.isFinite(staleMs) &&
+    validatedMs <= nowMs && nowMs < staleMs && validatedMs < staleMs;
 }
 
 function isEligible(input: BudgetAllocationInput, opportunity: BudgetOpportunity): boolean {
@@ -126,9 +127,9 @@ function latestValidatedPattern(input: BudgetAllocationInput, opportunity: Budge
     .sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0];
 }
 
-function responseAdjustedImpressions(opportunity: BudgetOpportunity, spendKopecks = opportunity.proposedAdditionalSpendKopecks): number {
+function responseAdjustedImpressions(opportunity: BudgetOpportunity, spendKopecks = opportunity.proposedAdditionalSpendKopecks, inputNow?: ISODateTime): number {
   const dose = opportunity.causalDoseResponseCurve;
-  if (dose?.status === "VALIDATED" && dose.causalEligible === true && dose.scopeKey !== undefined && dose.scopeKey === opportunity.patternKey) {
+  if (dose && inputNow !== undefined && hasCausalResponseEvidence(opportunity,inputNow)) {
     let remainingSpend = spendKopecks;
     let cursorSpend = opportunity.currentSpendKopecks;
     let impressions = 0;
@@ -149,7 +150,7 @@ function responseAdjustedImpressions(opportunity: BudgetOpportunity, spendKopeck
 }
 
 function rankOpportunity(input: BudgetAllocationInput, opportunity: BudgetOpportunity): RankedBudgetOpportunity | undefined {
-  const expectedAdditionalImpressions = responseAdjustedImpressions(opportunity);
+  const expectedAdditionalImpressions = responseAdjustedImpressions(opportunity,opportunity.proposedAdditionalSpendKopecks,input.createdAt);
   const expectedAdditionalDeals =
     expectedAdditionalImpressions *
     opportunity.expectedViewRate *
