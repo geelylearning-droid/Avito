@@ -10,6 +10,8 @@ export interface ListingEconomicSnapshot {
   unitEconomics: ListingUnitEconomics;
   financialEvidence: "DIRECT_ONLY" | "NO_DIRECT_FINANCIAL_OUTCOME";
   financialDealCount?: number;
+  evidenceFrom?: string;
+  evidenceTo?: string;
 }
 
 export interface EconomicSnapshot {
@@ -32,6 +34,9 @@ export function buildEconomicSnapshot(input: {
 
   for (const listingId of input.listingIds) {
     const funnel = buildFunnel(listingId, input.windows, input.leads);
+    const listingWindows = input.windows.filter((window) => window.listingId === listingId && window.source === "avito");
+    const evidenceFrom = listingWindows.length > 0 ? listingWindows.map((window) => window.from).sort()[0] : undefined;
+    const evidenceTo = listingWindows.length > 0 ? listingWindows.map((window) => window.to).sort().at(-1) : undefined;
     const dealEconomics = financialAttribution.byListing.get(listingId);
     const financialDealCount = financialAttribution.attributed.filter((row) => row.attribution.listingId === listingId).length;
     const listingAttributions = financialAttribution.attributed
@@ -63,6 +68,8 @@ export function buildEconomicSnapshot(input: {
       ...(financialDealCount > 0 ? { financialDealCount } : {}),
       unitEconomics,
       financialEvidence: dealEconomics ? "DIRECT_ONLY" : "NO_DIRECT_FINANCIAL_OUTCOME",
+      ...(evidenceFrom ? { evidenceFrom } : {}),
+      ...(evidenceTo ? { evidenceTo } : {}),
     });
   }
 
