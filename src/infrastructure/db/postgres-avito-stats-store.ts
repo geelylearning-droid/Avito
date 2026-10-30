@@ -12,25 +12,22 @@ export class PostgresAvitoStatsStore implements AvitoStatsStore {
 
   async saveMetricWindows(input: Parameters<AvitoStatsStore["saveMetricWindows"]>[0]): Promise<void> {
     if(input.metrics.length===0) return;
-    await this.db.query("BEGIN");
-    try {
-      for(const row of input.metrics) {
-        await this.db.query(
-          `INSERT INTO metric_windows
-           (id,listing_id,external_item_id,window_from,window_to,impressions,views,contacts,spend_kopecks,source,captured_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'avito',$10)
-           ON CONFLICT (listing_id,source,window_from,window_to,captured_at) DO NOTHING`,
-          [
-            row.id,row.listingId,row.externalItemId,input.from,input.to,
-            row.metric.impressions ?? null,row.metric.views ?? null,row.metric.contacts ?? null,
-            row.metric.allSpendingKopecks ?? null,input.capturedAt,
-          ],
-        );
-      }
-      await this.db.query("COMMIT");
-    } catch(error) {
-      await this.db.query("ROLLBACK");
-      throw error;
-    }
+    const params:unknown[]=[];
+    const values=input.metrics.map((row,index) => {
+      const base=index*10;
+      params.push(
+        row.id,row.listingId,row.externalItemId,input.from,input.to,
+        row.metric.impressions ?? null,row.metric.views ?? null,row.metric.contacts ?? null,
+        row.metric.allSpendingKopecks ?? null,input.capturedAt,
+      );
+      return `($${base+1},$${base+2},$${base+3},$${base+4},$${base+5},$${base+6},$${base+7},$${base+8},$${base+9},'avito',$${base+10})`;
+    }).join(",");
+    await this.db.query(
+      `INSERT INTO metric_windows
+       (id,listing_id,external_item_id,window_from,window_to,impressions,views,contacts,spend_kopecks,source,captured_at)
+       VALUES ${values}
+       ON CONFLICT (listing_id,source,window_from,window_to,captured_at) DO NOTHING`,
+      params,
+    );
   }
 }
