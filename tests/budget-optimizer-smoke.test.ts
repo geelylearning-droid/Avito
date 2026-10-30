@@ -64,6 +64,7 @@ test("budget ranking uses only fresh high-confidence validated pattern for exact
       scopeKey: "apartments:comfort:evening",
       statement: "validated",
       status: "VALIDATED" as const,
+      causalEligible: true,
       effect: 0.2,
       confidence: "HIGH" as const,
       sample: { treatment: 30, control: 30 },
