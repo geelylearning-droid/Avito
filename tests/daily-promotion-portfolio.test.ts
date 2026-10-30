@@ -99,3 +99,15 @@ test("full ROMI alone cannot authorize additional spend without causal response 
   assert.equal(result.allocation.allocatedAdditionalBudgetKopecks,0);
   assert.equal(result.allocation.ranked.length,0);
 });
+
+
+test("daily portfolio cannot cut spend when financial outcome is not directly attributed", () => {
+  const result=buildDailyPromotionPortfolio({
+    windows:[{id:"cut-u",listingId:"cut-u",source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",impressions:10000,views:1000,contacts:100,spendKopecks:100000,capturedAt:"2026-10-30T00:00:00Z"}],
+    leads:[],
+    dealFinancialOutcomes:[{id:"f-u",dealId:"d-u",personKey:"p",marginKopecks:-50000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-u"}],
+    listingIds:["cut-u"],policy:{incrementalSpendPerListingKopecks:10000,availableAdditionalBudgetKopecks:0,minimumProtectedSpendKopecks:10000},now:"2026-10-30T00:00:00Z",
+  });
+  assert.equal(result.cuts.length,0);
+  assert.equal(result.releasedBudgetKopecks,0);
+});
