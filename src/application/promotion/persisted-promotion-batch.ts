@@ -17,10 +17,8 @@ export async function loadPromotionBatchProgress(input:{
  const childStates:Record<string,PromotionChildExecutionState>={};
  for(const child of input.batch.children){
   const plan=buildPromotionChildActionPlan({parent:input.parent,batch:input.batch,child,createdAt:input.now,expiresAt:input.expiresAt});
-  const persisted=input.store.findActionPlan?await input.store.findActionPlan(plan.id):null;
-  // Child plan IDs are intentionally random, so recovery uses the deterministic
-  // idempotency key by rebuilding only when no exact persisted plan can be located.
-  // A store without child-plan lookup must fail closed instead of guessing.
+  if(!input.store.findActionPlan) throw new Error("Persisted child plan lookup is required for batch recovery");
+  const persisted=await input.store.findActionPlan(plan.id);
   if(persisted){
    const record=await input.store.findExecutionRecord(persisted.id);
    if(record) childStates[child.id]=stateOf(record);
