@@ -108,6 +108,12 @@ export class PostgresExecutionStore implements ExecutionStore {
     if(a.maxCommitmentKopecks!==undefined&&(!Number.isSafeInteger(a.maxCommitmentKopecks)||a.maxCommitmentKopecks<0)) throw new Error("Invalid approval financial commitment");
     const approvedMs=Date.parse(a.approvedAt),expiresMs=Date.parse(a.expiresAt);
     if(!Number.isFinite(approvedMs)||!Number.isFinite(expiresMs)||expiresMs<=approvedMs) throw new Error("Invalid approval lifetime");
+    const plan=await this.findActionPlan(a.actionPlanId);
+    if(!plan) throw new Error("Approval action plan does not exist");
+    const planCreatedMs=Date.parse(plan.createdAt),planExpiresMs=Date.parse(plan.expiresAt);
+    if(approvedMs<planCreatedMs||expiresMs>planExpiresMs) throw new Error("Approval lifetime exceeds action plan lifetime");
+    if(a.payloadHash!==plan.payloadHash) throw new Error("Approval payload hash does not match action plan");
+    if(a.maxCommitmentKopecks!==undefined&&(plan.maxCommitmentKopecks===undefined||a.maxCommitmentKopecks>plan.maxCommitmentKopecks)) throw new Error("Approval commitment exceeds action plan");
     await this.pool.query(
       `INSERT INTO approvals
        (id,action_plan_id,approved_by,approved_at,expires_at,payload_hash,max_commitment_kopecks)
