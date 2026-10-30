@@ -236,7 +236,7 @@ test("causal budget optimizer does not fall back to observational margin when re
         status:"VALIDATED",
         causalEligible:true,
         confidence:"HIGH",
-        arms:[],
+        arms:{CONTROL:{listings:0,meanSpendKopecks:0,meanImpressions:0,meanMarginKopecks:0},LOW:{listings:0,meanSpendKopecks:0,meanImpressions:0,meanMarginKopecks:0},MEDIUM:{listings:0,meanSpendKopecks:0,meanImpressions:0,meanMarginKopecks:0},HIGH:{listings:0,meanSpendKopecks:0,meanImpressions:0,meanMarginKopecks:0}},
         diminishingReturns:false,
         limitations:[],
         segments:[{fromSpendKopecks:0,toSpendKopecks:5000,incrementalSpendKopecks:5000,incrementalMarginKopecks:10000,incrementalImpressions:500,marginPerRuble:2,impressionsPerRuble:10}],
