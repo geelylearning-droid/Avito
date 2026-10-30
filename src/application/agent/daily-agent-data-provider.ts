@@ -1,4 +1,4 @@
-import type { DealFinancialOutcome, LeadEvent, PlatformMetricWindow, Property } from "../../domain/model.js";
+import type { DealFinancialOutcome, LeadEvent, PlatformMetricWindow, Property, UUID } from "../../domain/model.js";
 import type { PortfolioListingInput } from "./portfolio-optimizer.js";
 
 export interface DailyAgentDataset {
