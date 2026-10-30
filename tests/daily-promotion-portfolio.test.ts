@@ -43,3 +43,19 @@ test("daily promotion portfolio can cut a loss-making listing without inventing 
   assert.equal(result.plan?.maxCommitmentKopecks,0);
   assert.equal(result.plan?.preconditions.executionMustFailClosedUntilContractVerified,true);
 });
+
+test("daily promotion portfolio attaches an explicit pattern scope when provided", () => {
+  const result = buildDailyPromotionPortfolio({
+    windows:[{
+      id:"scope", listingId:"scope", source:"avito" as const, from:"2026-10-01T00:00:00Z", to:"2026-10-30T00:00:00Z",
+      impressions:10000, views:1000, contacts:100, spendKopecks:100000, capturedAt:"2026-10-30T00:00:00Z",
+    }],
+    leads:[],
+    listingIds:["scope"],
+    policy:{incrementalSpendPerListingKopecks:10000,availableAdditionalBudgetKopecks:10000,minimumProtectedSpendKopecks:0},
+    patternKeyByListing:() => "PROPERTY_TYPE:APARTMENT",
+    now:"2026-10-30T00:00:00Z",
+  });
+  assert.equal(result.allocation.ranked.length,0);
+  assert.equal(result.funnels[0]?.listingId,"scope");
+});
