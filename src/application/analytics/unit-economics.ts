@@ -55,3 +55,32 @@ export function buildListingUnitEconomics(f:FunnelSnapshot):ListingUnitEconomics
   romi,status,limitations,
  };
 }
+
+
+export interface MarginalRomiEstimate {
+  listingId:string;
+  additionalSpendKopecks:number;
+  expectedIncrementalMarginKopecks?:number;
+  marginalRomi?:number;
+  confidence:number;
+  eligible:boolean;
+  reason?:string;
+}
+
+export function estimateMarginalRomi(input:{
+  economics:ListingUnitEconomics;
+  additionalSpendKopecks:number;
+  expectedIncrementalDeals?:number;
+  marginPerIncrementalDealKopecks?:number;
+  confidence:number;
+}):MarginalRomiEstimate {
+  if(!Number.isSafeInteger(input.additionalSpendKopecks)||input.additionalSpendKopecks<=0) throw new Error("additional spend must be positive");
+  if(!Number.isFinite(input.confidence)||input.confidence<0||input.confidence>1) throw new Error("confidence must be between zero and one");
+  const base={listingId:input.economics.listingId,additionalSpendKopecks:input.additionalSpendKopecks,confidence:input.confidence};
+  if(input.economics.status!=="FULL_ROMI") return {...base,eligible:false,reason:"full_romi_history_required"};
+  if(input.expectedIncrementalDeals===undefined||input.marginPerIncrementalDealKopecks===undefined) return {...base,eligible:false,reason:"incremental_outcome_estimate_required"};
+  if(!Number.isFinite(input.expectedIncrementalDeals)||input.expectedIncrementalDeals<0||!Number.isSafeInteger(input.marginPerIncrementalDealKopecks)||input.marginPerIncrementalDealKopecks<0) throw new Error("invalid incremental estimate");
+  const expectedIncrementalMarginKopecks=Math.round(input.expectedIncrementalDeals*input.marginPerIncrementalDealKopecks);
+  const marginalRomi=(expectedIncrementalMarginKopecks-input.additionalSpendKopecks)/input.additionalSpendKopecks;
+  return {...base,expectedIncrementalMarginKopecks,marginalRomi,eligible:marginalRomi>0,...(marginalRomi>0?{}:{reason:"non_positive_marginal_romi"})};
+}
