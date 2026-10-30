@@ -6,6 +6,8 @@ import type { LearningEvidence } from "../../application/learning/evidence-learn
 import type { ExperimentRecord, LearningStore } from "./learning-contracts.js";
 import type { ControlledAssignment } from "../../application/experiments/experiment-planner.js";
 import type { ControlledExposure, ControlledUnitContext } from "../../application/experiments/controlled-evidence.js";
+import type { PromotionEconomicObservation, ExperimentEvaluation, PromotionExperiment } from "../../application/experiments/promotion-experiment.js";
+import type { PromotionPattern } from "../../application/experiments/pattern-knowledge.js";
 
 export class PostgresLearningStore implements LearningStore {
   constructor(private readonly pool: Pool) {}
@@ -186,4 +188,177 @@ export class PostgresLearningStore implements LearningStore {
        e.baselineTo??null,e.experimentFrom??null,e.experimentTo??null,JSON.stringify(e.controlNotes)],
     );
   }
+  async savePromotionExperiment(e: PromotionExperiment): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO promotion_experiments
+       (id,action_plan_id,decision_id,treatment_listing_ids,control_listing_ids,scope_key,primary_metric,expected_direction,
+        minimum_relative_lift,measurement_starts_at,measurement_ends_at,status,created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+       ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status
+       WHERE promotion_experiments.status = EXCLUDED.status
+          OR promotion_experiments.status NOT IN ('VALIDATED','REJECTED','STALE')
+          OR (promotion_experiments.status='VALIDATED' AND EXCLUDED.status='STALE')`,
+      [e.id,e.actionPlanId,e.decisionId,e.treatmentListingIds,e.controlListingIds,e.scopeKey??null,e.primaryMetric,
+       e.expectedEffect.direction,e.expectedEffect.minimumRelativeLift,e.measurementWindow.startsAt,e.measurementWindow.endsAt,
+       e.status,e.createdAt],
+    );
+  }
+
+  async getPromotionExperiment(experimentId: string): Promise<PromotionExperiment | undefined> {
+    const result = await this.pool.query(
+      `SELECT * FROM promotion_experiments WHERE id=$1`,
+      [experimentId],
+    );
+    const row = result.rows[0];
+    if (!row) return undefined;
+    const iso = (value: unknown) => value instanceof Date ? value.toISOString() : String(value);
+    return {
+      id: row.id,
+      actionPlanId: row.action_plan_id,
+      decisionId: row.decision_id,
+      treatmentListingIds: [...row.treatment_listing_ids],
+      controlListingIds: [...row.control_listing_ids],
+      scopeKey: row.scope_key ?? undefined,
+      primaryMetric: row.primary_metric,
+      expectedEffect: { direction: row.expected_direction, minimumRelativeLift: Number(row.minimum_relative_lift) },
+      measurementWindow: { startsAt: iso(row.measurement_starts_at), endsAt: iso(row.measurement_ends_at) },
+      status: row.status,
+      createdAt: iso(row.created_at),
+    };
+  }
+
+  async savePromotionObservation(experimentId: string, observation: PromotionEconomicObservation): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO promotion_experiment_observations
+       (experiment_id,listing_id,observation_group,spend_kopecks,margin_kopecks,observed_at)
+       VALUES ($1,$2,$3,$4,$5,$6)
+       ON CONFLICT (experiment_id,listing_id,observed_at) DO UPDATE SET
+         observation_group=EXCLUDED.observation_group,
+         spend_kopecks=EXCLUDED.spend_kopecks,
+         margin_kopecks=EXCLUDED.margin_kopecks`,
+      [experimentId,observation.listingId,observation.group,observation.spendKopecks,observation.marginKopecks,observation.observedAt],
+    );
+  }
+
+  async getPromotionObservations(experimentId: string): Promise<PromotionEconomicObservation[]> {
+    const result = await this.pool.query(
+      `SELECT listing_id,observation_group,spend_kopecks,margin_kopecks,observed_at
+       FROM promotion_experiment_observations WHERE experiment_id=$1
+       ORDER BY observed_at,listing_id`,
+      [experimentId],
+    );
+    return result.rows.map((row) => ({
+      listingId: row.listing_id,
+      group: row.observation_group,
+      spendKopecks: Number(row.spend_kopecks),
+      marginKopecks: Number(row.margin_kopecks),
+      observedAt: row.observed_at instanceof Date ? row.observed_at.toISOString() : String(row.observed_at),
+    }));
+  }
+
+  async savePromotionEvaluation(evaluation: ExperimentEvaluation, evaluatedAt: string): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO promotion_experiment_evaluations
+       (experiment_id,status,confidence,treatment_mean_margin_per_ruble,control_mean_margin_per_ruble,relative_lift,
+        actual_treatment_romi,actual_control_romi,p_value,sample_size,evidence,evaluated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12)
+       ON CONFLICT (experiment_id) DO UPDATE SET
+         status=EXCLUDED.status,confidence=EXCLUDED.confidence,
+         treatment_mean_margin_per_ruble=EXCLUDED.treatment_mean_margin_per_ruble,
+         control_mean_margin_per_ruble=EXCLUDED.control_mean_margin_per_ruble,
+         relative_lift=EXCLUDED.relative_lift,actual_treatment_romi=EXCLUDED.actual_treatment_romi,
+         actual_control_romi=EXCLUDED.actual_control_romi,p_value=EXCLUDED.p_value,
+         sample_size=EXCLUDED.sample_size,evidence=EXCLUDED.evidence,evaluated_at=EXCLUDED.evaluated_at`,
+      [evaluation.experimentId,evaluation.status,evaluation.confidence,evaluation.treatmentMeanMarginPerRuble??null,
+       evaluation.controlMeanMarginPerRuble??null,evaluation.relativeLift??null,evaluation.actualTreatmentRomI??null,
+       evaluation.actualControlRomI??null,evaluation.pValue??null,JSON.stringify(evaluation.sampleSize),
+       JSON.stringify(evaluation.evidence),evaluatedAt],
+    );
+  }
+
+  async getPromotionEvaluation(experimentId: string): Promise<{ evaluation: ExperimentEvaluation; evaluatedAt: string } | undefined> {
+    const result = await this.pool.query(
+      `SELECT * FROM promotion_experiment_evaluations WHERE experiment_id=$1`,
+      [experimentId],
+    );
+    const row = result.rows[0];
+    if (!row) return undefined;
+    const evaluation: ExperimentEvaluation = {
+      experimentId: row.experiment_id,
+      status: row.status,
+      confidence: row.confidence,
+      treatmentMeanMarginPerRuble: row.treatment_mean_margin_per_ruble == null ? undefined : Number(row.treatment_mean_margin_per_ruble),
+      controlMeanMarginPerRuble: row.control_mean_margin_per_ruble == null ? undefined : Number(row.control_mean_margin_per_ruble),
+      relativeLift: row.relative_lift == null ? undefined : Number(row.relative_lift),
+      actualTreatmentRomI: row.actual_treatment_romi == null ? undefined : Number(row.actual_treatment_romi),
+      actualControlRomI: row.actual_control_romi == null ? undefined : Number(row.actual_control_romi),
+      pValue: row.p_value == null ? undefined : Number(row.p_value),
+      sampleSize: row.sample_size,
+      evidence: row.evidence,
+    };
+    return { evaluation, evaluatedAt: row.evaluated_at instanceof Date ? row.evaluated_at.toISOString() : String(row.evaluated_at) };
+  }
+
+  async savePromotionPattern(pattern: PromotionPattern): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO promotion_patterns
+       (id,source_experiment_id,scope_key,statement,status,effect,confidence,sample,observed_at,validated_at,stale_after,limitations)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12::jsonb)
+       ON CONFLICT (source_experiment_id) DO UPDATE SET
+         id=EXCLUDED.id,scope_key=EXCLUDED.scope_key,statement=EXCLUDED.statement,status=EXCLUDED.status,
+         effect=EXCLUDED.effect,confidence=EXCLUDED.confidence,sample=EXCLUDED.sample,observed_at=EXCLUDED.observed_at,
+         validated_at=EXCLUDED.validated_at,stale_after=EXCLUDED.stale_after,limitations=EXCLUDED.limitations`,
+      [pattern.id,pattern.sourceExperimentId,pattern.scopeKey??null,pattern.statement,pattern.status,pattern.effect,pattern.confidence,
+       JSON.stringify(pattern.sample),pattern.observedAt,pattern.validatedAt??null,pattern.staleAfter??null,JSON.stringify(pattern.limitations)],
+    );
+  }
+
+  async getPromotionPattern(experimentId: string): Promise<PromotionPattern | undefined> {
+    const result = await this.pool.query(
+      `SELECT * FROM promotion_patterns WHERE source_experiment_id=$1`,
+      [experimentId],
+    );
+    const row = result.rows[0];
+    if (!row) return undefined;
+    const iso = (value: unknown) => value instanceof Date ? value.toISOString() : value == null ? undefined : String(value);
+    return {
+      id: row.id,
+      sourceExperimentId: row.source_experiment_id,
+      scopeKey: row.scope_key ?? undefined,
+      statement: row.statement,
+      status: row.status,
+      effect: Number(row.effect),
+      confidence: row.confidence,
+      sample: row.sample,
+      observedAt: iso(row.observed_at)!,
+      validatedAt: iso(row.validated_at),
+      staleAfter: iso(row.stale_after),
+      limitations: row.limitations,
+    };
+  }
+
+  async listValidatedPromotionPatterns(now: string): Promise<PromotionPattern[]> {
+    const result = await this.pool.query(
+      `SELECT * FROM promotion_patterns
+       WHERE status='VALIDATED' AND confidence='HIGH'
+         AND (stale_after IS NULL OR stale_after > $1)
+       ORDER BY observed_at DESC`,
+      [now],
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      sourceExperimentId: row.source_experiment_id,
+      scopeKey: row.scope_key ?? undefined,
+      statement: row.statement,
+      status: row.status,
+      effect: Number(row.effect),
+      confidence: row.confidence,
+      sample: row.sample,
+      observedAt: row.observed_at instanceof Date ? row.observed_at.toISOString() : String(row.observed_at),
+      validatedAt: row.validated_at instanceof Date ? row.validated_at.toISOString() : row.validated_at == null ? undefined : String(row.validated_at),
+      staleAfter: row.stale_after instanceof Date ? row.stale_after.toISOString() : row.stale_after == null ? undefined : String(row.stale_after),
+      limitations: row.limitations,
+    }));
+  }
+
 }

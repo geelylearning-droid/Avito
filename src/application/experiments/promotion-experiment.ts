@@ -10,6 +10,7 @@ export interface PromotionExperiment {
   decisionId: UUID;
   treatmentListingIds: UUID[];
   controlListingIds: UUID[];
+  scopeKey?: string;
   primaryMetric: "MARGIN_PER_RUBLE";
   expectedEffect: { direction: "INCREASE"; minimumRelativeLift: number };
   measurementWindow: { startsAt: ISODateTime; endsAt: ISODateTime };
@@ -85,6 +86,7 @@ export interface BuildPromotionExperimentInput {
   decisionId: UUID;
   treatmentListingIds: readonly UUID[];
   controlListingIds: readonly UUID[];
+  scopeKey?: string;
   startsAt: ISODateTime;
   endsAt: ISODateTime;
   createdAt: ISODateTime;
@@ -106,6 +108,7 @@ export function buildPromotionExperiment(input: BuildPromotionExperimentInput): 
     decisionId: input.decisionId,
     treatmentListingIds: [...input.treatmentListingIds],
     controlListingIds: [...input.controlListingIds],
+    scopeKey: input.scopeKey,
     primaryMetric: "MARGIN_PER_RUBLE",
     expectedEffect: { direction: "INCREASE", minimumRelativeLift },
     measurementWindow: { startsAt: input.startsAt, endsAt: input.endsAt },

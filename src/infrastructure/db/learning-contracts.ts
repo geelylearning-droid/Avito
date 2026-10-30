@@ -4,6 +4,8 @@ import type { DecisionOutcome } from "../../application/learning/outcome-evaluat
 import type { LearningEvidence } from "../../application/learning/evidence-learning.js";
 import type { ControlledAssignment } from "../../application/experiments/experiment-planner.js";
 import type { ControlledExposure, ControlledUnitContext } from "../../application/experiments/controlled-evidence.js";
+import type { PromotionEconomicObservation, ExperimentEvaluation, PromotionExperiment } from "../../application/experiments/promotion-experiment.js";
+import type { PromotionPattern } from "../../application/experiments/pattern-knowledge.js";
 
 export interface ExperimentRecord {
   id: UUID;
@@ -38,4 +40,13 @@ export interface LearningStore {
   getControlledExposures(experimentId: UUID): Promise<ControlledExposure[]>;
   saveControlledUnitContext(context: ControlledUnitContext): Promise<void>;
   getControlledUnitContexts(experimentId: UUID): Promise<ControlledUnitContext[]>;
+  savePromotionExperiment(experiment: PromotionExperiment): Promise<void>;
+  getPromotionExperiment(experimentId: UUID): Promise<PromotionExperiment | undefined>;
+  savePromotionObservation(experimentId: UUID, observation: PromotionEconomicObservation): Promise<void>;
+  getPromotionObservations(experimentId: UUID): Promise<PromotionEconomicObservation[]>;
+  savePromotionEvaluation(evaluation: ExperimentEvaluation, evaluatedAt: ISODateTime): Promise<void>;
+  getPromotionEvaluation(experimentId: UUID): Promise<{ evaluation: ExperimentEvaluation; evaluatedAt: ISODateTime } | undefined>;
+  savePromotionPattern(pattern: PromotionPattern): Promise<void>;
+  getPromotionPattern(experimentId: UUID): Promise<PromotionPattern | undefined>;
+  listValidatedPromotionPatterns(now: ISODateTime): Promise<PromotionPattern[]>;
 }
