@@ -313,7 +313,14 @@ export class PostgresExecutionStore implements ExecutionStore {
          AND (
            (execution_records.result='IN_PROGRESS' AND EXCLUDED.result IN ('IN_PROGRESS','UNCERTAIN','SUCCEEDED','FAILED','CANCELLED'))
            OR (execution_records.result='UNCERTAIN' AND EXCLUDED.result IN ('UNCERTAIN','SUCCEEDED','FAILED','CANCELLED'))
-           OR execution_records.result=EXCLUDED.result
+           OR (
+             execution_records.result=EXCLUDED.result
+             AND execution_records.completed_at IS NOT DISTINCT FROM EXCLUDED.completed_at
+             AND execution_records.external_correlation_id IS NOT DISTINCT FROM EXCLUDED.external_correlation_id
+             AND execution_records.committed_kopecks IS NOT DISTINCT FROM EXCLUDED.committed_kopecks
+             AND execution_records.sanitized_error IS NOT DISTINCT FROM EXCLUDED.sanitized_error
+             AND execution_records.reconciled_at IS NOT DISTINCT FROM EXCLUDED.reconciled_at
+           )
          )`,
       [r.id,r.actionPlanId,r.result,r.startedAt,r.completedAt??null,r.externalCorrelationId??null,
        r.committedKopecks??null,r.sanitizedError??null,r.reconciledAt??null],
