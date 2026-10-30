@@ -574,7 +574,10 @@ export class PostgresExecutionStore implements ExecutionStore {
            COALESCE(SUM(l.amount_kopecks) FILTER (WHERE l.entry_type='RELEASED'),0) AS released,
            COUNT(*) FILTER (WHERE l.entry_type='RESERVED') AS reserved_count,
            COUNT(*) FILTER (WHERE l.entry_type='COMMITTED') AS committed_count,
-           COUNT(*) FILTER (WHERE l.entry_type='RELEASED') AS released_count
+           COUNT(*) FILTER (WHERE l.entry_type='RELEASED') AS released_count,
+           MIN(l.occurred_at) FILTER (WHERE l.entry_type='RESERVED') AS reserved_at,
+           MIN(l.occurred_at) FILTER (WHERE l.entry_type='COMMITTED') AS committed_at,
+           MIN(l.occurred_at) FILTER (WHERE l.entry_type='REFUNDED') AS first_refunded_at
          FROM committed_plans p
          JOIN financial_ledger l ON l.action_plan_id=p.action_plan_id AND l.occurred_at < $2
          GROUP BY p.action_plan_id
@@ -582,7 +585,8 @@ export class PostgresExecutionStore implements ExecutionStore {
        SELECT COALESCE(SUM(committed-refunded),0)::text AS total,
               COALESCE(BOOL_OR(
                 refunded>committed OR reserved_count<>1 OR committed_count<>1 OR released_count>0 OR
-                committed<>reserved OR released>0
+                committed<>reserved OR released>0 OR committed_at<reserved_at OR
+                (first_refunded_at IS NOT NULL AND first_refunded_at<committed_at)
               ),false) AS invalid
        FROM per_plan`,
       [from,to],
