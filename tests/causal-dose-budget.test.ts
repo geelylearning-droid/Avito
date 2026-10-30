@@ -9,9 +9,9 @@ const curve=(scopeKey:string)=>({
   confidence:"HIGH" as const,
   causalEligible:true,
   segments:[
-    {fromSpendKopecks:0,toSpendKopecks:10000,incrementalSpendKopecks:10000,incrementalImpressions:1000,impressionsPerRuble:10,incrementalMarginKopecks:100000,marginPerRuble:10000},
-    {fromSpendKopecks:10000,toSpendKopecks:20000,incrementalSpendKopecks:10000,incrementalImpressions:500,impressionsPerRuble:5,incrementalMarginKopecks:50000,marginPerRuble:5000},
-    {fromSpendKopecks:20000,toSpendKopecks:30000,incrementalSpendKopecks:10000,incrementalImpressions:250,impressionsPerRuble:2.5,incrementalMarginKopecks:25000,marginPerRuble:2500},
+    {fromSpendKopecks:0,toSpendKopecks:10000,incrementalSpendKopecks:10000,incrementalImpressions:1000,impressionsPerRuble:10,incrementalMarginKopecks:100000,marginPerRuble:1000},
+    {fromSpendKopecks:10000,toSpendKopecks:20000,incrementalSpendKopecks:10000,incrementalImpressions:500,impressionsPerRuble:5,incrementalMarginKopecks:50000,marginPerRuble:500},
+    {fromSpendKopecks:20000,toSpendKopecks:30000,incrementalSpendKopecks:10000,incrementalImpressions:250,impressionsPerRuble:2.5,incrementalMarginKopecks:25000,marginPerRuble:250},
   ],
   arms:{CONTROL:{listings:10,meanSpendKopecks:0,meanImpressions:0,meanMarginKopecks:0},LOW:{listings:10,meanSpendKopecks:10000,meanImpressions:1000,meanMarginKopecks:100000},MEDIUM:{listings:10,meanSpendKopecks:20000,meanImpressions:1500,meanMarginKopecks:150000},HIGH:{listings:10,meanSpendKopecks:30000,meanImpressions:1750,meanMarginKopecks:175000}},
   diminishingReturns:true,
@@ -90,4 +90,23 @@ test("confidence can outweigh a higher raw marginal ROMI",()=>{
   assert.equal(ranked[0]?.listingId,reliable.listingId);
   assert.ok((ranked[1]?.marginalRomI ?? 0)>(ranked[0]?.marginalRomI ?? 0));
   assert.ok((ranked[0]?.confidenceAdjustedMarginalRomI ?? 0)>(ranked[1]?.confidenceAdjustedMarginalRomI ?? 0));
+});
+
+
+test("allocation interleaves listings when later causal tranche saturates",()=>{
+  const a={...base,listingId:"00000000-0000-4000-8000-000000000050",proposedAdditionalSpendKopecks:30000,patternKey:"PROPERTY_TYPE:APARTMENT",causalDoseResponseCurve:curve("PROPERTY_TYPE:APARTMENT")};
+  const b={...base,listingId:"00000000-0000-4000-8000-000000000051",proposedAdditionalSpendKopecks:10000,expectedAdditionalImpressions:300,economicValuePerDealKopecks:200};
+  const result=buildPromotionBudgetActionPlan({
+    availableAdditionalBudgetKopecks:30000,
+    opportunities:[a,b],
+    decisionId:"00000000-0000-4000-8000-000000000052",
+    createdAt:"2026-10-30T00:00:00Z",
+    expiresAt:"2026-10-31T00:00:00Z",
+  });
+  const allocations=result.plan?.payload.allocations as Array<{listingId:string;additionalSpendKopecks:number}>|undefined;
+  assert.deepEqual(allocations?.map((x)=>x.listingId),[
+    a.listingId,
+    a.listingId,
+    a.listingId,
+  ]);
 });
