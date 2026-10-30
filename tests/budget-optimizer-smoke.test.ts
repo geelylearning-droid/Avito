@@ -63,14 +63,14 @@ test("budget ranking uses only fresh high-confidence validated pattern for exact
       sourceExperimentId: "exp-1",
       scopeKey: "apartments:comfort:evening",
       statement: "validated",
-      status: "VALIDATED",
+      status: "VALIDATED" as const,
       effect: 0.2,
-      confidence: "HIGH",
+      confidence: "HIGH" as const,
       sample: { treatment: 30, control: 30 },
       observedAt: "2026-10-20T00:00:00Z",
       validatedAt: "2026-10-20T00:00:00Z",
       staleAfter: "2026-11-20T00:00:00Z",
-      limitations: [],
+      limitations: [] as string[],
     }],
   };
   const ranked = rankBudgetOpportunities(input);
