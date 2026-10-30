@@ -15,7 +15,7 @@ export interface ListingAnalysis {
 }
 
 function aggregateCohort(listingId: string, funnels: FunnelSnapshot[]): FunnelSnapshot {
-  const sum = (key: keyof FunnelSnapshot): number | undefined => {
+  const sum = (key: Exclude<keyof FunnelSnapshot, "listingId">): number | undefined => {
     const values = funnels.map((f) => f[key]).filter((v): v is number => typeof v === "number");
     return values.length ? values.reduce((a, b) => a + b, 0) : undefined;
   };
