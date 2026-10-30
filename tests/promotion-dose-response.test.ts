@@ -43,3 +43,12 @@ test("balanced randomization preserves the minimum sample in every arm with surp
  const e=buildPromotionDoseExperiment({decisionId:"decision-balanced",listingIds:ids(43),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
  for(const arm of ["CONTROL","LOW","MEDIUM","HIGH"] as const) assert.ok(e.assignments.filter(a=>a.arm===arm).length>=10);
 });
+
+
+test("rejects observations from an unassigned listing",()=>{
+ const e=buildPromotionDoseExperiment({decisionId:"decision-extra",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
+ const extra={listingId:"unassigned-listing",arm:"CONTROL" as const,spendKopecks:0,impressions:1,marginKopecks:1,observedAt:"2026-11-06T00:00:00Z" as const};
+ const result=evaluatePromotionDoseExperiment(e,[extra],"2026-11-06T00:00:00Z");
+ assert.equal(result.status,"REJECTED");
+ assert.equal(result.causalEligible,false);
+});
