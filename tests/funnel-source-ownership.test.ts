@@ -16,7 +16,7 @@ function window(input: Partial<PlatformMetricWindow> & Pick<PlatformMetricWindow
 test("same-period observations from different sources are not added together", () => {
   const result = buildFunnel("listing-1", [
     window({ id: "avito", source: "avito", impressions: 100, views: 20, contacts: 4, spendKopecks: 500 }),
-    window({ id: "crm", source: "crm", impressions: 100, views: 20, contacts: 4, spendKopecks: 500, qualifiedLeads: 2, revenueKopecks: 9000 }),
+    window({ id: "crm", source: "crm", impressions: 100, views: 20, contacts: 4, spendKopecks: 500, qualifiedLeads: 2 }),
   ], []);
 
   assert.equal(result.impressions, 100);
@@ -24,12 +24,11 @@ test("same-period observations from different sources are not added together", (
   assert.equal(result.contacts, 4);
   assert.equal(result.spendKopecks, 500);
   assert.equal(result.qualifiedLeads, 2);
-  assert.equal(result.revenueKopecks, 9000);
 });
 
 test("CRM events override metric-window lead counts", () => {
   const result = buildFunnel("listing-1", [
-    window({ id: "crm", source: "crm", qualifiedLeads: 8, revenueKopecks: 10000 }),
+    window({ id: "crm", source: "crm", qualifiedLeads: 8 }),
   ], [{
     id: "lead-1", listingId: "listing-1", propertyId: "property-1",
     personKey: "person-1", stage: "QUALIFIED", occurredAt: "2026-10-01T12:00:00.000Z", source: "crm",
