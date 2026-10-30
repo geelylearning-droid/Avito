@@ -185,6 +185,7 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async activeReservationKopecks(actionPlanId: string): Promise<number> {
+    if(!actionPlanId.trim()) throw new Error("Reservation action plan identity is required");
     const result=await this.pool.query<{reserved_count:string;reserved_total:string;terminal_count:string}>(
       `SELECT
          COUNT(*) FILTER (WHERE entry_type='RESERVED')::text AS reserved_count,
@@ -202,6 +203,7 @@ export class PostgresExecutionStore implements ExecutionStore {
     }
     if(terminal>0) throw new Error("Recoverable execution has terminal financial state");
     if(count>1) throw new Error("Multiple reservations found for action plan");
+    if(count===0||total<=0) throw new Error("Recoverable paid execution has no active reservation");
     return total;
   }
 
