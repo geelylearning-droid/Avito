@@ -37,6 +37,9 @@ function aggregate(e:PromotionDoseExperiment,obs:readonly PromotionDoseObservati
  const v=[...m.values()];return{listings:v.length,meanSpendKopecks:mean(v.map(x=>x.s)),meanImpressions:mean(v.map(x=>x.i)),meanMarginKopecks:mean(v.map(x=>x.ma))};
 }
 export function evaluatePromotionDoseExperiment(e:PromotionDoseExperiment,obs:readonly PromotionDoseObservation[],now:ISODateTime):CausalDoseResponseCurve{
+ const assignmentByListing=new Map(e.assignments.map(a=>[a.listingId,a.arm]));
+ const contaminated=obs.some(o=>assignmentByListing.has(o.listingId)&&assignmentByListing.get(o.listingId)!==o.arm);
+ if(contaminated)return{experimentId:e.id,status:"REJECTED",confidence:"HIGH",segments:[],arms:Object.fromEntries(ARMS.map(a=>[a,{listings:0,meanSpendKopecks:0,meanImpressions:0,meanMarginKopecks:0}])) as CausalDoseResponseCurve["arms"],diminishingReturns:false,causalEligible:false,limitations:["Обнаружено несоответствие фактической arm и рандомизированного назначения","Эксперимент считается contaminated и не может давать causal evidence"]};
  const arms=Object.fromEntries(ARMS.map(a=>[a,aggregate(e,obs,a)])) as CausalDoseResponseCurve["arms"];
  if(ARMS.some(a=>arms[a].listings<e.minimumListingsPerArm))return{experimentId:e.id,status:"INSUFFICIENT_DATA",confidence:"INSUFFICIENT_DATA",segments:[],arms,diminishingReturns:false,causalEligible:false,limitations:["Недостаточно независимых объявлений в одной или нескольких dose-arm","Нужно отдельно проверять contamination и assignment integrity"]};
  const segments:CausalDoseSegment[]=[];
