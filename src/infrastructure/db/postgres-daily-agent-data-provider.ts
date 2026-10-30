@@ -1,4 +1,4 @@
-import type { LeadEvent, PlatformMetricWindow } from "../../domain/model.js";
+import type { DealFinancialOutcome, LeadEvent, PlatformMetricWindow } from "../../domain/model.js";
 import type { DailyAgentDataProvider, DailyAgentDataset } from "../../application/agent/daily-agent-data-provider.js";
 import type { ContentVersionStore } from "./postgres-content-version-store.js";
 
@@ -72,6 +72,10 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
       "SELECT DISTINCT ON (listing_id, source, window_from, window_to) * FROM metric_windows WHERE window_from >= $1 AND window_to <= $2 ORDER BY listing_id, source, window_from, window_to, captured_at DESC, id DESC",
       [input.from, input.to],
     )).rows;
+    const financialOutcomes = listings.length ? (await this.db.query(
+      "SELECT * FROM deal_financial_outcomes WHERE occurred_at >= $1 AND occurred_at <= $2 AND listing_id = ANY($3) ORDER BY occurred_at",
+      [input.from, input.to, listings.map((x) => x.id)],
+    )).rows : [];
     const media = listings.length ? (await this.db.query("SELECT * FROM listing_media WHERE listing_id = ANY($1) ORDER BY listing_id,position", [listings.map((x) => x.id)])).rows : [];
     const leads = listings.length ? (await this.db.query(
       "SELECT * FROM lead_events WHERE occurred_at >= $1 AND occurred_at <= $2 AND listing_id = ANY($3) ORDER BY occurred_at",
@@ -111,6 +115,14 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
     return {
       items, properties:mappedProperties,
       windows: mapMetricWindows(windows),
+      dealFinancialOutcomes:financialOutcomes.map((row): DealFinancialOutcome => ({
+        id:row.id, dealId:row.deal_id, personKey:row.person_key,
+        marginKopecks:Number(row.margin_kopecks), occurredAt:new Date(row.occurred_at).toISOString(),
+        source:row.source, sourceRecordId:row.source_record_id,
+        ...(row.property_id ? { propertyId:row.property_id } : {}),
+        ...(row.listing_id ? { listingId:row.listing_id } : {}),
+        ...(row.revenue_kopecks == null ? {} : { revenueKopecks:Number(row.revenue_kopecks) }),
+      })),
       leads:leads.map((event): LeadEvent => ({
         id:event.id, personKey:event.person_key, stage:event.stage,
         occurredAt:new Date(event.occurred_at).toISOString(), source:event.source,
