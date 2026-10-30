@@ -47,7 +47,7 @@ test("full ROMI requires direct attribution, not inferred property attribution",
 
 test("fully direct CRM attribution permits full ROMI",()=>{
  const coverage={total:2,attributed:2,direct:2,inferred:0,ambiguous:0,unattributed:0,attributedRate:1,directRate:1};
- const x=buildListingUnitEconomics({listingId:"l1",deals:2,spendKopecks:100000},coverage);
+ const x=buildListingUnitEconomics({listingId:"l1",deals:2,spendKopecks:100000},coverage,300000);
  assert.equal(x.status,"FULL_ROMI");
 });
 
