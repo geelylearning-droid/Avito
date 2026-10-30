@@ -33,7 +33,7 @@ export function buildEconomicSnapshot(input: {
   const listings = new Map<UUID, ListingEconomicSnapshot>();
 
   for (const listingId of input.listingIds) {
-    const funnel = buildFunnel(listingId, input.windows, input.leads);
+    const funnel = buildFunnel(listingId, input.windows, input.leads, input.activeListingIdsByProperty);
     const listingWindows = input.windows.filter((window) => window.listingId === listingId && window.source === "avito");
     const evidenceFrom = listingWindows.length > 0 ? listingWindows.map((window) => window.from).sort()[0] : undefined;
     const evidenceTo = listingWindows.length > 0 ? listingWindows.map((window) => window.to).sort().at(-1) : undefined;
