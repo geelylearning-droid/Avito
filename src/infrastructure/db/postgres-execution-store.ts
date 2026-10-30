@@ -340,6 +340,10 @@ export class PostgresExecutionStore implements ExecutionStore {
       await client.query("BEGIN");
       const lockKey = await client.query<{ key: string }>("SELECT hashtext($1)::text AS key", ["avito-refund:" + e.executionRecordId]);
       await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [lockKey.rows[0]!.key]);
+      const planLockKey=await client.query<{key:string}>(
+        "SELECT hashtext($1)::text AS key",["avito-action-plan:"+e.actionPlanId],
+      );
+      await client.query("SELECT pg_advisory_xact_lock($1::bigint)",[planLockKey.rows[0]!.key]);
       const result = await client.query(
         `INSERT INTO financial_ledger
          (id,action_plan_id,execution_record_id,entry_type,amount_kopecks,occurred_at,note)
