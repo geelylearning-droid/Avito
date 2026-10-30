@@ -9,6 +9,8 @@ test("builds a four-arm randomized promotion dose experiment",()=>{
  const e=buildPromotionDoseExperiment({decisionId:"decision-1",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
  assert.equal(e.assignments.length,40);
  assert.ok(e.assignments.every(a=>a.experimentId===e.id));
+ const counts=Object.fromEntries(["CONTROL","LOW","MEDIUM","HIGH"].map(arm=>[arm,e.assignments.filter(a=>a.arm===arm).length]));
+ assert.deepEqual(counts,{CONTROL:10,LOW:10,MEDIUM:10,HIGH:10});
 });
 
 test("fails closed when dose experiment lacks independent evidence",()=>{
@@ -34,4 +36,10 @@ test("does not grant causal eligibility from monotonicity alone",()=>{
  const observations=e.assignments.map(a=>{const n=Number(a.listingId.split("-")[1]);const base={CONTROL:1000,LOW:1100,MEDIUM:1200,HIGH:1300}[a.arm];return{listingId:a.listingId,arm:a.arm,spendKopecks:targets[a.arm],impressions:base+((n%10)-5)*1000,marginKopecks:1000,observedAt:"2026-11-06T00:00:00Z" as const};});
  const result=evaluatePromotionDoseExperiment(e,observations,"2026-11-06T00:00:00Z");
  assert.notEqual(result.causalEligible,true);
+});
+
+
+test("balanced randomization preserves the minimum sample in every arm with surplus listings",()=>{
+ const e=buildPromotionDoseExperiment({decisionId:"decision-balanced",listingIds:ids(43),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
+ for(const arm of ["CONTROL","LOW","MEDIUM","HIGH"] as const) assert.ok(e.assignments.filter(a=>a.arm===arm).length>=10);
 });
