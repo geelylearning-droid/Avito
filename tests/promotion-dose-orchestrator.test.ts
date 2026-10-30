@@ -86,3 +86,31 @@ test("dose evidence excludes listing when CRM deal count is not reconciled to di
   });
   assert.equal(observations.length,0);
 });
+
+
+test("dose evidence rejects incomplete or gapped Avito measurement coverage",async()=>{
+  const listingId=id(1);
+  const experiment:any={
+    id:id(900),decisionId:id(901),scopeKey:"PROPERTY_TYPE:APARTMENT",
+    assignments:[{experimentId:id(900),listingId,arm:"CONTROL",targetSpendKopecks:0,assignedAt:"2026-10-30T00:00:00Z"}],
+    measurementWindow:{startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-10-31T00:00:00Z"},
+    createdAt:"2026-10-30T00:00:00Z",minimumListingsPerArm:10,status:"RUNNING",
+  };
+  const observations:any[]=[];
+  const store:any={
+    listPromotionDoseExperiments:async()=>[experiment],
+    savePromotionDoseObservation:async(_experimentId:string,observation:any)=>observations.push(observation),
+    getPromotionDoseExperiment:async()=>experiment,
+    getPromotionDoseObservations:async()=>observations,
+    savePromotionDoseEvaluation:async()=>{},
+    savePromotionDoseExperiment:async()=>{},
+  };
+  await collectRunningPromotionDoseEvidence({
+    store,now:"2026-10-30T12:00:00Z",
+    dataset:{items:[],properties:[],leads:[],dealFinancialOutcomes:[],windows:[
+      {id:id(701),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-30T04:00:00Z",impressions:10,spendKopecks:0,source:"avito",capturedAt:"2026-10-30T12:00:00Z"},
+      {id:id(702),listingId,from:"2026-10-30T08:00:00Z",to:"2026-10-30T12:00:00Z",impressions:10,spendKopecks:0,source:"avito",capturedAt:"2026-10-30T12:00:00Z"},
+    ]},
+  });
+  assert.equal(observations.length,0);
+});
