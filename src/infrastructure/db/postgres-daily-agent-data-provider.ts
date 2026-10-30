@@ -57,6 +57,7 @@ function mapMetricWindows(rows: any[]): PlatformMetricWindow[] {
       ...(pick("qualifiedLeads", ["crm", "avito", "derived"]) === undefined ? {} : { qualifiedLeads: pick("qualifiedLeads", ["crm", "avito", "derived"]) }),
       ...(pick("spendKopecks", ["avito", "crm", "derived"]) === undefined ? {} : { spendKopecks: pick("spendKopecks", ["avito", "crm", "derived"]) }),
       ...(pick("revenueKopecks", ["crm", "derived", "avito"]) === undefined ? {} : { revenueKopecks: pick("revenueKopecks", ["crm", "derived", "avito"]) }),
+      ...(pick("marginKopecks", ["crm", "derived", "avito"]) === undefined ? {} : { marginKopecks: pick("marginKopecks", ["crm", "derived", "avito"]) }),
       capturedAt: latestCapture,
     };
   });
