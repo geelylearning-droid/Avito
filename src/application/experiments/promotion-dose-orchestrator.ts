@@ -176,3 +176,20 @@ export async function collectRunningPromotionDoseEvidence(input: {
 
   return result;
 }
+
+
+export async function reconcilePromotionDoseActivationState(input:{
+  store:LearningStore;
+  executionResults:Readonly<Record<UUID,"SUCCEEDED"|"FAILED"|"CANCELLED"|"UNCERTAIN"|"IN_PROGRESS"|undefined>>;
+}):Promise<Array<{experimentId:UUID;status:PromotionDoseExperiment["status"]}>>{
+  const planned=await input.store.listPromotionDoseExperiments(undefined,["PLANNED"]);
+  const changed:Array<{experimentId:UUID;status:PromotionDoseExperiment["status"]}>=[];
+  for(const experiment of planned){
+    const result=input.executionResults[experiment.id];
+    if(result!=="SUCCEEDED") continue;
+    const running:{...PromotionDoseExperiment;status:"RUNNING"}={...experiment,status:"RUNNING"};
+    await input.store.savePromotionDoseExperiment(running);
+    changed.push({experimentId:experiment.id,status:"RUNNING"});
+  }
+  return changed;
+}
