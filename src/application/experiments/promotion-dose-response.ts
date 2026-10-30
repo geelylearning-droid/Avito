@@ -28,8 +28,14 @@ export function buildPromotionDoseExperiment(input:{decisionId:UUID;listingIds:r
   if(input.endsAt<=input.startsAt)throw new Error("Dose experiment end must be after start");
   if(new Set(input.listingIds).size!==input.listingIds.length||input.listingIds.length<min*4)throw new Error("Dose experiment requires unique listings and enough units for every arm");
   for(const arm of ARMS){const s=input.targetSpendsKopecks[arm];if(!Number.isSafeInteger(s)||s<0)throw new Error("Dose target spend must be a non-negative safe integer")}
+  if (!(input.targetSpendsKopecks.CONTROL < input.targetSpendsKopecks.LOW && input.targetSpendsKopecks.LOW < input.targetSpendsKopecks.MEDIUM && input.targetSpendsKopecks.MEDIUM < input.targetSpendsKopecks.HIGH)) {
+    throw new Error("Dose target spends must be strictly increasing");
+  }
   const id=randomUUID();
-  return {id,decisionId:input.decisionId,scopeKey:input.scopeKey,assignments:input.listingIds.map(listingId=>{const arm=assign(id,listingId);return{experimentId:id,listingId,arm,targetSpendKopecks:input.targetSpendsKopecks[arm],assignedAt:input.createdAt}}),measurementWindow:{startsAt:input.startsAt,endsAt:input.endsAt},createdAt:input.createdAt,minimumListingsPerArm:min,status:"PLANNED"};
+  const assignments=input.listingIds.map(listingId=>{const arm=assign(id,listingId);return{experimentId:id,listingId,arm,targetSpendKopecks:input.targetSpendsKopecks[arm],assignedAt:input.createdAt}});
+  const counts=Object.fromEntries(ARMS.map(arm=>[arm,assignments.filter(a=>a.arm===arm).length])) as Record<PromotionDoseArm,number>;
+  if(ARMS.some(arm=>counts[arm]<min)) throw new Error("Deterministic assignment does not provide the minimum listings for every arm");
+  return {id,decisionId:input.decisionId,scopeKey:input.scopeKey,assignments,measurementWindow:{startsAt:input.startsAt,endsAt:input.endsAt},createdAt:input.createdAt,minimumListingsPerArm:min,status:"PLANNED"};
 }
 function aggregate(e:PromotionDoseExperiment,obs:readonly PromotionDoseObservation[],arm:PromotionDoseArm){
  const allowed=new Set(e.assignments.filter(a=>a.arm===arm).map(a=>a.listingId));const m=new Map<string,{s:number;i:number;ma:number}>();
