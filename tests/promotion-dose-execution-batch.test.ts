@@ -13,8 +13,8 @@ const plan=(verified:boolean)=>({
  maxCommitmentKopecks:5000,requiresApproval:true,expiresAt:"2026-11-01T00:00:00Z",createdAt:"2026-10-30T00:00:00Z",
 } as any);
 const targets=[
- {listingId:"l1",itemID:11,actionTypeID:1,budgetPenny:1000,budgetType:"day" as const},
- {listingId:"l2",itemID:22,actionTypeID:1,budgetPenny:4000,budgetType:"day" as const},
+ {listingId:"l1",itemID:11,actionTypeID:1,budgetPenny:1000,budgetType:"1d" as const},
+ {listingId:"l2",itemID:22,actionTypeID:1,budgetPenny:4000,budgetType:"1d" as const},
 ];
 
 test("dose activation remains non-executable while Avito mutation contract is unverified",()=>{
