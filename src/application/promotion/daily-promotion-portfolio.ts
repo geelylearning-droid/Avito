@@ -92,6 +92,7 @@ export function buildDailyPromotionPortfolio(
     listingIds: readonly UUID[];
     policy: PromotionPortfolioPolicy;
     validatedPatterns?: readonly PromotionPattern[];
+    causalDoseResponseCurves?: readonly CausalDoseResponseCurve[];
     patternKeyByListing?: (listingId: UUID) => string | undefined;
     now: string;
   },
