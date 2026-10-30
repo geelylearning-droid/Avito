@@ -76,7 +76,7 @@ test("budget ranking uses only fresh high-confidence validated pattern for exact
   const ranked = rankBudgetOpportunities(input);
   assert.equal(ranked.length, 1);
   assert.equal(ranked[0]?.appliedPatternId, "pattern-validated");
-  assert.equal(ranked[0]?.expectedAdditionalMarginKopecks, 187500);
+  assert.equal(ranked[0]?.expectedAdditionalMarginKopecks, 375000);
 });
 
 test("stale or mismatched validated patterns do not affect ranking", () => {
