@@ -19,6 +19,7 @@ export async function runDailyAgentFromProvider(input: {
     windows: dataset.windows,
     leads: dataset.leads,
     dealFinancialOutcomes: dataset.dealFinancialOutcomes ?? [],
+    activeListingIdsByProperty: dataset.activeListingIdsByProperty,
   });
   return runDailyAgentCycle({
     ...dataset, economicSnapshot, copywriter: input.copywriter, workStateStore: input.workStateStore,
