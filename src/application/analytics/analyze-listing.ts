@@ -35,7 +35,7 @@ export function analyzeListing(input: {
     impressions: sum("impressions"), views: sum("views"), contacts: sum("contacts"),
     qualifiedLeads: sum("qualifiedLeads"), viewings: sum("viewings"),
     reservations: sum("reservations"), deals: sum("deals"),
-    spendKopecks: sum("spendKopecks"), revenueKopecks: sum("revenueKopecks"),
+    spendKopecks: sum("spendKopecks"),
   };
 
   const signals = compareWithCohort(funnel, cohort);
