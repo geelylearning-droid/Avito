@@ -82,7 +82,7 @@ test("budget ranking uses only fresh high-confidence validated pattern for exact
 });
 
 test("stale or mismatched validated patterns do not affect ranking", () => {
-  const base = {
+  const patternOpportunity = {
     listingId: "listing-pattern-2",
     currentSpendKopecks: 100000,
     proposedAdditionalSpendKopecks: 100000,
@@ -101,7 +101,7 @@ test("stale or mismatched validated patterns do not affect ranking", () => {
   };
   const result = rankBudgetOpportunities({
     availableAdditionalBudgetKopecks: 100000,
-    opportunities: [base],
+    opportunities: [patternOpportunity],
     decisionId: "decision-pattern-2",
     createdAt: "2026-10-30T00:00:00Z",
     expiresAt: "2026-11-01T00:00:00Z",
