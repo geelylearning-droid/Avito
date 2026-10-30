@@ -71,7 +71,15 @@ export async function executeWithAudit(input: {
     if(!["SUCCEEDED","FAILED","CANCELLED","UNCERTAIN","IN_PROGRESS"].includes(reconciled.result)) {
       throw new Error("Invalid reconciled execution result");
     }
-    if(reconciled.completedAt&&Date.parse(reconciled.completedAt)<Date.parse(reconciled.startedAt)) {
+    const reconciledStartedMs=Date.parse(reconciled.startedAt);
+    const reconciledCompletedMs=reconciled.completedAt===undefined?undefined:Date.parse(reconciled.completedAt);
+    const reconciledAtMs=reconciled.reconciledAt===undefined?undefined:Date.parse(reconciled.reconciledAt);
+    if(!Number.isFinite(reconciledStartedMs)||
+       (reconciledCompletedMs!==undefined&&(!Number.isFinite(reconciledCompletedMs)||reconciledCompletedMs<reconciledStartedMs))||
+       (reconciledAtMs!==undefined&&(!Number.isFinite(reconciledAtMs)||reconciledAtMs<reconciledStartedMs))||
+       (reconciledCompletedMs!==undefined&&reconciledAtMs!==undefined&&reconciledAtMs<reconciledCompletedMs)||
+       ((reconciled.result==="SUCCEEDED"||reconciled.result==="FAILED"||reconciled.result==="CANCELLED")&&reconciledCompletedMs===undefined)||
+       ((reconciled.result==="UNCERTAIN"||reconciled.result==="IN_PROGRESS")&&reconciledAtMs!==undefined)) {
       throw new Error("Invalid reconciled execution timestamps");
     }
 
