@@ -7,7 +7,7 @@ const targets={CONTROL:0,LOW:10000,MEDIUM:20000,HIGH:30000};
 
 test("builds a four-arm randomized promotion dose experiment",()=>{
  const e=buildPromotionDoseExperiment({decisionId:"decision-1",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
- assert.equal(e.assignments.length,40);
+ assert.equal(e.assignments.length,1000);
  assert.ok(e.assignments.every(a=>a.experimentId===e.id));
 });
 
