@@ -110,3 +110,20 @@ test("allocation interleaves listings when later causal tranche saturates",()=>{
     a.listingId,
   ]);
 });
+
+
+test("allocator derives causal tranche economics from spend and incremental margin, not redundant marginPerRuble",()=>{
+  const malformed=curve("PROPERTY_TYPE:APARTMENT");
+  malformed.segments[0]!.marginPerRuble=1;
+  const opportunity={...base,patternKey:"PROPERTY_TYPE:APARTMENT",causalDoseResponseCurve:malformed};
+  const result=buildPromotionBudgetActionPlan({
+    availableAdditionalBudgetKopecks:10000,
+    opportunities:[opportunity],
+    decisionId:"00000000-0000-4000-8000-000000000060",
+    createdAt:"2026-10-30T00:00:00Z",
+    expiresAt:"2026-10-31T00:00:00Z",
+  });
+  const allocations=result.plan?.payload.allocations as Array<{expectedAdditionalMarginKopecks:number;marginalRomI:number}>|undefined;
+  assert.equal(allocations?.[0]?.expectedAdditionalMarginKopecks,100000);
+  assert.equal(allocations?.[0]?.marginalRomI,9);
+});
