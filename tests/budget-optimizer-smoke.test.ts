@@ -106,7 +106,7 @@ test("stale or mismatched validated patterns do not affect ranking", () => {
     validatedPatterns: [
       {
         id: "stale", sourceExperimentId: "exp-stale", scopeKey: "target", statement: "stale",
-        status: "VALIDATED" as const, effect: 1, confidence: "HIGH" as const,
+        status: "VALIDATED" as const, causalEligible: true, effect: 1, confidence: "HIGH" as const,
         sample: { treatment: 30, control: 30 }, observedAt: "2026-09-01T00:00:00Z",
         staleAfter: "2026-10-01T00:00:00Z", limitations: [] as string[],
       },
