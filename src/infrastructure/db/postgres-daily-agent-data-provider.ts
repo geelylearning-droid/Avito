@@ -80,8 +80,8 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
     )).rows : [];
     const media = listings.length ? (await this.db.query("SELECT * FROM listing_media WHERE listing_id = ANY($1) ORDER BY listing_id,position", [listings.map((x) => x.id)])).rows : [];
     const leads = listings.length ? (await this.db.query(
-      "SELECT * FROM lead_events WHERE occurred_at >= $1 AND occurred_at < $2 AND listing_id = ANY($3) ORDER BY occurred_at",
-      [input.from, input.to, listings.map((x) => x.id)],
+      "SELECT * FROM lead_events WHERE occurred_at >= $1 AND occurred_at < $2 AND (listing_id = ANY($3::uuid[]) OR property_id = ANY($4::uuid[])) ORDER BY occurred_at",
+      [input.from, input.to, listingIds, propertyIds],
     )).rows : [];
     const mappedProperties = properties.map((p) => ({
       id:p.id, complex:p.complex_name ?? undefined, address:p.address ?? undefined, propertyType:p.property_type,
