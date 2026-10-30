@@ -1,13 +1,16 @@
 import type { DailyAgentDataset } from "./daily-agent-data-provider.js";
 import type { ShadowProductionReport } from "./shadow-production-report.js";
+import { analyzeIngestionCoverage, type IngestionCoverage } from "../ingestion/ingestion-coverage.js";
 
 export interface ProductionReadiness {
  status:"READY_FOR_SHADOW"|"BLOCKED";
  score:number;
  checks:Array<{key:string;passed:boolean;critical:boolean;detail:string}>;
  blockers:string[];
+ ingestion:IngestionCoverage;
 }
 export function assessProductionReadiness(input:{dataset:DailyAgentDataset;shadow?:ShadowProductionReport}):ProductionReadiness{
+ const ingestion=analyzeIngestionCoverage({dataset:input.dataset,capturedAt:new Date().toISOString()});
  const listingIds=new Set(input.dataset.items.map(x=>x.listing.id));
  const avitoWindows=input.dataset.windows.filter(x=>x.source==="avito"&&listingIds.has(x.listingId));
  const listingsWithAvito=new Set(avitoWindows.map(x=>x.listingId));
@@ -24,5 +27,5 @@ export function assessProductionReadiness(input:{dataset:DailyAgentDataset;shado
  ];
  const blockers=checks.filter(x=>x.critical&&!x.passed).map(x=>x.key);
  const score=Math.round(100*checks.filter(x=>x.passed).length/checks.length);
- return{status:blockers.length?"BLOCKED":"READY_FOR_SHADOW",score,checks,blockers};
+ return{status:blockers.length?"BLOCKED":"READY_FOR_SHADOW",score,checks,blockers,ingestion};
 }
