@@ -25,6 +25,7 @@ export function estimateEconomicPriority(input: {
   decision: Decision;
   funnel: FunnelSnapshot;
   targetStageRate?: number;
+  cohortFunnel?: FunnelSnapshot;
   expectedRevenuePerDealKopecks?: number;
   actionCostKopecks?: number;
   evidenceObservedAt?: string;
@@ -43,7 +44,8 @@ export function estimateEconomicPriority(input: {
     }
   }
   const validRate = (value: number | undefined) => value !== undefined && Number.isFinite(value) && value >= 0 && value <= 1;
-  if (!validRate(input.targetStageRate)) missing.push("targetStageRate");
+  const targetStageRate=input.targetStageRate ?? (input.cohortFunnel ? cohortTargetRate(String(input.decision.expectedEffect.stage ?? ""),input.cohortFunnel) : undefined);
+  if (!validRate(targetStageRate)) missing.push("targetStageRate");
   if (input.expectedRevenuePerDealKopecks === undefined ||
       !Number.isSafeInteger(input.expectedRevenuePerDealKopecks) ||
       input.expectedRevenuePerDealKopecks <= 0) missing.push("expectedRevenuePerDealKopecks");
@@ -69,7 +71,7 @@ export function estimateEconomicPriority(input: {
     return {decisionId:input.decision.id,evidenceComplete:false,missing:["stageNumerator"]};
   }
   const currentRate = currentNumerator! / denominator!;
-  const stageGain = Math.max(0, input.targetStageRate! - currentRate);
+  const stageGain = Math.max(0, targetStageRate! - currentRate);
   let downstreamRate = 1;
   const chain: Array<[number|undefined,number|undefined]> = [
     [input.funnel.qualifiedLeads,input.funnel.contacts],
