@@ -123,3 +123,15 @@ test("daily portfolio cannot cut spend when financial and CRM deal counts disagr
   assert.equal(result.cuts.length,0);
   assert.equal(result.releasedBudgetKopecks,0);
 });
+
+
+test("daily portfolio cannot cut when direct financial outcome is outside the Avito spend window", () => {
+  const result=buildDailyPromotionPortfolio({
+    windows:[{id:"cut-old",listingId:"cut-old",source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",impressions:10000,views:1000,contacts:100,spendKopecks:100000,capturedAt:"2026-10-30T00:00:00Z"}],
+    leads:[{id:"d-old",listingId:"cut-old",personKey:"p-old",stage:"DEAL",occurredAt:"2026-09-15T00:00:00Z",source:"crm"}],
+    dealFinancialOutcomes:[{id:"f-old",dealId:"d-old",listingId:"cut-old",personKey:"p-old",marginKopecks:-50000,occurredAt:"2026-09-15T00:00:00Z",source:"crm",sourceRecordId:"crm-old"}],
+    listingIds:["cut-old"],policy:{incrementalSpendPerListingKopecks:10000,availableAdditionalBudgetKopecks:0,minimumProtectedSpendKopecks:10000},now:"2026-10-30T00:00:00Z",
+  });
+  assert.equal(result.cuts.length,0);
+  assert.equal(result.releasedBudgetKopecks,0);
+});
