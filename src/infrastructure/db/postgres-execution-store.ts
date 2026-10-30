@@ -37,7 +37,11 @@ export class PostgresExecutionStore implements ExecutionStore {
            COALESCE(SUM(CASE WHEN l.entry_type='RELEASED' THEN l.amount_kopecks ELSE 0 END),0) AS released,
            COUNT(*) FILTER (WHERE l.entry_type='RESERVED') AS reserved_count,
            COUNT(*) FILTER (WHERE l.entry_type='COMMITTED') AS committed_count,
-           COUNT(*) FILTER (WHERE l.entry_type='RELEASED') AS released_count
+           COUNT(*) FILTER (WHERE l.entry_type='RELEASED') AS released_count,
+           MIN(l.occurred_at) FILTER (WHERE l.entry_type='RESERVED') AS reserved_at,
+           MIN(l.occurred_at) FILTER (WHERE l.entry_type='COMMITTED') AS committed_at,
+           MIN(l.occurred_at) FILTER (WHERE l.entry_type='RELEASED') AS released_at,
+           MIN(l.occurred_at) FILTER (WHERE l.entry_type='REFUNDED') AS first_refunded_at
          FROM plans p JOIN financial_ledger l ON l.action_plan_id=p.action_plan_id AND l.occurred_at < $2
          GROUP BY p.action_plan_id
        )
@@ -54,7 +58,10 @@ export class PostgresExecutionStore implements ExecutionStore {
          COALESCE(BOOL_OR(
            refunded > committed OR reserved_count <> 1 OR committed_count > 1 OR released_count > 1 OR
            (committed > 0 AND released > 0) OR (committed > 0 AND committed <> reserved) OR
-           (released > 0 AND released <> reserved) OR (refunded > 0 AND committed = 0)
+           (released > 0 AND released <> reserved) OR (refunded > 0 AND committed = 0) OR
+           (committed_at IS NOT NULL AND committed_at < reserved_at) OR
+           (released_at IS NOT NULL AND released_at < reserved_at) OR
+           (first_refunded_at IS NOT NULL AND (committed_at IS NULL OR first_refunded_at < committed_at))
          ),false) AS invalid
        FROM amounts`,
       [dayStart, dayEnd],
