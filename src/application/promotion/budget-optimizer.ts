@@ -194,7 +194,7 @@ export function rankBudgetOpportunities(input: BudgetAllocationInput): RankedBud
     .sort((a, b) => b.confidenceAdjustedMarginalRomI - a.confidenceAdjustedMarginalRomI || b.marginalRomI - a.marginalRomI);
 }
 
-function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
+function buildAllocationTranches(opportunity: RankedBudgetOpportunity, inputNow: ISODateTime): Array<{
   listingId: UUID;
   additionalSpendKopecks: number;
   expectedAdditionalMarginKopecks: number;
@@ -207,7 +207,7 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
     dose.scopeKey !== undefined &&
     dose.scopeKey === opportunity.patternKey &&
     dose.staleAfter !== undefined &&
-    opportunity.causalDoseResponseCurve?.staleAfter !== undefined;
+    inputNow < dose.staleAfter;
   const responseSegments = doseUsable ? dose.segments : undefined;
   const fullSpend = opportunity.proposedAdditionalSpendKopecks;
   const effectiveMarginPerImpression = opportunity.expectedAdditionalImpressions > 0
@@ -265,7 +265,7 @@ export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): Bu
 
   const ranked = rankBudgetOpportunities(input);
   const tranches = ranked
-    .flatMap(buildAllocationTranches)
+    .flatMap((opportunity) => buildAllocationTranches(opportunity, input.createdAt))
     .sort((a, b) => b.confidenceAdjustedMarginalRomI - a.confidenceAdjustedMarginalRomI || b.marginalRomI - a.marginalRomI);
 
   let remaining = input.availableAdditionalBudgetKopecks;
