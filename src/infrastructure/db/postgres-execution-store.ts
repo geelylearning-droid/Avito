@@ -262,7 +262,11 @@ export class PostgresExecutionStore implements ExecutionStore {
     const completedMs=r.completedAt===undefined?undefined:Date.parse(r.completedAt);
     const reconciledMs=r.reconciledAt===undefined?undefined:Date.parse(r.reconciledAt);
     if(!Number.isFinite(startedMs)||(completedMs!==undefined&&(!Number.isFinite(completedMs)||completedMs<startedMs))||
-       (reconciledMs!==undefined&&(!Number.isFinite(reconciledMs)||reconciledMs<startedMs))) throw new Error("Invalid execution record timestamps");
+       (reconciledMs!==undefined&&(!Number.isFinite(reconciledMs)||reconciledMs<startedMs))||
+       (completedMs!==undefined&&reconciledMs!==undefined&&reconciledMs<completedMs)) throw new Error("Invalid execution record timestamps");
+    if(r.result==="IN_PROGRESS"&&(completedMs!==undefined||reconciledMs!==undefined)) throw new Error("In-progress execution cannot be completed or reconciled");
+    if(r.result==="UNCERTAIN"&&reconciledMs!==undefined) throw new Error("Uncertain execution cannot already be reconciled");
+    if((r.result==="SUCCEEDED"||r.result==="FAILED"||r.result==="CANCELLED")&&completedMs===undefined) throw new Error("Terminal execution requires completion timestamp");
     const result = await this.pool.query(
       `INSERT INTO execution_records
        (id,action_plan_id,result,started_at,completed_at,external_correlation_id,committed_kopecks,sanitized_error,reconciled_at)
