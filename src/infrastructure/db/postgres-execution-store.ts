@@ -349,9 +349,24 @@ export class PostgresExecutionStore implements ExecutionStore {
            WHERE id=$3 AND action_plan_id=$2 AND result='SUCCEEDED'
              AND completed_at IS NOT NULL AND completed_at <= $5
          )
-         AND EXISTS (
+         AND (
+           SELECT COUNT(*) FROM financial_ledger
+           WHERE action_plan_id=$2 AND execution_record_id=$3 AND entry_type='RESERVED'
+         ) = 1
+         AND (
+           SELECT COUNT(*) FROM financial_ledger
+           WHERE action_plan_id=$2 AND execution_record_id=$3 AND entry_type='COMMITTED'
+         ) = 1
+         AND NOT EXISTS (
            SELECT 1 FROM financial_ledger
-           WHERE action_plan_id=$2 AND execution_record_id=$3 AND entry_type='COMMITTED' AND occurred_at <= $5
+           WHERE action_plan_id=$2 AND execution_record_id=$3 AND entry_type='RELEASED'
+         )
+         AND EXISTS (
+           SELECT 1 FROM financial_ledger r
+           JOIN financial_ledger c ON c.action_plan_id=r.action_plan_id AND c.execution_record_id=r.execution_record_id
+             AND c.entry_type='COMMITTED'
+           WHERE r.action_plan_id=$2 AND r.execution_record_id=$3 AND r.entry_type='RESERVED'
+             AND r.amount_kopecks=c.amount_kopecks AND c.occurred_at>=r.occurred_at AND c.occurred_at <= $5
          )
          AND $4 <= COALESCE((
            SELECT SUM(CASE WHEN entry_type='COMMITTED' THEN amount_kopecks WHEN entry_type='REFUNDED' THEN -amount_kopecks ELSE 0 END)
