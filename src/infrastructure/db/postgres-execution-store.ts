@@ -219,14 +219,14 @@ export class PostgresExecutionStore implements ExecutionStore {
        SELECT $1,$2
        WHERE EXISTS (
          SELECT 1 FROM execution_records
-         WHERE id=$1 AND result IN ('IN_PROGRESS','UNCERTAIN')
+         WHERE id=$1 AND result IN ('IN_PROGRESS','UNCERTAIN') AND started_at < $3
        )
        ON CONFLICT (execution_record_id) DO UPDATE
        SET claimed_at=EXCLUDED.claimed_at
        WHERE execution_recovery_claims.claimed_at < $3
          AND EXISTS (
            SELECT 1 FROM execution_records
-           WHERE id=EXCLUDED.execution_record_id AND result IN ('IN_PROGRESS','UNCERTAIN')
+           WHERE id=EXCLUDED.execution_record_id AND result IN ('IN_PROGRESS','UNCERTAIN') AND started_at < $3
          )
        RETURNING execution_record_id`,
       [executionRecordId,claimedAt,staleBefore],
