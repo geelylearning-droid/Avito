@@ -43,7 +43,18 @@ export async function recoverStaleExecutions(input: {
     try{
       if(!await input.store.claimRecovery(record.id,input.now,claimStaleBefore)) continue;
       claimed+=1;
-      const amount=await input.store.activeReservationKopecks(record.actionPlanId);
+      let amount:number;
+      if(input.store.findActionPlan){
+        const plan=await input.store.findActionPlan(record.actionPlanId);
+        if(!plan) throw new Error("Recoverable execution has no persisted action plan");
+        if(plan.id!==record.actionPlanId) throw new Error("Recoverable execution action plan identity mismatch");
+        const commitment=plan.maxCommitmentKopecks;
+        if(commitment===undefined||!Number.isSafeInteger(commitment)||commitment<0) throw new Error("Recoverable execution has invalid financial commitment");
+        amount=commitment===0?0:await input.store.activeReservationKopecks(record.actionPlanId);
+        if(commitment>0&&amount!==commitment) throw new Error("Recovery reservation does not match action plan commitment");
+      }else{
+        amount=await input.store.activeReservationKopecks(record.actionPlanId);
+      }
       const result=await reconcileUncertainExecution({
         store:input.store,resolver:input.resolver,record,amountKopecks:amount,now:input.now,
       });
