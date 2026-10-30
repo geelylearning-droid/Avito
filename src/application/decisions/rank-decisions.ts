@@ -18,7 +18,7 @@ export function rankDecisions(
     const valueWeight = value > 0 ? Math.log10(value + 10) : 1;
     const riskPenalty = decision.risk === "LOW" ? 1 :
       decision.risk === "MEDIUM" ? 0.75 : decision.risk === "HIGH" ? 0.4 : 0.1;
-    const evidencePenalty = economic && !economic.evidenceComplete ? 0.5 : 1;
+    const evidencePenalty = economic?.evidenceComplete === true ? 1 : 0.5;
     return {
       decision,
       economic,
