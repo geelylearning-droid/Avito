@@ -87,7 +87,7 @@ test("daily provider includes CRM lead events in the analysis dataset", async ()
   }]);
 });
 
-test("daily provider merges same-period Avito and CRM metrics without double-counting windows", async () => {
+test("daily provider preserves same-period Avito and CRM metrics as separate evidence sources", async () => {
   const from = "2026-10-20T00:00:00.000Z";
   const to = "2026-10-21T00:00:00.000Z";
   const capturedAtAvito = "2026-10-21T01:00:00.000Z";
@@ -117,11 +117,15 @@ test("daily provider merges same-period Avito and CRM metrics without double-cou
 
   const dataset = await provider.loadDataset({ from, to, capturedAt: capturedAtCrm });
 
-  assert.equal(dataset.windows.length, 1);
+  assert.equal(dataset.windows.length, 2);
   assert.deepEqual(dataset.windows[0], {
     id: "window-avito", listingId: "listing-1", externalItemId: "external-1",
-    from, to, impressions: 1000, views: 200, contacts: 20, qualifiedLeads: 8,
-    spendKopecks: 5000, source: "avito", capturedAt: capturedAtCrm,
+    from, to, impressions: 1000, views: 200, contacts: 20,
+    spendKopecks: 5000, source: "avito", capturedAt: capturedAtAvito,
+  });
+  assert.deepEqual(dataset.windows[1], {
+    id: "window-crm", listingId: "listing-1", externalItemId: "external-1",
+    from, to, qualifiedLeads: 8, source: "crm", capturedAt: capturedAtCrm,
   });
 });
 
