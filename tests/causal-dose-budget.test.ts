@@ -106,7 +106,7 @@ test("allocation interleaves listings when later causal tranche saturates",()=>{
   const allocations=result.plan?.payload.allocations as Array<{listingId:string;additionalSpendKopecks:number}>|undefined;
   assert.deepEqual(allocations?.map((x)=>x.listingId),[
     a.listingId,
-    a.listingId,
+    b.listingId,
     a.listingId,
   ]);
 });
