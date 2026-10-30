@@ -79,7 +79,9 @@ function hash(value: unknown): string {
 
 function hasCausalResponseEvidence(opportunity: BudgetOpportunity, inputNow: ISODateTime): boolean {
   const dose = opportunity.causalDoseResponseCurve;
-  if (dose?.status === "VALIDATED" && dose.causalEligible === true && dose.scopeKey !== undefined && dose.scopeKey === opportunity.patternKey) {\n    if (dose.staleAfter !== undefined && inputNow < dose.staleAfter) return true;\n  }
+  if (dose?.status === "VALIDATED" && dose.causalEligible === true && dose.scopeKey !== undefined && dose.scopeKey === opportunity.patternKey) {
+    if (dose.staleAfter !== undefined && inputNow < dose.staleAfter) return true;
+  }
   return false;
 }
 
