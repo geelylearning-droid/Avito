@@ -273,6 +273,7 @@ async function main() {
         queuedActions:result.optimization.queue.length,
         observingListings:result.optimization.observing.length,
         brief:result.brief,
+        ...(result.shadowReport ? {shadowReport:result.shadowReport} : {}),
         ...(promotionPortfolio ? { promotionPortfolio: {
           decisionId:promotionPortfolio.decisionId,
           cuts:promotionPortfolio.cuts,
@@ -281,6 +282,7 @@ async function main() {
           unallocatedBudgetKopecks:promotionPortfolio.allocation.unallocatedBudgetKopecks,
           planId:promotionPortfolio.plan?.id,
           executionBlocked:promotionPortfolio.plan?.preconditions.platformMutationContract === "UNVERIFIED",
+          shadowOpportunities:promotionPortfolio.shadowOpportunities,
           doseExperimentsCreated:doseExperimentsCreated.map((experiment) => ({...experiment,executionBlocked:true})),
           doseEvidence,
         } } : {}),
