@@ -4,10 +4,11 @@ import type { DailyAgentDataProvider } from "./daily-agent-data-provider.js";
 import type { ExperimentProgress } from "./portfolio-work-state.js";
 import { runDailyAgentCycle } from "./daily-agent-cycle.js";
 import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
+import type { EconomicPriority } from "../decisions/economic-priority.js";
 
 export async function runDailyAgentFromProvider(input: {
   provider: DailyAgentDataProvider; copywriter: CopywriterModel; workStateStore: WorkStateStore; learningProvider?: ExperimentLearningProvider;
-  experiments?: readonly ExperimentProgress[]; now: string;
+  experiments?: readonly ExperimentProgress[]; economics?: readonly EconomicPriority[]; now: string;
   baselineFrom: string; baselineTo: string; testFrom: string; testTo: string; limit?: number; analysisLimit?: number;
 }) {
   const dataset = await input.provider.loadDataset({
@@ -15,7 +16,8 @@ export async function runDailyAgentFromProvider(input: {
   });
   return runDailyAgentCycle({
     ...dataset, copywriter: input.copywriter, workStateStore: input.workStateStore,
-    experiments: input.experiments, ...(input.learningProvider ? { learningProvider: input.learningProvider } : {}), now: input.now, baselineFrom: input.baselineFrom,
+    experiments: input.experiments, ...(input.learningProvider ? { learningProvider: input.learningProvider } : {}),
+    ...(input.economics ? { economics: input.economics } : {}), now: input.now, baselineFrom: input.baselineFrom,
     baselineTo: input.baselineTo, testFrom: input.testFrom, testTo: input.testTo,
     ...(input.limit !== undefined ? { limit: input.limit } : {}),
     ...(input.analysisLimit !== undefined ? { analysisLimit: input.analysisLimit } : {}),
