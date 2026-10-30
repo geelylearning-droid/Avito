@@ -20,3 +20,14 @@ test("feature comparison stays observational",()=>{
  const signal=compareConversionFeatures(rows).find(x=>x.feature==="TITLE_HAS_NUMERIC_DETAIL")!;
  assert.equal(signal.evidence,"OBSERVATIONAL"); assert.equal(signal.causalClaimAllowed,false); assert.equal(signal.delta,.05);
 });
+
+
+test("historical comparison deduplicates repeated snapshots of the same listing/content version",()=>{
+ const base=buildListingConversionObservation({listingId:"listing-repeat",content:content("content-repeat","2-комн. 50 м² центр","Преимущества: светлая. Покажем объект."),windows:[windowFor("listing-repeat",100,10)],capturedAt:"2026-10-29T00:00:00Z"});
+ const newer={...base,capturedAt:"2026-10-30T00:00:00Z",performance:{...base.performance,viewToContactRate:.2}};
+ const controls=["c1","c2","c3"].map((id)=>buildListingConversionObservation({listingId:"listing-"+id,content:content("content-"+id,"Квартира","Преимущества: светлая. Покажем объект."),windows:[windowFor("listing-"+id,100,5)],capturedAt:"2026-10-30T00:00:00Z"}));
+ const signal=compareConversionFeatures([base,newer,...controls]).find((x)=>x.feature==="TITLE_HAS_NUMERIC_DETAIL")!;
+ assert.equal(signal.listingsWithFeature,1);
+ assert.equal(signal.listingsWithoutFeature,3);
+ assert.equal(signal.evidence,"INSUFFICIENT_DATA");
+});
