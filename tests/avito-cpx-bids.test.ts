@@ -94,3 +94,23 @@ test("typed CPX promotion read rejects an invalid item identity", async () => {
   },fetchImpl as typeof fetch);
   await assert.rejects(()=>api.cpxPromotions([123456]),/Invalid CPX promotion item identity/);
 });
+
+
+test("typed CPX promotion read accepts an empty state after removal", async () => {
+  const fetchImpl=async (url:string) => {
+    if (url.endsWith("/token")) return new Response(JSON.stringify({access_token:"token",expires_in:3600}),{status:200});
+    return new Response(JSON.stringify({items:[]}),{status:200});
+  };
+  const api=new AvitoReadOnlyApi({baseUrl:"https://api.avito.ru",clientId:"client",clientSecret:"secret",timeoutMs:5000,statsMinIntervalMs:0},fetchImpl as typeof fetch);
+  assert.deepEqual((await api.cpxPromotions([123456])).items,[]);
+});
+
+test("typed CPX promotion read rejects unrequested and duplicate item identities", async () => {
+  const makeApi=(items:unknown[])=>new AvitoReadOnlyApi({baseUrl:"https://api.avito.ru",clientId:"client",clientSecret:"secret",timeoutMs:5000,statsMinIntervalMs:0},(async(url:string)=>{
+    if(url.endsWith("/token"))return new Response(JSON.stringify({access_token:"token",expires_in:3600}),{status:200});
+    return new Response(JSON.stringify({items}),{status:200});
+  }) as typeof fetch);
+  const row={itemID:123456,actionTypeID:5,manualPromotion:null,autoPromotion:null};
+  await assert.rejects(()=>makeApi([{...row,itemID:999999}]).cpxPromotions([123456]),/unrequested item/);
+  await assert.rejects(()=>makeApi([row,row]).cpxPromotions([123456]),/duplicate item/);
+});

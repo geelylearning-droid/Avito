@@ -6,7 +6,7 @@ const record:any={id:"e1",actionPlanId:"p1",result:"UNCERTAIN",startedAt:"2026-1
 const wrap=(items:any[])=>({items,raw:{}});
 
 test("CPX manual reconciliation requires the exact persisted bid and limit",async()=>{
- const plan:any={id:"p1",decisionId:"d1",actionType:"CPX_SET_MANUAL",target:{},payload:{avitoOperation:"setManual",actionTypeID:5,bidPenny:700,limitPenny:50000},payloadHash:"h",preconditions:{},requiresApproval:true,expiresAt:"2026-10-30T00:00:00Z",createdAt:"2026-10-29T00:00:00Z"};
+ const plan:any={id:"p1",decisionId:"d1",actionType:"CPX_SET_MANUAL",target:{},payload:{avitoOperation:"setManual",itemID:123,actionTypeID:5,bidPenny:700,limitPenny:50000},payloadHash:"h",preconditions:{},requiresApproval:true,expiresAt:"2026-10-30T00:00:00Z",createdAt:"2026-10-29T00:00:00Z"};
  const plans={async findActionPlan(){return plan;}};
  const exact=new AvitoCpxReconciliationResolver({async cpxPromotions(){return wrap([{itemId:123,actionTypeId:5,manualPromotion:{bidPenny:700,limitPenny:50000},autoPromotion:null}]);}},plans);
  assert.equal(await exact.resolve({actionPlanId:"p1",executionRecord:record}),"SUCCEEDED");
@@ -15,7 +15,7 @@ test("CPX manual reconciliation requires the exact persisted bid and limit",asyn
 });
 
 test("CPX auto reconciliation requires exact budget and period",async()=>{
- const plan:any={id:"p1",decisionId:"d1",actionType:"CPX_SET_AUTO",target:{},payload:{avitoOperation:"setAuto",actionTypeID:5,budgetPenny:50000,budgetType:"7d"},payloadHash:"h",preconditions:{},requiresApproval:true,expiresAt:"2026-10-30T00:00:00Z",createdAt:"2026-10-29T00:00:00Z"};
+ const plan:any={id:"p1",decisionId:"d1",actionType:"CPX_SET_AUTO",target:{},payload:{avitoOperation:"setAuto",itemID:123,actionTypeID:5,budgetPenny:50000,budgetType:"7d"},payloadHash:"h",preconditions:{},requiresApproval:true,expiresAt:"2026-10-30T00:00:00Z",createdAt:"2026-10-29T00:00:00Z"};
  const plans={async findActionPlan(){return plan;}};
  const exact=new AvitoCpxReconciliationResolver({async cpxPromotions(){return wrap([{itemId:123,actionTypeId:5,manualPromotion:null,autoPromotion:{budgetPenny:50000,budgetType:"7d"}}]);}},plans);
  assert.equal(await exact.resolve({actionPlanId:"p1",executionRecord:record}),"SUCCEEDED");
@@ -24,7 +24,7 @@ test("CPX auto reconciliation requires exact budget and period",async()=>{
 });
 
 test("CPX remove reconciliation succeeds only when promotion is absent or explicitly empty",async()=>{
- const plan:any={id:"p1",decisionId:"d1",actionType:"CPX_REMOVE",target:{},payload:{avitoOperation:"removePromotion"},payloadHash:"h",preconditions:{},requiresApproval:true,expiresAt:"2026-10-30T00:00:00Z",createdAt:"2026-10-29T00:00:00Z"};
+ const plan:any={id:"p1",decisionId:"d1",actionType:"CPX_REMOVE",target:{},payload:{avitoOperation:"removePromotion",itemID:123},payloadHash:"h",preconditions:{},requiresApproval:true,expiresAt:"2026-10-30T00:00:00Z",createdAt:"2026-10-29T00:00:00Z"};
  const plans={async findActionPlan(){return plan;}};
  const absent=new AvitoCpxReconciliationResolver({async cpxPromotions(){return wrap([]);}},plans);
  assert.equal(await absent.resolve({actionPlanId:"p1",executionRecord:record}),"SUCCEEDED");
