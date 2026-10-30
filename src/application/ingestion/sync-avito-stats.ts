@@ -39,7 +39,9 @@ export async function syncAvitoStats(input: {
     returnedIds.add(metric.itemId);
   }
   if(returnedIds.size !== itemIds.length || itemIds.some((itemId) => !returnedIds.has(itemId))) {
-    throw new Error("Avito stats response is incomplete for tracked listings");
+    const missing=itemIds.filter((itemId)=>!returnedIds.has(itemId));
+    const unexpected=metrics.map((metric)=>metric.itemId).filter((itemId)=>!byExternalId.has(String(itemId)));
+    throw new Error(`Avito stats response is incomplete for tracked listings; missing=${missing.join(",")||"none"}; unexpected=${unexpected.join(",")||"none"}`);
   }
   const rows=metrics.map((metric) => {
     for(const [name,value] of Object.entries({
