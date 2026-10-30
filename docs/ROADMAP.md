@@ -75,3 +75,27 @@
 ## Current priority
 
 Do **not** start by implementing broad L3 automation. Build the reliable L0/L1 data and decision foundation first, then enable L2 mutations behind approval.
+
+### Value-first priority after the safety foundation
+
+The project must not recreate Avito Pro features merely to own an internal copy. Before implementing a new capability, classify it:
+
+| Candidate | If Avito already provides it reliably | Agency AI responsibility |
+|---|---|---|
+| Impressions / views / contacts / platform spend | Ingest via verified official interface | Preserve history/provenance; join to downstream outcomes |
+| Platform listing status / promotion state | Synchronize | Detect inconsistencies and decide safe next action |
+| Native descriptive analytics | Reuse underlying data where available | Add cohort, causal and economic interpretation |
+| Qualified lead / viewing / reservation / deal | Not assumed to be Avito-owned | Ingest from CRM and attribute to listing/campaign |
+| Revenue / contribution margin | Agency source of truth | Compute profit and ROMI |
+| Budget allocation | Use Avito as execution surface | Optimize marginal return across the portfolio |
+| Text/photo recommendations | Use platform signals as evidence | Test changes against qualified outcomes, not vanity metrics |
+
+Immediate engineering order:
+1. complete trustworthy Avito ingestion and source ownership;
+2. make CRM/deal/margin attribution a first-class production path;
+3. expose unit economics from spend to margin and ROMI;
+4. rank budget opportunities by expected marginal economic return with uncertainty;
+5. close experiments into the knowledge base only on eligible evidence;
+6. enable additional mutations only where they unlock measured economic value.
+
+A feature that duplicates an existing Avito capability without adding agency-specific economic, causal, safety, or learning value is out of scope by default.
