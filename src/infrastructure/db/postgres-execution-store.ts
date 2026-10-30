@@ -473,15 +473,21 @@ export class PostgresExecutionStore implements ExecutionStore {
       }
 
       // An active reservation is idempotent for the same action plan.
-      const active = await client.query<{ total: string; reserved_count: string }>(
+      const active = await client.query<{ total: string; reserved_count: string; reserved_at: string|null }>(
         `SELECT COALESCE(SUM(amount_kopecks) FILTER (WHERE entry_type='RESERVED'),0)::text AS total,
-                COUNT(*) FILTER (WHERE entry_type='RESERVED')::text AS reserved_count
+                COUNT(*) FILTER (WHERE entry_type='RESERVED')::text AS reserved_count,
+                MIN(occurred_at) FILTER (WHERE entry_type='RESERVED')::text AS reserved_at
          FROM financial_ledger
          WHERE action_plan_id=$1`,
         [input.actionPlanId],
       );
       const activeTotal=Number(active.rows[0]?.total ?? 0);
       const reservedCount=Number(active.rows[0]?.reserved_count ?? 0);
+      const reservedAt=active.rows[0]?.reserved_at;
+      if(reservedCount===1) {
+        const reservedAtMs=Date.parse(reservedAt??"");
+        if(!Number.isFinite(reservedAtMs)||reservedAtMs<dayStartMs||reservedAtMs>=dayEndMs) throw new Error("Existing reservation belongs to a different budget day");
+      }
       if(!Number.isSafeInteger(activeTotal)||activeTotal<0||!Number.isSafeInteger(reservedCount)||reservedCount<0) throw new Error("Invalid active reservation state");
       if(reservedCount>1) throw new Error("Multiple reservations found for action plan");
       if (activeTotal > 0) {
