@@ -8,6 +8,7 @@ export interface ListingAnalysis {
   listingId: string;
   funnel: FunnelSnapshot;
   cohortSize: number;
+  cohortFunnel?: FunnelSnapshot;
   signals: BottleneckSignal[];
   weakest?: BottleneckSignal;
   anomalies: AnomalySignal[];
@@ -64,6 +65,7 @@ export function analyzeListing(input: {
     listingId: input.target.id,
     funnel: targetFunnel,
     cohortSize: cohortFunnels.length,
+    cohortFunnel: cohort,
     signals,
     weakest: weakestComparableStage(signals),
     anomalies,
