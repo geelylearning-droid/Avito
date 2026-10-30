@@ -19,6 +19,7 @@ test("budget allocation becomes immutable approval-required action",()=>{
  assert.equal(plans.length,1);
  assert.equal(plans[0]?.requiresApproval,true);
  assert.equal(plans[0]?.maxCommitmentKopecks,500);
+ assert.equal(plans[0]?.payload.confidenceAdjustedScore,2);
  assert.equal(plans[0]?.payloadHash.length,64);
 });
 
