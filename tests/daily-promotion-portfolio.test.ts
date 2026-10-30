@@ -55,3 +55,28 @@ test("daily promotion portfolio attaches an explicit pattern scope when provided
   assert.equal(result.allocation.ranked.length,0);
   assert.equal(result.funnels[0]?.listingId,"scope");
 });
+
+
+test("unattributed deal margin cannot make a listing eligible for budget scaling", () => {
+  const result = buildDailyPromotionPortfolio({
+    windows:[{
+      id:"u-avito", listingId:"u", source:"avito" as const, from:"2026-10-01T00:00:00Z", to:"2026-10-30T00:00:00Z",
+      impressions:10000, views:1000, contacts:100, spendKopecks:100000, capturedAt:"2026-10-30T00:00:00Z",
+    }],
+    leads:[
+      {id:"q",listingId:"u",personKey:"p",stage:"QUALIFIED",occurredAt:"2026-10-10T00:00:00Z",source:"crm"},
+      {id:"v",listingId:"u",personKey:"p",stage:"VIEWING",occurredAt:"2026-10-11T00:00:00Z",source:"crm"},
+      {id:"r",listingId:"u",personKey:"p",stage:"RESERVATION",occurredAt:"2026-10-12T00:00:00Z",source:"crm"},
+      {id:"d",listingId:"u",personKey:"p",stage:"DEAL",occurredAt:"2026-10-13T00:00:00Z",source:"crm"},
+    ],
+    dealFinancialOutcomes:[{
+      id:"finance-u",dealId:"deal-u",personKey:"p",marginKopecks:1_000_000,
+      occurredAt:"2026-10-13T00:00:00Z",source:"crm",sourceRecordId:"crm-u",
+    }],
+    listingIds:["u"],
+    policy:{incrementalSpendPerListingKopecks:10000,availableAdditionalBudgetKopecks:10000,minimumProtectedSpendKopecks:0},
+    now:"2026-10-30T00:00:00Z",
+  });
+  assert.equal(result.allocation.allocatedAdditionalBudgetKopecks,0);
+  assert.equal(result.allocation.ranked.length,0);
+});
