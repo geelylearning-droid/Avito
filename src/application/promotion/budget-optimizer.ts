@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { ActionPlan, ISODateTime, MoneyKopecks, UUID } from "../../domain/model.js";
 import type { PromotionPattern } from "../experiments/pattern-knowledge.js";
+import type { CausalDoseResponseCurve } from "../experiments/promotion-dose-response.js";
 
 export type BudgetOpportunityStatus = "INSUFFICIENT_DATA" | "NO_POSITIVE_MARGIN" | "ELIGIBLE";
 
@@ -21,6 +22,8 @@ export interface BudgetOpportunity {
   patternKey?: string;
   /** Optional causally authorized response curve. Observational curves are ignored. */
   marginalResponseModel?: import("./marginal-response.js").MarginalResponseModel;
+  /** Randomized cohort-level dose curve; applied only to an exact matching scope. */
+  causalDoseResponseCurve?: CausalDoseResponseCurve;
 }
 
 export interface BudgetAllocationInput {
@@ -113,6 +116,23 @@ function latestValidatedPattern(input: BudgetAllocationInput, opportunity: Budge
 }
 
 function responseAdjustedImpressions(opportunity: BudgetOpportunity, spendKopecks = opportunity.proposedAdditionalSpendKopecks): number {
+  const dose = opportunity.causalDoseResponseCurve;
+  if (dose?.status === "VALIDATED" && dose.causalEligible === true && dose.scopeKey !== undefined && dose.scopeKey === opportunity.patternKey) {
+    let remainingSpend = spendKopecks;
+    let cursorSpend = opportunity.currentSpendKopecks;
+    let impressions = 0;
+    for (const segment of dose.segments) {
+      if (remainingSpend <= 0) break;
+      if (cursorSpend < segment.fromSpendKopecks) cursorSpend = segment.fromSpendKopecks;
+      if (cursorSpend >= segment.toSpendKopecks) continue;
+      const usableSpend = Math.min(remainingSpend, segment.toSpendKopecks - cursorSpend);
+      if (usableSpend <= 0) continue;
+      impressions += segment.impressionsPerRuble * (usableSpend / 100);
+      remainingSpend -= usableSpend;
+      cursorSpend += usableSpend;
+    }
+    if (remainingSpend === 0) return impressions;
+  }
   const model = opportunity.marginalResponseModel;
   if (!model || model.status !== "CAUSAL_READY" || model.causalEligible !== true) {
     return opportunity.expectedAdditionalImpressions;
@@ -234,6 +254,8 @@ export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): Bu
       patternKey: item.patternKey,
       appliedPatternId: item.appliedPatternId,
       patternAdjustedExpectedAdditionalMarginKopecks: item.patternAdjustedExpectedAdditionalMarginKopecks,
+      causalDoseResponseExperimentId: item.causalDoseResponseCurve?.experimentId,
+      causalDoseResponseScopeKey: item.causalDoseResponseCurve?.scopeKey,
     })),
     budgetKopecks: input.availableAdditionalBudgetKopecks,
   };
