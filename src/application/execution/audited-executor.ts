@@ -182,6 +182,17 @@ export async function executeWithAudit(input: {
   if(!["SUCCEEDED","FAILED","CANCELLED","UNCERTAIN","IN_PROGRESS"].includes(record.result)) {
     throw new Error("Invalid execution result");
   }
+  const recordStartedMs=Date.parse(record.startedAt);
+  const recordCompletedMs=record.completedAt===undefined?undefined:Date.parse(record.completedAt);
+  const recordReconciledMs=record.reconciledAt===undefined?undefined:Date.parse(record.reconciledAt);
+  if(!Number.isFinite(recordStartedMs)||
+     (recordCompletedMs!==undefined&&(!Number.isFinite(recordCompletedMs)||recordCompletedMs<recordStartedMs))||
+     (recordReconciledMs!==undefined&&(!Number.isFinite(recordReconciledMs)||recordReconciledMs<recordStartedMs))||
+     (recordCompletedMs!==undefined&&recordReconciledMs!==undefined&&recordReconciledMs<recordCompletedMs)||
+     ((record.result==="SUCCEEDED"||record.result==="FAILED"||record.result==="CANCELLED")&&recordCompletedMs===undefined)||
+     ((record.result==="UNCERTAIN"||record.result==="IN_PROGRESS")&&recordReconciledMs!==undefined)) {
+    throw new Error("Invalid execution timestamps");
+  }
   await input.store.saveExecutionRecord(record);
 
   const settlement = amount > 0 && record.result !== "UNCERTAIN" && record.result !== "IN_PROGRESS"
