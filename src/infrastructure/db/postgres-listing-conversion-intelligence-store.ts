@@ -1,6 +1,6 @@
 import type { ListingConversionObservation } from "../../application/content/listing-conversion-intelligence.js";
 
-export interface ListingConversionIntelligenceStore { save(observation: ListingConversionObservation): Promise<void>; }
+export interface ListingConversionIntelligenceStore { save(observation: ListingConversionObservation): Promise<void>; loadRecent(limit?: number): Promise<readonly ListingConversionObservation[]>; }
 
 export class PostgresListingConversionIntelligenceStore implements ListingConversionIntelligenceStore {
   constructor(private readonly db:{query(sql:string,params?:unknown[]):Promise<{rows:any[]}>}) {}
