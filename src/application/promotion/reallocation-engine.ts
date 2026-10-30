@@ -8,8 +8,6 @@ export interface BudgetCutCandidate {
   currentExpectedMarginKopecks: MoneyKopecks;
   minimumProtectedSpendKopecks: MoneyKopecks;
   confidence: "LOW" | "MEDIUM" | "HIGH" | "INSUFFICIENT_DATA";
-  /** True only when current margin is backed by direct financial attribution. */
-  directFinancialEvidence?: boolean;
 }
 
 export interface BudgetReallocationInput extends BudgetAllocationInput {
@@ -107,7 +105,6 @@ export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput
         preconditions: {
           ...allocation.plan.preconditions,
           requiresAtomicReconciliation: true,
-          directFinancialEvidenceRequiredForCuts: true,
           cutBeforeAdd: true,
           noSpendIncreaseWithoutVerifiedMutationContract: true,
         },
@@ -121,7 +118,6 @@ export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput
         payloadHash: hash(finalPayload),
         preconditions: {
           budgetOptimization: "CUT_WEAK_SPEND",
-          directFinancialEvidenceRequiredForCuts: true,
           minimumConfidence,
           cutCount: cutPayload.length,
           platformMutationContract: "UNVERIFIED",
