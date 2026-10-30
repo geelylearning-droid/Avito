@@ -41,11 +41,11 @@ test("preflight blocks noncompliant content and invalid media",()=>{
   assert.deepEqual(result.blockers,["content_not_compliant","media_invalid"]);
   assert.equal(result.ready,false);
 });
-test("existing external item is a warning, not a blocker",()=>{
+test("existing external item is a blocker",()=>{
   const result=preflightPublication({
     listing:{...baseListing,externalItemId:"123"},
     property:baseProperty,content,media,
   });
-  assert.equal(result.ready,true);
-  assert.match(result.warnings[0]!,/внешний ID/);
+  assert.equal(result.ready,false);
+  assert.ok(result.blockers.includes("external_item_exists"));
 });
