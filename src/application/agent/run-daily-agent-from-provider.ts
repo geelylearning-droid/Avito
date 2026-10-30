@@ -17,7 +17,7 @@ export async function runDailyAgentFromProvider(input: {
   return runDailyAgentCycle({
     ...dataset, copywriter: input.copywriter, workStateStore: input.workStateStore,
     experiments: input.experiments, ...(input.learningProvider ? { learningProvider: input.learningProvider } : {}),
-    ...(input.economics ? { economics: input.economics } : {}), now: input.now, baselineFrom: input.baselineFrom,
+    ...((input.economics ?? dataset.economics) ? { economics: input.economics ?? dataset.economics } : {}), now: input.now, baselineFrom: input.baselineFrom,
     baselineTo: input.baselineTo, testFrom: input.testFrom, testTo: input.testTo,
     ...(input.limit !== undefined ? { limit: input.limit } : {}),
     ...(input.analysisLimit !== undefined ? { analysisLimit: input.analysisLimit } : {}),
