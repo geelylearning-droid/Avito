@@ -62,3 +62,15 @@ test("promotion knowledge persistence stores experiment observations and validat
   assert.equal(patterns[0]?.id,"p1");
   assert.match(calls.find((call) => call.sql.includes("promotion_experiments"))!.sql,/promotion_experiments.status NOT IN/);
 });
+
+
+test("dose activation shifts measurement window to confirmed treatment time", async () => {
+  const calls:Array<{sql:string;values:unknown[]}>=[]; const pool:any={async query(sql:string,values:unknown[]){calls.push({sql,values});return {rows:[{id:"e1"}],rowCount:1};}};
+  const store=new PostgresLearningStore(pool);
+  assert.equal(await store.markPromotionDoseExperimentRunning("e1","2026-10-30T10:00:00Z"),true);
+  const call=calls[0]!;
+  assert.match(call.sql,/measurement_starts_at=\$2/);
+  assert.match(call.sql,/measurement_ends_at=measurement_ends_at \+ \(\$2::timestamptz - measurement_starts_at\)/);
+  assert.match(call.sql,/status='PLANNED'/);
+  assert.deepEqual(call.values,["e1","2026-10-30T10:00:00Z"]);
+});
