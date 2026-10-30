@@ -1,0 +1,28 @@
+import type { EconomicSnapshot } from "../analytics/economic-snapshot.js";
+import type { PortfolioOptimizationResult } from "./portfolio-optimizer.js";
+
+export interface ShadowProductionReport {
+  generatedAt:string;
+  mode:"SHADOW";
+  analyzedListings:number;
+  economics:{fullRomi:number;downstreamProxy:number;platformOnly:number;insufficientData:number;knownSpendKopecks:number;knownMarginKopecks:number;portfolioRomi?:number};
+  attribution:{total:number;direct:number;ambiguous:number;unattributed:number;directRate:number};
+  recommendations:Array<{listingId:string;economicStatus:string;budgetScalingEligible:boolean;decisionStatus:string;priorityScore:number}>;
+  blockers:string[];
+}
+export function buildShadowProductionReport(input:{optimization:PortfolioOptimizationResult;economicSnapshot:EconomicSnapshot;generatedAt:string}):ShadowProductionReport{
+ const economics={fullRomi:0,downstreamProxy:0,platformOnly:0,insufficientData:0,knownSpendKopecks:0,knownMarginKopecks:0} as ShadowProductionReport["economics"];
+ for(const row of input.economicSnapshot.listings.values()){
+   const e=row.unitEconomics;
+   if(e.status==="FULL_ROMI") economics.fullRomi++; else if(e.status==="DOWNSTREAM_PROXY") economics.downstreamProxy++; else if(e.status==="PLATFORM_ONLY") economics.platformOnly++; else economics.insufficientData++;
+   if(e.spendKopecks!==undefined) economics.knownSpendKopecks+=e.spendKopecks;
+   if(e.marginKopecks!==undefined) economics.knownMarginKopecks+=e.marginKopecks;
+ }
+ if(economics.knownSpendKopecks>0) economics.portfolioRomi=(economics.knownMarginKopecks-economics.knownSpendKopecks)/economics.knownSpendKopecks;
+ const a=input.economicSnapshot.financialAttribution.coverage;
+ const blockers:string[]=[];
+ if(a.directRate<1) blockers.push("financial_attribution_not_fully_direct");
+ if(economics.insufficientData>0) blockers.push("listings_with_insufficient_economic_data");
+ if(economics.fullRomi===0) blockers.push("no_listing_with_full_romi");
+ return{generatedAt:input.generatedAt,mode:"SHADOW",analyzedListings:input.optimization.analyzed,economics,attribution:{total:a.total,direct:a.direct,ambiguous:a.ambiguous,unattributed:a.unattributed,directRate:a.directRate},recommendations:input.optimization.queue.map(x=>({listingId:x.listingId,economicStatus:x.economicStatus,budgetScalingEligible:x.budgetScalingEligible,decisionStatus:x.card.status,priorityScore:Number(x.priorityScore.toFixed(3))})),blockers};
+}
