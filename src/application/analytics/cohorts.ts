@@ -14,6 +14,7 @@ export const DEFAULT_COHORT_POLICY: CohortPolicy = {
 
 export interface CohortKey {
   complex?: string;
+  district?: string;
   propertyType: string;
   rooms?: number;
   priceBand?: number;
@@ -24,6 +25,7 @@ export interface CohortKey {
 export function cohortKey(property: Property, policy = DEFAULT_COHORT_POLICY): CohortKey {
   return {
     complex: property.complex,
+    district: property.address?.district,
     propertyType: property.propertyType,
     rooms: property.rooms,
     priceBand: property.priceKopecks === undefined
