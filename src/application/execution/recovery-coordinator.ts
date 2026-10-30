@@ -27,9 +27,16 @@ export async function recoverStaleExecutions(input: {
   const records=await input.store.listRecoverableExecutions(staleBefore,limit);
   if(records.length>limit) throw new Error("Recovery store returned more records than requested");
   const seen=new Set<string>();
+  const seenPlans=new Set<string>();
   for(const record of records){
+    if(!record.id.trim()||!record.actionPlanId.trim()) throw new Error("Recovery store returned invalid execution identity");
     if(seen.has(record.id)) throw new Error("Recovery store returned duplicate execution record");
+    if(seenPlans.has(record.actionPlanId)) throw new Error("Recovery store returned multiple records for one action plan");
+    const startedMs=Date.parse(record.startedAt);
+    if(!Number.isFinite(startedMs)||startedMs>nowMs) throw new Error("Recovery store returned invalid execution timestamp");
+    if(record.result!=="UNCERTAIN"&&record.result!=="IN_PROGRESS") throw new Error("Recovery store returned non-recoverable execution state");
     seen.add(record.id);
+    seenPlans.add(record.actionPlanId);
   }
   let claimed=0,reconciled=0,held=0,failed=0;
   for(const record of records){
