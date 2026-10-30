@@ -20,7 +20,7 @@ import { compareShadowMeasurements, pointFromShadowReport, type ShadowMeasuremen
 import { buildDecisionQualityScorecard } from "../src/application/agent/decision-quality-scorecard.js";
 import { buildManagementIntelligenceReport } from "../src/application/agent/management-intelligence-report.js";
 import { PostgresListingConversionIntelligenceStore } from "../src/infrastructure/db/postgres-listing-conversion-intelligence-store.js";
-import { compareConversionFeatures } from "../src/application/content/listing-conversion-intelligence.js";
+import { compareConversionFeatures, compareConversionInteractions } from "../src/application/content/listing-conversion-intelligence.js";
 
 const { Pool } = pg;
 // Stable lock key: it must not change at midnight, otherwise a run that crosses
@@ -255,7 +255,7 @@ async function main() {
       const conversionStore=new PostgresListingConversionIntelligenceStore(pool);
       for (const observation of result.conversionObservations) await conversionStore.save(observation);
       const conversionHistory=await conversionStore.loadRecent(Number(process.env.CONVERSION_INTELLIGENCE_HISTORY_LIMIT || 5000));
-      const conversionSignals=compareConversionFeatures(conversionHistory);
+      const conversionSignals=compareConversionFeatures(conversionHistory);\n      const conversionInteractions=compareConversionInteractions(conversionHistory);
       for (const item of result.optimization.queue) {
         if (!item.result.decision) continue;
         await pool.query(
