@@ -184,12 +184,18 @@ export class PostgresExecutionStore implements ExecutionStore {
        ORDER BY started_at ASC,id ASC LIMIT $2`,
       [staleBefore,limit],
     );
-    return result.rows.map((row)=>({
-      id:row.id,actionPlanId:row.action_plan_id,result:row.result,startedAt:row.started_at,
-      completedAt:row.completed_at??undefined,externalCorrelationId:row.external_correlation_id??undefined,
-      committedKopecks:row.committed_kopecks===null?undefined:safeLedgerNumber(row.committed_kopecks),
-      sanitizedError:row.sanitized_error??undefined,reconciledAt:row.reconciled_at??undefined,
-    }));
+    return result.rows.map((row)=>{
+      if(!row.id.trim()||!row.action_plan_id.trim()) throw new Error("Persisted recoverable execution has invalid identity");
+      const startedMs=Date.parse(row.started_at);
+      if(!Number.isFinite(startedMs)||startedMs>=staleMs) throw new Error("Persisted recoverable execution is not stale");
+      if(row.completed_at!==null||row.reconciled_at!==null) throw new Error("Persisted recoverable execution has terminal timestamps");
+      return {
+        id:row.id,actionPlanId:row.action_plan_id,result:row.result,startedAt:row.started_at,
+        externalCorrelationId:row.external_correlation_id??undefined,
+        committedKopecks:row.committed_kopecks===null?undefined:safeLedgerNumber(row.committed_kopecks),
+        sanitizedError:row.sanitized_error??undefined,
+      };
+    });
   }
 
   async activeReservationKopecks(actionPlanId: string): Promise<number> {
