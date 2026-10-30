@@ -28,7 +28,6 @@ export interface MarginalResponseModel {
   causalEligible: boolean;
 }
 
-
 function validPoint(point: PromotionResponsePoint): boolean { return Number.isSafeInteger(point.spendKopecks) && point.spendKopecks >= 0 && Number.isFinite(point.impressions) && point.impressions >= 0 && point.source === "AVITO" && !Number.isNaN(Date.parse(point.observedAt)); }
 
 export function buildMarginalResponseModel(listingId: UUID, points: readonly PromotionResponsePoint[]): MarginalResponseModel {
