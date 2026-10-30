@@ -1,0 +1,46 @@
+import { randomUUID } from "node:crypto";
+import type { ISODateTime, MoneyKopecks, UUID } from "../../domain/model.js";
+
+export type PromotionDoseArm = "CONTROL" | "LOW" | "MEDIUM" | "HIGH";
+const ARMS: PromotionDoseArm[] = ["CONTROL","LOW","MEDIUM","HIGH"];
+
+export interface PromotionDoseAssignment { experimentId: UUID; listingId: UUID; arm: PromotionDoseArm; targetSpendKopecks: MoneyKopecks; assignedAt: ISODateTime; }
+export interface PromotionDoseObservation { listingId: UUID; arm: PromotionDoseArm; spendKopecks: MoneyKopecks; impressions: number; marginKopecks: MoneyKopecks; observedAt: ISODateTime; }
+export interface PromotionDoseExperiment {
+  id: UUID; decisionId: UUID; scopeKey?: string; assignments: PromotionDoseAssignment[];
+  measurementWindow:{startsAt:ISODateTime;endsAt:ISODateTime}; createdAt:ISODateTime;
+  minimumListingsPerArm:number; status:"PLANNED"|"RUNNING"|"INSUFFICIENT_DATA"|"VALIDATED"|"REJECTED";
+}
+export interface CausalDoseSegment {
+  fromSpendKopecks:number; toSpendKopecks:number; incrementalSpendKopecks:number;
+  incrementalImpressions:number; impressionsPerRuble:number; incrementalMarginKopecks:number; marginPerRuble:number;
+}
+export interface CausalDoseResponseCurve {
+  experimentId:UUID; status:"INSUFFICIENT_DATA"|"VALIDATED"|"REJECTED";
+  confidence:"INSUFFICIENT_DATA"|"MEDIUM"|"HIGH"; segments:CausalDoseSegment[];
+  arms:Record<PromotionDoseArm,{listings:number;meanSpendKopecks:number;meanImpressions:number;meanMarginKopecks:number}>;
+  diminishingReturns:boolean; causalEligible:boolean; limitations:string[];
+}
+function mean(v:number[]):number{return v.length?v.reduce((a,b)=>a+b,0)/v.length:0}
+function assign(experimentId:string,listingId:string):PromotionDoseArm{let h=0;for(const c of experimentId+":"+listingId)h=(h*31+c.charCodeAt(0))>>>0;return ARMS[h%4]!}
+export function buildPromotionDoseExperiment(input:{decisionId:UUID;listingIds:readonly UUID[];targetSpendsKopecks:Record<PromotionDoseArm,MoneyKopecks>;startsAt:ISODateTime;endsAt:ISODateTime;createdAt:ISODateTime;scopeKey?:string;minimumListingsPerArm?:number}):PromotionDoseExperiment{
+  const min=input.minimumListingsPerArm??10;if(!Number.isSafeInteger(min)||min<10)throw new Error("minimumListingsPerArm must be at least 10");
+  if(input.endsAt<=input.startsAt)throw new Error("Dose experiment end must be after start");
+  if(new Set(input.listingIds).size!==input.listingIds.length||input.listingIds.length<min*4)throw new Error("Dose experiment requires unique listings and enough units for every arm");
+  for(const arm of ARMS){const s=input.targetSpendsKopecks[arm];if(!Number.isSafeInteger(s)||s<0)throw new Error("Dose target spend must be a non-negative safe integer")}
+  const id=randomUUID();
+  return {id,decisionId:input.decisionId,scopeKey:input.scopeKey,assignments:input.listingIds.map(listingId=>{const arm=assign(id,listingId);return{experimentId:id,listingId,arm,targetSpendKopecks:input.targetSpendsKopecks[arm],assignedAt:input.createdAt}}),measurementWindow:{startsAt:input.startsAt,endsAt:input.endsAt},createdAt:input.createdAt,minimumListingsPerArm:min,status:"PLANNED"};
+}
+function aggregate(e:PromotionDoseExperiment,obs:readonly PromotionDoseObservation[],arm:PromotionDoseArm){
+ const allowed=new Set(e.assignments.filter(a=>a.arm===arm).map(a=>a.listingId));const m=new Map<string,{s:number;i:number;ma:number}>();
+ for(const o of obs){if(o.arm!==arm||!allowed.has(o.listingId)||o.observedAt<e.measurementWindow.startsAt||o.observedAt>e.measurementWindow.endsAt)continue;if(!Number.isSafeInteger(o.spendKopecks)||o.spendKopecks<0||!Number.isFinite(o.impressions)||o.impressions<0||!Number.isFinite(o.marginKopecks))continue;const x=m.get(o.listingId)??{s:0,i:0,ma:0};x.s+=o.spendKopecks;x.i+=o.impressions;x.ma+=o.marginKopecks;m.set(o.listingId,x)}
+ const v=[...m.values()];return{listings:v.length,meanSpendKopecks:mean(v.map(x=>x.s)),meanImpressions:mean(v.map(x=>x.i)),meanMarginKopecks:mean(v.map(x=>x.ma))};
+}
+export function evaluatePromotionDoseExperiment(e:PromotionDoseExperiment,obs:readonly PromotionDoseObservation[],now:ISODateTime):CausalDoseResponseCurve{
+ const arms=Object.fromEntries(ARMS.map(a=>[a,aggregate(e,obs,a)])) as CausalDoseResponseCurve["arms"];
+ if(ARMS.some(a=>arms[a].listings<e.minimumListingsPerArm))return{experimentId:e.id,status:"INSUFFICIENT_DATA",confidence:"INSUFFICIENT_DATA",segments:[],arms,diminishingReturns:false,causalEligible:false,limitations:["Недостаточно независимых объявлений в одной или нескольких dose-arm","Нужно отдельно проверять contamination и assignment integrity"]};
+ const segments:CausalDoseSegment[]=[];
+ for(let i=1;i<4;i++){const p=arms[ARMS[i-1]!]!,c=arms[ARMS[i]!]!,ds=c.meanSpendKopecks-p.meanSpendKopecks,di=c.meanImpressions-p.meanImpressions,dm=c.meanMarginKopecks-p.meanMarginKopecks;if(ds<=0||di<0)return{experimentId:e.id,status:"REJECTED",confidence:"HIGH",segments:[],arms,diminishingReturns:false,causalEligible:false,limitations:["Фактические расходы dose-arm не образуют возрастающую шкалу"]};segments.push({fromSpendKopecks:p.meanSpendKopecks,toSpendKopecks:c.meanSpendKopecks,incrementalSpendKopecks:ds,incrementalImpressions:di,impressionsPerRuble:di/(ds/100),incrementalMarginKopecks:dm,marginPerRuble:dm/(ds/100)})}
+ const expired=now>=e.measurementWindow.endsAt;
+ return{experimentId:e.id,status:expired?"VALIDATED":"INSUFFICIENT_DATA",confidence:expired?"HIGH":"MEDIUM",segments,arms,diminishingReturns:segments.slice(1).every((s,i)=>s.impressionsPerRuble<segments[i]!.impressionsPerRuble),causalEligible:expired,limitations:["Причинность относится только к рандомизированному dose-дизайну внутри scope","Нельзя переносить curve на другой scope без нового эксперимента","Listing является независимой единицей; проверка contamination и assignment integrity обязательна"]};
+}
