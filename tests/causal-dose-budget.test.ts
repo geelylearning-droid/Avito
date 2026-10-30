@@ -128,3 +128,18 @@ test("allocator derives causal tranche economics from spend and incremental marg
   assert.equal(allocations?.[0]?.expectedAdditionalMarginKopecks,100000);
   assert.equal(allocations?.[0]?.marginalRomI,9);
 });
+
+
+test("stale causal curve cannot allocate advertising budget",()=>{
+  const stale={...curve("PROPERTY_TYPE:APARTMENT"),staleAfter:"2026-10-29T23:59:59Z"};
+  const result=buildPromotionBudgetActionPlan({
+    availableAdditionalBudgetKopecks:10000,
+    opportunities:[{...base,patternKey:"PROPERTY_TYPE:APARTMENT",causalDoseResponseCurve:stale}],
+    decisionId:"00000000-0000-4000-8000-000000000070",
+    createdAt:"2026-10-30T00:00:00Z",
+    expiresAt:"2026-10-31T00:00:00Z",
+  });
+  assert.equal(result.allocatedAdditionalBudgetKopecks,0);
+  assert.equal(result.ranked.length,0);
+  assert.equal(result.plan,undefined);
+});
