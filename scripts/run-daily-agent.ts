@@ -17,6 +17,7 @@ import { collectRunningPromotionDoseEvidence, planPromotionDoseExperiments, acti
 import { buildPromotionDoseActivationPlan } from "../src/application/experiments/promotion-dose-activation-plan.js";
 import { PostgresExecutionStore } from "../src/infrastructure/db/postgres-execution-store.js";
 import { compareShadowMeasurements, pointFromShadowReport, type ShadowMeasurementPoint } from "../src/application/agent/shadow-measurement-history.js";
+import { buildDecisionQualityScorecard } from "../src/application/agent/decision-quality-scorecard.js";
 
 const { Pool } = pg;
 // Stable lock key: it must not change at midnight, otherwise a run that crosses
@@ -255,6 +256,15 @@ async function main() {
           [runId,item.result.decision.id,item.listingId,item.priorityScore,item.economicStatus ?? "INSUFFICIENT_DATA",item.budgetScalingEligible,startedAt],
         );
       }
+      const qualityRows=await pool.query<{disposition:any;verdict?:any;causal_claim_allowed?:boolean;learning_eligible?:boolean}>(`
+        SELECT s.disposition,o.verdict,o.causal_claim_allowed,o.learning_eligible
+        FROM shadow_recommendation_tracking s
+        LEFT JOIN LATERAL (
+          SELECT verdict,causal_claim_allowed,learning_eligible
+          FROM outcomes WHERE decision_id=s.decision_id ORDER BY evaluated_at DESC LIMIT 1
+        ) o ON true
+      `);
+      const decisionQuality=buildDecisionQualityScorecard(qualityRows.rows.map(r=>({disposition:r.disposition,...(r.verdict?{verdict:r.verdict}:{}),...(r.causal_claim_allowed!==undefined?{causalClaimAllowed:r.causal_claim_allowed}:{}),...(r.learning_eligible!==undefined?{learningEligible:r.learning_eligible}:{})})));
       let shadowTrend;
       if (result.shadowReport) {
         const previous=await pool.query<{id:string;summary:any}>(`
@@ -295,6 +305,7 @@ async function main() {
         brief:result.brief,
         ...(result.shadowReport ? {shadowReport:result.shadowReport} : {}),
         ...(shadowTrend ? {shadowTrend} : {}),
+        decisionQuality,
         ...(promotionPortfolio ? { promotionPortfolio: {
           decisionId:promotionPortfolio.decisionId,
           cuts:promotionPortfolio.cuts,
