@@ -77,7 +77,7 @@ function buildOpportunity(funnel: FunnelSnapshot, marginKopecks: number | undefi
   };
 }
 
-function buildCutCandidate(funnel: FunnelSnapshot, marginKopecks: number | undefined, _directFinancialEvidence: boolean, policy: PromotionPortfolioPolicy): BudgetCutCandidate {
+function buildCutCandidate(funnel: FunnelSnapshot, marginKopecks: number | undefined, policy: PromotionPortfolioPolicy): BudgetCutCandidate {
   return {
     listingId: funnel.listingId,
     currentSpendKopecks: funnel.spendKopecks ?? 0,
@@ -129,11 +129,9 @@ export function buildDailyPromotionPortfolio(
     if (economics?.status !== "FULL_ROMI") return buildOpportunity(funnel, undefined, input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves);
     return buildOpportunity(funnel, marginFor(funnel.listingId), input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves);
   });
-  const cuts = funnels.map((funnel) => {
-    const snapshot = economicSnapshot.listings.get(funnel.listingId);
-    const directFinancialEvidence = snapshot?.unitEconomics.status === "FULL_ROMI";
-    return buildCutCandidate(funnel, marginFor(funnel.listingId), directFinancialEvidence, input.policy);
-  }).filter((candidate) => {
+  const cuts = funnels.map((funnel) =>
+    buildCutCandidate(funnel, marginFor(funnel.listingId), input.policy),
+  ).filter((candidate) => {
     const snapshot = economicSnapshot.listings.get(candidate.listingId);
     return snapshot?.financialEvidence === "DIRECT_ONLY" && snapshot.dealEconomics !== undefined && snapshot.unitEconomics.status === "FULL_ROMI" && evidenceWindowMatchesFinancialOutcomes(candidate.listingId);
   });
