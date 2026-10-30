@@ -74,3 +74,10 @@ test("stats ingestion rejects rows missing required economic metrics", async () 
   }),/missing required metric allSpendingKopecks/);
   assert.equal(saved,false);
 });
+
+test("stats sync rejects malformed or future evidence windows before calling source",async()=>{
+ let calls=0;const source:any={itemStats:async()=>{calls++;return[]}};const store:any={listTrackedListings:async()=>[],saveMetricWindows:async()=>{}};
+ await assert.rejects(()=>syncAvitoStats({source,store,accountId:1,from:"bad",to:"2026-10-30T00:00:00Z",capturedAt:"2026-10-30T01:00:00Z"}));
+ await assert.rejects(()=>syncAvitoStats({source,store,accountId:1,from:"2026-10-29T00:00:00Z",to:"2026-10-31T00:00:00Z",capturedAt:"2026-10-30T01:00:00Z"}));
+ assert.equal(calls,0);
+});
