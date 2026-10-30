@@ -7,6 +7,7 @@ export interface DailyAgentDataset {
   windows: readonly PlatformMetricWindow[];
   leads: readonly LeadEvent[];
   dealFinancialOutcomes?: readonly DealFinancialOutcome[];
+  activeListingIdsByProperty?: ReadonlyMap<UUID, readonly UUID[]>;
 }
 
 export interface DailyAgentDataProvider {
