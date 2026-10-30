@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { LearningStore } from "../src/infrastructure/db/learning-contracts.js";
-import { collectRunningPromotionDoseEvidence, planPromotionDoseExperiments } from "../src/application/experiments/promotion-dose-orchestrator.js";
+import { activatePromotionDoseExperimentAfterExecution, collectRunningPromotionDoseEvidence, planPromotionDoseExperiments } from "../src/application/experiments/promotion-dose-orchestrator.js";
 
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
 const dataset=()=>{
@@ -113,4 +113,19 @@ test("dose evidence rejects incomplete or gapped Avito measurement coverage",asy
     ]},
   });
   assert.equal(observations.length,0);
+});
+
+
+test("dose experiment becomes RUNNING only after confirmed successful execution",async()=>{
+  const experiment:any={id:id(900),decisionId:id(901),assignments:[],measurementWindow:{startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z"},createdAt:"2026-10-30T00:00:00Z",minimumListingsPerArm:10,status:"PLANNED"};
+  const transitions:string[]=[];
+  const store:any={
+    getPromotionDoseExperiment:async()=>experiment,
+    markPromotionDoseExperimentRunning:async(experimentId:string,startedAt:string)=>{transitions.push(experimentId+":"+startedAt);return true;},
+  };
+  assert.equal(await activatePromotionDoseExperimentAfterExecution({store,experimentId:experiment.id,execution:{result:"UNCERTAIN"},now:"2026-10-30T12:00:00Z"}),false);
+  assert.equal(await activatePromotionDoseExperimentAfterExecution({store,experimentId:experiment.id,execution:{result:"FAILED",completedAt:"2026-10-30T10:00:00Z"},now:"2026-10-30T12:00:00Z"}),false);
+  assert.equal(transitions.length,0);
+  assert.equal(await activatePromotionDoseExperimentAfterExecution({store,experimentId:experiment.id,execution:{result:"SUCCEEDED",completedAt:"2026-10-30T10:00:00Z"},now:"2026-10-30T12:00:00Z"}),true);
+  assert.deepEqual(transitions,[experiment.id+":2026-10-30T10:00:00Z"]);
 });
