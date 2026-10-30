@@ -380,6 +380,21 @@ export class PostgresLearningStore implements LearningStore {
     );
   }
 
+  async markPromotionDoseExperimentRunning(experimentId: string, startedAt: string): Promise<boolean> {
+    if (!experimentId.trim()) throw new Error("Promotion dose experiment identity is required");
+    const startedMs=Date.parse(startedAt);
+    if (!Number.isFinite(startedMs)) throw new Error("Invalid promotion dose activation timestamp");
+    const result=await this.pool.query(
+      `UPDATE promotion_dose_experiments
+       SET status='RUNNING'
+       WHERE id=$1 AND status='PLANNED'
+         AND measurement_starts_at <= $2 AND measurement_ends_at > $2
+       RETURNING id`,
+      [experimentId,startedAt],
+    );
+    return (result.rowCount ?? 0) === 1;
+  }
+
   async listPromotionDoseExperiments(scopeKey?: string, statuses?: readonly PromotionDoseExperiment["status"][]): Promise<PromotionDoseExperiment[]> {
     const params: unknown[] = [];
     const where: string[] = [];
