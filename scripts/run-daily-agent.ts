@@ -18,6 +18,7 @@ import { buildPromotionDoseActivationPlan } from "../src/application/experiments
 import { PostgresExecutionStore } from "../src/infrastructure/db/postgres-execution-store.js";
 import { compareShadowMeasurements, pointFromShadowReport, type ShadowMeasurementPoint } from "../src/application/agent/shadow-measurement-history.js";
 import { buildDecisionQualityScorecard } from "../src/application/agent/decision-quality-scorecard.js";
+import { buildManagementIntelligenceReport } from "../src/application/agent/management-intelligence-report.js";
 
 const { Pool } = pg;
 // Stable lock key: it must not change at midnight, otherwise a run that crosses
@@ -265,6 +266,7 @@ async function main() {
         ) o ON true
       `);
       const decisionQuality=buildDecisionQualityScorecard(qualityRows.rows.map(r=>({disposition:r.disposition,...(r.verdict?{verdict:r.verdict}:{}),...(r.causal_claim_allowed!==undefined?{causalClaimAllowed:r.causal_claim_allowed}:{}),...(r.learning_eligible!==undefined?{learningEligible:r.learning_eligible}:{})})));
+      const managementIntelligence=result.shadowReport?buildManagementIntelligenceReport({shadow:result.shadowReport,decisionQuality,...(promotionPortfolio?{opportunities:promotionPortfolio.shadowOpportunities}:{})}):undefined;
       let shadowTrend;
       if (result.shadowReport) {
         const previous=await pool.query<{id:string;summary:any}>(`
@@ -306,6 +308,7 @@ async function main() {
         ...(result.shadowReport ? {shadowReport:result.shadowReport} : {}),
         ...(shadowTrend ? {shadowTrend} : {}),
         decisionQuality,
+        ...(managementIntelligence ? {managementIntelligence} : {}),
         ...(promotionPortfolio ? { promotionPortfolio: {
           decisionId:promotionPortfolio.decisionId,
           cuts:promotionPortfolio.cuts,
