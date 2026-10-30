@@ -12,11 +12,12 @@ export function assessProductionReadiness(input:{dataset:DailyAgentDataset;shado
  const avitoWindows=input.dataset.windows.filter(x=>x.source==="avito"&&listingIds.has(x.listingId));
  const listingsWithAvito=new Set(avitoWindows.map(x=>x.listingId));
  const windowsWithSpend=avitoWindows.filter(x=>x.spendKopecks!==undefined);
+ const listingsWithSpend=new Set(windowsWithSpend.map(x=>x.listingId));
  const directFinance=(input.dataset.dealFinancialOutcomes??[]).filter(x=>x.listingId&&listingIds.has(x.listingId));
  const checks=[
   {key:"active_listings",passed:listingIds.size>0,critical:true,detail:`${listingIds.size} listings with current content`},
   {key:"avito_metric_coverage",passed:listingIds.size>0&&listingsWithAvito.size===listingIds.size,critical:true,detail:`${listingsWithAvito.size}/${listingIds.size} listings have Avito evidence`},
-  {key:"spend_evidence",passed:windowsWithSpend.length>0,critical:true,detail:`${windowsWithSpend.length} Avito windows include spend`},
+  {key:"spend_evidence",passed:listingIds.size>0&&listingsWithSpend.size===listingIds.size,critical:true,detail:`${listingsWithSpend.size}/${listingIds.size} listings have Avito spend evidence`},
   {key:"crm_events",passed:input.dataset.leads.length>0,critical:false,detail:`${input.dataset.leads.length} CRM/lead events`},
   {key:"direct_financial_outcomes",passed:directFinance.length>0,critical:false,detail:`${directFinance.length} direct listing financial outcomes`},
   {key:"economic_readiness",passed:input.shadow?.dataReadiness.grade==="READY",critical:false,detail:input.shadow?`${input.shadow.dataReadiness.score}/100`:"shadow report unavailable"},
