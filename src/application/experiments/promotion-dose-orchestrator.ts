@@ -4,6 +4,7 @@ import type { DailyAgentDataset } from "../agent/daily-agent-data-provider.js";
 import type { LearningStore } from "../../infrastructure/db/learning-contracts.js";
 import { buildPromotionDoseExperiment, type PromotionDoseExperiment, type PromotionDoseObservation } from "./promotion-dose-response.js";
 import { doseTargets, findPromotionDoseCohorts } from "./promotion-dose-planner.js";
+import { attributeDealFinancialOutcomes } from "../analytics/deal-financial-attribution.js";
 
 export interface PromotionDoseOrchestrationPolicy {
   minimumListingsPerArm: number;
@@ -114,6 +115,7 @@ export async function collectRunningPromotionDoseEvidence(input: {
   now: ISODateTime;
 }): Promise<Array<{ experimentId: UUID; observations: number; status: string }>> {
   const running = await input.store.listPromotionDoseExperiments(undefined, ["RUNNING"]);
+  const financialAttribution = attributeDealFinancialOutcomes({ outcomes: input.dataset.dealFinancialOutcomes ?? [] });
   const result: Array<{ experimentId: UUID; observations: number; status: string }> = [];
 
   for (const experiment of running) {
@@ -122,7 +124,7 @@ export async function collectRunningPromotionDoseEvidence(input: {
     for (const assignment of experiment.assignments) {
       const metrics = aggregateWindow(
         input.dataset.windows,
-        input.dataset.dealFinancialOutcomes ?? [],
+        financialAttribution.attributed.map((row) => row.outcome),
         assignment.listingId,
         experiment.measurementWindow.startsAt,
         observedAt,
