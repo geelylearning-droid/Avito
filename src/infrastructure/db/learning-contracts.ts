@@ -6,6 +6,7 @@ import type { ControlledAssignment } from "../../application/experiments/experim
 import type { ControlledExposure, ControlledUnitContext } from "../../application/experiments/controlled-evidence.js";
 import type { PromotionEconomicObservation, ExperimentEvaluation, PromotionExperiment } from "../../application/experiments/promotion-experiment.js";
 import type { PromotionPattern } from "../../application/experiments/pattern-knowledge.js";
+import type { PromotionDoseExperiment, PromotionDoseObservation, CausalDoseResponseCurve } from "../../application/experiments/promotion-dose-response.js";
 
 export interface ExperimentRecord {
   id: UUID;
@@ -49,4 +50,9 @@ export interface LearningStore {
   savePromotionPattern(pattern: PromotionPattern): Promise<void>;
   getPromotionPattern(experimentId: UUID): Promise<PromotionPattern | undefined>;
   listValidatedPromotionPatterns(now: ISODateTime): Promise<PromotionPattern[]>;
+  savePromotionDoseExperiment(experiment: PromotionDoseExperiment): Promise<void>;
+  getPromotionDoseExperiment(experimentId: UUID): Promise<PromotionDoseExperiment | undefined>;
+  savePromotionDoseObservation(experimentId: UUID, observation: PromotionDoseObservation): Promise<void>;
+  getPromotionDoseObservations(experimentId: UUID): Promise<PromotionDoseObservation[]>;
+  savePromotionDoseEvaluation(experimentId: UUID, evaluation: CausalDoseResponseCurve, evaluatedAt: ISODateTime): Promise<void>;
 }
