@@ -80,3 +80,22 @@ test("unattributed deal margin cannot make a listing eligible for budget scaling
   assert.equal(result.allocation.allocatedAdditionalBudgetKopecks,0);
   assert.equal(result.allocation.ranked.length,0);
 });
+
+
+test("full ROMI alone cannot authorize additional spend without causal response evidence", () => {
+  const result = buildDailyPromotionPortfolio({
+    windows:[{id:"w",listingId:"romi",source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",impressions:10000,views:1000,contacts:100,spendKopecks:100000,capturedAt:"2026-10-30T00:00:00Z"}],
+    leads:[
+      {id:"q",listingId:"romi",personKey:"p",stage:"QUALIFIED",occurredAt:"2026-10-10T00:00:00Z",source:"crm"},
+      {id:"v",listingId:"romi",personKey:"p",stage:"VIEWING",occurredAt:"2026-10-11T00:00:00Z",source:"crm"},
+      {id:"r",listingId:"romi",personKey:"p",stage:"RESERVATION",occurredAt:"2026-10-12T00:00:00Z",source:"crm"},
+      {id:"d",listingId:"romi",personKey:"p",stage:"DEAL",occurredAt:"2026-10-13T00:00:00Z",source:"crm"},
+    ],
+    dealFinancialOutcomes:[{id:"f",dealId:"deal",listingId:"romi",personKey:"p",marginKopecks:1000000,occurredAt:"2026-10-13T00:00:00Z",source:"crm",sourceRecordId:"crm-deal"}],
+    listingIds:["romi"],
+    policy:{incrementalSpendPerListingKopecks:10000,availableAdditionalBudgetKopecks:10000,minimumProtectedSpendKopecks:0},
+    now:"2026-10-30T00:00:00Z",
+  });
+  assert.equal(result.allocation.allocatedAdditionalBudgetKopecks,0);
+  assert.equal(result.allocation.ranked.length,0);
+});
