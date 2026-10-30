@@ -62,8 +62,9 @@ export function optimizePortfolioBudget(
       skipped.push({ decisionId: candidate.decision.id, reason: "non_positive_expected_roi" });
       return [];
     }
-    return [{ candidate, value, roi }];
-  }).sort((a, b) => b.roi - a.roi || b.value - a.value);
+    const score = candidate.marginal ? roi * candidate.marginal.confidence : roi;
+    return [{ candidate, value, roi, score }];
+  }).sort((a, b) => b.score - a.score || b.roi - a.roi || b.value - a.value);
 
   for (const item of eligible) {
     if (item.candidate.requestedKopecks > remaining) {
