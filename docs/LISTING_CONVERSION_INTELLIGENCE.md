@@ -7,7 +7,7 @@ This module is the first evidence layer for listing-level conversion mechanics.
 - title structure and numeric detail;
 - location signals in title/description;
 - description CTA, hook and structure;
-- semantic token diversity;
+- semantic token diversity;\n- coverage of verified property facts inside the description;\n- interactions between conversion features, not only isolated features;
 - cover/media strength and photo count;
 - median CRM first-response time;
 - Avito impressions, views and contacts;
@@ -22,3 +22,8 @@ Search-query and Avito ranking data are not fabricated. Semantic features are le
 ## Daily cycle
 
 The daily agent snapshots feature state for analyzed listings and persists it in `listing_conversion_feature_snapshots`, creating the dataset needed to discover which listing characteristics correlate with view-to-contact conversion before any automated mutation is allowed.
+
+
+## SEO boundary
+
+The current semantic layer measures verified-fact coverage and lexical diversity. It does **not** claim that a keyword improves Avito ranking, recommendation or free-search placement. Query-level SEO intelligence requires real search-query evidence or controlled experiments.
