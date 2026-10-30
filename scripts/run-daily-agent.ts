@@ -12,6 +12,7 @@ import { runScheduledDailyAgent } from "../src/application/agent/scheduled-daily
 import { classifyDailyAgentRunOutcome } from "../src/application/agent/daily-run-outcome.js";
 import { PostgresLearningStore } from "../src/infrastructure/db/postgres-learning-store.js";
 import { StoreExperimentLearningProvider } from "../src/application/agent/experiment-learning-provider.js";
+import { buildDailyPromotionPortfolio } from "../src/application/promotion/daily-promotion-portfolio.js";
 
 const { Pool } = pg;
 // Stable lock key: it must not change at midnight, otherwise a run that crosses
@@ -111,8 +112,62 @@ async function main() {
       const evidence=new PostgresAgentEvidenceProvider(pool);
       const provider=new EvidenceHydratedDailyAgentDataProvider(baseProvider,evidence);
       const workStateStore=new PostgresWorkStateStore(pool);
-      const learningProvider=new StoreExperimentLearningProvider(new PostgresLearningStore(pool));
+      const learningStore=new PostgresLearningStore(pool);
+      const learningProvider=new StoreExperimentLearningProvider(learningStore);
+      const promotionEnabled=process.env.AGENT_PROMOTION_OPTIMIZATION === "true";
       const mediaAnalyzer=new ListingMediaAnalysisService(pool,new OpenAIVisionMediaAnalyzer(createResponsesClient(apiKey),visionModel));
+      let promotionPortfolio: ReturnType<typeof buildDailyPromotionPortfolio> | undefined;
+      if (promotionEnabled) {
+        const incrementalSpendKopecks=Number(process.env.AGENT_PROMOTION_INCREMENT_KOPECKS ?? 0);
+        const availableAdditionalBudgetKopecks=Number(process.env.AGENT_PROMOTION_DAILY_BUDGET_KOPECKS ?? 0);
+        const minimumProtectedSpendKopecks=Number(process.env.AGENT_PROMOTION_MIN_PROTECTED_KOPECKS ?? 0);
+        if (!Number.isSafeInteger(incrementalSpendKopecks) || incrementalSpendKopecks <= 0) {
+          throw new Error("AGENT_PROMOTION_INCREMENT_KOPECKS must be a positive safe integer when promotion optimization is enabled");
+        }
+        if (!Number.isSafeInteger(availableAdditionalBudgetKopecks) || availableAdditionalBudgetKopecks < 0) {
+          throw new Error("AGENT_PROMOTION_DAILY_BUDGET_KOPECKS must be a non-negative safe integer when promotion optimization is enabled");
+        }
+        if (!Number.isSafeInteger(minimumProtectedSpendKopecks) || minimumProtectedSpendKopecks < 0) {
+          throw new Error("AGENT_PROMOTION_MIN_PROTECTED_KOPECKS must be a non-negative safe integer when promotion optimization is enabled");
+        }
+        const promotionDataset=await baseProvider.loadDataset({from:new Date(new Date(startedAt).getTime()-Number(process.env.AGENT_LOOKBACK_DAYS || 14)*86400000).toISOString(),to:startedAt,capturedAt:startedAt});
+        const validatedPatterns=await learningStore.listValidatedPromotionPatterns(startedAt);
+        promotionPortfolio=buildDailyPromotionPortfolio({
+          windows:promotionDataset.windows,
+          leads:promotionDataset.leads,
+          listingIds:promotionDataset.items.map((item) => item.listing.id),
+          policy:{incrementalSpendPerListingKopecks:incrementalSpendKopecks,availableAdditionalBudgetKopecks,minimumProtectedSpendKopecks},
+          validatedPatterns,
+          now:startedAt,
+        });
+        if (promotionPortfolio.plan) {
+          await learningStore.saveDecision({
+            id:promotionPortfolio.decisionId,
+            problem:"Promotion portfolio efficiency",
+            evidence:[{
+              kind:"PROMOTION_PORTFOLIO",
+              reference:promotionPortfolio.plan.id,
+              observedAt:startedAt,
+              value:{
+                cuts:promotionPortfolio.cuts.length,
+                releasedBudgetKopecks:promotionPortfolio.releasedBudgetKopecks,
+                allocatedAdditionalBudgetKopecks:promotionPortfolio.allocation.allocatedAdditionalBudgetKopecks,
+              },
+            }],
+            hypothesis:"Reallocating spend from non-positive expected ROMI listings toward positive marginal economic opportunities improves portfolio ROMI",
+            recommendedAction:promotionPortfolio.plan.payload,
+            expectedEffect:{metric:"PORTFOLIO_ROMI",direction:"INCREASE"},
+            confidence:0.5,
+            risk:"HIGH",
+            autonomyLevel:"L1",
+            measurementPlan:{windowHours:24,requiresVerifiedMutationContract:true},
+            rollbackCondition:{condition:"Observed economic deterioration"},
+            policyVersion:"promotion-portfolio-v1",
+            createdAt:startedAt,
+          });
+        }
+      }
+
       const result=await runScheduledDailyAgent({
         provider,copywriter:new OpenAICopywriterModel(apiKey,copyModel),workStateStore,learningProvider,mediaAnalyzer,experiments,now:startedAt,
         lookbackDays:Number(process.env.AGENT_LOOKBACK_DAYS || 14),
@@ -146,6 +201,15 @@ async function main() {
         queuedActions:result.optimization.queue.length,
         observingListings:result.optimization.observing.length,
         brief:result.brief,
+        ...(promotionPortfolio ? { promotionPortfolio: {
+          decisionId:promotionPortfolio.decisionId,
+          cuts:promotionPortfolio.cuts,
+          releasedBudgetKopecks:promotionPortfolio.releasedBudgetKopecks,
+          allocatedAdditionalBudgetKopecks:promotionPortfolio.allocation.allocatedAdditionalBudgetKopecks,
+          unallocatedBudgetKopecks:promotionPortfolio.allocation.unallocatedBudgetKopecks,
+          planId:promotionPortfolio.plan?.id,
+          executionBlocked:promotionPortfolio.plan?.preconditions.platformMutationContract === "UNVERIFIED",
+        } } : {}),
       };
       await pool.query(
         "UPDATE agent_run_history SET finished_at=$2,status=$3,summary=$4::jsonb,error=$5 WHERE id=$1",

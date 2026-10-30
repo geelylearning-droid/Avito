@@ -1,0 +1,123 @@
+import { randomUUID } from "node:crypto";
+import type { LeadEvent, PlatformMetricWindow, UUID } from "../../domain/model.js";
+import { buildFunnel, type FunnelSnapshot } from "../analytics/funnel.js";
+import { buildBudgetReallocationActionPlan, type BudgetCutCandidate, type BudgetReallocationResult } from "./reallocation-engine.js";
+import type { BudgetOpportunity } from "./budget-optimizer.js";
+import type { PromotionPattern } from "../experiments/pattern-knowledge.js";
+
+export interface PromotionPortfolioPolicy {
+  incrementalSpendPerListingKopecks: number;
+  availableAdditionalBudgetKopecks: number;
+  minimumProtectedSpendKopecks: number;
+  minimumConfidence?: "MEDIUM" | "HIGH";
+}
+
+export interface PromotionPortfolioResult extends BudgetReallocationResult {
+  decisionId: UUID;
+  funnels: FunnelSnapshot[];
+  evaluatedAt: string;
+}
+
+function rate(n: number | undefined, d: number | undefined): number | undefined {
+  if (n === undefined || d === undefined || d <= 0) return undefined;
+  const value = n / d;
+  return Number.isFinite(value) && value >= 0 && value <= 1 ? value : undefined;
+}
+
+function confidence(funnel: FunnelSnapshot): "HIGH" | "MEDIUM" | "LOW" | "INSUFFICIENT_DATA" {
+  const deals = funnel.deals ?? 0;
+  const contacts = funnel.contacts ?? 0;
+  if (deals >= 10 && contacts >= 30) return "HIGH";
+  if (deals >= 3 && contacts >= 15) return "MEDIUM";
+  if (funnel.spendKopecks !== undefined && funnel.spendKopecks > 0 && funnel.marginKopecks !== undefined && contacts >= 30) return "MEDIUM";
+  if (contacts > 0) return "LOW";
+  return "INSUFFICIENT_DATA";
+}
+
+function observedMarginPerDeal(funnel: FunnelSnapshot): number | undefined {
+  if (funnel.marginKopecks === undefined || funnel.deals === undefined || funnel.deals <= 0) return undefined;
+  const value = Math.floor(funnel.marginKopecks / funnel.deals);
+  return Number.isSafeInteger(value) && value > 0 ? value : undefined;
+}
+
+function buildOpportunity(funnel: FunnelSnapshot, policy: PromotionPortfolioPolicy): BudgetOpportunity {
+  const spend = funnel.spendKopecks ?? 0;
+  const additionalSpend = policy.incrementalSpendPerListingKopecks;
+  const impressionsPerKopeck = spend > 0 && funnel.impressions !== undefined ? funnel.impressions / spend : undefined;
+  const expectedAdditionalImpressions = impressionsPerKopeck !== undefined
+    ? Math.floor(impressionsPerKopeck * additionalSpend)
+    : 0;
+  const valuePerDeal = observedMarginPerDeal(funnel);
+  const viewRate = rate(funnel.views, funnel.impressions);
+  const contactRate = rate(funnel.contacts, funnel.views);
+  const qualifiedRate = rate(funnel.qualifiedLeads, funnel.contacts);
+  const viewingRate = rate(funnel.viewings, funnel.qualifiedLeads);
+  const reservationRate = rate(funnel.reservations, funnel.viewings);
+  const dealRate = rate(funnel.deals, funnel.reservations);
+
+  return {
+    listingId: funnel.listingId,
+    currentSpendKopecks: Number.isSafeInteger(spend) && spend >= 0 ? spend : 0,
+    proposedAdditionalSpendKopecks: additionalSpend,
+    expectedAdditionalImpressions,
+    expectedViewRate: viewRate ?? 0,
+    expectedContactRate: contactRate ?? 0,
+    expectedQualifiedRate: qualifiedRate ?? 0,
+    expectedViewingRate: viewingRate ?? 0,
+    expectedReservationRate: reservationRate ?? 0,
+    expectedDealRate: dealRate ?? 0,
+    economicValuePerDealKopecks: valuePerDeal ?? 0,
+    confidence: confidence(funnel),
+    status: valuePerDeal && expectedAdditionalImpressions > 0 ? "ELIGIBLE" : "INSUFFICIENT_DATA",
+  };
+}
+
+function buildCutCandidate(funnel: FunnelSnapshot, policy: PromotionPortfolioPolicy): BudgetCutCandidate {
+  return {
+    listingId: funnel.listingId,
+    currentSpendKopecks: funnel.spendKopecks ?? 0,
+    currentExpectedMarginKopecks: funnel.marginKopecks ?? 0,
+    minimumProtectedSpendKopecks: policy.minimumProtectedSpendKopecks,
+    confidence: confidence(funnel),
+  };
+}
+
+export function buildDailyPromotionPortfolio(
+  input: {
+    windows: readonly PlatformMetricWindow[];
+    leads: readonly LeadEvent[];
+    listingIds: readonly UUID[];
+    policy: PromotionPortfolioPolicy;
+    validatedPatterns?: readonly PromotionPattern[];
+    now: string;
+  },
+): PromotionPortfolioResult {
+  if (!Number.isSafeInteger(input.policy.incrementalSpendPerListingKopecks) || input.policy.incrementalSpendPerListingKopecks <= 0) {
+    throw new Error("incrementalSpendPerListingKopecks must be a positive safe integer");
+  }
+  if (!Number.isSafeInteger(input.policy.availableAdditionalBudgetKopecks) || input.policy.availableAdditionalBudgetKopecks < 0) {
+    throw new Error("availableAdditionalBudgetKopecks must be a non-negative safe integer");
+  }
+  if (!Number.isSafeInteger(input.policy.minimumProtectedSpendKopecks) || input.policy.minimumProtectedSpendKopecks < 0) {
+    throw new Error("minimumProtectedSpendKopecks must be a non-negative safe integer");
+  }
+
+  const funnels = input.listingIds.map((listingId) => buildFunnel(listingId, input.windows, input.leads));
+  const opportunities = funnels.map((funnel) => buildOpportunity(funnel, input.policy));
+  const cuts = funnels.map((funnel) => buildCutCandidate(funnel, input.policy));
+  const decisionId = randomUUID();
+
+  const allocation = buildBudgetReallocationActionPlan({
+    availableAdditionalBudgetKopecks: input.policy.availableAdditionalBudgetKopecks,
+    opportunities,
+    cutCandidates: cuts,
+    decisionId,
+    createdAt: input.now,
+    expiresAt: new Date(Date.parse(input.now) + 24 * 60 * 60 * 1000).toISOString(),
+    minimumConfidence: input.policy.minimumConfidence,
+    requiresApproval: true,
+    validatedPatterns: input.validatedPatterns,
+  });
+
+  return { ...allocation, decisionId, funnels, evaluatedAt: input.now };
+}
