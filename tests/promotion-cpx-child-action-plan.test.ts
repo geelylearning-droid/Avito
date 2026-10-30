@@ -3,8 +3,8 @@ import test from "node:test";
 import { buildPromotionChildActionPlan } from "../src/application/promotion/cpx-child-action-plan.js";
 
 const parent:any={id:"parent",decisionId:"decision",actionType:"AVITO_REALLOCATE_PROMOTION_BUDGET",target:{scope:"listings"},payload:{},payloadHash:"h",preconditions:{platformMutationContract:"VERIFIED",requiresAtomicReconciliation:true},maxCommitmentKopecks:1000,idempotencyKey:"parent-key",requiresApproval:true,expiresAt:"2026-10-30T14:00:00Z",createdAt:"2026-10-30T12:00:00Z"};
-const cut:any={id:"cut-1",listingId:"listing-1",itemId:123,phase:"CUT",operation:"SET_MANUAL",actionTypeID:5,bidPenny:700,limitPenny:8000,financialDeltaKopecks:-2000};
-const add:any={id:"add-1",listingId:"listing-2",itemId:456,phase:"ADD",operation:"SET_MANUAL",actionTypeID:5,bidPenny:800,limitPenny:6500,financialDeltaKopecks:1500};
+const cut:any={id:"cut-1",listingId:"listing-1",itemId:123,phase:"CUT",operation:"SET_MANUAL",payload:{itemID:123,actionTypeID:5,bidPenny:700,limitPenny:8000},financialDeltaKopecks:-2000};
+const add:any={id:"add-1",listingId:"listing-2",itemId:456,phase:"ADD",operation:"SET_MANUAL",payload:{itemID:456,actionTypeID:5,bidPenny:800,limitPenny:6500},financialDeltaKopecks:1500};
 const batch:any={parentActionPlanId:"parent",children:[cut,add],cutCount:1,addCount:1,maximumAdditionalCommitmentKopecks:1500,executionOrder:"CUT_BEFORE_ADD",reconciliationRule:"ALL_CHILDREN_EXACT_STATE",executable:false,blockers:[]};
 
 test("child CPX plan persists exact item identity and target state for reconciliation",()=>{

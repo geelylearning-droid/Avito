@@ -21,14 +21,10 @@ export function buildPromotionChildActionPlan(input:{
  if(input.batch.blockers.length) throw new Error("Promotion batch has unresolved blockers");
  if(!input.batch.children.some((child)=>child.id===input.child.id)) throw new Error("Promotion child is not part of the batch");
  if(input.parent.preconditions.platformMutationContract!=="VERIFIED") throw new Error("CPX mutation contract is not verified");
- if(input.child.operation!=="SET_MANUAL") throw new Error("Unsupported CPX child mutation");
-
+ const opName=input.child.operation==="SET_MANUAL"?"setManual":input.child.operation==="SET_AUTO"?"setAuto":"removePromotion";
  const payload={
-   avitoOperation:"setManual",
-   itemID:input.child.itemId,
-   actionTypeID:input.child.actionTypeID,
-   bidPenny:input.child.bidPenny,
-   limitPenny:input.child.limitPenny,
+   avitoOperation:opName,
+   ...input.child.payload,
    parentActionPlanId:input.parent.id,
    childMutationId:input.child.id,
    phase:input.child.phase,
@@ -37,7 +33,7 @@ export function buildPromotionChildActionPlan(input:{
  return{
    id:randomUUID(),
    decisionId:input.parent.decisionId,
-   actionType:"CPX_SET_MANUAL",
+   actionType:input.child.operation==="SET_MANUAL"?"CPX_SET_MANUAL":input.child.operation==="SET_AUTO"?"CPX_SET_AUTO":"CPX_REMOVE",
    target:{scope:"promotion-listing",listingId:input.child.listingId,itemId:String(input.child.itemId)},
    payload,
    payloadHash,
@@ -50,7 +46,7 @@ export function buildPromotionChildActionPlan(input:{
      additionsRequireAllCutsReconciled:true,
    },
    maxCommitmentKopecks:Math.max(0,input.child.financialDeltaKopecks),
-   idempotencyKey:hash(["CPX_SET_MANUAL",input.parent.id,input.child.id,payload]),
+   idempotencyKey:hash([input.child.operation,input.parent.id,input.child.id,payload]),
    requiresApproval:input.requiresApproval??true,
    expiresAt:input.expiresAt,
    createdAt:input.createdAt,
