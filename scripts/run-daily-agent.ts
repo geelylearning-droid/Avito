@@ -157,6 +157,7 @@ async function main() {
         promotionPortfolio=buildDailyPromotionPortfolio({
           windows:promotionDataset.windows,
           leads:promotionDataset.leads,
+          dealFinancialOutcomes:promotionDataset.dealFinancialOutcomes,
           listingIds:promotionDataset.items.map((item) => item.listing.id),
           policy:{incrementalSpendPerListingKopecks:incrementalSpendKopecks,availableAdditionalBudgetKopecks,minimumProtectedSpendKopecks},
           validatedPatterns,
