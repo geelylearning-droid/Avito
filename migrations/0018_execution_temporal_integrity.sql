@@ -10,7 +10,7 @@ ALTER TABLE execution_records
   ADD CONSTRAINT execution_records_state_timestamps_consistent
     CHECK (
       (result='IN_PROGRESS' AND completed_at IS NULL AND reconciled_at IS NULL)
-      OR (result='UNCERTAIN' AND reconciled_at IS NULL)
+      OR (result='UNCERTAIN' AND completed_at IS NULL AND reconciled_at IS NULL)
       OR (result IN ('SUCCEEDED','FAILED','CANCELLED') AND completed_at IS NOT NULL)
     );
 
