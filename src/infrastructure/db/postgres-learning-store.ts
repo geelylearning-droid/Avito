@@ -421,6 +421,19 @@ export class PostgresLearningStore implements LearningStore {
     return r.rows.map(x=>({listingId:x.listing_id,arm:x.arm as PromotionDoseArm,spendKopecks:Number(x.spend_kopecks),impressions:Number(x.impressions),marginKopecks:Number(x.margin_kopecks),observedAt:x.observed_at instanceof Date?x.observed_at.toISOString():String(x.observed_at)}));
   }
 
+  async getPromotionDoseEvaluation(experimentId: string): Promise<{ evaluation: CausalDoseResponseCurve; evaluatedAt: string } | undefined> {
+    const r = await this.pool.query(
+      `SELECT curve,evaluated_at FROM promotion_dose_evaluations WHERE experiment_id=$1`,
+      [experimentId],
+    );
+    const row = r.rows[0];
+    if (!row) return undefined;
+    return {
+      evaluation: row.curve as CausalDoseResponseCurve,
+      evaluatedAt: row.evaluated_at instanceof Date ? row.evaluated_at.toISOString() : String(row.evaluated_at),
+    };
+  }
+
   async savePromotionDoseEvaluation(experimentId: string, evaluation: CausalDoseResponseCurve, evaluatedAt: string): Promise<void> {
     await this.pool.query(
       `INSERT INTO promotion_dose_evaluations(experiment_id,status,confidence,curve,evaluated_at)
