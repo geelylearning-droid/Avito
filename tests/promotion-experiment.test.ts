@@ -38,7 +38,7 @@ test("validated experiment exposes actual ROMI and a validated pattern candidate
   const result = evaluatePromotionExperiment(experiment, observations, "2026-11-06T00:00:00Z");
   assert.equal(result.status, "VALIDATED");
   assert.equal(result.confidence, "HIGH");
-  assert.equal(result.actualTreatmentRomI, 0.2);
+  assert.ok(Math.abs((result.actualTreatmentRomI ?? 0) - 0.2) < 1e-12);
   assert.equal(result.actualControlRomI, 0);
   assert.ok((result.relativeLift ?? 0) >= 0.19);
   assert.equal(result.patternCandidate?.status, "VALIDATED");
