@@ -386,7 +386,9 @@ export class PostgresLearningStore implements LearningStore {
     if (!Number.isFinite(startedMs)) throw new Error("Invalid promotion dose activation timestamp");
     const result=await this.pool.query(
       `UPDATE promotion_dose_experiments
-       SET status='RUNNING'
+       SET status='RUNNING',
+           measurement_starts_at=$2,
+           measurement_ends_at=measurement_ends_at + ($2::timestamptz - measurement_starts_at)
        WHERE id=$1 AND status='PLANNED'
          AND measurement_starts_at <= $2 AND measurement_ends_at > $2
        RETURNING id`,
