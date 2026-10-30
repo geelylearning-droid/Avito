@@ -6,6 +6,7 @@ import type { WorkStateStore } from "../../infrastructure/db/postgres-work-state
 import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
 import type { EconomicSnapshot } from "../analytics/economic-snapshot.js";
 import { buildShadowProductionReport } from "./shadow-production-report.js";
+import { buildListingConversionObservation, compareConversionFeatures } from "../content/listing-conversion-intelligence.js";
 
 export async function runDailyAgentCycle(input: {
   items: readonly PortfolioListingInput[];
@@ -33,6 +34,15 @@ export async function runDailyAgentCycle(input: {
   const work = reconcilePortfolioWork({ optimization, previousStates, experiments: input.experiments, now: input.now });
   await input.workStateStore.saveListingWorkStates(work.states);
   const brief=buildWorkQueueBrief(work);
+  const conversionObservations=input.items.map((item) => buildListingConversionObservation({
+    listingId:item.listing.id,
+    content:item.currentContent,
+    ...(item.media ? { media:item.media } : {}),
+    leads:input.leads,
+    windows:input.windows,
+    capturedAt:input.now,
+  }));
+  const conversionSignals=compareConversionFeatures(conversionObservations);
   const shadowReport=input.economicSnapshot ? buildShadowProductionReport({optimization,economicSnapshot:input.economicSnapshot,generatedAt:input.now}) : undefined;
-  return { optimization, work, brief, ...(shadowReport ? {shadowReport} : {}) };
+  return { optimization, work, brief, conversionObservations, conversionSignals, ...(shadowReport ? {shadowReport} : {}) };
 }
