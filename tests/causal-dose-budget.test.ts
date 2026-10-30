@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { rankBudgetOpportunities } from "../src/application/promotion/budget-optimizer.js";
+
+const curve=(scopeKey:string)=>({
+  experimentId:"00000000-0000-4000-8000-000000000001",
+  scopeKey,
+  status:"VALIDATED" as const,
+  confidence:"HIGH" as const,
+  causalEligible:true,
+  segments:[
+    {fromSpendKopecks:0,toSpendKopecks:10000,incrementalSpendKopecks:10000,incrementalImpressions:1000,impressionsPerRuble:10,incrementalMarginKopecks:100000,marginPerRuble:10000},
+    {fromSpendKopecks:10000,toSpendKopecks:20000,incrementalSpendKopecks:10000,incrementalImpressions:500,impressionsPerRuble:5,incrementalMarginKopecks:50000,marginPerRuble:5000},
+    {fromSpendKopecks:20000,toSpendKopecks:30000,incrementalSpendKopecks:10000,incrementalImpressions:250,impressionsPerRuble:2.5,incrementalMarginKopecks:25000,marginPerRuble:2500},
+  ],
+  arms:{CONTROL:{listings:10,meanSpendKopecks:0,meanImpressions:0,meanMarginKopecks:0},LOW:{listings:10,meanSpendKopecks:10000,meanImpressions:1000,meanMarginKopecks:100000},MEDIUM:{listings:10,meanSpendKopecks:20000,meanImpressions:1500,meanMarginKopecks:150000},HIGH:{listings:10,meanSpendKopecks:30000,meanImpressions:1750,meanMarginKopecks:175000}},
+  diminishingReturns:true,
+  limitations:[],
+});
+
+const base={
+  listingId:"00000000-0000-4000-8000-000000000010",
+  currentSpendKopecks:0,
+  proposedAdditionalSpendKopecks:10000,
+  expectedAdditionalImpressions:500,
+  expectedViewRate:1,
+  expectedContactRate:1,
+  expectedQualifiedRate:1,
+  expectedViewingRate:1,
+  expectedReservationRate:1,
+  expectedDealRate:1,
+  economicValuePerDealKopecks:20000,
+  confidence:"HIGH" as const,
+  status:"ELIGIBLE" as const,
+};
+
+test("uses an exact-scope validated causal dose curve for budget ranking",()=>{
+  const ranked=rankBudgetOpportunities({
+    availableAdditionalBudgetKopecks:10000,
+    opportunities:[{...base,patternKey:"PROPERTY_TYPE:APARTMENT",causalDoseResponseCurve:curve("PROPERTY_TYPE:APARTMENT")}],
+    decisionId:"00000000-0000-4000-8000-000000000020",
+    createdAt:"2026-10-30T00:00:00Z",
+    expiresAt:"2026-10-31T00:00:00Z",
+  });
+  assert.equal(ranked.length,1);
+  assert.equal(ranked[0]!.expectedAdditionalImpressions,1000);
+});
+
+test("does not transfer a validated dose curve across scopes",()=>{
+  const ranked=rankBudgetOpportunities({
+    availableAdditionalBudgetKopecks:10000,
+    opportunities:[{...base,patternKey:"PROPERTY_TYPE:STUDIO",causalDoseResponseCurve:curve("PROPERTY_TYPE:APARTMENT")}],
+    decisionId:"00000000-0000-4000-8000-000000000021",
+    createdAt:"2026-10-30T00:00:00Z",
+    expiresAt:"2026-10-31T00:00:00Z",
+  });
+  assert.equal(ranked.length,1);
+  assert.equal(ranked[0]!.expectedAdditionalImpressions,500);
+});
