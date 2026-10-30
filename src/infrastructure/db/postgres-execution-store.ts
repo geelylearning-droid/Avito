@@ -553,6 +553,8 @@ export class PostgresExecutionStore implements ExecutionStore {
     if(!Number.isFinite(Date.parse(input.occurredAt))) throw new Error("Settlement timestamp must be valid");
 
     if (input.result === "UNCERTAIN") {
+      const activeAmount=await this.activeReservationKopecks(input.actionPlanId);
+      if(activeAmount!==input.amountKopecks) throw new Error("Held reservation amount does not match active reservation");
       await this.appendAuditEvent({
         id: randomUUID(),
         actionPlanId: input.actionPlanId,
