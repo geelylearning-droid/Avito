@@ -13,11 +13,14 @@ export interface AvitoStatsStore {
   }): Promise<void>;
 }
 
+function validIso(value:string):boolean{return Number.isFinite(Date.parse(value));}
 export async function syncAvitoStats(input: {
   source: AvitoStatsSource; store: AvitoStatsStore; accountId: number;
   from: string; to: string; capturedAt: string;
 }): Promise<{ requested: number; received: number; saved: number }> {
+  if(!validIso(input.from)||!validIso(input.to)||!validIso(input.capturedAt)) throw new Error("Avito stats timestamps must be valid ISO dates");
   if (!(input.from < input.to)) throw new Error("Avito stats window must satisfy from < to");
+  if(Date.parse(input.capturedAt)<Date.parse(input.to)) throw new Error("Avito stats capture cannot precede evidence window end");
   const listings=await input.store.listTrackedListings();
   const byExternalId=new Map<string,TrackedAvitoListing>();
   const itemIds:number[]=[];
