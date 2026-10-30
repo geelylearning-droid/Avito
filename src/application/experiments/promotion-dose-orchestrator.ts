@@ -187,9 +187,8 @@ export async function reconcilePromotionDoseActivationState(input:{
   for(const experiment of planned){
     const result=input.executionResults[experiment.id];
     if(result!=="SUCCEEDED") continue;
-    const running:{...PromotionDoseExperiment;status:"RUNNING"}={...experiment,status:"RUNNING"};
-    await input.store.savePromotionDoseExperiment(running);
-    changed.push({experimentId:experiment.id,status:"RUNNING"});
+    const activated=await input.store.markPromotionDoseExperimentRunning(experiment.id,experiment.measurementWindow.startsAt);
+    if(activated) changed.push({experimentId:experiment.id,status:"RUNNING"});
   }
   return changed;
 }
