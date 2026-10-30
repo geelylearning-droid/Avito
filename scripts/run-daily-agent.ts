@@ -248,6 +248,13 @@ async function main() {
         mediaAnalysisLimit:Number(process.env.MEDIA_ANALYSIS_LIMIT || 50),
         analysisLimit:process.env.AGENT_LISTING_LIMIT ? Number(process.env.AGENT_LISTING_LIMIT) : undefined,
       });
+      for (const item of result.optimization.queue) {
+        if (!item.result.decision) continue;
+        await pool.query(
+          "INSERT INTO shadow_recommendation_tracking(run_id,decision_id,listing_id,priority_score,economic_status,budget_scaling_eligible,recorded_at) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (run_id,decision_id) DO NOTHING",
+          [runId,item.result.decision.id,item.listingId,item.priorityScore,item.economicStatus ?? "INSUFFICIENT_DATA",item.budgetScalingEligible,startedAt],
+        );
+      }
       let shadowTrend;
       if (result.shadowReport) {
         const previous=await pool.query<{id:string;summary:any}>(`
