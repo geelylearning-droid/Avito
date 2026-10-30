@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildListingConversionObservation, compareConversionFeatures, extractListingConversionFeatures } from "../src/application/content/listing-conversion-intelligence.js";
+
+const content=(id:string,title:string,description:string)=>({id,propertyId:"property-1",listingId:"listing-1",title,description,sellingPoints:[],claims:[],complianceStatus:"PASSED",createdAt:"2026-10-30T00:00:00Z"} as any);
+const windowFor=(listingId:string,views:number,contacts:number)=>({id:"window-"+listingId,listingId,from:"2026-10-01T00:00:00Z",to:"2026-10-02T00:00:00Z",views,contacts,impressions:views*3,source:"avito",capturedAt:"2026-10-02T00:00:00Z"} as any);
+
+test("extracts deterministic conversion features without claiming SEO or causality",()=>{
+ const f=extractListingConversionFeatures({listingId:"listing-1",content:content("content-1","2-комн. 54 м² в центре","Светлая квартира с панорамным видом. Покажем объект по записи.\nПреимущества:\nРядом метро."),media:[{id:"m1",position:0,kind:"PHOTO",qualityScore:.9,attractivenessScore:.9,informationScore:.9}],leads:[{listingId:"listing-1",stage:"CONTACT",firstResponseSeconds:120,id:"lead-1",personKey:"p1",occurredAt:"2026-10-01T01:00:00Z",source:"crm"} as any]});
+ assert.equal(f.hasNumericTitleDetail,true); assert.equal(f.hasLocationSignal,true); assert.equal(f.hasCta,true); assert.equal(f.hasHook,true); assert.equal(f.medianFirstResponseSeconds,120); assert.equal(f.source,"observed");
+});
+
+test("observation is insufficient without view-to-contact evidence",()=>{
+ const o=buildListingConversionObservation({listingId:"listing-1",content:content("content-1","Квартира","Площадь 50 м²"),windows:[],capturedAt:"2026-10-30T00:00:00Z"});
+ assert.equal(o.evidence,"INSUFFICIENT_DATA");
+});
+
+test("feature comparison stays observational",()=>{
+ const rows=["1","2","3","4","5","6"].map((id,i)=>buildListingConversionObservation({listingId:"listing-"+id,content:content("content-"+id,i<3?"2-комн. 50 м² центр":"Квартира","Преимущества: светлая. Покажем объект."),windows:[windowFor("listing-"+id,100,i<3?10:5)],capturedAt:"2026-10-30T00:00:00Z"}));
+ const signal=compareConversionFeatures(rows).find(x=>x.feature==="TITLE_HAS_NUMERIC_DETAIL")!;
+ assert.equal(signal.evidence,"OBSERVATIONAL"); assert.equal(signal.causalClaimAllowed,false); assert.equal(signal.delta,.05);
+});
