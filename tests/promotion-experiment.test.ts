@@ -43,3 +43,30 @@ test("validated experiment exposes actual ROMI and a validated pattern candidate
   assert.ok((result.relativeLift ?? 0) >= 0.19);
   assert.equal(result.patternCandidate?.status, "VALIDATED");
 });
+
+test("experiment aggregates repeated observations by listing and ignores observations outside the window", () => {
+  const experiment = buildPromotionExperiment({
+    actionPlanId: "plan-2", decisionId: "decision-2", treatmentListingIds: ids("t", 10), controlListingIds: ids("c", 10),
+    startsAt: "2026-10-30T00:00:00Z", endsAt: "2026-11-06T00:00:00Z", createdAt: "2026-10-30T00:00:00Z",
+  });
+  const observations: PromotionEconomicObservation[] = [
+    ...ids("t", 10).flatMap((listingId) => [
+      { listingId, group: "TREATMENT" as const, spendKopecks: 5000, marginKopecks: 6000, observedAt: "2026-11-01T00:00:00Z" },
+      { listingId, group: "TREATMENT" as const, spendKopecks: 5000, marginKopecks: 6000, observedAt: "2026-11-05T00:00:00Z" },
+      { listingId, group: "TREATMENT" as const, spendKopecks: 999999, marginKopecks: 0, observedAt: "2026-11-07T00:00:00Z" },
+    ]),
+    ...ids("c", 10).map((listingId) => ({ listingId, group: "CONTROL" as const, spendKopecks: 10000, marginKopecks: 10000, observedAt: "2026-11-05T00:00:00Z" })),
+  ];
+  const result = evaluatePromotionExperiment(experiment, observations, "2026-11-06T00:00:00Z");
+  assert.equal(result.sampleSize.treatment, 10);
+  assert.equal(result.sampleSize.control, 10);
+  assert.ok(Math.abs((result.treatmentMeanMarginPerRuble ?? 0) - 1.2) < 1e-12);
+});
+
+test("experiment rejects overlapping treatment and control groups", () => {
+  const experiment = buildPromotionExperiment({
+    actionPlanId: "plan-3", decisionId: "decision-3", treatmentListingIds: ["same"], controlListingIds: ["same"],
+    startsAt: "2026-10-30T00:00:00Z", endsAt: "2026-11-06T00:00:00Z", createdAt: "2026-10-30T00:00:00Z",
+  });
+  assert.throws(() => evaluatePromotionExperiment(experiment, [], "2026-11-06T00:00:00Z"), /disjoint/);
+});
