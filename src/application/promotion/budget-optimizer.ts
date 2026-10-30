@@ -233,7 +233,7 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
       const impressions = segment.impressionsPerRuble * (amount / 100);
       const causalSegment = doseUsable ? segment as CausalDoseSegment : undefined;
       const margin = causalSegment
-        ? Math.round(causalSegment.marginPerRuble * (amount / 100))
+        ? Math.round(causalSegment.incrementalMarginKopecks * (amount / causalSegment.incrementalSpendKopecks))
         : Math.round(impressions * effectiveMarginPerImpression);
       if (margin > amount) {
         const marginalMarginPerRuble = margin / amount;
