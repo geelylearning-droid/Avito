@@ -16,6 +16,7 @@ import { buildDailyPromotionPortfolio } from "../src/application/promotion/daily
 import { collectRunningPromotionDoseEvidence, planPromotionDoseExperiments, activatePromotionDoseExperimentAfterExecution } from "../src/application/experiments/promotion-dose-orchestrator.js";
 import { buildPromotionDoseActivationPlan } from "../src/application/experiments/promotion-dose-activation-plan.js";
 import { PostgresExecutionStore } from "../src/infrastructure/db/postgres-execution-store.js";
+import { compareShadowMeasurements, pointFromShadowReport, type ShadowMeasurementPoint } from "../src/application/agent/shadow-measurement-history.js";
 
 const { Pool } = pg;
 // Stable lock key: it must not change at midnight, otherwise a run that crosses
@@ -247,6 +248,18 @@ async function main() {
         mediaAnalysisLimit:Number(process.env.MEDIA_ANALYSIS_LIMIT || 50),
         analysisLimit:process.env.AGENT_LISTING_LIMIT ? Number(process.env.AGENT_LISTING_LIMIT) : undefined,
       });
+      let shadowTrend;
+      if (result.shadowReport) {
+        const previous=await pool.query<{id:string;summary:any}>(`
+          SELECT id,summary FROM agent_run_history
+          WHERE id <> $1 AND status='SUCCEEDED' AND summary->'shadowReport' IS NOT NULL
+          ORDER BY started_at DESC LIMIT 1
+        `,[runId]);
+        let baseline:ShadowMeasurementPoint|undefined;
+        const prior=previous.rows[0];
+        if (prior?.summary?.shadowReport) baseline=pointFromShadowReport(prior.id,prior.summary.shadowReport);
+        shadowTrend=compareShadowMeasurements(pointFromShadowReport(runId,result.shadowReport),baseline);
+      }
       const finishedAt=new Date().toISOString();
       const status = classifyDailyAgentRunOutcome({ analyzed: result.optimization.analyzed, failed: result.optimization.failed });
       const summary={
@@ -274,6 +287,7 @@ async function main() {
         observingListings:result.optimization.observing.length,
         brief:result.brief,
         ...(result.shadowReport ? {shadowReport:result.shadowReport} : {}),
+        ...(shadowTrend ? {shadowTrend} : {}),
         ...(promotionPortfolio ? { promotionPortfolio: {
           decisionId:promotionPortfolio.decisionId,
           cuts:promotionPortfolio.cuts,
