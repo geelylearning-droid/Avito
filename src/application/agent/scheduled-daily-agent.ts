@@ -59,7 +59,6 @@ export async function runScheduledDailyAgent(input: {
   const result = await runDailyAgentFromProvider({
     provider:input.provider, copywriter:input.copywriter, workStateStore:input.workStateStore,
     now:input.now, experiments:input.experiments, ...(input.learningProvider ? { learningProvider:input.learningProvider } : {}),
-    ...(input.economics ? { economics:input.economics } : {}), baselineFrom, baselineTo, testFrom, testTo,
     ...(input.limit !== undefined ? { limit: input.limit } : {}),
     ...(input.analysisLimit !== undefined ? { analysisLimit: input.analysisLimit } : {}),
   });
