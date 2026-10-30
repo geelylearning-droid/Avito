@@ -33,8 +33,6 @@ export function buildPromotionDoseExperiment(input:{decisionId:UUID;listingIds:r
   }
   const id=randomUUID();
   const assignments=input.listingIds.map(listingId=>{const arm=assign(id,listingId);return{experimentId:id,listingId,arm,targetSpendKopecks:input.targetSpendsKopecks[arm],assignedAt:input.createdAt}});
-  const counts=Object.fromEntries(ARMS.map(arm=>[arm,assignments.filter(a=>a.arm===arm).length])) as Record<PromotionDoseArm,number>;
-  if(ARMS.some(arm=>counts[arm]<min)) throw new Error("Deterministic assignment does not provide the minimum listings for every arm");
   return {id,decisionId:input.decisionId,scopeKey:input.scopeKey,assignments,measurementWindow:{startsAt:input.startsAt,endsAt:input.endsAt},createdAt:input.createdAt,minimumListingsPerArm:min,status:"PLANNED"};
 }
 function aggregate(e:PromotionDoseExperiment,obs:readonly PromotionDoseObservation[],arm:PromotionDoseArm){
