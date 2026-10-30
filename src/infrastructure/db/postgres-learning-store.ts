@@ -434,6 +434,19 @@ export class PostgresLearningStore implements LearningStore {
     };
   }
 
+  async listValidatedPromotionDoseCurves(now: string): Promise<CausalDoseResponseCurve[]> {
+    const r = await this.pool.query(
+      `SELECT e.curve
+       FROM promotion_dose_evaluations e
+       JOIN promotion_dose_experiments x ON x.id=e.experiment_id
+       WHERE e.status='VALIDATED' AND (x.measurement_ends_at <= $1)
+         AND (e.curve->>'causalEligible')::boolean = true
+       ORDER BY e.evaluated_at DESC`,
+      [now],
+    );
+    return r.rows.map((row) => row.curve as CausalDoseResponseCurve);
+  }
+
   async savePromotionDoseEvaluation(experimentId: string, evaluation: CausalDoseResponseCurve, evaluatedAt: string): Promise<void> {
     await this.pool.query(
       `INSERT INTO promotion_dose_evaluations(experiment_id,status,confidence,curve,evaluated_at)
