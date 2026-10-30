@@ -8,6 +8,7 @@ import type { ControlledAssignment } from "../../application/experiments/experim
 import type { ControlledExposure, ControlledUnitContext } from "../../application/experiments/controlled-evidence.js";
 import type { PromotionEconomicObservation, ExperimentEvaluation, PromotionExperiment } from "../../application/experiments/promotion-experiment.js";
 import type { PromotionPattern } from "../../application/experiments/pattern-knowledge.js";
+import type { PromotionDoseExperiment, PromotionDoseObservation, CausalDoseResponseCurve, PromotionDoseArm } from "../../application/experiments/promotion-dose-response.js";
 
 export class PostgresLearningStore implements LearningStore {
   constructor(private readonly pool: Pool) {}
