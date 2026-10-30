@@ -1,5 +1,6 @@
 import type { Decision, LeadEvent, Listing, PlatformMetricWindow, Property } from "../../domain/model.js";
 import { rankDecisions, type RankedDecision } from "./rank-decisions.js";
+import type { EconomicPriority } from "./economic-priority.js";
 import { analyzeAndDecide, type AnalyzeAndDecideResult } from "./analyze-and-decide.js";
 
 export interface PortfolioDecisionResult {
@@ -16,6 +17,7 @@ export function buildPortfolioDecisions(input: {
   leads: readonly LeadEvent[];
   createdAt: string;
   policyVersion?: string;
+  economics?: readonly EconomicPriority[];
 }): PortfolioDecisionResult {
   const results = input.listings.map((target) => analyzeAndDecide({
     target,
@@ -31,7 +33,7 @@ export function buildPortfolioDecisions(input: {
   return {
     listingsAnalyzed: results.length,
     decisions,
-    ranked: rankDecisions(decisions),
+    ranked: rankDecisions(decisions, input.economics ?? []),
     results,
   };
 }
