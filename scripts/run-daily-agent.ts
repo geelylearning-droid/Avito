@@ -138,6 +138,12 @@ async function main() {
           listingIds:promotionDataset.items.map((item) => item.listing.id),
           policy:{incrementalSpendPerListingKopecks:incrementalSpendKopecks,availableAdditionalBudgetKopecks,minimumProtectedSpendKopecks},
           validatedPatterns,
+          patternKeyByListing:(listingId) => {
+            const item=promotionDataset.items.find((candidate) => candidate.listing.id === listingId);
+            if (!item) return undefined;
+            const property=promotionDataset.properties.find((candidate) => candidate.id === item.listing.propertyId);
+            return property ? `PROPERTY_TYPE:${property.propertyType}` : undefined;
+          },
           now:startedAt,
         });
         if (promotionPortfolio.plan) {
