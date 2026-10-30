@@ -234,6 +234,13 @@ export class PostgresExecutionStore implements ExecutionStore {
     }
     if(terminal>0) throw new Error("Recoverable execution has terminal financial state");
     if(count>1) throw new Error("Multiple reservations found for action plan");
+    const execution=await this.pool.query<{count:string}>(
+      `SELECT COUNT(*)::text AS count FROM execution_records
+       WHERE action_plan_id=$1 AND result IN ('IN_PROGRESS','UNCERTAIN')`,
+      [actionPlanId],
+    );
+    const recoverableCount=Number(execution.rows[0]?.count??0);
+    if(!Number.isSafeInteger(recoverableCount)||recoverableCount!==1) throw new Error("Active reservation must belong to exactly one recoverable execution");
     if(count===0||total<=0) throw new Error("Recoverable paid execution has no active reservation");
     return total;
   }
