@@ -72,9 +72,11 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
       "SELECT DISTINCT ON (listing_id, source, window_from, window_to) * FROM metric_windows WHERE window_from >= $1 AND window_to <= $2 ORDER BY listing_id, source, window_from, window_to, captured_at DESC, id DESC",
       [input.from, input.to],
     )).rows;
+    const listingIds = listings.map((x) => x.id);
+    const propertyIds = [...new Set(listings.map((x) => x.property_id))];
     const financialOutcomes = listings.length ? (await this.db.query(
-      "SELECT * FROM deal_financial_outcomes WHERE occurred_at >= $1 AND occurred_at <= $2 AND listing_id = ANY($3) ORDER BY occurred_at",
-      [input.from, input.to, listings.map((x) => x.id)],
+      "SELECT * FROM deal_financial_outcomes WHERE occurred_at >= $1 AND occurred_at <= $2 AND (listing_id = ANY($3) OR property_id = ANY($4)) ORDER BY occurred_at",
+      [input.from, input.to, listingIds, propertyIds],
     )).rows : [];
     const media = listings.length ? (await this.db.query("SELECT * FROM listing_media WHERE listing_id = ANY($1) ORDER BY listing_id,position", [listings.map((x) => x.id)])).rows : [];
     const leads = listings.length ? (await this.db.query(
@@ -115,6 +117,7 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
     return {
       items, properties:mappedProperties,
       windows: mapMetricWindows(windows),
+      activeListingIdsByProperty:new Map(mappedListings.reduce((groups, listing) => { const current = groups.get(listing.propertyId) ?? []; current.push(listing.id); groups.set(listing.propertyId, current); return groups; }, new Map<string, string[]>())),
       dealFinancialOutcomes:financialOutcomes.map((row): DealFinancialOutcome => ({
         id:row.id, dealId:row.deal_id, personKey:row.person_key,
         marginKopecks:Number(row.margin_kopecks), occurredAt:new Date(row.occurred_at).toISOString(),
