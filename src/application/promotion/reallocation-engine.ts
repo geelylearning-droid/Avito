@@ -8,8 +8,8 @@ export interface BudgetCutCandidate {
   currentExpectedMarginKopecks: MoneyKopecks;
   minimumProtectedSpendKopecks: MoneyKopecks;
   confidence: "LOW" | "MEDIUM" | "HIGH" | "INSUFFICIENT_DATA";
-  /** True only when current margin/spend are backed by direct financial attribution. */
-  fullRomiEvidence: boolean;
+  /** True only when current margin is backed by direct financial attribution. */
+  directFinancialEvidence: boolean;
 }
 
 export interface BudgetReallocationInput extends BudgetAllocationInput {
@@ -54,7 +54,7 @@ function hash(value: unknown): string {
 export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput): BudgetReallocationResult {
   const minimumConfidence = input.minimumConfidence ?? "MEDIUM";
   const cuts = input.cutCandidates
-    .filter((candidate) => candidate.fullRomiEvidence === true)
+    .filter((candidate) => candidate.directFinancialEvidence === true)
     .filter((candidate) => confidenceRank(candidate.confidence) >= confidenceRank(minimumConfidence))
     .filter((candidate) => positiveMoney(candidate.currentSpendKopecks))
     .map((candidate) => {
@@ -108,7 +108,7 @@ export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput
         preconditions: {
           ...allocation.plan.preconditions,
           requiresAtomicReconciliation: true,
-          fullRomiEvidenceRequiredForCuts: true,
+          directFinancialEvidenceRequiredForCuts: true,
           cutBeforeAdd: true,
           noSpendIncreaseWithoutVerifiedMutationContract: true,
         },
@@ -122,7 +122,7 @@ export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput
         payloadHash: hash(finalPayload),
         preconditions: {
           budgetOptimization: "CUT_WEAK_SPEND",
-          fullRomiEvidenceRequiredForCuts: true,
+          directFinancialEvidenceRequiredForCuts: true,
           minimumConfidence,
           cutCount: cutPayload.length,
           platformMutationContract: "UNVERIFIED",
