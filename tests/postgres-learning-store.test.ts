@@ -53,6 +53,7 @@ test("promotion knowledge persistence stores experiment observations and validat
   assert.equal(experiment?.treatmentListingIds[0],"l1");
   await store.savePromotionPattern({
     id:"p1",sourceExperimentId:"e1",scopeKey:"scope",statement:"validated",status:"VALIDATED",
+    causalEligible:true,
     effect:0.2,confidence:"HIGH",sample:{treatment:30,control:30},observedAt:"2026-10-10T00:00:00Z",
     validatedAt:"2026-10-10T00:00:00Z",staleAfter:"2026-11-10T00:00:00Z",limitations:["causality"],
   });
