@@ -22,7 +22,8 @@ export interface CausalDoseResponseCurve {
   diminishingReturns:boolean; causalEligible:boolean; limitations:string[];
 }
 function mean(v:number[]):number{return v.length?v.reduce((a,b)=>a+b,0)/v.length:0}
-function score(experimentId:string,listingId:string):number{let h=0;for(const c of experimentId+":"+listingId)h=(h*31+c.charCodeAt(0))>>>0;return h}\nfunction assignBalanced(experimentId:string,listingIds:readonly UUID[]):Map<UUID,PromotionDoseArm>{const ordered=[...listingIds].sort((a,b)=>score(experimentId,a)-score(experimentId,b)||a.localeCompare(b));const result=new Map<UUID,PromotionDoseArm>();ordered.forEach((listingId,index)=>result.set(listingId,ARMS[index%ARMS.length]!));return result}
+function score(experimentId:string,listingId:string):number{let h=0;for(const c of experimentId+":"+listingId)h=(h*31+c.charCodeAt(0))>>>0;return h}
+function assignBalanced(experimentId:string,listingIds:readonly UUID[]):Map<UUID,PromotionDoseArm>{const ordered=[...listingIds].sort((a,b)=>score(experimentId,a)-score(experimentId,b)||a.localeCompare(b));const result=new Map<UUID,PromotionDoseArm>();ordered.forEach((listingId,index)=>result.set(listingId,ARMS[index%ARMS.length]!));return result}
 export function buildPromotionDoseExperiment(input:{decisionId:UUID;listingIds:readonly UUID[];targetSpendsKopecks:Record<PromotionDoseArm,MoneyKopecks>;startsAt:ISODateTime;endsAt:ISODateTime;createdAt:ISODateTime;scopeKey?:string;minimumListingsPerArm?:number}):PromotionDoseExperiment{
   const min=input.minimumListingsPerArm??10;if(!Number.isSafeInteger(min)||min<10)throw new Error("minimumListingsPerArm must be at least 10");
   if(input.endsAt<=input.startsAt)throw new Error("Dose experiment end must be after start");
@@ -32,7 +33,8 @@ export function buildPromotionDoseExperiment(input:{decisionId:UUID;listingIds:r
     throw new Error("Dose target spends must be strictly increasing");
   }
   const id=randomUUID();
-  const armByListing=assignBalanced(id,input.listingIds);\n  const assignments=input.listingIds.map(listingId=>{const arm=armByListing.get(listingId)!;return{experimentId:id,listingId,arm,targetSpendKopecks:input.targetSpendsKopecks[arm],assignedAt:input.createdAt}});
+  const armByListing=assignBalanced(id,input.listingIds);
+  const assignments=input.listingIds.map(listingId=>{const arm=armByListing.get(listingId)!;return{experimentId:id,listingId,arm,targetSpendKopecks:input.targetSpendsKopecks[arm],assignedAt:input.createdAt}});
   return {id,decisionId:input.decisionId,scopeKey:input.scopeKey,assignments,measurementWindow:{startsAt:input.startsAt,endsAt:input.endsAt},createdAt:input.createdAt,minimumListingsPerArm:min,status:"PLANNED"};
 }
 function aggregate(e:PromotionDoseExperiment,obs:readonly PromotionDoseObservation[],arm:PromotionDoseArm){
