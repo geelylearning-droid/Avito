@@ -441,6 +441,7 @@ export class PostgresLearningStore implements LearningStore {
        JOIN promotion_dose_experiments x ON x.id=e.experiment_id
        WHERE e.status='VALIDATED' AND (x.measurement_ends_at <= $1)
          AND (e.curve->>'causalEligible')::boolean = true
+         AND ((e.curve->>'staleAfter') IS NULL OR (e.curve->>'staleAfter')::timestamptz > $1)
        ORDER BY e.evaluated_at DESC`,
       [now],
     );
