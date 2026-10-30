@@ -420,8 +420,8 @@ export class PostgresExecutionStore implements ExecutionStore {
         );
         const row=topology.rows[0];
         const counts=[row?.reserved_count,row?.committed_count,row?.released_count,row?.refunded_count].map((v)=>Number(v??0));
-        if(counts.some((v)=>!Number.isSafeInteger(v)||v<0)||counts[0]!==1||counts[1]!+counts[2]!==1||
-           (counts[3]!>0&&counts[1]!==1)) throw new Error("Invalid terminal financial ledger topology");
+        if(counts.some((v)=>!Number.isSafeInteger(v)||v<0)||counts[0]!==1||(counts[1]??0)+(counts[2]??0)!==1||
+           ((counts[3]??0)>0&&counts[1]!==1)) throw new Error("Invalid terminal financial ledger topology");
         const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd);
         await client.query("COMMIT");
         return { reserved: false, reservedTotalKopecks: current };
