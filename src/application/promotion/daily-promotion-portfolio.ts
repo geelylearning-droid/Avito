@@ -29,6 +29,7 @@ function confidence(funnel: FunnelSnapshot): "HIGH" | "MEDIUM" | "LOW" | "INSUFF
   const contacts = funnel.contacts ?? 0;
   if (deals >= 10 && contacts >= 30) return "HIGH";
   if (deals >= 3 && contacts >= 15) return "MEDIUM";
+  if (funnel.spendKopecks !== undefined && funnel.spendKopecks > 0 && funnel.marginKopecks !== undefined && contacts >= 30) return "MEDIUM";
   if (contacts > 0) return "LOW";
   return "INSUFFICIENT_DATA";
 }
