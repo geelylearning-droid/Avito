@@ -51,7 +51,7 @@ export class AvitoMutationExecutor {
           "content-type": "application/json",
           "x-idempotency-key": plan.idempotencyKey,
         },
-        body: JSON.stringify(plan.payload),
+        body: JSON.stringify(requestPayload(plan)),
         signal: AbortSignal.timeout(this.config.timeoutMs),
       });
     } catch (error) {
@@ -135,4 +135,22 @@ function operationFor(plan: ActionPlan) {
     default:
       throw new AvitoIntegrationError("Unsupported Avito mutation action: " + plan.actionType, "CONTRACT");
   }
+}
+
+
+function requestPayload(plan: ActionPlan): Readonly<Record<string, unknown>> {
+  const payload = plan.payload as Record<string, unknown>;
+  if (plan.actionType === "CPX_SET_MANUAL") {
+    return {
+      itemID: payload.itemID,
+      bidPenny: payload.bidPenny,
+      actionTypeID: payload.actionTypeID,
+      ...(payload.limitPenny === undefined ? {} : { limitPenny: payload.limitPenny }),
+    };
+  }
+  if (plan.actionType === "CPX_SET_AUTO") {
+    return { itemID: payload.itemID, budgetPenny: payload.budgetPenny, budgetType: payload.budgetType, actionTypeID: payload.actionTypeID };
+  }
+  if (plan.actionType === "CPX_REMOVE") return { itemID: payload.itemID };
+  return payload;
 }
