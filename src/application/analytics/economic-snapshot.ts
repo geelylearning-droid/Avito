@@ -35,8 +35,18 @@ export function buildEconomicSnapshot(input: {
   for (const listingId of input.listingIds) {
     const funnel = buildFunnel(listingId, input.windows, input.leads, input.activeListingIdsByProperty);
     const listingWindows = input.windows.filter((window) => window.listingId === listingId && window.source === "avito");
-    const evidenceFrom = listingWindows.length > 0 ? listingWindows.map((window) => window.from).sort()[0] : undefined;
-    const evidenceTo = listingWindows.length > 0 ? listingWindows.map((window) => window.to).sort().at(-1) : undefined;
+    // A single min/max envelope can hide gaps between Avito observations and
+    // incorrectly make financial outcomes look covered by spend evidence.
+    // Expose a window only when Avito evidence is one contiguous interval.
+    const orderedWindows = [...listingWindows].sort((a, b) => a.from.localeCompare(b.from));
+    const hasGap = orderedWindows.some((window, index) =>
+      index > 0 && window.from > orderedWindows[index - 1]!.to,
+    );
+    const evidenceFrom = orderedWindows.length > 0 && !hasGap ? orderedWindows[0]!.from : undefined;
+    const evidenceTo = orderedWindows.length > 0 && !hasGap ? orderedWindows.reduce(
+      (latest, window) => window.to > latest ? window.to : latest,
+      orderedWindows[0]!.to,
+    ) : undefined;
     const dealEconomics = financialAttribution.byListing.get(listingId);
     const financialDealCount = financialAttribution.attributed.filter((row) => row.attribution.listingId === listingId).length;
     const listingAttributions = financialAttribution.attributed
