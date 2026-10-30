@@ -4,6 +4,7 @@ import { buildFunnel, type FunnelSnapshot } from "../analytics/funnel.js";
 import { buildBudgetReallocationActionPlan, type BudgetCutCandidate, type BudgetReallocationResult } from "./reallocation-engine.js";
 import type { BudgetOpportunity } from "./budget-optimizer.js";
 import type { PromotionPattern } from "../experiments/pattern-knowledge.js";
+import type { CausalDoseResponseCurve } from "../experiments/promotion-dose-response.js";
 
 export interface PromotionPortfolioPolicy {
   incrementalSpendPerListingKopecks: number;
@@ -40,7 +41,7 @@ function observedMarginPerDeal(funnel: FunnelSnapshot): number | undefined {
   return Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 
-function buildOpportunity(funnel: FunnelSnapshot, policy: PromotionPortfolioPolicy, patternKey?: string): BudgetOpportunity {
+function buildOpportunity(funnel: FunnelSnapshot, policy: PromotionPortfolioPolicy, patternKey?: string, causalDoseResponseCurves?: readonly CausalDoseResponseCurve[]): BudgetOpportunity {
   const spend = funnel.spendKopecks ?? 0;
   const additionalSpend = policy.incrementalSpendPerListingKopecks;
   const impressionsPerKopeck = spend > 0 && funnel.impressions !== undefined ? funnel.impressions / spend : undefined;
@@ -70,6 +71,7 @@ function buildOpportunity(funnel: FunnelSnapshot, policy: PromotionPortfolioPoli
     confidence: confidence(funnel),
     status: valuePerDeal && expectedAdditionalImpressions > 0 ? "ELIGIBLE" : "INSUFFICIENT_DATA",
     ...(patternKey ? { patternKey } : {}),
+    ...(patternKey ? (() => { const curve = causalDoseResponseCurves?.find((candidate) => candidate.scopeKey === patternKey && candidate.status === "VALIDATED" && candidate.causalEligible === true); return curve ? { causalDoseResponseCurve: curve } : {}; })() : {}),
   };
 }
 
@@ -105,7 +107,7 @@ export function buildDailyPromotionPortfolio(
   }
 
   const funnels = input.listingIds.map((listingId) => buildFunnel(listingId, input.windows, input.leads));
-  const opportunities = funnels.map((funnel) => buildOpportunity(funnel, input.policy, input.patternKeyByListing?.(funnel.listingId)));
+  const opportunities = funnels.map((funnel) => buildOpportunity(funnel, input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves));
   const cuts = funnels.map((funnel) => buildCutCandidate(funnel, input.policy));
   const decisionId = randomUUID();
 
