@@ -27,3 +27,11 @@ test("unsupported mutation action fails closed", async()=>{
   const executor = new AvitoMutationExecutor({config, fetchImpl:async()=>{throw new Error("must not be called");}});
   await assert.rejects(() => executor.execute({...plan,actionType:"AVITO_PUBLISH_LISTING"}), /Unsupported Avito mutation action/);
 });
+
+
+test("verified CPX action types are registry-bound but remain fail-closed until explicitly enabled", async()=>{
+  const executor = new AvitoMutationExecutor({config, fetchImpl:async()=>{throw new Error("must not be called");}});
+  for (const actionType of ["CPX_SET_MANUAL","CPX_SET_AUTO","CPX_REMOVE"] as const) {
+    await assert.rejects(() => executor.execute({...plan,actionType}), /not executable/);
+  }
+});
