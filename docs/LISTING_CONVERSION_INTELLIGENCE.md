@@ -27,3 +27,8 @@ The daily agent snapshots feature state for analyzed listings and persists it in
 ## SEO boundary
 
 The current semantic layer measures verified-fact coverage and lexical diversity. It does **not** claim that a keyword improves Avito ranking, recommendation or free-search placement. Query-level SEO intelligence requires real search-query evidence or controlled experiments.
+
+
+## Hypothesis layer
+
+When an observational signal has enough comparable listing/content observations and a material conversion delta, the system may create an `OBSERVATIONAL_HYPOTHESIS`. Such a hypothesis is explicitly non-executable and cannot authorize spend, publication or content mutation. It must enter the existing experiment/evidence pipeline before becoming validated knowledge.
