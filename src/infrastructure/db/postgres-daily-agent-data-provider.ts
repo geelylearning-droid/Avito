@@ -75,12 +75,12 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
     const listingIds = listings.map((x) => x.id);
     const propertyIds = [...new Set(listings.map((x) => x.property_id))];
     const financialOutcomes = listings.length ? (await this.db.query(
-      "SELECT * FROM deal_financial_outcomes WHERE occurred_at >= $1 AND occurred_at <= $2 AND (listing_id = ANY($3::uuid[]) OR property_id = ANY($4::uuid[])) ORDER BY occurred_at",
+      "SELECT * FROM deal_financial_outcomes WHERE occurred_at >= $1 AND occurred_at < $2 AND (listing_id = ANY($3::uuid[]) OR property_id = ANY($4::uuid[])) ORDER BY occurred_at",
       [input.from, input.to, listingIds, propertyIds],
     )).rows : [];
     const media = listings.length ? (await this.db.query("SELECT * FROM listing_media WHERE listing_id = ANY($1) ORDER BY listing_id,position", [listings.map((x) => x.id)])).rows : [];
     const leads = listings.length ? (await this.db.query(
-      "SELECT * FROM lead_events WHERE occurred_at >= $1 AND occurred_at <= $2 AND listing_id = ANY($3) ORDER BY occurred_at",
+      "SELECT * FROM lead_events WHERE occurred_at >= $1 AND occurred_at < $2 AND listing_id = ANY($3) ORDER BY occurred_at",
       [input.from, input.to, listings.map((x) => x.id)],
     )).rows : [];
     const mappedProperties = properties.map((p) => ({
