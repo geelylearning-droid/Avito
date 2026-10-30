@@ -76,6 +76,7 @@ export function estimateEconomicPriority(input: {
   const stageGain = Math.max(0, targetStageRate! - currentRate);
   let downstreamRate = 1;
   const chain: Array<[number|undefined,number|undefined]> = [
+    [input.funnel.contacts,input.funnel.views],
     [input.funnel.qualifiedLeads,input.funnel.contacts],
     [input.funnel.viewings,input.funnel.qualifiedLeads],
     [input.funnel.reservations,input.funnel.viewings],
