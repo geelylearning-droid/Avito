@@ -1,0 +1,40 @@
+import { randomUUID } from "node:crypto";
+import type { AvitoItemMetric } from "../../integrations/avito/stats.js";
+
+export interface AvitoStatsSource {
+  itemStats(accountId: number, itemIds: number[], dateFrom: string, dateTo: string): Promise<AvitoItemMetric[]>;
+}
+export interface TrackedAvitoListing { id: string; externalItemId: string; }
+export interface AvitoStatsStore {
+  listTrackedListings(): Promise<TrackedAvitoListing[]>;
+  saveMetricWindows(input: {
+    from: string; to: string; capturedAt: string;
+    metrics: readonly { id: string; listingId: string; externalItemId: string; metric: AvitoItemMetric }[];
+  }): Promise<void>;
+}
+
+export async function syncAvitoStats(input: {
+  source: AvitoStatsSource; store: AvitoStatsStore; accountId: number;
+  from: string; to: string; capturedAt: string;
+}): Promise<{ requested: number; received: number; saved: number }> {
+  if (!(input.from < input.to)) throw new Error("Avito stats window must satisfy from < to");
+  const listings=await input.store.listTrackedListings();
+  const byExternalId=new Map<string,TrackedAvitoListing>();
+  const itemIds:number[]=[];
+  for(const listing of listings) {
+    const itemId=Number(listing.externalItemId);
+    if(!Number.isSafeInteger(itemId) || itemId <= 0) throw new Error("Tracked listing has invalid Avito item id");
+    if(byExternalId.has(listing.externalItemId)) throw new Error("Duplicate tracked Avito item id");
+    byExternalId.set(listing.externalItemId,listing);
+    itemIds.push(itemId);
+  }
+  if(itemIds.length===0) return {requested:0,received:0,saved:0};
+  const metrics=await input.source.itemStats(input.accountId,itemIds,input.from,input.to);
+  const rows=metrics.map((metric) => {
+    const listing=byExternalId.get(String(metric.itemId));
+    if(!listing) throw new Error("Avito stats returned an untracked item id");
+    return {id:randomUUID(),listingId:listing.id,externalItemId:listing.externalItemId,metric};
+  });
+  await input.store.saveMetricWindows({from:input.from,to:input.to,capturedAt:input.capturedAt,metrics:rows});
+  return {requested:itemIds.length,received:metrics.length,saved:rows.length};
+}
