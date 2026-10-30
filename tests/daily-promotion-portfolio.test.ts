@@ -28,7 +28,7 @@ test("daily promotion portfolio can cut a loss-making listing without inventing 
   ];
   const result = buildDailyPromotionPortfolio({
     windows:lossWindows,
-    leads:[],
+    leads:[{id:"deal-event-loss",listingId:"loss",personKey:"person-loss",stage:"DEAL",occurredAt:"2026-10-20T00:00:00Z",source:"crm"}],
     dealFinancialOutcomes:[{id:"deal-loss",dealId:"deal-loss",listingId:"loss",personKey:"person-loss",marginKopecks:-20000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-loss"}],
     listingIds:["loss"],
     policy:{incrementalSpendPerListingKopecks:10000,availableAdditionalBudgetKopecks:0,minimumProtectedSpendKopecks:10000},
