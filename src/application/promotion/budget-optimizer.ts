@@ -212,7 +212,7 @@ export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): Bu
       additionalSpendKopecks: amount,
       marginalRomI: opportunity.marginalRomI,
       expectedAdditionalMarginKopecks: (() => {
-        if (opportunity.marginalResponseModel?.status !== "CAUSAL_READY" || opportunity.marginalResponseModel.causalEligible !== true) {
+        if (!((opportunity.causalDoseResponseCurve?.status === "VALIDATED" && opportunity.causalDoseResponseCurve.causalEligible === true && opportunity.causalDoseResponseCurve.scopeKey === opportunity.patternKey) || (opportunity.marginalResponseModel?.status === "CAUSAL_READY" && opportunity.marginalResponseModel.causalEligible === true))) {
           return Math.round(
             opportunity.expectedAdditionalMarginKopecks * (amount / opportunity.proposedAdditionalSpendKopecks),
           );
