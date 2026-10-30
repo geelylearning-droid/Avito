@@ -105,7 +105,7 @@ function aggregateWindow(windows: readonly PlatformMetricWindow[], financialOutc
   return {
     impressions: sum(relevant.filter((w) => w.source === "avito").map((w) => w.impressions)),
     spendKopecks: sum(relevant.filter((w) => w.source === "avito").map((w) => w.spendKopecks)),
-    marginKopecks: sum(financialOutcomes.filter((outcome) => outcome.listingId === listingId && outcome.occurredAt >= from && outcome.occurredAt <= to).map((outcome) => outcome.marginKopecks)),
+    marginKopecks: sum(financialOutcomes.filter((outcome) => outcome.listingId === listingId && outcome.occurredAt >= from && outcome.occurredAt < to).map((outcome) => outcome.marginKopecks)),
   };
 }
 
