@@ -37,3 +37,28 @@ export function attributeCrmOutcomes(input:{
 }): OutcomeAttribution[] {
   return input.events.map(event=>attributeCrmOutcome({event,activeListingIdsByProperty:input.activeListingIdsByProperty}));
 }
+
+export interface AttributionCoverage {
+  total: number;
+  attributed: number;
+  direct: number;
+  inferred: number;
+  ambiguous: number;
+  unattributed: number;
+  attributedRate: number;
+  directRate: number;
+}
+
+export function summarizeAttributionCoverage(attributions: readonly OutcomeAttribution[]): AttributionCoverage {
+  const total=attributions.length;
+  const direct=attributions.filter(x=>x.status==="DIRECT").length;
+  const inferred=attributions.filter(x=>x.status==="PROPERTY_SINGLETON").length;
+  const ambiguous=attributions.filter(x=>x.status==="AMBIGUOUS").length;
+  const unattributed=attributions.filter(x=>x.status==="UNATTRIBUTED").length;
+  const attributed=direct+inferred;
+  return {
+    total,attributed,direct,inferred,ambiguous,unattributed,
+    attributedRate:total===0?0:attributed/total,
+    directRate:total===0?0:direct/total,
+  };
+}
