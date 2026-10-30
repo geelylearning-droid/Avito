@@ -5,6 +5,7 @@ import type { ExperimentProgress } from "./portfolio-work-state.js";
 import { runDailyAgentCycle } from "./daily-agent-cycle.js";
 import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
 import type { EconomicPriority } from "../decisions/economic-priority.js";
+import { buildEconomicSnapshot } from "../analytics/economic-snapshot.js";
 
 export async function runDailyAgentFromProvider(input: {
   provider: DailyAgentDataProvider; copywriter: CopywriterModel; workStateStore: WorkStateStore; learningProvider?: ExperimentLearningProvider;
@@ -14,8 +15,14 @@ export async function runDailyAgentFromProvider(input: {
   const dataset = await input.provider.loadDataset({
     from: input.baselineFrom, to: input.baselineTo, capturedAt: input.now,
   });
+  const economicSnapshot = buildEconomicSnapshot({
+    listingIds: dataset.items.map((item) => item.listing.id),
+    windows: dataset.windows,
+    leads: dataset.leads,
+    dealFinancialOutcomes: dataset.dealFinancialOutcomes ?? [],
+  });
   return runDailyAgentCycle({
-    ...dataset, copywriter: input.copywriter, workStateStore: input.workStateStore,
+    ...dataset, economicSnapshot, copywriter: input.copywriter, workStateStore: input.workStateStore,
     experiments: input.experiments, ...(input.learningProvider ? { learningProvider: input.learningProvider } : {}),
     ...((input.economics ?? dataset.economics) ? { economics: input.economics ?? dataset.economics } : {}), now: input.now, baselineFrom: input.baselineFrom,
     baselineTo: input.baselineTo, testFrom: input.testFrom, testTo: input.testTo,
