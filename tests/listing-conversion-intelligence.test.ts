@@ -53,3 +53,10 @@ test("observational signals can become non-executable hypotheses",()=>{
  assert.equal(hypothesis.causalClaimAllowed,false);
  assert.equal(hypothesis.confidence,"LOW");
 });
+
+
+test("verified semantic coverage is distinct from unverified SEO claims",()=>{
+ const facts=[{key:"areaM2",value:50,provenance:{source:"operator",observedAt:"2026-10-01T00:00:00Z"}} as any,{key:"complex",value:"ЖК Солнечный",provenance:{source:"operator",observedAt:"2026-10-01T00:00:00Z"}} as any];
+ const f=extractListingConversionFeatures({listingId:"listing-1",content:content("content-facts","Квартира 50 м²","Площадь 50 м². ЖК Солнечный. Покажем объект."),facts});
+ assert.equal(f.featureFlags.VERIFIED_FACT_COVERAGE_HIGH,true);
+});
