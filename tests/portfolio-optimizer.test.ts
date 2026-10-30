@@ -68,3 +68,13 @@ test("portfolio refuses marginal estimate calculated for a different spend incre
  assert.equal(plan.allocations.length,0);
  assert.equal(plan.skipped[0]?.reason,"marginal_spend_mismatch");
 });
+
+
+test("confidence adjusts marginal ROMI ranking",()=>{
+ const plan=optimizePortfolioBudget(500,500,[
+  {decision:decision("high-raw-low-confidence"),requestedKopecks:500,economic:{decisionId:"high-raw-low-confidence",expectedValueKopecks:1500,evidenceComplete:true,missing:[]},marginal:{listingId:"l1",additionalSpendKopecks:500,expectedIncrementalMarginKopecks:1250,marginalRomi:1.5,confidence:0.2,eligible:true}},
+  {decision:decision("lower-raw-high-confidence"),requestedKopecks:500,economic:{decisionId:"lower-raw-high-confidence",expectedValueKopecks:1000,evidenceComplete:true,missing:[]},marginal:{listingId:"l2",additionalSpendKopecks:500,expectedIncrementalMarginKopecks:900,marginalRomi:0.8,confidence:0.9,eligible:true}},
+ ]);
+ assert.equal(plan.allocations[0]?.decisionId,"lower-raw-high-confidence");
+ assert.equal(plan.skipped.find(x=>x.decisionId==="high-raw-low-confidence")?.reason,"insufficient_remaining_budget");
+});
