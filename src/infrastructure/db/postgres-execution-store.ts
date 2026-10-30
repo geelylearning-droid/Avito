@@ -135,6 +135,7 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async findActionPlan(actionPlanId: string): Promise<ActionPlan | null> {
+    if(!actionPlanId.trim()) throw new Error("Action plan identity is required");
     const result = await this.pool.query<{
       id:string; decision_id:string; action_type:string; target:Record<string,string>;
       payload:Record<string,unknown>; payload_hash:string; preconditions:Record<string,unknown>;
