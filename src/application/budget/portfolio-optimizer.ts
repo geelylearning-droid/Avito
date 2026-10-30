@@ -1,10 +1,12 @@
 import type { Decision } from "../../domain/model.js";
 import type { EconomicPriority } from "../decisions/economic-priority.js";
+import type { MarginalRomiEstimate } from "../analytics/unit-economics.js";
 
 export interface BudgetCandidate {
   decision: Decision;
   economic: EconomicPriority;
   requestedKopecks: number;
+  marginal?: MarginalRomiEstimate;
 }
 
 export interface PortfolioBudgetPlan {
@@ -35,6 +37,14 @@ export function optimizePortfolioBudget(
 
   const eligible = candidates.flatMap((candidate) => {
     const value = candidate.economic.expectedValueKopecks;
+    if (candidate.marginal && !candidate.marginal.eligible) {
+      skipped.push({ decisionId: candidate.decision.id, reason: candidate.marginal.reason ?? "marginal_romi_ineligible" });
+      return [];
+    }
+    if (candidate.marginal && candidate.marginal.additionalSpendKopecks !== candidate.requestedKopecks) {
+      skipped.push({ decisionId: candidate.decision.id, reason: "marginal_spend_mismatch" });
+      return [];
+    }
     if (!candidate.economic.evidenceComplete || value === undefined) {
       skipped.push({ decisionId: candidate.decision.id, reason: "incomplete_economic_evidence" });
       return [];
@@ -47,7 +57,7 @@ export function optimizePortfolioBudget(
       skipped.push({ decisionId: candidate.decision.id, reason: "invalid_expected_value" });
       return [];
     }
-    const roi = (value - candidate.requestedKopecks) / candidate.requestedKopecks;
+    const roi = candidate.marginal?.marginalRomi ?? (value - candidate.requestedKopecks) / candidate.requestedKopecks;
     if (roi <= 0) {
       skipped.push({ decisionId: candidate.decision.id, reason: "non_positive_expected_roi" });
       return [];
