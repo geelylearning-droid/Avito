@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { LeadEvent, PlatformMetricWindow, UUID } from "../../domain/model.js";
+import type { DealFinancialOutcome, LeadEvent, PlatformMetricWindow, UUID } from "../../domain/model.js";
 import { buildFunnel, type FunnelSnapshot } from "../analytics/funnel.js";
 import { buildBudgetReallocationActionPlan, type BudgetCutCandidate, type BudgetReallocationResult } from "./reallocation-engine.js";
 import type { BudgetOpportunity } from "./budget-optimizer.js";
@@ -25,30 +25,30 @@ function rate(n: number | undefined, d: number | undefined): number | undefined 
   return Number.isFinite(value) && value >= 0 && value <= 1 ? value : undefined;
 }
 
-function confidence(funnel: FunnelSnapshot): "HIGH" | "MEDIUM" | "LOW" | "INSUFFICIENT_DATA" {
+function confidence(funnel: FunnelSnapshot, marginKopecks?: number): "HIGH" | "MEDIUM" | "LOW" | "INSUFFICIENT_DATA" {
   const deals = funnel.deals ?? 0;
   const contacts = funnel.contacts ?? 0;
   if (deals >= 10 && contacts >= 30) return "HIGH";
   if (deals >= 3 && contacts >= 15) return "MEDIUM";
-  if (funnel.spendKopecks !== undefined && funnel.spendKopecks > 0 && funnel.marginKopecks !== undefined && contacts >= 30) return "MEDIUM";
+  if (funnel.spendKopecks !== undefined && funnel.spendKopecks > 0 && marginKopecks !== undefined && contacts >= 30) return "MEDIUM";
   if (contacts > 0) return "LOW";
   return "INSUFFICIENT_DATA";
 }
 
-function observedMarginPerDeal(funnel: FunnelSnapshot): number | undefined {
-  if (funnel.marginKopecks === undefined || funnel.deals === undefined || funnel.deals <= 0) return undefined;
-  const value = Math.floor(funnel.marginKopecks / funnel.deals);
+function observedMarginPerDeal(funnel: FunnelSnapshot, marginKopecks?: number): number | undefined {
+  if (marginKopecks === undefined || funnel.deals === undefined || funnel.deals <= 0) return undefined;
+  const value = Math.floor(marginKopecks / funnel.deals);
   return Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 
-function buildOpportunity(funnel: FunnelSnapshot, policy: PromotionPortfolioPolicy, patternKey?: string, causalDoseResponseCurves?: readonly CausalDoseResponseCurve[]): BudgetOpportunity {
+function buildOpportunity(funnel: FunnelSnapshot, marginKopecks: number | undefined, policy: PromotionPortfolioPolicy, patternKey?: string, causalDoseResponseCurves?: readonly CausalDoseResponseCurve[]): BudgetOpportunity {
   const spend = funnel.spendKopecks ?? 0;
   const additionalSpend = policy.incrementalSpendPerListingKopecks;
   const impressionsPerKopeck = spend > 0 && funnel.impressions !== undefined ? funnel.impressions / spend : undefined;
   const expectedAdditionalImpressions = impressionsPerKopeck !== undefined
     ? Math.floor(impressionsPerKopeck * additionalSpend)
     : 0;
-  const valuePerDeal = observedMarginPerDeal(funnel);
+  const valuePerDeal = observedMarginPerDeal(funnel, marginKopecks);
   const viewRate = rate(funnel.views, funnel.impressions);
   const contactRate = rate(funnel.contacts, funnel.views);
   const qualifiedRate = rate(funnel.qualifiedLeads, funnel.contacts);
@@ -68,20 +68,20 @@ function buildOpportunity(funnel: FunnelSnapshot, policy: PromotionPortfolioPoli
     expectedReservationRate: reservationRate ?? 0,
     expectedDealRate: dealRate ?? 0,
     economicValuePerDealKopecks: valuePerDeal ?? 0,
-    confidence: confidence(funnel),
+    confidence: confidence(funnel, marginKopecks),
     status: valuePerDeal && expectedAdditionalImpressions > 0 ? "ELIGIBLE" : "INSUFFICIENT_DATA",
     ...(patternKey ? { patternKey } : {}),
     ...(patternKey ? (() => { const curve = causalDoseResponseCurves?.find((candidate) => candidate.scopeKey === patternKey && candidate.status === "VALIDATED" && candidate.causalEligible === true); return curve ? { causalDoseResponseCurve: curve } : {}; })() : {}),
   };
 }
 
-function buildCutCandidate(funnel: FunnelSnapshot, policy: PromotionPortfolioPolicy): BudgetCutCandidate {
+function buildCutCandidate(funnel: FunnelSnapshot, marginKopecks: number | undefined, policy: PromotionPortfolioPolicy): BudgetCutCandidate {
   return {
     listingId: funnel.listingId,
     currentSpendKopecks: funnel.spendKopecks ?? 0,
-    currentExpectedMarginKopecks: funnel.marginKopecks ?? 0,
+    currentExpectedMarginKopecks: marginKopecks ?? 0,
     minimumProtectedSpendKopecks: policy.minimumProtectedSpendKopecks,
-    confidence: confidence(funnel),
+    confidence: confidence(funnel, marginKopecks),
   };
 }
 
@@ -89,6 +89,7 @@ export function buildDailyPromotionPortfolio(
   input: {
     windows: readonly PlatformMetricWindow[];
     leads: readonly LeadEvent[];
+    dealFinancialOutcomes?: readonly DealFinancialOutcome[];
     listingIds: readonly UUID[];
     policy: PromotionPortfolioPolicy;
     validatedPatterns?: readonly PromotionPattern[];
@@ -108,8 +109,9 @@ export function buildDailyPromotionPortfolio(
   }
 
   const funnels = input.listingIds.map((listingId) => buildFunnel(listingId, input.windows, input.leads));
-  const opportunities = funnels.map((funnel) => buildOpportunity(funnel, input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves));
-  const cuts = funnels.map((funnel) => buildCutCandidate(funnel, input.policy));
+  const marginFor = (listingId: UUID) => input.dealFinancialOutcomes?.filter((x) => x.listingId === listingId).reduce((sum, x) => sum + x.marginKopecks, 0);
+  const opportunities = funnels.map((funnel) => buildOpportunity(funnel, marginFor(funnel.listingId), input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves));
+  const cuts = funnels.map((funnel) => buildCutCandidate(funnel, marginFor(funnel.listingId), input.policy));
   const decisionId = randomUUID();
 
   const allocation = buildBudgetReallocationActionPlan({
