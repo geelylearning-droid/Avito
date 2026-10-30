@@ -235,7 +235,7 @@ test("causal budget optimizer does not fall back to observational margin when re
         scopeKey:"scope-uncovered",
         status:"VALIDATED",
         causalEligible:true,
-        segments:[{fromSpendKopecks:0,toSpendKopecks:5000,incrementalSpendKopecks:5000,incrementalMarginKopecks:10000,impressionsPerRuble:10}],
+        segments:[{fromSpendKopecks:0,toSpendKopecks:5000,incrementalSpendKopecks:5000,incrementalMarginKopecks:10000,incrementalImpressions:500,marginPerRuble:2,impressionsPerRuble:10}],
       },
     }],
   });
