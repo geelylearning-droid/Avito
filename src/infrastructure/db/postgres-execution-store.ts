@@ -235,6 +235,10 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async claimExecution(actionPlanId: string, claimedAt: string, staleBefore?: string): Promise<boolean> {
+    if(!actionPlanId.trim()) throw new Error("Execution claim action plan identity is required");
+    const claimedMs=Date.parse(claimedAt);
+    const staleMs=staleBefore===undefined?undefined:Date.parse(staleBefore);
+    if(!Number.isFinite(claimedMs)||(staleMs!==undefined&&(!Number.isFinite(staleMs)||staleMs>=claimedMs))) throw new Error("Invalid execution claim timestamps");
     const result = await this.pool.query(
       `INSERT INTO execution_claims(action_plan_id,claimed_at)
        VALUES ($1,$2)
