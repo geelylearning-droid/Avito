@@ -50,7 +50,7 @@ test("budget ranking uses only fresh high-confidence validated pattern for exact
       expectedViewingRate: 0.5,
       expectedReservationRate: 0.5,
       expectedDealRate: 0.5,
-      economicValuePerDealKopecks: 100000,
+      economicValuePerDealKopecks: 500000,
       confidence: "HIGH" as const,
       status: "ELIGIBLE" as const,
       patternKey: "apartments:comfort:evening",
@@ -76,7 +76,7 @@ test("budget ranking uses only fresh high-confidence validated pattern for exact
   const ranked = rankBudgetOpportunities(input);
   assert.equal(ranked.length, 1);
   assert.equal(ranked[0]?.appliedPatternId, "pattern-validated");
-  assert.equal(ranked[0]?.expectedAdditionalMarginKopecks, 37500);
+  assert.equal(ranked[0]?.expectedAdditionalMarginKopecks, 187500);
 });
 
 test("stale or mismatched validated patterns do not affect ranking", () => {
