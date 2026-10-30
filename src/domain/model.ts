@@ -150,6 +150,19 @@ export interface LeadEvent {
   firstResponseSeconds?: number;
 }
 
+export interface DealFinancialOutcome {
+  id: UUID;
+  dealId: string;
+  propertyId?: UUID;
+  listingId?: UUID;
+  personKey: string;
+  revenueKopecks?: MoneyKopecks;
+  marginKopecks: MoneyKopecks;
+  occurredAt: ISODateTime;
+  source: "crm" | "operator";
+  sourceRecordId: string;
+}
+
 export interface DecisionEvidence {
   kind: string;
   reference: string;
