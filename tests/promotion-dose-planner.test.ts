@@ -5,7 +5,7 @@ import { findPromotionDoseCohorts, doseTargets } from "../src/application/experi
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
 const dataset=(count:number)=>{
   const properties=Array.from({length:count},(_,i)=>({id:id(i+1),propertyType:"APARTMENT"}));
-  const items=properties.map((p,i)=>({listing:{id:id(i+1),propertyId:p.id,platform:"avito" as const,state:"ACTIVE",autonomyLevel:"L1",createdAt:"2026-10-30T00:00:00Z",updatedAt:"2026-10-30T00:00:00Z"},currentContent:{id:id(i+100),propertyId:p.id,title:"t",description:"d",sellingPoints:[],claims:[],complianceStatus:"PASS"}}));
+  const items=properties.map((p,i)=>({listing:{id:id(i+1),propertyId:p.id,platform:"avito" as const,state:"ACTIVE",autonomyLevel:"L1",createdAt:"2026-10-30T00:00:00Z",updatedAt:"2026-10-30T00:00:00Z"},currentContent:{id:id(i+100),propertyId:p.id,title:"t",description:"d",sellingPoints:[],claims:[],complianceStatus:"PASS"},facts:[]}));
   return {items,properties,windows:[],leads:[]};
 };
 
