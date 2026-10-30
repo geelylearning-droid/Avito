@@ -21,8 +21,6 @@ export interface BudgetOpportunity {
   confidence: "LOW" | "MEDIUM" | "HIGH" | "INSUFFICIENT_DATA";
   status: BudgetOpportunityStatus;
   patternKey?: string;
-  /** Optional causally authorized response curve. Observational curves are ignored. */
-  marginalResponseModel?: import("./marginal-response.js").MarginalResponseModel;
   /** Randomized cohort-level dose curve; applied only to an exact matching scope. */
   causalDoseResponseCurve?: CausalDoseResponseCurve;
 }
@@ -82,8 +80,7 @@ function hash(value: unknown): string {
 function hasCausalResponseEvidence(opportunity: BudgetOpportunity): boolean {
   const dose = opportunity.causalDoseResponseCurve;
   if (dose?.status === "VALIDATED" && dose.causalEligible === true && dose.scopeKey !== undefined && dose.scopeKey === opportunity.patternKey) return true;
-  const marginal = opportunity.marginalResponseModel;
-  return marginal?.status === "CAUSAL_READY" && marginal.causalEligible === true;
+  return false;
 }
 
 function isEligible(input: BudgetAllocationInput, opportunity: BudgetOpportunity): boolean {
@@ -146,23 +143,7 @@ function responseAdjustedImpressions(opportunity: BudgetOpportunity, spendKopeck
     if (remainingSpend === 0) return impressions;
     return 0;
   }
-  const model = opportunity.marginalResponseModel;
-  if (!model || model.status !== "CAUSAL_READY" || model.causalEligible !== true) {
-    return opportunity.expectedAdditionalImpressions;
-  }
-  let remainingSpend = spendKopecks;
-  let cursorSpend = opportunity.currentSpendKopecks;
-  let impressions = 0;
-  for (const segment of model.segments) {
-    if (remainingSpend <= 0) break;
-    if (cursorSpend < segment.fromSpendKopecks || cursorSpend >= segment.toSpendKopecks) continue;
-    const usableSpend = Math.min(remainingSpend, segment.toSpendKopecks - cursorSpend);
-    if (usableSpend <= 0) continue;
-    impressions += segment.impressionsPerRuble * (usableSpend / 100);
-    remainingSpend -= usableSpend;
-    cursorSpend += usableSpend;
-  }
-  return remainingSpend === 0 ? impressions : 0;
+  return 0;
 }
 
 function rankOpportunity(input: BudgetAllocationInput, opportunity: BudgetOpportunity): RankedBudgetOpportunity | undefined {
@@ -223,9 +204,7 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
     dose.causalEligible === true &&
     dose.scopeKey !== undefined &&
     dose.scopeKey === opportunity.patternKey;
-  const marginal = opportunity.marginalResponseModel;
-  const marginalUsable = marginal?.status === "CAUSAL_READY" && marginal.causalEligible === true;
-  const responseSegments = doseUsable ? dose.segments : marginalUsable ? marginal.segments : undefined;
+  const responseSegments = doseUsable ? dose.segments : undefined;
   const fullSpend = opportunity.proposedAdditionalSpendKopecks;
   const effectiveMarginPerImpression = opportunity.expectedAdditionalImpressions > 0
     ? opportunity.expectedAdditionalMarginKopecks / opportunity.expectedAdditionalImpressions
@@ -262,7 +241,7 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
     if (remaining === 0 && tranches.length > 0) return tranches;
   }
 
-  // A causally eligible opportunity must be fully covered by its causal response segments.\n  // Never fall back to observational expected margin when the causal curve cannot price the tranche.\n  if (!doseUsable && !marginalUsable) return [];\n  if (opportunity.expectedAdditionalMarginKopecks <= 0) return [];
+  // A causally eligible opportunity must be fully covered by its causal response segments.\n  // Never fall back to observational expected margin when the causal curve cannot price the tranche.\n  if (!doseUsable) return [];\n  if (opportunity.expectedAdditionalMarginKopecks <= 0) return [];
   return [{
     listingId: opportunity.listingId,
     additionalSpendKopecks: fullSpend,
