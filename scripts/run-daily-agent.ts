@@ -13,7 +13,7 @@ import { classifyDailyAgentRunOutcome } from "../src/application/agent/daily-run
 import { PostgresLearningStore } from "../src/infrastructure/db/postgres-learning-store.js";
 import { StoreExperimentLearningProvider } from "../src/application/agent/experiment-learning-provider.js";
 import { buildDailyPromotionPortfolio } from "../src/application/promotion/daily-promotion-portfolio.js";
-import { collectRunningPromotionDoseEvidence, planPromotionDoseExperiments } from "../src/application/experiments/promotion-dose-orchestrator.js";
+import { collectRunningPromotionDoseEvidence, planPromotionDoseExperiments, reconcilePromotionDoseActivationState } from "../src/application/experiments/promotion-dose-orchestrator.js";
 import { buildPromotionDoseActivationPlan } from "../src/application/experiments/promotion-dose-activation-plan.js";
 import { PostgresExecutionStore } from "../src/infrastructure/db/postgres-execution-store.js";
 
@@ -138,6 +138,19 @@ async function main() {
         }
         const promotionDataset=await baseProvider.loadDataset({from:new Date(new Date(startedAt).getTime()-Number(process.env.AGENT_LOOKBACK_DAYS || 14)*86400000).toISOString(),to:startedAt,capturedAt:startedAt});
         const validatedPatterns=await learningStore.listValidatedPromotionPatterns(startedAt);
+        const plannedDoseExperiments=await learningStore.listPromotionDoseExperiments(undefined,["PLANNED"]);
+        const activationExecutionResults:Record<string,"SUCCEEDED"|"FAILED"|"CANCELLED"|"UNCERTAIN"|"IN_PROGRESS"|undefined>={};
+        for(const experiment of plannedDoseExperiments){
+          const activationPlans=await pool.query<{id:string}>(
+            `SELECT id FROM action_plans WHERE action_type='AVITO_ACTIVATE_PROMOTION_DOSE_EXPERIMENT' AND payload->>'experimentId'=$1 ORDER BY created_at DESC LIMIT 1`,
+            [experiment.id],
+          );
+          const planId=activationPlans.rows[0]?.id;
+          if(!planId) continue;
+          const execution=await executionStore.findExecutionRecord(planId);
+          activationExecutionResults[experiment.id]=execution?.result;
+        }
+        await reconcilePromotionDoseActivationState({store:learningStore,executionResults:activationExecutionResults});
         const doseExperimentDays=Number(process.env.AGENT_PROMOTION_DOSE_DAYS || 7);
         const doseMinimumListingsPerArm=Number(process.env.AGENT_PROMOTION_DOSE_MIN_LISTINGS_PER_ARM || 10);
         doseEvidence=await collectRunningPromotionDoseEvidence({
