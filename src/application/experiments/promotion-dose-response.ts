@@ -16,7 +16,7 @@ export interface CausalDoseSegment {
   incrementalImpressions:number; impressionsPerRuble:number; incrementalMarginKopecks:number; marginPerRuble:number;
 }
 export interface CausalDoseResponseCurve {
-  experimentId:UUID; scopeKey?: string; status:"INSUFFICIENT_DATA"|"VALIDATED"|"REJECTED";
+  experimentId:UUID; scopeKey?: string; validatedAt?: ISODateTime; staleAfter?: ISODateTime; status:"INSUFFICIENT_DATA"|"VALIDATED"|"REJECTED";
   confidence:"INSUFFICIENT_DATA"|"MEDIUM"|"HIGH"; segments:CausalDoseSegment[];
   arms:Record<PromotionDoseArm,{listings:number;meanSpendKopecks:number;meanImpressions:number;meanMarginKopecks:number;impressionVariance?:number}>;
   diminishingReturns:boolean; causalEligible:boolean; limitations:string[];
@@ -52,5 +52,7 @@ export function evaluatePromotionDoseExperiment(e:PromotionDoseExperiment,obs:re
  const significantSegments=segments.map((s,i)=>{const a=arms[ARMS[i]!]!,b=arms[ARMS[i+1]!]!;const se=Math.sqrt((a.impressionVariance??0)/a.listings+(b.impressionVariance??0)/b.listings);const lower=s.incrementalImpressions-1.96*se;return lower>0;});
  const statisticallyPositive=significantSegments.every(Boolean);
  const causalReady=expired&&statisticallyPositive;
- return{experimentId:e.id,scopeKey:e.scopeKey,status:causalReady?"VALIDATED":expired?"REJECTED":"INSUFFICIENT_DATA",confidence:causalReady?"HIGH":expired?"MEDIUM":"MEDIUM",segments,arms,diminishingReturns:segments.slice(1).every((s,i)=>s.impressionsPerRuble<segments[i]!.impressionsPerRuble),causalEligible:causalReady,limitations:["Причинность относится только к рандомизированному dose-дизайну внутри scope","Для causal gate требуется положительный 95% normal-approximation CI для каждого adjacent dose increment","Нельзя переносить curve на другой scope без нового эксперимента","Listing является независимой единицей; contamination и assignment integrity проверяются до оценки"]};
+ const validatedAt=causalReady?e.measurementWindow.endsAt:undefined;
+ const staleAfter=causalReady?new Date(Date.parse(e.measurementWindow.endsAt)+30*86_400_000).toISOString():undefined;
+ return{experimentId:e.id,scopeKey:e.scopeKey,validatedAt,staleAfter,status:causalReady?"VALIDATED":expired?"REJECTED":"INSUFFICIENT_DATA",confidence:causalReady?"HIGH":expired?"MEDIUM":"MEDIUM",segments,arms,diminishingReturns:segments.slice(1).every((s,i)=>s.impressionsPerRuble<segments[i]!.impressionsPerRuble),causalEligible:causalReady,limitations:["Причинность относится только к рандомизированному dose-дизайну внутри scope","Для causal gate требуется положительный 95% normal-approximation CI для каждого adjacent dose increment","Нельзя переносить curve на другой scope без нового эксперимента","Listing является независимой единицей; contamination и assignment integrity проверяются до оценки"]};
 }
