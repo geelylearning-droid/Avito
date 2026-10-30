@@ -40,6 +40,7 @@ export async function recordPromotionDoseObservation(
   const assignment = experiment.assignments.find((a) => a.listingId === observation.listingId);
   if (!assignment) throw new Error("Promotion dose observation listing is not assigned to the experiment");
   if (assignment.arm !== observation.arm) throw new Error("Promotion dose observation does not match randomized assignment");
+  if (assignment.targetSpendKopecks !== observation.spendKopecks) throw new Error("Promotion dose observation spend does not match randomized assignment");
   await store.savePromotionDoseObservation(experimentId, observation);
 }
 
