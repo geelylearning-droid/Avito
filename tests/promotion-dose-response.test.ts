@@ -17,3 +17,4 @@ test("fails closed when dose experiment lacks independent evidence",()=>{
  assert.equal(result.status,"INSUFFICIENT_DATA");
  assert.equal(result.causalEligible,false);
 });
+

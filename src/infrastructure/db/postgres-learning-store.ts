@@ -8,6 +8,7 @@ import type { ControlledAssignment } from "../../application/experiments/experim
 import type { ControlledExposure, ControlledUnitContext } from "../../application/experiments/controlled-evidence.js";
 import type { PromotionEconomicObservation, ExperimentEvaluation, PromotionExperiment } from "../../application/experiments/promotion-experiment.js";
 import type { PromotionPattern } from "../../application/experiments/pattern-knowledge.js";
+import type { PromotionDoseExperiment, PromotionDoseObservation, CausalDoseResponseCurve, PromotionDoseArm } from "../../application/experiments/promotion-dose-response.js";
 
 export class PostgresLearningStore implements LearningStore {
   constructor(private readonly pool: Pool) {}
@@ -361,6 +362,55 @@ export class PostgresLearningStore implements LearningStore {
       staleAfter: row.stale_after instanceof Date ? row.stale_after.toISOString() : row.stale_after == null ? undefined : String(row.stale_after),
       limitations: row.limitations,
     }));
+  }
+
+  async savePromotionDoseExperiment(e: PromotionDoseExperiment): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO promotion_dose_experiments
+       (id,decision_id,scope_key,target_spends_kopecks,measurement_starts_at,measurement_ends_at,minimum_listings_per_arm,status,created_at)
+       VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,$9)
+       ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status`,
+      [e.id,e.decisionId,e.scopeKey??null,JSON.stringify(e.assignments.reduce<Record<string, number>>((a,x)=>{a[x.arm]=x.targetSpendKopecks;return a},{})),e.measurementWindow.startsAt,e.measurementWindow.endsAt,e.minimumListingsPerArm,e.status,e.createdAt],
+    );
+    for (const a of e.assignments) await this.pool.query(
+      `INSERT INTO promotion_dose_assignments(experiment_id,listing_id,arm,target_spend_kopecks,assigned_at)
+       VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (experiment_id,listing_id) DO UPDATE SET arm=EXCLUDED.arm,target_spend_kopecks=EXCLUDED.target_spend_kopecks,assigned_at=EXCLUDED.assigned_at`,
+      [a.experimentId,a.listingId,a.arm,a.targetSpendKopecks,a.assignedAt],
+    );
+  }
+
+  async getPromotionDoseExperiment(id: string): Promise<PromotionDoseExperiment | undefined> {
+    const e=await this.pool.query(`SELECT * FROM promotion_dose_experiments WHERE id=$1`,[id]); const row=e.rows[0]; if(!row)return undefined;
+    const a=await this.pool.query(`SELECT listing_id,arm,target_spend_kopecks,assigned_at FROM promotion_dose_assignments WHERE experiment_id=$1 ORDER BY listing_id`,[id]);
+    const iso=(v:unknown)=>v instanceof Date?v.toISOString():String(v);
+    return {id:row.id,decisionId:row.decision_id,scopeKey:row.scope_key??undefined,
+      assignments:a.rows.map(x=>({experimentId:id,listingId:x.listing_id,arm:x.arm as PromotionDoseArm,targetSpendKopecks:Number(x.target_spend_kopecks),assignedAt:iso(x.assigned_at)})),
+      measurementWindow:{startsAt:iso(row.measurement_starts_at),endsAt:iso(row.measurement_ends_at)},createdAt:iso(row.created_at),
+      minimumListingsPerArm:Number(row.minimum_listings_per_arm),status:row.status};
+  }
+
+  async savePromotionDoseObservation(experimentId: string, o: PromotionDoseObservation): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO promotion_dose_observations(experiment_id,listing_id,arm,spend_kopecks,impressions,margin_kopecks,observed_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
+       ON CONFLICT (experiment_id,listing_id,observed_at) DO UPDATE SET arm=EXCLUDED.arm,spend_kopecks=EXCLUDED.spend_kopecks,impressions=EXCLUDED.impressions,margin_kopecks=EXCLUDED.margin_kopecks`,
+      [experimentId,o.listingId,o.arm,o.spendKopecks,o.impressions,o.marginKopecks,o.observedAt],
+    );
+  }
+
+  async getPromotionDoseObservations(experimentId: string): Promise<PromotionDoseObservation[]> {
+    const r=await this.pool.query(`SELECT listing_id,arm,spend_kopecks,impressions,margin_kopecks,observed_at FROM promotion_dose_observations WHERE experiment_id=$1 ORDER BY observed_at,listing_id`,[experimentId]);
+    return r.rows.map(x=>({listingId:x.listing_id,arm:x.arm as PromotionDoseArm,spendKopecks:Number(x.spend_kopecks),impressions:Number(x.impressions),marginKopecks:Number(x.margin_kopecks),observedAt:x.observed_at instanceof Date?x.observed_at.toISOString():String(x.observed_at)}));
+  }
+
+  async savePromotionDoseEvaluation(experimentId: string, evaluation: CausalDoseResponseCurve, evaluatedAt: string): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO promotion_dose_evaluations(experiment_id,status,confidence,curve,evaluated_at)
+       VALUES ($1,$2,$3,$4::jsonb,$5)
+       ON CONFLICT (experiment_id) DO UPDATE SET status=EXCLUDED.status,confidence=EXCLUDED.confidence,curve=EXCLUDED.curve,evaluated_at=EXCLUDED.evaluated_at`,
+      [experimentId,evaluation.status,evaluation.confidence,JSON.stringify(evaluation),evaluatedAt],
+    );
   }
 
 }
