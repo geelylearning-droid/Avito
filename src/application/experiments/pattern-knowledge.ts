@@ -11,6 +11,7 @@ export interface PromotionPattern {
   status: PatternStatus;
   effect: number;
   confidence: ExperimentConfidence;
+  causalEligible: boolean;
   sample: { treatment: number; control: number };
   observedAt: ISODateTime;
   validatedAt?: ISODateTime;
@@ -49,6 +50,7 @@ export function patternFromPromotionEvaluation(
     status,
     effect: candidate?.effect ?? 0,
     confidence: evaluation.confidence,
+    causalEligible: false,
     sample: evaluation.sampleSize,
     observedAt,
     validatedAt: status === "VALIDATED" ? observedAt : undefined,

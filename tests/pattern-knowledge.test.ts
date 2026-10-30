@@ -26,6 +26,7 @@ test("validated experiment becomes a validated pattern with expiry", () => {
   };
   const pattern = patternFromPromotionEvaluation(evaluation, "2026-11-06T00:00:00Z", "pattern-1", 30);
   assert.equal(pattern.status, "VALIDATED");
+  assert.equal(pattern.causalEligible, false);
   assert.equal(pattern.effect, 0.2);
   assert.equal(pattern.sample.treatment, 30);
   assert.ok(pattern.staleAfter);
