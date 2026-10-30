@@ -53,6 +53,8 @@ export async function recoverStaleExecutions(input: {
         amount=commitment===0?0:await input.store.activeReservationKopecks(record.actionPlanId);
         if(commitment>0&&amount!==commitment) throw new Error("Recovery reservation does not match action plan commitment");
       }else{
+        // Legacy stores cannot prove a zero-cost action, so they remain on the
+        // paid fail-closed path and must expose an active reservation.
         amount=await input.store.activeReservationKopecks(record.actionPlanId);
       }
       const result=await reconcileUncertainExecution({
