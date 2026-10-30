@@ -421,6 +421,8 @@ export class PostgresExecutionStore implements ExecutionStore {
     occurredAt: string;
   }): Promise<"COMMITTED" | "RELEASED" | "HELD"> {
     if (!Number.isSafeInteger(input.amountKopecks) || input.amountKopecks <= 0) throw new Error("Settlement amount must be a positive integer");
+    if(!input.actionPlanId.trim()||!input.executionRecordId.trim()) throw new Error("Settlement identity is required");
+    if(!Number.isFinite(Date.parse(input.occurredAt))) throw new Error("Settlement timestamp must be valid");
 
     if (input.result === "UNCERTAIN") {
       await this.appendAuditEvent({
