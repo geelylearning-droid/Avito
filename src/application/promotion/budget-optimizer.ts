@@ -208,16 +208,19 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
     dose.causalEligible === true &&
     dose.scopeKey !== undefined &&
     dose.scopeKey === opportunity.patternKey;
+  const marginal = opportunity.marginalResponseModel;
+  const marginalUsable = marginal?.status === "CAUSAL_READY" && marginal.causalEligible === true;
+  const responseSegments = doseUsable ? dose.segments : marginalUsable ? marginal.segments : undefined;
   const fullSpend = opportunity.proposedAdditionalSpendKopecks;
   const effectiveMarginPerImpression = opportunity.expectedAdditionalImpressions > 0
     ? opportunity.expectedAdditionalMarginKopecks / opportunity.expectedAdditionalImpressions
     : 0;
 
-  if (doseUsable) {
+  if (responseSegments) {
     const tranches: Array<{listingId:UUID;additionalSpendKopecks:number;expectedAdditionalMarginKopecks:number;marginalRomI:number}> = [];
     let cursorSpend = opportunity.currentSpendKopecks;
     let remaining = fullSpend;
-    for (const segment of dose.segments) {
+    for (const segment of responseSegments) {
       if (remaining <= 0) break;
       if (cursorSpend < segment.fromSpendKopecks) cursorSpend = segment.fromSpendKopecks;
       if (cursorSpend >= segment.toSpendKopecks) continue;
