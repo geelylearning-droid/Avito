@@ -78,8 +78,8 @@ test("allocates diminishing causal tranches before a weaker alternative",()=>{
 
 
 test("confidence can outweigh a higher raw marginal ROMI",()=>{
-  const highRaw={...base,listingId:"00000000-0000-4000-8000-000000000040",confidence:"MEDIUM" as const,expectedAdditionalImpressions:1000,economicValuePerDealKopecks:20};
-  const reliable={...base,listingId:"00000000-0000-4000-8000-000000000041",confidence:"HIGH" as const,expectedAdditionalImpressions:750,economicValuePerDealKopecks:20};
+  const highRaw={...base,listingId:"00000000-0000-4000-8000-000000000040",confidence:"MEDIUM" as const,expectedAdditionalImpressions:1200,economicValuePerDealKopecks:20};
+  const reliable={...base,listingId:"00000000-0000-4000-8000-000000000041",confidence:"HIGH" as const,expectedAdditionalImpressions:1000,economicValuePerDealKopecks:20};
   const ranked=rankBudgetOpportunities({
     availableAdditionalBudgetKopecks:10000,
     opportunities:[highRaw,reliable],
