@@ -18,3 +18,11 @@ test("fails closed when dose experiment lacks independent evidence",()=>{
  assert.equal(result.causalEligible,false);
 });
 
+
+
+test("does not grant causal eligibility from monotonicity alone",()=>{
+ const e=buildPromotionDoseExperiment({decisionId:"decision-4",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
+ const observations=e.assignments.map(a=>({listingId:a.listingId,arm:a.arm,spendKopecks:targets[a.arm],impressions:{CONTROL:1000,LOW:1100,MEDIUM:1200,HIGH:1300}[a.arm],marginKopecks:1000,observedAt:"2026-11-06T00:00:00Z" as const}));
+ const result=evaluatePromotionDoseExperiment(e,observations,"2026-11-06T00:00:00Z");
+ assert.notEqual(result.causalEligible,true);
+});
