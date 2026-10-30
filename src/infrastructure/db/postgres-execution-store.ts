@@ -426,18 +426,25 @@ export class PostgresExecutionStore implements ExecutionStore {
         [input.actionPlanId],
       );
       if (terminal.rowCount) {
-        const topology=await client.query<{reserved_count:string;committed_count:string;released_count:string;refunded_count:string}>(
+        const topology=await client.query<{reserved_count:string;committed_count:string;released_count:string;refunded_count:string;reserved:string;committed:string;released:string;refunded:string}>(
           `SELECT
              COUNT(*) FILTER (WHERE entry_type='RESERVED')::text AS reserved_count,
              COUNT(*) FILTER (WHERE entry_type='COMMITTED')::text AS committed_count,
              COUNT(*) FILTER (WHERE entry_type='RELEASED')::text AS released_count,
-             COUNT(*) FILTER (WHERE entry_type='REFUNDED')::text AS refunded_count
+             COUNT(*) FILTER (WHERE entry_type='REFUNDED')::text AS refunded_count,
+             COALESCE(SUM(amount_kopecks) FILTER (WHERE entry_type='RESERVED'),0)::text AS reserved,
+             COALESCE(SUM(amount_kopecks) FILTER (WHERE entry_type='COMMITTED'),0)::text AS committed,
+             COALESCE(SUM(amount_kopecks) FILTER (WHERE entry_type='RELEASED'),0)::text AS released,
+             COALESCE(SUM(amount_kopecks) FILTER (WHERE entry_type='REFUNDED'),0)::text AS refunded
            FROM financial_ledger WHERE action_plan_id=$1`,[input.actionPlanId],
         );
         const row=topology.rows[0];
         const counts=[row?.reserved_count,row?.committed_count,row?.released_count,row?.refunded_count].map((v)=>Number(v??0));
-        if(counts.some((v)=>!Number.isSafeInteger(v)||v<0)||counts[0]!==1||(counts[1]??0)+(counts[2]??0)!==1||
-           ((counts[3]??0)>0&&counts[1]!==1)) throw new Error("Invalid terminal financial ledger topology");
+        const amounts=[row?.reserved,row?.committed,row?.released,row?.refunded].map((v)=>Number(v??0));
+        if(counts.some((v)=>!Number.isSafeInteger(v)||v<0)||amounts.some((v)=>!Number.isSafeInteger(v)||v<0)||
+           counts[0]!==1||(counts[1]??0)+(counts[2]??0)!==1||((counts[3]??0)>0&&counts[1]!==1)||
+           (counts[1]===1&&amounts[1]!==amounts[0])||(counts[2]===1&&amounts[2]!==amounts[0])||
+           amounts[3]>amounts[1]) throw new Error("Invalid terminal financial ledger topology");
         const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd);
         await client.query("COMMIT");
         return { reserved: false, reservedTotalKopecks: current };
