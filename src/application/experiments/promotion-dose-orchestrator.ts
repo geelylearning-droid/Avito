@@ -43,7 +43,7 @@ function decisionForDose(experiment: PromotionDoseExperiment, createdAt: ISODate
     risk: "HIGH",
     autonomyLevel: "L1",
     measurementPlan: {
-      windowHours: experiment.measurementWindow.endsAt,
+      windowHours: (Date.parse(experiment.measurementWindow.endsAt) - Date.parse(experiment.measurementWindow.startsAt)) / 3_600_000,
       independentUnit: "LISTING",
       randomizedArms: ["CONTROL", "LOW", "MEDIUM", "HIGH"],
       causalGate: "95_PERCENT_CI_POSITIVE_FOR_EACH_ADJACENT_DOSE",
