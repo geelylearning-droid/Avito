@@ -77,9 +77,9 @@ function hash(value: unknown): string {
   return createHash("sha256").update(stableJson(value)).digest("hex");
 }
 
-function hasCausalResponseEvidence(opportunity: BudgetOpportunity): boolean {
+function hasCausalResponseEvidence(opportunity: BudgetOpportunity, inputNow: ISODateTime): boolean {
   const dose = opportunity.causalDoseResponseCurve;
-  if (dose?.status === "VALIDATED" && dose.causalEligible === true && dose.scopeKey !== undefined && dose.scopeKey === opportunity.patternKey) return true;
+  if (dose?.status === "VALIDATED" && dose.causalEligible === true && dose.scopeKey !== undefined && dose.scopeKey === opportunity.patternKey) {\n    if (dose.staleAfter !== undefined && inputNow < dose.staleAfter) return true;\n  }
   return false;
 }
 
@@ -89,7 +89,7 @@ function isEligible(input: BudgetAllocationInput, opportunity: BudgetOpportunity
   if (opportunity.confidence === "INSUFFICIENT_DATA") return false;
   // Historical spend/impressions and funnel rates are observational. They may form a hypothesis,
   // but must never authorize the next advertising ruble without causal response evidence.
-  if (!hasCausalResponseEvidence(opportunity)) return false;
+  if (!hasCausalResponseEvidence(opportunity, input.createdAt)) return false;
   if (confidenceRank[opportunity.confidence] < confidenceRank[minimumConfidence]) return false;
   if (!positiveSafeMoney(opportunity.proposedAdditionalSpendKopecks)) return false;
   if (opportunity.expectedAdditionalImpressions <= 0) return false;
