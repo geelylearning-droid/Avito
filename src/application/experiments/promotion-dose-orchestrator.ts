@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Decision, ISODateTime, PlatformMetricWindow, UUID } from "../../domain/model.js";
+import type { DealFinancialOutcome, Decision, ISODateTime, PlatformMetricWindow, UUID } from "../../domain/model.js";
 import type { DailyAgentDataset } from "../agent/daily-agent-data-provider.js";
 import type { LearningStore } from "../../infrastructure/db/learning-contracts.js";
 import { buildPromotionDoseExperiment, type PromotionDoseExperiment, type PromotionDoseObservation } from "./promotion-dose-response.js";
@@ -91,7 +91,7 @@ export async function planPromotionDoseExperiments(input: {
   return created;
 }
 
-function aggregateWindow(windows: readonly PlatformMetricWindow[], listingId: UUID, from: ISODateTime, to: ISODateTime) {
+function aggregateWindow(windows: readonly PlatformMetricWindow[], financialOutcomes: readonly DealFinancialOutcome[], listingId: UUID, from: ISODateTime, to: ISODateTime) {
   const relevant = windows.filter((window) =>
     window.listingId === listingId &&
     window.from >= from &&
@@ -104,7 +104,7 @@ function aggregateWindow(windows: readonly PlatformMetricWindow[], listingId: UU
   return {
     impressions: sum(relevant.filter((w) => w.source === "avito").map((w) => w.impressions)),
     spendKopecks: sum(relevant.filter((w) => w.source === "avito").map((w) => w.spendKopecks)),
-    marginKopecks: sum(relevant.filter((w) => w.source !== "avito").map((w) => w.marginKopecks)),
+    marginKopecks: sum(financialOutcomes.filter((outcome) => outcome.listingId === listingId && outcome.occurredAt >= from && outcome.occurredAt <= to).map((outcome) => outcome.marginKopecks)),
   };
 }
 
@@ -122,6 +122,7 @@ export async function collectRunningPromotionDoseEvidence(input: {
     for (const assignment of experiment.assignments) {
       const metrics = aggregateWindow(
         input.dataset.windows,
+        input.dataset.dealFinancialOutcomes ?? [],
         assignment.listingId,
         experiment.measurementWindow.startsAt,
         observedAt,
