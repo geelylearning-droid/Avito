@@ -8,6 +8,8 @@ const curve=(scopeKey:string)=>({
   status:"VALIDATED" as const,
   confidence:"HIGH" as const,
   causalEligible:true,
+  validatedAt:"2026-10-01T00:00:00Z",
+  staleAfter:"2026-11-30T00:00:00Z",
   segments:[
     {fromSpendKopecks:0,toSpendKopecks:10000,incrementalSpendKopecks:10000,incrementalImpressions:1000,impressionsPerRuble:10,incrementalMarginKopecks:100000,marginPerRuble:1000},
     {fromSpendKopecks:10000,toSpendKopecks:20000,incrementalSpendKopecks:10000,incrementalImpressions:500,impressionsPerRuble:5,incrementalMarginKopecks:50000,marginPerRuble:500},
