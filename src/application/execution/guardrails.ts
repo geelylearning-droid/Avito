@@ -14,6 +14,9 @@ export function evaluateExecutionGate(
   const nowMs = Date.parse(context.now);
   const planExpiryMs = Date.parse(context.plan.expiresAt);
   const validMoney = (value: number): boolean => Number.isSafeInteger(value) && value >= 0;
+  const allowedLevels=policy.allowedAutonomyLevels;
+  const validAllowedLevels=Array.isArray(allowedLevels)&&allowedLevels.length>0&&
+    allowedLevels.every((level)=>level==="L2"||level==="L3")&&new Set(allowedLevels).size===allowedLevels.length;
 
   if (!Number.isFinite(nowMs)) reasons.push("invalid_execution_timestamp");
   if (!Number.isFinite(planExpiryMs)) reasons.push("invalid_action_plan_expiry");
@@ -30,8 +33,9 @@ export function evaluateExecutionGate(
   if (!validMoney(policy.dailyFinancialCapKopecks)) reasons.push("invalid_daily_cap");
 
   if (!policy.executionEnabled) reasons.push("execution_disabled");
+  if(!validAllowedLevels) reasons.push("invalid_allowed_autonomy_levels");
   if (context.preflightStatus !== "READY") reasons.push("preflight_not_ready");
-  if (!policy.allowedAutonomyLevels.includes(context.autonomyLevel as "L2" | "L3")) {
+  if (!validAllowedLevels||!allowedLevels.includes(context.autonomyLevel as "L2" | "L3")) {
     reasons.push("autonomy_level_not_allowed");
   }
   if (Number.isFinite(nowMs) && Number.isFinite(planExpiryMs) && planExpiryMs <= nowMs) reasons.push("action_plan_expired");
