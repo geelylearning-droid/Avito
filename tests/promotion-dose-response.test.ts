@@ -1,0 +1,19 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildPromotionDoseExperiment, evaluatePromotionDoseExperiment } from "../src/application/experiments/promotion-dose-response.js";
+
+const ids=(n:number)=>Array.from({length:n},(_,i)=>"listing-"+i);
+const targets={CONTROL:0,LOW:10000,MEDIUM:20000,HIGH:30000};
+
+test("builds a four-arm randomized promotion dose experiment",()=>{
+ const e=buildPromotionDoseExperiment({decisionId:"decision-1",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
+ assert.equal(e.assignments.length,40);
+ assert.ok(e.assignments.every(a=>a.experimentId===e.id));
+});
+
+test("fails closed when dose experiment lacks independent evidence",()=>{
+ const e=buildPromotionDoseExperiment({decisionId:"decision-2",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
+ const result=evaluatePromotionDoseExperiment(e,[],"2026-11-06T00:00:00Z");
+ assert.equal(result.status,"INSUFFICIENT_DATA");
+ assert.equal(result.causalEligible,false);
+});
