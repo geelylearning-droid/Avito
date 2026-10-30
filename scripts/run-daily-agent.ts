@@ -135,6 +135,7 @@ async function main() {
         }
         const promotionDataset=await baseProvider.loadDataset({from:new Date(new Date(startedAt).getTime()-Number(process.env.AGENT_LOOKBACK_DAYS || 14)*86400000).toISOString(),to:startedAt,capturedAt:startedAt});
         const validatedPatterns=await learningStore.listValidatedPromotionPatterns(startedAt);
+        const causalDoseResponseCurves=await learningStore.listValidatedPromotionDoseCurves(startedAt);
         const doseExperimentDays=Number(process.env.AGENT_PROMOTION_DOSE_DAYS || 7);
         const doseMinimumListingsPerArm=Number(process.env.AGENT_PROMOTION_DOSE_MIN_LISTINGS_PER_ARM || 10);
         doseEvidence=await collectRunningPromotionDoseEvidence({
@@ -159,6 +160,7 @@ async function main() {
           listingIds:promotionDataset.items.map((item) => item.listing.id),
           policy:{incrementalSpendPerListingKopecks:incrementalSpendKopecks,availableAdditionalBudgetKopecks,minimumProtectedSpendKopecks},
           validatedPatterns,
+          causalDoseResponseCurves,
           patternKeyByListing:(listingId) => {
             const item=promotionDataset.items.find((candidate) => candidate.listing.id === listingId);
             if (!item) return undefined;
