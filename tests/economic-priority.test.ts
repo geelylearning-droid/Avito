@@ -5,6 +5,20 @@ import { rankDecisions } from "../src/application/decisions/rank-decisions.js";
 
 const decision:any={id:"d1",expectedEffect:{stage:"VIEW_TO_CONTACT"},confidence:.8,risk:"LOW",costKopecks:10000};
 
+test("impression-to-view value includes view-to-contact as downstream conversion",()=>{
+ const impressionDecision:any={...decision,id:"impression",expectedEffect:{stage:"IMPRESSION_TO_VIEW"}};
+ const result=estimateEconomicPriority({
+  decision:impressionDecision,
+  funnel:{listingId:"l1",impressions:10000,views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
+  targetStageRate:.12,
+  expectedRevenuePerDealKopecks:10_000_000,
+ });
+ assert.equal(result.evidenceComplete,true);
+ // 200 incremental views × 5% view-to-contact × 50% × 40% × 50% × 40% = 0.4 deals.
+ assert.ok(Math.abs((result.expectedIncrementalDeals??0)-0.4)<1e-12);
+ assert.equal(result.expectedValueKopecks,4_000_000);
+});
+
 test("economic value uses downstream observed conversion",()=>{
  const result=estimateEconomicPriority({
   decision,
