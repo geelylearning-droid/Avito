@@ -255,7 +255,9 @@ async function main() {
       const conversionStore=new PostgresListingConversionIntelligenceStore(pool);
       for (const observation of result.conversionObservations) await conversionStore.save(observation);
       const conversionHistory=await conversionStore.loadRecent(Number(process.env.CONVERSION_INTELLIGENCE_HISTORY_LIMIT || 5000));
-      const conversionSignals=compareConversionFeatures(conversionHistory);\n      const conversionInteractions=compareConversionInteractions(conversionHistory);\n      const conversionHypotheses=buildConversionHypotheses(conversionSignals);
+      const conversionSignals=compareConversionFeatures(conversionHistory);
+      const conversionInteractions=compareConversionInteractions(conversionHistory);
+      const conversionHypotheses=buildConversionHypotheses(conversionSignals);
       for (const item of result.optimization.queue) {
         if (!item.result.decision) continue;
         await pool.query(
