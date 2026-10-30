@@ -246,3 +246,31 @@ test("causal budget optimizer does not fall back to observational margin when re
   assert.equal(result.ranked.length,0);
   assert.equal(result.allocatedAdditionalBudgetKopecks,0);
 });
+
+
+test("stale causal response evidence cannot authorize additional spend", () => {
+  const curve = {
+    experimentId:"exp-stale", scopeKey:"scope-stale", status:"VALIDATED" as const,
+    causalEligible:true, validatedAt:"2026-08-01T00:00:00.000Z",
+    staleAfter:"2026-09-01T00:00:00.000Z", confidence:"HIGH" as const,
+    arms:{CONTROL:{listings:30,meanSpendKopecks:0,meanImpressions:0,meanMarginKopecks:0},LOW:{listings:30,meanSpendKopecks:10000,meanImpressions:100,meanMarginKopecks:30000},MEDIUM:{listings:30,meanSpendKopecks:20000,meanImpressions:180,meanMarginKopecks:50000},HIGH:{listings:30,meanSpendKopecks:30000,meanImpressions:240,meanMarginKopecks:65000}},
+    diminishingReturns:true, limitations:[],
+    segments:[
+      {fromSpendKopecks:0,toSpendKopecks:10000,incrementalSpendKopecks:10000,incrementalImpressions:100,impressionsPerRuble:1,incrementalMarginKopecks:30000,marginPerRuble:3},
+      {fromSpendKopecks:10000,toSpendKopecks:20000,incrementalSpendKopecks:10000,incrementalImpressions:80,impressionsPerRuble:0.8,incrementalMarginKopecks:20000,marginPerRuble:2},
+      {fromSpendKopecks:20000,toSpendKopecks:30000,incrementalSpendKopecks:10000,incrementalImpressions:60,impressionsPerRuble:0.6,incrementalMarginKopecks:15000,marginPerRuble:1.5},
+    ],
+  };
+  const result = buildPromotionBudgetActionPlan({
+    availableAdditionalBudgetKopecks:10000,
+    opportunities:[{
+      listingId:"listing-stale",currentSpendKopecks:0,proposedAdditionalSpendKopecks:10000,
+      expectedAdditionalImpressions:100,expectedViewRate:0.1,expectedContactRate:0.1,expectedQualifiedRate:0.5,
+      expectedViewingRate:0.5,expectedReservationRate:0.5,expectedDealRate:0.5,economicValuePerDealKopecks:100000,
+      confidence:"HIGH",status:"ELIGIBLE",patternKey:"scope-stale",causalDoseResponseCurve:curve,
+    }],
+    decisionId:"decision-stale",createdAt:"2026-10-30T00:00:00.000Z",expiresAt:"2026-10-31T00:00:00.000Z",
+  });
+  assert.equal(result.ranked.length,0);
+  assert.equal(result.allocatedAdditionalBudgetKopecks,0);
+});
