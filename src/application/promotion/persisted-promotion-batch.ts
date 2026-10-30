@@ -55,6 +55,14 @@ export async function reconcilePromotionBatchProgress(input:{
  return progress;
 }
 
+export async function resumePersistedPromotionBatch(input:{
+ store:ExecutionStore; parent:ActionPlan; batch:PromotionExecutionBatch; resolver:RemoteExecutionResolver;
+ runChild:(plan:ActionPlan)=>Promise<ExecutionRecord>; now:ISODateTime; expiresAt:ISODateTime;
+}):Promise<PromotionBatchRunResult>{
+ const progress=await reconcilePromotionBatchProgress({store:input.store,parent:input.parent,batch:input.batch,resolver:input.resolver,now:input.now,expiresAt:input.expiresAt});
+ return runPersistedPromotionBatch({store:input.store,parent:input.parent,batch:input.batch,runChild:input.runChild,now:input.now,expiresAt:input.expiresAt,progress});
+}
+
 export async function runPersistedPromotionBatch(input:{
  store:ExecutionStore; parent:ActionPlan; batch:PromotionExecutionBatch;
  runChild:(plan:ActionPlan)=>Promise<ExecutionRecord>; now:ISODateTime; expiresAt:ISODateTime;
