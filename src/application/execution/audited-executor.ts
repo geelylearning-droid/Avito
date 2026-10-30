@@ -6,6 +6,15 @@ import { evaluateExecutionGate } from "./guardrails.js";
 import type { ExecutionContext, ExecutionPolicy, MutationExecutor } from "./types.js";
 import { MutationUncertainError } from "./types.js";
 
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return "["+value.map(stableJson).join(",")+"]";
+  if (value && typeof value==="object") {
+    return "{"+Object.entries(value as Record<string,unknown>).sort(([a],[b])=>a.localeCompare(b))
+      .map(([key,item])=>JSON.stringify(key)+":"+stableJson(item)).join(",")+"}";
+  }
+  return JSON.stringify(value);
+}
+
 function utcDayBounds(now: string): { dayStart: string; dayEnd: string } {
   const date = new Date(now);
   if (Number.isNaN(date.getTime())) throw new Error("Invalid execution timestamp");
@@ -112,6 +121,9 @@ export async function executeWithAudit(input: {
   if(persistedPlan && (persistedPlan.id!==input.context.plan.id ||
       persistedPlan.decisionId!==input.context.plan.decisionId ||
       persistedPlan.actionType!==input.context.plan.actionType ||
+      stableJson(persistedPlan.target)!==stableJson(input.context.plan.target) ||
+      stableJson(persistedPlan.payload)!==stableJson(input.context.plan.payload) ||
+      stableJson(persistedPlan.preconditions)!==stableJson(input.context.plan.preconditions) ||
       persistedPlan.payloadHash!==input.context.plan.payloadHash ||
       persistedPlan.idempotencyKey!==input.context.plan.idempotencyKey ||
       persistedPlan.maxCommitmentKopecks!==input.context.plan.maxCommitmentKopecks ||
