@@ -125,7 +125,7 @@ export function buildDailyPromotionPortfolio(
     const snapshot = economicSnapshot.listings.get(funnel.listingId);
     const directFinancialEvidence = snapshot?.financialEvidence === "DIRECT_ONLY" && snapshot.dealEconomics !== undefined;
     return buildCutCandidate(funnel, marginFor(funnel.listingId), directFinancialEvidence, input.policy);
-  });
+  }).filter((candidate) => candidate.directFinancialEvidence === true);
   const decisionId = randomUUID();
 
   const allocation = buildBudgetReallocationActionPlan({
