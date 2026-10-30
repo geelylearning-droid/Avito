@@ -1,0 +1,195 @@
+import { createHash, randomUUID } from "node:crypto";
+import type { ActionPlan, ISODateTime, MoneyKopecks, UUID } from "../../domain/model.js";
+
+export type BudgetOpportunityStatus = "INSUFFICIENT_DATA" | "NO_POSITIVE_MARGIN" | "ELIGIBLE";
+
+export interface BudgetOpportunity {
+  listingId: UUID;
+  currentSpendKopecks: MoneyKopecks;
+  proposedAdditionalSpendKopecks: MoneyKopecks;
+  expectedAdditionalImpressions: number;
+  expectedViewRate: number;
+  expectedContactRate: number;
+  expectedQualifiedRate: number;
+  expectedViewingRate: number;
+  expectedReservationRate: number;
+  expectedDealRate: number;
+  economicValuePerDealKopecks: MoneyKopecks;
+  confidence: "LOW" | "MEDIUM" | "HIGH" | "INSUFFICIENT_DATA";
+  status: BudgetOpportunityStatus;
+}
+
+export interface BudgetAllocationInput {
+  availableAdditionalBudgetKopecks: MoneyKopecks;
+  opportunities: readonly BudgetOpportunity[];
+  decisionId: UUID;
+  createdAt: ISODateTime;
+  expiresAt: ISODateTime;
+  minimumConfidence?: "MEDIUM" | "HIGH";
+  requiresApproval?: boolean;
+}
+
+export interface RankedBudgetOpportunity extends BudgetOpportunity {
+  expectedAdditionalDeals: number;
+  expectedAdditionalMarginKopecks: MoneyKopecks;
+  marginalMarginPerRuble: number;
+  marginalRomI: number;
+}
+
+export interface BudgetAllocationResult {
+  ranked: RankedBudgetOpportunity[];
+  allocatedAdditionalBudgetKopecks: MoneyKopecks;
+  unallocatedBudgetKopecks: MoneyKopecks;
+  plan?: ActionPlan;
+}
+
+function boundedRate(value: number): boolean {
+  return Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+function positiveSafeMoney(value: number): boolean {
+  return Number.isSafeInteger(value) && value > 0;
+}
+
+function stableJson(value: unknown): string {
+  if (value === undefined) return "undefined";
+  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, item]) => JSON.stringify(key) + ":" + stableJson(item))
+      .join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
+function hash(value: unknown): string {
+  return createHash("sha256").update(stableJson(value)).digest("hex");
+}
+
+function isEligible(input: BudgetAllocationInput, opportunity: BudgetOpportunity): boolean {
+  const minimumConfidence = input.minimumConfidence ?? "MEDIUM";
+  const confidenceRank = { INSUFFICIENT_DATA: 0, LOW: 1, MEDIUM: 2, HIGH: 3 } as const;
+  if (opportunity.confidence === "INSUFFICIENT_DATA") return false;
+  if (confidenceRank[opportunity.confidence] < confidenceRank[minimumConfidence]) return false;
+  if (!positiveSafeMoney(opportunity.proposedAdditionalSpendKopecks)) return false;
+  if (opportunity.expectedAdditionalImpressions <= 0) return false;
+  return [
+    opportunity.expectedViewRate,
+    opportunity.expectedContactRate,
+    opportunity.expectedQualifiedRate,
+    opportunity.expectedViewingRate,
+    opportunity.expectedReservationRate,
+    opportunity.expectedDealRate,
+  ].every(boundedRate) && positiveSafeMoney(opportunity.economicValuePerDealKopecks);
+}
+
+function rankOpportunity(opportunity: BudgetOpportunity): RankedBudgetOpportunity | undefined {
+  const expectedAdditionalDeals =
+    opportunity.expectedAdditionalImpressions *
+    opportunity.expectedViewRate *
+    opportunity.expectedContactRate *
+    opportunity.expectedQualifiedRate *
+    opportunity.expectedViewingRate *
+    opportunity.expectedReservationRate *
+    opportunity.expectedDealRate;
+
+  const expectedAdditionalMarginKopecks =
+    Math.round(expectedAdditionalDeals * opportunity.economicValuePerDealKopecks);
+
+  if (expectedAdditionalMarginKopecks <= opportunity.proposedAdditionalSpendKopecks) return undefined;
+
+  const marginalMarginPerRuble =
+    expectedAdditionalMarginKopecks / opportunity.proposedAdditionalSpendKopecks;
+
+  return {
+    ...opportunity,
+    expectedAdditionalDeals,
+    expectedAdditionalMarginKopecks,
+    marginalMarginPerRuble,
+    marginalRomI: marginalMarginPerRuble - 1,
+    status: "ELIGIBLE",
+  };
+}
+
+export function rankBudgetOpportunities(input: BudgetAllocationInput): RankedBudgetOpportunity[] {
+  return input.opportunities
+    .filter((opportunity) => isEligible(input, opportunity))
+    .map(rankOpportunity)
+    .filter((opportunity): opportunity is RankedBudgetOpportunity => opportunity !== undefined)
+    .sort((a, b) => b.marginalMarginPerRuble - a.marginalMarginPerRuble);
+}
+
+export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): BudgetAllocationResult {
+  if (!positiveSafeMoney(input.availableAdditionalBudgetKopecks)) {
+    return { ranked: [], allocatedAdditionalBudgetKopecks: 0, unallocatedBudgetKopecks: 0 };
+  }
+
+  const ranked = rankBudgetOpportunities(input);
+  let remaining = input.availableAdditionalBudgetKopecks;
+  const allocations = ranked.map((opportunity) => {
+    const amount = Math.min(remaining, opportunity.proposedAdditionalSpendKopecks);
+    remaining -= amount;
+    return {
+      listingId: opportunity.listingId,
+      additionalSpendKopecks: amount,
+      marginalRomI: opportunity.marginalRomI,
+      expectedAdditionalMarginKopecks: Math.round(
+        opportunity.expectedAdditionalMarginKopecks * (amount / opportunity.proposedAdditionalSpendKopecks),
+      ),
+    };
+  }).filter((allocation) => allocation.additionalSpendKopecks > 0);
+
+  if (allocations.length === 0) {
+    return {
+      ranked,
+      allocatedAdditionalBudgetKopecks: 0,
+      unallocatedBudgetKopecks: input.availableAdditionalBudgetKopecks,
+    };
+  }
+
+  const payload: Record<string, unknown> = {
+    allocationPolicy: "MARGINAL_EXPECTED_MARGIN_PER_RUBLE",
+    allocations,
+    rankedCandidates: ranked.map((item) => ({
+      listingId: item.listingId,
+      currentSpendKopecks: item.currentSpendKopecks,
+      proposedAdditionalSpendKopecks: item.proposedAdditionalSpendKopecks,
+      expectedAdditionalDeals: item.expectedAdditionalDeals,
+      expectedAdditionalMarginKopecks: item.expectedAdditionalMarginKopecks,
+      marginalMarginPerRuble: item.marginalMarginPerRuble,
+      marginalRomI: item.marginalRomI,
+      confidence: item.confidence,
+    })),
+    budgetKopecks: input.availableAdditionalBudgetKopecks,
+  };
+
+  const allocated = allocations.reduce((sum, item) => sum + item.additionalSpendKopecks, 0);
+  const plan: ActionPlan = {
+    id: randomUUID(),
+    decisionId: input.decisionId,
+    actionType: "AVITO_REALLOCATE_PROMOTION_BUDGET",
+    target: { scope: "listings" },
+    payload,
+    payloadHash: hash(payload),
+    preconditions: {
+      budgetOptimization: "POSITIVE_MARGINAL_MARGIN_ONLY",
+      minimumConfidence: input.minimumConfidence ?? "MEDIUM",
+      allocationCount: allocations.length,
+      platformMutationContract: "UNVERIFIED",
+      executionMustFailClosedUntilContractVerified: true,
+    },
+    maxCommitmentKopecks: allocated,
+    idempotencyKey: hash(["AVITO_REALLOCATE_PROMOTION_BUDGET", input.decisionId, input.createdAt, allocations]),
+    requiresApproval: input.requiresApproval ?? true,
+    expiresAt: input.expiresAt,
+    createdAt: input.createdAt,
+  };
+
+  return {
+    ranked,
+    allocatedAdditionalBudgetKopecks: allocated,
+    unallocatedBudgetKopecks: input.availableAdditionalBudgetKopecks - allocated,
+    plan,
+  };
+}
