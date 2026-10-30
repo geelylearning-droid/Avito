@@ -21,8 +21,6 @@ function mapMetricWindows(rows: any[]): PlatformMetricWindow[] {
     ...(row.contacts == null ? {} : { contacts: Number(row.contacts) }),
     ...(row.qualified_leads == null ? {} : { qualifiedLeads: Number(row.qualified_leads) }),
     ...(row.spend_kopecks == null ? {} : { spendKopecks: Number(row.spend_kopecks) }),
-    ...(row.revenue_kopecks == null ? {} : { revenueKopecks: Number(row.revenue_kopecks) }),
-    ...(row.margin_kopecks == null ? {} : { marginKopecks: Number(row.margin_kopecks) }),
     source: row.source as PlatformMetricWindow["source"],
     capturedAt: new Date(row.captured_at).toISOString(),
   }));
@@ -37,7 +35,7 @@ function mapMetricWindows(rows: any[]): PlatformMetricWindow[] {
       sourcePriority[a.source] - sourcePriority[b.source] ||
       b.capturedAt.localeCompare(a.capturedAt));
     const pick = (
-      field: "impressions" | "views" | "contacts" | "qualifiedLeads" | "spendKopecks" | "revenueKopecks" | "marginKopecks",
+      field: "impressions" | "views" | "contacts" | "qualifiedLeads" | "spendKopecks",
       priorities: PlatformMetricWindow["source"][],
     ): number | undefined => {
       for (const source of priorities) {
@@ -56,8 +54,6 @@ function mapMetricWindows(rows: any[]): PlatformMetricWindow[] {
       ...(pick("contacts", ["avito", "crm", "derived"]) === undefined ? {} : { contacts: pick("contacts", ["avito", "crm", "derived"]) }),
       ...(pick("qualifiedLeads", ["crm", "avito", "derived"]) === undefined ? {} : { qualifiedLeads: pick("qualifiedLeads", ["crm", "avito", "derived"]) }),
       ...(pick("spendKopecks", ["avito", "crm", "derived"]) === undefined ? {} : { spendKopecks: pick("spendKopecks", ["avito", "crm", "derived"]) }),
-      ...(pick("revenueKopecks", ["crm", "derived", "avito"]) === undefined ? {} : { revenueKopecks: pick("revenueKopecks", ["crm", "derived", "avito"]) }),
-      ...(pick("marginKopecks", ["crm", "derived", "avito"]) === undefined ? {} : { marginKopecks: pick("marginKopecks", ["crm", "derived", "avito"]) }),
       capturedAt: latestCapture,
     };
   });
