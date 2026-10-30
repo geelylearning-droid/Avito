@@ -25,6 +25,7 @@ export function buildBudgetActionPlans(input: {
       allocatedKopecks: allocation.allocatedKopecks,
       expectedValueKopecks: allocation.expectedValueKopecks,
       expectedRoi: allocation.expectedRoi,
+      confidenceAdjustedScore: allocation.confidenceAdjustedScore,
       executionMode: "APPROVAL_REQUIRED",
     };
     const payloadHash = createHash("sha256")
