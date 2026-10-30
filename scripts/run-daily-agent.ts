@@ -121,7 +121,7 @@ async function main() {
       const promotionEnabled=process.env.AGENT_PROMOTION_OPTIMIZATION === "true";
       const mediaAnalyzer=new ListingMediaAnalysisService(pool,new OpenAIVisionMediaAnalyzer(createResponsesClient(apiKey),visionModel));
       let promotionPortfolio: ReturnType<typeof buildDailyPromotionPortfolio> | undefined;
-  let doseExperimentsCreated: Array<{id:string;scopeKey?:string;listingCount:number;status:string}> = [];
+  let doseExperimentsCreated: Array<{id:string;scopeKey?:string;listingCount:number;status:string;activationPlanId?:string;requiresApproval?:boolean;executionBlocked?:boolean}> = [];
   let doseEvidence: Array<{experimentId:string;observations:number;status:string}> = [];
       if (promotionEnabled) {
         const incrementalSpendKopecks=Number(process.env.AGENT_PROMOTION_INCREMENT_KOPECKS ?? 0);
@@ -172,7 +172,6 @@ async function main() {
             measurementDays:doseExperimentDays,
           },
         });
-        doseExperimentsCreated=doseExperiments.map((experiment) => ({id:experiment.id,scopeKey:experiment.scopeKey,listingCount:experiment.assignments.length,status:experiment.status}));
         for (const experiment of doseExperiments) {
           const activationPlan=buildPromotionDoseActivationPlan({
             experiment,
@@ -181,20 +180,14 @@ async function main() {
             requiresApproval:true,
           });
           await executionStore.saveActionPlan(activationPlan);
-          await learningStore.saveDecision({
-            id:experiment.decisionId,
-            problem:"Activate randomized promotion dose experiment",
-            evidence:[{kind:"PROMOTION_DOSE_ACTIVATION_PLAN",reference:activationPlan.id,observedAt:startedAt,value:{experimentId:experiment.id,assignmentCount:experiment.assignments.length,maxCommitmentKopecks:activationPlan.maxCommitmentKopecks}}],
-            hypothesis:"Executing the randomized dose assignments exactly as planned creates causal evidence for marginal advertising return",
-            recommendedAction:activationPlan.payload,
-            expectedEffect:{metric:"CAUSAL_PROMOTION_EVIDENCE",direction:"INCREASE"},
-            confidence:1,
-            risk:"HIGH",
-            autonomyLevel:"L1",
-            measurementPlan:{windowHours:doseExperimentDays*24,requiresVerifiedMutationContract:true,actionPlan:activationPlan},
-            rollbackCondition:{condition:"Any assignment cannot be reconciled exactly"},
-            policyVersion:"promotion-dose-activation-v1",
-            createdAt:startedAt,
+          doseExperimentsCreated.push({
+            id:experiment.id,
+            scopeKey:experiment.scopeKey,
+            listingCount:experiment.assignments.length,
+            status:experiment.status,
+            activationPlanId:activationPlan.id,
+            requiresApproval:activationPlan.requiresApproval,
+            executionBlocked:true,
           });
         }
         // Evidence collection can close a running experiment during this same cycle.
