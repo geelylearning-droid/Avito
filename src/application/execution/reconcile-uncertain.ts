@@ -32,7 +32,11 @@ export async function reconcileUncertainExecution(input: {
   if(input.record.actionPlanId.trim()===""||input.record.id.trim()==="") throw new Error("Invalid reconciliation record identity");
   const nowMs = Date.parse(input.now);
   const startedMs = Date.parse(input.record.startedAt);
-  if (!Number.isFinite(nowMs) || !Number.isFinite(startedMs) || nowMs < startedMs) {
+  const completedMs = input.record.completedAt===undefined?undefined:Date.parse(input.record.completedAt);
+  const reconciledMs = input.record.reconciledAt===undefined?undefined:Date.parse(input.record.reconciledAt);
+  if (!Number.isFinite(nowMs) || !Number.isFinite(startedMs) || nowMs < startedMs ||
+      (completedMs!==undefined&&(!Number.isFinite(completedMs)||completedMs<startedMs||completedMs>nowMs)) ||
+      (reconciledMs!==undefined&&(!Number.isFinite(reconciledMs)||reconciledMs<startedMs||reconciledMs>nowMs))) {
     throw new Error("Invalid reconciliation timestamp");
   }
 
