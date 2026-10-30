@@ -458,6 +458,10 @@ export class PostgresExecutionStore implements ExecutionStore {
         ["avito-budget:" + input.dayKey],
       );
       await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [lockKey.rows[0]!.key]);
+      const planLockKey=await client.query<{key:string}>(
+        "SELECT hashtext($1)::text AS key",["avito-action-plan:"+input.actionPlanId],
+      );
+      await client.query("SELECT pg_advisory_xact_lock($1::bigint)",[planLockKey.rows[0]!.key]);
 
       // A single action plan is single-use. Once it has reached a terminal
       // financial state, it must not acquire another reservation.
