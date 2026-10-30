@@ -339,6 +339,7 @@ export class PostgresExecutionStore implements ExecutionStore {
   }): Promise<{ reserved: boolean; reservedTotalKopecks: number }> {
     if (!Number.isSafeInteger(input.amountKopecks) || input.amountKopecks <= 0) throw new Error("Reservation amount must be a positive integer");
     if (!Number.isSafeInteger(input.dailyCapKopecks) || input.dailyCapKopecks < 0) throw new Error("Daily cap must be a non-negative integer");
+    if(!input.actionPlanId.trim()) throw new Error("Reservation action plan identity is required");
     const occurredAtMs = Date.parse(input.occurredAt);
     const dayStartMs = Date.parse(input.dayKey);
     const dayEndMs = Date.parse(input.dayEnd);
