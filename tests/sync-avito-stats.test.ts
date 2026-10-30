@@ -60,3 +60,17 @@ test("stats ingestion rejects duplicate item rows", async () => {
     },
   }),/duplicate item id/);
 });
+
+
+test("stats ingestion rejects rows missing required economic metrics", async () => {
+  let saved=false;
+  await assert.rejects(syncAvitoStats({
+    accountId:42,from:"2026-10-01T00:00:00Z",to:"2026-10-02T00:00:00Z",capturedAt:"2026-10-02T00:05:00Z",
+    source:{async itemStats(){ return [{itemId:101,impressions:100,views:10,contacts:2}]; }},
+    store:{
+      async listTrackedListings(){ return [{id:"listing-1",externalItemId:"101"}]; },
+      async saveMetricWindows(){ saved=true; },
+    },
+  }),/missing required metric allSpendingKopecks/);
+  assert.equal(saved,false);
+});
