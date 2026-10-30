@@ -117,7 +117,7 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
     return {
       items, properties:mappedProperties,
       windows: mapMetricWindows(windows),
-      activeListingIdsByProperty:new Map(mappedListings.reduce((groups, listing) => { const current = groups.get(listing.propertyId) ?? []; current.push(listing.id); groups.set(listing.propertyId, current); return groups; }, new Map<string, string[]>())),
+      activeListingIdsByProperty:(() => { const map = new Map<string, string[]>(); for (const listing of mappedListings) { const ids = map.get(listing.propertyId) ?? []; ids.push(listing.id); map.set(listing.propertyId, ids); } return map; })(),
       dealFinancialOutcomes:financialOutcomes.map((row): DealFinancialOutcome => ({
         id:row.id, dealId:row.deal_id, personKey:row.person_key,
         marginKopecks:Number(row.margin_kopecks), occurredAt:new Date(row.occurred_at).toISOString(),
