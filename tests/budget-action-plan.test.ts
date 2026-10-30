@@ -11,7 +11,7 @@ test("budget allocation becomes immutable approval-required action",()=>{
  const plans=buildBudgetActionPlans({
   budgetPlan:{
    budgetKopecks:1000,allocatedKopecks:500,remainingKopecks:500,executionAllowed:false,
-   allocations:[{decisionId:"d1",allocatedKopecks:500,expectedValueKopecks:1500,expectedRoi:2}],
+   allocations:[{decisionId:"d1",allocatedKopecks:500,expectedValueKopecks:1500,expectedRoi:2,confidenceAdjustedScore:2}],
    skipped:[]
   },
   decisions:[decision],createdAt:"2026-10-29T10:00:00Z",expiresAt:"2026-10-30T10:00:00Z"
