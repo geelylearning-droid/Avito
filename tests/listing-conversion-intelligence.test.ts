@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildListingConversionObservation, compareConversionFeatures, compareConversionInteractions, extractListingConversionFeatures } from "../src/application/content/listing-conversion-intelligence.js";
+import { buildConversionHypotheses, buildListingConversionObservation, compareConversionFeatures, compareConversionInteractions, extractListingConversionFeatures } from "../src/application/content/listing-conversion-intelligence.js";
 
 const content=(id:string,title:string,description:string)=>({id,propertyId:"property-1",listingId:"listing-1",title,description,sellingPoints:[],claims:[],complianceStatus:"PASSED",createdAt:"2026-10-30T00:00:00Z"} as any);
 const windowFor=(listingId:string,views:number,contacts:number)=>({id:"window-"+listingId,listingId,from:"2026-10-01T00:00:00Z",to:"2026-10-02T00:00:00Z",views,contacts,impressions:views*3,source:"avito",capturedAt:"2026-10-02T00:00:00Z"} as any);
@@ -42,4 +42,14 @@ test("interaction signals remain observational",()=>{
  assert.equal(signal.listingsWithInteraction,3);
  assert.equal(signal.listingsWithoutInteraction,3);
  assert.equal(signal.delta,.05);
+});
+
+
+test("observational signals can become non-executable hypotheses",()=>{
+ const signal={feature:"TITLE_HAS_NUMERIC_DETAIL" as const,listingsWithFeature:5,listingsWithoutFeature:5,withRate:.12,withoutRate:.08,delta:.04,evidence:"OBSERVATIONAL" as const,causalClaimAllowed:false as const};
+ const hypothesis=buildConversionHypotheses([signal])[0]!;
+ assert.equal(hypothesis.evidence,"OBSERVATIONAL_HYPOTHESIS");
+ assert.equal(hypothesis.executable,false);
+ assert.equal(hypothesis.causalClaimAllowed,false);
+ assert.equal(hypothesis.confidence,"LOW");
 });
