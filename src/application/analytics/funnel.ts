@@ -59,11 +59,17 @@ export function buildFunnel(
   listingId: UUID,
   windows: readonly PlatformMetricWindow[],
   leads: readonly LeadEvent[],
+  activeListingIdsByProperty?: ReadonlyMap<UUID, readonly UUID[]>,
 ): FunnelSnapshot {
   const relevant = windows.filter((window) => window.listingId === listingId);
   assertNonOverlappingWindows(relevant);
 
-  const listingLeads = leads.filter((event) => event.listingId === listingId);
+  const listingLeads = leads.filter((event) => {
+    if (event.listingId !== undefined) return event.listingId === listingId;
+    if (event.propertyId === undefined) return false;
+    const candidates = activeListingIdsByProperty?.get(event.propertyId) ?? [];
+    return candidates.length === 1 && candidates[0] === listingId;
+  });
   const stageCount = (stage: LeadEvent["stage"]): number | undefined => {
     const matching = listingLeads.filter((event) => event.stage === stage);
     if (matching.length === 0) return undefined;
