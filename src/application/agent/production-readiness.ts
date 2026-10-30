@@ -9,8 +9,9 @@ export interface ProductionReadiness {
  blockers:string[];
  ingestion:IngestionCoverage;
 }
-export function assessProductionReadiness(input:{dataset:DailyAgentDataset;shadow?:ShadowProductionReport}):ProductionReadiness{
- const ingestion=analyzeIngestionCoverage({dataset:input.dataset,capturedAt:new Date().toISOString()});
+export function assessProductionReadiness(input:{dataset:DailyAgentDataset;shadow?:ShadowProductionReport;capturedAt?:string}):ProductionReadiness{
+ const capturedAt=input.capturedAt??input.shadow?.generatedAt??input.dataset.windows.reduce((latest,w)=>w.capturedAt>latest?w.capturedAt:latest,"1970-01-01T00:00:00.000Z");
+ const ingestion=analyzeIngestionCoverage({dataset:input.dataset,capturedAt});
  const listingIds=new Set(input.dataset.items.map(x=>x.listing.id));
  const avitoWindows=input.dataset.windows.filter(x=>x.source==="avito"&&listingIds.has(x.listingId));
  const listingsWithAvito=new Set(avitoWindows.map(x=>x.listingId));
