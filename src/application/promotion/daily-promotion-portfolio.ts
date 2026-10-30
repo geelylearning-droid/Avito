@@ -118,6 +118,12 @@ export function buildDailyPromotionPortfolio(
   });
   const funnels = input.listingIds.map((listingId) => economicSnapshot.listings.get(listingId)!.funnel);
   const marginFor = (listingId: UUID) => economicSnapshot.listings.get(listingId)?.dealEconomics?.marginKopecks;
+  const evidenceWindowMatchesFinancialOutcomes = (listingId: UUID): boolean => {
+    const snapshot = economicSnapshot.listings.get(listingId);
+    if (!snapshot?.evidenceFrom || !snapshot.evidenceTo) return false;
+    const directRows = economicSnapshot.financialAttribution.attributed.filter((row) => row.attribution.listingId === listingId);
+    return directRows.length > 0 && directRows.every((row) => row.outcome.occurredAt >= snapshot.evidenceFrom! && row.outcome.occurredAt < snapshot.evidenceTo!);
+  };
   const opportunities = funnels.map((funnel) => {
     const economics = economicSnapshot.listings.get(funnel.listingId)?.unitEconomics;
     if (economics?.status !== "FULL_ROMI") return buildOpportunity(funnel, undefined, input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves);
@@ -129,7 +135,7 @@ export function buildDailyPromotionPortfolio(
     return buildCutCandidate(funnel, marginFor(funnel.listingId), directFinancialEvidence, input.policy);
   }).filter((candidate) => {
     const snapshot = economicSnapshot.listings.get(candidate.listingId);
-    return snapshot?.financialEvidence === "DIRECT_ONLY" && snapshot.dealEconomics !== undefined && snapshot.unitEconomics.status === "FULL_ROMI";
+    return snapshot?.financialEvidence === "DIRECT_ONLY" && snapshot.dealEconomics !== undefined && snapshot.unitEconomics.status === "FULL_ROMI" && evidenceWindowMatchesFinancialOutcomes(candidate.listingId);
   });
   const decisionId = randomUUID();
 
