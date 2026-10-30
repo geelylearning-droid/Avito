@@ -126,6 +126,8 @@ test("dose experiment becomes RUNNING only after confirmed successful execution"
   assert.equal(await activatePromotionDoseExperimentAfterExecution({store,experimentId:experiment.id,execution:{result:"UNCERTAIN"},now:"2026-10-30T12:00:00Z"}),false);
   assert.equal(await activatePromotionDoseExperimentAfterExecution({store,experimentId:experiment.id,execution:{result:"FAILED",completedAt:"2026-10-30T10:00:00Z"},now:"2026-10-30T12:00:00Z"}),false);
   assert.equal(transitions.length,0);
-  assert.equal(await activatePromotionDoseExperimentAfterExecution({store,experimentId:experiment.id,execution:{result:"SUCCEEDED",completedAt:"2026-10-30T10:00:00Z"},now:"2026-10-30T12:00:00Z"}),true);
-  assert.deepEqual(transitions,[experiment.id+":2026-10-30T10:00:00Z"]);
+  assert.equal(await activatePromotionDoseExperimentAfterExecution({store,experimentId:experiment.id,execution:{result:"SUCCEEDED",completedAt:"2026-10-30T10:00:00Z"},now:"2026-10-30T12:00:00Z"}),false);
+  assert.equal(transitions.length,0);
+  assert.equal(await activatePromotionDoseExperimentAfterExecution({store,experimentId:experiment.id,execution:{result:"SUCCEEDED",completedAt:"2026-10-30T10:00:00Z",reconciledAt:"2026-10-30T10:05:00Z"},now:"2026-10-30T12:00:00Z"}),true);
+  assert.deepEqual(transitions,[experiment.id+":2026-10-30T10:05:00Z"]);
 });
