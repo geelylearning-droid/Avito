@@ -14,7 +14,7 @@ export interface FunnelSnapshot {
   marginKopecks?: number;
 }
 
-type MetricKey = keyof Pick<PlatformMetricWindow,"impressions"|"views"|"contacts"|"qualifiedLeads"|"spendKopecks"|"revenueKopecks"|"marginKopecks">;
+type MetricKey = keyof Pick<PlatformMetricWindow,"impressions"|"views"|"contacts"|"qualifiedLeads"|"spendKopecks">;
 
 function sumKnown(values: Array<number | undefined>): number | undefined {
   const known = values.filter((value): value is number => value !== undefined);
@@ -85,7 +85,6 @@ export function buildFunnel(
     reservations: stageCount("RESERVATION"),
     deals: stageCount("DEAL"),
     spendKopecks: sumFromSources(relevant, "spendKopecks", ["avito"]),
-    revenueKopecks: sumFromSources(relevant, "revenueKopecks", ["crm", "derived", "avito"]),
-    marginKopecks: sumFromSources(relevant, "marginKopecks", ["crm", "derived"]),
+
   };
 }
