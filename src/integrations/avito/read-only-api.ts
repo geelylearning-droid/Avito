@@ -261,14 +261,19 @@ export class AvitoReadOnlyApi implements InventorySource {
     const raw = await this.request("/cpxpromo/1/getPromotionsByItemIds", {
       method:"POST", headers:{ "content-type":"application/json" }, body:JSON.stringify({ itemIDs }),
     }) as any;
-    if (!raw || !Array.isArray(raw.items) || raw.items.length < 1 || raw.items.length > 200) {
+    if (!raw || !Array.isArray(raw.items) || raw.items.length > 200) {
       throw new AvitoIntegrationError("Invalid CPX promotions response", "CONTRACT");
     }
+    const requested = new Set(itemIDs);
+    const seen = new Set<number>();
     const items = raw.items.map((item: any): AvitoCpxPromotionItem => {
       if (!Number.isSafeInteger(item?.itemID) || item.itemID <= 0 ||
           !Number.isSafeInteger(item?.actionTypeID) || item.actionTypeID <= 0) {
         throw new AvitoIntegrationError("Invalid CPX promotion item identity", "CONTRACT");
       }
+      if (!requested.has(item.itemID)) throw new AvitoIntegrationError("CPX promotion response contains an unrequested item", "CONTRACT");
+      if (seen.has(item.itemID)) throw new AvitoIntegrationError("CPX promotion response contains a duplicate item", "CONTRACT");
+      seen.add(item.itemID);
       const parseManual = (value: any): AvitoCpxManualPromotion | null => value === null ? null : {
         bidPenny: moneyNullable(value?.bidPenny, "promotion.manual.bidPenny"),
         limitPenny: moneyNullable(value?.limitPenny, "promotion.manual.limitPenny"),
