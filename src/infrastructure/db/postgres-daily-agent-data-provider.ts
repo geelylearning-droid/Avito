@@ -37,7 +37,7 @@ function mapMetricWindows(rows: any[]): PlatformMetricWindow[] {
       sourcePriority[a.source] - sourcePriority[b.source] ||
       b.capturedAt.localeCompare(a.capturedAt));
     const pick = (
-      field: "impressions" | "views" | "contacts" | "qualifiedLeads" | "spendKopecks" | "revenueKopecks",
+      field: "impressions" | "views" | "contacts" | "qualifiedLeads" | "spendKopecks" | "revenueKopecks" | "marginKopecks",
       priorities: PlatformMetricWindow["source"][],
     ): number | undefined => {
       for (const source of priorities) {
