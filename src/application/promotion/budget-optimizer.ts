@@ -245,7 +245,8 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
 
   // A causally eligible opportunity must be fully covered by its causal response segments.
   // Never fall back to observational expected margin when the causal curve cannot price the tranche.
-  if (!doseUsable) return [];\n  if (opportunity.expectedAdditionalMarginKopecks <= 0) return [];
+  if (!doseUsable) return [];
+  if (opportunity.expectedAdditionalMarginKopecks <= 0) return [];
   return [{
     listingId: opportunity.listingId,
     additionalSpendKopecks: fullSpend,
