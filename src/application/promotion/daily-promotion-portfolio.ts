@@ -6,6 +6,7 @@ import type { BudgetOpportunity } from "./budget-optimizer.js";
 import type { PromotionPattern } from "../experiments/pattern-knowledge.js";
 import type { CausalDoseResponseCurve } from "../experiments/promotion-dose-response.js";
 import { buildEconomicSnapshot } from "../analytics/economic-snapshot.js";
+import { buildShadowOpportunityRanking, type ShadowBudgetOpportunity } from "./shadow-opportunity-ranking.js";
 
 export interface PromotionPortfolioPolicy {
   incrementalSpendPerListingKopecks: number;
@@ -18,6 +19,7 @@ export interface PromotionPortfolioResult extends BudgetReallocationResult {
   decisionId: UUID;
   funnels: FunnelSnapshot[];
   evaluatedAt: string;
+  shadowOpportunities: ShadowBudgetOpportunity[];
 }
 
 function rate(n: number | undefined, d: number | undefined): number | undefined {
@@ -149,5 +151,6 @@ export function buildDailyPromotionPortfolio(
     validatedPatterns: input.validatedPatterns,
   });
 
-  return { ...allocation, decisionId, funnels, evaluatedAt: input.now };
+  const shadowOpportunities=buildShadowOpportunityRanking({opportunities,createdAt:input.now,validatedPatterns:input.validatedPatterns});
+  return { ...allocation, decisionId, funnels, evaluatedAt: input.now, shadowOpportunities };
 }
