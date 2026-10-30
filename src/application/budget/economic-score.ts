@@ -18,3 +18,13 @@ export function confidenceAdjustedMarginalRomi(
   if (!Number.isFinite(marginalRomi)) throw new Error("marginalRomi must be finite");
   return marginalRomi * confidenceWeight(confidence);
 }
+
+export function numericConfidenceBand(confidence: number): EconomicConfidence {
+  if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
+    throw new Error("confidence must be between zero and one");
+  }
+  if (confidence >= 0.85) return "HIGH";
+  if (confidence >= 0.6) return "MEDIUM";
+  if (confidence > 0) return "LOW";
+  return "INSUFFICIENT_DATA";
+}
