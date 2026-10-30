@@ -3,14 +3,11 @@ import type { DailyAgentDataProvider, DailyAgentDataset } from "../../applicatio
 import type { ContentVersionStore } from "./postgres-content-version-store.js";
 
 
-const sourcePriority: Record<PlatformMetricWindow["source"], number> = {
-  avito: 0,
-  crm: 1,
-  derived: 2,
-};
-
 function mapMetricWindows(rows: any[]): PlatformMetricWindow[] {
-  const mapped: PlatformMetricWindow[] = rows.map((row) => ({
+  // Preserve one row per source. Source ownership is part of the evidence:
+  // collapsing CRM and Avito into a synthetic Avito row destroys provenance
+  // and can make downstream decisions trust evidence from the wrong system.
+  return rows.map((row) => ({
     id: row.id,
     listingId: row.listing_id,
     ...(row.external_item_id ? { externalItemId: row.external_item_id } : {}),
@@ -24,39 +21,6 @@ function mapMetricWindows(rows: any[]): PlatformMetricWindow[] {
     source: row.source as PlatformMetricWindow["source"],
     capturedAt: new Date(row.captured_at).toISOString(),
   }));
-  const groups = new Map<string, PlatformMetricWindow[]>();
-  for (const window of mapped) {
-    const key = `${window.listingId}|${window.from}|${window.to}`;
-    groups.set(key, [...(groups.get(key) ?? []), window]);
-  }
-
-  return [...groups.values()].map((group) => {
-    const ordered = [...group].sort((a, b) =>
-      sourcePriority[a.source] - sourcePriority[b.source] ||
-      b.capturedAt.localeCompare(a.capturedAt));
-    const pick = (
-      field: "impressions" | "views" | "contacts" | "qualifiedLeads" | "spendKopecks",
-      priorities: PlatformMetricWindow["source"][],
-    ): number | undefined => {
-      for (const source of priorities) {
-        const found = group.find((window) => window.source === source && window[field] !== undefined);
-        if (found) return found[field];
-      }
-      return undefined;
-    };
-    const latestCapture = group.reduce((latest, window) =>
-      window.capturedAt > latest ? window.capturedAt : latest, group[0]!.capturedAt);
-    const primary = ordered[0]!;
-    return {
-      ...primary,
-      ...(pick("impressions", ["avito", "crm", "derived"]) === undefined ? {} : { impressions: pick("impressions", ["avito", "crm", "derived"]) }),
-      ...(pick("views", ["avito", "crm", "derived"]) === undefined ? {} : { views: pick("views", ["avito", "crm", "derived"]) }),
-      ...(pick("contacts", ["avito", "crm", "derived"]) === undefined ? {} : { contacts: pick("contacts", ["avito", "crm", "derived"]) }),
-      ...(pick("qualifiedLeads", ["crm", "avito", "derived"]) === undefined ? {} : { qualifiedLeads: pick("qualifiedLeads", ["crm", "avito", "derived"]) }),
-      ...(pick("spendKopecks", ["avito", "crm", "derived"]) === undefined ? {} : { spendKopecks: pick("spendKopecks", ["avito", "crm", "derived"]) }),
-      capturedAt: latestCapture,
-    };
-  });
 }
 
 export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
