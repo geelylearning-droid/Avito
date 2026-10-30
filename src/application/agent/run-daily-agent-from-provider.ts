@@ -5,6 +5,7 @@ import type { ExperimentProgress } from "./portfolio-work-state.js";
 import { runDailyAgentCycle } from "./daily-agent-cycle.js";
 import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
 import { buildEconomicSnapshot } from "../analytics/economic-snapshot.js";
+import { assessProductionReadiness } from "./production-readiness.js";
 
 export async function runDailyAgentFromProvider(input: {
   provider: DailyAgentDataProvider; copywriter: CopywriterModel; workStateStore: WorkStateStore; learningProvider?: ExperimentLearningProvider;
@@ -21,11 +22,12 @@ export async function runDailyAgentFromProvider(input: {
     dealFinancialOutcomes: dataset.dealFinancialOutcomes ?? [],
     activeListingIdsByProperty: dataset.activeListingIdsByProperty,
   });
-  return runDailyAgentCycle({
+  const result=await runDailyAgentCycle({
     ...dataset, economicSnapshot, copywriter: input.copywriter, workStateStore: input.workStateStore,
     experiments: input.experiments, ...(input.learningProvider ? { learningProvider: input.learningProvider } : {}), now: input.now, baselineFrom: input.baselineFrom,
     baselineTo: input.baselineTo, testFrom: input.testFrom, testTo: input.testTo,
     ...(input.limit !== undefined ? { limit: input.limit } : {}),
     ...(input.analysisLimit !== undefined ? { analysisLimit: input.analysisLimit } : {}),
   });
+  return {...result,productionReadiness:assessProductionReadiness({dataset,...(result.shadowReport?{shadow:result.shadowReport}:{})})};
 }
