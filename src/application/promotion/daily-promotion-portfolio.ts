@@ -125,11 +125,11 @@ export function buildDailyPromotionPortfolio(
   });
   const cuts = funnels.map((funnel) => {
     const snapshot = economicSnapshot.listings.get(funnel.listingId);
-    const directFinancialEvidence = snapshot?.financialEvidence === "DIRECT_ONLY" && snapshot.dealEconomics !== undefined;
+    const directFinancialEvidence = snapshot?.unitEconomics.status === "FULL_ROMI";
     return buildCutCandidate(funnel, marginFor(funnel.listingId), directFinancialEvidence, input.policy);
   }).filter((candidate) => {
     const snapshot = economicSnapshot.listings.get(candidate.listingId);
-    return snapshot?.financialEvidence === "DIRECT_ONLY" && snapshot.dealEconomics !== undefined;
+    return snapshot?.financialEvidence === "DIRECT_ONLY" && snapshot.dealEconomics !== undefined && snapshot.unitEconomics.status === "FULL_ROMI";
   });
   const decisionId = randomUUID();
 
