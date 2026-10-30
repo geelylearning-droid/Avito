@@ -11,6 +11,7 @@ test("impression-to-view value includes view-to-contact as downstream conversion
   funnel:{listingId:"l1",impressions:10000,views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
   targetStageRate:.12,
   expectedMarginPerDealKopecks:10_000_000,
+  causalExpectedIncrementalDeals:0.4,
  });
  assert.equal(result.evidenceComplete,true);
  // 200 incremental views × 5% view-to-contact × 50% × 40% × 50% × 40% = 0.4 deals.
@@ -23,6 +24,7 @@ test("observed margin per deal is used when no explicit margin is configured",()
   decision,
   funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
   observedMarginKopecks:3_000_000,
+  causalExpectedIncrementalDeals:1.2,
   targetStageRate:.08,
  });
  assert.equal(result.evidenceComplete,true);
@@ -37,6 +39,7 @@ test("economic value uses downstream observed conversion",()=>{
   funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
   targetStageRate:.08,
   expectedMarginPerDealKopecks:10_000_000,
+  causalExpectedIncrementalDeals:0.4,
  });
  assert.equal(result.evidenceComplete,true);
  assert.ok((result.expectedIncrementalDeals??0)>0);
@@ -49,6 +52,7 @@ test("missing downstream evidence does not invent value",()=>{
   funnel:{listingId:"l1",views:1000,contacts:50},
   targetStageRate:.08,
   expectedMarginPerDealKopecks:10_000_000,
+  causalExpectedIncrementalDeals:0.4,
  });
  assert.equal(result.evidenceComplete,false);
  assert.equal(result.expectedValueKopecks,undefined);
@@ -62,6 +66,7 @@ test("invalid target rates and monetary evidence fail closed",()=>{
    funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
    targetStageRate,
    expectedMarginPerDealKopecks:10_000_000,
+  causalExpectedIncrementalDeals:0.4,
   });
   assert.equal(result.evidenceComplete,false);
   assert.ok(result.missing.includes("targetStageRate"));
@@ -71,6 +76,7 @@ test("invalid target rates and monetary evidence fail closed",()=>{
   funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
   targetStageRate:.08,
   expectedMarginPerDealKopecks:100.5,
+  causalExpectedIncrementalDeals:1,
  });
  assert.equal(fractionalMargin.evidenceComplete,false);
  assert.ok(fractionalMargin.missing.includes("expectedMarginPerDealKopecks"));
@@ -82,6 +88,7 @@ test("impossible funnel counts cannot create artificial ROI",()=>{
   funnel:{listingId:"l1",views:100,contacts:150,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
   targetStageRate:.8,
   expectedMarginPerDealKopecks:10_000_000,
+  causalExpectedIncrementalDeals:0.4,
  });
  assert.equal(result.evidenceComplete,false);
  assert.ok(result.missing.includes("stageNumerator"));
@@ -93,6 +100,7 @@ test("impossible downstream conversion fails closed",()=>{
   funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:60,viewings:10,reservations:5,deals:2},
   targetStageRate:.08,
   expectedMarginPerDealKopecks:10_000_000,
+  causalExpectedIncrementalDeals:0.4,
  });
  assert.equal(result.evidenceComplete,false);
  assert.ok(result.missing.includes("downstreamConversion"));
@@ -105,6 +113,7 @@ test("timestamped economic evidence older than policy window fails closed",()=>{
   funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
   targetStageRate:.08,
   expectedMarginPerDealKopecks:10_000_000,
+  causalExpectedIncrementalDeals:0.4,
   evidenceObservedAt:"2026-09-01T00:00:00Z",
   evaluatedAt:"2026-10-30T00:00:00Z",
  });
@@ -116,6 +125,7 @@ test("timestamped economic evidence older than policy window fails closed",()=>{
   funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
   targetStageRate:.08,
   expectedMarginPerDealKopecks:10_000_000,
+  causalExpectedIncrementalDeals:0.4,
   evidenceObservedAt:"2026-10-20T00:00:00Z",
   evaluatedAt:"2026-10-30T00:00:00Z",
  });
@@ -128,9 +138,24 @@ test("future-dated economic evidence fails closed",()=>{
   funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
   targetStageRate:.08,
   expectedMarginPerDealKopecks:10_000_000,
+  causalExpectedIncrementalDeals:0.4,
   evidenceObservedAt:"2026-11-01T00:00:00Z",
   evaluatedAt:"2026-10-30T00:00:00Z",
  });
  assert.equal(result.evidenceComplete,false);
  assert.ok(result.missing.includes("freshEconomicEvidence"));
+});
+
+
+test("observational funnel uplift alone cannot claim expected economic value",()=>{
+ const result=estimateEconomicPriority({
+  decision,
+  funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
+  targetStageRate:.08,
+  expectedMarginPerDealKopecks:10_000_000,
+ });
+ assert.equal(result.evidenceComplete,false);
+ assert.equal(result.causalEvidence,false);
+ assert.equal(result.expectedValueKopecks,undefined);
+ assert.ok(result.missing.includes("causalExpectedIncrementalDeals"));
 });
