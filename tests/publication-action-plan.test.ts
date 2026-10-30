@@ -99,6 +99,7 @@ test("existing external item ID prevents new publication plan", () => {
     expiresAt: "2026-10-30T10:16:00.000Z",
   });
 
-  assert.equal(result.preflight.ready, true);
+  assert.equal(result.preflight.ready, false);
+  assert.ok(result.preflight.blockers.includes("external_item_exists"));
   assert.equal(result.plan, undefined);
 });

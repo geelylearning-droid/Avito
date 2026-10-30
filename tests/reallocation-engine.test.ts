@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildBudgetReallocationActionPlan } from "../src/application/promotion/reallocation-engine.js";
+
+test("budget reallocation can create a cut-only fail-closed plan", () => {
+  const result = buildBudgetReallocationActionPlan({
+    availableAdditionalBudgetKopecks: 0,
+    opportunities: [],
+    cutCandidates: [{
+      listingId: "weak-1",
+      currentSpendKopecks: 100000,
+      currentExpectedMarginKopecks: 50000,
+      minimumProtectedSpendKopecks: 20000,
+      confidence: "HIGH",
+    }],
+    decisionId: "decision-1",
+    createdAt: "2026-10-30T00:00:00Z",
+    expiresAt: "2026-10-31T00:00:00Z",
+  });
+
+  assert.equal(result.releasedBudgetKopecks, 80000);
+  assert.equal(result.cuts.length, 1);
+  assert.ok(result.plan);
+  assert.equal(result.plan?.maxCommitmentKopecks, 0);
+  assert.equal(result.plan?.preconditions.platformMutationContract, "UNVERIFIED");
+  assert.equal(result.plan?.preconditions.executionMustFailClosedUntilContractVerified, true);
+});
+
+test("budget reallocation does not cut spend when expected ROMI is positive", () => {
+  const result = buildBudgetReallocationActionPlan({
+    availableAdditionalBudgetKopecks: 0,
+    opportunities: [],
+    cutCandidates: [{
+      listingId: "strong-1",
+      currentSpendKopecks: 100000,
+      currentExpectedMarginKopecks: 150000,
+      minimumProtectedSpendKopecks: 20000,
+      confidence: "HIGH",
+    }],
+    decisionId: "decision-2",
+    createdAt: "2026-10-30T00:00:00Z",
+    expiresAt: "2026-10-31T00:00:00Z",
+  });
+
+  assert.equal(result.releasedBudgetKopecks, 0);
+  assert.equal(result.cuts.length, 0);
+  assert.equal(result.plan, undefined);
+});
