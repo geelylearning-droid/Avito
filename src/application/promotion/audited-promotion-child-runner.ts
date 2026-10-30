@@ -2,6 +2,8 @@ import type { ActionPlan, ExecutionRecord, ISODateTime } from "../../domain/mode
 import type { ExecutionStore } from "../../infrastructure/db/execution-contracts.js";
 import type { ExecutionContext, ExecutionPolicy, MutationExecutor } from "../execution/types.js";
 import { executeWithAudit } from "../execution/audited-executor.js";
+import { buildPromotionChildActionPlan } from "./cpx-child-action-plan.js";
+import type { PromotionExecutionBatch } from "./portfolio-execution-batch.js";
 import type { PromotionChildRunner } from "./promotion-batch-runner.js";
 
 export function createAuditedPromotionChildRunner(input:{
@@ -37,4 +39,25 @@ export async function loadPromotionBatchProgress(input:{
   else childStates[childId]="UNCERTAIN";
  }
  return {childStates};
+}
+
+export async function loadPromotionBatchProgressForBatch(input:{
+ parent:ActionPlan;
+ batch:PromotionExecutionBatch;
+ store:ExecutionStore;
+ createdAt:ISODateTime;
+ expiresAt:ISODateTime;
+}):Promise<{childStates:Record<string,"PENDING"|"SUCCEEDED"|"FAILED"|"UNCERTAIN">}>{
+ const batchChildPlanIds:Record<string,string>={};
+ for(const child of input.batch.children){
+  const plan=buildPromotionChildActionPlan({
+   parent:input.parent,
+   batch:input.batch,
+   child,
+   createdAt:input.createdAt,
+   expiresAt:input.expiresAt,
+  });
+  batchChildPlanIds[child.id]=plan.id;
+ }
+ return loadPromotionBatchProgress({batchChildPlanIds,store:input.store});
 }
