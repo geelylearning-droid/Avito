@@ -11,7 +11,7 @@ export async function recoverStaleExecutions(input: {
   claimLeaseMinutes?: number;
   limit?: number;
 }): Promise<{ discovered: number; claimed: number; reconciled: number; held: number; failed: number }> {
-  if (!input.store.listRecoverableExecutions || !input.store.claimRecovery || !input.store.activeReservationKopecks) {
+  if (!input.store.listRecoverableExecutions || !input.store.claimRecovery || !input.store.activeReservationKopecks || !input.store.findActionPlan) {
     throw new Error("Execution store does not support recovery");
   }
   const nowMs=Date.parse(input.now);
@@ -43,7 +43,13 @@ export async function recoverStaleExecutions(input: {
     try{
       if(!await input.store.claimRecovery(record.id,input.now,claimStaleBefore)) continue;
       claimed+=1;
-      const amount=await input.store.activeReservationKopecks(record.actionPlanId);
+      const plan=await input.store.findActionPlan(record.actionPlanId);
+      if(!plan) throw new Error("Recoverable execution has no persisted action plan");
+      if(plan.id!==record.actionPlanId) throw new Error("Recoverable execution action plan identity mismatch");
+      const commitment=plan.maxCommitmentKopecks;
+      if(commitment===undefined||!Number.isSafeInteger(commitment)||commitment<0) throw new Error("Recoverable execution has invalid financial commitment");
+      const amount=commitment===0?0:await input.store.activeReservationKopecks(record.actionPlanId);
+      if(commitment>0&&amount!==commitment) throw new Error("Recovery reservation does not match action plan commitment");
       const result=await reconcileUncertainExecution({
         store:input.store,resolver:input.resolver,record,amountKopecks:amount,now:input.now,
       });
