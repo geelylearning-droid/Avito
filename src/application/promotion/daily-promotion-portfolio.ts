@@ -70,14 +70,14 @@ function buildOpportunity(funnel: FunnelSnapshot, marginKopecks: number | undefi
     expectedDealRate: dealRate ?? 0,
     economicValuePerDealKopecks: valuePerDeal ?? 0,
     confidence: confidence(funnel, marginKopecks),
-    directFinancialEvidence,
+
     status: valuePerDeal && expectedAdditionalImpressions > 0 ? "ELIGIBLE" : "INSUFFICIENT_DATA",
     ...(patternKey ? { patternKey } : {}),
     ...(patternKey ? (() => { const curve = causalDoseResponseCurves?.find((candidate) => candidate.scopeKey === patternKey && candidate.status === "VALIDATED" && candidate.causalEligible === true); return curve ? { causalDoseResponseCurve: curve } : {}; })() : {}),
   };
 }
 
-function buildCutCandidate(funnel: FunnelSnapshot, marginKopecks: number | undefined, directFinancialEvidence: boolean, policy: PromotionPortfolioPolicy): BudgetCutCandidate {
+function buildCutCandidate(funnel: FunnelSnapshot, marginKopecks: number | undefined, _directFinancialEvidence: boolean, policy: PromotionPortfolioPolicy): BudgetCutCandidate {
   return {
     listingId: funnel.listingId,
     currentSpendKopecks: funnel.spendKopecks ?? 0,
@@ -125,7 +125,10 @@ export function buildDailyPromotionPortfolio(
     const snapshot = economicSnapshot.listings.get(funnel.listingId);
     const directFinancialEvidence = snapshot?.financialEvidence === "DIRECT_ONLY" && snapshot.dealEconomics !== undefined;
     return buildCutCandidate(funnel, marginFor(funnel.listingId), directFinancialEvidence, input.policy);
-  }).filter((candidate) => candidate.directFinancialEvidence === true);
+  }).filter((candidate) => {
+    const snapshot = economicSnapshot.listings.get(candidate.listingId);
+    return snapshot?.financialEvidence === "DIRECT_ONLY" && snapshot.dealEconomics !== undefined;
+  });
   const decisionId = randomUUID();
 
   const allocation = buildBudgetReallocationActionPlan({
