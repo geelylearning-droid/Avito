@@ -27,6 +27,7 @@ export function estimateEconomicPriority(input: {
   targetStageRate?: number;
   cohortFunnel?: FunnelSnapshot;
   expectedRevenuePerDealKopecks?: number;
+  expectedMarginPerDealKopecks?: number;
   actionCostKopecks?: number;
   evidenceObservedAt?: string;
   evaluatedAt?: string;
@@ -46,9 +47,8 @@ export function estimateEconomicPriority(input: {
   const validRate = (value: number | undefined) => value !== undefined && Number.isFinite(value) && value >= 0 && value <= 1;
   const targetStageRate=input.targetStageRate ?? (input.cohortFunnel ? cohortTargetRate(String(input.decision.expectedEffect.stage ?? ""),input.cohortFunnel) : undefined);
   if (!validRate(targetStageRate)) missing.push("targetStageRate");
-  if (input.expectedRevenuePerDealKopecks === undefined ||
-      !Number.isSafeInteger(input.expectedRevenuePerDealKopecks) ||
-      input.expectedRevenuePerDealKopecks <= 0) missing.push("expectedRevenuePerDealKopecks");
+  const valuePerDeal = input.expectedMarginPerDealKopecks ?? input.expectedRevenuePerDealKopecks;
+  if (valuePerDeal === undefined || !Number.isSafeInteger(valuePerDeal) || valuePerDeal <= 0) missing.push("expectedValuePerDealKopecks");
   if (input.actionCostKopecks !== undefined &&
       (!Number.isSafeInteger(input.actionCostKopecks) || input.actionCostKopecks < 0)) missing.push("actionCostKopecks");
 
@@ -93,7 +93,7 @@ export function estimateEconomicPriority(input: {
     downstreamRate *= n/d;
   }
   const expectedIncrementalDeals = denominator! * stageGain * downstreamRate;
-  const rawExpectedValue = expectedIncrementalDeals * input.expectedRevenuePerDealKopecks!;
+  const rawExpectedValue = expectedIncrementalDeals * valuePerDeal!;
   if (!Number.isFinite(rawExpectedValue) || rawExpectedValue < 0 || rawExpectedValue > Number.MAX_SAFE_INTEGER) {
     return {decisionId:input.decision.id,evidenceComplete:false,missing:["expectedValue"]};
   }
