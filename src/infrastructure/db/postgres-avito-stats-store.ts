@@ -26,7 +26,14 @@ export class PostgresAvitoStatsStore implements AvitoStatsStore {
       `INSERT INTO metric_windows
        (id,listing_id,external_item_id,window_from,window_to,impressions,views,contacts,spend_kopecks,source,captured_at)
        VALUES ${values}
-       ON CONFLICT (listing_id,source,window_from,window_to,captured_at) DO NOTHING`,
+       ON CONFLICT (listing_id,source,window_from,window_to) DO UPDATE SET
+         external_item_id=EXCLUDED.external_item_id,
+         impressions=EXCLUDED.impressions,
+         views=EXCLUDED.views,
+         contacts=EXCLUDED.contacts,
+         spend_kopecks=EXCLUDED.spend_kopecks,
+         captured_at=EXCLUDED.captured_at
+       WHERE metric_windows.captured_at <= EXCLUDED.captured_at`,
       params,
     );
   }
