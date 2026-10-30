@@ -78,7 +78,8 @@ test("daily provider includes CRM lead events in the analysis dataset", async ()
   const leadsQuery = queries.find((query) => query.sql.includes("FROM lead_events"));
 
   assert.ok(leadsQuery);
-  assert.deepEqual(leadsQuery.params, [from, to, ["listing-1"]]);
+  assert.match(leadsQuery.sql, /listing_id = ANY\(\$3::uuid\[\]\) OR property_id = ANY\(\$4::uuid\[\]\)/);
+  assert.deepEqual(leadsQuery.params, [from, to, ["listing-1"], ["property-1"]]);
   assert.deepEqual(dataset.leads, [{
     id: "lead-1", propertyId: "property-1", listingId: "listing-1",
     personKey: "person-1", stage: "VIEWING", occurredAt: "2026-10-20T12:00:00.000Z",
@@ -160,4 +161,27 @@ test("daily provider loads property-scoped financial outcomes and exposes active
   assert.equal(dataset.dealFinancialOutcomes?.length,1);
   assert.equal(dataset.dealFinancialOutcomes?.[0]?.propertyId,"property-1");
   assert.equal(dataset.dealFinancialOutcomes?.[0]?.listingId,undefined);
+});
+
+
+test("daily provider does not drop property-scoped CRM lead events", async () => {
+  const from = "2026-10-15T00:00:00.000Z";
+  const to = "2026-10-29T00:00:00.000Z";
+  const listing = {id:"listing-1",property_id:"property-1",external_item_id:"e1",state:"ACTIVE",autonomy_level:"L1",created_at:from,updated_at:to};
+  const property = {id:"property-1",property_type:"apartment",status:"AVAILABLE",created_at:from,updated_at:to};
+  const event = {id:"lead-property",property_id:"property-1",listing_id:null,person_key:"person-1",stage:"QUALIFIED",occurred_at:"2026-10-20T12:00:00.000Z",source:"crm",first_response_seconds:null};
+  const db = { async query(sql:string) {
+    if (sql.includes("FROM listings")) return {rows:[listing]};
+    if (sql.includes("FROM properties")) return {rows:[property]};
+    if (sql.includes("FROM lead_events")) return {rows:[event]};
+    return {rows:[]};
+  }};
+  const content = { async getCurrentForListing() {
+    return {id:"content-1",propertyId:"property-1",listingId:"listing-1",title:"Квартира",description:"Описание",sellingPoints:[],claims:[],complianceStatus:"PASSED" as const,createdAt:from};
+  }};
+  const provider = new PostgresDailyAgentDataProvider(db as never, content as never);
+  const dataset = await provider.loadDataset({from,to,capturedAt:to});
+  assert.equal(dataset.leads.length,1);
+  assert.equal(dataset.leads[0]?.propertyId,"property-1");
+  assert.equal(dataset.leads[0]?.listingId,undefined);
 });
