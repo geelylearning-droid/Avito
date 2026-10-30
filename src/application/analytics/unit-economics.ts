@@ -29,16 +29,18 @@ function ratio(n:number|undefined,d:number|undefined):number|undefined {
  const v=n/d; return Number.isFinite(v)&&v>=0?v:undefined;
 }
 
-export function buildListingUnitEconomics(f:FunnelSnapshot, attribution?:AttributionCoverage, marginKopecks?:number):ListingUnitEconomics {
+export function buildListingUnitEconomics(f:FunnelSnapshot, attribution?:AttributionCoverage, marginKopecks?:number, financialDealCount?:number):ListingUnitEconomics {
  const limitations:string[]=[];
  if(f.spendKopecks===undefined) limitations.push("spend_unknown");
  if(f.qualifiedLeads===undefined) limitations.push("qualified_leads_unknown");
  if(f.deals===undefined) limitations.push("deals_unknown");
  if(marginKopecks===undefined) limitations.push("margin_unknown");
+ if(financialDealCount!==undefined && f.deals!==undefined && financialDealCount!==f.deals) limitations.push("financial_deal_count_mismatch");
  if(!attribution&&f.deals!==undefined) limitations.push("outcome_attribution_unknown");
  if(attribution&&attribution.total>0&&attribution.attributedRate<1) limitations.push("outcome_attribution_incomplete");
  if(attribution&&attribution.total>0&&attribution.directRate<1) limitations.push("outcome_attribution_not_fully_direct");
- const romi=f.spendKopecks!==undefined&&f.spendKopecks>0&&marginKopecks!==undefined
+ const financialDealCountMatches=financialDealCount===undefined||f.deals===undefined||financialDealCount===f.deals;
+ const romi=f.spendKopecks!==undefined&&f.spendKopecks>0&&marginKopecks!==undefined&&financialDealCountMatches
    ? (marginKopecks-f.spendKopecks)/f.spendKopecks : undefined;
  const attributionEligible=f.deals===undefined||Boolean(attribution&&attribution.total>0&&attribution.attributedRate===1&&attribution.directRate===1);
  const status:ListingUnitEconomics["status"]=romi!==undefined&&f.deals!==undefined&&attributionEligible
