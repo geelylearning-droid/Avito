@@ -18,6 +18,8 @@ export interface PortfolioOptimizationItem {
   listingId: string;
   propertyId: string;
   priorityScore: number;
+  economicStatus?: "FULL_ROMI" | "DOWNSTREAM_PROXY" | "PLATFORM_ONLY" | "INSUFFICIENT_DATA";
+  budgetScalingEligible: boolean;
   result: ListingOptimizationCycleResult;
   card: OperatorActionCard;
 }
@@ -90,7 +92,10 @@ export async function optimizePortfolio(input: {
     const canonicalEconomics = input.economicSnapshot?.listings.get(item.listing.id)?.unitEconomics;
     return {
       listingId: item.listing.id, propertyId: item.listing.propertyId,
-      priorityScore: priority(result) * (canonicalEconomics?.status === "FULL_ROMI" ? 1 : 0), result, card: toOperatorActionCard(result),
+      priorityScore: priority(result),
+      ...(canonicalEconomics ? { economicStatus: canonicalEconomics.status } : {}),
+      budgetScalingEligible: canonicalEconomics?.status === "FULL_ROMI",
+      result, card: toOperatorActionCard(result),
     };
   }));
   const results = settled.flatMap((entry) => entry.status === "fulfilled" ? [entry.value] : []);
