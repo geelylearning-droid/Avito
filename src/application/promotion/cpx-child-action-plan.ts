@@ -38,7 +38,7 @@ export function buildPromotionChildActionPlan(input:{
    id:randomUUID(),
    decisionId:input.parent.decisionId,
    actionType:"CPX_SET_MANUAL",
-   target:{scope:"promotion-listing",listingId:input.child.listingId,itemId:input.child.itemId},
+   target:{scope:"promotion-listing",listingId:input.child.listingId,itemId:String(input.child.itemId)},
    payload,
    payloadHash,
    preconditions:{
