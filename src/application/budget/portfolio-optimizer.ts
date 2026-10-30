@@ -1,7 +1,7 @@
 import type { Decision } from "../../domain/model.js";
 import type { EconomicPriority } from "../decisions/economic-priority.js";
 import type { MarginalRomiEstimate } from "../analytics/unit-economics.js";
-import { confidenceAdjustedMarginalRomi } from "./economic-score.js";
+import { confidenceAdjustedMarginalRomi, numericConfidenceBand } from "./economic-score.js";
 
 export interface BudgetCandidate {
   decision: Decision;
@@ -64,7 +64,7 @@ export function optimizePortfolioBudget(
       skipped.push({ decisionId: candidate.decision.id, reason: "non_positive_expected_roi" });
       return [];
     }
-    const score = candidate.marginal ? confidenceAdjustedMarginalRomi(roi, candidate.marginal.confidence >= 0.85 ? "HIGH" : candidate.marginal.confidence >= 0.6 ? "MEDIUM" : "LOW") : roi;
+    const score = candidate.marginal ? confidenceAdjustedMarginalRomi(roi, numericConfidenceBand(candidate.marginal.confidence)) : roi;
     return [{ candidate, value, roi, score }];
   }).sort((a, b) => b.score - a.score || b.roi - a.roi || b.value - a.value);
 
