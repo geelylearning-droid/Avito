@@ -21,7 +21,8 @@ test("impression-to-view value includes view-to-contact as downstream conversion
 test("observed margin per deal is used when no explicit margin is configured",()=>{
  const result=estimateEconomicPriority({
   decision,
-  funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2,marginKopecks:3_000_000},
+  funnel:{listingId:"l1",views:1000,contacts:50,qualifiedLeads:25,viewings:10,reservations:5,deals:2},
+  observedMarginKopecks:3_000_000,
   targetStageRate:.08,
  });
  assert.equal(result.evidenceComplete,true);
