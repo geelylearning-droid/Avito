@@ -154,7 +154,7 @@ test("daily provider loads property-scoped financial outcomes and exposes active
   const dataset = await provider.loadDataset({from,to,capturedAt:to});
   const financeQuery = queries.find((q) => q.sql.includes("FROM deal_financial_outcomes"));
   assert.ok(financeQuery);
-  assert.match(financeQuery!.sql, /listing_id = ANY\(\$3\) OR property_id = ANY\(\$4\)/);
+  assert.match(financeQuery!.sql, /listing_id = ANY\(\$3::uuid\[\]\) OR property_id = ANY\(\$4::uuid\[\]\)/);
   assert.deepEqual(financeQuery!.params, [from,to,["listing-1","listing-2"],["property-1"]]);
   assert.deepEqual(dataset.activeListingIdsByProperty?.get("property-1"),["listing-1","listing-2"]);
   assert.equal(dataset.dealFinancialOutcomes?.length,1);
