@@ -19,6 +19,7 @@ import { PostgresExecutionStore } from "../src/infrastructure/db/postgres-execut
 import { compareShadowMeasurements, pointFromShadowReport, type ShadowMeasurementPoint } from "../src/application/agent/shadow-measurement-history.js";
 import { buildDecisionQualityScorecard } from "../src/application/agent/decision-quality-scorecard.js";
 import { buildManagementIntelligenceReport } from "../src/application/agent/management-intelligence-report.js";
+import { PostgresListingConversionIntelligenceStore } from "../src/infrastructure/db/postgres-listing-conversion-intelligence-store.js";
 
 const { Pool } = pg;
 // Stable lock key: it must not change at midnight, otherwise a run that crosses
@@ -250,6 +251,8 @@ async function main() {
         mediaAnalysisLimit:Number(process.env.MEDIA_ANALYSIS_LIMIT || 50),
         analysisLimit:process.env.AGENT_LISTING_LIMIT ? Number(process.env.AGENT_LISTING_LIMIT) : undefined,
       });
+      const conversionStore=new PostgresListingConversionIntelligenceStore(pool);
+      for (const observation of result.conversionObservations) await conversionStore.save(observation);
       for (const item of result.optimization.queue) {
         if (!item.result.decision) continue;
         await pool.query(
@@ -306,6 +309,11 @@ async function main() {
         observingListings:result.optimization.observing.length,
         brief:result.brief,
         ...(result.shadowReport ? {shadowReport:result.shadowReport} : {}),
+        conversionIntelligence:{
+          observations:result.conversionObservations.length,
+          comparableObservations:result.conversionObservations.filter((x) => x.evidence === "OBSERVATIONAL").length,
+          signals:result.conversionSignals.slice(0,10),
+        },
         ...(shadowTrend ? {shadowTrend} : {}),
         decisionQuality,
         productionReadiness:result.productionReadiness,
