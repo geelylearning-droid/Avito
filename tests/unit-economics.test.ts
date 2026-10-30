@@ -3,7 +3,7 @@ import test from "node:test";
 import { buildListingUnitEconomics } from "../src/application/analytics/unit-economics.js";
 
 test("unit economics joins platform spend to CRM outcomes and margin",()=>{
- const x=buildListingUnitEconomics({listingId:"l1",views:1000,contacts:100,qualifiedLeads:40,viewings:20,reservations:10,deals:5,spendKopecks:100000,marginKopecks:500000},{total:5,attributed:5,direct:5,inferred:0,ambiguous:0,unattributed:0,attributedRate:1,directRate:1});
+ const x=buildListingUnitEconomics({listingId:"l1",views:1000,contacts:100,qualifiedLeads:40,viewings:20,reservations:10,deals:5,spendKopecks:100000},{total:5,attributed:5,direct:5,inferred:0,ambiguous:0,unattributed:0,attributedRate:1,directRate:1},500000);
  assert.equal(x.costPerContactKopecks,1000);
  assert.equal(x.costPerQualifiedLeadKopecks,2500);
  assert.equal(x.costPerDealKopecks,20000);
@@ -23,7 +23,7 @@ test("unit economics explicitly degrades to platform-only when CRM outcomes are 
 });
 
 test("zero spend does not fabricate ROMI or cost metrics",()=>{
- const x=buildListingUnitEconomics({listingId:"l1",contacts:10,deals:1,spendKopecks:0,marginKopecks:100000});
+ const x=buildListingUnitEconomics({listingId:"l1",contacts:10,deals:1,spendKopecks:0},undefined,100000);
  assert.equal(x.romi,undefined);
  assert.equal(x.costPerContactKopecks,0);
  assert.equal(x.status,"DOWNSTREAM_PROXY");
@@ -32,7 +32,7 @@ test("zero spend does not fabricate ROMI or cost metrics",()=>{
 
 test("full ROMI is blocked when CRM outcome attribution is incomplete",()=>{
  const coverage={total:5,attributed:4,direct:4,inferred:0,ambiguous:1,unattributed:0,attributedRate:0.8,directRate:0.8};
- const x=buildListingUnitEconomics({listingId:"l1",contacts:20,qualifiedLeads:10,deals:2,spendKopecks:100000,marginKopecks:300000},coverage);
+ const x=buildListingUnitEconomics({listingId:"l1",contacts:20,qualifiedLeads:10,deals:2,spendKopecks:100000},coverage,300000);
  assert.equal(x.romi,2);
  assert.equal(x.status,"DOWNSTREAM_PROXY");
  assert.ok(x.limitations.includes("outcome_attribution_incomplete"));
@@ -40,19 +40,19 @@ test("full ROMI is blocked when CRM outcome attribution is incomplete",()=>{
 
 test("full ROMI requires direct attribution, not inferred property attribution",()=>{
  const coverage={total:5,attributed:5,direct:4,inferred:1,ambiguous:0,unattributed:0,attributedRate:1,directRate:0.8};
- const x=buildListingUnitEconomics({listingId:"l1",contacts:20,qualifiedLeads:10,deals:2,spendKopecks:100000,marginKopecks:300000},coverage);
+ const x=buildListingUnitEconomics({listingId:"l1",contacts:20,qualifiedLeads:10,deals:2,spendKopecks:100000},coverage);
  assert.equal(x.status,"DOWNSTREAM_PROXY");
  assert.ok(x.limitations.includes("outcome_attribution_not_fully_direct"));
 });
 
 test("fully direct CRM attribution permits full ROMI",()=>{
  const coverage={total:2,attributed:2,direct:2,inferred:0,ambiguous:0,unattributed:0,attributedRate:1,directRate:1};
- const x=buildListingUnitEconomics({listingId:"l1",deals:2,spendKopecks:100000,marginKopecks:300000},coverage);
+ const x=buildListingUnitEconomics({listingId:"l1",deals:2,spendKopecks:100000},coverage);
  assert.equal(x.status,"FULL_ROMI");
 });
 
 test("deal economics without attribution evidence cannot claim full ROMI",()=>{
- const x=buildListingUnitEconomics({listingId:"l1",deals:1,spendKopecks:100000,marginKopecks:300000});
+ const x=buildListingUnitEconomics({listingId:"l1",deals:1,spendKopecks:100000},undefined,300000);
  assert.equal(x.romi,2);
  assert.equal(x.status,"DOWNSTREAM_PROXY");
  assert.ok(x.limitations.includes("outcome_attribution_unknown"));
