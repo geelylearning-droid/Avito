@@ -384,11 +384,24 @@ export class PostgresExecutionStore implements ExecutionStore {
     if(e.actionPlanId!==undefined&&!e.actionPlanId.trim()) throw new Error("Audit action plan identity is invalid");
     if(!e.eventType.trim()||!e.actorType.trim()) throw new Error("Audit event metadata is required");
     if(!Number.isFinite(Date.parse(e.occurredAt))) throw new Error("Audit event timestamp must be valid");
-    await this.pool.query(
+    const payload=JSON.stringify(e.payload);
+    if(payload===undefined) throw new Error("Audit event payload must be JSON serializable");
+    const result=await this.pool.query(
       `INSERT INTO execution_audit_log(id,action_plan_id,event_type,actor_type,occurred_at,payload)
-       VALUES ($1,$2,$3,$4,$5,$6::jsonb) ON CONFLICT (id) DO NOTHING`,
-      [e.id,e.actionPlanId??null,e.eventType,e.actorType,e.occurredAt,JSON.stringify(e.payload)],
+       VALUES ($1,$2,$3,$4,$5,$6::jsonb) ON CONFLICT (id) DO NOTHING RETURNING id`,
+      [e.id,e.actionPlanId??null,e.eventType,e.actorType,e.occurredAt,payload],
     );
+    if((result.rowCount??0)!==1) {
+      const existing=await this.pool.query<{action_plan_id:string|null;event_type:string;actor_type:string;occurred_at:string;payload:unknown}>(
+        `SELECT action_plan_id,event_type,actor_type,occurred_at::text,payload
+         FROM execution_audit_log WHERE id=$1`,[e.id],
+      );
+      const row=existing.rows[0];
+      if(!row||row.action_plan_id!==(e.actionPlanId??null)||row.event_type!==e.eventType||row.actor_type!==e.actorType||
+         Date.parse(row.occurred_at)!==Date.parse(e.occurredAt)||JSON.stringify(row.payload)!==payload) {
+        throw new Error("Audit event record mismatch");
+      }
+    }
   }
 
   async reserveBudget(input: {
