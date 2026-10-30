@@ -40,7 +40,7 @@ function observedMarginPerDeal(funnel: FunnelSnapshot): number | undefined {
   return Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 
-function buildOpportunity(funnel: FunnelSnapshot, policy: PromotionPortfolioPolicy): BudgetOpportunity {
+function buildOpportunity(funnel: FunnelSnapshot, policy: PromotionPortfolioPolicy, patternKey?: string): BudgetOpportunity {
   const spend = funnel.spendKopecks ?? 0;
   const additionalSpend = policy.incrementalSpendPerListingKopecks;
   const impressionsPerKopeck = spend > 0 && funnel.impressions !== undefined ? funnel.impressions / spend : undefined;
@@ -69,6 +69,7 @@ function buildOpportunity(funnel: FunnelSnapshot, policy: PromotionPortfolioPoli
     economicValuePerDealKopecks: valuePerDeal ?? 0,
     confidence: confidence(funnel),
     status: valuePerDeal && expectedAdditionalImpressions > 0 ? "ELIGIBLE" : "INSUFFICIENT_DATA",
+    ...(patternKey ? { patternKey } : {}),
   };
 }
 
@@ -89,6 +90,7 @@ export function buildDailyPromotionPortfolio(
     listingIds: readonly UUID[];
     policy: PromotionPortfolioPolicy;
     validatedPatterns?: readonly PromotionPattern[];
+    patternKeyByListing?: (listingId: UUID) => string | undefined;
     now: string;
   },
 ): PromotionPortfolioResult {
@@ -103,7 +105,7 @@ export function buildDailyPromotionPortfolio(
   }
 
   const funnels = input.listingIds.map((listingId) => buildFunnel(listingId, input.windows, input.leads));
-  const opportunities = funnels.map((funnel) => buildOpportunity(funnel, input.policy));
+  const opportunities = funnels.map((funnel) => buildOpportunity(funnel, input.policy, input.patternKeyByListing?.(funnel.listingId)));
   const cuts = funnels.map((funnel) => buildCutCandidate(funnel, input.policy));
   const decisionId = randomUUID();
 
