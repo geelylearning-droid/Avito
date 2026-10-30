@@ -13,6 +13,7 @@ import { classifyDailyAgentRunOutcome } from "../src/application/agent/daily-run
 import { PostgresLearningStore } from "../src/infrastructure/db/postgres-learning-store.js";
 import { StoreExperimentLearningProvider } from "../src/application/agent/experiment-learning-provider.js";
 import { buildDailyPromotionPortfolio } from "../src/application/promotion/daily-promotion-portfolio.js";
+import { collectRunningPromotionDoseEvidence, planPromotionDoseExperiments } from "../src/application/experiments/promotion-dose-orchestrator.js";
 
 const { Pool } = pg;
 // Stable lock key: it must not change at midnight, otherwise a run that crosses
@@ -117,6 +118,8 @@ async function main() {
       const promotionEnabled=process.env.AGENT_PROMOTION_OPTIMIZATION === "true";
       const mediaAnalyzer=new ListingMediaAnalysisService(pool,new OpenAIVisionMediaAnalyzer(createResponsesClient(apiKey),visionModel));
       let promotionPortfolio: ReturnType<typeof buildDailyPromotionPortfolio> | undefined;
+  let doseExperimentsCreated: Array<{id:string;scopeKey?:string;listingCount:number;status:string}> = [];
+  let doseEvidence: Array<{experimentId:string;observations:number;status:string}> = [];
       if (promotionEnabled) {
         const incrementalSpendKopecks=Number(process.env.AGENT_PROMOTION_INCREMENT_KOPECKS ?? 0);
         const availableAdditionalBudgetKopecks=Number(process.env.AGENT_PROMOTION_DAILY_BUDGET_KOPECKS ?? 0);
@@ -132,6 +135,24 @@ async function main() {
         }
         const promotionDataset=await baseProvider.loadDataset({from:new Date(new Date(startedAt).getTime()-Number(process.env.AGENT_LOOKBACK_DAYS || 14)*86400000).toISOString(),to:startedAt,capturedAt:startedAt});
         const validatedPatterns=await learningStore.listValidatedPromotionPatterns(startedAt);
+        const doseExperimentDays=Number(process.env.AGENT_PROMOTION_DOSE_DAYS || 7);
+        const doseMinimumListingsPerArm=Number(process.env.AGENT_PROMOTION_DOSE_MIN_LISTINGS_PER_ARM || 10);
+        doseEvidence=await collectRunningPromotionDoseEvidence({
+          store:learningStore,
+          dataset:promotionDataset,
+          now:startedAt,
+        });
+        const doseExperiments=await planPromotionDoseExperiments({
+          store:learningStore,
+          dataset:promotionDataset,
+          now:startedAt,
+          policy:{
+            incrementalSpendKopecks,
+            minimumListingsPerArm:doseMinimumListingsPerArm,
+            measurementDays:doseExperimentDays,
+          },
+        });
+        doseExperimentsCreated=doseExperiments.map((experiment) => ({id:experiment.id,scopeKey:experiment.scopeKey,listingCount:experiment.assignments.length,status:experiment.status}));
         promotionPortfolio=buildDailyPromotionPortfolio({
           windows:promotionDataset.windows,
           leads:promotionDataset.leads,
@@ -215,6 +236,8 @@ async function main() {
           unallocatedBudgetKopecks:promotionPortfolio.allocation.unallocatedBudgetKopecks,
           planId:promotionPortfolio.plan?.id,
           executionBlocked:promotionPortfolio.plan?.preconditions.platformMutationContract === "UNVERIFIED",
+          doseExperimentsCreated:doseExperimentsCreated.map((experiment) => ({...experiment,executionBlocked:true})),
+          doseEvidence,
         } } : {}),
       };
       await pool.query(

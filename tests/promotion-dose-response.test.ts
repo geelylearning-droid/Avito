@@ -20,6 +20,15 @@ test("fails closed when dose experiment lacks independent evidence",()=>{
 
 
 
+test("uses the latest cumulative observation per listing instead of double-counting snapshots",()=>{
+ const e=buildPromotionDoseExperiment({decisionId:"decision-3",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
+ const first=e.assignments.map(a=>({listingId:a.listingId,arm:a.arm,spendKopecks:targets[a.arm],impressions:100,marginKopecks:1000,observedAt:"2026-11-01T00:00:00Z" as const}));
+ const last=e.assignments.map(a=>({listingId:a.listingId,arm:a.arm,spendKopecks:targets[a.arm],impressions:200,marginKopecks:2000,observedAt:"2026-11-06T00:00:00Z" as const}));
+ const result=evaluatePromotionDoseExperiment(e,[...first,...last],"2026-11-06T00:00:00Z");
+ assert.equal(result.arms.CONTROL.meanImpressions,200);
+ assert.equal(result.arms.CONTROL.meanMarginKopecks,2000);
+});
+
 test("does not grant causal eligibility from monotonicity alone",()=>{
  const e=buildPromotionDoseExperiment({decisionId:"decision-4",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
  const observations=e.assignments.map(a=>{const n=Number(a.listingId.split("-")[1]);const base={CONTROL:1000,LOW:1100,MEDIUM:1200,HIGH:1300}[a.arm];return{listingId:a.listingId,arm:a.arm,spendKopecks:targets[a.arm],impressions:base+((n%10)-5)*1000,marginKopecks:1000,observedAt:"2026-11-06T00:00:00Z" as const};});

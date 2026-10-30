@@ -22,6 +22,7 @@ function mapMetricWindows(rows: any[]): PlatformMetricWindow[] {
     ...(row.qualified_leads == null ? {} : { qualifiedLeads: Number(row.qualified_leads) }),
     ...(row.spend_kopecks == null ? {} : { spendKopecks: Number(row.spend_kopecks) }),
     ...(row.revenue_kopecks == null ? {} : { revenueKopecks: Number(row.revenue_kopecks) }),
+    ...(row.margin_kopecks == null ? {} : { marginKopecks: Number(row.margin_kopecks) }),
     source: row.source as PlatformMetricWindow["source"],
     capturedAt: new Date(row.captured_at).toISOString(),
   }));

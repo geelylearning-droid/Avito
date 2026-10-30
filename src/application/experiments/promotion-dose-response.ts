@@ -36,8 +36,8 @@ export function buildPromotionDoseExperiment(input:{decisionId:UUID;listingIds:r
   return {id,decisionId:input.decisionId,scopeKey:input.scopeKey,assignments,measurementWindow:{startsAt:input.startsAt,endsAt:input.endsAt},createdAt:input.createdAt,minimumListingsPerArm:min,status:"PLANNED"};
 }
 function aggregate(e:PromotionDoseExperiment,obs:readonly PromotionDoseObservation[],arm:PromotionDoseArm){
- const allowed=new Set(e.assignments.filter(a=>a.arm===arm).map(a=>a.listingId));const m=new Map<string,{s:number;i:number;ma:number}>();
- for(const o of obs){if(o.arm!==arm||!allowed.has(o.listingId)||o.observedAt<e.measurementWindow.startsAt||o.observedAt>e.measurementWindow.endsAt)continue;if(!Number.isSafeInteger(o.spendKopecks)||o.spendKopecks<0||!Number.isFinite(o.impressions)||o.impressions<0||!Number.isFinite(o.marginKopecks))continue;const x=m.get(o.listingId)??{s:0,i:0,ma:0};x.s+=o.spendKopecks;x.i+=o.impressions;x.ma+=o.marginKopecks;m.set(o.listingId,x)}
+ const allowed=new Set(e.assignments.filter(a=>a.arm===arm).map(a=>a.listingId));const m=new Map<string,{s:number;i:number;ma:number;observedAt:string}>();
+ for(const o of obs){if(o.arm!==arm||!allowed.has(o.listingId)||o.observedAt<e.measurementWindow.startsAt||o.observedAt>e.measurementWindow.endsAt)continue;if(!Number.isSafeInteger(o.spendKopecks)||o.spendKopecks<0||!Number.isFinite(o.impressions)||o.impressions<0||!Number.isFinite(o.marginKopecks))continue;const previous=m.get(o.listingId);if(!previous||o.observedAt>previous.observedAt)m.set(o.listingId,{s:o.spendKopecks,i:o.impressions,ma:o.marginKopecks,observedAt:o.observedAt})}
  const v=[...m.values()];const impressions=v.map(x=>x.i);const meanImpressions=mean(impressions);const variance=impressions.length>1?impressions.reduce((s,x)=>s+(x-meanImpressions)**2,0)/(impressions.length-1):0;return{listings:v.length,meanSpendKopecks:mean(v.map(x=>x.s)),meanImpressions,meanMarginKopecks:mean(v.map(x=>x.ma)),impressionVariance:variance};
 }
 export function evaluatePromotionDoseExperiment(e:PromotionDoseExperiment,obs:readonly PromotionDoseObservation[],now:ISODateTime):CausalDoseResponseCurve{
