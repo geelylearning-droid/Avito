@@ -51,7 +51,7 @@ test("typed CPX bid read fails closed on malformed numeric limits", async () => 
     if (url.endsWith("/token")) {
       return new Response(JSON.stringify({access_token:"token",expires_in:3600}),{status:200});
     }
-    return new Response(JSON.stringify({actionTypeID:5,selectedType:"manual",manual:{minBidPenny:-1}}),{status:200});
+    return new Response(JSON.stringify({actionTypeID:5,selectedType:"manual",manual:{minBidPenny:-1,maxBidPenny:5000,minLimitPenny:1000,maxLimitPenny:50000,recBidPenny:700,bids:[{valuePenny:700,minForecast:10,maxForecast:20,compare:5}],bidPenny:500,limitPenny:50000},auto:null}),{status:200});
   };
   const api=new AvitoReadOnlyApi({
     baseUrl:"https://api.avito.ru",
@@ -60,7 +60,7 @@ test("typed CPX bid read fails closed on malformed numeric limits", async () => 
     timeoutMs:5000,
     statsMinIntervalMs:0,
   },fetchImpl as typeof fetch);
-  await assert.rejects(()=>api.cpxBids(123456),/Invalid CPX manual bids/);
+  await assert.rejects(()=>api.cpxBids(123456),/Invalid CPX minBidPenny/);
 });
 
 test("typed CPX promotion read validates current manual and auto state", async () => {
