@@ -36,7 +36,7 @@ test("preflight blocks noncompliant content and invalid media",()=>{
     listing:baseListing,
     property:baseProperty,
     content:{...content,complianceStatus:"REVIEW"},
-    media:[{...media[0],width:0}],
+    media:[{id:"m1",position:0,kind:"PHOTO" as const,width:0,height:1200}],
   });
   assert.deepEqual(result.blockers,["content_not_compliant","media_invalid"]);
   assert.equal(result.ready,false);
