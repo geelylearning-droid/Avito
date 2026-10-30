@@ -293,7 +293,7 @@ export class PostgresExecutionStore implements ExecutionStore {
        (reconciledMs!==undefined&&(!Number.isFinite(reconciledMs)||reconciledMs<startedMs))||
        (completedMs!==undefined&&reconciledMs!==undefined&&reconciledMs<completedMs)) throw new Error("Invalid execution record timestamps");
     if(r.result==="IN_PROGRESS"&&(completedMs!==undefined||reconciledMs!==undefined)) throw new Error("In-progress execution cannot be completed or reconciled");
-    if(r.result==="UNCERTAIN"&&reconciledMs!==undefined) throw new Error("Uncertain execution cannot already be reconciled");
+    if(r.result==="UNCERTAIN"&&(completedMs!==undefined||reconciledMs!==undefined)) throw new Error("Uncertain execution cannot already be completed or reconciled");
     if((r.result==="SUCCEEDED"||r.result==="FAILED"||r.result==="CANCELLED")&&completedMs===undefined) throw new Error("Terminal execution requires completion timestamp");
     if(reconciledMs!==undefined&&r.result!=="SUCCEEDED"&&r.result!=="FAILED"&&r.result!=="CANCELLED") throw new Error("Only terminal execution may be reconciled");
     const result = await this.pool.query(
