@@ -138,6 +138,7 @@ export async function collectRunningPromotionDoseEvidence(input: {
         observedAt,
       );
       if (metrics.impressions === undefined || metrics.spendKopecks === undefined) continue;
+      if (metrics.spendKopecks !== assignment.targetSpendKopecks) continue;
       const dealCount = new Set(
         input.dataset.leads
           .filter((event) =>
