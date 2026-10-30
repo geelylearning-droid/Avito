@@ -13,6 +13,9 @@ test("shadow report ranks paid listings with unknown or non-positive ROMI as mon
  assert.equal(report.dataReadiness.score,80);
  assert.equal(report.dataReadiness.grade,"READY");
  assert.equal(report.economics.portfolioRomi,(40000-75000)/75000);
+ assert.equal(report.managementSummary.moneyAtRiskKopecks,65000);
+ assert.equal(report.managementSummary.provenLossKopecks,15000);
+ assert.equal(report.managementSummary.unprovenSpendKopecks,40000);
 });
 
 test("shadow readiness stays poor when economics cannot be tied directly to listings",()=>{
