@@ -204,6 +204,7 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
   additionalSpendKopecks: number;
   expectedAdditionalMarginKopecks: number;
   marginalRomI: number;
+  confidenceAdjustedMarginalRomI: number;
 }> {
   const dose = opportunity.causalDoseResponseCurve;
   const doseUsable = dose?.status === "VALIDATED" &&
@@ -219,7 +220,7 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
     : 0;
 
   if (responseSegments) {
-    const tranches: Array<{listingId:UUID;additionalSpendKopecks:number;expectedAdditionalMarginKopecks:number;marginalRomI:number}> = [];
+    const tranches: Array<{listingId:UUID;additionalSpendKopecks:number;expectedAdditionalMarginKopecks:number;marginalRomI:number;confidenceAdjustedMarginalRomI:number}> = [];
     let cursorSpend = opportunity.currentSpendKopecks;
     let remaining = fullSpend;
     for (const segment of responseSegments) {
@@ -240,6 +241,7 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
           additionalSpendKopecks: amount,
           expectedAdditionalMarginKopecks: margin,
           marginalRomI: marginalMarginPerRuble - 1,
+          confidenceAdjustedMarginalRomI: (marginalMarginPerRuble - 1) * (opportunity.confidence === "HIGH" ? 1 : opportunity.confidence === "MEDIUM" ? 0.6 : 0.25),
         });
       }
       remaining -= amount;
@@ -254,6 +256,7 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
     additionalSpendKopecks: fullSpend,
     expectedAdditionalMarginKopecks: opportunity.expectedAdditionalMarginKopecks,
     marginalRomI: opportunity.marginalRomI,
+    confidenceAdjustedMarginalRomI: opportunity.confidenceAdjustedMarginalRomI,
   }];
 }
 
@@ -265,7 +268,7 @@ export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): Bu
   const ranked = rankBudgetOpportunities(input);
   const tranches = ranked
     .flatMap(buildAllocationTranches)
-    .sort((a, b) => b.marginalRomI - a.marginalRomI);
+    .sort((a, b) => b.confidenceAdjustedMarginalRomI - a.confidenceAdjustedMarginalRomI || b.marginalRomI - a.marginalRomI);
 
   let remaining = input.availableAdditionalBudgetKopecks;
   const allocations = [];
@@ -280,6 +283,7 @@ export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): Bu
       listingId: tranche.listingId,
       additionalSpendKopecks: amount,
       marginalRomI: tranche.marginalRomI,
+      confidenceAdjustedMarginalRomI: tranche.confidenceAdjustedMarginalRomI,
       expectedAdditionalMarginKopecks: expectedMargin,
     });
     remaining -= amount;
@@ -305,6 +309,7 @@ export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): Bu
       expectedAdditionalMarginKopecks: item.expectedAdditionalMarginKopecks,
       marginalMarginPerRuble: item.marginalMarginPerRuble,
       marginalRomI: item.marginalRomI,
+      confidenceAdjustedMarginalRomI: item.confidenceAdjustedMarginalRomI,
       confidence: item.confidence,
       patternKey: item.patternKey,
       appliedPatternId: item.appliedPatternId,
