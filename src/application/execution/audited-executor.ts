@@ -166,6 +166,7 @@ export async function executeWithAudit(input: {
       actionPlanId: input.context.plan.id,
       result: uncertain ? "UNCERTAIN" : "FAILED",
       startedAt: input.context.now,
+      completedAt: uncertain ? undefined : input.context.now,
       sanitizedError: message,
     };
   }
