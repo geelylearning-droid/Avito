@@ -8,9 +8,20 @@ export interface PublicationActionPlanResult {
   plan?: ActionPlan;
 }
 
+function stableJson(value: unknown): string {
+  if (value === undefined) return "undefined";
+  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, item]) => JSON.stringify(key) + ":" + stableJson(item))
+      .join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
 function payloadHash(payload: Record<string, unknown>): string {
-  const canonical = JSON.stringify(payload, Object.keys(payload).sort());
-  return createHash("sha256").update(canonical).digest("hex");
+  return createHash("sha256").update(stableJson(payload)).digest("hex");
 }
 
 function idempotencyKey(listingId: string, contentVersionId: string, mediaVersionId: string | undefined): string {
