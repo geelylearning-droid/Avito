@@ -60,7 +60,7 @@ test("budget ranking uses only fresh high-confidence validated pattern for exact
       confidence: "HIGH" as const,
       status: "ELIGIBLE" as const,
       patternKey: "apartments:comfort:evening",
-      marginalResponseModel: {...causalResponseModel, listingId:"listing-pattern"},
+      marginalResponseModel: {...causalResponseModel, listingId:"listing-pattern", segments:[{fromSpendKopecks:0,toSpendKopecks:1_000_000,incrementalSpendKopecks:1_000_000,incrementalImpressions:10_000,impressionsPerRuble:1}]},
     }],
     decisionId: "decision-pattern",
     createdAt: "2026-10-30T00:00:00Z",
@@ -103,7 +103,7 @@ test("stale or mismatched validated patterns do not affect ranking", () => {
     confidence: "HIGH" as const,
     status: "ELIGIBLE" as const,
     patternKey: "target",
-    marginalResponseModel: {...causalResponseModel, listingId:"listing-pattern-2"},
+    marginalResponseModel: {...causalResponseModel, listingId:"listing-pattern-2", segments:[{fromSpendKopecks:0,toSpendKopecks:1_000_000,incrementalSpendKopecks:1_000_000,incrementalImpressions:10_000,impressionsPerRuble:1}]},
   };
   const result = rankBudgetOpportunities({
     availableAdditionalBudgetKopecks: 100000,
