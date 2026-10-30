@@ -96,6 +96,7 @@ function latestValidatedPattern(input: BudgetAllocationInput, opportunity: Budge
     .filter((pattern) =>
       pattern.status === "VALIDATED" &&
       pattern.confidence === "HIGH" &&
+      pattern.causalEligible === true &&
       pattern.staleAfter !== undefined &&
       now < pattern.staleAfter &&
       pattern.effect > -1 &&
