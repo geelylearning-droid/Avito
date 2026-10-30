@@ -6,6 +6,7 @@ export type PatternStatus = "INSUFFICIENT_DATA" | "CORRELATION" | "HYPOTHESIS" |
 export interface PromotionPattern {
   id: UUID;
   sourceExperimentId: UUID;
+  scopeKey?: string;
   statement: string;
   status: PatternStatus;
   effect: number;
@@ -26,6 +27,7 @@ export function patternFromPromotionEvaluation(
   observedAt: ISODateTime,
   id: UUID,
   staleAfterDays = 30,
+  scopeKey?: string,
 ): PromotionPattern {
   if (staleAfterDays <= 0 || !Number.isFinite(staleAfterDays)) {
     throw new Error("staleAfterDays must be positive");
@@ -42,6 +44,7 @@ export function patternFromPromotionEvaluation(
   return {
     id,
     sourceExperimentId: evaluation.experimentId,
+    scopeKey,
     statement: candidate?.statement ?? "Экономический эффект промотирования пока не подтвержден",
     status,
     effect: candidate?.effect ?? 0,
