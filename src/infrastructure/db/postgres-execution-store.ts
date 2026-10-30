@@ -73,6 +73,9 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async saveActionPlan(p: ActionPlan): Promise<void> {
+    if(!p.id.trim()||!p.decisionId.trim()||!p.actionType.trim()) throw new Error("Action plan identity is required");
+    if(!p.idempotencyKey?.trim()) throw new Error("Action plan idempotency key is required");
+    if(typeof p.requiresApproval!=="boolean") throw new Error("Invalid action plan approval requirement");
     if(p.maxCommitmentKopecks!==undefined&&(!Number.isSafeInteger(p.maxCommitmentKopecks)||p.maxCommitmentKopecks<0)) throw new Error("Invalid action plan financial commitment");
     const createdMs=Date.parse(p.createdAt),expiresMs=Date.parse(p.expiresAt);
     if(!Number.isFinite(createdMs)||!Number.isFinite(expiresMs)||expiresMs<=createdMs) throw new Error("Invalid action plan lifetime");
