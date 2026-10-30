@@ -1,0 +1,24 @@
+# Listing Conversion Intelligence
+
+This module is the first evidence layer for listing-level conversion mechanics.
+
+## Measured signals
+
+- title structure and numeric detail;
+- location signals in title/description;
+- description CTA, hook and structure;
+- semantic token diversity;
+- cover/media strength and photo count;
+- median CRM first-response time;
+- Avito impressions, views and contacts;
+- deterministic view-to-contact conversion.
+
+## Evidence policy
+
+Feature comparisons are observational only and always expose `causalClaimAllowed=false`. They must move through the existing ladder before becoming knowledge: Observation -> Correlation -> Hypothesis -> Experiment -> Causal Evidence -> Validated Knowledge.
+
+Search-query and Avito ranking data are not fabricated. Semantic features are lexical observations only and are not presented as proven SEO/ranking factors.
+
+## Daily cycle
+
+The daily agent snapshots feature state for analyzed listings and persists it in `listing_conversion_feature_snapshots`, creating the dataset needed to discover which listing characteristics correlate with view-to-contact conversion before any automated mutation is allowed.
