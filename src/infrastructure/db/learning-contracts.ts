@@ -56,4 +56,5 @@ export interface LearningStore {
   savePromotionDoseObservation(experimentId: UUID, observation: PromotionDoseObservation): Promise<void>;
   getPromotionDoseObservations(experimentId: UUID): Promise<PromotionDoseObservation[]>;
   savePromotionDoseEvaluation(experimentId: UUID, evaluation: CausalDoseResponseCurve, evaluatedAt: ISODateTime): Promise<void>;
+  getPromotionDoseEvaluation(experimentId: UUID): Promise<{ evaluation: CausalDoseResponseCurve; evaluatedAt: ISODateTime } | undefined>;
 }
