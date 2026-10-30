@@ -1,9 +1,6 @@
+import { createHash } from "node:crypto";
 import type { ActionPlan, ISODateTime, MoneyKopecks, UUID } from "../../domain/model.js";
-import {
-  buildPromotionBudgetActionPlan,
-  type BudgetAllocationInput,
-  type BudgetOpportunity,
-} from "./budget-optimizer.js";
+import { buildPromotionBudgetActionPlan, type BudgetAllocationInput } from "./budget-optimizer.js";
 
 export interface BudgetCutCandidate {
   listingId: UUID;
@@ -19,12 +16,7 @@ export interface BudgetReallocationInput extends BudgetAllocationInput {
 }
 
 export interface BudgetReallocationResult {
-  cuts: Array<{
-    listingId: UUID;
-    reduceSpendKopecks: MoneyKopecks;
-    currentRomI: number;
-    reason: "NEGATIVE_OR_LOW_EXPECTED_ROMI";
-  }>;
+  cuts: Array<{ listingId: UUID; reduceSpendKopecks: MoneyKopecks; currentRomI: number; reason: "NEGATIVE_OR_LOW_EXPECTED_ROMI" }>;
   additions: BudgetAllocationInput["opportunities"];
   releasedBudgetKopecks: MoneyKopecks;
   allocation: ReturnType<typeof buildPromotionBudgetActionPlan>;
@@ -39,32 +31,34 @@ function positiveMoney(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0;
 }
 
-/**
- * Reallocation is deliberately two-sided:
- * 1. identify spend that can be safely released from weak listings;
- * 2. redirect only the released amount plus explicitly available budget to positive marginal opportunities.
- *
- * It never recommends cutting spend when evidence is insufficient.
- */
-export function buildBudgetReallocationActionPlan(
-  input: BudgetReallocationInput,
-): BudgetReallocationResult {
-  const minimumConfidence = input.minimumConfidence ?? "MEDIUM";
+function stableJson(value: unknown): string {
+  if (value === undefined) return "undefined";
+  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, item]) => JSON.stringify(key) + ":" + stableJson(item)).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
 
+function hash(value: unknown): string {
+  return createHash("sha256").update(stableJson(value)).digest("hex");
+}
+
+/**
+ * Two-sided budget optimization: safely release weak spend, then redirect
+ * released/new budget only to positive marginal opportunities.
+ */
+export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput): BudgetReallocationResult {
+  const minimumConfidence = input.minimumConfidence ?? "MEDIUM";
   const cuts = input.cutCandidates
     .filter((candidate) => confidenceRank(candidate.confidence) >= confidenceRank(minimumConfidence))
     .filter((candidate) => positiveMoney(candidate.currentSpendKopecks))
     .filter((candidate) => candidate.currentExpectedMarginKopecks >= 0)
     .map((candidate) => {
-      const protectedSpend = Math.min(
-        candidate.currentSpendKopecks,
-        Math.max(0, candidate.minimumProtectedSpendKopecks),
-      );
+      const protectedSpend = Math.min(candidate.currentSpendKopecks, Math.max(0, candidate.minimumProtectedSpendKopecks));
       const reducible = candidate.currentSpendKopecks - protectedSpend;
-      const currentRomI =
-        candidate.currentSpendKopecks === 0
-          ? 0
-          : candidate.currentExpectedMarginKopecks / candidate.currentSpendKopecks - 1;
+      const currentRomI = candidate.currentExpectedMarginKopecks / candidate.currentSpendKopecks - 1;
       return { candidate, reducible, currentRomI };
     })
     .filter(({ reducible, currentRomI }) => reducible > 0 && currentRomI <= 0)
@@ -76,37 +70,37 @@ export function buildBudgetReallocationActionPlan(
     currentRomI,
     reason: "NEGATIVE_OR_LOW_EXPECTED_ROMI" as const,
   }));
-
-  const releasedBudgetKopecks = cutPayload.reduce(
-    (sum, item) => sum + item.reduceSpendKopecks,
-    0,
-  );
+  const releasedBudgetKopecks = cutPayload.reduce((sum, item) => sum + item.reduceSpendKopecks, 0);
 
   const allocation = buildPromotionBudgetActionPlan({
     ...input,
-    availableAdditionalBudgetKopecks:
-      input.availableAdditionalBudgetKopecks + releasedBudgetKopecks,
+    availableAdditionalBudgetKopecks: input.availableAdditionalBudgetKopecks + releasedBudgetKopecks,
   });
 
   if (!allocation.plan && cutPayload.length === 0) {
-    return {
-      cuts: [],
-      additions: [],
-      releasedBudgetKopecks: 0,
-      allocation,
-    };
+    return { cuts: [], additions: [], releasedBudgetKopecks: 0, allocation };
   }
+
+  const finalPayload = {
+    ...((allocation.plan?.payload ?? {}) as Record<string, unknown>),
+    cuts: cutPayload,
+    releasedBudgetKopecks,
+    netNewBudgetKopecks: input.availableAdditionalBudgetKopecks,
+  };
 
   const plan: ActionPlan | undefined = allocation.plan
     ? {
         ...allocation.plan,
         actionType: "AVITO_REALLOCATE_PROMOTION_BUDGET",
-        payload: {
-          ...allocation.plan.payload,
-          cuts: cutPayload,
-          releasedBudgetKopecks,
-          netNewBudgetKopecks: input.availableAdditionalBudgetKopecks,
-        },
+        payload: finalPayload,
+        payloadHash: hash(finalPayload),
+        idempotencyKey: hash([
+          "AVITO_REALLOCATE_PROMOTION_BUDGET",
+          input.decisionId,
+          input.createdAt,
+          cutPayload,
+          allocation.plan.idempotencyKey,
+        ]),
         preconditions: {
           ...allocation.plan.preconditions,
           requiresAtomicReconciliation: true,
