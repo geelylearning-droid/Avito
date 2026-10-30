@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildListingConversionObservation, compareConversionFeatures, extractListingConversionFeatures } from "../src/application/content/listing-conversion-intelligence.js";
+import { buildListingConversionObservation, compareConversionFeatures, compareConversionInteractions, extractListingConversionFeatures } from "../src/application/content/listing-conversion-intelligence.js";
 
 const content=(id:string,title:string,description:string)=>({id,propertyId:"property-1",listingId:"listing-1",title,description,sellingPoints:[],claims:[],complianceStatus:"PASSED",createdAt:"2026-10-30T00:00:00Z"} as any);
 const windowFor=(listingId:string,views:number,contacts:number)=>({id:"window-"+listingId,listingId,from:"2026-10-01T00:00:00Z",to:"2026-10-02T00:00:00Z",views,contacts,impressions:views*3,source:"avito",capturedAt:"2026-10-02T00:00:00Z"} as any);
@@ -30,4 +30,16 @@ test("historical comparison deduplicates repeated snapshots of the same listing/
  assert.equal(signal.listingsWithFeature,1);
  assert.equal(signal.listingsWithoutFeature,3);
  assert.equal(signal.evidence,"INSUFFICIENT_DATA");
+});
+
+
+test("interaction signals remain observational",()=>{
+ const rows=["1","2","3","4","5","6"].map((id,i)=>buildListingConversionObservation({listingId:"listing-"+id,content:content("content-"+id,i<3?"2-комн. 50 м² центр":"Квартира","Преимущества: светлая. Покажем объект."),windows:[windowFor("listing-"+id,100,i<3?10:5)],capturedAt:"2026-10-30T00:00:00Z"}));
+ const interactions=compareConversionInteractions(rows);
+ const signal=interactions.find((x)=>x.features[0]==="TITLE_HAS_NUMERIC_DETAIL"&&x.features[1]==="TITLE_HAS_LOCATION_SIGNAL")!;
+ assert.equal(signal.evidence,"OBSERVATIONAL");
+ assert.equal(signal.causalClaimAllowed,false);
+ assert.equal(signal.listingsWithInteraction,3);
+ assert.equal(signal.listingsWithoutInteraction,3);
+ assert.equal(signal.delta,.05);
 });
