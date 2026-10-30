@@ -5,7 +5,6 @@ import { buildDailyPromotionPortfolio } from "../src/application/promotion/daily
 const windows = [
   { id:"w1", listingId:"l1", source:"avito" as const, from:"2026-10-01T00:00:00Z", to:"2026-10-30T00:00:00Z", impressions:10000, views:1000, contacts:100, qualifiedLeads:50, spendKopecks:100000, capturedAt:"2026-10-30T00:00:00Z" },
   { id:"w2", listingId:"l2", source:"avito" as const, from:"2026-10-01T00:00:00Z", to:"2026-10-30T00:00:00Z", impressions:10000, views:1000, contacts:100, qualifiedLeads:50, spendKopecks:100000, capturedAt:"2026-10-30T00:00:00Z" },
-  { id:"w3", listingId:"l2-crm", source:"crm" as const, from:"2026-10-01T00:00:00Z", to:"2026-10-30T00:00:00Z", deals:undefined, capturedAt:"2026-10-30T00:00:00Z" },
 ];
 
 test("daily promotion portfolio fails closed when downstream economic evidence is missing", () => {
@@ -26,14 +25,11 @@ test("daily promotion portfolio can cut a loss-making listing without inventing 
       id:"loss-avito", listingId:"loss", source:"avito" as const, from:"2026-10-01T00:00:00Z", to:"2026-10-30T00:00:00Z",
       impressions:10000, views:1000, contacts:100, spendKopecks:100000, capturedAt:"2026-10-30T00:00:00Z",
     },
-    {
-      id:"loss-crm", listingId:"loss", source:"crm" as const, from:"2026-10-01T00:00:00Z", to:"2026-10-30T00:00:00Z",
-      marginKopecks:-20000, capturedAt:"2026-10-30T00:00:00Z",
-    },
   ];
   const result = buildDailyPromotionPortfolio({
     windows:lossWindows,
     leads:[],
+    dealFinancialOutcomes:[{id:"deal-loss",dealId:"deal-loss",listingId:"loss",personKey:"person-loss",marginKopecks:-20000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-loss"}],
     listingIds:["loss"],
     policy:{incrementalSpendPerListingKopecks:10000,availableAdditionalBudgetKopecks:0,minimumProtectedSpendKopecks:10000},
     now:"2026-10-30T00:00:00Z",
