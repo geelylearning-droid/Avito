@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { assessProductionReadiness } from "../src/application/agent/production-readiness.js";
+const item=(id:string)=>({listing:{id,propertyId:"p",platform:"avito",state:"ACTIVE",autonomyLevel:"L1",createdAt:"x",updatedAt:"x"},currentContent:{}} as any);
+test("shadow readiness fails closed without Avito evidence",()=>{
+ const r=assessProductionReadiness({dataset:{items:[item("l")],properties:[],windows:[],leads:[]}});
+ assert.equal(r.status,"BLOCKED"); assert.ok(r.blockers.includes("avito_metric_coverage")); assert.ok(r.blockers.includes("spend_evidence"));
+});
+test("shadow can run with platform evidence while CRM gaps remain visible",()=>{
+ const r=assessProductionReadiness({dataset:{items:[item("l")],properties:[],windows:[{id:"w",listingId:"l",from:"2026-10-01",to:"2026-10-02",source:"avito",capturedAt:"x",spendKopecks:100}],leads:[]}});
+ assert.equal(r.status,"READY_FOR_SHADOW"); assert.equal(r.checks.find(x=>x.key==="crm_events")?.passed,false);
+});
+test("every active listing needs Avito evidence",()=>{
+ const r=assessProductionReadiness({dataset:{items:[item("a"),item("b")],properties:[],windows:[{id:"w",listingId:"a",from:"1",to:"2",source:"avito",capturedAt:"x",spendKopecks:1}],leads:[]}});
+ assert.equal(r.status,"BLOCKED"); assert.ok(r.blockers.includes("avito_metric_coverage"));
+});
