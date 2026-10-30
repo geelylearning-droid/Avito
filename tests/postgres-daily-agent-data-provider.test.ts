@@ -124,3 +124,40 @@ test("daily provider merges same-period Avito and CRM metrics without double-cou
   });
 });
 
+
+
+test("daily provider loads property-scoped financial outcomes and exposes active listing scope", async () => {
+  const from = "2026-10-15T00:00:00.000Z";
+  const to = "2026-10-29T00:00:00.000Z";
+  const listings = [
+    {id:"listing-1",property_id:"property-1",external_item_id:"e1",state:"ACTIVE",autonomy_level:"L1",created_at:from,updated_at:to},
+    {id:"listing-2",property_id:"property-1",external_item_id:"e2",state:"ACTIVE",autonomy_level:"L1",created_at:from,updated_at:to},
+  ];
+  const property = {id:"property-1",property_type:"apartment",status:"AVAILABLE",created_at:from,updated_at:to};
+  const queries: Array<{sql:string;params?:unknown[]}> = [];
+  const db = {
+    async query(sql:string, params?:unknown[]) {
+      queries.push({sql,params});
+      if(sql.includes("FROM listings")) return {rows:listings};
+      if(sql.includes("FROM properties")) return {rows:[property]};
+      if(sql.includes("FROM deal_financial_outcomes")) return {rows:[{
+        id:"finance-1",deal_id:"deal-1",property_id:"property-1",listing_id:null,person_key:"p1",
+        margin_kopecks:500000,occurred_at:"2026-10-20T12:00:00.000Z",source:"crm",source_record_id:"crm-deal-1",revenue_kopecks:null,
+      }]};
+      return {rows:[]};
+    },
+  };
+  const content = { async getCurrentForListing(id:string) {
+    return {id:"content-"+id,propertyId:"property-1",listingId:id,title:"Квартира",description:"Описание",sellingPoints:[],claims:[],complianceStatus:"PASSED" as const,createdAt:from};
+  }};
+  const provider = new PostgresDailyAgentDataProvider(db as never, content as never);
+  const dataset = await provider.loadDataset({from,to,capturedAt:to});
+  const financeQuery = queries.find((q) => q.sql.includes("FROM deal_financial_outcomes"));
+  assert.ok(financeQuery);
+  assert.match(financeQuery!.sql, /listing_id = ANY\(\$3\) OR property_id = ANY\(\$4\)/);
+  assert.deepEqual(financeQuery!.params, [from,to,["listing-1","listing-2"],["property-1"]]);
+  assert.deepEqual(dataset.activeListingIdsByProperty?.get("property-1"),["listing-1","listing-2"]);
+  assert.equal(dataset.dealFinancialOutcomes?.length,1);
+  assert.equal(dataset.dealFinancialOutcomes?.[0]?.propertyId,"property-1");
+  assert.equal(dataset.dealFinancialOutcomes?.[0]?.listingId,undefined);
+});
