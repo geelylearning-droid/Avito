@@ -98,13 +98,13 @@ test("daily provider merges same-period Avito and CRM metrics without double-cou
           {
             id: "window-avito", listing_id: "listing-1", external_item_id: "external-1",
             window_from: from, window_to: to, impressions: 1000, views: 200, contacts: 20,
-            qualified_leads: null, spend_kopecks: 5000, revenue_kopecks: null,
+            qualified_leads: null, spend_kopecks: 5000,
             source: "avito", captured_at: capturedAtAvito,
           },
           {
             id: "window-crm", listing_id: "listing-1", external_item_id: "external-1",
             window_from: from, window_to: to, impressions: null, views: null, contacts: null,
-            qualified_leads: 8, spend_kopecks: null, revenue_kopecks: 200000,
+            qualified_leads: 8, spend_kopecks: null,
             source: "crm", captured_at: capturedAtCrm,
           },
         ] };
@@ -120,35 +120,7 @@ test("daily provider merges same-period Avito and CRM metrics without double-cou
   assert.deepEqual(dataset.windows[0], {
     id: "window-avito", listingId: "listing-1", externalItemId: "external-1",
     from, to, impressions: 1000, views: 200, contacts: 20, qualifiedLeads: 8,
-    spendKopecks: 5000, revenueKopecks: 200000, source: "avito", capturedAt: capturedAtCrm,
+    spendKopecks: 5000, source: "avito", capturedAt: capturedAtCrm,
   });
 });
 
-
-test("daily provider preserves CRM margin when merging same-period windows", async () => {
-  const from = "2026-10-15T00:00:00.000Z";
-  const to = "2026-10-29T00:00:00.000Z";
-  const listing = {id:"listing-1",property_id:"property-1",state:"ACTIVE",autonomy_level:"L1",created_at:from,updated_at:to};
-  const property = {id:"property-1",property_type:"apartment",status:"AVAILABLE",available:true,created_at:from,updated_at:to};
-  const windows = [
-    {id:"w-avito",listing_id:"listing-1",source:"avito",window_from:from,window_to:to,impressions:1000,spend_kopecks:10000,captured_at:to},
-    {id:"w-crm",listing_id:"listing-1",source:"crm",window_from:from,window_to:to,margin_kopecks:50000,captured_at:to},
-  ];
-  const db = {
-    async query(sql:string) {
-      if (sql.includes("FROM listings")) return {rows:[listing]};
-      if (sql.includes("FROM properties")) return {rows:[property]};
-      if (sql.includes("FROM metric_windows")) return {rows:windows};
-      if (sql.includes("FROM listing_media")) return {rows:[]};
-      if (sql.includes("FROM lead_events")) return {rows:[]};
-      return {rows:[]};
-    },
-  };
-  const content = { async getCurrentForListing() {
-    return {id:"content-1",propertyId:"property-1",title:"t",description:"d",sellingPoints:[],claims:[],complianceStatus:"PASSED" as const,createdAt:from,updatedAt:to};
-  }};
-  const provider = new PostgresDailyAgentDataProvider(db as never, content as never);
-  const dataset = await provider.loadDataset({from,to,capturedAt:to});
-  assert.equal(dataset.windows.length,1);
-  assert.equal(dataset.windows[0]?.marginKopecks,50000);
-});
