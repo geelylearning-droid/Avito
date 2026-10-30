@@ -10,18 +10,10 @@ export interface CpxActionIntentReader {
   findActionPlan(actionPlanId: string): Promise<ActionPlan | null>;
 }
 
-function itemIdFromRecord(record: ExecutionRecord): number {
-  const raw = record.externalCorrelationId;
-  if (!raw || !/^\d+$/.test(raw)) throw new AvitoIntegrationError("Recovery record has no valid Avito item correlation id","CONTRACT");
-  const id=Number(raw);
-  if(!Number.isSafeInteger(id)||id<=0) throw new AvitoIntegrationError("Recovery record has invalid Avito item correlation id","CONTRACT");
-  return id;
-}
-
 type Intent =
-  | { kind:"MANUAL"; actionTypeId:number; bidPenny:number; limitPenny:number|null|undefined }
-  | { kind:"AUTO"; actionTypeId:number; budgetPenny:number; budgetType:string }
-  | { kind:"REMOVE" };
+  | { kind:"MANUAL"; itemId:number; actionTypeId:number; bidPenny:number; limitPenny:number|null|undefined }
+  | { kind:"AUTO"; itemId:number; actionTypeId:number; budgetPenny:number; budgetType:"1d"|"7d"|"30d" }
+  | { kind:"REMOVE"; itemId:number };
 
 function positiveInteger(value:unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) > 0;
@@ -32,18 +24,20 @@ function money(value:unknown): value is number {
 
 function intentFromPlan(plan:ActionPlan):Intent|undefined {
   const payload=plan.payload as Record<string,unknown>;
+  if(!positiveInteger(payload.itemID)) return undefined;
+  const itemId=payload.itemID;
   const op=String(payload.avitoOperation ?? payload.operation ?? plan.actionType).toLowerCase();
   if(op.includes("setmanual") || op.includes("set_manual")){
     if(!positiveInteger(payload.actionTypeID) || !money(payload.bidPenny)) return undefined;
     const limit=payload.limitPenny;
     if(limit!==undefined && limit!==null && !money(limit)) return undefined;
-    return {kind:"MANUAL",actionTypeId:payload.actionTypeID,bidPenny:payload.bidPenny,limitPenny:limit as number|null|undefined};
+    return {kind:"MANUAL",itemId,actionTypeId:payload.actionTypeID,bidPenny:payload.bidPenny,limitPenny:limit as number|null|undefined};
   }
   if(op.includes("setauto") || op.includes("set_auto")){
-    if(!positiveInteger(payload.actionTypeID) || !money(payload.budgetPenny) || typeof payload.budgetType!=="string") return undefined;
-    return {kind:"AUTO",actionTypeId:payload.actionTypeID,budgetPenny:payload.budgetPenny,budgetType:payload.budgetType};
+    if(!positiveInteger(payload.actionTypeID) || !money(payload.budgetPenny) || !["1d","7d","30d"].includes(String(payload.budgetType))) return undefined;
+    return {kind:"AUTO",itemId,actionTypeId:payload.actionTypeID,budgetPenny:payload.budgetPenny,budgetType:payload.budgetType as "1d"|"7d"|"30d"};
   }
-  if(op.includes("remove")) return {kind:"REMOVE"};
+  if(op.includes("remove")) return {kind:"REMOVE",itemId};
   return undefined;
 }
 
@@ -69,13 +63,12 @@ function classify(raw:AvitoCpxPromotions,itemId:number,intent:Intent):RemoteExec
 export class AvitoCpxReconciliationResolver implements RemoteExecutionResolver {
   constructor(private readonly reader:CpxPromotionStateReader, private readonly intents:CpxActionIntentReader){}
   async resolve(input:{actionPlanId:string;executionRecord:ExecutionRecord}):Promise<RemoteExecutionState>{
-    const itemId=itemIdFromRecord(input.executionRecord);
     try{
       const plan=await this.intents.findActionPlan(input.actionPlanId);
       if(!plan) return "UNKNOWN";
       const intent=intentFromPlan(plan);
       if(!intent) return "UNKNOWN";
-      return classify(await this.reader.cpxPromotions([itemId]),itemId,intent);
+      return classify(await this.reader.cpxPromotions([intent.itemId]),intent.itemId,intent);
     }catch{
       return "UNKNOWN";
     }
