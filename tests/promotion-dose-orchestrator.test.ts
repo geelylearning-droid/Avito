@@ -131,3 +131,19 @@ test("dose experiment becomes RUNNING only after confirmed successful execution"
   assert.equal(await activatePromotionDoseExperimentAfterExecution({store,experimentId:experiment.id,execution:{result:"SUCCEEDED",completedAt:"2026-10-30T10:00:00Z",reconciledAt:"2026-10-30T10:05:00Z"},now:"2026-10-30T12:00:00Z"}),true);
   assert.deepEqual(transitions,[experiment.id+":2026-10-30T10:05:00Z"]);
 });
+
+
+test("dose evidence rejects overlapping Avito windows that would double count spend",async()=>{
+  const listingId=id(950); const experiment:any={id:id(951),decisionId:id(952),assignments:[{experimentId:id(951),listingId,arm:"CONTROL",targetSpendKopecks:0,assignedAt:"2026-10-30T00:00:00Z"}],measurementWindow:{startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-10-30T12:00:00Z"},createdAt:"2026-10-30T00:00:00Z",minimumListingsPerArm:10,status:"RUNNING"};
+  const observations:any[]=[]; const store:any={
+    listPromotionDoseExperiments:async()=>[experiment],
+    savePromotionDoseObservation:async(_id:string,o:any)=>observations.push(o),
+    getPromotionDoseExperiment:async()=>experiment,getPromotionDoseObservations:async()=>observations,
+    savePromotionDoseEvaluation:async()=>{},savePromotionDoseExperiment:async()=>{},
+  };
+  await collectRunningPromotionDoseEvidence({store,now:"2026-10-30T12:00:00Z",dataset:{items:[],properties:[],leads:[],dealFinancialOutcomes:[],windows:[
+    {id:id(953),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-30T08:00:00Z",impressions:10,spendKopecks:100,source:"avito",capturedAt:"2026-10-30T12:00:00Z"},
+    {id:id(954),listingId,from:"2026-10-30T06:00:00Z",to:"2026-10-30T12:00:00Z",impressions:10,spendKopecks:100,source:"avito",capturedAt:"2026-10-30T12:00:00Z"},
+  ]}});
+  assert.equal(observations.length,0);
+});
