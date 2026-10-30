@@ -15,6 +15,7 @@ import { StoreExperimentLearningProvider } from "../src/application/agent/experi
 import { buildDailyPromotionPortfolio } from "../src/application/promotion/daily-promotion-portfolio.js";
 import { collectRunningPromotionDoseEvidence, planPromotionDoseExperiments } from "../src/application/experiments/promotion-dose-orchestrator.js";
 import { buildPromotionDoseActivationPlan } from "../src/application/experiments/promotion-dose-activation-plan.js";
+import { PostgresExecutionStore } from "../src/infrastructure/db/postgres-execution-store.js";
 
 const { Pool } = pg;
 // Stable lock key: it must not change at midnight, otherwise a run that crosses
@@ -115,6 +116,7 @@ async function main() {
       const provider=new EvidenceHydratedDailyAgentDataProvider(baseProvider,evidence);
       const workStateStore=new PostgresWorkStateStore(pool);
       const learningStore=new PostgresLearningStore(pool);
+      const executionStore=new PostgresExecutionStore(pool);
       const learningProvider=new StoreExperimentLearningProvider(learningStore);
       const promotionEnabled=process.env.AGENT_PROMOTION_OPTIMIZATION === "true";
       const mediaAnalyzer=new ListingMediaAnalysisService(pool,new OpenAIVisionMediaAnalyzer(createResponsesClient(apiKey),visionModel));
@@ -161,6 +163,7 @@ async function main() {
             expiresAt:new Date(Date.parse(startedAt)+24*60*60*1000).toISOString(),
             requiresApproval:true,
           });
+          await executionStore.saveActionPlan(activationPlan);
           await learningStore.saveDecision({
             id:experiment.decisionId,
             problem:"Activate randomized promotion dose experiment",
@@ -199,6 +202,7 @@ async function main() {
           now:startedAt,
         });
         if (promotionPortfolio.plan) {
+          await executionStore.saveActionPlan(promotionPortfolio.plan);
           await learningStore.saveDecision({
             id:promotionPortfolio.decisionId,
             problem:"Promotion portfolio efficiency",
