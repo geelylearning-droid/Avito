@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { ActionPlan, ISODateTime, MoneyKopecks, UUID } from "../../domain/model.js";
 import { buildPromotionBudgetActionPlan, type BudgetAllocationInput } from "./budget-optimizer.js";
 
@@ -88,19 +88,21 @@ export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput
     netNewBudgetKopecks: input.availableAdditionalBudgetKopecks,
   };
 
-  const plan: ActionPlan | undefined = allocation.plan
+  const finalIdempotencySeed = [
+    "AVITO_REALLOCATE_PROMOTION_BUDGET",
+    input.decisionId,
+    input.createdAt,
+    cutPayload,
+    allocation.plan?.idempotencyKey ?? null,
+  ];
+
+  const plan: ActionPlan = allocation.plan
     ? {
         ...allocation.plan,
         actionType: "AVITO_REALLOCATE_PROMOTION_BUDGET",
         payload: finalPayload,
         payloadHash: hash(finalPayload),
-        idempotencyKey: hash([
-          "AVITO_REALLOCATE_PROMOTION_BUDGET",
-          input.decisionId,
-          input.createdAt,
-          cutPayload,
-          allocation.plan.idempotencyKey,
-        ]),
+        idempotencyKey: hash(finalIdempotencySeed),
         preconditions: {
           ...allocation.plan.preconditions,
           requiresAtomicReconciliation: true,
@@ -108,7 +110,29 @@ export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput
           noSpendIncreaseWithoutVerifiedMutationContract: true,
         },
       }
-    : undefined;
+    : {
+        id: randomUUID(),
+        decisionId: input.decisionId,
+        actionType: "AVITO_REALLOCATE_PROMOTION_BUDGET",
+        target: { scope: "listings" },
+        payload: finalPayload,
+        payloadHash: hash(finalPayload),
+        preconditions: {
+          budgetOptimization: "CUT_WEAK_SPEND",
+          minimumConfidence,
+          cutCount: cutPayload.length,
+          platformMutationContract: "UNVERIFIED",
+          executionMustFailClosedUntilContractVerified: true,
+          requiresAtomicReconciliation: true,
+          cutBeforeAdd: false,
+          noSpendIncreaseWithoutVerifiedMutationContract: true,
+        },
+        maxCommitmentKopecks: 0,
+        idempotencyKey: hash(finalIdempotencySeed),
+        requiresApproval: input.requiresApproval ?? true,
+        expiresAt: input.expiresAt,
+        createdAt: input.createdAt,
+      };
 
   return {
     cuts: cutPayload,
