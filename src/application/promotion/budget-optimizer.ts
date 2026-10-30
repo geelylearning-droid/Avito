@@ -42,6 +42,7 @@ export interface RankedBudgetOpportunity extends BudgetOpportunity {
   expectedAdditionalMarginKopecks: MoneyKopecks;
   marginalMarginPerRuble: number;
   marginalRomI: number;
+  confidenceAdjustedMarginalRomI: number;
   appliedPatternId?: UUID;
   patternAdjustedExpectedAdditionalMarginKopecks?: MoneyKopecks;
 }
@@ -183,6 +184,7 @@ function rankOpportunity(input: BudgetAllocationInput, opportunity: BudgetOpport
     expectedAdditionalMarginKopecks,
     marginalMarginPerRuble,
     marginalRomI: marginalMarginPerRuble - 1,
+    confidenceAdjustedMarginalRomI: (marginalMarginPerRuble - 1) * (opportunity.confidence === "HIGH" ? 1 : opportunity.confidence === "MEDIUM" ? 0.6 : 0.25),
     status: "ELIGIBLE",
     appliedPatternId: pattern?.id,
     patternAdjustedExpectedAdditionalMarginKopecks: pattern ? patternAdjustedExpectedAdditionalMarginKopecks : undefined,
@@ -194,7 +196,7 @@ export function rankBudgetOpportunities(input: BudgetAllocationInput): RankedBud
     .filter((opportunity) => isEligible(input, opportunity))
     .map((opportunity) => rankOpportunity(input, opportunity))
     .filter((opportunity): opportunity is RankedBudgetOpportunity => opportunity !== undefined)
-    .sort((a, b) => b.marginalMarginPerRuble - a.marginalMarginPerRuble);
+    .sort((a, b) => b.confidenceAdjustedMarginalRomI - a.confidenceAdjustedMarginalRomI || b.marginalRomI - a.marginalRomI);
 }
 
 function buildAllocationTranches(opportunity: RankedBudgetOpportunity): Array<{
