@@ -185,8 +185,10 @@ export async function activatePromotionDoseExperimentAfterExecution(input: {
   now: ISODateTime;
 }): Promise<boolean> {
   if (input.execution.result !== "SUCCEEDED") return false;
-  const confirmedAt=input.execution.reconciledAt ?? input.execution.completedAt;
+  const confirmedAt=input.execution.reconciledAt;
   if (!confirmedAt || !Number.isFinite(Date.parse(confirmedAt))) return false;
+  if (!input.execution.completedAt || !Number.isFinite(Date.parse(input.execution.completedAt))) return false;
+  if (Date.parse(confirmedAt) < Date.parse(input.execution.completedAt)) return false;
   if (Date.parse(confirmedAt) > Date.parse(input.now)) return false;
   const experiment=await input.store.getPromotionDoseExperiment(input.experimentId);
   if (!experiment || experiment.status !== "PLANNED") return false;
