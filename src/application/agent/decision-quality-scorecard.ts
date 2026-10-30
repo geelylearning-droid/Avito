@@ -9,6 +9,7 @@ export interface DecisionQualityScorecard {
  outcomes:{improved:number;worsened:number;unclear:number;insufficient:number};
  acceptanceRate?:number; evaluationRate?:number; observedImprovementRate?:number;
  causalValidated:number; learningEligible:number;
+  adoption:{acceptedEver:number;notApplied:number;pending:number};
  qualityStatus:"NO_DATA"|"COLLECTING"|"MEASURABLE";
  limitations:string[];
 }
@@ -22,5 +23,5 @@ export function buildDecisionQualityScorecard(records:readonly DecisionQualityRe
  if(total===0)limitations.push("no_recommendations");
  if(evaluated===0&&total>0)limitations.push("no_evaluated_recommendations");
  if(records.some(x=>x.verdict&&x.causalClaimAllowed!==true))limitations.push("before_after_outcomes_are_not_causal");
- return{total,proposed:count("PROPOSED"),accepted,rejected:count("REJECTED"),expired:count("EXPIRED"),measuring,evaluated,outcomes,...(total?{acceptanceRate:acceptedEver/total}:{}),...(acceptedEver?{evaluationRate:evaluated/acceptedEver}:{}),...(conclusive?{observedImprovementRate:outcomes.improved/conclusive}:{}),causalValidated:records.filter(x=>x.causalClaimAllowed===true).length,learningEligible:records.filter(x=>x.learningEligible===true).length,qualityStatus:total===0?"NO_DATA":evaluated===0?"COLLECTING":"MEASURABLE",limitations};
+ return{total,proposed:count("PROPOSED"),accepted,rejected:count("REJECTED"),expired:count("EXPIRED"),measuring,evaluated,outcomes,adoption:{acceptedEver,notApplied:count("REJECTED")+count("EXPIRED"),pending:count("PROPOSED")+accepted+measuring},...(total?{acceptanceRate:acceptedEver/total}:{}),...(acceptedEver?{evaluationRate:evaluated/acceptedEver}:{}),...(conclusive?{observedImprovementRate:outcomes.improved/conclusive}:{}),causalValidated:records.filter(x=>x.causalClaimAllowed===true).length,learningEligible:records.filter(x=>x.learningEligible===true).length,qualityStatus:total===0?"NO_DATA":evaluated===0?"COLLECTING":"MEASURABLE",limitations};
 }
