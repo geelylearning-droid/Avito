@@ -82,9 +82,9 @@ export function estimateEconomicPriority(input: {
     [input.funnel.reservations,input.funnel.viewings],
     [input.funnel.deals,input.funnel.reservations],
   ];
-  const start = stage === "IMPRESSION_TO_VIEW" ? 0 : stage === "VIEW_TO_CONTACT" ? 0 :
-    stage === "CONTACT_TO_QUALIFIED" ? 1 : stage === "QUALIFIED_TO_VIEWING" ? 2 :
-    stage === "VIEWING_TO_RESERVATION" ? 3 : 4;
+  const start = stage === "IMPRESSION_TO_VIEW" ? 1 : stage === "VIEW_TO_CONTACT" ? 1 :
+    stage === "CONTACT_TO_QUALIFIED" ? 2 : stage === "QUALIFIED_TO_VIEWING" ? 3 :
+    stage === "VIEWING_TO_RESERVATION" ? 4 : 5;
   for (let i=start;i<chain.length;i++) {
     const [n,d]=chain[i]!;
     if (n === undefined || d === undefined || d <= 0) {
