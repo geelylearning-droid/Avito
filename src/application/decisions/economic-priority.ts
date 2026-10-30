@@ -82,7 +82,7 @@ export function estimateEconomicPriority(input: {
     [input.funnel.reservations,input.funnel.viewings],
     [input.funnel.deals,input.funnel.reservations],
   ];
-  const start = stage === "IMPRESSION_TO_VIEW" ? 1 : stage === "VIEW_TO_CONTACT" ? 1 :
+  const start = stage === "IMPRESSION_TO_VIEW" ? 0 : stage === "VIEW_TO_CONTACT" ? 1 :
     stage === "CONTACT_TO_QUALIFIED" ? 2 : stage === "QUALIFIED_TO_VIEWING" ? 3 :
     stage === "VIEWING_TO_RESERVATION" ? 4 : 5;
   for (let i=start;i<chain.length;i++) {
@@ -100,7 +100,7 @@ export function estimateEconomicPriority(input: {
   if (!Number.isFinite(rawExpectedValue) || rawExpectedValue < 0 || rawExpectedValue > Number.MAX_SAFE_INTEGER) {
     return {decisionId:input.decision.id,evidenceComplete:false,missing:["expectedValue"]};
   }
-  const expectedValueKopecks = Math.floor(rawExpectedValue);
+  const expectedValueKopecks = Math.round(rawExpectedValue);
   const cost = input.actionCostKopecks ?? input.decision.costKopecks ?? 0;
   return {
     decisionId:input.decision.id,
