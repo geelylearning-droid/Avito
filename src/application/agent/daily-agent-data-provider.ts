@@ -1,6 +1,5 @@
 import type { DealFinancialOutcome, LeadEvent, PlatformMetricWindow, Property } from "../../domain/model.js";
 import type { PortfolioListingInput } from "./portfolio-optimizer.js";
-import type { EconomicPriority } from "../decisions/economic-priority.js";
 
 export interface DailyAgentDataset {
   items: readonly PortfolioListingInput[];
@@ -8,7 +7,6 @@ export interface DailyAgentDataset {
   windows: readonly PlatformMetricWindow[];
   leads: readonly LeadEvent[];
   dealFinancialOutcomes?: readonly DealFinancialOutcome[];
-  economics?: readonly EconomicPriority[];
 }
 
 export interface DailyAgentDataProvider {
