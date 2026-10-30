@@ -14,6 +14,7 @@ import { PostgresLearningStore } from "../src/infrastructure/db/postgres-learnin
 import { StoreExperimentLearningProvider } from "../src/application/agent/experiment-learning-provider.js";
 import { buildDailyPromotionPortfolio } from "../src/application/promotion/daily-promotion-portfolio.js";
 import { collectRunningPromotionDoseEvidence, planPromotionDoseExperiments } from "../src/application/experiments/promotion-dose-orchestrator.js";
+import { buildPromotionDoseActivationPlan } from "../src/application/experiments/promotion-dose-activation-plan.js";
 
 const { Pool } = pg;
 // Stable lock key: it must not change at midnight, otherwise a run that crosses
@@ -153,6 +154,29 @@ async function main() {
           },
         });
         doseExperimentsCreated=doseExperiments.map((experiment) => ({id:experiment.id,scopeKey:experiment.scopeKey,listingCount:experiment.assignments.length,status:experiment.status}));
+        for (const experiment of doseExperiments) {
+          const activationPlan=buildPromotionDoseActivationPlan({
+            experiment,
+            createdAt:startedAt,
+            expiresAt:new Date(Date.parse(startedAt)+24*60*60*1000).toISOString(),
+            requiresApproval:true,
+          });
+          await learningStore.saveDecision({
+            id:experiment.decisionId,
+            problem:"Activate randomized promotion dose experiment",
+            evidence:[{kind:"PROMOTION_DOSE_ACTIVATION_PLAN",reference:activationPlan.id,observedAt:startedAt,value:{experimentId:experiment.id,assignmentCount:experiment.assignments.length,maxCommitmentKopecks:activationPlan.maxCommitmentKopecks}}],
+            hypothesis:"Executing the randomized dose assignments exactly as planned creates causal evidence for marginal advertising return",
+            recommendedAction:activationPlan.payload,
+            expectedEffect:{metric:"CAUSAL_PROMOTION_EVIDENCE",direction:"INCREASE"},
+            confidence:1,
+            risk:"HIGH",
+            autonomyLevel:"L1",
+            measurementPlan:{windowHours:doseExperimentDays*24,requiresVerifiedMutationContract:true,actionPlan:activationPlan},
+            rollbackCondition:{condition:"Any assignment cannot be reconciled exactly"},
+            policyVersion:"promotion-dose-activation-v1",
+            createdAt:startedAt,
+          });
+        }
         // Evidence collection can close a running experiment during this same cycle.
         // Reload only after collection/evaluation so newly validated causal curves
         // are immediately eligible for today's budget decision.
