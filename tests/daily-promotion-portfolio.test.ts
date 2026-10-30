@@ -21,10 +21,16 @@ test("daily promotion portfolio fails closed when downstream economic evidence i
 });
 
 test("daily promotion portfolio can cut a loss-making listing without inventing deal value", () => {
-  const lossWindows = [{
-    id:"loss", listingId:"loss", source:"avito" as const, from:"2026-10-01T00:00:00Z", to:"2026-10-30T00:00:00Z",
-    impressions:10000, views:1000, contacts:100, spendKopecks:100000, marginKopecks:-20000, capturedAt:"2026-10-30T00:00:00Z",
-  }];
+  const lossWindows = [
+    {
+      id:"loss-avito", listingId:"loss", source:"avito" as const, from:"2026-10-01T00:00:00Z", to:"2026-10-30T00:00:00Z",
+      impressions:10000, views:1000, contacts:100, spendKopecks:100000, capturedAt:"2026-10-30T00:00:00Z",
+    },
+    {
+      id:"loss-crm", listingId:"loss", source:"crm" as const, from:"2026-10-01T00:00:00Z", to:"2026-10-30T00:00:00Z",
+      marginKopecks:-20000, capturedAt:"2026-10-30T00:00:00Z",
+    },
+  ];
   const result = buildDailyPromotionPortfolio({
     windows:lossWindows,
     leads:[],
