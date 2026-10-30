@@ -65,10 +65,11 @@ export function evaluateExecutionGate(
       if(!context.approval.id.trim()) reasons.push("missing_approval_id");
       if(!context.approval.approvedBy.trim()) reasons.push("missing_approval_actor");
       const authorizedActors=policy.authorizedApprovalActors;
-      if(financial&&policy.requireApprovalForFinancialActions&&!authorizedActors) reasons.push("approval_actor_policy_missing");
+      if(financial&&policy.requireApprovalForFinancialActions===true&&!authorizedActors) reasons.push("approval_actor_policy_missing");
       if(authorizedActors){
         const normalizedActors=authorizedActors.map((actor)=>actor.trim()).filter(Boolean);
         if(normalizedActors.length===0) reasons.push("approval_actor_policy_empty");
+        else if(new Set(normalizedActors).size!==normalizedActors.length) reasons.push("approval_actor_policy_duplicate");
         else if(!normalizedActors.includes(context.approval.approvedBy.trim())) reasons.push("approval_actor_not_authorized");
       }
       if (context.approval.actionPlanId !== context.plan.id) reasons.push("approval_plan_mismatch");
