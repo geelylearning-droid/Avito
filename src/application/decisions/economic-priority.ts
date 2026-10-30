@@ -47,8 +47,8 @@ export function estimateEconomicPriority(input: {
   const validRate = (value: number | undefined) => value !== undefined && Number.isFinite(value) && value >= 0 && value <= 1;
   const targetStageRate=input.targetStageRate ?? (input.cohortFunnel ? cohortTargetRate(String(input.decision.expectedEffect.stage ?? ""),input.cohortFunnel) : undefined);
   if (!validRate(targetStageRate)) missing.push("targetStageRate");
-  const observedMarginPerDeal = input.funnel.marginKopecks !== undefined && input.funnel.deals !== undefined && input.funnel.deals > 0
-    ? Math.floor(input.funnel.marginKopecks / input.funnel.deals) : undefined;
+  const observedMarginPerDeal = input.observedMarginKopecks !== undefined && input.funnel.deals !== undefined && input.funnel.deals > 0
+    ? Math.floor(input.observedMarginKopecks / input.funnel.deals) : undefined;
   const valuePerDeal = input.expectedMarginPerDealKopecks ?? observedMarginPerDeal;
   if (valuePerDeal === undefined || !Number.isSafeInteger(valuePerDeal) || valuePerDeal <= 0) missing.push("expectedMarginPerDealKopecks");
   if (input.actionCostKopecks !== undefined &&
