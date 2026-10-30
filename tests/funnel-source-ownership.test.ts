@@ -43,3 +43,25 @@ test("overlapping windows from the same source remain invalid", () => {
     window({ id: "two", source: "avito", from: "2026-10-01T12:00:00.000Z", to: "2026-10-03T00:00:00.000Z", impressions: 120 }),
   ], []), /Overlapping metric windows/);
 });
+
+
+test("property-scoped CRM stages count only with one active listing", () => {
+  const lead = {
+    id:"lead-property", propertyId:"property-1", personKey:"person-1",
+    stage:"QUALIFIED" as const, occurredAt:"2026-10-01T12:00:00.000Z", source:"crm" as const,
+  };
+  const singleton = buildFunnel("listing-1", [], [lead], new Map([["property-1",["listing-1"]]]));
+  assert.equal(singleton.qualifiedLeads,1);
+
+  const ambiguous = buildFunnel("listing-1", [], [lead], new Map([["property-1",["listing-1","listing-2"]]]));
+  assert.equal(ambiguous.qualifiedLeads,undefined);
+});
+
+test("explicit CRM listing id never falls back to property attribution", () => {
+  const lead = {
+    id:"lead-explicit", propertyId:"property-1", listingId:"listing-2", personKey:"person-1",
+    stage:"DEAL" as const, occurredAt:"2026-10-01T12:00:00.000Z", source:"crm" as const,
+  };
+  const result = buildFunnel("listing-1", [], [lead], new Map([["property-1",["listing-1"]]]));
+  assert.equal(result.deals,undefined);
+});
