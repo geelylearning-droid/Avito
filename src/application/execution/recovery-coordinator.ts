@@ -33,7 +33,7 @@ export async function recoverStaleExecutions(input: {
     if(seen.has(record.id)) throw new Error("Recovery store returned duplicate execution record");
     if(seenPlans.has(record.actionPlanId)) throw new Error("Recovery store returned multiple records for one action plan");
     const startedMs=Date.parse(record.startedAt);
-    if(!Number.isFinite(startedMs)||startedMs>nowMs) throw new Error("Recovery store returned invalid execution timestamp");
+    if(!Number.isFinite(startedMs)||startedMs>nowMs||startedMs>=Date.parse(staleBefore)) throw new Error("Recovery store returned non-stale execution timestamp");
     if(record.result!=="UNCERTAIN"&&record.result!=="IN_PROGRESS") throw new Error("Recovery store returned non-recoverable execution state");
     seen.add(record.id);
     seenPlans.add(record.actionPlanId);
