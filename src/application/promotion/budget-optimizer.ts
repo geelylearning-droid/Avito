@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { ActionPlan, ISODateTime, MoneyKopecks, UUID } from "../../domain/model.js";
+import type { PromotionPattern } from "../experiments/pattern-knowledge.js";
 
 export type BudgetOpportunityStatus = "INSUFFICIENT_DATA" | "NO_POSITIVE_MARGIN" | "ELIGIBLE";
 
@@ -17,6 +18,7 @@ export interface BudgetOpportunity {
   economicValuePerDealKopecks: MoneyKopecks;
   confidence: "LOW" | "MEDIUM" | "HIGH" | "INSUFFICIENT_DATA";
   status: BudgetOpportunityStatus;
+  patternKey?: string;
 }
 
 export interface BudgetAllocationInput {
@@ -27,6 +29,7 @@ export interface BudgetAllocationInput {
   expiresAt: ISODateTime;
   minimumConfidence?: "MEDIUM" | "HIGH";
   requiresApproval?: boolean;
+  validatedPatterns?: readonly PromotionPattern[];
 }
 
 export interface RankedBudgetOpportunity extends BudgetOpportunity {
@@ -34,6 +37,8 @@ export interface RankedBudgetOpportunity extends BudgetOpportunity {
   expectedAdditionalMarginKopecks: MoneyKopecks;
   marginalMarginPerRuble: number;
   marginalRomI: number;
+  appliedPatternId?: UUID;
+  patternAdjustedExpectedAdditionalMarginKopecks?: MoneyKopecks;
 }
 
 export interface BudgetAllocationResult {
@@ -84,7 +89,27 @@ function isEligible(input: BudgetAllocationInput, opportunity: BudgetOpportunity
   ].every(boundedRate) && positiveSafeMoney(opportunity.economicValuePerDealKopecks);
 }
 
-function rankOpportunity(opportunity: BudgetOpportunity): RankedBudgetOpportunity | undefined {
+function latestValidatedPattern(input: BudgetAllocationInput, opportunity: BudgetOpportunity): PromotionPattern | undefined {
+  if (!opportunity.patternKey) return undefined;
+  const now = input.createdAt;
+  return (input.validatedPatterns ?? [])
+    .filter((pattern) =>
+      pattern.status === "VALIDATED" &&
+      pattern.confidence === "HIGH" &&
+      pattern.staleAfter !== undefined &&
+      now < pattern.staleAfter &&
+      pattern.effect > -1 &&
+      pattern.effect <= 2 &&
+      pattern.statement.length > 0 &&
+      pattern.id.length > 0 &&
+      pattern.sample.treatment >= 30 &&
+      pattern.sample.control >= 30 &&
+      (pattern as PromotionPattern & { scopeKey?: string }).scopeKey === opportunity.patternKey,
+    )
+    .sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0];
+}
+
+function rankOpportunity(input: BudgetAllocationInput, opportunity: BudgetOpportunity): RankedBudgetOpportunity | undefined {
   const expectedAdditionalDeals =
     opportunity.expectedAdditionalImpressions *
     opportunity.expectedViewRate *
@@ -94,8 +119,13 @@ function rankOpportunity(opportunity: BudgetOpportunity): RankedBudgetOpportunit
     opportunity.expectedReservationRate *
     opportunity.expectedDealRate;
 
-  const expectedAdditionalMarginKopecks =
+  const baseExpectedAdditionalMarginKopecks =
     Math.round(expectedAdditionalDeals * opportunity.economicValuePerDealKopecks);
+  const pattern = latestValidatedPattern(input, opportunity);
+  const patternAdjustedExpectedAdditionalMarginKopecks = pattern
+    ? Math.round(baseExpectedAdditionalMarginKopecks * (1 + pattern.effect))
+    : baseExpectedAdditionalMarginKopecks;
+  const expectedAdditionalMarginKopecks = patternAdjustedExpectedAdditionalMarginKopecks;
 
   if (expectedAdditionalMarginKopecks <= opportunity.proposedAdditionalSpendKopecks) return undefined;
 
@@ -109,13 +139,15 @@ function rankOpportunity(opportunity: BudgetOpportunity): RankedBudgetOpportunit
     marginalMarginPerRuble,
     marginalRomI: marginalMarginPerRuble - 1,
     status: "ELIGIBLE",
+    appliedPatternId: pattern?.id,
+    patternAdjustedExpectedAdditionalMarginKopecks: pattern ? patternAdjustedExpectedAdditionalMarginKopecks : undefined,
   };
 }
 
 export function rankBudgetOpportunities(input: BudgetAllocationInput): RankedBudgetOpportunity[] {
   return input.opportunities
     .filter((opportunity) => isEligible(input, opportunity))
-    .map(rankOpportunity)
+    .map((opportunity) => rankOpportunity(input, opportunity))
     .filter((opportunity): opportunity is RankedBudgetOpportunity => opportunity !== undefined)
     .sort((a, b) => b.marginalMarginPerRuble - a.marginalMarginPerRuble);
 }
@@ -160,6 +192,9 @@ export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): Bu
       marginalMarginPerRuble: item.marginalMarginPerRuble,
       marginalRomI: item.marginalRomI,
       confidence: item.confidence,
+      patternKey: item.patternKey,
+      appliedPatternId: item.appliedPatternId,
+      patternAdjustedExpectedAdditionalMarginKopecks: item.patternAdjustedExpectedAdditionalMarginKopecks,
     })),
     budgetKopecks: input.availableAdditionalBudgetKopecks,
   };
