@@ -444,7 +444,7 @@ export class PostgresExecutionStore implements ExecutionStore {
         if(counts.some((v)=>!Number.isSafeInteger(v)||v<0)||amounts.some((v)=>!Number.isSafeInteger(v)||v<0)||
            counts[0]!==1||(counts[1]??0)+(counts[2]??0)!==1||((counts[3]??0)>0&&counts[1]!==1)||
            (counts[1]===1&&amounts[1]!==amounts[0])||(counts[2]===1&&amounts[2]!==amounts[0])||
-           amounts[3]>amounts[1]) throw new Error("Invalid terminal financial ledger topology");
+           (amounts[3]??0)>(amounts[1]??0)) throw new Error("Invalid terminal financial ledger topology");
         const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd);
         await client.query("COMMIT");
         return { reserved: false, reservedTotalKopecks: current };
