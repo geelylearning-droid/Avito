@@ -35,6 +35,7 @@ export async function reconcileUncertainExecution(input: {
   const completedMs = input.record.completedAt===undefined?undefined:Date.parse(input.record.completedAt);
   const reconciledMs = input.record.reconciledAt===undefined?undefined:Date.parse(input.record.reconciledAt);
   if (!Number.isFinite(nowMs) || !Number.isFinite(startedMs) || nowMs < startedMs ||
+      completedMs!==undefined ||
       (completedMs!==undefined&&(!Number.isFinite(completedMs)||completedMs<startedMs||completedMs>nowMs)) ||
       (reconciledMs!==undefined&&(!Number.isFinite(reconciledMs)||reconciledMs<startedMs||reconciledMs>nowMs))) {
     throw new Error("Invalid reconciliation timestamp");
