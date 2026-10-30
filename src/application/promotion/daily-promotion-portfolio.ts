@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { DealFinancialOutcome, LeadEvent, PlatformMetricWindow, UUID } from "../../domain/model.js";
-import { buildFunnel, type FunnelSnapshot } from "../analytics/funnel.js";
+import type { FunnelSnapshot } from "../analytics/funnel.js";
 import { buildBudgetReallocationActionPlan, type BudgetCutCandidate, type BudgetReallocationResult } from "./reallocation-engine.js";
 import type { BudgetOpportunity } from "./budget-optimizer.js";
 import type { PromotionPattern } from "../experiments/pattern-knowledge.js";
@@ -115,7 +115,11 @@ export function buildDailyPromotionPortfolio(
   });
   const funnels = input.listingIds.map((listingId) => economicSnapshot.listings.get(listingId)!.funnel);
   const marginFor = (listingId: UUID) => economicSnapshot.listings.get(listingId)?.dealEconomics?.marginKopecks;
-  const opportunities = funnels.map((funnel) => buildOpportunity(funnel, marginFor(funnel.listingId), input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves));
+  const opportunities = funnels.map((funnel) => {
+    const economics = economicSnapshot.listings.get(funnel.listingId)?.unitEconomics;
+    if (economics?.status !== "FULL_ROMI") return buildOpportunity(funnel, undefined, input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves);
+    return buildOpportunity(funnel, marginFor(funnel.listingId), input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves);
+  });
   const cuts = funnels.map((funnel) => buildCutCandidate(funnel, marginFor(funnel.listingId), input.policy));
   const decisionId = randomUUID();
 
