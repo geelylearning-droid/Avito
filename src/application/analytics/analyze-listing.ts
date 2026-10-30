@@ -25,7 +25,7 @@ export function analyzeListing(input: {
     .filter((id) => id !== input.listingId)
     .map((id) => buildFunnel(id, input.cohortWindows, input.cohortLeads));
 
-  const sum = (key: keyof FunnelSnapshot): number | undefined => {
+  const sum = (key: Exclude<keyof FunnelSnapshot, "listingId">): number | undefined => {
     const values = cohortFunnels.map((f) => f[key]).filter((v): v is number => typeof v === "number");
     return values.length ? values.reduce((a, b) => a + b, 0) : undefined;
   };
