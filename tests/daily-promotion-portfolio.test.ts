@@ -135,3 +135,20 @@ test("daily portfolio cannot cut when direct financial outcome is outside the Av
   assert.equal(result.cuts.length,0);
   assert.equal(result.releasedBudgetKopecks,0);
 });
+
+
+test("daily portfolio cannot cut across a gap in Avito spend evidence", () => {
+  const result=buildDailyPromotionPortfolio({
+    windows:[
+      {id:"gap-a",listingId:"gap",source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-10T00:00:00Z",impressions:4000,views:400,contacts:40,spendKopecks:40000,capturedAt:"2026-10-30T00:00:00Z"},
+      {id:"gap-b",listingId:"gap",source:"avito",from:"2026-10-20T00:00:00Z",to:"2026-10-30T00:00:00Z",impressions:6000,views:600,contacts:60,spendKopecks:60000,capturedAt:"2026-10-30T00:00:00Z"},
+    ],
+    leads:[{id:"gap-deal",listingId:"gap",personKey:"p-gap",stage:"DEAL",occurredAt:"2026-10-15T00:00:00Z",source:"crm"}],
+    dealFinancialOutcomes:[{id:"gap-fin",dealId:"gap-deal",listingId:"gap",personKey:"p-gap",marginKopecks:-50000,occurredAt:"2026-10-15T00:00:00Z",source:"crm",sourceRecordId:"crm-gap"}],
+    listingIds:["gap"],
+    policy:{incrementalSpendPerListingKopecks:10000,availableAdditionalBudgetKopecks:0,minimumProtectedSpendKopecks:10000},
+    now:"2026-10-30T00:00:00Z",
+  });
+  assert.equal(result.cuts.length,0);
+  assert.equal(result.releasedBudgetKopecks,0);
+});
