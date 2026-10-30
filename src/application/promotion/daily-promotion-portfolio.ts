@@ -70,14 +70,14 @@ function buildOpportunity(funnel: FunnelSnapshot, marginKopecks: number | undefi
     expectedDealRate: dealRate ?? 0,
     economicValuePerDealKopecks: valuePerDeal ?? 0,
     confidence: confidence(funnel, marginKopecks),
-    fullRomiEvidence,
+    directFinancialEvidence,
     status: valuePerDeal && expectedAdditionalImpressions > 0 ? "ELIGIBLE" : "INSUFFICIENT_DATA",
     ...(patternKey ? { patternKey } : {}),
     ...(patternKey ? (() => { const curve = causalDoseResponseCurves?.find((candidate) => candidate.scopeKey === patternKey && candidate.status === "VALIDATED" && candidate.causalEligible === true); return curve ? { causalDoseResponseCurve: curve } : {}; })() : {}),
   };
 }
 
-function buildCutCandidate(funnel: FunnelSnapshot, marginKopecks: number | undefined, fullRomiEvidence: boolean, policy: PromotionPortfolioPolicy): BudgetCutCandidate {
+function buildCutCandidate(funnel: FunnelSnapshot, marginKopecks: number | undefined, directFinancialEvidence: boolean, policy: PromotionPortfolioPolicy): BudgetCutCandidate {
   return {
     listingId: funnel.listingId,
     currentSpendKopecks: funnel.spendKopecks ?? 0,
