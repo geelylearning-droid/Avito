@@ -14,3 +14,11 @@ test("every active listing needs Avito evidence",()=>{
  const r=assessProductionReadiness({dataset:{items:[item("a"),item("b")],properties:[],windows:[{id:"w",listingId:"a",from:"1",to:"2",source:"avito",capturedAt:"x",spendKopecks:1}],leads:[]}});
  assert.equal(r.status,"BLOCKED"); assert.ok(r.blockers.includes("avito_metric_coverage"));
 });
+
+test("shadow blocks when one listing has traffic but no spend evidence",()=>{
+ const r=assessProductionReadiness({dataset:{items:[item("a"),item("b")],properties:[],windows:[
+  {id:"a",listingId:"a",from:"1",to:"2",source:"avito",capturedAt:"x",spendKopecks:1},
+  {id:"b",listingId:"b",from:"1",to:"2",source:"avito",capturedAt:"x",views:10}
+ ],leads:[]}});
+ assert.equal(r.status,"BLOCKED"); assert.ok(r.blockers.includes("spend_evidence"));
+});
