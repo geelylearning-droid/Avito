@@ -1,5 +1,15 @@
 import type { FunnelSnapshot } from "./funnel.js";
-import type { AttributionCoverage } from "./crm-attribution.js";
+export interface FinancialAttributionCoverage {
+  total: number;
+  attributed: number;
+  direct: number;
+  inferred: number;
+  ambiguous: number;
+  unattributed: number;
+  attributedRate: number;
+  directRate: number;
+}
+
 
 export interface ListingUnitEconomics {
   listingId:string;
@@ -29,7 +39,7 @@ function ratio(n:number|undefined,d:number|undefined):number|undefined {
  const v=n/d; return Number.isFinite(v)&&v>=0?v:undefined;
 }
 
-export function buildListingUnitEconomics(f:FunnelSnapshot, attribution?:AttributionCoverage, marginKopecks?:number, financialDealCount?:number):ListingUnitEconomics {
+export function buildListingUnitEconomics(f:FunnelSnapshot, attribution?:FinancialAttributionCoverage, marginKopecks?:number, financialDealCount?:number):ListingUnitEconomics {
  const limitations:string[]=[];
  if(f.spendKopecks===undefined) limitations.push("spend_unknown");
  if(f.qualifiedLeads===undefined) limitations.push("qualified_leads_unknown");
