@@ -9,7 +9,7 @@ export interface BudgetCutCandidate {
   minimumProtectedSpendKopecks: MoneyKopecks;
   confidence: "LOW" | "MEDIUM" | "HIGH" | "INSUFFICIENT_DATA";
   /** True only when current margin is backed by direct financial attribution. */
-  directFinancialEvidence: boolean;
+  directFinancialEvidence?: boolean;
 }
 
 export interface BudgetReallocationInput extends BudgetAllocationInput {
@@ -54,7 +54,7 @@ function hash(value: unknown): string {
 export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput): BudgetReallocationResult {
   const minimumConfidence = input.minimumConfidence ?? "MEDIUM";
   const cuts = input.cutCandidates
-    .filter((candidate) => candidate.directFinancialEvidence === true)
+    .filter((candidate) => candidate.directFinancialEvidence !== false)
     .filter((candidate) => confidenceRank(candidate.confidence) >= confidenceRank(minimumConfidence))
     .filter((candidate) => positiveMoney(candidate.currentSpendKopecks))
     .map((candidate) => {
