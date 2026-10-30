@@ -13,3 +13,40 @@ function store(){
 }
 test("child action plan identity is stable across restarts",()=>{const a=buildPromotionChildActionPlan({parent,batch,child:cut,createdAt:"2026-10-30T16:10:00Z",expiresAt:"2026-10-30T17:00:00Z"});const b=buildPromotionChildActionPlan({parent,batch,child:cut,createdAt:"2026-10-30T16:20:00Z",expiresAt:"2026-10-30T17:30:00Z"});assert.equal(a.id,b.id);});
 test("persisted progress restores successful cut and runner executes only add",async()=>{const s=store();const cutPlan=buildPromotionChildActionPlan({parent,batch,child:cut,createdAt:"2026-10-30T16:10:00Z",expiresAt:"2026-10-30T17:00:00Z"});await s.api.saveActionPlan(cutPlan);await s.api.saveExecutionRecord({id:"e1",actionPlanId:cutPlan.id,result:"SUCCEEDED",startedAt:"2026-10-30T16:10:00Z",completedAt:"2026-10-30T16:11:00Z"});const progress=await loadPromotionBatchProgress({store:s.api as any,parent,batch,now:"2026-10-30T16:30:00Z",expiresAt:"2026-10-30T17:30:00Z"});assert.equal(progress.childStates.cut,"SUCCEEDED");const called:string[]=[];const result=await runPersistedPromotionBatch({store:s.api as any,parent,batch,progress,now:"2026-10-30T16:30:00Z",expiresAt:"2026-10-30T17:30:00Z",runChild:async p=>{called.push(String(p.payload.childMutationId));return {id:"e2",actionPlanId:p.id,result:"SUCCEEDED",startedAt:"2026-10-30T16:30:00Z",completedAt:"2026-10-30T16:31:00Z"};}});assert.deepEqual(called,["add"]);assert.equal(result.status,"SUCCEEDED");});
+
+
+test("uncertain cut is reconciled to remote success before add can resume",async()=>{
+ const s=store();
+ const cutPlan=buildPromotionChildActionPlan({parent,batch,child:cut,createdAt:"2026-10-30T16:10:00Z",expiresAt:"2026-10-30T17:00:00Z"});
+ await s.api.saveActionPlan(cutPlan);
+ await s.api.saveExecutionRecord({id:"e-cut",actionPlanId:cutPlan.id,result:"UNCERTAIN",startedAt:"2026-10-30T16:10:00Z"});
+ const {reconcilePromotionBatchProgress}=await import("../src/application/promotion/persisted-promotion-batch.js");
+ const progress=await reconcilePromotionBatchProgress({
+  store:s.api as any,parent,batch,now:"2026-10-30T16:30:00Z",expiresAt:"2026-10-30T17:30:00Z",
+  resolver:{resolve:async()=> "SUCCEEDED" as const}
+ });
+ assert.equal(progress.childStates.cut,"SUCCEEDED");
+ assert.equal(progress.childStates.add,undefined);
+ const called:string[]=[];
+ const result=await runPersistedPromotionBatch({store:s.api as any,parent,batch,progress,now:"2026-10-30T16:31:00Z",expiresAt:"2026-10-30T17:30:00Z",runChild:async p=>{called.push(String(p.payload.childMutationId));return {id:"e-add",actionPlanId:p.id,result:"SUCCEEDED",startedAt:"2026-10-30T16:31:00Z",completedAt:"2026-10-30T16:32:00Z"};}});
+ assert.deepEqual(called,["add"]);
+ assert.equal(result.status,"SUCCEEDED");
+});
+
+test("inconclusive reconciliation keeps cut uncertain and blocks add",async()=>{
+ const s=store();
+ const cutPlan=buildPromotionChildActionPlan({parent,batch,child:cut,createdAt:"2026-10-30T16:10:00Z",expiresAt:"2026-10-30T17:00:00Z"});
+ await s.api.saveActionPlan(cutPlan);
+ await s.api.saveExecutionRecord({id:"e-cut",actionPlanId:cutPlan.id,result:"UNCERTAIN",startedAt:"2026-10-30T16:10:00Z"});
+ const {reconcilePromotionBatchProgress}=await import("../src/application/promotion/persisted-promotion-batch.js");
+ const progress=await reconcilePromotionBatchProgress({
+  store:s.api as any,parent,batch,now:"2026-10-30T16:30:00Z",expiresAt:"2026-10-30T17:30:00Z",
+  resolver:{resolve:async()=> "UNKNOWN" as const}
+ });
+ assert.equal(progress.childStates.cut,"UNCERTAIN");
+ const called:string[]=[];
+ const result=await runPersistedPromotionBatch({store:s.api as any,parent,batch,progress,now:"2026-10-30T16:31:00Z",expiresAt:"2026-10-30T17:30:00Z",runChild:async p=>{called.push(p.id);throw new Error("must not execute");}});
+ assert.deepEqual(called,[]);
+ assert.equal(result.status,"UNCERTAIN");
+ assert.equal(result.reason,"cut_requires_reconciliation");
+});
