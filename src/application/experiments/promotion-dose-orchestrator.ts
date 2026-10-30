@@ -132,13 +132,29 @@ export async function collectRunningPromotionDoseEvidence(input: {
         experiment.measurementWindow.startsAt,
         observedAt,
       );
-      if (metrics.impressions === undefined || metrics.spendKopecks === undefined || metrics.marginKopecks === undefined) continue;
+      if (metrics.impressions === undefined || metrics.spendKopecks === undefined) continue;
+      const dealCount = new Set(
+        input.dataset.leads
+          .filter((event) =>
+            event.listingId === assignment.listingId &&
+            event.stage === "DEAL" &&
+            event.occurredAt >= experiment.measurementWindow.startsAt &&
+            event.occurredAt < observedAt,
+          )
+          .map((event) => event.personKey),
+      ).size;
+      const directFinancialDealCount = financialAttribution.attributed.filter((row) =>
+        row.outcome.listingId === assignment.listingId &&
+        row.outcome.occurredAt >= experiment.measurementWindow.startsAt &&
+        row.outcome.occurredAt < observedAt,
+      ).length;
+      if (dealCount !== directFinancialDealCount) continue;
       const observation: PromotionDoseObservation = {
         listingId: assignment.listingId,
         arm: assignment.arm,
         spendKopecks: metrics.spendKopecks,
         impressions: metrics.impressions,
-        marginKopecks: metrics.marginKopecks,
+        marginKopecks: metrics.marginKopecks ?? 0,
         observedAt,
       };
       await input.store.savePromotionDoseObservation(experiment.id, observation);
