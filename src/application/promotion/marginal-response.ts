@@ -28,6 +28,15 @@ export interface MarginalResponseModel {
   causalEligible: boolean;
 }
 
+export interface CausalResponseValidation {
+  experimentId: UUID;
+  experimentStatus: "VALIDATED";
+  confidence: "HIGH";
+  causalEligible: true;
+  minimumPoints: number;
+  validatedAt: string;
+}
+
 function validPoint(point: PromotionResponsePoint): boolean {
   return Number.isSafeInteger(point.spendKopecks) &&
     point.spendKopecks >= 0 &&
@@ -128,15 +137,22 @@ export function buildMarginalResponseModel(
 }
 
 /**
- * Converts a causally validated response model into an executable input.
- * The gate is explicit so observational curves cannot silently become policy.
+ * A response curve becomes causally eligible only when a persisted,
+ * validated high-confidence experiment explicitly grants causal eligibility.
  */
 export function authorizeCausalResponseModel(
   model: MarginalResponseModel,
-  validation: { causalEligible: boolean; minimumPoints: number },
+  validation: CausalResponseValidation,
 ): MarginalResponseModel {
-  if (!validation.causalEligible || model.evidencePoints < validation.minimumPoints) {
+  if (
+    validation.experimentStatus !== "VALIDATED" ||
+    validation.confidence !== "HIGH" ||
+    validation.causalEligible !== true ||
+    model.evidencePoints < validation.minimumPoints ||
+    Number.isNaN(Date.parse(validation.validatedAt))
+  ) {
     return { ...model, status: "OBSERVATIONAL_HYPOTHESIS", causalEligible: false };
   }
+
   return { ...model, status: "CAUSAL_READY", causalEligible: true };
 }
