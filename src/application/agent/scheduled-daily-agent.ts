@@ -4,6 +4,7 @@ import type { WorkStateStore } from "../../infrastructure/db/postgres-work-state
 import { runDailyAgentFromProvider } from "./run-daily-agent-from-provider.js";
 import type { ExperimentProgress } from "./portfolio-work-state.js";
 import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
+import type { EconomicPriority } from "../decisions/economic-priority.js";
 
 export interface PendingMediaAnalyzer { analyzePending(limit?: number, listingIds?: readonly string[]): Promise<{ analyzed:number; failed:number }>; }
 
@@ -18,6 +19,7 @@ export async function runScheduledDailyAgent(input: {
   now: string; lookbackDays?: number; testDays?: number; limit?: number; analysisLimit?: number;
   experiments?: readonly ExperimentProgress[];
   learningProvider?: ExperimentLearningProvider;
+  economics?: readonly EconomicPriority[];
   mediaAnalyzer?: PendingMediaAnalyzer; mediaAnalysisLimit?: number;
 }) {
   const now = new Date(input.now);
@@ -58,7 +60,8 @@ export async function runScheduledDailyAgent(input: {
   }
   const result = await runDailyAgentFromProvider({
     provider:input.provider, copywriter:input.copywriter, workStateStore:input.workStateStore,
-    now:input.now, experiments:input.experiments, ...(input.learningProvider ? { learningProvider:input.learningProvider } : {}), baselineFrom, baselineTo, testFrom, testTo,
+    now:input.now, experiments:input.experiments, ...(input.learningProvider ? { learningProvider:input.learningProvider } : {}),
+    ...(input.economics ? { economics:input.economics } : {}), baselineFrom, baselineTo, testFrom, testTo,
     ...(input.limit !== undefined ? { limit: input.limit } : {}),
     ...(input.analysisLimit !== undefined ? { analysisLimit: input.analysisLimit } : {}),
   });
