@@ -57,3 +57,16 @@ test("deal economics without attribution evidence cannot claim full ROMI",()=>{
  assert.equal(x.status,"DOWNSTREAM_PROXY");
  assert.ok(x.limitations.includes("outcome_attribution_unknown"));
 });
+
+
+test("financial deal count mismatch cannot produce FULL_ROMI", () => {
+  const e = buildListingUnitEconomics(
+    {listingId:"l", spendKopecks:100000, contacts:10, qualifiedLeads:2, viewings:1, reservations:1, deals:2},
+    {total:1,attributed:1,direct:1,inferred:0,ambiguous:0,unattributed:0,attributedRate:1,directRate:1},
+    1000000,
+    1,
+  );
+  assert.notEqual(e.status,"FULL_ROMI");
+  assert.ok(e.limitations.includes("financial_deal_count_mismatch"));
+  assert.equal(e.romi,undefined);
+});
