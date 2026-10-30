@@ -46,3 +46,25 @@ test("marginal ROMI refuses scaling when only platform proxy evidence exists",as
  assert.equal(x.eligible,false);
  assert.equal(x.reason,"full_romi_history_required");
 });
+
+
+test("full ROMI is blocked when CRM outcome attribution is incomplete",()=>{
+ const coverage={total:5,attributed:4,direct:4,inferred:0,ambiguous:1,unattributed:0,attributedRate:0.8,directRate:0.8};
+ const x=buildListingUnitEconomics({listingId:"l1",contacts:20,qualifiedLeads:10,deals:2,spendKopecks:100000,marginKopecks:300000},coverage);
+ assert.equal(x.romi,2);
+ assert.equal(x.status,"DOWNSTREAM_PROXY");
+ assert.ok(x.limitations.includes("outcome_attribution_incomplete"));
+});
+
+test("full ROMI requires direct attribution, not inferred property attribution",()=>{
+ const coverage={total:5,attributed:5,direct:4,inferred:1,ambiguous:0,unattributed:0,attributedRate:1,directRate:0.8};
+ const x=buildListingUnitEconomics({listingId:"l1",contacts:20,qualifiedLeads:10,deals:2,spendKopecks:100000,marginKopecks:300000},coverage);
+ assert.equal(x.status,"DOWNSTREAM_PROXY");
+ assert.ok(x.limitations.includes("outcome_attribution_not_fully_direct"));
+});
+
+test("fully direct CRM attribution permits full ROMI",()=>{
+ const coverage={total:2,attributed:2,direct:2,inferred:0,ambiguous:0,unattributed:0,attributedRate:1,directRate:1};
+ const x=buildListingUnitEconomics({listingId:"l1",deals:2,spendKopecks:100000,marginKopecks:300000},coverage);
+ assert.equal(x.status,"FULL_ROMI");
+});
