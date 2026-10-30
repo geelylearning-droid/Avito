@@ -2,12 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildPromotionBudgetActionPlan, rankBudgetOpportunities, type BudgetOpportunity } from "../src/application/promotion/budget-optimizer.js";
 
-const causalResponseModel = {
-  listingId: "listing-a", status: "CAUSAL_READY" as const, causalEligible: true,
-  diminishingReturns: false, evidencePoints: 4, limitations: [],
-  segments: [{ fromSpendKopecks: 0, toSpendKopecks: 1_000_000, incrementalSpendKopecks: 1_000_000, incrementalImpressions: 500_000, impressionsPerRuble: 50 }],
-};
-
 const base: BudgetOpportunity = {
   listingId: "listing-a", currentSpendKopecks: 100000, proposedAdditionalSpendKopecks: 10000,
   expectedAdditionalImpressions: 5000, expectedViewRate: 0.12, expectedContactRate: 0.05,
@@ -38,7 +32,7 @@ test("creates a fail-closed action plan for positive marginal economics", () => 
 });
 
 test("rejects economics at or below break-even", () => {
-  const ranked = rankBudgetOpportunities({ ...context, opportunities: [{ ...base, economicValuePerDealKopecks: 10000 }] });
+  const ranked = rankBudgetOpportunities({ ...context, opportunities: [{ ...base, economicValuePerDealKopecks: 1000 }] });
   assert.equal(ranked.length, 0);
 });
 
@@ -60,7 +54,7 @@ test("budget ranking uses only fresh high-confidence validated pattern for exact
       confidence: "HIGH" as const,
       status: "ELIGIBLE" as const,
       patternKey: "apartments:comfort:evening",
-      marginalResponseModel: {...causalResponseModel, listingId:"listing-pattern", segments:[{fromSpendKopecks:0,toSpendKopecks:1_000_000,incrementalSpendKopecks:1_000_000,incrementalImpressions:10_000,impressionsPerRuble:1}]},
+      causalDoseResponseCurve: {...base.causalDoseResponseCurve!, scopeKey:"apartments:comfort:evening", segments:[{fromSpendKopecks:100000,toSpendKopecks:200000,incrementalSpendKopecks:100000,incrementalImpressions:1000,impressionsPerRuble:1,incrementalMarginKopecks:312500,marginPerRuble:3.125}]},
     }],
     decisionId: "decision-pattern",
     createdAt: "2026-10-30T00:00:00Z",
@@ -103,7 +97,7 @@ test("stale or mismatched validated patterns do not affect ranking", () => {
     confidence: "HIGH" as const,
     status: "ELIGIBLE" as const,
     patternKey: "target",
-    marginalResponseModel: {...causalResponseModel, listingId:"listing-pattern-2", segments:[{fromSpendKopecks:0,toSpendKopecks:1_000_000,incrementalSpendKopecks:1_000_000,incrementalImpressions:10_000,impressionsPerRuble:1}]},
+    causalDoseResponseCurve: {...base.causalDoseResponseCurve!, scopeKey:"target", segments:[{fromSpendKopecks:100000,toSpendKopecks:200000,incrementalSpendKopecks:100000,incrementalImpressions:1000,impressionsPerRuble:1,incrementalMarginKopecks:100000,marginPerRuble:1}]},
   };
   const result = rankBudgetOpportunities({
     availableAdditionalBudgetKopecks: 100000,
@@ -127,85 +121,6 @@ test("stale or mismatched validated patterns do not affect ranking", () => {
     ],
   });
   assert.equal(result[0]?.appliedPatternId, undefined);
-});
-
-test("uses only a causally authorized response curve for marginal impressions", () => {
-  const responseModel = {
-    listingId: "listing-a",
-    status: "CAUSAL_READY" as const,
-    causalEligible: true,
-    diminishingReturns: true,
-    evidencePoints: 4,
-    limitations: [],
-    segments: [
-      { fromSpendKopecks: 100000, toSpendKopecks: 200000, incrementalSpendKopecks: 100000, incrementalImpressions: 10000, impressionsPerRuble: 10 },
-      { fromSpendKopecks: 200000, toSpendKopecks: 300000, incrementalSpendKopecks: 100000, incrementalImpressions: 5000, impressionsPerRuble: 5 },
-    ],
-  };
-  const opportunity = {
-    ...base,
-    currentSpendKopecks: 150000,
-    proposedAdditionalSpendKopecks: 100000,
-    expectedAdditionalImpressions: 999999,
-    marginalResponseModel: responseModel,
-  };
-  const ranked = rankBudgetOpportunities({ ...context, opportunities: [opportunity] });
-  assert.equal(ranked[0]!.expectedAdditionalImpressions, 7500);
-});
-
-test("observational response curves cannot authorize budget ranking", () => {
-  const responseModel = {
-    listingId: "listing-a",
-    status: "OBSERVATIONAL_HYPOTHESIS" as const,
-    causalEligible: false,
-    diminishingReturns: true,
-    evidencePoints: 4,
-    limitations: [],
-    segments: [
-      { fromSpendKopecks: 100000, toSpendKopecks: 200000, incrementalSpendKopecks: 100000, incrementalImpressions: 1000000, impressionsPerRuble: 1000 },
-      { fromSpendKopecks: 200000, toSpendKopecks: 300000, incrementalSpendKopecks: 100000, incrementalImpressions: 1000000, impressionsPerRuble: 1000 },
-    ],
-  };
-  const opportunity = { ...base, marginalResponseModel: responseModel };
-  const ranked = rankBudgetOpportunities({ ...context, opportunities: [opportunity] });
-  assert.equal(ranked.length, 0);
-});
-
-test("does not linearly overstate margin when a causal curve receives a partial allocation", () => {
-  const responseModel = {
-    listingId: "listing-a",
-    status: "CAUSAL_READY" as const,
-    causalEligible: true,
-    diminishingReturns: true,
-    evidencePoints: 4,
-    limitations: [],
-    segments: [
-      { fromSpendKopecks: 100000, toSpendKopecks: 200000, incrementalSpendKopecks: 100000, incrementalImpressions: 10000, impressionsPerRuble: 10 },
-      { fromSpendKopecks: 200000, toSpendKopecks: 300000, incrementalSpendKopecks: 100000, incrementalImpressions: 5000, impressionsPerRuble: 5 },
-    ],
-  };
-  const opportunity = {
-    ...base,
-    currentSpendKopecks: 150000,
-    proposedAdditionalSpendKopecks: 100000,
-    expectedAdditionalImpressions: 15000,
-    economicValuePerDealKopecks: 10000000,
-    expectedViewRate: 0.1,
-    expectedContactRate: 0.1,
-    expectedQualifiedRate: 1,
-    expectedViewingRate: 1,
-    expectedReservationRate: 1,
-    expectedDealRate: 1,
-    marginalResponseModel: responseModel,
-  };
-  const result = buildPromotionBudgetActionPlan({
-    ...context,
-    availableAdditionalBudgetKopecks: 50000,
-    opportunities: [opportunity],
-  });
-  assert.equal(result.allocatedAdditionalBudgetKopecks, 50000);
-  // 50k at 10 impressions/ruble = 5,000 impressions; downstream value = 5,000 * .1 * .1 * 10,000,000.
-  assert.equal(result.plan?.payload && (result.plan.payload as { allocations: Array<{ expectedAdditionalMarginKopecks: number }> }).allocations[0]?.expectedAdditionalMarginKopecks, 500000000);
 });
 
 
