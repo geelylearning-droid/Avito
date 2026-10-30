@@ -208,6 +208,7 @@ export class PostgresExecutionStore implements ExecutionStore {
   }
 
   async claimRecovery(executionRecordId: string, claimedAt: string, staleBefore: string): Promise<boolean> {
+    if(!executionRecordId.trim()) throw new Error("Recovery execution identity is required");
     const claimedMs = Date.parse(claimedAt);
     const staleMs = Date.parse(staleBefore);
     if (!Number.isFinite(claimedMs) || !Number.isFinite(staleMs) || staleMs >= claimedMs) {
