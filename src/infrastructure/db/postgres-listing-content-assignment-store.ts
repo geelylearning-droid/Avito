@@ -47,7 +47,7 @@ export class PostgresListingContentAssignmentStore {
 
   async listListings(propertyId: string): Promise<ListingContentTarget[]> {
     const result = await this.db.query(
-      "SELECT id,external_item_id,state FROM listings WHERE property_id=$1 AND platform='avito' ORDER BY updated_at DESC,id",
+      "SELECT id,external_item_id,state FROM listings WHERE property_id=$1 AND platform='avito' AND external_item_id IS NOT NULL AND state IN ('PUBLISHED','ACTIVE','PROMOTED','EXPIRING') ORDER BY updated_at DESC,id",
       [propertyId],
     );
     return result.rows.map(row => ({

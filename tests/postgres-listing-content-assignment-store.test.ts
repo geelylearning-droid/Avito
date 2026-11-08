@@ -75,3 +75,21 @@ test("listing content performance separates Avito windows and CRM events", async
   assert.equal(row?.crmContacts,3);
   assert.equal(row?.qualifiedLeads,1);
 });
+
+
+test("listing picker excludes drafts and listings without an Avito external id", async () => {
+  let captured = "";
+  const db = {
+    async query(sql:string) {
+      captured = sql;
+      return {rows:[{id:"listing-live",external_item_id:"123456",state:"ACTIVE"}]};
+    },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresListingContentAssignmentStore(db);
+  const rows = await store.listListings("property-1");
+  assert.match(captured,/external_item_id IS NOT NULL/);
+  assert.match(captured,/state IN \\('PUBLISHED','ACTIVE','PROMOTED','EXPIRING'\\)/);
+  assert.equal(rows.length,1);
+  assert.equal(rows[0]?.externalItemId,"123456");
+});
