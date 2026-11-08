@@ -559,11 +559,15 @@ const server = createServer(async (req, res) => {
         if(!experiment){sendJson(res,404,{error:"Эксперимент не найден"});return;}
         if(experiment.status!=="RUNNING"||!experiment.startedAt){sendJson(res,409,{error:"Эксперимент должен быть запущен и иметь подтверждённые назначения"});return;}
         const activations=await titleExperimentStore.activationAssignments(id);
-        const assignedAt=new Map(activations.map(x=>[x.listingId,x.assignedAt]));
+        const byListing=new Map(activations.map(x=>[x.listingId,x]));
         for(const metric of raw.metrics as any[]){
-          const expected=assignedAt.get(metric?.listingId);
-          if(!expected||typeof metric.assignedAt!=="string"||Date.parse(metric.assignedAt)!==Date.parse(expected)){
+          const activation=byListing.get(metric?.listingId);
+          if(!activation?.assignedAt||typeof metric.assignedAt!=="string"||Date.parse(metric.assignedAt)!==Date.parse(activation.assignedAt)){
             sendJson(res,400,{error:"assignedAt каждого объявления должен совпадать с подтверждённым временем активной версии"});return;
+          }
+          const windowFrom=Date.parse(metric.windowFrom),windowTo=Date.parse(metric.windowTo);
+          if(!Number.isFinite(windowFrom)||!Number.isFinite(windowTo)||windowFrom<Date.parse(experiment.startedAt)||windowTo<=windowFrom||(activation.endsAt&&windowTo>Date.parse(activation.endsAt))){
+            sendJson(res,400,{error:"Окно статистики должно полностью находиться внутри периода эксперимента и активной версии объявления"});return;
           }
         }
         const evaluation=evaluateTitleExperiment(experiment.plan,raw.metrics as any[]);
