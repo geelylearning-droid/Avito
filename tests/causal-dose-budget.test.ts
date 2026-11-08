@@ -79,7 +79,7 @@ test("allocates diminishing causal tranches before a weaker alternative",()=>{
 
 
 test("confidence can outweigh a higher raw marginal ROMI",()=>{
-  const highRaw={...base,listingId:"00000000-0000-4000-8000-000000000040",confidence:"MEDIUM" as const,expectedAdditionalImpressions:1200,economicValuePerDealKopecks:20,patternKey:"HIGH_RAW",causalDoseResponseCurve:{...curve("HIGH_RAW"),segments:[{...curve("HIGH_RAW").segments[0]!,incrementalImpressions:1200,impressionsPerRuble:12}]}};
+  const highRaw={...base,listingId:"00000000-0000-4000-8000-000000000040",confidence:"MEDIUM" as const,expectedAdditionalImpressions:1200,economicValuePerDealKopecks:20,patternKey:"HIGH_RAW",causalDoseResponseCurve:{...curve("HIGH_RAW"),segments:[{...curve("HIGH_RAW").segments[0]!,incrementalImpressions:1200,impressionsPerRuble:12,incrementalMarginKopecks:150000,marginPerRuble:1500}]}};
   const reliable={...base,listingId:"00000000-0000-4000-8000-000000000041",confidence:"HIGH" as const,expectedAdditionalImpressions:1000,economicValuePerDealKopecks:20,patternKey:"RELIABLE",causalDoseResponseCurve:curve("RELIABLE")};
   const ranked=rankBudgetOpportunities({
     availableAdditionalBudgetKopecks:10000,
@@ -96,7 +96,8 @@ test("confidence can outweigh a higher raw marginal ROMI",()=>{
 
 test("allocation interleaves listings when later causal tranche saturates",()=>{
   const a={...base,listingId:"00000000-0000-4000-8000-000000000050",proposedAdditionalSpendKopecks:30000,patternKey:"PROPERTY_TYPE:APARTMENT",causalDoseResponseCurve:curve("PROPERTY_TYPE:APARTMENT")};
-  const b={...base,listingId:"00000000-0000-4000-8000-000000000051",proposedAdditionalSpendKopecks:10000,expectedAdditionalImpressions:300,economicValuePerDealKopecks:200,patternKey:"PROPERTY_TYPE:STUDIO",causalDoseResponseCurve:curve("PROPERTY_TYPE:STUDIO")};
+  const weakerCurve={...curve("PROPERTY_TYPE:STUDIO"),segments:[{...curve("PROPERTY_TYPE:STUDIO").segments[0]!,incrementalMarginKopecks:80000,marginPerRuble:800}]};
+  const b={...base,listingId:"00000000-0000-4000-8000-000000000051",proposedAdditionalSpendKopecks:10000,expectedAdditionalImpressions:300,economicValuePerDealKopecks:200,patternKey:"PROPERTY_TYPE:STUDIO",causalDoseResponseCurve:weakerCurve};
   const result=buildPromotionBudgetActionPlan({
     availableAdditionalBudgetKopecks:30000,
     opportunities:[a,b],
