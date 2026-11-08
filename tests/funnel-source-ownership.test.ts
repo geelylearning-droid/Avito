@@ -79,7 +79,7 @@ test("qualified leads and pipeline stages are attributed to exact originating CO
  assert.equal(result.qualifiedLeads,1);
  assert.deepEqual(result.contactCohort,{
   contacts:1,qualified:1,viewings:1,reservations:0,deals:0,lost:0,
-  unlinkedContactEvents:0,unlinkedStageEvents:0,invalidLinkedStageEvents:0,attributionComplete:true,
+  unlinkedContactEvents:0,unlinkedStageEvents:0,invalidLinkedStageEvents:0,linkIntegrityComplete:true,
  });
 });
 
@@ -90,6 +90,6 @@ test("pipeline stage events without originating contact links block cohort-quali
   occurredAt:"2026-10-02T10:00:00Z",source:"crm" as const,sourceRecordId:"crm-qualified-1"};
  const result=buildFunnel("listing-1",[],[contact,qualified]);
  assert.equal(result.qualifiedLeads,undefined);
- assert.equal(result.contactCohort?.attributionComplete,false);
+ assert.equal(result.contactCohort?.linkIntegrityComplete,false);
  assert.equal(result.contactCohort?.unlinkedStageEvents,1);
 });
