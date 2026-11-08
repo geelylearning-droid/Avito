@@ -150,7 +150,6 @@ async function main() {
         const earliestDoseStart=activeDoseExperiments.map((experiment)=>experiment.measurementWindow.startsAt).sort()[0];
         const promotionDataFrom=earliestDoseStart && earliestDoseStart<defaultLookbackFrom ? earliestDoseStart : defaultLookbackFrom;
         const promotionDataset=await baseProvider.loadDataset({from:promotionDataFrom,to:startedAt,capturedAt:startedAt});
-        const validatedPatterns=await learningStore.listValidatedPromotionPatterns(startedAt);
         const plannedDoseExperiments=await learningStore.listPromotionDoseExperiments(undefined,["PLANNED"]);
         for(const experiment of plannedDoseExperiments){
           const activationPlans=await pool.query<{id:string}>(
@@ -216,7 +215,6 @@ async function main() {
           crmLeadsCompleteThrough:promotionDataset.crmLeadsCompleteThrough,
           listingIds:promotionDataset.items.map((item) => item.listing.id),
           policy:{incrementalSpendPerListingKopecks:incrementalSpendKopecks,availableAdditionalBudgetKopecks,minimumProtectedSpendKopecks},
-          validatedPatterns,
           causalDoseResponseCurves,
           patternKeyByListing:(listingId) => {
             const item=promotionDataset.items.find((candidate) => candidate.listing.id === listingId);
