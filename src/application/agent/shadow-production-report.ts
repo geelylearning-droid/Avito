@@ -15,15 +15,24 @@ export interface ShadowProductionReport {
   blockers:string[];
 }
 export function buildShadowProductionReport(input:{optimization:PortfolioOptimizationResult;economicSnapshot:EconomicSnapshot;generatedAt:string}):ShadowProductionReport{
- const agencyEconomics:ShadowProductionReport["agencyEconomics"]={basis:"OBSERVED_LISTING_COHORTS_NOT_CAUSAL",listingCount:input.economicSnapshot.listings.size,spend:{knownKopecks:0,listingsWithKnownValue:0,listingsWithoutKnownValue:0},attributedContributionMargin:{knownKopecks:0,listingsWithKnownValue:0,listingsWithoutKnownValue:0},netAfterAvitoSpend:{knownKopecks:0,comparableListings:0},romiEligible:{listings:0,spendKopecks:0,attributedContributionMarginKopecks:0}};\n const safeAdd=(current:number,value:number,label:string):number=>{const total=current+value;if(!Number.isSafeInteger(total))throw new Error(`Agency economics ${label} exceeds safe integer precision`);return total;};\n const economics={fullRomi:0,downstreamProxy:0,platformOnly:0,insufficientData:0,knownSpendKopecks:0,knownMarginKopecks:0,romiEligibleListings:0,romiEligibleSpendKopecks:0,romiEligibleMarginKopecks:0} as ShadowProductionReport["economics"];
+ const agencyEconomics:ShadowProductionReport["agencyEconomics"]={basis:"OBSERVED_LISTING_COHORTS_NOT_CAUSAL",listingCount:input.economicSnapshot.listings.size,spend:{knownKopecks:0,listingsWithKnownValue:0,listingsWithoutKnownValue:0},attributedContributionMargin:{knownKopecks:0,listingsWithKnownValue:0,listingsWithoutKnownValue:0},netAfterAvitoSpend:{knownKopecks:0,comparableListings:0},romiEligible:{listings:0,spendKopecks:0,attributedContributionMarginKopecks:0}};
+ const safeAdd=(current:number,value:number,label:string):number=>{const total=current+value;if(!Number.isSafeInteger(total))throw new Error(`Agency economics ${label} exceeds safe integer precision`);return total;};
+ const economics={fullRomi:0,downstreamProxy:0,platformOnly:0,insufficientData:0,knownSpendKopecks:0,knownMarginKopecks:0,romiEligibleListings:0,romiEligibleSpendKopecks:0,romiEligibleMarginKopecks:0} as ShadowProductionReport["economics"];
  for(const row of input.economicSnapshot.listings.values()){
    const e=row.unitEconomics;
    if(e.status==="FULL_ROMI") economics.fullRomi++; else if(e.status==="DOWNSTREAM_PROXY") economics.downstreamProxy++; else if(e.status==="PLATFORM_ONLY") economics.platformOnly++; else economics.insufficientData++;
-   if(e.spendKopecks!==undefined) economics.knownSpendKopecks+=e.spendKopecks;
-   if(e.marginKopecks!==undefined) economics.knownMarginKopecks+=e.marginKopecks;
+   if(e.spendKopecks!==undefined){economics.knownSpendKopecks=safeAdd(economics.knownSpendKopecks,e.spendKopecks,"known spend");agencyEconomics.spend.knownKopecks=safeAdd(agencyEconomics.spend.knownKopecks,e.spendKopecks,"observed spend");agencyEconomics.spend.listingsWithKnownValue++;}
+   if(e.marginKopecks!==undefined){economics.knownMarginKopecks=safeAdd(economics.knownMarginKopecks,e.marginKopecks,"known margin");agencyEconomics.attributedContributionMargin.knownKopecks=safeAdd(agencyEconomics.attributedContributionMargin.knownKopecks,e.marginKopecks,"attributed contribution margin");agencyEconomics.attributedContributionMargin.listingsWithKnownValue++;}
+   if(e.spendKopecks!==undefined&&e.marginKopecks!==undefined){agencyEconomics.netAfterAvitoSpend.knownKopecks=safeAdd(agencyEconomics.netAfterAvitoSpend.knownKopecks,e.marginKopecks-e.spendKopecks,"net after Avito spend");agencyEconomics.netAfterAvitoSpend.comparableListings++;}
    if(e.status==="FULL_ROMI"&&e.spendKopecks!==undefined&&e.marginKopecks!==undefined){economics.romiEligibleListings++;economics.romiEligibleSpendKopecks+=e.spendKopecks;economics.romiEligibleMarginKopecks+=e.marginKopecks;}
  }
- agencyEconomics.spend.listingsWithoutKnownValue=agencyEconomics.listingCount-agencyEconomics.spend.listingsWithKnownValue;\n agencyEconomics.attributedContributionMargin.listingsWithoutKnownValue=agencyEconomics.listingCount-agencyEconomics.attributedContributionMargin.listingsWithKnownValue;\n agencyEconomics.romiEligible={listings:economics.romiEligibleListings,spendKopecks:economics.romiEligibleSpendKopecks,attributedContributionMarginKopecks:economics.romiEligibleMarginKopecks};\n if(economics.romiEligibleSpendKopecks>0) economics.portfolioRomi=(economics.romiEligibleMarginKopecks-economics.romiEligibleSpendKopecks)/economics.romiEligibleSpendKopecks;
+ agencyEconomics.spend.listingsWithoutKnownValue=agencyEconomics.listingCount-agencyEconomics.spend.listingsWithKnownValue;
+ agencyEconomics.attributedContributionMargin.listingsWithoutKnownValue=agencyEconomics.listingCount-agencyEconomics.attributedContributionMargin.listingsWithKnownValue;
+ agencyEconomics.romiEligible={listings:economics.romiEligibleListings,spendKopecks:economics.romiEligibleSpendKopecks,attributedContributionMarginKopecks:economics.romiEligibleMarginKopecks};
+ agencyEconomics.spend.listingsWithoutKnownValue=agencyEconomics.listingCount-agencyEconomics.spend.listingsWithKnownValue;
+ agencyEconomics.attributedContributionMargin.listingsWithoutKnownValue=agencyEconomics.listingCount-agencyEconomics.attributedContributionMargin.listingsWithKnownValue;
+ agencyEconomics.romiEligible={listings:economics.romiEligibleListings,spendKopecks:economics.romiEligibleSpendKopecks,attributedContributionMarginKopecks:economics.romiEligibleMarginKopecks};
+ if(economics.romiEligibleSpendKopecks>0) economics.portfolioRomi=(economics.romiEligibleMarginKopecks-economics.romiEligibleSpendKopecks)/economics.romiEligibleSpendKopecks;
  const a=input.economicSnapshot.financialAttribution.coverage;
  const blockers:string[]=[];
  const listingRows=[...input.economicSnapshot.listings.values()];
