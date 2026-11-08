@@ -25,6 +25,7 @@ import { buildManagementIntelligenceReport } from "../src/application/agent/mana
 import { buildDataReconciliationReport } from "../src/application/analytics/data-reconciliation.js";
 import { buildEconomicSnapshot } from "../src/application/analytics/economic-snapshot.js";
 import { buildAgencyFinancialCenter } from "../src/application/analytics/agency-financial-center.js";
+import { buildPromotionBudgetForecast } from "../src/application/analytics/promotion-budget-forecast.js";
 import { reconcileDealFinancialOutcomes, type FinancialReconciliationReport } from "../src/application/analytics/financial-reconciliation.js";
 import { loadPromotionSpendReconciliation } from "../src/infrastructure/db/postgres-promotion-spend-reconciliation-store.js";
 import { PostgresListingConversionIntelligenceStore } from "../src/infrastructure/db/postgres-listing-conversion-intelligence-store.js";
@@ -364,6 +365,14 @@ async function main() {
         avitoScopeVerified:process.env.AGENT_AVITO_SPEND_SCOPE_VERIFIED === "true",
         ledgerAuthorityVerified:process.env.AGENT_PROMOTION_LEDGER_AUTHORITY_VERIFIED === "true",
       });
+      const monthlyPromotionCapRaw=process.env.AGENT_PROMOTION_MONTHLY_BUDGET_KOPECKS;
+      const monthlyPromotionCap=monthlyPromotionCapRaw === undefined || monthlyPromotionCapRaw.trim() === ""
+        ? undefined : Number(monthlyPromotionCapRaw);
+      const promotionBudgetForecast=buildPromotionBudgetForecast({
+        generatedAt:startedAt,
+        reconciliation:promotionSpendReconciliation,
+        ...(monthlyPromotionCap !== undefined ? {monthlyCapKopecks:monthlyPromotionCap} : {}),
+      });
       // Independent accounting feeds are queried separately from CRM outcomes.
       // A source is never considered authoritative merely because amounts match.
       const accountingSourcesResult=await pool.query<{
@@ -492,6 +501,7 @@ async function main() {
         dataReconciliation,
         agencyFinancialCenter,
         promotionSpendReconciliation,
+        promotionBudgetForecast,
         accountingReconciliation:{
           status:accountingPortfolioStatus,
           sources:accountingReconciliation,
