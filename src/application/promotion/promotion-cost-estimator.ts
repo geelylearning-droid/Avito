@@ -17,7 +17,7 @@ export interface PromotionCostCohortReport {
   latestObservedAt:string; targets:PromotionRankEstimate[]; limitations:string[];
 }
 const TARGETS:PromotionRankTarget[]=[1,3,5,10];
-const median=(values:number[]):number=>{const sorted=[...values].sort((a,b)=>a-b);const mid=Math.floor(sorted.length/2);return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;};
+const median=(values:number[]):number=>{const sorted=[...values].sort((a,b)=>a-b);const mid=Math.floor(sorted.length/2);return sorted.length%2?sorted[mid]!:(sorted[mid-1]!+sorted[mid]!)/2;};
 const percentile=(values:number[],p:number):number=>{const sorted=[...values].sort((a,b)=>a-b);return sorted[Math.max(0,Math.ceil(p*sorted.length)-1)]!;};
 const normalize=(value:string):string=>value.trim().toLocaleLowerCase("ru-RU").replace(/\s+/g," ");
 function valid(o:PromotionRankObservation):boolean{return !!o.id&&!!o.listingId&&!!o.searchQuery.trim()&&!!o.city.trim()&&!!o.propertyType&&Number.isSafeInteger(o.rooms)&&o.rooms>=0&&Number.isFinite(o.areaSqm)&&o.areaSqm>0&&Number.isFinite(o.priceRub)&&o.priceRub>0&&Number.isSafeInteger(o.searchPosition)&&o.searchPosition>0&&Number.isSafeInteger(o.spendKopecks)&&o.spendKopecks>=0&&(o.spendSource==="AVITO_STATS"||o.spendSource==="MANUAL_ACCOUNT")&&Number.isFinite(Date.parse(o.observedAt));}
