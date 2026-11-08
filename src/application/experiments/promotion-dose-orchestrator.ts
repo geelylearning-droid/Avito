@@ -140,7 +140,16 @@ export async function collectRunningPromotionDoseEvidence(input: {
     const financiallyMature = Date.parse(input.now) >= Date.parse(maturityEndsAt);
     for (const assignment of experiment.assignments) {
       const financialsCompleteThrough = input.dataset.crmFinancialsCompleteThrough;
+      const leadsCompleteThrough = input.dataset.crmLeadsCompleteThrough;
       const requiredFinancialBoundary = financiallyMature ? maturityEndsAt : observedAt;
+      const requiredLeadsBoundary = financiallyMature || Date.parse(input.now) >= Date.parse(experiment.measurementWindow.endsAt)
+        ? experiment.measurementWindow.endsAt
+        : observedAt;
+      // A zero-margin observation is valid only when both the CRM lead feed and
+      // financial feed certify completeness for the relevant exposure/maturity
+      // boundaries. Otherwise absent leads could be mistaken for zero deals.
+      if (!leadsCompleteThrough || !Number.isFinite(Date.parse(leadsCompleteThrough)) ||
+          Date.parse(leadsCompleteThrough) < Date.parse(requiredLeadsBoundary)) continue;
       if (!financialsCompleteThrough || !Number.isFinite(Date.parse(financialsCompleteThrough)) ||
           Date.parse(financialsCompleteThrough) < Date.parse(requiredFinancialBoundary)) continue;
 
