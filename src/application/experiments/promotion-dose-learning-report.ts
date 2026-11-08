@@ -99,7 +99,7 @@ export function buildPromotionDoseLearningReport(input: {
     const evaluation=experiment.latestEvaluation;
     if(!evaluation||evaluation.status!=="VALIDATED"||!evaluation.causalEligible||
       evaluation.confidence!=="HIGH"||
-      (evaluation.staleAfter!==undefined&&Date.parse(evaluation.staleAfter)<=nowMs))return[];
+      (!evaluation.staleAfter||!Number.isFinite(Date.parse(evaluation.staleAfter))||Date.parse(evaluation.staleAfter)<=nowMs))return[];
     return [{
       experimentId:experiment.experimentId,scopeKey:experiment.scopeKey,
       finding:evaluation.diminishingReturns?"DIMINISHING_RETURNS" as const:"NO_DIMINISHING_RETURNS" as const,
