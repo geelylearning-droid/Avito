@@ -146,7 +146,7 @@ export function factContradictsText(fact: VerifiedPropertyFact, text: string): b
   if (!descriptor || !isTrusted(fact)) return false;
   const state = presenceState(String(fact.value));
   if (!state) return false;
-  return text.split(/[.!?;\\n]+/u).some((sentence) => {
+  return text.split(/[.!?;\n]+/u).some((sentence) => {
     const body = normalize(sentence);
     const matches = [...body.matchAll(new RegExp(descriptor.source, "giu"))];
     return matches.some((match) => {
@@ -155,16 +155,15 @@ export function factContradictsText(fact: VerifiedPropertyFact, text: string): b
       const before = body.slice(Math.max(0, matchStart - 28), matchStart);
       const after = body.slice(matchEnd, Math.min(body.length, matchEnd + 20));
       const saysAbsent =
-        /(?:без|нет|отсутствует|не)\\s*(?:[\\p{L}]+\\s*){0,2}$/iu.test(before) ||
-        /^\\s*(?:нет|отсутствует)(?:\\s|$)/iu.test(after);
+        /(?:без|нет|отсутствует|не)\s*(?:[\p{L}]+\s*){0,2}$/iu.test(before) ||
+        /^\s*(?:нет|отсутствует)(?:\s|$)/iu.test(after);
       const saysPresent =
-        /(?:есть|имеется|предусмотрен[ао]?)\\s*(?:[\\p{L}]+\\s*){0,2}$/iu.test(before) ||
-        /^\\s*(?:есть|имеется)(?:\\s|$)/iu.test(after);
+        /(?:есть|имеется|предусмотрен[ао]?)\s*(?:[\p{L}]+\s*){0,2}$/iu.test(before) ||
+        /^\s*(?:есть|имеется)(?:\s|$)/iu.test(after);
       return state === "PRESENT" ? saysAbsent : saysPresent;
     });
   });
 }
-
 function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
   if (factContradictsText(fact, text)) return false;
   const body = normalize(text);
