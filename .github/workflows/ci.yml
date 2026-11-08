@@ -36,4 +36,5 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
       - name: Tests
+        if: always()
         run: npm test
