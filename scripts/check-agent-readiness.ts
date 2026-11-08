@@ -9,6 +9,7 @@ const REQUIRED_TABLES=[
   "lead_events","deal_financial_outcomes","source_records","listing_work_states","agent_run_history","experiments","outcomes","learning_evidence",
   "action_plans","approvals","execution_records","execution_claims","execution_recovery_claims","financial_ledger","execution_audit_log",
   "promotion_experiments","promotion_experiment_observations","promotion_experiment_evaluations","promotion_patterns","listing_conversion_feature_snapshots","avito_stats_sync_runs",
+  "promotion_rank_observations","promotion_vas_price_snapshots","promotion_vas_price_items","promotion_cpx_snapshots",
 ];
 
 async function main() {
