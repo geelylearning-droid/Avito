@@ -13,6 +13,7 @@ import { classifyDailyAgentRunOutcome } from "../src/application/agent/daily-run
 import { PostgresLearningStore } from "../src/infrastructure/db/postgres-learning-store.js";
 import { StoreExperimentLearningProvider } from "../src/application/agent/experiment-learning-provider.js";
 import { buildDailyPromotionPortfolio, selectMaturedPromotionEconomicWindows } from "../src/application/promotion/daily-promotion-portfolio.js";
+import { buildAgencyPromotionBudgetEnvelope } from "../src/application/promotion/agency-budget-envelope.js";
 import { collectRunningPromotionDoseEvidence, planPromotionDoseExperiments, activatePromotionDoseExperimentAfterExecution } from "../src/application/experiments/promotion-dose-orchestrator.js";
 import { promotionDoseScopeKey } from "../src/application/experiments/promotion-dose-planner.js";
 import { buildPromotionDoseActivationPlan } from "../src/application/experiments/promotion-dose-activation-plan.js";
@@ -134,17 +135,33 @@ async function main() {
   let doseEvidence: Array<{experimentId:string;observations:number;status:string}> = [];
       if (promotionEnabled) {
         const incrementalSpendKopecks=Number(process.env.AGENT_PROMOTION_INCREMENT_KOPECKS ?? 0);
-        const availableAdditionalBudgetKopecks=Number(process.env.AGENT_PROMOTION_DAILY_BUDGET_KOPECKS ?? 0);
+        const dailyBudgetCapKopecks=Number(process.env.AGENT_PROMOTION_DAILY_BUDGET_KOPECKS ?? 0);
+        const monthlyBudgetCapKopecks=Number(process.env.AGENT_PROMOTION_MONTHLY_BUDGET_KOPECKS ?? Number.NaN);
         const minimumProtectedSpendKopecks=Number(process.env.AGENT_PROMOTION_MIN_PROTECTED_KOPECKS ?? 0);
         if (!Number.isSafeInteger(incrementalSpendKopecks) || incrementalSpendKopecks <= 0) {
           throw new Error("AGENT_PROMOTION_INCREMENT_KOPECKS must be a positive safe integer when promotion optimization is enabled");
         }
-        if (!Number.isSafeInteger(availableAdditionalBudgetKopecks) || availableAdditionalBudgetKopecks < 0) {
+        if (!Number.isSafeInteger(dailyBudgetCapKopecks) || dailyBudgetCapKopecks < 0) {
           throw new Error("AGENT_PROMOTION_DAILY_BUDGET_KOPECKS must be a non-negative safe integer when promotion optimization is enabled");
+        }
+        if (!Number.isSafeInteger(monthlyBudgetCapKopecks) || monthlyBudgetCapKopecks < 0) {
+          throw new Error("AGENT_PROMOTION_MONTHLY_BUDGET_KOPECKS must be a non-negative safe integer when promotion optimization is enabled");
         }
         if (!Number.isSafeInteger(minimumProtectedSpendKopecks) || minimumProtectedSpendKopecks < 0) {
           throw new Error("AGENT_PROMOTION_MIN_PROTECTED_KOPECKS must be a non-negative safe integer when promotion optimization is enabled");
         }
+        const budgetPeriod=buildAgencyPromotionBudgetEnvelope({
+          now:startedAt,dailyCapKopecks:dailyBudgetCapKopecks,monthlyCapKopecks:monthlyBudgetCapKopecks,
+          dailyExposureKopecks:0,monthlyExposureKopecks:0,
+        });
+        const [dailyBudgetExposureKopecks,monthlyBudgetExposureKopecks]=await Promise.all([
+          executionStore.promotionBudgetExposureKopecks(budgetPeriod.dayStart,budgetPeriod.dayEnd,startedAt),
+          executionStore.promotionBudgetExposureKopecks(budgetPeriod.monthStart,budgetPeriod.monthEnd,startedAt),
+        ]);
+        const agencyBudgetEnvelope=buildAgencyPromotionBudgetEnvelope({
+          now:startedAt,dailyCapKopecks:dailyBudgetCapKopecks,monthlyCapKopecks:monthlyBudgetCapKopecks,
+          dailyExposureKopecks:dailyBudgetExposureKopecks,monthlyExposureKopecks:monthlyBudgetExposureKopecks,
+        });
         const doseCandidates=await learningStore.listPromotionDoseExperiments(undefined,["RUNNING","INSUFFICIENT_DATA","VALIDATED"]);
         const activeDoseExperiments=doseCandidates.filter((experiment)=>experiment.status==="RUNNING" || Date.parse(startedAt)<=Date.parse(experiment.measurementWindow.endsAt)+(PROMOTION_DOSE_FINANCIAL_MATURATION_DAYS+PROMOTION_DOSE_RETRY_GRACE_DAYS)*86400000);
         const defaultLookbackFrom=new Date(new Date(startedAt).getTime()-Number(process.env.AGENT_LOOKBACK_DAYS || 14)*86400000).toISOString();
@@ -216,7 +233,7 @@ async function main() {
           crmFinancialsCompleteThrough:promotionDataset.crmFinancialsCompleteThrough,
           crmLeadsCompleteThrough:promotionDataset.crmLeadsCompleteThrough,
           listingIds:promotionDataset.items.map((item) => item.listing.id),
-          policy:{incrementalSpendPerListingKopecks:incrementalSpendKopecks,availableAdditionalBudgetKopecks,minimumProtectedSpendKopecks},
+          policy:{incrementalSpendPerListingKopecks:incrementalSpendKopecks,availableAdditionalBudgetKopecks:agencyBudgetEnvelope.availableAdditionalBudgetKopecks,minimumProtectedSpendKopecks},
           causalDoseResponseCurves,
           patternKeyByListing:(listingId) => {
             const item=promotionDataset.items.find((candidate) => candidate.listing.id === listingId);
@@ -227,6 +244,21 @@ async function main() {
           now:startedAt,
         });
         if (promotionPortfolio.plan) {
+          promotionPortfolio.plan.preconditions={
+            ...promotionPortfolio.plan.preconditions,
+            agencyManagedBudgetEnvelope:{
+              currency:"RUB",unit:"kopecks",
+              dailyCapKopecks:agencyBudgetEnvelope.dailyCapKopecks,
+              dailyExposureKopecks:agencyBudgetEnvelope.dailyExposureKopecks,
+              dailyRemainingKopecks:agencyBudgetEnvelope.dailyRemainingKopecks,
+              monthlyCapKopecks:agencyBudgetEnvelope.monthlyCapKopecks,
+              monthlyExposureKopecks:agencyBudgetEnvelope.monthlyExposureKopecks,
+              monthlyRemainingKopecks:agencyBudgetEnvelope.monthlyRemainingKopecks,
+              availableAdditionalBudgetKopecks:agencyBudgetEnvelope.availableAdditionalBudgetKopecks,
+              source:"financial_ledger_plus_live_unexecuted_promotion_plans",
+              excludes:"manual_and_external_avito_spend",
+            },
+          };
           await executionStore.saveActionPlan(promotionPortfolio.plan);
           await learningStore.saveDecision({
             id:promotionPortfolio.decisionId,
@@ -239,6 +271,13 @@ async function main() {
                 cuts:promotionPortfolio.cuts.length,
                 releasedBudgetKopecks:promotionPortfolio.releasedBudgetKopecks,
                 allocatedAdditionalBudgetKopecks:promotionPortfolio.allocation.allocatedAdditionalBudgetKopecks,
+                dailyBudgetCapKopecks:agencyBudgetEnvelope.dailyCapKopecks,
+                dailyBudgetExposureKopecks:agencyBudgetEnvelope.dailyExposureKopecks,
+                dailyBudgetRemainingKopecks:agencyBudgetEnvelope.dailyRemainingKopecks,
+                monthlyBudgetCapKopecks:agencyBudgetEnvelope.monthlyCapKopecks,
+                monthlyBudgetExposureKopecks:agencyBudgetEnvelope.monthlyExposureKopecks,
+                monthlyBudgetRemainingKopecks:agencyBudgetEnvelope.monthlyRemainingKopecks,
+                budgetSource:"financial_ledger_plus_live_unexecuted_promotion_plans",
               },
             }],
             hypothesis:"Reducing spend only where the highest validated causal marginal tranche is non-positive, then funding positive causal marginal opportunities, improves portfolio contribution margin",
