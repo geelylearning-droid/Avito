@@ -13,4 +13,10 @@ CREATE TABLE promotion_dose_evaluation_history (
 CREATE INDEX promotion_dose_evaluation_history_timeline_idx
   ON promotion_dose_evaluation_history (experiment_id, evaluated_at DESC);
 
+-- Preserve the latest evaluation that existed before this append-only history was introduced.
+INSERT INTO promotion_dose_evaluation_history(experiment_id,status,confidence,curve,evaluated_at)
+SELECT experiment_id,status,confidence,curve,evaluated_at
+FROM promotion_dose_evaluations
+ON CONFLICT (experiment_id,evaluated_at) DO NOTHING;
+
 COMMIT;
