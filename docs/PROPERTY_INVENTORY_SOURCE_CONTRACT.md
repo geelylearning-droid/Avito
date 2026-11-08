@@ -108,3 +108,12 @@ Do not add speculative ownership/history tables until the agency's actual source
 - deterministic identity resolution and conflict quarantine.
 
 The current schema has a current `properties.status` field and Avito `inventory_observations`, but no property lifecycle event history or verified agency-ownership registry. The current inventory report therefore correctly exposes `agencyOwnershipVerification: NOT_CONFIGURED`.
+
+## Implemented pre-persistence validation
+
+`src/application/ingestion/property-inventory-contract.ts` implements a vendor-neutral structural validator for a source snapshot. It rejects incomplete snapshots that advance a completeness watermark, duplicate source/property identities, inconsistent complete-export counts, invalid timestamps and unknown relationship enum values. It distinguishes:
+- `valid`: structurally coherent source evidence;
+- `portfolioComplete`: complete export with verified agency relationship for every row;
+- `sellableStatusCoverageComplete`: portfolio complete and every property has a mapped non-UNKNOWN lifecycle status.
+
+This validator does not persist data, resolve identities, or prove that a source is authoritative. Those remain adapter and configuration responsibilities. A complete file from an unapproved source is not proof of agency portfolio completeness.
