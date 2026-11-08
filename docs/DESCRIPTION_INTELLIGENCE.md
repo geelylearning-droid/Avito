@@ -222,3 +222,10 @@ This descriptor vocabulary is intentionally narrow and explainable. It is not a 
 ## Verification snapshot
 
 Latest GitHub Actions run for this implementation snapshot: all Description Intelligence regression cases passed, including buyer-segment evidence, Russian inflection matching, typed numeric claims, kitchen-vs-total area separation, and material descriptor evidence. The repository-wide test run reported 721 passing out of 744, with 23 failures in other suites (title validator, daily listing trend, feature signals and CRM persistence). Repository typecheck also remains red because of errors in existing promotion-budget, competitive-intelligence and daily-listing-trend modules/tests; no Description Intelligence module appeared in the reported type errors. This is not a green CI build and must not be presented as one.
+
+## Explicit contradiction checks for binary amenities
+
+The first fact-integrity layer now detects a narrow class of direct contradictions between verified presence/absence facts and description wording (currently balcony, loggia, parking and storage descriptors when the source fact is an unambiguous present/absent value). A direct contradiction blocks the draft and is surfaced as a fact-integrity issue. Contradiction matching is limited to the local phrase context to avoid treating unrelated wording such as “нет комиссии” as a claim that an amenity is absent.
+
+This is deliberately not a general natural-language entailment engine. Ambiguous source values are not interpreted as present or absent; indirect implications and other material claim families still require review. Synthetic regression cases cover both contradiction directions and a nearby unrelated negative phrase. The checks do not connect to Avito or CRM and do not establish business performance.
+
