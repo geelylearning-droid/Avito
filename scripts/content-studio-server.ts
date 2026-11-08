@@ -204,7 +204,9 @@ async function refreshFinancialCenter(){
         "Объявление "+signal.listingId+" · изменение "+(signal.relativeChange*100).toFixed(1)+"% · "+signal.evidence+" · "+periods);
     });
     trendCards.unshift(metricCard("Дневные наблюдения",String((trend.observations||[]).length),
-      "Точные UTC-дни: "+(trend.coverage?.exactDailyWindows??0)+" · дни с полной CRM-когортой: "+(trend.coverage?.qualifiedLeadCompleteListingDays??0)+" · созревшие финансовые когорты: "+(trend.coverage?.maturedFinancialDays??0)));
+      "Точные UTC-дни: "+(trend.coverage?.exactDailyWindows??0)+" · полные CRM-когорты: "+(trend.coverage?.qualifiedLeadCompleteListingDays??0)+" · созревшие финансовые когорты: "+(trend.coverage?.maturedFinancialDays??0)));
+    trendCards.unshift(metricCard("Окно созревания CRM-когорты",String(trend.cohortMaturationDays??90)+" дней",
+      "Сравниваются только CONTACT-когорты с одинаковым полным периодом наблюдения; свежие обращения не занижают конверсию из-за нехватки времени."));
     const latestCohortByListing=new Map();
     for(const row of (trend.observations||[])){
       if(row.qualifiedLeadCoverage!=="COMPLETE"||row.crmContacts===undefined)continue;
@@ -214,7 +216,7 @@ async function refreshFinancialCenter(){
     for(const [listingId,row] of [...latestCohortByListing.entries()].slice(0,6)){
       trendCards.push(metricCard("Когорта "+row.day.slice(0,10),
         "Контакты "+row.crmContacts+" → квалификация "+(row.qualifiedLeads??0),
-        "Объявление "+listingId+" · просмотры "+(row.viewings??0)+" · брони "+(row.reservations??0)+" · сделки "+(row.deals??0)+" · потери "+(row.lost??0)+" · по исходным CONTACT"));
+        "Объявление "+listingId+" · просмотры "+(row.viewings??0)+" · брони "+(row.reservations??0)+" · сделки "+(row.deals??0)+" · потери "+(row.lost??0)+" · по исходным CONTACT за первые "+(trend.cohortMaturationDays??90)+" дней"));
     }
     if(!trendSignals.length)trendCards.push(metricCard("Статус динамики","Недостаточно данных",
       (trend.limitations||[]).join("; ")||"Нужны точные суточные окна Avito и полные CRM watermarks."));
