@@ -1,7 +1,6 @@
 import type { ActionPlan, ExecutionRecord } from "../../domain/model.js";
 import type { RemoteExecutionResolver, RemoteExecutionState } from "../../application/execution/reconcile-uncertain.js";
 import type { AvitoCpxPromotions } from "./read-only-api.js";
-import { AvitoIntegrationError } from "./types.js";
 
 export interface CpxPromotionStateReader {
   cpxPromotions(itemIDs: number[]): Promise<AvitoCpxPromotions>;
@@ -44,7 +43,8 @@ function intentFromPlan(plan:ActionPlan):Intent|undefined {
 function classify(raw:AvitoCpxPromotions,itemId:number,intent:Intent):RemoteExecutionState {
   const row=raw.items.find((item)=>item.itemId===itemId);
   if(intent.kind==="REMOVE"){
-    if(!row) return "SUCCEEDED";
+    // Missing rows are ambiguous until the endpoint's omission semantics are verified.
+    if(!row) return "UNKNOWN";
     if(row.manualPromotion===null && row.autoPromotion===null) return "SUCCEEDED";
     return "UNKNOWN";
   }
@@ -64,8 +64,9 @@ export class AvitoCpxReconciliationResolver implements RemoteExecutionResolver {
   constructor(private readonly reader:CpxPromotionStateReader, private readonly intents:CpxActionIntentReader){}
   async resolve(input:{actionPlanId:string;executionRecord:ExecutionRecord}):Promise<RemoteExecutionState>{
     try{
+      if(input.executionRecord.actionPlanId!==input.actionPlanId || !input.executionRecord.id.trim()) return "UNKNOWN";
       const plan=await this.intents.findActionPlan(input.actionPlanId);
-      if(!plan) return "UNKNOWN";
+      if(!plan || plan.id!==input.actionPlanId) return "UNKNOWN";
       const intent=intentFromPlan(plan);
       if(!intent) return "UNKNOWN";
       return classify(await this.reader.cpxPromotions([intent.itemId]),intent.itemId,intent);

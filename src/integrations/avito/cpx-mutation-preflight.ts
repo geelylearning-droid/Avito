@@ -33,28 +33,38 @@ export class AvitoCpxMutationPreflight {
 
     if(bids.itemId!==itemId) return {ready:false,blockers:["cpx_bid_item_id_mismatch"],warnings:[]};
     const promotion=promotions.items.find((row)=>row.itemId===itemId);
-    if(promotion && promotion.actionTypeId!==bids.actionTypeId) {
+    // Missing rows are ambiguous: do not infer that promotion is absent.
+    if(!promotion) return {ready:false,blockers:["promotion_state_row_missing"],warnings:[]};
+    if(promotion.actionTypeId!==bids.actionTypeId ||
+       (intent.targetActionTypeId!==undefined && promotion.actionTypeId!==intent.targetActionTypeId)) {
       return {ready:false,blockers:["cpx_action_type_mismatch"],warnings:[]};
+    }
+    if(promotion.manualPromotion!==null && promotion.autoPromotion!==null) {
+      return {ready:false,blockers:["contradictory_promotion_strategies_active"],warnings:[]};
     }
 
     const currentMode:PromotionPreflightState["currentMode"] =
-      promotion?.manualPromotion ? "manual" :
-      promotion?.autoPromotion ? "auto" :
-      promotion ? "removed" : "removed";
-
+      promotion.manualPromotion ? "manual" :
+      promotion.autoPromotion ? "auto" : "removed";
+    const observedAt=this.now();
     const state:PromotionPreflightState={
       itemId:String(itemId),
       currentMode,
-      currentBidKopecks:promotion?.manualPromotion?.bidPenny ?? undefined,
-      currentLimitKopecks:promotion?.manualPromotion?.limitPenny ?? undefined,
+      actionTypeId:promotion.actionTypeId,
+      currentBidKopecks:promotion.manualPromotion?.bidPenny ?? undefined,
+      currentLimitKopecks:promotion.manualPromotion?.limitPenny ?? undefined,
+      currentBudgetKopecks:promotion.autoPromotion?.budgetPenny ?? undefined,
+      currentBudgetType:promotion.autoPromotion?.budgetType ?? undefined,
       minBidKopecks:bids.manual?.minBidPenny,
       maxBidKopecks:bids.manual?.maxBidPenny,
       minLimitKopecks:bids.manual?.minLimitPenny,
       maxLimitKopecks:bids.manual?.maxLimitPenny,
-      observedAt:this.now(),
+      minBudgetKopecks:bids.auto?.minBudgetPenny,
+      maxBudgetKopecks:bids.auto?.maxBudgetPenny,
+      observedAt,
     };
 
-    const result=preflightPromotionMutation(state,intent,this.now());
+    const result=preflightPromotionMutation(state,intent,observedAt);
     if(intent.targetMode==="manual" && bids.manual===null) result.blockers.push("manual_promotion_not_available");
     if(intent.targetMode==="auto" && bids.auto===null) result.blockers.push("auto_promotion_not_available");
     result.ready=result.blockers.length===0;
