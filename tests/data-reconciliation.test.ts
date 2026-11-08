@@ -72,6 +72,8 @@ test("reconciliation reports duplicate source IDs and exact cohort watermark mat
   assert.equal(report.portfolio.duplicateFinancialSourceIdGroups, 1);
   assert.equal(listing.duplicateLeadSourceIdGroups, 1);
   assert.equal(listing.duplicateFinancialSourceIdGroups, 1);
+  assert.equal(listing.financialEvidence, "INCOMPLETE_COHORT");
+  assert.notEqual(listing.unitEconomicsStatus, "FULL_ROMI");
   assert.equal(listing.leadWatermarkThroughExposure, true);
   assert.equal(listing.financialWatermarkThroughMaturity, false);
   assert.equal(listing.cohortMatured, false);
