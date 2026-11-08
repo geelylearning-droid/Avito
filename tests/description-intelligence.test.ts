@@ -165,6 +165,7 @@ test("semantic report separates grounded coverage by cluster and does not count 
   assert.ok(objectCluster.groundedTerms >= 2);
   assert.ok(objectCluster.coveredGroundedTerms >= 2);
   const competitor = result.semantic.competitorObservations[0];
+  assert.ok(competitor);
   assert.equal(competitor.prevalence, 0.7);
   assert.equal(competitor.status, "FREQUENCY_ONLY");
   assert.equal(result.semantic.terms.find((term) => term.source === "COMPETITOR_OBSERVATION")?.status, "OBSERVED_ONLY");
