@@ -22,6 +22,7 @@ test("controlled evidence is derived from matching assignments and exposures", (
   const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures,contexts:contextsFor(assigned),controlDenominator:1200,treatmentDenominator:1500});
   assert.equal(result.evidence.assignmentIntegrity,true);
   assert.equal(result.evidence.exposureVerified,true);
+  assert.equal(result.evidence.deliveryVerified,false);
   assert.equal(result.evidence.contaminationDetected,false);
   assert.equal(result.evidence.balanceVerified,true);
   assert.equal(result.evidence.controlExposedUnits,50);
@@ -167,4 +168,17 @@ test("invalid baseline context values cannot establish covariate balance", () =>
     testFrom:"2026-10-08T00:00:00Z",
   });
   assert.equal(result.evidence.balanceVerified, false);
+});
+
+
+test("matching internal assignment and exposure records never prove channel delivery", () => {
+  const assigned = assignments(100);
+  const exposures = assigned.map(({assignedAt, ...assignment}) => ({...assignment, exposedAt:assignedAt}));
+  const result = deriveControlledEvidence({
+    experimentId:"e1", assignments:assigned, exposures, contexts:contextsFor(assigned),
+    controlDenominator:1200, treatmentDenominator:1500,
+  });
+  assert.equal(result.evidence.assignmentIntegrity, true);
+  assert.equal(result.evidence.exposureVerified, true);
+  assert.equal(result.evidence.deliveryVerified, false);
 });
