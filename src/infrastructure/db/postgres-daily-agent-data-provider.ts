@@ -32,23 +32,30 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
   async loadDataset(input: { from: string; to: string; capturedAt: string }): Promise<DailyAgentDataset> {
     const financialSync = (await this.db.query("SELECT complete_through FROM crm_financial_sync_state WHERE source_key='crm'")).rows[0];
     const listings = (await this.db.query("SELECT l.* FROM listings l JOIN properties p ON p.id=l.property_id LEFT JOIN listing_work_states ws ON ws.listing_id=l.id WHERE l.platform='avito' AND l.state IN ('PUBLISHED','ACTIVE','PROMOTED','EXPIRING') AND p.status='AVAILABLE' AND p.available IS DISTINCT FROM FALSE ORDER BY COALESCE(ws.updated_at, to_timestamp(0)), l.id")).rows;
-    const properties = (await this.db.query("SELECT * FROM properties WHERE id = ANY($1)", [listings.map((x) => x.property_id)])).rows;
+    // Keep historical experiment assignments in the evidence dataset even after
+    // a property is reserved/sold and its listing leaves the active portfolio.
+    const experimentListings = (await this.db.query(
+      "SELECT DISTINCT l.id, l.property_id FROM promotion_dose_assignments a JOIN promotion_dose_experiments e ON e.id=a.experiment_id JOIN listings l ON l.id=a.listing_id WHERE e.status IN ('RUNNING','INSUFFICIENT_DATA') AND e.measurement_starts_at <= $2 AND e.measurement_ends_at >= $1",
+      [input.from, input.to],
+    )).rows;
+    const listingIds = [...new Set([...listings.map((x) => x.id), ...experimentListings.map((x) => x.id)])];
+    const propertyIds = [...new Set([...listings.map((x) => x.property_id), ...experimentListings.map((x) => x.property_id)])];
+    const properties = (await this.db.query("SELECT * FROM properties WHERE id = ANY($1)", [propertyIds])).rows;
     const windows = (await this.db.query(
       "SELECT DISTINCT ON (listing_id, source, window_from, window_to) * FROM metric_windows WHERE window_from >= $1 AND window_to <= $2 ORDER BY listing_id, source, window_from, window_to, captured_at DESC, id DESC",
       [input.from, input.to],
     )).rows;
-    const listingIds = listings.map((x) => x.id);
-    const propertyIds = [...new Set(listings.map((x) => x.property_id))];
-    const financialOutcomes = listings.length ? (await this.db.query(
+    const financialOutcomes = listingIds.length ? (await this.db.query(
       "SELECT * FROM deal_financial_outcomes WHERE occurred_at >= $1 AND occurred_at < $2 AND (listing_id = ANY($3::uuid[]) OR property_id = ANY($4::uuid[])) ORDER BY occurred_at",
       [input.from, input.to, listingIds, propertyIds],
     )).rows : [];
     const media = listings.length ? (await this.db.query("SELECT * FROM listing_media WHERE listing_id = ANY($1) ORDER BY listing_id,position", [listings.map((x) => x.id)])).rows : [];
-    const leads = listings.length ? (await this.db.query(
+    const leads = listingIds.length ? (await this.db.query(
       "SELECT * FROM lead_events WHERE occurred_at >= $1 AND occurred_at < $2 AND (listing_id = ANY($3::uuid[]) OR property_id = ANY($4::uuid[])) ORDER BY occurred_at",
       [input.from, input.to, listingIds, propertyIds],
     )).rows : [];
-    const mappedProperties = properties.map((p) => ({
+    const activePropertyIds = new Set(listings.map((listing) => listing.property_id));
+    const mappedProperties = properties.filter((p) => activePropertyIds.has(p.id)).map((p) => ({
       id:p.id, complex:p.complex_name ?? undefined, address:p.address ?? undefined, propertyType:p.property_type,
       rooms:p.rooms ?? undefined, areaM2:p.area_m2 == null ? undefined : Number(p.area_m2), floor:p.floor ?? undefined,
       floorsTotal:p.floors_total ?? undefined, priceKopecks:p.price_kopecks == null ? undefined : Number(p.price_kopecks),

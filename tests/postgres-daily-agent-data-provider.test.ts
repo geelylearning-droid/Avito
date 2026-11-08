@@ -209,3 +209,28 @@ test("daily provider leaves financial watermark absent until CRM explicitly asse
  const dataset=await provider.loadDataset({from:"2026-11-01T00:00:00Z",to:"2026-11-08T00:00:00Z",capturedAt:"2026-11-08T12:00:00Z"});
  assert.equal(dataset.crmFinancialsCompleteThrough,undefined);
 });
+
+
+test("daily provider retains historical listings assigned to unfinished dose experiments after sale",async()=>{
+ const from="2026-10-30T00:00:00.000Z"; const to="2027-01-29T00:00:00.000Z";
+ const queries:Array<{sql:string;params?:unknown[]}>=[];
+ const historical={id:"listing-sold",property_id:"property-sold"};
+ const finance={id:"finance-late",deal_id:"deal-late",property_id:"property-sold",listing_id:"listing-sold",person_key:"p1",lead_source_record_id:"lead-1",margin_kopecks:500000,occurred_at:"2027-01-15T10:00:00.000Z",source:"crm",source_record_id:"deal-1"};
+ const lead={id:"lead-1",property_id:"property-sold",listing_id:"listing-sold",person_key:"p1",stage:"CONTACT",occurred_at:"2026-10-30T10:00:00.000Z",source:"crm",source_record_id:"lead-1"};
+ const db={async query(sql:string,params?:unknown[]){
+  queries.push({sql,params});
+  if(sql.includes("FROM promotion_dose_assignments")) return {rows:[historical]};
+  if(sql.includes("FROM deal_financial_outcomes")) return {rows:[finance]};
+  if(sql.includes("FROM lead_events")) return {rows:[lead]};
+  if(sql.includes("FROM properties")) return {rows:[{id:"property-sold",property_type:"apartment",status:"SOLD",created_at:from,updated_at:to}]};
+  return {rows:[]};
+ }};
+ const provider=new PostgresDailyAgentDataProvider(db as never,{} as never);
+ const dataset=await provider.loadDataset({from,to,capturedAt:to});
+ const financeQuery=queries.find(q=>q.sql.includes("FROM deal_financial_outcomes"));
+ assert.deepEqual(financeQuery?.params,[from,to,["listing-sold"],["property-sold"]]);
+ assert.equal(dataset.items.length,0);
+ assert.equal(dataset.dealFinancialOutcomes?.[0]?.listingId,"listing-sold");
+ assert.equal(dataset.dealFinancialOutcomes?.[0]?.leadSourceRecordId,"lead-1");
+ assert.equal(dataset.leads[0]?.listingId,"listing-sold");
+});
