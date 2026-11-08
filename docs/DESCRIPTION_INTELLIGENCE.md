@@ -66,6 +66,8 @@ Prioritize concrete evidence:
 
 Separate confirmed facts, reasonable interpretation and unknowns. Unknown is not zero and must never be filled by invention.
 
+For each supported buyer segment, also surface useful property facts that are missing or not sufficiently verified. Questions are explicitly classified as `MISSING` or `UNVERIFIED`. They are prompts for the operator to collect evidence, not claims about the property. Unverified values cannot feed the grounded argument/copy suggestions.
+
 ## "Пиши, сокращай" editorial principles
 
 Apply the practical principles associated with Maxim Ilyakhov and Lyudmila Sarycheva's book "Пиши, сокращай" across titles, descriptions and other listing copy:
@@ -201,7 +203,7 @@ Important limits of this first slice:
 - No Avito or CRM accounts/data are connected; no live SEO, ranking, CTR or conversion claims are made.
 - The diagnostic score is a copy-quality lint score, not a business KPI.
 
-The first slice reports per-cluster semantic coverage and buyer-argument hypotheses. For each supported audience segment, the analyzer links relevant verified facts to a buyer need and editorial direction. The next implementation step makes this chain explicit: verified fact → practical buyer value → grounded argument → suggested copy. Copy suggestions use only the supplied trusted fact value (for example, an exact area or room count); unknown facts are not filled in. Each item carries an evidence class of `VERIFIED_FACT_EDITORIAL_HYPOTHESIS`, an effectiveness state of `NOT_MEASURED`, and a caveat against adding unsupported promises. The Content Studio shows this guidance next to each draft. These are explainable editorial hypotheses, not proof of buyer suitability or conversion lift. Synthetic regression tests cover the structured output.
+The first slice reports per-cluster semantic coverage and buyer-argument hypotheses. For each supported audience segment, the analyzer links relevant verified facts to a buyer need and editorial direction. The next implementation step makes this chain explicit: verified fact → practical buyer value → grounded argument → suggested copy. Copy suggestions use only the supplied trusted fact value (for example, an exact area or room count); unknown facts are not filled in. Each item carries an evidence class of `VERIFIED_FACT_EDITORIAL_HYPOTHESIS`, an effectiveness state of `NOT_MEASURED`, and a caveat against adding unsupported promises. The Content Studio shows this guidance next to each draft. The follow-on verification layer lists useful buyer-segment facts that are missing or untrusted, asks the operator to verify them, and prevents unverified values from becoming copy claims. These are explainable editorial hypotheses, not proof of buyer suitability or conversion lift. Synthetic regression tests cover the structured output.
 
 This is the first executable foundation, not a claim that the entire Description Intelligence product is complete. The next content-only work is to deepen semantic clustering and buyer-intent representation, improve explainable fact-to-benefit reasoning, and expand the operator's analysis of competitor description structure without treating frequency as effectiveness.
 
