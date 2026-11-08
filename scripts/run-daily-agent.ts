@@ -239,7 +239,7 @@ async function main() {
                 allocatedAdditionalBudgetKopecks:promotionPortfolio.allocation.allocatedAdditionalBudgetKopecks,
               },
             }],
-            hypothesis:"Reallocating spend from non-positive expected ROMI listings toward positive marginal economic opportunities improves portfolio ROMI",
+            hypothesis:"Reducing spend only where the highest validated causal marginal tranche is non-positive, then funding positive causal marginal opportunities, improves portfolio contribution margin",
             recommendedAction:promotionPortfolio.plan.payload,
             expectedEffect:{metric:"PORTFOLIO_ROMI",direction:"INCREASE"},
             confidence:0.5,
