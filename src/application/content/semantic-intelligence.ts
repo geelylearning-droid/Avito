@@ -196,9 +196,7 @@ export function analyzeSemanticCoverage(input: {
   const unsupportedTerms = terms.filter((term) => term.status === "NEEDS_VERIFICATION" || term.status === "OBSERVED_ONLY")
     .filter((term) => normalize(input.description).includes(normalize(term.term))).map((term) => term.term);
 
-  const clusterSummary = (Object.keys(KEY_CLUSTER).length
-    ? [...new Set(terms.map((term) => term.cluster))]
-    : []) .map((cluster) => {
+  const clusterSummary = [...new Set(terms.map((term) => term.cluster))].map((cluster) => {
       const clusterTerms = terms.filter((term) => term.cluster === cluster);
       return {
         cluster,
