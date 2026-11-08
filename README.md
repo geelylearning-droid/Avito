@@ -36,6 +36,8 @@
 
 ## Основные документы
 
+- [Master readiness plan](docs/MASTER_READINESS_PLAN.md) — единая карта готовности платформы, статусы модулей и gates до реальной интеграции.
+
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Product alignment audit](docs/PRODUCT_ALIGNMENT_AUDIT_2026-11-08.md)
