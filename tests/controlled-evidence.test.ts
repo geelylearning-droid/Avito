@@ -124,7 +124,7 @@ test("exposure outside test window is contamination", () => {
 test("listing exposure counts are not substituted for traffic denominators",()=>{
  const assigned=assignments(100);
  const exposures=assigned.map(({assignedAt,...assignment})=>({...assignment,exposedAt:assignedAt}));
- const result=deriveControlledEvidence({experimentId:"e1",assignments,exposures,contexts:contextsFor(assigned),controlDenominator:24000,treatmentDenominator:26000});
+ const result=deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures,contexts:contextsFor(assigned),controlDenominator:24000,treatmentDenominator:26000});
  assert.equal(result.evidence.controlExposedUnits,50);
  assert.equal(result.evidence.treatmentExposedUnits,50);
  assert.equal(result.evidence.controlDenominator,24000);
