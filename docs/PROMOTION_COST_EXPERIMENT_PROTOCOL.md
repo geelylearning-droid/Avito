@@ -1,0 +1,74 @@
+# Promotion cost experiments — operating protocol
+
+## Purpose
+
+Estimate the incremental effect of controlled promotion budgets for our own real-estate listings. This is not an auction crawler and does not estimate competitor spend. It must distinguish:
+- current Avito VAS price quote for a service slug;
+- CPX bid/budget recommendations, when the API returns them;
+- planned experiment dose;
+- actual promotion spend from Avito Stats or a reconciled account source;
+- search position observed under a documented search context;
+- impressions and downstream qualified-lead / deal margin outcomes.
+
+A VAS price is the current price of a named service for one own listing. It is not a guaranteed price for top-N search placement and must never be described as an auction bid.
+
+## Read-only VAS price lookup
+
+Content Studio calls `POST /core/v1/accounts/{userId}/vas/prices` with `{ "itemIds": [<own item id>] }`, after reading the account ID from `GET /core/v1/accounts/self`. The API returns service slugs and current/old prices for each requested item. The integration:
+- validates item IDs, response identity, service slugs and non-negative prices;
+- records immutable timestamped price snapshots;
+- does not call any VAS purchase or mutation endpoint;
+- displays an empty service list as "no services returned", not as a zero price;
+- treats 401/403/404 as unavailable for this account/item, not proof that real-estate category is globally unsupported.
+
+Price units from the VAS response are rubles; snapshots are stored in kopecks. A new lookup is needed to refresh the quote because price and eligibility may change by item, category, region, account and time.
+
+## Four-arm dose experiment already supported by the learning engine
+
+The existing promotion-dose planner is the intended controlled calibration mechanism. Its current guardrails are:
+1. One comparable cohort must contain at least 40 independent listings (minimum 10 per arm).
+2. Scope is exact versioned cohort context: property type, residential complex, rooms, price band and area band.
+3. A property with multiple live Avito listings is excluded to avoid self-cannibalization and correlated units across arms.
+4. Listings are assigned deterministically at random into CONTROL, LOW, MEDIUM and HIGH arms. Targets are 0, 1x, 2x and 3x the configured incremental dose.
+5. The registered measurement window is at least 3 days. Do not change title, photos, description, price or response workflow during the budget test.
+6. Actual spend and impressions must cover the full registered interval without gaps or overlaps and must match the assigned spend exactly; otherwise that listing contributes no dose evidence.
+7. CRM financial outcomes mature for 90 days. Full causal eligibility requires direct lead-to-deal financial attribution and the adjusted incremental margin lower bound to exceed incremental spend.
+8. A planned internal assignment is not evidence that Avito actually delivered a dose. Execution must be reconciled and activated through the existing Execution Safety Layer. Paid mutations remain disabled until the current endpoint, category eligibility, approval and spend caps are verified.
+
+## Search position measurement alongside the dose test
+
+Position is a secondary visibility outcome, not a substitute for impressions, qualified leads or margin. For each manual observation record:
+- exact query and city;
+- organic/promoted/unknown placement;
+- mobile/desktop;
+- sort order and filters;
+- position and observation timestamp.
+
+Use the same clean, logged-out or otherwise consistently defined observation conditions for every arm. Do not automate public search extraction unless an approved API/provider and current Avito terms explicitly permit it. Search results can be personalized and dynamic; record uncertainty.
+
+## Decision language
+
+Allowed:
+- "Avito returned this VAS price for our listing at this timestamp."
+- "This tested dose was associated with this observed position under the recorded search context."
+- "This randomized cohort produced an estimated incremental impression/margin response, subject to the experiment's evidence gates."
+
+Not allowed:
+- "This is the competitor's bid."
+- "This amount guarantees top 1."
+- "The minimum top-1 budget is X" before a successful, replicated controlled experiment.
+- Treating an empty/missing API field as zero or treating a failed lookup as proof of category-wide unavailability.
+
+## Pilot readiness checklist
+
+Before a live pilot:
+- at least 40 eligible independent active listings in one strict cohort;
+- current Avito API credentials and account/item access;
+- VAS read probe successful for real-estate items;
+- CPX read probe result captured separately, if available;
+- Stats v2 impressions and promoSpending reconciled against account values;
+- search measurement protocol agreed and recorded;
+- CRM source IDs and financial attribution coverage validated;
+- explicit human approval, daily cap, per-listing cap, rollback and spend reconciliation for any paid change.
+
+Until then the engine can plan and analyze, but it must not autonomously buy promotion.
