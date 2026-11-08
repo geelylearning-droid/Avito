@@ -68,7 +68,7 @@ Still required:
 
 Still required:
 - representative CRM lead-to-deal linkage;
-- verify experimental unit, variant exposure and arm-specific metric denominators against the actual Avito delivery model; current code separates exposed-unit counts from funnel traffic denominators but does not establish visitor-level split testing for one listing;
+- verify experimental unit, variant exposure and arm-specific metric denominators against the actual Avito delivery model; current code separates exposed-unit counts from funnel traffic denominators, rejects non-finite/fractional counts and snapshots from another listing, but does not establish visitor-level split testing for one listing;
 - calibrate maturity window to actual agency conversion delays;
 - unify opportunity ranking and allocation economics;
 - demonstrate at least one experiment that improves qualified-lead/deal economics.
