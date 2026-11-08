@@ -130,7 +130,7 @@ Immutable history of recommendation, approval, execution result and evidence sna
 Measures post-action results with defined windows and uncertainty.
 
 ### Experiment & Learning
-Controlled hypotheses; does not learn causal rules from simple before/after correlation.
+Controlled hypotheses; does not learn causal rules from simple before/after correlation. Controlled evidence keeps randomized/exposed units (for example, listings) separate from the funnel denominator (impressions, views, contacts or qualified leads). The evaluator checks the latter against arm-specific funnel snapshots and uses it for power/uncertainty; assignment/exposure counts only establish unit-level integrity and balance. A listing-level assignment does not by itself imply visitor-level randomization or prove that Avito served two content variants to the same listing.
 
 ### Reporting
 Dashboard, regular reports, anomaly alerts and human work queue.
