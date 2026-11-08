@@ -37,6 +37,14 @@ If these conditions are not met, known subtotals remain visible, but portfolio C
 - This report does not estimate month-end forecast or available account balance until complete spend reconciliation and a reliable historical time series exist.
 - It does not duplicate Avito's native analytics; it joins platform spend to CRM and agency margin.
 
+## Read-only API
+
+When Content Studio is started with `DATABASE_URL`, the latest persisted daily financial-center report is available at:
+
+`GET /api/financial-center/latest`
+
+The endpoint reads the latest `agent_run_history.summary` and returns the financial center together with promotion-spend, CRM data and accounting reconciliation evidence. It does not trigger a new run or perform mutations. The server is intended for local use; do not expose it publicly without authentication and TLS.
+
 ## Next steps
 
 1. Validate inventory ownership and full Stats coverage against the live Avito account.
