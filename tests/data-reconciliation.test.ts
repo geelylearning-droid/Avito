@@ -227,3 +227,12 @@ test("reconciliation marks inventory coverage unknown when provider has no inven
   assert.equal(report.portfolio.activeInventoryListings,undefined);
   assert.equal(report.portfolio.activeContentCoveragePercent,undefined);
 });
+
+
+test("reconciliation exposes platform-active listings attached to unavailable properties",()=>{
+ const report=buildDataReconciliationReport({generatedAt:"2026-11-01T00:00:00.000Z",dataset:{
+  items:[],properties:[],windows:[],leads:[],inventory:{activeListingIds:["sold-listing"],experimentListingIds:[],activeListingsMissingContentIds:[],experimentListingsMissingContentIds:[],activeListingsWithNonAvailablePropertyIds:["sold-listing"],activeListingsWithMissingPropertyIds:[]}
+ }});
+ assert.equal(report.portfolio.activeInventoryListings,1);
+ assert.deepEqual(report.portfolio.activeListingsWithNonAvailablePropertyIds,["sold-listing"]);
+});

@@ -349,3 +349,22 @@ test("daily provider rejects financial outcomes that exceed safe integer precisi
     /margin_kopecks.*unsafe-finance.*safe integer/,
   );
 });
+
+
+test("daily provider keeps platform-active listings whose property is sold in inventory reconciliation",async()=>{
+ const from="2026-11-01T00:00:00.000Z",to="2026-11-08T00:00:00.000Z";
+ const queries:string[]=[];
+ const db={async query(sql:string){queries.push(sql);
+  if(sql.includes("LEFT JOIN properties p ON p.id=l.property_id")) return {rows:[{id:"listing-sold",property_id:"property-sold",matched_property_id:"property-sold",property_status:"SOLD",property_available:false}]};
+  if(sql.includes("FROM promotion_dose_assignments")) return {rows:[]};
+  return {rows:[]};
+ }};
+ const content={async getCurrentForListing(){return null;}};
+ const provider=new PostgresDailyAgentDataProvider(db as never,content as never);
+ const dataset=await provider.loadDataset({from,to,capturedAt:to});
+ assert.deepEqual(dataset.inventory?.activeListingIds,["listing-sold"]);
+ assert.deepEqual(dataset.inventory?.activeListingsWithNonAvailablePropertyIds,["listing-sold"]);
+ assert.deepEqual(dataset.inventory?.activeListingsMissingContentIds,["listing-sold"]);
+ assert.equal(dataset.items.length,0);
+ assert.ok(queries.some(sql=>sql.includes("LEFT JOIN properties p ON p.id=l.property_id")));
+});

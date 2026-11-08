@@ -66,3 +66,13 @@ test("active listing without content blocks shadow readiness and remains in inve
  assert.equal(r.ingestion.listings,2);
  assert.equal(r.ingestion.contentCoverage,.5);
 });
+
+
+test("platform-active listing attached to a sold property blocks shadow readiness",()=>{
+ const r=assessProductionReadiness({capturedAt:"2026-10-30T12:00:00Z",dataset:{
+  items:[item("a")],properties:[],windows:[{id:"w",listingId:"a",from:"2026-10-01",to:"2026-10-02",source:"avito",capturedAt:"2026-10-30T11:00:00Z",spendKopecks:1}],leads:[],
+  inventory:{activeListingIds:["a"],experimentListingIds:[],activeListingsMissingContentIds:[],experimentListingsMissingContentIds:[],activeListingsWithNonAvailablePropertyIds:["a"],activeListingsWithMissingPropertyIds:[]}
+ },syncRuns:healthySync});
+ assert.equal(r.status,"BLOCKED");
+ assert.ok(r.blockers.includes("active_listing_property_availability"));
+});
