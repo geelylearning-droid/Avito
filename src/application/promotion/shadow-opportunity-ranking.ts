@@ -1,6 +1,5 @@
 import type { BudgetOpportunity, RankedBudgetOpportunity } from "./budget-optimizer.js";
 import { rankBudgetOpportunities } from "./budget-optimizer.js";
-import type { PromotionPattern } from "../experiments/pattern-knowledge.js";
 
 export interface ShadowBudgetOpportunity {
  listingId:string;
@@ -13,8 +12,8 @@ export interface ShadowBudgetOpportunity {
  marginalRomI?:number;
  reason:string;
 }
-export function buildShadowOpportunityRanking(input:{opportunities:readonly BudgetOpportunity[];createdAt:string;validatedPatterns?:readonly PromotionPattern[]}):ShadowBudgetOpportunity[]{
- const causal=rankBudgetOpportunities({availableAdditionalBudgetKopecks:Number.MAX_SAFE_INTEGER,opportunities:input.opportunities,decisionId:"shadow",createdAt:input.createdAt,expiresAt:input.createdAt,requiresApproval:true,validatedPatterns:input.validatedPatterns});
+export function buildShadowOpportunityRanking(input:{opportunities:readonly BudgetOpportunity[];createdAt:string}):ShadowBudgetOpportunity[]{
+ const causal=rankBudgetOpportunities({availableAdditionalBudgetKopecks:Number.MAX_SAFE_INTEGER,opportunities:input.opportunities,decisionId:"shadow",createdAt:input.createdAt,expiresAt:input.createdAt,requiresApproval:true});
  const byId=new Map<string,RankedBudgetOpportunity>(causal.map(x=>[x.listingId,x]));
  const rows:ShadowBudgetOpportunity[]=input.opportunities.map(o=>{
    const ranked=byId.get(o.listingId);
