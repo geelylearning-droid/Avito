@@ -116,6 +116,14 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
       windows: mapMetricWindows(windows),
       ...(financialSync?.complete_through ? {crmFinancialsCompleteThrough:new Date(financialSync.complete_through).toISOString()} : {}),
       ...(leadSync?.complete_through ? {crmLeadsCompleteThrough:new Date(leadSync.complete_through).toISOString()} : {}),
+      inventory: {
+        activeListingIds: inventoryListingIds,
+        experimentListingIds: [...new Set(experimentListings.map((listing) => listing.id as string))],
+        activeListingsMissingContentIds: inventoryListingIds.filter((listingId) => !currentContentByListingId.get(listingId)),
+        experimentListingsMissingContentIds: experimentListings.filter((listing) => !currentContentByListingId.get(listing.id)).map((listing) => listing.id),
+        activeListingsWithNonAvailablePropertyIds: activeInventoryRows.filter((row) => row.matched_property_id && (row.property_status !== "AVAILABLE" || row.property_available === false)).map((row) => row.id),
+        activeListingsWithMissingPropertyIds: activeInventoryRows.filter((row) => !row.matched_property_id).map((row) => row.id),
+      },
       activeListingIdsByProperty:(() => { const map = new Map<string, string[]>(); for (const listing of mappedListings) { const ids = map.get(listing.propertyId) ?? []; ids.push(listing.id); map.set(listing.propertyId, ids); } return map; })(),
       dealFinancialOutcomes:financialOutcomes.map((row): DealFinancialOutcome => ({
         id:row.id, dealId:row.deal_id, personKey:row.person_key,
