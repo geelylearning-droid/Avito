@@ -37,6 +37,17 @@ function fixture() {
         sourceRecordId: "crm-qualified-" + day + "-" + index,
         originatingContactSourceRecordId: "crm-contact-" + day + "-" + index,
       });
+      if (index === 0) {
+        for (const [stage, offset] of [["VIEWING", 3000], ["RESERVATION", 4000], ["DEAL", 5000], ["LOST", 6000]] as const) {
+          leads.push({
+            id: stage.toLowerCase() + "-" + day, listingId, propertyId,
+            personKey: "contact-person-" + day + "-0", stage,
+            occurredAt: new Date(from + offset).toISOString(), source: "crm",
+            sourceRecordId: "crm-" + stage.toLowerCase() + "-" + day,
+            originatingContactSourceRecordId: "crm-contact-" + day + "-0",
+          });
+        }
+      }
     }
     const margin = day < 7 ? 30_000 : day < 14 ? 15_000 : 20_000;
     outcomes.push({
@@ -61,7 +72,13 @@ test("builds separate non-overlapping listing-day signals for CPQL and matured n
   });
   assert.equal(result.observationUnit, "LISTING_UTC_DAY");
   assert.equal(result.coverage.exactDailyWindows, 104);
-  assert.equal(result.observations.find((row) => row.day === new Date(Date.UTC(2026, 10, 2)).toISOString())?.crmContacts, 3);
+  const latestCohort = result.observations.find((row) => row.day === new Date(Date.UTC(2026, 10, 2)).toISOString());
+  assert.equal(latestCohort?.crmContacts, 3);
+  assert.equal(latestCohort?.qualifiedLeads, 3);
+  assert.equal(latestCohort?.viewings, 1);
+  assert.equal(latestCohort?.reservations, 1);
+  assert.equal(latestCohort?.deals, 1);
+  assert.equal(latestCohort?.lost, 1);
   const cpql = result.signals.find((signal) => signal.metric === "CPQL");
   assert.ok(cpql);
   assert.equal(cpql.direction, "WORSENING");
