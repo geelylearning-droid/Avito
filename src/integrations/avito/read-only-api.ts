@@ -1,3 +1,8 @@
+export interface AvitoVasPrice { slug:string; priceRub:number; priceOldRub:number|null; }
+export interface AvitoVasSticker { id:number; title:string; description:string; }
+export interface AvitoVasPriceItem { itemId:number; services:AvitoVasPrice[]; stickers:AvitoVasSticker[]; }
+export interface AvitoVasPrices { userId:number; items:AvitoVasPriceItem[]; }
+
 export interface AvitoCpxBudgetValue {
   valuePenny: number;
   minForecast: number;
@@ -188,6 +193,42 @@ export class AvitoReadOnlyApi implements InventorySource {
     }
 
     return result;
+  }
+
+  async vasPrices(itemIds:number[]):Promise<AvitoVasPrices>{
+    if(itemIds.length<1||itemIds.length>100||itemIds.some(id=>!Number.isSafeInteger(id)||id<=0)||new Set(itemIds).size!==itemIds.length){
+      throw new AvitoIntegrationError("VAS itemIds must contain 1..100 unique positive safe integers","CONTRACT");
+    }
+    const identity=await this.request("/core/v1/accounts/self",{method:"GET"}) as any;
+    if(!identity||!Number.isSafeInteger(identity.id)||identity.id<=0)throw new AvitoIntegrationError("Invalid Avito account identity for VAS price lookup","CONTRACT");
+    const raw=await this.request("/core/v1/accounts/"+identity.id+"/vas/prices",{
+      method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({itemIds}),
+    });
+    if(!Array.isArray(raw))throw new AvitoIntegrationError("Invalid VAS prices response: expected an array","CONTRACT");
+    const requested=new Set(itemIds),seen=new Set<number>();
+    const money=(value:unknown,field:string):number=>{
+      if(!Number.isSafeInteger(value)||(value as number)<0)throw new AvitoIntegrationError("Invalid VAS "+field,"CONTRACT");
+      return value as number;
+    };
+    const items=raw.map((entry:any):AvitoVasPriceItem=>{
+      if(!Number.isSafeInteger(entry?.itemId)||entry.itemId<=0||!requested.has(entry.itemId)||seen.has(entry.itemId)){
+        throw new AvitoIntegrationError("Invalid, duplicate or unrequested VAS itemId","CONTRACT");
+      }
+      seen.add(entry.itemId);
+      if(!Array.isArray(entry.vas)||!Array.isArray(entry.stickers??[]))throw new AvitoIntegrationError("Invalid VAS services/stickers response","CONTRACT");
+      const serviceSlugs=new Set<string>();
+      const services=entry.vas.map((service:any):AvitoVasPrice=>{
+        if(typeof service?.slug!=="string"||!service.slug.trim()||service.slug.length>100||serviceSlugs.has(service.slug))throw new AvitoIntegrationError("Invalid or duplicate VAS slug","CONTRACT");
+        serviceSlugs.add(service.slug);
+        return{slug:service.slug,priceRub:money(service.price,"price"),priceOldRub:service.priceOld===undefined||service.priceOld===null?null:money(service.priceOld,"priceOld")};
+      });
+      const stickers=(entry.stickers??[]).map((sticker:any):AvitoVasSticker=>{
+        if(!Number.isSafeInteger(sticker?.id)||sticker.id<=0||typeof sticker.title!=="string"||typeof sticker.description!=="string")throw new AvitoIntegrationError("Invalid VAS sticker","CONTRACT");
+        return{id:sticker.id,title:sticker.title.slice(0,200),description:sticker.description.slice(0,500)};
+      });
+      return{itemId:entry.itemId,services,stickers};
+    });
+    return{userId:identity.id,items};
   }
 
   async cpxBids(itemId: number): Promise<AvitoCpxBidInfo> {
