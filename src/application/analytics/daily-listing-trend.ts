@@ -175,7 +175,6 @@ export function buildDailyListingTrend(input: {
     }
     if (!dayWindows.length) continue;
     const leadComplete = Number.isFinite(leadWatermark) && leadWatermark >= dayEnd;
-    if (leadComplete) qualifiedLeadCompleteListingDays += dayWindows.length;
     const snapshot = buildEconomicSnapshot({
       listingIds: dayWindows.map((row) => row.listingId),
       windows: dayWindows,
@@ -193,7 +192,9 @@ export function buildDailyListingTrend(input: {
         && (lead.listingId === row.listingId
           || (!lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing))));
       const qualifiedAttributionAmbiguous = qualifiedEvents.some((lead) => !lead.listingId);
-      const qualifiedLeads = leadComplete && !qualifiedAttributionAmbiguous
+      const qualifiedEvidenceComplete = leadComplete && !qualifiedAttributionAmbiguous;
+      if (qualifiedEvidenceComplete) qualifiedLeadCompleteListingDays += 1;
+      const qualifiedLeads = qualifiedEvidenceComplete
         ? new Set(qualifiedEvents.filter((lead) => lead.listingId === row.listingId).map((lead) => lead.personKey)).size
         : undefined;
       const maturityAt = dayEnd + LEAD_TO_DEAL_MATURATION_DAYS * DAY_MS;
@@ -225,7 +226,7 @@ export function buildDailyListingTrend(input: {
         ...(row.views === undefined ? {} : { views: row.views }),
         ...(row.contacts === undefined ? {} : { contacts: row.contacts }),
         ...(qualifiedLeads === undefined ? {} : { qualifiedLeads }),
-        qualifiedLeadCoverage: leadComplete && !qualifiedAttributionAmbiguous ? "COMPLETE" : "INCOMPLETE",
+        qualifiedLeadCoverage: qualifiedEvidenceComplete ? "COMPLETE" : "INCOMPLETE",
         ...(marginKopecks === undefined ? {} : { marginKopecks }),
         financialEvidence,
         cohortMaturesAt,
