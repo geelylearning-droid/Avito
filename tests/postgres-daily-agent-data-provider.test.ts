@@ -422,6 +422,7 @@ test("daily provider includes pipeline events with no listing/property when link
   const leadsQuery = queries.find((query) => query.sql.includes("FROM lead_events"));
   assert.ok(leadsQuery);
   assert.match(leadsQuery.sql, /originating_contact\.source_record_id=le\.originating_contact_source_record_id/);
+  assert.match(leadsQuery.sql, /le\.source='crm' AND le\.listing_id IS NULL AND le\.property_id IS NULL/);
   assert.equal(dataset.leads.length,2);
   assert.equal(dataset.leads.find((lead) => lead.stage === "QUALIFIED")?.originatingContactSourceRecordId,"crm-contact-1");
 });
