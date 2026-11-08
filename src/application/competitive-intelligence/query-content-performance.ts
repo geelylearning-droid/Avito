@@ -62,7 +62,7 @@ export function buildQueryContentComparisons(input:readonly QueryContentVersionO
   const areaMedian=median(rows.map(x=>x.areaSqm!)),priceMedian=median(rows.map(x=>x.priceRub!/x.areaSqm!));
   const matched=rows.filter(x=>Math.abs(x.areaSqm!-areaMedian)/areaMedian<=.2&&Math.abs((x.priceRub!/x.areaSqm!)-priceMedian)/priceMedian<=.2);
   const latest=new Map<string,QueryContentVersionObservation>();
-  for(const x of matched){const k=x.contentVersionId+"|"+x.listingId;const prev=latest.get(k);if(!prev||String(x.windowTo)>String(prev.windowTo))latest.set(k,x);}
+  for(const x of matched){const k=x.listingId;const prev=latest.get(k);if(!prev||String(x.windowTo)>String(prev.windowTo))latest.set(k,x);}
   const variants=new Map<string,QueryContentVersionObservation[]>();
   for(const x of latest.values()){const pattern=titlePattern(x.title!)+'||'+descriptionPattern(x.description??'');const a=variants.get(pattern)??[];a.push(x);variants.set(pattern,a);}
   const result=[...variants].map(([versionId,items])=>{
