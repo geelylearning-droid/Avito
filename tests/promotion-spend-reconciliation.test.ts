@@ -14,12 +14,13 @@ test("exact full-scope spend and agent ledger reconcile without counting reserva
       { actionPlanId: "p1", entryType: "RESERVED", amountKopecks: 10_000, occurredAt: "2026-11-02T10:00:00.000Z" },
       { actionPlanId: "p1", entryType: "COMMITTED", amountKopecks: 10_000, occurredAt: "2026-11-03T10:00:00.000Z" },
       { actionPlanId: "p2", entryType: "RESERVED", amountKopecks: 2_000, occurredAt: "2026-11-04T10:00:00.000Z" },
+      { actionPlanId: "p3", entryType: "RESERVED", amountKopecks: 1_000, occurredAt: "2026-10-31T10:00:00.000Z" },
     ],
   });
   assert.equal(report.status, "RECONCILED");
   assert.equal(report.avitoPromoSpendKopecks, 10_000);
   assert.equal(report.agentNetCommittedSpendKopecks, 10_000);
-  assert.equal(report.outstandingReservationsKopecks, 2_000);
+  assert.equal(report.outstandingReservationsKopecks, 3_000);
 });
 
 test("unmatched Avito spend is reported as a difference, never guessed to be manual spend", () => {
