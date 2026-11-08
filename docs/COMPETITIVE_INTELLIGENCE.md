@@ -140,3 +140,12 @@ API:
 
 
 Проверка CPX в Content Studio доступна отдельной кнопкой для выбранного собственного объявления. Она вызывает `POST /api/promotion-intelligence/cpx-probe`, использует read-only `getBids` и требует `AVITO_CLIENT_ID`, `AVITO_CLIENT_SECRET` и права `cpxpromo:read`. При HTTP 401/403/404 интерфейс показывает, что CPX не вернул данные, но не делает окончательный вывод о причине: это может быть область доступа, категория или состояние объявления. Сырые ответы и токены не выводятся. Запрос не меняет настройки продвижения и не списывает деньги.
+
+
+## VAS price intelligence and controlled calibration
+
+Content Studio can now read the current VAS service price list for a selected own listing and save timestamped snapshots. This is useful to compare the service options Avito offers to the account, including price changes over time. It is not competitor spend, an auction bid, or a guaranteed cost for a search position.
+
+For controlled budget calibration use the existing four-arm promotion-dose experiment engine, not observational rank/spend ranges as if they were causal. The experiment requires at least 10 independent listings per arm in a strict cohort (property type, complex, rooms, price band and area band); properties with multiple active Avito listings are excluded. Actual spend/impressions must reconcile to each registered dose and full exposure window. Margin evidence waits for the financial maturation period and direct CRM-to-deal attribution.
+
+Detailed runbook: `docs/PROMOTION_COST_EXPERIMENT_PROTOCOL.md`.
