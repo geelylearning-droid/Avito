@@ -75,3 +75,39 @@ test("content studio returns a saved object's version history", async () => {
   assert.equal(versions[0]?.angle, "FACT_FIRST");
   assert.equal(versions[0]?.title, "Заголовок");
 });
+
+
+test("content studio selects exactly one version for an object", async () => {
+  const calls: Array<{sql:string;params?:unknown[]}> = [];
+  const client = {
+    async query(sql:string,params?:unknown[]) {
+      calls.push({sql,params});
+      if (sql.includes("SELECT id FROM content_versions")) return {rows:[{id:"version-b"}],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    release() {},
+  };
+  const db = {
+    async query(sql:string,params?:unknown[]) { calls.push({sql,params}); return {rows:[],rowCount:0}; },
+    async connect() { return client; },
+  };
+  const store = new PostgresContentStudioStore(db);
+  assert.equal(await store.selectVersion("property-a","version-b"),true);
+  assert.equal(calls[0]?.sql,"BEGIN");
+  assert.match(calls[1]?.sql ?? "",/property_id=\\$2 FOR UPDATE/);
+  assert.match(calls[2]?.sql ?? "",/SET is_selected=false WHERE property_id=\\$1/);
+  assert.match(calls[3]?.sql ?? "",/SET is_selected=true WHERE id=\\$1 AND property_id=\\$2/);
+  assert.equal(calls[4]?.sql,"COMMIT");
+});
+
+test("content studio refuses selecting a version belonging to another property", async () => {
+  const calls:string[]=[];
+  const client = {
+    async query(sql:string) { calls.push(sql); return {rows:[],rowCount:0}; },
+    release() {},
+  };
+  const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
+  const store = new PostgresContentStudioStore(db);
+  assert.equal(await store.selectVersion("property-a","version-from-b"),false);
+  assert.deepEqual(calls,["BEGIN","SELECT id FROM content_versions WHERE id=$1 AND property_id=$2 FOR UPDATE","ROLLBACK"]);
+});

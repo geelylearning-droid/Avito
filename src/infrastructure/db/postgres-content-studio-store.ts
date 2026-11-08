@@ -74,7 +74,7 @@ export class PostgresContentStudioStore {
     }));
   }
 
-  async listVersions(propertyId: string): Promise<Array<ContentVersion & {angle?:string}>> {
+  async listVersions(propertyId: string): Promise<Array<ContentVersion & {angle?:string;selected:boolean}>> {
     const r = await this.db.query("SELECT * FROM content_versions WHERE property_id=$1 ORDER BY created_at DESC LIMIT 100",[propertyId]);
     return r.rows.map(x => {
       const generator = (x.generator ?? {}) as Record<string,unknown>;
@@ -87,8 +87,31 @@ export class PostgresContentStudioStore {
         complianceStatus:String(x.compliance_status) as ContentVersion["complianceStatus"],
         createdAt:new Date(String(x.created_at)).toISOString(),
         ...(typeof generator.angle === "string" ? {angle:generator.angle} : {}),
+        selected:x.is_selected === true,
       };
     });
+  }
+
+  async selectVersion(propertyId: string, versionId: string): Promise<boolean> {
+    const client = await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      const exists = await client.query(
+        "SELECT id FROM content_versions WHERE id=$1 AND property_id=$2 FOR UPDATE",
+        [versionId,propertyId],
+      );
+      if (!exists.rows.length) {
+        await client.query("ROLLBACK");
+        return false;
+      }
+      await client.query("UPDATE content_versions SET is_selected=false WHERE property_id=$1",[propertyId]);
+      await client.query("UPDATE content_versions SET is_selected=true WHERE id=$1 AND property_id=$2",[versionId,propertyId]);
+      await client.query("COMMIT");
+      return true;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally { client.release(); }
   }
 
   async updateVersion(id: string,title: string,description: string): Promise<string | undefined> {
