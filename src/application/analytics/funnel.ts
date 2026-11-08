@@ -19,7 +19,10 @@ export interface FunnelSnapshot {
     reservations: number;
     deals: number;
     lost: number;
+    unlinkedContactEvents: number;
     unlinkedStageEvents: number;
+    invalidLinkedStageEvents: number;
+    attributionComplete: boolean;
   };
   spendKopecks?: number;
 }
@@ -90,22 +93,28 @@ export function buildFunnel(
     return candidates.length === 1 && candidates[0] === listingId;
   });
   const contactEvents = listingLeads.filter((event) =>
-    event.source === "crm" && event.stage === "CONTACT" && Boolean(event.sourceRecordId));
-  const contactsBySourceId = new Map(contactEvents.map((event) => [event.sourceRecordId!, event]));
-  const cohortStageEvents = listingLeads.filter((event) => event.source === "crm"
-    && event.stage !== "CONTACT" && event.originatingContactSourceRecordId
-    && contactsBySourceId.has(event.originatingContactSourceRecordId));
-  const validCohortStageEvents = cohortStageEvents.filter((event) => {
-    const contact = contactsBySourceId.get(event.originatingContactSourceRecordId!)!;
-    return event.personKey === contact.personKey
-      && Date.parse(event.occurredAt) >= Date.parse(contact.occurredAt)
+    event.source === "crm" && event.stage === "CONTACT");
+  const contactsBySourceId = new Map(contactEvents.flatMap((event) =>
+    event.sourceRecordId ? [[event.sourceRecordId, event] as const] : []));
+  const pipelineEvents = listingLeads.filter((event) => event.source === "crm" && event.stage !== "CONTACT");
+  const unlinkedContactEvents = contactEvents.filter((event) => !event.sourceRecordId).length;
+  const unlinkedStageEvents = pipelineEvents.filter((event) => !event.originatingContactSourceRecordId).length;
+  const linkedStageEvents = pipelineEvents.filter((event) => Boolean(event.originatingContactSourceRecordId));
+  const validCohortStageEvents = linkedStageEvents.filter((event) => {
+    const contact = contactsBySourceId.get(event.originatingContactSourceRecordId!);
+    return Boolean(contact && event.personKey === contact.personKey
+      && Date.parse(event.occurredAt) >= Date.parse(contact!.occurredAt)
       && (!event.listingId || event.listingId === listingId)
-      && (!event.propertyId || !contact.propertyId || event.propertyId === contact.propertyId);
+      && (!event.propertyId || !contact!.propertyId || event.propertyId === contact!.propertyId));
   });
+  const invalidLinkedStageEvents = linkedStageEvents.length - validCohortStageEvents.length;
   const cohortCount = (stage: LeadEvent["stage"]) => new Set(validCohortStageEvents
     .filter((event) => event.stage === stage).map((event) => event.originatingContactSourceRecordId)).size;
-  const unlinkedStageEvents = listingLeads.filter((event) => event.source === "crm"
-    && event.stage !== "CONTACT" && !event.originatingContactSourceRecordId).length;
+  const contactCohortAttributionComplete = contactEvents.length > 0
+    && unlinkedContactEvents === 0
+    && contactsBySourceId.size === contactEvents.length
+    && unlinkedStageEvents === 0
+    && invalidLinkedStageEvents === 0;
   const stageCount = (stage: LeadEvent["stage"]): number | undefined => {
     const matching = listingLeads.filter((event) => event.stage === stage);
     if (matching.length === 0) return undefined;
@@ -120,7 +129,11 @@ export function buildFunnel(
     views: sumFromSources(relevant, "views", ["avito"]),
     contacts: sumFromSources(relevant, "contacts", ["avito"]),
     // CRM events are authoritative for lead stages; metric windows are fallback.
-    qualifiedLeads: stageCount("QUALIFIED") ?? sumFromSources(relevant, "qualifiedLeads", ["crm", "derived", "avito"]),
+    qualifiedLeads: contactCohortAttributionComplete
+      ? cohortCount("QUALIFIED")
+      : (unlinkedContactEvents > 0 || unlinkedStageEvents > 0 || invalidLinkedStageEvents > 0
+        ? undefined
+        : stageCount("QUALIFIED") ?? sumFromSources(relevant, "qualifiedLeads", ["crm", "derived", "avito"])),
     viewings: stageCount("VIEWING"),
     reservations: stageCount("RESERVATION"),
     deals: stageCount("DEAL"),
@@ -132,7 +145,10 @@ export function buildFunnel(
       reservations: cohortCount("RESERVATION"),
       deals: cohortCount("DEAL"),
       lost: cohortCount("LOST"),
+      unlinkedContactEvents,
       unlinkedStageEvents,
+      invalidLinkedStageEvents,
+      attributionComplete: contactCohortAttributionComplete,
     } } : {}),
     spendKopecks: sumFromSources(relevant, "spendKopecks", ["avito"]),
 
