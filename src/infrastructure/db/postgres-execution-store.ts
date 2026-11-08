@@ -22,7 +22,7 @@ function jsonEqual(a: unknown,b: unknown): boolean {
 export class PostgresExecutionStore implements ExecutionStore {
   constructor(private readonly pool: Pool) {}
 
-  private async dailyFinancialExposure(client: PoolClient, dayStart: string, dayEnd: string): Promise<number> {
+  private async dailyFinancialExposure(client: PoolClient, dayStart: string, dayEnd: string, excludeActionPlanId?: string): Promise<number> {
     const result = await client.query<{ total: string; invalid: boolean }>(
       `WITH plans AS (
          SELECT DISTINCT action_plan_id
@@ -69,7 +69,22 @@ export class PostgresExecutionStore implements ExecutionStore {
     if(result.rows[0]?.invalid) throw new Error("Invalid daily financial ledger state");
     const total=Number(result.rows[0]?.total ?? 0);
     if(!Number.isSafeInteger(total)||total<0) throw new Error("Invalid daily financial exposure");
-    return total;
+    const pending=await client.query<{total:string}>(
+      `SELECT COALESCE(SUM(ap.max_commitment_kopecks),0)::text AS total
+       FROM action_plans ap
+       WHERE ap.action_type='AVITO_REALLOCATE_PROMOTION_BUDGET'
+         AND ap.max_commitment_kopecks>0
+         AND ap.created_at < $2 AND ap.expires_at > $1
+         AND ($3::uuid IS NULL OR ap.id<>$3::uuid)
+         AND NOT EXISTS (SELECT 1 FROM financial_ledger fl WHERE fl.action_plan_id=ap.id)`,
+      [dayStart,dayEnd,excludeActionPlanId??null],
+    );
+    const pendingTotal=Number(pending.rows[0]?.total??0);
+    const combined=total+pendingTotal;
+    if(!Number.isSafeInteger(pendingTotal)||pendingTotal<0||!Number.isSafeInteger(combined)||combined<0) {
+      throw new Error("Invalid daily promotion budget reservations");
+    }
+    return combined;
   }
 
   async saveActionPlan(p: ActionPlan): Promise<void> {
@@ -557,7 +572,7 @@ export class PostgresExecutionStore implements ExecutionStore {
            counts[0]!==1||(counts[1]??0)+(counts[2]??0)!==1||((counts[3]??0)>0&&counts[1]!==1)||
            (counts[1]===1&&amounts[1]!==amounts[0])||(counts[2]===1&&amounts[2]!==amounts[0])||
            (amounts[3]??0)>(amounts[1]??0)) throw new Error("Invalid terminal financial ledger topology");
-        const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd);
+        const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd, input.actionPlanId);
         await client.query("COMMIT");
         return { reserved: false, reservedTotalKopecks: current };
       }
@@ -582,12 +597,12 @@ export class PostgresExecutionStore implements ExecutionStore {
       if(reservedCount>1) throw new Error("Multiple reservations found for action plan");
       if (activeTotal > 0) {
         if(activeTotal!==input.amountKopecks) throw new Error("Existing reservation amount mismatch");
-        const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd);
+        const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd, input.actionPlanId);
         await client.query("COMMIT");
         return { reserved: true, reservedTotalKopecks: current };
       }
 
-      const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd);
+      const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd, input.actionPlanId);
       if (current + input.amountKopecks > input.dailyCapKopecks) {
         await client.query("ROLLBACK");
         return { reserved: false, reservedTotalKopecks: current };
