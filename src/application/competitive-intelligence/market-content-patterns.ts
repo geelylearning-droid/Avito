@@ -12,7 +12,7 @@ export interface MarketContentReport {
 }
 export interface MarketContentRow {
   id:string; city:string|null; propertyType:string|null; rooms:number|null;
-  title:string|null; description:string|null; photoCount:number|null;
+  title:string|null; description:string|null; photoCount:number|null; areaSqm?:number|null; priceRub?:number|null;
 }
 const MIN_SAMPLE=20, MIN_OCCURRENCES=5, MIN_SHARE=.2;
 const STOP=new Set(["для","это","как","что","или","при","над","под","без","есть","дом","квартира","продается","продаётся","продам","купить","продажа","комнатная","комнатную","комн"]);
@@ -26,7 +26,7 @@ function phrasePatterns(rows:MarketContentRow[]):MarketPattern[]{
 }
 export function analyzeMarketContentPatterns(input:readonly MarketContentRow[]):MarketContentReport[]{
  const groups=new Map<string,MarketContentRow[]>();
- for(const row of input){if(!row.city||!row.propertyType||row.rooms===null||(!row.title&&!row.description))continue;const key=[row.city.trim().toLocaleLowerCase("ru"),row.propertyType,row.rooms].join("|");const g=groups.get(key)??[];g.push(row);groups.set(key,g);}
+ for(const row of input){if(!row.city||!row.propertyType||row.rooms===null||(!row.title&&!row.description))continue;const area=Number(row.areaSqm);const areaBand=!Number.isFinite(area)||area<=0?"area-unknown":area<35?"area-under-35":area<50?"area-35-49":area<70?"area-50-69":area<90?"area-70-89":"area-90-plus";const key=[row.city.trim().toLocaleLowerCase("ru"),row.propertyType,row.rooms,areaBand].join("|");const g=groups.get(key)??[];g.push(row);groups.set(key,g);}
  return [...groups].map(([segment,raw])=>{
   const rows=[...new Map(raw.map(x=>[x.id,x])).values()];
   const titleDefs:Record<string,{label:string;re:RegExp}>={
