@@ -315,7 +315,9 @@ export function buildDailyListingTrend(input: {
     const calendarPrevious = periodSummary(rows, calendarPreviousFrom, calendarRecentFrom);
     const calendarRecent = periodSummary(rows, calendarRecentFrom, todayStart);
     const complete = (period: readonly DailyListingObservation[]) => period.length === 7
-      && period.every((row) => row.spendKopecks !== undefined && row.qualifiedLeads !== undefined
+      && period.every((row) => row.spendKopecks !== undefined && row.crmContacts !== undefined
+        && row.qualifiedLeads !== undefined && row.viewings !== undefined
+        && row.reservations !== undefined && row.deals !== undefined && row.lost !== undefined
         && row.qualifiedLeadCoverage === "COMPLETE");
     if (complete(previous) && complete(recent)) {
       const previousContacts = previous.reduce((sum, row) => sum + (row.crmContacts ?? 0), 0);
