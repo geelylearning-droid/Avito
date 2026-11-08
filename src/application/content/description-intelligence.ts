@@ -28,8 +28,18 @@ export interface FactIntegrityReport {
   suspiciousNumericClaims: string[];
   issues: DescriptionQualityIssue[];
 }
+export interface BuyerFitReport {
+  audience?: string;
+  segment: "FAMILY" | "FIRST_HOME" | "INVESTMENT" | "PRACTICAL" | "GENERAL";
+  relevantFactKeys: string[];
+  expressedFactKeys: string[];
+  notExpressedFactKeys: string[];
+  status: "NOT_SET" | "NO_GROUNDED_EVIDENCE" | "GROUNDED_ARGUMENTS_PRESENT" | "GROUNDED_FACTS_NOT_EXPRESSED";
+  limitation: string;
+}
 export interface DescriptionIntelligenceReport {
   semantic: SemanticAnalysis;
+  buyerFit: BuyerFitReport;
   quality: {
     score: number;
     issues: DescriptionQualityIssue[];
@@ -111,6 +121,41 @@ function numericClaimHasMatchingFact(claim: string, facts: readonly VerifiedProp
     const values = String(fact.value).match(/\d+(?:[.,]\d+)?/g) ?? [];
     return values.some((value) => normalizeNumber(value) === normalized);
   });
+}
+
+function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedPropertyFact[]): BuyerFitReport {
+  const audience = content.audience?.trim();
+  if (!audience) {
+    return {
+      segment: "GENERAL", relevantFactKeys: [], expressedFactKeys: [], notExpressedFactKeys: [],
+      status: "NOT_SET",
+      limitation: "Целевая аудитория не задана; сегментная релевантность не оценивалась.",
+    };
+  }
+  const normalized = audience.toLocaleLowerCase("ru");
+  const segment: BuyerFitReport["segment"] =
+    /семь|дет|родител|семейн/.test(normalized) ? "FAMILY" :
+    /перв|молод|стартов/.test(normalized) ? "FIRST_HOME" :
+    /инвест|аренд|доходност/.test(normalized) ? "INVESTMENT" :
+    /практич|планировк|функционал/.test(normalized) ? "PRACTICAL" : "GENERAL";
+  const patterns: Record<BuyerFitReport["segment"], RegExp[]> = {
+    FAMILY: [/^rooms$/, /^areaM2$/, /^kitchenAreaM2$/, /^layout$/, /^school/, /^kindergarten/, /^park$/, /^infrastructure/, /^transport/, /^balcony$/, /^loggia$/],
+    FIRST_HOME: [/^price/, /^areaM2$/, /^renovation$/, /^finish$/, /^condition$/, /^transport/, /^complex$/],
+    INVESTMENT: [/^price/, /^rent/, /^rental/, /^transport/, /^complex$/, /^district$/, /^areaM2$/],
+    PRACTICAL: [/^layout$/, /^areaM2$/, /^kitchenAreaM2$/, /^condition$/, /^renovation$/, /^storage/, /^transport/, /^floor$/],
+    GENERAL: [/^rooms$/, /^areaM2$/, /^layout$/, /^renovation$/, /^transport/, /^complex$/],
+  };
+  const relevant = facts.filter((fact) => isTrusted(fact) && patterns[segment].some((pattern) => pattern.test(fact.key)));
+  const expressed = relevant.filter((fact) => isVerifiedFactExpressedInText(fact, content.description));
+  const relevantFactKeys = relevant.map((fact) => fact.key);
+  const expressedFactKeys = expressed.map((fact) => fact.key);
+  const notExpressedFactKeys = relevantFactKeys.filter((key) => !expressedFactKeys.includes(key));
+  return {
+    audience, segment, relevantFactKeys, expressedFactKeys, notExpressedFactKeys,
+    status: relevant.length === 0 ? "NO_GROUNDED_EVIDENCE" :
+      expressed.length > 0 ? "GROUNDED_ARGUMENTS_PRESENT" : "GROUNDED_FACTS_NOT_EXPRESSED",
+    limitation: "Это эвристическая проверка наличия подтверждённых аргументов для выбранного сегмента, а не доказательство пригодности квартиры покупателю или прогноза конверсии.",
+  };
 }
 
 function analyzeFactIntegrity(content: ContentVersion, facts: readonly VerifiedPropertyFact[]): FactIntegrityReport {
@@ -244,6 +289,7 @@ export function analyzeDescriptionIntelligence(input: {
     ...(input.competitorPhrases ? { competitorPhrases: input.competitorPhrases } : {}),
   });
   const quality = analyzeQuality(input.content, input.facts, input.leadMagnetAssets ?? []);
+  const buyerFit = analyzeBuyerFit(input.content, input.facts);
   const factIntegrity = analyzeFactIntegrity(input.content, input.facts);
   const baseValidation = validateContent(input.content, input.facts);
   if (semantic.unsupportedTerms.length) {
@@ -262,6 +308,7 @@ export function analyzeDescriptionIntelligence(input: {
       ? "REVIEW" : "PASS";
   return {
     semantic,
+    buyerFit,
     quality,
     factIntegrity,
     verdict,
