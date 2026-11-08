@@ -108,19 +108,28 @@ function normalizeNumber(value: string): string {
   return value.replace(/[\s\u00a0]/g, "").replace(",", ".");
 }
 function extractNumericClaims(text: string): string[] {
-  return [...text.matchAll(/\b(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,]\d+)?\s*(?:м²|м2|кв\.?\s*м|этаж(?:е|а|ей)?|минут[а-яё]*|км|лет|руб[а-яё]*|%)/gi)]
+  return [...text.matchAll(/\b(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,]\d+)?\s*(?:-?\s*комнатн[а-яё]*|м²|м2|кв\.?\s*м|этаж(?:е|а|ей)?|минут[а-яё]*|км|лет|руб[а-яё]*|%)/gi)]
     .map((match) => match[0].trim());
 }
-function numericClaimHasMatchingFact(claim: string, facts: readonly VerifiedPropertyFact[]): boolean {
+function numericClaimHasMatchingFact(claim: string, facts: readonly VerifiedPropertyFact[], fullText: string): boolean {
   const number = claim.match(/\d[\d \u00a0]*(?:[.,]\d+)?/)?.[0];
   if (!number) return false;
   const normalized = normalizeNumber(number);
   const lower = claim.toLocaleLowerCase("ru");
+  const position = fullText.indexOf(claim);
+  const context = fullText.slice(Math.max(0, position - 48), Math.max(0, position)).toLocaleLowerCase("ru");
   let eligible: VerifiedPropertyFact[];
-  if (/(?:м²|м2|кв\.?\s*м)/i.test(lower)) {
-    eligible = facts.filter((fact) => ["areaM2", "kitchenAreaM2", "layout"].includes(fact.key));
+  if (/комнатн/i.test(lower)) {
+    eligible = facts.filter((fact) => fact.key === "rooms");
+  } else if (/(?:м²|м2|кв\.?\s*м)/i.test(lower)) {
+    const kitchenContext = /кухн|кухон/i.test(context);
+    eligible = facts.filter((fact) => kitchenContext
+      ? ["kitchenAreaM2", "layout"].includes(fact.key)
+      : fact.key === "areaM2");
   } else if (/этаж/i.test(lower)) {
-    eligible = facts.filter((fact) => ["floor", "floorsTotal"].includes(fact.key));
+    eligible = facts.filter((fact) => /этажей/i.test(lower)
+      ? fact.key === "floorsTotal"
+      : fact.key === "floor");
   } else if (/(?:минут|км)/i.test(lower)) {
     eligible = facts.filter((fact) => /transport|distance|metro|walk/i.test(fact.key));
   } else if (/руб/i.test(lower)) {
@@ -135,7 +144,6 @@ function numericClaimHasMatchingFact(claim: string, facts: readonly VerifiedProp
     return values.some((value) => normalizeNumber(value) === normalized);
   });
 }
-
 function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedPropertyFact[]): BuyerFitReport {
   const audience = content.audience?.trim();
   if (!audience) {
@@ -245,7 +253,7 @@ function analyzeFactIntegrity(content: ContentVersion, facts: readonly VerifiedP
   }).map((claim) => claim.claim);
   const fullText = content.title + "\n" + content.description;
   const suspiciousNumericClaims = extractNumericClaims(fullText)
-    .filter((claim) => !numericClaimHasMatchingFact(claim, trusted));
+    .filter((claim) => !numericClaimHasMatchingFact(claim, trusted, fullText));
   const issues: DescriptionQualityIssue[] = [];
   for (const claim of unsupportedDeclaredClaims) {
     issues.push({
