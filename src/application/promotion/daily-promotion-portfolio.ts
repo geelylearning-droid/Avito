@@ -3,7 +3,6 @@ import type { DealFinancialOutcome, LeadEvent, PlatformMetricWindow, UUID } from
 import type { FunnelSnapshot } from "../analytics/funnel.js";
 import { buildBudgetReallocationActionPlan, type BudgetCutCandidate, type BudgetReallocationResult } from "./reallocation-engine.js";
 import type { BudgetOpportunity } from "./budget-optimizer.js";
-import type { PromotionPattern } from "../experiments/pattern-knowledge.js";
 import type { CausalDoseResponseCurve } from "../experiments/promotion-dose-response.js";
 import { buildEconomicSnapshot } from "../analytics/economic-snapshot.js";
 import { buildShadowOpportunityRanking, type ShadowBudgetOpportunity } from "./shadow-opportunity-ranking.js";
@@ -111,7 +110,6 @@ export function buildDailyPromotionPortfolio(
     crmLeadsCompleteThrough?: string;
     listingIds: readonly UUID[];
     policy: PromotionPortfolioPolicy;
-    validatedPatterns?: readonly PromotionPattern[];
     causalDoseResponseCurves?: readonly CausalDoseResponseCurve[];
     patternKeyByListing?: (listingId: UUID) => string | undefined;
     now: string;
@@ -171,9 +169,8 @@ export function buildDailyPromotionPortfolio(
     expiresAt: new Date(Date.parse(input.now) + 24 * 60 * 60 * 1000).toISOString(),
     minimumConfidence: input.policy.minimumConfidence,
     requiresApproval: true,
-    validatedPatterns: input.validatedPatterns,
   });
 
-  const shadowOpportunities=buildShadowOpportunityRanking({opportunities,createdAt:input.now,validatedPatterns:input.validatedPatterns});
+  const shadowOpportunities=buildShadowOpportunityRanking({opportunities,createdAt:input.now});
   return { ...allocation, decisionId, funnels, evaluatedAt: input.now, shadowOpportunities };
 }
