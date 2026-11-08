@@ -46,6 +46,8 @@ function nextDataAction(listing: ListingDataReconciliation): string {
   if (codes.has("NO_AVITO_EVIDENCE")) return "Подключить или синхронизировать статистику Avito";
   if (codes.has("SPEND_COVERAGE_GAP")) return "Восстановить пропущенные данные о расходах Avito";
   if (codes.has("CONTACT_ID_MISSING")) return "Восстановить стабильные ID обращений в CRM";
+  if (codes.has("DUPLICATE_LEAD_SOURCE_ID")) return "Устранить дубли CRM source ID и повторно импортировать историю обращений";
+  if (codes.has("DUPLICATE_FINANCIAL_SOURCE_ID") || codes.has("DUPLICATE_FINANCIAL_DEAL_ID")) return "Устранить дубли финансовых записей и проверить уникальность deal ID";
   if (codes.has("FINANCIAL_LINK_MISSING") || codes.has("FINANCIAL_LINK_UNKNOWN")) return "Связать финансовые результаты с исходными CRM-лидами";
   if (codes.has("LEAD_WATERMARK_MISSING")) return "Настроить подтверждение полноты выгрузки CRM-обращений";
   if (codes.has("FINANCIAL_WATERMARK_MISSING")) return "Настроить подтверждение полноты финансовой выгрузки";
