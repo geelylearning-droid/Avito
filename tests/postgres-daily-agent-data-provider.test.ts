@@ -79,7 +79,7 @@ test("daily provider includes CRM lead events in the analysis dataset", async ()
   const leadsQuery = queries.find((query) => query.sql.includes("FROM lead_events"));
 
   assert.ok(leadsQuery);
-  assert.match(leadsQuery.sql, /listing_id = ANY\(\$3::uuid\[\]\) OR property_id = ANY\(\$4::uuid\[\]\)/);
+  assert.match(leadsQuery.sql, /le\.listing_id = ANY\(\$3::uuid\[\]\) OR le\.property_id = ANY\(\$4::uuid\[\]\)/);
   assert.deepEqual(leadsQuery.params, [from, to, ["listing-1"], ["property-1"], to]);
   assert.deepEqual(dataset.leads, [{
     id: "lead-1", propertyId: "property-1", listingId: "listing-1",
