@@ -71,7 +71,8 @@ Still required:
 - verify experimental unit, variant exposure and arm-specific metric denominators against the actual Avito delivery model; current code separates exposed-unit counts from funnel traffic denominators, rejects non-finite/fractional counts and snapshots from another listing, but does not establish visitor-level split testing for one listing;
 - calibrate maturity window to actual agency conversion delays;
 - unify opportunity ranking and allocation economics;
-- demonstrate at least one experiment that improves qualified-lead/deal economics.
+- demonstrate at least one experiment that improves qualified-lead/deal economics; a causal lift in an upper-funnel metric (impressions/views/contacts) is not evidence of incremental contribution margin and must not be reported as financial ROI;
+- require separate, reconciled arm-level CRM outcomes and mature deal-margin evidence before any experiment can claim incremental financial impact; missing lead/deal linkage or incomplete maturity remains unknown, not zero.
 
 **Exit:** learning produces repeatable, economically material evidence rather than fixture-only confidence.
 
