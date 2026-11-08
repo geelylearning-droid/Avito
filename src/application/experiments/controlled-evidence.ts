@@ -44,6 +44,8 @@ export function deriveControlledEvidence(input: {
   covariateTolerance?: number;
   testFrom?: string;
   testTo?: string;
+  controlDenominator?: number;
+  treatmentDenominator?: number;
 }): ControlledEvidenceDerivation {
   const relevantAssignments = input.assignments.filter((assignment) => assignment.experimentId === input.experimentId);
   const relevantExposures = input.exposures.filter((exposure) => exposure.experimentId === input.experimentId);
@@ -143,8 +145,10 @@ export function deriveControlledEvidence(input: {
       exposureVerified,
       contaminationDetected,
       balanceVerified,
-      controlDenominator: exposedControl,
-      treatmentDenominator: exposedTreatment,
+      controlDenominator: input.controlDenominator ?? 0,
+      treatmentDenominator: input.treatmentDenominator ?? 0,
+      controlExposedUnits: exposedControl,
+      treatmentExposedUnits: exposedTreatment,
     },
     assignedControl,
     assignedTreatment,
