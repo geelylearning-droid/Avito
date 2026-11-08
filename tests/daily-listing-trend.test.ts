@@ -71,6 +71,7 @@ test("builds separate non-overlapping listing-day signals for CPQL and matured n
     activeListingIdsByProperty: new Map([[propertyId, [listingId]]]),
   });
   assert.equal(result.observationUnit, "LISTING_UTC_DAY");
+  assert.equal(result.cohortMaturationDays, 90);
   assert.equal(result.coverage.exactDailyWindows, 105);
   const latestCohort = result.observations.find((row) => row.day === new Date(Date.UTC(2026, 7, 9)).toISOString());
   assert.equal(latestCohort?.crmContacts, 3);
@@ -84,6 +85,7 @@ test("builds separate non-overlapping listing-day signals for CPQL and matured n
   assert.equal(cpql.direction, "WORSENING");
   assert.equal(cpql.previousPeriod.qualifiedLeads, 35);
   assert.equal(cpql.recentPeriod.qualifiedLeads, 21);
+  assert.equal(cpql.recentPeriod.to, "2026-08-10T00:00:00.000Z");
   const margin = result.signals.find((signal) => signal.metric === "NET_CONTRIBUTION_PER_SPEND");
   assert.ok(margin);
   assert.equal(margin.evidence, "MATURED_FINANCIAL_COHORT");
