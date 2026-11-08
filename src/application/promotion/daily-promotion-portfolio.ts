@@ -43,7 +43,69 @@ function observedMarginPerDeal(funnel: FunnelSnapshot, marginKopecks?: number): 
   return Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 
-function buildOpportunity(funnel: FunnelSnapshot, marginKopecks: number | undefined, policy: PromotionPortfolioPolicy, patternKey?: string, causalDoseResponseCurves?: readonly CausalDoseResponseCurve[]): BudgetOpportunity {
+
+/**
+ * Compare a listing's latest complete Avito spend window with the randomized
+ * experiment's duration. Missing/overlapping/gapped spend evidence is not zero.
+ * The current spend must land exactly on a tested arm level; no interpolation.
+ */
+function comparableTestedSpend(
+  listingId: UUID,
+  windows: readonly PlatformMetricWindow[],
+  curve: CausalDoseResponseCurve | undefined,
+  now: string,
+): number | undefined {
+  const measurement = curve?.measurementWindow;
+  if (!measurement) return undefined;
+  const experimentStart = Date.parse(measurement.startsAt);
+  const experimentEnd = Date.parse(measurement.endsAt);
+  const nowMs = Date.parse(now);
+  const duration = experimentEnd - experimentStart;
+  if (!Number.isFinite(experimentStart) || !Number.isFinite(experimentEnd) ||
+      !Number.isFinite(nowMs) || duration <= 0 || experimentEnd <= experimentStart) return undefined;
+  const listingWindows = windows.filter((w) => w.listingId === listingId && w.source === "avito");
+  const valid = listingWindows.filter((w) => {
+    const from = Date.parse(w.from), to = Date.parse(w.to);
+    return Number.isFinite(from) && Number.isFinite(to) && from < to && to <= nowMs;
+  }).sort((a,b) => Date.parse(a.to)-Date.parse(b.to));
+  const latest = valid.at(-1);
+  if (!latest || nowMs - Date.parse(latest.to) > 48 * 60 * 60 * 1000) return undefined;
+  const targetEnd = Date.parse(latest.to);
+  const targetStart = targetEnd - duration;
+  const selected = valid.filter((w) => Date.parse(w.from) >= targetStart && Date.parse(w.to) <= targetEnd);
+  if (!selected.length || Date.parse(selected[0]!.from) !== targetStart ||
+      Date.parse(selected[selected.length-1]!.to) !== targetEnd) return undefined;
+  let cursor = targetStart;
+  let spend = 0;
+  for (const window of selected) {
+    const from = Date.parse(window.from), to = Date.parse(window.to);
+    if (from !== cursor || !Number.isSafeInteger(window.spendKopecks) || window.spendKopecks! < 0) return undefined;
+    spend += window.spendKopecks!;
+    if (!Number.isSafeInteger(spend)) return undefined;
+    cursor = to;
+  }
+  if (cursor !== targetEnd) return undefined;
+  const testedLevels = Object.values(curve!.arms).map((arm) => Math.round(arm.meanSpendKopecks));
+  return testedLevels.includes(spend) ? spend : undefined;
+}
+
+function matchingCurve(
+  listingId: UUID,
+  patternKey: string | undefined,
+  curves: readonly CausalDoseResponseCurve[] | undefined,
+  windows: readonly PlatformMetricWindow[],
+  now: string,
+): { curve: CausalDoseResponseCurve; currentSpend: number } | undefined {
+  if (!patternKey) return undefined;
+  const curve = curves?.find((candidate) =>
+    candidate.scopeKey === patternKey && candidate.status === "VALIDATED" &&
+    candidate.causalEligible === true && candidate.confidence === "HIGH");
+  if (!curve) return undefined;
+  const currentSpend = comparableTestedSpend(listingId, windows, curve, now);
+  return currentSpend === undefined ? undefined : { curve, currentSpend };
+}
+
+function buildOpportunity(funnel: FunnelSnapshot, marginKopecks: number | undefined, policy: PromotionPortfolioPolicy, patternKey?: string, causalDoseResponseCurves?: readonly CausalDoseResponseCurve[], matchedDose?: {curve:CausalDoseResponseCurve;currentSpend:number}): BudgetOpportunity {
   const spend = funnel.spendKopecks ?? 0;
   const additionalSpend = policy.incrementalSpendPerListingKopecks;
   const impressionsPerKopeck = spend > 0 && funnel.impressions !== undefined ? funnel.impressions / spend : undefined;
@@ -60,7 +122,7 @@ function buildOpportunity(funnel: FunnelSnapshot, marginKopecks: number | undefi
 
   return {
     listingId: funnel.listingId,
-    currentSpendKopecks: Number.isSafeInteger(spend) && spend >= 0 ? spend : 0,
+    currentSpendKopecks: matchedDose?.currentSpend ?? 0,
     proposedAdditionalSpendKopecks: additionalSpend,
     expectedAdditionalImpressions,
     expectedViewRate: viewRate ?? 0,
@@ -74,7 +136,7 @@ function buildOpportunity(funnel: FunnelSnapshot, marginKopecks: number | undefi
 
     status: valuePerDeal && expectedAdditionalImpressions > 0 ? "ELIGIBLE" : "INSUFFICIENT_DATA",
     ...(patternKey ? { patternKey } : {}),
-    ...(patternKey ? (() => { const curve = causalDoseResponseCurves?.find((candidate) => candidate.scopeKey === patternKey && candidate.status === "VALIDATED" && candidate.causalEligible === true); return curve ? { causalDoseResponseCurve: curve } : {}; })() : {}),
+    ...(matchedDose ? { causalDoseResponseCurve: matchedDose.curve } : {}),
   };
 }
 
@@ -84,14 +146,14 @@ function buildCutCandidate(
   policy: PromotionPortfolioPolicy,
   patternKey: string | undefined,
   causalDoseResponseCurves: readonly CausalDoseResponseCurve[] | undefined,
+  windows: readonly PlatformMetricWindow[],
+  now: string,
 ): BudgetCutCandidate {
-  const causalDoseResponseCurve = patternKey
-    ? causalDoseResponseCurves?.find((curve) =>
-      curve.scopeKey === patternKey && curve.status === "VALIDATED" && curve.causalEligible === true)
-    : undefined;
+  const matchedDose = matchingCurve(funnel.listingId, patternKey, causalDoseResponseCurves, windows, now);
+  const causalDoseResponseCurve = matchedDose?.curve;
   return {
     listingId: funnel.listingId,
-    currentSpendKopecks: funnel.spendKopecks ?? 0,
+    currentSpendKopecks: matchedDose?.currentSpend ?? 0,
     currentExpectedMarginKopecks: marginKopecks ?? 0,
     minimumProtectedSpendKopecks: policy.minimumProtectedSpendKopecks,
     confidence: confidence(funnel, marginKopecks),
@@ -143,8 +205,10 @@ export function buildDailyPromotionPortfolio(
   };
   const opportunities = funnels.map((funnel) => {
     const economics = economicSnapshot.listings.get(funnel.listingId)?.unitEconomics;
-    if (economics?.status !== "FULL_ROMI") return buildOpportunity(funnel, undefined, input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves);
-    return buildOpportunity(funnel, marginFor(funnel.listingId), input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves);
+    const patternKey=input.patternKeyByListing?.(funnel.listingId);
+    const matchedDose=matchingCurve(funnel.listingId,patternKey,input.causalDoseResponseCurves,input.windows,input.now);
+    if (economics?.status !== "FULL_ROMI") return buildOpportunity(funnel, undefined, input.policy, patternKey, input.causalDoseResponseCurves, matchedDose);
+    return buildOpportunity(funnel, marginFor(funnel.listingId), input.policy, patternKey, input.causalDoseResponseCurves, matchedDose);
   });
   const cuts = funnels.map((funnel) =>
     buildCutCandidate(
@@ -153,6 +217,8 @@ export function buildDailyPromotionPortfolio(
       input.policy,
       input.patternKeyByListing?.(funnel.listingId),
       input.causalDoseResponseCurves,
+      input.windows,
+      input.now,
     ),
   ).filter((candidate) =>
     cohortFinancialEvidenceComplete(candidate.listingId) &&
