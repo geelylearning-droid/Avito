@@ -41,7 +41,7 @@ test("child action plan cannot outlive its approved parent plan",()=>{
 });
 
 test("child action plan cannot be created after parent plan expiry",()=>{
- assert.throws(()=>buildPromotionChildActionPlan({parent,batch,child:add,createdAt:"2026-10-30T14:00:00Z",expiresAt:"2026-10-30T14:30:00Z"}),/parent promotion action plan has expired/);
+ assert.throws(()=>buildPromotionChildActionPlan({parent,batch,child:add,createdAt:"2026-10-30T14:00:00Z",expiresAt:"2026-10-30T14:30:00Z"}),/Parent promotion action plan has expired/);
 });
 
 test("child action plan rejects malformed parent or child time windows",()=>{
