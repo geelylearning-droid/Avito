@@ -10,14 +10,14 @@
 
 ## Текущий статус
 
-В репозитории есть TypeScript backend, PostgreSQL-модель и миграции, Avito read-only/Stats integration scaffolding, CRM batch import, аналитика воронки и unit economics, контентная и фото-интеллектуальная логика, decision/reporting modules, guarded execution и experiment/learning infrastructure.
+В репозитории есть TypeScript backend, PostgreSQL-модель и миграции, Avito read-only/Stats integration scaffolding, CRM batch import, аналитика воронки и unit economics, ранжирование объявлений по наблюдаемой полной ROMI, контентная и фото-интеллектуальная логика, decision/reporting modules, guarded execution и experiment/learning infrastructure.
 
 **Это ещё не подтверждённый production-оптимизатор ROMI.** Реальный доступ к аккаунту, полнота данных, CRM/финансовая сверка, пользовательский dashboard и прирост маржи должны быть подтверждены отдельно. Unit tests/CI не заменяют live pilot.
 
 ## Приоритет разработки
 
 1. Сверить реальную цепочку Avito → CRM → сделка → маржа.
-2. Унифицировать экономическую модель для ранжирования и распределения рекламного бюджета.
+2. Ранжировать объявления по подтверждённой исторической прибыли на вложенный рубль; отдельно использовать причинную предельную доходность для решений о дополнительном бюджете.
 3. Проверить гипотезы конверсии объявлений на квалифицированных обращениях и сделках.
 4. Создать минимальную операторскую поверхность для аналитики и подтверждения решений.
 5. Только затем расширять live execution и автономность.
