@@ -42,7 +42,8 @@ function stratum(x:TitleExperimentCandidate):string {
 }
 /** Creates a reproducible, balanced, pair-randomized title-only experiment plan. */
 export function planTitleExperiment(experimentId:string,seed:string,candidates:readonly TitleExperimentCandidate[]):TitleExperimentPlan {
- if(!experimentId.trim()||!seed.trim())throw new Error("Укажите ID эксперимента и случайный seed");
+ if(!experimentId.trim()||experimentId.length>100||!seed.trim()||seed.length>120)throw new Error("Укажите ID эксперимента (до 100 символов) и seed (до 120 символов)");
+ if(candidates.length>500)throw new Error("В одном эксперименте допускается не более 500 объявлений");
  const unique=new Map<string,TitleExperimentCandidate>();
  const duplicates=new Set<string>();
  for(const x of candidates){if(unique.has(x.listingId))duplicates.add(x.listingId);else unique.set(x.listingId,x);}
