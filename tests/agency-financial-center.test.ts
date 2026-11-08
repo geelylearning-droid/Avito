@@ -76,3 +76,15 @@ test("rejects duplicate listings, invalid money and invalid dates", () => {
     inventoryScopeComplete: true, financialAttributionComplete: true,
   }), /Invalid financial center metric/);
 });
+
+test("preserves negative agency contribution margin instead of clamping losses to zero", () => {
+  const report = buildAgencyFinancialCenter({
+    generatedAt: "2026-11-08T12:00:00.000Z",
+    listings: [full("loss-making", 10_000, 2, -5_000)],
+    inventoryScopeComplete: true,
+    financialAttributionComplete: true,
+  });
+  assert.equal(report.attributedMarginKopecks, -5_000);
+  assert.equal(report.netContributionAfterAvitoSpendKopecks, -15_000);
+  assert.equal(report.romi, -1.5);
+});
