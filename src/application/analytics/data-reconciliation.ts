@@ -4,7 +4,10 @@ import { buildEconomicSnapshot } from "../analytics/economic-snapshot.js";
 export type ReconciliationBlockerCode =
   | "NO_AVITO_EVIDENCE" | "SPEND_COVERAGE_GAP" | "CONTACT_ID_MISSING"
   | "FINANCIAL_LINK_MISSING" | "FINANCIAL_LINK_UNKNOWN"
-  | "LEAD_WATERMARK_MISSING" | "FINANCIAL_WATERMARK_MISSING" | "COHORT_INCOMPLETE";
+  | "DUPLICATE_LEAD_SOURCE_ID" | "DUPLICATE_FINANCIAL_SOURCE_ID"
+  | "LEAD_WATERMARK_MISSING" | "LEAD_WATERMARK_BEHIND"
+  | "FINANCIAL_WATERMARK_MISSING" | "FINANCIAL_WATERMARK_BEHIND"
+  | "COHORT_NOT_MATURED" | "COHORT_INCOMPLETE";
 
 export interface ListingDataReconciliation {
   listingId: string;
@@ -15,6 +18,12 @@ export interface ListingDataReconciliation {
   linkedFinancialOutcomes: number;
   financialOutcomesMissingLeadLink: number;
   financialOutcomesWithUnknownLead: number;
+  duplicateLeadSourceIdGroups: number;
+  duplicateFinancialSourceIdGroups: number;
+  cohortMaturesAt?: string;
+  cohortMatured: boolean;
+  leadWatermarkThroughExposure: boolean;
+  financialWatermarkThroughMaturity: boolean;
   financialEvidence: "DIRECT_ONLY" | "MATURED_ZERO_DEALS" | "INCOMPLETE_COHORT";
   unitEconomicsStatus: "FULL_ROMI" | "DOWNSTREAM_PROXY" | "PLATFORM_ONLY" | "INSUFFICIENT_DATA";
   readiness: "ECONOMICS_READY" | "OBSERVATION_ONLY" | "BLOCKED";
@@ -27,6 +36,7 @@ export interface DataReconciliationReport {
     listings: number; listingsWithAvitoEvidence: number; listingsWithSpendEvidence: number;
     crmContactEvents: number; contactsMissingSourceId: number; financialOutcomes: number;
     financialOutcomesMissingLeadLink: number; financialOutcomesWithUnknownLead: number;
+    duplicateLeadSourceIdGroups: number; duplicateFinancialSourceIdGroups: number;
     listingsWithFullRomi: number; listingsWithIncompleteCohort: number;
     maturedZeroDealListings: number; listingsBlocked: number; listingsObservationOnly: number;
   };
@@ -35,6 +45,22 @@ export interface DataReconciliationReport {
     leadsWatermarkPresent: boolean; financialsWatermarkPresent: boolean;
   };
   listings: ListingDataReconciliation[];
+}
+
+function countDuplicateGroups<T>(rows: readonly T[], keyOf: (row: T) => string | undefined): number {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts.values()].filter((count) => count > 1).length;
+}
+
+function watermarkReaches(watermark: string | undefined, boundary: string | undefined): boolean {
+  if (!watermark || !boundary) return false;
+  const watermarkMs = Date.parse(watermark);
+  const boundaryMs = Date.parse(boundary);
+  return Number.isFinite(watermarkMs) && Number.isFinite(boundaryMs) && watermarkMs >= boundaryMs;
 }
 
 function propertyMatchesListing(propertyId: string | undefined, listingId: string,
@@ -60,6 +86,12 @@ export function buildDataReconciliationReport(input: {
   const outcomesMissingLeadLink = outcomes.filter((outcome) => !outcome.leadSourceRecordId);
   const outcomesWithUnknownLead = outcomes.filter((outcome) =>
     Boolean(outcome.leadSourceRecordId) && !crmLeadsBySourceId.has(outcome.leadSourceRecordId!));
+  const duplicateLeadSourceIdGroups = countDuplicateGroups(
+    dataset.leads.filter((lead) => lead.source === "crm"), (lead) => lead.sourceRecordId,
+  );
+  const duplicateFinancialSourceIdGroups = countDuplicateGroups(
+    outcomes, (outcome) => outcome.sourceRecordId,
+  );
   const economics = buildEconomicSnapshot({
     listingIds, windows: dataset.windows, leads: dataset.leads, dealFinancialOutcomes: outcomes,
     activeListingIdsByProperty: dataset.activeListingIdsByProperty,
@@ -70,6 +102,8 @@ export function buildDataReconciliationReport(input: {
   const listings = listingIds.map((listingId): ListingDataReconciliation => {
     const item = economics.listings.get(listingId)!;
     const listingWindows = avitoWindows.filter((window) => window.listingId === listingId);
+    const listingLeadEvents = dataset.leads.filter((lead) => lead.source === "crm" && (lead.listingId === listingId
+      || (!lead.listingId && propertyMatchesListing(lead.propertyId, listingId, dataset.activeListingIdsByProperty))));
     const listingContacts = crmContacts.filter((lead) => lead.listingId === listingId
       || (!lead.listingId && propertyMatchesListing(lead.propertyId, listingId, dataset.activeListingIdsByProperty)));
     const listingOutcomes = outcomes.filter((outcome) => outcome.listingId === listingId
@@ -78,14 +112,24 @@ export function buildDataReconciliationReport(input: {
     const financialOutcomesMissingLeadLink = listingOutcomes.filter((outcome) => !outcome.leadSourceRecordId).length;
     const financialOutcomesWithUnknownLead = listingOutcomes.filter((outcome) =>
       Boolean(outcome.leadSourceRecordId) && !crmLeadsBySourceId.has(outcome.leadSourceRecordId!)).length;
+    const listingDuplicateLeadSourceIdGroups = countDuplicateGroups(listingLeadEvents, (lead) => lead.sourceRecordId);
+    const listingDuplicateFinancialSourceIdGroups = countDuplicateGroups(listingOutcomes, (outcome) => outcome.sourceRecordId);
+    const leadWatermarkThroughExposure = watermarkReaches(dataset.crmLeadsCompleteThrough, item.evidenceTo);
+    const financialWatermarkThroughMaturity = watermarkReaches(dataset.crmFinancialsCompleteThrough, item.cohortMaturesAt);
+    const cohortMatured = Boolean(item.cohortMaturesAt && watermarkReaches(generatedAt, item.cohortMaturesAt));
     const blockers: ListingDataReconciliation["blockers"] = [];
     if (listingWindows.length === 0) blockers.push({ code: "NO_AVITO_EVIDENCE", message: "Нет окон статистики Avito для объявления" });
     if (listingWindows.some((window) => window.spendKopecks === undefined)) blockers.push({ code: "SPEND_COVERAGE_GAP", message: "Не во всех окнах Avito подтверждены расходы" });
     if (contactsMissingSourceId) blockers.push({ code: "CONTACT_ID_MISSING", message: `У ${contactsMissingSourceId} обращений отсутствует стабильный CRM source ID` });
     if (financialOutcomesMissingLeadLink) blockers.push({ code: "FINANCIAL_LINK_MISSING", message: `У ${financialOutcomesMissingLeadLink} финансовых результатов нет ссылки на исходный лид` });
     if (financialOutcomesWithUnknownLead) blockers.push({ code: "FINANCIAL_LINK_UNKNOWN", message: `Для ${financialOutcomesWithUnknownLead} финансовых результатов исходный лид не найден` });
+    if (listingDuplicateLeadSourceIdGroups) blockers.push({ code: "DUPLICATE_LEAD_SOURCE_ID", message: `Обнаружено ${listingDuplicateLeadSourceIdGroups} повторяющихся CRM lead source ID` });
+    if (listingDuplicateFinancialSourceIdGroups) blockers.push({ code: "DUPLICATE_FINANCIAL_SOURCE_ID", message: `Обнаружено ${listingDuplicateFinancialSourceIdGroups} повторяющихся financial source ID` });
     if (!dataset.crmLeadsCompleteThrough) blockers.push({ code: "LEAD_WATERMARK_MISSING", message: "Нет watermark полноты CRM-обращений" });
+    else if (item.evidenceTo && !leadWatermarkThroughExposure) blockers.push({ code: "LEAD_WATERMARK_BEHIND", message: "Watermark CRM-обращений не покрывает конец окна Avito" });
     if (!dataset.crmFinancialsCompleteThrough) blockers.push({ code: "FINANCIAL_WATERMARK_MISSING", message: "Нет watermark полноты финансовых данных" });
+    else if (item.cohortMaturesAt && !financialWatermarkThroughMaturity) blockers.push({ code: "FINANCIAL_WATERMARK_BEHIND", message: "Watermark финансов не достиг границы созревания когорты" });
+    if (item.cohortMaturesAt && !cohortMatured) blockers.push({ code: "COHORT_NOT_MATURED", message: `Когорта созреет не раньше ${item.cohortMaturesAt}` });
     if (item.financialEvidence === "INCOMPLETE_COHORT") blockers.push({ code: "COHORT_INCOMPLETE", message: "Когорта обращений не имеет полного подтверждения или ещё не созрела" });
     const readiness = item.unitEconomics.status === "FULL_ROMI" && blockers.length === 0
       ? "ECONOMICS_READY" as const
@@ -97,6 +141,10 @@ export function buildDataReconciliationReport(input: {
       crmContacts: listingContacts.length, contactsMissingSourceId,
       linkedFinancialOutcomes: listingOutcomes.filter((outcome) => Boolean(outcome.leadSourceRecordId)).length,
       financialOutcomesMissingLeadLink, financialOutcomesWithUnknownLead,
+      duplicateLeadSourceIdGroups: listingDuplicateLeadSourceIdGroups,
+      duplicateFinancialSourceIdGroups: listingDuplicateFinancialSourceIdGroups,
+      ...(item.cohortMaturesAt ? { cohortMaturesAt: item.cohortMaturesAt } : {}),
+      cohortMatured, leadWatermarkThroughExposure, financialWatermarkThroughMaturity,
       financialEvidence: item.financialEvidence, unitEconomicsStatus: item.unitEconomics.status,
       readiness, blockers,
     };
@@ -112,6 +160,7 @@ export function buildDataReconciliationReport(input: {
       contactsMissingSourceId: crmContacts.filter((lead) => !lead.sourceRecordId).length,
       financialOutcomes: outcomes.length, financialOutcomesMissingLeadLink: outcomesMissingLeadLink.length,
       financialOutcomesWithUnknownLead: outcomesWithUnknownLead.length,
+      duplicateLeadSourceIdGroups, duplicateFinancialSourceIdGroups,
       listingsWithFullRomi: listings.filter((listing) => listing.unitEconomicsStatus === "FULL_ROMI").length,
       listingsWithIncompleteCohort: listings.filter((listing) => listing.financialEvidence === "INCOMPLETE_COHORT").length,
       maturedZeroDealListings: listings.filter((listing) => listing.financialEvidence === "MATURED_ZERO_DEALS").length,
