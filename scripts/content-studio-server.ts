@@ -145,6 +145,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="twocol"><div class="field"><label>Цена, ₽</label><input name="price" type="number" min="1" placeholder="12500000"></div><div class="field"><label>Кухня, м²</label><input name="kitchenArea" type="number" min="1" step=".1" placeholder="12"></div></div>
 <div class="field"><label>Особенности и преимущества</label><textarea name="features" placeholder="Например: кухня-гостиная, панорамное остекление, гардеробная. Каждая характеристика с новой строки."></textarea></div>
 <div class="field"><label>Транспорт и инфраструктура</label><textarea name="transport" placeholder="Только подтверждённые факты: метро 10 минут пешком, школа рядом..."></textarea></div>
+<div class="field"><label>Поисковая фраза покупателя (если известна)</label><input name="searchIntent" maxlength="200" placeholder="Например: 2-комнатная квартира 55 м² в ЖК ..."></div>
 <div class="field"><label>Целевая аудитория</label><select name="audience"><option value="Покупатели квартир, которым важны планировка и практичность">Практичный покупатель</option><option value="Семьи, которым важны комфорт и инфраструктура">Семья</option><option value="Покупатели первого жилья">Первое жильё</option><option value="Покупатели, рассматривающие недвижимость для инвестиций">Инвестиционная аудитория</option></select></div>
 <div class="field"><label>Лимит заголовка</label><select name="maxTitleLength"><option>50</option><option>45</option><option>40</option><option>60</option></select></div>
 <button class="primary" id="generate" type="submit">Создать 3 варианта объявления</button>
@@ -350,7 +351,7 @@ function optionalText(value: unknown): string | undefined {
   const result = value.trim();
   return result || undefined;
 }
-function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyFact[]; audience: string; maxTitleLength: number } {
+function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyFact[]; audience: string; searchIntent?: string; maxTitleLength: number } {
   if (!isObject(raw)) throw new Error("Некорректная карточка объекта");
   const rooms = optionalNumber(raw.rooms, "Комнатность");
   const area = optionalNumber(raw.area, "Площадь");
@@ -359,6 +360,7 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
   const price = optionalNumber(raw.price, "Цена");
   const kitchenArea = optionalNumber(raw.kitchenArea, "Площадь кухни");
   if (floor && floorsTotal && floor > floorsTotal) throw new Error("Этаж не может быть выше этажности дома");
+  const searchIntent = optionalText(raw.searchIntent);
   const maxTitleLength = Number(raw.maxTitleLength ?? 50);
   if (!Number.isInteger(maxTitleLength) || maxTitleLength < 10 || maxTitleLength > 100) throw new Error("Некорректный лимит заголовка");
   const observedAt = new Date().toISOString();
@@ -388,7 +390,7 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
     createdAt: observedAt, updatedAt: observedAt,
   };
   if (!facts.length) throw new Error("Добавьте хотя бы одну характеристику объекта");
-  return { property, facts, audience: String(raw.audience ?? ""), maxTitleLength };
+  return { property, facts, audience: String(raw.audience ?? ""), ...(searchIntent ? { searchIntent } : {}), maxTitleLength };
 }
 
 const server = createServer(async (req, res) => {
