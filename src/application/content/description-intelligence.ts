@@ -36,8 +36,14 @@ export interface BuyerArgumentHypothesis {
   factKey: string;
   factValue: string | number;
   buyerNeed: string;
+  practicalValue: string;
+  argument: string;
+  suggestedCopy: string;
   editorialDirection: string;
   status: "EXPRESSED" | "NOT_EXPRESSED";
+  evidenceClass: "VERIFIED_FACT_EDITORIAL_HYPOTHESIS";
+  effectiveness: "NOT_MEASURED";
+  caveat: string;
 }
 export interface BuyerFitReport {
   audience?: string;
@@ -148,6 +154,21 @@ function numericClaimHasMatchingFact(claim: string, facts: readonly VerifiedProp
     return values.some((value) => normalizeNumber(value) === normalized);
   });
 }
+function suggestedCopyForFact(fact: VerifiedPropertyFact): string {
+  const value = String(fact.value).trim();
+  if (!value) return "";
+  if (fact.key === "rooms" && /^\\d+$/.test(value)) return value + "-комнатная квартира.";
+  if (fact.key === "areaM2" && /^\\d+(?:[.,]\\d+)?$/.test(value)) return "Общая площадь — " + value + " м².";
+  if (fact.key === "kitchenAreaM2" && /^\\d+(?:[.,]\\d+)?$/.test(value)) return "Площадь кухни — " + value + " м².";
+  if (fact.key === "floor") return "Этаж квартиры — " + value + ".";
+  if (fact.key === "floorsTotal") return "Этажность дома — " + value + ".";
+  if (fact.key === "balcony" && /^(?:есть|да|true|1)$/i.test(value)) return "В квартире есть балкон.";
+  if (fact.key === "balcony" && /^(?:нет|false|0|отсутствует)$/i.test(value)) return "Балкона нет.";
+  if (fact.key === "loggia" && /^(?:есть|да|true|1)$/i.test(value)) return "В квартире есть лоджия.";
+  if (fact.key === "loggia" && /^(?:нет|false|0|отсутствует)$/i.test(value)) return "Лоджии нет.";
+  return /[.!?]$/.test(value) ? value : value + ".";
+}
+
 function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedPropertyFact[]): BuyerFitReport {
   const audience = content.audience?.trim();
   if (!audience) {
@@ -233,10 +254,22 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
   };
   const argumentHypotheses: BuyerArgumentHypothesis[] = relevant.flatMap((fact) => {
     const hint = guidance[segment]?.[fact.key] ?? genericGuidance[fact.key];
-    return hint ? [{
-      factKey: fact.key, factValue: fact.value, ...hint,
+    if (!hint) return [];
+    const suggestedCopy = suggestedCopyForFact(fact);
+    if (!suggestedCopy) return [];
+    return [{
+      factKey: fact.key,
+      factValue: fact.value,
+      buyerNeed: hint.buyerNeed,
+      practicalValue: "Помогает покупателю проверить: " + hint.buyerNeed + ".",
+      argument: "Факт «" + String(fact.value).trim() + "» отвечает на потребность: " + hint.buyerNeed + ".",
+      suggestedCopy,
+      editorialDirection: hint.editorialDirection,
       status: expressedFactKeys.includes(fact.key) ? "EXPRESSED" as const : "NOT_EXPRESSED" as const,
-    }] : [];
+      evidenceClass: "VERIFIED_FACT_EDITORIAL_HYPOTHESIS" as const,
+      effectiveness: "NOT_MEASURED" as const,
+      caveat: "Не добавляйте к этой формулировке выводы, характеристики или обещания, которых нет в подтверждённом факте.",
+    }];
   });
   return {
     audience, segment, relevantFactKeys, expressedFactKeys, notExpressedFactKeys, argumentHypotheses,
