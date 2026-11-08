@@ -75,14 +75,16 @@ test("validates only when the lower confidence bound of incremental margin excee
  assert.equal(result.causalEligible,true);
 });
 
-test("rejects positive but economically loss-making incremental margin",()=>{
+test("retains causal evidence for loss-making dose steps so the forecaster can stop at the right tier",()=>{
  const e=buildPromotionDoseExperiment({decisionId:"decision-unprofitable",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
  const marginByArm={CONTROL:0,LOW:5000,MEDIUM:10000,HIGH:15000};
  const impressionsByArm={CONTROL:0,LOW:100,MEDIUM:250,HIGH:450};
  const observations=e.assignments.map(a=>({listingId:a.listingId,arm:a.arm,spendKopecks:a.targetSpendKopecks,impressions:impressionsByArm[a.arm],marginKopecks:marginByArm[a.arm],observedAt:"2026-11-06T00:00:00Z"}));
  const result=evaluatePromotionDoseExperiment(e,observations,"2027-02-04T00:00:00Z");
- assert.equal(result.status,"REJECTED");
- assert.equal(result.causalEligible,false);
+ assert.equal(result.status,"VALIDATED");
+ assert.equal(result.causalEligible,true);
+ assert.ok(result.segments.every(segment=>segment.incrementalMarginLowerBoundKopecks!==undefined));
+ assert.ok(result.segments.every(segment=>segment.economicallyPositive===false));
 });
 
 test("uses a conservative small-sample confidence bound when margin variance is high",()=>{
