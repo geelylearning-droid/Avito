@@ -10,12 +10,15 @@ export class PostgresContentVersionStore implements ContentVersionStore {
 
   async getCurrentForListing(listingId: string): Promise<ContentVersion | undefined> {
     const result = await this.db.query(
-      "SELECT * FROM content_versions WHERE listing_id=$1 ORDER BY created_at DESC LIMIT 1", [listingId],
+      "SELECT * FROM content_versions WHERE id=COALESCE(" +
+      "(SELECT content_version_id FROM listing_content_assignments WHERE listing_id=$1 AND ends_at IS NULL)," +
+      "(SELECT id FROM content_versions WHERE listing_id=$1 ORDER BY created_at DESC LIMIT 1)) LIMIT 1",
+      [listingId],
     );
     const r = result.rows[0];
     if (!r) return undefined;
     return {
-      id:r.id, propertyId:r.property_id, listingId:r.listing_id, title:r.title, description:r.description,
+      id:r.id, propertyId:r.property_id, listingId:r.listing_id ?? listingId, title:r.title, description:r.description,
       ...(r.audience ? { audience:r.audience } : {}), sellingPoints:r.selling_points ?? [], claims:r.claims ?? [],
       ...(r.generator ? { generator:r.generator } : {}), complianceStatus:r.compliance_status,
       createdAt:new Date(r.created_at).toISOString(),
