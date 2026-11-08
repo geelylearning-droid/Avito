@@ -47,8 +47,11 @@ export function buildAgencyFinancialCenter(input: {
   for (const listing of input.listings) {
     if (!listing.listingId.trim() || ids.has(listing.listingId)) throw new Error("Duplicate or invalid listing in financial center");
     ids.add(listing.listingId);
-    for (const amount of [listing.spendKopecks, listing.qualifiedLeads, listing.marginKopecks]) {
+    for (const amount of [listing.spendKopecks, listing.qualifiedLeads]) {
       if (amount !== undefined && (!Number.isSafeInteger(amount) || amount < 0)) throw new Error("Invalid financial center metric");
+    }
+    if (listing.marginKopecks !== undefined && !Number.isSafeInteger(listing.marginKopecks)) {
+      throw new Error("Invalid financial center margin");
     }
   }
   const spendRows = input.listings.filter((row) => row.spendKopecks !== undefined);
