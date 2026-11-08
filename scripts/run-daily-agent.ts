@@ -24,6 +24,7 @@ import { buildDecisionQualityScorecard } from "../src/application/agent/decision
 import { buildManagementIntelligenceReport } from "../src/application/agent/management-intelligence-report.js";
 import { buildDataReconciliationReport } from "../src/application/analytics/data-reconciliation.js";
 import { buildEconomicSnapshot } from "../src/application/analytics/economic-snapshot.js";
+import { LEAD_TO_DEAL_MATURATION_DAYS } from "../src/domain/financial-policy.js";
 import { buildAgencyFinancialCenter } from "../src/application/analytics/agency-financial-center.js";
 import { buildDailyListingTrend } from "../src/application/analytics/daily-listing-trend.js";
 import { PostgresDailyListingTrendStore } from "../src/infrastructure/db/postgres-daily-listing-trend-store.js";
@@ -334,7 +335,7 @@ async function main() {
       // Reconciliation needs the full lead acquisition window plus the financial maturation horizon.
       // One extra calendar day ensures the UTC-day cohort window is fully covered
       // even when this run starts after midnight UTC.
-      const reconciliationLookbackDays=Math.max(Number(process.env.AGENT_LOOKBACK_DAYS || 14),14)+90+1;
+      const reconciliationLookbackDays=Math.max(Number(process.env.AGENT_LOOKBACK_DAYS || 14),14)+LEAD_TO_DEAL_MATURATION_DAYS+1;
       const reconciliationDataset=await provider.loadDataset({
         from:new Date(Date.parse(startedAt)-reconciliationLookbackDays*86400000).toISOString(),
         to:startedAt,
