@@ -223,8 +223,8 @@ test("daily provider retains historical listings assigned to unfinished dose exp
  const db={async query(sql:string,params?:unknown[]){
   queries.push({sql,params});
   if(sql.includes("FROM promotion_dose_assignments")) return {rows:[historical]};
-  if(sql.includes("FROM deal_financial_outcomes")) return {rows:[finance]};
   if(sql.includes("FROM lead_events")) return {rows:[lead]};
+  if(sql.includes("FROM deal_financial_outcomes")) return {rows:[finance]};
   if(sql.includes("FROM properties")) return {rows:[{id:"property-sold",property_type:"apartment",status:"SOLD",created_at:from,updated_at:to}]};
   return {rows:[]};
  }};
@@ -265,8 +265,8 @@ test("daily provider loads late financial outcomes and their originating leads t
   queries.push({sql,params});
   if(sql.includes("FROM listings")) return {rows:[listing]};
   if(sql.includes("FROM properties")) return {rows:[property]};
-  if(sql.includes("FROM deal_financial_outcomes")) return {rows:[finance]};
   if(sql.includes("FROM lead_events")) return {rows:[lead]};
+  if(sql.includes("FROM deal_financial_outcomes")) return {rows:[finance]};
   return {rows:[]};
  }};
  const content={async getCurrentForListing(){return{id:"c",propertyId:"property-1",listingId:"listing-1",title:"T",description:"D",sellingPoints:[],claims:[],complianceStatus:"PASSED" as const,createdAt:from};}};
