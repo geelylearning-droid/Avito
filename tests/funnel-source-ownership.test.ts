@@ -34,7 +34,7 @@ test("CRM events override metric-window lead counts", () => {
     personKey: "person-1", stage: "QUALIFIED", occurredAt: "2026-10-01T12:00:00.000Z", source: "crm",
   }]);
 
-  assert.equal(result.qualifiedLeads, 1);
+  assert.equal(result.qualifiedLeads, undefined);
 });
 
 test("overlapping windows from the same source remain invalid", () => {
@@ -51,7 +51,7 @@ test("property-scoped CRM stages count only with one active listing", () => {
     stage:"QUALIFIED" as const, occurredAt:"2026-10-01T12:00:00.000Z", source:"crm" as const,
   };
   const singleton = buildFunnel("listing-1", [], [lead], new Map([["property-1",["listing-1"]]]));
-  assert.equal(singleton.qualifiedLeads,1);
+  assert.equal(singleton.qualifiedLeads,undefined);
 
   const ambiguous = buildFunnel("listing-1", [], [lead], new Map([["property-1",["listing-1","listing-2"]]]));
   assert.equal(ambiguous.qualifiedLeads,undefined);
@@ -64,4 +64,32 @@ test("explicit CRM listing id never falls back to property attribution", () => {
   };
   const result = buildFunnel("listing-1", [], [lead], new Map([["property-1",["listing-1"]]]));
   assert.equal(result.deals,undefined);
+});
+
+
+test("qualified leads and pipeline stages are attributed to exact originating CONTACT events",()=>{
+ const contact={id:"contact",listingId:"listing-1",personKey:"person-1",stage:"CONTACT" as const,
+  occurredAt:"2026-10-01T10:00:00Z",source:"crm" as const,sourceRecordId:"crm-contact-1"};
+ const qualified={id:"qualified",listingId:"listing-1",personKey:"person-1",stage:"QUALIFIED" as const,
+  occurredAt:"2026-10-02T10:00:00Z",source:"crm" as const,sourceRecordId:"crm-qualified-1",
+  originatingContactSourceRecordId:"crm-contact-1"};
+ const viewing={...qualified,id:"viewing",sourceRecordId:"crm-viewing-1",stage:"VIEWING" as const,
+  occurredAt:"2026-10-03T10:00:00Z"};
+ const result=buildFunnel("listing-1",[],[contact,qualified,viewing]);
+ assert.equal(result.qualifiedLeads,1);
+ assert.deepEqual(result.contactCohort,{
+  contacts:1,qualified:1,viewings:1,reservations:0,deals:0,lost:0,
+  unlinkedContactEvents:0,unlinkedStageEvents:0,invalidLinkedStageEvents:0,attributionComplete:true,
+ });
+});
+
+test("pipeline stage events without originating contact links block cohort-qualified lead counts",()=>{
+ const contact={id:"contact",listingId:"listing-1",personKey:"person-1",stage:"CONTACT" as const,
+  occurredAt:"2026-10-01T10:00:00Z",source:"crm" as const,sourceRecordId:"crm-contact-1"};
+ const qualified={id:"qualified",listingId:"listing-1",personKey:"person-1",stage:"QUALIFIED" as const,
+  occurredAt:"2026-10-02T10:00:00Z",source:"crm" as const,sourceRecordId:"crm-qualified-1"};
+ const result=buildFunnel("listing-1",[],[contact,qualified]);
+ assert.equal(result.qualifiedLeads,undefined);
+ assert.equal(result.contactCohort?.attributionComplete,false);
+ assert.equal(result.contactCohort?.unlinkedStageEvents,1);
 });
