@@ -49,7 +49,7 @@ function fixture() {
         }
       }
     }
-    const margin = day < 7 ? 30_000 : day < 14 ? 15_000 : 20_000;
+    const margin = day >= 22 && day < 29 ? 15_000 : day >= 15 && day < 22 ? 30_000 : 20_000;
     outcomes.push({
       id: "outcome-" + day, dealId: "deal-" + day, listingId, propertyId,
       personKey: "contact-person-" + day + "-0", leadSourceRecordId: "crm-contact-" + day + "-0",
