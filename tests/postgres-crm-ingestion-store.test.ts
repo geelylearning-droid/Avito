@@ -16,7 +16,7 @@ test("Postgres CRM store uses source identity upserts inside one transaction",as
  const fake=fakePool();
  const store=new PostgresCrmIngestionStore(fake.pool as any);
  await ingestCrmBatch({store,leads:[lead],deals:[deal]});
- assert.deepEqual(fake.calls,["BEGIN","INSERT INTO lead_events(id,property_id,listing_id,person_key,stage,occurred_at,source,first_response_seconds,source_record_id)","INSERT INTO deal_financial_outcomes(id,deal_id,property_id,listing_id,person_key,revenue_kopecks,margin_kopecks,occurred_at,source,source_record_id)","COMMIT"]);
+ assert.deepEqual(fake.calls,["BEGIN","INSERT INTO lead_events(id,property_id,listing_id,person_key,stage,occurred_at,source,first_response_seconds,source_record_id)","INSERT INTO deal_financial_outcomes(id,deal_id,property_id,listing_id,person_key,lead_source_record_id,revenue_kopecks,margin_kopecks,occurred_at,source,source_record_id)","COMMIT"]);
  assert.equal(fake.released,true);
 });
 

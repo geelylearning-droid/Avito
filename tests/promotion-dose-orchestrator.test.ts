@@ -176,8 +176,8 @@ test("dose evidence accepts directly attributed financial deals without duplicat
   getPromotionDoseExperiment:async()=>experiment,getPromotionDoseObservations:async()=>observations,
   savePromotionDoseEvaluation:async()=>{},savePromotionDoseExperiment:async()=>{}};
  await collectRunningPromotionDoseEvidence({store,now:"2026-10-30T12:00:00Z",
-  dataset:{items:[],properties:[],leads:[],crmFinancialsCompleteThrough:"2026-10-30T12:00:00Z",
-   dealFinancialOutcomes:[{id:id(922),dealId:"deal-1",listingId,personKey:"p1",marginKopecks:50000,occurredAt:"2026-10-30T10:00:00Z",source:"crm",sourceRecordId:"crm-deal-1"}],
+  dataset:{items:[],properties:[],leads:[{id:id(924),listingId,personKey:"p1",stage:"CONTACT",occurredAt:"2026-10-30T09:00:00Z",source:"crm",sourceRecordId:"crm-lead-1"}],crmFinancialsCompleteThrough:"2026-10-30T12:00:00Z",
+   dealFinancialOutcomes:[{id:id(922),dealId:"deal-1",listingId,personKey:"p1",leadSourceRecordId:"crm-lead-1",marginKopecks:50000,occurredAt:"2026-10-30T10:00:00Z",source:"crm",sourceRecordId:"crm-deal-1"}],
    windows:[{id:id(923),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-30T12:00:00Z",impressions:100,spendKopecks:100,source:"avito",capturedAt:"2026-10-30T12:00:00Z"}]}});
  assert.equal(observations.length,1);
  assert.equal(observations[0].marginKopecks,50000);
