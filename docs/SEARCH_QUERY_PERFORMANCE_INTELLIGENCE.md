@@ -12,7 +12,7 @@ The report groups by exact normalized query plus city, property type, rooms, pla
 
 ## Funnel
 
-- CTR = views / impressions.
+- CTR = views / impressions, but it is the listing's CTR during the observed query window, not a per-query CTR.
 - Post-click contact rate = Avito contacts / views.
 - Contact-to-qualified rate = CRM qualified leads / CRM contacts, only when CRM coverage exists.
 - Missing CRM coverage stays unknown, never zero.
@@ -20,11 +20,11 @@ The report groups by exact normalized query plus city, property type, rooms, pla
 
 ## Evidence and limitations
 
-- Five independent listings is the minimum for a cohort to be labelled observational; below that it is explicitly insufficient.
-- Five CRM-covered listings are required before any quality interpretation; raw totals remain visible with a coverage count.
+- Twenty independent listings is the minimum for a cohort to be labelled observational; below that it is explicitly insufficient.
+- Ten CRM-covered listings are required before any quality interpretation; raw totals remain visible with a coverage count.
 - This is descriptive, not causal. Price, photos, listing age, placement, position, promotion and seasonality remain confounders.
 - Search-position observations are manual and reflect one moment; they do not represent impression share or total query demand.
-- The report measures the agency's own listings, not competitors' private performance or market-wide query volume.
+- The report measures the agency's own listing performance during windows in which a query was observed. It cannot prove that the query caused those impressions, views or leads, and it does not measure competitors' private performance or market-wide query volume.
 - No automatic title changes, publication, or budget changes are triggered.
 
 ## Operational use
