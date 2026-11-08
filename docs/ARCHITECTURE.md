@@ -27,13 +27,13 @@ Observe → Analyze → Decide → Act → Measure → Learn → Report → Repe
 11. **Platform leverage, not platform duplication.** If Avito already provides a reliable metric or capability and it is available through an official/allowed interface, ingest and reuse it instead of rebuilding the same product feature. Internal computation is justified only when it adds agency-specific economic meaning, provenance, history, validation, or decision value.
 12. **Agency intelligence layer.** The product sits above Avito: Avito owns platform delivery and platform-native measurements; the agency layer joins those signals with CRM outcomes, margin, experiments and portfolio constraints to optimize ROMI.
 13. **Build-value gate.** A proposed feature is implemented only when at least one is true: it adds information unavailable from Avito, joins Avito data with agency-owned outcomes, improves causal/economic decision quality, enables safe execution, or creates durable proprietary learning. UI duplication and vanity analytics are rejected by default.
-
+14. **No premature integration.** A connector being technically present in the repository does not mean an external account is connected or data is available. Do not start or imply live Avito/CRM integration before the owner explicitly starts that phase and supplies access/data. Until then, work on isolated content and domain capabilities using provenance-labelled manual inputs or synthetic fixtures.
 
 ## 3. Верхнеуровневая схема
 
 ```text
                     ┌─────────────────────────┐
-                    │ Property / CRM Sources  │
+                    │ Property Facts / Media │
                     └────────────┬────────────┘
                                  │
                        Ingestion + Provenance
@@ -54,7 +54,7 @@ Observe → Analyze → Decide → Act → Measure → Learn → Report → Repe
                     ┌─────────────────────────┐
                     │ Publication Lifecycle   │
                     └────────────┬────────────┘
-                                 │ official/allowed integration
+                                 │ future approved integration
                                  ▼
                     ┌─────────────────────────┐
                     │          Avito          │
@@ -94,45 +94,72 @@ Observe → Analyze → Decide → Act → Measure → Learn → Report → Repe
 ## 4. Домены
 
 ### Property Knowledge Core
-Canonical model объекта, availability, commercial facts, media, provenance и история изменений.
+
+Canonical model объекта, availability, commercial facts, media, provenance и история изменений. Ручной ввод фактов до появления авторитетного inventory source должен сохранять автора, время ввода и статус проверки.
 
 ### Content Engine
-Selling points, audience, title/description variants, evidence-aware copy, versioning.
+
+Selling points, buyer audience, title/description variants, evidence-aware copy, versioning. Description Intelligence — отдельная capability внутри Content Engine; её продуктовые требования закреплены в [docs/DESCRIPTION_INTELLIGENCE.md](DESCRIPTION_INTELLIGENCE.md).
+
+Description Intelligence включает:
+- разбор проверенных фактов объекта и выявление пропусков/противоречий;
+- buyer-intent и property-specific semantic clusters;
+- Hook как обязательную проверку качества начала текста;
+- один понятный CTA как обязательную проверку стандартного описания;
+- Lead Magnet как опциональное предложение, допустимое только при наличии готового и доступного материала;
+- принципы инфостиля «Пиши, сокращай» для заголовков и описаний;
+- естественное использование релевантной семантики; hashtags не включаются по умолчанию;
+- анализ конкурентных формулировок и структуры с разграничением частоты и доказанной эффективности;
+- linting достоверности, читабельности, семантической релевантности, обещаний и compliance.
+
+Система не должна обещать рост органического ранжирования, query-level CTR или конверсии без соответствующего источника данных. Конкурентная частота не равна эффективности. Описание должно переводить реальные характеристики в понятную пользу, не добавляя неподтверждённых выводов.
 
 ### Photo Intelligence
+
 Quality, room classification, duplicates, cover ranking, gallery order and experiment history.
 
 ### Compliance Engine
+
 Versioned rules, source/date/severity, duplicate detection, content/photo/data/budget preflight and moderation incidents.
 
 ### Publication & Lifecycle
-State machine объявления, permitted transitions, idempotency, sync and reconciliation.
+
+State machine объявления, permitted transitions, idempotency, sync and reconciliation. Live publication is not part of the current description-content phase.
 
 ### Performance Marketing
-Avito-native impressions/views/contacts/spend and other verified platform metrics are ingested from Avito rather than recreated for product parity. Agency-owned qualified leads/viewings/reservations/deals/margin come from CRM or other authoritative business sources. The intelligence layer joins both sides into unit economics, ROMI and marginal-return decisions. Derived metrics preserve unknown semantics.
+
+Avito-native impressions/views/contacts/spend and other verified platform metrics are ingested from Avito rather than recreated for product parity. Agency-owned qualified leads/viewings/reservations/deals/margin come from CRM or other authoritative business sources. The intelligence layer joins both sides into unit economics, ROMI and marginal-return decisions. Derived metrics preserve unknown semantics. These integrations are future work until explicitly authorized and provisioned.
 
 ### Cohort Engine
+
 Comparable groups by ЖК, geography, price, rooms, area, market type, class, lifecycle and time. Promotion dose experiments use a versioned exact-comparability scope (property type, complex, rooms, price band and area band); records missing any required dimension are excluded rather than pooled into a broad property-type cohort. Only live ACTIVE/PROMOTED listings on AVAILABLE properties qualify. A property with multiple live Avito listings is excluded from randomized dose tests to avoid cross-arm cannibalization and treating correlated ads as independent observations.
 
 ### Decision Engine
+
 Produces explicit problem/evidence/hypothesis/action/effect/confidence/cost/risk/autonomy/measurement/rollback.
 
 ### Guardrails
+
 Independent deterministic layer between recommendation and execution.
 
 ### Execution
+
 Official/allowed mutations only. Mutation requests must be auditable, bounded and idempotent where possible.
 
 ### Decision Journal
+
 Immutable history of recommendation, approval, execution result and evidence snapshot.
 
 ### Outcome Evaluator
+
 Measures post-action results with defined windows and uncertainty.
 
 ### Experiment & Learning
+
 Controlled hypotheses; does not learn causal rules from simple before/after correlation. Controlled evidence keeps randomized/exposed units (for example, listings) separate from the funnel denominator (impressions, views, contacts or qualified leads). The evaluator checks the latter against arm-specific funnel snapshots and uses it for power/uncertainty; assignment/exposure counts only establish unit-level integrity and balance. Covariate balance uses the latest trusted pre-test context per assigned unit, selected by timestamp rather than input order; missing, malformed or ambiguous duplicate snapshots fail closed. A listing-level assignment does not by itself imply visitor-level randomization or prove that Avito served two content variants to the same listing. Internal assignment/exposure row consistency is not channel-delivery evidence; controlled causal learning remains blocked until an authoritative delivery source verifies the assigned variant for each analysis unit.
 
 ### Reporting
+
 Dashboard, regular reports, anomaly alerts and human work queue.
 
 ## 5. Автономность
@@ -192,7 +219,7 @@ For each operation classify capability as:
 - NEEDS_VERIFICATION
 - NOT_SAFE_OR_UNAVAILABLE
 
-No guessed endpoints.
+No guessed endpoints. A client, adapter or importer in source code is not proof of a live account connection.
 
 ## 9. Safety boundary
 
