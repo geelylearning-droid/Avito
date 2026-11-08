@@ -97,6 +97,14 @@ function factMatchesPhrase(fact: VerifiedPropertyFact, phrase: string): boolean 
   const value = normalize(String(fact.value));
   const candidate = normalize(phrase);
   if (!value || !candidate) return false;
+  const descriptor = PRESENCE_CLAIMS[fact.key];
+  if (descriptor?.test(candidate)) {
+    const state = presenceState(String(fact.value));
+    const phraseSaysAbsent = /(?:^| )(?:без|нет|отсутствует)(?: |$)/i.test(candidate);
+    const phraseSaysPresent = /(?:^| )(?:есть|имеется|предусмотрен|предусмотрена)(?: |$)/i.test(candidate);
+    if (state === "PRESENT" && (phraseSaysPresent || !phraseSaysAbsent)) return true;
+    if (state === "ABSENT" && phraseSaysAbsent) return true;
+  }
   if (value === candidate || value.includes(candidate) || candidate.includes(value)) return true;
   if (fact.key === "rooms") {
     const count = Number(value);
