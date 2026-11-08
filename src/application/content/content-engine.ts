@@ -49,14 +49,14 @@ export function buildDeterministicDraft(input: ContentDraftInput): ContentDraft 
   if (usableFact(floor) && usableFact(floorsTotal)) titleParts.push(`${text(floor.value)}/${text(floorsTotal.value)} эт.`);
   if (usableFact(complex)) titleParts.push(text(complex.value));
 
+  const areaPart = usableFact(area) ? \`\${text(area.value)} м²\` : undefined;
+  const floorPart = usableFact(floor) && usableFact(floorsTotal) ? \`\${text(floor.value)}/\${text(floorsTotal.value)} эт.\` : undefined;
+  const complexPart = usableFact(complex) ? text(complex.value) : undefined;
   const candidates = [
     titleParts.join(", "),
-    [titleParts[0], usableFact(area) ? `${text(area.value)} м²` : undefined]
-      .filter((part): part is string => !!part)
-      .join(", "),
-    [titleParts[0], usableFact(complex) ? text(complex.value) : undefined]
-      .filter((part): part is string => !!part)
-      .join(", "),
+    [titleParts[0], areaPart, floorPart].filter((part): part is string => !!part).join(", "),
+    [titleParts[0], areaPart].filter((part): part is string => !!part).join(", "),
+    [titleParts[0], complexPart].filter((part): part is string => !!part).join(", "),
     titleParts[0]!,
   ].filter((candidate, index, all) => candidate.length > 0 && all.indexOf(candidate) === index);
 
