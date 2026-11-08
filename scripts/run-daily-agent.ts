@@ -350,8 +350,10 @@ async function main() {
         generatedAt:startedAt,
         listings:[...agencyEconomicSnapshot.listings.values()].map((listing)=>listing.unitEconomics),
         inventoryScopeComplete:dataReconciliation.portfolio.inventorySourceAvailable === true
+          && dataReconciliation.portfolio.agencyOwnershipVerification === "VERIFIED"
           && dataReconciliation.portfolio.activeInventoryListings === dataReconciliation.portfolio.listings
-          && dataReconciliation.portfolio.activeListingsMissingContent === 0,
+          && dataReconciliation.portfolio.activeListingsMissingContent === 0
+          && dataReconciliation.portfolio.propertiesWithMultipleActiveListingsCount === 0,
         financialAttributionComplete:dataReconciliation.portfolio.listingsWithFullRomi === dataReconciliation.portfolio.listings
           && dataReconciliation.portfolio.listings > 0,
       });
