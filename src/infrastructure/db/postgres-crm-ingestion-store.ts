@@ -34,7 +34,7 @@ export class PostgresCrmIngestionStore implements CrmIngestionStore {
       await client.query("BEGIN");
       for (const lead of input.leads) {
         if (!lead.sourceRecordId) throw new Error("CRM lead sourceRecordId is required for idempotent persistence");
-        await client.query(
+        const result = await client.query(
           `INSERT INTO lead_events(id,property_id,listing_id,person_key,stage,occurred_at,source,first_response_seconds,source_record_id)
            VALUES($1,$2,$3,$4,$5,$6,'crm',$7,$8)
            ON CONFLICT (source,source_record_id) WHERE source_record_id IS NOT NULL
