@@ -29,15 +29,22 @@ The planner produces assignments only. It does not publish, edit, or reassign an
 
 The 10-listing / 1,000-impression threshold is a minimum screening gate, not a power calculation. The z-test does not adjust for multiple testing, repeated peeking, or residual differences between properties. Assignment is at listing level, not user level. Avito Stats here provide listing-level aggregate metrics, not CTR attributed to an individual search query; the result cannot prove query-specific CTR or organic SEO ranking. Promotion, photos, price, description, response speed, and other variables must remain stable. Any material protocol violation invalidates the comparison.
 
-This first version is an experiment engine and protocol, not a production automation. It does not yet persist experiment plans or automatically publish variants. It must not be used to claim that Avito's algorithm rewards a specific title pattern or that organic SEO ranking improved.
+This is an operator-controlled experiment workflow, not autonomous publication. Plans, assignments, status, evaluation and immutable lifecycle events are persisted in PostgreSQL. The system does not publish variants or change Avito listings. It must not be used to claim that Avito's algorithm rewards a specific title pattern or that organic SEO ranking improved.
 
 ## Local API
 
-The Content Studio server exposes two local endpoints:
+The Content Studio server exposes the following local API:
 
-- `POST /api/title-experiments/plan` with JSON `{ "experimentId": "...", "seed": "...", "candidates": [...] }` returns a reproducible balanced assignment plan.
-- `POST /api/title-experiments/evaluate` with JSON `{ "plan": <returned plan>, "metrics": [...] }` evaluates the recorded experiment windows.
+- `GET /api/title-experiments` — list persisted experiments.
+- `GET /api/title-experiments/:id` — plan, current activations and immutable event history.
+- `POST /api/title-experiments/plan` with `{ "experimentId": "...", "seed": "...", "candidates": [...] }` — create and persist a reproducible plan. Only READY plans with at least 10 matched pairs are persisted.
+- `POST /api/title-experiments/:id/start` — start only after every planned version is the active, operator-confirmed assignment for its listing. It checks `listing_content_assignments` against the saved plan.
+- `POST /api/title-experiments/:id/evaluate` with `{ "metrics": [...] }` — evaluate the persisted plan. Each metric's `assignedAt` must exactly match the active assignment timestamp recorded in PostgreSQL.
+
+The Content Studio page includes a basic operator panel for creating plans from candidate JSON, reviewing assignments and events, checking/starting an experiment, and submitting one aligned metrics window as JSON. The normal Content Studio "Зафиксировать применение" action is how an operator records a version after confirming it is actually live on Avito. That action itself does not publish or modify the Avito listing.
 
 Candidate records require `listingId`, `city`, `propertyType`, `rooms`, `areaSqm`, `priceRub`, control/variant version IDs and titles, and both descriptions. Metric records require listing ID, arm, assignment timestamp, exact window start/end, impressions, views, contacts, and CRM coverage/qualified count.
 
-The server does not persist these API payloads. Keep the returned plan with the operator's experiment log and only submit metrics exported from verified Avito Stats / CRM windows. Persistence, a guided UI, and integration with the publication workflow remain separate future work.
+Metric records require listing ID, arm, exact assignedAt from the activation list, exact common window start/end, impressions, views, contacts, and CRM coverage/qualified count. The evaluation endpoint rejects assignment timestamps that do not match the confirmed active version. Store and audit history are persisted; metrics are submitted from verified Avito Stats / CRM exports. Automated metric collection and publication workflow integration remain future work.
+
+The local Content Studio currently binds to `127.0.0.1` by default. Do not expose this unauthenticated operator interface publicly; use an authenticated, TLS-protected deployment before remote access.
