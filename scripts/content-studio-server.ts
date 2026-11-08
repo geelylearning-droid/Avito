@@ -204,11 +204,22 @@ async function refreshFinancialCenter(){
         "Объявление "+signal.listingId+" · изменение "+(signal.relativeChange*100).toFixed(1)+"% · "+signal.evidence+" · "+periods);
     });
     trendCards.unshift(metricCard("Дневные наблюдения",String((trend.observations||[]).length),
-      "Точные UTC-дни: "+(trend.coverage?.exactDailyWindows??0)+" · созревшие финансовые когорты: "+(trend.coverage?.maturedFinancialDays??0)));
+      "Точные UTC-дни: "+(trend.coverage?.exactDailyWindows??0)+" · дни с полной CRM-когортой: "+(trend.coverage?.qualifiedLeadCompleteListingDays??0)+" · созревшие финансовые когорты: "+(trend.coverage?.maturedFinancialDays??0)));
+    const latestCohortByListing=new Map();
+    for(const row of (trend.observations||[])){
+      if(row.qualifiedLeadCoverage!=="COMPLETE"||row.crmContacts===undefined)continue;
+      const prior=latestCohortByListing.get(row.listingId);
+      if(!prior||row.day>prior.day)latestCohortByListing.set(row.listingId,row);
+    }
+    for(const [listingId,row] of [...latestCohortByListing.entries()].slice(0,6)){
+      trendCards.push(metricCard("Когорта "+row.day.slice(0,10),
+        "Контакты "+row.crmContacts+" → квалификация "+(row.qualifiedLeads??0),
+        "Объявление "+listingId+" · просмотры "+(row.viewings??0)+" · брони "+(row.reservations??0)+" · сделки "+(row.deals??0)+" · потери "+(row.lost??0)+" · по исходным CONTACT"));
+    }
     if(!trendSignals.length)trendCards.push(metricCard("Статус динамики","Недостаточно данных",
       (trend.limitations||[]).join("; ")||"Нужны точные суточные окна Avito и полные CRM watermarks."));
     trendCards.push(metricCard("Область выводов","Только уровень объявления",
-      "Исторический состав портфеля не подтверждён. CPQL здесь привязан к дате статуса QUALIFIED, а не к исходному CONTACT. Финансовые сигналы запаздывают на 90 дней и не являются причинным доказательством."));
+      "Когортные этапы считаются по явной ссылке на исходный CONTACT. Непривязанные события блокируют полноту. Исторический состав портфеля пока не подтверждён; финансовые сигналы запаздывают на 90 дней и не доказывают причинный эффект."));
     financialCenterTrends.innerHTML=trendCards.join("");
     const portfolio=data.promotionPortfolio||null;
     if(!portfolio){
