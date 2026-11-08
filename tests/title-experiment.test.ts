@@ -11,6 +11,11 @@ const metric=(a:{listingId:string;arm:"CONTROL"|"VARIANT"},arm:"CONTROL"|"VARIAN
  listingId:a.listingId,arm,assignedAt:"2026-10-01T00:00:00Z",windowFrom:"2026-10-01T00:00:00Z",windowTo:"2026-10-08T00:00:00Z",
  impressions:1000,views:100,contacts:10,qualifiedLeads:4,crmCovered:true,...overrides
 });
+test("validates experiment identifiers, seed length and candidate batch size",()=>{
+ assert.throws(()=>planTitleExperiment("","seed",[candidate(1)]));
+ assert.throws(()=>planTitleExperiment("x".repeat(101),"seed",[candidate(1)]));
+ assert.throws(()=>planTitleExperiment("exp","seed",Array.from({length:501},(_,i)=>candidate(i))));
+});
 test("creates reproducible balanced matched pairs and changes title only",()=>{
  const p=plan();assert.equal(p.status,"READY");assert.equal(p.matchedPairs,12);
  assert.equal(p.controlListings,12);assert.equal(p.variantListings,12);
