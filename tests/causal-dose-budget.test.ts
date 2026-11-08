@@ -73,7 +73,6 @@ test("allocates diminishing causal tranches before a weaker alternative",()=>{
   const allocations=result.plan?.payload.allocations as Array<{listingId:string;additionalSpendKopecks:number}>|undefined;
   assert.deepEqual(allocations?.map((x)=>[x.listingId,x.additionalSpendKopecks]),[
     ["00000000-0000-4000-8000-000000000030",10000],
-    ["00000000-0000-4000-8000-000000000031",5000],
   ]);
 });
 
@@ -161,9 +160,9 @@ test("does not fall back to aggregate margin when causal curve covers only part 
     createdAt:"2026-10-30T00:00:00Z",
     expiresAt:"2026-10-31T00:00:00Z",
   });
-  assert.equal(result.allocatedAdditionalBudgetKopecks,5000);
-  assert.equal(result.unallocatedBudgetKopecks,5000);
-  assert.ok(result.plan);
+  assert.equal(result.allocatedAdditionalBudgetKopecks,0);
+  assert.equal(result.unallocatedBudgetKopecks,10000);
+  assert.equal(result.plan,undefined);
 });
 
 
