@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Script } from "node:vm";
+
+test("Content Studio inline browser JavaScript is syntactically valid", () => {
+  const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+  const html = source.match(/const html = String\.raw`([\s\S]*?)`;/)?.[1];
+  assert.ok(html, "Content Studio HTML template must exist");
+
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.ok(scripts.length > 0, "Content Studio must contain its browser script");
+
+  for (const [index, match] of scripts.entries()) {
+    assert.ok(match[1]);
+    assert.doesNotThrow(
+      () => new Script(match[1]!, { filename: `content-studio-inline-${index}.js` }),
+      `inline browser script ${index} must parse`,
+    );
+  }
+});
