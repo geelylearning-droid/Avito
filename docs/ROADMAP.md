@@ -17,7 +17,7 @@ This roadmap distinguishes **code exists** from **live integration verified**, *
 **Status: PARTIAL IMPLEMENTATION; not yet proven end-to-end on live data.**
 - Avito read-only client and Stats ingestion command;
 - listing/property/metric persistence;
-- CRM JSON batch import and financial completeness watermark;
+- CRM JSON batch import with separate lead-event and financial-outcome completeness watermarks;
 - lead/deal models and ingestion coverage;
 - sync health and readiness checks.
 
@@ -30,7 +30,9 @@ Still required:
 
 **Exit:** a trustworthy read-only digital twin with reconciled data-to-margin traceability.
 
-**P0 semantic gate implemented in code:** the economic snapshot joins margin to exact CRM contact source IDs from the Avito exposure interval, includes later deal closures through a shared 90-day horizon, and requires both a lead-completeness watermark through exposure end and a financial-completeness watermark through cohort maturity. The 90-day horizon and watermark guarantees still require validation against real agency exports.\n\n## Phase 2 — Analyze & Recommend (L1)
+**P0 semantic gate implemented in code:** the economic snapshot joins margin to exact CRM contact source IDs from the Avito exposure interval, includes later deal closures through a shared 90-day horizon, and requires both a lead-completeness watermark through exposure end and a financial-completeness watermark through cohort maturity. The 90-day horizon and watermark guarantees still require validation against real agency exports.
+
+## Phase 2 — Analyze & Recommend (L1)
 **Status: SUBSTANTIAL BACKEND MODULES; operator product surface and live validation remain.**
 - funnel, cohort, anomaly, bottleneck and unit-economics modules;
 - listing conversion intelligence and photo/media analysis;

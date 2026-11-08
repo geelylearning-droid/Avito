@@ -140,8 +140,10 @@ The root README still describes the repository as an initial structure with func
 ## Revised priority order
 
 ### P0 — Prove the data-to-margin chain
-1. Define and document the agency's actual property inventory source and CRM source of truth.\n2. Correct the economic snapshot's period-close attribution so only deals linked to exposure-period leads count toward cohort margin.\n3. Require a financial completeness boundary through the declared lead-to-deal maturation horizon before claiming complete cohort ROMI.
-4. Specify stable identity joins: internal property ID, Avito item ID, CRM lead source ID, person key, deal ID.
+1. Define and document the agency's actual property inventory source and CRM source of truth.
+2. Verify that the CRM can export immutable CONTACT events and stable lead source IDs, not only mutable current-state lead rows.
+3. Validate the separate lead and financial completeness watermark guarantees with the CRM/accounting export process.
+4. Calibrate the shared 90-day maturation assumption against the agency's actual lead-to-deal delay distribution.
 5. Import a representative historical sample with real redacted records.
 6. Reconcile Avito spend/contacts against the cabinet and CRM; reconcile deals and contribution margin against accounting/CRM.
 7. Produce coverage, duplicate, missing-link and freshness reports. Unknown remains unknown, never zero.
