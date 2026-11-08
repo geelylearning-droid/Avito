@@ -154,3 +154,33 @@ test("copywriter cannot promote an unverified derived fact into a claim", async 
     /unsupported fact: complex/,
   );
 });
+
+
+test("research-based title quality validator flags hype, price, contacts and keyword stuffing", async () => {
+  const { validateContent } = await import("../src/application/content/content-validator.js");
+  const base = {
+    id: "content-title-check", propertyId: "p1", title: "СРОЧНО!!! Шикарная квартира 9 000 000 руб.",
+    description: "Квартира с проверенными характеристиками объекта.",
+    sellingPoints: [], claims: [], generator: { promptVersion: "test" },
+    complianceStatus: "PENDING" as const, createdAt: "2026-11-09T00:00:00Z",
+  };
+  const result = validateContent(base, []);
+  assert.ok(result.issues.includes("title_promotional_or_empty_language"));
+  assert.ok(result.issues.includes("title_price_should_use_price_field"));
+  assert.ok(result.issues.includes("title_all_caps"));
+  const contact = validateContent({ ...base, title: "Квартира +7 999 123-45-67" }, []);
+  assert.ok(contact.issues.includes("title_contact_or_url"));
+  const stuffed = validateContent({ ...base, title: "Квартира квартира квартира квартира квартира" }, []);
+  assert.ok(stuffed.issues.includes("title_repeated_keywords"));
+});
+
+test("clean factual real estate title remains valid", async () => {
+  const { validateContent } = await import("../src/application/content/content-validator.js");
+  const content = {
+    id: "content-title-clean", propertyId: "p1", title: "2-комнатная квартира, 56 м²",
+    description: "Площадь квартиры 56 м². Две комнаты.",
+    sellingPoints: [], claims: [], generator: { promptVersion: "test" },
+    complianceStatus: "PENDING" as const, createdAt: "2026-11-09T00:00:00Z",
+  };
+  assert.equal(validateContent(content, []).status, "PASSED");
+});
