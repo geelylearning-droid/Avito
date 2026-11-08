@@ -333,9 +333,9 @@ async function main() {
         analysisLimit:process.env.AGENT_LISTING_LIMIT ? Number(process.env.AGENT_LISTING_LIMIT) : undefined,
       });
       // Reconciliation needs the full lead acquisition window plus the financial maturation horizon.
-      // One extra calendar day ensures the UTC-day cohort window is fully covered
-      // even when this run starts after midnight UTC.
-      const reconciliationLookbackDays=Math.max(Number(process.env.AGENT_LOOKBACK_DAYS || 14),14)+LEAD_TO_DEAL_MATURATION_DAYS+1;
+      // Include a full UTC-day boundary buffer: subtracting N*24h from a
+      // non-midnight run time otherwise clips the first daily Avito window.
+      const reconciliationLookbackDays=Math.max(Number(process.env.AGENT_LOOKBACK_DAYS || 14),14)+LEAD_TO_DEAL_MATURATION_DAYS+2;
       const reconciliationDataset=await provider.loadDataset({
         from:new Date(Date.parse(startedAt)-reconciliationLookbackDays*86400000).toISOString(),
         to:startedAt,
