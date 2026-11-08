@@ -9,10 +9,14 @@ export interface IngestionCoverage {
  directFinanceListingCoverage:number;
  staleAvitoListings:string[];
  nonContiguousAvitoListings:string[];
+ missingContentListings:string[];
+ contentCoverage:number;
  issues:string[];
 }
 export function analyzeIngestionCoverage(input:{dataset:DailyAgentDataset;capturedAt:string;maxMetricAgeHours?:number}):IngestionCoverage{
- const ids=input.dataset.items.map(x=>x.listing.id), set=new Set(ids), total=ids.length;
+ const ids=[...new Set(input.dataset.inventory?.activeListingIds ?? input.dataset.items.map(x=>x.listing.id))];
+ const set=new Set(ids), total=ids.length;
+ const missingContentListings=[...(input.dataset.inventory?.activeListingsMissingContentIds ?? [])];
  const avito=input.dataset.windows.filter(x=>x.source==="avito"&&set.has(x.listingId));
  const metricIds=new Set(avito.map(x=>x.listingId));
  const spendIds=new Set(avito.filter(x=>x.spendKopecks!==undefined).map(x=>x.listingId));
@@ -31,5 +35,6 @@ export function analyzeIngestionCoverage(input:{dataset:DailyAgentDataset;captur
  if(nonContiguousAvitoListings.length)issues.push("gapped_or_overlapping_avito_windows");
  if(crmIds.size===0&&total)issues.push("no_direct_listing_crm_events");
  if(financeIds.size===0&&total)issues.push("no_direct_listing_financial_outcomes");
- return{listings:total,avitoMetricCoverage:ratio(metricIds.size),spendCoverage:ratio(spendIds.size),crmListingCoverage:ratio(crmIds.size),directFinanceListingCoverage:ratio(financeIds.size),staleAvitoListings,nonContiguousAvitoListings,issues};
+ if(missingContentListings.length)issues.push("active_listings_missing_content");
+ return{listings:total,avitoMetricCoverage:ratio(metricIds.size),spendCoverage:ratio(spendIds.size),crmListingCoverage:ratio(crmIds.size),directFinanceListingCoverage:ratio(financeIds.size),staleAvitoListings,nonContiguousAvitoListings,missingContentListings,contentCoverage:ratio(total-missingContentListings.length),issues};
 }

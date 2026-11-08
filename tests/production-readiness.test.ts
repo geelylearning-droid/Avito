@@ -53,3 +53,16 @@ test("recent failed Avito sync blocks production readiness with an explicit reas
  assert.ok(r.blockers.includes("avito_stats_sync_health"));
  assert.equal(r.avitoSyncHealth.reason,"recent_sync_failures");
 });
+
+
+test("active listing without content blocks shadow readiness and remains in inventory denominator",()=> {
+ const r=assessProductionReadiness({capturedAt:"2026-10-30T12:00:00Z",dataset:{
+  items:[item("a")],properties:[],windows:[{id:"a",listingId:"a",from:"2026-10-01",to:"2026-10-02",source:"avito",capturedAt:"2026-10-30T11:00:00Z",spendKopecks:1}],leads:[],
+  inventory:{activeListingIds:["a","b"],experimentListingIds:[],activeListingsMissingContentIds:["b"],experimentListingsMissingContentIds:[]}
+ },syncRuns:healthySync});
+ assert.equal(r.status,"BLOCKED");
+ assert.ok(r.blockers.includes("active_listing_content"));
+ assert.ok(r.blockers.includes("avito_metric_coverage"));
+ assert.equal(r.ingestion.listings,2);
+ assert.equal(r.ingestion.contentCoverage,.5);
+});

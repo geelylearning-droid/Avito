@@ -15,14 +15,17 @@ export function assessProductionReadiness(input:{dataset:DailyAgentDataset;shado
  const capturedAt=input.capturedAt??input.shadow?.generatedAt??input.dataset.windows.reduce((latest,w)=>w.capturedAt>latest?w.capturedAt:latest,"1970-01-01T00:00:00.000Z");
  const ingestion=analyzeIngestionCoverage({dataset:input.dataset,capturedAt});
  const avitoSyncHealth=assessAvitoStatsSyncHealth(input.syncRuns??[],capturedAt);
- const listingIds=new Set(input.dataset.items.map(x=>x.listing.id));
+ const activeInventoryIds=input.dataset.inventory?.activeListingIds ?? input.dataset.items.map(x=>x.listing.id);
+ const listingIds=new Set(activeInventoryIds);
+ const contentMissing=input.dataset.inventory?.activeListingsMissingContentIds ?? [];
  const avitoWindows=input.dataset.windows.filter(x=>x.source==="avito"&&listingIds.has(x.listingId));
  const listingsWithAvito=new Set(avitoWindows.map(x=>x.listingId));
  const windowsWithSpend=avitoWindows.filter(x=>x.spendKopecks!==undefined);
  const listingsWithSpend=new Set(windowsWithSpend.map(x=>x.listingId));
  const directFinance=(input.dataset.dealFinancialOutcomes??[]).filter(x=>x.listingId&&listingIds.has(x.listingId));
  const checks=[
-  {key:"active_listings",passed:listingIds.size>0,critical:true,detail:`${listingIds.size} listings with current content`},
+  {key:"active_listings",passed:listingIds.size>0,critical:true,detail:`${listingIds.size} active inventory listings`},
+  {key:"active_listing_content",passed:contentMissing.length===0,critical:true,detail:`${contentMissing.length} active listings missing current content`},
   {key:"avito_metric_coverage",passed:listingIds.size>0&&listingsWithAvito.size===listingIds.size,critical:true,detail:`${listingsWithAvito.size}/${listingIds.size} listings have Avito evidence`},
   {key:"spend_evidence",passed:listingIds.size>0&&listingsWithSpend.size===listingIds.size,critical:true,detail:`${listingsWithSpend.size}/${listingIds.size} listings have Avito spend evidence`},
   {key:"fresh_avito_capture",passed:listingIds.size>0&&ingestion.staleAvitoListings.length===0,critical:true,detail:`${ingestion.staleAvitoListings.length} listings have stale or invalid Avito capture`},
