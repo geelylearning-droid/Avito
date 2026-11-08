@@ -7,7 +7,7 @@ export class PostgresPromotionRankObservationStore{
   const result=await this.db.query(`SELECT l.id,l.external_item_id,p.property_type,p.rooms,p.area_m2,p.price_kopecks FROM listings l JOIN properties p ON p.id=l.property_id WHERE l.platform='avito' AND l.external_item_id IS NOT NULL AND l.state IN ('PUBLISHED','ACTIVE','PROMOTED','EXPIRING') AND p.status='AVAILABLE' AND p.rooms IS NOT NULL AND p.area_m2 IS NOT NULL AND p.price_kopecks IS NOT NULL ORDER BY l.updated_at DESC LIMIT 200`);
   return result.rows.map(r=>({id:String(r.id),externalItemId:String(r.external_item_id),propertyType:String(r.property_type),rooms:Number(r.rooms),areaSqm:Number(r.area_m2),priceRub:Number(r.price_kopecks)/100}));
  }
- async record(input:{listingId:string;searchQuery:string;city:string;searchPosition:number;windowFrom:string;windowTo:string;spendRub?:number}):Promise<PromotionRankObservation>{
+ async record(input:{listingId:string;searchQuery:string;city:string;searchPosition:number;windowFrom:string;windowTo:string;spendRub?:number;avitoQuoteRub?:number}):Promise<PromotionRankObservation>{
   if(!/^[0-9a-f-]{36}$/i.test(input.listingId))throw new Error("Выберите объявление агентства из списка");
   const query=input.searchQuery.trim(),city=input.city.trim();
   if(query.length<2||query.length>300||city.length<2||city.length>120)throw new Error("Укажите поисковый запрос и город");
