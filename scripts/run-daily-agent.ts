@@ -245,8 +245,32 @@ async function main() {
         }
       }
 
+      const syncRunsResult=await pool.query<{
+        status:"RUNNING"|"SUCCEEDED"|"FAILED";
+        started_at:Date|string;
+        completed_at:Date|string|null;
+        requested:number;
+        received:number;
+        saved:number;
+        error_message:string|null;
+      }>(`
+        SELECT status,started_at,completed_at,
+          requested_count AS requested,received_count AS received,saved_count AS saved,error_message
+        FROM avito_stats_sync_runs
+        ORDER BY started_at DESC
+        LIMIT 100
+      `);
+      const syncRuns=syncRunsResult.rows.map((row)=>({
+        status:row.status,
+        startedAt:new Date(row.started_at).toISOString(),
+        ...(row.completed_at?{completedAt:new Date(row.completed_at).toISOString()}:{}),
+        requested:row.requested,
+        received:row.received,
+        saved:row.saved,
+        ...(row.error_message?{errorMessage:row.error_message}:{}),
+      }));
       const result=await runScheduledDailyAgent({
-        provider,copywriter:new OpenAICopywriterModel(apiKey,copyModel),workStateStore,learningProvider,mediaAnalyzer,experiments,now:startedAt,
+        provider,copywriter:new OpenAICopywriterModel(apiKey,copyModel),workStateStore,learningProvider,mediaAnalyzer,experiments,syncRuns,now:startedAt,
         lookbackDays:Number(process.env.AGENT_LOOKBACK_DAYS || 14),
         testDays:Number(process.env.AGENT_TEST_DAYS || 7),
         mediaAnalysisLimit:Number(process.env.MEDIA_ANALYSIS_LIMIT || 50),

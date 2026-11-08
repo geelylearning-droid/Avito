@@ -6,10 +6,11 @@ import { runDailyAgentCycle } from "./daily-agent-cycle.js";
 import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
 import { buildEconomicSnapshot } from "../analytics/economic-snapshot.js";
 import { assessProductionReadiness } from "./production-readiness.js";
+import type { AvitoStatsSyncRun } from "../ingestion/avito-stats-sync-health.js";
 
 export async function runDailyAgentFromProvider(input: {
   provider: DailyAgentDataProvider; copywriter: CopywriterModel; workStateStore: WorkStateStore; learningProvider?: ExperimentLearningProvider;
-  experiments?: readonly ExperimentProgress[]; now: string;
+  experiments?: readonly ExperimentProgress[]; syncRuns?: readonly AvitoStatsSyncRun[]; now: string;
   baselineFrom: string; baselineTo: string; testFrom: string; testTo: string; limit?: number; analysisLimit?: number;
 }) {
   const dataset = await input.provider.loadDataset({
@@ -29,5 +30,5 @@ export async function runDailyAgentFromProvider(input: {
     ...(input.limit !== undefined ? { limit: input.limit } : {}),
     ...(input.analysisLimit !== undefined ? { analysisLimit: input.analysisLimit } : {}),
   });
-  return {...result,productionReadiness:assessProductionReadiness({dataset,capturedAt:input.now,...(result.shadowReport?{shadow:result.shadowReport}:{})})};
+  return {...result,productionReadiness:assessProductionReadiness({dataset,capturedAt:input.now,syncRuns:input.syncRuns,...(result.shadowReport?{shadow:result.shadowReport}:{})})};
 }
