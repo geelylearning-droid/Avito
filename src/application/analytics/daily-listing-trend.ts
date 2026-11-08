@@ -236,12 +236,17 @@ export function buildDailyListingTrend(input: {
           && Date.parse(lead.occurredAt) >= cohortStartAt && Date.parse(lead.occurredAt) <= maturityAt;
       });
       const propertyOnlyCohortContacts = input.leads.some((lead) => lead.stage === "CONTACT" && lead.source === "crm"
-        && !lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing)
+        && !lead.listingId && lead.propertyId !== undefined
+        && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing)
+        && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd);
+      const unscopedCohortContacts = input.leads.some((lead) => lead.stage === "CONTACT" && lead.source === "crm"
+        && !lead.listingId && !lead.propertyId
         && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd);
       const duplicateContactIds = cohortContacts.some((contact) => !contact.sourceRecordId
         || input.leads.filter((event) => event.source === "crm" && event.sourceRecordId === contact.sourceRecordId).length !== 1);
       const qualifiedEvidenceComplete = nowMs >= maturityAt && Number.isFinite(leadWatermark) && leadWatermark >= maturityAt
-        && !invalidLinkedPipelineEvent && !unlinkedPipelineEvents && !duplicateContactIds && !propertyOnlyCohortContacts;
+        && !invalidLinkedPipelineEvent && !unlinkedPipelineEvents && !duplicateContactIds
+        && !propertyOnlyCohortContacts && !unscopedCohortContacts;
       if (qualifiedEvidenceComplete) qualifiedLeadCompleteListingDays += 1;
       const countStage = (stage: LeadEvent["stage"]) => new Set(linkedPipelineEvents
         .filter((event) => event.stage === stage).map((event) => event.originatingContactSourceRecordId)).size;
