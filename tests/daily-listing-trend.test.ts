@@ -145,3 +145,20 @@ test("does not use property-only qualified leads in historical listing CPQL", ()
   });
   assert.equal(result.signals.some((signal) => signal.metric === "CPQL"), false);
 });
+
+test("flags a complete seven-day collapse in Avito view-to-contact conversion", () => {
+  const data = fixture();
+  const now = Date.parse(generatedAt);
+  const today = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
+  for (const row of data.windows) {
+    if (Date.parse(row.from) >= today - 7 * DAY) row.contacts = 0;
+  }
+  const result = buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data,
+    crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
+  });
+  const conversion = result.signals.find((signal) => signal.metric === "VIEW_TO_CONTACT_RATE");
+  assert.ok(conversion);
+  assert.equal(conversion.direction, "WORSENING");
+  assert.equal(conversion.recentValue, 0);
+});
