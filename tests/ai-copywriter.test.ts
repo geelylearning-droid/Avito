@@ -184,3 +184,25 @@ test("clean factual real estate title remains valid", async () => {
   };
   assert.equal(validateContent(content, []).status, "PASSED");
 });
+
+
+test("buyer search intent is passed to the copywriter without inventing keyword volume", async () => {
+  let receivedSearchIntent: string | undefined;
+  const model: CopywriterModel = {
+    async generate(input) {
+      receivedSearchIntent = input.searchIntent;
+      return [{
+        angle: "FACT_FIRST",
+        title: "2-комнатная квартира, 56 м²",
+        description: "Квартира площадью 56 м², две комнаты.",
+        usedFactKeys: ["rooms", "areaM2"],
+      }];
+    },
+  };
+  const facts = [
+    { key: "rooms", value: 2, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "areaM2", value: 56, provenance: { source: "property_system" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+  await createReviewedVariants(model, { property, facts, searchIntent: "2-комнатная квартира 56 м²" });
+  assert.equal(receivedSearchIntent, "2-комнатная квартира 56 м²");
+});
