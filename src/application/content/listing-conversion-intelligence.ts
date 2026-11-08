@@ -116,12 +116,12 @@ export function compareConversionFeatures(observations:readonly ListingConversio
    weightedDelta+=(yesRate-noRate)*weight;totalWeight+=weight;matchedCohorts++;
    matchedListingsWithFeature+=group.yes.length;matchedListingsWithoutFeature+=group.no.length;
   }
-  const adjustedEnough=matchedCohorts>=3&&matchedListingsWithFeature>=minListingsPerArm&&matchedListingsWithoutFeature>=minListingsPerArm&&totalWeight>0;
+  const adjustedEnough=matchedCohorts>=2&&matchedListingsWithFeature>=minListingsPerArm&&matchedListingsWithoutFeature>=minListingsPerArm&&totalWeight>0;
   signals.push({
    feature,listingsWithFeature:withFeature.length,listingsWithoutFeature:withoutFeature.length,
    ...(withRate===undefined?{}:{withRate}),...(withoutRate===undefined?{}:{withoutRate}),
    ...(withRate!==undefined&&withoutRate!==undefined?{delta:withRate-withoutRate}:{}),
-   ...(adjustedEnough?{adjustedDelta:weightedDelta/totalWeight,matchedCohorts,matchedListingsWithFeature,matchedListingsWithoutFeature,unmatchedListings:known.length-matchedListingsWithFeature-matchedListingsWithoutFeature}:{}),
+   ...(matchedCohorts>0?{matchedCohorts,matchedListingsWithFeature,matchedListingsWithoutFeature,unmatchedListings:known.length-matchedListingsWithFeature-matchedListingsWithoutFeature}:{}),\n   ...(adjustedEnough?{adjustedDelta:weightedDelta/totalWeight}:{}),
    evidence:enough?"OBSERVATIONAL":"INSUFFICIENT_DATA",causalClaimAllowed:false,
   });
  }
