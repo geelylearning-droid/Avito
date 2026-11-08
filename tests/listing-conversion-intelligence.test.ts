@@ -60,3 +60,23 @@ test("verified semantic coverage is distinct from unverified SEO claims",()=>{
  const f=extractListingConversionFeatures({listingId:"listing-1",content:content("content-facts","Квартира 50 м²","Площадь 50 м². ЖК Солнечный. Покажем объект."),facts});
  assert.equal(f.featureFlags.VERIFIED_FACT_COVERAGE_HIGH,true);
 });
+
+test("multiple historical content versions from one listing count as one observational unit",()=>{
+ const earlier=buildListingConversionObservation({listingId:"listing-repeat",content:content("content-old","2-комн. 50 м² центр","Преимущества: светлая. Покажем объект."),windows:[windowFor("listing-repeat",100,20)],capturedAt:"2026-10-29T00:00:00Z"});
+ const latest=buildListingConversionObservation({listingId:"listing-repeat",content:content("content-new","Квартира","Преимущества: светлая. Покажем объект."),windows:[windowFor("listing-repeat",100,2)],capturedAt:"2026-10-30T00:00:00Z"});
+ const controls=["c1","c2","c3"].map(id=>buildListingConversionObservation({listingId:"listing-"+id,content:content("content-"+id,"Квартира","Преимущества: светлая. Покажем объект."),windows:[windowFor("listing-"+id,100,5)],capturedAt:"2026-10-30T00:00:00Z"}));
+ const signal=compareConversionFeatures([earlier,latest,...controls]).find(x=>x.feature==="TITLE_HAS_NUMERIC_DETAIL")!;
+ assert.equal(signal.listingsWithFeature,0);
+ assert.equal(signal.listingsWithoutFeature,4);
+ assert.equal(signal.evidence,"INSUFFICIENT_DATA");
+});
+
+test("interaction comparisons count one latest observation per listing",()=>{
+ const earlier=buildListingConversionObservation({listingId:"listing-repeat",content:content("content-old","2-комн. 50 м² центр","Преимущества: светлая. Покажем объект."),windows:[windowFor("listing-repeat",100,20)],capturedAt:"2026-10-29T00:00:00Z"});
+ const latest=buildListingConversionObservation({listingId:"listing-repeat",content:content("content-new","Квартира","Преимущества: светлая. Покажем объект."),windows:[windowFor("listing-repeat",100,2)],capturedAt:"2026-10-30T00:00:00Z"});
+ const controls=["c1","c2","c3"].map(id=>buildListingConversionObservation({listingId:"listing-"+id,content:content("content-"+id,"Квартира","Преимущества: светлая. Покажем объект."),windows:[windowFor("listing-"+id,100,5)],capturedAt:"2026-10-30T00:00:00Z"}));
+ const signal=compareConversionInteractions([earlier,latest,...controls]).find(x=>x.features[0]==="TITLE_HAS_NUMERIC_DETAIL"&&x.features[1]==="TITLE_HAS_LOCATION_SIGNAL")!;
+ assert.equal(signal.listingsWithInteraction,0);
+ assert.equal(signal.listingsWithoutInteraction,4);
+ assert.equal(signal.evidence,"INSUFFICIENT_DATA");
+});
