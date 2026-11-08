@@ -23,6 +23,7 @@ export interface ExecutionPolicy {
   executionEnabled: boolean;
   allowedAutonomyLevels: Array<"L2" | "L3">;
   dailyFinancialCapKopecks: number;
+  monthlyFinancialCapKopecks?: number;
   perActionFinancialCapKopecks: number;
   requireApprovalForFinancialActions: boolean;
   authorizedApprovalActors?: readonly string[];
