@@ -1,30 +1,156 @@
 import type { ShadowProductionReport } from "./shadow-production-report.js";
 import type { DecisionQualityScorecard } from "./decision-quality-scorecard.js";
 import type { ShadowBudgetOpportunity } from "../promotion/shadow-opportunity-ranking.js";
+import type { DataReconciliationReport, ListingDataReconciliation } from "../analytics/data-reconciliation.js";
 
 export interface ManagementPriority {
- rank:number;kind:"STOP_LOSS"|"GROWTH"|"DATA_QUALITY"|"DECISION_PROCESS";listingId?:string;
- moneyKopecks?:number;confidence:"HIGH"|"MEDIUM"|"LOW";action:string;reason:string;executable:false;
+  rank: number;
+  kind: "STOP_LOSS" | "GROWTH" | "DATA_QUALITY" | "DECISION_PROCESS";
+  listingId?: string;
+  moneyKopecks?: number;
+  confidence: "HIGH" | "MEDIUM" | "LOW";
+  action: string;
+  reason: string;
+  executable: false;
 }
+
 export interface ManagementIntelligenceReport {
- generatedAt:string;mode:"SHADOW";
- headline:{moneyAtRiskKopecks:number;provenLossKopecks:number;unprovenSpendKopecks:number;trustedPortfolioRomi?:number;dataReadinessScore:number};
- priorities:ManagementPriority[];
- decisionQuality:DecisionQualityScorecard;
- blockers:string[];
+  generatedAt: string;
+  mode: "SHADOW";
+  headline: {
+    moneyAtRiskKopecks: number;
+    provenLossKopecks: number;
+    unprovenSpendKopecks: number;
+    trustedPortfolioRomi?: number;
+    dataReadinessScore: number;
+  };
+  priorities: ManagementPriority[];
+  decisionQuality: DecisionQualityScorecard;
+  blockers: string[];
+  dataQuality?: {
+    listings: number;
+    economicsReady: number;
+    observationOnly: number;
+    blocked: number;
+    diagnostics: Array<{
+      listingId: string;
+      readiness: ListingDataReconciliation["readiness"];
+      action: string;
+      blockers: ListingDataReconciliation["blockers"];
+    }>;
+  };
 }
-export function buildManagementIntelligenceReport(input:{shadow:ShadowProductionReport;decisionQuality:DecisionQualityScorecard;opportunities?:readonly ShadowBudgetOpportunity[]}):ManagementIntelligenceReport{
- const priorities:Omit<ManagementPriority,"rank">[]=[];
- for(const leak of input.shadow.moneyLeaks){
-   priorities.push({kind:"STOP_LOSS",listingId:leak.listingId,moneyKopecks:leak.spendKopecks,confidence:leak.romi!==undefined?"HIGH":"LOW",action:leak.romi!==undefined?"Review spend reduction candidate":"Resolve economic attribution before changing spend",reason:leak.romi!==undefined?`Observed ROMI ${leak.romi.toFixed(3)}`:"Paid traffic exists but ROMI is not proven",executable:false});
- }
- for(const o of input.opportunities??[]){
-   if(o.evidence==="CAUSAL_VALIDATED")priorities.push({kind:"GROWTH",listingId:o.listingId,moneyKopecks:o.expectedAdditionalMarginKopecks,confidence:"HIGH",action:"Review incremental budget opportunity",reason:`Fresh causal evidence; marginal ROMI ${o.marginalRomI?.toFixed(3)??"unknown"}`,executable:false});
- }
- if(input.shadow.dataReadiness.grade!=="READY")priorities.push({kind:"DATA_QUALITY",confidence:input.shadow.dataReadiness.grade==="PARTIAL"?"MEDIUM":"HIGH",action:"Improve attribution and economic evidence coverage",reason:`Data readiness ${input.shadow.dataReadiness.score}/100`,executable:false});
- if(input.decisionQuality.total>0&&input.decisionQuality.evaluated===0)priorities.push({kind:"DECISION_PROCESS",confidence:"MEDIUM",action:"Close recommendation measurement loops",reason:"Recommendations exist but none has completed evaluation",executable:false});
- const kindWeight={STOP_LOSS:4,GROWTH:3,DATA_QUALITY:2,DECISION_PROCESS:1};
- const confidenceWeight={HIGH:3,MEDIUM:2,LOW:1};
- priorities.sort((a,b)=>kindWeight[b.kind]-kindWeight[a.kind]||confidenceWeight[b.confidence]-confidenceWeight[a.confidence]||(b.moneyKopecks??0)-(a.moneyKopecks??0));
- return{generatedAt:input.shadow.generatedAt,mode:"SHADOW",headline:{moneyAtRiskKopecks:input.shadow.managementSummary.moneyAtRiskKopecks,provenLossKopecks:input.shadow.managementSummary.provenLossKopecks,unprovenSpendKopecks:input.shadow.managementSummary.unprovenSpendKopecks,...(input.shadow.economics.portfolioRomi!==undefined?{trustedPortfolioRomi:input.shadow.economics.portfolioRomi}:{}),dataReadinessScore:input.shadow.dataReadiness.score},priorities:priorities.slice(0,20).map((x,i)=>({...x,rank:i+1})),decisionQuality:input.decisionQuality,blockers:[...input.shadow.blockers]};
+
+function nextDataAction(listing: ListingDataReconciliation): string {
+  const codes = new Set(listing.blockers.map((blocker) => blocker.code));
+  if (codes.has("NO_AVITO_EVIDENCE")) return "Подключить или синхронизировать статистику Avito";
+  if (codes.has("SPEND_COVERAGE_GAP")) return "Восстановить пропущенные данные о расходах Avito";
+  if (codes.has("CONTACT_ID_MISSING")) return "Восстановить стабильные ID обращений в CRM";
+  if (codes.has("FINANCIAL_LINK_MISSING") || codes.has("FINANCIAL_LINK_UNKNOWN")) return "Связать финансовые результаты с исходными CRM-лидами";
+  if (codes.has("LEAD_WATERMARK_MISSING")) return "Настроить подтверждение полноты выгрузки CRM-обращений";
+  if (codes.has("FINANCIAL_WATERMARK_MISSING")) return "Настроить подтверждение полноты финансовой выгрузки";
+  return "Дождаться созревания когорты и повторно проверить финансовую атрибуцию";
+}
+
+export function buildManagementIntelligenceReport(input: {
+  shadow: ShadowProductionReport;
+  decisionQuality: DecisionQualityScorecard;
+  opportunities?: readonly ShadowBudgetOpportunity[];
+  dataReconciliation?: DataReconciliationReport;
+}): ManagementIntelligenceReport {
+  const priorities: Omit<ManagementPriority, "rank">[] = [];
+  for (const leak of input.shadow.moneyLeaks) {
+    priorities.push({
+      kind: "STOP_LOSS",
+      listingId: leak.listingId,
+      moneyKopecks: leak.spendKopecks,
+      confidence: leak.romi !== undefined ? "HIGH" : "LOW",
+      action: leak.romi !== undefined ? "Review spend reduction candidate" : "Resolve economic attribution before changing spend",
+      reason: leak.romi !== undefined ? `Observed ROMI ${leak.romi.toFixed(3)}` : "Paid traffic exists but ROMI is not proven",
+      executable: false,
+    });
+  }
+  for (const opportunity of input.opportunities ?? []) {
+    if (opportunity.evidence === "CAUSAL_VALIDATED") {
+      priorities.push({
+        kind: "GROWTH",
+        listingId: opportunity.listingId,
+        moneyKopecks: opportunity.expectedAdditionalMarginKopecks,
+        confidence: "HIGH",
+        action: "Review incremental budget opportunity",
+        reason: `Fresh causal evidence; marginal ROMI ${opportunity.marginalRomI?.toFixed(3) ?? "unknown"}`,
+        executable: false,
+      });
+    }
+  }
+  const reconciliation = input.dataReconciliation;
+  if (reconciliation) {
+    for (const listing of reconciliation.listings) {
+      if (listing.blockers.length === 0) continue;
+      priorities.push({
+        kind: "DATA_QUALITY",
+        listingId: listing.listingId,
+        confidence: listing.readiness === "BLOCKED" ? "HIGH" : "MEDIUM",
+        action: nextDataAction(listing),
+        reason: `${listing.readiness}: ${listing.blockers.map((blocker) => blocker.code).join(", ")}`,
+        executable: false,
+      });
+    }
+  }
+  if (input.shadow.dataReadiness.grade !== "READY") {
+    priorities.push({
+      kind: "DATA_QUALITY",
+      confidence: input.shadow.dataReadiness.grade === "PARTIAL" ? "MEDIUM" : "HIGH",
+      action: "Improve attribution and economic evidence coverage",
+      reason: `Data readiness ${input.shadow.dataReadiness.score}/100`,
+      executable: false,
+    });
+  }
+  if (input.decisionQuality.total > 0 && input.decisionQuality.evaluated === 0) {
+    priorities.push({
+      kind: "DECISION_PROCESS",
+      confidence: "MEDIUM",
+      action: "Close recommendation measurement loops",
+      reason: "Recommendations exist but none has completed evaluation",
+      executable: false,
+    });
+  }
+  const kindWeight = { STOP_LOSS: 4, GROWTH: 3, DATA_QUALITY: 2, DECISION_PROCESS: 1 };
+  const confidenceWeight = { HIGH: 3, MEDIUM: 2, LOW: 1 };
+  priorities.sort((a, b) => kindWeight[b.kind] - kindWeight[a.kind]
+    || confidenceWeight[b.confidence] - confidenceWeight[a.confidence]
+    || (b.moneyKopecks ?? 0) - (a.moneyKopecks ?? 0));
+
+  return {
+    generatedAt: input.shadow.generatedAt,
+    mode: "SHADOW",
+    headline: {
+      moneyAtRiskKopecks: input.shadow.managementSummary.moneyAtRiskKopecks,
+      provenLossKopecks: input.shadow.managementSummary.provenLossKopecks,
+      unprovenSpendKopecks: input.shadow.managementSummary.unprovenSpendKopecks,
+      ...(input.shadow.economics.portfolioRomi !== undefined
+        ? { trustedPortfolioRomi: input.shadow.economics.portfolioRomi } : {}),
+      dataReadinessScore: input.shadow.dataReadiness.score,
+    },
+    priorities: priorities.slice(0, 20).map((priority, index) => ({ ...priority, rank: index + 1 })),
+    decisionQuality: input.decisionQuality,
+    blockers: [...input.shadow.blockers],
+    ...(reconciliation ? {
+      dataQuality: {
+        listings: reconciliation.portfolio.listings,
+        economicsReady: reconciliation.listings.filter((listing) => listing.readiness === "ECONOMICS_READY").length,
+        observationOnly: reconciliation.portfolio.listingsObservationOnly,
+        blocked: reconciliation.portfolio.listingsBlocked,
+        diagnostics: reconciliation.listings
+          .filter((listing) => listing.blockers.length > 0)
+          .slice(0, 50)
+          .map((listing) => ({
+            listingId: listing.listingId,
+            readiness: listing.readiness,
+            action: nextDataAction(listing),
+            blockers: listing.blockers,
+          })),
+      },
+    } : {}),
+  };
 }
