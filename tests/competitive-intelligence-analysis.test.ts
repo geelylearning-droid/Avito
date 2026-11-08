@@ -17,10 +17,10 @@ test("keeps visibility separate from popularity and conversion", () => {
     {...base, id:"c", searchPosition:5}
   ]);
   assert.equal(result.sampleSize, 3);
-  assert.equal(result.assessed[0].visibility, "strong");
-  assert.equal(result.assessed[2].visibility, "weak");
-  assert.equal(result.assessed[0].popularity, "unknown");
-  assert.equal(result.assessed[0].conversionRate, null);
+  assert.equal(result.assessed[0]!.visibility, "strong");
+  assert.equal(result.assessed[2]!visibility, "weak");
+  assert.equal(result.assessed[0]!.popularity, "unknown");
+  assert.equal(result.assessed[0]!.conversionRate, null);
 });
 
 test("calculates conversion only when source explicitly provides views and contacts", () => {
@@ -29,8 +29,8 @@ test("calculates conversion only when source explicitly provides views and conta
     {...base, id:"b", views:200, contacts:4, metricsObserved:true},
     {...base, id:"c", views:null, contacts:9, metricsObserved:false}
   ]);
-  assert.equal(result.assessed[0].conversionRate, 0.05);
-  assert.equal(result.assessed[2].conversionRate, null);
+  assert.equal(result.assessed[0]!.conversionRate, 0.05);
+  assert.equal(result.assessed[2]!conversionRate, null);
 });
 
 test("excludes incompatible property segments", () => {
@@ -48,6 +48,6 @@ test("does not present content features as proof of performance", () => {
   const result = analyzeCompetitors([
     {...base, id:"a"}, {...base, id:"b"}, {...base, id:"c"}
   ]);
-  assert.ok(result.assessed[0].contentSignals.includes("развёрнутый фотонабор"));
+  assert.ok(result.assessed[0]!.contentSignals.includes("развёрнутый фотонабор"));
   assert.ok(result.limitations.some(x => x.includes("не доказывают влияние контента")));
 });
