@@ -15,7 +15,7 @@ function fixture() {
   const windows: PlatformMetricWindow[] = [];
   const leads: LeadEvent[] = [];
   const outcomes: DealFinancialOutcome[] = [];
-  for (let day = 0; day < 104; day += 1) {
+  for (let day = 0; day < 120; day += 1) {
     const from = first + day * DAY;
     const to = from + DAY;
     windows.push({
@@ -213,7 +213,7 @@ test("withholds cohort qualification when a linked CRM stage has a mismatched pe
     generatedAt, listingIds: [listingId], ...data,
     crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
   });
-  const affectedDay = result.observations.find((row) => row.day === "2026-11-08T00:00:00.000Z");
+  const affectedDay = result.observations.find((row) => row.day === "2026-08-09T00:00:00.000Z");
   assert.equal(affectedDay?.qualifiedLeadCoverage, "INCOMPLETE");
   assert.equal(affectedDay?.qualifiedLeads, undefined);
 });
