@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { ISODateTime } from "../../domain/model.js";
 import type { ExecutionStore } from "../../infrastructure/db/execution-contracts.js";
 import { reconcileUncertainExecution, type RemoteExecutionResolver } from "./reconcile-uncertain.js";
@@ -38,7 +39,7 @@ export async function recoverStaleExecutions(input: {
     seen.add(record.id);
     seenPlans.add(record.actionPlanId);
   }
-  let claimed=0,reconciled=0,held=0,failed=0;
+  let claimed=0,reconciled=0,held=0,failed=0,settlementRecovered=0,settlementFailed=0;
   for(const record of records){
     try{
       if(!await input.store.claimRecovery(record.id,input.now,claimStaleBefore)) continue;
@@ -69,5 +70,46 @@ export async function recoverStaleExecutions(input: {
       }
     }
   }
-  return {discovered:records.length,claimed,reconciled,held,failed};
+  if(input.store.listPendingExecutionSettlements){
+    let pending:Awaited<ReturnType<NonNullable<ExecutionStore["listPendingExecutionSettlements"]>>>;
+    try {
+      pending=await input.store.listPendingExecutionSettlements(limit);
+      if(pending.length>limit) throw new Error("Settlement recovery store returned more records than requested");
+    } catch(error) {
+      settlementFailed+=1;
+      if(input.onError) { try { await input.onError({executionRecordId:"",actionPlanId:"",error}); } catch { /* reporting must not stop recovery */ } }
+      pending=[];
+    }
+    const pendingPlans=new Set<string>();
+    for(const item of pending){
+      try{
+        const {record,amountKopecks}=item;
+        if(!record.id.trim()||!record.actionPlanId.trim()||
+           (record.result!=="SUCCEEDED"&&record.result!=="FAILED"&&record.result!=="CANCELLED")||
+           !Number.isSafeInteger(amountKopecks)||amountKopecks<=0) throw new Error("Invalid pending settlement identity or amount");
+        if(pendingPlans.has(record.actionPlanId)) throw new Error("Duplicate pending settlement action plan");
+        pendingPlans.add(record.actionPlanId);
+        if(!input.store.findActionPlan) throw new Error("Settlement recovery requires persisted action plan lookup");
+        const plan=await input.store.findActionPlan(record.actionPlanId);
+        if(!plan||plan.id!==record.actionPlanId||plan.maxCommitmentKopecks!==amountKopecks) {
+          throw new Error("Pending settlement does not match persisted action plan commitment");
+        }
+        const settlement=await input.store.settleReservation({
+          actionPlanId:record.actionPlanId,executionRecordId:record.id,amountKopecks,
+          result:record.result,occurredAt:input.now,
+        });
+        if(settlement==="HELD") throw new Error("Terminal execution cannot remain financially held");
+        await input.store.appendAuditEvent({
+          id:randomUUID(),actionPlanId:record.actionPlanId,eventType:"EXECUTION_SETTLEMENT_RECOVERED",
+          actorType:"SYSTEM",occurredAt:input.now,
+          payload:{executionRecordId:record.id,result:record.result,settlement},
+        });
+        settlementRecovered+=1;
+      }catch(error){
+        settlementFailed+=1;
+        if(input.onError){try{await input.onError({executionRecordId:item.record.id,actionPlanId:item.record.actionPlanId,error});}catch{/* continue */}}
+      }
+    }
+  }
+  return {discovered:records.length,claimed,reconciled,held,failed,settlementRecovered,settlementFailed};
 }

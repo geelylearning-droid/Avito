@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import type { ActionPlan, ExecutionRecord } from "../../domain/model.js";
 import type { Approval } from "../../application/execution/types.js";
-import type { ExecutionAuditEvent, ExecutionStore, FinancialLedgerEntry } from "./execution-contracts.js";
+import type { ExecutionAuditEvent, ExecutionStore, FinancialLedgerEntry, PendingExecutionSettlement } from "./execution-contracts.js";
 
 function safeLedgerNumber(value:string):number {
   const parsed=Number(value);
@@ -212,6 +212,56 @@ export class PostgresExecutionStore implements ExecutionStore {
         externalCorrelationId:row.external_correlation_id??undefined,
         committedKopecks:row.committed_kopecks===null?undefined:safeLedgerNumber(row.committed_kopecks),
         sanitizedError:row.sanitized_error??undefined,
+      };
+    });
+  }
+
+  async listPendingExecutionSettlements(limit = 100): Promise<PendingExecutionSettlement[]> {
+    if(!Number.isSafeInteger(limit)||limit<=0) throw new Error("Settlement recovery limit must be a positive integer");
+    const result=await this.pool.query<{
+      id:string;action_plan_id:string;result:ExecutionRecord["result"];started_at:string;completed_at:string|null;
+      external_correlation_id:string|null;committed_kopecks:string|null;sanitized_error:string|null;reconciled_at:string|null;
+      reservation_count:string;reservation_total:string;terminal_ledger_count:string;execution_count:string;
+    }>(
+      `SELECT er.id,er.action_plan_id,er.result,er.started_at,er.completed_at,
+              er.external_correlation_id,er.committed_kopecks::text,er.sanitized_error,er.reconciled_at,
+              COUNT(*) FILTER (WHERE fl.entry_type='RESERVED')::text AS reservation_count,
+              COALESCE(SUM(fl.amount_kopecks) FILTER (WHERE fl.entry_type='RESERVED'),0)::text AS reservation_total,
+              COUNT(*) FILTER (WHERE fl.entry_type IN ('COMMITTED','RELEASED','REFUNDED'))::text AS terminal_ledger_count,
+              (SELECT COUNT(*) FROM execution_records other WHERE other.action_plan_id=er.action_plan_id)::text AS execution_count
+       FROM execution_records er
+       JOIN financial_ledger fl ON fl.action_plan_id=er.action_plan_id
+       WHERE er.result IN ('SUCCEEDED','FAILED','CANCELLED')
+         AND EXISTS (SELECT 1 FROM financial_ledger r WHERE r.action_plan_id=er.action_plan_id AND r.entry_type='RESERVED')
+         AND NOT EXISTS (SELECT 1 FROM financial_ledger t WHERE t.action_plan_id=er.action_plan_id AND t.entry_type IN ('COMMITTED','RELEASED','REFUNDED'))
+       GROUP BY er.id
+       ORDER BY er.completed_at ASC,er.id ASC
+       LIMIT $1`,
+      [limit],
+    );
+    return result.rows.map(row=>{
+      const startedMs=Date.parse(row.started_at),completedMs=row.completed_at===null?NaN:Date.parse(row.completed_at);
+      const reservationCount=Number(row.reservation_count),amountKopecks=safeLedgerNumber(row.reservation_total);
+      const terminalCount=Number(row.terminal_ledger_count),executionCount=Number(row.execution_count);
+      if(!row.id.trim()||!row.action_plan_id.trim()||
+         !["SUCCEEDED","FAILED","CANCELLED"].includes(row.result)||
+         !Number.isFinite(startedMs)||!Number.isFinite(completedMs)||completedMs<startedMs||
+         !Number.isSafeInteger(reservationCount)||reservationCount!==1||amountKopecks<=0||
+         !Number.isSafeInteger(terminalCount)||terminalCount!==0||
+         !Number.isSafeInteger(executionCount)||executionCount!==1) {
+        throw new Error("Invalid pending execution settlement state");
+      }
+      if(row.reconciled_at!==null&&(!Number.isFinite(Date.parse(row.reconciled_at))||Date.parse(row.reconciled_at)<completedMs)) {
+        throw new Error("Invalid pending execution settlement reconciliation timestamp");
+      }
+      return {
+        record:{
+          id:row.id,actionPlanId:row.action_plan_id,result:row.result,startedAt:row.started_at,completedAt:row.completed_at!,
+          externalCorrelationId:row.external_correlation_id??undefined,
+          committedKopecks:row.committed_kopecks===null?undefined:safeLedgerNumber(row.committed_kopecks),
+          sanitizedError:row.sanitized_error??undefined,reconciledAt:row.reconciled_at??undefined,
+        },
+        amountKopecks,
       };
     });
   }
