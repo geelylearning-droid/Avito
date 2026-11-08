@@ -175,3 +175,18 @@ test("conversion window membership compares timezone-aware instants rather than 
  assert.equal(observation.evidence,"OBSERVATIONAL");
  assert.equal(observation.features.medianFirstResponseSeconds,60);
 });
+
+test("partial impression coverage is not reported as a complete total",()=>{
+ const observation=buildListingConversionObservation({
+  listingId:"listing-1",content:content("content-1","2-комн. 50 м² центр","Преимущества: светлая. Покажем объект."),
+  windows:[
+   windowFor("listing-1",100,10),
+   {...windowFor("listing-1",80,8),id:"without-impressions",from:"2026-10-02T00:00:00Z",to:"2026-10-03T00:00:00Z",impressions:undefined},
+  ],
+  capturedAt:"2026-10-04T00:00:00Z",
+ });
+ assert.equal(observation.performance.impressions,undefined);
+ assert.equal(observation.performance.views,180);
+ assert.equal(observation.performance.contacts,18);
+ assert.equal(observation.evidence,"OBSERVATIONAL");
+});
