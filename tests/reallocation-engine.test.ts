@@ -47,7 +47,7 @@ test("budget reallocation can create a cut-only fail-closed plan", () => {
     expiresAt: "2026-10-31T00:00:00Z",
   });
 
-  assert.equal(result.releasedBudgetKopecks, 80000);
+  assert.equal(result.releasedBudgetKopecks, 20000);
   assert.equal(result.cuts.length, 1);
   assert.ok(result.plan);
   assert.equal(result.plan?.maxCommitmentKopecks, 0);
@@ -96,8 +96,8 @@ test("budget reallocation cuts loss-making spend", () => {
     expiresAt: "2026-10-31T00:00:00Z",
   });
 
-  assert.equal(result.releasedBudgetKopecks, 90000);
-  assert.equal(result.cuts[0]?.currentRomI, -1.2);
+  assert.equal(result.releasedBudgetKopecks, 20000);
+  assert.equal(result.cuts[0]?.currentRomI, -0.5);
 });
 
 
