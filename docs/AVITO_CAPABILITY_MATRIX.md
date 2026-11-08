@@ -26,6 +26,9 @@ A snapshot is not proof that an endpoint is enabled for our specific account tod
 | Visitor-level A/B delivery of different listing variants | NEEDS_LIVE_VERIFICATION | Current reference snapshot does not establish a supported delivery/assignment contract or authoritative per-visitor variant exposure records; internal experiment assignments are not proof of Avito delivery | Disabled for causal claims until verified |
 | Read impressions/views/contacts | CONFIRMED_SNAPSHOT | Present in Stats v2 metrics used in official-shaped audit fixtures | L0 |
 | Read per-item spend via Stats metrics | CONFIRMED_SNAPSHOT | `allSpending`, `promoSpending`, `presenceSpending` identified in schema; units/account behavior still need live verification | L0 |
+| Read own-listing promotion spend separately from total spend | CONFIRMED_SNAPSHOT | Stats v2 exposes `promoSpending`; Content Studio stores it separately for empirical rank/spend calibration. This does not reveal competitor spend or a guaranteed bid for a rank | L0 |
+| Estimate historical spend associated with observed search rank | NEEDS_LIVE_VERIFICATION | Content Studio records own-listing rank snapshots and matches them to exact spend windows; requires consistent query/location/measurement conditions and enough independent listings | Observational only |
+| Read competitor promotion bids/spend or exact price to outrank them | HUMAN_OR_EXTERNAL | No verified competitor-level bid/spend contract in the current Avito snapshot; never infer competitor spend from rank | Not available |
 | Qualified leads | HUMAN_OR_EXTERNAL | Avito contacts are not qualified leads; qualification must come from CRM/company funnel | L0 ingestion |
 | Deals/revenue/margin | HUMAN_OR_EXTERNAL | CRM/accounting source required | L0 ingestion |
 | Read spendings time series | CONFIRMED_SNAPSHOT | `stats/v2/.../spendings` exists, but audit found it is date-grouped rather than a per-item replacement | L0, only if needed |
