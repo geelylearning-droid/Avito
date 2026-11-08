@@ -334,7 +334,7 @@ async function main() {
       // Reconciliation needs the full lead acquisition window plus the financial maturation horizon.
       // One extra calendar day ensures the UTC-day cohort window is fully covered
       // even when this run starts after midnight UTC.
-      const reconciliationLookbackDays=Number(process.env.AGENT_LOOKBACK_DAYS || 14)+90+1;
+      const reconciliationLookbackDays=Math.max(Number(process.env.AGENT_LOOKBACK_DAYS || 14),14)+90+1;
       const reconciliationDataset=await provider.loadDataset({
         from:new Date(Date.parse(startedAt)-reconciliationLookbackDays*86400000).toISOString(),
         to:startedAt,
