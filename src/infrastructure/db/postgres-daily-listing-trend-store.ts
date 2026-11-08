@@ -116,7 +116,12 @@ export class PostgresDailyListingTrendStore {
     views: string | null;
     contacts: string | null;
     spendKopecks: string | null;
+    crmContacts: string | null;
     qualifiedLeads: string | null;
+    viewings: string | null;
+    reservations: string | null;
+    deals: string | null;
+    lost: string | null;
     qualifiedLeadCoverage: string;
     marginKopecks: string | null;
     financialEvidence: string;
@@ -140,7 +145,12 @@ export class PostgresDailyListingTrendStore {
       views: row.views == null ? null : String(row.views),
       contacts: row.contacts == null ? null : String(row.contacts),
       spendKopecks: row.spend_kopecks == null ? null : String(row.spend_kopecks),
+      crmContacts: row.crm_contacts == null ? null : String(row.crm_contacts),
       qualifiedLeads: row.qualified_leads == null ? null : String(row.qualified_leads),
+      viewings: row.viewings == null ? null : String(row.viewings),
+      reservations: row.reservations == null ? null : String(row.reservations),
+      deals: row.deals == null ? null : String(row.deals),
+      lost: row.lost == null ? null : String(row.lost),
       qualifiedLeadCoverage: String(row.qualified_lead_coverage),
       marginKopecks: row.margin_kopecks == null ? null : String(row.margin_kopecks),
       financialEvidence: String(row.financial_evidence),
