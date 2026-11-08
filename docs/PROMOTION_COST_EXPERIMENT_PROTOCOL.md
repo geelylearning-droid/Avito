@@ -72,3 +72,15 @@ Before a live pilot:
 - explicit human approval, daily cap, per-listing cap, rollback and spend reconciliation for any paid change.
 
 Until then the engine can plan and analyze, but it must not autonomously buy promotion.
+
+
+## Unified evidence report
+
+The Content Studio report joins each position observation to the exact Avito Stats window for that listing and spend interval, CRM lead events and first-response data in the same interval, and linked deal outcomes/margin in the same interval. It also attaches the latest VAS and CPX read-only snapshots captured at or before the position observation. Missing sources are displayed as unknown, never zero.
+
+Interpretation limits:
+- VAS is a named service quote, CPX is the platform's returned bid/budget forecast, and neither proves a purchase or a rank guarantee.
+- Stats impressions/views/contacts are platform outcomes; CRM qualified leads and response time are separate funnel outcomes.
+- Deal count/margin are only the linked outcomes recorded in the selected interval; missing rows do not prove zero deals or complete CRM/accounting coverage.
+- A position snapshot is a single observed rank under a particular query context. It is not continuous rank history.
+- This joined view is observational. It does not prove that a quote or spend caused the rank or lead result.
