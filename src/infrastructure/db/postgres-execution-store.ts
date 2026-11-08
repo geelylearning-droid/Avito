@@ -735,6 +735,81 @@ export class PostgresExecutionStore implements ExecutionStore {
     }
   }
 
+
+  /**
+   * Conservative exposure for the agency-managed promotion budget.
+   * Counts financial reservations/commitments and still-live proposed promotion
+   * plans that have not entered the financial ledger. This is not total Avito
+   * account spend; externally purchased VAS/CPX or manual spend is outside it.
+   */
+  async promotionBudgetExposureKopecks(from: string, to: string, now: string): Promise<number> {
+    const fromMs=Date.parse(from),toMs=Date.parse(to),nowMs=Date.parse(now);
+    if(!Number.isFinite(fromMs)||!Number.isFinite(toMs)||!Number.isFinite(nowMs)||fromMs>=toMs) {
+      throw new Error("Invalid promotion budget exposure window");
+    }
+    const result=await this.pool.query<{financial_total:string;pending_total:string;invalid:boolean}>(
+      `WITH period_plans AS (
+         SELECT DISTINCT action_plan_id
+         FROM financial_ledger
+         WHERE (entry_type='RESERVED' OR entry_type='COMMITTED')
+           AND occurred_at >= $1 AND occurred_at < $2
+       ),
+       ledger AS (
+         SELECT p.action_plan_id,
+           COALESCE(SUM(l.amount_kopecks) FILTER (WHERE l.entry_type='RESERVED'),0) AS reserved,
+           COALESCE(SUM(l.amount_kopecks) FILTER (WHERE l.entry_type='COMMITTED'),0) AS committed,
+           COALESCE(SUM(l.amount_kopecks) FILTER (WHERE l.entry_type='REFUNDED'),0) AS refunded,
+           COALESCE(SUM(l.amount_kopecks) FILTER (WHERE l.entry_type='RELEASED'),0) AS released,
+           COUNT(*) FILTER (WHERE l.entry_type='RESERVED') AS reserved_count,
+           COUNT(*) FILTER (WHERE l.entry_type='COMMITTED') AS committed_count,
+           COUNT(*) FILTER (WHERE l.entry_type='RELEASED') AS released_count,
+           MIN(l.occurred_at) FILTER (WHERE l.entry_type='RESERVED') AS reserved_at,
+           MIN(l.occurred_at) FILTER (WHERE l.entry_type='COMMITTED') AS committed_at,
+           MIN(l.occurred_at) FILTER (WHERE l.entry_type='RELEASED') AS released_at,
+           MIN(l.occurred_at) FILTER (WHERE l.entry_type='REFUNDED') AS first_refunded_at
+         FROM period_plans p
+         JOIN financial_ledger l ON l.action_plan_id=p.action_plan_id AND l.occurred_at < $2
+         GROUP BY p.action_plan_id
+       ),
+       financial AS (
+         SELECT
+           COALESCE(SUM(CASE
+             WHEN committed_at >= $1 AND committed_at < $2 THEN committed-refunded
+             WHEN reserved_at >= $1 AND reserved_at < $2 AND (released_at IS NULL OR released_at >= $2) THEN reserved
+             ELSE 0 END),0)::text AS total,
+           COALESCE(BOOL_OR(
+             reserved_count<>1 OR committed_count>1 OR released_count>1 OR
+             (committed>0 AND released>0) OR
+             (committed>0 AND committed<>reserved) OR
+             (released>0 AND released<>reserved) OR
+             (refunded>committed) OR
+             (committed_at IS NOT NULL AND committed_at<reserved_at) OR
+             (released_at IS NOT NULL AND released_at<reserved_at) OR
+             (first_refunded_at IS NOT NULL AND (committed_at IS NULL OR first_refunded_at<committed_at))
+           ),false) AS invalid
+         FROM ledger
+       ),
+       pending AS (
+         SELECT COALESCE(SUM(ap.max_commitment_kopecks),0)::text AS total
+         FROM action_plans ap
+         WHERE ap.action_type='AVITO_REALLOCATE_PROMOTION_BUDGET'
+           AND ap.max_commitment_kopecks>0
+           AND ap.created_at < $2 AND ap.expires_at > $1
+           AND NOT EXISTS (SELECT 1 FROM financial_ledger fl WHERE fl.action_plan_id=ap.id)
+       )
+       SELECT financial.total AS financial_total,pending.total AS pending_total,financial.invalid
+       FROM financial CROSS JOIN pending`,
+      [from,to],
+    );
+    const row=result.rows[0];
+    if(row?.invalid) throw new Error("Invalid financial ledger state in promotion budget window");
+    const financial=Number(row?.financial_total??0),pending=Number(row?.pending_total??0);
+    const total=financial+pending;
+    if(!Number.isSafeInteger(financial)||financial<0||!Number.isSafeInteger(pending)||pending<0||
+       !Number.isSafeInteger(total)||total<0) throw new Error("Invalid promotion budget exposure total");
+    return total;
+  }
+
   async committedTodayKopecks(from: string, to: string): Promise<number> {
     const fromMs=Date.parse(from),toMs=Date.parse(to);
     if(!Number.isFinite(fromMs)||!Number.isFinite(toMs)||fromMs>=toMs) throw new Error("Invalid committed daily window");
