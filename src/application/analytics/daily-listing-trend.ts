@@ -1,0 +1,291 @@
+import type { DealFinancialOutcome, LeadEvent, PlatformMetricWindow, UUID } from "../../domain/model.js";
+import { buildEconomicSnapshot } from "./economic-snapshot.js";
+
+const DAY_MS = 86_400_000;
+const DAY_SECONDS = 86_400;
+
+export interface DailyListingObservation {
+  listingId: string;
+  day: string;
+  spendKopecks?: number;
+  views?: number;
+  contacts?: number;
+  qualifiedLeads?: number;
+  qualifiedLeadCoverage: "COMPLETE" | "INCOMPLETE";
+  marginKopecks?: number;
+  financialEvidence: "MATURED" | "IMMATURE" | "INCOMPLETE";
+  cohortMaturesAt: string;
+}
+
+export interface ListingTrendSignal {
+  listingId: string;
+  metric: "CPQL" | "VIEW_TO_CONTACT_RATE" | "NET_CONTRIBUTION_PER_SPEND";
+  direction: "WORSENING" | "IMPROVING" | "STABLE";
+  previousValue: number;
+  recentValue: number;
+  relativeChange: number;
+  previousPeriod: { from: string; to: string; observations: number; qualifiedLeads?: number };
+  recentPeriod: { from: string; to: string; observations: number; qualifiedLeads?: number };
+  evidence: "OBSERVATIONAL" | "MATURED_FINANCIAL_COHORT";
+}
+
+export interface DailyListingTrendReport {
+  generatedAt: string;
+  status: "SIGNALS_AVAILABLE" | "INSUFFICIENT_DATA";
+  observationUnit: "LISTING_UTC_DAY";
+  observations: DailyListingObservation[];
+  signals: ListingTrendSignal[];
+  coverage: {
+    exactDailyWindows: number;
+    missingSpendWindows: number;
+    qualifiedLeadCompleteDays: number;
+    maturedFinancialDays: number;
+    listingsWithSignals: number;
+  };
+  limitations: string[];
+}
+
+function utcDayStart(value: string): number {
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) throw new Error("Invalid daily trend timestamp");
+  const date = new Date(parsed);
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
+
+function iso(ms: number): string {
+  return new Date(ms).toISOString();
+}
+
+function safeNonNegative(value: number | undefined, label: string): void {
+  if (value !== undefined && (!Number.isSafeInteger(value) || value < 0)) {
+    throw new Error("Invalid daily trend " + label);
+  }
+}
+
+function listingForLead(
+  lead: LeadEvent,
+  activeListingIdsByProperty?: ReadonlyMap<UUID, readonly UUID[]>,
+): string | undefined {
+  if (lead.listingId) return lead.listingId;
+  if (!lead.propertyId) return undefined;
+  const candidates = activeListingIdsByProperty?.get(lead.propertyId) ?? [];
+  return candidates.length === 1 ? candidates[0] : undefined;
+}
+
+function periodSummary(rows: readonly DailyListingObservation[], from: number, to: number) {
+  return rows.filter((row) => Date.parse(row.day) >= from && Date.parse(row.day) < to);
+}
+
+function compareRate(
+  listingId: string,
+  metric: ListingTrendSignal["metric"],
+  previous: number,
+  recent: number,
+  previousPeriod: ListingTrendSignal["previousPeriod"],
+  recentPeriod: ListingTrendSignal["recentPeriod"],
+  evidence: ListingTrendSignal["evidence"],
+  worseningWhenHigher: boolean,
+): ListingTrendSignal {
+  const relativeChange = previous === 0 ? (recent === 0 ? 0 : Number.POSITIVE_INFINITY) : (recent - previous) / previous;
+  const worsening = worseningWhenHigher ? relativeChange >= 0.2 : relativeChange <= -0.2;
+  const improving = worseningWhenHigher ? relativeChange <= -0.2 : relativeChange >= 0.2;
+  return {
+    listingId, metric,
+    direction: worsening ? "WORSENING" : improving ? "IMPROVING" : "STABLE",
+    previousValue: previous, recentValue: recent, relativeChange,
+    previousPeriod, recentPeriod, evidence,
+  };
+}
+
+/**
+ * Builds listing-level trends from exact, non-overlapping UTC-day Avito windows.
+ * Portfolio-level trends are deliberately omitted because this dataset does not
+ * contain historical inventory ownership snapshots.
+ */
+export function buildDailyListingTrend(input: {
+  generatedAt: string;
+  listingIds: readonly UUID[];
+  windows: readonly PlatformMetricWindow[];
+  leads: readonly LeadEvent[];
+  dealFinancialOutcomes: readonly DealFinancialOutcome[];
+  activeListingIdsByProperty?: ReadonlyMap<UUID, readonly UUID[]>;
+  crmFinancialsCompleteThrough?: string;
+  crmLeadsCompleteThrough?: string;
+  lookbackDays?: number;
+  minimumQualifiedLeadsPerPeriod?: number;
+  minimumViewsPerPeriod?: number;
+  relativeChangeThreshold?: number;
+}): DailyListingTrendReport {
+  const nowMs = Date.parse(input.generatedAt);
+  if (!Number.isFinite(nowMs)) throw new Error("Invalid daily trend generatedAt");
+  const lookbackDays = input.lookbackDays ?? 104;
+  const minimumQualified = input.minimumQualifiedLeadsPerPeriod ?? 3;
+  const minimumViews = input.minimumViewsPerPeriod ?? 100;
+  const threshold = input.relativeChangeThreshold ?? 0.2;
+  if (!Number.isSafeInteger(lookbackDays) || lookbackDays < 14 || lookbackDays > 400) throw new Error("Invalid daily trend lookback");
+  if (!Number.isSafeInteger(minimumQualified) || minimumQualified < 1) throw new Error("Invalid daily trend qualified-lead minimum");
+  if (!Number.isSafeInteger(minimumViews) || minimumViews < 1) throw new Error("Invalid daily trend view minimum");
+  if (!Number.isFinite(threshold) || threshold <= 0 || threshold >= 1) throw new Error("Invalid daily trend threshold");
+  const listingIds = [...new Set(input.listingIds)];
+  if (listingIds.length !== input.listingIds.length || listingIds.some((id) => !id.trim())) throw new Error("Invalid daily trend listing scope");
+
+  const todayStart = utcDayStart(input.generatedAt);
+  const firstDay = todayStart - lookbackDays * DAY_MS;
+  const listingSet = new Set(listingIds);
+  const dailyRows = input.windows.filter((row) => row.source === "avito" && listingSet.has(row.listingId));
+  const byListingDay = new Map<string, PlatformMetricWindow[]>();
+  for (const row of dailyRows) {
+    const from = Date.parse(row.from), to = Date.parse(row.to);
+    if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) throw new Error("Invalid Avito daily metric window");
+    if (from < firstDay || to > todayStart) continue;
+    const key = row.listingId + "|" + from;
+    const group = byListingDay.get(key) ?? [];
+    group.push(row);
+    byListingDay.set(key, group);
+  }
+
+  const observations: DailyListingObservation[] = [];
+  let exactDailyWindows = 0;
+  let missingSpendWindows = 0;
+  let qualifiedLeadCompleteDays = 0;
+  let maturedFinancialDays = 0;
+  const leadWatermark = input.crmLeadsCompleteThrough ? Date.parse(input.crmLeadsCompleteThrough) : Number.NaN;
+  const financialWatermark = input.crmFinancialsCompleteThrough ? Date.parse(input.crmFinancialsCompleteThrough) : Number.NaN;
+
+  for (let dayStart = firstDay; dayStart < todayStart; dayStart += DAY_MS) {
+    const dayEnd = dayStart + DAY_MS;
+    const dayWindows: PlatformMetricWindow[] = [];
+    for (const listingId of listingIds) {
+      const rows = byListingDay.get(listingId + "|" + dayStart) ?? [];
+      if (rows.length !== 1) continue;
+      const row = rows[0]!;
+      if (Date.parse(row.from) !== dayStart || Date.parse(row.to) !== dayEnd) continue;
+      exactDailyWindows += 1;
+      safeNonNegative(row.spendKopecks, "spend");
+      safeNonNegative(row.views, "views");
+      safeNonNegative(row.contacts, "contacts");
+      if (row.spendKopecks === undefined) missingSpendWindows += 1;
+      dayWindows.push(row);
+    }
+    if (!dayWindows.length) continue;
+    const leadComplete = Number.isFinite(leadWatermark) && leadWatermark >= dayEnd;
+    if (leadComplete) qualifiedLeadCompleteDays += dayWindows.length;
+    const snapshot = buildEconomicSnapshot({
+      listingIds: dayWindows.map((row) => row.listingId),
+      windows: dayWindows,
+      leads: input.leads,
+      dealFinancialOutcomes: input.dealFinancialOutcomes,
+      activeListingIdsByProperty: input.activeListingIdsByProperty,
+      crmFinancialsCompleteThrough: input.crmFinancialsCompleteThrough,
+      crmLeadsCompleteThrough: input.crmLeadsCompleteThrough,
+      now: input.generatedAt,
+    });
+    for (const row of dayWindows) {
+      const listingSnapshot = snapshot.listings.get(row.listingId);
+      const qualifiedLeads = leadComplete
+        ? new Set(input.leads.filter((lead) => lead.stage === "QUALIFIED" && lead.source === "crm"
+          && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd
+          && listingForLead(lead, input.activeListingIdsByProperty) === row.listingId)
+          .map((lead) => lead.personKey)).size
+        : undefined;
+      const cohortMaturesAt = iso(dayEnd + 90 * DAY_MS);
+      const financialEvidence = listingSnapshot?.financialEvidence === "INCOMPLETE_COHORT"
+        ? (nowMs < dayEnd + 90 * DAY_MS || !Number.isFinite(financialWatermark) || financialWatermark < dayEnd + 90 * DAY_MS
+          ? "IMMATURE" : "INCOMPLETE")
+        : "MATURED";
+      const marginKopecks = financialEvidence === "MATURED"
+        ? (listingSnapshot?.dealEconomics?.marginKopecks ?? 0)
+        : undefined;
+      if (financialEvidence === "MATURED") maturedFinancialDays += 1;
+      observations.push({
+        listingId: row.listingId,
+        day: iso(dayStart),
+        ...(row.spendKopecks === undefined ? {} : { spendKopecks: row.spendKopecks }),
+        ...(row.views === undefined ? {} : { views: row.views }),
+        ...(row.contacts === undefined ? {} : { contacts: row.contacts }),
+        ...(qualifiedLeads === undefined ? {} : { qualifiedLeads }),
+        qualifiedLeadCoverage: leadComplete ? "COMPLETE" : "INCOMPLETE",
+        ...(marginKopecks === undefined ? {} : { marginKopecks }),
+        financialEvidence,
+        cohortMaturesAt,
+      });
+    }
+  }
+
+  const signals: ListingTrendSignal[] = [];
+  const recentFrom = todayStart - 7 * DAY_MS;
+  const previousFrom = todayStart - 14 * DAY_MS;
+  for (const listingId of listingIds) {
+    const rows = observations.filter((row) => row.listingId === listingId);
+    const previous = periodSummary(rows, previousFrom, recentFrom);
+    const recent = periodSummary(rows, recentFrom, todayStart);
+    const complete = (period: readonly DailyListingObservation[]) => period.length === 7
+      && period.every((row) => row.spendKopecks !== undefined && row.qualifiedLeads !== undefined);
+    if (complete(previous) && complete(recent)) {
+      const previousLeads = previous.reduce((sum, row) => sum + row.qualifiedLeads!, 0);
+      const recentLeads = recent.reduce((sum, row) => sum + row.qualifiedLeads!, 0);
+      if (previousLeads >= minimumQualified && recentLeads >= minimumQualified) {
+        const previousSpend = previous.reduce((sum, row) => sum + row.spendKopecks!, 0);
+        const recentSpend = recent.reduce((sum, row) => sum + row.spendKopecks!, 0);
+        if (previousSpend > 0 && recentSpend > 0) {
+          signals.push(compareRate(listingId, "CPQL", previousSpend / previousLeads, recentSpend / recentLeads,
+            { from: iso(previousFrom), to: iso(recentFrom), observations: 7, qualifiedLeads: previousLeads },
+            { from: iso(recentFrom), to: iso(todayStart), observations: 7, qualifiedLeads: recentLeads },
+            "OBSERVATIONAL", true));
+        }
+      }
+    }
+    const conversionComplete = (period: readonly DailyListingObservation[]) => period.length === 7
+      && period.every((row) => row.views !== undefined && row.contacts !== undefined);
+    if (conversionComplete(previous) && conversionComplete(recent)) {
+      const previousViews = previous.reduce((sum, row) => sum + row.views!, 0);
+      const recentViews = recent.reduce((sum, row) => sum + row.views!, 0);
+      const previousContacts = previous.reduce((sum, row) => sum + row.contacts!, 0);
+      const recentContacts = recent.reduce((sum, row) => sum + row.contacts!, 0);
+      if (previousViews >= minimumViews && recentViews >= minimumViews && previousContacts > 0 && recentContacts > 0) {
+        signals.push(compareRate(listingId, "VIEW_TO_CONTACT_RATE", previousContacts / previousViews, recentContacts / recentViews,
+          { from: iso(previousFrom), to: iso(recentFrom), observations: 7 },
+          { from: iso(recentFrom), to: iso(todayStart), observations: 7 },
+          "OBSERVATIONAL", false));
+      }
+    }
+    const matured = rows.filter((row) => row.financialEvidence === "MATURED" && row.spendKopecks !== undefined && row.marginKopecks !== undefined)
+      .sort((a, b) => Date.parse(a.day) - Date.parse(b.day));
+    if (matured.length >= 14) {
+      const prior = matured.slice(-14, -7);
+      const latest = matured.slice(-7);
+      if (prior.length === 7 && latest.length === 7) {
+        const priorSpend = prior.reduce((sum, row) => sum + row.spendKopecks!, 0);
+        const latestSpend = latest.reduce((sum, row) => sum + row.spendKopecks!, 0);
+        if (priorSpend > 0 && latestSpend > 0) {
+          const priorNet = prior.reduce((sum, row) => sum + row.marginKopecks! - row.spendKopecks!, 0) / priorSpend;
+          const latestNet = latest.reduce((sum, row) => sum + row.marginKopecks! - row.spendKopecks!, 0) / latestSpend;
+          signals.push(compareRate(listingId, "NET_CONTRIBUTION_PER_SPEND", priorNet, latestNet,
+            { from: prior[0]!.day, to: iso(Date.parse(prior[6]!.day) + DAY_MS), observations: 7 },
+            { from: latest[0]!.day, to: iso(Date.parse(latest[6]!.day) + DAY_MS), observations: 7 },
+            "MATURED_FINANCIAL_COHORT", false));
+        }
+      }
+    }
+  }
+
+  const limitations = [
+    "portfolio_trends_withheld_without_historical_inventory_snapshots",
+    "signals_are_observational_not_causal",
+    "financial_cohorts_are_delayed_by_90_day_maturation",
+    "only_exact_utc_day_avito_windows_are_eligible",
+  ];
+  if (!signals.length) limitations.push("insufficient_complete_non_overlapping_periods_for_trend_signals");
+  return {
+    generatedAt: input.generatedAt,
+    status: signals.length ? "SIGNALS_AVAILABLE" : "INSUFFICIENT_DATA",
+    observationUnit: "LISTING_UTC_DAY",
+    observations,
+    signals,
+    coverage: {
+      exactDailyWindows, missingSpendWindows, qualifiedLeadCompleteDays, maturedFinancialDays,
+      listingsWithSignals: new Set(signals.map((row) => row.listingId)).size,
+    },
+    limitations,
+  };
+}
