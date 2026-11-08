@@ -30,6 +30,7 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
   ) {}
 
   async loadDataset(input: { from: string; to: string; capturedAt: string }): Promise<DailyAgentDataset> {
+    const financialSync = (await this.db.query("SELECT complete_through FROM crm_financial_sync_state WHERE source_key='crm'")).rows[0];
     const listings = (await this.db.query("SELECT l.* FROM listings l JOIN properties p ON p.id=l.property_id LEFT JOIN listing_work_states ws ON ws.listing_id=l.id WHERE l.platform='avito' AND l.state IN ('PUBLISHED','ACTIVE','PROMOTED','EXPIRING') AND p.status='AVAILABLE' AND p.available IS DISTINCT FROM FALSE ORDER BY COALESCE(ws.updated_at, to_timestamp(0)), l.id")).rows;
     const properties = (await this.db.query("SELECT * FROM properties WHERE id = ANY($1)", [listings.map((x) => x.property_id)])).rows;
     const windows = (await this.db.query(
@@ -81,6 +82,7 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
     return {
       items, properties:mappedProperties,
       windows: mapMetricWindows(windows),
+      ...(financialSync?.complete_through ? {crmFinancialsCompleteThrough:new Date(financialSync.complete_through).toISOString()} : {}),
       activeListingIdsByProperty:(() => { const map = new Map<string, string[]>(); for (const listing of mappedListings) { const ids = map.get(listing.propertyId) ?? []; ids.push(listing.id); map.set(listing.propertyId, ids); } return map; })(),
       dealFinancialOutcomes:financialOutcomes.map((row): DealFinancialOutcome => ({
         id:row.id, dealId:row.deal_id, personKey:row.person_key,

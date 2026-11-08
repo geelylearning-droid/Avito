@@ -20,6 +20,7 @@ test("daily provider selects the latest capture for each metric-window snapshot"
   const dataset = await provider.loadDataset({ from, to, capturedAt: to });
   const listingsQuery = queries.find((query) => query.sql.includes("FROM listings"));
   const metricsQuery = queries.find((query) => query.sql.includes("metric_windows"));
+  assert.ok(queries.some((query) => query.sql.includes("crm_financial_sync_state")));
 
   assert.ok(listingsQuery);
   assert.ok(listingsQuery.sql.includes("p.status='AVAILABLE'"));
@@ -188,4 +189,23 @@ test("daily provider does not drop property-scoped CRM lead events", async () =>
   assert.equal(dataset.leads.length,1);
   assert.equal(dataset.leads[0]?.propertyId,"property-1");
   assert.equal(dataset.leads[0]?.listingId,undefined);
+});
+
+
+test("daily provider loads CRM financial completeness watermark into analytics dataset",async()=>{
+ const completeThrough="2026-11-08T10:00:00.000Z";
+ const db={async query(sql:string){
+  if(sql.includes("crm_financial_sync_state")) return {rows:[{complete_through:completeThrough}]};
+  return {rows:[]};
+ }};
+ const provider=new PostgresDailyAgentDataProvider(db as never,{} as never);
+ const dataset=await provider.loadDataset({from:"2026-11-01T00:00:00Z",to:"2026-11-08T00:00:00Z",capturedAt:"2026-11-08T12:00:00Z"});
+ assert.equal(dataset.crmFinancialsCompleteThrough,completeThrough);
+});
+
+test("daily provider leaves financial watermark absent until CRM explicitly asserts completeness",async()=>{
+ const db={async query(){return {rows:[]};}};
+ const provider=new PostgresDailyAgentDataProvider(db as never,{} as never);
+ const dataset=await provider.loadDataset({from:"2026-11-01T00:00:00Z",to:"2026-11-08T00:00:00Z",capturedAt:"2026-11-08T12:00:00Z"});
+ assert.equal(dataset.crmFinancialsCompleteThrough,undefined);
 });

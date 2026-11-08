@@ -14,7 +14,8 @@ The importer accepts normalized JSON from an agency CRM export. It is adapter-ne
 ```json
 {
   "leads": [{"sourceRecordId":"crm-event-8472","personKey":"hmac-sha256:opaque-person-token","stage":"QUALIFIED","occurredAt":"2026-11-07T12:30:00Z","listingId":"00000000-0000-4000-8000-000000000010","firstResponseSeconds":95}],
-  "deals": [{"sourceRecordId":"crm-deal-220","dealId":"deal-220","personKey":"hmac-sha256:opaque-person-token","occurredAt":"2026-11-08T09:00:00Z","listingId":"00000000-0000-4000-8000-000000000010","revenueKopecks":125000000,"marginKopecks":42000000}]
+  "deals": [{"sourceRecordId":"crm-deal-220","dealId":"deal-220","personKey":"hmac-sha256:opaque-person-token","occurredAt":"2026-11-08T09:00:00Z","listingId":"00000000-0000-4000-8000-000000000010","revenueKopecks":125000000,"marginKopecks":42000000}],
+  "financialsCompleteThrough": "2026-11-08T10:00:00Z"
 }
 ```
 
@@ -31,3 +32,10 @@ The first command validates the complete batch without writing to the database. 
 ## Financial completeness watermark for causal promotion experiments
 
 Promotion dose-response observations require an explicit `crmFinancialsCompleteThrough` watermark from the CRM/accounting ingestion source. The watermark must be at or after the observation boundary. An absent or stale watermark means missing financial rows cannot be interpreted as zero contribution margin, so no dose observation is recorded. All financial outcomes in the measurement period must be directly attributed; unresolved outcomes block the observation. Financial deal records are the source of truth for closed-deal counts; CRM `DEAL` stage events are a reconciliation signal, and a larger CRM stage count blocks the observation.
+
+
+## Publishing a financial completeness watermark
+
+The optional top-level `financialsCompleteThrough` field is an explicit assertion by the CRM/accounting export process that **all** financial deal outcomes from that source up to the stated timestamp have been included, including zero- and negative-margin outcomes. It is not the import time, latest deal timestamp, or latest modified-record timestamp.
+
+Only set this field when the export is complete through that boundary. An incremental export may set it only if the CRM adapter independently guarantees that no financial outcome up to that timestamp was omitted. A watermark-only batch is valid and can advance completeness without new deal rows. The database stores the maximum confirmed watermark; older retries cannot move it backwards. The importer persists the watermark atomically with the batch.
