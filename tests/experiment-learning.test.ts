@@ -72,7 +72,7 @@ test("learning evidence rejects observational outcomes", async () => {
 });
 
 
-test("controlled experiment updates learning only after causal gate passes", async () => {
+test("internally consistent controlled exposure does not prove channel delivery or update causal learning", async () => {
   let evidence:any;
   const trusted = trustedEvents("e2", 130000);
   let savedOutcome:any;
@@ -113,14 +113,15 @@ test("controlled experiment updates learning only after causal gate passes", asy
     },
     evaluatedAt:"2026-10-16T00:00:00Z",
   });
-  assert.equal(result.verdict,"IMPROVED");
-  assert.equal(savedOutcome.causalClaimAllowed,true);
-  assert.equal(savedOutcome.learningEligible,true);
-  assert.equal(evidence?.observations,1);
+  assert.equal(result.verdict,"INSUFFICIENT_DATA");
+  assert.equal(savedOutcome.causalClaimAllowed,false);
+  assert.equal(savedOutcome.learningEligible,false);
+  assert.equal(evidence,undefined);
   assert.equal(savedExperiment.controlNotes.controlledEvidence.controlDenominator,65000);
   assert.equal(savedExperiment.controlNotes.controlledEvidence.treatmentDenominator,65000);
   assert.ok(savedExperiment.controlNotes.controlledEvidence.controlExposedUnits > 0);
   assert.ok(savedExperiment.controlNotes.controlledEvidence.treatmentExposedUnits > 0);
+  assert.equal(savedExperiment.controlNotes.controlledEvidence.deliveryVerified,false);
 });
 
 test("controlled experiment with contamination never updates learning", async () => {
