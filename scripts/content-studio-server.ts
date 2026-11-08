@@ -18,6 +18,8 @@ import { PostgresCpxSnapshotStore } from "../src/infrastructure/db/postgres-cpx-
 import { PostgresEconomicSnapshotStore } from "../src/infrastructure/db/postgres-economic-snapshot-store.js";
 import { buildPromotionDecisions, type PromotionDecisionInput } from "../src/application/promotion/promotion-budget-advisor.js";
 import { buildPortfolioBudgetReadiness } from "../src/application/promotion/portfolio-budget-readiness.js";
+import { PostgresLearningStore } from "../src/infrastructure/db/postgres-learning-store.js";
+import { buildPromotionDoseLearningReport } from "../src/application/experiments/promotion-dose-learning-report.js";
 import { loadAvitoConfig } from "../src/integrations/avito/config.js";
 import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
@@ -35,6 +37,7 @@ const promotionRankStore = pool ? new PostgresPromotionRankObservationStore(pool
 const vasPriceStore = pool ? new PostgresVasPriceSnapshotStore(pool) : undefined;
 const cpxSnapshotStore = pool ? new PostgresCpxSnapshotStore(pool) : undefined;
 const economicSnapshotStore = pool ? new PostgresEconomicSnapshotStore(pool) : undefined;
+const learningStore = pool ? new PostgresLearningStore(pool) : undefined;
 let avitoReadOnlyApi: AvitoReadOnlyApi | undefined;
 try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Optional until Avito credentials are configured. */ }
 
@@ -432,8 +435,14 @@ const server = createServer(async (req, res) => {
         return {...decision,action:"COLLECT_DATA" as const,label:"Сначала подтвердить окупаемость",
           reason:"Стоимость квалифицированного лида выглядит конкурентной, но зрелая прямая финансовая когорта пока не подтверждает положительный ROMI. Масштабирование преждевременно.",financial};
       });
+      const doseLearning=learningStore?buildPromotionDoseLearningReport({
+        experiments:await learningStore.listPromotionDoseExperiments(),
+        history:await learningStore.listPromotionDoseEvaluationHistory(),
+        now:new Date().toISOString(),
+      }):null;
       sendJson(res,200,{generatedAt:new Date().toISOString(),observations:observations.length,reports,integrated,
-        decisions:financiallyGatedDecisions,economics,portfolioReadiness:economicSnapshot?buildPortfolioBudgetReadiness([...economicSnapshot.listings.values()]):null,financialAttribution:economicSnapshot?.financialAttribution.coverage??null}); return;
+        decisions:financiallyGatedDecisions,economics,portfolioReadiness:economicSnapshot?buildPortfolioBudgetReadiness([...economicSnapshot.listings.values()]):null,
+        doseLearning,financialAttribution:economicSnapshot?.financialAttribution.coverage??null}); return;
     }
     if (req.method === "POST" && req.url === "/api/promotion-intelligence/observations") {
       if (!promotionRankStore) { sendJson(res,503,{error:"Для аналитики продвижения настройте DATABASE_URL и примените миграции"}); return; }
