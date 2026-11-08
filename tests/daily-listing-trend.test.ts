@@ -321,6 +321,7 @@ test("blocks CRM cohort completeness when a CONTACT event has no listing or prop
   const cohort = result.observations.find((row) => row.day === "2026-08-10T00:00:00.000Z");
   assert.equal(cohort?.qualifiedLeadCoverage, "INCOMPLETE");
   assert.equal(cohort?.crmContacts, undefined);
+  assert.notEqual(cohort?.financialEvidence, "MATURED");
 });
 
 
