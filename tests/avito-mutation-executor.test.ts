@@ -70,3 +70,22 @@ test("mutation reconciliation does not claim success when no resolver is configu
  assert.equal(result.result,"UNCERTAIN");
  assert.match(result.sanitizedError??"",/resolver is not configured/);
 });
+
+
+test("CPX mutation requires a fresh live preflight before sending a write request",async()=>{
+ let preflightCalled=false;
+ const executor=new AvitoMutationExecutor({
+  config,
+  cpxMutationPreflight:{async check(intent){preflightCalled=true;assert.equal(intent.itemId,"123");return {ready:false,blockers:["stale"]};}},
+  fetchImpl:async()=>{throw new Error("mutation request must not be sent");}
+ });
+ const cpxPlan:any={...plan,actionType:"CPX_SET_MANUAL",payload:{itemID:123,actionTypeID:5,bidPenny:700}};
+ await assert.rejects(()=>executor.execute(cpxPlan),/preflight blocked: stale/);
+ assert.equal(preflightCalled,true);
+});
+
+test("CPX mutation fails closed when live preflight is not wired",async()=>{
+ const executor=new AvitoMutationExecutor({config,fetchImpl:async()=>{throw new Error("must not be called");}});
+ const cpxPlan:any={...plan,actionType:"CPX_SET_MANUAL",payload:{itemID:123,actionTypeID:5,bidPenny:700}};
+ await assert.rejects(()=>executor.execute(cpxPlan),/requires a live promotion preflight/);
+});

@@ -16,9 +16,9 @@ test("CPX reconciliation derives item identity from persisted action payload, no
  assert.equal(await r.resolve({actionPlanId:"p1",executionRecord:record}),"SUCCEEDED");
 });
 
-test("CPX remove can reconcile from an absent promotion row",async()=>{
+test("CPX remove cannot infer success from an absent promotion row",async()=>{
  const r=resolver({operation:"remove",itemID:123},[]);
- assert.equal(await r.resolve({actionPlanId:"p1",executionRecord:{...record,externalCorrelationId:undefined}}),"SUCCEEDED");
+ assert.equal(await r.resolve({actionPlanId:"p1",executionRecord:{...record,externalCorrelationId:undefined}}),"UNKNOWN");
 });
 
 test("CPX auto reconciliation rejects unsupported budget periods",async()=>{

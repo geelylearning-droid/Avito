@@ -63,3 +63,25 @@ test("promotion preflight blocks stale state instead of treating a warning as pe
   assert.equal(result.ready, false);
   assert.ok(result.blockers.includes("promotion_state_observation_is_stale"));
 });
+
+
+test("auto promotion preflight validates budget range and period", () => {
+  const state = { ...base, currentMode: "manual" as const, minBudgetKopecks: 1000, maxBudgetKopecks: 100000 };
+  const valid = preflightPromotionMutation(state, {
+    itemId: "123456", targetMode: "auto", targetBudgetKopecks: 50000, targetBudgetType: "7d",
+  }, "2026-10-30T10:05:00.000Z");
+  assert.equal(valid.ready, true);
+  const invalid = preflightPromotionMutation(state, {
+    itemId: "123456", targetMode: "auto", targetBudgetKopecks: 500, targetBudgetType: "forever",
+  }, "2026-10-30T10:05:00.000Z");
+  assert.ok(invalid.blockers.includes("auto_budget_below_platform_minimum"));
+  assert.ok(invalid.blockers.includes("auto_budget_period_invalid"));
+});
+
+test("auto promotion no-op is blocked when budget and period already match", () => {
+  const result = preflightPromotionMutation({
+    ...base, currentMode: "auto", currentBudgetKopecks: 50000, currentBudgetType: "7d",
+  }, { itemId: "123456", targetMode: "auto", targetBudgetKopecks: 50000, targetBudgetType: "7d" },
+  "2026-10-30T10:05:00.000Z");
+  assert.ok(result.blockers.includes("promotion_mutation_is_noop"));
+});
