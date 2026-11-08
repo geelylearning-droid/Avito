@@ -3,11 +3,13 @@ import { requireExecutableOperation, AVITO_OPERATIONS } from "./operation-regist
 import { AvitoOAuthClient } from "./oauth.js";
 import { AvitoIntegrationError } from "./types.js";
 import type { AvitoConfig } from "./config.js";
+import type { RemoteExecutionResolver } from "../../application/execution/reconcile-uncertain.js";
 
 export interface AvitoMutationExecutorOptions {
   config: AvitoConfig;
   fetchImpl?: typeof fetch;
   now?: () => string;
+  reconciliationResolver?: RemoteExecutionResolver;
 }
 
 /**
@@ -22,12 +24,14 @@ export class AvitoMutationExecutor {
   private readonly oauth: AvitoOAuthClient;
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => string;
+  private readonly reconciliationResolver?: RemoteExecutionResolver;
 
   constructor(options: AvitoMutationExecutorOptions) {
     this.oauth = new AvitoOAuthClient(options.config, options.fetchImpl ?? fetch);
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.config = options.config;
     this.now = options.now ?? (() => new Date().toISOString());
+    this.reconciliationResolver = options.reconciliationResolver;
   }
 
   private readonly config: AvitoConfig;
@@ -101,27 +105,58 @@ export class AvitoMutationExecutor {
   }
 
   async reconcile(plan: ActionPlan, previous: ExecutionRecord): Promise<ExecutionRecord> {
-    const operation = operationFor(plan);
-    const itemId = plan.target.itemId?.trim();
-    if (!itemId) throw new AvitoIntegrationError("Missing Avito item id", "CONTRACT");
-
-    // Until a read-side contract for the mutation's post-state is bound to the
-    // same operation, reconciliation must fail closed rather than guessing.
-    if (!operation.executable) {
+    operationFor(plan);
+    if (previous.actionPlanId !== plan.id || !previous.id.trim()) {
+      throw new AvitoIntegrationError("Mutation reconciliation identity mismatch", "CONTRACT");
+    }
+    if (previous.result !== "UNCERTAIN" && previous.result !== "IN_PROGRESS") {
+      throw new AvitoIntegrationError("Only uncertain or in-progress mutations may be reconciled", "CONTRACT");
+    }
+    if (!this.reconciliationResolver) {
       return {
         ...previous,
         result: "UNCERTAIN",
-        reconciledAt: this.now(),
-        sanitizedError: "Avito mutation operation is not executable; remote state reconciliation is unavailable",
+        sanitizedError: "Read-side reconciliation resolver is not configured; financial reservation must remain held",
       };
     }
 
-    // update_price can only be safely reconciled once the read-side response
-    // contract is explicitly wired here. Do not infer success from HTTP errors.
-    throw new AvitoIntegrationError(
-      "Avito mutation reconciliation contract is not implemented",
-      "CONTRACT",
-    );
+    let state: "SUCCEEDED" | "FAILED" | "UNKNOWN";
+    try {
+      state = await this.reconciliationResolver.resolve({
+        actionPlanId: plan.id,
+        executionRecord: previous,
+      });
+    } catch {
+      state = "UNKNOWN";
+    }
+    if (state === "UNKNOWN") {
+      return {
+        ...previous,
+        result: "UNCERTAIN",
+        sanitizedError: "Remote mutation state is not yet proven; reconcile again before retry",
+      };
+    }
+    if (state !== "SUCCEEDED" && state !== "FAILED") {
+      return {
+        ...previous,
+        result: "UNCERTAIN",
+        sanitizedError: "Read-side resolver returned an invalid state; financial reservation remains held",
+      };
+    }
+
+    const reconciledAt = this.now();
+    const startedMs = Date.parse(previous.startedAt);
+    const reconciledMs = Date.parse(reconciledAt);
+    if (!Number.isFinite(startedMs) || !Number.isFinite(reconciledMs) || reconciledMs < startedMs) {
+      throw new AvitoIntegrationError("Invalid mutation reconciliation timestamp", "CONTRACT");
+    }
+    return {
+      ...previous,
+      result: state,
+      completedAt: reconciledAt,
+      reconciledAt,
+      sanitizedError: undefined,
+    };
   }
 }
 

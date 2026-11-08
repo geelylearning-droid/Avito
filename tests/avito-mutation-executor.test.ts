@@ -35,3 +35,38 @@ test("verified CPX action types are registry-bound but remain fail-closed until 
     await assert.rejects(() => executor.execute({...plan,actionType}), /not executable/);
   }
 });
+
+
+test("mutation reconciliation remains read-only and confirms exact remote success",async()=>{
+ const now="2026-11-08T12:00:00.000Z";
+ const executor=new AvitoMutationExecutor({
+  config,now:()=>now,
+  reconciliationResolver:{async resolve(input){assert.equal(input.actionPlanId,"plan-1");return "SUCCEEDED";}},
+  fetchImpl:async()=>{throw new Error("reconciliation must not issue a mutation request");}
+ });
+ const previous:any={id:"execution-1",actionPlanId:"plan-1",result:"UNCERTAIN",startedAt:"2026-11-08T11:59:00.000Z"};
+ const result=await executor.reconcile({...plan,actionType:"CPX_SET_MANUAL"},previous);
+ assert.equal(result.result,"SUCCEEDED");
+ assert.equal(result.reconciledAt,now);
+ assert.equal(result.completedAt,now);
+});
+
+test("mutation reconciliation holds uncertain state when read-side evidence is inconclusive",async()=>{
+ const executor=new AvitoMutationExecutor({
+  config,reconciliationResolver:{async resolve(){return "UNKNOWN";}},
+  fetchImpl:async()=>{throw new Error("reconciliation must not issue a mutation request");}
+ });
+ const previous:any={id:"execution-1",actionPlanId:"plan-1",result:"IN_PROGRESS",startedAt:"2026-11-08T11:59:00.000Z"};
+ const result=await executor.reconcile({...plan,actionType:"CPX_SET_MANUAL"},previous);
+ assert.equal(result.result,"UNCERTAIN");
+ assert.equal(result.completedAt,undefined);
+ assert.equal(result.reconciledAt,undefined);
+});
+
+test("mutation reconciliation does not claim success when no resolver is configured",async()=>{
+ const executor=new AvitoMutationExecutor({config,fetchImpl:async()=>{throw new Error("must not be called");}});
+ const previous:any={id:"execution-1",actionPlanId:"plan-1",result:"UNCERTAIN",startedAt:"2026-11-08T11:59:00.000Z"};
+ const result=await executor.reconcile({...plan,actionType:"CPX_SET_MANUAL"},previous);
+ assert.equal(result.result,"UNCERTAIN");
+ assert.match(result.sanitizedError??"",/resolver is not configured/);
+});
