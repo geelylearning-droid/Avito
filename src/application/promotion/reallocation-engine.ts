@@ -15,9 +15,17 @@ export interface BudgetReallocationInput extends BudgetAllocationInput {
   minimumConfidence?: "MEDIUM" | "HIGH";
 }
 
+export interface BudgetReallocationAddition {
+  listingId: UUID;
+  additionalSpendKopecks: MoneyKopecks;
+  expectedAdditionalMarginKopecks: MoneyKopecks;
+  marginalRomI: number;
+  confidenceAdjustedMarginalRomI: number;
+}
+
 export interface BudgetReallocationResult {
   cuts: Array<{ listingId: UUID; reduceSpendKopecks: MoneyKopecks; currentRomI: number; reason: "NEGATIVE_OR_LOW_EXPECTED_ROMI" }>;
-  additions: BudgetAllocationInput["opportunities"];
+  additions: BudgetReallocationAddition[];
   releasedBudgetKopecks: MoneyKopecks;
   allocation: ReturnType<typeof buildPromotionBudgetActionPlan>;
   plan?: ActionPlan;
@@ -51,6 +59,18 @@ function hash(value: unknown): string {
  */
 export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput): BudgetReallocationResult {
   const minimumConfidence = input.minimumConfidence ?? "MEDIUM";
+  const seenListingIds = new Set<UUID>();
+  for (const candidate of input.cutCandidates) {
+    if (seenListingIds.has(candidate.listingId)) {
+      throw new Error(`Duplicate budget cut candidate for listing ${candidate.listingId}`);
+    }
+    seenListingIds.add(candidate.listingId);
+    if (!positiveMoney(candidate.currentSpendKopecks) || !Number.isSafeInteger(candidate.currentExpectedMarginKopecks) ||
+        !Number.isSafeInteger(candidate.minimumProtectedSpendKopecks) || candidate.minimumProtectedSpendKopecks < 0 ||
+        !Object.prototype.hasOwnProperty.call({ INSUFFICIENT_DATA: 0, LOW: 1, MEDIUM: 2, HIGH: 3 }, candidate.confidence)) {
+      throw new Error(`Invalid budget cut candidate for listing ${candidate.listingId}`);
+    }
+  }
   const cuts = input.cutCandidates
     .filter((candidate) => confidenceRank(candidate.confidence) >= confidenceRank(minimumConfidence))
     .filter((candidate) => positiveMoney(candidate.currentSpendKopecks))
@@ -133,9 +153,28 @@ export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput
         createdAt: input.createdAt,
       };
 
+  const allocatedRows = allocation.plan?.payload.allocations;
+  const additions: BudgetReallocationAddition[] = Array.isArray(allocatedRows)
+    ? allocatedRows.flatMap((row) => {
+        if (!row || typeof row !== "object") return [];
+        const value = row as Record<string, unknown>;
+        if (typeof value.listingId !== "string" || !positiveMoney(value.additionalSpendKopecks as number) ||
+            !Number.isSafeInteger(value.expectedAdditionalMarginKopecks) ||
+            typeof value.marginalRomI !== "number" || !Number.isFinite(value.marginalRomI) ||
+            typeof value.confidenceAdjustedMarginalRomI !== "number" || !Number.isFinite(value.confidenceAdjustedMarginalRomI)) return [];
+        return [{
+          listingId: value.listingId,
+          additionalSpendKopecks: value.additionalSpendKopecks as number,
+          expectedAdditionalMarginKopecks: value.expectedAdditionalMarginKopecks as number,
+          marginalRomI: value.marginalRomI,
+          confidenceAdjustedMarginalRomI: value.confidenceAdjustedMarginalRomI,
+        }];
+      })
+    : [];
+
   return {
     cuts: cutPayload,
-    additions: input.opportunities,
+    additions,
     releasedBudgetKopecks,
     allocation,
     plan,

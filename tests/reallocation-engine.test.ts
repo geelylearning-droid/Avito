@@ -68,3 +68,75 @@ test("budget reallocation cuts loss-making spend", () => {
 });
 
 
+
+test("budget reallocation returns only actually funded additions", () => {
+  const causalDoseResponseCurve = {
+    experimentId: "exp-funded",
+    scopeKey: "scope-funded",
+    status: "VALIDATED" as const,
+    causalEligible: true,
+    confidence: "HIGH" as const,
+    validatedAt: "2026-10-01T00:00:00Z",
+    staleAfter: "2026-11-30T00:00:00Z",
+    arms: {
+      CONTROL: { listings: 30, meanSpendKopecks: 0, meanImpressions: 0, meanMarginKopecks: 0 },
+      LOW: { listings: 30, meanSpendKopecks: 10000, meanImpressions: 1000, meanMarginKopecks: 20000 },
+      MEDIUM: { listings: 30, meanSpendKopecks: 20000, meanImpressions: 1800, meanMarginKopecks: 35000 },
+      HIGH: { listings: 30, meanSpendKopecks: 30000, meanImpressions: 2500, meanMarginKopecks: 45000 },
+    },
+    diminishingReturns: true,
+    limitations: [],
+    segments: [{
+      fromSpendKopecks: 0, toSpendKopecks: 10000, incrementalSpendKopecks: 10000,
+      incrementalImpressions: 1000, impressionsPerRuble: 10,
+      incrementalMarginKopecks: 20000, marginPerRuble: 2,
+    }],
+  };
+  const result = buildBudgetReallocationActionPlan({
+    availableAdditionalBudgetKopecks: 10000,
+    opportunities: [
+      { listingId: "funded", currentSpendKopecks: 0, proposedAdditionalSpendKopecks: 10000, expectedAdditionalImpressions: 1000, expectedViewRate: 1, expectedContactRate: 1, expectedQualifiedRate: 1, expectedViewingRate: 1, expectedReservationRate: 1, expectedDealRate: 1, economicValuePerDealKopecks: 100000, confidence: "HIGH", status: "ELIGIBLE", patternKey: "scope-funded", causalDoseResponseCurve },
+      { listingId: "not-funded", currentSpendKopecks: 0, proposedAdditionalSpendKopecks: 10000, expectedAdditionalImpressions: 1000, expectedViewRate: 1, expectedContactRate: 1, expectedQualifiedRate: 1, expectedViewingRate: 1, expectedReservationRate: 1, expectedDealRate: 1, economicValuePerDealKopecks: 100000, confidence: "INSUFFICIENT_DATA", status: "INSUFFICIENT_DATA" },
+    ],
+    cutCandidates: [],
+    decisionId: "decision-additions",
+    createdAt: "2026-10-30T00:00:00Z",
+    expiresAt: "2026-10-31T00:00:00Z",
+  });
+  assert.equal(result.allocation.allocatedAdditionalBudgetKopecks, 10000);
+  assert.deepEqual(result.additions.map((item) => item.listingId), ["funded"]);
+  assert.equal(result.additions[0]?.additionalSpendKopecks, 10000);
+});test("budget reallocation rejects duplicate cut candidates instead of releasing budget twice", () => {
+  const candidate = {
+    listingId: "duplicate",
+    currentSpendKopecks: 100000,
+    currentExpectedMarginKopecks: -20000,
+    minimumProtectedSpendKopecks: 10000,
+    confidence: "HIGH" as const,
+  };
+  assert.throws(() => buildBudgetReallocationActionPlan({
+    availableAdditionalBudgetKopecks: 0,
+    opportunities: [],
+    cutCandidates: [candidate, candidate],
+    decisionId: "decision-duplicate",
+    createdAt: "2026-10-30T00:00:00Z",
+    expiresAt: "2026-10-31T00:00:00Z",
+  }), /Duplicate budget cut candidate/);
+});
+
+test("budget reallocation rejects invalid cut economics rather than silently interpreting them", () => {
+  assert.throws(() => buildBudgetReallocationActionPlan({
+    availableAdditionalBudgetKopecks: 0,
+    opportunities: [],
+    cutCandidates: [{
+      listingId: "invalid",
+      currentSpendKopecks: 100000,
+      currentExpectedMarginKopecks: Number.NaN,
+      minimumProtectedSpendKopecks: 0,
+      confidence: "HIGH",
+    }],
+    decisionId: "decision-invalid",
+    createdAt: "2026-10-30T00:00:00Z",
+    expiresAt: "2026-10-31T00:00:00Z",
+  }), /Invalid budget cut candidate/);
+});
