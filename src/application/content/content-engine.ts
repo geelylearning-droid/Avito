@@ -83,9 +83,9 @@ export function buildDeterministicDraft(input: ContentDraftInput): ContentDraft 
   if (usableFact(complex) && differentiator?.key !== "complex") lines.push(`Жилой комплекс: ${text(complex.value)}.`);
   if (usableFact(address)) lines.push(`Адрес: ${text(address.value)}.`);
 
-  const used = [rooms, area, complex, floor, floorsTotal, address, differentiator]
+  const used = [...new Set([rooms, area, complex, floor, floorsTotal, address, differentiator]
     .filter(usableFact)
-    .map((fact) => fact.key);
+    .map((fact) => fact.key))];
 
   return {
     content: {
