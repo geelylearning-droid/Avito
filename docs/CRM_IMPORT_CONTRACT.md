@@ -90,3 +90,27 @@ A repeated financial `sourceRecordId` identifies the same deal outcome. Its deal
 Revenue and contribution margin may be corrected while the deal identity remains unchanged. Migration `0033_financial_outcome_revision_audit.sql` adds a database-level trigger that records the previous and new amounts, outcome/deal/source identifiers, timestamp, and database user in an append-only revision table within the same transaction. If the update rolls back, its audit revision rolls back too. The trigger also protects identity for writes that bypass the CRM importer.
 
 This audit trail proves that a value changed and preserves the prior value; it does **not** prove that either value is independently verified by accounting. The current `source='crm'` label identifies the ingestion channel only. It must not be interpreted as accounting-system confirmation. Until an accounting feed or independently reconciled accounting document is connected with stable source IDs and its own completeness watermark, financial evidence remains CRM-supplied and its authority must be reported as unverified.
+
+
+## Pipeline progression: immutable originating CONTACT link
+
+To measure a true acquisition cohort, every CRM pipeline transition after the initial contact should be exported as a separate event, with its own stable `sourceRecordId` and an explicit `originatingContactSourceRecordId` pointing to the original `CONTACT` event's `sourceRecordId`.
+
+Example:
+
+```json
+{
+  "leads": [
+    {"sourceRecordId":"crm-contact-8472","personKey":"hmac-sha256:opaque-person-token","stage":"CONTACT","occurredAt":"2026-11-07T12:30:00Z","listingId":"00000000-0000-4000-8000-000000000010"},
+    {"sourceRecordId":"crm-qualified-9101","originatingContactSourceRecordId":"crm-contact-8472","personKey":"hmac-sha256:opaque-person-token","stage":"QUALIFIED","occurredAt":"2026-11-07T13:10:00Z","listingId":"00000000-0000-4000-8000-000000000010"},
+    {"sourceRecordId":"crm-viewing-9102","originatingContactSourceRecordId":"crm-contact-8472","personKey":"hmac-sha256:opaque-person-token","stage":"VIEWING","occurredAt":"2026-11-08T09:00:00Z","listingId":"00000000-0000-4000-8000-000000000010"}
+  ],
+  "leadsCompleteThrough": "2026-11-09T00:00:00Z"
+}
+```
+
+The importer validates that the referenced event exists, is a CRM `CONTACT`, has the same pseudonymous person identity, precedes the later event, and does not conflict with any jointly supplied listing/property identity. The originating contact link is immutable once stored. A correction to the relationship requires source-side reconciliation; it must not silently rewrite cohort membership.
+
+Legacy stage events without this field remain importable for backward compatibility, but they are not eligible for contact-cohort conversion counts. When relevant unlinked or invalid events exist, the affected cohort is marked incomplete and its qualified-lead count/CPQL is withheld rather than inferred from `personKey` or status-change date.
+
+A CRM adapter should export event history, not just the current mutable stage. If the CRM only exposes a current status, it cannot provide reliable stage conversion by acquisition cohort. Deal financial outcomes continue to use `leadSourceRecordId` to point directly to the original `CONTACT` event.
