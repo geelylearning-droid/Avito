@@ -28,12 +28,20 @@ export interface FactIntegrityReport {
   suspiciousNumericClaims: string[];
   issues: DescriptionQualityIssue[];
 }
+export interface BuyerArgumentHypothesis {
+  factKey: string;
+  factValue: string | number;
+  buyerNeed: string;
+  editorialDirection: string;
+  status: "EXPRESSED" | "NOT_EXPRESSED";
+}
 export interface BuyerFitReport {
   audience?: string;
   segment: "FAMILY" | "FIRST_HOME" | "INVESTMENT" | "PRACTICAL" | "GENERAL";
   relevantFactKeys: string[];
   expressedFactKeys: string[];
   notExpressedFactKeys: string[];
+  argumentHypotheses: BuyerArgumentHypothesis[];
   status: "NOT_SET" | "NO_GROUNDED_EVIDENCE" | "GROUNDED_ARGUMENTS_PRESENT" | "GROUNDED_FACTS_NOT_EXPRESSED";
   limitation: string;
 }
@@ -132,7 +140,7 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
   const audience = content.audience?.trim();
   if (!audience) {
     return {
-      segment: "GENERAL", relevantFactKeys: [], expressedFactKeys: [], notExpressedFactKeys: [],
+      segment: "GENERAL", relevantFactKeys: [], expressedFactKeys: [], notExpressedFactKeys: [], argumentHypotheses: [],
       status: "NOT_SET",
       limitation: "Целевая аудитория не задана; сегментная релевантность не оценивалась.",
     };
@@ -155,8 +163,53 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
   const relevantFactKeys = relevant.map((fact) => fact.key);
   const expressedFactKeys = expressed.map((fact) => fact.key);
   const notExpressedFactKeys = relevantFactKeys.filter((key) => !expressedFactKeys.includes(key));
+  const guidance: Partial<Record<BuyerFitReport["segment"], Record<string, { buyerNeed: string; editorialDirection: string }>>> = {
+    FAMILY: {
+      rooms: { buyerNeed: "оценить количество отдельных комнат", editorialDirection: "Раскройте число комнат; не обещайте конкретное зонирование без подтверждённой планировки." },
+      areaM2: { buyerNeed: "оценить общий масштаб квартиры", editorialDirection: "Укажите метраж и его распределение, если оно подтверждено; не подменяйте цифру словом «просторная»." },
+      kitchenAreaM2: { buyerNeed: "понять размер кухонной зоны", editorialDirection: "Покажите площадь кухни; не обещайте размещение обеденной зоны без плана или фото." },
+      school: { buyerNeed: "проверить доступность школы", editorialDirection: "Назовите только подтверждённую школу и проверенное расстояние/маршрут." },
+      kindergarten: { buyerNeed: "проверить доступность детского сада", editorialDirection: "Назовите только подтверждённый детский сад и проверенное расстояние/маршрут." },
+      park: { buyerNeed: "оценить доступность прогулочной зоны", editorialDirection: "Укажите конкретный подтверждённый парк; не называйте район зелёным без фактов." },
+    },
+    FIRST_HOME: {
+      priceRubles: { buyerNeed: "сопоставить стоимость с бюджетом", editorialDirection: "Покажите актуальную цену и условия, если они подтверждены; не называйте предложение выгодным без сравнения." },
+      renovation: { buyerNeed: "понять объём возможных вложений", editorialDirection: "Конкретно опишите подтверждённое состояние ремонта; не обещайте отсутствие затрат." },
+      condition: { buyerNeed: "оценить текущее состояние квартиры", editorialDirection: "Укажите наблюдаемые особенности состояния, избегая обещаний «заезжай и живи» без проверки." },
+      transport: { buyerNeed: "оценить повседневную транспортную доступность", editorialDirection: "Назовите подтверждённый маршрут или время; не делайте общих выводов о доступности." },
+    },
+    INVESTMENT: {
+      priceRubles: { buyerNeed: "оценить входную стоимость", editorialDirection: "Укажите подтверждённую цену; не прогнозируйте доходность или рост стоимости." },
+      rent: { buyerNeed: "проверить потенциальный арендный сценарий", editorialDirection: "Используйте только подтверждённые данные аренды; не обещайте спрос или доход." },
+      rental: { buyerNeed: "проверить потенциальный арендный сценарий", editorialDirection: "Используйте только подтверждённые данные аренды; не обещайте спрос или доход." },
+      transport: { buyerNeed: "оценить транспортную доступность для арендатора", editorialDirection: "Укажите конкретный подтверждённый маршрут; не делайте выводов о ликвидности." },
+      areaM2: { buyerNeed: "сопоставить метраж с целевым сценарием", editorialDirection: "Покажите метраж; не прогнозируйте ставку аренды или окупаемость." },
+    },
+    PRACTICAL: {
+      layout: { buyerNeed: "оценить функциональность планировки", editorialDirection: "Опишите только подтверждённую конфигурацию; не придумывайте сценарии расстановки мебели." },
+      areaM2: { buyerNeed: "оценить полезный масштаб пространства", editorialDirection: "Покажите метраж и распределение при наличии подтверждения." },
+      kitchenAreaM2: { buyerNeed: "оценить размер кухни", editorialDirection: "Укажите площадь кухни; не делайте выводов о вместимости мебели без плана." },
+      condition: { buyerNeed: "понять объём необходимых работ", editorialDirection: "Перечислите конкретные подтверждённые особенности состояния." },
+      renovation: { buyerNeed: "понять состояние отделки", editorialDirection: "Опишите конкретные подтверждённые материалы/состояние без общих оценок." },
+      floor: { buyerNeed: "оценить расположение квартиры в доме", editorialDirection: "Укажите этаж и этажность вместе, если оба значения подтверждены." },
+    },
+    GENERAL: {
+      rooms: { buyerNeed: "сопоставить комнатность со своим сценарием", editorialDirection: "Укажите число комнат; не делайте выводов о планировке без схемы." },
+      areaM2: { buyerNeed: "сопоставить метраж с потребностью", editorialDirection: "Покажите точный метраж и не заменяйте его пустым эпитетом." },
+      layout: { buyerNeed: "понять организацию пространства", editorialDirection: "Опишите только фактически подтверждённую планировку." },
+      renovation: { buyerNeed: "оценить состояние отделки", editorialDirection: "Назовите конкретные подтверждённые особенности ремонта." },
+      transport: { buyerNeed: "оценить дорогу до нужных мест", editorialDirection: "Укажите конкретный подтверждённый маршрут или расстояние." },
+    },
+  };
+  const argumentHypotheses: BuyerArgumentHypothesis[] = relevant.flatMap((fact) => {
+    const hint = guidance[segment]?.[fact.key];
+    return hint ? [{
+      factKey: fact.key, factValue: fact.value, ...hint,
+      status: expressedFactKeys.includes(fact.key) ? "EXPRESSED" as const : "NOT_EXPRESSED" as const,
+    }] : [];
+  });
   return {
-    audience, segment, relevantFactKeys, expressedFactKeys, notExpressedFactKeys,
+    audience, segment, relevantFactKeys, expressedFactKeys, notExpressedFactKeys, argumentHypotheses,
     status: relevant.length === 0 ? "NO_GROUNDED_EVIDENCE" :
       expressed.length > 0 ? "GROUNDED_ARGUMENTS_PRESENT" : "GROUNDED_FACTS_NOT_EXPRESSED",
     limitation: "Это эвристическая проверка наличия подтверждённых аргументов для выбранного сегмента, а не доказательство пригодности квартиры покупателю или прогноза конверсии.",
