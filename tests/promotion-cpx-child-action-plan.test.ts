@@ -34,3 +34,16 @@ test("child idempotency is stable across plan creation retries",()=>{
 test("child plan fails closed for unverified mutation contract",()=>{
  assert.throws(()=>buildPromotionChildActionPlan({parent:{...parent,preconditions:{...parent.preconditions,platformMutationContract:"UNVERIFIED"}},batch,child:cut,createdAt:"2026-10-30T12:10:00Z",expiresAt:"2026-10-30T13:10:00Z"}),/not verified/);
 });
+
+
+test("child action plan cannot outlive its approved parent plan",()=>{
+ assert.throws(()=>buildPromotionChildActionPlan({parent,batch,child:add,createdAt:"2026-10-30T13:10:00Z",expiresAt:"2026-10-30T14:01:00Z"}),/expiry exceeds parent/);
+});
+
+test("child action plan cannot be created after parent plan expiry",()=>{
+ assert.throws(()=>buildPromotionChildActionPlan({parent,batch,child:add,createdAt:"2026-10-30T14:00:00Z",expiresAt:"2026-10-30T14:30:00Z"}),/parent promotion action plan has expired/);
+});
+
+test("child action plan rejects malformed parent or child time windows",()=>{
+ assert.throws(()=>buildPromotionChildActionPlan({parent:{...parent,expiresAt:"invalid"},batch,child:add,createdAt:"2026-10-30T12:10:00Z",expiresAt:"2026-10-30T13:10:00Z"}),/Invalid promotion action plan time window/);
+});

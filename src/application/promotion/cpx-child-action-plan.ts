@@ -20,6 +20,17 @@ export function buildPromotionChildActionPlan(input:{
  if(input.parent.id!==input.batch.parentActionPlanId) throw new Error("Promotion batch parent identity mismatch");
  if(input.batch.blockers.length) throw new Error("Promotion batch has unresolved blockers");
  if(!input.batch.children.some((child)=>child.id===input.child.id)) throw new Error("Promotion child is not part of the batch");
+ const parentCreatedMs=Date.parse(input.parent.createdAt);
+ const parentExpiresMs=Date.parse(input.parent.expiresAt);
+ const childCreatedMs=Date.parse(input.createdAt);
+ const childExpiresMs=Date.parse(input.expiresAt);
+ if(!Number.isFinite(parentCreatedMs)||!Number.isFinite(parentExpiresMs)||!Number.isFinite(childCreatedMs)||
+    !Number.isFinite(childExpiresMs)||parentExpiresMs<=parentCreatedMs||childExpiresMs<=childCreatedMs) {
+   throw new Error("Invalid promotion action plan time window");
+ }
+ if(childCreatedMs<parentCreatedMs) throw new Error("Promotion child predates parent action plan");
+ if(childCreatedMs>=parentExpiresMs) throw new Error("Parent promotion action plan has expired");
+ if(childExpiresMs>parentExpiresMs) throw new Error("Promotion child expiry exceeds parent action plan expiry");
  if(input.parent.preconditions.platformMutationContract!=="VERIFIED") throw new Error("CPX mutation contract is not verified");
  const opName=input.child.operation==="SET_MANUAL"?"setManual":input.child.operation==="SET_AUTO"?"setAuto":"removePromotion";
  const payload={
