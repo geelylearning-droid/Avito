@@ -27,7 +27,7 @@ export class PostgresExecutionStore implements ExecutionStore {
       `WITH plans AS (
          SELECT DISTINCT action_plan_id
          FROM financial_ledger
-         WHERE entry_type='RESERVED' AND occurred_at >= $1 AND occurred_at < $2
+         WHERE entry_type IN ('RESERVED','COMMITTED') AND occurred_at >= $1 AND occurred_at < $2
        ),
        amounts AS (
          SELECT p.action_plan_id,
@@ -415,6 +415,15 @@ export class PostgresExecutionStore implements ExecutionStore {
       await client.query("BEGIN");
       const lockKey = await client.query<{ key: string }>("SELECT hashtext($1)::text AS key", ["avito-refund:" + e.executionRecordId]);
       await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [lockKey.rows[0]!.key]);
+      if(input.monthKey&&input.monthEnd&&input.monthlyCapKopecks!==undefined) {
+        const monthLockKey=await client.query<{key:string}>(
+          "SELECT hashtext($1)::text AS key",["avito-budget-month:"+input.monthKey],
+        );
+        await client.query("SELECT pg_advisory_xact_lock($1::bigint)",[monthLockKey.rows[0]!.key]);
+        const monthStartMs=Date.parse(input.monthKey),monthEndMs=Date.parse(input.monthEnd);
+        if(!Number.isFinite(monthStartMs)||!Number.isFinite(monthEndMs)||monthStartMs>=monthEndMs||
+           occurredAtMs<monthStartMs||occurredAtMs>=monthEndMs) throw new Error("Reservation timestamp is outside the requested budget month");
+      }
       const planLockKey=await client.query<{key:string}>(
         "SELECT hashtext($1)::text AS key",["avito-action-plan:"+e.actionPlanId],
       );
@@ -516,10 +525,17 @@ export class PostgresExecutionStore implements ExecutionStore {
     dayKey: string;
     dayEnd: string;
     dailyCapKopecks: number;
+    monthKey?: string;
+    monthEnd?: string;
+    monthlyCapKopecks?: number;
     occurredAt: string;
   }): Promise<{ reserved: boolean; reservedTotalKopecks: number }> {
     if (!Number.isSafeInteger(input.amountKopecks) || input.amountKopecks <= 0) throw new Error("Reservation amount must be a positive integer");
     if (!Number.isSafeInteger(input.dailyCapKopecks) || input.dailyCapKopecks < 0) throw new Error("Daily cap must be a non-negative integer");
+    const hasMonthly=[input.monthKey,input.monthEnd,input.monthlyCapKopecks].some(value=>value!==undefined);
+    if(hasMonthly&&(!input.monthKey||!input.monthEnd||!Number.isSafeInteger(input.monthlyCapKopecks)||input.monthlyCapKopecks!<0)) {
+      throw new Error("Monthly budget reservation requires valid month bounds and a non-negative cap");
+    }
     if(!input.actionPlanId.trim()) throw new Error("Reservation action plan identity is required");
     const occurredAtMs = Date.parse(input.occurredAt);
     const dayStartMs = Date.parse(input.dayKey);
@@ -603,7 +619,11 @@ export class PostgresExecutionStore implements ExecutionStore {
       }
 
       const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd, input.actionPlanId);
-      if (current + input.amountKopecks > input.dailyCapKopecks) {
+      const monthlyCurrent=input.monthKey&&input.monthEnd
+        ? await this.dailyFinancialExposure(client,input.monthKey,input.monthEnd,input.actionPlanId)
+        : 0;
+      if (current + input.amountKopecks > input.dailyCapKopecks ||
+          (input.monthlyCapKopecks!==undefined&&monthlyCurrent+input.amountKopecks>input.monthlyCapKopecks)) {
         await client.query("ROLLBACK");
         return { reserved: false, reservedTotalKopecks: current };
       }
