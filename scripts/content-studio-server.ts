@@ -18,6 +18,7 @@ import { buildPromotionCostReports, type PromotionRankObservation } from "../src
 import { buildSearchQueryPerformanceReports } from "../src/application/competitive-intelligence/search-query-performance.js";
 import { buildQueryContentComparisons } from "../src/application/competitive-intelligence/query-content-performance.js";
 import { planTitleExperiment, evaluateTitleExperiment } from "../src/application/competitive-intelligence/title-experiment.js";
+import { PostgresTitleExperimentStore } from "../src/infrastructure/db/postgres-title-experiment-store.js";
 import { PostgresPromotionRankObservationStore } from "../src/infrastructure/db/postgres-promotion-rank-observation-store.js";
 import { PostgresVasPriceSnapshotStore } from "../src/infrastructure/db/postgres-vas-price-snapshot-store.js";
 import { PostgresCpxSnapshotStore } from "../src/infrastructure/db/postgres-cpx-snapshot-store.js";
@@ -39,6 +40,7 @@ const databaseUrl = process.env.DATABASE_URL?.trim();
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
 const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) : undefined;
+const titleExperimentStore = pool ? new PostgresTitleExperimentStore(pool) : undefined;
 const competitorStore = pool ? new PostgresCompetitorObservationStore(pool) : undefined;
 const promotionRankStore = pool ? new PostgresPromotionRankObservationStore(pool) : undefined;
 const vasPriceStore = pool ? new PostgresVasPriceSnapshotStore(pool) : undefined;
@@ -464,22 +466,63 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if(req.method==="GET"&&req.url==="/api/title-experiments"){
+      if(!titleExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
+      sendJson(res,200,{experiments:await titleExperimentStore.list()});return;
+    }
+    const titleExperimentMatch=req.method==="GET"?/^\\/api\\/title-experiments\\/([a-zA-Z0-9._-]{1,100})$/.exec(req.url??""):null;
+    if(titleExperimentMatch){
+      if(!titleExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
+      const experiment=await titleExperimentStore.get(titleExperimentMatch[1]!);
+      if(!experiment){sendJson(res,404,{error:"Эксперимент не найден"});return;}
+      const [activations,events]=await Promise.all([titleExperimentStore.activationAssignments(experiment.id),titleExperimentStore.events(experiment.id)]);
+      sendJson(res,200,{experiment,activations,events});return;
+    }
     if(req.method==="POST"&&req.url==="/api/title-experiments/plan"){
+      if(!titleExperimentStore){sendJson(res,503,{error:"Для сохранения экспериментов настройте DATABASE_URL и примените миграции"});return;}
       const raw=await readBody(req);
       if(!isObject(raw)||typeof raw.experimentId!=="string"||typeof raw.seed!=="string"||!Array.isArray(raw.candidates)){
         sendJson(res,400,{error:"Передайте experimentId, seed и массив candidates"});return;
       }
-      try{const plan=planTitleExperiment(raw.experimentId,raw.seed,raw.candidates as any[]);sendJson(res,200,{plan});}
-      catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось построить план эксперимента"});}
+      try{
+        const plan=planTitleExperiment(raw.experimentId,raw.seed,raw.candidates as any[]);
+        if(plan.status!=="READY"){sendJson(res,422,{plan,error:"Недостаточно сопоставимых пар для запуска"});return;}
+        const experiment=await titleExperimentStore.create(plan);
+        sendJson(res,201,{experiment});
+      }catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось сохранить план эксперимента"});}
       return;
     }
-    if(req.method==="POST"&&req.url==="/api/title-experiments/evaluate"){
+    const titleExperimentStart=req.method==="POST"?/^\\/api\\/title-experiments\\/([a-zA-Z0-9._-]{1,100})\\/start$/.exec(req.url??""):null;
+    if(titleExperimentStart){
+      if(!titleExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
+      try{
+        const experiment=await titleExperimentStore.start(titleExperimentStart[1]!);
+        if(!experiment){sendJson(res,404,{error:"Эксперимент не найден"});return;}
+        sendJson(res,200,{experiment,activations:await titleExperimentStore.activationAssignments(experiment.id)});
+      }catch(error){sendJson(res,409,{error:error instanceof Error?error.message:"Не удалось запустить эксперимент"});}
+      return;
+    }
+    const titleExperimentEvaluate=req.method==="POST"?/^\\/api\\/title-experiments\\/([a-zA-Z0-9._-]{1,100})\\/evaluate$/.exec(req.url??""):null;
+    if(titleExperimentEvaluate){
+      if(!titleExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
       const raw=await readBody(req);
-      if(!isObject(raw)||!isObject(raw.plan)||!Array.isArray(raw.plan.assignments)||!Array.isArray(raw.metrics)){
-        sendJson(res,400,{error:"Передайте сохранённый plan и массив metrics"});return;
-      }
-      try{const evaluation=evaluateTitleExperiment(raw.plan as any,raw.metrics as any[]);sendJson(res,200,{evaluation});}
-      catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось оценить эксперимент"});}
+      if(!isObject(raw)||!Array.isArray(raw.metrics)){sendJson(res,400,{error:"Передайте массив metrics"});return;}
+      try{
+        const id=titleExperimentEvaluate[1]!,experiment=await titleExperimentStore.get(id);
+        if(!experiment){sendJson(res,404,{error:"Эксперимент не найден"});return;}
+        if(experiment.status!=="RUNNING"||!experiment.startedAt){sendJson(res,409,{error:"Эксперимент должен быть запущен и иметь подтверждённые назначения"});return;}
+        const activations=await titleExperimentStore.activationAssignments(id);
+        const assignedAt=new Map(activations.map(x=>[x.listingId,x.assignedAt]));
+        for(const metric of raw.metrics as any[]){
+          const expected=assignedAt.get(metric?.listingId);
+          if(!expected||typeof metric.assignedAt!=="string"||Date.parse(metric.assignedAt)!==Date.parse(expected)){
+            sendJson(res,400,{error:"assignedAt каждого объявления должен совпадать с подтверждённым временем активной версии"});return;
+          }
+        }
+        const evaluation=evaluateTitleExperiment(experiment.plan,raw.metrics as any[]);
+        const saved=await titleExperimentStore.saveEvaluation(id,evaluation);
+        sendJson(res,200,{experiment:saved,evaluation});
+      }catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось оценить эксперимент"});}
       return;
     }
 
