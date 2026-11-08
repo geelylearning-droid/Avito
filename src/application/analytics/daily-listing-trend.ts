@@ -276,7 +276,7 @@ export function buildDailyListingTrend(input: {
   const signals: ListingTrendSignal[] = [];
   // Compare only fully matured CONTACT cohorts. Each period gets the same
   // 90-day follow-up horizon, avoiding right-censoring of recent leads.
-  const cohortMaturityCutoff = todayStart - (LEAD_TO_DEAL_MATURATION_DAYS + 1) * DAY_MS;
+  const cohortMaturityCutoff = todayStart - LEAD_TO_DEAL_MATURATION_DAYS * DAY_MS;
   const recentFrom = cohortMaturityCutoff - 7 * DAY_MS;
   const previousFrom = cohortMaturityCutoff - 14 * DAY_MS;
   const calendarRecentFrom = todayStart - 7 * DAY_MS;
