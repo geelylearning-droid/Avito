@@ -83,10 +83,21 @@ export function buildDataReconciliationReport(input: {
   const listingSet = new Set(listingIds);
   const avitoWindows = dataset.windows.filter((window) => window.source === "avito" && listingSet.has(window.listingId));
   const crmContacts = dataset.leads.filter((lead) => lead.source === "crm" && lead.stage === "CONTACT");
-  const crmLeadsBySourceId = new Set(dataset.leads
-    .filter((lead) => lead.source === "crm" && lead.sourceRecordId)
-    .map((lead) => lead.sourceRecordId!));
+  const crmLeadSourceIdCounts = new Map<string, number>();
+  for (const lead of dataset.leads) {
+    if (lead.source === "crm" && lead.sourceRecordId) {
+      crmLeadSourceIdCounts.set(lead.sourceRecordId, (crmLeadSourceIdCounts.get(lead.sourceRecordId) ?? 0) + 1);
+    }
+  }
+  const crmLeadsBySourceId = new Set(crmLeadSourceIdCounts.keys());
   const outcomes = dataset.dealFinancialOutcomes ?? [];
+  const financialSourceIdCounts = new Map<string, number>();
+  const financialDealIdCounts = new Map<string, number>();
+  for (const outcome of outcomes) {
+    const sourceKey = `${outcome.source}:${outcome.sourceRecordId}`;
+    financialSourceIdCounts.set(sourceKey, (financialSourceIdCounts.get(sourceKey) ?? 0) + 1);
+    financialDealIdCounts.set(outcome.dealId, (financialDealIdCounts.get(outcome.dealId) ?? 0) + 1);
+  }
   const latestAvitoCapturedAt = avitoWindows.reduce<string | undefined>((latest, window) =>
     !latest || window.capturedAt > latest ? window.capturedAt : latest, undefined);
   const generatedAtMs = Date.parse(generatedAt);
@@ -128,11 +139,16 @@ export function buildDataReconciliationReport(input: {
     const financialOutcomesMissingLeadLink = listingOutcomes.filter((outcome) => !outcome.leadSourceRecordId).length;
     const financialOutcomesWithUnknownLead = listingOutcomes.filter((outcome) =>
       Boolean(outcome.leadSourceRecordId) && !crmLeadsBySourceId.has(outcome.leadSourceRecordId!)).length;
-    const listingDuplicateLeadSourceIdGroups = countDuplicateGroups(listingLeadEvents, (lead) => lead.sourceRecordId);
-    const listingDuplicateFinancialSourceIdGroups = countDuplicateGroups(
-      listingOutcomes, (outcome) => `${outcome.source}:${outcome.sourceRecordId}`,
-    );
-    const listingDuplicateFinancialDealIdGroups = countDuplicateGroups(listingOutcomes, (outcome) => outcome.dealId);
+    const listingDuplicateLeadSourceIdGroups = new Set(listingLeadEvents.flatMap((lead) =>
+      lead.sourceRecordId && (crmLeadSourceIdCounts.get(lead.sourceRecordId) ?? 0) > 1 ? [lead.sourceRecordId] : [],
+    )).size;
+    const listingDuplicateFinancialSourceIdGroups = new Set(listingOutcomes.flatMap((outcome) => {
+      const key = `${outcome.source}:${outcome.sourceRecordId}`;
+      return (financialSourceIdCounts.get(key) ?? 0) > 1 ? [key] : [];
+    })).size;
+    const listingDuplicateFinancialDealIdGroups = new Set(listingOutcomes.flatMap((outcome) =>
+      (financialDealIdCounts.get(outcome.dealId) ?? 0) > 1 ? [outcome.dealId] : [],
+    )).size;
     const leadWatermarkThroughExposure = watermarkReaches(dataset.crmLeadsCompleteThrough, item.evidenceTo);
     const financialWatermarkThroughMaturity = watermarkReaches(dataset.crmFinancialsCompleteThrough, item.cohortMaturesAt);
     const cohortMatured = Boolean(item.cohortMaturesAt && watermarkReaches(generatedAt, item.cohortMaturesAt));
