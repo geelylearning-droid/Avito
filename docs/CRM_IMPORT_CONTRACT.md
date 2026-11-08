@@ -13,7 +13,7 @@ The importer accepts normalized JSON from an agency CRM export. It is adapter-ne
 
 ```json
 {
-  "leads": [{"sourceRecordId":"crm-event-8472","personKey":"hmac-sha256:opaque-person-token","stage":"QUALIFIED","occurredAt":"2026-11-07T12:30:00Z","listingId":"00000000-0000-4000-8000-000000000010","firstResponseSeconds":95}],
+  "leads": [{"sourceRecordId":"crm-event-8472","personKey":"hmac-sha256:opaque-person-token","stage":"CONTACT","occurredAt":"2026-11-07T12:30:00Z","listingId":"00000000-0000-4000-8000-000000000010","firstResponseSeconds":95}],
   "deals": [{"sourceRecordId":"crm-deal-220","dealId":"deal-220","personKey":"hmac-sha256:opaque-person-token","leadSourceRecordId":"crm-event-8472","occurredAt":"2026-11-08T09:00:00Z","listingId":"00000000-0000-4000-8000-000000000010","revenueKopecks":125000000,"marginKopecks":42000000}],
   "financialsCompleteThrough": "2026-11-08T10:00:00Z",
   "leadsCompleteThrough": "2026-11-08T10:00:00Z"
@@ -71,3 +71,6 @@ This snapshot is cohort-associated economics, not proof of incremental causal li
 The optional top-level `leadsCompleteThrough` field is a separate assertion that **all lead events** through the stated timestamp have been exported and included, not merely that the latest imported lead has that date. It is distinct from `financialsCompleteThrough`: complete financial rows do not prove that the CRM lead cohort itself is complete.
 
 Only publish this watermark after a full or otherwise completeness-guaranteed lead export. Incremental exports may advance it only when the adapter can guarantee no earlier lead event was omitted. The importer stores the maximum confirmed lead watermark independently and atomically with the batch. A lead watermark must reach the Avito exposure interval's end before the daily economic snapshot can establish a complete lead cohort.
+
+
+For exposure-cohort economics, export the CRM event history rather than only the current lead state. The `leadSourceRecordId` on a financial deal must point to the stable source ID of the original `CONTACT` event. A later `QUALIFIED`, `VIEWING`, `RESERVATION` or `DEAL` stage event is a separate event and must not overwrite the original contact event's source identity. If the CRM only exports mutable current-state lead rows and cannot preserve the initial contact event, cohort attribution remains incomplete and `FULL_ROMI` is withheld.

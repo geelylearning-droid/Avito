@@ -7,10 +7,12 @@ interface OriginatingLeadRow {
   listing_id: string | null;
   property_id: string | null;
   occurred_at: Date | string;
+  stage: string;
 }
 
 function validateOriginatingLead(deal: DealFinancialOutcome, lead: OriginatingLeadRow | undefined): void {
   if (!lead) throw new Error("CRM deal leadSourceRecordId does not reference an imported CRM lead");
+  if (lead.stage !== "CONTACT") throw new Error("CRM deal leadSourceRecordId must reference a CRM CONTACT event");
   if (lead.person_key !== deal.personKey) throw new Error("CRM deal originating lead personKey does not match");
   if (lead.listing_id && deal.listingId && lead.listing_id !== deal.listingId) {
     throw new Error("CRM deal listingId does not match its originating lead");
@@ -46,7 +48,7 @@ export class PostgresCrmIngestionStore implements CrmIngestionStore {
       for (const deal of input.deals) {
         if (deal.leadSourceRecordId) {
           const result = await client.query<OriginatingLeadRow>(
-            `SELECT person_key, listing_id, property_id, occurred_at
+            `SELECT person_key, listing_id, property_id, occurred_at, stage
              FROM lead_events
              WHERE source='crm' AND source_record_id=$1
              FOR SHARE`,

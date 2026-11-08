@@ -6,7 +6,7 @@ import { ingestCrmBatch } from "../src/application/ingestion/crm-ingestion.js";
 const lead={sourceRecordId:"crm-lead-1",personKey:"hashed-person-1",stage:"CONTACT" as const,occurredAt:"2026-11-01T10:00:00Z"};
 const deal={sourceRecordId:"crm-deal-1",dealId:"deal-1",personKey:"hashed-person-1",leadSourceRecordId:"crm-lead-1",occurredAt:"2026-11-02T10:00:00Z",marginKopecks:250000};
 
-function fakePool(failAt?:number, originatingLead:any={person_key:"hashed-person-1",listing_id:null,property_id:null,occurred_at:"2026-11-01T10:00:00Z"}){
+function fakePool(failAt?:number, originatingLead:any={person_key:"hashed-person-1",listing_id:null,property_id:null,occurred_at:"2026-11-01T10:00:00Z",stage:"CONTACT"}){
  const calls:string[]=[];let released=false;
  const client:any={query:async(sql:string)=>{calls.push(sql.trim().split(/\s+/).slice(0,3).join(" "));if(failAt===calls.length)throw new Error("db failure");return{rows:sql.includes("SELECT person_key, listing_id")?(originatingLead?[originatingLead]:[]):[]};},release(){released=true;}};
  return{pool:{connect:async()=>client},calls,get released(){return released;}};
@@ -52,14 +52,14 @@ test("Postgres CRM store rejects a deal linked to a missing originating lead",as
 });
 
 test("Postgres CRM store rejects originating lead person or listing mismatches",async()=>{
- const wrongPerson=fakePool(undefined,{person_key:"another-person",listing_id:null,property_id:null,occurred_at:"2026-11-01T10:00:00Z"});
+ const wrongPerson=fakePool(undefined,{person_key:"another-person",listing_id:null,property_id:null,occurred_at:"2026-11-01T10:00:00Z",stage:"CONTACT"});
  await assert.rejects(ingestCrmBatch({store:new PostgresCrmIngestionStore(wrongPerson.pool as any),deals:[deal]}),/personKey does not match/);
- const wrongListing=fakePool(undefined,{person_key:"hashed-person-1",listing_id:"00000000-0000-4000-8000-000000000011",property_id:null,occurred_at:"2026-11-01T10:00:00Z"});
+ const wrongListing=fakePool(undefined,{person_key:"hashed-person-1",listing_id:"00000000-0000-4000-8000-000000000011",property_id:null,occurred_at:"2026-11-01T10:00:00Z",stage:"CONTACT"});
  await assert.rejects(ingestCrmBatch({store:new PostgresCrmIngestionStore(wrongListing.pool as any),deals:[{...deal,listingId:"00000000-0000-4000-8000-000000000010"}]}),/listingId does not match/);
 });
 
 test("Postgres CRM store rejects a deal dated before its originating lead",async()=>{
- const fake=fakePool(undefined,{person_key:"hashed-person-1",listing_id:null,property_id:null,occurred_at:"2026-11-03T10:00:00Z"});
+ const fake=fakePool(undefined,{person_key:"hashed-person-1",listing_id:null,property_id:null,occurred_at:"2026-11-03T10:00:00Z",stage:"CONTACT"});
  await assert.rejects(ingestCrmBatch({store:new PostgresCrmIngestionStore(fake.pool as any),deals:[deal]}),/precedes its originating lead/);
 });
 
@@ -70,4 +70,11 @@ test("Postgres CRM store persists lead completeness watermark in the batch trans
  await ingestCrmBatch({store,leadsCompleteThrough:"2026-11-08T10:00:00Z"});
  assert.deepEqual(fake.calls,["BEGIN","INSERT INTO crm_lead_sync_state(source_key,complete_through)","COMMIT"]);
  assert.equal(fake.released,true);
+});
+
+
+test("Postgres CRM store requires the deal source link to reference the initial CONTACT event",async()=>{
+ const fake=fakePool(undefined,{person_key:"hashed-person-1",listing_id:null,property_id:null,occurred_at:"2026-11-01T10:00:00Z",stage:"QUALIFIED"});
+ await assert.rejects(ingestCrmBatch({store:new PostgresCrmIngestionStore(fake.pool as any),deals:[deal]}),/must reference a CRM CONTACT event/);
+ assert.equal(fake.calls.at(-1),"ROLLBACK");
 });
