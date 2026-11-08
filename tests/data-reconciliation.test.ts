@@ -304,3 +304,25 @@ test("reconciliation identifies financial links that point to a non-CONTACT CRM 
  assert.ok(report.listings[0]?.blockers.some((blocker) => blocker.code === "FINANCIAL_LINK_INVALID"));
  assert.notEqual(report.listings[0]?.unitEconomicsStatus, "FULL_ROMI");
 });
+
+
+test("Avito freshness chooses the latest capture by timestamp instant across timezone offsets", () => {
+ const first = "listing-1";
+ const second = "listing-2";
+ const report = buildDataReconciliationReport({
+  generatedAt: "2026-11-01T01:00:00.000Z",
+  dataset: {
+   items: [{ listing: { id: first } }, { listing: { id: second } }] as never,
+   properties: [],
+   windows: [
+    { id: "w1", listingId: first, source: "avito", from, to, spendKopecks: 1000, capturedAt: "2026-10-31T23:00:00.000Z" },
+    { id: "w2", listingId: second, source: "avito", from, to, spendKopecks: 1000, capturedAt: "2026-11-01T00:00:00.000+02:00" },
+   ],
+   leads: [],
+  },
+ });
+ assert.equal(report.portfolio.latestAvitoCapturedAt, "2026-10-31T23:00:00.000Z");
+ assert.equal(report.portfolio.avitoDataAgeSeconds, 7200);
+ assert.equal(report.listings[1]?.latestAvitoCapturedAt, "2026-11-01T00:00:00.000+02:00");
+ assert.equal(report.listings[1]?.avitoDataAgeSeconds, 10800);
+});

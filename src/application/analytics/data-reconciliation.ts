@@ -97,6 +97,13 @@ function watermarkReaches(watermark: string | undefined, boundary: string | unde
   return Number.isFinite(watermarkMs) && Number.isFinite(boundaryMs) && watermarkMs >= boundaryMs;
 }
 
+function latestValidTimestamp(values: readonly string[]): string | undefined {
+  return values.filter((value) => Number.isFinite(Date.parse(value))).reduce<string | undefined>(
+    (latest, value) => !latest || Date.parse(value) > Date.parse(latest) ? value : latest,
+    undefined,
+  );
+}
+
 function propertyMatchesListing(propertyId: string | undefined, listingId: string,
   activeListingIdsByProperty: DailyAgentDataset["activeListingIdsByProperty"]): boolean {
   if (!propertyId) return false;
@@ -167,8 +174,7 @@ export function buildDataReconciliationReport(input: {
     }
     return { overlappingPairs, invalidWindows };
   };
-  const latestAvitoCapturedAt = avitoWindows.reduce<string | undefined>((latest, window) =>
-    !latest || window.capturedAt > latest ? window.capturedAt : latest, undefined);
+  const latestAvitoCapturedAt = latestValidTimestamp(avitoWindows.map((window) => window.capturedAt));
   const generatedAtMs = Date.parse(generatedAt);
   const latestAvitoCapturedAtMs = latestAvitoCapturedAt ? Date.parse(latestAvitoCapturedAt) : Number.NaN;
   const portfolioAvitoDataAgeSeconds = Number.isFinite(generatedAtMs) && Number.isFinite(latestAvitoCapturedAtMs)
@@ -199,8 +205,7 @@ export function buildDataReconciliationReport(input: {
     const item = economics.listings.get(listingId)!;
     const listingWindows = avitoWindows.filter((window) => window.listingId === listingId);
     const windowDiagnostics = getWindowDiagnostics(listingWindows);
-    const listingLatestAvitoCapturedAt = listingWindows.reduce<string | undefined>((latest, window) =>
-      !latest || window.capturedAt > latest ? window.capturedAt : latest, undefined);
+    const listingLatestAvitoCapturedAt = latestValidTimestamp(listingWindows.map((window) => window.capturedAt));
     const listingLatestAvitoCapturedAtMs = listingLatestAvitoCapturedAt ? Date.parse(listingLatestAvitoCapturedAt) : Number.NaN;
     const listingAvitoDataAgeSeconds = Number.isFinite(generatedAtMs) && Number.isFinite(listingLatestAvitoCapturedAtMs)
       ? Math.max(0, Math.floor((generatedAtMs - listingLatestAvitoCapturedAtMs) / 1000)) : undefined;
