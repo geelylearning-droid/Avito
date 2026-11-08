@@ -200,13 +200,43 @@ test("budget reallocation rejects negative or unsafe available budget", () => {
 });
 
 test("budget reallocation rejects released-budget totals outside the safe monetary range", () => {
-  const candidate = (listingId: string) => ({
-    listingId,
-    currentSpendKopecks: Number.MAX_SAFE_INTEGER,
-    currentExpectedMarginKopecks: -1,
-    minimumProtectedSpendKopecks: 0,
-    confidence: "HIGH" as const,
-  });
+  const candidate = (listingId: string) => {
+    const scopeKey = "overflow-" + listingId;
+    return {
+      listingId,
+      currentSpendKopecks: Number.MAX_SAFE_INTEGER,
+      currentExpectedMarginKopecks: -1,
+      minimumProtectedSpendKopecks: 0,
+      confidence: "HIGH" as const,
+      patternKey: scopeKey,
+      causalDoseResponseCurve: {
+        experimentId: scopeKey,
+        scopeKey,
+        status: "VALIDATED" as const,
+        causalEligible: true,
+        confidence: "HIGH" as const,
+        validatedAt: "2026-10-01T00:00:00Z",
+        staleAfter: "2026-11-30T00:00:00Z",
+        arms: {
+          CONTROL: { listings: 30, meanSpendKopecks: 0, meanImpressions: 0, meanMarginKopecks: 0 },
+          LOW: { listings: 30, meanSpendKopecks: 1, meanImpressions: 1, meanMarginKopecks: 0 },
+          MEDIUM: { listings: 30, meanSpendKopecks: 2, meanImpressions: 2, meanMarginKopecks: 0 },
+          HIGH: { listings: 30, meanSpendKopecks: Number.MAX_SAFE_INTEGER, meanImpressions: 3, meanMarginKopecks: 0 },
+        },
+        segments: [{
+          fromSpendKopecks: 0,
+          toSpendKopecks: Number.MAX_SAFE_INTEGER,
+          incrementalSpendKopecks: Number.MAX_SAFE_INTEGER,
+          incrementalImpressions: 3,
+          impressionsPerRuble: 0,
+          incrementalMarginKopecks: 0,
+          marginPerRuble: 0,
+        }],
+        diminishingReturns: false,
+        limitations: [],
+      },
+    };
+  };
   assert.throws(() => buildBudgetReallocationActionPlan({
     availableAdditionalBudgetKopecks: 0,
     opportunities: [],
