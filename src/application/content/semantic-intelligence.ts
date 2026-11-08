@@ -117,7 +117,41 @@ function factTerm(fact: VerifiedPropertyFact): string {
   if (fact.key === "floorsTotal") return value + " этажей";
   return value.length > 100 ? value.slice(0, 100) : value;
 }
+const PRESENCE_CLAIMS: Record<string, RegExp> = {
+  balcony: /балкон[а-яё]*/i,
+  loggia: /лоджи[а-яё]*/i,
+  parking: /парковк[а-яё]*/i,
+  storage: /кладов[а-яё]*|гардеробн[а-яё]*/i,
+};
+
+function presenceState(value: string): "PRESENT" | "ABSENT" | undefined {
+  const normalized = normalize(value);
+  if (/^(?:нет|не|false|0|отсутствует|без)$/.test(normalized) ||
+      /(?:^| )(?:нет|отсутствует|без)(?: |$)/.test(normalized)) return "ABSENT";
+  if (/^(?:да|true|1|есть|имеется)$/.test(normalized) ||
+      /(?:^| )(?:есть|имеется|предусмотрен|предусмотрена)(?: |$)/.test(normalized)) return "PRESENT";
+  return undefined;
+}
+
+export function factContradictsText(fact: VerifiedPropertyFact, text: string): boolean {
+  const descriptor = PRESENCE_CLAIMS[fact.key];
+  if (!descriptor || !isTrusted(fact)) return false;
+  const state = presenceState(String(fact.value));
+  if (!state) return false;
+  const body = normalize(text);
+  const matches = [...body.matchAll(new RegExp(descriptor.source, "giu"))];
+  return matches.some((match) => {
+    const start = Math.max(0, (match.index ?? 0) - 36);
+    const end = Math.min(body.length, (match.index ?? 0) + match[0].length + 36);
+    const context = body.slice(start, end);
+    const saysAbsent = /(?:без|нет|отсутствует|не предусмотрен|не предусмотрена|не предусмотрено)/i.test(context);
+    const saysPresent = /(?:есть|имеется|предусмотрен|предусмотрена|предусмотрено)/i.test(context);
+    return state === "PRESENT" ? saysAbsent : saysPresent;
+  });
+}
+
 function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
+  if (factContradictsText(fact, text)) return false;
   const body = normalize(text);
   const value = normalize(String(fact.value));
   if (!value) return false;
