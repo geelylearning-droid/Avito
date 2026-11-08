@@ -27,13 +27,15 @@ export async function loadPromotionSpendReconciliation(input: {
     window_to: Date | string;
     listing_count: string;
   }>(`
-    SELECT window_from,window_to,COUNT(DISTINCT listing_id)::text AS listing_count
-    FROM metric_windows
-    WHERE source='avito' AND promo_spend_kopecks IS NOT NULL
-      AND window_to <= $1
-      AND window_from >= $2
-    GROUP BY window_from,window_to
-    ORDER BY COUNT(DISTINCT listing_id) DESC,window_to DESC
+    SELECT mw.window_from,mw.window_to,COUNT(DISTINCT mw.listing_id)::text AS listing_count
+    FROM metric_windows mw
+    JOIN listings l ON l.id=mw.listing_id
+    WHERE mw.source='avito' AND mw.promo_spend_kopecks IS NOT NULL
+      AND mw.window_to <= $1 AND mw.window_from >= $2
+      AND l.platform='avito' AND l.external_item_id IS NOT NULL
+      AND l.state IN ('PUBLISHED','ACTIVE','PROMOTED','EXPIRING')
+    GROUP BY mw.window_from,mw.window_to
+    ORDER BY COUNT(DISTINCT mw.listing_id) DESC,mw.window_to DESC
     LIMIT 1
   `, [input.generatedAt, new Date(generatedMs - input.lookbackDays * 86400000).toISOString()]);
   const selected = bounds.rows[0];
@@ -43,8 +45,7 @@ export async function loadPromotionSpendReconciliation(input: {
 
   const [stats, activeListings, ledger] = await Promise.all([
     input.pool.query<{ listing_id: string; promo_spend_kopecks: string | null; window_from: Date | string; window_to: Date | string }>(`
-      SELECT listing_id,promo_spend_kopecks::text,window_from,window_to
-      FROM metric_windows
+      SELECT mw.listing_id,mw.promo_spend_kopecks::text,mw.window_from,mw.window_to
       FROM metric_windows mw
       JOIN listings l ON l.id=mw.listing_id
       WHERE mw.source='avito' AND mw.window_from=$1 AND mw.window_to=$2
