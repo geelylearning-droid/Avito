@@ -107,7 +107,9 @@ export function buildEconomicSnapshot(input: {
     }
     const cohortLeads = [...cohortByPerson.values()];
     const cohortIds = new Set(cohortLeads.flatMap((lead) => lead.sourceRecordId ? [lead.sourceRecordId] : []));
-    const cohortIdentityComplete = cohortLeads.length > 0 && cohortLeads.every((lead) => Boolean(lead.sourceRecordId));
+    // An empty cohort is valid when the lead watermark proves that no CONTACT events were omitted.
+    // Any observed cohort contact must still carry a stable source ID.
+    const cohortIdentityComplete = cohortLeads.every((lead) => Boolean(lead.sourceRecordId));
 
     const candidateOutcomes = input.dealFinancialOutcomes.filter((outcome) =>
       matchesListing(outcome, listingId, input.activeListingIdsByProperty)

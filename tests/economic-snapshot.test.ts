@@ -60,6 +60,15 @@ test("a mature and financially complete cohort can record a true zero-deal outco
  assert.equal(item.financialEvidence,"MATURED_ZERO_DEALS");
 });
 
+test("a mature complete exposure window with no contacts can establish a zero-deal outcome",()=>{
+ const item=build({leads:[],dealFinancialOutcomes:[],crmLeadsCompleteThrough:to,crmFinancialsCompleteThrough:watermark}).listings.get(listingId)!;
+ assert.equal(item.financialDealCount,0);
+ assert.equal(item.unitEconomics.marginKopecks,0);
+ assert.equal(item.unitEconomics.romi,-1);
+ assert.equal(item.unitEconomics.status,"FULL_ROMI");
+ assert.equal(item.financialEvidence,"MATURED_ZERO_DEALS");
+});
+
 test("an unlinked financial outcome blocks cohort ROMI even when listing identity is direct",()=>{
  const item=build({dealFinancialOutcomes:[{...finance,leadSourceRecordId:undefined}]}).listings.get(listingId)!;
  assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
