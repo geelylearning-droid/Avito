@@ -23,6 +23,8 @@ import { compareShadowMeasurements, pointFromShadowReport, type ShadowMeasuremen
 import { buildDecisionQualityScorecard } from "../src/application/agent/decision-quality-scorecard.js";
 import { buildManagementIntelligenceReport } from "../src/application/agent/management-intelligence-report.js";
 import { buildDataReconciliationReport } from "../src/application/analytics/data-reconciliation.js";
+import { buildEconomicSnapshot } from "../src/application/analytics/economic-snapshot.js";
+import { buildAgencyFinancialCenter } from "../src/application/analytics/agency-financial-center.js";
 import { reconcileDealFinancialOutcomes, type FinancialReconciliationReport } from "../src/application/analytics/financial-reconciliation.js";
 import { loadPromotionSpendReconciliation } from "../src/infrastructure/db/postgres-promotion-spend-reconciliation-store.js";
 import { PostgresListingConversionIntelligenceStore } from "../src/infrastructure/db/postgres-listing-conversion-intelligence-store.js";
@@ -334,6 +336,25 @@ async function main() {
         capturedAt:startedAt,
       });
       const dataReconciliation=buildDataReconciliationReport({dataset:reconciliationDataset,generatedAt:startedAt});
+      const agencyEconomicSnapshot=buildEconomicSnapshot({
+        listingIds:reconciliationDataset.items.map((item)=>item.listing.id),
+        windows:reconciliationDataset.windows,
+        leads:reconciliationDataset.leads,
+        dealFinancialOutcomes:reconciliationDataset.dealFinancialOutcomes ?? [],
+        activeListingIdsByProperty:reconciliationDataset.activeListingIdsByProperty,
+        crmFinancialsCompleteThrough:reconciliationDataset.crmFinancialsCompleteThrough,
+        crmLeadsCompleteThrough:reconciliationDataset.crmLeadsCompleteThrough,
+        now:startedAt,
+      });
+      const agencyFinancialCenter=buildAgencyFinancialCenter({
+        generatedAt:startedAt,
+        listings:[...agencyEconomicSnapshot.listings.values()].map((listing)=>listing.unitEconomics),
+        inventoryScopeComplete:dataReconciliation.portfolio.inventorySourceAvailable === true
+          && dataReconciliation.portfolio.activeInventoryListings === dataReconciliation.portfolio.listings
+          && dataReconciliation.portfolio.activeListingsMissingContent === 0,
+        financialAttributionComplete:dataReconciliation.portfolio.listingsWithFullRomi === dataReconciliation.portfolio.listings
+          && dataReconciliation.portfolio.listings > 0,
+      });
       const promotionSpendReconciliation=await loadPromotionSpendReconciliation({
         pool,
         generatedAt:startedAt,
@@ -467,6 +488,7 @@ async function main() {
         decisionQuality,
         productionReadiness:result.productionReadiness,
         dataReconciliation,
+        agencyFinancialCenter,
         promotionSpendReconciliation,
         accountingReconciliation:{
           status:accountingPortfolioStatus,
