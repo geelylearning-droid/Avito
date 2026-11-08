@@ -316,7 +316,7 @@ async function main() {
         ) o ON true
       `);
       const decisionQuality=buildDecisionQualityScorecard(qualityRows.rows.map(r=>({disposition:r.disposition,...(r.verdict?{verdict:r.verdict}:{}),...(r.causal_claim_allowed!==undefined?{causalClaimAllowed:r.causal_claim_allowed}:{}),...(r.learning_eligible!==undefined?{learningEligible:r.learning_eligible}:{})})));
-      const managementIntelligence=result.shadowReport?buildManagementIntelligenceReport({shadow:result.shadowReport,decisionQuality,...(promotionPortfolio?{opportunities:promotionPortfolio.shadowOpportunities}:{})}):undefined;
+      const managementIntelligence=result.shadowReport?buildManagementIntelligenceReport({shadow:result.shadowReport,decisionQuality,dataReconciliation,...(promotionPortfolio?{opportunities:promotionPortfolio.shadowOpportunities}:{})}):undefined;
       let shadowTrend;
       if (result.shadowReport) {
         const previous=await pool.query<{id:string;summary:any}>(`
