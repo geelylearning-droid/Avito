@@ -19,6 +19,7 @@ export interface ManagementIntelligenceReport {
   generatedAt: string;
   mode: "SHADOW";
   agencyEconomics?: ShadowProductionReport["agencyEconomics"];
+  profitabilityRanking?: ShadowProductionReport["profitabilityRanking"];
   headline: {
     moneyAtRiskKopecks: number;
     provenLossKopecks: number;
@@ -170,6 +171,7 @@ export function buildManagementIntelligenceReport(input: {
     generatedAt: input.shadow.generatedAt,
     mode: "SHADOW",
     agencyEconomics: input.shadow.agencyEconomics,
+    profitabilityRanking: input.shadow.profitabilityRanking,
     headline: {
       moneyAtRiskKopecks: input.shadow.managementSummary.moneyAtRiskKopecks,
       provenLossKopecks: input.shadow.managementSummary.provenLossKopecks,
