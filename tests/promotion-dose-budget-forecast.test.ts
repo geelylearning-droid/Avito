@@ -15,7 +15,7 @@ const curve=(overrides:Partial<CausalDoseResponseCurve>={}):CausalDoseResponseCu
  segments:[
   {fromSpendKopecks:0,toSpendKopecks:10000,incrementalSpendKopecks:10000,incrementalImpressions:100,impressionsPerRuble:1,impressionsLowerBound:0.8,incrementalMarginKopecks:50000,marginPerRuble:5,incrementalMarginLowerBoundKopecks:30000,incrementalMarginUpperBoundKopecks:70000,economicallyPositive:true},
   {fromSpendKopecks:10000,toSpendKopecks:20000,incrementalSpendKopecks:10000,incrementalImpressions:80,impressionsPerRuble:0.8,impressionsLowerBound:0.6,incrementalMarginKopecks:10000,marginPerRuble:1,incrementalMarginLowerBoundKopecks:5000,incrementalMarginUpperBoundKopecks:15000,economicallyPositive:false},
-  {fromSpendKopecks:20000,toSpendKopecks:30000,incrementalSpendKopecks:10000,incrementalImpressions:60,impressionsPerRuble:0.6,impressionsLowerBound:0.4,incrementalMarginKopecks:5000,marginPerRuble:0.5,incrementalMarginLowerBoundKopecks:-5000,incrementalMarginUpperBoundKopecks:15000,economicallyPositive:false},
+  {fromSpendKopecks:20000,toSpendKopecks:30000,incrementalSpendKopecks:10000,incrementalImpressions:60,impressionsPerRuble:0.6,impressionsLowerBound:0.4,incrementalMarginKopecks:5000,marginPerRuble:0.5,incrementalMarginLowerBoundKopecks:-5000,incrementalMarginUpperBoundKopecks:5000,economicallyPositive:false},
  ],
  diminishingReturns:true,limitations:[],...overrides,
 });
