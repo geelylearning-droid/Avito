@@ -24,6 +24,7 @@ import { buildDecisionQualityScorecard } from "../src/application/agent/decision
 import { buildManagementIntelligenceReport } from "../src/application/agent/management-intelligence-report.js";
 import { buildDataReconciliationReport } from "../src/application/analytics/data-reconciliation.js";
 import { reconcileDealFinancialOutcomes, type FinancialReconciliationReport } from "../src/application/analytics/financial-reconciliation.js";
+import { loadPromotionSpendReconciliation } from "../src/infrastructure/db/postgres-promotion-spend-reconciliation-store.js";
 import { PostgresListingConversionIntelligenceStore } from "../src/infrastructure/db/postgres-listing-conversion-intelligence-store.js";
 import { buildConversionHypotheses, compareConversionFeatures, compareConversionInteractions } from "../src/application/content/listing-conversion-intelligence.js";
 
@@ -333,6 +334,13 @@ async function main() {
         capturedAt:startedAt,
       });
       const dataReconciliation=buildDataReconciliationReport({dataset:reconciliationDataset,generatedAt:startedAt});
+      const promotionSpendReconciliation=await loadPromotionSpendReconciliation({
+        pool,
+        generatedAt:startedAt,
+        lookbackDays:Number(process.env.AGENT_PROMOTION_RECONCILIATION_LOOKBACK_DAYS || 14),
+        avitoScopeVerified:process.env.AGENT_AVITO_SPEND_SCOPE_VERIFIED === "true",
+        ledgerAuthorityVerified:process.env.AGENT_PROMOTION_LEDGER_AUTHORITY_VERIFIED === "true",
+      });
       // Independent accounting feeds are queried separately from CRM outcomes.
       // A source is never considered authoritative merely because amounts match.
       const accountingSourcesResult=await pool.query<{
@@ -459,6 +467,7 @@ async function main() {
         decisionQuality,
         productionReadiness:result.productionReadiness,
         dataReconciliation,
+        promotionSpendReconciliation,
         accountingReconciliation:{
           status:accountingPortfolioStatus,
           sources:accountingReconciliation,
