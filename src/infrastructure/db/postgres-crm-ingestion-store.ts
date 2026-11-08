@@ -2,6 +2,27 @@ import type { Pool, PoolClient } from "pg";
 import type { CrmIngestionStore } from "../../application/ingestion/crm-ingestion.js";
 import type { DealFinancialOutcome, LeadEvent } from "../../domain/model.js";
 
+interface OriginatingLeadRow {
+  person_key: string;
+  listing_id: string | null;
+  property_id: string | null;
+  occurred_at: Date | string;
+}
+
+function validateOriginatingLead(deal: DealFinancialOutcome, lead: OriginatingLeadRow | undefined): void {
+  if (!lead) throw new Error("CRM deal leadSourceRecordId does not reference an imported CRM lead");
+  if (lead.person_key !== deal.personKey) throw new Error("CRM deal originating lead personKey does not match");
+  if (lead.listing_id && deal.listingId && lead.listing_id !== deal.listingId) {
+    throw new Error("CRM deal listingId does not match its originating lead");
+  }
+  if (lead.property_id && deal.propertyId && lead.property_id !== deal.propertyId) {
+    throw new Error("CRM deal propertyId does not match its originating lead");
+  }
+  if (Date.parse(new Date(lead.occurred_at).toISOString()) > Date.parse(deal.occurredAt)) {
+    throw new Error("CRM deal occurredAt precedes its originating lead");
+  }
+}
+
 export class PostgresCrmIngestionStore implements CrmIngestionStore {
   constructor(private readonly pool: Pick<Pool, "connect">) {}
 
@@ -23,6 +44,16 @@ export class PostgresCrmIngestionStore implements CrmIngestionStore {
         );
       }
       for (const deal of input.deals) {
+        if (deal.leadSourceRecordId) {
+          const result = await client.query<OriginatingLeadRow>(
+            `SELECT person_key, listing_id, property_id, occurred_at
+             FROM lead_events
+             WHERE source='crm' AND source_record_id=$1
+             FOR SHARE`,
+            [deal.leadSourceRecordId],
+          );
+          validateOriginatingLead(deal, result.rows[0]);
+        }
         await client.query(
           `INSERT INTO deal_financial_outcomes(id,deal_id,property_id,listing_id,person_key,lead_source_record_id,revenue_kopecks,margin_kopecks,occurred_at,source,source_record_id)
            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'crm',$10)
