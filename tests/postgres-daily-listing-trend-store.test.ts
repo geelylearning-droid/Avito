@@ -68,3 +68,37 @@ test("preserves unknown qualified leads and immature financial outcomes as null"
   assert.equal(rows[0].margin_kopecks, null);
   assert.equal(rows[0].financial_evidence, "IMMATURE");
 });
+
+test("reads bounded listing history and normalizes dates", async () => {
+  let params: unknown[] | undefined;
+  const store = new PostgresDailyListingTrendStore({
+    query: async (_sql, values) => {
+      params = values;
+      return { rows: [{
+        observation_day: "2026-11-01",
+        views: "120", contacts: "8", spend_kopecks: "10000", qualified_leads: "0",
+        qualified_lead_coverage: "COMPLETE", margin_kopecks: "-5000",
+        financial_evidence: "MATURED", cohort_matures_at: "2027-01-30T00:00:00.000Z",
+        stats_captured_at: "2026-11-09T06:00:00.000Z",
+      }] };
+    },
+  });
+  const rows = await store.listHistory({
+    listingId: "11111111-1111-4111-8111-111111111111",
+    days: 30,
+  });
+  assert.deepEqual(params, ["11111111-1111-4111-8111-111111111111", 30]);
+  assert.equal(rows[0]?.day, "2026-11-01");
+  assert.equal(rows[0]?.qualifiedLeads, "0");
+  assert.equal(rows[0]?.marginKopecks, "-5000");
+});
+
+test("rejects invalid listing IDs and history ranges", async () => {
+  const store = new PostgresDailyListingTrendStore({
+    query: async () => ({ rows: [] }),
+  });
+  await assert.rejects(() => store.listHistory({ listingId: "not-a-uuid" }), /listing ID/);
+  await assert.rejects(() => store.listHistory({
+    listingId: "11111111-1111-4111-8111-111111111111", days: 181,
+  }), /history days/);
+});
