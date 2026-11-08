@@ -331,7 +331,9 @@ async function main() {
         analysisLimit:process.env.AGENT_LISTING_LIMIT ? Number(process.env.AGENT_LISTING_LIMIT) : undefined,
       });
       // Reconciliation needs the full lead acquisition window plus the financial maturation horizon.
-      const reconciliationLookbackDays=Number(process.env.AGENT_LOOKBACK_DAYS || 14)+90;
+      // One extra calendar day ensures the UTC-day cohort window is fully covered
+      // even when this run starts after midnight UTC.
+      const reconciliationLookbackDays=Number(process.env.AGENT_LOOKBACK_DAYS || 14)+90+1;
       const reconciliationDataset=await provider.loadDataset({
         from:new Date(Date.parse(startedAt)-reconciliationLookbackDays*86400000).toISOString(),
         to:startedAt,
@@ -368,7 +370,7 @@ async function main() {
         activeListingIdsByProperty:reconciliationDataset.activeListingIdsByProperty,
         crmFinancialsCompleteThrough:reconciliationDataset.crmFinancialsCompleteThrough,
         crmLeadsCompleteThrough:reconciliationDataset.crmLeadsCompleteThrough,
-        lookbackDays:reconciliationLookbackDays,
+        lookbackDays:reconciliationLookbackDays-1,
       });
       const promotionSpendReconciliation=await loadPromotionSpendReconciliation({
         pool,
