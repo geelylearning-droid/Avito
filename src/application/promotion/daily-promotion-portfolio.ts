@@ -6,6 +6,7 @@ import type { BudgetOpportunity } from "./budget-optimizer.js";
 import type { CausalDoseResponseCurve } from "../experiments/promotion-dose-response.js";
 import { buildEconomicSnapshot } from "../analytics/economic-snapshot.js";
 import { buildShadowOpportunityRanking, type ShadowBudgetOpportunity } from "./shadow-opportunity-ranking.js";
+import { LEAD_TO_DEAL_MATURATION_DAYS } from "../../domain/financial-policy.js";
 
 export interface PromotionPortfolioPolicy {
   incrementalSpendPerListingKopecks: number;
@@ -19,6 +20,45 @@ export interface PromotionPortfolioResult extends BudgetReallocationResult {
   funnels: FunnelSnapshot[];
   evaluatedAt: string;
   shadowOpportunities: ShadowBudgetOpportunity[];
+}
+
+
+/**
+ * Select each listing's latest contiguous, fully matured Avito measurement run.
+ * This isolates financial attribution evidence from the separate, recent spend
+ * window used to align a listing with a tested dose tier.
+ */
+export function selectMaturedPromotionEconomicWindows(
+  windows: readonly PlatformMetricWindow[],
+  now: string,
+): PlatformMetricWindow[] {
+  const nowMs=Date.parse(now);
+  if(!Number.isFinite(nowMs)) return [];
+  const cutoff=nowMs-LEAD_TO_DEAL_MATURATION_DAYS*86_400_000;
+  const byListing=new Map<UUID,PlatformMetricWindow[]>();
+  for(const window of windows){
+    if(window.source!=="avito") continue;
+    const list=byListing.get(window.listingId)??[];
+    list.push(window);byListing.set(window.listingId,list);
+  }
+  const selected=new Map<UUID,{from:number;to:number}>();
+  for(const [listingId,rows] of byListing){
+    const ordered=[...rows].filter(w=>Number.isFinite(Date.parse(w.from))&&Number.isFinite(Date.parse(w.to))&&Date.parse(w.from)<Date.parse(w.to)&&Date.parse(w.to)<=cutoff)
+      .sort((a,b)=>Date.parse(a.from)-Date.parse(b.from)||Date.parse(a.to)-Date.parse(b.to));
+    let run:{from:number;to:number}|undefined;
+    let best:{from:number;to:number}|undefined;
+    for(const row of ordered){
+      const from=Date.parse(row.from),to=Date.parse(row.to);
+      if(!run||from!==run.to){if(run&&(!best||run.to>best.to))best=run;run={from,to};}
+      else run.to=to;
+    }
+    if(run&&(!best||run.to>best.to))best=run;
+    if(best)selected.set(listingId,best);
+  }
+  return windows.filter(window=>{
+    const range=selected.get(window.listingId);
+    return !!range&&Date.parse(window.from)>=range.from&&Date.parse(window.to)<=range.to;
+  });
 }
 
 function rate(n: number | undefined, d: number | undefined): number | undefined {
@@ -165,6 +205,7 @@ function buildCutCandidate(
 export function buildDailyPromotionPortfolio(
   input: {
     windows: readonly PlatformMetricWindow[];
+    currentSpendWindows?: readonly PlatformMetricWindow[];
     leads: readonly LeadEvent[];
     dealFinancialOutcomes?: readonly DealFinancialOutcome[];
     activeListingIdsByProperty?: ReadonlyMap<UUID, readonly UUID[]>;
@@ -206,7 +247,7 @@ export function buildDailyPromotionPortfolio(
   const opportunities = funnels.map((funnel) => {
     const economics = economicSnapshot.listings.get(funnel.listingId)?.unitEconomics;
     const patternKey=input.patternKeyByListing?.(funnel.listingId);
-    const matchedDose=matchingCurve(funnel.listingId,patternKey,input.causalDoseResponseCurves,input.windows,input.now);
+    const matchedDose=matchingCurve(funnel.listingId,patternKey,input.causalDoseResponseCurves,input.currentSpendWindows??input.windows,input.now);
     if (economics?.status !== "FULL_ROMI") return buildOpportunity(funnel, undefined, input.policy, patternKey, input.causalDoseResponseCurves, matchedDose);
     return buildOpportunity(funnel, marginFor(funnel.listingId), input.policy, patternKey, input.causalDoseResponseCurves, matchedDose);
   });
@@ -217,7 +258,7 @@ export function buildDailyPromotionPortfolio(
       input.policy,
       input.patternKeyByListing?.(funnel.listingId),
       input.causalDoseResponseCurves,
-      input.windows,
+      input.currentSpendWindows??input.windows,
       input.now,
     ),
   ).filter((candidate) =>
