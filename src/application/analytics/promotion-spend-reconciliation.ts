@@ -62,7 +62,7 @@ export function reconcilePromotionSpend(input: {
   for (const row of input.avitoRows) {
     if (!row.listingId.trim() || listingIds.has(row.listingId)) throw new Error("Duplicate or invalid Avito listing in spend evidence");
     listingIds.add(row.listingId);
-    if (row.windowFrom !== input.comparisonFrom || row.windowTo !== input.comparisonTo) {
+    if (Date.parse(row.windowFrom) !== fromMs || Date.parse(row.windowTo) !== toMs) {
       throw new Error("Avito promotion spend must use the exact comparison window");
     }
     if (row.promoSpendKopecks === null) {
