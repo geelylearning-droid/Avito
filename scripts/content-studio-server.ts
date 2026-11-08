@@ -14,6 +14,7 @@ import { analyzeCompetitorCohorts, type CompetitorObservation } from "../src/app
 import { buildPromotionCostReports, type PromotionRankObservation } from "../src/application/promotion/promotion-cost-estimator.js";
 import { PostgresPromotionRankObservationStore } from "../src/infrastructure/db/postgres-promotion-rank-observation-store.js";
 import { PostgresVasPriceSnapshotStore } from "../src/infrastructure/db/postgres-vas-price-snapshot-store.js";
+import { PostgresCpxSnapshotStore } from "../src/infrastructure/db/postgres-cpx-snapshot-store.js";
 import { loadAvitoConfig } from "../src/integrations/avito/config.js";
 import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
@@ -29,6 +30,7 @@ const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) :
 const competitorStore = pool ? new PostgresCompetitorObservationStore(pool) : undefined;
 const promotionRankStore = pool ? new PostgresPromotionRankObservationStore(pool) : undefined;
 const vasPriceStore = pool ? new PostgresVasPriceSnapshotStore(pool) : undefined;
+const cpxSnapshotStore = pool ? new PostgresCpxSnapshotStore(pool) : undefined;
 let avitoReadOnlyApi: AvitoReadOnlyApi | undefined;
 try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Optional until Avito credentials are configured. */ }
 
@@ -346,7 +348,7 @@ const server = createServer(async (req, res) => {
       sendJson(res,200,{items:await promotionRankStore.listEligibleListings()}); return;
     }
     if (req.method === "POST" && req.url === "/api/promotion-intelligence/cpx-probe") {
-      if (!promotionRankStore) { sendJson(res,503,{status:"DEPENDENCY_MISSING",error:"Для проверки настройте DATABASE_URL и примените миграции"}); return; }
+      if (!promotionRankStore || !cpxSnapshotStore) { sendJson(res,503,{status:"DEPENDENCY_MISSING",error:"Для проверки настройте DATABASE_URL и примените миграции"}); return; }
       const raw=await readBody(req);
       if (!isObject(raw)) { sendJson(res,400,{status:"ERROR",error:"Некорректный запрос"}); return; }
       const listingId=String(raw.listingId??"");
@@ -359,9 +361,11 @@ const server = createServer(async (req, res) => {
       try {
         const result=await avitoReadOnlyApi.cpxBids(itemId);
         if(!result.manual&&!result.auto){sendJson(res,200,{status:"NO_DATA",actionTypeId:result.actionTypeId,selectedType:result.selectedType});return;}
-        sendJson(res,200,{status:"AVAILABLE",actionTypeId:result.actionTypeId,selectedType:result.selectedType,
-          manual:result.manual?{recommendedBidKopecks:result.manual.recBidPenny,minBidKopecks:result.manual.minBidPenny,maxBidKopecks:result.manual.maxBidPenny}:null,
-          auto:result.auto?{minBudgetKopecks:result.auto.minBudgetPenny,maxBudgetKopecks:result.auto.maxBudgetPenny}:null});
+        const fetchedAt=new Date().toISOString();
+        const manual=result.manual?{recommendedBidKopecks:result.manual.recBidPenny,minBidKopecks:result.manual.minBidPenny,maxBidKopecks:result.manual.maxBidPenny}:null;
+        const auto=result.auto?{minBudgetKopecks:result.auto.minBudgetPenny,maxBudgetKopecks:result.auto.maxBudgetPenny}:null;
+        const snapshotId=await cpxSnapshotStore.record({listingId,externalItemId:String(itemId),actionTypeId:result.actionTypeId,selectedType:result.selectedType,fetchedAt,manual,auto});
+        sendJson(res,200,{status:"AVAILABLE",snapshotId,fetchedAt,actionTypeId:result.actionTypeId,selectedType:result.selectedType,manual,auto});
       } catch(error) {
         if(error instanceof AvitoIntegrationError&&(error.status===401||error.status===403||error.status===404)){
           sendJson(res,200,{status:"UNAVAILABLE",httpStatus:error.status}); return;
@@ -398,7 +402,8 @@ const server = createServer(async (req, res) => {
       if (!promotionRankStore) { sendJson(res,503,{error:"Для аналитики продвижения настройте DATABASE_URL и примените миграции"}); return; }
       const observations=await promotionRankStore.listObservations();
       const reports=buildPromotionCostReports(observations as PromotionRankObservation[]);
-      sendJson(res,200,{generatedAt:new Date().toISOString(),observations:observations.length,reports}); return;
+      const integrated=await promotionRankStore.listIntegratedObservations();
+      sendJson(res,200,{generatedAt:new Date().toISOString(),observations:observations.length,reports,integrated}); return;
     }
     if (req.method === "POST" && req.url === "/api/promotion-intelligence/observations") {
       if (!promotionRankStore) { sendJson(res,503,{error:"Для аналитики продвижения настройте DATABASE_URL и примените миграции"}); return; }
