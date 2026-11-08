@@ -26,13 +26,37 @@ export function extractListingConversionFeatures(input:{listingId:string;content
  const media=input.media??[], cover=recommendCover(media), currentCover=media.slice().sort((a,b)=>a.position-b.position)[0], photoCount=media.filter(x=>x.kind==="PHOTO").length;
  const coverScore=currentCover?((currentCover.qualityScore??.5)*.4+(currentCover.attractivenessScore??.5)*.35+(currentCover.informationScore??.5)*.25):0;
  const response=median((input.leads??[]).filter(x=>x.listingId===input.listingId&&x.stage==="CONTACT"&&x.firstResponseSeconds!==undefined&&Number.isFinite(x.firstResponseSeconds)).map(x=>x.firstResponseSeconds!));
- const featureFlags:Record<ConversionFeatureKey,boolean|undefined>={TITLE_HAS_NUMERIC_DETAIL:hasNumericTitleDetail,TITLE_HAS_LOCATION_SIGNAL:/(?:район|центр|метро|улиц|просп|шоссе|мкр|жк\b|комплекс)/i.test(input.content.title),DESCRIPTION_HAS_CTA:hasCta,DESCRIPTION_HAS_HOOK:hasHook,DESCRIPTION_HAS_STRUCTURE:hasStructure,SEMANTIC_DIVERSITY_HIGH:uniqueSemantic.size>=18,VERIFIED_FACT_COVERAGE_HIGH:factCoverage===undefined?undefined:factCoverage>=0.6,COVER_STRONG:currentCover===undefined?undefined:currentCover.id===cover.currentCoverId&&!cover.shouldChange&&coverScore>=.65,PHOTO_COUNT_HIGH:photoCount>=8,FAST_RESPONSE:response!==undefined&&response<=300};
+ const featureFlags:Record<ConversionFeatureKey,boolean|undefined>={TITLE_HAS_NUMERIC_DETAIL:hasNumericTitleDetail,TITLE_HAS_LOCATION_SIGNAL:/(?:район|центр|метро|улиц|просп|шоссе|мкр|жк\b|комплекс)/i.test(input.content.title),DESCRIPTION_HAS_CTA:hasCta,DESCRIPTION_HAS_HOOK:hasHook,DESCRIPTION_HAS_STRUCTURE:hasStructure,SEMANTIC_DIVERSITY_HIGH:uniqueSemantic.size>=18,VERIFIED_FACT_COVERAGE_HIGH:factCoverage===undefined?undefined:factCoverage>=0.6,COVER_STRONG:currentCover===undefined?undefined:currentCover.id===cover.currentCoverId&&!cover.shouldChange&&coverScore>=.65,PHOTO_COUNT_HIGH:photoCount>=8,FAST_RESPONSE:response===undefined?undefined:response<=300};
  return {listingId:input.listingId,contentVersionId:input.content.id,titleLength:input.content.title.length,titleTokenCount:titleTokens.length,descriptionLength:input.content.description.length,descriptionTokenCount:descriptionTokens.length,semanticTokenCount:uniqueSemantic.size,descriptionParagraphs:paragraphs.length,hasCta,hasHook,hasStructure,hasNumericTitleDetail,hasLocationSignal,mediaCount:media.length,coverStrong:featureFlags.COVER_STRONG??false,photoCountHigh:featureFlags.PHOTO_COUNT_HIGH??false,...(response===undefined?{}:{medianFirstResponseSeconds:response}),featureFlags,source:"observed"};
 }
 
 export function buildListingConversionObservation(input:{listingId:string;content:ContentVersion;facts?:readonly VerifiedPropertyFact[];media?:readonly ListingMediaCandidate[];leads?:readonly LeadEvent[];windows:readonly PlatformMetricWindow[];capturedAt:string}):ListingConversionObservation{
- const features=extractListingConversionFeatures(input), rows=input.windows.filter(x=>x.listingId===input.listingId&&x.source==="avito"), impressions=rows.reduce((s,x)=>s+(x.impressions??0),0), views=rows.reduce((s,x)=>s+(x.views??0),0), contacts=rows.reduce((s,x)=>s+(x.contacts??0),0);
- const performance:ListingConversionPerformance={...(rows.some(x=>x.impressions!==undefined)?{impressions}:{}),...(rows.some(x=>x.views!==undefined)?{views}:{}),...(rows.some(x=>x.contacts!==undefined)?{contacts}:{}),...(views>0&&rows.some(x=>x.contacts!==undefined)?{viewToContactRate:contacts/views}:{}),...(features.medianFirstResponseSeconds===undefined?{}:{firstResponseSecondsMedian:features.medianFirstResponseSeconds}),source:"avito+crm"};
+ const contentCreatedAt=Date.parse(input.content.createdAt),capturedAt=Date.parse(input.capturedAt);
+ const candidateRows=input.windows.filter(x=>x.listingId===input.listingId&&x.source==="avito");
+ const rows=candidateRows.filter(x=>Number.isFinite(Date.parse(x.from))&&Number.isFinite(Date.parse(x.to))
+   &&Date.parse(x.from)>=contentCreatedAt&&Date.parse(x.to)<=capturedAt&&Date.parse(x.from)<Date.parse(x.to));
+ const ordered=[...rows].sort((a,b)=>a.from.localeCompare(b.from));
+ let latestEnd=Number.NEGATIVE_INFINITY,hasOverlap=false;
+ for(const row of ordered){const from=Date.parse(row.from),to=Date.parse(row.to);if(from<latestEnd)hasOverlap=true;latestEnd=Math.max(latestEnd,to);}
+ const validWindowSet=Number.isFinite(contentCreatedAt)&&Number.isFinite(capturedAt)&&candidateRows.length>0
+   &&rows.length===candidateRows.length&&!hasOverlap;
+ const from=ordered[0]?.from,to=ordered.at(-1)?.to;
+ const alignedLeads=validWindowSet&&from&&to?(input.leads??[]).filter(lead=>
+   lead.listingId===input.listingId&&lead.stage==="CONTACT"&&lead.occurredAt>=from&&lead.occurredAt<=to):[];
+ const features=extractListingConversionFeatures({...input,leads:alignedLeads});
+ const impressions=ordered.reduce((sum,row)=>sum+(row.impressions??0),0);
+ const views=ordered.reduce((sum,row)=>sum+(row.views??0),0);
+ const contacts=ordered.reduce((sum,row)=>sum+(row.contacts??0),0);
+ const hasViewEvidence=validWindowSet&&ordered.every(row=>row.views!==undefined);
+ const hasContactEvidence=validWindowSet&&ordered.every(row=>row.contacts!==undefined);
+ const performance:ListingConversionPerformance={
+   ...(validWindowSet&&ordered.some(row=>row.impressions!==undefined)?{impressions}:{}),
+   ...(hasViewEvidence?{views}:{}),
+   ...(hasContactEvidence?{contacts}:{}),
+   ...(hasViewEvidence&&hasContactEvidence&&views>0?{viewToContactRate:contacts/views}:{}),
+   ...(features.medianFirstResponseSeconds===undefined?{}:{firstResponseSecondsMedian:features.medianFirstResponseSeconds}),
+   source:"avito+crm",
+ };
  return {listingId:input.listingId,capturedAt:input.capturedAt,features,performance,evidence:performance.viewToContactRate===undefined?"INSUFFICIENT_DATA":"OBSERVATIONAL"};
 }
 
