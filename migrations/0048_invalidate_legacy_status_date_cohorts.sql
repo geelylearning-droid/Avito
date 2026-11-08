@@ -12,7 +12,6 @@ SET crm_contacts = NULL,
     lost = NULL,
     qualified_lead_coverage = 'INCOMPLETE',
     crm_leads_complete_through = NULL
-WHERE qualified_lead_coverage = 'COMPLETE'
-  AND crm_contacts IS NULL;
+WHERE crm_contacts IS NULL;
 
 COMMIT;
