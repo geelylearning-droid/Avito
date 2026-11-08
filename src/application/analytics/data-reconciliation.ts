@@ -38,10 +38,17 @@ export interface DataReconciliationReport {
   listings: ListingDataReconciliation[];
 }
 
-/**
- * Explains the evidence currently available to the economic model.
- * This is a reconciliation view, not a causal-incrementality report.
- */
+function propertyMatchesListing(
+  propertyId: string | undefined,
+  listingId: string,
+  activeListingIdsByProperty: DailyAgentDataset["activeListingIdsByProperty"],
+): boolean {
+  if (!propertyId) return false;
+  const candidates = activeListingIdsByProperty?.get(propertyId) ?? [];
+  return candidates.length === 1 && candidates[0] === listingId;
+}
+
+/** Evidence reconciliation only; this report does not claim causal incrementality. */
 export function buildDataReconciliationReport(input: {
   dataset: DailyAgentDataset;
   generatedAt: string;
@@ -79,14 +86,11 @@ export function buildDataReconciliationReport(input: {
     const listingWindows = avitoWindows.filter((window) => window.listingId === listingId);
     const listingContacts = crmContacts.filter((lead) =>
       lead.listingId === listingId
-      || (!lead.listingId && lead.propertyId
-        && dataset.activeListingIdsByProperty?.get(lead.propertyId)?.length === 1
-        && dataset.activeListingIdsByProperty.get(lead.propertyId)?.[0] === listingId),
+      || (!lead.listingId && propertyMatchesListing(lead.propertyId, listingId, dataset.activeListingIdsByProperty)),
     );
     const listingOutcomes = outcomes.filter((outcome) =>
       outcome.listingId === listingId
-      || (!outcome.listingId && outcome.propertyId
-        && dataset.activeListingIdsByProperty?.get(outcome.propertyId)?.includes(listingId)),
+      || (!outcome.listingId && propertyMatchesListing(outcome.propertyId, listingId, dataset.activeListingIdsByProperty)),
     );
     return {
       listingId,
@@ -104,17 +108,14 @@ export function buildDataReconciliationReport(input: {
     };
   });
 
-  const listingsWithAvitoEvidence = new Set(avitoWindows.map((window) => window.listingId)).size;
-  const listingsWithSpendEvidence = new Set(avitoWindows
-    .filter((window) => window.spendKopecks !== undefined)
-    .map((window) => window.listingId)).size;
-
   return {
     generatedAt,
     portfolio: {
       listings: listingIds.length,
-      listingsWithAvitoEvidence,
-      listingsWithSpendEvidence,
+      listingsWithAvitoEvidence: new Set(avitoWindows.map((window) => window.listingId)).size,
+      listingsWithSpendEvidence: new Set(avitoWindows
+        .filter((window) => window.spendKopecks !== undefined)
+        .map((window) => window.listingId)).size,
       crmContactEvents: crmContacts.length,
       contactsMissingSourceId: crmContacts.filter((lead) => !lead.sourceRecordId).length,
       financialOutcomes: outcomes.length,
