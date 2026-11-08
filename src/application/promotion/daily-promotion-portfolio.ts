@@ -79,13 +79,25 @@ function buildOpportunity(funnel: FunnelSnapshot, marginKopecks: number | undefi
   };
 }
 
-function buildCutCandidate(funnel: FunnelSnapshot, marginKopecks: number | undefined, policy: PromotionPortfolioPolicy): BudgetCutCandidate {
+function buildCutCandidate(
+  funnel: FunnelSnapshot,
+  marginKopecks: number | undefined,
+  policy: PromotionPortfolioPolicy,
+  patternKey: string | undefined,
+  causalDoseResponseCurves: readonly CausalDoseResponseCurve[] | undefined,
+): BudgetCutCandidate {
+  const causalDoseResponseCurve = patternKey
+    ? causalDoseResponseCurves?.find((curve) =>
+      curve.scopeKey === patternKey && curve.status === "VALIDATED" && curve.causalEligible === true)
+    : undefined;
   return {
     listingId: funnel.listingId,
     currentSpendKopecks: funnel.spendKopecks ?? 0,
     currentExpectedMarginKopecks: marginKopecks ?? 0,
     minimumProtectedSpendKopecks: policy.minimumProtectedSpendKopecks,
     confidence: confidence(funnel, marginKopecks),
+    ...(patternKey ? { patternKey } : {}),
+    ...(causalDoseResponseCurve ? { causalDoseResponseCurve } : {}),
   };
 }
 
@@ -137,11 +149,17 @@ export function buildDailyPromotionPortfolio(
     return buildOpportunity(funnel, marginFor(funnel.listingId), input.policy, input.patternKeyByListing?.(funnel.listingId), input.causalDoseResponseCurves);
   });
   const cuts = funnels.map((funnel) =>
-    buildCutCandidate(funnel, marginFor(funnel.listingId), input.policy),
-  ).filter((candidate) => {
-    const snapshot = economicSnapshot.listings.get(candidate.listingId);
-    return cohortFinancialEvidenceComplete(candidate.listingId);
-  });
+    buildCutCandidate(
+      funnel,
+      marginFor(funnel.listingId),
+      input.policy,
+      input.patternKeyByListing?.(funnel.listingId),
+      input.causalDoseResponseCurves,
+    ),
+  ).filter((candidate) =>
+    cohortFinancialEvidenceComplete(candidate.listingId) &&
+    candidate.causalDoseResponseCurve !== undefined,
+  );
   const decisionId = randomUUID();
 
   const allocation = buildBudgetReallocationActionPlan({
