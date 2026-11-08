@@ -92,7 +92,9 @@ function validatedMarginalCutSegment(candidate: BudgetCutCandidate, now: ISODate
       segment.toSpendKopecks !== candidate.currentSpendKopecks ||
       segment.incrementalSpendKopecks !== segment.toSpendKopecks - segment.fromSpendKopecks ||
       segment.incrementalSpendKopecks <= 0 ||
-      !Number.isSafeInteger(segment.incrementalMarginKopecks)) return undefined;
+      !Number.isSafeInteger(segment.incrementalMarginKopecks) ||
+      typeof segment.incrementalMarginUpperBoundKopecks !== "number" ||
+      !Number.isSafeInteger(segment.incrementalMarginUpperBoundKopecks)) return undefined;
   return segment;
 }
 
@@ -143,7 +145,7 @@ export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput
       // Cut decisions use only the highest validated causal dose increment.
       // Average cohort ROMI is deliberately not used as a marginal-return proxy.
       const marginalRomI = segment
-        ? segment.incrementalMarginKopecks / segment.incrementalSpendKopecks - 1
+        ? segment.incrementalMarginUpperBoundKopecks! / segment.incrementalSpendKopecks - 1
         : Number.POSITIVE_INFINITY;
       return { candidate, reducible, marginalRomI };
     })
