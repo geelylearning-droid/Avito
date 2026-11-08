@@ -40,8 +40,7 @@ function matchesListing(
 ): boolean {
   if (outcome.listingId) return outcome.listingId === listingId;
   if (!outcome.propertyId) return false;
-  const candidates = activeListingIdsByProperty?.get(outcome.propertyId) ?? [];
-  return candidates.length === 1 && candidates[0] === listingId;
+  return activeListingIdsByProperty?.get(outcome.propertyId)?.includes(listingId) === true;
 }
 
 function isValidLeadDealPair(outcome: DealFinancialOutcome, lead: LeadEvent, listingId: UUID): boolean {
@@ -163,8 +162,15 @@ export function buildEconomicSnapshot(input: {
     }
     // A contact source ID must be globally unique across the imported CRM event history.
     // A duplicate on another listing is still an ambiguous identity and blocks this cohort.
-    const cohortIdentityComplete = cohortContacts.every((lead) => Boolean(lead.sourceRecordId)
-      && crmLeadSourceIdCounts.get(lead.sourceRecordId!) === 1);
+    const ambiguousPropertyOnlyCohortContacts = hasMeasurementWindow ? input.leads.filter((lead) => {
+      if (lead.stage !== "CONTACT" || lead.source !== "crm" || lead.listingId || !lead.propertyId) return false;
+      if (lead.occurredAt < evidenceFrom! || lead.occurredAt > evidenceTo!) return false;
+      const candidates = input.activeListingIdsByProperty?.get(lead.propertyId) ?? [];
+      return candidates.length > 1 && candidates.includes(listingId);
+    }) : [];
+    const cohortIdentityComplete = ambiguousPropertyOnlyCohortContacts.length === 0
+      && cohortContacts.every((lead) => Boolean(lead.sourceRecordId)
+        && crmLeadSourceIdCounts.get(lead.sourceRecordId!) === 1);
 
     const candidateOutcomes = input.dealFinancialOutcomes.filter((outcome) =>
       matchesListing(outcome, listingId, input.activeListingIdsByProperty)
