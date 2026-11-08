@@ -18,7 +18,7 @@ test("keeps visibility separate from popularity and conversion", () => {
   ]);
   assert.equal(result.sampleSize, 3);
   assert.equal(result.assessed[0]!.visibility, "strong");
-  assert.equal(result.assessed[2]!visibility, "weak");
+  assert.equal(result.assessed[2]!.visibility, "weak");
   assert.equal(result.assessed[0]!.popularity, "unknown");
   assert.equal(result.assessed[0]!.conversionRate, null);
 });
@@ -30,7 +30,7 @@ test("calculates conversion only when source explicitly provides views and conta
     {...base, id:"c", views:null, contacts:9, metricsObserved:false}
   ]);
   assert.equal(result.assessed[0]!.conversionRate, 0.05);
-  assert.equal(result.assessed[2]!conversionRate, null);
+  assert.equal(result.assessed[2]!.conversionRate, null);
 });
 
 test("excludes incompatible property segments", () => {
