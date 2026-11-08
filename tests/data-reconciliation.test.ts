@@ -132,3 +132,27 @@ test("reconciliation exposes Avito observation freshness without inventing a sta
   assert.equal(report.listings[0]?.latestAvitoCapturedAt, "2026-10-31T23:00:00.000Z");
   assert.equal(report.listings[0]?.avitoDataAgeSeconds, 3600);
 });
+
+
+test("reconciliation assigns cross-listing duplicate CRM IDs to affected listings", () => {
+  const report = buildDataReconciliationReport({
+    generatedAt: "2026-11-01T00:00:00.000Z",
+    dataset: {
+      items: [{ listing: { id: "listing-1" } }, { listing: { id: "listing-2" } }] as never,
+      properties: [],
+      windows: [
+        { id: "w1", listingId: "listing-1", source: "avito", from, to, spendKopecks: 1000, capturedAt: to },
+        { id: "w2", listingId: "listing-2", source: "avito", from, to, spendKopecks: 1000, capturedAt: to },
+      ],
+      leads: [
+        { id: "l1", listingId: "listing-1", personKey: "p1", stage: "CONTACT", source: "crm", sourceRecordId: "same-source-id", occurredAt: "2026-10-10T00:00:00.000Z" },
+        { id: "l2", listingId: "listing-2", personKey: "p2", stage: "CONTACT", source: "crm", sourceRecordId: "same-source-id", occurredAt: "2026-10-11T00:00:00.000Z" },
+      ],
+    },
+  });
+  assert.equal(report.portfolio.duplicateLeadSourceIdGroups, 1);
+  assert.equal(report.listings[0]?.duplicateLeadSourceIdGroups, 1);
+  assert.equal(report.listings[1]?.duplicateLeadSourceIdGroups, 1);
+  assert.ok(report.listings[0]?.blockers.some((blocker) => blocker.code === "DUPLICATE_LEAD_SOURCE_ID"));
+  assert.ok(report.listings[1]?.blockers.some((blocker) => blocker.code === "DUPLICATE_LEAD_SOURCE_ID"));
+});
