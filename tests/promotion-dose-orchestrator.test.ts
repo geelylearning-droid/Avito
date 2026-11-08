@@ -50,7 +50,7 @@ test("zero-deal assigned listing is retained as zero margin when CRM and finance
     store,
     now:"2026-10-30T12:00:00Z",
     dataset:{
-      items:[],properties:[],leads:[],dealFinancialOutcomes:[],crmFinancialsCompleteThrough:"2026-10-30T12:00:00Z",
+      items:[],properties:[],leads:[],dealFinancialOutcomes:[],crmFinancialsCompleteThrough:"2026-10-30T12:00:00Z",crmLeadsCompleteThrough:"2026-10-30T12:00:00Z",
       windows:[{id:id(700),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-30T12:00:00Z",impressions:10,spendKopecks:0,source:"avito",capturedAt:"2026-10-30T12:00:00Z"}],
     },
   });
@@ -149,6 +149,22 @@ test("dose evidence rejects overlapping Avito windows that would double count sp
 });
 
 
+test("dose evidence does not turn missing CRM lead completeness into zero margin",async()=>{
+ const listingId=id(1);
+ const experiment:any={id:id(905),decisionId:id(906),scopeKey:"PROPERTY_TYPE:APARTMENT",
+  assignments:[{experimentId:id(905),listingId,arm:"CONTROL",targetSpendKopecks:0,assignedAt:"2026-10-30T00:00:00Z"}],
+  measurementWindow:{startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-10-31T00:00:00Z"},
+  createdAt:"2026-10-30T00:00:00Z",minimumListingsPerArm:10,status:"RUNNING"};
+ const observations:any[]=[];
+ const store:any={listPromotionDoseExperiments:async()=>[experiment],savePromotionDoseObservation:async(_id:string,o:any)=>observations.push(o),
+  getPromotionDoseExperiment:async()=>experiment,getPromotionDoseObservations:async()=>observations,
+  savePromotionDoseEvaluation:async()=>{},savePromotionDoseExperiment:async()=>{}};
+ await collectRunningPromotionDoseEvidence({store,now:"2026-10-30T12:00:00Z",
+  dataset:{items:[],properties:[],leads:[],dealFinancialOutcomes:[],crmFinancialsCompleteThrough:"2026-10-30T12:00:00Z",windows:[
+   {id:id(907),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-30T12:00:00Z",impressions:10,spendKopecks:0,source:"avito",capturedAt:"2026-10-30T12:00:00Z"}]}});
+ assert.equal(observations.length,0);
+});
+
 test("dose evidence does not turn missing CRM finance completeness into zero margin",async()=>{
  const listingId=id(1);
  const experiment:any={id:id(910),decisionId:id(911),scopeKey:"PROPERTY_TYPE:APARTMENT",
@@ -176,7 +192,7 @@ test("dose evidence accepts directly attributed financial deals without duplicat
   getPromotionDoseExperiment:async()=>experiment,getPromotionDoseObservations:async()=>observations,
   savePromotionDoseEvaluation:async()=>{},savePromotionDoseExperiment:async()=>{}};
  await collectRunningPromotionDoseEvidence({store,now:"2026-10-30T12:00:00Z",
-  dataset:{items:[],properties:[],leads:[{id:id(924),listingId,personKey:"p1",stage:"CONTACT",occurredAt:"2026-10-30T09:00:00Z",source:"crm",sourceRecordId:"crm-lead-1"}],crmFinancialsCompleteThrough:"2026-10-30T12:00:00Z",
+  dataset:{items:[],properties:[],leads:[{id:id(924),listingId,personKey:"p1",stage:"CONTACT",occurredAt:"2026-10-30T09:00:00Z",source:"crm",sourceRecordId:"crm-lead-1"}],crmFinancialsCompleteThrough:"2026-10-30T12:00:00Z",crmLeadsCompleteThrough:"2026-10-30T12:00:00Z",
    dealFinancialOutcomes:[{id:id(922),dealId:"deal-1",listingId,personKey:"p1",leadSourceRecordId:"crm-lead-1",marginKopecks:50000,occurredAt:"2026-10-30T10:00:00Z",source:"crm",sourceRecordId:"crm-deal-1"}],
    windows:[{id:id(923),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-30T12:00:00Z",impressions:100,spendKopecks:100,source:"avito",capturedAt:"2026-10-30T12:00:00Z"}]}});
  assert.equal(observations.length,1);
@@ -194,7 +210,7 @@ test("dose evidence rejects unresolved financial outcomes instead of dropping th
   getPromotionDoseExperiment:async()=>experiment,getPromotionDoseObservations:async()=>observations,
   savePromotionDoseEvaluation:async()=>{},savePromotionDoseExperiment:async()=>{}};
  await collectRunningPromotionDoseEvidence({store,now:"2026-10-30T12:00:00Z",
-  dataset:{items:[],properties:[],leads:[],crmFinancialsCompleteThrough:"2026-10-30T12:00:00Z",
+  dataset:{items:[],properties:[],leads:[],crmFinancialsCompleteThrough:"2026-10-30T12:00:00Z",crmLeadsCompleteThrough:"2026-10-30T12:00:00Z",
    dealFinancialOutcomes:[{id:id(932),dealId:"deal-unattributed",personKey:"p1",marginKopecks:50000,occurredAt:"2026-10-30T10:00:00Z",source:"crm",sourceRecordId:"crm-deal-unattributed"}],
    windows:[{id:id(933),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-30T12:00:00Z",impressions:100,spendKopecks:100,source:"avito",capturedAt:"2026-10-30T12:00:00Z"}]}});
  assert.equal(observations.length,0);
@@ -204,7 +220,7 @@ test("dose evidence rejects unresolved financial outcomes instead of dropping th
 test("dose experiment attributes a deal closed after exposure only through its originating lead and waits for maturation",async()=>{
  const listingId=id(1); const experiment:any={id:id(960),decisionId:id(961),scopeKey:"scope",assignments:[{experimentId:id(960),listingId,arm:"LOW",targetSpendKopecks:100,assignedAt:"2026-10-30T00:00:00Z"}],measurementWindow:{startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-10-31T00:00:00Z"},createdAt:"2026-10-30T00:00:00Z",minimumListingsPerArm:10,status:"RUNNING"};
  const observations:any[]=[]; const store:any={listPromotionDoseExperiments:async()=>[experiment],savePromotionDoseObservation:async(_id:string,o:any)=>observations.push(o),getPromotionDoseExperiment:async()=>experiment,getPromotionDoseObservations:async()=>observations,savePromotionDoseEvaluation:async()=>{},savePromotionDoseExperiment:async()=>{}};
- const dataset:any={items:[],properties:[],leads:[{id:id(962),listingId,personKey:"p-late",stage:"CONTACT",occurredAt:"2026-10-30T10:00:00Z",source:"crm",sourceRecordId:"lead-origin"}],dealFinancialOutcomes:[{id:id(963),dealId:"deal-late",listingId,personKey:"p-late",leadSourceRecordId:"lead-origin",marginKopecks:500000,occurredAt:"2027-01-15T10:00:00Z",source:"crm",sourceRecordId:"deal-origin"}],crmFinancialsCompleteThrough:"2027-01-29T00:00:00Z",windows:[{id:id(964),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-31T00:00:00Z",impressions:100,spendKopecks:100,source:"avito",capturedAt:"2026-10-31T00:00:00Z"}]};
+ const dataset:any={items:[],properties:[],leads:[{id:id(962),listingId,personKey:"p-late",stage:"CONTACT",occurredAt:"2026-10-30T10:00:00Z",source:"crm",sourceRecordId:"lead-origin"}],dealFinancialOutcomes:[{id:id(963),dealId:"deal-late",listingId,personKey:"p-late",leadSourceRecordId:"lead-origin",marginKopecks:500000,occurredAt:"2027-01-15T10:00:00Z",source:"crm",sourceRecordId:"deal-origin"}],crmFinancialsCompleteThrough:"2027-01-29T00:00:00Z",crmLeadsCompleteThrough:"2026-10-31T00:00:00Z",windows:[{id:id(964),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-31T00:00:00Z",impressions:100,spendKopecks:100,source:"avito",capturedAt:"2026-10-31T00:00:00Z"}]};
  await collectRunningPromotionDoseEvidence({store,dataset,now:"2026-01-01T00:00:00Z"});
  assert.equal(observations.length,0);
  await collectRunningPromotionDoseEvidence({store,dataset,now:"2027-01-29T00:00:00Z"});
@@ -247,6 +263,7 @@ test("dose evidence compares measurement boundaries by instant across timezone o
   dataset: {
    items: [], properties: [], leads: [], dealFinancialOutcomes: [],
    crmFinancialsCompleteThrough: "2026-10-30T12:00:00.000Z",
+   crmLeadsCompleteThrough: "2026-10-30T12:00:00.000Z",
    windows: [{
     id: id(982), listingId, from: "2026-10-29T22:00:00.000Z", to: "2026-10-30T12:00:00.000Z",
     impressions: 100, spendKopecks: 0, source: "avito", capturedAt: "2026-10-30T12:00:00.000Z",
