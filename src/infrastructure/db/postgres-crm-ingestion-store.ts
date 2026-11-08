@@ -10,6 +10,29 @@ interface OriginatingLeadRow {
   stage: string;
 }
 
+interface OriginatingContactRow {
+  person_key: string;
+  listing_id: string | null;
+  property_id: string | null;
+  occurred_at: Date | string;
+  stage: string;
+}
+
+function validateOriginatingContact(event: LeadEvent, contact: OriginatingContactRow | undefined): void {
+  if (!contact) throw new Error("CRM pipeline originatingContactSourceRecordId does not reference an imported CRM lead");
+  if (contact.stage !== "CONTACT") throw new Error("CRM pipeline originatingContactSourceRecordId must reference a CRM CONTACT event");
+  if (contact.person_key !== event.personKey) throw new Error("CRM pipeline originating CONTACT personKey does not match");
+  if (contact.listing_id && event.listingId && contact.listing_id !== event.listingId) {
+    throw new Error("CRM pipeline listingId does not match its originating CONTACT");
+  }
+  if (contact.property_id && event.propertyId && contact.property_id !== event.propertyId) {
+    throw new Error("CRM pipeline propertyId does not match its originating CONTACT");
+  }
+  if (Date.parse(new Date(contact.occurred_at).toISOString()) > Date.parse(event.occurredAt)) {
+    throw new Error("CRM pipeline event occurredAt precedes its originating CONTACT");
+  }
+}
+
 function validateOriginatingLead(deal: DealFinancialOutcome, lead: OriginatingLeadRow | undefined): void {
   if (!lead) throw new Error("CRM deal leadSourceRecordId does not reference an imported CRM lead");
   if (lead.stage !== "CONTACT") throw new Error("CRM deal leadSourceRecordId must reference a CRM CONTACT event");
@@ -32,23 +55,38 @@ export class PostgresCrmIngestionStore implements CrmIngestionStore {
     const client: PoolClient = await this.pool.connect();
     try {
       await client.query("BEGIN");
-      for (const lead of input.leads) {
+      // CONTACT rows are inserted first so later stage events in the same batch can
+      // validate their exact source link without relying on personKey matching.
+      const orderedLeads = [...input.leads].sort((a,b) =>
+        Number(b.stage === "CONTACT") - Number(a.stage === "CONTACT"));
+      for (const lead of orderedLeads) {
         if (!lead.sourceRecordId) throw new Error("CRM lead sourceRecordId is required for idempotent persistence");
+        if (lead.originatingContactSourceRecordId) {
+          const contact = await client.query<OriginatingContactRow>(
+            `SELECT person_key,listing_id,property_id,occurred_at,stage
+             FROM lead_events WHERE source='crm' AND source_record_id=$1 FOR SHARE`,
+            [lead.originatingContactSourceRecordId],
+          );
+          validateOriginatingContact(lead, contact.rows[0]);
+        }
         const result = await client.query(
-          `INSERT INTO lead_events(id,property_id,listing_id,person_key,stage,occurred_at,source,first_response_seconds,source_record_id)
-           VALUES($1,$2,$3,$4,$5,$6,'crm',$7,$8)
+          `INSERT INTO lead_events(id,property_id,listing_id,person_key,stage,occurred_at,source,first_response_seconds,source_record_id,originating_contact_source_record_id)
+           VALUES($1,$2,$3,$4,$5,$6,'crm',$7,$8,$9)
            ON CONFLICT (source,source_record_id) WHERE source_record_id IS NOT NULL
            DO UPDATE SET property_id=EXCLUDED.property_id,listing_id=EXCLUDED.listing_id,
              person_key=EXCLUDED.person_key,stage=EXCLUDED.stage,occurred_at=EXCLUDED.occurred_at,
-             first_response_seconds=EXCLUDED.first_response_seconds
+             first_response_seconds=EXCLUDED.first_response_seconds,
+             originating_contact_source_record_id=COALESCE(lead_events.originating_contact_source_record_id,EXCLUDED.originating_contact_source_record_id)
            WHERE lead_events.person_key=EXCLUDED.person_key
              AND lead_events.stage=EXCLUDED.stage
              AND lead_events.occurred_at=EXCLUDED.occurred_at
              AND lead_events.listing_id IS NOT DISTINCT FROM EXCLUDED.listing_id
              AND lead_events.property_id IS NOT DISTINCT FROM EXCLUDED.property_id
+             AND (lead_events.originating_contact_source_record_id IS NULL
+               OR lead_events.originating_contact_source_record_id IS NOT DISTINCT FROM EXCLUDED.originating_contact_source_record_id)
            RETURNING id`,
           [lead.id,lead.propertyId??null,lead.listingId??null,lead.personKey,lead.stage,lead.occurredAt,
-            lead.firstResponseSeconds??null,lead.sourceRecordId],
+            lead.firstResponseSeconds??null,lead.sourceRecordId,lead.originatingContactSourceRecordId??null],
         );
         if (result.rowCount === 0) {
           throw new Error("CRM lead sourceRecordId conflicts with an existing event identity; corrections require an explicit source-side reconciliation");
