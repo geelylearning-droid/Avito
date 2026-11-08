@@ -98,9 +98,9 @@ export function evaluateTitleExperiment(plan:TitleExperimentPlan,metrics:readonl
  const windowsValid=rows.length>0&&rows.every(x=>{
   const assigned=Date.parse(x.assignedAt),from=Date.parse(x.windowFrom),to=Date.parse(x.windowTo);
   return Number.isFinite(assigned)&&Number.isFinite(from)&&Number.isFinite(to)&&from>=assigned&&to-from>=MIN_WINDOW_DAYS*24*60*60*1000&&
-   Number.isFinite(x.impressions)&&x.impressions>=0&&Number.isFinite(x.views)&&x.views>=0&&x.views<=x.impressions&&
-   Number.isFinite(x.contacts)&&x.contacts>=0&&x.contacts<=x.views&&
-   (x.qualifiedLeads===null||(Number.isFinite(x.qualifiedLeads)&&x.qualifiedLeads>=0))&&
+   Number.isSafeInteger(x.impressions)&&x.impressions>=0&&Number.isSafeInteger(x.views)&&x.views>=0&&x.views<=x.impressions&&
+   Number.isSafeInteger(x.contacts)&&x.contacts>=0&&x.contacts<=x.views&&
+   (x.qualifiedLeads===null||(Number.isSafeInteger(x.qualifiedLeads)&&x.qualifiedLeads>=0&&x.qualifiedLeads<=x.contacts))&&
    (!x.crmCovered||x.qualifiedLeads!==null);
  });
  const windows=new Set(rows.map(x=>JSON.stringify([x.windowFrom,x.windowTo])));
