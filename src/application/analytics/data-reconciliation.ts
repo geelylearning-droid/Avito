@@ -12,6 +12,11 @@ export interface ListingDataReconciliation {
   financialOutcomesWithUnknownLead: number;
   financialEvidence: "DIRECT_ONLY" | "MATURED_ZERO_DEALS" | "INCOMPLETE_COHORT";
   unitEconomicsStatus: "FULL_ROMI" | "DOWNSTREAM_PROXY" | "PLATFORM_ONLY" | "INSUFFICIENT_DATA";
+  readiness: "ECONOMICS_READY" | "OBSERVATION_ONLY" | "BLOCKED";
+  blockers: Array<{
+    code: "NO_AVITO_EVIDENCE" | "SPEND_COVERAGE_GAP" | "CONTACT_ID_MISSING" | "FINANCIAL_LINK_MISSING" | "FINANCIAL_LINK_UNKNOWN" | "LEAD_WATERMARK_MISSING" | "FINANCIAL_WATERMARK_MISSING" | "COHORT_NOT_MATURED" | "COHORT_INCOMPLETE";
+    message: string;
+  }>;
 }
 
 export interface DataReconciliationReport {
@@ -28,6 +33,8 @@ export interface DataReconciliationReport {
     listingsWithFullRomi: number;
     listingsWithIncompleteCohort: number;
     maturedZeroDealListings: number;
+    listingsBlocked: number;
+    listingsObservationOnly: number;
   };
   completeness: {
     leadsCompleteThrough?: string;
@@ -97,9 +104,9 @@ export function buildDataReconciliationReport(input: {
       avitoWindows: listingWindows.length,
       avitoSpendWindows: listingWindows.filter((window) => window.spendKopecks !== undefined).length,
       crmContacts: listingContacts.length,
-      contactsMissingSourceId: listingContacts.filter((lead) => !lead.sourceRecordId).length,
+      contactsMissingSourceId: missingContactIds,
       linkedFinancialOutcomes: listingOutcomes.filter((outcome) => Boolean(outcome.leadSourceRecordId)).length,
-      financialOutcomesMissingLeadLink: listingOutcomes.filter((outcome) => !outcome.leadSourceRecordId).length,
+      financialOutcomesMissingLeadLink: missingFinancialLinks,
       financialOutcomesWithUnknownLead: listingOutcomes.filter((outcome) =>
         Boolean(outcome.leadSourceRecordId) && !crmLeadsBySourceId.has(outcome.leadSourceRecordId!),
       ).length,
@@ -123,7 +130,7 @@ export function buildDataReconciliationReport(input: {
       financialOutcomesWithUnknownLead: outcomesWithUnknownLead.length,
       listingsWithFullRomi: listings.filter((listing) => listing.unitEconomicsStatus === "FULL_ROMI").length,
       listingsWithIncompleteCohort: listings.filter((listing) => listing.financialEvidence === "INCOMPLETE_COHORT").length,
-      maturedZeroDealListings: listings.filter((listing) => listing.financialEvidence === "MATURED_ZERO_DEALS").length,
+      maturedZeroDealListings: listings.filter((listing) => listing.financialEvidence === "MATURED_ZERO_DEALS").length,\n      listingsBlocked: listings.filter((listing) => listing.readiness === "BLOCKED").length,\n      listingsObservationOnly: listings.filter((listing) => listing.readiness === "OBSERVATION_ONLY").length,
     },
     completeness: {
       ...(dataset.crmLeadsCompleteThrough ? { leadsCompleteThrough: dataset.crmLeadsCompleteThrough } : {}),
