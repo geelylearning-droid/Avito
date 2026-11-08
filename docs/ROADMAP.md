@@ -30,7 +30,7 @@ Still required:
 
 **Exit:** a trustworthy read-only digital twin with reconciled data-to-margin traceability.
 
-## Phase 2 — Analyze & Recommend (L1)
+**Additional P0 semantic gate:** the current economic snapshot must stop calling close-date/direct-listing joins causal ROMI. Cohort margin must be joined by exact CRM originating lead ID from the Avito exposure interval, and no-deal conclusions require a complete financial watermark through the declared maturation horizon.\n\n## Phase 2 — Analyze & Recommend (L1)
 **Status: SUBSTANTIAL BACKEND MODULES; operator product surface and live validation remain.**
 - funnel, cohort, anomaly, bottleneck and unit-economics modules;
 - listing conversion intelligence and photo/media analysis;
