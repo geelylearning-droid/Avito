@@ -142,6 +142,7 @@ export function buildFunnel(
     && contactsBySourceId.size === contactEvents.length
     && unlinkedStageEvents === 0
     && invalidLinkedStageEvents === 0;
+  const stageCountsAvailable = unlinkedContactEvents === 0 && unlinkedStageEvents === 0 && invalidLinkedStageEvents === 0;
   const stageCount = (stage: LeadEvent["stage"]): number | undefined => {
     const matching = listingLeads.filter((event) => event.stage === stage);
     if (matching.length === 0) return undefined;
@@ -160,10 +161,10 @@ export function buildFunnel(
     qualifiedLeads: (unlinkedContactEvents > 0 || unlinkedStageEvents > 0 || invalidLinkedStageEvents > 0)
       ? undefined
       : stageCount("QUALIFIED") ?? sumFromSources(relevant, "qualifiedLeads", ["crm", "derived", "avito"]),
-    viewings: stageCount("VIEWING"),
-    reservations: stageCount("RESERVATION"),
-    deals: stageCount("DEAL"),
-    crmDealStageCount: stageCount("DEAL"),
+    viewings: stageCountsAvailable ? stageCount("VIEWING") : undefined,
+    reservations: stageCountsAvailable ? stageCount("RESERVATION") : undefined,
+    deals: stageCountsAvailable ? stageCount("DEAL") : undefined,
+    crmDealStageCount: stageCountsAvailable ? stageCount("DEAL") : undefined,
     ...(contactEvents.length ? { contactCohort: {
       contacts: contactsBySourceId.size,
       qualified: cohortCount("QUALIFIED"),
