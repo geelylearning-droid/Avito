@@ -39,7 +39,7 @@ export interface SearchQueryPerformanceReport {
   status:"INSUFFICIENT_DATA"|"OBSERVATIONAL";
   limitations:string[];
 }
-const MIN_LISTINGS=5;
+const MIN_LISTINGS=20;
 const normalize=(s:string)=>s.trim().toLocaleLowerCase("ru-RU").replace(/\s+/g," ");
 const sum=(values:number[])=>values.reduce((a,b)=>a+b,0);
 function valid(x:SearchQueryPerformanceObservation):boolean{
