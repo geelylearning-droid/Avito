@@ -17,9 +17,9 @@ export function validateContent(
   if (/https?:\/\/|www\.|@/i.test(content.description)) issues.push("external_contact_or_url");
   if (/\b(скидка|акция|выгодно)\b/i.test(content.title)) issues.push("unverified_promotional_title");
   if (content.title === content.title.toUpperCase() && /[А-ЯA-Z]/.test(content.title)) issues.push("title_all_caps");
-  if (/(?:^|[^а-яё])(срочно|лучший|лучшая|лучшее|шикарн\\w*|супер|идеальн\\w*|эксклюзивн\\w*|топ|недорого|выгодн\\w*)(?:$|[^а-яё])/i.test(content.title)) issues.push("title_promotional_or_empty_language");
-  if (/(?:https?:\\/\\/|www\\.|@|\\+?7[\\s(.-]*\\d{3}|8[\\s(.-]*\\d{3})/i.test(content.title)) issues.push("title_contact_or_url");
-  if (/(?:₽|руб(?:лей|ля)?|\\$|€)/i.test(content.title)) issues.push("title_price_should_use_price_field");
+  if (/(?:^|[^а-яё])(срочно|лучший|лучшая|лучшее|шикарн\w*|супер|идеальн\w*|эксклюзивн\w*|топ|недорого|выгодн\w*)(?:$|[^а-яё])/i.test(content.title)) issues.push("title_promotional_or_empty_language");
+  if (/(?:https?:\/\/|www\.|@|\+?7[\s(.-]*\d{3}|8[\s(.-]*\d{3})/i.test(content.title)) issues.push("title_contact_or_url");
+  if (/(?:₽|руб(?:лей|ля)?|\$|€)/i.test(content.title)) issues.push("title_price_should_use_price_field");
   const titleTokens = content.title.toLocaleLowerCase("ru").match(/[а-яёa-z0-9]+/gi) ?? [];
   if (titleTokens.length >= 5 && new Set(titleTokens).size / titleTokens.length < 0.75) issues.push("title_repeated_keywords");
 
