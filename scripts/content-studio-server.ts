@@ -84,11 +84,13 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </section>
 <section class="photo-panel" id="promotion-cost-panel">
 <h2>Стоимость продвижения и позиции</h2>
-<p>Фиксируйте фактический расход собственного объявления и его позицию по одному поисковому запросу. Система покажет исторические расходы, при которых агентство уже занимало топ-1, топ-3, топ-5 и топ-10. Это ориентир по нашим данным, не гарантированная цена Avito.</p>
+<p>Фиксируйте расход и позицию собственного объявления. Чтобы сравнение было честным, указывайте тип размещения, устройство, сортировку и дополнительные фильтры. Это исторические наблюдения, а не гарантированная цена позиции.</p>
 <form id="promotion-rank-form">
 <div class="field"><label>Объявление агентства</label><select name="listingId" id="promotion-listing-select" required><option value="">Загружаем объявления…</option></select></div>
 <div class="twocol"><div class="field"><label>Город поиска</label><input name="city" required maxlength="120" placeholder="Казань"></div><div class="field"><label>Позиция в выдаче</label><input name="searchPosition" type="number" min="1" step="1" required placeholder="3"></div></div>
 <div class="field"><label>Точный поисковый запрос</label><input name="searchQuery" required maxlength="300" placeholder="2-комнатная квартира в центре"></div>
+<div class="twocol"><div class="field"><label>Тип позиции</label><select name="placementType" required><option value="UNKNOWN">Не удалось определить</option><option value="ORGANIC">Обычная выдача</option><option value="PROMOTED">Рекламное размещение</option></select></div><div class="field"><label>Устройство</label><select name="deviceType" required><option value="MOBILE">Телефон</option><option value="DESKTOP">Компьютер</option><option value="UNKNOWN">Неизвестно</option></select></div></div>
+<div class="twocol"><div class="field"><label>Сортировка</label><select name="sortOrder" required><option value="RELEVANCE">По релевантности</option><option value="PRICE_ASC">Сначала дешевле</option><option value="PRICE_DESC">Сначала дороже</option><option value="DATE_DESC">Сначала новые</option><option value="OTHER">Другая</option></select></div><div class="field"><label>Дополнительные фильтры</label><input name="searchFilters" maxlength="500" placeholder="район, цена, тип сделки и т. п."></div></div>
 <div class="twocol"><div class="field"><label>Начало окна расходов</label><input name="windowFrom" type="date" required></div><div class="field"><label>Конец окна (не включительно)</label><input name="windowTo" type="date" required></div></div>
 <div class="field"><label>Фактический расход на продвижение, ₽ (необязательно)</label><input name="spendRub" type="number" min="0" step=".01" placeholder="Если пусто — возьмём promoSpending из синхронизированной статистики"></div>
 <div class="field"><label>Сумма, которую предложил Avito за этот период, ₽ (необязательно)</label><input name="avitoQuoteRub" type="number" min="0" step=".01" placeholder="Для сравнения предложения площадки с фактическим расходом"></div>
@@ -344,6 +346,10 @@ const server = createServer(async (req, res) => {
       const observation=await promotionRankStore.record({
         listingId:String(raw.listingId??""),searchQuery:String(raw.searchQuery??""),city:String(raw.city??""),
         searchPosition:Number(raw.searchPosition),windowFrom:String(raw.windowFrom??""),windowTo:String(raw.windowTo??""),
+        placementType:raw.placementType==="ORGANIC"||raw.placementType==="PROMOTED"?raw.placementType:"UNKNOWN",
+        deviceType:raw.deviceType==="MOBILE"||raw.deviceType==="DESKTOP"?raw.deviceType:"UNKNOWN",
+        sortOrder:["RELEVANCE","PRICE_ASC","PRICE_DESC","DATE_DESC"].includes(String(raw.sortOrder))?raw.sortOrder as "RELEVANCE"|"PRICE_ASC"|"PRICE_DESC"|"DATE_DESC":"OTHER",
+        searchFilters:String(raw.searchFilters??""),
         ...(spendRub===undefined?{}:{spendRub}),
         ...(raw.avitoQuoteRub===undefined||raw.avitoQuoteRub===null||raw.avitoQuoteRub===""?{}:{avitoQuoteRub:Number(raw.avitoQuoteRub)})
       });
