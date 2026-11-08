@@ -7,6 +7,29 @@ const windows = [
   { id:"w2", listingId:"l2", source:"avito" as const, from:"2026-10-01T00:00:00Z", to:"2026-10-30T00:00:00Z", impressions:10000, views:1000, contacts:100, qualifiedLeads:50, spendKopecks:100000, capturedAt:"2026-10-30T00:00:00Z" },
 ];
 
+const lossDoseCurve = {
+  experimentId:"loss-dose",
+  scopeKey:"loss-scope",
+  status:"VALIDATED" as const,
+  causalEligible:true,
+  confidence:"HIGH" as const,
+  validatedAt:"2026-10-01T00:00:00Z",
+  staleAfter:"2027-02-01T00:00:00Z",
+  segments:[{
+    fromSpendKopecks:80000,toSpendKopecks:100000,incrementalSpendKopecks:20000,
+    incrementalImpressions:200,impressionsPerRuble:1,
+    incrementalMarginKopecks:-10000,marginPerRuble:-50,
+  }],
+  arms:{
+    CONTROL:{listings:30,meanSpendKopecks:0,meanImpressions:0,meanMarginKopecks:0},
+    LOW:{listings:30,meanSpendKopecks:40000,meanImpressions:400,meanMarginKopecks:20000},
+    MEDIUM:{listings:30,meanSpendKopecks:70000,meanImpressions:700,meanMarginKopecks:35000},
+    HIGH:{listings:30,meanSpendKopecks:100000,meanImpressions:1000,meanMarginKopecks:25000},
+  },
+  diminishingReturns:true,
+  limitations:[],
+};
+
 test("daily promotion portfolio fails closed when downstream economic evidence is missing", () => {
   const result = buildDailyPromotionPortfolio({
     windows,
@@ -37,10 +60,12 @@ test("daily promotion portfolio can cut a loss-making listing only after a matur
     crmLeadsCompleteThrough:"2026-10-30T00:00:00Z",
     listingIds:["loss"],
     policy:{incrementalSpendPerListingKopecks:10000,availableAdditionalBudgetKopecks:0,minimumProtectedSpendKopecks:10000},
+    causalDoseResponseCurves:[lossDoseCurve],
+    patternKeyByListing:() => "loss-scope",
     now:"2027-01-30T00:00:00Z",
   });
   assert.equal(result.cuts.length,1);
-  assert.equal(result.cuts[0]?.reduceSpendKopecks,90000);
+  assert.equal(result.cuts[0]?.reduceSpendKopecks,20000);
   assert.equal(result.plan?.maxCommitmentKopecks,0);
   assert.equal(result.plan?.preconditions.executionMustFailClosedUntilContractVerified,true);
 });
