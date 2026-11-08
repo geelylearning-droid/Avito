@@ -138,3 +138,56 @@ test("controlled evidence rejects assignment counts masquerading as funnel denom
  assert.equal(outcome.causalClaimAllowed,false);
  assert.equal(outcome.learningEligible,false);
 });
+
+
+test("controlled evidence rejects non-finite and fractional counts", () => {
+  const base = {
+    design:"CONTROLLED" as const, assignmentIntegrity:true, exposureVerified:true,
+    contaminationDetected:false, balanceVerified:true,
+    controlDenominator:100, treatmentDenominator:100,
+    controlExposedUnits:50, treatmentExposedUnits:50,
+  };
+  assert.equal(controlledEvidenceEligible({...base,controlDenominator:Number.POSITIVE_INFINITY},50),false);
+  assert.equal(controlledEvidenceEligible({...base,treatmentExposedUnits:49.5},50),false);
+  assert.equal(controlledEvidenceEligible(base,Number.NaN),false);
+});
+
+test("experiment evaluator rejects funnel snapshots from another listing", () => {
+  const plan = planExperiment({
+    decision,
+    baselineFrom:"2026-10-01T00:00:00Z", baselineTo:"2026-10-08T00:00:00Z",
+    testFrom:"2026-10-08T00:00:00Z", testTo:"2026-10-15T00:00:00Z",
+    design:"CONTROLLED",
+  });
+  const evidence = {
+    design:"CONTROLLED" as const, assignmentIntegrity:true, exposureVerified:true,
+    contaminationDetected:false, balanceVerified:true, controlDenominator:65000,
+    treatmentDenominator:65000, controlExposedUnits:50, treatmentExposedUnits:50,
+  };
+  const outcome = evaluateControlledExperiment({
+    plan,
+    control:{listingId:"l-other",impressions:65000,views:6500},
+    treatment:{listingId:"l1",impressions:65000,views:9100},
+    evidence,
+    evaluatedAt:"2026-10-16T00:00:00Z",
+  });
+  assert.equal(outcome.verdict,"INSUFFICIENT_DATA");
+  assert.equal(outcome.causalClaimAllowed,false);
+  assert.equal(outcome.learningEligible,false);
+});
+
+test("before-after evaluator rejects snapshots from another listing", () => {
+  const plan = planExperiment({
+    decision,
+    baselineFrom:"2026-10-01T00:00:00Z", baselineTo:"2026-10-08T00:00:00Z",
+    testFrom:"2026-10-08T00:00:00Z", testTo:"2026-10-15T00:00:00Z",
+  });
+  const outcome = evaluateExperiment({
+    plan,
+    baseline:{listingId:"l1",impressions:5000,views:500},
+    observed:{listingId:"l-other",impressions:5000,views:900},
+    evaluatedAt:"2026-10-16T00:00:00Z",
+  });
+  assert.equal(outcome.verdict,"INSUFFICIENT_DATA");
+  assert.equal(outcome.causalClaimAllowed,false);
+});
