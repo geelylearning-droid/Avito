@@ -80,6 +80,21 @@ function factMatchesPhrase(fact: VerifiedPropertyFact, phrase: string): boolean 
   const candidate = normalize(phrase);
   if (!value || !candidate) return false;
   if (value.includes(candidate) || candidate.includes(value)) return true;
+  if (fact.key === "rooms") {
+    const roomCount = Number(value);
+    const wordCounts: Record<string, number> = {
+      однокомнатная: 1, однокомнатную: 1, однокомнатной: 1,
+      двухкомнатная: 2, двухкомнатную: 2, двухкомнатной: 2,
+      трехкомнатная: 3, трехкомнатную: 3, трехкомнатной: 3,
+      трёхкомнатная: 3, трёхкомнатную: 3, трёхкомнатной: 3,
+      четырехкомнатная: 4, четырехкомнатную: 4, четырехкомнатной: 4,
+      четырёхкомнатная: 4, четырёхкомнатную: 4, четырёхкомнатной: 4,
+      пятикомнатная: 5, пятикомнатную: 5, пятикомнатной: 5,
+    };
+    const compact = candidate.replace(/\\s+/g, "");
+    const numericMatch = /^(\\d+)-?комнатн\\w*$/.exec(compact);
+    if ((numericMatch && Number(numericMatch[1]) === roomCount) || wordCounts[compact] === roomCount) return true;
+  }
   const factTokens = new Set(tokens(value));
   const phraseTokens = tokens(candidate);
   return phraseTokens.length > 0 && phraseTokens.every((token) => factTokens.has(token));
