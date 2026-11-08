@@ -74,32 +74,32 @@ export function forecastPromotionDoseBudget(input: {
   const steps:PromotionDoseBudgetForecast["steps"]=[];
   let recommended=0,profitableTranches=0,stopped=false;
   for(const segment of segments){
+    const lower=segment.incrementalMarginLowerBoundKopecks,upper=segment.incrementalMarginUpperBoundKopecks,impressionsLower=segment.impressionsLowerBound;
     const values=[segment.fromSpendKopecks,segment.toSpendKopecks,segment.incrementalSpendKopecks,
-      segment.incrementalMarginKopecks,segment.incrementalMarginLowerBoundKopecks,
-      segment.incrementalMarginUpperBoundKopecks,segment.impressionsPerRuble,segment.impressionsLowerBound];
+      segment.incrementalMarginKopecks,lower,upper,segment.impressionsPerRuble,impressionsLower];
     if(!values.every(Number.isFinite)||!Number.isSafeInteger(segment.fromSpendKopecks)||
       !Number.isSafeInteger(segment.toSpendKopecks)||!Number.isSafeInteger(segment.incrementalSpendKopecks)||
       !Number.isSafeInteger(segment.incrementalMarginKopecks)||
-      !Number.isSafeInteger(segment.incrementalMarginLowerBoundKopecks)||
-      !Number.isSafeInteger(segment.incrementalMarginUpperBoundKopecks)||
+      typeof lower!=="number"||!Number.isSafeInteger(lower)||
+      typeof upper!=="number"||!Number.isSafeInteger(upper)||
+      typeof impressionsLower!=="number"||impressionsLower<=0||
       segment.fromSpendKopecks!==cursor||segment.toSpendKopecks<=segment.fromSpendKopecks||
       segment.incrementalSpendKopecks!==segment.toSpendKopecks-segment.fromSpendKopecks||
-      segment.incrementalMarginLowerBoundKopecks>segment.incrementalMarginUpperBoundKopecks||
-      segment.impressionsLowerBound<=0){
+      lower>upper){
       return{...base,status:"COLLECT_DATA",recommendedSpendKopecks:null,recommendedSpendRub:null,
         reason:"В dose-response кривой обнаружен разрыв или некорректная статистическая граница; прогноз остановлен."};
     }
-    const decision=segment.incrementalMarginLowerBoundKopecks>segment.incrementalSpendKopecks
+    const decision=lower!>segment.incrementalSpendKopecks
       ?"FUNDABLE" as const
-      :segment.incrementalMarginUpperBoundKopecks<=segment.incrementalSpendKopecks
+      :upper!<=segment.incrementalSpendKopecks
         ?"ECONOMICALLY_UNATTRACTIVE" as const:"NOT_PROVEN_PROFITABLE" as const;
     steps.push({
       fromSpendKopecks:segment.fromSpendKopecks,toSpendKopecks:segment.toSpendKopecks,
       incrementalSpendKopecks:segment.incrementalSpendKopecks,
       expectedIncrementalMarginKopecks:segment.incrementalMarginKopecks,
-      conservativeMarginLowerBoundKopecks:segment.incrementalMarginLowerBoundKopecks,
-      conservativeMarginUpperBoundKopecks:segment.incrementalMarginUpperBoundKopecks,
-      conservativeNetMarginKopecks:segment.incrementalMarginLowerBoundKopecks-segment.incrementalSpendKopecks,
+      conservativeMarginLowerBoundKopecks:lower!,
+      conservativeMarginUpperBoundKopecks:upper!,
+      conservativeNetMarginKopecks:lower!-segment.incrementalSpendKopecks,
       impressionsPerRuble:segment.impressionsPerRuble,decision,
     });
     if(!stopped&&decision==="FUNDABLE"){
