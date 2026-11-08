@@ -103,9 +103,11 @@ The intended chain is:
 
 Most domain pieces exist, but the complete chain has not been demonstrated with a real Avito account, real CRM export and reconciled financial records. This is the largest blocker to proving the product's core promise.
 
-### Finding C — economic source of truth is not fully unified
+### Finding C — economic source of truth aligned in code; live validation remains
 
-The business objective is contribution margin, but ranking and allocation in the promotion optimizer currently use different calculations. This creates a risk that the system ranks an opportunity using one expected-margin estimate but prices the actual tranche using another. This must be resolved before spend recommendations are trusted.
+**Resolved in code on 2026-11-08.** Budget ranking and funded additions now use the same validated causal dose-segment incremental contribution margin. Historical funnel rates and average cohort ROMI remain diagnostics only; validated creative-pattern effects do not inflate paid-spend economics. Budget cuts require a fresh exact-scope causal curve, exact alignment of current spend to its highest dose segment, and are capped at that segment.
+
+This closes the estimator mismatch in the code path, but does not establish that the curve is representative of the agency's inventory or that the optimizer improves total portfolio profit. Live-data validation and a portfolio-level counterfactual remain open.
 
 ### Finding D — current maturity window is a placeholder
 
@@ -131,7 +133,7 @@ The root README still describes the repository as an initial structure with func
 
 ## What we should NOT do next
 
-- Do not add more statistical complexity to dose experiments until the economic estimator and data chain are reconciled.
+- Do not add more statistical complexity to dose experiments until the aligned estimator is validated against representative live CRM, accounting and Avito data.
 - Do not build a second Avito analytics dashboard that simply copies platform metrics.
 - Do not add generic AI copy generation or more vanity listing scores without a measured downstream outcome.
 - Do not enable unattended publication, messaging or paid promotion based on mock fixtures or reference documentation alone.
@@ -151,13 +153,14 @@ The root README still describes the repository as an initial structure with func
 **Exit criterion:** a reconciled portfolio report can trace platform spend to directly attributed agency margin, with explicit coverage and unresolved rows.
 
 ### P1 — Make economics the single decision language
-1. Define contribution margin (including agency commission, partner splits, refunds/cancellations and direct variable costs).
-2. Define ROMI convention and distinguish revenue ROI, gross margin and contribution margin.
-3. Use one economic estimator for opportunity eligibility, ranking and allocation.
-4. Keep causal promotion response as the source for marginal spend response; observational funnel rates may be diagnostics/prior inputs only if explicitly uncertainty-adjusted and never presented as causal.
-5. Add counterfactual / holdout comparison for incremental portfolio profit.
+**Code-level estimator alignment implemented; business validation remains.**
+1. Validate the agency's contribution-margin definition (commission, partner splits, refunds/cancellations and direct variable costs).
+2. Confirm ROMI conventions and distinguish revenue ROI, gross margin and contribution margin.
+3. Keep one causal dose-segment estimator for paid-spend eligibility, ranking, funding and bounded cuts.
+4. Keep observational funnel rates and average cohort ROMI diagnostic; never present them as marginal causal return.
+5. Add a portfolio-level counterfactual / holdout comparison for incremental profit.
 
-**Exit criterion:** every recommendation exposes baseline, expected incremental margin, spend, uncertainty, assumptions and reason it is eligible.
+**Exit criterion:** every recommendation exposes baseline, expected incremental margin, spend, uncertainty, assumptions and reason it is eligible, and the portfolio effect is measured against a credible counterfactual.
 
 ### P2 — Turn conversion intelligence into measurable experiments
 1. Start with a small set of high-value factors: cover photo, photo order, title, opening hook, description structure and response speed.
@@ -209,4 +212,4 @@ Guardrails:
 
 **Keep the strategic direction. Change the development sequence.**
 
-The next meaningful engineering work should be P0/P1: data-to-margin reconciliation and one consistent economic decision model. The daily snapshot's close-date attribution and post-window deal loading have been corrected in code, but the 90-day maturity assumption and all cohort-linkage rules still require validation against representative agency CRM history. Do not deepen the dose experiment engine until those foundations are connected to representative real data.
+P1's code-level estimator mismatch is now resolved. The next meaningful work returns to P0: validate the data-to-margin chain against representative agency CRM/accounting exports and real Avito statistics, calibrate the 90-day maturity assumption, and confirm that the causal dose curve applies to the intended inventory scope. Only then should we deepen the dose experiment engine or move toward a live pilot.
