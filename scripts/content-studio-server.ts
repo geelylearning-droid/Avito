@@ -301,7 +301,7 @@ const server = createServer(async (req, res) => {
       if (!competitorStore) { sendJson(res, 503, { error: "Для конкурентной разведки настройте DATABASE_URL и примените миграции" }); return; }
       sendJson(res, 200, { items: await competitorStore.listLatest() }); return;
     }
-    const competitorHistoryMatch = req.method === "GET" ? /^\\/api\\/competitors\\/([0-9a-f-]+)\\/history$/.exec(req.url ?? "") : null;
+    const competitorHistoryMatch = req.method === "GET" ? /^\/api\/competitors\/([0-9a-f-]+)\/history$/.exec(req.url ?? "") : null;
     if (competitorHistoryMatch) {
       if (!competitorStore) { sendJson(res, 503, { error: "Для конкурентной разведки настройте DATABASE_URL" }); return; }
       sendJson(res, 200, { items: await competitorStore.listHistory(competitorHistoryMatch[1]!) }); return;
