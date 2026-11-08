@@ -13,6 +13,7 @@ import { buildCompetitorSnapshot } from "../src/application/competitive-intellig
 import { PostgresCompetitorObservationStore } from "../src/infrastructure/db/postgres-competitor-observation-store.js";
 import { analyzeCompetitorCohorts, type CompetitorObservation } from "../src/application/competitive-intelligence/analyze-competitors.js";
 import { analyzeMarketContentPatterns } from "../src/application/competitive-intelligence/market-content-patterns.js";
+import { analyzeTitlePerformance } from "../src/application/competitive-intelligence/title-performance-intelligence.js";
 import { buildPromotionCostReports, type PromotionRankObservation } from "../src/application/promotion/promotion-cost-estimator.js";
 import { PostgresPromotionRankObservationStore } from "../src/infrastructure/db/postgres-promotion-rank-observation-store.js";
 import { PostgresVasPriceSnapshotStore } from "../src/infrastructure/db/postgres-vas-price-snapshot-store.js";
@@ -638,7 +639,8 @@ const server = createServer(async (req, res) => {
       const items = await competitorStore.listLatest(200);
       const cohorts = analyzeCompetitorCohorts(items as unknown as CompetitorObservation[]);
       const marketContent = analyzeMarketContentPatterns(items as unknown as import("../src/application/competitive-intelligence/market-content-patterns.js").MarketContentRow[]);
-      sendJson(res, 200, { generatedAt: new Date().toISOString(), observations: items.length, cohorts, marketContent });
+      const titlePerformance = analyzeTitlePerformance(items.map((item: any) => ({ ...item, impressions: null, metricsWindowDays: null, metricsSourceVerified: false })));
+      sendJson(res, 200, { generatedAt: new Date().toISOString(), observations: items.length, cohorts, marketContent, titlePerformance });
       return;
     }
     if (req.method === "GET" && req.url === "/api/competitors") {
