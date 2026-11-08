@@ -89,3 +89,15 @@ The record must enforce uniqueness for the CRM contact attribution and reject co
 - A causal conversion result cannot automatically create a financial result.
 - Existing descriptive economic snapshots continue to work without being relabeled as experimental causal outcomes.
 - No experiment result authorizes publication or paid promotion mutation; execution remains separately guarded.
+
+
+## Listing-level ROMI gate in the AI promotion advisor
+
+The Content Studio promotion report now loads the existing listing economic snapshot alongside promotion observations. It uses the existing direct CRM CONTACT-to-deal attribution contract; it does not join deals to spend windows by coincident dates.
+
+- The snapshot reads Avito metric windows, CRM lead events, financial outcomes, active listing identities, and independent CRM lead/financial completeness watermarks.
+- FULL_ROMI is displayed only when the economic snapshot has a continuous Avito evidence window, a mature 90-day cohort, complete CRM watermarks, unique CRM source identities, and direct originating-contact links.
+- MATURED_ZERO_DEALS is a valid financial result only when those same completeness and maturity gates pass.
+- A SCALE_CANDIDATE from the qualified-lead cost heuristic is downgraded to COLLECT_DATA unless the listing has FULL_ROMI and positive ROMI. A mature non-positive ROMI cohort becomes a human-review reduction candidate.
+- All actions remain advisory. No budget, VAS, CPX, or listing mutation is executed.
+- Missing finance or CRM watermarks remain unknown and block full ROMI. The report does not infer a zero-deal outcome from an empty financial table without a mature, complete cohort.
