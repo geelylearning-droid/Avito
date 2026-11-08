@@ -94,3 +94,24 @@ test("empty portfolio produces a valid empty reconciliation report", () => {
   assert.equal(report.portfolio.listingsBlocked, 0);
   assert.equal(report.portfolio.listingsObservationOnly, 0);
 });
+
+
+test("reconciliation counts duplicate deal IDs separately from duplicate source IDs", () => {
+  const report = buildDataReconciliationReport({
+    generatedAt: "2026-11-01T00:00:00.000Z",
+    dataset: {
+      items: [{ listing: { id: listingId } } as never],
+      properties: [],
+      windows: [{ id: "w", listingId, source: "avito", from, to, spendKopecks: 1000, capturedAt: to }],
+      leads: [],
+      dealFinancialOutcomes: [
+        { id: "f1", dealId: "same-deal", listingId, personKey: "p1", marginKopecks: 5000, occurredAt: "2026-10-20T00:00:00.000Z", source: "crm", sourceRecordId: "finance-1" },
+        { id: "f2", dealId: "same-deal", listingId, personKey: "p2", marginKopecks: 2000, occurredAt: "2026-10-21T00:00:00.000Z", source: "crm", sourceRecordId: "finance-2" },
+      ],
+    },
+  });
+  assert.equal(report.portfolio.duplicateFinancialSourceIdGroups, 0);
+  assert.equal(report.portfolio.duplicateFinancialDealIdGroups, 1);
+  assert.equal(report.listings[0]?.duplicateFinancialDealIdGroups, 1);
+  assert.ok(report.listings[0]?.blockers.some((blocker) => blocker.code === "DUPLICATE_FINANCIAL_DEAL_ID"));
+});

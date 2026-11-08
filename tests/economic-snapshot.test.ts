@@ -102,3 +102,18 @@ test("Avito evidence gaps prevent cohort ROMI",()=>{
  assert.equal(item.evidenceFrom,undefined);
  assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
 });
+
+
+test("duplicate CRM contact source IDs cannot establish FULL_ROMI", () => {
+ const duplicateContact = { ...contact, id: "lead-row-duplicate", personKey: "other-person" };
+ const item = build({ leads: [contact, duplicateContact], dealFinancialOutcomes: [] }).listings.get(listingId)!;
+ assert.equal(item.financialEvidence, "INCOMPLETE_COHORT");
+ assert.notEqual(item.unitEconomics.status, "FULL_ROMI");
+});
+
+test("a financial outcome linked to a duplicated CRM source ID is unresolved", () => {
+ const duplicateContact = { ...contact, id: "lead-row-duplicate", personKey: "other-person" };
+ const item = build({ leads: [contact, duplicateContact] }).listings.get(listingId)!;
+ assert.equal(item.financialEvidence, "INCOMPLETE_COHORT");
+ assert.notEqual(item.unitEconomics.status, "FULL_ROMI");
+});
