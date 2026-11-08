@@ -24,7 +24,12 @@ export class PostgresDailyListingTrendStore {
       views: row.views ?? null,
       contacts: row.contacts ?? null,
       spend_kopecks: row.spendKopecks ?? null,
+      crm_contacts: row.crmContacts ?? null,
       qualified_leads: row.qualifiedLeads ?? null,
+      viewings: row.viewings ?? null,
+      reservations: row.reservations ?? null,
+      deals: row.deals ?? null,
+      lost: row.lost ?? null,
       qualified_lead_coverage: row.qualifiedLeadCoverage,
       crm_leads_complete_through: input.crmLeadsCompleteThrough ?? null,
       margin_kopecks: row.marginKopecks ?? null,
@@ -35,18 +40,18 @@ export class PostgresDailyListingTrendStore {
     const result = await this.db.query(`
       INSERT INTO daily_listing_trend_observations (
         listing_id,observation_day,metric_window_id,stats_captured_at,
-        views,contacts,spend_kopecks,qualified_leads,qualified_lead_coverage,
+        views,contacts,spend_kopecks,crm_contacts,qualified_leads,viewings,reservations,deals,lost,qualified_lead_coverage,
         crm_leads_complete_through,margin_kopecks,financial_evidence,
         cohort_matures_at,crm_financials_complete_through
       )
       SELECT x.listing_id,x.observation_day,x.metric_window_id,x.stats_captured_at,
-        x.views,x.contacts,x.spend_kopecks,x.qualified_leads,x.qualified_lead_coverage,
+        x.views,x.contacts,x.spend_kopecks,x.crm_contacts,x.qualified_leads,x.viewings,x.reservations,x.deals,x.lost,x.qualified_lead_coverage,
         x.crm_leads_complete_through,x.margin_kopecks,x.financial_evidence,
         x.cohort_matures_at,x.crm_financials_complete_through
       FROM jsonb_to_recordset($1::jsonb) AS x(
         listing_id uuid,observation_day date,metric_window_id uuid,stats_captured_at timestamptz,
-        views bigint,contacts bigint,spend_kopecks bigint,qualified_leads bigint,
-        qualified_lead_coverage text,crm_leads_complete_through timestamptz,
+        views bigint,contacts bigint,spend_kopecks bigint,crm_contacts bigint,qualified_leads bigint,
+        viewings bigint,reservations bigint,deals bigint,lost bigint,qualified_lead_coverage text,crm_leads_complete_through timestamptz,
         margin_kopecks bigint,financial_evidence text,cohort_matures_at timestamptz,
         crm_financials_complete_through timestamptz
       )
@@ -60,6 +65,11 @@ export class PostgresDailyListingTrendStore {
           THEN EXCLUDED.contacts ELSE daily_listing_trend_observations.contacts END,
         spend_kopecks=CASE WHEN EXCLUDED.stats_captured_at >= daily_listing_trend_observations.stats_captured_at
           THEN EXCLUDED.spend_kopecks ELSE daily_listing_trend_observations.spend_kopecks END,
+        crm_contacts=CASE
+          WHEN EXCLUDED.crm_leads_complete_through IS NOT NULL
+            AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL
+              OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through)
+          THEN EXCLUDED.crm_contacts ELSE daily_listing_trend_observations.crm_contacts END,
         qualified_leads=CASE
           WHEN EXCLUDED.crm_leads_complete_through IS NOT NULL
             AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL
@@ -70,6 +80,18 @@ export class PostgresDailyListingTrendStore {
             AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL
               OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through)
           THEN EXCLUDED.qualified_lead_coverage ELSE daily_listing_trend_observations.qualified_lead_coverage END,
+        viewings=CASE WHEN EXCLUDED.crm_leads_complete_through IS NOT NULL
+          AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through)
+          THEN EXCLUDED.viewings ELSE daily_listing_trend_observations.viewings END,
+        reservations=CASE WHEN EXCLUDED.crm_leads_complete_through IS NOT NULL
+          AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through)
+          THEN EXCLUDED.reservations ELSE daily_listing_trend_observations.reservations END,
+        deals=CASE WHEN EXCLUDED.crm_leads_complete_through IS NOT NULL
+          AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through)
+          THEN EXCLUDED.deals ELSE daily_listing_trend_observations.deals END,
+        lost=CASE WHEN EXCLUDED.crm_leads_complete_through IS NOT NULL
+          AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through)
+          THEN EXCLUDED.lost ELSE daily_listing_trend_observations.lost END,
         crm_leads_complete_through=GREATEST(daily_listing_trend_observations.crm_leads_complete_through,EXCLUDED.crm_leads_complete_through),
         margin_kopecks=CASE
           WHEN EXCLUDED.financial_evidence <> 'IMMATURE'
@@ -107,7 +129,7 @@ export class PostgresDailyListingTrendStore {
     const days = input.days ?? 30;
     if (!Number.isSafeInteger(days) || days < 1 || days > 180) throw new Error("Invalid daily trend history days");
     const result = await this.db.query(`
-      SELECT observation_day,views,contacts,spend_kopecks,qualified_leads,qualified_lead_coverage,
+      SELECT observation_day,views,contacts,spend_kopecks,crm_contacts,qualified_leads,viewings,reservations,deals,lost,qualified_lead_coverage,
         margin_kopecks,financial_evidence,cohort_matures_at,stats_captured_at
       FROM daily_listing_trend_observations
       WHERE listing_id=$1 AND observation_day >= (((now() AT TIME ZONE 'UTC')::date) - ($2::int - 1))
