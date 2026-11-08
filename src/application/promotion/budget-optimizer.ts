@@ -141,7 +141,6 @@ function buildCausalSpendTranches(opportunity: BudgetOpportunity, inputNow: ISOD
     if (cursorSpend !== segment.fromSpendKopecks) return [];
     const amount = segment.incrementalSpendKopecks;
     if (remainingSpend < amount) break;
-    const margin = segment.incrementalMarginKopecks;
     const conservativeMargin = segment.incrementalMarginLowerBoundKopecks!;
     const impressions = segment.incrementalImpressions;
     // Budget is allocated only through the first contiguous tranche whose
