@@ -415,15 +415,6 @@ export class PostgresExecutionStore implements ExecutionStore {
       await client.query("BEGIN");
       const lockKey = await client.query<{ key: string }>("SELECT hashtext($1)::text AS key", ["avito-refund:" + e.executionRecordId]);
       await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [lockKey.rows[0]!.key]);
-      if(input.monthKey&&input.monthEnd&&input.monthlyCapKopecks!==undefined) {
-        const monthLockKey=await client.query<{key:string}>(
-          "SELECT hashtext($1)::text AS key",["avito-budget-month:"+input.monthKey],
-        );
-        await client.query("SELECT pg_advisory_xact_lock($1::bigint)",[monthLockKey.rows[0]!.key]);
-        const monthStartMs=Date.parse(input.monthKey),monthEndMs=Date.parse(input.monthEnd);
-        if(!Number.isFinite(monthStartMs)||!Number.isFinite(monthEndMs)||monthStartMs>=monthEndMs||
-           occurredAtMs<monthStartMs||occurredAtMs>=monthEndMs) throw new Error("Reservation timestamp is outside the requested budget month");
-      }
       const planLockKey=await client.query<{key:string}>(
         "SELECT hashtext($1)::text AS key",["avito-action-plan:"+e.actionPlanId],
       );
@@ -553,6 +544,15 @@ export class PostgresExecutionStore implements ExecutionStore {
         ["avito-budget:" + input.dayKey],
       );
       await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [lockKey.rows[0]!.key]);
+      if(input.monthKey&&input.monthEnd&&input.monthlyCapKopecks!==undefined) {
+        const monthLockKey=await client.query<{key:string}>(
+          "SELECT hashtext($1)::text AS key",["avito-budget-month:"+input.monthKey],
+        );
+        await client.query("SELECT pg_advisory_xact_lock($1::bigint)",[monthLockKey.rows[0]!.key]);
+        const monthStartMs=Date.parse(input.monthKey),monthEndMs=Date.parse(input.monthEnd);
+        if(!Number.isFinite(monthStartMs)||!Number.isFinite(monthEndMs)||monthStartMs>=monthEndMs||
+           occurredAtMs<monthStartMs||occurredAtMs>=monthEndMs) throw new Error("Reservation timestamp is outside the requested budget month");
+      }
       const planLockKey=await client.query<{key:string}>(
         "SELECT hashtext($1)::text AS key",["avito-action-plan:"+input.actionPlanId],
       );
