@@ -254,3 +254,15 @@ test("explicit presence or absence claims cannot contradict verified property fa
   assert.ok(saysPresent.factIntegrity.contradictoryFactClaims.includes("balcony=нет"));
 });
 
+test("presence contradiction detection ignores unrelated nearby negative statements", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("В квартире есть балкон. Нет комиссии агентства. Напишите для просмотра."),
+    facts: [...facts, {
+      key: "balcony",
+      value: "есть",
+      provenance: { source: "operator" as const, observedAt: at, verifiedAt: at },
+    }],
+  });
+  assert.equal(result.factIntegrity.contradictoryFactClaims.length, 0);
+});
+
