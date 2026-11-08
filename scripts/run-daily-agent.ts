@@ -25,6 +25,7 @@ import { buildManagementIntelligenceReport } from "../src/application/agent/mana
 import { buildDataReconciliationReport } from "../src/application/analytics/data-reconciliation.js";
 import { buildEconomicSnapshot } from "../src/application/analytics/economic-snapshot.js";
 import { buildAgencyFinancialCenter } from "../src/application/analytics/agency-financial-center.js";
+import { buildDailyListingTrend } from "../src/application/analytics/daily-listing-trend.js";
 import { buildPromotionBudgetForecast } from "../src/application/analytics/promotion-budget-forecast.js";
 import { reconcileDealFinancialOutcomes, type FinancialReconciliationReport } from "../src/application/analytics/financial-reconciliation.js";
 import { loadPromotionSpendReconciliation } from "../src/infrastructure/db/postgres-promotion-spend-reconciliation-store.js";
@@ -358,6 +359,17 @@ async function main() {
         financialAttributionComplete:dataReconciliation.portfolio.listingsWithFullRomi === dataReconciliation.portfolio.listings
           && dataReconciliation.portfolio.listings > 0,
       });
+      const dailyListingTrend=buildDailyListingTrend({
+        generatedAt:startedAt,
+        listingIds:reconciliationDataset.items.map((item)=>item.listing.id),
+        windows:reconciliationDataset.windows,
+        leads:reconciliationDataset.leads,
+        dealFinancialOutcomes:reconciliationDataset.dealFinancialOutcomes ?? [],
+        activeListingIdsByProperty:reconciliationDataset.activeListingIdsByProperty,
+        crmFinancialsCompleteThrough:reconciliationDataset.crmFinancialsCompleteThrough,
+        crmLeadsCompleteThrough:reconciliationDataset.crmLeadsCompleteThrough,
+        lookbackDays:reconciliationLookbackDays,
+      });
       const promotionSpendReconciliation=await loadPromotionSpendReconciliation({
         pool,
         generatedAt:startedAt,
@@ -503,6 +515,7 @@ async function main() {
         productionReadiness:result.productionReadiness,
         dataReconciliation,
         agencyFinancialCenter,
+        dailyListingTrend,
         promotionSpendReconciliation,
         promotionBudgetForecast,
         accountingReconciliation:{
