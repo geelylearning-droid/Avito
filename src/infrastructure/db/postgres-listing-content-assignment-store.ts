@@ -21,6 +21,9 @@ export interface ListingContentPerformance {
   crmEvents?: number;
   crmContacts?: number;
   qualifiedLeads?: number;
+  respondedContacts?: number;
+  avgFirstResponseSeconds?: number;
+  responseCoverage?: number;
 }
 
 interface QueryResult {
@@ -145,7 +148,9 @@ export class PostgresListingContentAssignmentStore {
       "LEFT JOIN LATERAL (" +
       " SELECT COUNT(*)::int AS crm_events," +
       " COUNT(*) FILTER (WHERE e.stage='CONTACT')::int AS crm_contacts," +
-      " COUNT(*) FILTER (WHERE e.stage='QUALIFIED')::int AS qualified_leads" +
+      " COUNT(*) FILTER (WHERE e.stage='QUALIFIED')::int AS qualified_leads," +
+      " COUNT(*) FILTER (WHERE e.stage='CONTACT' AND e.first_response_seconds IS NOT NULL)::int AS responded_contacts," +
+      " AVG(e.first_response_seconds) FILTER (WHERE e.stage='CONTACT' AND e.first_response_seconds IS NOT NULL) AS avg_first_response_seconds" +
       " FROM lead_events e WHERE e.listing_id=a.listing_id AND e.source='crm'" +
       " AND e.occurred_at >= a.starts_at AND e.occurred_at < COALESCE(a.ends_at,NOW())" +
       ") l ON true " +
@@ -159,6 +164,9 @@ export class PostgresListingContentAssignmentStore {
       const crmEvents = numberOrUndefined(row.crm_events) ?? 0;
       const impressions = numberOrUndefined(row.impressions);
       const spendKopecks = numberOrUndefined(row.spend_kopecks);
+      const crmContacts = numberOrUndefined(row.crm_contacts);
+      const respondedContacts = numberOrUndefined(row.responded_contacts);
+      const avgFirstResponseSeconds = numberOrUndefined(row.avg_first_response_seconds);
       return {
         assignmentId: String(row.assignment_id),
         listingId: String(row.listing_id),
@@ -175,8 +183,11 @@ export class PostgresListingContentAssignmentStore {
         ...(spendKopecks === undefined ? {} : { spendKopecks }),
         ...(crmEvents === 0 ? {} : {
           crmEvents,
-          crmContacts: numberOrUndefined(row.crm_contacts) ?? 0,
+          crmContacts: crmContacts ?? 0,
           qualifiedLeads: numberOrUndefined(row.qualified_leads) ?? 0,
+          ...(respondedContacts === undefined ? {} : { respondedContacts }),
+          ...(avgFirstResponseSeconds === undefined ? {} : { avgFirstResponseSeconds }),
+          ...(crmContacts !== undefined && crmContacts > 0 && respondedContacts !== undefined ? { responseCoverage: respondedContacts / crmContacts } : {}),
         }),
       };
     });

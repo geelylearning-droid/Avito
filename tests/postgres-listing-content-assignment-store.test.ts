@@ -60,6 +60,7 @@ test("listing content performance separates Avito windows and CRM events", async
         title:"Заголовок",starts_at:"2026-11-01T00:00:00.000Z",ends_at:null,
         eligible_metric_windows:2,excluded_boundary_windows:1,impressions:"1000",
         views:"100",contacts:"12",spend_kopecks:"35000",crm_events:3,crm_contacts:3,qualified_leads:1,
+        responded_contacts:2,avg_first_response_seconds:"180",
       }]};
     },
     async connect() { throw new Error("not used"); },
@@ -74,6 +75,9 @@ test("listing content performance separates Avito windows and CRM events", async
   assert.equal(row?.viewToContactRate,0.12);
   assert.equal(row?.crmContacts,3);
   assert.equal(row?.qualifiedLeads,1);
+  assert.equal(row?.respondedContacts,2);
+  assert.equal(row?.avgFirstResponseSeconds,180);
+  assert.equal(row?.responseCoverage,2/3);
 });
 
 
