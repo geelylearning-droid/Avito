@@ -201,8 +201,26 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
       transport: { buyerNeed: "оценить дорогу до нужных мест", editorialDirection: "Укажите конкретный подтверждённый маршрут или расстояние." },
     },
   };
+  const genericGuidance: Record<string, { buyerNeed: string; editorialDirection: string }> = {
+    transport: { buyerNeed: "оценить конкретный маршрут и повседневную логистику", editorialDirection: "Укажите только подтверждённый маршрут, способ и время; не обобщайте до «удобной локации»." },
+    infrastructure: { buyerNeed: "понять доступность нужной инфраструктуры", editorialDirection: "Назовите конкретный объект инфраструктуры и подтверждённую дистанцию; не обещайте удобство без маршрута." },
+    balcony: { buyerNeed: "понять наличие дополнительного пространства", editorialDirection: "Уточните тип и фактическое наличие балкона; не приписывайте ему площадь или функциональность без подтверждения." },
+    loggia: { buyerNeed: "понять наличие дополнительного пространства", editorialDirection: "Уточните тип и фактическое наличие лоджии; не приписывайте ей площадь или функциональность без подтверждения." },
+    complex: { buyerNeed: "понять, в каком жилом комплексе находится объект", editorialDirection: "Укажите подтверждённое название ЖК без неподтверждённых обещаний о его инфраструктуре." },
+    address: { buyerNeed: "определить точное местоположение", editorialDirection: "Используйте только проверенный адрес или разрешённую степень раскрытия локации." },
+    district: { buyerNeed: "соотнести район с привычными маршрутами", editorialDirection: "Назовите район только при подтверждённой геопривязке; не добавляйте оценочные эпитеты." },
+    city: { buyerNeed: "понять город расположения объекта", editorialDirection: "Укажите фактический город; не подменяйте его более привлекательной соседней локацией." },
+    priceRubles: { buyerNeed: "сопоставить стоимость с бюджетом", editorialDirection: "Покажите актуальную подтверждённую цену; не называйте её выгодной без сопоставимых предложений." },
+    floor: { buyerNeed: "оценить расположение квартиры в доме", editorialDirection: "Укажите этаж вместе с этажностью дома, если оба значения подтверждены." },
+    floorsTotal: { buyerNeed: "понять этажность дома", editorialDirection: "Укажите число этажей дома и не путайте его с этажом квартиры." },
+    view: { buyerNeed: "оценить вид из окон", editorialDirection: "Опишите только подтверждённый вид; не называйте его панорамным без визуального подтверждения." },
+    ceilingHeight: { buyerNeed: "оценить вертикальный объём помещений", editorialDirection: "Укажите точную высоту потолка с единицей измерения, если она подтверждена." },
+    school: { buyerNeed: "проверить доступность школы", editorialDirection: "Назовите только подтверждённую школу и проверенное расстояние/маршрут." },
+    kindergarten: { buyerNeed: "проверить доступность детского сада", editorialDirection: "Назовите только подтверждённый детский сад и проверенное расстояние/маршрут." },
+    park: { buyerNeed: "оценить доступность прогулочной зоны", editorialDirection: "Укажите конкретный подтверждённый парк; не называйте район зелёным без фактов." },
+  };
   const argumentHypotheses: BuyerArgumentHypothesis[] = relevant.flatMap((fact) => {
-    const hint = guidance[segment]?.[fact.key];
+    const hint = guidance[segment]?.[fact.key] ?? genericGuidance[fact.key];
     return hint ? [{
       factKey: fact.key, factValue: fact.value, ...hint,
       status: expressedFactKeys.includes(fact.key) ? "EXPRESSED" as const : "NOT_EXPRESSED" as const,
