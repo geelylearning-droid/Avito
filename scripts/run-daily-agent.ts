@@ -306,14 +306,14 @@ async function main() {
       const accountingReconciliation: Array<FinancialReconciliationReport & {sourceName:string}> = [];
       for (const source of accountingSourcesResult.rows) {
         const accountingRows=await pool.query<{
-          source_record_id:string; deal_id:string; revenue_kopecks:string|number|null;
+          source_record_id:string; deal_id:string; listing_id:string|null; property_id:string|null; revenue_kopecks:string|number|null;
           margin_kopecks:string|number; occurred_at:Date|string;
         }>(`
           SELECT source_record_id,deal_id,revenue_kopecks,margin_kopecks,occurred_at
           FROM accounting_deal_financial_outcomes
-          WHERE source_key=$1 AND occurred_at >= $2 AND occurred_at <= $3
+          WHERE source_key=$1 AND occurred_at >= $2 AND occurred_at <= $3\n            AND (listing_id = ANY($4::uuid[]) OR property_id = ANY($5::uuid[]))
           ORDER BY occurred_at,deal_id
-        `,[source.source_key,reconciliationDataset.from ?? new Date(Date.parse(startedAt)-reconciliationLookbackDays*86400000).toISOString(),startedAt]);
+        `,[source.source_key,new Date(Date.parse(startedAt)-reconciliationLookbackDays*86400000).toISOString(),startedAt,reconciliationDataset.items.map((item)=>item.listing.id),reconciliationDataset.properties.map((property)=>property.id)]);
         const safeMoney=(value:string|number|null,field:string,dealId:string):number|undefined=>{
           if(value===null) return undefined;
           const parsed=Number(value);
@@ -326,7 +326,7 @@ async function main() {
           .map((deal)=>({dealId:deal.dealId,occurredAt:deal.occurredAt,marginKopecks:deal.marginKopecks,
             ...(deal.revenueKopecks===undefined?{}:{revenueKopecks:deal.revenueKopecks})}));
         const accountingDeals=accountingRows.rows.map((row)=>({
-          sourceKey:source.source_key,sourceRecordId:row.source_record_id,dealId:row.deal_id,
+          sourceKey:source.source_key,sourceRecordId:row.source_record_id,dealId:row.deal_id,\n          ...(row.listing_id?{listingId:row.listing_id}:{}),...(row.property_id?{propertyId:row.property_id}:{}),
           occurredAt:new Date(row.occurred_at).toISOString(),
           marginKopecks:safeMoney(row.margin_kopecks,"margin_kopecks",row.deal_id)!,
           ...(row.revenue_kopecks===null?{}:{revenueKopecks:safeMoney(row.revenue_kopecks,"revenue_kopecks",row.deal_id)!}),
