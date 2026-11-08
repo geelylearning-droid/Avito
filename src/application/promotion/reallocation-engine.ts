@@ -1,13 +1,17 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { ActionPlan, ISODateTime, MoneyKopecks, UUID } from "../../domain/model.js";
+import type { CausalDoseResponseCurve } from "../experiments/promotion-dose-response.js";
 import { buildPromotionBudgetActionPlan, type BudgetAllocationInput } from "./budget-optimizer.js";
 
 export interface BudgetCutCandidate {
   listingId: UUID;
   currentSpendKopecks: MoneyKopecks;
+  /** Retained for reconciliation only; average cohort margin cannot authorize a cut. */
   currentExpectedMarginKopecks: MoneyKopecks;
   minimumProtectedSpendKopecks: MoneyKopecks;
   confidence: "LOW" | "MEDIUM" | "HIGH" | "INSUFFICIENT_DATA";
+  patternKey?: string;
+  causalDoseResponseCurve?: CausalDoseResponseCurve;
 }
 
 export interface BudgetReallocationInput extends BudgetAllocationInput {
@@ -72,6 +76,26 @@ function positiveMoney(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0;
 }
 
+function validatedMarginalCutSegment(candidate: BudgetCutCandidate, now: ISODateTime) {
+  const curve = candidate.causalDoseResponseCurve;
+  if (curve?.status !== "VALIDATED" || curve.causalEligible !== true ||
+      !candidate.patternKey || curve.scopeKey !== candidate.patternKey ||
+      !curve.validatedAt || !curve.staleAfter) return undefined;
+  const nowMs = Date.parse(now), validatedMs = Date.parse(curve.validatedAt), staleMs = Date.parse(curve.staleAfter);
+  if (!Number.isFinite(nowMs) || !Number.isFinite(validatedMs) || !Number.isFinite(staleMs) ||
+      validatedMs > nowMs || nowMs >= staleMs || validatedMs >= staleMs) return undefined;
+  const segment = curve.segments.at(-1);
+  if (!segment ||
+      !Number.isSafeInteger(segment.fromSpendKopecks) ||
+      !Number.isSafeInteger(segment.toSpendKopecks) ||
+      !Number.isSafeInteger(segment.incrementalSpendKopecks) ||
+      segment.toSpendKopecks !== candidate.currentSpendKopecks ||
+      segment.incrementalSpendKopecks !== segment.toSpendKopecks - segment.fromSpendKopecks ||
+      segment.incrementalSpendKopecks <= 0 ||
+      !Number.isSafeInteger(segment.incrementalMarginKopecks)) return undefined;
+  return segment;
+}
+
 function stableJson(value: unknown): string {
   if (value === undefined) return "undefined";
   if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
@@ -111,9 +135,16 @@ export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput
     .filter((candidate) => confidenceRank(candidate.confidence) >= confidenceRank(minimumConfidence))
     .filter((candidate) => positiveMoney(candidate.currentSpendKopecks))
     .map((candidate) => {
+      const segment = validatedMarginalCutSegment(candidate, input.createdAt);
       const protectedSpend = Math.min(candidate.currentSpendKopecks, Math.max(0, candidate.minimumProtectedSpendKopecks));
-      const reducible = candidate.currentSpendKopecks - protectedSpend;
-      const currentRomI = candidate.currentExpectedMarginKopecks / candidate.currentSpendKopecks - 1;
+      const reducible = segment
+        ? Math.min(segment.incrementalSpendKopecks, candidate.currentSpendKopecks - protectedSpend)
+        : 0;
+      // Cut decisions use only the highest validated causal dose increment.
+      // Average cohort ROMI is deliberately not used as a marginal-return proxy.
+      const currentRomI = segment
+        ? segment.incrementalMarginKopecks / segment.incrementalSpendKopecks - 1
+        : Number.POSITIVE_INFINITY;
       return { candidate, reducible, currentRomI };
     })
     .filter(({ reducible, currentRomI }) => reducible > 0 && currentRomI <= 0)
