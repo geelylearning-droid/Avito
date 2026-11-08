@@ -101,6 +101,12 @@ export async function ingestCrmBatch(input: {
   if (input.leadsCompleteThrough !== undefined) validTimestamp(input.leadsCompleteThrough, "leadsCompleteThrough");
   assertUniqueSourceIds(leadsInput, "lead");
   assertUniqueSourceIds(dealsInput, "deal");
+  const dealIds = new Set<string>();
+  for (const deal of dealsInput) {
+    requiredText(deal.dealId, "deal.dealId");
+    if (dealIds.has(deal.dealId)) throw new Error("duplicate dealId in CRM batch");
+    dealIds.add(deal.dealId);
+  }
 
   const leads: LeadEvent[] = leadsInput.map((record) => {
     requiredText(record.personKey, "lead.personKey");
