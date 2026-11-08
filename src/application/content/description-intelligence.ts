@@ -42,7 +42,7 @@ export interface DescriptionIntelligenceReport {
 }
 
 const CTA_PATTERNS = [
-  /напиш\w*\s+(?:в\s+)?(?:чат|сообщени|личн)/i,
+  /\bнапиш\w*\b/i,
   /позвон\w*/i,
   /свяж\w*\s+с\s+нами/i,
   /договор\w*\s+(?:о|на)\s+просмотр/i,
