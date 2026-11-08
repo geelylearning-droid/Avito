@@ -42,7 +42,6 @@ export class PostgresPromotionRankObservationStore{
     m.impressions AS avito_impressions,m.views AS avito_views,m.contacts AS avito_contacts,
     m.promo_spend_kopecks AS synced_promo_spend_kopecks,m.captured_at AS stats_captured_at,
     crm.crm_event_count,crm.crm_contacts,crm.qualified_leads,crm.responded_contacts,crm.avg_first_response_seconds,
-    fin.deal_count,fin.margin_kopecks,
     vas.fetched_at AS vas_fetched_at,vas.services AS vas_services,
     cpx.fetched_at AS cpx_fetched_at,cpx.action_type_id,cpx.selected_type,
     cpx.manual_recommended_bid_kopecks,cpx.manual_min_bid_kopecks,cpx.manual_max_bid_kopecks,
@@ -64,11 +63,6 @@ export class PostgresPromotionRankObservationStore{
      FROM lead_events WHERE listing_id=o.listing_id AND source='crm'
        AND occurred_at>=o.spend_window_from AND occurred_at<o.spend_window_to
    ) crm ON true
-   LEFT JOIN LATERAL (
-     SELECT COUNT(*)::int AS deal_count, SUM(margin_kopecks)::bigint AS margin_kopecks
-     FROM deal_financial_outcomes WHERE listing_id=o.listing_id
-       AND occurred_at>=o.spend_window_from AND occurred_at<o.spend_window_to
-   ) fin ON true
    LEFT JOIN LATERAL (
      SELECT s.fetched_at,
        COALESCE(jsonb_agg(jsonb_build_object('slug',i.slug,'priceRub',i.price_kopecks/100.0,'priceOldRub',CASE WHEN i.price_old_kopecks IS NULL THEN NULL ELSE i.price_old_kopecks/100.0 END)) FILTER(WHERE i.slug IS NOT NULL),'[]'::jsonb) AS services
@@ -98,7 +92,6 @@ export class PostgresPromotionRankObservationStore{
    crm:r.crm_event_count==null||Number(r.crm_event_count)===0?null:{events:Number(r.crm_event_count),contacts:Number(r.crm_contacts),
     qualifiedLeads:Number(r.qualified_leads),respondedContacts:Number(r.responded_contacts),
     avgFirstResponseSeconds:r.avg_first_response_seconds==null?null:Number(r.avg_first_response_seconds)},
-   finance:r.deal_count==null||Number(r.deal_count)===0?null:{deals:Number(r.deal_count),marginRub:r.margin_kopecks==null?null:Number(r.margin_kopecks)/100},
    vas:r.vas_fetched_at==null?null:{fetchedAt:new Date(String(r.vas_fetched_at)).toISOString(),services:r.vas_services},
    cpx:r.cpx_fetched_at==null?null:{fetchedAt:new Date(String(r.cpx_fetched_at)).toISOString(),actionTypeId:Number(r.action_type_id),
     selectedType:String(r.selected_type),manualRecommendedBidRub:r.manual_recommended_bid_kopecks==null?null:Number(r.manual_recommended_bid_kopecks)/100,
