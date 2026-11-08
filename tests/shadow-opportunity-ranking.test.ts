@@ -12,7 +12,7 @@ test("shadow ranking labels observational opportunity but never makes it executa
 });
 
 test("shadow ranking exposes marginal economics only from fresh causal dose evidence",()=>{
- const opportunity={...base("x"),causalDoseResponseCurve:{experimentId:"e",scopeKey:"scope",validatedAt:"2026-10-29T00:00:00Z",staleAfter:"2026-11-29T00:00:00Z",status:"VALIDATED" as const,confidence:"HIGH" as const,segments:[{fromSpendKopecks:10000,toSpendKopecks:20000,incrementalSpendKopecks:10000,incrementalImpressions:1000,impressionsPerRuble:10,incrementalMarginKopecks:20000,marginPerRuble:2}],arms:{} as any,diminishingReturns:false,causalEligible:true,limitations:[]}};
+ const opportunity={...base("x"),causalDoseResponseCurve:{experimentId:"e",scopeKey:"scope",validatedAt:"2026-10-29T00:00:00Z",staleAfter:"2026-11-29T00:00:00Z",status:"VALIDATED" as const,confidence:"HIGH" as const,segments:[{fromSpendKopecks:10000,toSpendKopecks:20000,incrementalSpendKopecks:10000,incrementalImpressions:1000,impressionsPerRuble:10,impressionsLowerBound:5,incrementalMarginKopecks:20000,incrementalMarginLowerBoundKopecks:15000,incrementalMarginUpperBoundKopecks:25000,marginPerRuble:2}],arms:{} as any,diminishingReturns:false,causalEligible:true,limitations:[]}};
  const [row]=buildShadowOpportunityRanking({opportunities:[opportunity],createdAt:"2026-10-30T00:00:00Z"});
  assert.equal(row?.evidence,"CAUSAL_VALIDATED");
  assert.equal(row?.executable,false);
