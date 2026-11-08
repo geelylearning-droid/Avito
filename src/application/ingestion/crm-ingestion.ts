@@ -3,6 +3,8 @@ import type { DealFinancialOutcome, LeadEvent, LeadStage, UUID } from "../../dom
 
 export interface CrmLeadRecord {
   sourceRecordId: string;
+  /** Stable sourceRecordId of the originating CONTACT event; required for cohort-level pipeline attribution. */
+  originatingContactSourceRecordId?: string;
   personKey: string;
   stage: LeadStage;
   occurredAt: string;
@@ -110,6 +112,11 @@ export async function ingestCrmBatch(input: {
 
   const leads: LeadEvent[] = leadsInput.map((record) => {
     requiredText(record.personKey, "lead.personKey");
+    if (record.originatingContactSourceRecordId !== undefined) {
+      requiredText(record.originatingContactSourceRecordId, "lead.originatingContactSourceRecordId");
+      if (record.stage === "CONTACT") throw new Error("lead CONTACT event cannot reference another originating CONTACT");
+      if (record.originatingContactSourceRecordId === record.sourceRecordId) throw new Error("lead event cannot originate from itself");
+    }
     validTimestamp(record.occurredAt, "lead.occurredAt");
     validOptionalUuid(record.propertyId, "lead.propertyId");
     validOptionalUuid(record.listingId, "lead.listingId");
@@ -120,6 +127,7 @@ export async function ingestCrmBatch(input: {
     return {
       id: randomUUID(), personKey:record.personKey, stage:record.stage, occurredAt:new Date(record.occurredAt).toISOString(),
       source:"crm", sourceRecordId:record.sourceRecordId,
+      ...(record.originatingContactSourceRecordId ? {originatingContactSourceRecordId:record.originatingContactSourceRecordId} : {}),
       ...(record.propertyId ? {propertyId:record.propertyId} : {}),
       ...(record.listingId ? {listingId:record.listingId} : {}),
       ...(record.firstResponseSeconds === undefined ? {} : {firstResponseSeconds:record.firstResponseSeconds}),
