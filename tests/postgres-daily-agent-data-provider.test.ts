@@ -390,3 +390,38 @@ test("daily provider reports duplicate active publications, historical states an
  assert.equal(dataset.inventory?.orphanContentVersionCount,2);
  assert.equal(dataset.inventory?.agencyOwnershipVerification,"NOT_CONFIGURED");
 });
+
+
+test("daily provider includes pipeline events with no listing/property when linked to an in-scope CONTACT", async () => {
+  const from = "2026-10-15T00:00:00.000Z";
+  const to = "2026-10-29T00:00:00.000Z";
+  const listing = {id:"listing-1",property_id:"property-1",external_item_id:"e1",state:"ACTIVE",autonomy_level:"L1",created_at:from,updated_at:to};
+  const property = {id:"property-1",property_type:"apartment",status:"AVAILABLE",created_at:from,updated_at:to};
+  const contact = {
+    id:"contact-1",property_id:"property-1",listing_id:"listing-1",person_key:"person-1",stage:"CONTACT",
+    occurred_at:"2026-10-20T10:00:00.000Z",source:"crm",source_record_id:"crm-contact-1",
+  };
+  const stage = {
+    id:"qualified-1",property_id:null,listing_id:null,person_key:"person-1",stage:"QUALIFIED",
+    occurred_at:"2026-10-20T11:00:00.000Z",source:"crm",source_record_id:"crm-qualified-1",
+    originating_contact_source_record_id:"crm-contact-1",
+  };
+  const queries: Array<{sql:string;params?:unknown[]}> = [];
+  const db = { async query(sql:string, params?:unknown[]) {
+    queries.push({sql,params});
+    if (sql.includes("FROM listings")) return {rows:[listing]};
+    if (sql.includes("FROM properties")) return {rows:[property]};
+    if (sql.includes("FROM lead_events")) return {rows:[contact,stage]};
+    return {rows:[]};
+  }};
+  const content = { async getCurrentForListing() {
+    return {id:"content-1",propertyId:"property-1",listingId:"listing-1",title:"Квартира",description:"Описание",sellingPoints:[],claims:[],complianceStatus:"PASSED" as const,createdAt:from};
+  }};
+  const provider = new PostgresDailyAgentDataProvider(db as never, content as never);
+  const dataset = await provider.loadDataset({from,to,capturedAt:to});
+  const leadsQuery = queries.find((query) => query.sql.includes("FROM lead_events"));
+  assert.ok(leadsQuery);
+  assert.match(leadsQuery.sql, /originating_contact\.source_record_id=le\.originating_contact_source_record_id/);
+  assert.equal(dataset.leads.length,2);
+  assert.equal(dataset.leads.find((lead) => lead.stage === "QUALIFIED")?.originatingContactSourceRecordId,"crm-contact-1");
+});
