@@ -11,7 +11,7 @@ This contract reuses the existing CRM lead/deal model, exact `leadSourceRecordId
 The current controlled-experiment tables are not sufficient to produce arm-level financial outcomes:
 
 - `experiment_assignments.unit_id` and `experiment_exposures.unit_id` are opaque UUIDs. They have no declared foreign key or typed identity connecting them to a listing, visitor, CRM contact, or deal.
-- Exposure records contain experiment, unit, arm, variant, and timestamp, but no stable external exposure/visitor identity that a CRM contact can reference.
+- Exposure records contain experiment, unit, arm, variant, and timestamp, but no stable external exposure/visitor identity that a CRM contact can reference. Internal consistency between assignment and exposure rows does not prove that Avito actually delivered the assigned variant.
 - `LeadEvent` has stable CRM `sourceRecordId`, `personKey`, `listingId`, and `propertyId`, but no experiment/arm/variant attribution.
 - `DealFinancialOutcome` links to the originating CRM contact through `leadSourceRecordId`, but that link does not reveal which experiment arm generated the contact.
 - The current `ExperimentPlan` is listing-scoped. A listing-level assignment cannot be interpreted as visitor-level randomization or as evidence that Avito served different creative variants to visitors of the same listing.
@@ -29,7 +29,7 @@ A future financial evaluator may proceed only when every link below is present a
 2. **Verified assignment and exposure**
    - stable assignment-unit ID, arm, variant ID, assignment timestamp;
    - stable exposure/event ID and exposure timestamp;
-   - authoritative source proving that the unit received the assigned variant;
+   - authoritative source proving that the unit received the assigned variant; internal database assignment/exposure records alone do not satisfy this gate;
    - no cross-arm exposure, duplicate identity, or unaccounted contamination.
 3. **CRM contact attribution**
    - exact CRM CONTACT `sourceRecordId` linked to the verified experimental exposure/assignment through an authoritative attribution record;
