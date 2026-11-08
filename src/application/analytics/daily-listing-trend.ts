@@ -62,16 +62,6 @@ function safeNonNegative(value: number | undefined, label: string): void {
   }
 }
 
-function listingForLead(
-  lead: LeadEvent,
-  activeListingIdsByProperty?: ReadonlyMap<UUID, readonly UUID[]>,
-): string | undefined {
-  if (lead.listingId) return lead.listingId;
-  if (!lead.propertyId) return undefined;
-  const candidates = activeListingIdsByProperty?.get(lead.propertyId) ?? [];
-  return candidates.length === 1 ? candidates[0] : undefined;
-}
-
 function propertyCouldBelongToListing(
   propertyId: string | undefined,
   listingId: string,
