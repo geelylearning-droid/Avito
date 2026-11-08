@@ -19,3 +19,12 @@ test("Content Studio inline browser JavaScript is syntactically valid", () => {
     );
   }
 });
+
+test("promotion intelligence controls initialize independently of competitor form submission", () => {
+  const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+  const init = source.indexOf("const promotionRankForm=");
+  const competitorHandler = source.indexOf('competitorForm.addEventListener("submit"');
+  const refresh = source.indexOf("refreshPromotionListings();");
+  assert.ok(init >= 0 && competitorHandler > init, "promotion controls must be declared before competitor submit handler");
+  assert.ok(refresh >= init && refresh < competitorHandler, "own listings must load during page initialization");
+});
