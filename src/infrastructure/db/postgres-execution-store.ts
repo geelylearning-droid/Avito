@@ -27,7 +27,7 @@ export class PostgresExecutionStore implements ExecutionStore {
       `WITH plans AS (
          SELECT DISTINCT action_plan_id
          FROM financial_ledger
-         WHERE entry_type IN ('RESERVED','COMMITTED') AND occurred_at >= $1 AND occurred_at < $2
+         WHERE (entry_type='RESERVED' AND occurred_at < $2) OR (entry_type='COMMITTED' AND occurred_at >= $1 AND occurred_at < $2)
        ),
        amounts AS (
          SELECT p.action_plan_id,
@@ -52,7 +52,8 @@ export class PostgresExecutionStore implements ExecutionStore {
          WHEN committed > 0 AND committed <> reserved THEN NULL
          WHEN released > 0 AND released <> reserved THEN NULL
          WHEN refunded > 0 AND committed = 0 THEN NULL
-         WHEN committed > 0 THEN committed-refunded
+         WHEN committed_at >= $1 AND committed_at < $2 THEN committed-refunded
+         WHEN committed > 0 THEN 0
          WHEN released > 0 THEN 0
          ELSE reserved END),0)::text AS total,
          COALESCE(BOOL_OR(
@@ -786,8 +787,8 @@ export class PostgresExecutionStore implements ExecutionStore {
       `WITH period_plans AS (
          SELECT DISTINCT action_plan_id
          FROM financial_ledger
-         WHERE (entry_type='RESERVED' OR entry_type='COMMITTED')
-           AND occurred_at >= $1 AND occurred_at < $2
+         WHERE (entry_type='RESERVED' AND occurred_at < $2)
+            OR (entry_type='COMMITTED' AND occurred_at >= $1 AND occurred_at < $2)
        ),
        ledger AS (
          SELECT p.action_plan_id,
