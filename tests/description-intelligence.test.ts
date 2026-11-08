@@ -208,3 +208,22 @@ test("kitchen area is accepted only when the claim is explicitly about the kitch
   });
   assert.equal(result.factIntegrity.suspiciousNumericClaims.length, 0);
 });
+
+
+test("material descriptors require a matching verified property fact", () => {
+  const unsupported = analyzeDescriptionIntelligence({
+    content: content("Панорамный вид из окна. До метро 12 минут пешком. Напишите для просмотра."),
+    facts,
+  });
+  assert.ok(unsupported.factIntegrity.unverifiedDescriptorClaims.some((claim) => /панорамн/i.test(claim)));
+  assert.ok(!unsupported.factIntegrity.unverifiedDescriptorClaims.some((claim) => /метро/i.test(claim)));
+  const supported = analyzeDescriptionIntelligence({
+    content: content("Панорамный вид из окна. Напишите для просмотра."),
+    facts: [...facts, {
+      key: "view",
+      value: "Панорамный вид на парк",
+      provenance: { source: "operator" as const, observedAt: at, verifiedAt: at },
+    }],
+  });
+  assert.equal(supported.factIntegrity.unverifiedDescriptorClaims.length, 0);
+});
