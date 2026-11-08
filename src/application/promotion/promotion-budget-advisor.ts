@@ -31,21 +31,22 @@ function aggregate(rows:PromotionDecisionInput[]){
 /** Advisory-only rules. No budget is changed and no causal or profit claim is made. */
 export function buildPromotionDecisions(input:readonly PromotionDecisionInput[]):PromotionDecision[]{
  const validRows=input.filter(valid),byListing=new Map<string,PromotionDecisionInput[]>();
- for(const row of validRows){const group=byListing.get(row.listingId)??[];group.push(row);byListing.set(row.listingId,group);}
+ for(const row of validRows){const decisionKey=row.listingId+"|"+key(row);const group=byListing.get(decisionKey)??[];group.push(row);byListing.set(decisionKey,group);}
  const aggregates=new Map<string,ReturnType<typeof aggregate>>();
  for(const [id,rows] of byListing)aggregates.set(id,aggregate(rows));
- const cohortCosts=new Map<string,number[]>();
- for(const [id,rows] of byListing){const a=aggregates.get(id)!;if(a.windows.length>=2&&a.crmComplete&&a.qualifiedLeads!>0){const k=key(rows[0]!);const xs=cohortCosts.get(k)??[];xs.push(a.spend/a.qualifiedLeads!);cohortCosts.set(k,xs);}}
+ const cohortCosts=new Map<string,Array<{listingId:string;cost:number}>>();
+ for(const [decisionKey,rows] of byListing){const a=aggregates.get(decisionKey)!;if(a.windows.length>=2&&a.crmComplete&&a.qualifiedLeads!>0){const k=key(rows[0]!);const xs=cohortCosts.get(k)??[];xs.push({listingId:rows[0]!.listingId,cost:a.spend/a.qualifiedLeads!});cohortCosts.set(k,xs);}}
  const decisions:PromotionDecision[]=[];
- for(const [listingId,rows] of byListing){
-  const a=aggregates.get(listingId)!,first=rows[0]!,limitations=[
+ for(const [decisionKey,rows] of byListing){
+  const listingId=rows[0]!.listingId;
+  const a=aggregates.get(decisionKey)!,first=rows[0]!,limitations=[
    "Рекомендация предварительная: это наблюдательная аналитика, не доказательство причинного эффекта рекламы.",
    "Система не меняет бюджет и не покупает услуги Avito автоматически.",
    "Для оценки прибыли нужна подтверждённая атрибуция сделки к лиду и зрелое финансовое окно."
   ];
   const cpq=a.crmComplete&&a.qualifiedLeads!>0?Math.round(a.spend/a.qualifiedLeads!*100)/100:null;
   const cpc=a.statsComplete&&a.contacts!>0?Math.round(a.spend/a.contacts!*100)/100:null;
-  const peer=(cohortCosts.get(key(first))??[]).filter((_,i)=>true);
+  const peer=(cohortCosts.get(key(first))??[]).filter(x=>x.listingId!==listingId).map(x=>x.cost);
   const ownCost=cpq;
   const peerMedian=ownCost!==null&&peer.length>=2?Math.round(median(peer)*100)/100:null;
   let action:PromotionAction="COLLECT_DATA",label="Пока недостаточно данных",reason="Нужно накопить минимум два разных полных окна расходов и подтверждённые показатели Avito.";
