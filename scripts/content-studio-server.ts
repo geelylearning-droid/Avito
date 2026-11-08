@@ -360,10 +360,11 @@ const server = createServer(async (req, res) => {
       if (!pool) { sendJson(res, 503, { error: "Для финансового центра настройте DATABASE_URL" }); return; }
       const latest = await pool.query<{
         id: string; started_at: Date | string; finished_at: Date | string | null; status: string;
-        agency_financial_center: unknown; promotion_spend_reconciliation: unknown; promotion_budget_forecast: unknown; promotion_portfolio: unknown; data_reconciliation: unknown; accounting_reconciliation: unknown;
+        agency_financial_center: unknown; daily_listing_trend: unknown; promotion_spend_reconciliation: unknown; promotion_budget_forecast: unknown; promotion_portfolio: unknown; data_reconciliation: unknown; accounting_reconciliation: unknown;
       }>(`
         SELECT id,started_at,finished_at,status,
           summary->'agencyFinancialCenter' AS agency_financial_center,
+          summary->'dailyListingTrend' AS daily_listing_trend,
           summary->'promotionSpendReconciliation' AS promotion_spend_reconciliation,
           summary->'promotionBudgetForecast' AS promotion_budget_forecast,
           summary->'promotionPortfolio' AS promotion_portfolio,
@@ -382,6 +383,7 @@ const server = createServer(async (req, res) => {
         ...(row.finished_at ? { finishedAt: new Date(row.finished_at).toISOString() } : {}),
         runStatus: row.status,
         agencyFinancialCenter: row.agency_financial_center,
+        dailyListingTrend: row.daily_listing_trend,
         promotionSpendReconciliation: row.promotion_spend_reconciliation,
         promotionBudgetForecast: row.promotion_budget_forecast,
         promotionPortfolio: row.promotion_portfolio,
