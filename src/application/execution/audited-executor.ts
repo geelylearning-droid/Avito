@@ -26,6 +26,15 @@ function utcDayBounds(now: string): { dayStart: string; dayEnd: string } {
   return { dayStart: dayStartDate.toISOString(), dayEnd: dayEndDate.toISOString() };
 }
 
+function utcMonthBounds(now: string): { monthStart: string; monthEnd: string } {
+  const date=new Date(now);
+  if(Number.isNaN(date.getTime())) throw new Error("Invalid execution timestamp");
+  return {
+    monthStart:new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),1)).toISOString(),
+    monthEnd:new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,1)).toISOString(),
+  };
+}
+
 export async function executeWithAudit(input: {
   executor: MutationExecutor;
   store: ExecutionStore;
@@ -175,15 +184,23 @@ export async function executeWithAudit(input: {
   const amount = input.context.plan.maxCommitmentKopecks ?? 0;
   if (amount > 0) {
     const { dayStart, dayEnd } = utcDayBounds(input.context.now);
+    const monthlyBounds=utcMonthBounds(input.context.now);
+    if(input.context.plan.actionType==="AVITO_REALLOCATE_PROMOTION_BUDGET"&&input.policy.monthlyFinancialCapKopecks===undefined) {
+      throw new Error("Monthly financial cap is required for promotion budget execution");
+    }
     const reservation = await input.store.reserveBudget({
       actionPlanId: input.context.plan.id,
       amountKopecks: amount,
       dayKey: dayStart,
       dayEnd,
       dailyCapKopecks: input.policy.dailyFinancialCapKopecks,
+      ...(input.policy.monthlyFinancialCapKopecks===undefined?{}:{
+        monthKey:monthlyBounds.monthStart,monthEnd:monthlyBounds.monthEnd,
+        monthlyCapKopecks:input.policy.monthlyFinancialCapKopecks,
+      }),
       occurredAt: input.context.now,
     });
-    if (!reservation.reserved) throw new Error("Daily financial budget reservation rejected");
+    if (!reservation.reserved) throw new Error("Daily or monthly financial budget reservation rejected");
   }
 
   const attempt: ExecutionRecord = {
