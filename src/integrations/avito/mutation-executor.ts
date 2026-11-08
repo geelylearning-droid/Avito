@@ -76,13 +76,16 @@ export class AvitoMutationExecutor {
     }
 
     if (response.ok) {
+      // HTTP acceptance is not proof that the requested promotion state is active.
+      // Keep the financial reservation held until a read-side resolver confirms
+      // the exact target state (including the absence of the opposite strategy).
       return {
         id: "",
         actionPlanId: plan.id,
-        result: "SUCCEEDED",
+        result: "UNCERTAIN",
         startedAt: this.now(),
-        completedAt: this.now(),
         externalCorrelationId: response.headers.get("x-request-id") ?? undefined,
+        sanitizedError: "Avito accepted the mutation; exact remote state reconciliation is required",
       };
     }
 

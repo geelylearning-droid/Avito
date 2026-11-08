@@ -78,7 +78,7 @@ export function preflightPromotionMutation(
 
   if (state.currentMode !== "unknown" && Number.isFinite(nowMs) && Number.isFinite(observedMs)) {
     const ageMs = nowMs - observedMs;
-    if (ageMs > 15 * 60 * 1000) warnings.push("promotion_state_observation_is_stale");
+    if (ageMs > 15 * 60 * 1000) blockers.push("promotion_state_observation_is_stale");
   }
 
   return { ready: blockers.length === 0, blockers, warnings };

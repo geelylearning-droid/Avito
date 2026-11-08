@@ -51,12 +51,12 @@ function classify(raw:AvitoCpxPromotions,itemId:number,intent:Intent):RemoteExec
   if(!row || row.actionTypeId!==intent.actionTypeId) return "UNKNOWN";
   if(intent.kind==="MANUAL"){
     const actual=row.manualPromotion;
-    if(!actual || actual.bidPenny!==intent.bidPenny) return "UNKNOWN";
+    if(!actual || row.autoPromotion!==null || actual.bidPenny!==intent.bidPenny) return "UNKNOWN";
     if(intent.limitPenny!==undefined && actual.limitPenny!==intent.limitPenny) return "UNKNOWN";
     return "SUCCEEDED";
   }
   const actual=row.autoPromotion;
-  return actual && actual.budgetPenny===intent.budgetPenny && actual.budgetType===intent.budgetType
+  return actual && row.manualPromotion===null && actual.budgetPenny===intent.budgetPenny && actual.budgetType===intent.budgetType
     ? "SUCCEEDED" : "UNKNOWN";
 }
 

@@ -54,12 +54,12 @@ test("promotion preflight blocks a no-op instead of spending a mutation", () => 
   assert.ok(result.blockers.includes("promotion_mutation_is_noop"));
 });
 
-test("promotion preflight warns on stale state but does not silently accept an invalid state", () => {
+test("promotion preflight blocks stale state instead of treating a warning as permission", () => {
   const result = preflightPromotionMutation(
     base,
     { itemId: "123456", targetMode: "manual", targetBidKopecks: 700 },
     "2026-10-30T11:00:01.000Z",
   );
-  assert.equal(result.ready, true);
-  assert.ok(result.warnings.includes("promotion_state_observation_is_stale"));
+  assert.equal(result.ready, false);
+  assert.ok(result.blockers.includes("promotion_state_observation_is_stale"));
 });
