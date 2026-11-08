@@ -13,6 +13,8 @@ export interface ListingDataReconciliation {
   listingId: string;
   avitoWindows: number;
   avitoSpendWindows: number;
+  latestAvitoCapturedAt?: string;
+  avitoDataAgeSeconds?: number;
   crmContacts: number;
   contactsMissingSourceId: number;
   linkedFinancialOutcomes: number;
@@ -35,6 +37,7 @@ export interface DataReconciliationReport {
   generatedAt: string;
   portfolio: {
     listings: number; listingsWithAvitoEvidence: number; listingsWithSpendEvidence: number;
+    latestAvitoCapturedAt?: string; avitoDataAgeSeconds?: number;
     crmContactEvents: number; contactsMissingSourceId: number; financialOutcomes: number;
     financialOutcomesMissingLeadLink: number; financialOutcomesWithUnknownLead: number;
     duplicateLeadSourceIdGroups: number; duplicateFinancialSourceIdGroups: number; duplicateFinancialDealIdGroups: number;
@@ -84,6 +87,12 @@ export function buildDataReconciliationReport(input: {
     .filter((lead) => lead.source === "crm" && lead.sourceRecordId)
     .map((lead) => lead.sourceRecordId!));
   const outcomes = dataset.dealFinancialOutcomes ?? [];
+  const latestAvitoCapturedAt = avitoWindows.reduce<string | undefined>((latest, window) =>
+    !latest || window.capturedAt > latest ? window.capturedAt : latest, undefined);
+  const generatedAtMs = Date.parse(generatedAt);
+  const latestAvitoCapturedAtMs = latestAvitoCapturedAt ? Date.parse(latestAvitoCapturedAt) : Number.NaN;
+  const portfolioAvitoDataAgeSeconds = Number.isFinite(generatedAtMs) && Number.isFinite(latestAvitoCapturedAtMs)
+    ? Math.max(0, Math.floor((generatedAtMs - latestAvitoCapturedAtMs) / 1000)) : undefined;
   const outcomesMissingLeadLink = outcomes.filter((outcome) => !outcome.leadSourceRecordId);
   const outcomesWithUnknownLead = outcomes.filter((outcome) =>
     Boolean(outcome.leadSourceRecordId) && !crmLeadsBySourceId.has(outcome.leadSourceRecordId!));
@@ -104,6 +113,11 @@ export function buildDataReconciliationReport(input: {
   const listings = listingIds.map((listingId): ListingDataReconciliation => {
     const item = economics.listings.get(listingId)!;
     const listingWindows = avitoWindows.filter((window) => window.listingId === listingId);
+    const listingLatestAvitoCapturedAt = listingWindows.reduce<string | undefined>((latest, window) =>
+      !latest || window.capturedAt > latest ? window.capturedAt : latest, undefined);
+    const listingLatestAvitoCapturedAtMs = listingLatestAvitoCapturedAt ? Date.parse(listingLatestAvitoCapturedAt) : Number.NaN;
+    const listingAvitoDataAgeSeconds = Number.isFinite(generatedAtMs) && Number.isFinite(listingLatestAvitoCapturedAtMs)
+      ? Math.max(0, Math.floor((generatedAtMs - listingLatestAvitoCapturedAtMs) / 1000)) : undefined;
     const listingLeadEvents = dataset.leads.filter((lead) => lead.source === "crm" && (lead.listingId === listingId
       || (!lead.listingId && propertyMatchesListing(lead.propertyId, listingId, dataset.activeListingIdsByProperty))));
     const listingContacts = crmContacts.filter((lead) => lead.listingId === listingId
@@ -144,6 +158,8 @@ export function buildDataReconciliationReport(input: {
     return {
       listingId, avitoWindows: listingWindows.length,
       avitoSpendWindows: listingWindows.filter((window) => window.spendKopecks !== undefined).length,
+      ...(listingLatestAvitoCapturedAt ? { latestAvitoCapturedAt: listingLatestAvitoCapturedAt } : {}),
+      ...(listingAvitoDataAgeSeconds !== undefined ? { avitoDataAgeSeconds: listingAvitoDataAgeSeconds } : {}),
       crmContacts: listingContacts.length, contactsMissingSourceId,
       linkedFinancialOutcomes: listingOutcomes.filter((outcome) => Boolean(outcome.leadSourceRecordId)).length,
       financialOutcomesMissingLeadLink, financialOutcomesWithUnknownLead,
@@ -163,6 +179,8 @@ export function buildDataReconciliationReport(input: {
       listings: listingIds.length,
       listingsWithAvitoEvidence: new Set(avitoWindows.map((window) => window.listingId)).size,
       listingsWithSpendEvidence: new Set(avitoWindows.filter((window) => window.spendKopecks !== undefined).map((window) => window.listingId)).size,
+      ...(latestAvitoCapturedAt ? { latestAvitoCapturedAt } : {}),
+      ...(portfolioAvitoDataAgeSeconds !== undefined ? { avitoDataAgeSeconds: portfolioAvitoDataAgeSeconds } : {}),
       crmContactEvents: crmContacts.length,
       contactsMissingSourceId: crmContacts.filter((lead) => !lead.sourceRecordId).length,
       financialOutcomes: outcomes.length, financialOutcomesMissingLeadLink: outcomesMissingLeadLink.length,

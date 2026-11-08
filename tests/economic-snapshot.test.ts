@@ -117,3 +117,14 @@ test("a financial outcome linked to a duplicated CRM source ID is unresolved", (
  assert.equal(item.financialEvidence, "INCOMPLETE_COHORT");
  assert.notEqual(item.unitEconomics.status, "FULL_ROMI");
 });
+
+
+test("CRM contact source ID duplicated on another listing blocks zero-deal FULL_ROMI", () => {
+  const otherListingContact = {
+    ...contact, id: "lead-other-listing", listingId: "listing-2",
+    personKey: "different-person", sourceRecordId: contact.sourceRecordId,
+  };
+  const item = build({ leads: [contact, otherListingContact], dealFinancialOutcomes: [] }).listings.get(listingId)!;
+  assert.equal(item.financialEvidence, "INCOMPLETE_COHORT");
+  assert.notEqual(item.unitEconomics.status, "FULL_ROMI");
+});

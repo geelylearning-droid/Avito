@@ -115,3 +115,20 @@ test("reconciliation counts duplicate deal IDs separately from duplicate source 
   assert.equal(report.listings[0]?.duplicateFinancialDealIdGroups, 1);
   assert.ok(report.listings[0]?.blockers.some((blocker) => blocker.code === "DUPLICATE_FINANCIAL_DEAL_ID"));
 });
+
+
+test("reconciliation exposes Avito observation freshness without inventing a stale threshold", () => {
+  const report = buildDataReconciliationReport({
+    generatedAt: "2026-11-01T00:00:00.000Z",
+    dataset: {
+      items: [{ listing: { id: listingId } } as never],
+      properties: [],
+      windows: [{ id: "w", listingId, source: "avito", from, to, spendKopecks: 1000, capturedAt: "2026-10-31T23:00:00.000Z" }],
+      leads: [],
+    },
+  });
+  assert.equal(report.portfolio.latestAvitoCapturedAt, "2026-10-31T23:00:00.000Z");
+  assert.equal(report.portfolio.avitoDataAgeSeconds, 3600);
+  assert.equal(report.listings[0]?.latestAvitoCapturedAt, "2026-10-31T23:00:00.000Z");
+  assert.equal(report.listings[0]?.avitoDataAgeSeconds, 3600);
+});

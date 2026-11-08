@@ -132,18 +132,16 @@ export function buildEconomicSnapshot(input: {
     const cohortIds = new Set(cohortLeads.flatMap((lead) => lead.sourceRecordId ? [lead.sourceRecordId] : []));
     // An empty cohort is valid when the lead watermark proves that no CONTACT events were omitted.
     // Any observed cohort contact must still carry a stable source ID.
-    const cohortSourceIdCounts = new Map<string, number>();
-    for (const lead of cohortContacts) {
-      if (lead.sourceRecordId) cohortSourceIdCounts.set(lead.sourceRecordId, (cohortSourceIdCounts.get(lead.sourceRecordId) ?? 0) + 1);
-    }
-    const cohortIdentityComplete = cohortContacts.every((lead) => Boolean(lead.sourceRecordId)
-      && cohortSourceIdCounts.get(lead.sourceRecordId!) === 1);
     const crmLeadSourceIdCounts = new Map<string, number>();
     for (const lead of input.leads) {
       if (lead.source === "crm" && lead.sourceRecordId) {
         crmLeadSourceIdCounts.set(lead.sourceRecordId, (crmLeadSourceIdCounts.get(lead.sourceRecordId) ?? 0) + 1);
       }
     }
+    // A contact source ID must be globally unique across the imported CRM event history.
+    // A duplicate on another listing is still an ambiguous identity and blocks this cohort.
+    const cohortIdentityComplete = cohortContacts.every((lead) => Boolean(lead.sourceRecordId)
+      && crmLeadSourceIdCounts.get(lead.sourceRecordId!) === 1);
 
     const candidateOutcomes = input.dealFinancialOutcomes.filter((outcome) =>
       matchesListing(outcome, listingId, input.activeListingIdsByProperty)
