@@ -39,6 +39,13 @@ export function evaluateExperiment(input: {
   observed: FunnelSnapshot;
   evaluatedAt: string;
 }): DecisionOutcome {
+  if (input.baseline.listingId !== input.plan.listingId || input.observed.listingId !== input.plan.listingId) {
+    return {
+      id: randomUUID(), decisionId: input.plan.decisionId, metric: input.plan.primaryMetric,
+      baseline: {}, observed: {}, verdict: "INSUFFICIENT_DATA",
+      causalClaimAllowed: false, learningEligible: false, evaluatedAt: input.evaluatedAt,
+    };
+  }
   const ratesBefore = funnelRates(input.baseline);
   const ratesAfter = funnelRates(input.observed);
   return evaluateOutcome({
@@ -60,6 +67,13 @@ export function evaluateControlledExperiment(input: {
   evidence: ControlledExperimentEvidence;
   evaluatedAt: string;
 }): DecisionOutcome {
+  if (input.control.listingId !== input.plan.listingId || input.treatment.listingId !== input.plan.listingId) {
+    return {
+      id: randomUUID(), decisionId: input.plan.decisionId, metric: input.plan.primaryMetric,
+      baseline: {}, observed: {}, verdict: "INSUFFICIENT_DATA",
+      causalClaimAllowed: false, learningEligible: false, evaluatedAt: input.evaluatedAt,
+    };
+  }
   const controlDenominator = denominator(input.control, input.plan.primaryMetric);
   const treatmentDenominator = denominator(input.treatment, input.plan.primaryMetric);
   const ratesControl = funnelRates(input.control);
