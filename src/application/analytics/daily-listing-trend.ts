@@ -299,6 +299,7 @@ export function buildDailyListingTrend(input: {
     "signals_are_observational_not_causal",
     "financial_cohorts_are_delayed_by_90_day_maturation",
     "only_exact_utc_day_avito_windows_are_eligible",
+    "trend_scope_contains_only_listings_in_the_loaded_analytics_dataset",
   ];
   if (!signals.length) limitations.push("insufficient_complete_non_overlapping_periods_for_trend_signals");
   return {
