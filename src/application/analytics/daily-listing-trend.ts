@@ -26,7 +26,9 @@ export interface DailyListingObservation {
 
 export interface ListingTrendSignal {
   listingId: string;
-  metric: "CPQL" | "QUALIFIED_LEAD_COUNT" | "VIEW_TO_CONTACT_RATE" | "NET_CONTRIBUTION_PER_SPEND";
+  metric: "CPQL" | "QUALIFIED_LEAD_COUNT" | "CONTACT_TO_QUALIFIED_RATE" | "CONTACT_TO_VIEWING_RATE"
+    | "CONTACT_TO_RESERVATION_RATE" | "CONTACT_TO_DEAL_RATE" | "CONTACT_TO_LOST_RATE"
+    | "VIEW_TO_CONTACT_RATE" | "NET_CONTRIBUTION_PER_SPEND";
   direction: "WORSENING" | "IMPROVING" | "STABLE";
   previousValue: number;
   recentValue: number;
@@ -125,6 +127,7 @@ export function buildDailyListingTrend(input: {
   crmLeadsCompleteThrough?: string;
   lookbackDays?: number;
   minimumQualifiedLeadsPerPeriod?: number;
+  minimumContactsPerPeriod?: number;
   minimumViewsPerPeriod?: number;
   relativeChangeThreshold?: number;
 }): DailyListingTrendReport {
@@ -132,10 +135,12 @@ export function buildDailyListingTrend(input: {
   if (!Number.isFinite(nowMs)) throw new Error("Invalid daily trend generatedAt");
   const lookbackDays = input.lookbackDays ?? LEAD_TO_DEAL_MATURATION_DAYS + 15;
   const minimumQualified = input.minimumQualifiedLeadsPerPeriod ?? 3;
+  const minimumContacts = input.minimumContactsPerPeriod ?? 10;
   const minimumViews = input.minimumViewsPerPeriod ?? 100;
   const threshold = input.relativeChangeThreshold ?? 0.2;
   if (!Number.isSafeInteger(lookbackDays) || lookbackDays < 14 || lookbackDays > 400) throw new Error("Invalid daily trend lookback");
   if (!Number.isSafeInteger(minimumQualified) || minimumQualified < 1) throw new Error("Invalid daily trend qualified-lead minimum");
+  if (!Number.isSafeInteger(minimumContacts) || minimumContacts < 1) throw new Error("Invalid daily trend contact minimum");
   if (!Number.isSafeInteger(minimumViews) || minimumViews < 1) throw new Error("Invalid daily trend view minimum");
   if (!Number.isFinite(threshold) || threshold <= 0 || threshold >= 1) throw new Error("Invalid daily trend threshold");
   const listingIds = [...new Set(input.listingIds)];
@@ -291,8 +296,31 @@ export function buildDailyListingTrend(input: {
       && period.every((row) => row.spendKopecks !== undefined && row.qualifiedLeads !== undefined
         && row.qualifiedLeadCoverage === "COMPLETE");
     if (complete(previous) && complete(recent)) {
+      const previousContacts = previous.reduce((sum, row) => sum + (row.crmContacts ?? 0), 0);
+      const recentContacts = recent.reduce((sum, row) => sum + (row.crmContacts ?? 0), 0);
       const previousLeads = previous.reduce((sum, row) => sum + row.qualifiedLeads!, 0);
       const recentLeads = recent.reduce((sum, row) => sum + row.qualifiedLeads!, 0);
+      if (previousContacts >= minimumContacts && recentContacts >= minimumContacts) {
+        const stageRates = [
+          ["CONTACT_TO_QUALIFIED_RATE", "QUALIFIED", false],
+          ["CONTACT_TO_VIEWING_RATE", "VIEWING", false],
+          ["CONTACT_TO_RESERVATION_RATE", "RESERVATION", false],
+          ["CONTACT_TO_DEAL_RATE", "DEAL", false],
+          ["CONTACT_TO_LOST_RATE", "LOST", true],
+        ] as const;
+        for (const [metric, field, worseningWhenHigher] of stageRates) {
+          const previousCount = previous.reduce((sum, row) => sum + (row[field === "QUALIFIED" ? "qualifiedLeads"
+            : field === "VIEWING" ? "viewings" : field === "RESERVATION" ? "reservations"
+            : field === "DEAL" ? "deals" : "lost"] ?? 0), 0);
+          const recentCount = recent.reduce((sum, row) => sum + (row[field === "QUALIFIED" ? "qualifiedLeads"
+            : field === "VIEWING" ? "viewings" : field === "RESERVATION" ? "reservations"
+            : field === "DEAL" ? "deals" : "lost"] ?? 0), 0);
+          signals.push(compareRate(listingId, metric, previousCount / previousContacts, recentCount / recentContacts,
+            { from: iso(previousFrom), to: iso(recentFrom), observations: 7 },
+            { from: iso(recentFrom), to: iso(cohortMaturityCutoff), observations: 7 },
+            "OBSERVATIONAL", worseningWhenHigher, threshold));
+        }
+      }
       if (previousLeads >= minimumQualified) {
         signals.push(compareRate(listingId, "QUALIFIED_LEAD_COUNT", previousLeads, recentLeads,
           { from: iso(previousFrom), to: iso(recentFrom), observations: 7, qualifiedLeads: previousLeads },
