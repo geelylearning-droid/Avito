@@ -9,7 +9,7 @@ The financial center adds agency-level economics on top of Avito's own statistic
 The daily agent builds a 90-day-matured economic snapshot from CRM exposure cohorts and produces:
 - observed spend subtotal;
 - observed qualified-lead subtotal;
-- cost per qualified lead only when the whole included inventory has spend and qualified-lead coverage;
+- operational cost per qualified-lead status event only when the whole included inventory has spend and qualified-stage coverage; this is aligned by the date the CRM status changed, not by the originating CONTACT cohort, because the current CRM event contract has no explicit stage-to-contact source link;
 - attributed contribution margin, net contribution after Avito spend and portfolio ROMI only when every included listing has FULL_ROMI and attribution coverage is complete;
 - listing leaders ranked by net contribution after Avito spend per ruble, but only for listings with FULL_ROMI evidence;
 - coverage counters and explicit limitations.
@@ -46,8 +46,8 @@ The projection is a run-rate scenario, not a causal forecast. It assumes the rec
 ## Daily listing trend monitoring
 
 The daily agent also derives listing-level trends from exact, non-overlapping 24-hour UTC Avito metric windows. It compares the latest seven completed UTC days with the immediately preceding seven days for:
-- weekly qualified-lead volume, including a zero-lead collapse signal when the previous period had at least three qualified leads;
-- CPQL, only when each day has spend and complete CRM qualified-lead coverage, with at least three qualified leads in each comparison period;
+- weekly qualified-stage-event volume by status date, including a zero-event collapse signal when the previous period had at least three qualified events;
+- operational CPQL by qualification-status date, only when each day has spend and complete CRM qualified-stage coverage, with at least three qualified events in each comparison period; it is not an acquisition-cohort CPQL until CRM supplies a stable stage-to-originating-CONTACT link;
 - Avito view-to-contact rate, only when each period has at least 100 views and non-zero contacts.
 
 A 20% relative change is the default signal threshold. These are observational warning signals, not causal explanations and not instructions to mutate budgets.
