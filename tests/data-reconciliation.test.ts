@@ -40,6 +40,10 @@ test("reconciliation report exposes missing lead IDs, orphan financial links and
   assert.equal(report.listings[0]?.contactsMissingSourceId, 1);
   assert.equal(report.listings[0]?.financialOutcomesWithUnknownLead, 1);
   assert.equal(report.listings[0]?.unitEconomicsStatus === "FULL_ROMI", false);
+  assert.equal(report.listings[0]?.readiness, "OBSERVATION_ONLY");
+  assert.ok(report.listings[0]?.blockers.some((blocker) => blocker.code === "CONTACT_ID_MISSING"));
+  assert.ok(report.listings[0]?.blockers.some((blocker) => blocker.code === "FINANCIAL_LINK_UNKNOWN"));
+  assert.ok(report.listings[0]?.blockers.some((blocker) => blocker.code === "FINANCIAL_WATERMARK_MISSING"));
 });
 
 test("empty portfolio produces a valid empty reconciliation report", () => {
@@ -49,4 +53,6 @@ test("empty portfolio produces a valid empty reconciliation report", () => {
   });
   assert.equal(report.portfolio.listings, 0);
   assert.deepEqual(report.listings, []);
+  assert.equal(report.portfolio.listingsBlocked, 0);
+  assert.equal(report.portfolio.listingsObservationOnly, 0);
 });
