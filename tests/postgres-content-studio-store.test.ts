@@ -49,7 +49,7 @@ test("content studio saves manual edits as a new REVIEW version and preserves th
   const newId = await store.updateVersion("version-original","Новый заголовок","Новое описание");
   assert.ok(newId);
   assert.equal(calls[0]?.sql,"BEGIN");
-  assert.match(calls[1]?.sql ?? "",/SELECT \\* FROM content_versions WHERE id=\\$1 FOR UPDATE/);
+  assert.match(calls[1]?.sql ?? "",/SELECT \* FROM content_versions WHERE id=\$1 FOR UPDATE/);
   assert.match(calls[2]?.sql ?? "",/INSERT INTO content_versions/);
   assert.match(calls[2]?.sql ?? "",/'REVIEW'/);
   assert.equal(calls[3]?.sql,"COMMIT");
@@ -94,9 +94,9 @@ test("content studio selects exactly one version for an object", async () => {
   const store = new PostgresContentStudioStore(db);
   assert.equal(await store.selectVersion("property-a","version-b"),true);
   assert.equal(calls[0]?.sql,"BEGIN");
-  assert.match(calls[1]?.sql ?? "",/property_id=\\$2 FOR UPDATE/);
-  assert.match(calls[2]?.sql ?? "",/SET is_selected=false WHERE property_id=\\$1/);
-  assert.match(calls[3]?.sql ?? "",/SET is_selected=true WHERE id=\\$1 AND property_id=\\$2/);
+  assert.match(calls[1]?.sql ?? "",/property_id=\$2 FOR UPDATE/);
+  assert.match(calls[2]?.sql ?? "",/SET is_selected=false WHERE property_id=\$1/);
+  assert.match(calls[3]?.sql ?? "",/SET is_selected=true WHERE id=\$1 AND property_id=\$2/);
   assert.equal(calls[4]?.sql,"COMMIT");
 });
 
