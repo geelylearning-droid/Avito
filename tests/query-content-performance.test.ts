@@ -23,6 +23,15 @@ test("does not turn absent CRM coverage into zero",()=>{
  const result=buildQueryContentComparisons(data);
  assert.equal(result[0]!.variants[0]!.qualifiedLeads,null);assert.equal(result[0]!.variants[0]!.contactToQualifiedRate,null);
 });
+test("one listing cannot count in two content pattern arms",()=>{
+ const data=[row("a0","same-listing","A",{windowTo:"2026-10-08T00:00:00Z"}),
+  row("b0","same-listing","B",{windowFrom:"2026-10-08T00:00:00Z",windowTo:"2026-10-15T00:00:00Z"}),
+  ...Array.from({length:9},(_,i)=>row("a"+(i+1),"la"+i,"A")),
+  ...Array.from({length:9},(_,i)=>row("b"+(i+1),"lb"+i,"B"))];
+ const result=buildQueryContentComparisons(data);
+ assert.equal(result[0]!.variants.reduce((n,v)=>n+v.uniqueListings,0),19);
+ assert.equal(result[0]!.status,"INSUFFICIENT_DATA");
+});
 test("keeps query, device and placement contexts separate",()=>{
  const data=[...Array.from({length:10},(_,i)=>row("a"+i,"la"+i,"A")),
  ...Array.from({length:10},(_,i)=>row("b"+i,"lb"+i,"B",{deviceType:"DESKTOP"}))];
