@@ -52,3 +52,13 @@ test("advisor never recommends paid budget changes for organic or unknown placem
  assert.ok(decisions.every(x=>x.action==="COLLECT_DATA"));
  assert.ok(decisions.every(x=>x.reason.includes("органической или неопределённой")));
 });
+
+test("one comparable peer is not enough to recommend scaling",()=>{
+ const rows=[
+  base("own",0,100,2,stats(500,60,5)),base("own",1,100,2,stats(500,60,5)),base("own",2,100,2,stats(500,60,5)),
+  base("peer",0,500,1,stats(500,60,4)),base("peer",1,500,1,stats(500,60,4))
+ ];
+ const own=buildPromotionDecisions(rows).find(x=>x.listingId==="own")!;
+ assert.notEqual(own.action,"SCALE_CANDIDATE");
+ assert.equal(own.cohortMedianCostPerQualifiedLeadRub,null);
+});
