@@ -31,9 +31,10 @@ function fixture() {
     for (let index = 0; index < qualifiedCount; index += 1) {
       leads.push({
         id: "qualified-" + day + "-" + index, listingId, propertyId,
-        personKey: "qualified-person-" + day + "-" + index, stage: "QUALIFIED",
+        personKey: "contact-person-" + day, stage: "QUALIFIED",
         occurredAt: new Date(from + 2000 + index).toISOString(), source: "crm",
         sourceRecordId: "crm-qualified-" + day + "-" + index,
+        originatingContactSourceRecordId: "crm-contact-" + day,
       });
     }
     const margin = day < 7 ? 30_000 : day < 14 ? 15_000 : 20_000;
