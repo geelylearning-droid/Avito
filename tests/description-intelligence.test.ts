@@ -34,6 +34,7 @@ test("semantics distinguishes grounded facts from buyer query fragments needing 
     searchIntent: "двухкомнатная квартира рядом с парком",
   });
   assert.ok(result.terms.some((term) => term.term === "парком" && term.status === "NEEDS_VERIFICATION"));
+  assert.ok(result.terms.some((term) => term.term === "двухкомнатная" && term.status === "GROUNDED"));
   assert.ok(result.terms.some((term) => term.term === "кухня-гостиная 18 м²" && term.status === "GROUNDED"));
 });
 
