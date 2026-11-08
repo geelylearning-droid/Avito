@@ -59,4 +59,5 @@ export interface LearningStore {
   savePromotionDoseEvaluation(experimentId: UUID, evaluation: CausalDoseResponseCurve, evaluatedAt: ISODateTime): Promise<void>;
   getPromotionDoseEvaluation(experimentId: UUID): Promise<{ evaluation: CausalDoseResponseCurve; evaluatedAt: ISODateTime } | undefined>;
   listValidatedPromotionDoseCurves(now: ISODateTime): Promise<CausalDoseResponseCurve[]>;
+  listPromotionDoseEvaluationHistory(): Promise<Array<{ experimentId: UUID; evaluation: CausalDoseResponseCurve; evaluatedAt: ISODateTime }>>;
 }
