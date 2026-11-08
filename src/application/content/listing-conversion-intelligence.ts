@@ -33,13 +33,17 @@ export function extractListingConversionFeatures(input:{listingId:string;content
 export function buildListingConversionObservation(input:{listingId:string;content:ContentVersion;facts?:readonly VerifiedPropertyFact[];media?:readonly ListingMediaCandidate[];leads?:readonly LeadEvent[];windows:readonly PlatformMetricWindow[];capturedAt:string}):ListingConversionObservation{
  const contentCreatedAt=Date.parse(input.content.createdAt),capturedAt=Date.parse(input.capturedAt);
  const candidateRows=input.windows.filter(x=>x.listingId===input.listingId&&x.source==="avito");
- const rows=candidateRows.filter(x=>Number.isFinite(Date.parse(x.from))&&Number.isFinite(Date.parse(x.to))
-   &&Date.parse(x.from)>=contentCreatedAt&&Date.parse(x.to)<=capturedAt&&Date.parse(x.from)<Date.parse(x.to));
+ const parsedRows=candidateRows.filter(x=>Number.isFinite(Date.parse(x.from))&&Number.isFinite(Date.parse(x.to))&&Date.parse(x.from)<Date.parse(x.to));
+ const hasInvalidCandidateRows=parsedRows.length!==candidateRows.length;
+ // Ignore complete windows that predate the active content version; a window
+ // crossing the content change is also excluded because its performance cannot
+ // be attributed to either version with confidence.
+ const rows=parsedRows.filter(x=>Date.parse(x.from)>=contentCreatedAt&&Date.parse(x.to)<=capturedAt);
  const ordered=[...rows].sort((a,b)=>a.from.localeCompare(b.from));
  let latestEnd=Number.NEGATIVE_INFINITY,hasOverlap=false;
  for(const row of ordered){const from=Date.parse(row.from),to=Date.parse(row.to);if(from<latestEnd)hasOverlap=true;latestEnd=Math.max(latestEnd,to);}
- const validWindowSet=Number.isFinite(contentCreatedAt)&&Number.isFinite(capturedAt)&&candidateRows.length>0
-   &&rows.length===candidateRows.length&&!hasOverlap;
+ const validWindowSet=Number.isFinite(contentCreatedAt)&&Number.isFinite(capturedAt)&&rows.length>0
+   &&!hasInvalidCandidateRows&&!hasOverlap;
  const from=ordered[0]?.from,to=ordered.at(-1)?.to;
  const alignedLeads=validWindowSet&&from&&to?(input.leads??[]).filter(lead=>
    lead.listingId===input.listingId&&lead.stage==="CONTACT"&&lead.occurredAt>=from&&lead.occurredAt<=to):[];
