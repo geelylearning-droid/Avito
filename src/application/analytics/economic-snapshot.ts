@@ -133,10 +133,10 @@ export function buildEconomicSnapshot(input: {
     // An empty cohort is valid when the lead watermark proves that no CONTACT events were omitted.
     // Any observed cohort contact must still carry a stable source ID.
     const cohortSourceIdCounts = new Map<string, number>();
-    for (const lead of cohortLeads) {
+    for (const lead of cohortContacts) {
       if (lead.sourceRecordId) cohortSourceIdCounts.set(lead.sourceRecordId, (cohortSourceIdCounts.get(lead.sourceRecordId) ?? 0) + 1);
     }
-    const cohortIdentityComplete = cohortLeads.every((lead) => Boolean(lead.sourceRecordId)
+    const cohortIdentityComplete = cohortContacts.every((lead) => Boolean(lead.sourceRecordId)
       && cohortSourceIdCounts.get(lead.sourceRecordId!) === 1);
     const crmLeadSourceIdCounts = new Map<string, number>();
     for (const lead of input.leads) {
