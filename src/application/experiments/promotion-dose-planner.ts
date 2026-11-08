@@ -1,4 +1,5 @@
 import type { UUID } from "../../domain/model.js";
+import { cohortKey, DEFAULT_COHORT_POLICY } from "../analytics/cohorts.js";
 import type { DailyAgentDataset } from "../agent/daily-agent-data-provider.js";
 
 export interface PromotionDoseCohort {
@@ -10,6 +11,27 @@ export interface PromotionDosePlanningPolicy {
   minimumListingsPerArm: number;
   incrementalSpendKopecks: number;
   measurementDays: number;
+}
+
+function isComparableProperty(property: DailyAgentDataset["properties"][number]): boolean {
+  return typeof property.complex === "string" && property.complex.trim().length > 0 &&
+    typeof property.propertyType === "string" && property.propertyType.trim().length > 0 &&
+    Number.isSafeInteger(property.rooms) && property.rooms! >= 0 &&
+    Number.isSafeInteger(property.priceKopecks) && property.priceKopecks! > 0 &&
+    Number.isFinite(property.areaM2) && property.areaM2! > 0;
+}
+
+function comparableScopeKey(property: DailyAgentDataset["properties"][number]): string {
+  const key = cohortKey(property, DEFAULT_COHORT_POLICY);
+  // All dimensions required by sameComparableCohort are present before this key is built.
+  return "COMPARABLE_PROPERTY:" + JSON.stringify([
+    key.policyVersion,
+    key.propertyType,
+    key.complex,
+    key.rooms,
+    key.priceBand,
+    key.areaBand,
+  ]);
 }
 
 export function findPromotionDoseCohorts(
@@ -26,21 +48,19 @@ export function findPromotionDoseCohorts(
     throw new Error("measurementDays must be at least 3");
   }
 
-  const byScope = new Map<string, UUID[]>();
+  const propertiesById = new Map(dataset.properties.map((property) => [property.id, property]));
+  const byScope = new Map<string, Set<UUID>>();
   for (const item of dataset.items) {
-    const property = dataset.properties.find((candidate) => candidate.id === item.listing.propertyId);
-    if (!property) continue;
-    const scopeKey = `PROPERTY_TYPE:${property.propertyType}`;
-    const existing = byScope.get(scopeKey) ?? [];
-    existing.push(item.listing.id);
+    const property = propertiesById.get(item.listing.propertyId);
+    if (!property || !isComparableProperty(property)) continue;
+    const scopeKey = comparableScopeKey(property);
+    const existing = byScope.get(scopeKey) ?? new Set<UUID>();
+    existing.add(item.listing.id);
     byScope.set(scopeKey, existing);
   }
 
   return [...byScope.entries()]
-    .map(([scopeKey, listingIds]) => ({
-      scopeKey,
-      listingIds: [...new Set(listingIds)].slice(0, policy.minimumListingsPerArm * 4),
-    }))
+    .map(([scopeKey, listingIds]) => ({ scopeKey, listingIds: [...listingIds].sort() }))
     .filter((cohort) => cohort.listingIds.length >= policy.minimumListingsPerArm * 4)
     .sort((a, b) => a.scopeKey.localeCompare(b.scopeKey));
 }
