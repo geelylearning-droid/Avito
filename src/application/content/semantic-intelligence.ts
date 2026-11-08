@@ -154,11 +154,11 @@ export function factContradictsText(fact: VerifiedPropertyFact, text: string): b
     const before = body.slice(Math.max(0, matchStart - 28), matchStart);
     const after = body.slice(matchEnd, Math.min(body.length, matchEnd + 20));
     const saysAbsent =
-      /(?:без|нет|отсутствует|не)\\s*(?:[\\p{L}]+\\s*){0,2}$/iu.test(before) ||
-      /^\\s*(?:нет|отсутствует)(?:\\s|$)/iu.test(after);
+      /(?:без|нет|отсутствует|не)\s*(?:[\p{L}]+\s*){0,2}$/iu.test(before) ||
+      /^\s*(?:нет|отсутствует)(?:\s|$)/iu.test(after);
     const saysPresent =
-      /(?:есть|имеется|предусмотрен[ао]?)\\s*(?:[\\p{L}]+\\s*){0,2}$/iu.test(before) ||
-      /^\\s*(?:есть|имеется)(?:\\s|$)/iu.test(after);
+      /(?:есть|имеется|предусмотрен[ао]?)\s*(?:[\p{L}]+\s*){0,2}$/iu.test(before) ||
+      /^\s*(?:есть|имеется)(?:\s|$)/iu.test(after);
     return state === "PRESENT" ? saysAbsent : saysPresent;
   });
 }
