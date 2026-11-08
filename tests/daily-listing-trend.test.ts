@@ -251,3 +251,22 @@ test("does not extend a mature 90-day CRM cohort with later stage events", () =>
   assert.equal(cohort?.qualifiedLeadCoverage, "COMPLETE");
   assert.equal(cohort?.viewings, 1);
 });
+
+
+test("withholds a cohort when a linked stage event predates its originating CONTACT", () => {
+  const data = fixture();
+  const contact = data.leads.find((lead) =>
+    lead.stage === "CONTACT" && lead.occurredAt.startsWith("2026-08-10"))!;
+  data.leads.push({
+    id: "viewing-before-contact", listingId, propertyId, personKey: contact.personKey,
+    stage: "VIEWING", occurredAt: "2026-08-10T00:00:00.000Z", source: "crm",
+    sourceRecordId: "crm-viewing-before-contact",
+    originatingContactSourceRecordId: contact.sourceRecordId,
+  });
+  const result = buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data,
+    crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
+  });
+  const cohort = result.observations.find((row) => row.day === "2026-08-10T00:00:00.000Z");
+  assert.equal(cohort?.qualifiedLeadCoverage, "INCOMPLETE");
+});
