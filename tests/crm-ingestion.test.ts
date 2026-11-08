@@ -26,6 +26,13 @@ test("repeated source IDs in one batch fail before persistence",async()=>{
  assert.equal(called,false);
 });
 
+test("duplicate CRM deal IDs in one batch fail before persistence",async()=>{
+ let called=false;
+ const store:CrmIngestionStore={async saveBatch(){called=true;}};
+ await assert.rejects(ingestCrmBatch({store,deals:[deal,{...deal,sourceRecordId:"crm-deal-2",marginKopecks:999999}]}),/duplicate dealId in CRM batch/);
+ assert.equal(called,false);
+});
+
 test("invalid originating lead link fails before persistence",async()=>{
  const store:CrmIngestionStore={async saveBatch(){assert.fail("must not persist");}};
  await assert.rejects(ingestCrmBatch({store,deals:[{...deal,leadSourceRecordId:"  "}]}),/deal.leadSourceRecordId is required/);
