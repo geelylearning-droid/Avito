@@ -160,6 +160,7 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
         id:event.id, personKey:event.person_key, stage:event.stage,
         occurredAt:new Date(event.occurred_at).toISOString(), source:event.source,
         ...(event.source_record_id ? { sourceRecordId:event.source_record_id } : {}),
+        ...(event.originating_contact_source_record_id ? { originatingContactSourceRecordId:event.originating_contact_source_record_id } : {}),
         ...(event.property_id ? { propertyId:event.property_id } : {}),
         ...(event.listing_id ? { listingId:event.listing_id } : {}),
         ...(event.first_response_seconds == null ? {} : { firstResponseSeconds:safeInteger(event.first_response_seconds, "first_response_seconds", event.id) }),
