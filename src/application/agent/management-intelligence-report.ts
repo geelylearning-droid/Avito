@@ -18,7 +18,8 @@ export interface ManagementPriority {
 export interface ManagementIntelligenceReport {
   generatedAt: string;
   mode: "SHADOW";
-  agencyEconomics?: ShadowProductionReport["agencyEconomics"];\n  headline: {
+  agencyEconomics?: ShadowProductionReport["agencyEconomics"];
+  headline: {
     moneyAtRiskKopecks: number;
     provenLossKopecks: number;
     unprovenSpendKopecks: number;
@@ -168,7 +169,8 @@ export function buildManagementIntelligenceReport(input: {
   return {
     generatedAt: input.shadow.generatedAt,
     mode: "SHADOW",
-    agencyEconomics: input.shadow.agencyEconomics,\n    headline: {
+    agencyEconomics: input.shadow.agencyEconomics,
+    headline: {
       moneyAtRiskKopecks: input.shadow.managementSummary.moneyAtRiskKopecks,
       provenLossKopecks: input.shadow.managementSummary.provenLossKopecks,
       unprovenSpendKopecks: input.shadow.managementSummary.unprovenSpendKopecks,

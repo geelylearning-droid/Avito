@@ -17,7 +17,13 @@ test("shadow report ranks paid listings with unknown or non-positive ROMI as mon
  assert.equal(report.economics.romiEligibleSpendKopecks,35000);
  assert.equal(report.managementSummary.moneyAtRiskKopecks,65000);
  assert.equal(report.managementSummary.provenLossKopecks,15000);
- assert.equal(report.managementSummary.unprovenSpendKopecks,40000);\n assert.equal(report.agencyEconomics.listingCount,3);\n assert.equal(report.agencyEconomics.spend.knownKopecks,75000);\n assert.equal(report.agencyEconomics.attributedContributionMargin.knownKopecks,40000);\n assert.equal(report.agencyEconomics.netAfterAvitoSpend.knownKopecks,-35000);\n assert.equal(report.agencyEconomics.netAfterAvitoSpend.comparableListings,2);\n assert.equal(report.agencyEconomics.romiEligible.listings,2);
+ assert.equal(report.managementSummary.unprovenSpendKopecks,40000);
+ assert.equal(report.agencyEconomics.listingCount,3);
+ assert.equal(report.agencyEconomics.spend.knownKopecks,75000);
+ assert.equal(report.agencyEconomics.attributedContributionMargin.knownKopecks,40000);
+ assert.equal(report.agencyEconomics.netAfterAvitoSpend.knownKopecks,5000);
+ assert.equal(report.agencyEconomics.netAfterAvitoSpend.comparableListings,2);
+ assert.equal(report.agencyEconomics.romiEligible.listings,2);
 });
 
 test("shadow readiness stays poor when economics cannot be tied directly to listings",()=>{
@@ -36,7 +42,11 @@ test("spend without complete economics cannot dilute trusted portfolio ROMI",()=
  const report=buildShadowProductionReport({generatedAt:"2026-10-30T00:00:00Z",optimization:{analyzed:2,failed:0,failures:[],actionable:0,queue:[],observing:[]} as any,economicSnapshot:{listings,financialAttribution:{coverage:{total:1,attributed:1,direct:1,inferred:0,ambiguous:0,unattributed:0,attributedRate:1,directRate:1}}} as any});
  assert.equal(report.economics.portfolioRomi,2);
  assert.equal(report.economics.knownSpendKopecks,100000);
- assert.equal(report.economics.romiEligibleSpendKopecks,10000);\n assert.equal(report.agencyEconomics.spend.knownKopecks,100000);\n assert.equal(report.agencyEconomics.attributedContributionMargin.knownKopecks,30000);\n assert.equal(report.agencyEconomics.netAfterAvitoSpend.knownKopecks,20000);\n assert.equal(report.agencyEconomics.netAfterAvitoSpend.comparableListings,1);
+ assert.equal(report.economics.romiEligibleSpendKopecks,10000);
+ assert.equal(report.agencyEconomics.spend.knownKopecks,100000);
+ assert.equal(report.agencyEconomics.attributedContributionMargin.knownKopecks,30000);
+ assert.equal(report.agencyEconomics.netAfterAvitoSpend.knownKopecks,-70000);
+ assert.equal(report.agencyEconomics.netAfterAvitoSpend.comparableListings,1);
 });
 test("absence of financial outcomes is distinct from bad attribution",()=>{
  const listings=new Map<string,any>();

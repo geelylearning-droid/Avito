@@ -5,7 +5,8 @@ export interface ShadowProductionReport {
   generatedAt:string;
   mode:"SHADOW";
   analyzedListings:number;
-  agencyEconomics:{basis:"OBSERVED_LISTING_COHORTS_NOT_CAUSAL";listingCount:number;spend:{knownKopecks:number;listingsWithKnownValue:number;listingsWithoutKnownValue:number};attributedContributionMargin:{knownKopecks:number;listingsWithKnownValue:number;listingsWithoutKnownValue:number};netAfterAvitoSpend:{knownKopecks:number;comparableListings:number};romiEligible:{listings:number;spendKopecks:number;attributedContributionMarginKopecks:number}};\n  economics:{fullRomi:number;downstreamProxy:number;platformOnly:number;insufficientData:number;knownSpendKopecks:number;knownMarginKopecks:number;romiEligibleListings:number;romiEligibleSpendKopecks:number;romiEligibleMarginKopecks:number;portfolioRomi?:number};
+  agencyEconomics:{basis:"OBSERVED_LISTING_COHORTS_NOT_CAUSAL";listingCount:number;spend:{knownKopecks:number;listingsWithKnownValue:number;listingsWithoutKnownValue:number};attributedContributionMargin:{knownKopecks:number;listingsWithKnownValue:number;listingsWithoutKnownValue:number};netAfterAvitoSpend:{knownKopecks:number;comparableListings:number};romiEligible:{listings:number;spendKopecks:number;attributedContributionMarginKopecks:number}};
+  economics:{fullRomi:number;downstreamProxy:number;platformOnly:number;insufficientData:number;knownSpendKopecks:number;knownMarginKopecks:number;romiEligibleListings:number;romiEligibleSpendKopecks:number;romiEligibleMarginKopecks:number;portfolioRomi?:number};
   attribution:{total:number;direct:number;ambiguous:number;unattributed:number;directRate:number};
   recommendations:Array<{listingId:string;economicStatus:string;budgetScalingEligible:boolean;decisionStatus:string;priorityScore:number}>;
   moneyLeaks:Array<{listingId:string;spendKopecks:number;marginKopecks?:number;romi?:number;status:string;limitations:string[]}>;
