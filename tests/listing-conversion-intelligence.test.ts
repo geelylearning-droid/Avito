@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildConversionHypotheses, buildListingConversionObservation, compareConversionFeatures, compareConversionInteractions, extractListingConversionFeatures } from "../src/application/content/listing-conversion-intelligence.js";
 
-const content=(id:string,title:string,description:string)=>({id,propertyId:"property-1",listingId:"listing-1",title,description,sellingPoints:[],claims:[],complianceStatus:"PASSED",createdAt:"2026-10-30T00:00:00Z"} as any);
+const content=(id:string,title:string,description:string)=>({id,propertyId:"property-1",listingId:"listing-1",title,description,sellingPoints:[],claims:[],complianceStatus:"PASSED",createdAt:"2026-10-01T00:00:00Z"} as any);
 const windowFor=(listingId:string,views:number,contacts:number)=>({id:"window-"+listingId,listingId,from:"2026-10-01T00:00:00Z",to:"2026-10-02T00:00:00Z",views,contacts,impressions:views*3,source:"avito",capturedAt:"2026-10-02T00:00:00Z"} as any);
 
 test("extracts deterministic conversion features without claiming SEO or causality",()=>{
@@ -79,4 +79,47 @@ test("interaction comparisons count one latest observation per listing",()=>{
  assert.equal(signal.listingsWithInteraction,0);
  assert.equal(signal.listingsWithoutInteraction,4);
  assert.equal(signal.evidence,"INSUFFICIENT_DATA");
+});
+
+test("conversion evidence excludes metric windows that predate the current content version",()=>{
+ const current=content("content-current","2-комн. 50 м² центр","Преимущества: светлая. Покажем объект.");
+ current.createdAt="2026-10-02T00:00:00Z";
+ const observation=buildListingConversionObservation({
+  listingId:"listing-1",content:current,
+  windows:[windowFor("listing-1",100,10)],
+  leads:[{listingId:"listing-1",stage:"CONTACT",firstResponseSeconds:60,id:"lead-old",personKey:"p1",occurredAt:"2026-10-01T12:00:00Z",source:"crm"} as any],
+  capturedAt:"2026-10-03T00:00:00Z",
+ });
+ assert.equal(observation.evidence,"INSUFFICIENT_DATA");
+ assert.equal(observation.performance.viewToContactRate,undefined);
+ assert.equal(observation.features.medianFirstResponseSeconds,undefined);
+ assert.equal(observation.features.featureFlags.FAST_RESPONSE,undefined);
+});
+
+test("overlapping Avito windows cannot be summed into conversion evidence",()=>{
+ const observation=buildListingConversionObservation({
+  listingId:"listing-1",content:content("content-1","2-комн. 50 м² центр","Преимущества: светлая. Покажем объект."),
+  windows:[
+   windowFor("listing-1",100,10),
+   {...windowFor("listing-1",80,8),id:"overlap",from:"2026-10-01T12:00:00Z",to:"2026-10-02T12:00:00Z"},
+  ],
+  capturedAt:"2026-10-03T00:00:00Z",
+ });
+ assert.equal(observation.evidence,"INSUFFICIENT_DATA");
+ assert.equal(observation.performance.views,undefined);
+ assert.equal(observation.performance.viewToContactRate,undefined);
+});
+
+test("response-speed feature uses only contacts in the measured listing window",()=>{
+ const observation=buildListingConversionObservation({
+  listingId:"listing-1",content:content("content-1","2-комн. 50 м² центр","Преимущества: светлая. Покажем объект."),
+  windows:[windowFor("listing-1",100,10)],
+  leads:[
+   {listingId:"listing-1",stage:"CONTACT",firstResponseSeconds:60,id:"lead-in",personKey:"p1",occurredAt:"2026-10-01T12:00:00Z",source:"crm"} as any,
+   {listingId:"listing-1",stage:"CONTACT",firstResponseSeconds:3600,id:"lead-out",personKey:"p2",occurredAt:"2026-10-03T12:00:00Z",source:"crm"} as any,
+  ],
+  capturedAt:"2026-10-03T00:00:00Z",
+ });
+ assert.equal(observation.features.medianFirstResponseSeconds,60);
+ assert.equal(observation.features.featureFlags.FAST_RESPONSE,true);
 });
