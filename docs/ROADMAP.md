@@ -40,6 +40,7 @@ Still required:
 - decision objects, work queue and management/shadow reports;
 - daily agency financial center with portfolio CPQL/ROMI completeness gates;
 - read-only API and Content Studio operator panel for the latest financial center, reconciliations, monthly spend run-rate and validated causal marginal budget cuts/additions;
+- listing-level CPQL, view-to-contact and matured net-contribution trend signals from exact non-overlapping UTC-day cohorts, with historical property-only attribution and portfolio trend claims blocked;
 - monthly promotion run-rate forecast from fresh, exact-window Avito Stats spend, gated on complete account scope and an explicit monthly cap.
 
 Still required:
@@ -47,7 +48,7 @@ Still required:
 - expose data coverage and uncertainty clearly;
 - prioritize by incremental contribution margin;
 - provide a minimal operator-facing report/dashboard/API;
-- persist and compare non-overlapping daily spend / qualified-lead / margin observations before making time-series deterioration claims; rolling 90-day economics and overlapping 14-day spend windows must not be misrepresented as independent daily observations.
+- validate daily trend coverage against live Avito Stats and CRM exports; add verified historical inventory/ownership snapshots before enabling portfolio-level trend alerts or any automatic action based on observational trend signals.
 
 **Exit:** recommendations are reproducible, explainable and reconciled to agency economics.
 
