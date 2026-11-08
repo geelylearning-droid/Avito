@@ -110,6 +110,10 @@ Still required:
 4. **P3: Minimal operator surface.** Show economics, data quality, bottlenecks, recommendations, approvals and outcomes.
 5. **P4: Live account pilot.** Verify official capabilities and run read-only, then human-approved mutations.
 
+### Property inventory source gate
+
+The current database stores property rows and Avito listing observations, but does not yet prove the agency's complete property portfolio or preserve property lifecycle event history. See `docs/PROPERTY_INVENTORY_SOURCE_CONTRACT.md`. Do not add ownership/history schema speculatively: first select the agency's authoritative CRM/property source and verify its identity, lifecycle, ownership and complete-export semantics. Until then, portfolio ownership/completeness remains UNKNOWN / NOT_CONFIGURED.
+
 ## Build-value gate
 
 A new feature is in scope only if it:
