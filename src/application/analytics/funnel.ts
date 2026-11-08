@@ -11,6 +11,16 @@ export interface FunnelSnapshot {
   deals?: number;
   /** Distinct CRM people with a DEAL stage; may differ from financial deal records. */
   crmDealStageCount?: number;
+  /** Exact CONTACT-event cohort progression; legacy unlinked stage events are counted separately. */
+  contactCohort?: {
+    contacts: number;
+    qualified: number;
+    viewings: number;
+    reservations: number;
+    deals: number;
+    lost: number;
+    unlinkedStageEvents: number;
+  };
   spendKopecks?: number;
 }
 
@@ -79,6 +89,23 @@ export function buildFunnel(
     const candidates = activeListingIdsByProperty?.get(event.propertyId) ?? [];
     return candidates.length === 1 && candidates[0] === listingId;
   });
+  const contactEvents = listingLeads.filter((event) =>
+    event.source === "crm" && event.stage === "CONTACT" && Boolean(event.sourceRecordId));
+  const contactsBySourceId = new Map(contactEvents.map((event) => [event.sourceRecordId!, event]));
+  const cohortStageEvents = listingLeads.filter((event) => event.source === "crm"
+    && event.stage !== "CONTACT" && event.originatingContactSourceRecordId
+    && contactsBySourceId.has(event.originatingContactSourceRecordId));
+  const validCohortStageEvents = cohortStageEvents.filter((event) => {
+    const contact = contactsBySourceId.get(event.originatingContactSourceRecordId!)!;
+    return event.personKey === contact.personKey
+      && Date.parse(event.occurredAt) >= Date.parse(contact.occurredAt)
+      && (!event.listingId || event.listingId === listingId)
+      && (!event.propertyId || !contact.propertyId || event.propertyId === contact.propertyId);
+  });
+  const cohortCount = (stage: LeadEvent["stage"]) => new Set(validCohortStageEvents
+    .filter((event) => event.stage === stage).map((event) => event.originatingContactSourceRecordId)).size;
+  const unlinkedStageEvents = listingLeads.filter((event) => event.source === "crm"
+    && event.stage !== "CONTACT" && !event.originatingContactSourceRecordId).length;
   const stageCount = (stage: LeadEvent["stage"]): number | undefined => {
     const matching = listingLeads.filter((event) => event.stage === stage);
     if (matching.length === 0) return undefined;
@@ -98,6 +125,15 @@ export function buildFunnel(
     reservations: stageCount("RESERVATION"),
     deals: stageCount("DEAL"),
     crmDealStageCount: stageCount("DEAL"),
+    ...(contactEvents.length ? { contactCohort: {
+      contacts: contactsBySourceId.size,
+      qualified: cohortCount("QUALIFIED"),
+      viewings: cohortCount("VIEWING"),
+      reservations: cohortCount("RESERVATION"),
+      deals: cohortCount("DEAL"),
+      lost: cohortCount("LOST"),
+      unlinkedStageEvents,
+    } } : {}),
     spendKopecks: sumFromSources(relevant, "spendKopecks", ["avito"]),
 
   };
