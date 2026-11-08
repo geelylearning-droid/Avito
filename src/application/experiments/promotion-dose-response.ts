@@ -27,7 +27,7 @@ export interface CausalDoseSegment {
   economicallyPositive?:boolean;
 }
 export interface CausalDoseResponseCurve {
-  experimentId:UUID; scopeKey?: string; validatedAt?: ISODateTime; staleAfter?: ISODateTime; status:"INSUFFICIENT_DATA"|"VALIDATED"|"REJECTED";
+  experimentId:UUID; scopeKey?: string; measurementWindow?:{startsAt:ISODateTime;endsAt:ISODateTime}; validatedAt?: ISODateTime; staleAfter?: ISODateTime; status:"INSUFFICIENT_DATA"|"VALIDATED"|"REJECTED";
   confidence:"INSUFFICIENT_DATA"|"MEDIUM"|"HIGH"; segments:CausalDoseSegment[];
   arms:Record<PromotionDoseArm,{listings:number;meanSpendKopecks:number;meanImpressions:number;meanMarginKopecks:number;impressionVariance?:number;marginVariance?:number}>;
   diminishingReturns:boolean; causalEligible:boolean; limitations:string[];
@@ -81,5 +81,5 @@ export function evaluatePromotionDoseExperiment(e:PromotionDoseExperiment,obs:re
  const causalReady=financiallyMature&&statisticallyIdentified;
  const validatedAt=causalReady?now:undefined;
  const staleAfter=causalReady?new Date(Date.parse(now)+30*86_400_000).toISOString():undefined;
- return{experimentId:e.id,scopeKey:e.scopeKey,validatedAt,staleAfter,status:causalReady?"VALIDATED":financiallyMature?"REJECTED":"INSUFFICIENT_DATA",confidence:causalReady?"HIGH":financiallyMature?"MEDIUM":"INSUFFICIENT_DATA",segments:evaluatedSegments,arms,diminishingReturns:segments.slice(1).every((s,i)=>s.impressionsPerRuble<segments[i]!.impressionsPerRuble),causalEligible:causalReady,limitations:["Причинность относится только к рандомизированному dose-дизайну внутри scope","Для причинной идентификации используется консервативный Student-t порог с поправкой Bonferroni (2.934; df=9); экономика каждой ступени оценивается отдельно по нижней и верхней границам дополнительной маржи","Нельзя переносить curve на другой scope без нового эксперимента","Финансовая оценка закрывается только после 90-дневного окна созревания сделок","Listing является независимой единицей; contamination и assignment integrity проверяются до оценки"]};
+ return{experimentId:e.id,scopeKey:e.scopeKey,measurementWindow:e.measurementWindow,validatedAt,staleAfter,status:causalReady?"VALIDATED":financiallyMature?"REJECTED":"INSUFFICIENT_DATA",confidence:causalReady?"HIGH":financiallyMature?"MEDIUM":"INSUFFICIENT_DATA",segments:evaluatedSegments,arms,diminishingReturns:segments.slice(1).every((s,i)=>s.impressionsPerRuble<segments[i]!.impressionsPerRuble),causalEligible:causalReady,limitations:["Причинность относится только к рандомизированному dose-дизайну внутри scope","Для причинной идентификации используется консервативный Student-t порог с поправкой Bonferroni (2.934; df=9); экономика каждой ступени оценивается отдельно по нижней и верхней границам дополнительной маржи","Нельзя переносить curve на другой scope без нового эксперимента","Финансовая оценка закрывается только после 90-дневного окна созревания сделок","Listing является независимой единицей; contamination и assignment integrity проверяются до оценки"]};
 }
