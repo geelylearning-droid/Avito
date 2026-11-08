@@ -156,3 +156,39 @@ test("reconciliation assigns cross-listing duplicate CRM IDs to affected listing
   assert.ok(report.listings[0]?.blockers.some((blocker) => blocker.code === "DUPLICATE_LEAD_SOURCE_ID"));
   assert.ok(report.listings[1]?.blockers.some((blocker) => blocker.code === "DUPLICATE_LEAD_SOURCE_ID"));
 });
+
+
+test("overlapping Avito windows are reported and block economic readiness without crashing", () => {
+  const report = buildDataReconciliationReport({
+    generatedAt: "2026-11-01T00:00:00.000Z",
+    dataset: {
+      items: [{ listing: { id: listingId } } as never],
+      properties: [],
+      windows: [
+        { id: "w1", listingId, source: "avito", from, to: "2026-10-20T00:00:00.000Z", spendKopecks: 1000, capturedAt: to },
+        { id: "w2", listingId, source: "avito", from: "2026-10-15T00:00:00.000Z", to, spendKopecks: 2000, capturedAt: to },
+      ],
+      leads: [],
+    },
+  });
+  assert.equal(report.portfolio.listingsWithOverlappingAvitoWindows, 1);
+  assert.equal(report.listings[0]?.overlappingAvitoWindowPairs, 1);
+  assert.equal(report.listings[0]?.readiness, "BLOCKED");
+  assert.ok(report.listings[0]?.blockers.some((blocker) => blocker.code === "AVITO_WINDOW_OVERLAP"));
+});
+
+test("invalid Avito window boundaries are reported as blockers", () => {
+  const report = buildDataReconciliationReport({
+    generatedAt: "2026-11-01T00:00:00.000Z",
+    dataset: {
+      items: [{ listing: { id: listingId } } as never],
+      properties: [],
+      windows: [{ id: "bad", listingId, source: "avito", from: to, to: from, spendKopecks: 1000, capturedAt: to }],
+      leads: [],
+    },
+  });
+  assert.equal(report.portfolio.listingsWithInvalidAvitoWindows, 1);
+  assert.equal(report.listings[0]?.invalidAvitoWindows, 1);
+  assert.equal(report.listings[0]?.readiness, "BLOCKED");
+  assert.ok(report.listings[0]?.blockers.some((blocker) => blocker.code === "AVITO_WINDOW_INVALID"));
+});

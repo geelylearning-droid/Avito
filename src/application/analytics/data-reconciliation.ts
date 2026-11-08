@@ -7,12 +7,15 @@ export type ReconciliationBlockerCode =
   | "DUPLICATE_LEAD_SOURCE_ID" | "DUPLICATE_FINANCIAL_SOURCE_ID" | "DUPLICATE_FINANCIAL_DEAL_ID"
   | "LEAD_WATERMARK_MISSING" | "LEAD_WATERMARK_BEHIND"
   | "FINANCIAL_WATERMARK_MISSING" | "FINANCIAL_WATERMARK_BEHIND"
-  | "COHORT_NOT_MATURED" | "COHORT_INCOMPLETE";
+  | "COHORT_NOT_MATURED" | "COHORT_INCOMPLETE"
+  | "AVITO_WINDOW_OVERLAP" | "AVITO_WINDOW_INVALID";
 
 export interface ListingDataReconciliation {
   listingId: string;
   avitoWindows: number;
   avitoSpendWindows: number;
+  overlappingAvitoWindowPairs: number;
+  invalidAvitoWindows: number;
   latestAvitoCapturedAt?: string;
   avitoDataAgeSeconds?: number;
   crmContacts: number;
@@ -37,6 +40,7 @@ export interface DataReconciliationReport {
   generatedAt: string;
   portfolio: {
     listings: number; listingsWithAvitoEvidence: number; listingsWithSpendEvidence: number;
+    listingsWithOverlappingAvitoWindows: number; listingsWithInvalidAvitoWindows: number;
     latestAvitoCapturedAt?: string; avitoDataAgeSeconds?: number;
     crmContactEvents: number; contactsMissingSourceId: number; financialOutcomes: number;
     financialOutcomesMissingLeadLink: number; financialOutcomesWithUnknownLead: number;
@@ -98,6 +102,26 @@ export function buildDataReconciliationReport(input: {
     financialSourceIdCounts.set(sourceKey, (financialSourceIdCounts.get(sourceKey) ?? 0) + 1);
     financialDealIdCounts.set(outcome.dealId, (financialDealIdCounts.get(outcome.dealId) ?? 0) + 1);
   }
+  const getWindowDiagnostics = (windows: typeof avitoWindows) => {
+    let overlappingPairs = 0;
+    let invalidWindows = 0;
+    for (const window of windows) {
+      const fromMs = Date.parse(window.from);
+      const toMs = Date.parse(window.to);
+      if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || fromMs >= toMs) invalidWindows += 1;
+    }
+    for (let i = 0; i < windows.length; i += 1) {
+      for (let j = i + 1; j < windows.length; j += 1) {
+        const leftFrom = Date.parse(windows[i]!.from);
+        const leftTo = Date.parse(windows[i]!.to);
+        const rightFrom = Date.parse(windows[j]!.from);
+        const rightTo = Date.parse(windows[j]!.to);
+        if ([leftFrom, leftTo, rightFrom, rightTo].every(Number.isFinite)
+          && Math.max(leftFrom, rightFrom) < Math.min(leftTo, rightTo)) overlappingPairs += 1;
+      }
+    }
+    return { overlappingPairs, invalidWindows };
+  };
   const latestAvitoCapturedAt = avitoWindows.reduce<string | undefined>((latest, window) =>
     !latest || window.capturedAt > latest ? window.capturedAt : latest, undefined);
   const generatedAtMs = Date.parse(generatedAt);
@@ -124,6 +148,7 @@ export function buildDataReconciliationReport(input: {
   const listings = listingIds.map((listingId): ListingDataReconciliation => {
     const item = economics.listings.get(listingId)!;
     const listingWindows = avitoWindows.filter((window) => window.listingId === listingId);
+    const windowDiagnostics = getWindowDiagnostics(listingWindows);
     const listingLatestAvitoCapturedAt = listingWindows.reduce<string | undefined>((latest, window) =>
       !latest || window.capturedAt > latest ? window.capturedAt : latest, undefined);
     const listingLatestAvitoCapturedAtMs = listingLatestAvitoCapturedAt ? Date.parse(listingLatestAvitoCapturedAt) : Number.NaN;
@@ -154,6 +179,14 @@ export function buildDataReconciliationReport(input: {
     const cohortMatured = Boolean(item.cohortMaturesAt && watermarkReaches(generatedAt, item.cohortMaturesAt));
     const blockers: ListingDataReconciliation["blockers"] = [];
     if (listingWindows.length === 0) blockers.push({ code: "NO_AVITO_EVIDENCE", message: "Нет окон статистики Avito для объявления" });
+    if (windowDiagnostics.overlappingPairs > 0) blockers.push({
+      code: "AVITO_WINDOW_OVERLAP",
+      message: `Обнаружено ${windowDiagnostics.overlappingPairs} пересекающихся пар окон Avito; метрики исключены из экономического расчёта`,
+    });
+    if (windowDiagnostics.invalidWindows > 0) blockers.push({
+      code: "AVITO_WINDOW_INVALID",
+      message: `Обнаружено ${windowDiagnostics.invalidWindows} окон Avito с некорректными временными границами`,
+    });
     if (listingWindows.some((window) => window.spendKopecks === undefined)) blockers.push({ code: "SPEND_COVERAGE_GAP", message: "Не во всех окнах Avito подтверждены расходы" });
     if (contactsMissingSourceId) blockers.push({ code: "CONTACT_ID_MISSING", message: `У ${contactsMissingSourceId} обращений отсутствует стабильный CRM source ID` });
     if (financialOutcomesMissingLeadLink) blockers.push({ code: "FINANCIAL_LINK_MISSING", message: `У ${financialOutcomesMissingLeadLink} финансовых результатов нет ссылки на исходный лид` });
@@ -167,13 +200,17 @@ export function buildDataReconciliationReport(input: {
     else if (item.cohortMaturesAt && !financialWatermarkThroughMaturity) blockers.push({ code: "FINANCIAL_WATERMARK_BEHIND", message: "Watermark финансов не достиг границы созревания когорты" });
     if (item.cohortMaturesAt && !cohortMatured) blockers.push({ code: "COHORT_NOT_MATURED", message: `Когорта созреет не раньше ${item.cohortMaturesAt}` });
     if (item.financialEvidence === "INCOMPLETE_COHORT") blockers.push({ code: "COHORT_INCOMPLETE", message: "Когорта обращений не имеет полного подтверждения или ещё не созрела" });
+    const invalidAvitoEvidence = windowDiagnostics.overlappingPairs > 0 || windowDiagnostics.invalidWindows > 0;
     const readiness = item.unitEconomics.status === "FULL_ROMI" && blockers.length === 0
       ? "ECONOMICS_READY" as const
-      : listingWindows.length > 0 && listingWindows.every((window) => window.spendKopecks !== undefined)
-        ? "OBSERVATION_ONLY" as const : "BLOCKED" as const;
+      : invalidAvitoEvidence ? "BLOCKED" as const
+        : listingWindows.length > 0 && listingWindows.every((window) => window.spendKopecks !== undefined)
+          ? "OBSERVATION_ONLY" as const : "BLOCKED" as const;
     return {
       listingId, avitoWindows: listingWindows.length,
       avitoSpendWindows: listingWindows.filter((window) => window.spendKopecks !== undefined).length,
+      overlappingAvitoWindowPairs: windowDiagnostics.overlappingPairs,
+      invalidAvitoWindows: windowDiagnostics.invalidWindows,
       ...(listingLatestAvitoCapturedAt ? { latestAvitoCapturedAt: listingLatestAvitoCapturedAt } : {}),
       ...(listingAvitoDataAgeSeconds !== undefined ? { avitoDataAgeSeconds: listingAvitoDataAgeSeconds } : {}),
       crmContacts: listingContacts.length, contactsMissingSourceId,
@@ -195,6 +232,8 @@ export function buildDataReconciliationReport(input: {
       listings: listingIds.length,
       listingsWithAvitoEvidence: new Set(avitoWindows.map((window) => window.listingId)).size,
       listingsWithSpendEvidence: new Set(avitoWindows.filter((window) => window.spendKopecks !== undefined).map((window) => window.listingId)).size,
+      listingsWithOverlappingAvitoWindows: listings.filter((listing) => listing.overlappingAvitoWindowPairs > 0).length,
+      listingsWithInvalidAvitoWindows: listings.filter((listing) => listing.invalidAvitoWindows > 0).length,
       ...(latestAvitoCapturedAt ? { latestAvitoCapturedAt } : {}),
       ...(portfolioAvitoDataAgeSeconds !== undefined ? { avitoDataAgeSeconds: portfolioAvitoDataAgeSeconds } : {}),
       crmContactEvents: crmContacts.length,

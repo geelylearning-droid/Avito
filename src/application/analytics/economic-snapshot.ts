@@ -97,9 +97,25 @@ export function buildEconomicSnapshot(input: {
   for (const listingId of input.listingIds) {
     const listingWindows = input.windows.filter((window) => window.listingId === listingId && window.source === "avito");
     const orderedWindows = [...listingWindows].sort((a, b) => a.from.localeCompare(b.from));
+    const invalidAvitoWindows = orderedWindows.some((window) => {
+      const fromMs = Date.parse(window.from);
+      const toMs = Date.parse(window.to);
+      return !Number.isFinite(fromMs) || !Number.isFinite(toMs) || fromMs >= toMs;
+    });
+    let latestWindowEnd = Number.NEGATIVE_INFINITY;
+    let hasOverlap = false;
+    for (const window of orderedWindows) {
+      const fromMs = Date.parse(window.from);
+      const toMs = Date.parse(window.to);
+      if (Number.isFinite(fromMs) && Number.isFinite(toMs)) {
+        if (fromMs < latestWindowEnd) hasOverlap = true;
+        latestWindowEnd = Math.max(latestWindowEnd, toMs);
+      }
+    }
     const hasGap = orderedWindows.some((window, index) => index > 0 && window.from > orderedWindows[index - 1]!.to);
-    const evidenceFrom = orderedWindows.length > 0 && !hasGap ? orderedWindows[0]!.from : undefined;
-    const evidenceTo = orderedWindows.length > 0 && !hasGap ? orderedWindows.reduce(
+    const evidenceIsContiguous = orderedWindows.length > 0 && !hasGap && !hasOverlap && !invalidAvitoWindows;
+    const evidenceFrom = evidenceIsContiguous ? orderedWindows[0]!.from : undefined;
+    const evidenceTo = evidenceIsContiguous ? orderedWindows.reduce(
       (latest, window) => window.to > latest ? window.to : latest,
       orderedWindows[0]!.to,
     ) : undefined;
@@ -107,7 +123,13 @@ export function buildEconomicSnapshot(input: {
     const periodLeads = hasMeasurementWindow
       ? input.leads.filter((event) => event.occurredAt >= evidenceFrom! && event.occurredAt <= evidenceTo!)
       : input.leads;
-    const observedFunnel = buildFunnel(listingId, input.windows, periodLeads, input.activeListingIdsByProperty);
+    // Invalid/overlapping Avito windows are not additive evidence. Exclude them from
+    // the funnel so a reconciliation run reports the defect instead of crashing or
+    // double-counting platform metrics.
+    const funnelWindows = hasOverlap || invalidAvitoWindows
+      ? input.windows.filter((window) => window.listingId !== listingId || window.source !== "avito")
+      : input.windows;
+    const observedFunnel = buildFunnel(listingId, funnelWindows, periodLeads, input.activeListingIdsByProperty);
     const cohortMaturesAt = hasMeasurementWindow
       ? new Date(Date.parse(evidenceTo!) + LEAD_TO_DEAL_MATURATION_DAYS * DAY_MS).toISOString()
       : undefined;

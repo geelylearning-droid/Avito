@@ -128,3 +128,14 @@ test("CRM contact source ID duplicated on another listing blocks zero-deal FULL_
   assert.equal(item.financialEvidence, "INCOMPLETE_COHORT");
   assert.notEqual(item.unitEconomics.status, "FULL_ROMI");
 });
+
+
+test("overlapping Avito windows fail closed without throwing during economic snapshot", () => {
+ const item=build({windows:[
+  {...window,id:"w1",from:"2026-10-01T00:00:00.000Z",to:"2026-10-20T00:00:00.000Z"},
+  {...window,id:"w2",from:"2026-10-15T00:00:00.000Z",to:"2026-10-30T00:00:00.000Z"},
+ ]}).listings.get(listingId)!;
+ assert.equal(item.evidenceFrom,undefined);
+ assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
+ assert.equal(item.unitEconomics.spendKopecks,undefined);
+});
