@@ -102,21 +102,20 @@ function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
   const body = normalize(text);
   const value = normalize(String(fact.value));
   if (!value) return false;
-  if (body.includes(value)) return true;
+
   if (fact.key === "rooms") {
     const count = Number(value);
-    const roomPattern = new RegExp("(?:^|\\s)" + count + "\\s*[- ]?комнатн[а-я]*", "i");
+    const roomPattern = new RegExp("(?:^|\\s)" + count + "\\s*комнатн[а-я]*", "i");
     return roomPattern.test(body) || tokens(body).some((token) => ROOM_WORDS[token] === count);
   }
   if (["areaM2", "kitchenAreaM2"].includes(fact.key)) {
-    return new RegExp("(?:^|\\s)" + value.replace(".", "\\.") + "\\s*(?:м2|кв м|квадратн\\w* метр\\w*)", "i").test(body);
+    const number = value.replace(".", "\\.");
+    return new RegExp("(?:^|\\s)" + number + "\\s*(?:м²|м2|кв м|квадратн\\w* метр\\w*)", "i").test(body);
   }
   if (fact.key === "floor" || fact.key === "floorsTotal") {
-    return new RegExp("(?:^|\\s)" + value + "\\s*(?:этаж\\w*|/)", "i").test(body);
+    return new RegExp("(?:^|\\s)" + value.replace(".", "\\.") + "\\s*(?:этаж\\w*|/)", "i").test(body);
   }
-  const factStems = new Set(tokens(value).map(stem));
-  const bodyStems = new Set(tokens(body).map(stem));
-  return factStems.size > 0 && [...factStems].every((token) => bodyStems.has(token));
+  return body.includes(value);
 }
 
 export function isVerifiedFactExpressedInText(fact: VerifiedPropertyFact, text: string): boolean {
