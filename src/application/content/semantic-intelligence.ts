@@ -148,6 +148,10 @@ export function isVerifiedFactExpressedInText(fact: VerifiedPropertyFact, text: 
   return isTrusted(fact) && factAppearsInText(fact, text);
 }
 
+export function verifiedFactSupportsPhrase(fact: VerifiedPropertyFact, phrase: string): boolean {
+  return isTrusted(fact) && factMatchesPhrase(fact, phrase);
+}
+
 export function analyzeSemanticCoverage(input: {
   description: string;
   facts: readonly VerifiedPropertyFact[];
