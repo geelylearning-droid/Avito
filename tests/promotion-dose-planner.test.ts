@@ -29,14 +29,15 @@ test("creates an exact comparable-property cohort only when all four arms have e
 });
 
 test("splits properties by complex, rooms, price band and area band",()=>{
-  const d=dataset(160);
+  const d=dataset(200);
   d.properties.forEach((p,i)=>{
     if(i>=80) p.complex="ЖК Южный";
     if(i>=40&&i<80) p.rooms=3;
-    if(i>=120) p.priceKopecks=1_050_000_000;
+    if(i>=120&&i<160) p.priceKopecks=1_050_000_000;
+    if(i>=160) p.areaM2=72;
   });
   const cohorts=findPromotionDoseCohorts(d,policy);
-  assert.equal(cohorts.length,4);
+  assert.equal(cohorts.length,5);
   assert.ok(cohorts.every((cohort)=>cohort.listingIds.length===40));
 });
 
