@@ -2,12 +2,12 @@ export type PromotionSpendSource = "AVITO_STATS" | "MANUAL_ACCOUNT";
 export interface PromotionRankObservation {
   id:string; listingId:string; externalItemId:string; searchQuery:string; city:string;
   propertyType:string; rooms:number; areaSqm:number; priceRub:number; searchPosition:number;
-  spendKopecks:number; spendSource:PromotionSpendSource; spendWindowFrom:string; spendWindowTo:string; observedAt:string;
+  spendKopecks:number; avitoQuoteKopecks:number|null; spendSource:PromotionSpendSource; spendWindowFrom:string; spendWindowTo:string; observedAt:string;
 }
 export type PromotionRankTarget = 1 | 3 | 5 | 10;
 export interface PromotionRankEstimate {
   targetPosition:PromotionRankTarget; qualifyingObservations:number; uniqueListings:number;
-  spendMinRub:number|null; spendMedianRub:number|null; spendP75Rub:number|null;
+  spendMinRub:number|null; spendMedianRub:number|null; spendP75Rub:number|null; avitoQuoteMedianRub:number|null; quoteToActualRatio:number|null; quoteObservations:number;
   sourceCounts:Record<PromotionSpendSource,number>;
   status:"INSUFFICIENT_DATA"|"OBSERVATIONAL"; confidence:"INSUFFICIENT_DATA"|"LOW"|"MODERATE"; limitations:string[];
 }
@@ -20,7 +20,7 @@ const TARGETS:PromotionRankTarget[]=[1,3,5,10];
 const median=(values:number[]):number=>{const sorted=[...values].sort((a,b)=>a-b);const mid=Math.floor(sorted.length/2);return sorted.length%2?sorted[mid]!:(sorted[mid-1]!+sorted[mid]!)/2;};
 const percentile=(values:number[],p:number):number=>{const sorted=[...values].sort((a,b)=>a-b);return sorted[Math.max(0,Math.ceil(p*sorted.length)-1)]!;};
 const normalize=(value:string):string=>value.trim().toLocaleLowerCase("ru-RU").replace(/\s+/g," ");
-function valid(o:PromotionRankObservation):boolean{return !!o.id&&!!o.listingId&&!!o.searchQuery.trim()&&!!o.city.trim()&&!!o.propertyType&&Number.isSafeInteger(o.rooms)&&o.rooms>=0&&Number.isFinite(o.areaSqm)&&o.areaSqm>0&&Number.isFinite(o.priceRub)&&o.priceRub>0&&Number.isSafeInteger(o.searchPosition)&&o.searchPosition>0&&Number.isSafeInteger(o.spendKopecks)&&o.spendKopecks>=0&&(o.spendSource==="AVITO_STATS"||o.spendSource==="MANUAL_ACCOUNT")&&Number.isFinite(Date.parse(o.observedAt));}
+function valid(o:PromotionRankObservation):boolean{return !!o.id&&!!o.listingId&&!!o.searchQuery.trim()&&!!o.city.trim()&&!!o.propertyType&&Number.isSafeInteger(o.rooms)&&o.rooms>=0&&Number.isFinite(o.areaSqm)&&o.areaSqm>0&&Number.isFinite(o.priceRub)&&o.priceRub>0&&Number.isSafeInteger(o.searchPosition)&&o.searchPosition>0&&Number.isSafeInteger(o.spendKopecks)&&o.spendKopecks>=0&&(o.avitoQuoteKopecks===null||(Number.isSafeInteger(o.avitoQuoteKopecks)&&o.avitoQuoteKopecks>=0))&&(o.spendSource==="AVITO_STATS"||o.spendSource==="MANUAL_ACCOUNT")&&Number.isFinite(Date.parse(o.observedAt));}
 /** Historical spend observed alongside a rank; never a guaranteed bid or price. */
 export function buildPromotionCostReports(input:readonly PromotionRankObservation[],now=new Date().toISOString()):PromotionCostCohortReport[]{
  const validItems=input.filter(valid),groups=new Map<string,PromotionRankObservation[]>();
@@ -40,7 +40,7 @@ export function buildPromotionCostReports(input:readonly PromotionRankObservatio
    const limitations=["Это фактические расходы агентства в наблюдениях, где была зафиксирована указанная позиция, а не гарантированная цена её достижения.","Позиция зависит от запроса, города, времени, персонализации и состава выдачи.","Расходы конкурентов недоступны и в расчёт не включаются."];
    if(distinct<3)limitations.push("Меньше трёх разных объявлений достигали целевой позиции.");
    if(reached.some(x=>x.spendSource==="MANUAL_ACCOUNT"))limitations.push("Часть расходов внесена вручную по данным кабинета, а не получена из API.");
-   return{targetPosition,qualifyingObservations:reached.length,uniqueListings:distinct,spendMinRub:spend.length?Math.min(...spend):null,spendMedianRub:spend.length?Math.round(median(spend)):null,spendP75Rub:spend.length?Math.round(percentile(spend,0.75)):null,sourceCounts,status:distinct>=3?"OBSERVATIONAL":"INSUFFICIENT_DATA",confidence:distinct>=10&&freshnessDays<=30?"MODERATE":distinct>=3?"LOW":"INSUFFICIENT_DATA",limitations};
+   const actualMedian=spend.length?median(spend):null;const quotes=reached.filter(x=>x.avitoQuoteKopecks!==null).map(x=>x.avitoQuoteKopecks!/100);const quoteMedian=quotes.length?Math.round(median(quotes)):null;return{targetPosition,qualifyingObservations:reached.length,uniqueListings:distinct,spendMinRub:spend.length?Math.min(...spend):null,spendMedianRub:actualMedian===null?null:Math.round(actualMedian),spendP75Rub:spend.length?Math.round(percentile(spend,0.75)):null,avitoQuoteMedianRub:quoteMedian,quoteToActualRatio:quoteMedian!==null&&actualMedian!==null&&actualMedian>0?Math.round((quoteMedian/actualMedian)*100)/100:null,quoteObservations:quotes.length,sourceCounts,status:distinct>=3?"OBSERVATIONAL":"INSUFFICIENT_DATA",confidence:distinct>=10&&freshnessDays<=30?"MODERATE":distinct>=3?"LOW":"INSUFFICIENT_DATA",limitations};
   });
   reports.push({key,city:first.city,searchQuery:first.searchQuery,propertyType:first.propertyType,rooms:first.rooms,medianAreaSqm:Math.round(medianArea*10)/10,medianPricePerSqmRub:Math.round(medianPricePerSqm),sampleSize:cohort.length,uniqueListings,latestObservedAt,targets,limitations:["Сопоставление ограничено городом, точной поисковой фразой, типом и комнатностью; площадь и цена за м² должны укладываться в допуск ±20%.","Наблюдения не доказывают причинный эффект продвижения: органическая позиция, качество объявления и конкуренция тоже влияют на место.","Не экстраполируем за пределы реально наблюдавшихся позиций и расходов."]});
  }
