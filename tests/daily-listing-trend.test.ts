@@ -305,3 +305,20 @@ test("blocks CRM cohort completeness when an unscoped stage event has no CONTACT
   const cohort = result.observations.find((row) => row.day === "2026-08-10T00:00:00.000Z");
   assert.equal(cohort?.qualifiedLeadCoverage, "INCOMPLETE");
 });
+
+
+test("blocks CRM cohort completeness when a CONTACT event has no listing or property identity", () => {
+  const data = fixture();
+  data.leads.push({
+    id: "unscoped-contact", personKey: "unscoped-person", stage: "CONTACT",
+    occurredAt: "2026-08-10T00:30:00.000Z", source: "crm",
+    sourceRecordId: "crm-unscoped-contact",
+  });
+  const result = buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data,
+    crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
+  });
+  const cohort = result.observations.find((row) => row.day === "2026-08-10T00:00:00.000Z");
+  assert.equal(cohort?.qualifiedLeadCoverage, "INCOMPLETE");
+  assert.equal(cohort?.crmContacts, undefined);
+});
