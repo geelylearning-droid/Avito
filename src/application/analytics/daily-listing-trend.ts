@@ -304,7 +304,7 @@ export function buildDailyListingTrend(input: {
           if (previousSpend > 0 && recentSpend > 0) {
             signals.push(compareRate(listingId, "CPQL", previousSpend / previousLeads, recentSpend / recentLeads,
               { from: iso(previousFrom), to: iso(recentFrom), observations: 7, qualifiedLeads: previousLeads },
-              { from: iso(recentFrom), to: iso(todayStart), observations: 7, qualifiedLeads: recentLeads },
+              { from: iso(recentFrom), to: iso(cohortMaturityCutoff), observations: 7, qualifiedLeads: recentLeads },
               "OBSERVATIONAL", true, threshold));
           }
         }
