@@ -1,101 +1,115 @@
-# Roadmap
+# Roadmap — value and evidence gates
+
+This roadmap distinguishes **code exists** from **live integration verified**, **shadow operation proven**, and **business impact measured**. Passing unit tests proves software behavior against fixtures; it does not prove account access or ROMI lift.
 
 ## Phase 0 — Foundation
+**Status: MOSTLY IMPLEMENTED; live source verification remains open.**
 - canonical architecture and domain boundaries;
-- source inventory and provenance;
-- official Avito capability matrix;
-- security model and autonomy policy;
-- database model;
-- test strategy.
+- source inventory/provenance conventions;
+- Avito capability matrix;
+- security/autonomy guardrails;
+- database model and migrations;
+- CI/typecheck/test baseline.
 
-**Exit:** we know what data/actions exist and which are verified.
+**Exit:** source ownership and permitted operations are verified for the actual agency account and systems.
 
 ## Phase 1 — Observe (L0)
-- property ingestion;
-- Avito read-only integration;
-- listing/status synchronization;
-- metrics ingestion;
-- lead/CRM ingestion;
-- canonical dashboard;
-- anomaly detection.
+**Status: PARTIAL IMPLEMENTATION; not yet proven end-to-end on live data.**
+- Avito read-only client and Stats ingestion command;
+- listing/property/metric persistence;
+- CRM JSON batch import and financial completeness watermark;
+- lead/deal models and ingestion coverage;
+- sync health and readiness checks.
 
-**Exit:** trustworthy read-only digital twin of the Avito channel.
+Still required:
+- actual account connectivity/scopes and complete item coverage;
+- operational property inventory source;
+- production CRM connector or repeatable reliable export;
+- reconciliation of platform spend and CRM/accounting records;
+- freshness, completeness and attribution SLOs.
+
+**Exit:** a trustworthy read-only digital twin with reconciled data-to-margin traceability.
 
 ## Phase 2 — Analyze & Recommend (L1)
-- cohort engine;
-- funnel diagnostics;
-- Content Engine;
-- Photo Intelligence;
-- compliance preflight;
-- bottleneck detector;
-- decision objects with evidence/confidence/economic estimate;
-- reports and work queue.
+**Status: SUBSTANTIAL BACKEND MODULES; operator product surface and live validation remain.**
+- funnel, cohort, anomaly, bottleneck and unit-economics modules;
+- listing conversion intelligence and photo/media analysis;
+- content validation and recommendation building blocks;
+- decision objects, work queue and management/shadow reports.
 
-**Exit:** recommendations are reproducible and explainable.
+Still required:
+- prove recommendations on representative live data;
+- expose data coverage and uncertainty clearly;
+- prioritize by incremental contribution margin;
+- provide a minimal operator-facing report/dashboard/API.
+
+**Exit:** recommendations are reproducible, explainable and reconciled to agency economics.
 
 ## Phase 3 — Approve & Execute (L2)
-- approval queue;
-- publication lifecycle;
-- safe listing mutations supported by verified APIs;
-- budget/promotion plans;
-- deterministic guardrails;
-- execution journal;
-- uncertain-result reconciliation.
+**Status: GUARDED EXECUTION SCAFFOLDING; live account contracts unverified.**
+- approvals, action plans, reservations, audit and recovery;
+- mutation preflight and promotion execution scaffolding.
 
-**Exit:** human-approved actions can be executed safely end-to-end.
+Still required:
+- live verification of scopes, endpoints, product eligibility and exact mutation behavior;
+- controlled human-approved pilot with strict financial limits;
+- end-to-end rollback and reconciliation evidence.
+
+**Exit:** authorized reversible actions execute safely on the actual account.
 
 ## Phase 4 — Measure & Learn
-- experiment registry;
-- outcome evaluator;
-- causal-safety checks;
-- pattern/evidence store;
-- rollback conditions;
-- learning priors that cannot bypass safety.
+**Status: EXPERIMENT / LEARNING INFRASTRUCTURE EXISTS; business evidence is not established.**
+- experiment registry and cohort planning;
+- causal gates and dose-response experiments;
+- conversion observations and hypothesis layer;
+- financial lead linkage and maturity checks.
 
-**Exit:** system learns from controlled evidence rather than raw correlations.
+Still required:
+- representative CRM lead-to-deal linkage;
+- calibrate maturity window to actual agency conversion delays;
+- unify opportunity ranking and allocation economics;
+- demonstrate at least one experiment that improves qualified-lead/deal economics.
+
+**Exit:** learning produces repeatable, economically material evidence rather than fixture-only confidence.
 
 ## Phase 5 — Bounded Autonomy (L3)
-- policy-scoped reversible actions;
-- per-action/per-day/per-account financial limits;
-- concurrency-safe reservations;
-- circuit breakers;
-- anomaly auto-stop;
-- operator kill switch.
+**Status: NOT PRODUCTION-ENABLED.**
+- policy/guardrail/recovery primitives exist.
 
-**Exit:** autonomous actions are narrow, reversible, observable and economically bounded.
+Still required:
+- live pilot proof;
+- explicit per-action/day/account limits;
+- circuit breakers and kill switch verification;
+- proven incremental value and reliable rollback.
+
+**Exit:** narrow reversible actions operate autonomously within measured bounds.
 
 ## Phase 6 — Optimization
-- portfolio allocation;
-- profit/qualified-lead objective;
-- forecasting;
-- opportunity sizing;
-- simulator/stress lab;
-- continuous compliance/source verification.
+**Status: PARTIAL DESIGN / BACKEND FOUNDATIONS.**
+- portfolio budget allocation and opportunity ranking exist;
+- causal dose curves constrain paid allocation.
 
-## Current priority
+Still required:
+- single source of truth for marginal economics;
+- incremental portfolio-level counterfactual;
+- forecast calibration and stress testing;
+- continuous measurement of contribution-margin lift.
 
-Do **not** start by implementing broad L3 automation. Build the reliable L0/L1 data and decision foundation first, then enable L2 mutations behind approval.
+## Current development priority
 
-### Value-first priority after the safety foundation
+1. **P0: Data-to-margin reconciliation.** Connect Avito item/spend/contacts to CRM leads and financial deals using stable IDs; report missing links and coverage.
+2. **P1: One economic decision model.** Align ranking, eligibility and final budget allocation to the same incremental contribution-margin estimator.
+3. **P2: Conversion experiments.** Test cover/photo order/title/hook/description/response speed against qualified leads and deals.
+4. **P3: Minimal operator surface.** Show economics, data quality, bottlenecks, recommendations, approvals and outcomes.
+5. **P4: Live account pilot.** Verify official capabilities and run read-only, then human-approved mutations.
 
-The project must not recreate Avito Pro features merely to own an internal copy. Before implementing a new capability, classify it:
+## Build-value gate
 
-| Candidate | If Avito already provides it reliably | Agency AI responsibility |
-|---|---|---|
-| Impressions / views / contacts / platform spend | Ingest via verified official interface | Preserve history/provenance; join to downstream outcomes |
-| Platform listing status / promotion state | Synchronize | Detect inconsistencies and decide safe next action |
-| Native descriptive analytics | Reuse underlying data where available | Add cohort, causal and economic interpretation |
-| Qualified lead / viewing / reservation / deal | Not assumed to be Avito-owned | Ingest from CRM and attribute to listing/campaign |
-| Revenue / contribution margin | Agency source of truth | Compute profit and ROMI |
-| Budget allocation | Use Avito as execution surface | Optimize marginal return across the portfolio |
-| Text/photo recommendations | Use platform signals as evidence | Test changes against qualified outcomes, not vanity metrics |
+A new feature is in scope only if it:
+- adds agency-owned information unavailable from Avito;
+- joins platform metrics to CRM/business outcomes;
+- improves causal/economic decision quality;
+- enables safe, auditable execution; or
+- creates durable proprietary learning.
 
-Immediate engineering order:
-1. complete trustworthy Avito ingestion and source ownership;
-2. make CRM/deal/margin attribution a first-class production path;
-3. expose unit economics from spend to margin and ROMI;
-4. rank budget opportunities by expected marginal economic return with uncertainty;
-5. close experiments into the knowledge base only on eligible evidence;
-6. enable additional mutations only where they unlock measured economic value.
-
-A feature that duplicates an existing Avito capability without adding agency-specific economic, causal, safety, or learning value is out of scope by default.
+Do not recreate Avito's native descriptive analytics or add vanity metrics. Do not increase statistical complexity until the data and economic estimators are validated.
