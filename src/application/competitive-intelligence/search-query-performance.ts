@@ -47,7 +47,7 @@ const MIN_LISTINGS=20;
 const MIN_CRM_LISTINGS=10;
 const normalize=(s:string)=>s.trim().toLocaleLowerCase("ru-RU").replace(/\s+/g," ");
 const sum=(values:number[])=>values.reduce((a,b)=>a+b,0);
-const median=(values:number[])=>{const a=[...values].sort((x,y)=>x-y),m=Math.floor(a.length/2);return a.length%2?a[m]!:(a[m-1]!+a[m]!)/2;};
+const median=(values:number[]):number=>{const a=[...values].sort((x,y)=>x-y),m=Math.floor(a.length/2);return a.length%2?(a[m]??0):((a[m-1]??0)+(a[m]??0))/2;};
 function valid(x:SearchQueryPerformanceObservation):boolean{
   return !!x.id&&!!x.listingId&&!!x.city?.trim()&&!!x.searchQuery?.trim()&&!!x.propertyType&&
     x.rooms!==null&&Number.isSafeInteger(x.rooms)&&x.rooms>=0&&
@@ -72,7 +72,7 @@ export function buildSearchQueryPerformanceReports(input:readonly SearchQueryPer
     row.placementType??"UNKNOWN",row.deviceType??"UNKNOWN",row.sortOrder??"OTHER"]);
   const rows=groups.get(key)??[];rows.push(row);groups.set(key,rows);
  }
- return [...groups].map(([key,rows])=>{
+ return [...groups].map(([key,rows]): SearchQueryPerformanceReport=>{
   const byListingWindow=new Map<string,SearchQueryPerformanceObservation>();
   for(const row of rows){
    const id=row.listingId+"|"+row.windowFrom+"|"+row.windowTo;
