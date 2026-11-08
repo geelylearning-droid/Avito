@@ -46,6 +46,7 @@ The projection is a run-rate scenario, not a causal forecast. It assumes the rec
 ## Daily listing trend monitoring
 
 The daily agent also derives listing-level trends from exact, non-overlapping 24-hour UTC Avito metric windows. It compares the latest seven completed UTC days with the immediately preceding seven days for:
+- weekly qualified-lead volume, including a zero-lead collapse signal when the previous period had at least three qualified leads;
 - CPQL, only when each day has spend and complete CRM qualified-lead coverage, with at least three qualified leads in each comparison period;
 - Avito view-to-contact rate, only when each period has at least 100 views and non-zero contacts.
 
