@@ -11,7 +11,7 @@ export async function recoverStaleExecutions(input: {
   staleAfterMinutes?: number;
   claimLeaseMinutes?: number;
   limit?: number;
-}): Promise<{ discovered: number; claimed: number; reconciled: number; held: number; failed: number }> {
+}): Promise<{ discovered: number; claimed: number; reconciled: number; held: number; failed: number; settlementRecovered: number; settlementFailed: number }> {
   if (!input.store.listRecoverableExecutions || !input.store.claimRecovery || !input.store.activeReservationKopecks ) {
     throw new Error("Execution store does not support recovery");
   }
