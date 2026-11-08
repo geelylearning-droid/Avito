@@ -78,7 +78,7 @@ export function buildAgencyFinancialCenter(input: {
     ...(row.marginKopecks === undefined ? {} : { marginKopecks: row.marginKopecks }),
     ...(row.romi === undefined ? {} : { romi: row.romi }),
     status: row.status,
-    ...(row.spendKopecks && row.marginKopecks !== undefined
+    ...(row.status === "FULL_ROMI" && row.spendKopecks && row.marginKopecks !== undefined && row.romi !== undefined
       ? { netContributionPerSpendRub: (row.marginKopecks - row.spendKopecks) / row.spendKopecks } : {}),
   })).sort((a, b) => (b.netContributionPerSpendRub ?? Number.NEGATIVE_INFINITY)
     - (a.netContributionPerSpendRub ?? Number.NEGATIVE_INFINITY));
