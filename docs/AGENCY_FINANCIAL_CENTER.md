@@ -29,6 +29,20 @@ The daily report does not claim complete agency-wide economics unless:
 
 If these conditions are not met, known subtotals remain visible, but portfolio CPQL / ROMI are withheld as appropriate. This prevents partial data from looking like a complete agency result.
 
+
+## Monthly promotion budget forecast
+
+The daily agent also calculates a conservative monthly run-rate projection from the latest exact Avito Stats comparison window.
+
+Rules:
+- requires a complete Avito account scope, non-null platform spend, a fresh exact window of at least seven days, and a configured monthly cap;
+- uses Avito Stats spend as the platform-spend source; a mismatch with the agent ledger is surfaced as a limitation, not silently assigned to manual spend;
+- projects the observed average daily spend across the current UTC calendar month;
+- reports `WITHIN_CAP`, `AT_RISK`, `OVER_CAP` or `INSUFFICIENT_DATA`;
+- does not claim month-to-date actuals, available balance or remaining budget. Those require a month-to-date exact Stats window and complete reconciliation.
+
+The projection is a run-rate scenario, not a causal forecast. It assumes the recent daily spend rate remains constant. No budget mutation is triggered by this report.
+
 ## Deliberate exclusions
 
 - Platform contacts are not substituted for qualified leads.
