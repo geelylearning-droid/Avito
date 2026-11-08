@@ -14,6 +14,8 @@ export interface ControlledExperimentEvidence {
   balanceVerified: boolean;
   controlDenominator: number;
   treatmentDenominator: number;
+  controlExposedUnits: number;
+  treatmentExposedUnits: number;
 }
 
 export interface ControlledAssignment {
@@ -117,6 +119,8 @@ export function controlledEvidenceEligible(evidence: ControlledExperimentEvidenc
     evidence.exposureVerified &&
     !evidence.contaminationDetected &&
     evidence.balanceVerified &&
+    evidence.controlExposedUnits > 0 &&
+    evidence.treatmentExposedUnits > 0 &&
     evidence.controlDenominator >= minimumDenominator &&
     evidence.treatmentDenominator >= minimumDenominator;
 }
