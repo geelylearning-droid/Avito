@@ -28,7 +28,7 @@ export interface BudgetReallocationAddition {
 }
 
 export interface BudgetReallocationResult {
-  cuts: Array<{ listingId: UUID; reduceSpendKopecks: MoneyKopecks; currentRomI: number; reason: "NEGATIVE_OR_LOW_EXPECTED_ROMI" }>;
+  cuts: Array<{ listingId: UUID; reduceSpendKopecks: MoneyKopecks; marginalRomI: number; reason: "NEGATIVE_OR_LOW_EXPECTED_ROMI" }>;
   additions: BudgetReallocationAddition[];
   releasedBudgetKopecks: MoneyKopecks;
   allocation: ReturnType<typeof buildPromotionBudgetActionPlan>;
@@ -142,18 +142,18 @@ export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput
         : 0;
       // Cut decisions use only the highest validated causal dose increment.
       // Average cohort ROMI is deliberately not used as a marginal-return proxy.
-      const currentRomI = segment
+      const marginalRomI = segment
         ? segment.incrementalMarginKopecks / segment.incrementalSpendKopecks - 1
         : Number.POSITIVE_INFINITY;
-      return { candidate, reducible, currentRomI };
+      return { candidate, reducible, marginalRomI };
     })
-    .filter(({ reducible, currentRomI }) => reducible > 0 && currentRomI <= 0)
-    .sort((a, b) => a.currentRomI - b.currentRomI);
+    .filter(({ reducible, marginalRomI }) => reducible > 0 && marginalRomI <= 0)
+    .sort((a, b) => a.marginalRomI - b.marginalRomI);
 
-  const cutPayload = cuts.map(({ candidate, reducible, currentRomI }) => ({
+  const cutPayload = cuts.map(({ candidate, reducible, marginalRomI }) => ({
     listingId: candidate.listingId,
     reduceSpendKopecks: reducible,
-    currentRomI,
+    marginalRomI,
     reason: "NEGATIVE_OR_LOW_EXPECTED_ROMI" as const,
   }));
   const releasedBudgetKopecks = cutPayload.reduce((sum, item) => {
