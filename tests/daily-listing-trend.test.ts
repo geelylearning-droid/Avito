@@ -162,3 +162,22 @@ test("flags a complete seven-day collapse in Avito view-to-contact conversion", 
   assert.equal(conversion.direction, "WORSENING");
   assert.equal(conversion.recentValue, 0);
 });
+
+test("flags a complete seven-day collapse in qualified leads even when CPQL is undefined", () => {
+  const data = fixture();
+  const now = Date.parse(generatedAt);
+  const today = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
+  const lastWeek = today - 7 * DAY;
+  const filtered = data.leads.filter((lead) =>
+    !(lead.stage === "QUALIFIED" && Date.parse(lead.occurredAt) >= lastWeek));
+  const result = buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], windows: data.windows, leads: filtered,
+    dealFinancialOutcomes: data.outcomes,
+    crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
+  });
+  const volume = result.signals.find((signal) => signal.metric === "QUALIFIED_LEAD_COUNT");
+  assert.ok(volume);
+  assert.equal(volume.direction, "WORSENING");
+  assert.equal(volume.recentValue, 0);
+  assert.equal(result.signals.some((signal) => signal.metric === "CPQL"), false);
+});
