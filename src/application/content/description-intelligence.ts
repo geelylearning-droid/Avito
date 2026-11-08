@@ -159,7 +159,7 @@ function suggestedCopyForFact(fact: VerifiedPropertyFact): string {
   if (!value) return "";
   if (fact.key === "rooms" && /^\d+$/.test(value)) return value + "-комнатная квартира.";
   if (fact.key === "areaM2" && /^\d+(?:[.,]\d+)?$/.test(value)) return "Общая площадь — " + value + " м².";
-  if (fact.key === "kitchenAreaM2" && /^\\d+(?:[.,]\\d+)?$/.test(value)) return "Площадь кухни — " + value + " м².";
+  if (fact.key === "kitchenAreaM2" && /^\d+(?:[.,]\d+)?$/.test(value)) return "Площадь кухни — " + value + " м².";
   if (fact.key === "floor") return "Этаж квартиры — " + value + ".";
   if (fact.key === "floorsTotal") return "Этажность дома — " + value + ".";
   if (fact.key === "balcony" && /^(?:есть|да|true|1)$/i.test(value)) return "В квартире есть балкон.";
