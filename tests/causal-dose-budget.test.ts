@@ -165,3 +165,20 @@ test("does not fall back to aggregate margin when causal curve covers only part 
   assert.equal(result.unallocatedBudgetKopecks,10000);
   assert.equal(result.plan,undefined);
 });
+
+
+test("budget optimizer stops at first tranche not proven profitable by its conservative margin bound",()=>{
+  const c=curve("PROPERTY_TYPE:APARTMENT");
+  c.segments[1]!.incrementalMarginLowerBoundKopecks=5000;
+  c.segments[1]!.incrementalMarginUpperBoundKopecks=15000;
+  c.segments[2]!.incrementalMarginLowerBoundKopecks=50000;
+  c.segments[2]!.incrementalMarginUpperBoundKopecks=70000;
+  const opportunity={...base,proposedAdditionalSpendKopecks:30000,patternKey:"PROPERTY_TYPE:APARTMENT",causalDoseResponseCurve:c};
+  const result=buildPromotionBudgetActionPlan({
+    availableAdditionalBudgetKopecks:30000,opportunities:[opportunity],
+    decisionId:"00000000-0000-4000-8000-000000000090",
+    createdAt:"2026-10-30T00:00:00Z",expiresAt:"2026-10-31T00:00:00Z",
+  });
+  const allocations=result.plan?.payload.allocations as Array<{additionalSpendKopecks:number;expectedAdditionalMarginKopecks:number}>|undefined;
+  assert.deepEqual(allocations?.map(x=>[x.additionalSpendKopecks,x.expectedAdditionalMarginKopecks]),[[10000,100000]]);
+});
