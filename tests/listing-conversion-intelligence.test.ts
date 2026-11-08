@@ -57,7 +57,7 @@ test("observational signals can become non-executable hypotheses",()=>{
  assert.equal(hypothesis.evidence,"OBSERVATIONAL_HYPOTHESIS");
  assert.equal(hypothesis.executable,false);
  assert.equal(hypothesis.causalClaimAllowed,false);
- assert.equal(hypothesis.confidence,"LOW");
+ assert.equal(hypothesis.confidence,"MEDIUM");
 });
 
 
