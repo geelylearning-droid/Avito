@@ -27,7 +27,7 @@ export class PostgresEconomicSnapshotStore {
       // Read the complete CRM event identity history: uniqueness must be global,
       // not merely within the selected listing cohort.
       this.db.query(
-        `SELECT id,property_id,listing_id,person_key,stage,occurred_at,source,source_record_id,first_response_seconds
+        `SELECT id,property_id,listing_id,person_key,stage,occurred_at,source,source_record_id,originating_contact_source_record_id,first_response_seconds
          FROM lead_events WHERE source='crm' ORDER BY occurred_at`,
       ),
       this.db.query(
@@ -67,6 +67,7 @@ export class PostgresEconomicSnapshotStore {
       occurredAt: iso(r.occurred_at),
       source: "crm",
       ...(r.source_record_id == null ? {} : { sourceRecordId: String(r.source_record_id) }),
+      ...(r.originating_contact_source_record_id == null ? {} : { originatingContactSourceRecordId: String(r.originating_contact_source_record_id) }),
       ...(r.first_response_seconds == null ? {} : { firstResponseSeconds: Number(r.first_response_seconds) }),
     }));
 
