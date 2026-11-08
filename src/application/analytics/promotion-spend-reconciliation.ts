@@ -77,37 +77,48 @@ export function reconcilePromotionSpend(input: {
     if (!Number.isSafeInteger(avitoTotal)) throw new Error("Avito promotion spend total exceeds safe integer range");
   }
 
-  const plans = new Map<string, { reserved: number; committed: number; refunded: number; released: number; counts: Record<PromotionSpendLedgerEntryType, number> }>();
+  const plans = new Map<string, PromotionSpendLedgerEntry[]>();
   for (const entry of input.ledgerEntries) {
     if (!entry.actionPlanId.trim() || !Number.isSafeInteger(entry.amountKopecks) || entry.amountKopecks <= 0
       || !Number.isFinite(Date.parse(entry.occurredAt))) {
       throw new Error("Invalid promotion financial ledger entry");
     }
-    const occurredAt = Date.parse(entry.occurredAt);
-    if (occurredAt < fromMs || occurredAt >= toMs) continue;
-    const plan = plans.get(entry.actionPlanId) ?? {
-      reserved: 0, committed: 0, refunded: 0, released: 0,
-      counts: { RESERVED: 0, COMMITTED: 0, RELEASED: 0, REFUNDED: 0 },
-    };
-    plan[entry.entryType === "RESERVED" ? "reserved" : entry.entryType === "COMMITTED" ? "committed"
-      : entry.entryType === "REFUNDED" ? "refunded" : "released"] += entry.amountKopecks;
-    plan.counts[entry.entryType] += 1;
-    plans.set(entry.actionPlanId, plan);
+    if (Date.parse(entry.occurredAt) > generatedMs) continue;
+    const rows = plans.get(entry.actionPlanId) ?? [];
+    rows.push(entry);
+    plans.set(entry.actionPlanId, rows);
   }
 
   let committed = 0;
   let refunded = 0;
   let reserved = 0;
-  for (const plan of plans.values()) {
-    if (plan.counts.COMMITTED > 1 || plan.counts.RESERVED > 1 || plan.counts.RELEASED > 1
-      || plan.refunded > plan.committed || (plan.committed > 0 && plan.released > 0)
-      || (plan.committed > 0 && plan.reserved > 0 && plan.committed !== plan.reserved)
-      || (plan.released > 0 && plan.reserved > 0 && plan.released !== plan.reserved)) {
+  for (const entries of plans.values()) {
+    entries.sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt));
+    const reservations = entries.filter((entry) => entry.entryType === "RESERVED");
+    const commits = entries.filter((entry) => entry.entryType === "COMMITTED");
+    const releases = entries.filter((entry) => entry.entryType === "RELEASED");
+    const refunds = entries.filter((entry) => entry.entryType === "REFUNDED");
+    const reservation = reservations[0];
+    const commit = commits[0];
+    const release = releases[0];
+    const refundedTotal = refunds.reduce((sum, entry) => sum + entry.amountKopecks, 0);
+    if (reservations.length > 1 || commits.length > 1 || releases.length > 1
+      || refundedTotal > (commit?.amountKopecks ?? 0)
+      || (commit && release)
+      || (commit && reservation && commit.amountKopecks !== reservation.amountKopecks)
+      || (release && reservation && release.amountKopecks !== reservation.amountKopecks)
+      || (commit && reservation && Date.parse(commit.occurredAt) < Date.parse(reservation.occurredAt))
+      || (release && reservation && Date.parse(release.occurredAt) < Date.parse(reservation.occurredAt))
+      || refunds.some((entry) => !commit || Date.parse(entry.occurredAt) < Date.parse(commit.occurredAt))) {
       throw new Error("Invalid promotion financial ledger lifecycle");
     }
-    committed += plan.committed;
-    refunded += plan.refunded;
-    if (plan.reserved > 0 && plan.committed === 0 && plan.released === 0) reserved += plan.reserved;
+    if (commit && Date.parse(commit.occurredAt) >= fromMs && Date.parse(commit.occurredAt) < toMs) {
+      committed += commit.amountKopecks;
+    }
+    for (const refund of refunds) {
+      if (Date.parse(refund.occurredAt) >= fromMs && Date.parse(refund.occurredAt) < toMs) refunded += refund.amountKopecks;
+    }
+    if (reservation && !commit && !release) reserved += reservation.amountKopecks;
   }
   const netCommitted = committed - refunded;
   if (![committed, refunded, reserved, netCommitted].every(Number.isSafeInteger)) {
