@@ -97,35 +97,72 @@ export function deriveControlledEvidence(input: {
   const tolerance = input.balanceTolerance ?? 0.10;
   const controlShare = totalAssigned > 0 ? assignedControl / totalAssigned : 0;
   const allocationBalanced = totalAssigned > 0 && Math.abs(controlShare - 0.5) <= tolerance;
+  // Use the latest trusted pre-test context per assigned unit. Never let input
+  // ordering choose a snapshot, and reject ambiguous duplicate snapshots at the
+  // same timestamp instead of silently overwriting one in a Map.
   let covariatesBalanced = input.contexts !== undefined && input.contexts.length > 0;
+  const byContextUnit = new Map<string, ControlledUnitContext>();
   if (covariatesBalanced && input.contexts) {
     const relevantContexts = input.contexts.filter((context) => context.experimentId === input.experimentId);
-    const validContexts = relevantContexts.filter((context) => {
+    const grouped = new Map<string, Array<{ context: ControlledUnitContext; capturedMs: number }>>();
+    for (const context of relevantContexts) {
       const capturedMs = Date.parse(context.capturedAt);
-      return Number.isFinite(capturedMs) && (testFromMs === undefined || (Number.isFinite(testFromMs) && capturedMs <= testFromMs));
-    });
-    const byContextUnit = new Map(validContexts.map((context) => [context.unitId, context]));
-    const numericKeys = ["priceKopecks","listingAgeDays"] as const;
+      if (!Number.isFinite(capturedMs)) {
+        if (assigned.some((assignment) => assignment.unitId === context.unitId)) covariatesBalanced = false;
+        continue;
+      }
+      if (testFromMs !== undefined && (!Number.isFinite(testFromMs) || capturedMs > testFromMs)) continue;
+      const rows = grouped.get(context.unitId) ?? [];
+      rows.push({ context, capturedMs });
+      grouped.set(context.unitId, rows);
+    }
+
+    for (const assignment of assigned) {
+      const rows = grouped.get(assignment.unitId) ?? [];
+      if (rows.length === 0) {
+        covariatesBalanced = false;
+        continue;
+      }
+      const latestMs = Math.max(...rows.map((row) => row.capturedMs));
+      const latest = rows.filter((row) => row.capturedMs === latestMs);
+      if (latest.length !== 1) {
+        covariatesBalanced = false;
+        continue;
+      }
+      const context = latest[0]!.context;
+      const validContext =
+        Number.isSafeInteger(context.priceKopecks) && context.priceKopecks! >= 0 &&
+        typeof context.listingAgeDays === "number" && Number.isFinite(context.listingAgeDays) && context.listingAgeDays >= 0 &&
+        typeof context.promoted === "boolean" &&
+        typeof context.propertyType === "string" && context.propertyType.trim().length > 0;
+      if (!validContext) {
+        covariatesBalanced = false;
+        continue;
+      }
+      byContextUnit.set(assignment.unitId, context);
+    }
+
+    const numericKeys = ["priceKopecks", "listingAgeDays"] as const;
     const covariateTolerance = input.covariateTolerance ?? 0.10;
     for (const key of numericKeys) {
       const controlValues = assigned.filter((a) => a.arm === "CONTROL").map((a) => byContextUnit.get(a.unitId)?.[key]).filter((v): v is number => v !== undefined);
       const treatmentValues = assigned.filter((a) => a.arm === "TREATMENT").map((a) => byContextUnit.get(a.unitId)?.[key]).filter((v): v is number => v !== undefined);
       if (controlValues.length !== assignedControl || treatmentValues.length !== assignedTreatment) { covariatesBalanced = false; break; }
-      const cm = controlValues.reduce((s,v)=>s+v,0)/controlValues.length;
-      const tm = treatmentValues.reduce((s,v)=>s+v,0)/treatmentValues.length;
-      const scale = Math.max(Math.abs(cm),1);
-      if (Math.abs(tm-cm)/scale > covariateTolerance) { covariatesBalanced = false; break; }
+      const cm = controlValues.reduce((s, v) => s + v, 0) / controlValues.length;
+      const tm = treatmentValues.reduce((s, v) => s + v, 0) / treatmentValues.length;
+      const scale = Math.max(Math.abs(cm), 1);
+      if (Math.abs(tm - cm) / scale > covariateTolerance) { covariatesBalanced = false; break; }
     }
     if (covariatesBalanced) {
-      for (const key of ["promoted","propertyType"] as const) {
+      for (const key of ["promoted", "propertyType"] as const) {
         const controlValues = assigned.filter((a) => a.arm === "CONTROL").map((a) => byContextUnit.get(a.unitId)?.[key]);
         const treatmentValues = assigned.filter((a) => a.arm === "TREATMENT").map((a) => byContextUnit.get(a.unitId)?.[key]);
-        if (controlValues.some((v)=>v===undefined) || treatmentValues.some((v)=>v===undefined)) { covariatesBalanced=false; break; }
-        const categories = new Set([...controlValues,...treatmentValues]);
+        if (controlValues.some((v) => v === undefined) || treatmentValues.some((v) => v === undefined)) { covariatesBalanced = false; break; }
+        const categories = new Set([...controlValues, ...treatmentValues]);
         for (const category of categories) {
-          const cp=controlValues.filter((v)=>v===category).length/controlValues.length;
-          const tp=treatmentValues.filter((v)=>v===category).length/treatmentValues.length;
-          if (Math.abs(cp-tp)>covariateTolerance) { covariatesBalanced=false; break; }
+          const cp = controlValues.filter((v) => v === category).length / controlValues.length;
+          const tp = treatmentValues.filter((v) => v === category).length / treatmentValues.length;
+          if (Math.abs(cp - tp) > covariateTolerance) { covariatesBalanced = false; break; }
         }
         if (!covariatesBalanced) break;
       }
