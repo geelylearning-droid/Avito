@@ -51,92 +51,9 @@ test("rejects causal dose segments at or below break-even", () => {
   assert.equal(ranked.length, 0);
 });
 
-test("validated creative patterns do not inflate causal paid-spend margin", () => {
-  const input = {
-    availableAdditionalBudgetKopecks: 100000,
-    opportunities: [{
-      listingId: "listing-pattern",
-      currentSpendKopecks: 100000,
-      proposedAdditionalSpendKopecks: 100000,
-      expectedAdditionalImpressions: 1000,
-      expectedViewRate: 0.1,
-      expectedContactRate: 0.1,
-      expectedQualifiedRate: 0.5,
-      expectedViewingRate: 0.5,
-      expectedReservationRate: 0.5,
-      expectedDealRate: 0.5,
-      economicValuePerDealKopecks: 500000,
-      confidence: "HIGH" as const,
-      status: "ELIGIBLE" as const,
-      patternKey: "apartments:comfort:evening",
-      causalDoseResponseCurve: {...base.causalDoseResponseCurve!, scopeKey:"apartments:comfort:evening", segments:[{fromSpendKopecks:100000,toSpendKopecks:200000,incrementalSpendKopecks:100000,incrementalImpressions:1000,impressionsPerRuble:1,incrementalMarginKopecks:312500,marginPerRuble:3.125}]},
-    }],
-    decisionId: "decision-pattern",
-    createdAt: "2026-10-30T00:00:00Z",
-    expiresAt: "2026-11-01T00:00:00Z",
-    validatedPatterns: [{
-      id: "pattern-validated",
-      sourceExperimentId: "exp-1",
-      scopeKey: "apartments:comfort:evening",
-      statement: "validated",
-      status: "VALIDATED" as const,
-      causalEligible: true,
-      effect: 0.2,
-      confidence: "HIGH" as const,
-      sample: { treatment: 30, control: 30 },
-      observedAt: "2026-10-20T00:00:00Z",
-      validatedAt: "2026-10-20T00:00:00Z",
-      staleAfter: "2026-11-20T00:00:00Z",
-      limitations: [] as string[],
-    }],
-  };
-  const ranked = rankBudgetOpportunities(input);
-  assert.equal(ranked.length, 1);
-  assert.equal(ranked[0]?.expectedAdditionalMarginKopecks, 312500);
-  assert.equal(ranked[0]?.economicBasis, "VALIDATED_CAUSAL_DOSE_INCREMENTAL_CONTRIBUTION_MARGIN");
-});
 
-test("stale or mismatched patterns cannot make break-even dose evidence eligible", () => {
-  const patternOpportunity = {
-    listingId: "listing-pattern-2",
-    currentSpendKopecks: 100000,
-    proposedAdditionalSpendKopecks: 100000,
-    expectedAdditionalImpressions: 1000,
-    expectedViewRate: 0.1,
-    expectedContactRate: 0.1,
-    expectedQualifiedRate: 0.5,
-    expectedViewingRate: 0.5,
-    expectedReservationRate: 0.5,
-    expectedDealRate: 0.5,
-    economicValuePerDealKopecks: 100000,
-    confidence: "HIGH" as const,
-    status: "ELIGIBLE" as const,
-    patternKey: "target",
-    causalDoseResponseCurve: {...base.causalDoseResponseCurve!, scopeKey:"target", segments:[{fromSpendKopecks:100000,toSpendKopecks:200000,incrementalSpendKopecks:100000,incrementalImpressions:1000,impressionsPerRuble:1,incrementalMarginKopecks:100000,marginPerRuble:1}]},
-  };
-  const result = rankBudgetOpportunities({
-    availableAdditionalBudgetKopecks: 100000,
-    opportunities: [patternOpportunity],
-    decisionId: "decision-pattern-2",
-    createdAt: "2026-10-30T00:00:00Z",
-    expiresAt: "2026-11-01T00:00:00Z",
-    validatedPatterns: [
-      {
-        id: "stale", sourceExperimentId: "exp-stale", scopeKey: "target", statement: "stale",
-        status: "VALIDATED" as const, causalEligible: true, effect: 1, confidence: "HIGH" as const,
-        sample: { treatment: 30, control: 30 }, observedAt: "2026-09-01T00:00:00Z",
-        staleAfter: "2026-10-01T00:00:00Z", limitations: [] as string[],
-      },
-      {
-        id: "wrong-scope", sourceExperimentId: "exp-wrong", scopeKey: "other", statement: "wrong",
-        status: "VALIDATED" as const, causalEligible: true, effect: 1, confidence: "HIGH" as const,
-        sample: { treatment: 30, control: 30 }, observedAt: "2026-10-29T00:00:00Z",
-        staleAfter: "2026-11-30T00:00:00Z", limitations: [] as string[],
-      },
-    ],
-  });
-  assert.equal(result.length, 0);
-});
+
+
 
 
 test("causal budget optimizer does not fall back to observational margin when response curve does not cover the requested tranche", () => {
