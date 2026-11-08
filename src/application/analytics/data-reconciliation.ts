@@ -44,6 +44,8 @@ export interface DataReconciliationReport {
     activeListingsMissingContent?: number; activeContentCoveragePercent?: number;
     experimentListings?: number; experimentListingsMissingContent?: number;
     activeListingsMissingContentIds?: string[];
+    activeListingsWithNonAvailablePropertyIds?: string[];
+    activeListingsWithMissingPropertyIds?: string[];
     listingsWithOverlappingAvitoWindows: number; listingsWithInvalidAvitoWindows: number;
     latestAvitoCapturedAt?: string; avitoDataAgeSeconds?: number;
     crmContactEvents: number; contactsMissingSourceId: number; financialOutcomes: number;
@@ -245,6 +247,8 @@ export function buildDataReconciliationReport(input: {
         experimentListings: dataset.inventory.experimentListingIds.length,
         experimentListingsMissingContent: dataset.inventory.experimentListingsMissingContentIds.length,
         activeListingsMissingContentIds: [...dataset.inventory.activeListingsMissingContentIds],
+        activeListingsWithNonAvailablePropertyIds: [...(dataset.inventory.activeListingsWithNonAvailablePropertyIds ?? [])],
+        activeListingsWithMissingPropertyIds: [...(dataset.inventory.activeListingsWithMissingPropertyIds ?? [])],
       } : {}),
       listingsWithAvitoEvidence: new Set(avitoWindows.map((window) => window.listingId)).size,
       listingsWithSpendEvidence: new Set(avitoWindows.filter((window) => window.spendKopecks !== undefined).map((window) => window.listingId)).size,

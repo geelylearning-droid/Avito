@@ -18,6 +18,10 @@ export interface DailyAgentDataset {
     experimentListingIds: readonly UUID[];
     activeListingsMissingContentIds: readonly UUID[];
     experimentListingsMissingContentIds: readonly UUID[];
+    /** Platform-active listings whose linked property is not currently sellable. */
+    activeListingsWithNonAvailablePropertyIds?: readonly UUID[];
+    /** Platform-active listings whose property row could not be resolved. */
+    activeListingsWithMissingPropertyIds?: readonly UUID[];
   };
 }
 

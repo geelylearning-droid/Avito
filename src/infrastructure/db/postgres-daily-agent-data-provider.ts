@@ -41,6 +41,13 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
     const financialSync = (await this.db.query("SELECT complete_through FROM crm_financial_sync_state WHERE source_key='crm'")).rows[0];
     const leadSync = (await this.db.query("SELECT complete_through FROM crm_lead_sync_state WHERE source_key='crm'")).rows[0];
     const listings = (await this.db.query("SELECT l.* FROM listings l JOIN properties p ON p.id=l.property_id LEFT JOIN listing_work_states ws ON ws.listing_id=l.id WHERE l.platform='avito' AND l.state IN ('PUBLISHED','ACTIVE','PROMOTED','EXPIRING') AND p.status='AVAILABLE' AND p.available IS DISTINCT FROM FALSE ORDER BY COALESCE(ws.updated_at, to_timestamp(0)), l.id")).rows;
+    // Platform-active inventory is a different fact from sellable agency inventory.
+    // Keep every active Avito listing in the source snapshot, including listings
+    // attached to reserved/sold/unavailable properties; those must not disappear
+    // merely because the analytics working set excludes them.
+    const activeInventoryRows = (await this.db.query(
+      "SELECT l.id, l.property_id, p.id AS matched_property_id, p.status AS property_status, p.available AS property_available FROM listings l LEFT JOIN properties p ON p.id=l.property_id WHERE l.platform='avito' AND l.state IN ('PUBLISHED','ACTIVE','PROMOTED','EXPIRING') ORDER BY l.id",
+    )).rows;
     // Keep historical experiment assignments in the evidence dataset even after
     // a property is reserved/sold and its listing leaves the active portfolio.
     const experimentListings = (await this.db.query(
@@ -81,9 +88,14 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
       state:l.state, autonomyLevel:l.autonomy_level, createdAt:new Date(l.created_at).toISOString(),
       updatedAt:new Date(l.updated_at).toISOString(),
     }));
+    const currentContentByListingId = new Map<string, Awaited<ReturnType<ContentVersionStore["getCurrentForListing"]>>>();
+    const inventoryListingIds = [...new Set(activeInventoryRows.map((row) => row.id as string))];
+    for (const listingId of new Set([...inventoryListingIds, ...mappedListings.map((listing) => listing.id)])) {
+      currentContentByListingId.set(listingId, await this.content.getCurrentForListing(listingId));
+    }
     const items = [];
     for (const listing of mappedListings) {
-      const currentContent = await this.content.getCurrentForListing(listing.id);
+      const currentContent = currentContentByListingId.get(listing.id);
       if (!currentContent) continue;
       const listingMedia = media.filter((m) => m.listing_id === listing.id).map((m) => ({
         id:m.id, position:Number(m.position), kind:m.kind,

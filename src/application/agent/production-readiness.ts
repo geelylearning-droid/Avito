@@ -18,6 +18,8 @@ export function assessProductionReadiness(input:{dataset:DailyAgentDataset;shado
  const activeInventoryIds=input.dataset.inventory?.activeListingIds ?? input.dataset.items.map(x=>x.listing.id);
  const listingIds=new Set(activeInventoryIds);
  const contentMissing=input.dataset.inventory?.activeListingsMissingContentIds ?? [];
+ const nonAvailablePropertyIds=input.dataset.inventory?.activeListingsWithNonAvailablePropertyIds ?? [];
+ const missingPropertyIds=input.dataset.inventory?.activeListingsWithMissingPropertyIds ?? [];
  const avitoWindows=input.dataset.windows.filter(x=>x.source==="avito"&&listingIds.has(x.listingId));
  const listingsWithAvito=new Set(avitoWindows.map(x=>x.listingId));
  const windowsWithSpend=avitoWindows.filter(x=>x.spendKopecks!==undefined);
@@ -25,7 +27,9 @@ export function assessProductionReadiness(input:{dataset:DailyAgentDataset;shado
  const directFinance=(input.dataset.dealFinancialOutcomes??[]).filter(x=>x.listingId&&listingIds.has(x.listingId));
  const checks=[
   {key:"active_listings",passed:listingIds.size>0,critical:true,detail:`${listingIds.size} active inventory listings`},
-  {key:"active_listing_content",passed:contentMissing.length===0,critical:true,detail:`${contentMissing.length} active listings missing current content`},
+  {key:"active_listing_content",passed:contentMissing.length===0,critical:true,detail:`${contentMissing.length} platform-active listings missing current content`},
+  {key:"active_listing_property_link",passed:missingPropertyIds.length===0,critical:true,detail:`${missingPropertyIds.length} platform-active listings have no resolved property`},
+  {key:"active_listing_property_availability",passed:nonAvailablePropertyIds.length===0,critical:true,detail:`${nonAvailablePropertyIds.length} platform-active listings belong to non-available properties`},
   {key:"avito_metric_coverage",passed:listingIds.size>0&&listingsWithAvito.size===listingIds.size,critical:true,detail:`${listingsWithAvito.size}/${listingIds.size} listings have Avito evidence`},
   {key:"spend_evidence",passed:listingIds.size>0&&listingsWithSpend.size===listingIds.size,critical:true,detail:`${listingsWithSpend.size}/${listingIds.size} listings have Avito spend evidence`},
   {key:"fresh_avito_capture",passed:listingIds.size>0&&ingestion.staleAvitoListings.length===0,critical:true,detail:`${ingestion.staleAvitoListings.length} listings have stale or invalid Avito capture`},
