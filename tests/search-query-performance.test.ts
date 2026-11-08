@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSearchQueryPerformanceReports, type SearchQueryPerformanceObservation } from "../src/application/competitive-intelligence/search-query-performance.js";
 const row=(id:string,listingId:string,overrides:Partial<SearchQueryPerformanceObservation>={}):SearchQueryPerformanceObservation=>({
- id,listingId,city:"Казань",searchQuery:"2-комнатная квартира центр",propertyType:"apartment",rooms:2,
+ id,listingId,city:"Казань",searchQuery:"2-комнатная квартира центр",propertyType:"apartment",rooms:2,areaSqm:54,priceRub:9000000,
  windowFrom:"2026-10-01T00:00:00Z",windowTo:"2026-10-08T00:00:00Z",
  impressions:1000,views:100,contacts:10,crmContacts:10,qualifiedLeads:4,crmObserved:true,
  placementType:"PROMOTED",deviceType:"MOBILE",sortOrder:"RELEVANCE",...overrides
