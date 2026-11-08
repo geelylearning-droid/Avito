@@ -13,7 +13,7 @@ export interface PromotionBudgetForecast {
     from: string;
     to: string;
     observedDays: number;
-    avitoSpendKopecks: number;
+    avitoSpendKopecks?: number;
     reconciliationStatus: PromotionSpendReconciliationReport["status"];
   };
   monthlyCapKopecks?: number;
@@ -66,7 +66,7 @@ export function buildPromotionBudgetForecast(input: {
     from: report.comparisonPeriod.from,
     to: report.comparisonPeriod.to,
     observedDays,
-    avitoSpendKopecks: report.avitoPromoSpendKopecks ?? 0,
+    ...(report.avitoPromoSpendKopecks !== undefined ? {avitoSpendKopecks: report.avitoPromoSpendKopecks} : {}),
     reconciliationStatus: report.status,
   };
   if (!report.scopeComplete || report.avitoPromoSpendKopecks === undefined) {
