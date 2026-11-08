@@ -3,7 +3,7 @@ import type { CopyVariant, CopywriterModel } from "../../application/content/ai-
 interface ResponsesResult { output_text?: string }
 export class OpenAICopywriterModel implements CopywriterModel {
   constructor(private readonly apiKey:string, private readonly model:string, private readonly timeoutMs=30000) {}
-  async generate(input:{allowedFacts:Readonly<Record<string,string|number>>;audience?:string;maxTitleLength:number;requiredAngles:CopyVariant["angle"][]}):Promise<CopyVariant[]> {
+  async generate(input:{allowedFacts:Readonly<Record<string,string|number>>;audience?:string;searchIntent?:string;maxTitleLength:number;requiredAngles:CopyVariant["angle"][]}):Promise<CopyVariant[]> {
     const controller = new AbortController();
     const timer = setTimeout(()=>controller.abort(),this.timeoutMs);
     try {
