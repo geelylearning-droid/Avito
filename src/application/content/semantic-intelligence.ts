@@ -137,7 +137,11 @@ function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
   if (body.includes(value)) return true;
   const factTokens = tokens(value).map(stem);
   const bodyTokens = new Set(tokens(body).map(stem));
-  return factTokens.length > 0 && factTokens.every((token) => bodyTokens.has(token));
+  const factNumbers = value.match(/\d+(?:[.,]\d+)?/g) ?? [];
+  const bodyNumbers = body.match(/\d+(?:[.,]\d+)?/g) ?? [];
+  return factTokens.length > 0 &&
+    factTokens.every((token) => bodyTokens.has(token)) &&
+    factNumbers.every((number) => bodyNumbers.includes(normalize(number)));
 }
 
 export function isVerifiedFactExpressedInText(fact: VerifiedPropertyFact, text: string): boolean {
