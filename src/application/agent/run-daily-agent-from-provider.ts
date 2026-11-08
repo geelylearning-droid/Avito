@@ -6,6 +6,7 @@ import { runDailyAgentCycle } from "./daily-agent-cycle.js";
 import type { ExperimentLearningProvider } from "./experiment-learning-provider.js";
 import { buildEconomicSnapshot } from "../analytics/economic-snapshot.js";
 import { assessProductionReadiness } from "./production-readiness.js";
+import { buildDataReconciliationReport } from "../analytics/data-reconciliation.js";
 import type { AvitoStatsSyncRun } from "../ingestion/avito-stats-sync-health.js";
 
 export async function runDailyAgentFromProvider(input: {
@@ -33,5 +34,13 @@ export async function runDailyAgentFromProvider(input: {
     ...(input.limit !== undefined ? { limit: input.limit } : {}),
     ...(input.analysisLimit !== undefined ? { analysisLimit: input.analysisLimit } : {}),
   });
-  return {...result,productionReadiness:assessProductionReadiness({dataset,capturedAt:input.now,syncRuns:input.syncRuns,...(result.shadowReport?{shadow:result.shadowReport}:{})})};
+  const dataReconciliation = buildDataReconciliationReport({ dataset, generatedAt: input.now });
+  return {
+    ...result,
+    dataReconciliation,
+    productionReadiness: assessProductionReadiness({
+      dataset, capturedAt: input.now, syncRuns: input.syncRuns,
+      ...(result.shadowReport ? { shadow: result.shadowReport } : {}),
+    }),
+  };
 }
