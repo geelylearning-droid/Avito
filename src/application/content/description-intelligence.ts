@@ -157,8 +157,8 @@ function numericClaimHasMatchingFact(claim: string, facts: readonly VerifiedProp
 function suggestedCopyForFact(fact: VerifiedPropertyFact): string {
   const value = String(fact.value).trim();
   if (!value) return "";
-  if (fact.key === "rooms" && /^\\d+$/.test(value)) return value + "-комнатная квартира.";
-  if (fact.key === "areaM2" && /^\\d+(?:[.,]\\d+)?$/.test(value)) return "Общая площадь — " + value + " м².";
+  if (fact.key === "rooms" && /^\d+$/.test(value)) return value + "-комнатная квартира.";
+  if (fact.key === "areaM2" && /^\d+(?:[.,]\d+)?$/.test(value)) return "Общая площадь — " + value + " м².";
   if (fact.key === "kitchenAreaM2" && /^\\d+(?:[.,]\\d+)?$/.test(value)) return "Площадь кухни — " + value + " м².";
   if (fact.key === "floor") return "Этаж квартиры — " + value + ".";
   if (fact.key === "floorsTotal") return "Этажность дома — " + value + ".";
