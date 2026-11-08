@@ -115,13 +115,26 @@ Still required:
 4. **P3: Minimal operator surface.** Show economics, data quality, bottlenecks, recommendations, approvals and outcomes.
 5. **P4: Live account pilot.** Verify official capabilities and run read-only, then human-approved mutations.
 
-### CRM acquisition-cohort attribution
+## New active workstream — Content Intelligence before live integrations
+
+**Owner direction (2026-11-09): do not connect Avito or CRM yet.** The accounts/data are not available for live integration. Do not start those integrations until the owner explicitly opens that phase and provides access/data.
+
+Current workstream:
+1. **Description Intelligence Core.** Implement property fact validation/provenance, buyer-intent analysis, semantic clusters, description linting, hook/CTA checks, optional lead-magnet validation, "Пиши, сокращай" editorial checks and fact/compliance checks.
+2. **Competitor description research.** Compare comparable public listings for structure, wording, semantic patterns, hooks, CTAs and lead-magnet offers. Record only observable facts and sample sizes. Frequency is not effectiveness; do not invent competitor views, contacts, conversion or spend.
+3. **Description variants and operator review.** Generate editable, fact-grounded alternatives with clear explanations and unresolved questions. No automatic publication.
+4. **Offline evaluation.** Use manual verified facts and synthetic fixtures clearly marked as synthetic. Expert scores and offline tests are not evidence of Avito ranking or conversion lift.
+5. **Later, after explicit authorization:** connect official Avito data and CRM outcomes, then measure impressions-to-views, views-to-contacts, qualified leads, viewings, deals and margin using validated windows and provenance.
+
+Editorial requirements are specified in `docs/DESCRIPTION_INTELLIGENCE.md`. Hook and one CTA are required design checks in a standard description. A lead magnet is optional and may only be offered when the actual asset is ready and deliverable. Apply the principles of "Пиши, сокращай": clarity, concrete facts, useful information first, no filler or misleading hype. Hashtags are not used by default. Semantic keywords must be relevant, natural and true for the property.
+
+## CRM acquisition-cohort attribution
 
 CRM pipeline events now accept `originatingContactSourceRecordId`, a stable link to the original CONTACT event. The PostgreSQL importer validates that the target is a CRM CONTACT with matching person identity, event chronology and compatible listing/property identity. The link is immutable after first confirmation. Daily listing history records cohort progression through QUALIFIED, VIEWING, RESERVATION, DEAL and LOST only when the relevant event history is complete and unambiguous. Legacy unlinked stage events remain importable but block cohort-level counts/CPQL for affected data. CPQL and CRM stage progression compare only cohorts with the same fixed 90-day follow-up, preventing right-censoring of recent contacts; calibrate this conservative horizon from real agency stage-delay distributions.
 
 Next: validate the adapter against a real CRM event-history export. A mutable current-status export cannot supply acquisition-cohort conversion. The historical inventory/ownership source remains a separate unresolved gate.
 
-### Property inventory source gate
+## Property inventory source gate
 
 The current database stores property rows and Avito listing observations, but does not yet prove the agency's complete property portfolio or preserve property lifecycle event history. See `docs/PROPERTY_INVENTORY_SOURCE_CONTRACT.md`. Do not add ownership/history schema speculatively: first select the agency's authoritative CRM/property source and verify its identity, lifecycle, ownership and complete-export semantics. Until then, portfolio ownership/completeness remains UNKNOWN / NOT_CONFIGURED.
 
