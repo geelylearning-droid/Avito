@@ -36,7 +36,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header><section class="photo-panel" style="margin:0 0 20px"><h2>Сохранённые объекты и история</h2><p id="history-status">История версий сохраняется в PostgreSQL при настроенном DATABASE_URL.</p><div class="photo-upload"><select id="saved-objects" style="min-width:240px;max-width:100%;padding:11px;border:1px solid #dfe3da;border-radius:9px"><option value="">Выберите сохранённый объект</option></select><button class="copy" id="load-history" type="button">Открыть историю</button></div></section>
 <h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
 <div class="layout"><section class="panel"><h2>Карточка объекта</h2>
-<form id="property-form">
+<form id="property-form"><input type="hidden" name="propertyId" value="">
 <div class="twocol"><div class="field"><label>Комнат</label><input name="rooms" type="number" min="0" max="20" placeholder="2"></div><div class="field"><label>Площадь, м²</label><input name="area" type="number" min="1" step=".1" placeholder="61.4"></div></div>
 <div class="field"><label>Жилой комплекс</label><input name="complex" placeholder="Название ЖК"></div>
 <div class="field"><label>Адрес / район</label><input name="address" placeholder="Улица, район, город"></div>
@@ -64,7 +64,7 @@ async function refreshObjects(){try{const r=await fetch("/api/objects");const d=
 function wireCardActions(){cards.querySelectorAll("[data-copy]").forEach(btn=>btn.addEventListener("click",()=>{const card=btn.closest(".result");navigator.clipboard.writeText(card.querySelector("input").value+"\n\n"+card.querySelector("textarea").value).then(()=>btn.textContent="Скопировано").catch(()=>btn.textContent="Не удалось скопировать");}));cards.querySelectorAll("[data-save]").forEach(btn=>btn.addEventListener("click",async()=>{const card=btn.closest(".result");btn.disabled=true;try{const r=await fetch("/api/versions/"+encodeURIComponent(card.dataset.versionId),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:card.querySelector("input").value,description:card.querySelector("textarea").value})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось сохранить");btn.textContent="Сохранено · проверка нужна";card.querySelector(".verdict").textContent="REVIEW";}catch(e){btn.textContent=e.message;}finally{btn.disabled=false;}}));}
 function renderVersions(versions){cards.innerHTML=versions.map(v=>'<article class="result" data-version-id="'+esc(v.id)+'"><div class="result-top"><span class="angle">'+esc(v.angle||"СОХРАНЁННАЯ ВЕРСИЯ")+'</span><span class="verdict review">'+esc(v.complianceStatus)+'</span></div><input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea><div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button></div><div class="facts">Сохранено: '+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+'</div></article>').join("");wireCardActions();}
 refreshObjects();
-loadHistory.addEventListener("click",async()=>{if(!savedObjects.value)return;loadHistory.disabled=true;try{const r=await fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/versions");const d=await r.json();if(!r.ok)throw new Error(d.error||"Ошибка загрузки");renderVersions(d.versions||[]);empty.style.display="none";meta.textContent=(d.versions||[]).length+" сохранённых версий";}catch(e){notice.textContent=e.message;notice.style.display="block";}finally{loadHistory.disabled=false;}});
+loadHistory.addEventListener("click",async()=>{if(!savedObjects.value)return;loadHistory.disabled=true;try{const id=savedObjects.value;const objectResponse=await fetch("/api/objects/"+encodeURIComponent(id));const objectData=await objectResponse.json();if(!objectResponse.ok)throw new Error(objectData.error||"Ошибка загрузки объекта");for(const [key,value] of Object.entries(objectData.object||{})){const field=form.elements.namedItem(key);if(field&&value!=null)field.value=Array.isArray(value)?value.join("\n"):String(value);}form.elements.namedItem("propertyId").value=id;const r=await fetch("/api/objects/"+encodeURIComponent(id)+"/versions");const d=await r.json();if(!r.ok)throw new Error(d.error||"Ошибка загрузки");renderVersions(d.versions||[]);empty.style.display="none";meta.textContent=(d.versions||[]).length+" сохранённых версий · карточка загружена";}catch(e){notice.textContent=e.message;notice.style.display="block";}finally{loadHistory.disabled=false;}});
 
 photoButton.addEventListener("click",async()=>{
  const files=Array.from(photoFiles.files||[]);
@@ -152,7 +152,7 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
   const transport = typeof raw.transport === "string" ? raw.transport.split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 20) : [];
   features.forEach((value, i) => add("feature" + (i + 1), value));
   transport.forEach((value, i) => add("transport" + (i + 1), value));
-  const id = randomUUID();
+  const id = typeof raw.propertyId === "string" && /^[0-9a-f-]{36}$/i.test(raw.propertyId) ? raw.propertyId : randomUUID();
   const property: Property = {
     id, propertyType: "apartment", status: "UNKNOWN",
     ...(rooms !== undefined ? { rooms } : {}), ...(area !== undefined ? { areaM2: area } : {}),
@@ -184,6 +184,13 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && req.url === "/api/objects") {
       if (!contentStore) { sendJson(res, 200, { enabled: false, objects: [] }); return; }
       sendJson(res, 200, { enabled: true, objects: await contentStore.listObjects() }); return;
+    }
+    const objectMatch = req.method === "GET" ? /^\/api\/objects\/([0-9a-f-]+)$/.exec(req.url ?? "") : null;
+    if (objectMatch) {
+      if (!contentStore) { sendJson(res, 503, { error: "Для истории настройте DATABASE_URL" }); return; }
+      const object = await contentStore.getObject(objectMatch[1]!);
+      if (!object) { sendJson(res, 404, { error: "Объект не найден" }); return; }
+      sendJson(res, 200, { object }); return;
     }
     const historyMatch = req.method === "GET" ? /^\/api\/objects\/([0-9a-f-]+)\/versions$/.exec(req.url ?? "") : null;
     if (historyMatch) {

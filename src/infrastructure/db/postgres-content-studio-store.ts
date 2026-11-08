@@ -44,6 +44,20 @@ export class PostgresContentStudioStore {
     } finally { client.release(); }
   }
 
+  async getObject(id: string): Promise<Record<string, unknown> | undefined> {
+    const r = await this.db.query("SELECT * FROM properties WHERE id=$1",[id]);
+    const x = r.rows[0];
+    if (!x) return undefined;
+    const payload = (x.source_payload ?? {}) as Record<string,unknown>;
+    return {
+      id:String(x.id),complex:x.complex_name,address:x.address,rooms:x.rooms,area:x.area_m2,
+      floor:x.floor,floorsTotal:x.floors_total,price:x.price_kopecks == null ? null : Number(x.price_kopecks)/100,
+      kitchenArea:payload.kitchenAreaM2,features:Array.isArray(payload.features) ? payload.features.join("\n") : "",
+      transport:Array.isArray(payload.transportFacts) ? payload.transportFacts.join("\n") : "",
+      audience:Array.isArray(payload.targetAudiences) ? payload.targetAudiences[0] : "",
+    };
+  }
+
   async listObjects(): Promise<Array<{id:string;label:string;versionsCount:number;updatedAt:string}>> {
     const r = await this.db.query(
       \`SELECT p.id,p.complex_name,p.address,p.rooms,p.area_m2,COUNT(cv.id)::int AS versions_count,
