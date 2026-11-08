@@ -22,7 +22,7 @@ function jsonEqual(a: unknown,b: unknown): boolean {
 export class PostgresExecutionStore implements ExecutionStore {
   constructor(private readonly pool: Pool) {}
 
-  private async dailyFinancialExposure(client: PoolClient, dayStart: string, dayEnd: string, excludeActionPlanId?: string): Promise<number> {
+  private async dailyFinancialExposure(client: PoolClient, dayStart: string, dayEnd: string, now: string, excludeActionPlanId?: string): Promise<number> {
     const result = await client.query<{ total: string; invalid: boolean }>(
       `WITH plans AS (
          SELECT DISTINCT action_plan_id
@@ -75,10 +75,10 @@ export class PostgresExecutionStore implements ExecutionStore {
        FROM action_plans ap
        WHERE ap.action_type='AVITO_REALLOCATE_PROMOTION_BUDGET'
          AND ap.max_commitment_kopecks>0
-         AND ap.created_at < $2 AND ap.expires_at > $1
-         AND ($3::uuid IS NULL OR ap.id<>$3::uuid)
+         AND ap.created_at < $2 AND ap.expires_at > $3
+         AND ($4::uuid IS NULL OR ap.id<>$4::uuid)
          AND NOT EXISTS (SELECT 1 FROM financial_ledger fl WHERE fl.action_plan_id=ap.id)`,
-      [dayStart,dayEnd,excludeActionPlanId??null],
+      [dayStart,dayEnd,now,excludeActionPlanId??null],
     );
     const pendingTotal=Number(pending.rows[0]?.total??0);
     const combined=total+pendingTotal;
@@ -589,7 +589,7 @@ export class PostgresExecutionStore implements ExecutionStore {
            counts[0]!==1||(counts[1]??0)+(counts[2]??0)!==1||((counts[3]??0)>0&&counts[1]!==1)||
            (counts[1]===1&&amounts[1]!==amounts[0])||(counts[2]===1&&amounts[2]!==amounts[0])||
            (amounts[3]??0)>(amounts[1]??0)) throw new Error("Invalid terminal financial ledger topology");
-        const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd, input.actionPlanId);
+        const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd, input.occurredAt, input.actionPlanId);
         await client.query("COMMIT");
         return { reserved: false, reservedTotalKopecks: current };
       }
@@ -614,14 +614,14 @@ export class PostgresExecutionStore implements ExecutionStore {
       if(reservedCount>1) throw new Error("Multiple reservations found for action plan");
       if (activeTotal > 0) {
         if(activeTotal!==input.amountKopecks) throw new Error("Existing reservation amount mismatch");
-        const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd, input.actionPlanId);
+        const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd, input.occurredAt, input.actionPlanId);
         await client.query("COMMIT");
         return { reserved: true, reservedTotalKopecks: current };
       }
 
-      const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd, input.actionPlanId);
+      const current = await this.dailyFinancialExposure(client, input.dayKey, input.dayEnd, input.occurredAt, input.actionPlanId);
       const monthlyCurrent=input.monthKey&&input.monthEnd
-        ? await this.dailyFinancialExposure(client,input.monthKey,input.monthEnd,input.actionPlanId)
+        ? await this.dailyFinancialExposure(client,input.monthKey,input.monthEnd,input.occurredAt,input.actionPlanId)
         : 0;
       if (current + input.amountKopecks > input.dailyCapKopecks ||
           (input.monthlyCapKopecks!==undefined&&monthlyCurrent+input.amountKopecks>input.monthlyCapKopecks)) {
@@ -811,7 +811,7 @@ export class PostgresExecutionStore implements ExecutionStore {
          SELECT
            COALESCE(SUM(CASE
              WHEN committed_at >= $1 AND committed_at < $2 THEN committed-refunded
-             WHEN reserved_at >= $1 AND reserved_at < $2 AND (released_at IS NULL OR released_at >= $2) THEN reserved
+             WHEN committed_at IS NULL AND released_at IS NULL THEN reserved
              ELSE 0 END),0)::text AS total,
            COALESCE(BOOL_OR(
              reserved_count<>1 OR committed_count>1 OR released_count>1 OR
@@ -830,12 +830,12 @@ export class PostgresExecutionStore implements ExecutionStore {
          FROM action_plans ap
          WHERE ap.action_type='AVITO_REALLOCATE_PROMOTION_BUDGET'
            AND ap.max_commitment_kopecks>0
-           AND ap.created_at < $2 AND ap.expires_at > $1
+           AND ap.created_at < $2 AND ap.expires_at > $3
            AND NOT EXISTS (SELECT 1 FROM financial_ledger fl WHERE fl.action_plan_id=ap.id)
        )
        SELECT financial.total AS financial_total,pending.total AS pending_total,financial.invalid
        FROM financial CROSS JOIN pending`,
-      [from,to],
+      [from,to,now],
     );
     const row=result.rows[0];
     if(row?.invalid) throw new Error("Invalid financial ledger state in promotion budget window");
