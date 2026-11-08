@@ -43,6 +43,20 @@ Rules:
 
 The projection is a run-rate scenario, not a causal forecast. It assumes the recent daily spend rate remains constant. No budget mutation is triggered by this report.
 
+## Daily listing trend monitoring
+
+The daily agent also derives listing-level trends from exact, non-overlapping 24-hour UTC Avito metric windows. It compares the latest seven completed UTC days with the immediately preceding seven days for:
+- CPQL, only when each day has spend and complete CRM qualified-lead coverage, with at least three qualified leads in each comparison period;
+- Avito view-to-contact rate, only when each period has at least 100 views and non-zero contacts.
+
+A 20% relative change is the default signal threshold. These are observational warning signals, not causal explanations and not instructions to mutate budgets.
+
+Net contribution per advertising ruble is compared only across two adjacent seven-day groups of **matured daily cohorts**. Each cohort must have reached the configured 90-day financial maturity horizon, both CRM completeness watermarks must cover its boundaries, and all lead/deal attribution must pass the direct-identity checks. This financial trend is therefore delayed by approximately 90 days.
+
+Historical listing identity is deliberately strict: property-only CRM leads and property-only deal outcomes are not assigned to a listing based on today's active-listing map. Such records make the affected historical cohort incomplete. Portfolio-level trend alerts are withheld because the database does not yet contain verified historical inventory/ownership snapshots. Exact daily Avito windows are also required; longer or overlapping Stats windows do not get split or treated as daily observations.
+
+No new history table is introduced: the report is stored with the existing daily run summary in `agent_run_history` and is available through the financial-center read-only API.
+
 ## Deliberate exclusions
 
 - Platform contacts are not substituted for qualified leads.
