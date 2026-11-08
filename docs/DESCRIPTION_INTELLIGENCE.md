@@ -217,3 +217,8 @@ The first implementation validates more than the list of declared usedFactKeys:
 - Reordered Russian phrases are matched conservatively, but exact numeric values must still agree. Matching does not infer negation, proximity quality, buyer suitability or causal value.
 
 This descriptor vocabulary is intentionally narrow and explainable. It is not a general-purpose truth detector; new claim families should be added only with explicit evidence rules and regression fixtures.
+
+
+## Verification snapshot
+
+Latest GitHub Actions run for this implementation snapshot: all Description Intelligence regression cases passed, including buyer-segment evidence, Russian inflection matching, typed numeric claims, kitchen-vs-total area separation, and material descriptor evidence. The repository-wide test run reported 721 passing out of 744, with 23 failures in other suites (title validator, daily listing trend, feature signals and CRM persistence). Repository typecheck also remains red because of errors in existing promotion-budget, competitive-intelligence and daily-listing-trend modules/tests; no Description Intelligence module appeared in the reported type errors. This is not a green CI build and must not be presented as one.
