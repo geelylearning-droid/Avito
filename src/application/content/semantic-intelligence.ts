@@ -82,7 +82,7 @@ function factMatchesPhrase(fact: VerifiedPropertyFact, phrase: string): boolean 
   if (fact.key === "rooms") {
     const count = Number(value);
     const compact = candidate.replace(/\s+/g, "");
-    const numeric = /^(\d+)-?комнатн\w*$/.exec(compact);
+    const numeric = /^(\d+)-?комнатн[а-яё]*$/.exec(compact);
     if ((numeric && Number(numeric[1]) === count) || ROOM_WORDS[compact] === count) return true;
   }
   const valueStems = new Set(tokens(value).map(stem));
