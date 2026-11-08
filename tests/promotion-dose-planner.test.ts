@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import type { Property } from "../src/domain/model.js";
+import type { ContentVersion, Listing, Property } from "../src/domain/model.js";
 import { findPromotionDoseCohorts, doseTargets } from "../src/application/experiments/promotion-dose-planner.js";
 
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
@@ -11,7 +11,7 @@ const dataset=(count:number)=>{
     features:[],advantages:[],disadvantages:[],infrastructureFacts:[],transportFacts:[],
     targetAudiences:[],provenance:{},createdAt:"2026-10-30T00:00:00Z",updatedAt:"2026-10-30T00:00:00Z",
   }));
-  const items=properties.map((p,i)=>({
+  const items: Array<{listing: Listing; currentContent: ContentVersion; facts: []}> = properties.map((p,i)=>({
     listing:{id:id(i+1),propertyId:p.id,platform:"avito" as const,state:"ACTIVE" as const,autonomyLevel:"L1" as const,createdAt:"2026-10-30T00:00:00Z",updatedAt:"2026-10-30T00:00:00Z"},
     currentContent:{id:id(i+100),propertyId:p.id,title:"t",description:"d",sellingPoints:[],claims:[],complianceStatus:"PASSED" as const,createdAt:"2026-10-30T00:00:00Z",updatedAt:"2026-10-30T00:00:00Z"},
     facts:[],
