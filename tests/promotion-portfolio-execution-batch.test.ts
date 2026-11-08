@@ -38,3 +38,22 @@ test("portfolio decomposition remains fail closed while platform mutation contra
  const batch=decomposePromotionPortfolioPlan({plan:{...plan,preconditions:{...plan.preconditions,platformMutationContract:"UNVERIFIED"}},targets});
  assert.ok(batch.blockers.includes("platform_mutation_contract_unverified"));
 });
+
+
+test("portfolio decomposition rejects duplicate generic budget rows instead of overwriting their deltas",()=>{
+ const duplicatePlan={...plan,payload:{...plan.payload,cuts:[
+  {listingId:"l1",reduceSpendKopecks:1000},{listingId:"l1",reduceSpendKopecks:2000}
+ ]}};
+ const batch=decomposePromotionPortfolioPlan({plan:duplicatePlan,targets});
+ assert.ok(batch.blockers.includes("duplicate_generic_cut:l1"));
+ assert.ok(batch.blockers.includes("unexpected_explicit_target:ADD:l2")===false);
+});
+
+test("portfolio decomposition rejects parent commitment overflow and malformed cap",()=>{
+ const huge={...plan,payload:{...plan.payload,allocations:[{listingId:"l2",additionalSpendKopecks:Number.MAX_SAFE_INTEGER}]}};
+ const hugeTargets:any[]=[targets[0],{...targets[1]}];
+ const batch=decomposePromotionPortfolioPlan({plan:huge,targets:hugeTargets});
+ assert.ok(batch.blockers.includes("child_commitment_exceeds_parent_cap"));
+ const malformed=decomposePromotionPortfolioPlan({plan:{...plan,maxCommitmentKopecks:-1},targets});
+ assert.ok(malformed.blockers.includes("invalid_parent_financial_commitment"));
+});

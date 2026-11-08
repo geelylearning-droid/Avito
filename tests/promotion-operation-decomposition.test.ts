@@ -33,3 +33,26 @@ test("decomposition rejects portfolio accounting drift",()=>{
  assert.equal(result.ready,false);
  assert.ok(result.blockers.includes("released_budget_mismatch"));
 });
+
+
+test("budget decomposition blocks duplicate cuts and additions for the same listing",()=>{
+ const duplicateCuts={...plan,payload:{...plan.payload,cuts:[{listingId:"l1",reduceSpendKopecks:1000},{listingId:"l1",reduceSpendKopecks:2000}],releasedBudgetKopecks:3000}};
+ const cutResult=decomposePromotionBudgetPlan({plan:duplicateCuts,listings:[listing("l1","101"),listing("l2","202")],currentSpendKopecksByListing:{l1:10000,l2:5000}});
+ assert.equal(cutResult.ready,false);
+ assert.ok(cutResult.blockers.includes("duplicate_cut_listing:l1"));
+ const duplicateAdds={...plan,payload:{...plan.payload,allocations:[{listingId:"l2",additionalSpendKopecks:1000},{listingId:"l2",additionalSpendKopecks:1500}]}};
+ const addResult=decomposePromotionBudgetPlan({plan:duplicateAdds,listings:[listing("l1","101"),listing("l2","202")],currentSpendKopecksByListing:{l1:10000,l2:5000}});
+ assert.equal(addResult.ready,false);
+ assert.ok(addResult.blockers.includes("duplicate_add_listing:l2"));
+});
+
+test("budget decomposition rejects target spend overflow and malformed declared net budget",()=>{
+ const overflow={...plan,payload:{...plan.payload,allocations:[{listingId:"l2",additionalSpendKopecks:Number.MAX_SAFE_INTEGER}]}};
+ const overflowResult=decomposePromotionBudgetPlan({plan:overflow,listings:[listing("l1","101"),listing("l2","202")],currentSpendKopecksByListing:{l1:10000,l2:5000}});
+ assert.equal(overflowResult.ready,false);
+ assert.ok(overflowResult.blockers.includes("target_spend_exceeds_safe_money_range:l2"));
+ const malformed={...plan,payload:{...plan.payload,netNewBudgetKopecks:"unlimited"}};
+ const malformedResult=decomposePromotionBudgetPlan({plan:malformed,listings:[listing("l1","101"),listing("l2","202")],currentSpendKopecksByListing:{l1:10000,l2:5000}});
+ assert.equal(malformedResult.ready,false);
+ assert.ok(malformedResult.blockers.includes("invalid_net_new_budget"));
+});
