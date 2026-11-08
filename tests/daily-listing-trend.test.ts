@@ -117,3 +117,31 @@ test("rejects invalid thresholds, lookback and metric values", () => {
     generatedAt, listingIds: [listingId], ...data,
   }), /spend/);
 });
+
+test("does not infer historical listing attribution from current property-only records", () => {
+  const data = fixture();
+  const propertyOnly = { ...data.outcomes[0]!, id: "property-only-finance", dealId: "property-only-deal",
+    listingId: undefined, propertyId, sourceRecordId: "property-only-source" };
+  data.outcomes.push(propertyOnly);
+  const result = buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data,
+    crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
+    activeListingIdsByProperty: new Map([[propertyId, [listingId]]]),
+  });
+  assert.equal(result.coverage.maturedFinancialDays, 13);
+  assert.equal(result.signals.some((signal) => signal.metric === "NET_CONTRIBUTION_PER_SPEND"), false);
+});
+
+test("does not use property-only qualified leads in historical listing CPQL", () => {
+  const data = fixture();
+  data.leads.push({
+    id: "ambiguous-qualified", propertyId, personKey: "ambiguous-person", stage: "QUALIFIED",
+    occurredAt: "2026-11-08T12:00:00.000Z", source: "crm", sourceRecordId: "ambiguous-qualified-source",
+  });
+  const result = buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data,
+    crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
+    activeListingIdsByProperty: new Map([[propertyId, [listingId]]]),
+  });
+  assert.equal(result.signals.some((signal) => signal.metric === "CPQL"), false);
+});
