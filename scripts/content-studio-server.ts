@@ -527,7 +527,7 @@ const server = createServer(async (req, res) => {
     }
     if(req.method==="POST"&&req.url==="/api/title-experiments/plan"){
       if(!titleExperimentStore){sendJson(res,503,{error:"Для сохранения экспериментов настройте DATABASE_URL и примените миграции"});return;}
-      const raw=await readBody(req);
+      const raw=await readBody(req,256_000);
       if(!isObject(raw)||typeof raw.experimentId!=="string"||typeof raw.seed!=="string"||!Array.isArray(raw.candidates)){
         sendJson(res,400,{error:"Передайте experimentId, seed и массив candidates"});return;
       }
