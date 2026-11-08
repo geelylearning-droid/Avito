@@ -264,7 +264,7 @@ export function buildDailyListingTrend(input: {
       const recentViews = recent.reduce((sum, row) => sum + row.views!, 0);
       const previousContacts = previous.reduce((sum, row) => sum + row.contacts!, 0);
       const recentContacts = recent.reduce((sum, row) => sum + row.contacts!, 0);
-      if (previousViews >= minimumViews && recentViews >= minimumViews && previousContacts > 0 && recentContacts > 0) {
+      if (previousViews >= minimumViews && recentViews >= minimumViews && previousContacts > 0) {
         signals.push(compareRate(listingId, "VIEW_TO_CONTACT_RATE", previousContacts / previousViews, recentContacts / recentViews,
           { from: iso(previousFrom), to: iso(recentFrom), observations: 7 },
           { from: iso(recentFrom), to: iso(todayStart), observations: 7 },
