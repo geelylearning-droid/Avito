@@ -46,6 +46,42 @@ test("reconciliation report exposes missing lead IDs, orphan financial links and
   assert.ok(report.listings[0]?.blockers.some((blocker) => blocker.code === "FINANCIAL_WATERMARK_MISSING"));
 });
 
+
+test("reconciliation reports duplicate source IDs and exact cohort watermark maturity gates", () => {
+  const report = buildDataReconciliationReport({
+    generatedAt: "2026-11-01T00:00:00.000Z",
+    dataset: {
+      items: [{ listing: { id: listingId } } as never],
+      properties: [],
+      windows: [{ id: "w", listingId, source: "avito", from, to, spendKopecks: 1000, capturedAt: to }],
+      leads: [
+        { id: "l1", listingId, personKey: "p1", stage: "CONTACT", source: "crm", sourceRecordId: "duplicate-lead", occurredAt: "2026-10-10T00:00:00.000Z" },
+        { id: "l2", listingId, personKey: "p2", stage: "CONTACT", source: "crm", sourceRecordId: "duplicate-lead", occurredAt: "2026-10-11T00:00:00.000Z" },
+      ],
+      dealFinancialOutcomes: [
+        { id: "f1", dealId: "d1", listingId, personKey: "p1", marginKopecks: 5000, occurredAt: "2026-10-20T00:00:00.000Z", source: "crm", sourceRecordId: "duplicate-finance" },
+        { id: "f2", dealId: "d2", listingId, personKey: "p2", marginKopecks: 2000, occurredAt: "2026-10-21T00:00:00.000Z", source: "crm", sourceRecordId: "duplicate-finance" },
+      ],
+      crmLeadsCompleteThrough: to,
+      crmFinancialsCompleteThrough: to,
+    },
+  });
+
+  const listing = report.listings[0]!;
+  assert.equal(report.portfolio.duplicateLeadSourceIdGroups, 1);
+  assert.equal(report.portfolio.duplicateFinancialSourceIdGroups, 1);
+  assert.equal(listing.duplicateLeadSourceIdGroups, 1);
+  assert.equal(listing.duplicateFinancialSourceIdGroups, 1);
+  assert.equal(listing.leadWatermarkThroughExposure, true);
+  assert.equal(listing.financialWatermarkThroughMaturity, false);
+  assert.equal(listing.cohortMatured, false);
+  assert.equal(listing.cohortMaturesAt, "2027-01-28T00:00:00.000Z");
+  assert.ok(listing.blockers.some((blocker) => blocker.code === "DUPLICATE_LEAD_SOURCE_ID"));
+  assert.ok(listing.blockers.some((blocker) => blocker.code === "DUPLICATE_FINANCIAL_SOURCE_ID"));
+  assert.ok(listing.blockers.some((blocker) => blocker.code === "FINANCIAL_WATERMARK_BEHIND"));
+  assert.ok(listing.blockers.some((blocker) => blocker.code === "COHORT_NOT_MATURED"));
+});
+
 test("empty portfolio produces a valid empty reconciliation report", () => {
   const report = buildDataReconciliationReport({
     generatedAt: "2026-11-01T00:00:00.000Z",
