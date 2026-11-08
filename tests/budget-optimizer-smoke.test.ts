@@ -10,11 +10,17 @@ const base: BudgetOpportunity = {
 };
 const context = { availableAdditionalBudgetKopecks: 15000, decisionId: "decision-1", createdAt: "2026-10-30T12:00:00.000Z", expiresAt: "2026-10-30T12:15:00.000Z" };
 
-test("ranks by marginal expected ROMI", () => {
-  const lower = { ...base, listingId: "listing-b", economicValuePerDealKopecks: 2000000 };
+test("ranking and allocation use causal dose margin, not observational funnel estimates", () => {
+  const lower = {
+    ...base, listingId: "listing-b", economicValuePerDealKopecks: 2000000,
+    expectedViewRate: 0.01, expectedContactRate: 0.01, expectedQualifiedRate: 0.01,
+  };
   const ranked = rankBudgetOpportunities({ ...context, opportunities: [lower, base] });
-  assert.equal(ranked[0]!.listingId, "listing-a");
-  assert.ok(ranked[0]!.marginalRomI > ranked[1]!.marginalRomI);
+  assert.equal(ranked.length, 2);
+  assert.equal(ranked[0]!.expectedAdditionalMarginKopecks, 1000000);
+  assert.equal(ranked[1]!.expectedAdditionalMarginKopecks, 1000000);
+  assert.equal(ranked[0]!.marginalRomI, ranked[1]!.marginalRomI);
+  assert.equal(ranked[0]!.economicBasis, "VALIDATED_CAUSAL_DOSE_INCREMENTAL_CONTRIBUTION_MARGIN");
 });
 
 test("refuses allocation with insufficient evidence", () => {
@@ -31,12 +37,21 @@ test("creates a fail-closed action plan for positive marginal economics", () => 
   assert.match(result.plan!.payloadHash, /^[a-f0-9]{64}$/);
 });
 
-test("rejects economics at or below break-even", () => {
-  const ranked = rankBudgetOpportunities({ ...context, opportunities: [{ ...base, economicValuePerDealKopecks: 1000 }] });
+test("rejects causal dose segments at or below break-even", () => {
+  const curve = {
+    ...base.causalDoseResponseCurve!,
+    segments: [{
+      fromSpendKopecks: 100000, toSpendKopecks: 200000,
+      incrementalSpendKopecks: 100000, incrementalImpressions: 500000,
+      impressionsPerRuble: 500, incrementalMarginKopecks: 100000,
+      marginPerRuble: 1,
+    }],
+  };
+  const ranked = rankBudgetOpportunities({ ...context, opportunities: [{ ...base, causalDoseResponseCurve: curve }] });
   assert.equal(ranked.length, 0);
 });
 
-test("budget ranking uses only fresh high-confidence validated pattern for exact scope", () => {
+test("validated creative patterns do not inflate causal paid-spend margin", () => {
   const input = {
     availableAdditionalBudgetKopecks: 100000,
     opportunities: [{
@@ -77,11 +92,11 @@ test("budget ranking uses only fresh high-confidence validated pattern for exact
   };
   const ranked = rankBudgetOpportunities(input);
   assert.equal(ranked.length, 1);
-  assert.equal(ranked[0]?.appliedPatternId, "pattern-validated");
-  assert.equal(ranked[0]?.expectedAdditionalMarginKopecks, 375000);
+  assert.equal(ranked[0]?.expectedAdditionalMarginKopecks, 312500);
+  assert.equal(ranked[0]?.economicBasis, "VALIDATED_CAUSAL_DOSE_INCREMENTAL_CONTRIBUTION_MARGIN");
 });
 
-test("stale or mismatched validated patterns do not affect ranking", () => {
+test("stale or mismatched causal scope evidence does not affect ranking", () => {
   const patternOpportunity = {
     listingId: "listing-pattern-2",
     currentSpendKopecks: 100000,
