@@ -82,7 +82,8 @@ export class PostgresCrmIngestionStore implements CrmIngestionStore {
              AND lead_events.occurred_at=EXCLUDED.occurred_at
              AND lead_events.listing_id IS NOT DISTINCT FROM EXCLUDED.listing_id
              AND lead_events.property_id IS NOT DISTINCT FROM EXCLUDED.property_id
-             AND (lead_events.originating_contact_source_record_id IS NULL
+             AND (EXCLUDED.originating_contact_source_record_id IS NULL
+               OR lead_events.originating_contact_source_record_id IS NULL
                OR lead_events.originating_contact_source_record_id IS NOT DISTINCT FROM EXCLUDED.originating_contact_source_record_id)
            RETURNING id`,
           [lead.id,lead.propertyId??null,lead.listingId??null,lead.personKey,lead.stage,lead.occurredAt,
