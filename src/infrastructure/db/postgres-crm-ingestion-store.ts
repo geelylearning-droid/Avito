@@ -24,14 +24,14 @@ export class PostgresCrmIngestionStore implements CrmIngestionStore {
       }
       for (const deal of input.deals) {
         await client.query(
-          `INSERT INTO deal_financial_outcomes(id,deal_id,property_id,listing_id,person_key,revenue_kopecks,margin_kopecks,occurred_at,source,source_record_id)
-           VALUES($1,$2,$3,$4,$5,$6,$7,$8,'crm',$9)
+          `INSERT INTO deal_financial_outcomes(id,deal_id,property_id,listing_id,person_key,lead_source_record_id,revenue_kopecks,margin_kopecks,occurred_at,source,source_record_id)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'crm',$10)
            ON CONFLICT (source,source_record_id)
            DO UPDATE SET deal_id=EXCLUDED.deal_id,property_id=EXCLUDED.property_id,listing_id=EXCLUDED.listing_id,
-             person_key=EXCLUDED.person_key,revenue_kopecks=EXCLUDED.revenue_kopecks,
+             person_key=EXCLUDED.person_key,lead_source_record_id=EXCLUDED.lead_source_record_id,revenue_kopecks=EXCLUDED.revenue_kopecks,
              margin_kopecks=EXCLUDED.margin_kopecks,occurred_at=EXCLUDED.occurred_at`,
           [deal.id,deal.dealId,deal.propertyId??null,deal.listingId??null,deal.personKey,
-            deal.revenueKopecks??null,deal.marginKopecks,deal.occurredAt,deal.sourceRecordId],
+            deal.leadSourceRecordId??null,deal.revenueKopecks??null,deal.marginKopecks,deal.occurredAt,deal.sourceRecordId],
         );
       }
       if (input.financialsCompleteThrough !== undefined) {

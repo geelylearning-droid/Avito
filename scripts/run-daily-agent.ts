@@ -142,7 +142,11 @@ async function main() {
         if (!Number.isSafeInteger(minimumProtectedSpendKopecks) || minimumProtectedSpendKopecks < 0) {
           throw new Error("AGENT_PROMOTION_MIN_PROTECTED_KOPECKS must be a non-negative safe integer when promotion optimization is enabled");
         }
-        const promotionDataset=await baseProvider.loadDataset({from:new Date(new Date(startedAt).getTime()-Number(process.env.AGENT_LOOKBACK_DAYS || 14)*86400000).toISOString(),to:startedAt,capturedAt:startedAt});
+        const activeDoseExperiments=await learningStore.listPromotionDoseExperiments(undefined,["RUNNING","INSUFFICIENT_DATA"]);
+        const defaultLookbackFrom=new Date(new Date(startedAt).getTime()-Number(process.env.AGENT_LOOKBACK_DAYS || 14)*86400000).toISOString();
+        const earliestDoseStart=activeDoseExperiments.map((experiment)=>experiment.measurementWindow.startsAt).sort()[0];
+        const promotionDataFrom=earliestDoseStart && earliestDoseStart<defaultLookbackFrom ? earliestDoseStart : defaultLookbackFrom;
+        const promotionDataset=await baseProvider.loadDataset({from:promotionDataFrom,to:startedAt,capturedAt:startedAt});
         const validatedPatterns=await learningStore.listValidatedPromotionPatterns(startedAt);
         const plannedDoseExperiments=await learningStore.listPromotionDoseExperiments(undefined,["PLANNED"]);
         for(const experiment of plannedDoseExperiments){

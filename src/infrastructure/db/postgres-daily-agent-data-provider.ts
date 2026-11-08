@@ -86,6 +86,7 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
       activeListingIdsByProperty:(() => { const map = new Map<string, string[]>(); for (const listing of mappedListings) { const ids = map.get(listing.propertyId) ?? []; ids.push(listing.id); map.set(listing.propertyId, ids); } return map; })(),
       dealFinancialOutcomes:financialOutcomes.map((row): DealFinancialOutcome => ({
         id:row.id, dealId:row.deal_id, personKey:row.person_key,
+        ...(row.lead_source_record_id ? {leadSourceRecordId:row.lead_source_record_id} : {}),
         marginKopecks:Number(row.margin_kopecks), occurredAt:new Date(row.occurred_at).toISOString(),
         source:row.source, sourceRecordId:row.source_record_id,
         ...(row.property_id ? { propertyId:row.property_id } : {}),

@@ -4,7 +4,7 @@ import { ingestCrmBatch, type CrmIngestionStore } from "../src/application/inges
 
 const listingId="00000000-0000-4000-8000-000000000010";
 const lead={sourceRecordId:"crm-lead-1",personKey:"hashed-person-1",stage:"CONTACT" as const,occurredAt:"2026-11-01T10:00:00Z",listingId,firstResponseSeconds:45};
-const deal={sourceRecordId:"crm-deal-1",dealId:"deal-1",personKey:"hashed-person-1",occurredAt:"2026-11-02T10:00:00Z",marginKopecks:250000,revenueKopecks:900000,listingId};
+const deal={sourceRecordId:"crm-deal-1",dealId:"deal-1",personKey:"hashed-person-1",leadSourceRecordId:"crm-lead-1",occurredAt:"2026-11-02T10:00:00Z",marginKopecks:250000,revenueKopecks:900000,listingId};
 
 test("CRM batch normalizes and atomically hands leads and financial outcomes to the store",async()=>{
  let saved:any;
@@ -16,6 +16,7 @@ test("CRM batch normalizes and atomically hands leads and financial outcomes to 
  assert.equal(saved.leads[0].firstResponseSeconds,45);
  assert.equal(saved.deals[0].source,"crm");
  assert.equal(saved.deals[0].marginKopecks,250000);
+ assert.equal(saved.deals[0].leadSourceRecordId,"crm-lead-1");
 });
 
 test("repeated source IDs in one batch fail before persistence",async()=>{
@@ -23,6 +24,11 @@ test("repeated source IDs in one batch fail before persistence",async()=>{
  const store:CrmIngestionStore={async saveBatch(){called=true;}};
  await assert.rejects(ingestCrmBatch({store,leads:[lead,{...lead,stage:"QUALIFIED"}]}),/duplicate lead sourceRecordId/);
  assert.equal(called,false);
+});
+
+test("invalid originating lead link fails before persistence",async()=>{
+ const store:CrmIngestionStore={async saveBatch(){assert.fail("must not persist");}};
+ await assert.rejects(ingestCrmBatch({store,deals:[{...deal,leadSourceRecordId:"  "}]}),/deal.leadSourceRecordId is required/);
 });
 
 test("invalid financial values fail before persistence",async()=>{

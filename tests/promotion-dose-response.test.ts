@@ -70,7 +70,7 @@ test("validates only when the lower confidence bound of incremental margin excee
  const marginByArm={CONTROL:0,LOW:100000,MEDIUM:250000,HIGH:450000};
  const impressionsByArm={CONTROL:0,LOW:100,MEDIUM:250,HIGH:450};
  const observations=e.assignments.map(a=>({listingId:a.listingId,arm:a.arm,spendKopecks:a.targetSpendKopecks,impressions:impressionsByArm[a.arm],marginKopecks:marginByArm[a.arm],observedAt:"2026-11-06T00:00:00Z"}));
- const result=evaluatePromotionDoseExperiment(e,observations,"2026-11-06T00:00:00Z");
+ const result=evaluatePromotionDoseExperiment(e,observations,"2027-02-04T00:00:00Z");
  assert.equal(result.status,"VALIDATED");
  assert.equal(result.causalEligible,true);
 });
@@ -80,7 +80,7 @@ test("rejects positive but economically loss-making incremental margin",()=>{
  const marginByArm={CONTROL:0,LOW:5000,MEDIUM:10000,HIGH:15000};
  const impressionsByArm={CONTROL:0,LOW:100,MEDIUM:250,HIGH:450};
  const observations=e.assignments.map(a=>({listingId:a.listingId,arm:a.arm,spendKopecks:a.targetSpendKopecks,impressions:impressionsByArm[a.arm],marginKopecks:marginByArm[a.arm],observedAt:"2026-11-06T00:00:00Z"}));
- const result=evaluatePromotionDoseExperiment(e,observations,"2026-11-06T00:00:00Z");
+ const result=evaluatePromotionDoseExperiment(e,observations,"2027-02-04T00:00:00Z");
  assert.equal(result.status,"REJECTED");
  assert.equal(result.causalEligible,false);
 });
@@ -110,4 +110,13 @@ test("requires every randomized arm to have a common final-boundary snapshot",()
  assert.equal(result.status,"INSUFFICIENT_DATA");
  assert.equal(result.causalEligible,false);
  assert.ok(Object.values(result.arms).every(arm=>arm.listings===1));
+});
+
+
+test("does not finalize a dose curve before the financial maturation window closes",()=>{
+ const e=buildPromotionDoseExperiment({decisionId:"decision-not-mature",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
+ const observations=e.assignments.map(a=>({listingId:a.listingId,arm:a.arm,spendKopecks:targets[a.arm],impressions:{CONTROL:0,LOW:100,MEDIUM:250,HIGH:450}[a.arm],marginKopecks:{CONTROL:0,LOW:100000,MEDIUM:250000,HIGH:450000}[a.arm],observedAt:"2026-11-06T00:00:00Z"}));
+ const result=evaluatePromotionDoseExperiment(e,observations,"2026-12-01T00:00:00Z");
+ assert.equal(result.status,"INSUFFICIENT_DATA");
+ assert.equal(result.causalEligible,false);
 });

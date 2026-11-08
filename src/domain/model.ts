@@ -155,6 +155,8 @@ export interface DealFinancialOutcome {
   propertyId?: UUID;
   listingId?: UUID;
   personKey: string;
+  /** Stable CRM sourceRecordId of the originating lead event; required for causal deal attribution. */
+  leadSourceRecordId?: string;
   revenueKopecks?: MoneyKopecks;
   marginKopecks: MoneyKopecks;
   occurredAt: ISODateTime;

@@ -199,3 +199,16 @@ test("dose evidence rejects unresolved financial outcomes instead of dropping th
    windows:[{id:id(933),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-30T12:00:00Z",impressions:100,spendKopecks:100,source:"avito",capturedAt:"2026-10-30T12:00:00Z"}]}});
  assert.equal(observations.length,0);
 });
+
+
+test("dose experiment attributes a deal closed after exposure only through its originating lead and waits for maturation",async()=>{
+ const listingId=id(1); const experiment:any={id:id(960),decisionId:id(961),scopeKey:"scope",assignments:[{experimentId:id(960),listingId,arm:"LOW",targetSpendKopecks:100,assignedAt:"2026-10-30T00:00:00Z"}],measurementWindow:{startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-10-31T00:00:00Z"},createdAt:"2026-10-30T00:00:00Z",minimumListingsPerArm:10,status:"RUNNING"};
+ const observations:any[]=[]; const store:any={listPromotionDoseExperiments:async()=>[experiment],savePromotionDoseObservation:async(_id:string,o:any)=>observations.push(o),getPromotionDoseExperiment:async()=>experiment,getPromotionDoseObservations:async()=>observations,savePromotionDoseEvaluation:async()=>{},savePromotionDoseExperiment:async()=>{}};
+ const dataset:any={items:[],properties:[],leads:[{id:id(962),listingId,personKey:"p-late",stage:"CONTACT",occurredAt:"2026-10-30T10:00:00Z",source:"crm",sourceRecordId:"lead-origin"}],dealFinancialOutcomes:[{id:id(963),dealId:"deal-late",listingId,personKey:"p-late",leadSourceRecordId:"lead-origin",marginKopecks:500000,occurredAt:"2027-01-15T10:00:00Z",source:"crm",sourceRecordId:"deal-origin"}],crmFinancialsCompleteThrough:"2027-01-29T00:00:00Z",windows:[{id:id(964),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-31T00:00:00Z",impressions:100,spendKopecks:100,source:"avito",capturedAt:"2026-10-31T00:00:00Z"}]};
+ await collectRunningPromotionDoseEvidence({store,dataset,now:"2026-01-01T00:00:00Z"});
+ assert.equal(observations.length,0);
+ await collectRunningPromotionDoseEvidence({store,dataset,now:"2027-01-29T00:00:00Z"});
+ assert.equal(observations.length,1);
+ assert.equal(observations[0].observedAt,"2026-10-31T00:00:00Z");
+ assert.equal(observations[0].marginKopecks,500000);
+});

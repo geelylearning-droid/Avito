@@ -15,6 +15,8 @@ export interface CrmDealRecord {
   sourceRecordId: string;
   dealId: string;
   personKey: string;
+  /** Stable sourceRecordId of the CRM lead that originated this deal. */
+  leadSourceRecordId?: string;
   occurredAt: string;
   marginKopecks: number;
   revenueKopecks?: number;
@@ -111,6 +113,7 @@ export async function ingestCrmBatch(input: {
   const deals: DealFinancialOutcome[] = dealsInput.map((record) => {
     requiredText(record.dealId, "deal.dealId");
     requiredText(record.personKey, "deal.personKey");
+    if (record.leadSourceRecordId !== undefined) requiredText(record.leadSourceRecordId, "deal.leadSourceRecordId");
     validTimestamp(record.occurredAt, "deal.occurredAt");
     validOptionalUuid(record.propertyId, "deal.propertyId");
     validOptionalUuid(record.listingId, "deal.listingId");
@@ -120,6 +123,7 @@ export async function ingestCrmBatch(input: {
     }
     return {
       id:randomUUID(), dealId:record.dealId, personKey:record.personKey,
+      ...(record.leadSourceRecordId ? {leadSourceRecordId:record.leadSourceRecordId} : {}),
       marginKopecks:record.marginKopecks, occurredAt:new Date(record.occurredAt).toISOString(),
       source:"crm", sourceRecordId:record.sourceRecordId,
       ...(record.propertyId ? {propertyId:record.propertyId} : {}),

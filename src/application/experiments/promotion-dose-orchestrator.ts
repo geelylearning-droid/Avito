@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DealFinancialOutcome, Decision, ISODateTime, PlatformMetricWindow, UUID } from "../../domain/model.js";
 import type { DailyAgentDataset } from "../agent/daily-agent-data-provider.js";
 import type { LearningStore } from "../../infrastructure/db/learning-contracts.js";
-import { buildPromotionDoseExperiment, type PromotionDoseExperiment, type PromotionDoseObservation } from "./promotion-dose-response.js";
+import { buildPromotionDoseExperiment, PROMOTION_DOSE_FINANCIAL_MATURATION_DAYS, type PromotionDoseExperiment, type PromotionDoseObservation } from "./promotion-dose-response.js";
 import { doseTargets, findPromotionDoseCohorts } from "./promotion-dose-planner.js";
 import { attributeDealFinancialOutcomes } from "../analytics/deal-financial-attribution.js";
 
@@ -47,7 +47,7 @@ function decisionForDose(experiment: PromotionDoseExperiment, createdAt: ISODate
       windowHours: (Date.parse(experiment.measurementWindow.endsAt) - Date.parse(experiment.measurementWindow.startsAt)) / 3_600_000,
       independentUnit: "LISTING",
       randomizedArms: ["CONTROL", "LOW", "MEDIUM", "HIGH"],
-      causalGate: "95_PERCENT_CI_POSITIVE_FOR_EACH_ADJACENT_DOSE",
+      causalGate: "FAMILYWISE_ADJUSTED_INCREMENTAL_MARGIN_LOWER_BOUND_EXCEEDS_INCREMENTAL_SPEND_AFTER_90_DAY_MATURATION",
     },
     rollbackCondition: { condition: "Mutation contract or assignment integrity is not verified" },
     policyVersion: "promotion-dose-v1",
@@ -68,8 +68,9 @@ export async function planPromotionDoseExperiments(input: {
   for (const cohort of cohorts) {
     const existing = await input.store.listPromotionDoseExperiments(cohort.scopeKey);
     if (existing.some((experiment) => {
-      if (["PLANNED", "RUNNING", "INSUFFICIENT_DATA"].includes(experiment.status)) {
-        return Date.parse(experiment.measurementWindow.endsAt) > Date.parse(input.now);
+      if (experiment.status === "PLANNED") return Date.parse(experiment.measurementWindow.endsAt) > Date.parse(input.now);
+      if (["RUNNING", "INSUFFICIENT_DATA"].includes(experiment.status)) {
+        return Date.parse(addDays(experiment.measurementWindow.endsAt, PROMOTION_DOSE_FINANCIAL_MATURATION_DAYS)) > Date.parse(input.now);
       }
       return experiment.status === "VALIDATED" && Date.parse(experiment.measurementWindow.endsAt) <= Date.parse(input.now)
         && Date.parse(experiment.measurementWindow.endsAt) + 30 * 86_400_000 > Date.parse(input.now);
@@ -119,64 +120,71 @@ export async function collectRunningPromotionDoseEvidence(input: {
   dataset: DailyAgentDataset;
   now: ISODateTime;
 }): Promise<Array<{ experimentId: UUID; observations: number; status: string }>> {
-  const running = await input.store.listPromotionDoseExperiments(undefined, ["RUNNING"]);
+  const running = await input.store.listPromotionDoseExperiments(undefined, ["RUNNING", "INSUFFICIENT_DATA"]);
   const result: Array<{ experimentId: UUID; observations: number; status: string }> = [];
 
   for (const experiment of running) {
     const observedAt = input.now < experiment.measurementWindow.endsAt ? input.now : experiment.measurementWindow.endsAt;
     let observations = 0;
+    const maturityEndsAt = addDays(experiment.measurementWindow.endsAt, PROMOTION_DOSE_FINANCIAL_MATURATION_DAYS);
+    const financiallyMature = Date.parse(input.now) >= Date.parse(maturityEndsAt);
     for (const assignment of experiment.assignments) {
-      // A zero margin is meaningful only when the CRM/accounting export explicitly
-      // confirms completeness through this observation boundary. Missing data is not zero.
       const financialsCompleteThrough = input.dataset.crmFinancialsCompleteThrough;
+      const requiredFinancialBoundary = financiallyMature ? maturityEndsAt : observedAt;
       if (!financialsCompleteThrough || !Number.isFinite(Date.parse(financialsCompleteThrough)) ||
-          Date.parse(financialsCompleteThrough) < Date.parse(observedAt)) continue;
+          Date.parse(financialsCompleteThrough) < Date.parse(requiredFinancialBoundary)) continue;
 
-      const periodOutcomes = (input.dataset.dealFinancialOutcomes ?? []).filter((outcome) =>
+      const relevantOutcomes = (input.dataset.dealFinancialOutcomes ?? []).filter((outcome) =>
         outcome.occurredAt >= experiment.measurementWindow.startsAt &&
-        outcome.occurredAt < observedAt,
+        outcome.occurredAt <= maturityEndsAt &&
+        Date.parse(outcome.occurredAt) <= Date.parse(input.now),
       );
       const financialAttribution = attributeDealFinancialOutcomes({
-        outcomes: periodOutcomes,
+        outcomes: relevantOutcomes,
         activeListingIdsByProperty: input.dataset.activeListingIdsByProperty,
       });
-      // Unresolved financial outcomes anywhere in the measurement period make
-      // listing-level margin incomplete; never hide them by dropping those rows.
       if (financialAttribution.coverage.total !== financialAttribution.coverage.direct) continue;
 
-      const metrics = aggregateWindow(
-        input.dataset.windows,
-        financialAttribution.attributed.map((row) => row.outcome),
-        assignment.listingId,
-        experiment.measurementWindow.startsAt,
-        observedAt,
-      );
+      const metrics = aggregateWindow(input.dataset.windows, [], assignment.listingId,
+        experiment.measurementWindow.startsAt, observedAt);
       if (metrics.impressions === undefined || metrics.spendKopecks === undefined) continue;
       if (metrics.spendKopecks !== assignment.targetSpendKopecks) continue;
-      const crmDealStageCount = new Set(
-        input.dataset.leads
-          .filter((event) =>
-            event.listingId === assignment.listingId &&
-            event.stage === "DEAL" &&
-            event.occurredAt >= experiment.measurementWindow.startsAt &&
-            event.occurredAt < observedAt,
-          )
-          .map((event) => event.personKey),
-      ).size;
-      const directFinancialDealCount = financialAttribution.attributed.filter((row) =>
-        row.outcome.listingId === assignment.listingId,
-      ).length;
-      // Financial outcomes are the source of truth. CRM DEAL-stage events are
-      // a reconciliation signal: more stage events than financial deals is a gap,
-      // but duplicate DEAL events are not required for every financial record.
-      if (crmDealStageCount > directFinancialDealCount) continue;
+
+      // A deal contributes only when the CRM links it to the exact source record
+      // of a lead generated by this listing during the registered exposure window.
+      const exposureLeads = input.dataset.leads.filter((event) =>
+        event.listingId === assignment.listingId &&
+        event.occurredAt >= experiment.measurementWindow.startsAt &&
+        event.occurredAt < experiment.measurementWindow.endsAt,
+      );
+      const leadBySourceId = new Map(exposureLeads.filter((event) => event.sourceRecordId)
+        .map((event) => [event.sourceRecordId!, event]));
+      const exposurePeople = new Set(exposureLeads.map((event) => event.personKey));
+      let marginKopecks = 0;
+      const financialPeople = new Set<string>();
+      let attributionIncomplete = false;
+      for (const row of relevantOutcomes) {
+        if (!exposurePeople.has(row.personKey)) continue;
+        if (!row.leadSourceRecordId) { attributionIncomplete = true; break; }
+        const originatingLead = leadBySourceId.get(row.leadSourceRecordId);
+        if (!originatingLead || originatingLead.personKey !== row.personKey ||
+            (row.listingId !== undefined && row.listingId !== assignment.listingId) ||
+            row.occurredAt < originatingLead.occurredAt) {
+          attributionIncomplete = true;
+          break;
+        }
+        marginKopecks += row.marginKopecks;
+        if (!Number.isSafeInteger(marginKopecks)) { attributionIncomplete = true; break; }
+        financialPeople.add(row.personKey);
+      }
+      if (attributionIncomplete) continue;
+      const crmDealPeople = new Set(exposureLeads.filter((event) => event.stage === "DEAL").map((event) => event.personKey));
+      if ([...crmDealPeople].some((personKey) => !financialPeople.has(personKey))) continue;
+
       const observation: PromotionDoseObservation = {
-        listingId: assignment.listingId,
-        arm: assignment.arm,
-        spendKopecks: metrics.spendKopecks,
-        impressions: metrics.impressions,
-        marginKopecks: metrics.marginKopecks ?? 0,
-        observedAt,
+        listingId: assignment.listingId, arm: assignment.arm,
+        spendKopecks: metrics.spendKopecks, impressions: metrics.impressions,
+        marginKopecks, observedAt,
       };
       await input.store.savePromotionDoseObservation(experiment.id, observation);
       observations += 1;

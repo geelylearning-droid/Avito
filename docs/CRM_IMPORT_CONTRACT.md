@@ -14,7 +14,7 @@ The importer accepts normalized JSON from an agency CRM export. It is adapter-ne
 ```json
 {
   "leads": [{"sourceRecordId":"crm-event-8472","personKey":"hmac-sha256:opaque-person-token","stage":"QUALIFIED","occurredAt":"2026-11-07T12:30:00Z","listingId":"00000000-0000-4000-8000-000000000010","firstResponseSeconds":95}],
-  "deals": [{"sourceRecordId":"crm-deal-220","dealId":"deal-220","personKey":"hmac-sha256:opaque-person-token","occurredAt":"2026-11-08T09:00:00Z","listingId":"00000000-0000-4000-8000-000000000010","revenueKopecks":125000000,"marginKopecks":42000000}],
+  "deals": [{"sourceRecordId":"crm-deal-220","dealId":"deal-220","personKey":"hmac-sha256:opaque-person-token","leadSourceRecordId":"crm-event-8472","occurredAt":"2026-11-08T09:00:00Z","listingId":"00000000-0000-4000-8000-000000000010","revenueKopecks":125000000,"marginKopecks":42000000}],
   "financialsCompleteThrough": "2026-11-08T10:00:00Z"
 }
 ```
@@ -39,3 +39,13 @@ Promotion dose-response observations require an explicit `crmFinancialsCompleteT
 The optional top-level `financialsCompleteThrough` field is an explicit assertion by the CRM/accounting export process that **all** financial deal outcomes from that source up to the stated timestamp have been included, including zero- and negative-margin outcomes. It is not the import time, latest deal timestamp, or latest modified-record timestamp.
 
 Only set this field when the export is complete through that boundary. An incremental export may set it only if the CRM adapter independently guarantees that no financial outcome up to that timestamp was omitted. A watermark-only batch is valid and can advance completeness without new deal rows. The database stores the maximum confirmed watermark; older retries cannot move it backwards. The importer persists the watermark atomically with the batch.
+
+
+## Causal promotion experiment: deal maturation and lead-level linkage
+
+A promotion dose experiment has two distinct clocks:
+
+- **Exposure window:** Avito impressions and spend are measured only between the registered start and end boundaries.
+- **Financial maturation window:** contribution margin is collected for up to 90 days after exposure ends. The experiment cannot become causally validated before this window closes and the CRM financial completeness watermark reaches its end.
+
+A deal contributes to an experiment only when the CRM deal record includes `leadSourceRecordId`, matching the exact stable `sourceRecordId` of a lead event from the same listing during the exposure window. Matching only by personKey or deal close date is not sufficient. Existing deal imports without this link remain accepted for general accounting, but cannot be used as causal evidence for promotion experiments. CRM exports must preserve this relationship and include all financial outcomes, including zero/negative margin, through the maturation boundary.
