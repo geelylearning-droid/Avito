@@ -121,6 +121,12 @@ export function buildFunnel(
     return new Set(matching.map((event) => event.personKey)).size;
   };
 
+  const exactStageCount = (stage: LeadEvent["stage"]): number | undefined => {
+    if (contactCohortAttributionComplete) return cohortCount(stage);
+    if (unlinkedContactEvents > 0 || unlinkedStageEvents > 0 || invalidLinkedStageEvents > 0) return undefined;
+    return stageCount(stage);
+  };
+
   return {
     listingId,
     // Avito owns platform traffic and spend metrics. Never add them to CRM or
@@ -128,15 +134,15 @@ export function buildFunnel(
     impressions: sumFromSources(relevant, "impressions", ["avito"]),
     views: sumFromSources(relevant, "views", ["avito"]),
     contacts: sumFromSources(relevant, "contacts", ["avito"]),
-    // CRM events are authoritative for lead stages; metric windows are fallback.
+    // CRM stages are attributed to the original CONTACT when possible.
     qualifiedLeads: contactCohortAttributionComplete
       ? cohortCount("QUALIFIED")
       : (unlinkedContactEvents > 0 || unlinkedStageEvents > 0 || invalidLinkedStageEvents > 0
         ? undefined
         : stageCount("QUALIFIED") ?? sumFromSources(relevant, "qualifiedLeads", ["crm", "derived", "avito"])),
-    viewings: stageCount("VIEWING"),
-    reservations: stageCount("RESERVATION"),
-    deals: stageCount("DEAL"),
+    viewings: exactStageCount("VIEWING"),
+    reservations: exactStageCount("RESERVATION"),
+    deals: exactStageCount("DEAL"),
     crmDealStageCount: stageCount("DEAL"),
     ...(contactEvents.length ? { contactCohort: {
       contacts: contactsBySourceId.size,
