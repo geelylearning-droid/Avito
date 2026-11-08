@@ -322,3 +322,18 @@ test("blocks CRM cohort completeness when a CONTACT event has no listing or prop
   assert.equal(cohort?.qualifiedLeadCoverage, "INCOMPLETE");
   assert.equal(cohort?.crmContacts, undefined);
 });
+
+
+test("withholds a cohort when the CONTACT property identity conflicts with its listing", () => {
+  const data = fixture();
+  const contact = data.leads.find((lead) =>
+    lead.stage === "CONTACT" && lead.occurredAt.startsWith("2026-08-10"))!;
+  contact.propertyId = "33333333-3333-4333-8333-333333333333";
+  const result = buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data,
+    crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
+    propertyIdByListing: new Map([[listingId, propertyId]]),
+  });
+  const cohort = result.observations.find((row) => row.day === "2026-08-10T00:00:00.000Z");
+  assert.equal(cohort?.qualifiedLeadCoverage, "INCOMPLETE");
+});
