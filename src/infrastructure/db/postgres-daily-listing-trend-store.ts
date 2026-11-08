@@ -2,7 +2,7 @@ import type { DailyListingObservation } from "../../application/analytics/daily-
 
 export class PostgresDailyListingTrendStore {
   constructor(private readonly db: {
-    query(sql: string, params?: unknown[]): Promise<{ rowCount?: number | null; rows: any[] }>;
+    query<T = any>(sql: string, params?: unknown[]): Promise<{ rowCount?: number | null; rows: T[] }>;
   }) {}
 
   /**
