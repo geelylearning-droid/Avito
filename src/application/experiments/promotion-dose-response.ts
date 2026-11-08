@@ -21,7 +21,10 @@ export interface PromotionDoseExperiment {
 }
 export interface CausalDoseSegment {
   fromSpendKopecks:number; toSpendKopecks:number; incrementalSpendKopecks:number;
-  incrementalImpressions:number; impressionsPerRuble:number; incrementalMarginKopecks:number; marginPerRuble:number;
+  incrementalImpressions:number; impressionsPerRuble:number; impressionsLowerBound:number;
+  incrementalMarginKopecks:number; marginPerRuble:number;
+  incrementalMarginLowerBoundKopecks:number; incrementalMarginUpperBoundKopecks:number;
+  economicallyPositive:boolean;
 }
 export interface CausalDoseResponseCurve {
   experimentId:UUID; scopeKey?: string; validatedAt?: ISODateTime; staleAfter?: ISODateTime; status:"INSUFFICIENT_DATA"|"VALIDATED"|"REJECTED";
@@ -70,11 +73,13 @@ export function evaluatePromotionDoseExperiment(e:PromotionDoseExperiment,obs:re
  const segments:CausalDoseSegment[]=[];
  for(let i=1;i<4;i++){const p=arms[ARMS[i-1]!]!,c=arms[ARMS[i]!]!,fromSpendKopecks=Math.round(p.meanSpendKopecks),toSpendKopecks=Math.round(c.meanSpendKopecks),ds=toSpendKopecks-fromSpendKopecks,di=c.meanImpressions-p.meanImpressions,dm=Math.round(c.meanMarginKopecks-p.meanMarginKopecks);if(ds<=0||di<0)return{experimentId:e.id,scopeKey:e.scopeKey,status:"REJECTED",confidence:"HIGH",segments:[],arms,diminishingReturns:false,causalEligible:false,limitations:["Фактические расходы dose-arm не образуют возрастающую шкалу"]};segments.push({fromSpendKopecks,toSpendKopecks,incrementalSpendKopecks:ds,incrementalImpressions:di,impressionsPerRuble:di/(ds/100),incrementalMarginKopecks:dm,marginPerRuble:dm/(ds/100)})}
  const expired=nowMs>=endMs;
- const significantSegments=segments.map((s,i)=>{const a=arms[ARMS[i]!]!,b=arms[ARMS[i+1]!]!;const impressionSe=Math.sqrt((a.impressionVariance??0)/a.listings+(b.impressionVariance??0)/b.listings);const marginSe=Math.sqrt((a.marginVariance??0)/a.listings+(b.marginVariance??0)/b.listings);const impressionsLower=s.incrementalImpressions-BONFERRONI_T_CRITICAL*impressionSe;const marginLower=s.incrementalMarginKopecks-BONFERRONI_T_CRITICAL*marginSe;return impressionsLower>0&&marginLower>s.incrementalSpendKopecks;});
- const statisticallyPositive=significantSegments.every(Boolean);
+ const evaluatedSegments=segments.map((s,i)=>{const a=arms[ARMS[i]!]!,b=arms[ARMS[i+1]!]!;const impressionSe=Math.sqrt((a.impressionVariance??0)/a.listings+(b.impressionVariance??0)/b.listings);const marginSe=Math.sqrt((a.marginVariance??0)/a.listings+(b.marginVariance??0)/b.listings);const impressionsLower=s.incrementalImpressions-BONFERRONI_T_CRITICAL*impressionSe;const marginLower=s.incrementalMarginKopecks-BONFERRI_T_CRITICAL*marginSe;const marginUpper=s.incrementalMarginKopecks+BONFERRONI_T_CRITICAL*marginSe;return{...s,impressionsLowerBound:Math.max(0,impressionsLower),incrementalMarginLowerBoundKopecks:Math.floor(marginLower),incrementalMarginUpperBoundKopecks:Math.ceil(marginUpper),economicallyPositive:marginLower>s.incrementalSpendKopecks};});
+ const statisticallyIdentified=evaluatedSegments.every((s)=>s.impressionsLowerBound>0&&Number.isSafeInteger(s.incrementalMarginLowerBoundKopecks)&&Number.isSafeInteger(s.incrementalMarginUpperBoundKopecks));
  const financiallyMature=nowMs>=endMs+PROMOTION_DOSE_FINANCIAL_MATURATION_DAYS*86_400_000;
- const causalReady=financiallyMature&&statisticallyPositive;
+ // A validated curve establishes causal response, not that every tested dose is profitable.
+ // Profitability is decided independently for each adjacent tranche using its lower bound.
+ const causalReady=financiallyMature&&statisticallyIdentified;
  const validatedAt=causalReady?now:undefined;
  const staleAfter=causalReady?new Date(Date.parse(now)+30*86_400_000).toISOString():undefined;
- return{experimentId:e.id,scopeKey:e.scopeKey,validatedAt,staleAfter,status:causalReady?"VALIDATED":financiallyMature?"REJECTED":"INSUFFICIENT_DATA",confidence:causalReady?"HIGH":financiallyMature?"MEDIUM":"INSUFFICIENT_DATA",segments,arms,diminishingReturns:segments.slice(1).every((s,i)=>s.impressionsPerRuble<segments[i]!.impressionsPerRuble),causalEligible:causalReady,limitations:["Причинность относится только к рандомизированному dose-дизайну внутри scope","Для causal gate используется консервативный Student-t порог с поправкой Bonferroni на шесть односторонних проверок (2.934; df=9) для каждого adjacent dose increment; нижняя граница дополнительной маржи должна превышать дополнительные расходы","Нельзя переносить curve на другой scope без нового эксперимента","Финансовая оценка закрывается только после 90-дневного окна созревания сделок","Listing является независимой единицей; contamination и assignment integrity проверяются до оценки"]};
+ return{experimentId:e.id,scopeKey:e.scopeKey,validatedAt,staleAfter,status:causalReady?"VALIDATED":financiallyMature?"REJECTED":"INSUFFICIENT_DATA",confidence:causalReady?"HIGH":financiallyMature?"MEDIUM":"INSUFFICIENT_DATA",segments:evaluatedSegments,arms,diminishingReturns:segments.slice(1).every((s,i)=>s.impressionsPerRuble<segments[i]!.impressionsPerRuble),causalEligible:causalReady,limitations:["Причинность относится только к рандомизированному dose-дизайну внутри scope","Для причинной идентификации используется консервативный Student-t порог с поправкой Bonferroni (2.934; df=9); экономика каждой ступени оценивается отдельно по нижней и верхней границам дополнительной маржи","Нельзя переносить curve на другой scope без нового эксперимента","Финансовая оценка закрывается только после 90-дневного окна созревания сделок","Listing является независимой единицей; contamination и assignment integrity проверяются до оценки"]};
 }
