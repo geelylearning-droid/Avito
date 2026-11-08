@@ -84,6 +84,7 @@ export async function recoverStaleExecutions(input: {
     for(const item of pending){
       try{
         const {record,amountKopecks}=item;
+        if(!await input.store.claimRecovery(record.id,input.now,claimStaleBefore)) continue;
         if(!record.id.trim()||!record.actionPlanId.trim()||
            (record.result!=="SUCCEEDED"&&record.result!=="FAILED"&&record.result!=="CANCELLED")||
            !Number.isSafeInteger(amountKopecks)||amountKopecks<=0) throw new Error("Invalid pending settlement identity or amount");

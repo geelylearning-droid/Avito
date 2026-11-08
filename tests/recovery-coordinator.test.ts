@@ -98,7 +98,7 @@ test("recovery settles terminal execution left pending after a crash without cal
  const settled:any[]=[];
  const store:any={
   async listRecoverableExecutions(){return [];},
-  async claimRecovery(){return false;},
+  async claimRecovery(){return true;},
   async activeReservationKopecks(){return 0;},
   async listPendingExecutionSettlements(){return [{
    record:{id:"e-terminal",actionPlanId:"p-terminal",result:"SUCCEEDED",startedAt:"2026-10-29T10:00:00Z",completedAt:"2026-10-29T10:01:00Z",reconciledAt:"2026-10-29T10:01:00Z"},
@@ -123,7 +123,7 @@ test("recovery refuses pending settlement that disagrees with persisted action p
  let settled=false;
  const store:any={
   async listRecoverableExecutions(){return [];},
-  async claimRecovery(){return false;},
+  async claimRecovery(){return true;},
   async activeReservationKopecks(){return 0;},
   async listPendingExecutionSettlements(){return [{
    record:{id:"e-terminal",actionPlanId:"p-terminal",result:"SUCCEEDED",startedAt:"2026-10-29T10:00:00Z",completedAt:"2026-10-29T10:01:00Z"},
@@ -140,4 +140,28 @@ test("recovery refuses pending settlement that disagrees with persisted action p
  assert.equal(settled,false);
  assert.equal(result.settlementRecovered,0);
  assert.equal(result.settlementFailed,1);
+});
+
+
+test("recovery skips pending settlement claimed by another worker",async()=>{
+ let settled=false;
+ const store:any={
+  async listRecoverableExecutions(){return [];},
+  async claimRecovery(){return false;},
+  async activeReservationKopecks(){return 0;},
+  async listPendingExecutionSettlements(){return [{
+   record:{id:"e-terminal",actionPlanId:"p-terminal",result:"SUCCEEDED",startedAt:"2026-10-29T10:00:00Z",completedAt:"2026-10-29T10:01:00Z"},
+   amountKopecks:750,
+  }];},
+  async findActionPlan(){return {id:"p-terminal",maxCommitmentKopecks:750};},
+  async settleReservation(){settled=true;return "COMMITTED";},
+  async appendAuditEvent(){},
+ };
+ const result=await recoverStaleExecutions({
+  store,resolver:{async resolve(){return "UNKNOWN";}},
+  now:"2026-10-29T12:00:00Z",
+ });
+ assert.equal(settled,false);
+ assert.equal(result.settlementRecovered,0);
+ assert.equal(result.settlementFailed,0);
 });

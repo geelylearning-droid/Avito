@@ -298,34 +298,31 @@ export class PostgresExecutionStore implements ExecutionStore {
 
   async claimRecovery(executionRecordId: string, claimedAt: string, staleBefore: string): Promise<boolean> {
     if(!executionRecordId.trim()) throw new Error("Recovery execution identity is required");
-    const claimedMs = Date.parse(claimedAt);
-    const staleMs = Date.parse(staleBefore);
-    if (!Number.isFinite(claimedMs) || !Number.isFinite(staleMs) || staleMs >= claimedMs) {
+    const claimedMs=Date.parse(claimedAt),staleMs=Date.parse(staleBefore);
+    if(!Number.isFinite(claimedMs)||!Number.isFinite(staleMs)||staleMs>=claimedMs) {
       throw new Error("Invalid recovery claim timestamps");
     }
-    const record=await this.pool.query<{action_plan_id:string}>(
-      "SELECT action_plan_id FROM execution_records WHERE id=$1 AND result IN ('IN_PROGRESS','UNCERTAIN') AND started_at < $2",
-      [executionRecordId,staleBefore],
-    );
-    if(!record.rows[0]?.action_plan_id) return false;
-    const result = await this.pool.query(
+    const eligible=`EXISTS (
+      SELECT 1 FROM execution_records er
+      WHERE er.id=$1 AND (
+        (er.result IN ('IN_PROGRESS','UNCERTAIN') AND er.started_at < $3)
+        OR (
+          er.result IN ('SUCCEEDED','FAILED','CANCELLED') AND er.completed_at < $3
+          AND EXISTS (SELECT 1 FROM financial_ledger r WHERE r.action_plan_id=er.action_plan_id AND r.entry_type='RESERVED')
+          AND NOT EXISTS (SELECT 1 FROM financial_ledger t WHERE t.action_plan_id=er.action_plan_id AND t.entry_type IN ('COMMITTED','RELEASED','REFUNDED'))
+        )
+      )
+    )`;
+    const result=await this.pool.query(
       `INSERT INTO execution_recovery_claims(execution_record_id,claimed_at)
-       SELECT $1,$2
-       WHERE EXISTS (
-         SELECT 1 FROM execution_records
-         WHERE id=$1 AND result IN ('IN_PROGRESS','UNCERTAIN') AND started_at < $3
-       )
+       SELECT $1,$2 WHERE ${eligible}
        ON CONFLICT (execution_record_id) DO UPDATE
        SET claimed_at=EXCLUDED.claimed_at
-       WHERE execution_recovery_claims.claimed_at < $3
-         AND EXISTS (
-           SELECT 1 FROM execution_records
-           WHERE id=EXCLUDED.execution_record_id AND result IN ('IN_PROGRESS','UNCERTAIN') AND started_at < $3
-         )
+       WHERE execution_recovery_claims.claimed_at < $3 AND ${eligible}
        RETURNING execution_record_id`,
       [executionRecordId,claimedAt,staleBefore],
     );
-    return (result.rowCount ?? 0) === 1;
+    return (result.rowCount??0)===1;
   }
 
   async claimExecution(actionPlanId: string, claimedAt: string, staleBefore?: string): Promise<boolean> {
