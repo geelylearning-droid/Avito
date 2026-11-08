@@ -14,6 +14,7 @@ ALTER TABLE lead_events
   CHECK (
     originating_contact_source_record_id IS NULL
     OR (source = 'crm' AND stage <> 'CONTACT'
+      AND source_record_id IS NOT NULL
       AND originating_contact_source_record_id <> source_record_id)
   );
 
