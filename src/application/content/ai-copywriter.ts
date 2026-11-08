@@ -26,12 +26,13 @@ export interface CopywriterModel {
   }): Promise<CopyVariant[]>;
 }
 
+function isTrustedFact(fact: VerifiedPropertyFact): boolean {
+  return fact.provenance.source !== "ai" &&
+    (fact.provenance.source !== "derived" || !!fact.provenance.verifiedAt);
+}
+
 function allowedFacts(facts: readonly VerifiedPropertyFact[]): Record<string, string | number> {
-  return Object.fromEntries(
-    facts
-      .filter((fact) => fact.provenance.source !== "ai")
-      .map((fact) => [fact.key, fact.value]),
-  );
+  return Object.fromEntries(facts.filter(isTrustedFact).map((fact) => [fact.key, fact.value]));
 }
 
 export async function generateCopyVariants(
@@ -56,7 +57,7 @@ export function variantToContentVersion(
   }
   const claims = variant.usedFactKeys.map((key) => {
     const fact = byKey.get(key);
-    if (!fact || fact.provenance.source === "ai") {
+    if (!fact || !isTrustedFact(fact)) {
       throw new Error(`Copy variant referenced unsupported fact: ${key}`);
     }
     return { claim: `${key}=${String(fact.value).trim()}`, provenance: fact.provenance };

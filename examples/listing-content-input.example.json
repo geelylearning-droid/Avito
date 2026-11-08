@@ -1,0 +1,57 @@
+{
+  "property": {
+    "id": "property-example-001",
+    "propertyType": "apartment",
+    "status": "AVAILABLE",
+    "features": [],
+    "advantages": [],
+    "disadvantages": [],
+    "infrastructureFacts": [],
+    "transportFacts": [],
+    "targetAudiences": ["семья"],
+    "provenance": {},
+    "createdAt": "2026-11-08T10:00:00.000Z",
+    "updatedAt": "2026-11-08T10:00:00.000Z"
+  },
+  "facts": [
+    {
+      "key": "rooms",
+      "value": 2,
+      "provenance": {
+        "source": "property_system",
+        "sourceRecordId": "example-object-001",
+        "observedAt": "2026-11-08T10:00:00.000Z"
+      }
+    },
+    {
+      "key": "areaM2",
+      "value": 61.4,
+      "provenance": {
+        "source": "property_system",
+        "sourceRecordId": "example-object-001",
+        "observedAt": "2026-11-08T10:00:00.000Z"
+      }
+    },
+    {
+      "key": "complex",
+      "value": "ЖК Пример",
+      "provenance": {
+        "source": "property_system",
+        "sourceRecordId": "example-object-001",
+        "observedAt": "2026-11-08T10:00:00.000Z"
+      }
+    },
+    {
+      "key": "transport",
+      "value": "12 минут пешком до метро",
+      "provenance": {
+        "source": "operator",
+        "sourceRecordId": "operator-confirmed-001",
+        "observedAt": "2026-11-08T10:00:00.000Z",
+        "verifiedAt": "2026-11-08T10:05:00.000Z"
+      }
+    }
+  ],
+  "audience": "Покупатели, которым важны планировка и транспортная доступность",
+  "maxTitleLength": 50
+}

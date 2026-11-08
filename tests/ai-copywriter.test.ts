@@ -112,3 +112,45 @@ test("a declared fact must be represented by its value in generated copy", async
   assert.equal(reviewed?.content.complianceStatus, "REVIEW");
   assert.ok(reviewed?.critique.issues.some((issue) => issue.code.startsWith("claim_not_mentioned:transport=")));
 });
+
+
+test("unverified derived facts are not sent to the copywriter", async () => {
+  let receivedFacts: Readonly<Record<string, string | number>> = {};
+  const model: CopywriterModel = {
+    async generate(input) {
+      receivedFacts = input.allowedFacts;
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира",
+        description: "Квартира с описанием на основе подтверждённых данных объекта, без неподтверждённых характеристик.",
+        usedFactKeys: [],
+      }];
+    },
+  };
+  const facts = [
+    { key: "complex", value: "ЖК Не проверен", provenance: { source: "derived" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "rooms", value: 2, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+  await createReviewedVariants(model, { property, facts });
+  assert.deepEqual(receivedFacts, { rooms: 2 });
+});
+
+test("copywriter cannot promote an unverified derived fact into a claim", async () => {
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира в ЖК Не проверен",
+        description: "Квартира в жилом комплексе ЖК Не проверен, описание требует проверки исходных данных.",
+        usedFactKeys: ["complex"],
+      }];
+    },
+  };
+  const facts = [
+    { key: "complex", value: "ЖК Не проверен", provenance: { source: "derived" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+  await assert.rejects(
+    () => createReviewedVariants(model, { property, facts }),
+    /unsupported fact: complex/,
+  );
+});
