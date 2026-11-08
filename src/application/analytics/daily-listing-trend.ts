@@ -187,15 +187,34 @@ export function buildDailyListingTrend(input: {
     });
     for (const row of dayWindows) {
       const listingSnapshot = snapshot.listings.get(row.listingId);
-      const qualifiedEvents = input.leads.filter((lead) => lead.stage === "QUALIFIED" && lead.source === "crm"
+      // Attribute pipeline progression to the original CONTACT cohort, not the
+      // date when a mutable CRM status happened to change.
+      const cohortContacts = input.leads.filter((lead) => lead.stage === "CONTACT" && lead.source === "crm"
         && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd
-        && (lead.listingId === row.listingId
-          || (!lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing))));
-      const qualifiedAttributionAmbiguous = qualifiedEvents.some((lead) => !lead.listingId);
-      const qualifiedEvidenceComplete = leadComplete && !qualifiedAttributionAmbiguous;
+        && lead.listingId === row.listingId);
+      const cohortContactIds = new Set(cohortContacts.flatMap((lead) => lead.sourceRecordId ? [lead.sourceRecordId] : []));
+      const linkedQualifiedEvents = input.leads.filter((lead) => lead.stage === "QUALIFIED" && lead.source === "crm"
+        && lead.originatingContactSourceRecordId !== undefined
+        && cohortContactIds.has(lead.originatingContactSourceRecordId));
+      const contactBySourceId = new Map(cohortContacts.flatMap((lead) =>
+        lead.sourceRecordId ? [[lead.sourceRecordId, lead] as const] : []));
+      const invalidLinkedQualifiedEvent = linkedQualifiedEvents.some((event) => {
+        const contact = contactBySourceId.get(event.originatingContactSourceRecordId!);
+        return !contact || event.personKey !== contact.personKey
+          || Date.parse(event.occurredAt) < Date.parse(contact.occurredAt)
+          || (event.listingId !== undefined && event.listingId !== row.listingId)
+          || (event.propertyId !== undefined && contact.propertyId !== undefined && event.propertyId !== contact.propertyId);
+      });
+      const unlinkedQualifiedEvents = input.leads.some((lead) => lead.stage === "QUALIFIED" && lead.source === "crm"
+        && !lead.originatingContactSourceRecordId && lead.listingId === row.listingId
+        && Date.parse(lead.occurredAt) >= dayEnd && Date.parse(lead.occurredAt) <= nowMs);
+      const duplicateContactIds = cohortContacts.some((contact) => !contact.sourceRecordId
+        || input.leads.filter((event) => event.source === "crm" && event.sourceRecordId === contact.sourceRecordId).length !== 1);
+      const qualifiedEvidenceComplete = Number.isFinite(leadWatermark) && leadWatermark >= nowMs
+        && !invalidLinkedQualifiedEvent && !unlinkedQualifiedEvents && !duplicateContactIds;
       if (qualifiedEvidenceComplete) qualifiedLeadCompleteListingDays += 1;
       const qualifiedLeads = qualifiedEvidenceComplete
-        ? new Set(qualifiedEvents.filter((lead) => lead.listingId === row.listingId).map((lead) => lead.personKey)).size
+        ? new Set(linkedQualifiedEvents.map((event) => event.originatingContactSourceRecordId!)).size
         : undefined;
       const maturityAt = dayEnd + LEAD_TO_DEAL_MATURATION_DAYS * DAY_MS;
       const cohortMaturesAt = iso(maturityAt);
