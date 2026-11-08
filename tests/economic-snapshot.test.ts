@@ -35,13 +35,16 @@ test("a deal closed in the maturation period is attributed to its exposure-perio
  assert.equal(item.dealEconomics?.marginKopecks,300000);
 });
 
-test("a deal linked to a lead acquired before the exposure window is excluded",()=>{
+test("a deal linked to a pre-window lead is excluded from the mature empty exposure cohort",()=>{
  const oldLead={...contact,occurredAt:"2026-09-15T00:00:00.000Z",sourceRecordId:"old-lead"};
  const oldFinance={...finance,leadSourceRecordId:"old-lead"};
  const item=build({leads:[oldLead],dealFinancialOutcomes:[oldFinance]}).listings.get(listingId)!;
- assert.equal(item.financialDealCount,undefined);
+ assert.equal(item.financialDealCount,0);
  assert.equal(item.dealEconomics,undefined);
- assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
+ assert.equal(item.unitEconomics.marginKopecks,0);
+ assert.equal(item.unitEconomics.romi,-1);
+ assert.equal(item.unitEconomics.status,"FULL_ROMI");
+ assert.equal(item.financialEvidence,"MATURED_ZERO_DEALS");
 });
 
 test("an immature cohort cannot infer zero margin from missing financial outcomes",()=>{
@@ -53,6 +56,15 @@ test("an immature cohort cannot infer zero margin from missing financial outcome
 
 test("a mature and financially complete cohort can record a true zero-deal outcome",()=>{
  const item=build({dealFinancialOutcomes:[],leads:[contact],crmFinancialsCompleteThrough:watermark}).listings.get(listingId)!;
+ assert.equal(item.financialDealCount,0);
+ assert.equal(item.unitEconomics.marginKopecks,0);
+ assert.equal(item.unitEconomics.romi,-1);
+ assert.equal(item.unitEconomics.status,"FULL_ROMI");
+ assert.equal(item.financialEvidence,"MATURED_ZERO_DEALS");
+});
+
+test("a mature complete exposure window with no contacts can establish a zero-deal outcome",()=>{
+ const item=build({leads:[],dealFinancialOutcomes:[],crmLeadsCompleteThrough:to,crmFinancialsCompleteThrough:watermark}).listings.get(listingId)!;
  assert.equal(item.financialDealCount,0);
  assert.equal(item.unitEconomics.marginKopecks,0);
  assert.equal(item.unitEconomics.romi,-1);
