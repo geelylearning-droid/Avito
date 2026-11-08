@@ -48,7 +48,7 @@ Still required:
 - expose data coverage and uncertainty clearly;
 - prioritize by incremental contribution margin;
 - provide a minimal operator-facing report/dashboard/API;
-- validate daily trend coverage against live Avito Stats and CRM exports; add verified historical inventory/ownership snapshots before enabling portfolio-level trend alerts or any automatic action based on observational trend signals.
+- validate daily trend coverage against live Avito Stats and CRM exports; add an explicit CRM stage-to-originating-CONTACT link before claiming acquisition-cohort CPQL, and verified historical inventory/ownership snapshots before enabling portfolio-level trend alerts or any automatic action based on observational trend signals.
 
 **Exit:** recommendations are reproducible, explainable and reconciled to agency economics.
 
