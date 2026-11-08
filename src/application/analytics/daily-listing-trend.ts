@@ -206,12 +206,17 @@ export function buildDailyListingTrend(input: {
           || (event.propertyId !== undefined && contact.propertyId !== undefined && event.propertyId !== contact.propertyId);
       });
       const unlinkedQualifiedEvents = input.leads.some((lead) => lead.stage === "QUALIFIED" && lead.source === "crm"
-        && !lead.originatingContactSourceRecordId && lead.listingId === row.listingId
+        && !lead.originatingContactSourceRecordId
+        && (lead.listingId === row.listingId
+          || (!lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing)))
         && Date.parse(lead.occurredAt) >= dayEnd && Date.parse(lead.occurredAt) <= nowMs);
+      const propertyOnlyCohortContacts = input.leads.some((lead) => lead.stage === "CONTACT" && lead.source === "crm"
+        && !lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing)
+        && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd);
       const duplicateContactIds = cohortContacts.some((contact) => !contact.sourceRecordId
         || input.leads.filter((event) => event.source === "crm" && event.sourceRecordId === contact.sourceRecordId).length !== 1);
       const qualifiedEvidenceComplete = Number.isFinite(leadWatermark) && leadWatermark >= nowMs
-        && !invalidLinkedQualifiedEvent && !unlinkedQualifiedEvents && !duplicateContactIds;
+        && !invalidLinkedQualifiedEvent && !unlinkedQualifiedEvents && !duplicateContactIds && !propertyOnlyCohortContacts;
       if (qualifiedEvidenceComplete) qualifiedLeadCompleteListingDays += 1;
       const qualifiedLeads = qualifiedEvidenceComplete
         ? new Set(linkedQualifiedEvents.map((event) => event.originatingContactSourceRecordId!)).size
