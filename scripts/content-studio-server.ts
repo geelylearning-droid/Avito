@@ -174,8 +174,8 @@ async function refreshFinancialCenter(){
     financialCenterStatus.textContent=center.status==="FULL_PORTFOLIO"?"Полнота портфельной экономики подтверждена по данным этого отчёта.":center.status==="PARTIAL_PORTFOLIO"?"Частичный отчёт: портфельные CPQL/ROMI скрыты там, где не хватает покрытия.":"Недостаточно данных для портфельной оценки.";
     financialCenterMetrics.innerHTML=[
       metricCard("Наблюдаемые расходы",rubles(center.observedSpendKopecks||0),coverage.listingsWithSpend+" из "+coverage.listings+" объявлений с расходами"),
-      metricCard("Квалифицированные лиды",String(center.observedQualifiedLeads??"—"),coverage.listingsWithQualifiedLeadCount+" из "+coverage.listings+" объявлений с данными"),
-      metricCard("Стоимость квалифицированного лида",center.qualifiedLeadCostKopecks===undefined?"Недостаточно данных":rubles(center.qualifiedLeadCostKopecks)),
+      metricCard("События квалификации",String(center.observedQualifiedLeads??"—"),coverage.listingsWithQualifiedLeadCount+" из "+coverage.listings+" объявлений · по дате статуса CRM"),
+      metricCard("Операционная стоимость квалификации",center.qualifiedLeadCostKopecks===undefined?"Недостаточно данных":rubles(center.qualifiedLeadCostKopecks),"Расходы периода / события QUALIFIED того же периода; не когортная атрибуция к CONTACT."),
       metricCard("Маржа по сделкам",center.attributedMarginKopecks===undefined?"Недостаточно данных":rubles(center.attributedMarginKopecks)),
       metricCard("Чистый вклад после Avito",center.netContributionAfterAvitoSpendKopecks===undefined?"Недостаточно данных":rubles(center.netContributionAfterAvitoSpendKopecks)),
       metricCard("ROMI",center.romi===undefined?"Недостаточно данных":(center.romi*100).toFixed(1)+"%")
