@@ -38,7 +38,8 @@ A snapshot is not proof that an endpoint is enabled for our specific account tod
 | Autoload feed / lifecycle | CONFIRMED_REFERENCE | Autoload is a documented product area in supplied snapshot | L2 |
 | Legacy Autoload methods | NEEDS_LIVE_VERIFICATION | Supplied docs contained migration/deprecation schedule; current replacement must be reverified before coding | L2 |
 | Promotion information | CONFIRMED_REFERENCE | Promotion product paths are present in supplied materials | L0 |
-| CPX promotion | CONFIRMED_REFERENCE | Prior implementation/audit used CPX preflight against live permitted range | L2 |
+| Read CPX bid options/forecasts for own item | NEEDS_LIVE_VERIFICATION | Exact read contract `GET /cpxpromo/1/getBids/{itemId}` and parser exist; availability for real-estate items and this account is not proven | Read-only probe only after account/category verification |
+| CPX bid changes | NEEDS_LIVE_VERIFICATION | Mutation contracts exist in the bundled snapshot; real-estate eligibility, current account access and financial safety gates are unverified | Disabled until approval + caps + reconciliation |
 | Start/change paid promotion | NEEDS_LIVE_VERIFICATION | Capability exists in reference layer, but product/account eligibility and exact current contract must be verified | L2 default |
 | Autonomous paid promotion | NEEDS_LIVE_VERIFICATION | Product capability alone is insufficient; requires company policy + budget/concurrency guardrails | L3 only after proof |
 | Messenger | CONFIRMED_REFERENCE | Messenger is a documented Business API section in supplied skill snapshot | L0/L2 depending operation |
@@ -114,3 +115,12 @@ A capability can move from reference/snapshot confidence to **ACCOUNT_VERIFIED**
 ## Sources used for this matrix
 
 This matrix is intentionally conservative. It is based on the user-provided Avito API/reference bundles and prior independent audits stored with the project context. It does **not** claim that the bundled snapshot proves current account entitlement on 2026-10-29. Live/current verification remains a separate gate.
+
+
+## CPX and VAS verification note — 2026-11-08
+
+The project has a typed read-only CPX bid reader, but this is not evidence that CPX supports every Avito category. The next acceptance test must use an authorized real-estate item ID and a token with `cpxpromo:read`; capture a sanitized success or explicit unsupported/forbidden response. Never substitute an automotive or other-category item as proof for real estate.
+
+The CPX response fields `recBidPenny`, `minBidPenny`, `maxBidPenny` and forecast values must be described as the platform's returned bid/forecast data for that item/action type. They do not expose competitor spend or prove the minimum amount required to reach a particular search position.
+
+A separate VAS price lookup appears in public API references, but it has not yet been validated against the project's bundled official snapshot. It remains a discovery item, not an executable project capability.
