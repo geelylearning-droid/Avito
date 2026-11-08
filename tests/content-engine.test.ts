@@ -91,7 +91,7 @@ test("deterministic draft leads with one verified differentiator and tracks its 
     { key: "transport", value: "8 минут пешком до метро", provenance: { source: "ai" as const, observedAt: "2026-10-29T00:00:00Z" } },
   ];
   const draft = buildDeterministicDraft({ property, facts });
-  assert.match(draft.content.description, /^Вид: на парк\\./);
+  assert.match(draft.content.description, /^Вид: на парк\./);
   assert.ok(draft.content.claims.some((claim) => claim.claim === "view=на парк"));
   assert.ok(draft.usedFactKeys.includes("view"));
   assert.doesNotMatch(draft.content.description, /8 минут/);
