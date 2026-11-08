@@ -1,0 +1,119 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildDailyListingTrend } from "../src/application/analytics/daily-listing-trend.js";
+import type { DealFinancialOutcome, LeadEvent, PlatformMetricWindow } from "../src/domain/model.js";
+
+const DAY = 86_400_000;
+const generatedAt = "2026-11-09T06:00:00.000Z";
+const listingId = "11111111-1111-4111-8111-111111111111";
+const propertyId = "22222222-2222-4222-8222-222222222222";
+
+function fixture() {
+  const now = Date.parse(generatedAt);
+  const today = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
+  const first = today - 104 * DAY;
+  const windows: PlatformMetricWindow[] = [];
+  const leads: LeadEvent[] = [];
+  const outcomes: DealFinancialOutcome[] = [];
+  for (let day = 0; day < 104; day += 1) {
+    const from = first + day * DAY;
+    const to = from + DAY;
+    windows.push({
+      id: "metric-" + day, listingId, from: new Date(from).toISOString(), to: new Date(to).toISOString(),
+      views: 200, contacts: 10, spendKopecks: 10_000, source: "avito", capturedAt: generatedAt,
+    });
+    leads.push({
+      id: "contact-" + day, listingId, propertyId, personKey: "contact-person-" + day,
+      stage: "CONTACT", occurredAt: new Date(from + 1000).toISOString(), source: "crm",
+      sourceRecordId: "crm-contact-" + day,
+    });
+    const qualifiedCount = day >= 97 ? 3 : day >= 90 ? 5 : 4;
+    for (let index = 0; index < qualifiedCount; index += 1) {
+      leads.push({
+        id: "qualified-" + day + "-" + index, listingId, propertyId,
+        personKey: "qualified-person-" + day + "-" + index, stage: "QUALIFIED",
+        occurredAt: new Date(from + 2000 + index).toISOString(), source: "crm",
+        sourceRecordId: "crm-qualified-" + day + "-" + index,
+      });
+    }
+    const margin = day < 7 ? 30_000 : day < 14 ? 15_000 : 20_000;
+    outcomes.push({
+      id: "outcome-" + day, dealId: "deal-" + day, listingId, propertyId,
+      personKey: "contact-person-" + day, leadSourceRecordId: "crm-contact-" + day,
+      marginKopecks: margin, occurredAt: new Date(to + 30 * DAY).toISOString(),
+      source: "crm", sourceRecordId: "finance-deal-" + day,
+    });
+  }
+  return { windows, leads, outcomes };
+}
+
+test("builds separate non-overlapping listing-day signals for CPQL and matured net contribution", () => {
+  const data = fixture();
+  const result = buildDailyListingTrend({
+    generatedAt,
+    listingIds: [listingId],
+    ...data,
+    crmLeadsCompleteThrough: generatedAt,
+    crmFinancialsCompleteThrough: generatedAt,
+    activeListingIdsByProperty: new Map([[propertyId, [listingId]]]),
+  });
+  assert.equal(result.observationUnit, "LISTING_UTC_DAY");
+  assert.equal(result.coverage.exactDailyWindows, 104);
+  const cpql = result.signals.find((signal) => signal.metric === "CPQL");
+  assert.ok(cpql);
+  assert.equal(cpql.direction, "WORSENING");
+  assert.equal(cpql.previousPeriod.qualifiedLeads, 35);
+  assert.equal(cpql.recentPeriod.qualifiedLeads, 21);
+  const margin = result.signals.find((signal) => signal.metric === "NET_CONTRIBUTION_PER_SPEND");
+  assert.ok(margin);
+  assert.equal(margin.evidence, "MATURED_FINANCIAL_COHORT");
+  assert.equal(margin.direction, "WORSENING");
+  assert.ok(result.limitations.includes("portfolio_trends_withheld_without_historical_inventory_snapshots"));
+});
+
+test("does not manufacture CPQL when CRM lead watermark is incomplete", () => {
+  const data = fixture();
+  const result = buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data,
+    crmLeadsCompleteThrough: "2026-10-01T00:00:00.000Z",
+    crmFinancialsCompleteThrough: generatedAt,
+  });
+  assert.equal(result.signals.some((signal) => signal.metric === "CPQL"), false);
+  assert.ok(result.observations.every((row) => row.qualifiedLeads === undefined || row.qualifiedLeadCoverage === "COMPLETE"));
+});
+
+test("requires exact single UTC-day Avito windows and refuses duplicate daily rows", () => {
+  const data = fixture();
+  const duplicate = { ...data.windows[103]!, id: "duplicate-window" };
+  data.windows.push(duplicate);
+  const result = buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data,
+    crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
+  });
+  assert.equal(result.coverage.exactDailyWindows, 103);
+  assert.equal(result.signals.some((signal) => signal.metric === "CPQL"), false);
+});
+
+test("does not claim a matured financial result when the 90-day finance watermark is missing", () => {
+  const data = fixture();
+  const result = buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data,
+    crmLeadsCompleteThrough: generatedAt,
+  });
+  assert.equal(result.coverage.maturedFinancialDays, 0);
+  assert.equal(result.signals.some((signal) => signal.metric === "NET_CONTRIBUTION_PER_SPEND"), false);
+});
+
+test("rejects invalid thresholds, lookback and metric values", () => {
+  const data = fixture();
+  assert.throws(() => buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data, relativeChangeThreshold: 1,
+  }), /threshold/);
+  assert.throws(() => buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data, lookbackDays: 13,
+  }), /lookback/);
+  data.windows[0]!.spendKopecks = -1;
+  assert.throws(() => buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data,
+  }), /spend/);
+});
