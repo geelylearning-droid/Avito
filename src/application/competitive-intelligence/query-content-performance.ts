@@ -59,12 +59,13 @@ export function buildQueryContentComparisons(input:readonly QueryContentVersionO
   const rows=groups.get(key)??[];rows.push(x);groups.set(key,rows);
  }
  return [...groups].map(([key,rows])=>{
-  const areaMedian=median(rows.map(x=>x.areaSqm!)),priceMedian=median(rows.map(x=>x.priceRub!/x.areaSqm!));
-  const matched=rows.filter(x=>Math.abs(x.areaSqm!-areaMedian)/areaMedian<=.2&&Math.abs((x.priceRub!/x.areaSqm!)-priceMedian)/priceMedian<=.2);
   const latest=new Map<string,QueryContentVersionObservation>();
-  for(const x of matched){const k=x.listingId;const prev=latest.get(k);if(!prev||String(x.windowTo)>String(prev.windowTo))latest.set(k,x);}
+  for(const x of rows){const prev=latest.get(x.listingId);if(!prev||Date.parse(x.windowTo!)>Date.parse(prev.windowTo!))latest.set(x.listingId,x);}
+  const uniqueRows=[...latest.values()];
+  const areaMedian=median(uniqueRows.map(x=>x.areaSqm!)),priceMedian=median(uniqueRows.map(x=>x.priceRub!/x.areaSqm!));
+  const matched=uniqueRows.filter(x=>Math.abs(x.areaSqm!-areaMedian)/areaMedian<=.2&&Math.abs((x.priceRub!/x.areaSqm!)-priceMedian)/priceMedian<=.2);
   const variants=new Map<string,QueryContentVersionObservation[]>();
-  for(const x of latest.values()){const pattern=titlePattern(x.title!)+'||'+descriptionPattern(x.description??'');const a=variants.get(pattern)??[];a.push(x);variants.set(pattern,a);}
+  for(const x of matched){const pattern=titlePattern(x.title!)+'||'+descriptionPattern(x.description??'');const a=variants.get(pattern)??[];a.push(x);variants.set(pattern,a);}
   const result=[...variants].map(([patternKey,items])=>{
    const crm=items.filter(x=>x.crmObserved&&x.crmContacts!==null&&x.qualifiedLeads!==null);
    const impressions=sum(items.map(x=>x.impressions!)),views=sum(items.map(x=>x.views!)),contacts=sum(items.map(x=>x.contacts!));
@@ -76,7 +77,7 @@ export function buildQueryContentComparisons(input:readonly QueryContentVersionO
     contactToQualifiedRate:crm.length>=MIN_VARIANT_LISTINGS&&crmContacts>0?qualified/crmContacts:null};
   }).sort((a,b)=>b.uniqueListings-a.uniqueListings);
   const enough=result.length>=2&&result.every(x=>x.uniqueListings>=MIN_VARIANT_LISTINGS);
-  const first=rows[0]!;
+  const first=uniqueRows[0]!;
   const limitations=[
    "Включаются только версии, подтверждённо назначенные объявлению на весь период статистики. Пограничные окна исключаются.",
    "Сравниваются собственные объявления в одном точном поисковом контексте; площадь и цена за м² сопоставляются в пределах ±20%.",
