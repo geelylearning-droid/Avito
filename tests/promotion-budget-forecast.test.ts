@@ -98,3 +98,13 @@ test("rejects invalid caps, dates and thresholds", () => {
     generatedAt: "2026-11-08T06:00:00.000Z", reconciliation: report(), monthlyCapKopecks: 100, atRiskUtilization: 1,
   }), /risk threshold/);
 });
+
+test("rejects negative or unsafe Avito spend in forecast evidence", () => {
+  for (const amount of [-1, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => buildPromotionBudgetForecast({
+      generatedAt: "2026-11-08T06:00:00.000Z",
+      reconciliation: report({ avitoPromoSpendKopecks: amount }),
+      monthlyCapKopecks: 300_000,
+    }), /Invalid Avito promotion spend/);
+  }
+});
