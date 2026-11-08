@@ -28,7 +28,8 @@ export interface ManagementIntelligenceReport {
   priorities: ManagementPriority[];
   decisionQuality: DecisionQualityScorecard;
   blockers: string[];
-  accountingReconciliation?: { status: "NO_SOURCE_CONFIGURED" | "NOT_AUTHORIZED" | "INCOMPLETE" | "DISCREPANCY" | "RECONCILED"; sources: Array<FinancialReconciliationReport & {sourceName:string}> };\n  dataQuality?: {
+  accountingReconciliation?: { status: "NO_SOURCE_CONFIGURED" | "NOT_AUTHORIZED" | "INCOMPLETE" | "DISCREPANCY" | "RECONCILED"; sources: Array<FinancialReconciliationReport & {sourceName:string}> };
+  dataQuality?: {
     listings: number;
     economicsReady: number;
     observationOnly: number;
@@ -176,7 +177,14 @@ export function buildManagementIntelligenceReport(input: {
     },
     priorities: priorities.slice(0, 20).map((priority, index) => ({ ...priority, rank: index + 1 })),
     decisionQuality: input.decisionQuality,
-    blockers: [...input.shadow.blockers],\n    ...(input.accountingReconciliation ? { accountingReconciliation: {\n      status: input.accountingReconciliation.length === 0 ? "NO_SOURCE_CONFIGURED" as const\n        : input.accountingReconciliation.every((report) => report.status === "RECONCILED") ? "RECONCILED" as const\n        : input.accountingReconciliation.some((report) => report.status === "DISCREPANCY") ? "DISCREPANCY" as const\n        : input.accountingReconciliation.some((report) => report.status === "INCOMPLETE") ? "INCOMPLETE" as const : "NOT_AUTHORIZED" as const,\n      sources: input.accountingReconciliation,\n    } } : {}),
+    blockers: [...input.shadow.blockers],
+    ...(input.accountingReconciliation ? { accountingReconciliation: {
+      status: input.accountingReconciliation.length === 0 ? "NO_SOURCE_CONFIGURED" as const
+        : input.accountingReconciliation.every((report) => report.status === "RECONCILED") ? "RECONCILED" as const
+        : input.accountingReconciliation.some((report) => report.status === "DISCREPANCY") ? "DISCREPANCY" as const
+        : input.accountingReconciliation.some((report) => report.status === "INCOMPLETE") ? "INCOMPLETE" as const : "NOT_AUTHORIZED" as const,
+      sources: input.accountingReconciliation,
+    } } : {}),
     ...(reconciliation ? {
       dataQuality: {
         listings: reconciliation.portfolio.listings,
