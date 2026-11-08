@@ -23,6 +23,7 @@ A snapshot is not proof that an endpoint is enabled for our specific account tod
 | Read item/platform status | CONFIRMED_REFERENCE | Listing read path exists; exact status mapping must be normalized, not copied into domain blindly | L0 |
 | Read item statistics | CONFIRMED_SNAPSHOT | Stats v2 exists; official-shaped response is `result.groupings[].metrics[{slug,value}]` | L0 |
 | Group statistics by item | CONFIRMED_SNAPSHOT | Prior audit identified `grouping: item` as required for per-item metrics | L0 |
+| Visitor-level A/B delivery of different listing variants | NEEDS_LIVE_VERIFICATION | Current reference snapshot does not establish a supported delivery/assignment contract or authoritative per-visitor variant exposure records; internal experiment assignments are not proof of Avito delivery | Disabled for causal claims until verified |
 | Read impressions/views/contacts | CONFIRMED_SNAPSHOT | Present in Stats v2 metrics used in official-shaped audit fixtures | L0 |
 | Read per-item spend via Stats metrics | CONFIRMED_SNAPSHOT | `allSpending`, `promoSpending`, `presenceSpending` identified in schema; units/account behavior still need live verification | L0 |
 | Qualified leads | HUMAN_OR_EXTERNAL | Avito contacts are not qualified leads; qualification must come from CRM/company funnel | L0 ingestion |
