@@ -191,3 +191,16 @@ test("Avito windows and CRM timestamps are ordered by instants, not timezone str
  assert.equal(item.financialDealCount, 1);
  assert.equal(item.unitEconomics.status, "FULL_ROMI");
 });
+
+
+test("a deal linked to a QUALIFIED stage instead of the originating CONTACT blocks mature zero-deal ROMI", () => {
+ const qualified = { ...contact, stage: "QUALIFIED" as const, sourceRecordId: "qualified-stage" };
+ const invalidFinance = { ...finance, leadSourceRecordId: "qualified-stage" };
+ const item = build({
+  leads: [qualified],
+  dealFinancialOutcomes: [invalidFinance],
+ }).listings.get(listingId)!;
+ assert.equal(item.financialEvidence, "INCOMPLETE_COHORT");
+ assert.notEqual(item.unitEconomics.status, "FULL_ROMI");
+ assert.equal(item.financialDealCount, undefined);
+});

@@ -280,3 +280,27 @@ test("portfolio reconciliation exposes property-only contacts and deals ambiguou
   assert.equal(report.listings[0]?.crmContacts,0);
   assert.equal(report.listings[1]?.crmContacts,0);
 });
+
+
+test("reconciliation identifies financial links that point to a non-CONTACT CRM stage", () => {
+ const report = buildDataReconciliationReport({
+  generatedAt: "2027-01-30T00:00:00.000Z",
+  dataset: {
+   items: [{ listing: { id: listingId } } as never],
+   properties: [],
+   windows: [{ id: "w", listingId, source: "avito", from, to, spendKopecks: 1000, capturedAt: to }],
+   leads: [
+    { id: "qualified", listingId, personKey: "person-1", stage: "QUALIFIED", source: "crm", sourceRecordId: "qualified-id", occurredAt: "2026-10-10T00:00:00.000Z" },
+   ],
+   dealFinancialOutcomes: [
+    { id: "finance", dealId: "deal-1", listingId, personKey: "person-1", leadSourceRecordId: "qualified-id", marginKopecks: 5000, occurredAt: "2026-10-20T00:00:00.000Z", source: "crm", sourceRecordId: "finance-id" },
+   ],
+   crmLeadsCompleteThrough: to,
+   crmFinancialsCompleteThrough: "2027-01-29T00:00:00.000Z",
+  },
+ });
+ assert.equal(report.portfolio.financialOutcomesWithInvalidLead, 1);
+ assert.equal(report.listings[0]?.financialOutcomesWithInvalidLead, 1);
+ assert.ok(report.listings[0]?.blockers.some((blocker) => blocker.code === "FINANCIAL_LINK_INVALID"));
+ assert.notEqual(report.listings[0]?.unitEconomicsStatus, "FULL_ROMI");
+});

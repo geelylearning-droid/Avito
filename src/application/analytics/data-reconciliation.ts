@@ -1,9 +1,10 @@
 import type { DailyAgentDataset } from "../agent/daily-agent-data-provider.js";
 import { buildEconomicSnapshot } from "../analytics/economic-snapshot.js";
+import type { DealFinancialOutcome, LeadEvent } from "../../domain/model.js";
 
 export type ReconciliationBlockerCode =
   | "NO_AVITO_EVIDENCE" | "SPEND_COVERAGE_GAP" | "CONTACT_ID_MISSING"
-  | "FINANCIAL_LINK_MISSING" | "FINANCIAL_LINK_UNKNOWN"
+  | "FINANCIAL_LINK_MISSING" | "FINANCIAL_LINK_UNKNOWN" | "FINANCIAL_LINK_INVALID"
   | "DUPLICATE_LEAD_SOURCE_ID" | "DUPLICATE_FINANCIAL_SOURCE_ID" | "DUPLICATE_FINANCIAL_DEAL_ID"
   | "LEAD_WATERMARK_MISSING" | "LEAD_WATERMARK_BEHIND"
   | "FINANCIAL_WATERMARK_MISSING" | "FINANCIAL_WATERMARK_BEHIND"
@@ -23,6 +24,7 @@ export interface ListingDataReconciliation {
   linkedFinancialOutcomes: number;
   financialOutcomesMissingLeadLink: number;
   financialOutcomesWithUnknownLead: number;
+  financialOutcomesWithInvalidLead: number;
   duplicateLeadSourceIdGroups: number;
   duplicateFinancialSourceIdGroups: number;
   duplicateFinancialDealIdGroups: number;
@@ -58,7 +60,7 @@ export interface DataReconciliationReport {
     ambiguousPropertyOnlyContacts: number; ambiguousPropertyOnlyFinancialOutcomes: number;
     ambiguousPropertyAttribution: Array<{propertyId:string;listingIds:string[];contactEvents:number;financialOutcomes:number}>;
     financialOutcomes: number;
-    financialOutcomesMissingLeadLink: number; financialOutcomesWithUnknownLead: number;
+    financialOutcomesMissingLeadLink: number; financialOutcomesWithUnknownLead: number; financialOutcomesWithInvalidLead: number;
     duplicateLeadSourceIdGroups: number; duplicateFinancialSourceIdGroups: number; duplicateFinancialDealIdGroups: number;
     listingsWithFullRomi: number; listingsWithIncompleteCohort: number;
     maturedZeroDealListings: number; listingsBlocked: number; listingsObservationOnly: number;
@@ -68,6 +70,15 @@ export interface DataReconciliationReport {
     leadsWatermarkPresent: boolean; financialsWatermarkPresent: boolean;
   };
   listings: ListingDataReconciliation[];
+}
+
+function validFinancialLeadReference(outcome: DealFinancialOutcome, lead: LeadEvent): boolean {
+  return lead.source === "crm"
+    && lead.stage === "CONTACT"
+    && lead.personKey === outcome.personKey
+    && Date.parse(lead.occurredAt) <= Date.parse(outcome.occurredAt)
+    && (!lead.listingId || !outcome.listingId || lead.listingId === outcome.listingId)
+    && (!lead.propertyId || !outcome.propertyId || lead.propertyId === outcome.propertyId);
 }
 
 function countDuplicateGroups<T>(rows: readonly T[], keyOf: (row: T) => string | undefined): number {
@@ -109,6 +120,13 @@ export function buildDataReconciliationReport(input: {
     }
   }
   const crmLeadsBySourceId = new Set(crmLeadSourceIdCounts.keys());
+  const crmLeadsBySourceRecordId = new Map<string, LeadEvent[]>();
+  for (const lead of dataset.leads) {
+    if (lead.source !== "crm" || !lead.sourceRecordId) continue;
+    const rows = crmLeadsBySourceRecordId.get(lead.sourceRecordId) ?? [];
+    rows.push(lead);
+    crmLeadsBySourceRecordId.set(lead.sourceRecordId, rows);
+  }
   const outcomes = dataset.dealFinancialOutcomes ?? [];
   // Property-only CRM records cannot be assigned to one listing when several active
   // Avito listings represent the same property. Keep them visible at portfolio level.
@@ -158,6 +176,11 @@ export function buildDataReconciliationReport(input: {
   const outcomesMissingLeadLink = outcomes.filter((outcome) => !outcome.leadSourceRecordId);
   const outcomesWithUnknownLead = outcomes.filter((outcome) =>
     Boolean(outcome.leadSourceRecordId) && !crmLeadsBySourceId.has(outcome.leadSourceRecordId!));
+  const outcomesWithInvalidLead = outcomes.filter((outcome) => {
+    if (!outcome.leadSourceRecordId) return false;
+    const matches = crmLeadsBySourceRecordId.get(outcome.leadSourceRecordId) ?? [];
+    return matches.length === 1 && !validFinancialLeadReference(outcome, matches[0]!);
+  });
   const duplicateLeadSourceIdGroups = countDuplicateGroups(
     dataset.leads.filter((lead) => lead.source === "crm"), (lead) => lead.sourceRecordId,
   );
@@ -191,6 +214,11 @@ export function buildDataReconciliationReport(input: {
     const financialOutcomesMissingLeadLink = listingOutcomes.filter((outcome) => !outcome.leadSourceRecordId).length;
     const financialOutcomesWithUnknownLead = listingOutcomes.filter((outcome) =>
       Boolean(outcome.leadSourceRecordId) && !crmLeadsBySourceId.has(outcome.leadSourceRecordId!)).length;
+    const financialOutcomesWithInvalidLead = listingOutcomes.filter((outcome) => {
+      if (!outcome.leadSourceRecordId) return false;
+      const matches = crmLeadsBySourceRecordId.get(outcome.leadSourceRecordId) ?? [];
+      return matches.length === 1 && !validFinancialLeadReference(outcome, matches[0]!);
+    }).length;
     const listingDuplicateLeadSourceIdGroups = new Set(listingLeadEvents.flatMap((lead) =>
       lead.sourceRecordId && (crmLeadSourceIdCounts.get(lead.sourceRecordId) ?? 0) > 1 ? [lead.sourceRecordId] : [],
     )).size;
@@ -218,6 +246,7 @@ export function buildDataReconciliationReport(input: {
     if (contactsMissingSourceId) blockers.push({ code: "CONTACT_ID_MISSING", message: `У ${contactsMissingSourceId} обращений отсутствует стабильный CRM source ID` });
     if (financialOutcomesMissingLeadLink) blockers.push({ code: "FINANCIAL_LINK_MISSING", message: `У ${financialOutcomesMissingLeadLink} финансовых результатов нет ссылки на исходный лид` });
     if (financialOutcomesWithUnknownLead) blockers.push({ code: "FINANCIAL_LINK_UNKNOWN", message: `Для ${financialOutcomesWithUnknownLead} финансовых результатов исходный лид не найден` });
+    if (financialOutcomesWithInvalidLead) blockers.push({ code: "FINANCIAL_LINK_INVALID", message: `У ${financialOutcomesWithInvalidLead} финансовых результатов ссылка ведёт не на исходный CONTACT или не совпадают данные лида` });
     if (listingDuplicateLeadSourceIdGroups) blockers.push({ code: "DUPLICATE_LEAD_SOURCE_ID", message: `Обнаружено ${listingDuplicateLeadSourceIdGroups} повторяющихся CRM lead source ID` });
     if (listingDuplicateFinancialSourceIdGroups) blockers.push({ code: "DUPLICATE_FINANCIAL_SOURCE_ID", message: `Обнаружено ${listingDuplicateFinancialSourceIdGroups} повторяющихся financial source ID` });
     if (listingDuplicateFinancialDealIdGroups) blockers.push({ code: "DUPLICATE_FINANCIAL_DEAL_ID", message: `Обнаружено ${listingDuplicateFinancialDealIdGroups} повторяющихся deal ID в финансовых результатах` });
@@ -242,7 +271,7 @@ export function buildDataReconciliationReport(input: {
       ...(listingAvitoDataAgeSeconds !== undefined ? { avitoDataAgeSeconds: listingAvitoDataAgeSeconds } : {}),
       crmContacts: listingContacts.length, contactsMissingSourceId,
       linkedFinancialOutcomes: listingOutcomes.filter((outcome) => Boolean(outcome.leadSourceRecordId)).length,
-      financialOutcomesMissingLeadLink, financialOutcomesWithUnknownLead,
+      financialOutcomesMissingLeadLink, financialOutcomesWithUnknownLead, financialOutcomesWithInvalidLead,
       duplicateLeadSourceIdGroups: listingDuplicateLeadSourceIdGroups,
       duplicateFinancialSourceIdGroups: listingDuplicateFinancialSourceIdGroups,
       duplicateFinancialDealIdGroups: listingDuplicateFinancialDealIdGroups,
@@ -289,6 +318,7 @@ export function buildDataReconciliationReport(input: {
       ambiguousPropertyAttribution,
       financialOutcomes: outcomes.length, financialOutcomesMissingLeadLink: outcomesMissingLeadLink.length,
       financialOutcomesWithUnknownLead: outcomesWithUnknownLead.length,
+      financialOutcomesWithInvalidLead: outcomesWithInvalidLead.length,
       duplicateLeadSourceIdGroups, duplicateFinancialSourceIdGroups, duplicateFinancialDealIdGroups,
       listingsWithFullRomi: listings.filter((listing) => listing.unitEconomicsStatus === "FULL_ROMI").length,
       listingsWithIncompleteCohort: listings.filter((listing) => listing.financialEvidence === "INCOMPLETE_COHORT").length,

@@ -52,6 +52,15 @@ function isValidLeadDealPair(outcome: DealFinancialOutcome, lead: LeadEvent, lis
     && Date.parse(lead.occurredAt) <= Date.parse(outcome.occurredAt);
 }
 
+function isValidLeadReference(outcome: DealFinancialOutcome, lead: LeadEvent): boolean {
+  return lead.source === "crm"
+    && lead.stage === "CONTACT"
+    && lead.personKey === outcome.personKey
+    && Date.parse(lead.occurredAt) <= Date.parse(outcome.occurredAt)
+    && (!lead.listingId || !outcome.listingId || lead.listingId === outcome.listingId)
+    && (!lead.propertyId || !outcome.propertyId || lead.propertyId === outcome.propertyId);
+}
+
 function duplicateFinancialIdentityKeys(outcomes: readonly DealFinancialOutcome[]): Set<string> {
   const sourceCounts = new Map<string, number>();
   const dealCounts = new Map<string, number>();
@@ -204,7 +213,13 @@ export function buildEconomicSnapshot(input: {
         unresolvedCohortOutcome = true;
         continue;
       }
-      if (!cohortIds.has(outcome.leadSourceRecordId)) continue; // Known lead from outside this exposure cohort.
+      // A financial result must reference the originating CONTACT event, not a later
+      // pipeline stage. Invalid references cannot be dismissed as an outside-cohort deal.
+      if (!isValidLeadReference(outcome, linkedLead)) {
+        unresolvedCohortOutcome = true;
+        continue;
+      }
+      if (!cohortIds.has(outcome.leadSourceRecordId)) continue; // Valid CONTACT from outside this exposure cohort.
       if (!isValidLeadDealPair(outcome, linkedLead, listingId)) {
         unresolvedCohortOutcome = true;
         continue;
