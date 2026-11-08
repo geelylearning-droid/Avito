@@ -49,8 +49,8 @@ export function buildDeterministicDraft(input: ContentDraftInput): ContentDraft 
   if (usableFact(floor) && usableFact(floorsTotal)) titleParts.push(`${text(floor.value)}/${text(floorsTotal.value)} эт.`);
   if (usableFact(complex)) titleParts.push(text(complex.value));
 
-  const areaPart = usableFact(area) ? \`\${text(area.value)} м²\` : undefined;
-  const floorPart = usableFact(floor) && usableFact(floorsTotal) ? \`\${text(floor.value)}/\${text(floorsTotal.value)} эт.\` : undefined;
+  const areaPart = usableFact(area) ? `${text(area.value)} м²` : undefined;
+  const floorPart = usableFact(floor) && usableFact(floorsTotal) ? `${text(floor.value)}/${text(floorsTotal.value)} эт.` : undefined;
   const complexPart = usableFact(complex) ? text(complex.value) : undefined;
   const candidates = [
     titleParts.join(", "),
