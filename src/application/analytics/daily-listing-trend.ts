@@ -210,9 +210,8 @@ export function buildDailyListingTrend(input: {
           || (event.listingId !== undefined && event.listingId !== row.listingId)
           || (event.propertyId !== undefined && contact.propertyId !== undefined && event.propertyId !== contact.propertyId);
       });
-      const cohortStartAt = cohortContacts.length
-        ? Math.min(...cohortContacts.map((contact) => Date.parse(contact.occurredAt)))
-        : Number.POSITIVE_INFINITY;
+      const cohortStartAt = cohortContacts.reduce((earliest, contact) =>
+        Math.min(earliest, Date.parse(contact.occurredAt)), Number.POSITIVE_INFINITY);
       const unlinkedPipelineEvents = input.leads.some((lead) => lead.stage !== "CONTACT" && lead.source === "crm"
         && !lead.originatingContactSourceRecordId
         && (lead.listingId === row.listingId
