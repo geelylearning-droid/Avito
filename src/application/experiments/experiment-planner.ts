@@ -115,12 +115,16 @@ export function assignControlledUnit(input: {
 }
 
 export function controlledEvidenceEligible(evidence: ControlledExperimentEvidence, minimumDenominator: number): boolean {
-  return evidence.assignmentIntegrity &&
+  const validCount = (value: number) => Number.isSafeInteger(value) && value > 0;
+  return Number.isSafeInteger(minimumDenominator) && minimumDenominator > 0 &&
+    evidence.assignmentIntegrity &&
     evidence.exposureVerified &&
     !evidence.contaminationDetected &&
     evidence.balanceVerified &&
-    evidence.controlExposedUnits > 0 &&
-    evidence.treatmentExposedUnits > 0 &&
+    validCount(evidence.controlExposedUnits) &&
+    validCount(evidence.treatmentExposedUnits) &&
+    validCount(evidence.controlDenominator) &&
+    validCount(evidence.treatmentDenominator) &&
     evidence.controlDenominator >= minimumDenominator &&
     evidence.treatmentDenominator >= minimumDenominator;
 }
