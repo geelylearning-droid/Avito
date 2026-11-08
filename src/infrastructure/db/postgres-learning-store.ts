@@ -466,12 +466,33 @@ export class PostgresLearningStore implements LearningStore {
   }
 
   async savePromotionDoseEvaluation(experimentId: string, evaluation: CausalDoseResponseCurve, evaluatedAt: string): Promise<void> {
+    const curve=JSON.stringify(evaluation);
     await this.pool.query(
-      `INSERT INTO promotion_dose_evaluations(experiment_id,status,confidence,curve,evaluated_at)
-       VALUES ($1,$2,$3,$4::jsonb,$5)
-       ON CONFLICT (experiment_id) DO UPDATE SET status=EXCLUDED.status,confidence=EXCLUDED.confidence,curve=EXCLUDED.curve,evaluated_at=EXCLUDED.evaluated_at`,
-      [experimentId,evaluation.status,evaluation.confidence,JSON.stringify(evaluation),evaluatedAt],
+      `WITH current_evaluation AS (
+         INSERT INTO promotion_dose_evaluations(experiment_id,status,confidence,curve,evaluated_at)
+         VALUES ($1,$2,$3,$4::jsonb,$5)
+         ON CONFLICT (experiment_id) DO UPDATE SET
+           status=EXCLUDED.status,confidence=EXCLUDED.confidence,curve=EXCLUDED.curve,evaluated_at=EXCLUDED.evaluated_at
+         RETURNING experiment_id
+       )
+       INSERT INTO promotion_dose_evaluation_history(experiment_id,status,confidence,curve,evaluated_at)
+       SELECT experiment_id,$2,$3,$4::jsonb,$5 FROM current_evaluation
+       ON CONFLICT (experiment_id,evaluated_at) DO NOTHING`,
+      [experimentId,evaluation.status,evaluation.confidence,curve,evaluatedAt],
     );
+  }
+
+  async listPromotionDoseEvaluationHistory(): Promise<Array<{ experimentId: string; evaluation: CausalDoseResponseCurve; evaluatedAt: string }>> {
+    const result=await this.pool.query(
+      `SELECT experiment_id,curve,evaluated_at
+       FROM promotion_dose_evaluation_history
+       ORDER BY evaluated_at DESC,experiment_id`,
+    );
+    return result.rows.map((row)=>({
+      experimentId:row.experiment_id,
+      evaluation:row.curve as CausalDoseResponseCurve,
+      evaluatedAt:row.evaluated_at instanceof Date?row.evaluated_at.toISOString():String(row.evaluated_at),
+    }));
   }
 
 }
