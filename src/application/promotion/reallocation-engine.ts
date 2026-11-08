@@ -28,7 +28,7 @@ export interface BudgetReallocationAddition {
 }
 
 export interface BudgetReallocationResult {
-  cuts: Array<{ listingId: UUID; reduceSpendKopecks: MoneyKopecks; marginalRomI: number; reason: "NEGATIVE_OR_LOW_EXPECTED_ROMI" }>;
+  cuts: Array<{ listingId: UUID; reduceSpendKopecks: MoneyKopecks; marginalRomI: number; reason: "NON_POSITIVE_CAUSAL_MARGINAL_ROMI" }>;
   additions: BudgetReallocationAddition[];
   releasedBudgetKopecks: MoneyKopecks;
   allocation: ReturnType<typeof buildPromotionBudgetActionPlan>;
@@ -154,7 +154,7 @@ export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput
     listingId: candidate.listingId,
     reduceSpendKopecks: reducible,
     marginalRomI,
-    reason: "NEGATIVE_OR_LOW_EXPECTED_ROMI" as const,
+    reason: "NON_POSITIVE_CAUSAL_MARGINAL_ROMI" as const,
   }));
   const releasedBudgetKopecks = cutPayload.reduce((sum, item) => {
     const next = sum + item.reduceSpendKopecks;
