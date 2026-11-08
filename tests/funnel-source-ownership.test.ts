@@ -90,6 +90,9 @@ test("pipeline stage events without originating contact links block cohort-quali
   occurredAt:"2026-10-02T10:00:00Z",source:"crm" as const,sourceRecordId:"crm-qualified-1"};
  const result=buildFunnel("listing-1",[],[contact,qualified]);
  assert.equal(result.qualifiedLeads,undefined);
+ assert.equal(result.viewings,undefined);
+ assert.equal(result.reservations,undefined);
+ assert.equal(result.deals,undefined);
  assert.equal(result.contactCohort?.linkIntegrityComplete,false);
  assert.equal(result.contactCohort?.unlinkedStageEvents,1);
 });
