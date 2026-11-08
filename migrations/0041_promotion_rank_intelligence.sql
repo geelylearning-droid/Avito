@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS promotion_rank_observations (
  price_rub bigint NOT NULL CHECK (price_rub > 0),
  search_position integer NOT NULL CHECK (search_position > 0),
  spend_kopecks bigint NOT NULL CHECK (spend_kopecks >= 0),
+ avito_quote_kopecks bigint CHECK (avito_quote_kopecks IS NULL OR avito_quote_kopecks >= 0),
  spend_source text NOT NULL CHECK (spend_source IN ('AVITO_STATS','MANUAL_ACCOUNT')),
  spend_window_from timestamptz NOT NULL,
  spend_window_to timestamptz NOT NULL,
