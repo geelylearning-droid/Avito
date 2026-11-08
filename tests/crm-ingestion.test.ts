@@ -46,7 +46,7 @@ test("invalid listing identity fails closed",async()=>{
 test("empty CRM batch is a no-op",async()=>{
  let called=false;
  const result=await ingestCrmBatch({store:{async saveBatch(){called=true;}}});
- assert.deepEqual(result,{leadsReceived:0,dealsReceived:0,financialsWatermarkUpdated:false});
+ assert.deepEqual(result,{leadsReceived:0,dealsReceived:0,financialsWatermarkUpdated:false,leadsWatermarkUpdated:false});
  assert.equal(called,false);
 });
 
