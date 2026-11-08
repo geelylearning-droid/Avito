@@ -56,7 +56,7 @@ test("rejects causal dose segments at or below break-even", () => {
 
 
 
-test("causal budget optimizer does not fall back to observational margin when response curve does not cover the requested tranche", () => {
+test("causal budget optimizer funds only the portion covered by a validated response curve", () => {
   const result = buildPromotionBudgetActionPlan({
     availableAdditionalBudgetKopecks: 10000,
     decisionId: "decision-uncovered",
@@ -92,8 +92,8 @@ test("causal budget optimizer does not fall back to observational margin when re
       },
     }],
   });
-  assert.equal(result.ranked.length,0);
-  assert.equal(result.allocatedAdditionalBudgetKopecks,0);
+  assert.equal(result.ranked.length,1);
+  assert.equal(result.allocatedAdditionalBudgetKopecks,5000);
 });
 
 
