@@ -199,6 +199,8 @@ export function buildDailyListingTrend(input: {
         && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd
         && lead.listingId === row.listingId);
       const cohortContactIds = new Set(cohortContacts.flatMap((lead) => lead.sourceRecordId ? [lead.sourceRecordId] : []));
+      const cohortStartAt = cohortContacts.reduce((earliest, contact) =>
+        Math.min(earliest, Date.parse(contact.occurredAt)), Number.POSITIVE_INFINITY);
       const linkedPipelineEvents = input.leads.filter((lead) => lead.stage !== "CONTACT" && lead.source === "crm"
         && lead.originatingContactSourceRecordId !== undefined
         && cohortContactIds.has(lead.originatingContactSourceRecordId)
@@ -212,8 +214,6 @@ export function buildDailyListingTrend(input: {
           || (event.listingId !== undefined && event.listingId !== row.listingId)
           || (event.propertyId !== undefined && contact.propertyId !== undefined && event.propertyId !== contact.propertyId);
       });
-      const cohortStartAt = cohortContacts.reduce((earliest, contact) =>
-        Math.min(earliest, Date.parse(contact.occurredAt)), Number.POSITIVE_INFINITY);
       const unlinkedPipelineEvents = input.leads.some((lead) => lead.stage !== "CONTACT" && lead.source === "crm"
         && !lead.originatingContactSourceRecordId
         && (lead.listingId === row.listingId
@@ -279,10 +279,14 @@ export function buildDailyListingTrend(input: {
   const cohortMaturityCutoff = todayStart - (LEAD_TO_DEAL_MATURATION_DAYS + 1) * DAY_MS;
   const recentFrom = cohortMaturityCutoff - 7 * DAY_MS;
   const previousFrom = cohortMaturityCutoff - 14 * DAY_MS;
+  const calendarRecentFrom = todayStart - 7 * DAY_MS;
+  const calendarPreviousFrom = todayStart - 14 * DAY_MS;
   for (const listingId of listingIds) {
     const rows = observations.filter((row) => row.listingId === listingId);
     const previous = periodSummary(rows, previousFrom, recentFrom);
-    const recent = periodSummary(rows, recentFrom, todayStart);
+    const recent = periodSummary(rows, recentFrom, cohortMaturityCutoff);
+    const calendarPrevious = periodSummary(rows, calendarPreviousFrom, calendarRecentFrom);
+    const calendarRecent = periodSummary(rows, calendarRecentFrom, todayStart);
     const complete = (period: readonly DailyListingObservation[]) => period.length === 7
       && period.every((row) => row.spendKopecks !== undefined && row.qualifiedLeads !== undefined
         && row.qualifiedLeadCoverage === "COMPLETE");
@@ -292,7 +296,7 @@ export function buildDailyListingTrend(input: {
       if (previousLeads >= minimumQualified) {
         signals.push(compareRate(listingId, "QUALIFIED_LEAD_COUNT", previousLeads, recentLeads,
           { from: iso(previousFrom), to: iso(recentFrom), observations: 7, qualifiedLeads: previousLeads },
-          { from: iso(recentFrom), to: iso(todayStart), observations: 7, qualifiedLeads: recentLeads },
+          { from: iso(recentFrom), to: iso(cohortMaturityCutoff), observations: 7, qualifiedLeads: recentLeads },
           "OBSERVATIONAL", false, threshold));
         if (recentLeads >= minimumQualified) {
           const previousSpend = previous.reduce((sum, row) => sum + row.spendKopecks!, 0);
@@ -308,15 +312,15 @@ export function buildDailyListingTrend(input: {
     }
     const conversionComplete = (period: readonly DailyListingObservation[]) => period.length === 7
       && period.every((row) => row.views !== undefined && row.contacts !== undefined);
-    if (conversionComplete(previous) && conversionComplete(recent)) {
-      const previousViews = previous.reduce((sum, row) => sum + row.views!, 0);
-      const recentViews = recent.reduce((sum, row) => sum + row.views!, 0);
-      const previousContacts = previous.reduce((sum, row) => sum + row.contacts!, 0);
-      const recentContacts = recent.reduce((sum, row) => sum + row.contacts!, 0);
+    if (conversionComplete(calendarPrevious) && conversionComplete(calendarRecent)) {
+      const previousViews = calendarPrevious.reduce((sum, row) => sum + row.views!, 0);
+      const recentViews = calendarRecent.reduce((sum, row) => sum + row.views!, 0);
+      const previousContacts = calendarPrevious.reduce((sum, row) => sum + row.contacts!, 0);
+      const recentContacts = calendarRecent.reduce((sum, row) => sum + row.contacts!, 0);
       if (previousViews >= minimumViews && recentViews >= minimumViews && previousContacts > 0) {
         signals.push(compareRate(listingId, "VIEW_TO_CONTACT_RATE", previousContacts / previousViews, recentContacts / recentViews,
-          { from: iso(previousFrom), to: iso(recentFrom), observations: 7 },
-          { from: iso(recentFrom), to: iso(todayStart), observations: 7 },
+          { from: iso(calendarPreviousFrom), to: iso(calendarRecentFrom), observations: 7 },
+          { from: iso(calendarRecentFrom), to: iso(todayStart), observations: 7 },
           "OBSERVATIONAL", false, threshold));
       }
     }
