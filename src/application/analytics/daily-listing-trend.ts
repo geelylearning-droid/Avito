@@ -351,7 +351,7 @@ export function buildDailyListingTrend(input: {
     "portfolio_trends_withheld_without_historical_inventory_snapshots",
     "signals_are_observational_not_causal",
     "crm_pipeline_cohort_counts_require_explicit_originating_contact_links",
-    "financial_cohorts_are_delayed_by_90_day_maturation",
+    "crm_pipeline_and_financial_cohorts_require_the_same_fixed_90_day_follow_up",
     "only_exact_utc_day_avito_windows_are_eligible",
     "trend_scope_contains_only_listings_in_the_loaded_analytics_dataset",
   ];
