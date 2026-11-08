@@ -74,3 +74,30 @@ test("dose activation shifts measurement window to confirmed treatment time", as
   assert.match(call.sql,/status='PLANNED'/);
   assert.deepEqual(call.values,["e1","2026-10-30T10:00:00Z"]);
 });
+
+
+test("dose evaluations are retained as append-only history alongside the latest snapshot", async () => {
+  const calls:Array<{sql:string;values:unknown[]}>=[];
+  const pool:any={
+    async query(sql:string,values:unknown[]=[]){
+      calls.push({sql,values});
+      if(sql.includes("FROM promotion_dose_evaluation_history"))return {rows:[{
+        experiment_id:"e1",curve:{experimentId:"e1",status:"VALIDATED",confidence:"HIGH",segments:[],arms:{},diminishingReturns:true,causalEligible:true,limitations:[]},
+        evaluated_at:new Date("2026-11-08T12:00:00Z"),
+      }],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+  };
+  const store=new PostgresLearningStore(pool);
+  const evaluation:any={experimentId:"e1",status:"VALIDATED",confidence:"HIGH",segments:[],arms:{},
+    diminishingReturns:true,causalEligible:true,limitations:[]};
+  await store.savePromotionDoseEvaluation("e1",evaluation,"2026-11-08T12:00:00Z");
+  assert.match(calls[0]!.sql,/INSERT INTO promotion_dose_evaluations/);
+  assert.match(calls[0]!.sql,/INSERT INTO promotion_dose_evaluation_history/);
+  assert.match(calls[0]!.sql,/ON CONFLICT \(experiment_id,evaluated_at\) DO NOTHING/);
+  const history=await store.listPromotionDoseEvaluationHistory();
+  assert.equal(history.length,1);
+  assert.equal(history[0]?.experimentId,"e1");
+  assert.equal(history[0]?.evaluation.causalEligible,true);
+  assert.equal(history[0]?.evaluatedAt,"2026-11-08T12:00:00.000Z");
+});
