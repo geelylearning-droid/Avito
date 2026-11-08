@@ -150,7 +150,12 @@ test("buyer-segment diagnostics show only verified arguments and missing facts",
   assert.ok(result.buyerFit.argumentHypotheses.some((item) => item.factKey === "rooms" && item.status === "EXPRESSED"));
   assert.ok(result.buyerFit.argumentHypotheses.some((item) => item.factKey === "areaM2" && item.status === "NOT_EXPRESSED"));
   assert.ok(result.buyerFit.argumentHypotheses.some((item) => item.factKey === "transport" && item.status === "EXPRESSED"));
-  assert.match(result.buyerFit.argumentHypotheses.find((item) => item.factKey === "areaM2")?.editorialDirection ?? "", /не подменяйте/);
+  const areaArgument = result.buyerFit.argumentHypotheses.find((item) => item.factKey === "areaM2");
+  assert.match(areaArgument?.editorialDirection ?? "", /не подменяйте/);
+  assert.equal(areaArgument?.suggestedCopy, "Общая площадь — 56 м².");
+  assert.equal(areaArgument?.evidenceClass, "VERIFIED_FACT_EDITORIAL_HYPOTHESIS");
+  assert.equal(areaArgument?.effectiveness, "NOT_MEASURED");
+  assert.ok(areaArgument?.caveat.includes("Не добавляйте"));
   assert.match(result.buyerFit.limitation, /эвристическая/);
 });
 
