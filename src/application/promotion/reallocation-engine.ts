@@ -31,6 +31,39 @@ export interface BudgetReallocationResult {
   plan?: ActionPlan;
 }
 
+/**
+ * Read the optimizer's funded allocation rows without silently dropping malformed
+ * entries. A partial result would under-report the actual proposed budget movement.
+ */
+export function extractFundedBudgetAdditions(payload: unknown): BudgetReallocationAddition[] {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new Error("Invalid promotion allocation payload");
+  }
+  const rows = (payload as Record<string, unknown>).allocations;
+  if (!Array.isArray(rows)) throw new Error("Promotion allocation payload is missing allocations");
+
+  return rows.map((row, index) => {
+    if (!row || typeof row !== "object" || Array.isArray(row)) {
+      throw new Error(`Invalid funded allocation row at index ${index}`);
+    }
+    const value = row as Record<string, unknown>;
+    if (typeof value.listingId !== "string" || value.listingId.trim().length === 0 ||
+        !positiveMoney(value.additionalSpendKopecks as number) ||
+        !positiveMoney(value.expectedAdditionalMarginKopecks as number) ||
+        typeof value.marginalRomI !== "number" || !Number.isFinite(value.marginalRomI) || value.marginalRomI <= 0 ||
+        typeof value.confidenceAdjustedMarginalRomI !== "number" || !Number.isFinite(value.confidenceAdjustedMarginalRomI)) {
+      throw new Error(`Invalid funded allocation economics at index ${index}`);
+    }
+    return {
+      listingId: value.listingId,
+      additionalSpendKopecks: value.additionalSpendKopecks as number,
+      expectedAdditionalMarginKopecks: value.expectedAdditionalMarginKopecks as number,
+      marginalRomI: value.marginalRomI,
+      confidenceAdjustedMarginalRomI: value.confidenceAdjustedMarginalRomI,
+    };
+  });
+}
+
 function confidenceRank(value: BudgetCutCandidate["confidence"]): number {
   return { INSUFFICIENT_DATA: 0, LOW: 1, MEDIUM: 2, HIGH: 3 }[value];
 }
@@ -153,23 +186,8 @@ export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput
         createdAt: input.createdAt,
       };
 
-  const allocatedRows = allocation.plan?.payload.allocations;
-  const additions: BudgetReallocationAddition[] = Array.isArray(allocatedRows)
-    ? allocatedRows.flatMap((row) => {
-        if (!row || typeof row !== "object") return [];
-        const value = row as Record<string, unknown>;
-        if (typeof value.listingId !== "string" || !positiveMoney(value.additionalSpendKopecks as number) ||
-            !Number.isSafeInteger(value.expectedAdditionalMarginKopecks) ||
-            typeof value.marginalRomI !== "number" || !Number.isFinite(value.marginalRomI) ||
-            typeof value.confidenceAdjustedMarginalRomI !== "number" || !Number.isFinite(value.confidenceAdjustedMarginalRomI)) return [];
-        return [{
-          listingId: value.listingId,
-          additionalSpendKopecks: value.additionalSpendKopecks as number,
-          expectedAdditionalMarginKopecks: value.expectedAdditionalMarginKopecks as number,
-          marginalRomI: value.marginalRomI,
-          confidenceAdjustedMarginalRomI: value.confidenceAdjustedMarginalRomI,
-        }];
-      })
+  const additions: BudgetReallocationAddition[] = allocation.plan
+    ? extractFundedBudgetAdditions(allocation.plan.payload)
     : [];
 
   return {

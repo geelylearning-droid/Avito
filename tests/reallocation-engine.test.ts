@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildBudgetReallocationActionPlan } from "../src/application/promotion/reallocation-engine.js";
+import { buildBudgetReallocationActionPlan, extractFundedBudgetAdditions } from "../src/application/promotion/reallocation-engine.js";
 
 test("budget reallocation can create a cut-only fail-closed plan", () => {
   const result = buildBudgetReallocationActionPlan({
@@ -139,4 +139,16 @@ test("budget reallocation rejects invalid cut economics rather than silently int
     createdAt: "2026-10-30T00:00:00Z",
     expiresAt: "2026-10-31T00:00:00Z",
   }), /Invalid budget cut candidate/);
+});
+
+
+test("funded allocation extraction fails closed instead of silently dropping malformed rows", () => {
+  assert.throws(() => extractFundedBudgetAdditions({ allocations: [
+    { listingId: "valid", additionalSpendKopecks: 1000, expectedAdditionalMarginKopecks: 2000, marginalRomI: 1, confidenceAdjustedMarginalRomI: 0.5 },
+    { listingId: "broken", additionalSpendKopecks: 0, expectedAdditionalMarginKopecks: 2000, marginalRomI: 1, confidenceAdjustedMarginalRomI: 0.5 },
+  ] }), /Invalid funded allocation economics at index 1/);
+});
+
+test("funded allocation extraction rejects a missing allocation list", () => {
+  assert.throws(() => extractFundedBudgetAdditions({}), /missing allocations/);
 });
