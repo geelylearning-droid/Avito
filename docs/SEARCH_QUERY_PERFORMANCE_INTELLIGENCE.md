@@ -8,7 +8,7 @@ Connect manually observed exact buyer search queries with the agency's own Avito
 
 Each search-position observation already records the exact query, city, property type, room count, placement, device, sort order, listing ID and a date window. The integration joins the observation to Avito Stats for the exact same listing/window and CRM events in that same interval.
 
-The report groups by exact normalized query plus city, property type, rooms, placement, device and sort order. It deduplicates repeated observations for a listing/window, then uses the latest eligible window per listing so one frequently measured listing cannot dominate the cohort.
+The report groups by exact normalized query plus city, property type, rooms, placement, device and sort order. It deduplicates repeated observations for a listing/window, then uses the latest eligible window per listing so one frequently measured listing cannot dominate the cohort. It additionally keeps only observations within ±20% of the cohort median area and median price per square metre.
 
 ## Funnel
 
