@@ -107,3 +107,8 @@ The advisor intentionally does not optimize for deal profit yet. Financial outco
 The Content Studio report now summarizes mature listing-level economics across the active Avito portfolio. It separates positive FULL_ROMI, non-positive FULL_ROMI, and incomplete financial evidence, and shows up to five historical positive-ROMI leaders.
 
 This is a historical portfolio diagnostic, not a ranking of marginal budget returns. A listing with positive average ROMI may still have diminishing or negative marginal response to additional spend. The report therefore does not assign incremental rubles. Actual budget reallocation remains blocked until a fresh, exact-scope, causally validated randomized dose-response curve supports the proposed spend tranche. No automatic budget mutation is enabled.
+
+
+## CRM completeness gate for dose learning
+
+A dose observation may record zero contribution margin only when **both** CRM lead-event and CRM financial sync watermarks cover the required boundaries. During an open exposure window, the lead watermark must cover the observation boundary; once exposure closes, it must cover the registered exposure end. The financial watermark must cover the observation boundary while collecting interim evidence and the full 90-day maturity boundary before final evaluation. A missing or lagging lead watermark is not evidence of zero leads or zero deals; the listing contributes no dose observation until completeness is certified.
