@@ -21,10 +21,10 @@ export interface PromotionDoseExperiment {
 }
 export interface CausalDoseSegment {
   fromSpendKopecks:number; toSpendKopecks:number; incrementalSpendKopecks:number;
-  incrementalImpressions:number; impressionsPerRuble:number; impressionsLowerBound:number;
+  incrementalImpressions:number; impressionsPerRuble:number; impressionsLowerBound?:number;
   incrementalMarginKopecks:number; marginPerRuble:number;
-  incrementalMarginLowerBoundKopecks:number; incrementalMarginUpperBoundKopecks:number;
-  economicallyPositive:boolean;
+  incrementalMarginLowerBoundKopecks?:number; incrementalMarginUpperBoundKopecks?:number;
+  economicallyPositive?:boolean;
 }
 export interface CausalDoseResponseCurve {
   experimentId:UUID; scopeKey?: string; validatedAt?: ISODateTime; staleAfter?: ISODateTime; status:"INSUFFICIENT_DATA"|"VALIDATED"|"REJECTED";
