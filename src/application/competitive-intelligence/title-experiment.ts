@@ -97,7 +97,7 @@ export function evaluateTitleExperiment(plan:TitleExperimentPlan,metrics:readonl
  ];
  const windowsValid=rows.length>0&&rows.every(x=>{
   const assigned=Date.parse(x.assignedAt),from=Date.parse(x.windowFrom),to=Date.parse(x.windowTo);
-  return Number.isFinite(assigned)&&Number.isFinite(from)&&Number.isFinite(to)&&from>=assigned&&to>from&&
+  return Number.isFinite(assigned)&&Number.isFinite(from)&&Number.isFinite(to)&&from>=assigned&&to-from>=MIN_WINDOW_DAYS*24*60*60*1000&&
    Number.isFinite(x.impressions)&&x.impressions>=0&&Number.isFinite(x.views)&&x.views>=0&&x.views<=x.impressions&&
    Number.isFinite(x.contacts)&&x.contacts>=0&&x.contacts<=x.views&&
    (x.qualifiedLeads===null||(Number.isFinite(x.qualifiedLeads)&&x.qualifiedLeads>=0))&&
