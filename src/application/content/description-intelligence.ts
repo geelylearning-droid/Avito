@@ -178,14 +178,14 @@ export function analyzeDescriptionIntelligence(input: {
   const quality = analyzeQuality(input.content, input.facts, input.leadMagnetAssets ?? []);
   const factIntegrity = analyzeFactIntegrity(input.content, input.facts);
   const baseValidation = validateContent(input.content, input.facts);
-  const issues = [...quality.issues, ...factIntegrity.issues];
   if (semantic.unsupportedTerms.length) {
-    issues.push({
+    quality.issues.push({
       code: "unsupported_semantic_terms",
       severity: "REVIEW",
       message: "В описание попали поисковые или конкурентные формулировки, которые не подтверждены фактами объекта: " + semantic.unsupportedTerms.join(", "),
     });
   }
+  const issues = [...quality.issues, ...factIntegrity.issues];
   const verdict = baseValidation.status === "BLOCKED" || factIntegrity.status === "BLOCK" || issues.some((issue) => issue.severity === "BLOCK")
     ? "BLOCK"
     : baseValidation.status === "REVIEW" || factIntegrity.status === "REVIEW" || issues.some((issue) => issue.severity === "REVIEW")
