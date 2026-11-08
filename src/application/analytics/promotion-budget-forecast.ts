@@ -69,9 +69,12 @@ export function buildPromotionBudgetForecast(input: {
     avitoSpendKopecks: report.avitoPromoSpendKopecks ?? 0,
     reconciliationStatus: report.status,
   };
-  if (report.status !== "RECONCILED" || !report.scopeComplete || report.avitoPromoSpendKopecks === undefined) {
-    limitations.push("exact_window_spend_not_fully_reconciled");
+  if (!report.scopeComplete || report.avitoPromoSpendKopecks === undefined) {
+    limitations.push("exact_window_avito_spend_scope_incomplete");
     return fallback(basis);
+  }
+  if (report.status !== "RECONCILED") {
+    limitations.push("agent_ledger_differs_or_is_not_authorized; forecast_uses_avito_stats_only");
   }
   if (observedDays < 7) {
     limitations.push("less_than_seven_days_of_spend_evidence");
