@@ -3,6 +3,13 @@ import type { DailyAgentDataProvider, DailyAgentDataset } from "../../applicatio
 import type { ContentVersionStore } from "./postgres-content-version-store.js";
 import { LEAD_TO_DEAL_MATURATION_DAYS } from "../../domain/financial-policy.js";
 
+function safeInteger(value: unknown, field: string, rowId: string): number {
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed)) {
+    throw new Error(`Database evidence ${field} for row ${rowId} is not a safe integer`);
+  }
+  return parsed;
+}
 
 function mapMetricWindows(rows: any[]): PlatformMetricWindow[] {
   // Preserve one row per source. Source ownership is part of the evidence:
@@ -14,11 +21,11 @@ function mapMetricWindows(rows: any[]): PlatformMetricWindow[] {
     ...(row.external_item_id ? { externalItemId: row.external_item_id } : {}),
     from: new Date(row.window_from).toISOString(),
     to: new Date(row.window_to).toISOString(),
-    ...(row.impressions == null ? {} : { impressions: Number(row.impressions) }),
-    ...(row.views == null ? {} : { views: Number(row.views) }),
-    ...(row.contacts == null ? {} : { contacts: Number(row.contacts) }),
-    ...(row.qualified_leads == null ? {} : { qualifiedLeads: Number(row.qualified_leads) }),
-    ...(row.spend_kopecks == null ? {} : { spendKopecks: Number(row.spend_kopecks) }),
+    ...(row.impressions == null ? {} : { impressions: safeInteger(row.impressions, "impressions", row.id) }),
+    ...(row.views == null ? {} : { views: safeInteger(row.views, "views", row.id) }),
+    ...(row.contacts == null ? {} : { contacts: safeInteger(row.contacts, "contacts", row.id) }),
+    ...(row.qualified_leads == null ? {} : { qualifiedLeads: safeInteger(row.qualified_leads, "qualified_leads", row.id) }),
+    ...(row.spend_kopecks == null ? {} : { spendKopecks: safeInteger(row.spend_kopecks, "spend_kopecks", row.id) }),
     source: row.source as PlatformMetricWindow["source"],
     capturedAt: new Date(row.captured_at).toISOString(),
   }));
@@ -64,7 +71,7 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
     const mappedProperties = properties.filter((p) => activePropertyIds.has(p.id)).map((p) => ({
       id:p.id, complex:p.complex_name ?? undefined, address:p.address ?? undefined, propertyType:p.property_type,
       rooms:p.rooms ?? undefined, areaM2:p.area_m2 == null ? undefined : Number(p.area_m2), floor:p.floor ?? undefined,
-      floorsTotal:p.floors_total ?? undefined, priceKopecks:p.price_kopecks == null ? undefined : Number(p.price_kopecks),
+      floorsTotal:p.floors_total ?? undefined, priceKopecks:p.price_kopecks == null ? undefined : safeInteger(p.price_kopecks, "price_kopecks", p.id),
       status:p.status, available:p.available ?? undefined, features:[], advantages:[], disadvantages:[],
       infrastructureFacts:[], transportFacts:[], targetAudiences:[], provenance:{},
       createdAt:new Date(p.created_at).toISOString(), updatedAt:new Date(p.updated_at).toISOString(),
@@ -101,11 +108,11 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
       dealFinancialOutcomes:financialOutcomes.map((row): DealFinancialOutcome => ({
         id:row.id, dealId:row.deal_id, personKey:row.person_key,
         ...(row.lead_source_record_id ? {leadSourceRecordId:row.lead_source_record_id} : {}),
-        marginKopecks:Number(row.margin_kopecks), occurredAt:new Date(row.occurred_at).toISOString(),
+        marginKopecks:safeInteger(row.margin_kopecks, "margin_kopecks", row.id), occurredAt:new Date(row.occurred_at).toISOString(),
         source:row.source, sourceRecordId:row.source_record_id,
         ...(row.property_id ? { propertyId:row.property_id } : {}),
         ...(row.listing_id ? { listingId:row.listing_id } : {}),
-        ...(row.revenue_kopecks == null ? {} : { revenueKopecks:Number(row.revenue_kopecks) }),
+        ...(row.revenue_kopecks == null ? {} : { revenueKopecks:safeInteger(row.revenue_kopecks, "revenue_kopecks", row.id) }),
       })),
       leads:leads.map((event): LeadEvent => ({
         id:event.id, personKey:event.person_key, stage:event.stage,
@@ -113,7 +120,7 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
         ...(event.source_record_id ? { sourceRecordId:event.source_record_id } : {}),
         ...(event.property_id ? { propertyId:event.property_id } : {}),
         ...(event.listing_id ? { listingId:event.listing_id } : {}),
-        ...(event.first_response_seconds == null ? {} : { firstResponseSeconds:Number(event.first_response_seconds) }),
+        ...(event.first_response_seconds == null ? {} : { firstResponseSeconds:safeInteger(event.first_response_seconds, "first_response_seconds", event.id) }),
       })),
     };
   }
