@@ -80,6 +80,9 @@ test("builds separate non-overlapping listing-day signals for CPQL and matured n
   assert.equal(latestCohort?.reservations, 1);
   assert.equal(latestCohort?.deals, 1);
   assert.equal(latestCohort?.lost, 1);
+  const immatureRecentCohort = result.observations.find((row) => row.day === "2026-11-08T00:00:00.000Z");
+  assert.equal(immatureRecentCohort?.qualifiedLeadCoverage, "INCOMPLETE");
+  assert.equal(immatureRecentCohort?.qualifiedLeads, undefined);
   const cpql = result.signals.find((signal) => signal.metric === "CPQL");
   assert.ok(cpql);
   assert.equal(cpql.direction, "WORSENING");
