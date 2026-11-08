@@ -66,11 +66,20 @@ export function buildDeterministicDraft(input: ContentDraftInput): ContentDraft 
   const title = fittingTitles.reduce((best, candidate) => candidate.length > best.length ? candidate : best);
 
   const lines: string[] = [];
+  const differentiatorKeys = ["view", "layout", "renovation", "transport", "complex"];
+  const differentiator = differentiatorKeys.map((key) => facts.get(key)).find(usableFact);
+  if (differentiator) {
+    const labels: Record<string, string> = {
+      view: "Вид", layout: "Планировка", renovation: "Отделка", transport: "Транспорт",
+      complex: "Жилой комплекс",
+    };
+    lines.push(`${labels[differentiator.key] ?? "Особенность"}: ${text(differentiator.value)}.`);
+  }
   if (usableFact(area)) lines.push(`Площадь: ${text(area.value)} м².`);
   if (usableFact(floor) && usableFact(floorsTotal)) {
     lines.push(`Этаж: ${text(floor.value)} из ${text(floorsTotal.value)}.`);
   }
-  if (usableFact(complex)) lines.push(`Жилой комплекс: ${text(complex.value)}.`);
+  if (usableFact(complex) && differentiator?.key !== "complex") lines.push(`Жилой комплекс: ${text(complex.value)}.`);
   if (usableFact(address)) lines.push(`Адрес: ${text(address.value)}.`);
 
   const used = [rooms, area, complex, floor, floorsTotal, address]
