@@ -81,3 +81,31 @@ test("title builder fails closed when configured limit cannot fit the minimal ti
     /maxTitleLength 10 is too short/,
   );
 });
+
+
+test("deterministic draft leads with one verified differentiator and tracks its provenance", () => {
+  const facts = [
+    { key: "rooms", value: 2, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "areaM2", value: 56, provenance: { source: "property_system" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "view", value: "на парк", provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "transport", value: "8 минут пешком до метро", provenance: { source: "ai" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+  const draft = buildDeterministicDraft({ property, facts });
+  assert.match(draft.content.description, /^Вид: на парк\\./);
+  assert.ok(draft.content.claims.some((claim) => claim.claim === "view=на парк"));
+  assert.ok(draft.usedFactKeys.includes("view"));
+  assert.doesNotMatch(draft.content.description, /8 минут/);
+  assert.equal(validateContent(draft.content, facts).status, "PASSED");
+});
+
+test("deterministic title prioritizes rooms, area and floor before long complex name", () => {
+  const facts = [
+    { key: "rooms", value: 2, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "areaM2", value: 56, provenance: { source: "property_system" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "floor", value: 8, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "floorsTotal", value: 16, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "complex", value: "ЖК Очень Длинное Название", provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+  const draft = buildDeterministicDraft({ property, facts, maxTitleLength: 40 });
+  assert.equal(draft.content.title, "2-комн. квартира, 56 м², 8/16 эт.");
+});
