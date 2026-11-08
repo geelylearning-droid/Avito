@@ -128,3 +128,32 @@ export function analyzeCompetitors(items: CompetitorObservation[]): CompetitiveI
     limitations
   };
 }
+
+
+export type CompetitorCohortReport = {
+  key: string;
+  insight: CompetitiveInsight;
+};
+
+/**
+ * Splits the portfolio into basic like-for-like segments before applying
+ * the stricter area/price-per-sqm matching in analyzeCompetitors.
+ */
+export function analyzeCompetitorCohorts(items: CompetitorObservation[]): CompetitorCohortReport[] {
+  const groups = new Map<string, CompetitorObservation[]>();
+  for (const item of items) {
+    if (!item.city || !item.propertyType || item.rooms === null) continue;
+    const key = [
+      item.city.trim().toLocaleLowerCase(),
+      item.propertyType,
+      item.rooms
+    ].join("|");
+    const group = groups.get(key) ?? [];
+    group.push(item);
+    groups.set(key, group);
+  }
+
+  return [...groups.entries()]
+    .map(([key, group]) => ({ key, insight: analyzeCompetitors(group) }))
+    .sort((a, b) => b.insight.sampleSize - a.insight.sampleSize || a.insight.segment.localeCompare(b.insight.segment, "ru"));
+}

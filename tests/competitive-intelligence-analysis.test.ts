@@ -51,3 +51,26 @@ test("does not present content features as proof of performance", () => {
   assert.ok(result.assessed[0]!.contentSignals.includes("развёрнутый фотонабор"));
   assert.ok(result.limitations.some(x => x.includes("не доказывают влияние контента")));
 });
+
+
+test("builds separate cohort reports for different cities and room counts", async () => {
+  const { analyzeCompetitorCohorts } = await import("../src/application/competitive-intelligence/analyze-competitors.js");
+  const reports = analyzeCompetitorCohorts([
+    {...base, id:"k1"}, {...base, id:"k2", searchPosition:3}, {...base, id:"k3", searchPosition:4},
+    {...base, id:"s1", city:"Самара"}, {...base, id:"s2", city:"Самара"}, {...base, id:"s3", city:"Самара"},
+    {...base, id:"studio", rooms:0}
+  ]);
+  assert.equal(reports.length, 3);
+  assert.equal(reports[0]!.insight.sampleSize, 3);
+  assert.ok(reports.some(x => x.insight.segment.includes("Казань")));
+  assert.ok(reports.some(x => x.insight.segment.includes("Самара")));
+  assert.ok(reports.some(x => x.insight.segment.includes("0 комн.")));
+});
+
+test("does not create cohorts from observations missing city, type or rooms", async () => {
+  const { analyzeCompetitorCohorts } = await import("../src/application/competitive-intelligence/analyze-competitors.js");
+  const reports = analyzeCompetitorCohorts([
+    {...base, city:null}, {...base, propertyType:null}, {...base, rooms:null}
+  ]);
+  assert.equal(reports.length, 0);
+});
