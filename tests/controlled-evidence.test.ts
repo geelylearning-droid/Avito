@@ -19,13 +19,15 @@ function assignments(count:number) {
 test("controlled evidence is derived from matching assignments and exposures", () => {
   const assigned = assignments(100);
   const exposures = assigned.map(({assignedAt, ...assignment}) => ({...assignment, exposedAt:assignedAt}));
-  const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures,contexts:contextsFor(assigned)});
+  const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures,contexts:contextsFor(assigned),controlDenominator:1200,treatmentDenominator:1500});
   assert.equal(result.evidence.assignmentIntegrity,true);
   assert.equal(result.evidence.exposureVerified,true);
   assert.equal(result.evidence.contaminationDetected,false);
   assert.equal(result.evidence.balanceVerified,true);
-  assert.equal(result.evidence.controlDenominator,50);
-  assert.equal(result.evidence.treatmentDenominator,50);
+  assert.equal(result.evidence.controlExposedUnits,50);
+  assert.equal(result.evidence.treatmentExposedUnits,50);
+  assert.equal(result.evidence.controlDenominator,1200);
+  assert.equal(result.evidence.treatmentDenominator,1500);
 });
 
 test("mismatched variant marks contamination and blocks verified exposure", () => {
@@ -51,7 +53,7 @@ test("missing exposures cannot be declared verified", () => {
   const exposures = assigned.slice(0,99).map(({assignedAt, ...assignment}) => ({...assignment, exposedAt:assignedAt}));
   const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures});
   assert.equal(result.evidence.exposureVerified,false);
-  assert.equal(result.evidence.treatmentDenominator,49);
+  assert.equal(result.evidence.treatmentExposedUnits,49);
 });
 
 
@@ -116,4 +118,15 @@ test("exposure outside test window is contamination", () => {
   const result = deriveControlledEvidence({experimentId:"e1",assignments:assigned,exposures,contexts:contextsFor(assigned),testFrom:"2026-10-08T00:00:00Z",testTo:"2026-10-15T00:00:00Z"});
   assert.equal(result.evidence.contaminationDetected,true);
   assert.equal(result.evidence.exposureVerified,false);
+});
+
+
+test("listing exposure counts are not substituted for traffic denominators",()=>{
+ const assigned=assignments(100);
+ const exposures=assigned.map(({assignedAt,...assignment})=>({...assignment,exposedAt:assignedAt}));
+ const result=deriveControlledEvidence({experimentId:"e1",assignments,exposures,contexts:contextsFor(assigned),controlDenominator:24000,treatmentDenominator:26000});
+ assert.equal(result.evidence.controlExposedUnits,50);
+ assert.equal(result.evidence.treatmentExposedUnits,50);
+ assert.equal(result.evidence.controlDenominator,24000);
+ assert.equal(result.evidence.treatmentDenominator,26000);
 });
