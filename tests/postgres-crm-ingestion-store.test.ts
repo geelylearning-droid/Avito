@@ -55,7 +55,7 @@ test("Postgres CRM store rejects originating lead person or listing mismatches",
  const wrongPerson=fakePool(undefined,{person_key:"another-person",listing_id:null,property_id:null,occurred_at:"2026-11-01T10:00:00Z"});
  await assert.rejects(ingestCrmBatch({store:new PostgresCrmIngestionStore(wrongPerson.pool as any),deals:[deal]}),/personKey does not match/);
  const wrongListing=fakePool(undefined,{person_key:"hashed-person-1",listing_id:"00000000-0000-4000-8000-000000000011",property_id:null,occurred_at:"2026-11-01T10:00:00Z"});
- await assert.rejects(ingestCrmBatch({store:new PostgresCrmIngestionStore(wrongListing.pool as any),deals:[deal]}),/listingId does not match/);
+ await assert.rejects(ingestCrmBatch({store:new PostgresCrmIngestionStore(wrongListing.pool as any),deals:[{...deal,listingId:"00000000-0000-4000-8000-000000000010"}]}),/listingId does not match/);
 });
 
 test("Postgres CRM store rejects a deal dated before its originating lead",async()=>{
