@@ -18,7 +18,7 @@ test("observation is insufficient without view-to-contact evidence",()=>{
 test("feature comparison stays observational",()=>{
  const rows=["1","2","3","4","5","6"].map((id,i)=>buildListingConversionObservation({listingId:"listing-"+id,content:content("content-"+id,i<3?"2-комн. 50 м² центр":"Квартира","Преимущества: светлая. Покажем объект."),windows:[windowFor("listing-"+id,100,i<3?10:5)],capturedAt:"2026-10-30T00:00:00Z"}));
  const signal=compareConversionFeatures(rows).find(x=>x.feature==="TITLE_HAS_NUMERIC_DETAIL")!;
- assert.equal(signal.evidence,"OBSERVATIONAL"); assert.equal(signal.causalClaimAllowed,false); assert.equal(signal.delta,.05);
+ assert.equal(signal.evidence,"OBSERVATIONAL"); assert.equal(signal.causalClaimAllowed,false); assert.ok(Math.abs(signal.delta!-.05)<1e-10);
 });
 
 
