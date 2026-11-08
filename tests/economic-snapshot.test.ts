@@ -139,3 +139,26 @@ test("overlapping Avito windows fail closed without throwing during economic sna
  assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
  assert.equal(item.unitEconomics.spendKopecks,undefined);
 });
+
+
+test("property-only deal outcomes for a property with multiple active listings stay ambiguous and uncredited", () => {
+ const propertyId="00000000-0000-4000-8000-000000000099";
+ const otherListingId="00000000-0000-4000-8000-000000000011";
+ const propertyContact={...contact,listingId:undefined,propertyId};
+ const propertyFinance={...finance,listingId:undefined,propertyId};
+ const snapshot=build({
+  listingIds:[listingId,otherListingId],
+  windows:[window,{...window,id:"w-other",listingId:otherListingId}],
+  leads:[propertyContact],
+  dealFinancialOutcomes:[propertyFinance],
+  activeListingIdsByProperty:new Map([[propertyId,[listingId,otherListingId]]]),
+ });
+ for (const id of [listingId,otherListingId]) {
+  const item=snapshot.listings.get(id)!;
+  assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
+  assert.equal(item.dealEconomics,undefined);
+  assert.equal(item.financialDealCount,undefined);
+ }
+ assert.equal(snapshot.financialAttribution.coverage.ambiguous,1);
+ assert.equal(snapshot.financialAttribution.coverage.direct,0);
+});

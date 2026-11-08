@@ -43,3 +43,24 @@ test("management report turns reconciliation blockers into listing-specific acti
  assert.equal(r.dataQuality?.diagnostics.length,2);
  assert.ok(r.priorities.every(x=>x.executable===false));
 });
+
+
+test("management report prioritizes unresolved property-only CRM attribution at portfolio level",()=>{
+ const reconciliation:any={
+  portfolio:{
+   listings:2,listingsBlocked:2,listingsObservationOnly:0,listingsWithFullRomi:0,
+   ambiguousPropertyOnlyContacts:3,ambiguousPropertyOnlyFinancialOutcomes:1,
+   ambiguousPropertyAttribution:[{propertyId:"property-1",listingIds:["listing-1","listing-2"],contactEvents:3,financialOutcomes:1}],
+  },
+  listings:[],
+ };
+ const r=buildManagementIntelligenceReport({shadow,decisionQuality:quality,dataReconciliation:reconciliation});
+ const priority=r.priorities.find(x=>x.reason.includes("Неоднозначная привязка"));
+ assert.equal(priority?.kind,"DATA_QUALITY");
+ assert.equal(priority?.listingId,undefined);
+ assert.match(priority?.action ?? "",/listingId/);
+ assert.equal(r.dataQuality?.ambiguousPropertyOnlyContacts,3);
+ assert.equal(r.dataQuality?.ambiguousPropertyOnlyFinancialOutcomes,1);
+ assert.equal(r.dataQuality?.ambiguousPropertyAttribution[0]?.propertyId,"property-1");
+ assert.ok(r.priorities.every(x=>x.executable===false));
+});

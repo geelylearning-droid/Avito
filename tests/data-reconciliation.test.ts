@@ -248,3 +248,35 @@ test("reconciliation flags multiple active publications for review without treat
  assert.equal(report.portfolio.orphanContentVersionCount,3);
  assert.equal(report.portfolio.agencyOwnershipVerification,"NOT_CONFIGURED");
 });
+
+
+test("portfolio reconciliation exposes property-only contacts and deals ambiguous across active listings", () => {
+  const propertyId="property-shared";
+  const first="listing-shared-1";
+  const second="listing-shared-2";
+  const report=buildDataReconciliationReport({
+    generatedAt:"2026-11-01T00:00:00.000Z",
+    dataset:{
+      items:[{listing:{id:first}},{listing:{id:second}}] as never,
+      properties:[],
+      windows:[
+        {id:"w1",listingId:first,source:"avito",from,to,spendKopecks:1000,capturedAt:to},
+        {id:"w2",listingId:second,source:"avito",from,to,spendKopecks:1000,capturedAt:to},
+      ],
+      leads:[
+        {id:"amb-contact",propertyId,personKey:"person-1",stage:"CONTACT",source:"crm",sourceRecordId:"amb-lead",occurredAt:"2026-10-10T00:00:00.000Z"},
+      ],
+      dealFinancialOutcomes:[
+        {id:"amb-finance",dealId:"deal-amb",propertyId,personKey:"person-1",leadSourceRecordId:"amb-lead",marginKopecks:5000,occurredAt:"2026-10-20T00:00:00.000Z",source:"crm",sourceRecordId:"finance-amb"},
+      ],
+      activeListingIdsByProperty:new Map([[propertyId,[first,second]]]),
+    } as never,
+  });
+  assert.equal(report.portfolio.ambiguousPropertyOnlyContacts,1);
+  assert.equal(report.portfolio.ambiguousPropertyOnlyFinancialOutcomes,1);
+  assert.deepEqual(report.portfolio.ambiguousPropertyAttribution,[
+    {propertyId,listingIds:[first,second],contactEvents:1,financialOutcomes:1},
+  ]);
+  assert.equal(report.listings[0]?.crmContacts,0);
+  assert.equal(report.listings[1]?.crmContacts,0);
+});

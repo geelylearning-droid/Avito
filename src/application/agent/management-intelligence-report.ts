@@ -32,6 +32,9 @@ export interface ManagementIntelligenceReport {
     economicsReady: number;
     observationOnly: number;
     blocked: number;
+    ambiguousPropertyOnlyContacts: number;
+    ambiguousPropertyOnlyFinancialOutcomes: number;
+    ambiguousPropertyAttribution: Array<{propertyId:string;listingIds:string[];contactEvents:number;financialOutcomes:number}>;
     diagnostics: Array<{
       listingId: string;
       readiness: ListingDataReconciliation["readiness"];
@@ -95,6 +98,17 @@ export function buildManagementIntelligenceReport(input: {
   }
   const reconciliation = input.dataReconciliation;
   if (reconciliation) {
+    const ambiguousContacts = reconciliation.portfolio.ambiguousPropertyOnlyContacts ?? 0;
+    const ambiguousFinancials = reconciliation.portfolio.ambiguousPropertyOnlyFinancialOutcomes ?? 0;
+    if (ambiguousContacts > 0 || ambiguousFinancials > 0) {
+      priorities.push({
+        kind: "DATA_QUALITY",
+        confidence: "HIGH",
+        action: "Восстановить listingId в CRM для контактов и финансовых результатов по объектам с несколькими активными объявлениями",
+        reason: `Неоднозначная привязка по propertyId: ${ambiguousContacts} контактов и ${ambiguousFinancials} финансовых результатов; они не распределяются между объявлениями`,
+        executable: false,
+      });
+    }
     for (const listing of reconciliation.listings) {
       if (listing.blockers.length === 0) continue;
       priorities.push({
@@ -151,6 +165,9 @@ export function buildManagementIntelligenceReport(input: {
         economicsReady: reconciliation.listings.filter((listing) => listing.readiness === "ECONOMICS_READY").length,
         observationOnly: reconciliation.portfolio.listingsObservationOnly,
         blocked: reconciliation.portfolio.listingsBlocked,
+        ambiguousPropertyOnlyContacts: reconciliation.portfolio.ambiguousPropertyOnlyContacts ?? 0,
+        ambiguousPropertyOnlyFinancialOutcomes: reconciliation.portfolio.ambiguousPropertyOnlyFinancialOutcomes ?? 0,
+        ambiguousPropertyAttribution: reconciliation.portfolio.ambiguousPropertyAttribution ?? [],
         diagnostics: reconciliation.listings
           .filter((listing) => listing.blockers.length > 0)
           .slice(0, 50)

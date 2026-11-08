@@ -40,7 +40,8 @@ function matchesListing(
 ): boolean {
   if (outcome.listingId) return outcome.listingId === listingId;
   if (!outcome.propertyId) return false;
-  return activeListingIdsByProperty?.get(outcome.propertyId)?.includes(listingId) === true;
+  const candidates = activeListingIdsByProperty?.get(outcome.propertyId) ?? [];
+  return candidates.length === 1 && candidates[0] === listingId;
 }
 
 function isValidLeadDealPair(outcome: DealFinancialOutcome, lead: LeadEvent, listingId: UUID): boolean {

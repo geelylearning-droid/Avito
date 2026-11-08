@@ -54,7 +54,10 @@ export interface DataReconciliationReport {
     agencyOwnershipVerification?: "NOT_CONFIGURED" | "VERIFIED";
     listingsWithOverlappingAvitoWindows: number; listingsWithInvalidAvitoWindows: number;
     latestAvitoCapturedAt?: string; avitoDataAgeSeconds?: number;
-    crmContactEvents: number; contactsMissingSourceId: number; financialOutcomes: number;
+    crmContactEvents: number; contactsMissingSourceId: number;
+    ambiguousPropertyOnlyContacts: number; ambiguousPropertyOnlyFinancialOutcomes: number;
+    ambiguousPropertyAttribution: Array<{propertyId:string;listingIds:string[];contactEvents:number;financialOutcomes:number}>;
+    financialOutcomes: number;
     financialOutcomesMissingLeadLink: number; financialOutcomesWithUnknownLead: number;
     duplicateLeadSourceIdGroups: number; duplicateFinancialSourceIdGroups: number; duplicateFinancialDealIdGroups: number;
     listingsWithFullRomi: number; listingsWithIncompleteCohort: number;
@@ -107,6 +110,18 @@ export function buildDataReconciliationReport(input: {
   }
   const crmLeadsBySourceId = new Set(crmLeadSourceIdCounts.keys());
   const outcomes = dataset.dealFinancialOutcomes ?? [];
+  // Property-only CRM records cannot be assigned to one listing when several active
+  // Avito listings represent the same property. Keep them visible at portfolio level.
+  const ambiguousPropertyAttribution = [...(dataset.activeListingIdsByProperty ?? new Map()).entries()]
+    .filter(([, ids]) => ids.length > 1)
+    .map(([propertyId, ids]) => {
+      const contactEvents = crmContacts.filter((lead) => !lead.listingId && lead.propertyId === propertyId).length;
+      const financialOutcomes = outcomes.filter((outcome) => !outcome.listingId && outcome.propertyId === propertyId).length;
+      return { propertyId, listingIds: [...ids], contactEvents, financialOutcomes };
+    })
+    .filter((group) => group.contactEvents > 0 || group.financialOutcomes > 0);
+  const ambiguousPropertyOnlyContacts = ambiguousPropertyAttribution.reduce((sum, group) => sum + group.contactEvents, 0);
+  const ambiguousPropertyOnlyFinancialOutcomes = ambiguousPropertyAttribution.reduce((sum, group) => sum + group.financialOutcomes, 0);
   const financialSourceIdCounts = new Map<string, number>();
   const financialDealIdCounts = new Map<string, number>();
   for (const outcome of outcomes) {
@@ -270,6 +285,8 @@ export function buildDataReconciliationReport(input: {
       ...(portfolioAvitoDataAgeSeconds !== undefined ? { avitoDataAgeSeconds: portfolioAvitoDataAgeSeconds } : {}),
       crmContactEvents: crmContacts.length,
       contactsMissingSourceId: crmContacts.filter((lead) => !lead.sourceRecordId).length,
+      ambiguousPropertyOnlyContacts, ambiguousPropertyOnlyFinancialOutcomes,
+      ambiguousPropertyAttribution,
       financialOutcomes: outcomes.length, financialOutcomesMissingLeadLink: outcomesMissingLeadLink.length,
       financialOutcomesWithUnknownLead: outcomesWithUnknownLead.length,
       duplicateLeadSourceIdGroups, duplicateFinancialSourceIdGroups, duplicateFinancialDealIdGroups,
