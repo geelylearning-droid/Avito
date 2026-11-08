@@ -38,12 +38,12 @@ export interface BudgetAllocationInput {
 
 export interface RankedBudgetOpportunity extends BudgetOpportunity {
   expectedAdditionalDeals: number;
+  eligibleAdditionalSpendKopecks: MoneyKopecks;
   expectedAdditionalMarginKopecks: MoneyKopecks;
   marginalMarginPerRuble: number;
   marginalRomI: number;
   confidenceAdjustedMarginalRomI: number;
-  appliedPatternId?: UUID;
-  patternAdjustedExpectedAdditionalMarginKopecks?: MoneyKopecks;
+  economicBasis: "VALIDATED_CAUSAL_DOSE_INCREMENTAL_CONTRIBUTION_MARGIN";
 }
 
 export interface BudgetAllocationResult {
@@ -90,100 +90,100 @@ function isEligible(input: BudgetAllocationInput, opportunity: BudgetOpportunity
   const minimumConfidence = input.minimumConfidence ?? "MEDIUM";
   const confidenceRank = { INSUFFICIENT_DATA: 0, LOW: 1, MEDIUM: 2, HIGH: 3 } as const;
   if (opportunity.confidence === "INSUFFICIENT_DATA") return false;
-  // Historical spend/impressions and funnel rates are observational. They may form a hypothesis,
-  // but must never authorize the next advertising ruble without causal response evidence.
+  // Observational funnel rates and historical ROMI are diagnostics only. Paid-spend
+  // eligibility is derived exclusively from a fresh, exact-scope causal dose curve.
   if (!hasCausalResponseEvidence(opportunity, input.createdAt)) return false;
   if (confidenceRank[opportunity.confidence] < confidenceRank[minimumConfidence]) return false;
-  if (!positiveSafeMoney(opportunity.proposedAdditionalSpendKopecks)) return false;
-  if (opportunity.expectedAdditionalImpressions <= 0) return false;
-  return [
-    opportunity.expectedViewRate,
-    opportunity.expectedContactRate,
-    opportunity.expectedQualifiedRate,
-    opportunity.expectedViewingRate,
-    opportunity.expectedReservationRate,
-    opportunity.expectedDealRate,
-  ].every(boundedRate) && positiveSafeMoney(opportunity.economicValuePerDealKopecks);
+  return positiveSafeMoney(opportunity.proposedAdditionalSpendKopecks);
 }
 
-function latestValidatedPattern(input: BudgetAllocationInput, opportunity: BudgetOpportunity): PromotionPattern | undefined {
-  if (!opportunity.patternKey) return undefined;
-  const now = input.createdAt;
-  return (input.validatedPatterns ?? [])
-    .filter((pattern) =>
-      pattern.status === "VALIDATED" &&
-      pattern.confidence === "HIGH" &&
-      pattern.causalEligible === true &&
-      pattern.staleAfter !== undefined &&
-      now < pattern.staleAfter &&
-      pattern.effect > -1 &&
-      pattern.effect <= 2 &&
-      pattern.statement.length > 0 &&
-      pattern.id.length > 0 &&
-      pattern.sample.treatment >= 30 &&
-      pattern.sample.control >= 30 &&
-      (pattern as PromotionPattern & { scopeKey?: string }).scopeKey === opportunity.patternKey,
-    )
-    .sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0];
+interface CausalSpendTranche {
+  listingId: UUID;
+  additionalSpendKopecks: number;
+  expectedAdditionalImpressions: number;
+  expectedAdditionalMarginKopecks: number;
 }
 
-function responseAdjustedImpressions(opportunity: BudgetOpportunity, spendKopecks = opportunity.proposedAdditionalSpendKopecks, inputNow?: ISODateTime): number {
-  const dose = opportunity.causalDoseResponseCurve;
-  if (dose && inputNow !== undefined && hasCausalResponseEvidence(opportunity,inputNow)) {
-    let remainingSpend = spendKopecks;
-    let cursorSpend = opportunity.currentSpendKopecks;
-    let impressions = 0;
-    for (const segment of dose.segments) {
-      if (remainingSpend <= 0) break;
-      if (cursorSpend < segment.fromSpendKopecks) cursorSpend = segment.fromSpendKopecks;
-      if (cursorSpend >= segment.toSpendKopecks) continue;
-      const usableSpend = Math.min(remainingSpend, segment.toSpendKopecks - cursorSpend);
-      if (usableSpend <= 0) continue;
-      impressions += segment.impressionsPerRuble * (usableSpend / 100);
-      remainingSpend -= usableSpend;
-      cursorSpend += usableSpend;
-    }
-    if (remainingSpend === 0) return impressions;
-    return 0;
+function buildCausalSpendTranches(opportunity: BudgetOpportunity, inputNow: ISODateTime): CausalSpendTranche[] {
+  if (!hasCausalResponseEvidence(opportunity, inputNow)) return [];
+  const dose = opportunity.causalDoseResponseCurve!;
+  const segments = [...dose.segments].sort((a, b) => a.fromSpendKopecks - b.fromSpendKopecks);
+  let previousTo = Number.NEGATIVE_INFINITY;
+  for (const segment of segments) {
+    if (!Number.isSafeInteger(segment.fromSpendKopecks) ||
+        !Number.isSafeInteger(segment.toSpendKopecks) ||
+        !Number.isSafeInteger(segment.incrementalSpendKopecks) ||
+        segment.fromSpendKopecks < 0 ||
+        segment.toSpendKopecks <= segment.fromSpendKopecks ||
+        segment.incrementalSpendKopecks !== segment.toSpendKopecks - segment.fromSpendKopecks ||
+        segment.incrementalSpendKopecks <= 0 ||
+        segment.fromSpendKopecks < previousTo ||
+        !Number.isSafeInteger(segment.incrementalMarginKopecks) ||
+        !Number.isFinite(segment.incrementalImpressions) ||
+        segment.incrementalImpressions < 0) return [];
+    previousTo = segment.toSpendKopecks;
   }
-  return 0;
+
+  let cursorSpend = opportunity.currentSpendKopecks;
+  let remainingSpend = opportunity.proposedAdditionalSpendKopecks;
+  const tranches: CausalSpendTranche[] = [];
+  for (const segment of segments) {
+    if (remainingSpend <= 0) break;
+    if (cursorSpend >= segment.toSpendKopecks) continue;
+    // A gap in the validated curve means the requested spend is not fully priced.
+    if (cursorSpend < segment.fromSpendKopecks) return [];
+    const amount = Math.min(remainingSpend, segment.toSpendKopecks - cursorSpend);
+    if (amount <= 0) continue;
+    const margin = Math.round(segment.incrementalMarginKopecks * amount / segment.incrementalSpendKopecks);
+    const impressions = segment.incrementalImpressions * amount / segment.incrementalSpendKopecks;
+    // Loss-making or break-even segments are not funded, but they still consume
+    // their position in the dose curve; only profitable adjacent tranches survive.
+    if (margin > amount) {
+      tranches.push({
+        listingId: opportunity.listingId,
+        additionalSpendKopecks: amount,
+        expectedAdditionalImpressions: impressions,
+        expectedAdditionalMarginKopecks: margin,
+      });
+    }
+    remainingSpend -= amount;
+    cursorSpend += amount;
+  }
+  return remainingSpend === 0 ? tranches : [];
 }
 
 function rankOpportunity(input: BudgetAllocationInput, opportunity: BudgetOpportunity): RankedBudgetOpportunity | undefined {
-  const expectedAdditionalImpressions = responseAdjustedImpressions(opportunity,opportunity.proposedAdditionalSpendKopecks,input.createdAt);
-  const expectedAdditionalDeals =
-    expectedAdditionalImpressions *
+  const tranches = buildCausalSpendTranches(opportunity, input.createdAt);
+  const eligibleAdditionalSpendKopecks = tranches.reduce((sum, tranche) => sum + tranche.additionalSpendKopecks, 0);
+  const expectedAdditionalMarginKopecks = tranches.reduce((sum, tranche) => sum + tranche.expectedAdditionalMarginKopecks, 0);
+  const expectedAdditionalImpressions = tranches.reduce((sum, tranche) => sum + tranche.expectedAdditionalImpressions, 0);
+  if (!positiveSafeMoney(eligibleAdditionalSpendKopecks) ||
+      !positiveSafeMoney(expectedAdditionalMarginKopecks) ||
+      expectedAdditionalMarginKopecks <= eligibleAdditionalSpendKopecks) return undefined;
+
+  // Funnel-derived deals remain an observational diagnostic; they do not price
+  // the allocation. The same causal segment margin below is used for ranking
+  // and for the final funded tranche.
+  const expectedAdditionalDeals = expectedAdditionalImpressions *
     opportunity.expectedViewRate *
     opportunity.expectedContactRate *
     opportunity.expectedQualifiedRate *
     opportunity.expectedViewingRate *
     opportunity.expectedReservationRate *
     opportunity.expectedDealRate;
-
-  const baseExpectedAdditionalMarginKopecks =
-    Math.round(expectedAdditionalDeals * opportunity.economicValuePerDealKopecks);
-  const pattern = latestValidatedPattern(input, opportunity);
-  const patternAdjustedExpectedAdditionalMarginKopecks = pattern
-    ? Math.round(baseExpectedAdditionalMarginKopecks * (1 + pattern.effect))
-    : baseExpectedAdditionalMarginKopecks;
-  const expectedAdditionalMarginKopecks = patternAdjustedExpectedAdditionalMarginKopecks;
-
-  if (expectedAdditionalMarginKopecks <= opportunity.proposedAdditionalSpendKopecks) return undefined;
-
-  const marginalMarginPerRuble =
-    expectedAdditionalMarginKopecks / opportunity.proposedAdditionalSpendKopecks;
-
+  const marginalMarginPerRuble = expectedAdditionalMarginKopecks / eligibleAdditionalSpendKopecks;
+  const marginalRomI = marginalMarginPerRuble - 1;
   return {
     ...opportunity,
     expectedAdditionalImpressions,
     expectedAdditionalDeals,
+    eligibleAdditionalSpendKopecks,
     expectedAdditionalMarginKopecks,
     marginalMarginPerRuble,
-    marginalRomI: marginalMarginPerRuble - 1,
-    confidenceAdjustedMarginalRomI: confidenceAdjustedMarginalRomi(marginalMarginPerRuble - 1, opportunity.confidence),
+    marginalRomI,
+    confidenceAdjustedMarginalRomI: confidenceAdjustedMarginalRomi(marginalRomI, opportunity.confidence),
+    economicBasis: "VALIDATED_CAUSAL_DOSE_INCREMENTAL_CONTRIBUTION_MARGIN",
     status: "ELIGIBLE",
-    appliedPatternId: pattern?.id,
-    patternAdjustedExpectedAdditionalMarginKopecks: pattern ? patternAdjustedExpectedAdditionalMarginKopecks : undefined,
   };
 }
 
@@ -209,49 +209,17 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity, inputNow:
   marginalRomI: number;
   confidenceAdjustedMarginalRomI: number;
 }> {
-  const dose = opportunity.causalDoseResponseCurve;
-  const doseUsable = dose !== undefined && hasCausalResponseEvidence(opportunity,inputNow);
-  const responseSegments = doseUsable ? dose.segments : undefined;
-  const fullSpend = opportunity.proposedAdditionalSpendKopecks;
-  const effectiveMarginPerImpression = opportunity.expectedAdditionalImpressions > 0
-    ? opportunity.expectedAdditionalMarginKopecks / opportunity.expectedAdditionalImpressions
-    : 0;
-
-  if (responseSegments) {
-    const tranches: Array<{listingId:UUID;additionalSpendKopecks:number;expectedAdditionalMarginKopecks:number;marginalRomI:number;confidenceAdjustedMarginalRomI:number}> = [];
-    let cursorSpend = opportunity.currentSpendKopecks;
-    let remaining = fullSpend;
-    for (const segment of responseSegments) {
-      if (remaining <= 0) break;
-      if (cursorSpend < segment.fromSpendKopecks) cursorSpend = segment.fromSpendKopecks;
-      if (cursorSpend >= segment.toSpendKopecks) continue;
-      const amount = Math.min(remaining, segment.toSpendKopecks - cursorSpend);
-      if (amount <= 0) continue;
-      const impressions = segment.impressionsPerRuble * (amount / 100);
-      const causalSegment = doseUsable ? segment as CausalDoseSegment : undefined;
-      const margin = causalSegment
-        ? Math.round(causalSegment.incrementalMarginKopecks * (amount / causalSegment.incrementalSpendKopecks))
-        : Math.round(impressions * effectiveMarginPerImpression);
-      if (margin > amount) {
-        const marginalMarginPerRuble = margin / amount;
-        tranches.push({
-          listingId: opportunity.listingId,
-          additionalSpendKopecks: amount,
-          expectedAdditionalMarginKopecks: margin,
-          marginalRomI: marginalMarginPerRuble - 1,
-          confidenceAdjustedMarginalRomI: confidenceAdjustedMarginalRomi(marginalMarginPerRuble - 1, opportunity.confidence),
-        });
-      }
-      remaining -= amount;
-      cursorSpend += amount;
-    }
-    if (remaining === 0 && tranches.length > 0) return tranches;
-  }
-
-  // Every allocated kopeck must be priced by a validated causal segment.
-  // A partial curve cannot authorize the uncovered remainder, and aggregate
-  // funnel-based estimates must never be used as a fallback for paid spend.
-  return [];
+  return buildCausalSpendTranches(opportunity, inputNow).map((tranche) => {
+    const marginalMarginPerRuble = tranche.expectedAdditionalMarginKopecks / tranche.additionalSpendKopecks;
+    const marginalRomI = marginalMarginPerRuble - 1;
+    return {
+      listingId: tranche.listingId,
+      additionalSpendKopecks: tranche.additionalSpendKopecks,
+      expectedAdditionalMarginKopecks: tranche.expectedAdditionalMarginKopecks,
+      marginalRomI,
+      confidenceAdjustedMarginalRomI: confidenceAdjustedMarginalRomi(marginalRomI, opportunity.confidence),
+    };
+  });
 }
 
 export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): BudgetAllocationResult {
@@ -292,7 +260,7 @@ export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): Bu
   }
 
   const payload: Record<string, unknown> = {
-    allocationPolicy: "MARGINAL_EXPECTED_MARGIN_PER_RUBLE",
+    allocationPolicy: "VALIDATED_CAUSAL_INCREMENTAL_CONTRIBUTION_MARGIN_PER_RUBLE",
     allocationGranularity: "CAUSAL_RESPONSE_SEGMENT",
     allocations,
     rankedCandidates: ranked.map((item) => ({
@@ -300,14 +268,14 @@ export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): Bu
       currentSpendKopecks: item.currentSpendKopecks,
       proposedAdditionalSpendKopecks: item.proposedAdditionalSpendKopecks,
       expectedAdditionalDeals: item.expectedAdditionalDeals,
+      eligibleAdditionalSpendKopecks: item.eligibleAdditionalSpendKopecks,
       expectedAdditionalMarginKopecks: item.expectedAdditionalMarginKopecks,
       marginalMarginPerRuble: item.marginalMarginPerRuble,
+      economicBasis: item.economicBasis,
       marginalRomI: item.marginalRomI,
       confidenceAdjustedMarginalRomI: item.confidenceAdjustedMarginalRomI,
       confidence: item.confidence,
       patternKey: item.patternKey,
-      appliedPatternId: item.appliedPatternId,
-      patternAdjustedExpectedAdditionalMarginKopecks: item.patternAdjustedExpectedAdditionalMarginKopecks,
       causalDoseResponseExperimentId: item.causalDoseResponseCurve?.experimentId,
       causalDoseResponseScopeKey: item.causalDoseResponseCurve?.scopeKey,
     })),
