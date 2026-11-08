@@ -9,3 +9,24 @@ const rec=(plan:any,result:string):any=>({id:"e",actionPlanId:plan.id,result,sta
 test("cuts complete before additions",async()=>{const order:string[]=[];const result=await runPromotionExecutionBatch({parent,batch,now:"2026-10-30T13:10:00Z",expiresAt:"2026-10-30T14:00:00Z",runner:{run:async p=>{order.push(String(p.payload.childMutationId));return rec(p,"SUCCEEDED");}}});assert.deepEqual(order,["cut","add"]);assert.equal(result.status,"SUCCEEDED");});
 test("uncertain cut blocks additions",async()=>{const order:string[]=[];const result=await runPromotionExecutionBatch({parent,batch,now:"2026-10-30T13:10:00Z",expiresAt:"2026-10-30T14:00:00Z",runner:{run:async p=>{order.push(String(p.payload.childMutationId));return rec(p,"UNCERTAIN");}}});assert.deepEqual(order,["cut"]);assert.equal(result.status,"UNCERTAIN");});
 test("resume does not replay successful cut",async()=>{const order:string[]=[];const result=await runPromotionExecutionBatch({parent,batch,initialProgress:{childStates:{cut:"SUCCEEDED"}},now:"2026-10-30T13:10:00Z",expiresAt:"2026-10-30T14:00:00Z",runner:{run:async p=>{order.push(String(p.payload.childMutationId));return rec(p,"SUCCEEDED");}}});assert.deepEqual(order,["add"]);assert.equal(result.status,"SUCCEEDED");});
+
+test("malformed persisted progress blocks the batch",async()=>{
+ const result=await runPromotionExecutionBatch({parent,batch,initialProgress:{childStates:{cut:"DONE" as any}},now:"2026-10-30T13:10:00Z",expiresAt:"2026-10-30T14:00:00Z",runner:{run:async p=>rec(p,"SUCCEEDED")}});
+ assert.equal(result.status,"BLOCKED");
+ assert.equal(result.reason,"invalid_child_execution_state");
+});
+test("runner result for another action plan cannot unlock additions",async()=>{
+ const order:string[]=[];
+ const result=await runPromotionExecutionBatch({parent,batch,now:"2026-10-30T13:10:00Z",expiresAt:"2026-10-30T14:00:00Z",runner:{run:async p=>{order.push(String(p.payload.childMutationId));return {...rec(p,"SUCCEEDED"),actionPlanId:"foreign-plan"};}}});
+ assert.deepEqual(order,["cut"]);
+ assert.equal(result.status,"UNCERTAIN");
+ assert.equal(result.progress.childStates.cut,"UNCERTAIN");
+ assert.equal(result.reason,"child_execution_record_untrusted_requires_reconciliation");
+});
+test("terminal child result without completion timestamp cannot unlock additions",async()=>{
+ const order:string[]=[];
+ const result=await runPromotionExecutionBatch({parent,batch,now:"2026-10-30T13:10:00Z",expiresAt:"2026-10-30T14:00:00Z",runner:{run:async p=>{order.push(String(p.payload.childMutationId));return {...rec(p,"SUCCEEDED"),completedAt:undefined};}}});
+ assert.deepEqual(order,["cut"]);
+ assert.equal(result.status,"UNCERTAIN");
+ assert.equal(result.progress.childStates.cut,"UNCERTAIN");
+});

@@ -20,6 +20,10 @@ export function evaluatePromotionBatchGate(batch: PromotionExecutionBatch, progr
   if (Object.keys(progress.childStates).some((id) => !knownIds.has(id))) {
     return { nextChildIds: [], status: "BLOCKED", reason: "unknown_child_execution_state" };
   }
+  const validStates = new Set<PromotionChildExecutionState>(["PENDING", "SUCCEEDED", "FAILED", "UNCERTAIN"]);
+  if (Object.values(progress.childStates).some((value) => !validStates.has(value))) {
+    return { nextChildIds: [], status: "BLOCKED", reason: "invalid_child_execution_state" };
+  }
   const state = (id: string): PromotionChildExecutionState => progress.childStates[id] ?? "PENDING";
   const cuts = batch.children.filter((child) => child.phase === "CUT");
   const adds = batch.children.filter((child) => child.phase === "ADD");

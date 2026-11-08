@@ -13,6 +13,19 @@ function mapState(record:ExecutionRecord):PromotionChildExecutionState {
  if(record.result==="FAILED"||record.result==="CANCELLED") return "FAILED";
  return "UNCERTAIN";
 }
+function isValidChildExecutionRecord(record:ExecutionRecord,plan:ActionPlan):boolean {
+ if(!record||record.actionPlanId!==plan.id||typeof record.id!=="string"||!record.id.trim()) return false;
+ if(!["IN_PROGRESS","UNCERTAIN","SUCCEEDED","FAILED","CANCELLED"].includes(record.result)) return false;
+ const startedMs=Date.parse(record.startedAt);
+ if(!Number.isFinite(startedMs)) return false;
+ if(record.completedAt!==undefined){
+  const completedMs=Date.parse(record.completedAt);
+  if(!Number.isFinite(completedMs)||completedMs<startedMs) return false;
+ }
+ if((record.result==="SUCCEEDED"||record.result==="FAILED"||record.result==="CANCELLED")&&record.completedAt===undefined) return false;
+ if((record.result==="IN_PROGRESS"||record.result==="UNCERTAIN")&&record.completedAt!==undefined) return false;
+ return true;
+}
 export async function runPromotionExecutionBatch(input:{
  parent:ActionPlan; batch:PromotionExecutionBatch; runner:PromotionChildRunner;
  now:ISODateTime; expiresAt:ISODateTime; initialProgress?:PromotionBatchProgress;
@@ -28,7 +41,12 @@ export async function runPromotionExecutionBatch(input:{
    if(!child) return {status:"BLOCKED",progress:{childStates},executedChildIds,reason:"released_child_missing_from_batch"};
    const plan=buildPromotionChildActionPlan({parent:input.parent,batch:input.batch,child,createdAt:input.now,expiresAt:input.expiresAt});
    const record=await input.runner.run(plan);
-   childStates[id]=mapState(record); executedChildIds.push(id);
+   executedChildIds.push(id);
+   if(!isValidChildExecutionRecord(record,plan)){
+    childStates[id]="UNCERTAIN";
+    return {status:"UNCERTAIN",progress:{childStates},executedChildIds,reason:"child_execution_record_untrusted_requires_reconciliation"};
+   }
+   childStates[id]=mapState(record);
    if(childStates[id]!=="SUCCEEDED"){
     const stopped=evaluatePromotionBatchGate(input.batch,{childStates});
     return {status:stopped.status==="FAILED"?"FAILED":stopped.status==="UNCERTAIN"?"UNCERTAIN":"BLOCKED",progress:{childStates},executedChildIds,reason:stopped.reason};
