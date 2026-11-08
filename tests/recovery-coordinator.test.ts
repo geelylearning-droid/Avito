@@ -93,7 +93,8 @@ test("recovery rejects duplicate records from store",async()=>{
  );
 });
 
-\ntest("recovery settles terminal execution left pending after a crash without calling remote resolver",async()=>{
+
+test("recovery settles terminal execution left pending after a crash without calling remote resolver",async()=>{
  const settled:any[]=[];
  const store:any={
   async listRecoverableExecutions(){return [];},
