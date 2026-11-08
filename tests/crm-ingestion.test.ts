@@ -114,3 +114,13 @@ test("CRM batch parser accepts and validates lead completeness watermark",async(
  assert.equal(parseCrmBatchPayload({leads:[],leadsCompleteThrough:"2026-11-08T10:00:00Z"}).leadsCompleteThrough,"2026-11-08T10:00:00Z");
  assert.throws(()=>parseCrmBatchPayload({leads:[],leadsCompleteThrough:"yesterday"}),/leadsCompleteThrough must be a valid timestamp/);
 });
+
+
+test("CRM batch parser rejects misspelled pipeline attribution fields", async () => {
+  const {parseCrmBatchPayload}=await import("../src/application/ingestion/crm-ingestion.js");
+  assert.throws(() => parseCrmBatchPayload({leads:[{
+    sourceRecordId:"crm-stage-1",originatingContactSourceId:"crm-contact-1",
+    personKey:"person-1",stage:"QUALIFIED",occurredAt:"2026-11-08T10:00:00Z",
+  }]}),/unsupported fields: originatingContactSourceId/);
+  assert.throws(() => parseCrmBatchPayload({leads:[null]}),/lead 0 must be an object/);
+});
