@@ -68,42 +68,69 @@ export class PostgresDailyListingTrendStore {
         crm_contacts=CASE
           WHEN EXCLUDED.crm_leads_complete_through IS NOT NULL
             AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL
-              OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through)
+              OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through
+              AND NOT (EXCLUDED.crm_leads_complete_through = daily_listing_trend_observations.crm_leads_complete_through
+                AND daily_listing_trend_observations.qualified_lead_coverage = 'COMPLETE'
+                AND EXCLUDED.qualified_lead_coverage = 'INCOMPLETE'))
           THEN EXCLUDED.crm_contacts ELSE daily_listing_trend_observations.crm_contacts END,
         qualified_leads=CASE
           WHEN EXCLUDED.crm_leads_complete_through IS NOT NULL
             AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL
-              OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through)
+              OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through
+              AND NOT (EXCLUDED.crm_leads_complete_through = daily_listing_trend_observations.crm_leads_complete_through
+                AND daily_listing_trend_observations.qualified_lead_coverage = 'COMPLETE'
+                AND EXCLUDED.qualified_lead_coverage = 'INCOMPLETE'))
           THEN EXCLUDED.qualified_leads ELSE daily_listing_trend_observations.qualified_leads END,
         qualified_lead_coverage=CASE
           WHEN EXCLUDED.crm_leads_complete_through IS NOT NULL
             AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL
-              OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through)
+              OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through
+              AND NOT (EXCLUDED.crm_leads_complete_through = daily_listing_trend_observations.crm_leads_complete_through
+                AND daily_listing_trend_observations.qualified_lead_coverage = 'COMPLETE'
+                AND EXCLUDED.qualified_lead_coverage = 'INCOMPLETE'))
           THEN EXCLUDED.qualified_lead_coverage ELSE daily_listing_trend_observations.qualified_lead_coverage END,
         viewings=CASE WHEN EXCLUDED.crm_leads_complete_through IS NOT NULL
-          AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through)
+          AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through
+              AND NOT (EXCLUDED.crm_leads_complete_through = daily_listing_trend_observations.crm_leads_complete_through
+                AND daily_listing_trend_observations.qualified_lead_coverage = 'COMPLETE'
+                AND EXCLUDED.qualified_lead_coverage = 'INCOMPLETE'))
           THEN EXCLUDED.viewings ELSE daily_listing_trend_observations.viewings END,
         reservations=CASE WHEN EXCLUDED.crm_leads_complete_through IS NOT NULL
-          AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through)
+          AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through
+              AND NOT (EXCLUDED.crm_leads_complete_through = daily_listing_trend_observations.crm_leads_complete_through
+                AND daily_listing_trend_observations.qualified_lead_coverage = 'COMPLETE'
+                AND EXCLUDED.qualified_lead_coverage = 'INCOMPLETE'))
           THEN EXCLUDED.reservations ELSE daily_listing_trend_observations.reservations END,
         deals=CASE WHEN EXCLUDED.crm_leads_complete_through IS NOT NULL
-          AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through)
+          AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through
+              AND NOT (EXCLUDED.crm_leads_complete_through = daily_listing_trend_observations.crm_leads_complete_through
+                AND daily_listing_trend_observations.qualified_lead_coverage = 'COMPLETE'
+                AND EXCLUDED.qualified_lead_coverage = 'INCOMPLETE'))
           THEN EXCLUDED.deals ELSE daily_listing_trend_observations.deals END,
         lost=CASE WHEN EXCLUDED.crm_leads_complete_through IS NOT NULL
-          AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through)
+          AND (daily_listing_trend_observations.crm_leads_complete_through IS NULL OR EXCLUDED.crm_leads_complete_through >= daily_listing_trend_observations.crm_leads_complete_through
+              AND NOT (EXCLUDED.crm_leads_complete_through = daily_listing_trend_observations.crm_leads_complete_through
+                AND daily_listing_trend_observations.qualified_lead_coverage = 'COMPLETE'
+                AND EXCLUDED.qualified_lead_coverage = 'INCOMPLETE'))
           THEN EXCLUDED.lost ELSE daily_listing_trend_observations.lost END,
         crm_leads_complete_through=GREATEST(daily_listing_trend_observations.crm_leads_complete_through,EXCLUDED.crm_leads_complete_through),
         margin_kopecks=CASE
           WHEN EXCLUDED.financial_evidence <> 'IMMATURE'
             AND EXCLUDED.crm_financials_complete_through IS NOT NULL
             AND (daily_listing_trend_observations.crm_financials_complete_through IS NULL
-              OR EXCLUDED.crm_financials_complete_through >= daily_listing_trend_observations.crm_financials_complete_through)
+              OR EXCLUDED.crm_financials_complete_through >= daily_listing_trend_observations.crm_financials_complete_through
+              AND NOT (EXCLUDED.crm_financials_complete_through = daily_listing_trend_observations.crm_financials_complete_through
+                AND daily_listing_trend_observations.financial_evidence = 'MATURED'
+                AND EXCLUDED.financial_evidence = 'INCOMPLETE'))
           THEN EXCLUDED.margin_kopecks ELSE daily_listing_trend_observations.margin_kopecks END,
         financial_evidence=CASE
           WHEN EXCLUDED.financial_evidence <> 'IMMATURE'
             AND EXCLUDED.crm_financials_complete_through IS NOT NULL
             AND (daily_listing_trend_observations.crm_financials_complete_through IS NULL
-              OR EXCLUDED.crm_financials_complete_through >= daily_listing_trend_observations.crm_financials_complete_through)
+              OR EXCLUDED.crm_financials_complete_through >= daily_listing_trend_observations.crm_financials_complete_through
+              AND NOT (EXCLUDED.crm_financials_complete_through = daily_listing_trend_observations.crm_financials_complete_through
+                AND daily_listing_trend_observations.financial_evidence = 'MATURED'
+                AND EXCLUDED.financial_evidence = 'INCOMPLETE'))
           THEN EXCLUDED.financial_evidence ELSE daily_listing_trend_observations.financial_evidence END,
         crm_financials_complete_through=GREATEST(daily_listing_trend_observations.crm_financials_complete_through,EXCLUDED.crm_financials_complete_through),
         updated_at=now()
