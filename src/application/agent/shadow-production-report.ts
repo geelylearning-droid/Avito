@@ -1,3 +1,4 @@
+import { buildProfitabilityRanking } from "../analytics/profitability-ranking.js";
 import type { EconomicSnapshot } from "../analytics/economic-snapshot.js";
 import type { PortfolioOptimizationResult } from "./portfolio-optimizer.js";
 
@@ -44,26 +45,13 @@ export function buildShadowProductionReport(input:{optimization:PortfolioOptimiz
  const blockers:string[]=[];
  const listingRows=[...input.economicSnapshot.listings.values()];
  const moneyLeaks=listingRows.filter(row=>row.unitEconomics.spendKopecks!==undefined&&row.unitEconomics.spendKopecks>0&&(row.unitEconomics.romi===undefined||row.unitEconomics.romi<=0)).map(row=>({listingId:row.listingId,spendKopecks:row.unitEconomics.spendKopecks!,...(row.unitEconomics.marginKopecks!==undefined?{marginKopecks:row.unitEconomics.marginKopecks}:{}),...(row.unitEconomics.romi!==undefined?{romi:row.unitEconomics.romi}:{}),status:row.unitEconomics.status,limitations:[...row.unitEconomics.limitations]})).sort((x,y)=>y.spendKopecks-x.spendKopecks);
- const profitabilityCandidates=listingRows.flatMap(row=>{
-   const e=row.unitEconomics;
-   if(e.status!=="FULL_ROMI"||e.spendKopecks===undefined||e.spendKopecks<=0||e.marginKopecks===undefined) return [];
-   const romi=(e.marginKopecks-e.spendKopecks)/e.spendKopecks;
-   if(!Number.isFinite(romi)) return [];
-   return [{
-     listingId:row.listingId,spendKopecks:e.spendKopecks,marginKopecks:e.marginKopecks,
-     netContributionAfterAvitoSpendKopecks:e.marginKopecks-e.spendKopecks,romi,
-     ...(e.qualifiedLeads===undefined?{}:{qualifiedLeads:e.qualifiedLeads}),
-     ...(e.costPerQualifiedLeadKopecks===undefined?{}:{costPerQualifiedLeadKopecks:e.costPerQualifiedLeadKopecks}),
-     ...(e.deals===undefined?{}:{deals:e.deals}),
-     ...(e.costPerDealKopecks===undefined?{}:{costPerDealKopecks:e.costPerDealKopecks}),
-   }];
- }).sort((a,b)=>b.romi-a.romi||b.netContributionAfterAvitoSpendKopecks-a.netContributionAfterAvitoSpendKopecks||a.listingId.localeCompare(b.listingId));
- const profitabilityRanking:ShadowProductionReport["profitabilityRanking"]={
-   basis:"OBSERVED_FULL_ROMI_COHORTS_NOT_MARGINAL_CAUSAL",
-   eligibleListings:profitabilityCandidates.length,
-   excludedListings:listingRows.length-profitabilityCandidates.length,
-   rows:profitabilityCandidates.map((row,index)=>({...row,rank:index+1})),
- };
+ const profitabilityRanking=buildProfitabilityRanking(listingRows.map(row=>({
+   listingId:row.listingId,status:row.unitEconomics.status,
+   spendKopecks:row.unitEconomics.spendKopecks??null,marginKopecks:row.unitEconomics.marginKopecks??null,
+   romi:row.unitEconomics.romi??null,qualifiedLeads:row.unitEconomics.qualifiedLeads??null,
+   costPerQualifiedLeadKopecks:row.unitEconomics.costPerQualifiedLeadKopecks??null,
+   deals:row.unitEconomics.deals??null,costPerDealKopecks:row.unitEconomics.costPerDealKopecks??null,
+ })));
  const fullRomiShare=listingRows.length===0?0:economics.fullRomi/listingRows.length;
  const directFinancialAttributionRate=a.total===0?0:a.directRate;
  const readinessScore=Math.round(100*(0.6*fullRomiShare+0.4*directFinancialAttributionRate));
