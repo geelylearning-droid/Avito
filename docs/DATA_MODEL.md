@@ -275,8 +275,8 @@ Used for moderation, integration, spend and safety incidents:
 |---|---|
 | Property availability | company property/inventory system |
 | Property factual attributes | verified property source / operator |
-| CRM funnel/deal stage | CRM |
-| Revenue/margin | CRM/accounting source |
+| CRM funnel stages (contact/qualified/viewing/reservation) | CRM |
+| Closed deal count, revenue and contribution margin | CRM/accounting deal financial outcomes |
 | Avito item ID/status | Avito |
 | Avito platform metrics | Avito |
 | Content/media version | this system |
