@@ -201,4 +201,6 @@ Important limits of this first slice:
 - No Avito or CRM accounts/data are connected; no live SEO, ranking, CTR or conversion claims are made.
 - The diagnostic score is a copy-quality lint score, not a business KPI.
 
+The first slice now also reports per-cluster semantic coverage and buyer-argument hypotheses. For each supported audience segment, the analyzer links relevant verified facts to an editorial question/direction (for example, explain room count without inventing a floor-plan scenario). Each hypothesis is marked as already expressed or not expressed. These are explainable editorial hypotheses, not proof of buyer suitability or conversion lift. The Content Studio shows this guidance and per-cluster coverage next to each draft. Synthetic regression tests cover the new outputs.
+
 This is the first executable foundation, not a claim that the entire Description Intelligence product is complete. The next content-only work is to deepen semantic clustering and buyer-intent representation, improve explainable fact-to-benefit reasoning, and expand the operator's analysis of competitor description structure without treating frequency as effectiveness.
