@@ -86,11 +86,23 @@ export function buildFunnel(
   const relevant = windows.filter((window) => window.listingId === listingId);
   assertNonOverlappingWindows(relevant);
 
+  const scopedContacts = leads.filter((event) => event.source === "crm" && event.stage === "CONTACT"
+    && (event.listingId === listingId
+      || (event.listingId === undefined && event.propertyId !== undefined
+        && (activeListingIdsByProperty?.get(event.propertyId) ?? []).length === 1
+        && activeListingIdsByProperty?.get(event.propertyId)?.[0] === listingId)));
+  const scopedContactIds = new Set(scopedContacts.flatMap((event) => event.sourceRecordId ? [event.sourceRecordId] : []));
   const listingLeads = leads.filter((event) => {
     if (event.listingId !== undefined) return event.listingId === listingId;
-    if (event.propertyId === undefined) return false;
-    const candidates = activeListingIdsByProperty?.get(event.propertyId) ?? [];
-    return candidates.length === 1 && candidates[0] === listingId;
+    if (event.source === "crm" && event.stage !== "CONTACT"
+      && event.originatingContactSourceRecordId && scopedContactIds.has(event.originatingContactSourceRecordId)) return true;
+    if (event.propertyId !== undefined) {
+      const candidates = activeListingIdsByProperty?.get(event.propertyId) ?? [];
+      return candidates.length === 1 && candidates[0] === listingId;
+    }
+    // An unscoped CRM stage event may belong to any listing. Keep it visible
+    // as an attribution blocker; never guess its property from personKey.
+    return event.source === "crm" && event.stage !== "CONTACT";
   });
   const contactEvents = listingLeads.filter((event) =>
     event.source === "crm" && event.stage === "CONTACT");
