@@ -1,0 +1,28 @@
+# CRM batch import contract
+
+The importer accepts normalized JSON from an agency CRM export. It is adapter-neutral: no named CRM API is assumed or scraped.
+
+## Privacy and identity
+
+- Use stable opaque sourceRecordId values from the CRM so retries update the same event.
+- Use a stable pseudonymous personKey. Do not export names, phone numbers, email addresses, or message contents.
+- Provide listingId whenever the CRM can identify the exact Avito listing. A propertyId alone is not direct attribution.
+- Financial amounts are integer kopecks. marginKopecks is supplied by the agency CRM/accounting source, not inferred from revenue. Negative margin is valid.
+
+## Example
+
+```json
+{
+  "leads": [{"sourceRecordId":"crm-event-8472","personKey":"hmac-sha256:opaque-person-token","stage":"QUALIFIED","occurredAt":"2026-11-07T12:30:00Z","listingId":"00000000-0000-4000-8000-000000000010","firstResponseSeconds":95}],
+  "deals": [{"sourceRecordId":"crm-deal-220","dealId":"deal-220","personKey":"hmac-sha256:opaque-person-token","occurredAt":"2026-11-08T09:00:00Z","listingId":"00000000-0000-4000-8000-000000000010","revenueKopecks":125000000,"marginKopecks":42000000}]
+}
+```
+
+## Commands
+
+```bash
+npm run crm:import -- ./crm-batch.json
+DATABASE_URL=... npm run crm:import -- ./crm-batch.json --apply
+```
+
+The first command validates the complete batch without writing to the database. The second performs an atomic, idempotent upsert. The importer does not connect to a named CRM until the agency's CRM and supported API/export contract are confirmed.

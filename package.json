@@ -8,6 +8,7 @@
     "test": "node --import tsx --test tests/**/*.test.ts",
     "avito:check": "tsx scripts/avito-connectivity-check.ts",
     "avito:sync-stats": "tsx scripts/sync-avito-stats.ts",
+    "crm:import": "tsx scripts/import-crm-batch.ts",
     "migrate": "tsx scripts/migrate.ts",
     "agent:daily": "npm run agent:check && tsx scripts/run-daily-agent.ts",
     "agent:history": "tsx scripts/show-agent-history.ts",

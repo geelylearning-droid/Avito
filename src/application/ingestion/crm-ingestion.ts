@@ -29,6 +29,16 @@ export interface CrmIngestionStore {
   }): Promise<void>;
 }
 
+export interface CrmBatchPayload { leads?: readonly CrmLeadRecord[]; deals?: readonly CrmDealRecord[]; }
+export function parseCrmBatchPayload(value: unknown): CrmBatchPayload {
+ if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Error("CRM batch must be a JSON object");
+ const payload=value as Record<string,unknown>;
+ if (payload.leads !== undefined && !Array.isArray(payload.leads)) throw new Error("CRM batch leads must be an array");
+ if (payload.deals !== undefined && !Array.isArray(payload.deals)) throw new Error("CRM batch deals must be an array");
+ const unknown=Object.keys(payload).filter(key=>key!=="leads"&&key!=="deals");
+ if (unknown.length) throw new Error("CRM batch contains unsupported top-level fields: "+unknown.join(", "));
+ return {...(payload.leads===undefined?{}:{leads:payload.leads as CrmLeadRecord[]}),...(payload.deals===undefined?{}:{deals:payload.deals as CrmDealRecord[]})};
+}
 const stages = new Set<LeadStage>(["CONTACT","QUALIFIED","VIEWING","RESERVATION","DEAL","LOST"]);
 
 function requiredText(value: string, field: string): void {

@@ -43,3 +43,17 @@ test("empty CRM batch is a no-op",async()=>{
  assert.deepEqual(result,{leadsReceived:0,dealsReceived:0});
  assert.equal(called,false);
 });
+
+test("CRM batch parser accepts normalized lead and deal arrays",async()=>{
+ const {parseCrmBatchPayload}=await import("../src/application/ingestion/crm-ingestion.js");
+ const parsed=parseCrmBatchPayload({leads:[lead],deals:[deal]});
+ assert.equal(parsed.leads?.length,1);
+ assert.equal(parsed.deals?.length,1);
+});
+
+test("CRM batch parser rejects malformed and unknown top-level data",async()=>{
+ const {parseCrmBatchPayload}=await import("../src/application/ingestion/crm-ingestion.js");
+ assert.throws(()=>parseCrmBatchPayload([]),/must be a JSON object/);
+ assert.throws(()=>parseCrmBatchPayload({leads:{}}),/leads must be an array/);
+ assert.throws(()=>parseCrmBatchPayload({leads:[],rawPhoneNumbers:[]}),/unsupported top-level fields/);
+});
