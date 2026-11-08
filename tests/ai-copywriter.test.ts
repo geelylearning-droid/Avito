@@ -182,7 +182,18 @@ test("clean factual real estate title remains valid", async () => {
     sellingPoints: [], claims: [], generator: { promptVersion: "test" },
     complianceStatus: "PENDING" as const, createdAt: "2026-11-09T00:00:00Z",
   };
-  assert.equal(validateContent(content, []).status, "PASSED");
+  const verifiedFacts = [
+    { key: "rooms", value: 2, provenance: { source: "operator" as const, observedAt: "2026-11-09T00:00:00Z", verifiedAt: "2026-11-09T00:00:00Z" } },
+    { key: "areaM2", value: 56, provenance: { source: "operator" as const, observedAt: "2026-11-09T00:00:00Z", verifiedAt: "2026-11-09T00:00:00Z" } },
+  ];
+  const groundedContent = {
+    ...content,
+    claims: [
+      { claim: "rooms=2", provenance: verifiedFacts[0]!.provenance },
+      { claim: "areaM2=56", provenance: verifiedFacts[1]!.provenance },
+    ],
+  };
+  assert.equal(validateContent(groundedContent, verifiedFacts).status, "PASSED");
 });
 
 

@@ -42,7 +42,7 @@ function descriptionPattern(description:string):string {
 }
 const normalize=(s:string)=>s.trim().toLocaleLowerCase("ru-RU").replace(/\s+/g," ");
 const sum=(a:number[])=>a.reduce((x,y)=>x+y,0);
-const median=(a:number[])=>{const v=[...a].sort((x,y)=>x-y),i=Math.floor(v.length/2);return v.length%2?v[i]!:(v[i-1]!+v[i]!)/2;};
+const median=(a:number[]):number=>{const v=[...a].sort((x,y)=>x-y),i=Math.floor(v.length/2);return v.length%2?(v[i]??0):((v[i-1]??0)+(v[i]??0))/2;};
 function valid(x:QueryContentVersionObservation):boolean{
  return !!x.id&&!!x.listingId&&!!x.city?.trim()&&!!x.searchQuery?.trim()&&!!x.propertyType&&
  x.rooms!==null&&Number.isSafeInteger(x.rooms)&&x.rooms>=0&&x.areaSqm!==null&&Number.isFinite(x.areaSqm)&&x.areaSqm>0&&
@@ -58,7 +58,7 @@ export function buildQueryContentComparisons(input:readonly QueryContentVersionO
   const key=JSON.stringify([normalize(x.city!),normalize(x.searchQuery!),x.propertyType,x.rooms,x.placementType??"UNKNOWN",x.deviceType??"UNKNOWN",x.sortOrder??"OTHER"]);
   const rows=groups.get(key)??[];rows.push(x);groups.set(key,rows);
  }
- return [...groups].map(([key,rows])=>{
+ return [...groups].map(([key,rows]): QueryContentComparison=>{
   const latest=new Map<string,QueryContentVersionObservation>();
   for(const x of rows){const prev=latest.get(x.listingId);if(!prev||Date.parse(x.windowTo!)>Date.parse(prev.windowTo!))latest.set(x.listingId,x);}
   const uniqueRows=[...latest.values()];

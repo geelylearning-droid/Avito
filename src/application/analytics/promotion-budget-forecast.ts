@@ -9,7 +9,7 @@ export type PromotionBudgetForecastStatus =
 export interface PromotionBudgetForecast {
   generatedAt: string;
   status: PromotionBudgetForecastStatus;
-  basis: {
+  basis?: {
     from: string;
     to: string;
     observedDays: number;

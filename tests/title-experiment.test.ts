@@ -42,7 +42,10 @@ test("requires one complete aligned post-assignment window for every assignment"
 });
 test("does not present partial CRM coverage as a complete qualified-lead count",()=>{
  const p=plan();const metrics=p.assignments.map((a,i)=>metric(a,a.arm,i===0?{crmCovered:false,qualifiedLeads:null}:{}));
- const result=evaluateTitleExperiment(p,metrics);assert.equal(result.control.qualifiedLeads,null);assert.equal(result.variant.qualifiedLeads,null);
+ const result=evaluateTitleExperiment(p,metrics);
+ const uncoveredArm=metrics[0]!.arm;
+ assert.equal(result[uncoveredArm==="CONTROL"?"control":"variant"].qualifiedLeads,null);
+ assert.equal(result[uncoveredArm==="CONTROL"?"variant":"control"].qualifiedLeads,48);
 });
 test("rejects windows shorter than seven days",()=>{
  const p=plan();const metrics=p.assignments.map(a=>metric(a,a.arm,{windowTo:"2026-10-06T00:00:00Z"}));

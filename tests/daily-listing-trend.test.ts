@@ -57,7 +57,7 @@ function fixture() {
       source: "crm", sourceRecordId: "finance-deal-" + day,
     });
   }
-  return { windows, leads, outcomes };
+  return { windows, leads, outcomes, dealFinancialOutcomes: outcomes };
 }
 
 test("builds separate non-overlapping listing-day signals for CPQL and matured net contribution", () => {
@@ -117,7 +117,7 @@ test("does not manufacture CPQL when CRM lead watermark is incomplete", () => {
 
 test("requires exact single UTC-day Avito windows and refuses duplicate daily rows", () => {
   const data = fixture();
-  const duplicate = { ...data.windows[103]!, id: "duplicate-window" };
+  const duplicate = { ...data.windows[25]!, id: "duplicate-window" };
   data.windows.push(duplicate);
   const result = buildDailyListingTrend({
     generatedAt, listingIds: [listingId], ...data,
@@ -208,7 +208,7 @@ test("flags a complete seven-day collapse in qualified leads even when CPQL is u
       && Date.parse(lead.occurredAt) < matureRecentEnd));
   const result = buildDailyListingTrend({
     generatedAt, listingIds: [listingId], windows: data.windows, leads: filtered,
-    dealFinancialOutcomes: data.outcomes,
+    dealFinancialOutcomes: data.dealFinancialOutcomes,
     crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
   });
   const volume = result.signals.find((signal) => signal.metric === "QUALIFIED_LEAD_COUNT");

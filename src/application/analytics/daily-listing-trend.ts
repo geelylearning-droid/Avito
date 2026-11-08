@@ -133,6 +133,12 @@ export function buildDailyListingTrend(input: {
 }): DailyListingTrendReport {
   const nowMs = Date.parse(input.generatedAt);
   if (!Number.isFinite(nowMs)) throw new Error("Invalid daily trend generatedAt");
+  for (const window of input.windows) {
+    if (window.source !== "avito") continue;
+    safeNonNegative(window.spendKopecks, "spend");
+    safeNonNegative(window.views, "views");
+    safeNonNegative(window.contacts, "contacts");
+  }
   const lookbackDays = input.lookbackDays ?? LEAD_TO_DEAL_MATURATION_DAYS + 15;
   const minimumQualified = input.minimumQualifiedLeadsPerPeriod ?? 3;
   const minimumContacts = input.minimumContactsPerPeriod ?? 10;

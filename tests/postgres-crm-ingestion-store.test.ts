@@ -8,7 +8,7 @@ const deal={sourceRecordId:"crm-deal-1",dealId:"deal-1",personKey:"hashed-person
 
 function fakePool(failAt?:number, originatingLead:any={person_key:"hashed-person-1",listing_id:null,property_id:null,occurred_at:"2026-11-01T10:00:00Z",stage:"CONTACT"}, rejectLeadIdentityConflict=false, rejectDealIdentityConflict=false){
  const calls:string[]=[];let released=false;
- const client:any={query:async(sql:string)=>{calls.push(sql.trim().split(/\s+/).slice(0,3).join(" "));if(failAt===calls.length)throw new Error("db failure");return{rows:sql.includes("SELECT person_key, listing_id")?(originatingLead?[originatingLead]:[]):[],rowCount:(rejectLeadIdentityConflict && sql.includes("INSERT INTO lead_events")) || (rejectDealIdentityConflict && sql.includes("INSERT INTO deal_financial_outcomes"))?0:1};},release(){released=true;}};
+ const client:any={query:async(sql:string)=>{calls.push(sql.trim().split(/\s+/).slice(0,3).join(" "));if(failAt===calls.length)throw new Error("db failure");return{rows:(sql.includes("SELECT person_key, listing_id")||sql.includes("SELECT person_key,listing_id"))?(originatingLead?[originatingLead]:[]):[],rowCount:(rejectLeadIdentityConflict && sql.includes("INSERT INTO lead_events")) || (rejectDealIdentityConflict && sql.includes("INSERT INTO deal_financial_outcomes"))?0:1};},release(){released=true;}};
  return{pool:{connect:async()=>client},calls,get released(){return released;}};
 }
 
@@ -16,7 +16,7 @@ test("Postgres CRM store validates lead identity before writing financial outcom
  const fake=fakePool();
  const store=new PostgresCrmIngestionStore(fake.pool as any);
  await ingestCrmBatch({store,leads:[lead],deals:[deal]});
- assert.deepEqual(fake.calls,["BEGIN","INSERT INTO lead_events(id,property_id,listing_id,person_key,stage,occurred_at,source,first_response_seconds,source_record_id)","SELECT person_key, listing_id,","INSERT INTO deal_financial_outcomes(id,deal_id,property_id,listing_id,person_key,lead_source_record_id,revenue_kopecks,margin_kopecks,occurred_at,source,source_record_id)","COMMIT"]);
+ assert.deepEqual(fake.calls,["BEGIN","INSERT INTO lead_events(id,property_id,listing_id,person_key,stage,occurred_at,source,first_response_seconds,source_record_id,originating_contact_source_record_id)","SELECT person_key, listing_id,","INSERT INTO deal_financial_outcomes(id,deal_id,property_id,listing_id,person_key,lead_source_record_id,revenue_kopecks,margin_kopecks,occurred_at,source,source_record_id)","COMMIT"]);
  assert.equal(fake.released,true);
 });
 

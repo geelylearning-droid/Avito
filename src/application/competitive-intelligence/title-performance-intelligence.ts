@@ -30,7 +30,7 @@ const defs:Record<TitleFeatureKey,{label:string;re:RegExp}>={
  BENEFIT:{label:"Преимущество или эмоциональный крючок",re:/(?:видов|панорам|простор|светл|уютн|террас|потолк|закрытая территор)/i},
  URGENCY:{label:"Срочность или специальное предложение",re:/(?:срочно|торг|акци|скидк|выгодн|только сегодня)/i}
 };
-function median(a:number[]):number|null{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=Math.floor(s.length/2);return s.length%2?s[m]:(s[m-1]!+s[m]!)/2;}
+function median(a:number[]):number|null{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=Math.floor(s.length/2);return s.length%2?(s[m]??null):((s[m-1]??0)+(s[m]??0))/2;}
 function segmentKey(x:TitlePerformanceObservation):string|null{
  if(!x.city||!x.propertyType||x.rooms===null||!x.searchQuery)return null;
  const a=x.areaSqm??0,band=a<=0?"unknown":a<35?"<35":a<50?"35-49":a<70?"50-69":a<90?"70-89":"90+";
@@ -39,7 +39,7 @@ function segmentKey(x:TitlePerformanceObservation):string|null{
 export function analyzeTitlePerformance(input:readonly TitlePerformanceObservation[]):TitleIntelligenceReport[]{
  const groups=new Map<string,TitlePerformanceObservation[]>();
  for(const x of input){const key=segmentKey(x);if(!key||!x.title?.trim())continue;const g=groups.get(key)??[];g.push(x);groups.set(key,g);}
- return [...groups].map(([segment,raw])=>{
+ return [...groups].map(([segment,raw]): TitleIntelligenceReport=>{
   const rows=[...new Map(raw.map(x=>[x.id,x])).values()];
   const verified=rows.filter(x=>x.metricsSourceVerified&&x.metricsWindowDays!==null&&x.metricsWindowDays>=MIN_WINDOW&&x.impressions!==null&&x.impressions>0&&x.views!==null&&x.views>=0&&x.contacts!==null&&x.contacts>=0);
   const features=(Object.entries(defs) as [TitleFeatureKey,{label:string;re:RegExp}][]).map(([key,d]):TitleFeatureResult=>{

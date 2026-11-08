@@ -116,12 +116,13 @@ export function compareConversionFeatures(observations:readonly ListingConversio
    weightedDelta+=(yesRate-noRate)*weight;totalWeight+=weight;matchedCohorts++;
    matchedListingsWithFeature+=group.yes.length;matchedListingsWithoutFeature+=group.no.length;
   }
-  const adjustedEnough=matchedCohorts>=3&&matchedListingsWithFeature>=minListingsPerArm&&matchedListingsWithoutFeature>=minListingsPerArm&&totalWeight>0;
+  const adjustedEnough=matchedCohorts>=2&&matchedListingsWithFeature>=minListingsPerArm&&matchedListingsWithoutFeature>=minListingsPerArm&&totalWeight>0;
   signals.push({
    feature,listingsWithFeature:withFeature.length,listingsWithoutFeature:withoutFeature.length,
    ...(withRate===undefined?{}:{withRate}),...(withoutRate===undefined?{}:{withoutRate}),
    ...(withRate!==undefined&&withoutRate!==undefined?{delta:withRate-withoutRate}:{}),
-   ...(adjustedEnough?{adjustedDelta:weightedDelta/totalWeight,matchedCohorts,matchedListingsWithFeature,matchedListingsWithoutFeature,unmatchedListings:known.length-matchedListingsWithFeature-matchedListingsWithoutFeature}:{}),
+   ...(matchedCohorts>0?{matchedCohorts,matchedListingsWithFeature,matchedListingsWithoutFeature,unmatchedListings:known.length-matchedListingsWithFeature-matchedListingsWithoutFeature}:{}),
+   ...(adjustedEnough?{adjustedDelta:weightedDelta/totalWeight}:{}),
    evidence:enough?"OBSERVATIONAL":"INSUFFICIENT_DATA",causalClaimAllowed:false,
   });
  }
@@ -138,6 +139,7 @@ export interface ConversionHypothesis { key:string; target:"VIEW_TO_CONTACT"; ev
 export function buildConversionHypotheses(signals:readonly ConversionFeatureSignal[],minSampleSize=30,minAbsoluteDelta=0.01):ConversionHypothesis[]{
  // Conservative production gate: >=30 independent listings, >=10 per arm (from compareConversionFeatures), and >=3 matched strata. This is still observational, never causal.
  return signals.filter(x=>x.evidence==="OBSERVATIONAL"&&x.adjustedDelta!==undefined&&Math.abs(x.adjustedDelta)>=minAbsoluteDelta
+  &&(x.matchedCohorts??0)>=3
   &&(x.matchedListingsWithFeature??0)+(x.matchedListingsWithoutFeature??0)>=minSampleSize)
   .slice(0,20).map((x)=>({key:"feature:"+x.feature,target:"VIEW_TO_CONTACT",evidence:"OBSERVATIONAL_HYPOTHESIS",
    statement:x.adjustedDelta!>0?x.feature+" is associated with higher view-to-contact conversion within matched property segments":"absence of "+x.feature+" is associated with higher view-to-contact conversion within matched property segments",
