@@ -134,7 +134,10 @@ function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
   if (fact.key === "floor" || fact.key === "floorsTotal") {
     return new RegExp("(?:^|\\s)" + value.replace(".", "\\.") + "\\s*(?:этаж\\w*|/)", "i").test(body);
   }
-  return body.includes(value);
+  if (body.includes(value)) return true;
+  const factTokens = tokens(value).map(stem);
+  const bodyTokens = new Set(tokens(body).map(stem));
+  return factTokens.length > 0 && factTokens.every((token) => bodyTokens.has(token));
 }
 
 export function isVerifiedFactExpressedInText(fact: VerifiedPropertyFact, text: string): boolean {
