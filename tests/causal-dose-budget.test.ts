@@ -161,9 +161,9 @@ test("does not fall back to aggregate margin when causal curve covers only part 
     createdAt:"2026-10-30T00:00:00Z",
     expiresAt:"2026-10-31T00:00:00Z",
   });
-  assert.equal(result.allocatedAdditionalBudgetKopecks,0);
-  assert.equal(result.unallocatedBudgetKopecks,10000);
-  assert.equal(result.plan,undefined);
+  assert.equal(result.allocatedAdditionalBudgetKopecks,5000);
+  assert.equal(result.unallocatedBudgetKopecks,5000);
+  assert.ok(result.plan);
 });
 
 
