@@ -195,7 +195,14 @@ async function refreshFinancialCenter(){
       (a.direction==="WORSENING"?0:1)-(b.direction==="WORSENING"?0:1)
       ||Math.abs(b.relativeChange)-Math.abs(a.relativeChange));
     const trendCards=rankedTrendSignals.slice(0,12).map(signal=>{
-      const metric=signal.metric==="CPQL"?"Стоимость квалифицированного лида · CONTACT-когорта":signal.metric==="QUALIFIED_LEAD_COUNT"?"Квалифицированные лиды · CONTACT-когорта":signal.metric==="VIEW_TO_CONTACT_RATE"?"Конверсия просмотров в контакты":"Чистый вклад на рубль";
+      const metric=signal.metric==="CPQL"?"Стоимость квалифицированного лида · CONTACT-когорта"
+        :signal.metric==="QUALIFIED_LEAD_COUNT"?"Квалифицированные лиды · CONTACT-когорта"
+        :signal.metric==="CONTACT_TO_QUALIFIED_RATE"?"CONTACT → QUALIFIED"
+        :signal.metric==="CONTACT_TO_VIEWING_RATE"?"CONTACT → VIEWING"
+        :signal.metric==="CONTACT_TO_RESERVATION_RATE"?"CONTACT → RESERVATION"
+        :signal.metric==="CONTACT_TO_DEAL_RATE"?"CONTACT → DEAL"
+        :signal.metric==="CONTACT_TO_LOST_RATE"?"CONTACT → LOST"
+        :signal.metric==="VIEW_TO_CONTACT_RATE"?"Конверсия просмотров в контакты":"Чистый вклад на рубль";
       const format=value=>signal.metric==="CPQL"?rubles(value):signal.metric==="QUALIFIED_LEAD_COUNT"?String(value):signal.metric==="VIEW_TO_CONTACT_RATE"?(value*100).toFixed(2)+"%":(value*100).toFixed(1)+"%";
       const periods=signal.previousPeriod&&signal.recentPeriod
         ? "Периоды: "+signal.previousPeriod.from.slice(0,10)+"—"+signal.previousPeriod.to.slice(0,10)+" → "+signal.recentPeriod.from.slice(0,10)+"—"+signal.recentPeriod.to.slice(0,10)
