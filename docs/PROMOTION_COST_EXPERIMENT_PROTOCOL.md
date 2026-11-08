@@ -84,3 +84,19 @@ Interpretation limits:
 - Deal count/margin are only the linked outcomes recorded in the selected interval; missing rows do not prove zero deals or complete CRM/accounting coverage.
 - A position snapshot is a single observed rank under a particular query context. It is not continuous rank history.
 - This joined view is observational. It does not prove that a quote or spend caused the rank or lead result.
+
+
+## AI promotion budget advisor (advisory-only)
+
+Content Studio now produces a per-listing recommendation from the joined promotion evidence. The advisor groups observations by the same listing and exact search context (city, query, property type, rooms, placement, device, sort order and filters), then deduplicates repeated records for the same exact spend window.
+
+Current conservative signals:
+- **Review reduction**: only for confirmed promoted placement, at least two distinct windows, positive recorded spend, complete Avito impressions/views/contacts in every window, at least 200 impressions and 30 views in aggregate, and zero Avito contacts. This asks an operator to review price, listing content and audience fit; it does not pause or reduce spend automatically.
+- **Scale candidate**: only for confirmed promoted placement, at least three windows, positive spend, complete Avito Stats and CRM in every window, at least one qualified lead, and cost per qualified lead no more than 80% of the median for at least two other listings in the same exact search cohort. This is a candidate for a small controlled test, not an instruction to increase the budget.
+- **Maintain**: contacts exist but evidence is not strong enough to justify scaling.
+- **Review tracking**: one or more exact Avito Stats windows are missing.
+- **Collect data**: evidence is sparse, placement is organic/unknown, or no safe directional rule applies.
+
+Cost per contact = recorded spend across unique windows / Avito contacts across those windows. Cost per qualified lead = recorded spend / CRM qualified leads only when CRM is present in every window. Missing values remain unknown. A zero denominator does not produce a cost.
+
+The advisor intentionally does not optimize for deal profit yet. Financial outcomes require verified lead-to-deal attribution, accounting coverage and a matured 90-day outcome horizon; same-window deal totals are not sufficient to prove which promotion generated a deal. No automatic budget mutation, VAS purchase or CPX execution is enabled.
