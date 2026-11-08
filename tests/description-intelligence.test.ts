@@ -187,3 +187,24 @@ test("buyer search intent coverage recognizes Russian inflections without invent
   assert.match(metroTerm?.note ?? "", /покрыт/);
   assert.ok(!result.unsupportedTerms.includes("двухкомнатной"));
 });
+
+
+test("numeric claims cannot borrow kitchen area as total area or mismatch verified room count", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: {
+      ...content("3-комнатная квартира площадью 18 м². Напишите для просмотра."),
+      title: "3-комнатная квартира, 18 м²",
+    },
+    facts,
+  });
+  assert.ok(result.factIntegrity.suspiciousNumericClaims.some((claim) => /3-комнатная/i.test(claim)));
+  assert.ok(result.factIntegrity.suspiciousNumericClaims.some((claim) => /18 м²/i.test(claim)));
+});
+
+test("kitchen area is accepted only when the claim is explicitly about the kitchen", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Общая площадь квартиры 56 м². Напишите для просмотра."),
+    facts,
+  });
+  assert.equal(result.factIntegrity.suspiciousNumericClaims.length, 0);
+});
