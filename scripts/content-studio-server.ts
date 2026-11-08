@@ -8,6 +8,8 @@ import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywri
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
 import { PostgresListingContentAssignmentStore } from "../src/infrastructure/db/postgres-listing-content-assignment-store.js";
+import { buildCompetitorSnapshot } from "../src/application/competitive-intelligence/competitor-url.js";
+import { PostgresCompetitorObservationStore } from "../src/infrastructure/db/postgres-competitor-observation-store.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
 const port = Number(process.env.CONTENT_STUDIO_PORT ?? 4173);
@@ -17,6 +19,7 @@ const databaseUrl = process.env.DATABASE_URL?.trim();
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
 const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) : undefined;
+const competitorStore = pool ? new PostgresCompetitorObservationStore(pool) : undefined;
 
 const html = String.raw`<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -36,6 +39,43 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 @media(max-width:850px){.layout{grid-template-columns:1fr}.panel{position:static}.shell{padding:22px 14px 50px}h1{font-size:28px}header{margin-bottom:24px}}
 </style></head><body><main class="shell">
 <header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header><section class="photo-panel" style="margin:0 0 20px"><h2>Сохранённые объекты и история</h2><p id="history-status">История версий сохраняется в PostgreSQL при настроенном DATABASE_URL.</p><div class="photo-upload"><select id="saved-objects" style="min-width:240px;max-width:100%;padding:11px;border:1px solid #dfe3da;border-radius:9px"><option value="">Выберите сохранённый объект</option></select><button class="copy" id="load-history" type="button">Открыть историю</button></div><div id="compare-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 10px">Сравнение вариантов</h3><div class="photo-upload"><label>Вариант A <select id="compare-a"></select></label><label>Вариант B <select id="compare-b"></select></label><button class="copy" id="compare-now" type="button">Сравнить</button></div><div id="compare-output" class="photo-grid"></div></div><div id="assignment-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 6px">Связь версии с объявлением и результатами</h3><p>Фиксируйте версию только после того, как сотрудник подтвердил её фактическое размещение. Эта операция записывает историю в нашей системе, но не меняет объявление на Avito.</p><div class="photo-upload"><label>Объявление Avito <select id="assignment-listing"><option value="">Сначала выберите объект</option></select></label></div><p id="assignment-status" class="muted">Выберите объект и объявление, чтобы посмотреть периоды и метрики.</p><div id="assignment-performance" class="photo-grid"></div></div></section>
+<section class="photo-panel" id="competitor-panel">
+<h2>Конкурентная разведка · наблюдения по публичным объявлениям</h2>
+<p>Добавьте ссылку Avito и внесите только те характеристики, которые видите в публичной карточке. Система сохранит снимок и покажет изменения при повторном наблюдении. Просмотры и контакты конкурента не заполняются без подтверждённого источника.</p>
+<form id="competitor-form">
+<div class="field"><label>Публичная ссылка Avito</label><input name="url" type="url" required placeholder="https://www.avito.ru/..._1234567890"></div>
+<div class="twocol">
+<div class="field"><label>Город</label><input name="city" placeholder="Казань"></div>
+<div class="field"><label>Район</label><input name="district" placeholder="Центр"></div>
+</div>
+<div class="twocol">
+<div class="field"><label>Тип недвижимости</label><select name="propertyType"><option value="">Не указан</option><option value="apartment">Квартира</option><option value="studio">Студия</option><option value="house">Дом</option><option value="room">Комната</option><option value="land">Участок</option></select></div>
+<div class="field"><label>Жилой комплекс</label><input name="residentialComplex" placeholder="Название ЖК"></div>
+</div>
+<div class="twocol">
+<div class="field"><label>Комнат</label><input name="rooms" type="number" min="0" step="1"></div>
+<div class="field"><label>Площадь, м²</label><input name="areaSqm" type="number" min="0.1" step=".1"></div>
+</div>
+<div class="twocol">
+<div class="field"><label>Этаж</label><input name="floor" type="number" min="1" step="1"></div>
+<div class="field"><label>Этажей в доме</label><input name="floorsTotal" type="number" min="1" step="1"></div>
+</div>
+<div class="twocol">
+<div class="field"><label>Цена, ₽</label><input name="priceRub" type="number" min="0" step="1"></div>
+<div class="field"><label>Количество фотографий</label><input name="photoCount" type="number" min="0" step="1"></div>
+</div>
+<div class="field"><label>Заголовок объявления</label><input name="title" maxlength="200"></div>
+<div class="field"><label>Описание (если доступно)</label><textarea name="description" maxlength="10000"></textarea></div>
+<div class="twocol">
+<div class="field"><label>Поисковый запрос</label><input name="searchQuery" maxlength="300" placeholder="2-комнатная квартира, центр"></div>
+<div class="field"><label>Позиция в выдаче</label><input name="searchPosition" type="number" min="1" step="1"></div>
+</div>
+<div class="field"><label>Доступность объявления</label><select name="availabilityState"><option value="UNKNOWN">Не проверено</option><option value="AVAILABLE">Доступно</option><option value="UNAVAILABLE">Недоступно</option></select></div>
+<button class="primary" id="competitor-submit" type="submit">Сохранить наблюдение</button>
+</form>
+<p id="competitor-status" class="muted" aria-live="polite"></p>
+<div id="competitor-list" class="photo-grid"></div>
+</section>
 <h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
 <div class="layout"><section class="panel"><h2>Карточка объекта</h2>
 <form id="property-form"><input type="hidden" name="propertyId" value="">
@@ -78,6 +118,11 @@ async function loadContentPerformance(){const listingId=assignmentListing.value;
 assignmentListing.addEventListener("change",loadContentPerformance);
 function wireAssignmentButtons(){cards.querySelectorAll("[data-assign]").forEach(btn=>btn.addEventListener("click",async()=>{const propertyId=savedObjects.value,listingId=assignmentListing.value,versionId=btn.closest(".result").dataset.versionId;if(!propertyId||!listingId){assignmentStatus.textContent="Сначала выберите сохранённый объект и объявление Avito.";return;}btn.disabled=true;try{const r=await fetch("/api/objects/"+encodeURIComponent(propertyId)+"/listings/"+encodeURIComponent(listingId)+"/versions/"+encodeURIComponent(versionId)+"/assign",{method:"POST"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось зафиксировать версию");assignmentStatus.textContent=d.alreadyActive?"Эта версия уже отмечена как действующая.":"Зафиксировано начало использования версии: "+new Date(d.startsAt).toLocaleString("ru-RU")+". Само объявление на Avito не изменялось.";await loadContentPerformance();}catch(e){assignmentStatus.textContent=e.message;}finally{btn.disabled=false;}}));}
 
+const competitorForm=document.getElementById("competitor-form"),competitorSubmit=document.getElementById("competitor-submit"),competitorStatus=document.getElementById("competitor-status"),competitorList=document.getElementById("competitor-list");
+async function refreshCompetitors(){try{const r=await fetch("/api/competitors");const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось загрузить наблюдения");competitorList.innerHTML=(d.items||[]).map(x=>'<article class="photo-card"><strong>'+esc(x.title||("Объявление "+x.externalItemId))+'</strong><p class="photo-feedback">'+esc([x.city,x.district,x.rooms==null?"":x.rooms+" комн.",x.areaSqm==null?"":x.areaSqm+" м²"].filter(Boolean).join(" · "))+'</p><p class="photo-feedback">Цена: '+(x.priceRub==null?"нет данных":Number(x.priceRub).toLocaleString("ru-RU")+" ₽")+' · Фото: '+(x.photoCount==null?"нет данных":x.photoCount)+' · Позиция: '+(x.searchPosition==null?"не замерялась":x.searchPosition)+'</p><p class="photo-feedback">Последнее наблюдение: '+esc(new Date(x.lastObservedAt).toLocaleString("ru-RU"))+' · качество данных: '+esc(x.captureQuality)+'</p><p class="photo-feedback">Просмотры/контакты: '+(x.metricsObserved?"получены из источника":"не предоставлены — не оцениваются")+'</p><div class="photo-upload"><a href="'+esc(x.sourceUrl)+'" target="_blank" rel="noopener noreferrer">Открыть объявление</a><button class="copy" type="button" data-competitor-history="'+esc(x.id)+'">История</button></div><div id="competitor-history-'+esc(x.id)+'"></div></article>').join("")||'<p class="muted">Пока нет сохранённых объявлений конкурентов.</p>';competitorList.querySelectorAll("[data-competitor-history]").forEach(b=>b.addEventListener("click",()=>loadCompetitorHistory(b.dataset.competitorHistory)));}catch(e){competitorStatus.textContent=e.message;}}
+async function loadCompetitorHistory(id){const target=document.getElementById("competitor-history-"+id);if(!target)return;target.textContent="Загружаем историю…";try{const r=await fetch("/api/competitors/"+encodeURIComponent(id)+"/history");const d=await r.json();if(!r.ok)throw new Error(d.error||"Ошибка истории");target.innerHTML=(d.items||[]).map(x=>'<p class="photo-feedback">'+esc(new Date(x.observedAt).toLocaleString("ru-RU"))+' · '+(x.priceRub==null?"цена не указана":Number(x.priceRub).toLocaleString("ru-RU")+" ₽")+' · '+(x.title?esc(x.title):"без заголовка")+' · '+(x.searchPosition==null?"позиция неизвестна":"позиция "+x.searchPosition)+'</p>').join("")||'<p class="muted">История пока пуста.</p>';}catch(e){target.textContent=e.message;}}
+competitorForm.addEventListener("submit",async e=>{e.preventDefault();competitorSubmit.disabled=true;competitorSubmit.textContent="Сохраняем…";competitorStatus.textContent="";try{const data=Object.fromEntries(new FormData(competitorForm).entries());const r=await fetch("/api/competitors/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось сохранить наблюдение");competitorStatus.textContent=d.snapshotCreated?"Наблюдение сохранено.":"Данные не изменились — дубликат снимка не создан, время последней проверки обновлено.";await refreshCompetitors();}catch(e){competitorStatus.textContent=e.message;}finally{competitorSubmit.disabled=false;competitorSubmit.textContent="Сохранить наблюдение";}});
+refreshCompetitors();
 refreshObjects();
 loadHistory.addEventListener("click",async()=>{if(!savedObjects.value)return;loadHistory.disabled=true;try{const id=savedObjects.value;const objectResponse=await fetch("/api/objects/"+encodeURIComponent(id));const objectData=await objectResponse.json();if(!objectResponse.ok)throw new Error(objectData.error||"Ошибка загрузки объекта");for(const [key,value] of Object.entries(objectData.object||{})){const field=form.elements.namedItem(key);if(field&&value!=null)field.value=Array.isArray(value)?value.join("\n"):String(value);}form.elements.namedItem("propertyId").value=id;await loadListingsForObject(id);const r=await fetch("/api/objects/"+encodeURIComponent(id)+"/versions");const d=await r.json();if(!r.ok)throw new Error(d.error||"Ошибка загрузки");renderVersions(d.versions||[]);empty.style.display="none";meta.textContent=(d.versions||[]).length+" сохранённых версий · карточка загружена";}catch(e){notice.textContent=e.message;notice.style.display="block";}finally{loadHistory.disabled=false;}});
 
@@ -250,6 +295,24 @@ const server = createServer(async (req, res) => {
       const versionId = await contentStore.updateVersion(updateMatch[1]!, raw.title.trim(), raw.description.trim());
       if (!versionId) { sendJson(res, 404, { error: "Версия не найдена" }); return; }
       sendJson(res, 200, { saved: true, versionId, complianceStatus: "REVIEW", historyPreserved: true }); return;
+    }
+
+    if (req.method === "GET" && req.url === "/api/competitors") {
+      if (!competitorStore) { sendJson(res, 503, { error: "Для конкурентной разведки настройте DATABASE_URL и примените миграции" }); return; }
+      sendJson(res, 200, { items: await competitorStore.listLatest() }); return;
+    }
+    const competitorHistoryMatch = req.method === "GET" ? /^\\/api\\/competitors\\/([0-9a-f-]+)\\/history$/.exec(req.url ?? "") : null;
+    if (competitorHistoryMatch) {
+      if (!competitorStore) { sendJson(res, 503, { error: "Для конкурентной разведки настройте DATABASE_URL" }); return; }
+      sendJson(res, 200, { items: await competitorStore.listHistory(competitorHistoryMatch[1]!) }); return;
+    }
+    if (req.method === "POST" && req.url === "/api/competitors/import") {
+      if (!competitorStore) { sendJson(res, 503, { error: "Для конкурентной разведки настройте DATABASE_URL и примените миграции" }); return; }
+      const raw = await readBody(req);
+      if (!isObject(raw)) { sendJson(res, 400, { error: "Некорректные данные наблюдения" }); return; }
+      const snapshot = buildCompetitorSnapshot(raw);
+      const result = await competitorStore.recordObservation(snapshot);
+      sendJson(res, 200, { ...result, note: "Метрики просмотров и контактов не получены и не предполагаются." }); return;
     }
 
     if (req.method === "POST" && req.url === "/api/draft") {
