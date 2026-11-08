@@ -95,7 +95,7 @@ export function reconcileDealFinancialOutcomes(input: {
   for (const deal of input.accountingDeals) {
     if (deal.sourceKey !== input.sourceKey || !deal.sourceRecordId.trim() || !deal.dealId.trim()
       || !Number.isSafeInteger(deal.marginKopecks)
-      || (deal.revenueKopecks !== undefined && !Number.isSafeInteger(deal.revenueKopecks))
+      || (deal.revenueKopecks !== undefined && (!Number.isSafeInteger(deal.revenueKopecks) || deal.revenueKopecks < 0))
       || !Number.isFinite(Date.parse(deal.occurredAt))) {
       throw new Error("Accounting financial evidence contains an invalid or wrong-source deal record");
     }
