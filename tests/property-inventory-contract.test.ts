@@ -62,7 +62,7 @@ test("a declared complete snapshot with missing pages or records is rejected", (
 
 test("duplicate source identities are rejected rather than last-write-wins", () => {
   const snapshot = base();
-  snapshot.records.push({ ...snapshot.records[0]!, sourceRecordId: "property-row-2" });
+  snapshot.records = [...snapshot.records, { ...snapshot.records[0]!, sourceRecordId: "property-row-2" }];
   snapshot.recordsSeen = 2;
   const result = validatePropertyInventorySnapshot(snapshot);
   assert.equal(result.valid, false);
@@ -71,7 +71,7 @@ test("duplicate source identities are rejected rather than last-write-wins", () 
 
 test("unknown property status keeps portfolio evidence but blocks complete sellable status coverage", () => {
   const snapshot = base();
-  snapshot.records[0] = { ...snapshot.records[0]!, status: "UNKNOWN" };
+  snapshot.records = [{ ...snapshot.records[0]!, status: "UNKNOWN" }];
   const result = validatePropertyInventorySnapshot(snapshot);
   assert.equal(result.valid, true);
   assert.equal(result.portfolioComplete, true);
@@ -81,7 +81,7 @@ test("unknown property status keeps portfolio evidence but blocks complete sella
 
 test("unverified agency relationship prevents claiming a complete agency portfolio", () => {
   const snapshot = base();
-  snapshot.records[0] = { ...snapshot.records[0]!, agencyRelationship: "UNVERIFIED" };
+  snapshot.records = [{ ...snapshot.records[0]!, agencyRelationship: "UNVERIFIED" }];
   const result = validatePropertyInventorySnapshot(snapshot);
   assert.equal(result.valid, true);
   assert.equal(result.portfolioComplete, false);
