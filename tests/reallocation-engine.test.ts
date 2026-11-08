@@ -97,7 +97,7 @@ test("budget reallocation cuts loss-making spend", () => {
   });
 
   assert.equal(result.releasedBudgetKopecks, 20000);
-  assert.equal(result.cuts[0]?.currentRomI, -0.5);
+  assert.equal(result.cuts[0]?.marginalRomI, -0.5);
 });
 
 
