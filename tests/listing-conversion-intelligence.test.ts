@@ -41,7 +41,7 @@ test("interaction signals remain observational",()=>{
  assert.equal(signal.causalClaimAllowed,false);
  assert.equal(signal.listingsWithInteraction,3);
  assert.equal(signal.listingsWithoutInteraction,3);
- assert.equal(signal.delta,.05);
+ assert.ok(Math.abs(signal.delta!-.05)<1e-10);
 });
 
 
