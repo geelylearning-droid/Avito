@@ -37,6 +37,9 @@ A snapshot is not proof that an endpoint is enabled for our specific account tod
 | Change price | CONFIRMED_REFERENCE | A price mutation was among previously checked integration paths; account/category behavior still requires contract + live test | L2 |
 | Autoload feed / lifecycle | CONFIRMED_REFERENCE | Autoload is a documented product area in supplied snapshot | L2 |
 | Legacy Autoload methods | NEEDS_LIVE_VERIFICATION | Supplied docs contained migration/deprecation schedule; current replacement must be reverified before coding | L2 |
+| Read current VAS service prices for own item | CONFIRMED_REFERENCE | `POST /core/v1/accounts/{userId}/vas/prices` accepts own item IDs and returns service slugs/prices; API access and real-estate eligibility still require live probe | L0 read-only |
+| Read current CPX bid/budget data for own item | NEEDS_LIVE_VERIFICATION | Read contract/parser and Content Studio probe exist; actual availability for real-estate items/account remains untested | L0 read-only |
+| Buy VAS services | NEEDS_LIVE_VERIFICATION | Purchase endpoints are separate financial mutations; VAS quote lookup does not buy anything | Disabled |
 | Promotion information | CONFIRMED_REFERENCE | Promotion product paths are present in supplied materials | L0 |
 | Read CPX bid options/forecasts for own item | NEEDS_LIVE_VERIFICATION | Exact read contract `GET /cpxpromo/1/getBids/{itemId}` and parser exist; availability for real-estate items and this account is not proven | Read-only probe only after account/category verification |
 | CPX bid changes | NEEDS_LIVE_VERIFICATION | Mutation contracts exist in the bundled snapshot; real-estate eligibility, current account access and financial safety gates are unverified | Disabled until approval + caps + reconciliation |
@@ -124,3 +127,10 @@ The project has a typed read-only CPX bid reader, but this is not evidence that 
 The CPX response fields `recBidPenny`, `minBidPenny`, `maxBidPenny` and forecast values must be described as the platform's returned bid/forecast data for that item/action type. They do not expose competitor spend or prove the minimum amount required to reach a particular search position.
 
 A separate VAS price lookup appears in public API references, but it has not yet been validated against the project's bundled official snapshot. It remains a discovery item, not an executable project capability.
+
+
+### VAS price lookup
+
+Content Studio now performs a read-only price lookup for the selected own listing using `GET /core/v1/accounts/self` followed by `POST /core/v1/accounts/{userId}/vas/prices` with `itemIds`. The returned per-listing `vas` array contains service `slug`, `price` and optional `priceOld`; available stickers are returned separately. Price quotes are saved as immutable timestamped snapshots in migrations `0044_promotion_vas_price_snapshots.sql`.
+
+The VAS quote is a current price for a named promotion service, not a bid for search rank and not a guarantee of top-N placement. No purchase/mutation endpoint is called. A missing item in the response or 401/403/404 is reported as unavailable for that request; it does not prove global real-estate category ineligibility.
