@@ -149,6 +149,7 @@ test("buyer-segment diagnostics show only verified arguments and missing facts",
   assert.ok(result.buyerFit.notExpressedFactKeys.includes("areaM2"));
   assert.ok(result.buyerFit.argumentHypotheses.some((item) => item.factKey === "rooms" && item.status === "EXPRESSED"));
   assert.ok(result.buyerFit.argumentHypotheses.some((item) => item.factKey === "areaM2" && item.status === "NOT_EXPRESSED"));
+  assert.ok(result.buyerFit.argumentHypotheses.some((item) => item.factKey === "transport" && item.status === "EXPRESSED"));
   assert.match(result.buyerFit.argumentHypotheses.find((item) => item.factKey === "areaM2")?.editorialDirection ?? "", /не подменяйте/);
   assert.match(result.buyerFit.limitation, /эвристическая/);
 });
@@ -169,4 +170,20 @@ test("semantic report separates grounded coverage by cluster and does not count 
   assert.equal(competitor.prevalence, 0.7);
   assert.equal(competitor.status, "FREQUENCY_ONLY");
   assert.equal(result.semantic.terms.find((term) => term.source === "COMPETITOR_OBSERVATION")?.status, "OBSERVED_ONLY");
+});
+
+
+test("buyer search intent coverage recognizes Russian inflections without inventing facts", () => {
+  const result = analyzeSemanticCoverage({
+    description: "Двухкомнатная квартира. До метро 12 минут пешком.",
+    facts,
+    searchIntent: "двухкомнатной квартире рядом с метро",
+  });
+  const roomTerm = result.terms.find((term) => term.term === "двухкомнатной");
+  const metroTerm = result.terms.find((term) => term.term === "метро");
+  assert.equal(roomTerm?.status, "GROUNDED");
+  assert.match(roomTerm?.note ?? "", /покрыт/);
+  assert.equal(metroTerm?.status, "GROUNDED");
+  assert.match(metroTerm?.note ?? "", /покрыт/);
+  assert.ok(!result.unsupportedTerms.includes("двухкомнатной"));
 });
