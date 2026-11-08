@@ -231,3 +231,23 @@ test("withholds cohort qualification when a linked CRM stage has a mismatched pe
   assert.equal(affectedDay?.qualifiedLeadCoverage, "INCOMPLETE");
   assert.equal(affectedDay?.qualifiedLeads, undefined);
 });
+
+
+test("does not extend a mature 90-day CRM cohort with later stage events", () => {
+  const data = fixture();
+  const lateContact = data.leads.find((lead) =>
+    lead.stage === "CONTACT" && lead.occurredAt.startsWith("2026-08-10") && lead.personKey.endsWith("-1"))!;
+  data.leads.push({
+    id: "late-viewing-after-maturity", listingId, propertyId, personKey: lateContact.personKey,
+    stage: "VIEWING", occurredAt: "2026-11-10T12:00:00.000Z", source: "crm",
+    sourceRecordId: "crm-late-viewing-after-maturity",
+    originatingContactSourceRecordId: lateContact.sourceRecordId,
+  });
+  const result = buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data,
+    crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
+  });
+  const cohort = result.observations.find((row) => row.day === "2026-08-10T00:00:00.000Z");
+  assert.equal(cohort?.qualifiedLeadCoverage, "COMPLETE");
+  assert.equal(cohort?.viewings, 1);
+});
