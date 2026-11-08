@@ -20,13 +20,19 @@ export interface ExecutionAuditEvent {
   payload: Record<string, unknown>;
 }
 
-export interface PendingExecutionSettlement {\n  record: ExecutionRecord;\n  amountKopecks: number;\n}\n\nexport interface ExecutionStore {
+export interface PendingExecutionSettlement {
+  record: ExecutionRecord;
+  amountKopecks: number;
+}
+
+export interface ExecutionStore {
   saveActionPlan(plan: ActionPlan): Promise<void>;
   saveApproval(approval: Approval): Promise<void>;
   saveExecutionRecord(record: ExecutionRecord): Promise<void>;
   findExecutionRecord(actionPlanId: UUID): Promise<ExecutionRecord | null>;
   findActionPlan?(actionPlanId: UUID): Promise<ActionPlan | null>;
-  listRecoverableExecutions?(staleBefore: ISODateTime, limit?: number): Promise<ExecutionRecord[]>;\n  listPendingExecutionSettlements?(limit?: number): Promise<PendingExecutionSettlement[]>;
+  listRecoverableExecutions?(staleBefore: ISODateTime, limit?: number): Promise<ExecutionRecord[]>;
+  listPendingExecutionSettlements?(limit?: number): Promise<PendingExecutionSettlement[]>;
   claimRecovery?(executionRecordId: UUID, claimedAt: ISODateTime, staleBefore: ISODateTime): Promise<boolean>;
   activeReservationKopecks?(actionPlanId: UUID): Promise<number>;
   claimExecution(actionPlanId: UUID, claimedAt: ISODateTime, staleBefore?: ISODateTime): Promise<boolean>;
