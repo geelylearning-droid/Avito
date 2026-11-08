@@ -14,6 +14,7 @@ export interface CopywriterInput {
   listingId?: UUID;
   facts: readonly VerifiedPropertyFact[];
   audience?: string;
+  searchIntent?: string;
   maxTitleLength?: number;
 }
 
@@ -21,6 +22,7 @@ export interface CopywriterModel {
   generate(input: {
     allowedFacts: Readonly<Record<string, string | number>>;
     audience?: string;
+    searchIntent?: string;
     maxTitleLength: number;
     requiredAngles: CopyVariant["angle"][];
   }): Promise<CopyVariant[]>;
@@ -42,6 +44,7 @@ export async function generateCopyVariants(
   return model.generate({
     allowedFacts: allowedFacts(input.facts),
     ...(input.audience ? { audience: input.audience } : {}),
+    ...(input.searchIntent ? { searchIntent: input.searchIntent } : {}),
     maxTitleLength: input.maxTitleLength ?? 50,
     requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
   });
