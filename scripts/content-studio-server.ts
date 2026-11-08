@@ -67,6 +67,8 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div id="financial-center-status" class="notice" style="display:block">Загрузка финансового отчёта…</div>
 <div id="financial-center-metrics" class="photo-grid"></div>
 <div id="financial-center-details" class="photo-grid"></div>
+<h3 style="font-size:14px;margin:18px 0 8px">Предельная эффективность продвижения</h3>
+<div id="financial-center-marginal" class="photo-grid"></div>
 </section>
 <section class="photo-panel" id="competitor-panel">
 <h2>Конкурентная разведка · наблюдения по публичным объявлениям</h2>
@@ -152,7 +154,7 @@ const photoFiles=document.getElementById("photo-files"),photoButton=document.get
 const savedObjects=document.getElementById("saved-objects"),loadHistory=document.getElementById("load-history"),historyStatus=document.getElementById("history-status");
 const comparePanel=document.getElementById("compare-panel"),compareA=document.getElementById("compare-a"),compareB=document.getElementById("compare-b"),compareNow=document.getElementById("compare-now"),compareOutput=document.getElementById("compare-output");
 const assignmentPanel=document.getElementById("assignment-panel"),assignmentListing=document.getElementById("assignment-listing"),assignmentStatus=document.getElementById("assignment-status"),assignmentPerformance=document.getElementById("assignment-performance");
-const financialCenterRefresh=document.getElementById("refresh-financial-center"),financialCenterStatus=document.getElementById("financial-center-status"),financialCenterMetrics=document.getElementById("financial-center-metrics"),financialCenterDetails=document.getElementById("financial-center-details"),financialCenterUpdated=document.getElementById("financial-center-updated");
+const financialCenterRefresh=document.getElementById("refresh-financial-center"),financialCenterStatus=document.getElementById("financial-center-status"),financialCenterMetrics=document.getElementById("financial-center-metrics"),financialCenterDetails=document.getElementById("financial-center-details"),financialCenterMarginal=document.getElementById("financial-center-marginal"),financialCenterUpdated=document.getElementById("financial-center-updated");
 let activeHistory=[];
 const labels={FACT_FIRST:"ФАКТЫ НА ПЕРВОМ МЕСТЕ",LIFESTYLE:"ОБРАЗ ЖИЗНИ",INVESTMENT:"ИНВЕСТИЦИОННЫЙ УГОЛ"};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -183,12 +185,27 @@ async function refreshFinancialCenter(){
       metricCard("Месячный лимит",forecast.monthlyCapKopecks===undefined?"Не настроен":rubles(forecast.monthlyCapKopecks),forecast.projectedCapUtilization===undefined?"Доля лимита неизвестна":(forecast.projectedCapUtilization*100).toFixed(1)+"% прогнозного использования"),
       metricCard("Отклонение от лимита",forecast.projectedOverCapKopecks===undefined?"Не рассчитано":rubles(forecast.projectedOverCapKopecks))
     ].join("");
+    const portfolio=data.promotionPortfolio||null;
+    if(!portfolio){
+      financialCenterMarginal.innerHTML=metricCard("Статус","Нет решения по перераспределению","Для анализа нужны подтверждённые причинные dose-response кривые и включённый теневой контур.");
+    }else{
+      const cuts=Array.isArray(portfolio.cuts)?portfolio.cuts:[];
+      const additions=Array.isArray(portfolio.additions)?portfolio.additions:[];
+      const evidence=Array.isArray(portfolio.doseEvidence)?portfolio.doseEvidence:[];
+      const decisions=[
+        ...cuts.map(row=>metricCard("Сокращение · "+row.listingId,rubles(row.reduceSpendKopecks),"Предельный ROMI: "+(row.marginalRomI*100).toFixed(1)+"% · только валидированный сегмент")),
+        ...additions.map(row=>metricCard("Добавление · "+row.listingId,rubles(row.additionalSpendKopecks),"Скорректированный предельный ROMI: "+(row.confidenceAdjustedMarginalRomI*100).toFixed(1)+"% · ожидаемая маржа: "+rubles(row.expectedAdditionalMarginKopecks))),
+        metricCard("Дозовые эксперименты",String(evidence.length),evidence.map(row=>row.status+" · "+row.observations+" наблюдений").join("; ")||"Нет подтверждённых наблюдений")
+      ];
+      if(!cuts.length&&!additions.length)decisions.unshift(metricCard("Решение","Без перераспределения","Нет сегмента с достаточным причинным подтверждением для изменения бюджета."));
+      financialCenterMarginal.innerHTML=decisions.join("")+metricCard("Исполнение",portfolio.executionBlocked?"Заблокировано":"Требует штатного approval","Панель только показывает решение; покупка продвижения отсюда не запускается.");
+    }
     const limitations=[...(center.limitations||[]),...(forecast.limitations||[])];
     if(limitations.length)financialCenterStatus.textContent+=" Ограничения: "+limitations.join(", ");
     financialCenterUpdated.textContent="Отчёт: "+new Date(data.startedAt).toLocaleString("ru-RU")+" · запуск "+data.runStatus;
   }catch(error){
     financialCenterStatus.textContent=error.message;
-    financialCenterMetrics.innerHTML="";financialCenterDetails.innerHTML="";
+    financialCenterMetrics.innerHTML="";financialCenterDetails.innerHTML="";financialCenterMarginal.innerHTML="";
   }finally{financialCenterRefresh.disabled=false}
 }
 financialCenterRefresh.addEventListener("click",refreshFinancialCenter);
