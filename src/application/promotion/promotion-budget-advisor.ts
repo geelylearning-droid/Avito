@@ -1,6 +1,6 @@
 export type PromotionAction="COLLECT_DATA"|"REVIEW_REDUCTION"|"SCALE_CANDIDATE"|"MAINTAIN"|"REVIEW_TRACKING";
 export interface PromotionDecisionInput{
- id:string;listingId:string;searchQuery:string;city:string;propertyType:string;rooms:number;
+ id:string;listingId:string;externalItemId?:string;searchQuery:string;city:string;propertyType:string;rooms:number;
  placementType:string;deviceType:string;sortOrder:string;searchFilters:string;
  spendWindowFrom:string;spendWindowTo:string;spendRub:number;
  avitoStats:null|{impressions:number|null;views:number|null;contacts:number|null;promoSpendRub:number|null};
@@ -51,26 +51,28 @@ export function buildPromotionDecisions(input:readonly PromotionDecisionInput[])
   const peerMedian=ownCost!==null&&peer.length>=2?Math.round(median(peer)*100)/100:null;
   let action:PromotionAction="COLLECT_DATA",label="Пока недостаточно данных",reason="Нужно накопить минимум два разных полных окна расходов и подтверждённые показатели Avito.";
   let confidence:"INSUFFICIENT"|"LOW"|"MODERATE"="INSUFFICIENT";
-  if(a.windows.length>=2&&a.statsComplete&&a.impressions!>=200&&a.views!>=30&&a.contacts===0){
+  if(first.placementType!=="PROMOTED"){
+   reason="Замер относится к органической или неопределённой позиции. Оптимизатор не предлагает менять платное продвижение без подтверждения рекламного размещения.";
+  }else if(a.windows.length>=2&&a.spend>0&&a.statsComplete&&a.impressions!>=200&&a.views!>=30&&a.contacts===0){
    action="REVIEW_REDUCTION";label="Кандидат на сокращение продвижения";
    reason="В двух или более полных окнах набралось не менее 200 показов и 30 просмотров, но Avito не зафиксировал контактов. Проверьте цену, контент и соответствие аудитории перед изменением бюджета.";
    confidence="LOW";
-  }else if(a.windows.length>=3&&a.statsComplete&&a.crmComplete&&a.qualifiedLeads!>0&&peerMedian!==null&&ownCost!==null&&ownCost<=peerMedian*0.8){
+  }else if(first.placementType==="PROMOTED"&&a.windows.length>=3&&a.spend>0&&a.statsComplete&&a.crmComplete&&a.qualifiedLeads!>0&&peerMedian!==null&&ownCost!==null&&ownCost<=peerMedian*0.8){
    action="SCALE_CANDIDATE";label="Кандидат на осторожное увеличение";
    reason="Стоимость квалифицированного лида не выше 80% медианы минимум двух сопоставимых объявлений. Это сигнал для небольшого контролируемого теста, а не команда увеличить бюджет.";
    confidence="MODERATE";
-  }else if(a.windows.length>=2&&a.statsComplete&&a.contacts!>0){
+  }else if(first.placementType==="PROMOTED"&&a.windows.length>=2&&a.statsComplete&&a.contacts!>0){
    action="MAINTAIN";label="Сохранить и продолжить наблюдение";
    reason="Контакты есть. Для решения об увеличении нужны квалификация лидов, сопоставимый cohort benchmark и финансовая атрибуция.";
    confidence=a.crmComplete?"LOW":"INSUFFICIENT";
-  }else if(a.windows.length>=2&&!a.statsComplete){
+  }else if(first.placementType==="PROMOTED"&&a.windows.length>=2&&!a.statsComplete){
    action="REVIEW_TRACKING";label="Сначала восстановить сбор статистики";
    reason="Не во всех окнах есть показы, просмотры и контакты Avito. Без полного набора нельзя безопасно оценить эффективность продвижения.";
   }
   if(!a.crmComplete)limitations.push("CRM-данные неполные или отсутствуют хотя бы в одном окне; стоимость квалифицированного лида не рассчитывается.");
   if(!a.statsComplete)limitations.push("Avito Stats отсутствует хотя бы для одного точного окна; показатели видимости и контактов неизвестны.");
   if(peerMedian===null)limitations.push("Нет минимум двух других объявлений в той же поисковой когорте с полными CRM-данными для устойчивого сравнения.");
-  decisions.push({listingId,action,label,reason,confidence,windows:a.windows.length,impressions:a.impressions,views:a.views,contacts:a.contacts,qualifiedLeads:a.qualifiedLeads,spendRub:Math.round(a.spend*100)/100,costPerContactRub:cpc,costPerQualifiedLeadRub:cpq,cohortMedianCostPerQualifiedLeadRub:peerMedian,limitations});
+  decisions.push({listingId,externalItemId:first.externalItemId,action,label,reason,confidence,windows:a.windows.length,impressions:a.impressions,views:a.views,contacts:a.contacts,qualifiedLeads:a.qualifiedLeads,spendRub:Math.round(a.spend*100)/100,costPerContactRub:cpc,costPerQualifiedLeadRub:cpq,cohortMedianCostPerQualifiedLeadRub:peerMedian,limitations});
  }
  return decisions.sort((a,b)=>({REVIEW_REDUCTION:0,SCALE_CANDIDATE:1,REVIEW_TRACKING:2,MAINTAIN:3,COLLECT_DATA:4}[a.action]-({REVIEW_REDUCTION:0,SCALE_CANDIDATE:1,REVIEW_TRACKING:2,MAINTAIN:3,COLLECT_DATA:4}[b.action])));
 }
