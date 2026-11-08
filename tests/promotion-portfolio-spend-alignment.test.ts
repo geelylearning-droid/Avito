@@ -32,7 +32,7 @@ test("matches current spend only when a complete equal-duration window lands exa
 
 test("missing spend windows, gaps, and stale captures fail closed",()=>{
  assert.equal(resolveComparableTestedSpend("listing",dailyWindows(10000,3),curve,"2026-02-08T00:00:00Z"),undefined);
- assert.equal(resolveComparableTestedSpend("listing",dailyWindows(10000),"no curve" as never,"2026-02-08T00:00:00Z"),undefined);
+ assert.equal(resolveComparableTestedSpend("listing",dailyWindows(10000),undefined as never,"2026-02-08T00:00:00Z"),undefined);
  assert.equal(resolveComparableTestedSpend("listing",dailyWindows(10000),curve,"2026-02-11T00:00:00Z"),undefined);
 });
 
