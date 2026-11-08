@@ -54,3 +54,20 @@ test("absence of financial outcomes is distinct from bad attribution",()=>{
  assert.ok(report.blockers.includes("no_financial_outcomes"));
  assert.ok(!report.blockers.includes("financial_attribution_not_fully_direct"));
 });
+
+
+test("profitability ranking orders only fully attributed listings by realized profit per ruble",()=>{
+ const listings=new Map<string,any>([
+  ["high-romi",{listingId:"high-romi",unitEconomics:{status:"FULL_ROMI",spendKopecks:10000,marginKopecks:40000,romi:3,qualifiedLeads:8,costPerQualifiedLeadKopecks:1250,deals:2,costPerDealKopecks:5000,limitations:[]}}],
+  ["high-profit",{listingId:"high-profit",unitEconomics:{status:"FULL_ROMI",spendKopecks:100000,marginKopecks:250000,romi:1.5,qualifiedLeads:20,deals:5,limitations:[]}}],
+  ["loss",{listingId:"loss",unitEconomics:{status:"FULL_ROMI",spendKopecks:20000,marginKopecks:10000,romi:-0.5,limitations:[]}}],
+  ["unknown",{listingId:"unknown",unitEconomics:{status:"PLATFORM_ONLY",spendKopecks:90000,limitations:["margin_unknown"]}}],
+ ]);
+ const report=buildShadowProductionReport({generatedAt:"2026-11-08T00:00:00Z",optimization:{analyzed:4,failed:0,failures:[],actionable:0,queue:[],observing:[]} as any,economicSnapshot:{listings,financialAttribution:{coverage:{total:3,attributed:3,direct:3,inferred:0,ambiguous:0,unattributed:0,attributedRate:1,directRate:1}}} as any});
+ assert.equal(report.profitabilityRanking.basis,"OBSERVED_FULL_ROMI_COHORTS_NOT_MARGINAL_CAUSAL");
+ assert.deepEqual(report.profitabilityRanking.rows.map(x=>x.listingId),["high-romi","high-profit","loss"]);
+ assert.deepEqual(report.profitabilityRanking.rows.map(x=>x.rank),[1,2,3]);
+ assert.equal(report.profitabilityRanking.rows[0]?.netContributionAfterAvitoSpendKopecks,30000);
+ assert.equal(report.profitabilityRanking.rows[0]?.costPerQualifiedLeadKopecks,1250);
+ assert.equal(report.profitabilityRanking.excludedListings,1);
+});
