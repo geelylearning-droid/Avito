@@ -5,7 +5,7 @@ import type { DataReconciliationReport, ListingDataReconciliation } from "../ana
 
 export interface ManagementPriority {
   rank: number;
-  kind: "STOP_LOSS" | "GROWTH" | "DATA_QUALITY" | "DECISION_PROCESS";
+  kind: "STOP_LOSS" | "ECONOMIC_REVIEW" | "GROWTH" | "DATA_QUALITY" | "DECISION_PROCESS";
   listingId?: string;
   moneyKopecks?: number;
   confidence: "HIGH" | "MEDIUM" | "LOW";
@@ -62,13 +62,21 @@ export function buildManagementIntelligenceReport(input: {
 }): ManagementIntelligenceReport {
   const priorities: Omit<ManagementPriority, "rank">[] = [];
   for (const leak of input.shadow.moneyLeaks) {
+    const hasObservedEconomics = leak.romi !== undefined;
+    const provenNegativeContribution = hasObservedEconomics && leak.romi! < 0;
     priorities.push({
-      kind: "STOP_LOSS",
+      kind: provenNegativeContribution ? "STOP_LOSS" : hasObservedEconomics ? "ECONOMIC_REVIEW" : "DATA_QUALITY",
       listingId: leak.listingId,
       moneyKopecks: leak.spendKopecks,
-      confidence: leak.romi !== undefined ? "HIGH" : "LOW",
-      action: leak.romi !== undefined ? "Review spend reduction candidate" : "Resolve economic attribution before changing spend",
-      reason: leak.romi !== undefined ? `Observed ROMI ${leak.romi.toFixed(3)}` : "Paid traffic exists but ROMI is not proven",
+      confidence: provenNegativeContribution ? "HIGH" : "LOW",
+      action: provenNegativeContribution
+        ? "Review spend reduction; require fresh marginal causal evidence before any cut"
+        : hasObservedEconomics
+          ? "Review break-even economics; do not infer marginal return from average ROMI"
+          : "Resolve economic attribution before making spend decisions",
+      reason: hasObservedEconomics
+        ? `Observed cohort ROMI ${leak.romi!.toFixed(3)}; this is descriptive, not causal marginal evidence`
+        : "Paid traffic exists but contribution margin is not fully attributed",
       executable: false,
     });
   }
@@ -117,7 +125,7 @@ export function buildManagementIntelligenceReport(input: {
       executable: false,
     });
   }
-  const kindWeight = { STOP_LOSS: 4, GROWTH: 3, DATA_QUALITY: 2, DECISION_PROCESS: 1 };
+  const kindWeight = { STOP_LOSS: 5, GROWTH: 4, ECONOMIC_REVIEW: 3, DATA_QUALITY: 2, DECISION_PROCESS: 1 };
   const confidenceWeight = { HIGH: 3, MEDIUM: 2, LOW: 1 };
   priorities.sort((a, b) => kindWeight[b.kind] - kindWeight[a.kind]
     || confidenceWeight[b.confidence] - confidenceWeight[a.confidence]
