@@ -48,6 +48,22 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
     const activeInventoryRows = (await this.db.query(
       "SELECT l.id, l.property_id, p.id AS matched_property_id, p.status AS property_status, p.available AS property_available FROM listings l LEFT JOIN properties p ON p.id=l.property_id WHERE l.platform='avito' AND l.state IN ('PUBLISHED','ACTIVE','PROMOTED','EXPIRING') ORDER BY l.id",
     )).rows;
+    const listingStateRows = (await this.db.query(
+      'SELECT state, COUNT(*)::int AS count FROM "listings" WHERE platform=\'avito\' GROUP BY state ORDER BY state',
+    )).rows;
+    const orphanContentRow = (await this.db.query(
+      'SELECT COUNT(*)::int AS count FROM content_versions cv LEFT JOIN "listings" l ON l.id=cv.listing_id WHERE cv.listing_id IS NOT NULL AND l.id IS NULL',
+    )).rows[0];
+    const activeListingIdsByProperty = new Map<string, string[]>();
+    for (const row of activeInventoryRows) {
+      if (!row.property_id) continue;
+      const ids = activeListingIdsByProperty.get(row.property_id) ?? [];
+      ids.push(row.id);
+      activeListingIdsByProperty.set(row.property_id, ids);
+    }
+    const propertiesWithMultipleActiveListings = [...activeListingIdsByProperty.entries()]
+      .filter(([, ids]) => ids.length > 1)
+      .map(([propertyId, listingIds]) => ({ propertyId, listingIds }));
     // Keep historical experiment assignments in the evidence dataset even after
     // a property is reserved/sold and its listing leaves the active portfolio.
     const experimentListings = (await this.db.query(
@@ -123,6 +139,10 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
         experimentListingsMissingContentIds: experimentListings.filter((listing) => !currentContentByListingId.get(listing.id)).map((listing) => listing.id),
         activeListingsWithNonAvailablePropertyIds: activeInventoryRows.filter((row) => row.matched_property_id && (row.property_status !== "AVAILABLE" || row.property_available === false)).map((row) => row.id),
         activeListingsWithMissingPropertyIds: activeInventoryRows.filter((row) => !row.matched_property_id).map((row) => row.id),
+        propertiesWithMultipleActiveListings,
+        listingStateCounts: Object.fromEntries(listingStateRows.map((row) => [String(row.state ?? "UNKNOWN"), Number(row.count ?? 0)])),
+        orphanContentVersionCount: Number(orphanContentRow?.count ?? 0),
+        agencyOwnershipVerification: "NOT_CONFIGURED",
       },
       activeListingIdsByProperty:(() => { const map = new Map<string, string[]>(); for (const listing of mappedListings) { const ids = map.get(listing.propertyId) ?? []; ids.push(listing.id); map.set(listing.propertyId, ids); } return map; })(),
       dealFinancialOutcomes:financialOutcomes.map((row): DealFinancialOutcome => ({

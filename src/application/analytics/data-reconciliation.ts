@@ -46,6 +46,12 @@ export interface DataReconciliationReport {
     activeListingsMissingContentIds?: string[];
     activeListingsWithNonAvailablePropertyIds?: string[];
     activeListingsWithMissingPropertyIds?: string[];
+    propertiesWithMultipleActiveListings?: Array<{propertyId:string;listingIds:string[]}>;
+    propertiesWithMultipleActiveListingsCount?: number;
+    listingStateCounts?: Record<string,number>;
+    unknownListingStates?: string[];
+    orphanContentVersionCount?: number;
+    agencyOwnershipVerification?: "NOT_CONFIGURED" | "VERIFIED";
     listingsWithOverlappingAvitoWindows: number; listingsWithInvalidAvitoWindows: number;
     latestAvitoCapturedAt?: string; avitoDataAgeSeconds?: number;
     crmContactEvents: number; contactsMissingSourceId: number; financialOutcomes: number;
@@ -249,6 +255,12 @@ export function buildDataReconciliationReport(input: {
         activeListingsMissingContentIds: [...dataset.inventory.activeListingsMissingContentIds],
         activeListingsWithNonAvailablePropertyIds: [...(dataset.inventory.activeListingsWithNonAvailablePropertyIds ?? [])],
         activeListingsWithMissingPropertyIds: [...(dataset.inventory.activeListingsWithMissingPropertyIds ?? [])],
+        propertiesWithMultipleActiveListings: (dataset.inventory.propertiesWithMultipleActiveListings ?? []).map((group) => ({propertyId:group.propertyId,listingIds:[...group.listingIds]})),
+        propertiesWithMultipleActiveListingsCount: dataset.inventory.propertiesWithMultipleActiveListings?.length ?? 0,
+        ...(dataset.inventory.listingStateCounts ? {listingStateCounts:{...dataset.inventory.listingStateCounts}} : {}),
+        ...(dataset.inventory.listingStateCounts ? {unknownListingStates:Object.keys(dataset.inventory.listingStateCounts).filter((state) => !["DRAFT","VALIDATION","READY","PUBLISHED","MODERATION","ACTIVE","PROMOTED","EXPIRING","EXPIRED","REPUBLISH_REVIEW","REJECTED","BLOCKED","NEEDS_HUMAN_REVIEW","ARCHIVED"].includes(state))} : {}),
+        orphanContentVersionCount: dataset.inventory.orphanContentVersionCount ?? 0,
+        agencyOwnershipVerification: dataset.inventory.agencyOwnershipVerification ?? "NOT_CONFIGURED",
       } : {}),
       listingsWithAvitoEvidence: new Set(avitoWindows.map((window) => window.listingId)).size,
       listingsWithSpendEvidence: new Set(avitoWindows.filter((window) => window.spendKopecks !== undefined).map((window) => window.listingId)).size,

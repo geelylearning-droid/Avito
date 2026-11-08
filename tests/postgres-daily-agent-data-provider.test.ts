@@ -368,3 +368,23 @@ test("daily provider keeps platform-active listings whose property is sold in in
  assert.equal(dataset.items.length,0);
  assert.ok(queries.some(sql=>sql.includes("LEFT JOIN properties p ON p.id=l.property_id")));
 });
+
+
+test("daily provider reports duplicate active publications, historical states and orphan content separately",async()=>{
+ const from="2026-11-01T00:00:00.000Z",to="2026-11-08T00:00:00.000Z";
+ const db={async query(sql:string){
+  if(sql.includes("LEFT JOIN properties p ON p.id=l.property_id")) return {rows:[
+   {id:"listing-a",property_id:"property-1",matched_property_id:"property-1",property_status:"AVAILABLE",property_available:true},
+   {id:"listing-b",property_id:"property-1",matched_property_id:"property-1",property_status:"AVAILABLE",property_available:true},
+  ]};
+  if(sql.includes('FROM "listings"')) return {rows:[{state:"ACTIVE",count:2},{state:"ARCHIVED",count:1},{state:"CUSTOM_UNKNOWN",count:1}]};
+  if(sql.includes("FROM content_versions")) return {rows:[{count:2}]};
+  return {rows:[]};
+ }};
+ const provider=new PostgresDailyAgentDataProvider(db as never,{async getCurrentForListing(){return null;}} as never);
+ const dataset=await provider.loadDataset({from,to,capturedAt:to});
+ assert.deepEqual(dataset.inventory?.propertiesWithMultipleActiveListings,[{propertyId:"property-1",listingIds:["listing-a","listing-b"]}]);
+ assert.deepEqual(dataset.inventory?.listingStateCounts,{ACTIVE:2,ARCHIVED:1,CUSTOM_UNKNOWN:1});
+ assert.equal(dataset.inventory?.orphanContentVersionCount,2);
+ assert.equal(dataset.inventory?.agencyOwnershipVerification,"NOT_CONFIGURED");
+});

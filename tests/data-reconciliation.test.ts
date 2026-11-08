@@ -236,3 +236,15 @@ test("reconciliation exposes platform-active listings attached to unavailable pr
  assert.equal(report.portfolio.activeInventoryListings,1);
  assert.deepEqual(report.portfolio.activeListingsWithNonAvailablePropertyIds,["sold-listing"]);
 });
+
+
+test("reconciliation flags multiple active publications for review without treating them as duplicates automatically",()=>{
+ const report=buildDataReconciliationReport({generatedAt:"2026-11-01T00:00:00.000Z",dataset:{items:[],properties:[],windows:[],leads:[],inventory:{
+  activeListingIds:["l1","l2"],experimentListingIds:[],activeListingsMissingContentIds:[],experimentListingsMissingContentIds:[],
+  propertiesWithMultipleActiveListings:[{propertyId:"p1",listingIds:["l1","l2"]}],listingStateCounts:{ACTIVE:2,ARCHIVED:1,UNKNOWN_STATE:1},orphanContentVersionCount:3,agencyOwnershipVerification:"NOT_CONFIGURED"
+ }}});
+ assert.equal(report.portfolio.propertiesWithMultipleActiveListingsCount,1);
+ assert.deepEqual(report.portfolio.unknownListingStates,["UNKNOWN_STATE"]);
+ assert.equal(report.portfolio.orphanContentVersionCount,3);
+ assert.equal(report.portfolio.agencyOwnershipVerification,"NOT_CONFIGURED");
+});

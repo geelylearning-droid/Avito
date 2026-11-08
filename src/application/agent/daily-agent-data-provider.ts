@@ -22,6 +22,12 @@ export interface DailyAgentDataset {
     activeListingsWithNonAvailablePropertyIds?: readonly UUID[];
     /** Platform-active listings whose property row could not be resolved. */
     activeListingsWithMissingPropertyIds?: readonly UUID[];
+    /** Multiple simultaneous active publications for one physical property; review, not an automatic error. */
+    propertiesWithMultipleActiveListings?: readonly { propertyId: UUID; listingIds: readonly UUID[] }[];
+    /** Counts of internal lifecycle states across all Avito listing records, including history. */
+    listingStateCounts?: Readonly<Record<string, number>>;
+    orphanContentVersionCount?: number;
+    agencyOwnershipVerification?: "NOT_CONFIGURED" | "VERIFIED";
   };
 }
 
