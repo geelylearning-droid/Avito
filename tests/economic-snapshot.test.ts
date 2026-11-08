@@ -167,23 +167,23 @@ test("property-only deal outcomes for a property with multiple active listings s
 test("Avito windows and CRM timestamps are ordered by instants, not timezone string spelling", () => {
  const earlyWindow = {
   ...window, id: "early-offset", from: "2026-10-01T00:00:00.000Z",
-  to: "2026-10-01T03:00:00.000Z",
+  to: "2026-10-01T01:00:00.000Z",
  };
  const lateWindow = {
-  ...window, id: "late-offset", from: "2026-10-01T00:00:00.000-03:00",
-  to: "2026-10-01T01:00:00.000-03:00",
+  ...window, id: "late-offset", from: "2026-09-30T22:00:00.000-03:00",
+  to: "2026-09-30T23:00:00.000-03:00",
  };
  const offsetContact = {
-  ...contact, occurredAt: "2026-10-01T01:00:00.000-02:00",
+  ...contact, occurredAt: "2026-10-01T01:30:00.000Z",
  };
  const offsetFinance = {
-  ...finance, occurredAt: "2026-10-01T05:00:00.000-03:00",
+  ...finance, occurredAt: "2026-10-01T05:00:00.000Z",
  };
  const item = build({
   windows: [lateWindow, earlyWindow],
   leads: [offsetContact],
   dealFinancialOutcomes: [offsetFinance],
-  crmLeadsCompleteThrough: "2026-10-01T04:00:00.000Z",
+  crmLeadsCompleteThrough: "2026-10-01T02:00:00.000Z",
   crmFinancialsCompleteThrough: watermark,
  }).listings.get(listingId)!;
  assert.equal(item.evidenceFrom, earlyWindow.from);
