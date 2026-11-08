@@ -19,3 +19,24 @@ test("management report exposes data and measurement bottlenecks",()=>{
  assert.ok(r.priorities.some(x=>x.kind==="DECISION_PROCESS"));
  assert.equal(r.headline.moneyAtRiskKopecks,50000);
 });
+
+
+test("management report turns reconciliation blockers into listing-specific actions",()=>{
+ const reconciliation:any={
+  portfolio:{listings:2,listingsBlocked:1,listingsObservationOnly:1,listingsWithFullRomi:0},
+  listings:[
+   {listingId:"blocked-1",readiness:"BLOCKED",blockers:[{code:"NO_AVITO_EVIDENCE",message:"missing"}]},
+   {listingId:"observe-1",readiness:"OBSERVATION_ONLY",blockers:[{code:"CONTACT_ID_MISSING",message:"missing IDs"}]},
+  ],
+ };
+ const r=buildManagementIntelligenceReport({shadow,decisionQuality:quality,dataReconciliation:reconciliation});
+ const blocked=r.priorities.find(x=>x.listingId==="blocked-1");
+ const observe=r.priorities.find(x=>x.listingId==="observe-1");
+ assert.equal(blocked?.kind,"DATA_QUALITY");
+ assert.equal(blocked?.action,"Подключить или синхронизировать статистику Avito");
+ assert.equal(observe?.action,"Восстановить стабильные ID обращений в CRM");
+ assert.equal(r.dataQuality?.blocked,1);
+ assert.equal(r.dataQuality?.observationOnly,1);
+ assert.equal(r.dataQuality?.diagnostics.length,2);
+ assert.ok(r.priorities.every(x=>x.executable===false));
+});
