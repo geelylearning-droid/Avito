@@ -28,7 +28,7 @@ function valid(o:PromotionRankObservation):boolean{return !!o.id&&!!o.listingId&
 /** Historical spend observed alongside a rank; never a guaranteed bid or price. */
 export function buildPromotionCostReports(input:readonly PromotionRankObservation[],now=new Date().toISOString()):PromotionCostCohortReport[]{
  const validItems=input.filter(valid),groups=new Map<string,PromotionRankObservation[]>();
- for(const item of validItems){const key=[normalize(item.city),normalize(item.searchQuery),item.propertyType,item.rooms,item.placementType,item.deviceType,item.sortOrder,normalize(item.searchFilters)].join("|");const group=groups.get(key)??[];group.push(item);groups.set(key,group);}
+ for(const item of validItems){const key=JSON.stringify([normalize(item.city),normalize(item.searchQuery),item.propertyType,item.rooms,item.placementType,item.deviceType,item.sortOrder,normalize(item.searchFilters)]);const group=groups.get(key)??[];group.push(item);groups.set(key,group);}
  const reports:PromotionCostCohortReport[]=[];
  for(const [key,group] of groups){
   const medianArea=median(group.map(x=>x.areaSqm)),medianPricePerSqm=median(group.map(x=>x.priceRub/x.areaSqm));
