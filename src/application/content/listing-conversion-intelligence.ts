@@ -121,7 +121,8 @@ export function compareConversionFeatures(observations:readonly ListingConversio
    feature,listingsWithFeature:withFeature.length,listingsWithoutFeature:withoutFeature.length,
    ...(withRate===undefined?{}:{withRate}),...(withoutRate===undefined?{}:{withoutRate}),
    ...(withRate!==undefined&&withoutRate!==undefined?{delta:withRate-withoutRate}:{}),
-   ...(matchedCohorts>0?{matchedCohorts,matchedListingsWithFeature,matchedListingsWithoutFeature,unmatchedListings:known.length-matchedListingsWithFeature-matchedListingsWithoutFeature}:{}),\n   ...(adjustedEnough?{adjustedDelta:weightedDelta/totalWeight}:{}),
+   ...(matchedCohorts>0?{matchedCohorts,matchedListingsWithFeature,matchedListingsWithoutFeature,unmatchedListings:known.length-matchedListingsWithFeature-matchedListingsWithoutFeature}:{}),
+   ...(adjustedEnough?{adjustedDelta:weightedDelta/totalWeight}:{}),
    evidence:enough?"OBSERVATIONAL":"INSUFFICIENT_DATA",causalClaimAllowed:false,
   });
  }
