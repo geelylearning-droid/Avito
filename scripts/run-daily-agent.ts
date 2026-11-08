@@ -513,6 +513,7 @@ async function main() {
         ...(promotionPortfolio ? { promotionPortfolio: {
           decisionId:promotionPortfolio.decisionId,
           cuts:promotionPortfolio.cuts,
+          additions:promotionPortfolio.additions,
           releasedBudgetKopecks:promotionPortfolio.releasedBudgetKopecks,
           allocatedAdditionalBudgetKopecks:promotionPortfolio.allocation.allocatedAdditionalBudgetKopecks,
           unallocatedBudgetKopecks:promotionPortfolio.allocation.unallocatedBudgetKopecks,
