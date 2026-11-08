@@ -22,25 +22,26 @@ function fixture() {
       id: "metric-" + day, listingId, from: new Date(from).toISOString(), to: new Date(to).toISOString(),
       views: 200, contacts: 10, spendKopecks: 10_000, source: "avito", capturedAt: generatedAt,
     });
-    leads.push({
-      id: "contact-" + day, listingId, propertyId, personKey: "contact-person-" + day,
-      stage: "CONTACT", occurredAt: new Date(from + 1000).toISOString(), source: "crm",
-      sourceRecordId: "crm-contact-" + day,
-    });
     const qualifiedCount = day >= 97 ? 3 : day >= 90 ? 5 : 4;
     for (let index = 0; index < qualifiedCount; index += 1) {
       leads.push({
+        id: "contact-" + day + "-" + index, listingId, propertyId,
+        personKey: "contact-person-" + day + "-" + index,
+        stage: "CONTACT", occurredAt: new Date(from + 1000 + index).toISOString(), source: "crm",
+        sourceRecordId: "crm-contact-" + day + "-" + index,
+      });
+      leads.push({
         id: "qualified-" + day + "-" + index, listingId, propertyId,
-        personKey: "contact-person-" + day, stage: "QUALIFIED",
+        personKey: "contact-person-" + day + "-" + index, stage: "QUALIFIED",
         occurredAt: new Date(from + 2000 + index).toISOString(), source: "crm",
         sourceRecordId: "crm-qualified-" + day + "-" + index,
-        originatingContactSourceRecordId: "crm-contact-" + day,
+        originatingContactSourceRecordId: "crm-contact-" + day + "-" + index,
       });
     }
     const margin = day < 7 ? 30_000 : day < 14 ? 15_000 : 20_000;
     outcomes.push({
       id: "outcome-" + day, dealId: "deal-" + day, listingId, propertyId,
-      personKey: "contact-person-" + day, leadSourceRecordId: "crm-contact-" + day,
+      personKey: "contact-person-" + day + "-0", leadSourceRecordId: "crm-contact-" + day + "-0",
       marginKopecks: margin, occurredAt: new Date(to + 30 * DAY).toISOString(),
       source: "crm", sourceRecordId: "finance-deal-" + day,
     });
@@ -60,6 +61,7 @@ test("builds separate non-overlapping listing-day signals for CPQL and matured n
   });
   assert.equal(result.observationUnit, "LISTING_UTC_DAY");
   assert.equal(result.coverage.exactDailyWindows, 104);
+  assert.equal(result.observations.find((row) => row.day === new Date(Date.UTC(2026, 10, 2)).toISOString())?.crmContacts, 4);
   const cpql = result.signals.find((signal) => signal.metric === "CPQL");
   assert.ok(cpql);
   assert.equal(cpql.direction, "WORSENING");
