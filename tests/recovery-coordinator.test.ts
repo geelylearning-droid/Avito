@@ -98,6 +98,8 @@ test("recovery settles terminal execution left pending after a crash without cal
  const settled:any[]=[];
  const store:any={
   async listRecoverableExecutions(){return [];},
+  async claimRecovery(){return false;},
+  async activeReservationKopecks(){return 0;},
   async listPendingExecutionSettlements(){return [{
    record:{id:"e-terminal",actionPlanId:"p-terminal",result:"SUCCEEDED",startedAt:"2026-10-29T10:00:00Z",completedAt:"2026-10-29T10:01:00Z",reconciledAt:"2026-10-29T10:01:00Z"},
    amountKopecks:750,
@@ -121,6 +123,8 @@ test("recovery refuses pending settlement that disagrees with persisted action p
  let settled=false;
  const store:any={
   async listRecoverableExecutions(){return [];},
+  async claimRecovery(){return false;},
+  async activeReservationKopecks(){return 0;},
   async listPendingExecutionSettlements(){return [{
    record:{id:"e-terminal",actionPlanId:"p-terminal",result:"SUCCEEDED",startedAt:"2026-10-29T10:00:00Z",completedAt:"2026-10-29T10:01:00Z"},
    amountKopecks:750,
