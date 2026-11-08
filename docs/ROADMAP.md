@@ -73,6 +73,7 @@ Still required:
 - unify opportunity ranking and allocation economics;
 - demonstrate at least one experiment that improves qualified-lead/deal economics; a causal lift in an upper-funnel metric (impressions/views/contacts) is not evidence of incremental contribution margin and must not be reported as financial ROI;
 - require separate, reconciled arm-level CRM outcomes and mature deal-margin evidence before any experiment can claim incremental financial impact; missing lead/deal linkage or incomplete maturity remains unknown, not zero.
+- the financial-evidence contract is documented in `docs/EXPERIMENT_FINANCIAL_EVIDENCE_CONTRACT.md`. Current controlled assignment/exposure records do not link to CRM CONTACT source IDs or prove variant delivery at the CRM contact level, so arm-level financial causal claims remain blocked until the actual Avito/CRM integration supplies an authoritative join key.
 
 **Exit:** learning produces repeatable, economically material evidence rather than fixture-only confidence.
 
