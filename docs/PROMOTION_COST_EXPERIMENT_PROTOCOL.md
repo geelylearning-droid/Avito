@@ -100,3 +100,10 @@ Current conservative signals:
 Cost per contact = recorded spend across unique windows / Avito contacts across those windows. Cost per qualified lead = recorded spend / CRM qualified leads only when CRM is present in every window. Missing values remain unknown. A zero denominator does not produce a cost.
 
 The advisor intentionally does not optimize for deal profit yet. Financial outcomes require verified lead-to-deal attribution, accounting coverage and a matured 90-day outcome horizon; same-window deal totals are not sufficient to prove which promotion generated a deal. No automatic budget mutation, VAS purchase or CPX execution is enabled.
+
+
+## Agency portfolio budget readiness
+
+The Content Studio report now summarizes mature listing-level economics across the active Avito portfolio. It separates positive FULL_ROMI, non-positive FULL_ROMI, and incomplete financial evidence, and shows up to five historical positive-ROMI leaders.
+
+This is a historical portfolio diagnostic, not a ranking of marginal budget returns. A listing with positive average ROMI may still have diminishing or negative marginal response to additional spend. The report therefore does not assign incremental rubles. Actual budget reallocation remains blocked until a fresh, exact-scope, causally validated randomized dose-response curve supports the proposed spend tranche. No automatic budget mutation is enabled.
