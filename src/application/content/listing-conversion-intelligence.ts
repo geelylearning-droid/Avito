@@ -33,21 +33,25 @@ export function extractListingConversionFeatures(input:{listingId:string;content
 export function buildListingConversionObservation(input:{listingId:string;content:ContentVersion;facts?:readonly VerifiedPropertyFact[];media?:readonly ListingMediaCandidate[];leads?:readonly LeadEvent[];windows:readonly PlatformMetricWindow[];capturedAt:string}):ListingConversionObservation{
  const contentCreatedAt=Date.parse(input.content.createdAt),capturedAt=Date.parse(input.capturedAt);
  const candidateRows=input.windows.filter(x=>x.listingId===input.listingId&&x.source==="avito");
- const parsedRows=candidateRows.filter(x=>Number.isFinite(Date.parse(x.from))&&Number.isFinite(Date.parse(x.to))&&Date.parse(x.from)<Date.parse(x.to));
+ const parsedRows=candidateRows
+   .map(row=>({row,fromMs:Date.parse(row.from),toMs:Date.parse(row.to)}))
+   .filter(item=>Number.isFinite(item.fromMs)&&Number.isFinite(item.toMs)&&item.fromMs<item.toMs);
  const hasInvalidCandidateRows=parsedRows.length!==candidateRows.length;
  // Ignore complete windows that predate the active content version; a window
  // crossing the content change is also excluded because its performance cannot
  // be attributed to either version with confidence.
- const rows=parsedRows.filter(x=>Date.parse(x.from)>=contentCreatedAt&&Date.parse(x.to)<=capturedAt);
- const ordered=[...rows].sort((a,b)=>a.from.localeCompare(b.from));
+ const rows=parsedRows.filter(item=>item.fromMs>=contentCreatedAt&&item.toMs<=capturedAt)
+   .sort((a,b)=>a.fromMs-b.fromMs);
  let latestEnd=Number.NEGATIVE_INFINITY,hasOverlap=false;
- for(const row of ordered){const from=Date.parse(row.from),to=Date.parse(row.to);if(from<latestEnd)hasOverlap=true;latestEnd=Math.max(latestEnd,to);}
+ for(const item of rows){if(item.fromMs<latestEnd)hasOverlap=true;latestEnd=Math.max(latestEnd,item.toMs);}
  const validWindowSet=Number.isFinite(contentCreatedAt)&&Number.isFinite(capturedAt)&&rows.length>0
    &&!hasInvalidCandidateRows&&!hasOverlap;
- const from=ordered[0]?.from,to=ordered.at(-1)?.to;
- const alignedLeads=validWindowSet?(input.leads??[]).filter(lead=>
-   lead.listingId===input.listingId&&lead.source==="crm"&&lead.stage==="CONTACT"
-   &&ordered.some(row=>lead.occurredAt>=row.from&&lead.occurredAt<=row.to)):[];
+ const alignedLeads=validWindowSet?(input.leads??[]).filter(lead=>{
+   const occurredAt=Date.parse(lead.occurredAt);
+   return lead.listingId===input.listingId&&lead.source==="crm"&&lead.stage==="CONTACT"
+     &&Number.isFinite(occurredAt)&&rows.some(row=>occurredAt>=row.fromMs&&occurredAt<=row.toMs);
+ }):[];
+ const ordered=rows.map(item=>item.row);
  const features=extractListingConversionFeatures({...input,leads:alignedLeads});
  const impressions=ordered.reduce((sum,row)=>sum+(row.impressions??0),0);
  const views=ordered.reduce((sum,row)=>sum+(row.views??0),0);
