@@ -149,11 +149,16 @@ export function factContradictsText(fact: VerifiedPropertyFact, text: string): b
   const body = normalize(text);
   const matches = [...body.matchAll(new RegExp(descriptor.source, "giu"))];
   return matches.some((match) => {
-    const start = Math.max(0, (match.index ?? 0) - 36);
-    const end = Math.min(body.length, (match.index ?? 0) + match[0].length + 36);
-    const context = body.slice(start, end);
-    const saysAbsent = /(?:без|нет|отсутствует|не предусмотрен|не предусмотрена|не предусмотрено)/i.test(context);
-    const saysPresent = /(?:есть|имеется|предусмотрен|предусмотрена|предусмотрено)/i.test(context);
+    const matchStart = match.index ?? 0;
+    const matchEnd = matchStart + match[0].length;
+    const before = body.slice(Math.max(0, matchStart - 28), matchStart);
+    const after = body.slice(matchEnd, Math.min(body.length, matchEnd + 20));
+    const saysAbsent =
+      /(?:без|нет|отсутствует|не)\\s*(?:[\\p{L}]+\\s*){0,2}$/iu.test(before) ||
+      /^\\s*(?:нет|отсутствует)(?:\\s|$)/iu.test(after);
+    const saysPresent =
+      /(?:есть|имеется|предусмотрен[ао]?)\\s*(?:[\\p{L}]+\\s*){0,2}$/iu.test(before) ||
+      /^\\s*(?:есть|имеется)(?:\\s|$)/iu.test(after);
     return state === "PRESENT" ? saysAbsent : saysPresent;
   });
 }
