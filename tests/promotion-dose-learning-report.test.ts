@@ -12,7 +12,7 @@ const experiment:PromotionDoseExperiment={
   ...Array.from({length:10},(_,i)=>({experimentId:"00000000-0000-4000-8000-000000000001",listingId:`00000000-0000-4000-8000-${String(i+10).padStart(12,"0")}`,arm:"CONTROL" as const,targetSpendKopecks:0,assignedAt:"2026-01-01T00:00:00Z"})),
   ...Array.from({length:10},(_,i)=>({experimentId:"00000000-0000-4000-8000-000000000001",listingId:`00000000-0000-4000-8000-${String(i+20).padStart(12,"0")}`,arm:"LOW" as const,targetSpendKopecks:100,assignedAt:"2026-01-01T00:00:00Z"})),
   ...Array.from({length:10},(_,i)=>({experimentId:"00000000-0000-4000-8000-000000000001",listingId:`00000000-0000-4000-8000-${String(i+30).padStart(12,"0")}`,arm:"MEDIUM" as const,targetSpendKopecks:200,assignedAt:"2026-01-01T00:00:00Z"})),
-  ...Array.from({length:10},(_,i)=>({experimentId:"00000000-0000-4000-8000-${String(i+40).padStart(12,"0")}",listingId:`00000000-0000-4000-8000-${String(i+40).padStart(12,"0")}`,arm:"HIGH" as const,targetSpendKopecks:300,assignedAt:"2026-01-01T00:00:00Z"})),
+  ...Array.from({length:10},(_,i)=>({experimentId:"00000000-0000-4000-8000-000000000001",listingId:`00000000-0000-4000-8000-${String(i+40).padStart(12,"0")}`,arm:"HIGH" as const,targetSpendKopecks:300,assignedAt:"2026-01-01T00:00:00Z"})),
  ],
 };
 const curve=(overrides:Partial<CausalDoseResponseCurve>={}):CausalDoseResponseCurve=>({
