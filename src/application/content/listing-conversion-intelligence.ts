@@ -82,7 +82,7 @@ function latestObservationPerListing(observations:readonly ListingConversionObse
  return [...latestByListing.values()];
 }
 
-export function compareConversionFeatures(observations:readonly ListingConversionObservation[],minListingsPerArm=3):ConversionFeatureSignal[]{
+export function compareConversionFeatures(observations:readonly ListingConversionObservation[],minListingsPerArm=10):ConversionFeatureSignal[]{
  // A listing is one independent unit. Match only within comparable property
  // segments, then compare feature rates inside those strata.
  const comparable=latestObservationPerListing(observations);
@@ -116,7 +116,7 @@ export function compareConversionFeatures(observations:readonly ListingConversio
    weightedDelta+=(yesRate-noRate)*weight;totalWeight+=weight;matchedCohorts++;
    matchedListingsWithFeature+=group.yes.length;matchedListingsWithoutFeature+=group.no.length;
   }
-  const adjustedEnough=matchedCohorts>=2&&matchedListingsWithFeature>=minListingsPerArm&&matchedListingsWithoutFeature>=minListingsPerArm&&totalWeight>0;
+  const adjustedEnough=matchedCohorts>=3&&matchedListingsWithFeature>=minListingsPerArm&&matchedListingsWithoutFeature>=minListingsPerArm&&totalWeight>0;
   signals.push({
    feature,listingsWithFeature:withFeature.length,listingsWithoutFeature:withoutFeature.length,
    ...(withRate===undefined?{}:{withRate}),...(withoutRate===undefined?{}:{withoutRate}),
@@ -127,7 +127,7 @@ export function compareConversionFeatures(observations:readonly ListingConversio
  }
  return signals.sort((a,b)=>Math.abs(b.adjustedDelta??b.delta??0)-Math.abs(a.adjustedDelta??a.delta??0));
 }
-export function compareConversionInteractions(observations:readonly ListingConversionObservation[],minListingsPerArm=3):ConversionInteractionSignal[]{
+export function compareConversionInteractions(observations:readonly ListingConversionObservation[],minListingsPerArm=10):ConversionInteractionSignal[]{
  const comparable=latestObservationPerListing(observations), keys=Object.keys(comparable[0]?.features.featureFlags??{}) as ConversionFeatureKey[], signals:ConversionInteractionSignal[]=[];
  for(let i=0;i<keys.length;i++){for(let j=i+1;j<keys.length;j++){const pair:[ConversionFeatureKey,ConversionFeatureKey]=[keys[i]!,keys[j]!];const known=comparable.filter(x=>x.features.featureFlags[pair[0]]!==undefined&&x.features.featureFlags[pair[1]]!==undefined&&x.performance.viewToContactRate!==undefined);const withInteraction=known.filter(x=>x.features.featureFlags[pair[0]]===true&&x.features.featureFlags[pair[1]]===true);const withoutInteraction=known.filter(x=>!(x.features.featureFlags[pair[0]]===true&&x.features.featureFlags[pair[1]]===true));const enough=withInteraction.length>=minListingsPerArm&&withoutInteraction.length>=minListingsPerArm;const withRate=enough?withInteraction.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/withInteraction.length:undefined;const withoutRate=enough?withoutInteraction.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/withoutInteraction.length:undefined;signals.push({features:pair,listingsWithInteraction:withInteraction.length,listingsWithoutInteraction:withoutInteraction.length,...(withRate===undefined?{}:{withRate}),...(withoutRate===undefined?{}:{withoutRate}),...(withRate!==undefined&&withoutRate!==undefined?{delta:withRate-withoutRate}:{}),evidence:enough?"OBSERVATIONAL":"INSUFFICIENT_DATA",causalClaimAllowed:false});}}
  return signals.sort((a,b)=>Math.abs(b.delta??0)-Math.abs(a.delta??0));
@@ -135,8 +135,8 @@ export function compareConversionInteractions(observations:readonly ListingConve
 
 export interface ConversionHypothesis { key:string; target:"VIEW_TO_CONTACT"; evidence:"OBSERVATIONAL_HYPOTHESIS"; statement:string; delta:number; sampleSize:number; confidence:"LOW"|"MEDIUM"; executable:false; causalClaimAllowed:false; }
 
-export function buildConversionHypotheses(signals:readonly ConversionFeatureSignal[],minSampleSize=5,minAbsoluteDelta=0.01):ConversionHypothesis[]{
- // Only matched property-segment evidence may graduate to a hypothesis.
+export function buildConversionHypotheses(signals:readonly ConversionFeatureSignal[],minSampleSize=30,minAbsoluteDelta=0.01):ConversionHypothesis[]{
+ // Conservative production gate: >=30 independent listings, >=10 per arm (from compareConversionFeatures), and >=3 matched strata. This is still observational, never causal.
  return signals.filter(x=>x.evidence==="OBSERVATIONAL"&&x.adjustedDelta!==undefined&&Math.abs(x.adjustedDelta)>=minAbsoluteDelta
   &&(x.matchedListingsWithFeature??0)+(x.matchedListingsWithoutFeature??0)>=minSampleSize)
   .slice(0,20).map((x)=>({key:"feature:"+x.feature,target:"VIEW_TO_CONTACT",evidence:"OBSERVATIONAL_HYPOTHESIS",
