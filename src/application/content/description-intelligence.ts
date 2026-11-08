@@ -92,14 +92,14 @@ function isTrusted(fact: VerifiedPropertyFact): boolean {
     (fact.provenance.source !== "derived" || !!fact.provenance.verifiedAt);
 }
 function normalizeNumber(value: string): string {
-  return value.replace(/[\\s\\u00a0]/g, "").replace(",", ".");
+  return value.replace(/[\s\u00a0]/g, "").replace(",", ".");
 }
 function extractNumericClaims(text: string): string[] {
-  return [...text.matchAll(/\b\d+(?:[.,]\d+)?\s*(?:м²|м2|кв\.?\s*м|этаж(?:е|а|ей)?|минут\w*|км|лет|руб\w*|%)/gi)]
+  return [...text.matchAll(/\b(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,]\d+)?\s*(?:м²|м2|кв\.?\s*м|этаж(?:е|а|ей)?|минут\w*|км|лет|руб\w*|%)/gi)]
     .map((match) => match[0].trim());
 }
 function numericClaimHasMatchingFact(claim: string, facts: readonly VerifiedPropertyFact[]): boolean {
-  const number = claim.match(/\d+(?:[.,]\d+)?/)?.[0];
+  const number = claim.match(/\d[\d \u00a0]*(?:[.,]\d+)?/)?.[0];
   if (!number) return false;
   const normalized = normalizeNumber(number);
   const lower = claim.toLocaleLowerCase("ru");
