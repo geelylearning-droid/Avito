@@ -19,11 +19,20 @@ export interface SemanticTerm {
   prevalence?: number;
   note: string;
 }
+export interface SemanticClusterSummary {
+  cluster: SemanticClusterKind;
+  groundedTerms: number;
+  coveredGroundedTerms: number;
+  missingGroundedTerms: number;
+  termsNeedingVerification: number;
+  competitorObservations: number;
+}
 export interface SemanticAnalysis {
   terms: SemanticTerm[];
   coveredTerms: string[];
   missingGroundedTerms: string[];
   unsupportedTerms: string[];
+  clusterSummary: SemanticClusterSummary[];
   competitorObservations: Array<{
     phrase: string; listingCount: number; sampleSize: number;
     prevalence: number; status: "FREQUENCY_ONLY"; usedInDescription: boolean;
@@ -187,9 +196,22 @@ export function analyzeSemanticCoverage(input: {
   const unsupportedTerms = terms.filter((term) => term.status === "NEEDS_VERIFICATION" || term.status === "OBSERVED_ONLY")
     .filter((term) => normalize(input.description).includes(normalize(term.term))).map((term) => term.term);
 
+  const clusterSummary = (Object.keys(KEY_CLUSTER).length
+    ? [...new Set(terms.map((term) => term.cluster))]
+    : []) .map((cluster) => {
+      const clusterTerms = terms.filter((term) => term.cluster === cluster);
+      return {
+        cluster,
+        groundedTerms: clusterTerms.filter((term) => term.status === "GROUNDED").length,
+        coveredGroundedTerms: clusterTerms.filter((term) => term.status === "GROUNDED" && coveredTerms.includes(term.term)).length,
+        missingGroundedTerms: clusterTerms.filter((term) => term.status === "GROUNDED" && !coveredTerms.includes(term.term)).length,
+        termsNeedingVerification: clusterTerms.filter((term) => term.status === "NEEDS_VERIFICATION").length,
+        competitorObservations: clusterTerms.filter((term) => term.source === "COMPETITOR_OBSERVATION").length,
+      };
+    });
   return {
     terms, coveredTerms: [...new Set(coveredTerms)], missingGroundedTerms: [...new Set(missingGroundedTerms)],
-    unsupportedTerms: [...new Set(unsupportedTerms)], competitorObservations,
+    unsupportedTerms: [...new Set(unsupportedTerms)], clusterSummary, competitorObservations,
     limitations: [
       "Частота фраз у конкурентов показывает распространённость, а не эффективность.",
       "Без авторитетного источника нельзя выводить просмотры, контакты, конверсию или поисковый объём конкурентов.",
