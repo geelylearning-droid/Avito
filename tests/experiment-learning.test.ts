@@ -104,6 +104,7 @@ test("internally consistent controlled exposure does not prove channel delivery 
       design:"CONTROLLED",
       assignmentIntegrity:true,
       exposureVerified:true,
+      deliveryVerified:true,
       contaminationDetected:false,
       balanceVerified:true,
       controlExposedUnits:50,
@@ -154,6 +155,7 @@ test("controlled experiment with contamination never updates learning", async ()
       design:"CONTROLLED",
       assignmentIntegrity:true,
       exposureVerified:true,
+      deliveryVerified:true,
       contaminationDetected:true,
       balanceVerified:true,
       controlExposedUnits:50,
@@ -204,6 +206,7 @@ test("derived assignment evidence overrides forged caller flags", async () => {
     treatment:{listingId:"l1",impressions:50,views:10},
     controlledEvidence:{
       design:"CONTROLLED",assignmentIntegrity:true,exposureVerified:true,
+      deliveryVerified:true,
       contaminationDetected:false,balanceVerified:true,controlExposedUnits:50,treatmentExposedUnits:50,controlDenominator:50,treatmentDenominator:50,
     },
     assignments,exposures,evaluatedAt:"2026-10-16",
