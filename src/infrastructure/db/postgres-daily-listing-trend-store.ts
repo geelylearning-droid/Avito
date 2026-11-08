@@ -110,7 +110,7 @@ export class PostgresDailyListingTrendStore {
       SELECT observation_day,views,contacts,spend_kopecks,qualified_leads,qualified_lead_coverage,
         margin_kopecks,financial_evidence,cohort_matures_at,stats_captured_at
       FROM daily_listing_trend_observations
-      WHERE listing_id=$1 AND observation_day >= (CURRENT_DATE - ($2::int - 1))
+      WHERE listing_id=$1 AND observation_day >= (((now() AT TIME ZONE 'UTC')::date) - ($2::int - 1))
       ORDER BY observation_day ASC
     `, [input.listingId, days]);
     return result.rows.map((row) => ({
