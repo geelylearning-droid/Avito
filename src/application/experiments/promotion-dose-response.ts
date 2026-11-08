@@ -9,6 +9,7 @@ const ARMS: PromotionDoseArm[] = ["CONTROL","LOW","MEDIUM","HIGH"];
 // 2.934 is the df=9 critical value; reusing it for larger samples is conservative.
 const BONFERRONI_T_CRITICAL = 2.934;
 export const PROMOTION_DOSE_FINANCIAL_MATURATION_DAYS = 90;
+export const PROMOTION_DOSE_RETRY_GRACE_DAYS = 30;
 
 export interface PromotionDoseAssignment { experimentId: UUID; listingId: UUID; arm: PromotionDoseArm; targetSpendKopecks: MoneyKopecks; assignedAt: ISODateTime; }
 export interface PromotionDoseObservation { listingId: UUID; arm: PromotionDoseArm; spendKopecks: MoneyKopecks; impressions: number; marginKopecks: MoneyKopecks; observedAt: ISODateTime; }

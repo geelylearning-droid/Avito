@@ -35,7 +35,7 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
     // Keep historical experiment assignments in the evidence dataset even after
     // a property is reserved/sold and its listing leaves the active portfolio.
     const experimentListings = (await this.db.query(
-      "SELECT DISTINCT l.id, l.property_id FROM promotion_dose_assignments a JOIN promotion_dose_experiments e ON e.id=a.experiment_id JOIN listings l ON l.id=a.listing_id WHERE e.status IN ('RUNNING','INSUFFICIENT_DATA') AND e.measurement_starts_at <= $2 AND e.measurement_ends_at >= $1",
+      "SELECT DISTINCT l.id, l.property_id FROM promotion_dose_assignments a JOIN promotion_dose_experiments e ON e.id=a.experiment_id JOIN listings l ON l.id=a.listing_id WHERE e.status IN ('RUNNING','INSUFFICIENT_DATA') AND e.measurement_starts_at <= $2 AND e.measurement_ends_at >= $1 AND e.measurement_ends_at + INTERVAL '120 days' >= $2",
       [input.from, input.to],
     )).rows;
     const listingIds = [...new Set([...listings.map((x) => x.id), ...experimentListings.map((x) => x.id)])];

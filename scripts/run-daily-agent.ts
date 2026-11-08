@@ -16,6 +16,7 @@ import { buildDailyPromotionPortfolio } from "../src/application/promotion/daily
 import { collectRunningPromotionDoseEvidence, planPromotionDoseExperiments, activatePromotionDoseExperimentAfterExecution } from "../src/application/experiments/promotion-dose-orchestrator.js";
 import { promotionDoseScopeKey } from "../src/application/experiments/promotion-dose-planner.js";
 import { buildPromotionDoseActivationPlan } from "../src/application/experiments/promotion-dose-activation-plan.js";
+import { PROMOTION_DOSE_FINANCIAL_MATURATION_DAYS, PROMOTION_DOSE_RETRY_GRACE_DAYS } from "../src/application/experiments/promotion-dose-response.js";
 import { PostgresExecutionStore } from "../src/infrastructure/db/postgres-execution-store.js";
 import { compareShadowMeasurements, pointFromShadowReport, type ShadowMeasurementPoint } from "../src/application/agent/shadow-measurement-history.js";
 import { buildDecisionQualityScorecard } from "../src/application/agent/decision-quality-scorecard.js";
@@ -142,7 +143,8 @@ async function main() {
         if (!Number.isSafeInteger(minimumProtectedSpendKopecks) || minimumProtectedSpendKopecks < 0) {
           throw new Error("AGENT_PROMOTION_MIN_PROTECTED_KOPECKS must be a non-negative safe integer when promotion optimization is enabled");
         }
-        const activeDoseExperiments=await learningStore.listPromotionDoseExperiments(undefined,["RUNNING","INSUFFICIENT_DATA"]);
+        const doseCandidates=await learningStore.listPromotionDoseExperiments(undefined,["RUNNING","INSUFFICIENT_DATA"]);
+        const activeDoseExperiments=doseCandidates.filter((experiment)=>experiment.status==="RUNNING" || Date.parse(startedAt)<=Date.parse(experiment.measurementWindow.endsAt)+(PROMOTION_DOSE_FINANCIAL_MATURATION_DAYS+PROMOTION_DOSE_RETRY_GRACE_DAYS)*86400000);
         const defaultLookbackFrom=new Date(new Date(startedAt).getTime()-Number(process.env.AGENT_LOOKBACK_DAYS || 14)*86400000).toISOString();
         const earliestDoseStart=activeDoseExperiments.map((experiment)=>experiment.measurementWindow.startsAt).sort()[0];
         const promotionDataFrom=earliestDoseStart && earliestDoseStart<defaultLookbackFrom ? earliestDoseStart : defaultLookbackFrom;

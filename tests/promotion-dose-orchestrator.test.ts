@@ -212,3 +212,13 @@ test("dose experiment attributes a deal closed after exposure only through its o
  assert.equal(observations[0].observedAt,"2026-10-31T00:00:00Z");
  assert.equal(observations[0].marginKopecks,500000);
 });
+
+
+test("does not keep retrying an insufficient experiment beyond the 30-day post-maturation grace",async()=>{
+ const experiment:any={id:id(970),decisionId:id(971),scopeKey:"scope",assignments:[],measurementWindow:{startsAt:"2026-09-01T00:00:00Z",endsAt:"2026-09-08T00:00:00Z"},createdAt:"2026-09-01T00:00:00Z",minimumListingsPerArm:10,status:"INSUFFICIENT_DATA"};
+ let evaluated=false;
+ const store:any={listPromotionDoseExperiments:async()=>[experiment],getPromotionDoseExperiment:async()=>experiment,getPromotionDoseObservations:async()=>[],savePromotionDoseEvaluation:async()=>{evaluated=true;},savePromotionDoseExperiment:async()=>{evaluated=true;}};
+ const result=await collectRunningPromotionDoseEvidence({store,dataset:{items:[],properties:[],windows:[],leads:[]},now:"2027-01-10T00:00:00Z"});
+ assert.deepEqual(result,[]);
+ assert.equal(evaluated,false);
+});

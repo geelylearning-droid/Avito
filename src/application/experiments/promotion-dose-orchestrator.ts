@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DealFinancialOutcome, Decision, ISODateTime, PlatformMetricWindow, UUID } from "../../domain/model.js";
 import type { DailyAgentDataset } from "../agent/daily-agent-data-provider.js";
 import type { LearningStore } from "../../infrastructure/db/learning-contracts.js";
-import { buildPromotionDoseExperiment, PROMOTION_DOSE_FINANCIAL_MATURATION_DAYS, type PromotionDoseExperiment, type PromotionDoseObservation } from "./promotion-dose-response.js";
+import { buildPromotionDoseExperiment, PROMOTION_DOSE_FINANCIAL_MATURATION_DAYS, PROMOTION_DOSE_RETRY_GRACE_DAYS, type PromotionDoseExperiment, type PromotionDoseObservation } from "./promotion-dose-response.js";
 import { doseTargets, findPromotionDoseCohorts } from "./promotion-dose-planner.js";
 import { attributeDealFinancialOutcomes } from "../analytics/deal-financial-attribution.js";
 
@@ -120,7 +120,9 @@ export async function collectRunningPromotionDoseEvidence(input: {
   dataset: DailyAgentDataset;
   now: ISODateTime;
 }): Promise<Array<{ experimentId: UUID; observations: number; status: string }>> {
-  const running = await input.store.listPromotionDoseExperiments(undefined, ["RUNNING", "INSUFFICIENT_DATA"]);
+  const candidates = await input.store.listPromotionDoseExperiments(undefined, ["RUNNING", "INSUFFICIENT_DATA"]);
+  const running = candidates.filter((experiment) => experiment.status === "RUNNING" ||
+    Date.parse(input.now) <= Date.parse(addDays(experiment.measurementWindow.endsAt, PROMOTION_DOSE_FINANCIAL_MATURATION_DAYS + PROMOTION_DOSE_RETRY_GRACE_DAYS)));
   const result: Array<{ experimentId: UUID; observations: number; status: string }> = [];
 
   for (const experiment of running) {

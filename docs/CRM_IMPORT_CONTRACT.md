@@ -46,6 +46,6 @@ Only set this field when the export is complete through that boundary. An increm
 A promotion dose experiment has two distinct clocks:
 
 - **Exposure window:** Avito impressions and spend are measured only between the registered start and end boundaries.
-- **Financial maturation window:** contribution margin is collected for up to 90 days after exposure ends. The experiment cannot become causally validated before this window closes and the CRM financial completeness watermark reaches its end.
+- **Financial maturation window:** contribution margin is collected for up to 90 days after exposure ends. The experiment cannot become causally validated before this window closes and the CRM financial completeness watermark reaches its end. An additional 30-day retry grace allows late reconciliation; after 120 days from exposure end, incomplete experiments stop being reprocessed.
 
 A deal contributes to an experiment only when the CRM deal record includes `leadSourceRecordId`, matching the exact stable `sourceRecordId` of a lead event from the same listing during the exposure window. Matching only by personKey or deal close date is not sufficient. Existing deal imports without this link remain accepted for general accounting, but cannot be used as causal evidence for promotion experiments. CRM exports must preserve this relationship and include all financial outcomes, including zero/negative margin, through the maturation boundary.
