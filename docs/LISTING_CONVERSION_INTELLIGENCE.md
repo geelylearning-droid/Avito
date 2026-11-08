@@ -17,6 +17,8 @@ This module is the first evidence layer for listing-level conversion mechanics.
 
 Feature comparisons are observational only and always expose `causalClaimAllowed=false`. They must move through the existing ladder before becoming knowledge: Observation -> Correlation -> Hypothesis -> Experiment -> Causal Evidence -> Validated Knowledge. Each listing is one independent unit in cross-sectional feature and interaction comparisons: repeated daily snapshots and historical content versions are reduced to the latest observation per listing. Longitudinal content versions belong in the experiment pipeline and must not inflate observational sample sizes.
 
+Conversion performance is aligned to the active content version: metric windows wholly before that version was created are excluded, windows crossing a content-version boundary are excluded, and overlapping or malformed windows invalidate the observation. Response-time features use CRM CONTACT events inside the actual measured windows only; contacts in gaps, outside the measurement period, or from other sources are not mixed into the response-time median. Missing response evidence remains unknown rather than being labelled slow.
+
 Search-query and Avito ranking data are not fabricated. Semantic features are lexical observations only and are not presented as proven SEO/ranking factors.
 
 ## Daily cycle
