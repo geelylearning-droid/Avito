@@ -104,7 +104,9 @@ known_negative_evidence:
   item_ids: invalid_field_in_prior_implementation
 default_autonomy: L2
 notes:
-  - Exact operation path and bid/service schemas must be imported from official reference before implementation.
+  - Exact read path `GET /cpxpromo/1/getBids/{itemId}` and response parser are present in the bundled contract and read-only adapter.
+  - A successful contract-level implementation does not prove that CPX is enabled for real-estate items or this account; use the Content Studio read-only probe with an authorized real-estate item.
+  - The response is about the selected own item/action type; it is not a competitor-bid feed and does not guarantee search rank.
   - Requires preflight, immutable ActionPlan, matching approval, financial caps, audit log and reconciliation.
   - Never blindly retry an uncertain paid mutation.
 ```
