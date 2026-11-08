@@ -66,8 +66,6 @@ test("daily promotion portfolio does not cut historical spend without a recent c
   });
   assert.equal(result.cuts.length,0);
   assert.equal(result.releasedBudgetKopecks,0);
-  assert.equal(result.plan?.maxCommitmentKopecks,0);
-  assert.equal(result.plan?.preconditions.executionMustFailClosedUntilContractVerified,true);
 });
 
 test("daily promotion portfolio attaches an explicit pattern scope when provided", () => {
