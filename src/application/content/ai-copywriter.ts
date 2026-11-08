@@ -72,7 +72,7 @@ export function variantToContentVersion(
     ...(input.audience ? { audience: input.audience } : {}),
     sellingPoints: [],
     claims,
-    generator: { promptVersion: "copywriter-v1" },
+    generator: { promptVersion: "copywriter-v2-real-estate-title-research" },
     complianceStatus: "PENDING",
     createdAt: new Date().toISOString(),
   };
