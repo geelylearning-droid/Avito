@@ -191,11 +191,17 @@ async function refreshFinancialCenter(){
     const trend=data.dailyListingTrend||{};
     const trendSignals=Array.isArray(trend.signals)?trend.signals:[];
     const trendDirection={WORSENING:"Ухудшение",IMPROVING:"Улучшение",STABLE:"Без существенных изменений"};
-    const trendCards=trendSignals.slice(0,12).map(signal=>{
+    const rankedTrendSignals=[...trendSignals].sort((a,b)=>
+      (a.direction==="WORSENING"?0:1)-(b.direction==="WORSENING"?0:1)
+      ||Math.abs(b.relativeChange)-Math.abs(a.relativeChange));
+    const trendCards=rankedTrendSignals.slice(0,12).map(signal=>{
       const metric=signal.metric==="CPQL"?"Стоимость квалифицированного лида":signal.metric==="VIEW_TO_CONTACT_RATE"?"Конверсия просмотров в контакты":"Чистый вклад на рубль";
       const format=value=>signal.metric==="CPQL"?rubles(value):signal.metric==="VIEW_TO_CONTACT_RATE"?(value*100).toFixed(2)+"%":(value*100).toFixed(1)+"%";
+      const periods=signal.previousPeriod&&signal.recentPeriod
+        ? "Периоды: "+signal.previousPeriod.from.slice(0,10)+"—"+signal.previousPeriod.to.slice(0,10)+" → "+signal.recentPeriod.from.slice(0,10)+"—"+signal.recentPeriod.to.slice(0,10)
+        : "";
       return metricCard(metric+" · "+trendDirection[signal.direction],format(signal.previousValue)+" → "+format(signal.recentValue),
-        "Объявление "+signal.listingId+" · изменение "+(signal.relativeChange*100).toFixed(1)+"% · "+signal.evidence);
+        "Объявление "+signal.listingId+" · изменение "+(signal.relativeChange*100).toFixed(1)+"% · "+signal.evidence+" · "+periods);
     });
     trendCards.unshift(metricCard("Дневные наблюдения",String((trend.observations||[]).length),
       "Точные UTC-дни: "+(trend.coverage?.exactDailyWindows??0)+" · созревшие финансовые когорты: "+(trend.coverage?.maturedFinancialDays??0)));
