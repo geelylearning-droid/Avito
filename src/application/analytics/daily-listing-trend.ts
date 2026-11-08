@@ -68,9 +68,11 @@ function propertyCouldBelongToListing(
   propertyId: string | undefined,
   listingId: string,
   activeListingIdsByProperty?: ReadonlyMap<UUID, readonly UUID[]>,
+  propertyIdByListing?: ReadonlyMap<UUID, UUID>,
 ): boolean {
   if (!propertyId) return false;
-  return (activeListingIdsByProperty?.get(propertyId) ?? []).includes(listingId);
+  return propertyIdByListing?.get(listingId) === propertyId
+    || (activeListingIdsByProperty?.get(propertyId) ?? []).includes(listingId);
 }
 
 function periodSummary(rows: readonly DailyListingObservation[], from: number, to: number) {
@@ -112,6 +114,7 @@ export function buildDailyListingTrend(input: {
   leads: readonly LeadEvent[];
   dealFinancialOutcomes: readonly DealFinancialOutcome[];
   activeListingIdsByProperty?: ReadonlyMap<UUID, readonly UUID[]>;
+  propertyIdByListing?: ReadonlyMap<UUID, UUID>;
   crmFinancialsCompleteThrough?: string;
   crmLeadsCompleteThrough?: string;
   lookbackDays?: number;
@@ -188,7 +191,7 @@ export function buildDailyListingTrend(input: {
       const qualifiedEvents = input.leads.filter((lead) => lead.stage === "QUALIFIED" && lead.source === "crm"
         && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd
         && (lead.listingId === row.listingId
-          || (!lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty))));
+          || (!lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing))));
       const qualifiedAttributionAmbiguous = qualifiedEvents.some((lead) => !lead.listingId);
       const qualifiedLeads = leadComplete && !qualifiedAttributionAmbiguous
         ? new Set(qualifiedEvents.filter((lead) => lead.listingId === row.listingId).map((lead) => lead.personKey)).size
@@ -203,7 +206,7 @@ export function buildDailyListingTrend(input: {
       const propertyOnlyFinancialOutcomes = input.dealFinancialOutcomes.some((outcome) =>
         !outcome.listingId && Date.parse(outcome.occurredAt) >= dayStart
         && Date.parse(outcome.occurredAt) <= maturityAt
-        && propertyCouldBelongToListing(outcome.propertyId, row.listingId, input.activeListingIdsByProperty));
+        && propertyCouldBelongToListing(outcome.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing));
       const historicalIdentityAmbiguous = propertyOnlyCohortContacts || propertyOnlyFinancialOutcomes;
       const hasMaturedZeroDeals = listingSnapshot?.financialEvidence === "MATURED_ZERO_DEALS";
       const hasDirectMaturedMargin = listingSnapshot?.financialEvidence === "DIRECT_ONLY"
