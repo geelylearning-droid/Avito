@@ -16,8 +16,8 @@ export interface DailyAgentDataset {
   inventory?: {
     activeListingIds: readonly UUID[];
     /** Exact listing/property scope used to load CRM dealFinancialOutcomes, including unfinished experiment cohorts. */
-    financialEvidenceListingIds: readonly UUID[];
-    financialEvidencePropertyIds: readonly UUID[];
+    financialEvidenceListingIds?: readonly UUID[];
+    financialEvidencePropertyIds?: readonly UUID[];
     experimentListingIds: readonly UUID[];
     activeListingsMissingContentIds: readonly UUID[];
     experimentListingsMissingContentIds: readonly UUID[];
