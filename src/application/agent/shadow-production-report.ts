@@ -9,6 +9,16 @@ export interface ShadowProductionReport {
   economics:{fullRomi:number;downstreamProxy:number;platformOnly:number;insufficientData:number;knownSpendKopecks:number;knownMarginKopecks:number;romiEligibleListings:number;romiEligibleSpendKopecks:number;romiEligibleMarginKopecks:number;portfolioRomi?:number};
   attribution:{total:number;direct:number;ambiguous:number;unattributed:number;directRate:number};
   recommendations:Array<{listingId:string;economicStatus:string;budgetScalingEligible:boolean;decisionStatus:string;priorityScore:number}>;
+  profitabilityRanking:{
+    basis:"OBSERVED_FULL_ROMI_COHORTS_NOT_MARGINAL_CAUSAL";
+    eligibleListings:number;
+    excludedListings:number;
+    rows:Array<{
+      rank:number;listingId:string;spendKopecks:number;marginKopecks:number;
+      netContributionAfterAvitoSpendKopecks:number;romi:number;
+      qualifiedLeads?:number;costPerQualifiedLeadKopecks?:number;deals?:number;costPerDealKopecks?:number;
+    }>;
+  };
   moneyLeaks:Array<{listingId:string;spendKopecks:number;marginKopecks?:number;romi?:number;status:string;limitations:string[]}>;
   dataReadiness:{score:number;grade:"READY"|"PARTIAL"|"POOR";fullRomiShare:number;directFinancialAttributionRate:number};
   managementSummary:{moneyAtRiskKopecks:number;provenLossKopecks:number;unprovenSpendKopecks:number;message:string};
@@ -34,6 +44,26 @@ export function buildShadowProductionReport(input:{optimization:PortfolioOptimiz
  const blockers:string[]=[];
  const listingRows=[...input.economicSnapshot.listings.values()];
  const moneyLeaks=listingRows.filter(row=>row.unitEconomics.spendKopecks!==undefined&&row.unitEconomics.spendKopecks>0&&(row.unitEconomics.romi===undefined||row.unitEconomics.romi<=0)).map(row=>({listingId:row.listingId,spendKopecks:row.unitEconomics.spendKopecks!,...(row.unitEconomics.marginKopecks!==undefined?{marginKopecks:row.unitEconomics.marginKopecks}:{}),...(row.unitEconomics.romi!==undefined?{romi:row.unitEconomics.romi}:{}),status:row.unitEconomics.status,limitations:[...row.unitEconomics.limitations]})).sort((x,y)=>y.spendKopecks-x.spendKopecks);
+ const profitabilityCandidates=listingRows.flatMap(row=>{
+   const e=row.unitEconomics;
+   if(e.status!=="FULL_ROMI"||e.spendKopecks===undefined||e.spendKopecks<=0||e.marginKopecks===undefined) return [];
+   const romi=(e.marginKopecks-e.spendKopecks)/e.spendKopecks;
+   if(!Number.isFinite(romi)) return [];
+   return [{
+     listingId:row.listingId,spendKopecks:e.spendKopecks,marginKopecks:e.marginKopecks,
+     netContributionAfterAvitoSpendKopecks:e.marginKopecks-e.spendKopecks,romi,
+     ...(e.qualifiedLeads===undefined?{}:{qualifiedLeads:e.qualifiedLeads}),
+     ...(e.costPerQualifiedLeadKopecks===undefined?{}:{costPerQualifiedLeadKopecks:e.costPerQualifiedLeadKopecks}),
+     ...(e.deals===undefined?{}:{deals:e.deals}),
+     ...(e.costPerDealKopecks===undefined?{}:{costPerDealKopecks:e.costPerDealKopecks}),
+   }];
+ }).sort((a,b)=>b.romi-a.romi||b.netContributionAfterAvitoSpendKopecks-a.netContributionAfterAvitoSpendKopecks||a.listingId.localeCompare(b.listingId));
+ const profitabilityRanking:ShadowProductionReport["profitabilityRanking"]={
+   basis:"OBSERVED_FULL_ROMI_COHORTS_NOT_MARGINAL_CAUSAL",
+   eligibleListings:profitabilityCandidates.length,
+   excludedListings:listingRows.length-profitabilityCandidates.length,
+   rows:profitabilityCandidates.map((row,index)=>({...row,rank:index+1})),
+ };
  const fullRomiShare=listingRows.length===0?0:economics.fullRomi/listingRows.length;
  const directFinancialAttributionRate=a.total===0?0:a.directRate;
  const readinessScore=Math.round(100*(0.6*fullRomiShare+0.4*directFinancialAttributionRate));
@@ -46,5 +76,5 @@ export function buildShadowProductionReport(input:{optimization:PortfolioOptimiz
  else if(a.directRate<1) blockers.push("financial_attribution_not_fully_direct");
  if(economics.insufficientData>0) blockers.push("listings_with_insufficient_economic_data");
  if(economics.fullRomi===0) blockers.push("no_listing_with_full_romi");
- return{generatedAt:input.generatedAt,mode:"SHADOW",agencyEconomics,analyzedListings:input.optimization.analyzed,economics,attribution:{total:a.total,direct:a.direct,ambiguous:a.ambiguous,unattributed:a.unattributed,directRate:a.directRate},recommendations:input.optimization.queue.map(x=>({listingId:x.listingId,economicStatus:x.economicStatus ?? "INSUFFICIENT_DATA",budgetScalingEligible:x.budgetScalingEligible,decisionStatus:x.card.status,priorityScore:Number(x.priorityScore.toFixed(3))})),moneyLeaks,dataReadiness,managementSummary,blockers};
+ return{generatedAt:input.generatedAt,mode:"SHADOW",agencyEconomics,analyzedListings:input.optimization.analyzed,economics,attribution:{total:a.total,direct:a.direct,ambiguous:a.ambiguous,unattributed:a.unattributed,directRate:a.directRate},recommendations:input.optimization.queue.map(x=>({listingId:x.listingId,economicStatus:x.economicStatus ?? "INSUFFICIENT_DATA",budgetScalingEligible:x.budgetScalingEligible,decisionStatus:x.card.status,priorityScore:Number(x.priorityScore.toFixed(3))})),profitabilityRanking,moneyLeaks,dataReadiness,managementSummary,blockers};
 }
