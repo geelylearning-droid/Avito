@@ -34,3 +34,10 @@ The current semantic layer measures verified-fact coverage and lexical diversity
 ## Hypothesis layer
 
 When an observational signal has enough comparable listing/content observations, overlapping property segments and a material matched conversion delta, the system may create an `OBSERVATIONAL_HYPOTHESIS`. Such a hypothesis is explicitly non-executable and cannot authorize spend, publication or content mutation. It must enter the existing experiment/evidence pipeline before becoming validated knowledge.
+
+
+## Conservative minimum evidence
+
+The production defaults now require at least 10 independent listings in each feature arm, at least 3 matched property strata, and at least 30 matched listings before an observational signal can become a non-executable hypothesis. Repeated snapshots and multiple content versions of the same listing count as one independent listing. Smaller samples return INSUFFICIENT_DATA. Tests may explicitly lower thresholds to exercise comparison mechanics, but production callers use the conservative defaults.
+
+Even after this gate, the result is association only. It must not be described as a causal lift or as a proven SEO/ranking factor. A causal claim requires a separate controlled experiment with verified exposure and outcomes.
