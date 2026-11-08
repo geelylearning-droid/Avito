@@ -145,7 +145,7 @@ test("rejects invalid thresholds, lookback and metric values", () => {
 
 test("does not infer historical listing attribution from current property-only records", () => {
   const data = fixture();
-  const propertyOnly = { ...data.outcomes[15]!, id: "property-only-finance", dealId: "property-only-deal",
+  const propertyOnly = { ...data.outcomes[22]!, id: "property-only-finance", dealId: "property-only-deal",
     listingId: undefined, propertyId, sourceRecordId: "property-only-source" };
   data.outcomes.push(propertyOnly);
   const result = buildDailyListingTrend({
@@ -153,7 +153,7 @@ test("does not infer historical listing attribution from current property-only r
     crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
     propertyIdByListing: new Map([[listingId, propertyId]]),
   });
-  assert.equal(result.coverage.maturedFinancialDays, 14);
+  assert.equal(result.coverage.maturedFinancialDays, 7);
   assert.equal(result.signals.some((signal) => signal.metric === "NET_CONTRIBUTION_PER_SPEND"), false);
 });
 
