@@ -63,6 +63,10 @@ export function buildPromotionBudgetForecast(input: {
     throw new Error("Invalid promotion forecast evidence window");
   }
   const observedDays = (toMs - fromMs) / 86_400_000;
+  if (report.avitoPromoSpendKopecks !== undefined
+    && (!Number.isSafeInteger(report.avitoPromoSpendKopecks) || report.avitoPromoSpendKopecks < 0)) {
+    throw new Error("Invalid Avito promotion spend in forecast evidence");
+  }
   const basis = {
     from: report.comparisonPeriod.from,
     to: report.comparisonPeriod.to,
