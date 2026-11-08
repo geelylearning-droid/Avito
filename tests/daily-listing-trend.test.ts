@@ -94,7 +94,7 @@ test("builds separate non-overlapping listing-day signals for CPQL and matured n
   assert.equal(contactToViewing.previousValue, 0.2);
   assert.ok(Math.abs(contactToViewing.recentValue - 1 / 3) < 1e-9);
   assert.equal(contactToViewing.direction, "IMPROVING");
-  const contactToLost = result.signals.find((signal) => signal.metric === "CONTACT_TO_LOST_RATE");
+  const contactToLost = result.signals.find((signal) => signal.metric === "CONTACT_TO_LOST_EVENT_RATE");
   assert.ok(contactToLost);
   assert.equal(contactToLost.direction, "WORSENING");
   const margin = result.signals.find((signal) => signal.metric === "NET_CONTRIBUTION_PER_SPEND");
