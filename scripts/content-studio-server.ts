@@ -447,9 +447,9 @@ const server = createServer(async (req, res) => {
       sendJson(res,200,{generatedAt:new Date().toISOString(),observations:observations.length,reports,integrated,
         decisions:financiallyGatedDecisions,economics,
         profitabilityRanking:buildProfitabilityRanking(economics.map(item=>({
-          listingId:item.listingId,status:item.status,spendKopecks:item.spendKopecks,marginKopecks:item.marginKopecks,
-          romi:item.romi,qualifiedLeads:item.qualifiedLeads,costPerQualifiedLeadKopecks:item.costPerQualifiedLeadKopecks,
-          deals:item.deals,costPerDealKopecks:item.costPerDealKopecks,
+          listingId:item.listingId,status:item.status,spendKopecks:item.spendKopecks??null,marginKopecks:item.marginKopecks??null,
+          romi:item.romi,qualifiedLeads:item.qualifiedLeads??null,costPerQualifiedLeadKopecks:item.costPerQualifiedLeadKopecks??null,
+          deals:item.deals,costPerDealKopecks:item.costPerDealKopecks??null,
         }))),
         portfolioReadiness:economicSnapshot?buildPortfolioBudgetReadiness([...economicSnapshot.listings.values()]):null,
         doseLearning,financialAttribution:economicSnapshot?.financialAttribution.coverage??null}); return;
