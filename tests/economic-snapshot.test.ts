@@ -183,7 +183,7 @@ test("Avito windows and CRM timestamps are ordered by instants, not timezone str
   windows: [lateWindow, earlyWindow],
   leads: [offsetContact],
   dealFinancialOutcomes: [offsetFinance],
-  crmLeadsCompleteThrough: "2026-10-01T03:00:00.000Z",
+  crmLeadsCompleteThrough: "2026-10-01T04:00:00.000Z",
   crmFinancialsCompleteThrough: watermark,
  }).listings.get(listingId)!;
  assert.equal(item.evidenceFrom, earlyWindow.from);
