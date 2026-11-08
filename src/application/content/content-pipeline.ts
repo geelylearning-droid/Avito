@@ -21,7 +21,7 @@ export async function createReviewedVariants(
 
   return variants.map((variant) => {
     const content = variantToContentVersion(variant, input);
-    const critique = critiqueCopy(content, input.facts);
+    const critique = critiqueCopy(content, input.facts, input.searchIntent);
     content.complianceStatus =
       critique.verdict === "BLOCK" ? "BLOCKED" :
       critique.verdict === "REVIEW" ? "REVIEW" : "PASSED";
