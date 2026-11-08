@@ -13,7 +13,8 @@
     "agent:daily": "npm run agent:check && tsx scripts/run-daily-agent.ts",
     "agent:history": "tsx scripts/show-agent-history.ts",
     "agent:check": "tsx scripts/check-agent-readiness.ts",
-    "content:draft": "tsx scripts/draft-listing-content.ts"
+    "content:draft": "tsx scripts/draft-listing-content.ts",
+    "content:studio": "tsx scripts/content-studio-server.ts"
   },
   "engines": {
     "node": ">=22"
