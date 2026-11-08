@@ -7,6 +7,8 @@ const DAY_MS = 86_400_000;
 export interface DailyListingObservation {
   listingId: string;
   day: string;
+  metricWindowId: string;
+  statsCapturedAt: string;
   spendKopecks?: number;
   views?: number;
   contacts?: number;
@@ -214,6 +216,8 @@ export function buildDailyListingTrend(input: {
       observations.push({
         listingId: row.listingId,
         day: iso(dayStart),
+        metricWindowId: row.id,
+        statsCapturedAt: row.capturedAt,
         ...(row.spendKopecks === undefined ? {} : { spendKopecks: row.spendKopecks }),
         ...(row.views === undefined ? {} : { views: row.views }),
         ...(row.contacts === undefined ? {} : { contacts: row.contacts }),
