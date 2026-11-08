@@ -42,3 +42,13 @@ test("same listing with different search contexts receives separate decisions",(
  const decisions=buildPromotionDecisions([a,b]);
  assert.equal(decisions.length,2);
 });
+
+test("advisor never recommends paid budget changes for organic or unknown placement",()=>{
+ const organic=base("organic",0,500,0,stats(500,50,0));
+ organic.placementType="ORGANIC";
+ const unknown=base("unknown-placement",0,500,0,stats(500,50,0));
+ unknown.placementType="UNKNOWN";
+ const decisions=buildPromotionDecisions([organic,unknown]);
+ assert.ok(decisions.every(x=>x.action==="COLLECT_DATA"));
+ assert.ok(decisions.every(x=>x.reason.includes("органической или неопределённой")));
+});
