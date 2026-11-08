@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { ActionPlan } from "../src/domain/model.js";
 import { AvitoMutationExecutor } from "../src/integrations/avito/mutation-executor.js";
+import { AVITO_OPERATIONS } from "../src/integrations/avito/operation-registry.js";
 
 const config = {
   baseUrl:"https://api.avito.ru",
@@ -73,19 +74,40 @@ test("mutation reconciliation does not claim success when no resolver is configu
 
 
 test("CPX mutation requires a fresh live preflight before sending a write request",async()=>{
- let preflightCalled=false;
- const executor=new AvitoMutationExecutor({
-  config,
-  cpxMutationPreflight:{async check(intent){preflightCalled=true;assert.equal(intent.itemId,"123");return {ready:false,blockers:["stale"]};}},
-  fetchImpl:async()=>{throw new Error("mutation request must not be sent");}
- });
- const cpxPlan:any={...plan,actionType:"CPX_SET_MANUAL",payload:{itemID:123,actionTypeID:5,bidPenny:700}};
- await assert.rejects(()=>executor.execute(cpxPlan),/preflight blocked: stale/);
- assert.equal(preflightCalled,true);
+ const operation=AVITO_OPERATIONS.cpxSetManual as any;
+ const wasExecutable=operation.executable;
+ operation.executable=true;
+ try {
+  let preflightCalled=false;
+  const executor=new AvitoMutationExecutor({
+   config,
+   cpxMutationPreflight:{async check(intent){preflightCalled=true;assert.equal(intent.itemId,"123");return {ready:false,blockers:["stale"]};}},
+   fetchImpl:async(url)=>url.endsWith("/token")
+    ? new Response(JSON.stringify({access_token:"token",expires_in:3600}),{status:200,headers:{"content-type":"application/json"}})
+    : (()=>{throw new Error("mutation request must not be sent");})()
+  });
+  const cpxPlan:any={...plan,actionType:"CPX_SET_MANUAL",payload:{itemID:123,actionTypeID:5,bidPenny:700}};
+  await assert.rejects(()=>executor.execute(cpxPlan),/preflight blocked: stale/);
+  assert.equal(preflightCalled,true);
+ } finally {
+  operation.executable=wasExecutable;
+ }
 });
 
 test("CPX mutation fails closed when live preflight is not wired",async()=>{
- const executor=new AvitoMutationExecutor({config,fetchImpl:async()=>{throw new Error("must not be called");}});
- const cpxPlan:any={...plan,actionType:"CPX_SET_MANUAL",payload:{itemID:123,actionTypeID:5,bidPenny:700}};
- await assert.rejects(()=>executor.execute(cpxPlan),/requires a live promotion preflight/);
+ const operation=AVITO_OPERATIONS.cpxSetManual as any;
+ const wasExecutable=operation.executable;
+ operation.executable=true;
+ try {
+  const executor=new AvitoMutationExecutor({
+   config,
+   fetchImpl:async(url)=>url.endsWith("/token")
+    ? new Response(JSON.stringify({access_token:"token",expires_in:3600}),{status:200,headers:{"content-type":"application/json"}})
+    : (()=>{throw new Error("mutation request must not be called");})()
+  });
+  const cpxPlan:any={...plan,actionType:"CPX_SET_MANUAL",payload:{itemID:123,actionTypeID:5,bidPenny:700}};
+  await assert.rejects(()=>executor.execute(cpxPlan),/requires a live promotion preflight/);
+ } finally {
+  operation.executable=wasExecutable;
+ }
 });
