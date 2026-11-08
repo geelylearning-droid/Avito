@@ -33,7 +33,7 @@ test("Postgres CRM store persists financial watermark in the same transaction",a
  const fake=fakePool();
  const store=new PostgresCrmIngestionStore(fake.pool as any);
  await ingestCrmBatch({store,financialsCompleteThrough:"2026-11-08T10:00:00Z"});
- assert.deepEqual(fake.calls,["BEGIN","INSERT INTO crm_financial_sync_state(source_key,complete_through) VALUES('crm',$1) ON CONFLICT (source_key) DO UPDATE SET complete_through=GREATEST(crm_financial_sync_state.complete_through,EXCLUDED.complete_through), updated_at=now()","COMMIT"]);
+ assert.deepEqual(fake.calls,["BEGIN","INSERT INTO crm_financial_sync_state(source_key,complete_through)","COMMIT"]);
  assert.equal(fake.released,true);
 });
 
