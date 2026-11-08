@@ -65,16 +65,26 @@ export class PostgresCrmIngestionStore implements CrmIngestionStore {
           );
           validateOriginatingLead(deal, result.rows[0]);
         }
-        await client.query(
+        const result = await client.query(
           `INSERT INTO deal_financial_outcomes(id,deal_id,property_id,listing_id,person_key,lead_source_record_id,revenue_kopecks,margin_kopecks,occurred_at,source,source_record_id)
            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'crm',$10)
            ON CONFLICT (source,source_record_id)
            DO UPDATE SET deal_id=EXCLUDED.deal_id,property_id=EXCLUDED.property_id,listing_id=EXCLUDED.listing_id,
              person_key=EXCLUDED.person_key,lead_source_record_id=EXCLUDED.lead_source_record_id,revenue_kopecks=EXCLUDED.revenue_kopecks,
-             margin_kopecks=EXCLUDED.margin_kopecks,occurred_at=EXCLUDED.occurred_at`,
+             margin_kopecks=EXCLUDED.margin_kopecks
+           WHERE deal_financial_outcomes.deal_id=EXCLUDED.deal_id
+             AND deal_financial_outcomes.person_key=EXCLUDED.person_key
+             AND deal_financial_outcomes.occurred_at=EXCLUDED.occurred_at
+             AND deal_financial_outcomes.listing_id IS NOT DISTINCT FROM EXCLUDED.listing_id
+             AND deal_financial_outcomes.property_id IS NOT DISTINCT FROM EXCLUDED.property_id
+             AND deal_financial_outcomes.lead_source_record_id IS NOT DISTINCT FROM EXCLUDED.lead_source_record_id
+           RETURNING id`,
           [deal.id,deal.dealId,deal.propertyId??null,deal.listingId??null,deal.personKey,
             deal.leadSourceRecordId??null,deal.revenueKopecks??null,deal.marginKopecks,deal.occurredAt,deal.sourceRecordId],
         );
+        if (result.rowCount === 0) {
+          throw new Error("CRM financial sourceRecordId conflicts with an existing deal identity; corrections require explicit source-side reconciliation");
+        }
       }
       if (input.leadsCompleteThrough !== undefined) {
         await client.query(

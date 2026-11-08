@@ -6,9 +6,9 @@ import { ingestCrmBatch } from "../src/application/ingestion/crm-ingestion.js";
 const lead={sourceRecordId:"crm-lead-1",personKey:"hashed-person-1",stage:"CONTACT" as const,occurredAt:"2026-11-01T10:00:00Z"};
 const deal={sourceRecordId:"crm-deal-1",dealId:"deal-1",personKey:"hashed-person-1",leadSourceRecordId:"crm-lead-1",occurredAt:"2026-11-02T10:00:00Z",marginKopecks:250000};
 
-function fakePool(failAt?:number, originatingLead:any={person_key:"hashed-person-1",listing_id:null,property_id:null,occurred_at:"2026-11-01T10:00:00Z",stage:"CONTACT"}, rejectLeadIdentityConflict=false){
+function fakePool(failAt?:number, originatingLead:any={person_key:"hashed-person-1",listing_id:null,property_id:null,occurred_at:"2026-11-01T10:00:00Z",stage:"CONTACT"}, rejectLeadIdentityConflict=false, rejectDealIdentityConflict=false){
  const calls:string[]=[];let released=false;
- const client:any={query:async(sql:string)=>{calls.push(sql.trim().split(/\s+/).slice(0,3).join(" "));if(failAt===calls.length)throw new Error("db failure");return{rows:sql.includes("SELECT person_key, listing_id")?(originatingLead?[originatingLead]:[]):[],rowCount:rejectLeadIdentityConflict && sql.includes("INSERT INTO lead_events")?0:1};},release(){released=true;}};
+ const client:any={query:async(sql:string)=>{calls.push(sql.trim().split(/\s+/).slice(0,3).join(" "));if(failAt===calls.length)throw new Error("db failure");return{rows:sql.includes("SELECT person_key, listing_id")?(originatingLead?[originatingLead]:[]):[],rowCount:(rejectLeadIdentityConflict && sql.includes("INSERT INTO lead_events")) || (rejectDealIdentityConflict && sql.includes("INSERT INTO deal_financial_outcomes"))?0:1};},release(){released=true;}};
  return{pool:{connect:async()=>client},calls,get released(){return released;}};
 }
 
@@ -89,4 +89,23 @@ test("Postgres CRM store rejects mutation of an existing source event identity",
  );
  assert.equal(fake.calls.at(-1),"ROLLBACK");
  assert.equal(fake.released,true);
+});
+
+
+test("Postgres CRM store rejects mutation of an existing financial source identity",async()=>{
+ const fake=fakePool(undefined,undefined,false,true);
+ const store=new PostgresCrmIngestionStore(fake.pool as any);
+ await assert.rejects(
+  ingestCrmBatch({store,deals:[{...deal,dealId:"replacement-deal"}]}),
+  /financial sourceRecordId conflicts with an existing deal identity/,
+ );
+ assert.equal(fake.calls.at(-1),"ROLLBACK");
+ assert.equal(fake.released,true);
+});
+
+test("Postgres CRM store allows financial amount corrections without changing deal identity",async()=>{
+ const fake=fakePool();
+ const store=new PostgresCrmIngestionStore(fake.pool as any);
+ await ingestCrmBatch({store,deals:[{...deal,marginKopecks:275000,revenueKopecks:900000}]});
+ assert.equal(fake.calls.at(-1),"COMMIT");
 });
