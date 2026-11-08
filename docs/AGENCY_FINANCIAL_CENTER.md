@@ -55,7 +55,7 @@ Net contribution per advertising ruble is compared only across two adjacent seve
 
 Historical listing identity is deliberately strict: property-only CRM leads and property-only deal outcomes are not assigned to a listing based on today's active-listing map. Such records make the affected historical cohort incomplete. Portfolio-level trend alerts are withheld because the database does not yet contain verified historical inventory/ownership snapshots. Exact daily Avito windows are also required; longer or overlapping Stats windows do not get split or treated as daily observations.
 
-No new history table is introduced: the report is stored with the existing daily run summary in `agent_run_history` and is available through the financial-center read-only API.
+Daily observations are stored idempotently in `daily_listing_trend_observations`, keyed by listing and UTC day. A later run can mature the same cohort when CRM financial completeness advances; an older or immature sync cannot overwrite newer complete evidence. The compact signal report remains in `agent_run_history` and is available through the financial-center read-only API.
 
 ## Deliberate exclusions
 
@@ -71,7 +71,7 @@ When Content Studio is started with `DATABASE_URL`, the latest persisted daily f
 
 `GET /api/financial-center/latest`
 
-The endpoint reads the latest `agent_run_history.summary` and returns the financial center together with promotion-spend, monthly run-rate forecast, CRM data and accounting reconciliation evidence. Content Studio renders these fields in a read-only operator panel with coverage, spend, qualified leads, CPQL, margin, net contribution, ROMI, reconciliation and forecast status. It also displays the daily portfolio's validated marginal dose-response cuts/additions and experiment evidence; average ROMI or observational funnel rates are not used to authorize marginal budget changes. It does not trigger a new run or perform mutations. The server is intended for local use; do not expose it publicly without authentication and TLS.
+The endpoint reads the latest `agent_run_history.summary` and returns the financial center together with promotion-spend, monthly run-rate forecast, CRM data and accounting reconciliation evidence. Content Studio renders these fields in a read-only operator panel with coverage, spend, qualified leads, CPQL, margin, net contribution, ROMI, reconciliation and forecast status. It also displays listing-level daily trend signals and the daily portfolio's validated marginal dose-response cuts/additions; average ROMI or observational funnel rates are not used to authorize marginal budget changes. Listing history is available through `GET /api/financial-center/trends/:listingId?days=30` (1–180 days). The API is read-only and does not trigger a new run or perform mutations. The server is intended for local use; do not expose it publicly without authentication and TLS.
 
 ## Next steps
 
