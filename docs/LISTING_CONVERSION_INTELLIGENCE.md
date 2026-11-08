@@ -15,7 +15,7 @@ This module is the first evidence layer for listing-level conversion mechanics.
 
 ## Evidence policy
 
-Feature comparisons are observational only and always expose `causalClaimAllowed=false`. They must move through the existing ladder before becoming knowledge: Observation -> Correlation -> Hypothesis -> Experiment -> Causal Evidence -> Validated Knowledge.
+Feature comparisons are observational only and always expose `causalClaimAllowed=false`. They must move through the existing ladder before becoming knowledge: Observation -> Correlation -> Hypothesis -> Experiment -> Causal Evidence -> Validated Knowledge. Each listing is one independent unit in cross-sectional feature and interaction comparisons: repeated daily snapshots and historical content versions are reduced to the latest observation per listing. Longitudinal content versions belong in the experiment pipeline and must not inflate observational sample sizes.
 
 Search-query and Avito ranking data are not fabricated. Semantic features are lexical observations only and are not presented as proven SEO/ranking factors.
 
