@@ -37,7 +37,7 @@ export interface DataReconciliationReport {
     listings: number; listingsWithAvitoEvidence: number; listingsWithSpendEvidence: number;
     crmContactEvents: number; contactsMissingSourceId: number; financialOutcomes: number;
     financialOutcomesMissingLeadLink: number; financialOutcomesWithUnknownLead: number;
-    duplicateLeadSourceIdGroups: number; duplicateFinancialSourceIdGroups: number;
+    duplicateLeadSourceIdGroups: number; duplicateFinancialSourceIdGroups: number; duplicateFinancialDealIdGroups: number;
     listingsWithFullRomi: number; listingsWithIncompleteCohort: number;
     maturedZeroDealListings: number; listingsBlocked: number; listingsObservationOnly: number;
   };
