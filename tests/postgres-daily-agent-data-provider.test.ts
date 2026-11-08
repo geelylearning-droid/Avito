@@ -164,7 +164,7 @@ test("daily provider loads property-scoped financial outcomes and exposes active
   const financeQuery = queries.find((q) => q.sql.includes("FROM deal_financial_outcomes"));
   assert.ok(financeQuery);
   assert.match(financeQuery!.sql, /listing_id = ANY\(\$3::uuid\[\]\) OR property_id = ANY\(\$4::uuid\[\]\)/);
-  assert.deepEqual(financeQuery!.params, [from,to,["listing-1","listing-2"],["property-1"],to]);
+  assert.deepEqual(financeQuery!.params, [from,to,["listing-1","listing-2"],["property-1"],to,LEAD_TO_DEAL_MATURATION_DAYS]);
   assert.deepEqual(dataset.activeListingIdsByProperty?.get("property-1"),["listing-1","listing-2"]);
   assert.equal(dataset.dealFinancialOutcomes?.length,1);
   assert.equal(dataset.dealFinancialOutcomes?.[0]?.propertyId,"property-1");
@@ -231,7 +231,7 @@ test("daily provider retains historical listings assigned to unfinished dose exp
  const provider=new PostgresDailyAgentDataProvider(db as never,{} as never);
  const dataset=await provider.loadDataset({from,to,capturedAt:to});
  const financeQuery=queries.find(q=>q.sql.includes("FROM deal_financial_outcomes"));
- assert.deepEqual(financeQuery?.params,[from,to,["listing-sold"],["property-sold"],to]);
+ assert.deepEqual(financeQuery?.params,[from,to,["listing-sold"],["property-sold"],to,LEAD_TO_DEAL_MATURATION_DAYS]);
  assert.equal(dataset.items.length,0);
  assert.equal(dataset.dealFinancialOutcomes?.[0]?.listingId,"listing-sold");
  assert.equal(dataset.dealFinancialOutcomes?.[0]?.leadSourceRecordId,"lead-1");
