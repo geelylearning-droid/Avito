@@ -14,12 +14,12 @@ export class PostgresContentStudioStore {
     try {
       await client.query("BEGIN");
       await client.query(
-        \`INSERT INTO properties(id,property_type,status,complex_name,address,rooms,area_m2,floor,floors_total,price_kopecks,source_payload,created_at,updated_at)
+        `INSERT INTO properties(id,property_type,status,complex_name,address,rooms,area_m2,floor,floors_total,price_kopecks,source_payload,created_at,updated_at)
          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$12)
          ON CONFLICT(id) DO UPDATE SET property_type=EXCLUDED.property_type,status=EXCLUDED.status,
          complex_name=EXCLUDED.complex_name,address=EXCLUDED.address,rooms=EXCLUDED.rooms,area_m2=EXCLUDED.area_m2,
          floor=EXCLUDED.floor,floors_total=EXCLUDED.floors_total,price_kopecks=EXCLUDED.price_kopecks,
-         source_payload=EXCLUDED.source_payload,updated_at=EXCLUDED.updated_at\`,
+         source_payload=EXCLUDED.source_payload,updated_at=EXCLUDED.updated_at`,
         [property.id,property.propertyType,property.status,property.complex ?? null,property.address ?? null,
          property.rooms ?? null,property.areaM2 ?? null,property.floor ?? null,property.floorsTotal ?? null,
          property.priceKopecks ?? null,JSON.stringify({kitchenAreaM2:property.kitchenAreaM2,features:property.features,
@@ -29,8 +29,8 @@ export class PostgresContentStudioStore {
       );
       for (const v of versions) {
         await client.query(
-          \`INSERT INTO content_versions(id,property_id,listing_id,title,description,audience,selling_points,claims,generator,compliance_status,created_at)
-           VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11) ON CONFLICT(id) DO NOTHING\`,
+          `INSERT INTO content_versions(id,property_id,listing_id,title,description,audience,selling_points,claims,generator,compliance_status,created_at)
+           VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11) ON CONFLICT(id) DO NOTHING`,
           [v.id,v.propertyId,v.listingId ?? null,v.title,v.description,v.audience ?? null,
            JSON.stringify(v.sellingPoints),JSON.stringify(v.claims),JSON.stringify(v.generator ?? {}),
            v.complianceStatus,v.createdAt],
@@ -60,10 +60,10 @@ export class PostgresContentStudioStore {
 
   async listObjects(): Promise<Array<{id:string;label:string;versionsCount:number;updatedAt:string}>> {
     const r = await this.db.query(
-      \`SELECT p.id,p.complex_name,p.address,p.rooms,p.area_m2,COUNT(cv.id)::int AS versions_count,
+      `SELECT p.id,p.complex_name,p.address,p.rooms,p.area_m2,COUNT(cv.id)::int AS versions_count,
        MAX(cv.created_at) AS updated_at FROM properties p
        INNER JOIN content_versions cv ON cv.property_id=p.id
-       GROUP BY p.id ORDER BY MAX(cv.created_at) DESC LIMIT 100\`,
+       GROUP BY p.id ORDER BY MAX(cv.created_at) DESC LIMIT 100`,
     );
     return r.rows.map(x => ({
       id:String(x.id),
