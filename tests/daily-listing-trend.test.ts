@@ -205,7 +205,7 @@ test("flags a complete seven-day collapse in qualified leads even when CPQL is u
 
 test("withholds cohort qualification when a linked CRM stage has a mismatched person identity", () => {
   const data = fixture();
-  const event = data.leads.find((lead) => lead.stage === "QUALIFIED")!;
+  const event = data.leads.find((lead) => lead.stage === "QUALIFIED" && lead.occurredAt.startsWith("2026-11-08"))!;
   event.personKey = "different-person";
   const result = buildDailyListingTrend({
     generatedAt, listingIds: [listingId], ...data,
