@@ -112,7 +112,7 @@ State machine объявления, permitted transitions, idempotency, sync and
 Avito-native impressions/views/contacts/spend and other verified platform metrics are ingested from Avito rather than recreated for product parity. Agency-owned qualified leads/viewings/reservations/deals/margin come from CRM or other authoritative business sources. The intelligence layer joins both sides into unit economics, ROMI and marginal-return decisions. Derived metrics preserve unknown semantics.
 
 ### Cohort Engine
-Comparable groups by ЖК, geography, price, rooms, area, market type, class, lifecycle and time. Promotion dose experiments use a versioned exact-comparability scope (property type, complex, rooms, price band and area band); records missing any required dimension are excluded rather than pooled into a broad property-type cohort.
+Comparable groups by ЖК, geography, price, rooms, area, market type, class, lifecycle and time. Promotion dose experiments use a versioned exact-comparability scope (property type, complex, rooms, price band and area band); records missing any required dimension are excluded rather than pooled into a broad property-type cohort. Only live ACTIVE/PROMOTED listings on AVAILABLE properties qualify. A property with multiple live Avito listings is excluded from randomized dose tests to avoid cross-arm cannibalization and treating correlated ads as independent observations.
 
 ### Decision Engine
 Produces explicit problem/evidence/hypothesis/action/effect/confidence/cost/risk/autonomy/measurement/rollback.

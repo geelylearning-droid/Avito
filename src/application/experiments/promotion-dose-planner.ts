@@ -13,8 +13,11 @@ export interface PromotionDosePlanningPolicy {
   measurementDays: number;
 }
 
+const EXPERIMENTAL_LISTING_STATES = new Set(["ACTIVE", "PROMOTED"]);
+
 function isComparableProperty(property: DailyAgentDataset["properties"][number]): boolean {
-  return typeof property.complex === "string" && property.complex.trim().length > 0 &&
+  return property.status === "AVAILABLE" && property.available !== false &&
+    typeof property.complex === "string" && property.complex.trim().length > 0 &&
     typeof property.propertyType === "string" && property.propertyType.trim().length > 0 &&
     Number.isSafeInteger(property.rooms) && property.rooms! >= 0 &&
     Number.isSafeInteger(property.priceKopecks) && property.priceKopecks! > 0 &&
@@ -23,7 +26,6 @@ function isComparableProperty(property: DailyAgentDataset["properties"][number])
 
 function comparableScopeKey(property: DailyAgentDataset["properties"][number]): string {
   const key = cohortKey(property, DEFAULT_COHORT_POLICY);
-  // All dimensions required by sameComparableCohort are present before this key is built.
   return "COMPARABLE_PROPERTY:" + JSON.stringify([
     key.policyVersion,
     key.propertyType,
@@ -38,8 +40,10 @@ export function findPromotionDoseCohorts(
   dataset: DailyAgentDataset,
   policy: PromotionDosePlanningPolicy,
 ): PromotionDoseCohort[] {
-  if (!Number.isSafeInteger(policy.minimumListingsPerArm) || policy.minimumListingsPerArm < 10) {
-    throw new Error("minimumListingsPerArm must be at least 10");
+  if (!Number.isSafeInteger(policy.minimumListingsPerArm) ||
+      policy.minimumListingsPerArm < 10 ||
+      policy.minimumListingsPerArm > Math.floor(Number.MAX_SAFE_INTEGER / 4)) {
+    throw new Error("minimumListingsPerArm must be between 10 and the safe four-arm limit");
   }
   if (!Number.isSafeInteger(policy.incrementalSpendKopecks) || policy.incrementalSpendKopecks <= 0) {
     throw new Error("incrementalSpendKopecks must be a positive safe integer");
@@ -49,19 +53,33 @@ export function findPromotionDoseCohorts(
   }
 
   const propertiesById = new Map(dataset.properties.map((property) => [property.id, property]));
-  const byScope = new Map<string, Set<UUID>>();
+  // A property is the true independent asset. If it has multiple live Avito
+  // listings, those listings can cannibalize one another and leak outcomes
+  // across randomized arms, so exclude the whole property from this experiment.
+  const listingIdsByProperty = new Map<UUID, Set<UUID>>();
   for (const item of dataset.items) {
+    if (!EXPERIMENTAL_LISTING_STATES.has(item.listing.state)) continue;
     const property = propertiesById.get(item.listing.propertyId);
     if (!property || !isComparableProperty(property)) continue;
+    const listingIds = listingIdsByProperty.get(property.id) ?? new Set<UUID>();
+    listingIds.add(item.listing.id);
+    listingIdsByProperty.set(property.id, listingIds);
+  }
+
+  const byScope = new Map<string, Set<UUID>>();
+  for (const [propertyId, listingIds] of listingIdsByProperty) {
+    if (listingIds.size !== 1) continue;
+    const property = propertiesById.get(propertyId)!;
     const scopeKey = comparableScopeKey(property);
     const existing = byScope.get(scopeKey) ?? new Set<UUID>();
-    existing.add(item.listing.id);
+    for (const listingId of listingIds) existing.add(listingId);
     byScope.set(scopeKey, existing);
   }
 
+  const minimumCohortSize = policy.minimumListingsPerArm * 4;
   return [...byScope.entries()]
     .map(([scopeKey, listingIds]) => ({ scopeKey, listingIds: [...listingIds].sort() }))
-    .filter((cohort) => cohort.listingIds.length >= policy.minimumListingsPerArm * 4)
+    .filter((cohort) => cohort.listingIds.length >= minimumCohortSize)
     .sort((a, b) => a.scopeKey.localeCompare(b.scopeKey));
 }
 
@@ -74,10 +92,14 @@ export function doseTargets(incrementalSpendKopecks: number): {
   if (!Number.isSafeInteger(incrementalSpendKopecks) || incrementalSpendKopecks <= 0) {
     throw new Error("incrementalSpendKopecks must be a positive safe integer");
   }
-  return {
+  const targets = {
     CONTROL: 0,
     LOW: incrementalSpendKopecks,
     MEDIUM: incrementalSpendKopecks * 2,
     HIGH: incrementalSpendKopecks * 3,
   };
+  if (![targets.LOW, targets.MEDIUM, targets.HIGH].every(Number.isSafeInteger)) {
+    throw new Error("Dose target spend exceeds the safe integer range");
+  }
+  return targets;
 }

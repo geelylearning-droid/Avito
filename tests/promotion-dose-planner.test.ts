@@ -61,8 +61,31 @@ test("excludes properties without verified comparison dimensions",()=>{
   assert.equal(cohorts[0]!.listingIds.length,76);
 });
 
-test("deduplicates listing IDs and rejects undersized comparable cohorts",()=>{
+test("excludes non-live listings and unavailable properties",()=>{
+  const d=dataset(80);
+  d.items.forEach((item,i)=>{if(i<20)item.listing.state="EXPIRED"});
+  d.properties.forEach((property,i)=>{if(i>=20&&i<40)property.status="RESERVED"});
+  const cohorts=findPromotionDoseCohorts(d,policy);
+  assert.equal(cohorts.length,1);
+  assert.equal(cohorts[0]!.listingIds.length,40);
+});
+
+test("excludes every listing for a property with multiple live Avito ads",()=>{
+  const d=dataset(80);
+  const duplicate={...d.items[0]!,listing:{...d.items[0]!.listing,id:id(999)}};
+  d.items.push(duplicate);
+  const cohorts=findPromotionDoseCohorts(d,policy);
+  assert.equal(cohorts.length,1);
+  assert.equal(cohorts[0]!.listingIds.length,79);
+  assert.ok(!cohorts[0]!.listingIds.includes(id(1)));
+});
+
+test("deduplicates repeated listing records and rejects undersized comparable cohorts",()=>{
   const d=dataset(39);
   d.items.push(d.items[0]!);
   assert.deepEqual(findPromotionDoseCohorts(d,policy),[]);
+});
+
+test("rejects dose targets that overflow safe integer accounting",()=>{
+  assert.throws(()=>doseTargets(Math.floor(Number.MAX_SAFE_INTEGER/2)),/safe integer range/);
 });
