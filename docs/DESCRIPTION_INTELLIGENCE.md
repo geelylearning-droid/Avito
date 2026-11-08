@@ -185,13 +185,13 @@ Do not add a second Avito analytics dashboard, live integrations, automatic publ
 
 The first implementation slice is present in the Content Engine:
 
-- \`src/application/content/semantic-intelligence.ts\`: property-grounded semantic clusters, buyer-query term checks, conservative text matching, competitor phrase prevalence explicitly labelled \`FREQUENCY_ONLY\`.
-- \`src/application/content/description-intelligence.ts\`: diagnostic report for semantic coverage, buyer-segment evidence, hook, CTA count/placement, lead-magnet promise availability, readability and numeric/fact consistency.
-- \`src/application/content/copy-critic.ts\`: combines the new diagnostics with the existing content validator.
-- \`src/application/content/content-pipeline.ts\`: passes the buyer's search intent into the review.
-- \`src/integrations/openai/openai-copywriter-model.ts\`: instructs generation to use a grounded hook, one natural CTA, no unsupported lead-magnet promise, natural search language and no default hashtag block.
-- \`scripts/content-studio-server.ts\`: displays the diagnostic report and buyer-segment evidence next to editable variants.
-- \`tests/description-intelligence.test.ts\`: synthetic tests for competitor-frequency semantics, buyer intent, hook, CTA, lead magnets, numeric matching and buyer-segment evidence.
+- `src/application/content/semantic-intelligence.ts`: property-grounded semantic clusters, buyer-query term checks, conservative text matching, competitor phrase prevalence explicitly labelled `FREQUENCY_ONLY`.
+- `src/application/content/description-intelligence.ts`: diagnostic report for semantic coverage, buyer-segment evidence, hook, CTA count/placement, lead-magnet promise availability, readability and numeric/fact consistency.
+- `src/application/content/copy-critic.ts`: combines the new diagnostics with the existing content validator.
+- `src/application/content/content-pipeline.ts`: passes the buyer's search intent into the review.
+- `src/integrations/openai/openai-copywriter-model.ts`: instructs generation to use a grounded hook, one natural CTA, no unsupported lead-magnet promise, natural search language and no default hashtag block.
+- `scripts/content-studio-server.ts`: displays the diagnostic report and buyer-segment evidence next to editable variants.
+- `tests/description-intelligence.test.ts`: synthetic tests for competitor-frequency semantics, buyer intent, hook, CTA, lead magnets, numeric matching and buyer-segment evidence.
 
 Important limits of this first slice:
 - Buyer-segment matching is an explainable heuristic over supplied audience text and verified fact keys; it is not a psychological buyer model or a conversion predictor.
@@ -204,3 +204,16 @@ Important limits of this first slice:
 The first slice now also reports per-cluster semantic coverage and buyer-argument hypotheses. For each supported audience segment, the analyzer links relevant verified facts to an editorial question/direction (for example, explain room count without inventing a floor-plan scenario). Each hypothesis is marked as already expressed or not expressed. These are explainable editorial hypotheses, not proof of buyer suitability or conversion lift. The Content Studio shows this guidance and per-cluster coverage next to each draft. Synthetic regression tests cover the new outputs.
 
 This is the first executable foundation, not a claim that the entire Description Intelligence product is complete. The next content-only work is to deepen semantic clustering and buyer-intent representation, improve explainable fact-to-benefit reasoning, and expand the operator's analysis of competitor description structure without treating frequency as effectiveness.
+
+
+## Fact integrity: numeric and material descriptors
+
+The first implementation validates more than the list of declared usedFactKeys:
+
+- Numeric claims are checked against a fact of the same semantic type. Room count cannot be supported by area, floor number cannot support building storeys, and transport time cannot be borrowed from an unrelated number.
+- Total apartment area is checked against areaM2; kitchen area is checked only when the local text context explicitly refers to the kitchen and a kitchenAreaM2 or layout fact supports the number.
+- A small, explicit vocabulary of material descriptors (for example, balcony, loggia, panoramic view, metro, school, park, parking, ceiling height, terrace, storage and building type) is flagged for review if no trusted fact value supports the phrase.
+- A missing fact produces a review request, not an automatic assertion that the statement is false. The operator must verify or remove it.
+- Reordered Russian phrases are matched conservatively, but exact numeric values must still agree. Matching does not infer negation, proximity quality, buyer suitability or causal value.
+
+This descriptor vocabulary is intentionally narrow and explainable. It is not a general-purpose truth detector; new claim families should be added only with explicit evidence rules and regression fixtures.
