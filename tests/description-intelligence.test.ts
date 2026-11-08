@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { analyzeDescriptionIntelligence } from "../src/application/content/description-intelligence.js";
+import { analyzeSemanticCoverage } from "../src/application/content/semantic-intelligence.js";
+import type { ContentVersion } from "../src/domain/model.js";
+
+const at = "2026-11-09T10:00:00.000Z";
+const facts = [
+  { key: "rooms", value: 2, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+  { key: "areaM2", value: 56, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+  { key: "layout", value: "кухня-гостиная 18 м²", provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+  { key: "transport", value: "12 минут пешком до метро", provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+];
+function content(description: string, claims: ContentVersion["claims"] = []): ContentVersion {
+  return { id: "c1", propertyId: "p1", title: "2-комнатная квартира, 56 м²", description, sellingPoints: [], claims, complianceStatus: "PENDING", createdAt: at };
+}
+
+test("competitor phrase prevalence is frequency only, never a performance label", () => {
+  const result = analyzeSemanticCoverage({
+    description: "Уютная квартира. Кухня-гостиная 18 м². Напишите, чтобы договориться о просмотре.",
+    facts,
+    competitorPhrases: [{ phrase: "уютная квартира", listingCount: 70, sampleSize: 100 }],
+  });
+  assert.equal(result.competitorObservations[0]?.prevalence, 0.7);
+  assert.equal(result.competitorObservations[0]?.status, "FREQUENCY_ONLY");
+  assert.equal(result.terms.find((term) => term.source === "COMPETITOR_OBSERVATION")?.status, "OBSERVED_ONLY");
+  assert.ok(result.unsupportedTerms.includes("уютная квартира"));
+});
+
+test("semantics distinguishes grounded facts from buyer query fragments needing verification", () => {
+  const result = analyzeSemanticCoverage({
+    description: "Двухкомнатная квартира, кухня-гостиная 18 м².",
+    facts,
+    searchIntent: "двухкомнатная квартира рядом с парком",
+  });
+  assert.ok(result.terms.some((term) => term.term === "парком" && term.status === "NEEDS_VERIFICATION"));
+  assert.ok(result.terms.some((term) => term.term === "гостиная" && term.status === "GROUNDED"));
+});
+
+test("description quality requires a fact-based hook and one clear CTA", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Уютная квартира. Площадь 56 м², кухня-гостиная 18 м². Напишите в чат, чтобы договориться о просмотре."),
+    facts,
+  });
+  assert.equal(result.quality.hook.type, "GENERIC");
+  assert.equal(result.quality.cta.present, true);
+  assert.ok(result.quality.issues.some((issue) => issue.code === "hook_not_grounded"));
+});
+
+test("ready lead magnet is optional, but a promised unavailable asset blocks the draft", () => {
+  const promised = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите «Видео» — отправлю видеообзор квартиры."),
+    facts,
+  });
+  assert.equal(promised.verdict, "BLOCK");
+  const available = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите «Видео» — отправлю видеообзор квартиры."),
+    facts,
+    leadMagnetAssets: [{ kind: "VIDEO", title: "Видеообзор", ready: true, approved: true, deliverable: true }],
+  });
+  assert.notEqual(available.verdict, "BLOCK");
+  const noOffer = analyzeDescriptionIntelligence({ content: content("Кухня-гостиная 18 м². Напишите, чтобы договориться о просмотре."), facts });
+  assert.equal(noOffer.quality.leadMagnet.proposed, false);
+});
+
+test("unmatched numeric claims require review; unsupported declared claims block", () => {
+  const suspicious = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². До метро 3 минуты. Напишите для просмотра."),
+    facts,
+  });
+  assert.ok(suspicious.factIntegrity.suspiciousNumericClaims.some((claim) => claim.includes("3 минуты")));
+  const blocked = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите для просмотра.", [{ claim: "view=на парк", provenance: { source: "ai", observedAt: at } }]),
+    facts,
+  });
+  assert.equal(blocked.factIntegrity.status, "BLOCK");
+});
+
+test("score is diagnostic and explicitly disclaims conversion or ranking prediction", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите, чтобы договориться о просмотре."),
+    facts,
+  });
+  assert.match(result.scoreDisclaimer, /не прогноз CTR/);
+  assert.ok(result.quality.score >= 0 && result.quality.score <= 100);
+});
