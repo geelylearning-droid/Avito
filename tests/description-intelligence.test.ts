@@ -92,3 +92,44 @@ test("score is diagnostic and explicitly disclaims conversion or ranking predict
   assert.match(result.scoreDisclaimer, /не прогноз CTR/);
   assert.ok(result.quality.score >= 0 && result.quality.score <= 100);
 });
+
+
+test("numeric fact matching is unit-specific and cannot borrow a number from another fact", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("До метро 56 минут пешком. Напишите, чтобы договориться о просмотре."),
+    facts,
+  });
+  assert.equal(result.quality.hook.type, "GENERIC");
+  assert.ok(result.factIntegrity.suspiciousNumericClaims.some((claim) => claim.includes("56 минут")));
+});
+
+test("a normal layout mention is not mistaken for a promised floor-plan asset", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м² позволяет выделить место для обеденной зоны. Напишите, чтобы договориться о просмотре."),
+    facts,
+  });
+  assert.equal(result.quality.leadMagnet.proposed, false);
+  assert.equal(result.quality.leadMagnet.issues.length, 0);
+});
+
+test("CTA must be singular and placed at the end", () => {
+  const multiple = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите или позвоните, чтобы договориться о просмотре."),
+    facts,
+  });
+  assert.ok(multiple.quality.issues.some((issue) => issue.code === "multiple_cta"));
+  const misplaced = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите для просмотра. В квартире также есть балкон."),
+    facts,
+  });
+  assert.ok(misplaced.quality.issues.some((issue) => issue.code === "cta_not_final"));
+});
+
+test("verified numeric area and room count can support a factual hook", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Двухкомнатная квартира площадью 56 м². Кухня-гостиная 18 м². Напишите для просмотра."),
+    facts,
+  });
+  assert.equal(result.quality.hook.type, "FACTUAL");
+  assert.equal(result.factIntegrity.suspiciousNumericClaims.length, 0);
+});
