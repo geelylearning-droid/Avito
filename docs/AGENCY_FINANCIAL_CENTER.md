@@ -62,7 +62,7 @@ Daily observations are stored idempotently in `daily_listing_trend_observations`
 - Platform contacts are not substituted for qualified leads.
 - Unknown spend, leads or margin are not converted to zero.
 - Observational ROMI is not causal incremental lift.
-- This report does not estimate month-end forecast or available account balance until complete spend reconciliation and a reliable historical time series exist.
+- The monthly budget run-rate is a scenario, not a verified month-end actual-spend or profit forecast; no remaining account balance is claimed without a month-to-date exact Stats window and full account reconciliation.
 - It does not duplicate Avito's native analytics; it joins platform spend to CRM and agency margin.
 
 ## Read-only API
@@ -77,5 +77,5 @@ The endpoint reads the latest `agent_run_history.summary` and returns the financ
 
 1. Validate inventory ownership and full Stats coverage against the live Avito account.
 2. Validate qualified-lead stages and financial margin with real CRM/accounting exports.
-3. Persist a daily financial-center history and calculate a month-end forecast only from reconciled periods.
-4. Add a minimal operator view for portfolio economics, blockers, sources and listing-level decisions.
+3. Validate daily observation coverage and month-to-date Avito Stats reconciliation against live account exports; only then improve the run-rate scenario into a verified month-end spend and profit forecast.
+4. Validate listing-level history, financial attribution and operator decisions against real agency CRM/accounting data; add historical inventory snapshots before portfolio-level trends.
