@@ -236,3 +236,82 @@ The first fact-integrity layer now detects a narrow class of direct contradictio
 
 This is deliberately not a general natural-language entailment engine. Ambiguous source values are not interpreted as present or absent; indirect implications and other material claim families still require review. Synthetic regression cases cover both contradiction directions and a nearby unrelated negative phrase. The checks do not connect to Avito or CRM and do not establish business performance.
 
+
+
+## Target module architecture — four bounded capabilities
+
+The Description Intelligence workstream is implemented as four cooperating modules with explicit ownership. These are not four copies of Avito analytics and must not become four independent text generators.
+
+### 1. Description Intelligence Core
+
+**Owns:** property-fact validation and provenance, buyer-intent interpretation, semantic clusters, description structure, readability, factual integrity, diagnostic quality assessment, and grounded editorial recommendations.
+
+**Consumes:** a normalized property fact sheet, target audience/buyer intent, current draft, approved assets, and explicitly sourced semantic observations.
+
+**Produces:** a structured diagnostic report; fact-to-buyer-need-to-practical-value reasoning; missing/unverified fact requests; semantic coverage and issue findings; grounded alternative copy fragments.
+
+**Must not:** infer conversion, CTR, search rank, demand, or buyer suitability from editorial heuristics. Its quality score is a diagnostic, not a business KPI.
+
+### 2. Competitor Description Research
+
+**Owns:** comparison of public competitor description snapshots within comparable property cohorts; structural and rhetorical pattern extraction; recurring phrase/argument observations; differentiation opportunities; sample and provenance reporting.
+
+**Cohort dimensions:** geography/micro-location, property type, room count, area band, price band, condition/market segment, and observation period where available. Every comparison must disclose which dimensions were matched and which were not.
+
+**Evidence classes must remain distinct:**
+- OBSERVED: wording or structure was present in a captured public description;
+- FREQUENCY_ONLY: prevalence within the captured sample, with denominator and cohort limits;
+- EDITORIAL_HYPOTHESIS: a possible useful technique that requires validation;
+- PERFORMANCE_VERIFIED: only when an authoritative, correctly attributed source supplies the relevant outcome metric.
+
+A phrase used by many competitors is not thereby effective. Public snapshots do not reveal impressions, views, contacts, conversion, spend, or rank unless a trustworthy source explicitly supplies those metrics. The module must not copy competitor text; it extracts abstract patterns and lets Core produce original, property-grounded wording.
+
+### 3. Description Experiment Engine
+
+**Owns:** immutable content-version records, experiment definitions, assignment history, exposure periods, protocol checks, and later outcome evaluation.
+
+Every version record should preserve the exact title and description, content hash, property/listing identity, creation time, author/source, and the facts available when the version was approved. Every assignment should preserve listing, version, start/end timestamps, status, and reason for change. Historical records must not be overwritten when a draft is edited.
+
+Before real Avito metrics are authorized and connected, this module supports version registration, manual period tracking, protocol validation, and offline editorial comparison only. It must report NOT_MEASURED rather than declare a winner.
+
+When metrics are later available, evaluation must use authoritative Avito data and suitable attribution windows, distinguish impressions-to-views from views-to-contacts and qualified outcomes, disclose sample size and uncertainty, and account for confounders such as price, photos, promotion, listing age, seasonality, and availability. A simple before/after comparison is not causal proof.
+
+### 4. Content Studio Integration
+
+**Owns:** the employee-facing workflow, not the underlying analysis logic.
+
+The interface should present, in one review flow:
+1. material blockers and factual contradictions;
+2. prioritized missing/unverified facts to confirm;
+3. semantic and structural issues with reasons;
+4. competitor observations with cohort and evidence labels;
+5. multiple grounded draft alternatives, with differences explained;
+6. version history and experiment status;
+7. human approval and selection.
+
+The employee can compare, edit, select, and approve a version. Competitor observations and unmeasured editorial hypotheses must be visibly distinguished from verified property facts and measured results. No automatic publication or promotion change is implied by selecting a draft.
+
+### Shared contracts and dependency direction
+
+- Core owns canonical property facts, provenance, buyer-need mapping, semantic diagnostics, and quality findings.
+- Competitor Research emits observations and hypotheses; it does not write directly into trusted property facts or mark a phrase effective.
+- Experiment Engine stores immutable versions and later joins approved outcome data; it does not generate editorial claims.
+- Content Studio composes outputs from the other modules and records human decisions; it does not duplicate their business rules.
+
+Use stable identifiers for property, listing, content version, competitor snapshot, cohort, experiment, and observation window. Preserve source, capture time, and evidence class for every external observation. Unknown values remain unknown; do not silently coerce them to zero or fabricate a default.
+
+### Avito boundary — explicit non-goals
+
+Do not rebuild Avito-native views, impressions, contacts, listing statistics, promotion controls, or cabinet reports. When an authorized integration phase begins, consume official/allowed Avito API data and link to source records where possible. The agency-specific layer adds interpretation Avito does not provide: comparable-cohort research, grounded editorial reasoning, controlled content experiments, qualified-lead attribution when CRM is authorized, and business-level decision support.
+
+No Avito or CRM integration, publication, promotion purchase, or live account mutation is part of this architecture-documentation milestone.
+
+### Delivery order
+
+1. Stabilize shared identifiers, evidence classes, and version/observation contracts.
+2. Improve cohort matching and competitor description pattern reports.
+3. Implement immutable content versions and period/assignment history.
+4. Integrate prioritized Core diagnostics, competitor findings, and version comparisons into Content Studio.
+5. Add outcome evaluation only after authorized, trustworthy Avito metrics are available; add CRM-qualified outcomes only after the separate CRM integration is authorized.
+
+Acceptance requires synthetic regression fixtures for evidence leakage, non-comparable cohorts, missing denominators, version immutability, overlapping periods, and unmeasured experiments. Passing tests validates software behavior, not market effectiveness.
