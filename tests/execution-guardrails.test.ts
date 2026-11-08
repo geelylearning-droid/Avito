@@ -155,6 +155,6 @@ test("promotion budget execution requires a configured monthly cap",()=>{
  const missing=evaluateExecutionGate(context,policy);
  assert.equal(missing.allowed,false);
  assert.ok(missing.reasons.includes("invalid_monthly_cap"));
- const configured=evaluateExecutionGate(context,{...policy,monthlyFinancialCapKopecks:5000});
+ const configured=evaluateExecutionGate(context,{...policy,monthlyFinancialCapKopecks:5000,authorizedApprovalActors:["operator"]});
  assert.equal(configured.allowed,true);
 });
