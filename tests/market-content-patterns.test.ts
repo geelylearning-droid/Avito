@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzeMarketContentPatterns, type MarketContentRow } from "../src/application/competitive-intelligence/market-content-patterns.js";
-const make=(id:string):MarketContentRow=>({id,city:"Казань",propertyType:"apartment",rooms:2,title:"2-комнатная квартира 54 м² в центре",description:"Планировка:\nКухня 12 м².\n\nПреимущества:\nРядом метро 5 минут. Звоните.",photoCount:10});
+const make=(id:string):MarketContentRow=>({id,city:"Казань",propertyType:"apartment",rooms:2,title:"2-комнатная квартира 54 м² в центре, светлая рядом с метро",description:"Планировка:\nКухня 12 м².\n\nПреимущества:\nРядом метро 5 минут. Звоните.",photoCount:10});
 test("does not promote repeated phrases from three listings to market patterns",()=>{
  const reports=analyzeMarketContentPatterns(["1","2","3"].map(make));
  assert.equal(reports[0]!.evidence,"INSUFFICIENT_DATA");
@@ -14,7 +14,7 @@ test("reports recurring title and description structures only after sufficient i
  assert.equal(report.evidence,"REPEATED_OBSERVATION");
  assert.equal(report.titlePatterns.find(x=>x.key==="ROOM_AREA")!.evidence,"REPEATED_OBSERVATION");
  assert.equal(report.descriptionPatterns.find(x=>x.key==="HEADINGS")!.evidence,"REPEATED_OBSERVATION");
- assert.ok(report.recurringTitlePhrases.some(x=>x.label.includes("2 комнатная квартира")));
+ assert.ok(report.recurringTitlePhrases.some(x=>x.label.includes("светлая рядом")));
  assert.ok(report.limitations.some(x=>x.includes("не эффективность")));
 });
 test("does not claim competitor photo sequence or visual analysis from photo counts",()=>{
