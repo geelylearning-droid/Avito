@@ -270,3 +270,38 @@ test("withholds a cohort when a linked stage event predates its originating CONT
   const cohort = result.observations.find((row) => row.day === "2026-08-10T00:00:00.000Z");
   assert.equal(cohort?.qualifiedLeadCoverage, "INCOMPLETE");
 });
+
+
+test("accepts a stage event without listing/property when its exact CONTACT link is valid", () => {
+  const data = fixture();
+  const contact = data.leads.find((lead) =>
+    lead.stage === "CONTACT" && lead.occurredAt.startsWith("2026-08-10") && lead.personKey.endsWith("-1"))!;
+  data.leads.push({
+    id: "unscoped-linked-viewing", personKey: contact.personKey, stage: "VIEWING",
+    occurredAt: "2026-08-10T01:00:00.000Z", source: "crm",
+    sourceRecordId: "crm-unscoped-linked-viewing",
+    originatingContactSourceRecordId: contact.sourceRecordId,
+  });
+  const result = buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data,
+    crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
+  });
+  const cohort = result.observations.find((row) => row.day === "2026-08-10T00:00:00.000Z");
+  assert.equal(cohort?.qualifiedLeadCoverage, "COMPLETE");
+  assert.equal(cohort?.viewings, 2);
+});
+
+test("blocks CRM cohort completeness when an unscoped stage event has no CONTACT link", () => {
+  const data = fixture();
+  data.leads.push({
+    id: "unscoped-unlinked-stage", personKey: "unknown-person", stage: "QUALIFIED",
+    occurredAt: "2026-08-10T01:00:00.000Z", source: "crm",
+    sourceRecordId: "crm-unscoped-unlinked-stage",
+  });
+  const result = buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data,
+    crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
+  });
+  const cohort = result.observations.find((row) => row.day === "2026-08-10T00:00:00.000Z");
+  assert.equal(cohort?.qualifiedLeadCoverage, "INCOMPLETE");
+});
