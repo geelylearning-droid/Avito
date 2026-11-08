@@ -23,6 +23,12 @@ Content Studio calls `POST /core/v1/accounts/{userId}/vas/prices` with `{ "itemI
 
 Price units from the VAS response are rubles; snapshots are stored in kopecks. A new lookup is needed to refresh the quote because price and eligibility may change by item, category, region, account and time.
 
+## Listing profitability ranking
+
+The read-only endpoint `GET /api/promotion-intelligence/report` exposes `profitabilityRanking`. It ranks our own listings only when the observation has FULL_ROMI evidence, positive measured Avito spend and directly attributable matured financial outcomes. Ranking is by realized contribution-margin ROMI, with net contribution after Avito spend as a tie-breaker. It also returns qualified-lead cost and cost per deal when available.
+
+This is descriptive historical performance, not proof that the next advertising ruble will earn the same return. Incomplete cohorts are counted as excluded, never assigned a zero or guessed ROMI. Budget increases must continue to use the separate causal dose-response evidence below; average ROMI alone is not permission to scale.
+
 ## Four-arm dose experiment already supported by the learning engine
 
 The existing promotion-dose planner is the intended controlled calibration mechanism. Its current guardrails are:
