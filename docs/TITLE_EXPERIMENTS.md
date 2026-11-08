@@ -30,3 +30,14 @@ The planner produces assignments only. It does not publish, edit, or reassign an
 The 10-listing / 1,000-impression threshold is a minimum screening gate, not a power calculation. The z-test does not adjust for multiple testing, repeated peeking, or residual differences between properties. Assignment is at listing level, not user level. Promotion, photos, price, description, response speed, and other variables must remain stable. Any material protocol violation invalidates the comparison.
 
 This first version is an experiment engine and protocol, not a production automation. It does not yet persist experiment plans or automatically publish variants. It must not be used to claim that Avito's algorithm rewards a specific title pattern or that organic SEO ranking improved.
+
+## Local API
+
+The Content Studio server exposes two local endpoints:
+
+- `POST /api/title-experiments/plan` with JSON `{ "experimentId": "...", "seed": "...", "candidates": [...] }` returns a reproducible balanced assignment plan.
+- `POST /api/title-experiments/evaluate` with JSON `{ "plan": <returned plan>, "metrics": [...] }` evaluates the recorded experiment windows.
+
+Candidate records require `listingId`, `city`, `propertyType`, `rooms`, `areaSqm`, `priceRub`, control/variant version IDs and titles, and both descriptions. Metric records require listing ID, arm, assignment timestamp, exact window start/end, impressions, views, contacts, and CRM coverage/qualified count.
+
+The server does not persist these API payloads. Keep the returned plan with the operator's experiment log and only submit metrics exported from verified Avito Stats / CRM windows. Persistence, a guided UI, and integration with the publication workflow remain separate future work.
