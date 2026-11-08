@@ -27,7 +27,7 @@ export interface DailyListingObservation {
 export interface ListingTrendSignal {
   listingId: string;
   metric: "CPQL" | "QUALIFIED_LEAD_COUNT" | "CONTACT_TO_QUALIFIED_RATE" | "CONTACT_TO_VIEWING_RATE"
-    | "CONTACT_TO_RESERVATION_RATE" | "CONTACT_TO_DEAL_RATE" | "CONTACT_TO_LOST_RATE"
+    | "CONTACT_TO_RESERVATION_RATE" | "CONTACT_TO_DEAL_RATE" | "CONTACT_TO_LOST_EVENT_RATE"
     | "VIEW_TO_CONTACT_RATE" | "NET_CONTRIBUTION_PER_SPEND";
   direction: "WORSENING" | "IMPROVING" | "STABLE";
   previousValue: number;
@@ -330,7 +330,7 @@ export function buildDailyListingTrend(input: {
           ["CONTACT_TO_VIEWING_RATE", "VIEWING", false],
           ["CONTACT_TO_RESERVATION_RATE", "RESERVATION", false],
           ["CONTACT_TO_DEAL_RATE", "DEAL", false],
-          ["CONTACT_TO_LOST_RATE", "LOST", true],
+          ["CONTACT_TO_LOST_EVENT_RATE", "LOST", true],
         ] as const;
         for (const [metric, field, worseningWhenHigher] of stageRates) {
           const previousCount = previous.reduce((sum, row) => sum + (row[field === "QUALIFIED" ? "qualifiedLeads"
