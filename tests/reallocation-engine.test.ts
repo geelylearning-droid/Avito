@@ -152,3 +152,34 @@ test("funded allocation extraction fails closed instead of silently dropping mal
 test("funded allocation extraction rejects a missing allocation list", () => {
   assert.throws(() => extractFundedBudgetAdditions({}), /missing allocations/);
 });
+
+
+test("budget reallocation rejects negative or unsafe available budget", () => {
+  const base = {
+    opportunities: [],
+    cutCandidates: [],
+    decisionId: "decision-invalid-budget",
+    createdAt: "2026-10-30T00:00:00Z",
+    expiresAt: "2026-10-31T00:00:00Z",
+  };
+  assert.throws(() => buildBudgetReallocationActionPlan({ ...base, availableAdditionalBudgetKopecks: -1 }), /Invalid available additional budget/);
+  assert.throws(() => buildBudgetReallocationActionPlan({ ...base, availableAdditionalBudgetKopecks: Number.MAX_SAFE_INTEGER + 1 }), /Invalid available additional budget/);
+});
+
+test("budget reallocation rejects released-budget totals outside the safe monetary range", () => {
+  const candidate = (listingId: string) => ({
+    listingId,
+    currentSpendKopecks: Number.MAX_SAFE_INTEGER,
+    currentExpectedMarginKopecks: -1,
+    minimumProtectedSpendKopecks: 0,
+    confidence: "HIGH" as const,
+  });
+  assert.throws(() => buildBudgetReallocationActionPlan({
+    availableAdditionalBudgetKopecks: 0,
+    opportunities: [],
+    cutCandidates: [candidate("large-1"), candidate("large-2")],
+    decisionId: "decision-overflow",
+    createdAt: "2026-10-30T00:00:00Z",
+    expiresAt: "2026-10-31T00:00:00Z",
+  }), /Released promotion budget exceeds safe monetary range/);
+});

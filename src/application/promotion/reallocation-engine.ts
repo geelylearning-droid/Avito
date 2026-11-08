@@ -92,6 +92,9 @@ function hash(value: unknown): string {
  */
 export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput): BudgetReallocationResult {
   const minimumConfidence = input.minimumConfidence ?? "MEDIUM";
+  if (!Number.isSafeInteger(input.availableAdditionalBudgetKopecks) || input.availableAdditionalBudgetKopecks < 0) {
+    throw new Error("Invalid available additional budget");
+  }
   const seenListingIds = new Set<UUID>();
   for (const candidate of input.cutCandidates) {
     if (seenListingIds.has(candidate.listingId)) {
@@ -122,11 +125,19 @@ export function buildBudgetReallocationActionPlan(input: BudgetReallocationInput
     currentRomI,
     reason: "NEGATIVE_OR_LOW_EXPECTED_ROMI" as const,
   }));
-  const releasedBudgetKopecks = cutPayload.reduce((sum, item) => sum + item.reduceSpendKopecks, 0);
+  const releasedBudgetKopecks = cutPayload.reduce((sum, item) => {
+    const next = sum + item.reduceSpendKopecks;
+    if (!Number.isSafeInteger(next)) throw new Error("Released promotion budget exceeds safe monetary range");
+    return next;
+  }, 0);
+  const availableBudgetKopecks = input.availableAdditionalBudgetKopecks + releasedBudgetKopecks;
+  if (!Number.isSafeInteger(availableBudgetKopecks)) {
+    throw new Error("Total reallocation budget exceeds safe monetary range");
+  }
 
   const allocation = buildPromotionBudgetActionPlan({
     ...input,
-    availableAdditionalBudgetKopecks: input.availableAdditionalBudgetKopecks + releasedBudgetKopecks,
+    availableAdditionalBudgetKopecks: availableBudgetKopecks,
   });
 
   if (!allocation.plan && cutPayload.length === 0) {
