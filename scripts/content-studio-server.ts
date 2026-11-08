@@ -1,15 +1,20 @@
 import { createServer } from "node:http";
+import pg from "pg";
 import { randomUUID } from "node:crypto";
 import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
+import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
 const port = Number(process.env.CONTENT_STUDIO_PORT ?? 4173);
 const apiKey = process.env.OPENAI_API_KEY;
 const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
+const databaseUrl = process.env.DATABASE_URL?.trim();
+const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
+const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
 
 const html = String.raw`<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -28,7 +33,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 .result input,.result textarea{width:100%;border:1px solid #e5e8e1;border-radius:9px;padding:11px 12px;font:inherit;font-size:14px;margin-bottom:9px}.result input{font-weight:750;font-size:16px}.result textarea{min-height:155px;line-height:1.55;resize:vertical}.issues{font-size:12px;color:#866326;margin:2px 0 12px;padding-left:17px}.result-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}.copy{background:#edf1e9;color:#344a35}.facts{font-size:11px;color:#899087;margin-top:12px}.notice{display:none;padding:12px 14px;background:#fff1dc;border-radius:10px;color:#805b1b;font-size:13px;margin-bottom:14px}.photo-panel{margin-top:18px;background:#fff;border:1px solid #e7e9e3;border-radius:18px;padding:20px}.photo-panel h2{font-size:17px;margin:0 0 8px}.photo-panel p{font-size:12px;color:#737b70;line-height:1.5}.photo-upload{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}.photo-upload input{max-width:100%;font-size:13px}.photo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}.photo-card{border:1px solid #e5e8e1;border-radius:12px;padding:12px;min-width:0}.photo-card img{width:100%;height:150px;object-fit:cover;border-radius:8px;background:#f1f2ef}.photo-card strong{display:block;font-size:13px;margin:10px 0 6px;overflow-wrap:anywhere}.photo-score{font-size:12px;color:#52694e;font-weight:700}.photo-feedback{font-size:12px;line-height:1.5;color:#5f665d}
 @media(max-width:850px){.layout{grid-template-columns:1fr}.panel{position:static}.shell{padding:22px 14px 50px}h1{font-size:28px}header{margin-bottom:24px}}
 </style></head><body><main class="shell">
-<header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header>
+<header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header><section class="photo-panel" style="margin:0 0 20px"><h2>Сохранённые объекты и история</h2><p id="history-status">История версий сохраняется в PostgreSQL при настроенном DATABASE_URL.</p><div class="photo-upload"><select id="saved-objects" style="min-width:240px;max-width:100%;padding:11px;border:1px solid #dfe3da;border-radius:9px"><option value="">Выберите сохранённый объект</option></select><button class="copy" id="load-history" type="button">Открыть историю</button></div></section>
 <h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
 <div class="layout"><section class="panel"><h2>Карточка объекта</h2>
 <form id="property-form">
@@ -50,8 +55,16 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <script>
 const form=document.getElementById("property-form"),button=document.getElementById("generate"),cards=document.getElementById("cards"),empty=document.getElementById("empty"),notice=document.getElementById("notice"),meta=document.getElementById("meta");
 const photoFiles=document.getElementById("photo-files"),photoButton=document.getElementById("analyze-photos"),photoResults=document.getElementById("photo-results"),photoNotice=document.getElementById("photo-notice");
+const savedObjects=document.getElementById("saved-objects"),loadHistory=document.getElementById("load-history"),historyStatus=document.getElementById("history-status");
 const labels={FACT_FIRST:"ФАКТЫ НА ПЕРВОМ МЕСТЕ",LIFESTYLE:"ОБРАЗ ЖИЗНИ",INVESTMENT:"ИНВЕСТИЦИОННЫЙ УГОЛ"};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+
+async function refreshObjects(){try{const r=await fetch("/api/objects");const d=await r.json();savedObjects.innerHTML='<option value="">Выберите сохранённый объект</option>'+(d.objects||[]).map(o=>'<option value="'+esc(o.id)+'">'+esc(o.label)+' · '+o.versionsCount+' верс.</option>').join("");historyStatus.textContent=d.enabled?"История сохраняется автоматически. Выберите объект, чтобы открыть все версии.":"История отключена: настройте DATABASE_URL и примените миграции.";}catch{historyStatus.textContent="Не удалось загрузить историю объектов.";}}
+function wireCardActions(){cards.querySelectorAll("[data-copy]").forEach(btn=>btn.addEventListener("click",()=>{const card=btn.closest(".result");navigator.clipboard.writeText(card.querySelector("input").value+"\n\n"+card.querySelector("textarea").value).then(()=>btn.textContent="Скопировано").catch(()=>btn.textContent="Не удалось скопировать");}));cards.querySelectorAll("[data-save]").forEach(btn=>btn.addEventListener("click",async()=>{const card=btn.closest(".result");btn.disabled=true;try{const r=await fetch("/api/versions/"+encodeURIComponent(card.dataset.versionId),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:card.querySelector("input").value,description:card.querySelector("textarea").value})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось сохранить");btn.textContent="Сохранено · проверка нужна";card.querySelector(".verdict").textContent="REVIEW";}catch(e){btn.textContent=e.message;}finally{btn.disabled=false;}}));}
+function renderVersions(versions){cards.innerHTML=versions.map(v=>'<article class="result" data-version-id="'+esc(v.id)+'"><div class="result-top"><span class="angle">'+esc(v.angle||"СОХРАНЁННАЯ ВЕРСИЯ")+'</span><span class="verdict review">'+esc(v.complianceStatus)+'</span></div><input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea><div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button></div><div class="facts">Сохранено: '+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+'</div></article>').join("");wireCardActions();}
+refreshObjects();
+loadHistory.addEventListener("click",async()=>{if(!savedObjects.value)return;loadHistory.disabled=true;try{const r=await fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/versions");const d=await r.json();if(!r.ok)throw new Error(d.error||"Ошибка загрузки");renderVersions(d.versions||[]);empty.style.display="none";meta.textContent=(d.versions||[]).length+" сохранённых версий";}catch(e){notice.textContent=e.message;notice.style.display="block";}finally{loadHistory.disabled=false;}});
 
 photoButton.addEventListener("click",async()=>{
  const files=Array.from(photoFiles.files||[]);
@@ -72,9 +85,10 @@ photoButton.addEventListener("click",async()=>{
 form.addEventListener("submit",async e=>{e.preventDefault();button.disabled=true;button.textContent="Готовим варианты…";notice.style.display="none";cards.innerHTML="";empty.style.display="none";meta.textContent="AI анализирует объект";
 const data=Object.fromEntries(new FormData(form).entries());
 try{const response=await fetch("/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось создать варианты");
-cards.innerHTML=result.variants.map((v,i)=>{const status=v.complianceStatus;const cls=status==="BLOCKED"?"block":status==="REVIEW"||status==="PENDING"?"review":"";const issues=(v.critique?.issues||[]).map(x=>"<li>"+esc(x.message)+"</li>").join("");const facts=(v.usedFacts||[]).join(" · ");return '<article class="result"><div class="result-top"><span class="angle">'+esc(labels[v.angle]||v.angle)+'</span><span class="verdict '+cls+'">'+esc(status)+'</span></div><input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea>'+(issues?'<ul class="issues">'+issues+'</ul>':'')+'<div class="result-actions"><button class="copy" type="button" data-copy="'+i+'">Копировать текст</button><span class="muted">Вариант '+(i+1)+'</span></div><div class="facts">Факты: '+esc(facts||"не указаны")+'</div></article>'}).join("");
-meta.textContent=result.variants.length+" варианта · модель "+result.model;
-cards.querySelectorAll("[data-copy]").forEach(btn=>btn.addEventListener("click",()=>{const card=btn.closest(".result");const title=card.querySelector("input").value;const desc=card.querySelector("textarea").value;navigator.clipboard.writeText(title+"\\n\\n"+desc).then(()=>{btn.textContent="Скопировано"}).catch(()=>{btn.textContent="Не удалось скопировать"})}));
+cards.innerHTML=result.variants.map((v,i)=>{const status=v.complianceStatus;const cls=status==="BLOCKED"?"block":status==="REVIEW"||status==="PENDING"?"review":"";const issues=(v.critique?.issues||[]).map(x=>"<li>"+esc(x.message)+"</li>").join("");const facts=(v.usedFacts||[]).join(" · ");return '<article class="result" data-version-id="'+esc(v.id||"") +'"><div class="result-top"><span class="angle">'+esc(labels[v.angle]||v.angle)+'</span><span class="verdict '+cls+'">'+esc(status)+'</span></div><input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea>'+(issues?'<ul class="issues">'+issues+'</ul>':'')+'<div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button></div><div class="facts">Факты: '+esc(facts||"не указаны")+'</div></article>'}).join("");
+meta.textContent=result.variants.length+" варианта · модель "+result.model+(result.saved?" · история сохранена":" · без БД");
+wireCardActions();
+await refreshObjects();
 if(result.variants.length<3){notice.textContent="Модель вернула меньше трёх вариантов. Проверьте данные и повторите запрос при необходимости.";notice.style.display="block"}
 }catch(err){notice.textContent=err.message;notice.style.display="block";empty.style.display="block";empty.innerHTML="<strong>Не удалось подготовить варианты</strong>Исправьте данные или проверьте подключение API." ;meta.textContent="Ошибка"}
 finally{button.disabled=false;button.textContent="Создать 3 варианта объявления"}});
@@ -163,20 +177,43 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method === "GET" && req.url === "/health") {
-      sendJson(res, 200, { status: "ok", openaiConfigured: !!apiKey, model: modelName });
+      sendJson(res, 200, { status: "ok", openaiConfigured: !!apiKey, databaseConfigured: !!contentStore, model: modelName });
       return;
     }
+
+    if (req.method === "GET" && req.url === "/api/objects") {
+      if (!contentStore) { sendJson(res, 200, { enabled: false, objects: [] }); return; }
+      sendJson(res, 200, { enabled: true, objects: await contentStore.listObjects() }); return;
+    }
+    const historyMatch = req.method === "GET" ? /^\/api\/objects\/([0-9a-f-]+)\/versions$/.exec(req.url ?? "") : null;
+    if (historyMatch) {
+      if (!contentStore) { sendJson(res, 503, { error: "Для истории настройте DATABASE_URL" }); return; }
+      sendJson(res, 200, { versions: await contentStore.listVersions(historyMatch[1]!) }); return;
+    }
+    const updateMatch = req.method === "PUT" ? /^\/api\/versions\/([0-9a-f-]+)$/.exec(req.url ?? "") : null;
+    if (updateMatch) {
+      if (!contentStore) { sendJson(res, 503, { error: "Для сохранения настройте DATABASE_URL" }); return; }
+      const raw = await readBody(req);
+      if (!isObject(raw) || typeof raw.title !== "string" || typeof raw.description !== "string" || !raw.title.trim() || !raw.description.trim() || raw.title.length > 200 || raw.description.length > 20000) {
+        sendJson(res, 400, { error: "Проверьте заголовок и описание (не более 200 и 20 000 символов)" }); return;
+      }
+      const updated = await contentStore.updateVersion(updateMatch[1]!, raw.title.trim(), raw.description.trim());
+      if (!updated) { sendJson(res, 404, { error: "Версия не найдена" }); return; }
+      sendJson(res, 200, { saved: true, complianceStatus: "REVIEW" }); return;
+    }
+
     if (req.method === "POST" && req.url === "/api/draft") {
       if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
       const raw = await readBody(req);
       const input = makeInput(raw);
       const model = new OpenAICopywriterModel(apiKey, modelName);
       const variants = await createReviewedVariants(model, input);
+      const saved = contentStore ? await contentStore.saveDraft(input.property, variants.map(({ angle, content }) => ({ ...content, generator: { ...content.generator, provider: "openai", model: modelName, angle } }))) : false;
       sendJson(res, 200, {
         model: modelName,
-        generatedAt: new Date().toISOString(),
+        generatedAt: new Date().toISOString(), propertyId: input.property.id, saved,
         variants: variants.map(({ angle, content, critique }) => ({
-          angle, title: content.title, description: content.description,
+          id: content.id, angle, title: content.title, description: content.description,
           complianceStatus: content.complianceStatus, critique,
           usedFacts: content.claims.map(claim => claim.claim),
         })),

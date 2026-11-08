@@ -1,0 +1,83 @@
+import type { ContentVersion, Property } from "../../domain/model.js";
+
+interface QueryResult { rows: Record<string, unknown>[]; rowCount?: number | null }
+interface DbClient {
+  query(sql: string, params?: unknown[]): Promise<QueryResult>;
+  connect(): Promise<{ query(sql: string, params?: unknown[]): Promise<QueryResult>; release(): void }>;
+}
+
+export class PostgresContentStudioStore {
+  constructor(private readonly db: DbClient) {}
+
+  async saveDraft(property: Property, versions: readonly ContentVersion[]): Promise<boolean> {
+    const client = await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        \`INSERT INTO properties(id,property_type,status,complex_name,address,rooms,area_m2,floor,floors_total,price_kopecks,source_payload,created_at,updated_at)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$12)
+         ON CONFLICT(id) DO UPDATE SET property_type=EXCLUDED.property_type,status=EXCLUDED.status,
+         complex_name=EXCLUDED.complex_name,address=EXCLUDED.address,rooms=EXCLUDED.rooms,area_m2=EXCLUDED.area_m2,
+         floor=EXCLUDED.floor,floors_total=EXCLUDED.floors_total,price_kopecks=EXCLUDED.price_kopecks,
+         source_payload=EXCLUDED.source_payload,updated_at=EXCLUDED.updated_at\`,
+        [property.id,property.propertyType,property.status,property.complex ?? null,property.address ?? null,
+         property.rooms ?? null,property.areaM2 ?? null,property.floor ?? null,property.floorsTotal ?? null,
+         property.priceKopecks ?? null,JSON.stringify({kitchenAreaM2:property.kitchenAreaM2,features:property.features,
+         advantages:property.advantages,disadvantages:property.disadvantages,transportFacts:property.transportFacts,
+         infrastructureFacts:property.infrastructureFacts,targetAudiences:property.targetAudiences,provenance:property.provenance}),
+         property.createdAt],
+      );
+      for (const v of versions) {
+        await client.query(
+          \`INSERT INTO content_versions(id,property_id,listing_id,title,description,audience,selling_points,claims,generator,compliance_status,created_at)
+           VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11) ON CONFLICT(id) DO NOTHING\`,
+          [v.id,v.propertyId,v.listingId ?? null,v.title,v.description,v.audience ?? null,
+           JSON.stringify(v.sellingPoints),JSON.stringify(v.claims),JSON.stringify(v.generator ?? {}),
+           v.complianceStatus,v.createdAt],
+        );
+      }
+      await client.query("COMMIT");
+      return true;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally { client.release(); }
+  }
+
+  async listObjects(): Promise<Array<{id:string;label:string;versionsCount:number;updatedAt:string}>> {
+    const r = await this.db.query(
+      \`SELECT p.id,p.complex_name,p.address,p.rooms,p.area_m2,COUNT(cv.id)::int AS versions_count,
+       MAX(cv.created_at) AS updated_at FROM properties p
+       INNER JOIN content_versions cv ON cv.property_id=p.id
+       GROUP BY p.id ORDER BY MAX(cv.created_at) DESC LIMIT 100\`,
+    );
+    return r.rows.map(x => ({
+      id:String(x.id),
+      label:[x.complex_name,x.address,[x.rooms == null ? null : x.rooms+" комн.",x.area_m2 == null ? null : x.area_m2+" м²"].filter(Boolean).join(", ")].filter(Boolean).join(" · ") || "Объект",
+      versionsCount:Number(x.versions_count ?? 0),
+      updatedAt:new Date(String(x.updated_at)).toISOString(),
+    }));
+  }
+
+  async listVersions(propertyId: string): Promise<Array<ContentVersion & {angle?:string}>> {
+    const r = await this.db.query("SELECT * FROM content_versions WHERE property_id=$1 ORDER BY created_at DESC LIMIT 100",[propertyId]);
+    return r.rows.map(x => {
+      const generator = (x.generator ?? {}) as Record<string,unknown>;
+      return {
+        id:String(x.id),propertyId:String(x.property_id),...(x.listing_id ? {listingId:String(x.listing_id)} : {}),
+        title:String(x.title),description:String(x.description),...(x.audience ? {audience:String(x.audience)} : {}),
+        sellingPoints:Array.isArray(x.selling_points) ? x.selling_points as string[] : [],
+        claims:Array.isArray(x.claims) ? x.claims as ContentVersion["claims"] : [],
+        ...(Object.keys(generator).length ? {generator:generator as ContentVersion["generator"]} : {}),
+        complianceStatus:String(x.compliance_status) as ContentVersion["complianceStatus"],
+        createdAt:new Date(String(x.created_at)).toISOString(),
+        ...(typeof generator.angle === "string" ? {angle:generator.angle} : {}),
+      };
+    });
+  }
+
+  async updateVersion(id: string,title: string,description: string): Promise<boolean> {
+    const r = await this.db.query("UPDATE content_versions SET title=$2,description=$3,compliance_status='REVIEW' WHERE id=$1 RETURNING id",[id,title,description]);
+    return (r.rowCount ?? r.rows.length) > 0;
+  }
+}
