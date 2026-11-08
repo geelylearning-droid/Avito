@@ -413,7 +413,7 @@ const server = createServer(async (req, res) => {
     }
 
     const dailyTrendHistoryMatch = req.method === "GET"
-      ? /^\\/api\\/financial-center\\/trends\\/([0-9a-f-]{36})(?:\\?days=(\\d{1,3}))?$/.exec(req.url ?? "")
+      ? /^\/api\/financial-center\/trends\/([0-9a-f-]{36})(?:\?days=(\d{1,3}))?$/.exec(req.url ?? "")
       : null;
     if (dailyTrendHistoryMatch) {
       if (!pool) { sendJson(res,503,{error:"Для истории динамики настройте DATABASE_URL"}); return; }
