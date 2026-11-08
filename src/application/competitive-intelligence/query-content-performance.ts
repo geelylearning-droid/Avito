@@ -65,7 +65,7 @@ export function buildQueryContentComparisons(input:readonly QueryContentVersionO
   for(const x of matched){const k=x.listingId;const prev=latest.get(k);if(!prev||String(x.windowTo)>String(prev.windowTo))latest.set(k,x);}
   const variants=new Map<string,QueryContentVersionObservation[]>();
   for(const x of latest.values()){const pattern=titlePattern(x.title!)+'||'+descriptionPattern(x.description??'');const a=variants.get(pattern)??[];a.push(x);variants.set(pattern,a);}
-  const result=[...variants].map(([versionId,items])=>{
+  const result=[...variants].map(([patternKey,items])=>{
    const crm=items.filter(x=>x.crmObserved&&x.crmContacts!==null&&x.qualifiedLeads!==null);
    const impressions=sum(items.map(x=>x.impressions!)),views=sum(items.map(x=>x.views!)),contacts=sum(items.map(x=>x.contacts!));
    const crmContacts=sum(crm.map(x=>x.crmContacts!)),qualified=sum(crm.map(x=>x.qualifiedLeads!));
