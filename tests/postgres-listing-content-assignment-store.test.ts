@@ -89,7 +89,7 @@ test("listing picker excludes drafts and listings without an Avito external id",
   const store = new PostgresListingContentAssignmentStore(db);
   const rows = await store.listListings("property-1");
   assert.match(captured,/external_item_id IS NOT NULL/);
-  assert.match(captured,/state IN \\('PUBLISHED','ACTIVE','PROMOTED','EXPIRING'\\)/);
+  assert.match(captured,/state IN \('PUBLISHED','ACTIVE','PROMOTED','EXPIRING'\)/);
   assert.equal(rows.length,1);
   assert.equal(rows[0]?.externalItemId,"123456");
 });
