@@ -40,7 +40,7 @@ Still required:
 - decision objects, work queue and management/shadow reports;
 - daily agency financial center with portfolio CPQL/ROMI completeness gates;
 - read-only API and Content Studio operator panel for the latest financial center, reconciliations, monthly spend run-rate and validated causal marginal budget cuts/additions;
-- listing-level CPQL, view-to-contact and matured net-contribution trend signals from exact non-overlapping UTC-day cohorts, with historical property-only attribution and portfolio trend claims blocked;
+- listing-level CPQL, view-to-contact and matured net-contribution trend signals from exact non-overlapping UTC-day cohorts, persisted idempotently by listing/day with a read-only history endpoint; historical property-only attribution and portfolio trend claims remain blocked;
 - monthly promotion run-rate forecast from fresh, exact-window Avito Stats spend, gated on complete account scope and an explicit monthly cap.
 
 Still required:
