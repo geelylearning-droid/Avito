@@ -222,3 +222,38 @@ test("does not keep retrying an insufficient experiment beyond the 30-day post-m
  assert.deepEqual(result,[]);
  assert.equal(evaluated,false);
 });
+
+
+test("dose evidence compares measurement boundaries by instant across timezone offsets", async () => {
+ const listingId = id(1);
+ const experiment: any = {
+  id: id(980), decisionId: id(981), scopeKey: "scope",
+  assignments: [{ experimentId: id(980), listingId, arm: "CONTROL", targetSpendKopecks: 0, assignedAt: "2026-10-30T00:00:00Z" }],
+  measurementWindow: { startsAt: "2026-10-30T00:00:00.000+02:00", endsAt: "2026-10-31T00:00:00.000+02:00" },
+  createdAt: "2026-10-30T00:00:00Z", minimumListingsPerArm: 10, status: "RUNNING",
+ };
+ const observations: any[] = [];
+ const store: any = {
+  listPromotionDoseExperiments: async () => [experiment],
+  savePromotionDoseObservation: async (_id: string, observation: any) => observations.push(observation),
+  getPromotionDoseExperiment: async () => experiment,
+  getPromotionDoseObservations: async () => observations,
+  savePromotionDoseEvaluation: async () => {},
+  savePromotionDoseExperiment: async () => {},
+ };
+ await collectRunningPromotionDoseEvidence({
+  store,
+  now: "2026-10-30T12:00:00.000Z",
+  dataset: {
+   items: [], properties: [], leads: [], dealFinancialOutcomes: [],
+   crmFinancialsCompleteThrough: "2026-10-30T12:00:00.000Z",
+   windows: [{
+    id: id(982), listingId, from: "2026-10-29T22:00:00.000Z", to: "2026-10-30T12:00:00.000Z",
+    impressions: 100, spendKopecks: 0, source: "avito", capturedAt: "2026-10-30T12:00:00.000Z",
+   }],
+  },
+ });
+ assert.equal(observations.length, 1);
+ assert.equal(observations[0].impressions, 100);
+ assert.equal(observations[0].spendKopecks, 0);
+});
