@@ -3,10 +3,11 @@ import type { ISODateTime, MoneyKopecks, UUID } from "../../domain/model.js";
 
 export type PromotionDoseArm = "CONTROL" | "LOW" | "MEDIUM" | "HIGH";
 const ARMS: PromotionDoseArm[] = ["CONTROL","LOW","MEDIUM","HIGH"];
-// Conservative two-sided 95% Student-t critical value for the minimum allowed
-// sample (10 independent listings per arm, df >= 9). Using the df=9 value for
-// larger samples is conservative and avoids the anti-conservative z=1.96 gate.
-const CONSERVATIVE_T_95 = 2.262;
+// Conservative one-sided Student-t critical value for six simultaneous gates
+// (three adjacent dose increments x impressions and margin), Bonferroni familywise
+// alpha=0.05/6, at the minimum sample (10 listings per arm, df >= 9).
+// 2.934 is the df=9 critical value; reusing it for larger samples is conservative.
+const BONFERRONI_T_CRITICAL = 2.934;
 
 export interface PromotionDoseAssignment { experimentId: UUID; listingId: UUID; arm: PromotionDoseArm; targetSpendKopecks: MoneyKopecks; assignedAt: ISODateTime; }
 export interface PromotionDoseObservation { listingId: UUID; arm: PromotionDoseArm; spendKopecks: MoneyKopecks; impressions: number; marginKopecks: MoneyKopecks; observedAt: ISODateTime; }
@@ -60,10 +61,10 @@ export function evaluatePromotionDoseExperiment(e:PromotionDoseExperiment,obs:re
  const segments:CausalDoseSegment[]=[];
  for(let i=1;i<4;i++){const p=arms[ARMS[i-1]!]!,c=arms[ARMS[i]!]!,ds=c.meanSpendKopecks-p.meanSpendKopecks,di=c.meanImpressions-p.meanImpressions,dm=c.meanMarginKopecks-p.meanMarginKopecks;if(ds<=0||di<0)return{experimentId:e.id,scopeKey:e.scopeKey,status:"REJECTED",confidence:"HIGH",segments:[],arms,diminishingReturns:false,causalEligible:false,limitations:["Фактические расходы dose-arm не образуют возрастающую шкалу"]};segments.push({fromSpendKopecks:p.meanSpendKopecks,toSpendKopecks:c.meanSpendKopecks,incrementalSpendKopecks:ds,incrementalImpressions:di,impressionsPerRuble:di/(ds/100),incrementalMarginKopecks:dm,marginPerRuble:dm/(ds/100)})}
  const expired=nowMs>=endMs;
- const significantSegments=segments.map((s,i)=>{const a=arms[ARMS[i]!]!,b=arms[ARMS[i+1]!]!;const impressionSe=Math.sqrt((a.impressionVariance??0)/a.listings+(b.impressionVariance??0)/b.listings);const marginSe=Math.sqrt((a.marginVariance??0)/a.listings+(b.marginVariance??0)/b.listings);const impressionsLower=s.incrementalImpressions-CONSERVATIVE_T_95*impressionSe;const marginLower=s.incrementalMarginKopecks-CONSERVATIVE_T_95*marginSe;return impressionsLower>0&&marginLower>s.incrementalSpendKopecks;});
+ const significantSegments=segments.map((s,i)=>{const a=arms[ARMS[i]!]!,b=arms[ARMS[i+1]!]!;const impressionSe=Math.sqrt((a.impressionVariance??0)/a.listings+(b.impressionVariance??0)/b.listings);const marginSe=Math.sqrt((a.marginVariance??0)/a.listings+(b.marginVariance??0)/b.listings);const impressionsLower=s.incrementalImpressions-BONFERRONI_T_CRITICAL*impressionSe;const marginLower=s.incrementalMarginKopecks-CONSERVATIVE_T_95*marginSe;return impressionsLower>0&&marginLower>s.incrementalSpendKopecks;});
  const statisticallyPositive=significantSegments.every(Boolean);
  const causalReady=expired&&statisticallyPositive;
  const validatedAt=causalReady?e.measurementWindow.endsAt:undefined;
  const staleAfter=causalReady?new Date(Date.parse(e.measurementWindow.endsAt)+30*86_400_000).toISOString():undefined;
- return{experimentId:e.id,scopeKey:e.scopeKey,validatedAt,staleAfter,status:causalReady?"VALIDATED":expired?"REJECTED":"INSUFFICIENT_DATA",confidence:causalReady?"HIGH":expired?"MEDIUM":"MEDIUM",segments,arms,diminishingReturns:segments.slice(1).every((s,i)=>s.impressionsPerRuble<segments[i]!.impressionsPerRuble),causalEligible:causalReady,limitations:["Причинность относится только к рандомизированному dose-дизайну внутри scope","Для causal gate используется консервативный 95% Student-t порог (2.262; df=9) для каждого adjacent dose increment; нижняя граница дополнительной маржи должна превышать дополнительные расходы","Нельзя переносить curve на другой scope без нового эксперимента","Listing является независимой единицей; contamination и assignment integrity проверяются до оценки"]};
+ return{experimentId:e.id,scopeKey:e.scopeKey,validatedAt,staleAfter,status:causalReady?"VALIDATED":expired?"REJECTED":"INSUFFICIENT_DATA",confidence:causalReady?"HIGH":expired?"MEDIUM":"MEDIUM",segments,arms,diminishingReturns:segments.slice(1).every((s,i)=>s.impressionsPerRuble<segments[i]!.impressionsPerRuble),causalEligible:causalReady,limitations:["Причинность относится только к рандомизированному dose-дизайну внутри scope","Для causal gate используется консервативный Student-t порог с поправкой Bonferroni на шесть односторонних проверок (2.934; df=9) для каждого adjacent dose increment; нижняя граница дополнительной маржи должна превышать дополнительные расходы","Нельзя переносить curve на другой scope без нового эксперимента","Listing является независимой единицей; contamination и assignment integrity проверяются до оценки"]};
 }
