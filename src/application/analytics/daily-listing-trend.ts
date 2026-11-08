@@ -219,12 +219,22 @@ export function buildDailyListingTrend(input: {
           || (event.listingId !== undefined && event.listingId !== row.listingId)
           || (event.propertyId !== undefined && contact.propertyId !== undefined && event.propertyId !== contact.propertyId);
       });
-      const unlinkedPipelineEvents = input.leads.some((lead) => lead.stage !== "CONTACT" && lead.source === "crm"
-        && !lead.originatingContactSourceRecordId
-        && (lead.listingId === row.listingId
-          || (!lead.listingId && lead.propertyId !== undefined && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing))
-          || (!lead.listingId && !lead.propertyId))
-        && Date.parse(lead.occurredAt) >= cohortStartAt && Date.parse(lead.occurredAt) <= maturityAt);
+      const allCrmContactsBySourceId = new Map(input.leads.flatMap((event) =>
+        event.source === "crm" && event.stage === "CONTACT" && event.sourceRecordId
+          ? [[event.sourceRecordId, event] as const] : []));
+      const unlinkedPipelineEvents = input.leads.some((lead) => {
+        if (lead.stage === "CONTACT" || lead.source !== "crm") return false;
+        const origin = lead.originatingContactSourceRecordId
+          ? allCrmContactsBySourceId.get(lead.originatingContactSourceRecordId) : undefined;
+        const linkUnresolvable = !lead.originatingContactSourceRecordId || !origin
+          || (!origin.listingId && !origin.propertyId);
+        const mayBelongToListing = lead.listingId === row.listingId
+          || (!lead.listingId && lead.propertyId !== undefined
+            && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing))
+          || (!lead.listingId && !lead.propertyId);
+        return linkUnresolvable && mayBelongToListing
+          && Date.parse(lead.occurredAt) >= cohortStartAt && Date.parse(lead.occurredAt) <= maturityAt;
+      });
       const propertyOnlyCohortContacts = input.leads.some((lead) => lead.stage === "CONTACT" && lead.source === "crm"
         && !lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing)
         && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd);
