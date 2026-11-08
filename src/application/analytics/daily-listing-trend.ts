@@ -203,6 +203,12 @@ export function buildDailyListingTrend(input: {
       const cohortContacts = input.leads.filter((lead) => lead.stage === "CONTACT" && lead.source === "crm"
         && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd
         && lead.listingId === row.listingId);
+      const mappedPropertyIds = [...(input.activeListingIdsByProperty?.entries() ?? [])]
+        .filter(([, ids]) => ids.includes(row.listingId)).map(([propertyId]) => propertyId);
+      const knownPropertyId = input.propertyIdByListing?.get(row.listingId)
+        ?? (mappedPropertyIds.length === 1 ? mappedPropertyIds[0] : undefined);
+      const invalidCohortContactIdentity = cohortContacts.some((contact) =>
+        contact.propertyId !== undefined && knownPropertyId !== undefined && contact.propertyId !== knownPropertyId);
       const cohortContactIds = new Set(cohortContacts.flatMap((lead) => lead.sourceRecordId ? [lead.sourceRecordId] : []));
       const cohortStartAt = cohortContacts.reduce((earliest, contact) =>
         Math.min(earliest, Date.parse(contact.occurredAt)), Number.POSITIVE_INFINITY);
@@ -246,7 +252,7 @@ export function buildDailyListingTrend(input: {
         || input.leads.filter((event) => event.source === "crm" && event.sourceRecordId === contact.sourceRecordId).length !== 1);
       const qualifiedEvidenceComplete = nowMs >= maturityAt && Number.isFinite(leadWatermark) && leadWatermark >= maturityAt
         && !invalidLinkedPipelineEvent && !unlinkedPipelineEvents && !duplicateContactIds
-        && !propertyOnlyCohortContacts && !unscopedCohortContacts;
+        && !propertyOnlyCohortContacts && !unscopedCohortContacts && !invalidCohortContactIdentity;
       if (qualifiedEvidenceComplete) qualifiedLeadCompleteListingDays += 1;
       const countStage = (stage: LeadEvent["stage"]) => new Set(linkedPipelineEvents
         .filter((event) => event.stage === stage).map((event) => event.originatingContactSourceRecordId)).size;
