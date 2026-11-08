@@ -25,6 +25,13 @@ test("competitor phrase prevalence is frequency only, never a performance label"
   assert.equal(result.competitorObservations[0]?.status, "FREQUENCY_ONLY");
   assert.equal(result.terms.find((term) => term.source === "COMPETITOR_OBSERVATION")?.status, "OBSERVED_ONLY");
   assert.ok(result.unsupportedTerms.includes("уютная квартира"));
+  const diagnostic = analyzeDescriptionIntelligence({
+    content: content("Уютная квартира. Кухня-гостиная 18 м². Напишите для просмотра."),
+    facts,
+    competitorPhrases: [{ phrase: "уютная квартира", listingCount: 70, sampleSize: 100 }],
+  });
+  assert.equal(diagnostic.verdict, "REVIEW");
+  assert.ok(diagnostic.quality.issues.some((issue) => issue.code === "unsupported_semantic_terms"));
 });
 
 test("semantics distinguishes grounded facts from buyer query fragments needing verification", () => {
