@@ -119,6 +119,10 @@ function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
   return factStems.size > 0 && [...factStems].every((token) => bodyStems.has(token));
 }
 
+export function isVerifiedFactExpressedInText(fact: VerifiedPropertyFact, text: string): boolean {
+  return isTrusted(fact) && factAppearsInText(fact, text);
+}
+
 export function analyzeSemanticCoverage(input: {
   description: string;
   facts: readonly VerifiedPropertyFact[];
