@@ -210,11 +210,14 @@ export function buildDailyListingTrend(input: {
           || (event.listingId !== undefined && event.listingId !== row.listingId)
           || (event.propertyId !== undefined && contact.propertyId !== undefined && event.propertyId !== contact.propertyId);
       });
+      const cohortStartAt = cohortContacts.length
+        ? Math.min(...cohortContacts.map((contact) => Date.parse(contact.occurredAt)))
+        : Number.POSITIVE_INFINITY;
       const unlinkedPipelineEvents = input.leads.some((lead) => lead.stage !== "CONTACT" && lead.source === "crm"
         && !lead.originatingContactSourceRecordId
         && (lead.listingId === row.listingId
           || (!lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing)))
-        && Date.parse(lead.occurredAt) >= dayEnd && Date.parse(lead.occurredAt) <= nowMs);
+        && Date.parse(lead.occurredAt) >= cohortStartAt && Date.parse(lead.occurredAt) <= nowMs);
       const propertyOnlyCohortContacts = input.leads.some((lead) => lead.stage === "CONTACT" && lead.source === "crm"
         && !lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing)
         && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd);
