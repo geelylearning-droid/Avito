@@ -21,6 +21,7 @@ import { PostgresExecutionStore } from "../src/infrastructure/db/postgres-execut
 import { compareShadowMeasurements, pointFromShadowReport, type ShadowMeasurementPoint } from "../src/application/agent/shadow-measurement-history.js";
 import { buildDecisionQualityScorecard } from "../src/application/agent/decision-quality-scorecard.js";
 import { buildManagementIntelligenceReport } from "../src/application/agent/management-intelligence-report.js";
+import { buildDataReconciliationReport } from "../src/application/analytics/data-reconciliation.js";
 import { PostgresListingConversionIntelligenceStore } from "../src/infrastructure/db/postgres-listing-conversion-intelligence-store.js";
 import { buildConversionHypotheses, compareConversionFeatures, compareConversionInteractions } from "../src/application/content/listing-conversion-intelligence.js";
 
@@ -285,6 +286,14 @@ async function main() {
         mediaAnalysisLimit:Number(process.env.MEDIA_ANALYSIS_LIMIT || 50),
         analysisLimit:process.env.AGENT_LISTING_LIMIT ? Number(process.env.AGENT_LISTING_LIMIT) : undefined,
       });
+      // Reconciliation needs the full lead acquisition window plus the financial maturation horizon.
+      const reconciliationLookbackDays=Number(process.env.AGENT_LOOKBACK_DAYS || 14)+90;
+      const reconciliationDataset=await provider.loadDataset({
+        from:new Date(Date.parse(startedAt)-reconciliationLookbackDays*86400000).toISOString(),
+        to:startedAt,
+        capturedAt:startedAt,
+      });
+      const dataReconciliation=buildDataReconciliationReport({dataset:reconciliationDataset,generatedAt:startedAt});
       const conversionStore=new PostgresListingConversionIntelligenceStore(pool);
       for (const observation of result.conversionObservations) await conversionStore.save(observation);
       const conversionHistory=await conversionStore.loadRecent(Number(process.env.CONVERSION_INTELLIGENCE_HISTORY_LIMIT || 5000));
@@ -358,6 +367,7 @@ async function main() {
         ...(shadowTrend ? {shadowTrend} : {}),
         decisionQuality,
         productionReadiness:result.productionReadiness,
+        dataReconciliation,
         ...(managementIntelligence ? {managementIntelligence} : {}),
         ...(promotionPortfolio ? { promotionPortfolio: {
           decisionId:promotionPortfolio.decisionId,
