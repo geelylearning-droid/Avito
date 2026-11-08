@@ -215,7 +215,7 @@ const server = createServer(async (req, res) => {
         }
         const match = /^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(item.dataUrl);
         if (!match) throw new Error("Поддерживаются только JPEG, PNG, WEBP и GIF");
-        const bytes = Buffer.from(match[2], "base64");
+        const bytes = Buffer.from(match[2] ?? "", "base64");
         if (bytes.length === 0 || bytes.length > 4 * 1024 * 1024) throw new Error("Каждая фотография должна быть не более 4 МБ");
         const assessment = await analyzer.analyze({ mediaId: "upload-" + (i + 1), sourceUrl: item.dataUrl });
         assessments.push({ name: item.name.slice(0, 160), preview: item.dataUrl, assessment });
