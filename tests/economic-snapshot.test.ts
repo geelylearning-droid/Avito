@@ -220,3 +220,33 @@ test("a deal linked to a later CONTACT event for the same person remains in the 
  assert.equal(item.dealEconomics?.marginKopecks, finance.marginKopecks);
  assert.equal(item.unitEconomics.status, "FULL_ROMI");
 });
+
+
+test("financial lead references with mismatched person, chronology, or listing identity block FULL_ROMI", () => {
+ const invalidPairs = [
+  {
+   name: "person identity",
+   lead: { ...contact, personKey: "another-person" },
+   outcome: finance,
+  },
+  {
+   name: "event chronology",
+   lead: { ...contact, occurredAt: "2026-11-16T00:00:00.000Z" },
+   outcome: finance,
+  },
+  {
+   name: "listing identity",
+   lead: { ...contact, listingId: "another-listing" },
+   outcome: finance,
+  },
+ ] as const;
+ for (const scenario of invalidPairs) {
+  const item = build({
+   leads: [scenario.lead, dealStage],
+   dealFinancialOutcomes: [scenario.outcome],
+  }).listings.get(listingId)!;
+  assert.equal(item.financialEvidence, "INCOMPLETE_COHORT", scenario.name);
+  assert.notEqual(item.unitEconomics.status, "FULL_ROMI", scenario.name);
+  assert.equal(item.financialDealCount, undefined, scenario.name);
+ }
+});
