@@ -147,5 +147,25 @@ test("buyer-segment diagnostics show only verified arguments and missing facts",
   assert.ok(result.buyerFit.relevantFactKeys.includes("rooms"));
   assert.ok(result.buyerFit.expressedFactKeys.includes("rooms"));
   assert.ok(result.buyerFit.notExpressedFactKeys.includes("areaM2"));
+  assert.ok(result.buyerFit.argumentHypotheses.some((item) => item.factKey === "rooms" && item.status === "EXPRESSED"));
+  assert.ok(result.buyerFit.argumentHypotheses.some((item) => item.factKey === "areaM2" && item.status === "NOT_EXPRESSED"));
+  assert.match(result.buyerFit.argumentHypotheses.find((item) => item.factKey === "areaM2")?.editorialDirection ?? "", /не заменяйте/);
   assert.match(result.buyerFit.limitation, /эвристическая/);
+});
+
+
+test("semantic report separates grounded coverage by cluster and does not count competitor frequency as effectiveness", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Двухкомнатная квартира площадью 56 м². Напишите для просмотра."),
+    facts,
+    competitorPhrases: [{ phrase: "уютная квартира", listingCount: 14, sampleSize: 20 }],
+  });
+  const objectCluster = result.semantic.clusterSummary.find((item) => item.cluster === "OBJECT");
+  assert.ok(objectCluster);
+  assert.ok(objectCluster.groundedTerms >= 2);
+  assert.ok(objectCluster.coveredGroundedTerms >= 2);
+  const competitor = result.semantic.competitorObservations[0];
+  assert.equal(competitor.prevalence, 0.7);
+  assert.equal(competitor.status, "FREQUENCY_ONLY");
+  assert.equal(result.semantic.terms.find((term) => term.source === "COMPETITOR_OBSERVATION")?.status, "OBSERVED_ONLY");
 });
