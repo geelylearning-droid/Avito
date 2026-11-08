@@ -17,6 +17,7 @@ import { analyzeTitlePerformance } from "../src/application/competitive-intellig
 import { buildPromotionCostReports, type PromotionRankObservation } from "../src/application/promotion/promotion-cost-estimator.js";
 import { buildSearchQueryPerformanceReports } from "../src/application/competitive-intelligence/search-query-performance.js";
 import { buildQueryContentComparisons } from "../src/application/competitive-intelligence/query-content-performance.js";
+import { planTitleExperiment, evaluateTitleExperiment } from "../src/application/competitive-intelligence/title-experiment.js";
 import { PostgresPromotionRankObservationStore } from "../src/infrastructure/db/postgres-promotion-rank-observation-store.js";
 import { PostgresVasPriceSnapshotStore } from "../src/infrastructure/db/postgres-vas-price-snapshot-store.js";
 import { PostgresCpxSnapshotStore } from "../src/infrastructure/db/postgres-cpx-snapshot-store.js";
@@ -460,6 +461,25 @@ const server = createServer(async (req, res) => {
       } catch(error) {
         sendJson(res,400,{error:error instanceof Error?error.message:"Некорректный запрос истории"});
       }
+      return;
+    }
+
+    if(req.method==="POST"&&req.url==="/api/title-experiments/plan"){
+      const raw=await readBody(req);
+      if(!isObject(raw)||typeof raw.experimentId!=="string"||typeof raw.seed!=="string"||!Array.isArray(raw.candidates)){
+        sendJson(res,400,{error:"Передайте experimentId, seed и массив candidates"});return;
+      }
+      try{const plan=planTitleExperiment(raw.experimentId,raw.seed,raw.candidates as any[]);sendJson(res,200,{plan});}
+      catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось построить план эксперимента"});}
+      return;
+    }
+    if(req.method==="POST"&&req.url==="/api/title-experiments/evaluate"){
+      const raw=await readBody(req);
+      if(!isObject(raw)||!isObject(raw.plan)||!Array.isArray(raw.plan.assignments)||!Array.isArray(raw.metrics)){
+        sendJson(res,400,{error:"Передайте сохранённый plan и массив metrics"});return;
+      }
+      try{const evaluation=evaluateTitleExperiment(raw.plan as any,raw.metrics as any[]);sendJson(res,200,{evaluation});}
+      catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось оценить эксперимент"});}
       return;
     }
 
