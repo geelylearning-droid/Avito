@@ -62,6 +62,8 @@ test("controlled evidence requires both arms, exposure, balance and no contamina
     balanceVerified:true,
     controlDenominator:100,
     treatmentDenominator:100,
+    controlExposedUnits:50,
+    treatmentExposedUnits:50,
   };
   assert.equal(controlledEvidenceEligible(base, 50), true);
   assert.equal(controlledEvidenceEligible({...base, contaminationDetected:true}, 50), false);
@@ -84,6 +86,8 @@ test("controlled experiment becomes causally eligible only with valid evidence a
     balanceVerified:true,
     controlDenominator:65000,
     treatmentDenominator:65000,
+    controlExposedUnits:50,
+    treatmentExposedUnits:50,
   };
   const outcome = evaluateControlledExperiment({
     plan,
@@ -116,10 +120,21 @@ test("controlled experiment is not causal when assignment evidence fails", () =>
       balanceVerified:true,
       controlDenominator:5000,
       treatmentDenominator:5000,
+      controlExposedUnits:50,
+      treatmentExposedUnits:50,
     },
     evaluatedAt:"2026-10-16T00:00:00Z",
   });
   assert.equal(outcome.verdict,"INSUFFICIENT_DATA");
   assert.equal(outcome.causalClaimAllowed,false);
   assert.equal(outcome.learningEligible,false);
+});
+
+
+test("controlled evidence rejects assignment counts masquerading as funnel denominators",()=>{
+ const plan=planExperiment({decision,baselineFrom:"2026-10-01T00:00:00Z",baselineTo:"2026-10-08T00:00:00Z",testFrom:"2026-10-08T00:00:00Z",testTo:"2026-10-15T00:00:00Z",design:"CONTROLLED"});
+ const outcome=evaluateControlledExperiment({plan,control:{listingId:"l1",impressions:65000,views:6500},treatment:{listingId:"l1",impressions:65000,views:9100},evidence:{design:"CONTROLLED",assignmentIntegrity:true,exposureVerified:true,contaminationDetected:false,balanceVerified:true,controlDenominator:50,treatmentDenominator:50,controlExposedUnits:50,treatmentExposedUnits:50},evaluatedAt:"2026-10-16T00:00:00Z"});
+ assert.equal(outcome.verdict,"INSUFFICIENT_DATA");
+ assert.equal(outcome.causalClaimAllowed,false);
+ assert.equal(outcome.learningEligible,false);
 });
