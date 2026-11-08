@@ -7,7 +7,7 @@ export interface PromotionDecisionInput{
  crm:null|{qualifiedLeads:number;contacts:number;avgFirstResponseSeconds:number|null};
 }
 export interface PromotionDecision{
- listingId:string;action:PromotionAction;label:string;reason:string;confidence:"INSUFFICIENT"|"LOW"|"MODERATE";
+ listingId:string;externalItemId?:string;action:PromotionAction;label:string;reason:string;confidence:"INSUFFICIENT"|"LOW"|"MODERATE";
  windows:number;impressions:number|null;views:number|null;contacts:number|null;qualifiedLeads:number|null;
  spendRub:number;costPerContactRub:number|null;costPerQualifiedLeadRub:number|null;
  cohortMedianCostPerQualifiedLeadRub:number|null;limitations:string[];
