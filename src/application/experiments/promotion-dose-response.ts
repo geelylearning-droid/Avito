@@ -56,7 +56,13 @@ export function evaluatePromotionDoseExperiment(e:PromotionDoseExperiment,obs:re
    return !assignment||assignment.arm!==o.arm||o.spendKopecks!==assignment.targetSpendKopecks;
  });
  if(contaminated)return{experimentId:e.id,scopeKey:e.scopeKey,status:"REJECTED",confidence:"HIGH",segments:[],arms:Object.fromEntries(ARMS.map(a=>[a,{listings:0,meanSpendKopecks:0,meanImpressions:0,meanMarginKopecks:0,impressionVariance:0,marginVariance:0}])) as CausalDoseResponseCurve["arms"],diminishingReturns:false,causalEligible:false,limitations:["Обнаружено несоответствие фактической arm или spend рандомизированному назначению","Эксперимент считается contaminated и не может давать causal evidence"]};
- const arms=Object.fromEntries(ARMS.map(a=>[a,aggregate(e,obs,a)])) as CausalDoseResponseCurve["arms"];
+ // Intermediate snapshots are useful for monitoring, but they are not comparable
+ // final outcomes. Once the registered window has closed, every arm must be
+ // evaluated from a snapshot captured exactly at the common end boundary.
+ const evaluationObservations = nowMs >= endMs
+   ? obs.filter((observation) => observation.observedAt === e.measurementWindow.endsAt)
+   : obs;
+ const arms=Object.fromEntries(ARMS.map(a=>[a,aggregate(e,evaluationObservations,a)])) as CausalDoseResponseCurve["arms"];
  if(ARMS.some(a=>arms[a].listings<e.minimumListingsPerArm))return{experimentId:e.id,scopeKey:e.scopeKey,status:"INSUFFICIENT_DATA",confidence:"INSUFFICIENT_DATA",segments:[],arms,diminishingReturns:false,causalEligible:false,limitations:["Недостаточно независимых объявлений в одной или нескольких dose-arm","Нужно отдельно проверять contamination и assignment integrity"]};
  const segments:CausalDoseSegment[]=[];
  for(let i=1;i<4;i++){const p=arms[ARMS[i-1]!]!,c=arms[ARMS[i]!]!,ds=c.meanSpendKopecks-p.meanSpendKopecks,di=c.meanImpressions-p.meanImpressions,dm=c.meanMarginKopecks-p.meanMarginKopecks;if(ds<=0||di<0)return{experimentId:e.id,scopeKey:e.scopeKey,status:"REJECTED",confidence:"HIGH",segments:[],arms,diminishingReturns:false,causalEligible:false,limitations:["Фактические расходы dose-arm не образуют возрастающую шкалу"]};segments.push({fromSpendKopecks:p.meanSpendKopecks,toSpendKopecks:c.meanSpendKopecks,incrementalSpendKopecks:ds,incrementalImpressions:di,impressionsPerRuble:di/(ds/100),incrementalMarginKopecks:dm,marginPerRuble:dm/(ds/100)})}

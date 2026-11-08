@@ -91,3 +91,23 @@ test("uses a conservative small-sample confidence bound when margin variance is 
  const result=evaluatePromotionDoseExperiment(e,observations,"2026-11-06T00:00:00Z");
  assert.notEqual(result.causalEligible,true);
 });
+
+
+test("does not validate a completed experiment from stale interim snapshots",()=>{
+ const e=buildPromotionDoseExperiment({decisionId:"decision-stale-final",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
+ const observations=e.assignments.map(a=>({listingId:a.listingId,arm:a.arm,spendKopecks:targets[a.arm],impressions:{CONTROL:0,LOW:100,MEDIUM:250,HIGH:450}[a.arm],marginKopecks:{CONTROL:0,LOW:100000,MEDIUM:250000,HIGH:450000}[a.arm],observedAt:"2026-11-05T23:00:00Z"}));
+ const result=evaluatePromotionDoseExperiment(e,observations,"2026-11-07T00:00:00Z");
+ assert.equal(result.status,"INSUFFICIENT_DATA");
+ assert.equal(result.causalEligible,false);
+ assert.ok(Object.values(result.arms).every(arm=>arm.listings===0));
+});
+
+test("requires every randomized arm to have a common final-boundary snapshot",()=>{
+ const e=buildPromotionDoseExperiment({decisionId:"decision-mixed-final",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
+ const finalSeen=new Set<string>();
+ const observations=e.assignments.map(a=>{const final=!finalSeen.has(a.arm);finalSeen.add(a.arm);return{listingId:a.listingId,arm:a.arm,spendKopecks:targets[a.arm],impressions:{CONTROL:0,LOW:100,MEDIUM:250,HIGH:450}[a.arm],marginKopecks:{CONTROL:0,LOW:100000,MEDIUM:250000,HIGH:450000}[a.arm],observedAt:final?"2026-11-06T00:00:00Z":"2026-11-05T23:00:00Z"};});
+ const result=evaluatePromotionDoseExperiment(e,observations,"2026-11-07T00:00:00Z");
+ assert.equal(result.status,"INSUFFICIENT_DATA");
+ assert.equal(result.causalEligible,false);
+ assert.ok(Object.values(result.arms).every(arm=>arm.listings===1));
+});
