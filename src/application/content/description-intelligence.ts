@@ -4,6 +4,7 @@ import { validateContent } from "./content-validator.js";
 import {
   analyzeSemanticCoverage,
   isVerifiedFactExpressedInText,
+  factContradictsText,
   verifiedFactSupportsPhrase,
   type CompetitorPhraseObservation,
   type SemanticAnalysis,
@@ -28,6 +29,7 @@ export interface FactIntegrityReport {
   unsupportedDeclaredClaims: string[];
   suspiciousNumericClaims: string[];
   unverifiedDescriptorClaims: string[];
+  contradictoryFactClaims: string[];
   issues: DescriptionQualityIssue[];
 }
 export interface BuyerArgumentHypothesis {
@@ -277,6 +279,9 @@ function analyzeFactIntegrity(content: ContentVersion, facts: readonly VerifiedP
   const fullText = content.title + "\n" + content.description;
   const suspiciousNumericClaims = extractNumericClaims(fullText)
     .filter((claim) => !numericClaimHasMatchingFact(claim, trusted, fullText));
+  const contradictoryFactClaims = trusted
+    .filter((fact) => factContradictsText(fact, fullText))
+    .map((fact) => fact.key + "=" + String(fact.value));
   const unverifiedDescriptorClaims = [...new Set(MATERIAL_DESCRIPTOR_PATTERNS.flatMap((pattern) =>
     [...fullText.matchAll(pattern)].map((match) => match[0].trim()),
   ))].filter((phrase) => !trusted.some((fact) => verifiedFactSupportsPhrase(fact, phrase)));
@@ -295,6 +300,13 @@ function analyzeFactIntegrity(content: ContentVersion, facts: readonly VerifiedP
       message: "Числовое утверждение требует проверки по факту того же типа: " + claim,
     });
   }
+  for (const claim of contradictoryFactClaims) {
+    issues.push({
+      code: "contradictory_verified_fact:" + claim,
+      severity: "BLOCK",
+      message: "Текст прямо противоречит подтверждённому факту объекта: " + claim + ". Исправьте описание или перепроверьте исходный факт.",
+    });
+  }
   for (const phrase of unverifiedDescriptorClaims) {
     issues.push({
       code: "unverified_descriptor_claim:" + phrase,
@@ -309,6 +321,7 @@ function analyzeFactIntegrity(content: ContentVersion, facts: readonly VerifiedP
     unsupportedDeclaredClaims,
     suspiciousNumericClaims,
     unverifiedDescriptorClaims,
+    contradictoryFactClaims,
     issues,
   };
 }
