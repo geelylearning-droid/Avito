@@ -53,6 +53,32 @@ test("uncertain execution replay reconciles without executing again", async () =
   assert.deepEqual(events, ["EXECUTION_RECONCILED"]);
 });
 
+test("uncertain replay does not reconcile when another recovery worker owns the claim",async()=>{
+ const existing={id:"e-existing",actionPlanId:"p",result:"UNCERTAIN" as const,startedAt:"2026-10-29T11:00:00Z"};
+ const events:string[]=[];
+ let reconcileCalls=0;
+ const store:any={
+  async saveActionPlan(){},async findExecutionRecord(){return existing;},async saveApproval(){},
+  async claimRecovery(){return false;},
+  async saveExecutionRecord(){throw new Error("must not persist without recovery claim");},
+  async appendFinancialEntry(){},async appendAuditEvent(e:any){events.push(e.eventType);},
+  async committedTodayKopecks(){return 0;},async claimExecution(){return true;},
+  async reserveBudget(){throw new Error("must not reserve on replay");},
+  async settleReservation(){throw new Error("must not settle without claim");},
+ };
+ const result=await executeWithAudit({
+  store,context:{plan:plan(),preflightStatus:"READY",autonomyLevel:"L2",committedTodayKopecks:0,now:"2026-10-29T12:00:00Z"},
+  policy:policy(),
+  executor:{
+   async execute(){throw new Error("must not execute");},
+   async reconcile(){reconcileCalls+=1;throw new Error("must not reconcile without claim");},
+  },
+ });
+ assert.equal(result.result,"UNCERTAIN");
+ assert.equal(reconcileCalls,0);
+ assert.deepEqual(events,["EXECUTION_RECONCILIATION_CLAIM_BLOCKED"]);
+});
+
 test("execution replay never invokes the remote mutation twice", async () => {
   let executeCalls = 0;
   const events: string[] = [];
