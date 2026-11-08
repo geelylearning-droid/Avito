@@ -45,8 +45,12 @@ export async function loadPromotionSpendReconciliation(input: {
     input.pool.query<{ listing_id: string; promo_spend_kopecks: string | null; window_from: Date | string; window_to: Date | string }>(`
       SELECT listing_id,promo_spend_kopecks::text,window_from,window_to
       FROM metric_windows
-      WHERE source='avito' AND window_from=$1 AND window_to=$2
-      ORDER BY listing_id
+      FROM metric_windows mw
+      JOIN listings l ON l.id=mw.listing_id
+      WHERE mw.source='avito' AND mw.window_from=$1 AND mw.window_to=$2
+        AND l.platform='avito' AND l.external_item_id IS NOT NULL
+        AND l.state IN ('PUBLISHED','ACTIVE','PROMOTED','EXPIRING')
+      ORDER BY mw.listing_id
     `, [from, to]),
     input.pool.query<{ count: string }>(`
       SELECT COUNT(*)::text AS count FROM listings
@@ -57,7 +61,7 @@ export async function loadPromotionSpendReconciliation(input: {
       SELECT fl.action_plan_id,fl.entry_type,fl.amount_kopecks::text,fl.occurred_at
       FROM financial_ledger fl
       JOIN action_plans ap ON ap.id=fl.action_plan_id
-      WHERE ap.action_type IN ('AVITO_REALLOCATE_PROMOTION_BUDGET','AVITO_PROMOTION_CHILD_ACTION')
+      WHERE ap.action_type IN ('AVITO_REALLOCATE_PROMOTION_BUDGET','CPX_SET_MANUAL','CPX_SET_AUTO','CPX_REMOVE')
         AND fl.occurred_at <= $1
       ORDER BY fl.action_plan_id,fl.occurred_at
     `, [input.generatedAt]),
