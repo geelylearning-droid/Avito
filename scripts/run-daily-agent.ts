@@ -296,9 +296,9 @@ async function main() {
       // Independent accounting feeds are queried separately from CRM outcomes.
       // A source is never considered authoritative merely because amounts match.
       const accountingSourcesResult=await pool.query<{
-        source_key:string; authority_status:"UNVERIFIED"|"VERIFIED"; complete_through:Date|string|null;
+        source_key:string; display_name:string; authority_status:"UNVERIFIED"|"VERIFIED"; complete_through:Date|string|null;
       }>(`
-        SELECT r.source_key,r.authority_status,s.complete_through
+        SELECT r.source_key,r.display_name,r.authority_status,s.complete_through
         FROM accounting_source_registry r
         LEFT JOIN accounting_financial_sync_state s ON s.source_key=r.source_key
         ORDER BY r.source_key
@@ -336,9 +336,9 @@ async function main() {
         const report=reconcileDealFinancialOutcomes({
           sourceKey:source.source_key,authorityStatus:source.authority_status,
           ...(source.complete_through?{accountingCompleteThrough:new Date(source.complete_through).toISOString()}:{}),
-          requiredThrough:startedAt,crmDeals,accountingDeals,
+          comparisonFrom:new Date(Date.parse(startedAt)-reconciliationLookbackDays*86400000).toISOString(),\n          requiredThrough:startedAt,crmDeals,accountingDeals,
         });
-        accountingReconciliation.push({...report,sourceName:source.source_key});
+        accountingReconciliation.push({...report,sourceName:source.display_name});
       }
       const accountingPortfolioStatus=accountingReconciliation.length===0?"NO_SOURCE_CONFIGURED"
         :accountingReconciliation.every((report)=>report.status==="RECONCILED")?"RECONCILED"

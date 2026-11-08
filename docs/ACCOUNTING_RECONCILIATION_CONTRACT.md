@@ -58,3 +58,8 @@ Until these are proven, the accounting tables remain an integration contract and
 ## Agency-scope identity
 
 Accounting outcomes must carry at least one stable agency scope key: `listingId` or `propertyId`. The database enforces that at least one is present and validates supplied IDs against the agency listing/property tables. The daily report compares accounting records only for the current agency inventory scope (and includes exact known CRM deal IDs), so unrelated accounting deals from another business unit are not incorrectly reported as missing CRM records. If neither scope key can be supplied, the record is not eligible for agency reconciliation; do not guess by amount, person, or date.
+
+
+## Reporting period visibility
+
+Every daily reconciliation report includes the exact comparison period `comparisonPeriod.from` through `comparisonPeriod.to`. Counts and discrepancy totals describe only this interval; they must not be presented as all-time totals. The accounting completeness watermark remains a separate field and must cover the report's upper boundary before status can become `RECONCILED`.

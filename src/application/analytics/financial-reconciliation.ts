@@ -39,6 +39,7 @@ export interface FinancialReconciliationReport {
   completeness: "INCOMPLETE" | "COMPLETE";
   status: "NOT_AUTHORIZED" | "INCOMPLETE" | "RECONCILED" | "DISCREPANCY";
   through?: string;
+  comparisonPeriod?: { from: string; to: string };
   crmDealCount: number;
   accountingDealCount: number;
   matchedDealCount: number;
@@ -58,6 +59,7 @@ export function reconcileDealFinancialOutcomes(input: {
   sourceKey: string;
   authorityStatus: FinancialAuthorityStatus;
   accountingCompleteThrough?: string;
+  comparisonFrom?: string;
   requiredThrough: string;
   crmDeals: readonly CrmDealFinancialEvidence[];
   accountingDeals: readonly AccountingDealOutcome[];
@@ -65,6 +67,12 @@ export function reconcileDealFinancialOutcomes(input: {
   const requiredThroughMs = Date.parse(input.requiredThrough);
   const watermarkMs = input.accountingCompleteThrough ? Date.parse(input.accountingCompleteThrough) : Number.NaN;
   if (!input.sourceKey.trim()) throw new Error("accounting sourceKey is required");
+  if (input.comparisonFrom !== undefined) {
+    const comparisonFromMs = Date.parse(input.comparisonFrom);
+    if (!Number.isFinite(comparisonFromMs) || comparisonFromMs > requiredThroughMs) {
+      throw new Error("comparisonFrom must be a valid timestamp no later than requiredThrough");
+    }
+  }
   if (!Number.isFinite(requiredThroughMs)) throw new Error("requiredThrough must be a valid timestamp");
   if (input.accountingCompleteThrough !== undefined && !Number.isFinite(watermarkMs)) {
     throw new Error("accountingCompleteThrough must be a valid timestamp");
@@ -73,7 +81,7 @@ export function reconcileDealFinancialOutcomes(input: {
   const crmByDeal = new Map<string, CrmDealFinancialEvidence[]>();
   for (const deal of input.crmDeals) {
     if (!deal.dealId.trim() || !Number.isSafeInteger(deal.marginKopecks)
-      || (deal.revenueKopecks !== undefined && !Number.isSafeInteger(deal.revenueKopecks))
+      || (deal.revenueKopecks !== undefined && (!Number.isSafeInteger(deal.revenueKopecks) || deal.revenueKopecks < 0))
       || !Number.isFinite(Date.parse(deal.occurredAt))) {
       throw new Error("CRM financial evidence contains an invalid deal record");
     }
@@ -155,7 +163,7 @@ export function reconcileDealFinancialOutcomes(input: {
     authorityStatus: input.authorityStatus,
     completeness,
     status,
-    ...(input.accountingCompleteThrough ? { through: input.accountingCompleteThrough } : {}),
+    ...(input.accountingCompleteThrough ? { through: input.accountingCompleteThrough } : {}),\n    ...(input.comparisonFrom ? { comparisonPeriod: { from: input.comparisonFrom, to: input.requiredThrough } } : {}),
     crmDealCount: input.crmDeals.length,
     accountingDealCount: input.accountingDeals.length,
     matchedDealCount,

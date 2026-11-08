@@ -54,3 +54,29 @@ test("same deal ID with different timestamps is not reconciled", () => {
   assert.equal(report.status, "DISCREPANCY");
   assert.equal(report.dateMismatches, 1);
 });
+
+
+test("report exposes the exact comparison period instead of implying an all-time reconciliation", () => {
+  const from = "2026-08-01T00:00:00.000Z";
+  const report = reconcileDealFinancialOutcomes({ sourceKey: "ledger-a", authorityStatus: "VERIFIED",
+    accountingCompleteThrough: through, comparisonFrom: from, requiredThrough: through,
+    crmDeals: crm, accountingDeals: accounting });
+  assert.deepEqual(report.comparisonPeriod, { from, to: through });
+});
+
+test("negative revenue is rejected as invalid financial evidence", () => {
+  assert.throws(() => reconcileDealFinancialOutcomes({ sourceKey: "ledger-a", authorityStatus: "VERIFIED",
+    accountingCompleteThrough: through, requiredThrough: through,
+    crmDeals: [{ ...crm[0]!, revenueKopecks: -1 }], accountingDeals: accounting }),
+  /invalid deal record/);
+  assert.throws(() => reconcileDealFinancialOutcomes({ sourceKey: "ledger-a", authorityStatus: "VERIFIED",
+    accountingCompleteThrough: through, requiredThrough: through,
+    crmDeals: crm, accountingDeals: [{ ...accounting[0]!, revenueKopecks: -1 }] }),
+  /invalid or wrong-source deal record/);
+});
+
+test("comparison period cannot begin after its upper boundary", () => {
+  assert.throws(() => reconcileDealFinancialOutcomes({ sourceKey: "ledger-a", authorityStatus: "VERIFIED",
+    comparisonFrom: "2026-11-09T00:00:00.000Z", requiredThrough: through,
+    crmDeals: [], accountingDeals: [] }), /comparisonFrom/);
+});
