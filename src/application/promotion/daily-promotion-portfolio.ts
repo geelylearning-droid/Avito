@@ -89,7 +89,7 @@ function observedMarginPerDeal(funnel: FunnelSnapshot, marginKopecks?: number): 
  * experiment's duration. Missing/overlapping/gapped spend evidence is not zero.
  * The current spend must land exactly on a tested arm level; no interpolation.
  */
-function comparableTestedSpend(
+export function resolveComparableTestedSpend(
   listingId: UUID,
   windows: readonly PlatformMetricWindow[],
   curve: CausalDoseResponseCurve | undefined,
@@ -141,7 +141,7 @@ function matchingCurve(
     candidate.scopeKey === patternKey && candidate.status === "VALIDATED" &&
     candidate.causalEligible === true && candidate.confidence === "HIGH");
   if (!curve) return undefined;
-  const currentSpend = comparableTestedSpend(listingId, windows, curve, now);
+  const currentSpend = resolveComparableTestedSpend(listingId, windows, curve, now);
   return currentSpend === undefined ? undefined : { curve, currentSpend };
 }
 
