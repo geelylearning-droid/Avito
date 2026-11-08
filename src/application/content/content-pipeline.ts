@@ -1,9 +1,10 @@
 import type { ContentVersion } from "../../domain/model.js";
-import type { CopywriterInput, CopywriterModel } from "./ai-copywriter.js";
+import type { CopyVariant, CopywriterInput, CopywriterModel } from "./ai-copywriter.js";
 import { generateCopyVariants, variantToContentVersion } from "./ai-copywriter.js";
 import { critiqueCopy, type CritiqueResult } from "./copy-critic.js";
 
 export interface ReviewedContent {
+  angle: CopyVariant["angle"];
   content: ContentVersion;
   critique: CritiqueResult;
 }
@@ -24,6 +25,6 @@ export async function createReviewedVariants(
     content.complianceStatus =
       critique.verdict === "BLOCK" ? "BLOCKED" :
       critique.verdict === "REVIEW" ? "REVIEW" : "PASSED";
-    return { content, critique };
+    return { angle: variant.angle, content, critique };
   });
 }

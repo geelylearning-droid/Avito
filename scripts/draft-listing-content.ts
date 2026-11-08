@@ -86,8 +86,8 @@ async function main(): Promise<void> {
     model: modelName,
     generatedAt: new Date().toISOString(),
     publicationReady: variants.some((variant) => variant.content.complianceStatus === "PASSED"),
-    variants: variants.map(({ content, critique }) => ({
-      angle: content.generator?.promptVersion === "copywriter-v1" ? undefined : undefined,
+    variants: variants.map(({ angle, content, critique }) => ({
+      angle,
       title: content.title,
       description: content.description,
       audience: content.audience,
