@@ -58,6 +58,7 @@ test("controlled evidence requires both arms, exposure, balance and no contamina
     design:"CONTROLLED" as const,
     assignmentIntegrity:true,
     exposureVerified:true,
+    deliveryVerified:true,
     contaminationDetected:false,
     balanceVerified:true,
     controlDenominator:100,
@@ -82,6 +83,7 @@ test("controlled experiment becomes causally eligible only with valid evidence a
     design:"CONTROLLED" as const,
     assignmentIntegrity:true,
     exposureVerified:true,
+    deliveryVerified:true,
     contaminationDetected:false,
     balanceVerified:true,
     controlDenominator:65000,
@@ -116,6 +118,7 @@ test("controlled experiment is not causal when assignment evidence fails", () =>
       design:"CONTROLLED",
       assignmentIntegrity:false,
       exposureVerified:true,
+    deliveryVerified:true,
       contaminationDetected:false,
       balanceVerified:true,
       controlDenominator:5000,
@@ -133,7 +136,8 @@ test("controlled experiment is not causal when assignment evidence fails", () =>
 
 test("controlled evidence rejects assignment counts masquerading as funnel denominators",()=>{
  const plan=planExperiment({decision,baselineFrom:"2026-10-01T00:00:00Z",baselineTo:"2026-10-08T00:00:00Z",testFrom:"2026-10-08T00:00:00Z",testTo:"2026-10-15T00:00:00Z",design:"CONTROLLED"});
- const outcome=evaluateControlledExperiment({plan,control:{listingId:"l1",impressions:65000,views:6500},treatment:{listingId:"l1",impressions:65000,views:9100},evidence:{design:"CONTROLLED",assignmentIntegrity:true,exposureVerified:true,contaminationDetected:false,balanceVerified:true,controlDenominator:50,treatmentDenominator:50,controlExposedUnits:50,treatmentExposedUnits:50},evaluatedAt:"2026-10-16T00:00:00Z"});
+ const outcome=evaluateControlledExperiment({plan,control:{listingId:"l1",impressions:65000,views:6500},treatment:{listingId:"l1",impressions:65000,views:9100},evidence:{design:"CONTROLLED",assignmentIntegrity:true,exposureVerified:true,
+    deliveryVerified:true,contaminationDetected:false,balanceVerified:true,controlDenominator:50,treatmentDenominator:50,controlExposedUnits:50,treatmentExposedUnits:50},evaluatedAt:"2026-10-16T00:00:00Z"});
  assert.equal(outcome.verdict,"INSUFFICIENT_DATA");
  assert.equal(outcome.causalClaimAllowed,false);
  assert.equal(outcome.learningEligible,false);
@@ -143,6 +147,7 @@ test("controlled evidence rejects assignment counts masquerading as funnel denom
 test("controlled evidence rejects non-finite and fractional counts", () => {
   const base = {
     design:"CONTROLLED" as const, assignmentIntegrity:true, exposureVerified:true,
+    deliveryVerified:true,
     contaminationDetected:false, balanceVerified:true,
     controlDenominator:100, treatmentDenominator:100,
     controlExposedUnits:50, treatmentExposedUnits:50,
@@ -161,6 +166,7 @@ test("experiment evaluator rejects funnel snapshots from another listing", () =>
   });
   const evidence = {
     design:"CONTROLLED" as const, assignmentIntegrity:true, exposureVerified:true,
+    deliveryVerified:true,
     contaminationDetected:false, balanceVerified:true, controlDenominator:65000,
     treatmentDenominator:65000, controlExposedUnits:50, treatmentExposedUnits:50,
   };
@@ -206,6 +212,7 @@ test("controlled evaluator rejects fractional funnel denominators", () => {
     treatment:{listingId:"l1",impressions:65000,views:9100},
     evidence:{
       design:"CONTROLLED",assignmentIntegrity:true,exposureVerified:true,
+    deliveryVerified:true,
       contaminationDetected:false,balanceVerified:true,
       controlDenominator:65000.5,treatmentDenominator:65000,
       controlExposedUnits:50,treatmentExposedUnits:50,
@@ -230,6 +237,7 @@ test("controlled evaluator rejects non-finite funnel denominators", () => {
     treatment:{listingId:"l1",impressions:65000,views:9100},
     evidence:{
       design:"CONTROLLED",assignmentIntegrity:true,exposureVerified:true,
+    deliveryVerified:true,
       contaminationDetected:false,balanceVerified:true,
       controlDenominator:Number.POSITIVE_INFINITY,treatmentDenominator:65000,
       controlExposedUnits:50,treatmentExposedUnits:50,
