@@ -227,3 +227,30 @@ test("material descriptors require a matching verified property fact", () => {
   });
   assert.equal(supported.factIntegrity.unverifiedDescriptorClaims.length, 0);
 });
+
+test("explicit presence or absence claims cannot contradict verified property facts", () => {
+  const verifiedBalcony = {
+    key: "balcony",
+    value: "есть",
+    provenance: { source: "operator" as const, observedAt: at, verifiedAt: at },
+  };
+  const saysAbsent = analyzeDescriptionIntelligence({
+    content: content("В квартире нет балкона. Напишите для просмотра."),
+    facts: [...facts, verifiedBalcony],
+  });
+  assert.equal(saysAbsent.factIntegrity.status, "BLOCK");
+  assert.ok(saysAbsent.factIntegrity.contradictoryFactClaims.includes("balcony=есть"));
+  assert.ok(saysAbsent.factIntegrity.issues.some((issue) => issue.code.startsWith("contradictory_verified_fact:")));
+
+  const verifiedNoBalcony = {
+    ...verifiedBalcony,
+    value: "нет",
+  };
+  const saysPresent = analyzeDescriptionIntelligence({
+    content: content("В квартире есть балкон. Напишите для просмотра."),
+    facts: [...facts, verifiedNoBalcony],
+  });
+  assert.equal(saysPresent.factIntegrity.status, "BLOCK");
+  assert.ok(saysPresent.factIntegrity.contradictoryFactClaims.includes("balcony=нет"));
+});
+
