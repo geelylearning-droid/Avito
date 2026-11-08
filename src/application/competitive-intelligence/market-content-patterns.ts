@@ -17,7 +17,7 @@ export interface MarketContentRow {
 const MIN_SAMPLE=20, MIN_OCCURRENCES=5, MIN_SHARE=.2;
 const STOP=new Set(["для","это","как","что","или","при","над","под","без","есть","дом","квартира","продается","продаётся","продам","купить","продажа","комнатная","комнатную","комн"]);
 function words(value:string):string[]{return value.toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[^a-zа-я0-9]+/gi," ").trim().split(/\s+/).filter(x=>x.length>=3&&!STOP.has(x));}
-function median(values:number[]):number|null{if(!values.length)return null;const s=[...values].sort((a,b)=>a-b),m=Math.floor(s.length/2);return s.length%2?s[m]:(s[m-1]!+s[m]!)/2;}
+function median(values:number[]):number|null{if(!values.length)return null;const s=[...values].sort((a,b)=>a-b),m=Math.floor(s.length/2);return s.length%2?(s[m]??null):((s[m-1]??0)+(s[m]??0))/2;}
 function makePattern(key:string,label:string,count:number,total:number):MarketPattern{return{key,label,listings:count,prevalence:total?count/total:0,evidence:total>=MIN_SAMPLE&&count>=MIN_OCCURRENCES&&count/total>=MIN_SHARE?"REPEATED_OBSERVATION":"INSUFFICIENT_DATA",source:"FREQUENCY_ONLY"};}
 function phrasePatterns(rows:MarketContentRow[]):MarketPattern[]{
  const counts=new Map<string,Set<string>>();
@@ -27,7 +27,7 @@ function phrasePatterns(rows:MarketContentRow[]):MarketPattern[]{
 export function analyzeMarketContentPatterns(input:readonly MarketContentRow[]):MarketContentReport[]{
  const groups=new Map<string,MarketContentRow[]>();
  for(const row of input){if(!row.city||!row.propertyType||row.rooms===null||(!row.title&&!row.description))continue;const area=Number(row.areaSqm);const areaBand=!Number.isFinite(area)||area<=0?"area-unknown":area<35?"area-under-35":area<50?"area-35-49":area<70?"area-50-69":area<90?"area-70-89":"area-90-plus";const key=[row.city.trim().toLocaleLowerCase("ru"),row.propertyType,row.rooms,areaBand].join("|");const g=groups.get(key)??[];g.push(row);groups.set(key,g);}
- return [...groups].map(([segment,raw])=>{
+ return [...groups].map(([segment,raw]): MarketContentReport=>{
   const rows=[...new Map(raw.map(x=>[x.id,x])).values()];
   const titleDefs:Record<string,{label:string;re:RegExp}>={
    ROOM_AREA:{label:"Комнатность или площадь в заголовке",re:/(?:\d\s*[- ]?комн|\d+(?:[,.]\d+)?\s*м²?)/i},
