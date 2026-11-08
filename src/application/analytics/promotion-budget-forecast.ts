@@ -26,7 +26,9 @@ export interface PromotionBudgetForecast {
 /**
  * A conservative monthly run-rate projection, not an estimate of month-to-date
  * actuals. Requires an authorized, complete and reconciled exact-window Stats
- * comparison with at least seven days of evidence.
+ * comparison with at least seven days of evidence. Agent-ledger mismatch is
+ * reported as a caveat because Avito Stats, not the agent ledger, is the
+ * platform-spend source.
  */
 export function buildPromotionBudgetForecast(input: {
   generatedAt: string;
