@@ -313,7 +313,7 @@ async function main() {
           FROM accounting_deal_financial_outcomes
           WHERE source_key=$1 AND occurred_at >= $2 AND occurred_at <= $3\n            AND (listing_id = ANY($4::uuid[]) OR property_id = ANY($5::uuid[]))
           ORDER BY occurred_at,deal_id
-        `,[source.source_key,new Date(Date.parse(startedAt)-reconciliationLookbackDays*86400000).toISOString(),startedAt,reconciliationDataset.items.map((item)=>item.listing.id),reconciliationDataset.properties.map((property)=>property.id)]);
+        `,[source.source_key,new Date(Date.parse(startedAt)-reconciliationLookbackDays*86400000).toISOString(),startedAt,[...new Set([...reconciliationDataset.items.map((item)=>item.listing.id),...(reconciliationDataset.inventory?.activeListingIds ?? [])])],reconciliationDataset.properties.map((property)=>property.id)]);
         const safeMoney=(value:string|number|null,field:string,dealId:string):number|undefined=>{
           if(value===null) return undefined;
           const parsed=Number(value);

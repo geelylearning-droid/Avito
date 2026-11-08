@@ -64,3 +64,20 @@ test("management report prioritizes unresolved property-only CRM attribution at 
  assert.equal(r.dataQuality?.ambiguousPropertyAttribution[0]?.propertyId,"property-1");
  assert.ok(r.priorities.every(x=>x.executable===false));
 });
+
+
+test("management report surfaces accounting source authority and reconciliation status",()=>{
+ const report:any={sourceKey:"ledger",sourceName:"ledger",authorityStatus:"UNVERIFIED",completeness:"COMPLETE",
+  status:"NOT_AUTHORIZED",crmDealCount:4,accountingDealCount:4,matchedDealCount:4,missingInAccounting:0,
+  missingInCrm:0,amountMismatches:0,dateMismatches:0,duplicateIdentityGroups:0,rows:[]};
+ const r=buildManagementIntelligenceReport({shadow,decisionQuality:quality,accountingReconciliation:[report]});
+ assert.equal(r.accountingReconciliation?.status,"NOT_AUTHORIZED");
+ assert.equal(r.accountingReconciliation?.sources[0]?.matchedDealCount,4);
+ assert.ok(r.priorities.some(x=>x.kind==="DATA_QUALITY" && x.reason.includes("NOT_AUTHORIZED")));
+});
+
+test("management report explicitly says when no accounting source is configured",()=>{
+ const r=buildManagementIntelligenceReport({shadow,decisionQuality:quality,accountingReconciliation:[]});
+ assert.equal(r.accountingReconciliation?.status,"NO_SOURCE_CONFIGURED");
+ assert.equal(r.accountingReconciliation?.sources.length,0);
+});
