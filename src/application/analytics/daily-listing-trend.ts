@@ -124,7 +124,7 @@ export function buildDailyListingTrend(input: {
 }): DailyListingTrendReport {
   const nowMs = Date.parse(input.generatedAt);
   if (!Number.isFinite(nowMs)) throw new Error("Invalid daily trend generatedAt");
-  const lookbackDays = input.lookbackDays ?? 104;
+  const lookbackDays = input.lookbackDays ?? LEAD_TO_DEAL_MATURATION_DAYS + 14;
   const minimumQualified = input.minimumQualifiedLeadsPerPeriod ?? 3;
   const minimumViews = input.minimumViewsPerPeriod ?? 100;
   const threshold = input.relativeChangeThreshold ?? 0.2;
