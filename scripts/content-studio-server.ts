@@ -418,7 +418,7 @@ const server = createServer(async (req, res) => {
         : undefined;
       const economics=eligibleListings.map(listing=>{
         const item=economicSnapshot?.listings.get(String(listing.id));
-        if(!item)return {listingId:String(listing.id),evidence:"INCOMPLETE_COHORT",status:"INSUFFICIENT_DATA",romi:null,marginRub:null,deals:null,cohortMaturesAt:null,limitations:["Расчёт экономики недоступен."]};
+        if(!item)return {listingId:String(listing.id),evidence:"INCOMPLETE_COHORT",status:"INSUFFICIENT_DATA",romi:null,marginRub:null,marginKopecks:null,spendKopecks:null,qualifiedLeads:null,costPerQualifiedLeadKopecks:null,costPerDealKopecks:null,deals:null,spendRub:null,cohortMaturesAt:null,limitations:["Расчёт экономики недоступен."]};
         return {listingId:item.listingId,evidence:item.financialEvidence,status:item.unitEconomics.status,
           romi:item.unitEconomics.romi??null,marginRub:item.unitEconomics.marginKopecks===undefined?null:item.unitEconomics.marginKopecks/100,
           marginKopecks:item.unitEconomics.marginKopecks??null,spendKopecks:item.unitEconomics.spendKopecks??null,
