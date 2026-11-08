@@ -578,7 +578,7 @@ const server = createServer(async (req, res) => {
       const observations=await promotionRankStore.listObservations();
       const reports=buildPromotionCostReports(observations as PromotionRankObservation[]);
       const integrated=await promotionRankStore.listIntegratedObservations();
-      const queryPerformance=buildSearchQueryPerformanceReports(integrated.map((x:any)=>({id:x.id,listingId:x.listingId,city:x.city,searchQuery:x.searchQuery,propertyType:x.propertyType,rooms:x.rooms,windowFrom:x.spendWindowFrom,windowTo:x.spendWindowTo,impressions:x.avitoStats?.impressions??null,views:x.avitoStats?.views??null,contacts:x.avitoStats?.contacts??null,crmContacts:x.crm?.contacts??null,qualifiedLeads:x.crm?.qualifiedLeads??null,crmObserved:!!x.crm,placementType:x.placementType,deviceType:x.deviceType,sortOrder:x.sortOrder})));
+      const queryPerformance=buildSearchQueryPerformanceReports(integrated.map((x:any)=>({id:x.id,listingId:x.listingId,city:x.city,searchQuery:x.searchQuery,propertyType:x.propertyType,rooms:x.rooms,areaSqm:x.areaSqm,priceRub:x.priceRub,windowFrom:x.spendWindowFrom,windowTo:x.spendWindowTo,impressions:x.avitoStats?.impressions??null,views:x.avitoStats?.views??null,contacts:x.avitoStats?.contacts??null,crmContacts:x.crm?.contacts??null,qualifiedLeads:x.crm?.qualifiedLeads??null,crmObserved:!!x.crm,placementType:x.placementType,deviceType:x.deviceType,sortOrder:x.sortOrder})));
       const decisions=buildPromotionDecisions(integrated as unknown as PromotionDecisionInput[]);
       const eligibleListings=await promotionRankStore.listEligibleListings();
       const economicSnapshot=economicSnapshotStore
