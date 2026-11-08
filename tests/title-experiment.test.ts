@@ -35,6 +35,10 @@ test("requires one complete aligned post-assignment window for every assignment"
  const invalid=metrics.map((x,i)=>i===0?{...x,windowFrom:"2026-09-30T00:00:00Z"}:x);
  assert.equal(evaluateTitleExperiment(p,invalid).status,"INSUFFICIENT_DATA");
 });
+test("rejects windows shorter than seven days",()=>{
+ const p=plan();const metrics=p.assignments.map(a=>metric(a,a.arm,{windowTo:"2026-10-06T00:00:00Z"}));
+ assert.equal(evaluateTitleExperiment(p,metrics).status,"INSUFFICIENT_DATA");
+});
 test("reports a statistically strong CTR lift only when contact quality is not worse",()=>{
  const p=plan();const metrics=p.assignments.map(a=>metric(a,a.arm,a.arm==="VARIANT"?{views:250,contacts:25}:{views:100,contacts:10}));
  const result=evaluateTitleExperiment(p,metrics);
