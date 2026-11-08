@@ -56,7 +56,7 @@ Net contribution per advertising ruble is compared only across two adjacent seve
 
 Historical listing identity is deliberately strict: property-only CRM leads and property-only deal outcomes are not assigned to a listing based on today's active-listing map. Such records make the affected historical cohort incomplete. The current trend scope is limited to listings present in the loaded analytics dataset; it is not a guarantee of full account inventory. Portfolio-level trend alerts are withheld because the database does not yet contain verified historical inventory/ownership snapshots. Exact daily Avito windows are also required; longer or overlapping Stats windows do not get split or treated as daily observations.
 
-Daily observations are stored idempotently in `daily_listing_trend_observations`, keyed by listing and UTC day. A later run can mature the same cohort when CRM financial completeness advances; an older or immature sync cannot overwrite newer complete evidence. The compact signal report remains in `agent_run_history` and is available through the financial-center read-only API.
+Daily observations are stored idempotently in `daily_listing_trend_observations`, keyed by listing and UTC day. A later run can mature the same cohort when CRM financial completeness advances; an older or immature sync cannot overwrite newer complete evidence. The compact signal report remains in `agent_run_history` and is available through the financial-center read-only API. Later CRM stages are attributed to the originating CONTACT via `originatingContactSourceRecordId`; the importer validates event identity, person, chronology and compatible listing/property identifiers. Legacy unlinked stage events remain importable but cannot contribute to cohort conversion counts. Daily history now stores CONTACT, QUALIFIED, VIEWING, RESERVATION, DEAL and LOST counts for complete cohorts.
 
 ## Deliberate exclusions
 
@@ -77,6 +77,6 @@ The endpoint reads the latest `agent_run_history.summary` and returns the financ
 ## Next steps
 
 1. Validate inventory ownership and full Stats coverage against the live Avito account.
-2. Validate qualified-lead stages and financial margin with real CRM/accounting exports.
+2. Validate the originating-CONTACT event link against a real CRM event-history export; then validate cohort conversion and financial margin with real CRM/accounting data.
 3. Validate daily observation coverage and month-to-date Avito Stats reconciliation against live account exports; only then improve the run-rate scenario into a verified month-end spend and profit forecast.
 4. Validate listing-level history, financial attribution and operator decisions against real agency CRM/accounting data; add historical inventory snapshots before portfolio-level trends.
