@@ -188,6 +188,13 @@ function rankOpportunity(input: BudgetAllocationInput, opportunity: BudgetOpport
 }
 
 export function rankBudgetOpportunities(input: BudgetAllocationInput): RankedBudgetOpportunity[] {
+  const seenListingIds = new Set<UUID>();
+  for (const opportunity of input.opportunities) {
+    if (!opportunity.listingId || seenListingIds.has(opportunity.listingId)) {
+      throw new Error(`Duplicate or empty budget opportunity listingId: ${opportunity.listingId}`);
+    }
+    seenListingIds.add(opportunity.listingId);
+  }
   return input.opportunities
     .filter((opportunity) => isEligible(input, opportunity))
     .map((opportunity) => rankOpportunity(input, opportunity))

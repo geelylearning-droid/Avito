@@ -191,3 +191,8 @@ test("stale causal response evidence cannot authorize additional spend", () => {
   assert.equal(result.ranked.length,0);
   assert.equal(result.allocatedAdditionalBudgetKopecks,0);
 });
+
+test("budget ranking rejects duplicate listing opportunities to prevent double allocation", () => {
+  const result = () => rankBudgetOpportunities({ ...context, opportunities: [base, { ...base }] });
+  assert.throws(result, /Duplicate or empty budget opportunity listingId/);
+});
