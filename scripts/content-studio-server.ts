@@ -201,7 +201,7 @@ async function refreshFinancialCenter(){
         :signal.metric==="CONTACT_TO_VIEWING_RATE"?"CONTACT → VIEWING"
         :signal.metric==="CONTACT_TO_RESERVATION_RATE"?"CONTACT → RESERVATION"
         :signal.metric==="CONTACT_TO_DEAL_RATE"?"CONTACT → DEAL"
-        :signal.metric==="CONTACT_TO_LOST_RATE"?"CONTACT → LOST"
+        :signal.metric==="CONTACT_TO_LOST_EVENT_RATE"?"CONTACT → LOST (событие)"
         :signal.metric==="VIEW_TO_CONTACT_RATE"?"Конверсия просмотров в контакты":"Чистый вклад на рубль";
       const format=value=>signal.metric==="CPQL"?rubles(value):signal.metric==="QUALIFIED_LEAD_COUNT"?String(value):signal.metric==="VIEW_TO_CONTACT_RATE"?(value*100).toFixed(2)+"%":(value*100).toFixed(1)+"%";
       const periods=signal.previousPeriod&&signal.recentPeriod
