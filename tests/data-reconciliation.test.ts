@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildDataReconciliationReport } from "../src/application/analytics/data-reconciliation.js";
+
+const listingId = "listing-1";
+const from = "2026-10-01T00:00:00.000Z";
+const to = "2026-10-30T00:00:00.000Z";
+
+test("reconciliation report exposes missing lead IDs, orphan financial links and independent watermarks", () => {
+  const report = buildDataReconciliationReport({
+    generatedAt: "2026-11-01T00:00:00.000Z",
+    dataset: {
+      items: [{ listing: { id: listingId } } as never],
+      properties: [],
+      windows: [{
+        id: "w", listingId, source: "avito", from, to,
+        spendKopecks: 1000, capturedAt: to,
+      }],
+      leads: [
+        { id: "l1", listingId, personKey: "p1", stage: "CONTACT", source: "crm", sourceRecordId: "lead-1", occurredAt: "2026-10-10T00:00:00.000Z" },
+        { id: "l2", listingId, personKey: "p2", stage: "CONTACT", source: "crm", occurredAt: "2026-10-11T00:00:00.000Z" },
+      ],
+      dealFinancialOutcomes: [
+        { id: "f1", dealId: "d1", listingId, personKey: "p1", leadSourceRecordId: "missing-lead", marginKopecks: 5000, occurredAt: "2026-10-20T00:00:00.000Z", source: "crm", sourceRecordId: "deal-1" },
+        { id: "f2", dealId: "d2", listingId, personKey: "p2", marginKopecks: 2000, occurredAt: "2026-10-21T00:00:00.000Z", source: "crm", sourceRecordId: "deal-2" },
+      ],
+      crmLeadsCompleteThrough: to,
+    },
+  });
+
+  assert.equal(report.portfolio.listings, 1);
+  assert.equal(report.portfolio.listingsWithAvitoEvidence, 1);
+  assert.equal(report.portfolio.listingsWithSpendEvidence, 1);
+  assert.equal(report.portfolio.crmContactEvents, 2);
+  assert.equal(report.portfolio.contactsMissingSourceId, 1);
+  assert.equal(report.portfolio.financialOutcomesMissingLeadLink, 1);
+  assert.equal(report.portfolio.financialOutcomesWithUnknownLead, 1);
+  assert.equal(report.completeness.leadsWatermarkPresent, true);
+  assert.equal(report.completeness.financialsWatermarkPresent, false);
+  assert.equal(report.listings[0]?.contactsMissingSourceId, 1);
+  assert.equal(report.listings[0]?.financialOutcomesWithUnknownLead, 1);
+  assert.equal(report.listings[0]?.unitEconomicsStatus === "FULL_ROMI", false);
+});
+
+test("empty portfolio produces a valid empty reconciliation report", () => {
+  const report = buildDataReconciliationReport({
+    generatedAt: "2026-11-01T00:00:00.000Z",
+    dataset: { items: [], properties: [], windows: [], leads: [] },
+  });
+  assert.equal(report.portfolio.listings, 0);
+  assert.deepEqual(report.listings, []);
+});
