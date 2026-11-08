@@ -62,3 +62,40 @@ test("unattributed financial outcomes anywhere block listing FULL ROMI",()=>{
   assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
   assert.ok(item.unitEconomics.limitations.includes("global_financial_attribution_incomplete"));
 });
+
+test("economic snapshot aligns CRM outcomes and funnel stages to the Avito evidence period",()=>{
+  const snapshot=buildEconomicSnapshot({
+    listingIds:[listingId],
+    windows:[{id:"w",listingId,source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",contacts:10,spendKopecks:100000,capturedAt:"2026-10-30T00:00:00Z"}],
+    leads:[
+      {id:"inside",listingId,personKey:"p1",stage:"DEAL",occurredAt:"2026-10-20T00:00:00Z",source:"crm"},
+      {id:"outside",listingId,personKey:"p2",stage:"DEAL",occurredAt:"2026-11-05T00:00:00Z",source:"crm"}
+    ],
+    dealFinancialOutcomes:[
+      {id:"inside-finance",dealId:"inside-deal",listingId,personKey:"p1",marginKopecks:200000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-inside"},
+      {id:"outside-finance",dealId:"outside-deal",listingId,personKey:"p2",marginKopecks:900000,occurredAt:"2026-11-05T00:00:00Z",source:"crm",sourceRecordId:"crm-outside"}
+    ],
+  });
+  const item=snapshot.listings.get(listingId)!;
+  assert.equal(item.funnel.deals,1);
+  assert.equal(item.financialDealCount,1);
+  assert.equal(item.dealEconomics?.marginKopecks,200000);
+  assert.equal(item.unitEconomics.romi,1);
+  assert.equal(item.unitEconomics.status,"FULL_ROMI");
+});
+
+test("economic snapshot blocks FULL_ROMI when Avito evidence has a time gap",()=>{
+  const snapshot=buildEconomicSnapshot({
+    listingIds:[listingId],
+    windows:[
+      {id:"w1",listingId,source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-10T00:00:00Z",contacts:5,spendKopecks:50000,capturedAt:"2026-10-10T00:00:00Z"},
+      {id:"w2",listingId,source:"avito",from:"2026-10-20T00:00:00Z",to:"2026-10-30T00:00:00Z",contacts:5,spendKopecks:50000,capturedAt:"2026-10-30T00:00:00Z"}
+    ],
+    leads:[{id:"d",listingId,personKey:"p",stage:"DEAL",occurredAt:"2026-10-25T00:00:00Z",source:"crm"}],
+    dealFinancialOutcomes:[{id:"f",dealId:"deal",listingId,personKey:"p",marginKopecks:300000,occurredAt:"2026-10-25T00:00:00Z",source:"crm",sourceRecordId:"crm-deal"}],
+  });
+  const item=snapshot.listings.get(listingId)!;
+  assert.equal(item.evidenceFrom,undefined);
+  assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
+  assert.ok(item.unitEconomics.limitations.includes("global_financial_attribution_incomplete"));
+});

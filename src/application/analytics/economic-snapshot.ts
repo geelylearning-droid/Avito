@@ -33,7 +33,6 @@ export function buildEconomicSnapshot(input: {
   const listings = new Map<UUID, ListingEconomicSnapshot>();
 
   for (const listingId of input.listingIds) {
-    const funnel = buildFunnel(listingId, input.windows, input.leads, input.activeListingIdsByProperty);
     const listingWindows = input.windows.filter((window) => window.listingId === listingId && window.source === "avito");
     // A single min/max envelope can hide gaps between Avito observations and
     // incorrectly make financial outcomes look covered by spend evidence.
@@ -47,12 +46,24 @@ export function buildEconomicSnapshot(input: {
       (latest, window) => window.to > latest ? window.to : latest,
       orderedWindows[0]!.to,
     ) : undefined;
-    const dealEconomics = financialAttribution.byListing.get(listingId);
-    const financialDealCount = financialAttribution.attributed.filter((row) => row.attribution.listingId === listingId).length;
-    const listingAttributions = financialAttribution.attributed
+    const hasMeasurementWindow = evidenceFrom !== undefined && evidenceTo !== undefined;
+    const periodLeads = hasMeasurementWindow
+      ? input.leads.filter((event) => event.occurredAt >= evidenceFrom! && event.occurredAt <= evidenceTo!)
+      : input.leads;
+    const funnel = buildFunnel(listingId, input.windows, periodLeads, input.activeListingIdsByProperty);
+    const periodOutcomes = hasMeasurementWindow
+      ? input.dealFinancialOutcomes.filter((outcome) => outcome.occurredAt >= evidenceFrom! && outcome.occurredAt <= evidenceTo!)
+      : input.dealFinancialOutcomes;
+    const periodAttribution = attributeDealFinancialOutcomes({
+      outcomes: periodOutcomes,
+      activeListingIdsByProperty: input.activeListingIdsByProperty,
+    });
+    const dealEconomics = periodAttribution.byListing.get(listingId);
+    const financialDealCount = periodAttribution.attributed.filter((row) => row.attribution.listingId === listingId).length;
+    const listingAttributions = periodAttribution.attributed
       .filter((row) => row.attribution.listingId === listingId)
       .map((row) => row.attribution);
-    const unresolvedForListing = financialAttribution.unresolved
+    const unresolvedForListing = periodAttribution.unresolved
       .filter((row) => {
         if (row.attribution.listingId === listingId) return true;
         if (row.attribution.status !== "AMBIGUOUS" || row.outcome.propertyId === undefined) return false;
@@ -69,8 +80,9 @@ export function buildEconomicSnapshot(input: {
       unattributed: unresolvedForListing.filter((x) => x.status === "UNATTRIBUTED").length,
       attributedRate: listingAttributions.length / allKnown.length,
       directRate: listingAttributions.length / allKnown.length,
-      globalCoverageComplete: financialAttribution.coverage.total > 0
-        && financialAttribution.coverage.direct === financialAttribution.coverage.total,
+      globalCoverageComplete: hasMeasurementWindow
+        && periodAttribution.coverage.total > 0
+        && periodAttribution.coverage.direct === periodAttribution.coverage.total,
     };
     const unitEconomics = buildListingUnitEconomics(funnel, attribution, dealEconomics?.marginKopecks, financialDealCount);
     listings.set(listingId, {
