@@ -45,6 +45,13 @@ export interface BuyerArgumentHypothesis {
   effectiveness: "NOT_MEASURED";
   caveat: string;
 }
+export interface BuyerFactVerificationQuestion {
+  factKey: string;
+  buyerNeed: string;
+  question: string;
+  status: "MISSING" | "UNVERIFIED";
+  reason: string;
+}
 export interface BuyerFitReport {
   audience?: string;
   segment: "FAMILY" | "FIRST_HOME" | "INVESTMENT" | "PRACTICAL" | "GENERAL";
@@ -52,6 +59,7 @@ export interface BuyerFitReport {
   expressedFactKeys: string[];
   notExpressedFactKeys: string[];
   argumentHypotheses: BuyerArgumentHypothesis[];
+  verificationQuestions: BuyerFactVerificationQuestion[];
   status: "NOT_SET" | "NO_GROUNDED_EVIDENCE" | "GROUNDED_ARGUMENTS_PRESENT" | "GROUNDED_FACTS_NOT_EXPRESSED";
   limitation: string;
 }
@@ -173,7 +181,7 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
   const audience = content.audience?.trim();
   if (!audience) {
     return {
-      segment: "GENERAL", relevantFactKeys: [], expressedFactKeys: [], notExpressedFactKeys: [], argumentHypotheses: [],
+      segment: "GENERAL", relevantFactKeys: [], expressedFactKeys: [], notExpressedFactKeys: [], argumentHypotheses: [], verificationQuestions: [],
       status: "NOT_SET",
       limitation: "Целевая аудитория не задана; сегментная релевантность не оценивалась.",
     };
@@ -191,6 +199,50 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
     PRACTICAL: [/^layout$/, /^areaM2$/, /^kitchenAreaM2$/, /^condition$/, /^renovation$/, /^storage/, /^transport/, /^floor$/],
     GENERAL: [/^rooms$/, /^areaM2$/, /^layout$/, /^renovation$/, /^transport/, /^complex$/],
   };
+  const verificationTargets: Record<BuyerFitReport["segment"], string[]> = {
+    FAMILY: ["school", "kindergarten", "park", "layout", "transport"],
+    FIRST_HOME: ["priceRubles", "renovation", "condition", "transport"],
+    INVESTMENT: ["priceRubles", "rent", "transport", "areaM2"],
+    PRACTICAL: ["layout", "areaM2", "condition", "floor", "storage", "transport"],
+    GENERAL: ["rooms", "areaM2", "layout", "renovation", "transport"],
+  };
+  const verificationPrompts: Record<string, { buyerNeed: string; question: string }> = {
+    school: { buyerNeed: "проверить доступность школы", question: "Есть ли рядом конкретная школа? Если да, укажите название и проверенный маршрут или расстояние; если нет — зафиксируйте отсутствие." },
+    kindergarten: { buyerNeed: "проверить доступность детского сада", question: "Есть ли рядом конкретный детский сад? Укажите название и проверенный маршрут или расстояние, если это подтверждено." },
+    park: { buyerNeed: "оценить доступность прогулочной зоны", question: "Какой конкретный парк находится рядом и как до него добраться? Укажите только проверенный маршрут или расстояние." },
+    layout: { buyerNeed: "понять организацию пространства", question: "Есть ли актуальная планировка или схема, по которой можно подтвердить расположение комнат и функциональных зон?" },
+    transport: { buyerNeed: "оценить повседневную логистику", question: "Какой конкретный маршрут до транспорта подтверждён? Уточните способ передвижения и проверенное время или расстояние." },
+    priceRubles: { buyerNeed: "сопоставить стоимость с бюджетом", question: "Какова актуальная цена объекта и когда она была подтверждена?" },
+    renovation: { buyerNeed: "оценить состояние отделки", question: "Какое состояние ремонта подтверждено осмотром или актуальными материалами?" },
+    condition: { buyerNeed: "понять объём возможных работ", question: "Какие особенности текущего состояния квартиры подтверждены осмотром? Не используйте обобщение «заезжай и живи» без проверки." },
+    rent: { buyerNeed: "проверить арендный сценарий", question: "Есть ли подтверждённые данные о фактической аренде сопоставимого объекта? Укажите источник и период; не прогнозируйте доход без данных." },
+    areaM2: { buyerNeed: "сопоставить метраж с потребностью", question: "Какова общая площадь квартиры и каким источником она подтверждена?" },
+    rooms: { buyerNeed: "сопоставить комнатность со сценарием покупателя", question: "Какое число комнат подтверждено документами или актуальной планировкой?" },
+    floor: { buyerNeed: "оценить расположение квартиры в доме", question: "Какой этаж у квартиры и сколько этажей в доме? Проверьте оба значения отдельно." },
+    storage: { buyerNeed: "оценить места для хранения", question: "Есть ли отдельная кладовая или гардеробная? Уточните тип и подтверждённое наличие." },
+  };
+  const factsByKey = new Map<string, VerifiedPropertyFact[]>();
+  for (const fact of facts) {
+    const rows = factsByKey.get(fact.key) ?? [];
+    rows.push(fact);
+    factsByKey.set(fact.key, rows);
+  }
+  const verificationQuestions: BuyerFactVerificationQuestion[] = verificationTargets[segment].flatMap((factKey) => {
+    const prompt = verificationPrompts[factKey];
+    if (!prompt) return [];
+    const candidates = factsByKey.get(factKey) ?? [];
+    if (candidates.some(isTrusted)) return [];
+    const status = candidates.length ? "UNVERIFIED" as const : "MISSING" as const;
+    return [{
+      factKey,
+      buyerNeed: prompt.buyerNeed,
+      question: prompt.question,
+      status,
+      reason: status === "MISSING"
+        ? "Для этого критерия пока нет переданного факта объекта."
+        : "Переданное значение не имеет достаточного подтверждения источником или проверкой.",
+    }];
+  });
   const relevant = facts.filter((fact) => isTrusted(fact) && patterns[segment].some((pattern) => pattern.test(fact.key)));
   const expressed = relevant.filter((fact) => isVerifiedFactExpressedInText(fact, content.description));
   const relevantFactKeys = relevant.map((fact) => fact.key);
@@ -272,10 +324,10 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
     }];
   });
   return {
-    audience, segment, relevantFactKeys, expressedFactKeys, notExpressedFactKeys, argumentHypotheses,
+    audience, segment, relevantFactKeys, expressedFactKeys, notExpressedFactKeys, argumentHypotheses, verificationQuestions,
     status: relevant.length === 0 ? "NO_GROUNDED_EVIDENCE" :
       expressed.length > 0 ? "GROUNDED_ARGUMENTS_PRESENT" : "GROUNDED_FACTS_NOT_EXPRESSED",
-    limitation: "Это эвристическая проверка наличия подтверждённых аргументов для выбранного сегмента, а не доказательство пригодности квартиры покупателю или прогноза конверсии.",
+    limitation: "Это эвристическая проверка фактов и потребностей выбранного сегмента. Вопросы проверки показывают пробелы в исходных данных, а не утверждают, что соответствующая характеристика у объекта есть; отчёт не прогнозирует конверсию.",
   };
 }
 
