@@ -34,6 +34,80 @@ export class PostgresPromotionRankObservationStore{
   const result=await this.db.query(`INSERT INTO promotion_rank_observations(listing_id,external_item_id,search_query,city,property_type,rooms,area_sqm,price_rub,search_position,spend_kopecks,avito_quote_kopecks,spend_source,spend_window_from,spend_window_to,observed_at,placement_type,device_type,sort_order,search_filters) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING id,listing_id,external_item_id,search_query,city,property_type,rooms,area_sqm,price_rub,search_position,spend_kopecks,avito_quote_kopecks,spend_source,spend_window_from,spend_window_to,observed_at,placement_type,device_type,sort_order,search_filters`,[input.listingId,String(row.external_item_id),query,city,String(row.property_type),Number(row.rooms),Number(row.area_m2),Math.round(Number(row.price_kopecks)/100),input.searchPosition,spendKopecks,avitoQuoteKopecks,spendSource,from.toISOString(),to.toISOString(),observedAt,input.placementType,input.deviceType,input.sortOrder,searchFilters]);
   return this.map(result.rows[0]!);
  }
+ async listIntegratedObservations(limit=300):Promise<Array<Record<string,unknown>>>{
+  const result=await this.db.query(`SELECT
+    o.id,o.listing_id,o.external_item_id,o.search_query,o.city,o.property_type,o.rooms,o.area_sqm,o.price_rub,
+    o.search_position,o.spend_kopecks,o.spend_source,o.spend_window_from,o.spend_window_to,o.observed_at,
+    o.placement_type,o.device_type,o.sort_order,o.search_filters,o.avito_quote_kopecks,
+    m.impressions AS avito_impressions,m.views AS avito_views,m.contacts AS avito_contacts,
+    m.promo_spend_kopecks AS synced_promo_spend_kopecks,m.captured_at AS stats_captured_at,
+    crm.crm_event_count,crm.crm_contacts,crm.qualified_leads,crm.responded_contacts,crm.avg_first_response_seconds,
+    fin.deal_count,fin.margin_kopecks,
+    vas.fetched_at AS vas_fetched_at,vas.services AS vas_services,
+    cpx.fetched_at AS cpx_fetched_at,cpx.action_type_id,cpx.selected_type,
+    cpx.manual_recommended_bid_kopecks,cpx.manual_min_bid_kopecks,cpx.manual_max_bid_kopecks,
+    cpx.auto_min_budget_kopecks,cpx.auto_max_budget_kopecks
+   FROM promotion_rank_observations o
+   LEFT JOIN LATERAL (
+     SELECT impressions,views,contacts,promo_spend_kopecks,captured_at
+     FROM metric_windows
+     WHERE listing_id=o.listing_id AND source='avito'
+       AND window_from=o.spend_window_from AND window_to=o.spend_window_to
+     ORDER BY captured_at DESC LIMIT 1
+   ) m ON true
+   LEFT JOIN LATERAL (
+     SELECT COUNT(*)::int AS crm_event_count,
+       COUNT(*) FILTER(WHERE stage='CONTACT')::int AS crm_contacts,
+       COUNT(*) FILTER(WHERE stage='QUALIFIED')::int AS qualified_leads,
+       COUNT(*) FILTER(WHERE stage='CONTACT' AND first_response_seconds IS NOT NULL)::int AS responded_contacts,
+       AVG(first_response_seconds) FILTER(WHERE stage='CONTACT' AND first_response_seconds IS NOT NULL) AS avg_first_response_seconds
+     FROM lead_events WHERE listing_id=o.listing_id AND source='crm'
+       AND occurred_at>=o.spend_window_from AND occurred_at<o.spend_window_to
+   ) crm ON true
+   LEFT JOIN LATERAL (
+     SELECT COUNT(*)::int AS deal_count, SUM(margin_kopecks)::bigint AS margin_kopecks
+     FROM deal_financial_outcomes WHERE listing_id=o.listing_id
+       AND occurred_at>=o.spend_window_from AND occurred_at<o.spend_window_to
+   ) fin ON true
+   LEFT JOIN LATERAL (
+     SELECT s.fetched_at,
+       COALESCE(jsonb_agg(jsonb_build_object('slug',i.slug,'priceRub',i.price_kopecks/100.0,'priceOldRub',CASE WHEN i.price_old_kopecks IS NULL THEN NULL ELSE i.price_old_kopecks/100.0 END)) FILTER(WHERE i.slug IS NOT NULL),'[]'::jsonb) AS services
+     FROM promotion_vas_price_snapshots s LEFT JOIN promotion_vas_price_items i ON i.snapshot_id=s.id
+     WHERE s.listing_id=o.listing_id AND s.fetched_at<=o.observed_at
+     GROUP BY s.id,s.fetched_at ORDER BY s.fetched_at DESC LIMIT 1
+   ) vas ON true
+   LEFT JOIN LATERAL (
+     SELECT fetched_at,action_type_id,selected_type,manual_recommended_bid_kopecks,manual_min_bid_kopecks,
+       manual_max_bid_kopecks,auto_min_budget_kopecks,auto_max_budget_kopecks
+     FROM promotion_cpx_snapshots WHERE listing_id=o.listing_id AND fetched_at<=o.observed_at
+     ORDER BY fetched_at DESC LIMIT 1
+   ) cpx ON true
+   ORDER BY o.observed_at DESC LIMIT $1`,[Math.max(1,Math.min(500,Math.trunc(limit)))]);
+  return result.rows.map(r=>({
+   id:String(r.id),listingId:String(r.listing_id),externalItemId:String(r.external_item_id),
+   searchQuery:String(r.search_query),city:String(r.city),propertyType:String(r.property_type),rooms:Number(r.rooms),
+   areaSqm:Number(r.area_sqm),priceRub:Number(r.price_rub),searchPosition:Number(r.search_position),
+   spendRub:Number(r.spend_kopecks)/100,spendSource:String(r.spend_source),
+   spendWindowFrom:new Date(String(r.spend_window_from)).toISOString(),spendWindowTo:new Date(String(r.spend_window_to)).toISOString(),
+   observedAt:new Date(String(r.observed_at)).toISOString(),placementType:String(r.placement_type),
+   deviceType:String(r.device_type),sortOrder:String(r.sort_order),searchFilters:String(r.search_filters??""),
+   avitoQuoteRub:r.avito_quote_kopecks==null?null:Number(r.avito_quote_kopecks)/100,
+   avitoStats:r.stats_captured_at==null?null:{capturedAt:new Date(String(r.stats_captured_at)).toISOString(),
+    impressions:r.avito_impressions==null?null:Number(r.avito_impressions),views:r.avito_views==null?null:Number(r.avito_views),
+    contacts:r.avito_contacts==null?null:Number(r.avito_contacts),promoSpendRub:r.synced_promo_spend_kopecks==null?null:Number(r.synced_promo_spend_kopecks)/100},
+   crm:r.crm_event_count==null||Number(r.crm_event_count)===0?null:{events:Number(r.crm_event_count),contacts:Number(r.crm_contacts),
+    qualifiedLeads:Number(r.qualified_leads),respondedContacts:Number(r.responded_contacts),
+    avgFirstResponseSeconds:r.avg_first_response_seconds==null?null:Number(r.avg_first_response_seconds)},
+   finance:r.deal_count==null||Number(r.deal_count)===0?null:{deals:Number(r.deal_count),marginRub:r.margin_kopecks==null?null:Number(r.margin_kopecks)/100},
+   vas:r.vas_fetched_at==null?null:{fetchedAt:new Date(String(r.vas_fetched_at)).toISOString(),services:r.vas_services},
+   cpx:r.cpx_fetched_at==null?null:{fetchedAt:new Date(String(r.cpx_fetched_at)).toISOString(),actionTypeId:Number(r.action_type_id),
+    selectedType:String(r.selected_type),manualRecommendedBidRub:r.manual_recommended_bid_kopecks==null?null:Number(r.manual_recommended_bid_kopecks)/100,
+    manualMinBidRub:r.manual_min_bid_kopecks==null?null:Number(r.manual_min_bid_kopecks)/100,
+    manualMaxBidRub:r.manual_max_bid_kopecks==null?null:Number(r.manual_max_bid_kopecks)/100,
+    autoMinBudgetRub:r.auto_min_budget_kopecks==null?null:Number(r.auto_min_budget_kopecks)/100,
+    autoMaxBudgetRub:r.auto_max_budget_kopecks==null?null:Number(r.auto_max_budget_kopecks)/100}
+  }));
+ }
  async listObservations(limit=500):Promise<PromotionRankObservation[]>{
   const result=await this.db.query(`SELECT id,listing_id,external_item_id,search_query,city,property_type,rooms,area_sqm,price_rub,search_position,spend_kopecks,avito_quote_kopecks,spend_source,spend_window_from,spend_window_to,observed_at,placement_type,device_type,sort_order,search_filters FROM promotion_rank_observations ORDER BY observed_at DESC LIMIT $1`,[Math.max(1,Math.min(1000,Math.trunc(limit)))]);
   return result.rows.map(r=>this.map(r));
