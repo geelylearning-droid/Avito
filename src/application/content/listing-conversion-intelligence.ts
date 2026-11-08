@@ -1,18 +1,18 @@
-import type { ContentVersion, LeadEvent, PlatformMetricWindow } from "../../domain/model.js";
+import type { ContentVersion, LeadEvent, PlatformMetricWindow, Property } from "../../domain/model.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import { recommendCover, type ListingMediaCandidate } from "./cover-intelligence.js";
 
 export type ConversionFeatureKey = "TITLE_HAS_NUMERIC_DETAIL" | "TITLE_HAS_LOCATION_SIGNAL" | "DESCRIPTION_HAS_CTA" | "DESCRIPTION_HAS_HOOK" | "DESCRIPTION_HAS_STRUCTURE" | "SEMANTIC_DIVERSITY_HIGH" | "VERIFIED_FACT_COVERAGE_HIGH" | "COVER_STRONG" | "PHOTO_COUNT_HIGH" | "FAST_RESPONSE";
-export interface ListingConversionFeatures { listingId:string; contentVersionId:string; titleLength:number; titleTokenCount:number; descriptionLength:number; descriptionTokenCount:number; semanticTokenCount:number; descriptionParagraphs:number; hasCta:boolean; hasHook:boolean; hasStructure:boolean; hasNumericTitleDetail:boolean; hasLocationSignal:boolean; mediaCount:number; coverStrong:boolean; photoCountHigh:boolean; medianFirstResponseSeconds?:number; featureFlags:Record<ConversionFeatureKey,boolean|undefined>; source:"observed"; }
+export interface ListingConversionFeatures { listingId:string; contentVersionId:string; titleLength:number; titleTokenCount:number; descriptionLength:number; descriptionTokenCount:number; semanticTokenCount:number; descriptionParagraphs:number; hasCta:boolean; hasHook:boolean; hasStructure:boolean; hasNumericTitleDetail:boolean; hasLocationSignal:boolean; mediaCount:number; coverStrong:boolean; photoCountHigh:boolean; medianFirstResponseSeconds?:number; marketSegmentBaseKey?:string; pricePerM2Kopecks?:number; featureFlags:Record<ConversionFeatureKey,boolean|undefined>; source:"observed"; }
 export interface ListingConversionPerformance { impressions?:number; views?:number; contacts?:number; viewToContactRate?:number; firstResponseSecondsMedian?:number; source:"avito+crm"; }
 export interface ListingConversionObservation { listingId:string; capturedAt:string; features:ListingConversionFeatures; performance:ListingConversionPerformance; evidence:"OBSERVATIONAL"|"INSUFFICIENT_DATA"; }
-export interface ConversionFeatureSignal { feature:ConversionFeatureKey; listingsWithFeature:number; listingsWithoutFeature:number; withRate?:number; withoutRate?:number; delta?:number; evidence:"OBSERVATIONAL"|"INSUFFICIENT_DATA"; causalClaimAllowed:false; }
+export interface ConversionFeatureSignal { feature:ConversionFeatureKey; listingsWithFeature:number; listingsWithoutFeature:number; withRate?:number; withoutRate?:number; delta?:number; adjustedDelta?:number; matchedCohorts?:number; matchedListingsWithFeature?:number; matchedListingsWithoutFeature?:number; unmatchedListings?:number; evidence:"OBSERVATIONAL"|"INSUFFICIENT_DATA"; causalClaimAllowed:false; }
 export interface ConversionInteractionSignal { features:[ConversionFeatureKey,ConversionFeatureKey]; listingsWithInteraction:number; listingsWithoutInteraction:number; withRate?:number; withoutRate?:number; delta?:number; evidence:"OBSERVATIONAL"|"INSUFFICIENT_DATA"; causalClaimAllowed:false; }
 const STOP_WORDS=new Set(["и","в","во","на","с","со","из","для","по","к","у","от","до","не","за","под","над","это","как","что","или","а","но","же","дом","квартира","квартиру","продается"]);
 function tokens(text:string):string[]{return text.toLowerCase().replace(/[^a-zа-яё0-9]+/gi," ").split(/\s+/).map(x=>x.trim()).filter(x=>x.length>=3&&!STOP_WORDS.has(x));}
 function median(values:readonly number[]):number|undefined{if(!values.length)return undefined;const sorted=[...values].sort((a,b)=>a-b);const m=Math.floor(sorted.length/2);return sorted.length%2?sorted[m]:((sorted[m-1]!+sorted[m]!)/2);}
 
-export function extractListingConversionFeatures(input:{listingId:string;content:ContentVersion;facts?:readonly VerifiedPropertyFact[];media?:readonly ListingMediaCandidate[];leads?:readonly LeadEvent[]}):ListingConversionFeatures{
+export function extractListingConversionFeatures(input:{listingId:string;content:ContentVersion;property?:Property;facts?:readonly VerifiedPropertyFact[];media?:readonly ListingMediaCandidate[];leads?:readonly LeadEvent[]}):ListingConversionFeatures{
  const titleTokens=tokens(input.content.title), descriptionTokens=tokens(input.content.description), uniqueSemantic=new Set([...titleTokens,...descriptionTokens]);
  const paragraphs=input.content.description.split(/\n{2,}|\n(?=[A-ZА-ЯЁ][^\n]{0,50}:)/u).map(x=>x.trim()).filter(Boolean);
  const normalized=input.content.description.toLowerCase();
@@ -27,10 +27,16 @@ export function extractListingConversionFeatures(input:{listingId:string;content
  const coverScore=currentCover?((currentCover.qualityScore??.5)*.4+(currentCover.attractivenessScore??.5)*.35+(currentCover.informationScore??.5)*.25):0;
  const response=median((input.leads??[]).filter(x=>x.listingId===input.listingId&&x.source==="crm"&&x.stage==="CONTACT"&&x.firstResponseSeconds!==undefined&&Number.isFinite(x.firstResponseSeconds)&&x.firstResponseSeconds>=0).map(x=>x.firstResponseSeconds!));
  const featureFlags:Record<ConversionFeatureKey,boolean|undefined>={TITLE_HAS_NUMERIC_DETAIL:hasNumericTitleDetail,TITLE_HAS_LOCATION_SIGNAL:/(?:район|центр|метро|улиц|просп|шоссе|мкр|жк\b|комплекс)/i.test(input.content.title),DESCRIPTION_HAS_CTA:hasCta,DESCRIPTION_HAS_HOOK:hasHook,DESCRIPTION_HAS_STRUCTURE:hasStructure,SEMANTIC_DIVERSITY_HIGH:uniqueSemantic.size>=18,VERIFIED_FACT_COVERAGE_HIGH:factCoverage===undefined?undefined:factCoverage>=0.6,COVER_STRONG:currentCover===undefined?undefined:currentCover.id===cover.currentCoverId&&!cover.shouldChange&&coverScore>=.65,PHOTO_COUNT_HIGH:photoCount>=8,FAST_RESPONSE:response===undefined?undefined:response<=300};
- return {listingId:input.listingId,contentVersionId:input.content.id,titleLength:input.content.title.length,titleTokenCount:titleTokens.length,descriptionLength:input.content.description.length,descriptionTokenCount:descriptionTokens.length,semanticTokenCount:uniqueSemantic.size,descriptionParagraphs:paragraphs.length,hasCta,hasHook,hasStructure,hasNumericTitleDetail,hasLocationSignal,mediaCount:media.length,coverStrong:featureFlags.COVER_STRONG??false,photoCountHigh:featureFlags.PHOTO_COUNT_HIGH??false,...(response===undefined?{}:{medianFirstResponseSeconds:response}),featureFlags,source:"observed"};
+ const property=input.property;
+ const roomsBand=property?.rooms===undefined?"rooms-unknown":`rooms-${property.rooms}`;
+ const area=property?.areaM2===undefined?undefined:Number(property.areaM2);
+ const areaBand=area===undefined?"area-unknown":area<35?"area-under-35":area<50?"area-35-49":area<70?"area-50-69":area<90?"area-70-89":"area-90-plus";
+ const pricePerM2=property?.pricePerM2Kopecks!==undefined?Number(property.pricePerM2Kopecks):property?.priceKopecks!==undefined&&area!==undefined&&area>0?Number(property.priceKopecks)/area:undefined;
+ const marketSegmentBaseKey=property?[String(property.propertyType).trim().toLowerCase(),roomsBand,areaBand,property.complex?.trim().toLowerCase()||"complex-unknown"].join("|"):undefined;
+ return {listingId:input.listingId,contentVersionId:input.content.id,titleLength:input.content.title.length,titleTokenCount:titleTokens.length,descriptionLength:input.content.description.length,descriptionTokenCount:descriptionTokens.length,semanticTokenCount:uniqueSemantic.size,descriptionParagraphs:paragraphs.length,hasCta,hasHook,hasStructure,hasNumericTitleDetail,hasLocationSignal,mediaCount:media.length,coverStrong:featureFlags.COVER_STRONG??false,photoCountHigh:featureFlags.PHOTO_COUNT_HIGH??false,...(response===undefined?{}:{medianFirstResponseSeconds:response}),...(marketSegmentBaseKey?{marketSegmentBaseKey}:{}),...(pricePerM2!==undefined&&Number.isFinite(pricePerM2)&&pricePerM2>0?{pricePerM2Kopecks:pricePerM2}:{}),featureFlags,source:"observed"};
 }
 
-export function buildListingConversionObservation(input:{listingId:string;content:ContentVersion;facts?:readonly VerifiedPropertyFact[];media?:readonly ListingMediaCandidate[];leads?:readonly LeadEvent[];windows:readonly PlatformMetricWindow[];capturedAt:string}):ListingConversionObservation{
+export function buildListingConversionObservation(input:{listingId:string;content:ContentVersion;property?:Property;facts?:readonly VerifiedPropertyFact[];media?:readonly ListingMediaCandidate[];leads?:readonly LeadEvent[];windows:readonly PlatformMetricWindow[];capturedAt:string}):ListingConversionObservation{
  const contentCreatedAt=Date.parse(input.content.createdAt),capturedAt=Date.parse(input.capturedAt);
  const candidateRows=input.windows.filter(x=>x.listingId===input.listingId&&x.source==="avito");
  const parsedRows=candidateRows
@@ -77,13 +83,49 @@ function latestObservationPerListing(observations:readonly ListingConversionObse
 }
 
 export function compareConversionFeatures(observations:readonly ListingConversionObservation[],minListingsPerArm=3):ConversionFeatureSignal[]{
- // Each listing is one independent observational unit. Historical content versions
- // are useful for longitudinal experiments, but must not inflate cross-sectional
- // arm sizes or make a frequently edited listing count as several listings.
+ // A listing is one independent unit. Match only within comparable property
+ // segments, then compare feature rates inside those strata.
  const comparable=latestObservationPerListing(observations);
+ const priceByBase=new Map<string,number[]>();
+ for(const row of comparable){const base=row.features.marketSegmentBaseKey,price=row.features.pricePerM2Kopecks;if(base&&price!==undefined){const values=priceByBase.get(base)??[];values.push(price);priceByBase.set(base,values);}}
+ const medianPriceByBase=new Map([...priceByBase].map(([key,values])=>[key,median(values)!]));
+ const segmentOf=(row:ListingConversionObservation):string|undefined=>{
+  const base=row.features.marketSegmentBaseKey,price=row.features.pricePerM2Kopecks;
+  if(!base||price===undefined)return undefined;
+  const center=medianPriceByBase.get(base);
+  if(center===undefined||center<=0)return undefined;
+  const ratio=price/center;
+  const priceBand=ratio<0.85?"price-below-market":ratio>1.15?"price-above-market":"price-near-market";
+  return base+"|"+priceBand;
+ };
  const signals:ConversionFeatureSignal[]=[],keys=Object.keys(comparable[0]?.features.featureFlags??{}) as ConversionFeatureKey[];
- for(const feature of keys){const known=comparable.filter(x=>x.features.featureFlags[feature]!==undefined&&x.performance.viewToContactRate!==undefined),withFeature=known.filter(x=>x.features.featureFlags[feature]===true),withoutFeature=known.filter(x=>x.features.featureFlags[feature]===false),enough=withFeature.length>=minListingsPerArm&&withoutFeature.length>=minListingsPerArm;const withRate=enough?withFeature.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/withFeature.length:undefined;const withoutRate=enough?withoutFeature.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/withoutFeature.length:undefined;signals.push({feature,listingsWithFeature:withFeature.length,listingsWithoutFeature:withoutFeature.length,...(withRate===undefined?{}:{withRate}),...(withoutRate===undefined?{}:{withoutRate}),...(withRate!==undefined&&withoutRate!==undefined?{delta:withRate-withoutRate}:{}),evidence:enough?"OBSERVATIONAL":"INSUFFICIENT_DATA",causalClaimAllowed:false});}
- return signals.sort((a,b)=>Math.abs(b.delta??0)-Math.abs(a.delta??0));
+ for(const feature of keys){
+  const known=comparable.filter(x=>x.features.featureFlags[feature]!==undefined&&x.performance.viewToContactRate!==undefined);
+  const withFeature=known.filter(x=>x.features.featureFlags[feature]===true),withoutFeature=known.filter(x=>x.features.featureFlags[feature]===false);
+  const enough=withFeature.length>=minListingsPerArm&&withoutFeature.length>=minListingsPerArm;
+  const withRate=enough?withFeature.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/withFeature.length:undefined;
+  const withoutRate=enough?withoutFeature.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/withoutFeature.length:undefined;
+  const strata=new Map<string,{yes:ListingConversionObservation[];no:ListingConversionObservation[]}>();
+  for(const row of known){const key=segmentOf(row);if(!key)continue;const group=strata.get(key)??{yes:[],no:[]};(row.features.featureFlags[feature]===true?group.yes:group.no).push(row);strata.set(key,group);}
+  let matchedCohorts=0,matchedListingsWithFeature=0,matchedListingsWithoutFeature=0,weightedDelta=0,totalWeight=0;
+  for(const group of strata.values()){
+   if(!group.yes.length||!group.no.length)continue;
+   const yesRate=group.yes.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/group.yes.length;
+   const noRate=group.no.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/group.no.length;
+   const weight=(2*group.yes.length*group.no.length)/(group.yes.length+group.no.length);
+   weightedDelta+=(yesRate-noRate)*weight;totalWeight+=weight;matchedCohorts++;
+   matchedListingsWithFeature+=group.yes.length;matchedListingsWithoutFeature+=group.no.length;
+  }
+  const adjustedEnough=matchedCohorts>=2&&matchedListingsWithFeature>=minListingsPerArm&&matchedListingsWithoutFeature>=minListingsPerArm&&totalWeight>0;
+  signals.push({
+   feature,listingsWithFeature:withFeature.length,listingsWithoutFeature:withoutFeature.length,
+   ...(withRate===undefined?{}:{withRate}),...(withoutRate===undefined?{}:{withoutRate}),
+   ...(withRate!==undefined&&withoutRate!==undefined?{delta:withRate-withoutRate}:{}),
+   ...(adjustedEnough?{adjustedDelta:weightedDelta/totalWeight,matchedCohorts,matchedListingsWithFeature,matchedListingsWithoutFeature,unmatchedListings:known.length-matchedListingsWithFeature-matchedListingsWithoutFeature}:{}),
+   evidence:enough?"OBSERVATIONAL":"INSUFFICIENT_DATA",causalClaimAllowed:false,
+  });
+ }
+ return signals.sort((a,b)=>Math.abs(b.adjustedDelta??b.delta??0)-Math.abs(a.adjustedDelta??a.delta??0));
 }
 export function compareConversionInteractions(observations:readonly ListingConversionObservation[],minListingsPerArm=3):ConversionInteractionSignal[]{
  const comparable=latestObservationPerListing(observations), keys=Object.keys(comparable[0]?.features.featureFlags??{}) as ConversionFeatureKey[], signals:ConversionInteractionSignal[]=[];
@@ -94,5 +136,11 @@ export function compareConversionInteractions(observations:readonly ListingConve
 export interface ConversionHypothesis { key:string; target:"VIEW_TO_CONTACT"; evidence:"OBSERVATIONAL_HYPOTHESIS"; statement:string; delta:number; sampleSize:number; confidence:"LOW"|"MEDIUM"; executable:false; causalClaimAllowed:false; }
 
 export function buildConversionHypotheses(signals:readonly ConversionFeatureSignal[],minSampleSize=5,minAbsoluteDelta=0.01):ConversionHypothesis[]{
- return signals.filter(x=>x.evidence==="OBSERVATIONAL"&&x.delta!==undefined&&Math.abs(x.delta)>=minAbsoluteDelta&&x.listingsWithFeature+x.listingsWithoutFeature>=minSampleSize).slice(0,20).map((x)=>({key:"feature:"+x.feature,target:"VIEW_TO_CONTACT",evidence:"OBSERVATIONAL_HYPOTHESIS",statement:x.delta!>0?x.feature+" is associated with higher view-to-contact conversion":"absence of "+x.feature+" is associated with higher view-to-contact conversion",delta:x.delta!,sampleSize:x.listingsWithFeature+x.listingsWithoutFeature,confidence:Math.min(x.listingsWithFeature,x.listingsWithoutFeature)>=10?"MEDIUM":"LOW",executable:false,causalClaimAllowed:false}));
+ // Only matched property-segment evidence may graduate to a hypothesis.
+ return signals.filter(x=>x.evidence==="OBSERVATIONAL"&&x.adjustedDelta!==undefined&&Math.abs(x.adjustedDelta)>=minAbsoluteDelta
+  &&(x.matchedListingsWithFeature??0)+(x.matchedListingsWithoutFeature??0)>=minSampleSize)
+  .slice(0,20).map((x)=>({key:"feature:"+x.feature,target:"VIEW_TO_CONTACT",evidence:"OBSERVATIONAL_HYPOTHESIS",
+   statement:x.adjustedDelta!>0?x.feature+" is associated with higher view-to-contact conversion within matched property segments":"absence of "+x.feature+" is associated with higher view-to-contact conversion within matched property segments",
+   delta:x.adjustedDelta!,sampleSize:(x.matchedListingsWithFeature??0)+(x.matchedListingsWithoutFeature??0),
+   confidence:Math.min(x.matchedListingsWithFeature??0,x.matchedListingsWithoutFeature??0)>=10?"MEDIUM":"LOW",executable:false,causalClaimAllowed:false}));
 }

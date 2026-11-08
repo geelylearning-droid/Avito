@@ -1,4 +1,5 @@
 import type { CopywriterModel } from "../content/ai-copywriter.js";
+import type { Property } from "../../domain/model.js";
 import { optimizePortfolio, type PortfolioListingInput } from "./portfolio-optimizer.js";
 import { reconcilePortfolioWork, type ExperimentProgress } from "./portfolio-work-state.js";
 import { buildWorkQueueBrief } from "./work-queue-brief.js";
@@ -10,7 +11,7 @@ import { buildListingConversionObservation, compareConversionFeatures } from "..
 
 export async function runDailyAgentCycle(input: {
   items: readonly PortfolioListingInput[];
-  properties: readonly any[]; windows: readonly any[]; leads: readonly any[];
+  properties: readonly Property[]; windows: readonly any[]; leads: readonly any[];
   copywriter: CopywriterModel; workStateStore: WorkStateStore; learningProvider?: ExperimentLearningProvider;
   experiments?: readonly ExperimentProgress[]; economicSnapshot?: EconomicSnapshot; now: string;
   baselineFrom: string; baselineTo: string; testFrom: string; testTo: string; limit?: number; analysisLimit?: number;
@@ -37,6 +38,7 @@ export async function runDailyAgentCycle(input: {
   const conversionObservations=input.items.map((item) => buildListingConversionObservation({
     listingId:item.listing.id,
     content:item.currentContent,
+    property:input.properties.find((property)=>property.id===item.listing.propertyId),
     facts:item.facts,
     ...(item.media ? { media:item.media } : {}),
     leads:input.leads,

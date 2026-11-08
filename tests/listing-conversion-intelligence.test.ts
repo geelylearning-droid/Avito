@@ -46,7 +46,7 @@ test("interaction signals remain observational",()=>{
 
 
 test("observational signals can become non-executable hypotheses",()=>{
- const signal={feature:"TITLE_HAS_NUMERIC_DETAIL" as const,listingsWithFeature:5,listingsWithoutFeature:5,withRate:.12,withoutRate:.08,delta:.04,evidence:"OBSERVATIONAL" as const,causalClaimAllowed:false as const};
+ const signal={feature:"TITLE_HAS_NUMERIC_DETAIL" as const,listingsWithFeature:8,listingsWithoutFeature:7,withRate:.12,withoutRate:.08,delta:.04,adjustedDelta:.03,matchedCohorts:3,matchedListingsWithFeature:5,matchedListingsWithoutFeature:5,unmatchedListings:5,evidence:"OBSERVATIONAL" as const,causalClaimAllowed:false as const};
  const hypothesis=buildConversionHypotheses([signal])[0]!;
  assert.equal(hypothesis.evidence,"OBSERVATIONAL_HYPOTHESIS");
  assert.equal(hypothesis.executable,false);
@@ -189,4 +189,26 @@ test("partial impression coverage is not reported as a complete total",()=>{
  assert.equal(observation.performance.views,180);
  assert.equal(observation.performance.contacts,18);
  assert.equal(observation.evidence,"OBSERVATIONAL");
+});
+
+
+test("feature signal reports raw and property-segment-matched conversion separately",()=>{
+ const make=(id:string,feature:boolean,rate:number,complex:string,price:number)=>({
+  listingId:id,capturedAt:"2026-11-01T00:00:00Z",
+  features:{...extractListingConversionFeatures({listingId:id,content:content("content-"+id,feature?"2-комн. 50 м² центр":"Квартира","Преимущества: светлая. Покажем объект."),property:{id:"p-"+id,propertyType:"apartment",rooms:2,areaM2:50,pricePerM2Kopecks:price,complex,features:[],advantages:[],disadvantages:[],infrastructureFacts:[],transportFacts:[],targetAudiences:[],provenance:{},status:"AVAILABLE",createdAt:"2026-10-01T00:00:00Z",updatedAt:"2026-10-01T00:00:00Z"} as any}),featureFlags:{...extractListingConversionFeatures({listingId:id,content:content("content-"+id,feature?"2-комн. 50 м² центр":"Квартира","Преимущества: светлая. Покажем объект." )}).featureFlags,TITLE_HAS_NUMERIC_DETAIL:feature}},
+  performance:{viewToContactRate:rate,source:"avito+crm" as const},evidence:"OBSERVATIONAL" as const,
+ });
+ const rows=[
+  make("a1",true,.20,"ЖК А",10000000),make("a2",true,.18,"ЖК А",10500000),make("a3",false,.10,"ЖК А",10000000),
+  make("b1",true,.15,"ЖК Б",20000000),make("b2",false,.08,"ЖК Б",20000000),make("b3",false,.09,"ЖК Б",20500000),
+  make("c1",true,.90,"ЖК В",30000000),make("c2",true,.85,"ЖК В",30500000),
+ ];
+ const signal=compareConversionFeatures(rows as any,2).find(x=>x.feature==="TITLE_HAS_NUMERIC_DETAIL")!;
+ assert.equal(signal.evidence,"OBSERVATIONAL");
+ assert.ok(signal.delta!==undefined);
+ assert.equal(signal.matchedCohorts,2);
+ assert.equal(signal.matchedListingsWithFeature,3);
+ assert.equal(signal.matchedListingsWithoutFeature,3);
+ assert.ok(signal.adjustedDelta!==undefined);
+ assert.equal(signal.unmatchedListings,2);
 });
