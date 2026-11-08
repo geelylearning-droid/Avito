@@ -47,3 +47,18 @@ test("ambiguous property financial outcome blocks full ROMI for every active can
   assert.equal(snap.listings.get("a")!.unitEconomics.marginKopecks,undefined);
   assert.equal(snap.listings.get("b")!.unitEconomics.marginKopecks,undefined);
 });
+
+test("unattributed financial outcomes anywhere block listing FULL ROMI",()=>{
+  const snapshot=buildEconomicSnapshot({
+    listingIds:[listingId],
+    windows:[{id:"w",listingId,source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",contacts:10,spendKopecks:100000,capturedAt:"2026-10-30T00:00:00Z"}],
+    leads:[{id:"d",listingId,personKey:"p",stage:"DEAL",occurredAt:"2026-10-20T00:00:00Z",source:"crm"}],
+    dealFinancialOutcomes:[
+      {id:"f1",dealId:"deal-1",listingId,personKey:"p",marginKopecks:300000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-deal-1"},
+      {id:"f2",dealId:"deal-2",personKey:"unknown",marginKopecks:500000,occurredAt:"2026-10-21T00:00:00Z",source:"crm",sourceRecordId:"crm-deal-2"}
+    ],
+  });
+  const item=snapshot.listings.get(listingId)!;
+  assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
+  assert.ok(item.unitEconomics.limitations.includes("global_financial_attribution_incomplete"));
+});

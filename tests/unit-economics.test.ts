@@ -70,3 +70,10 @@ test("financial deal count mismatch cannot produce FULL_ROMI", () => {
   assert.ok(e.limitations.includes("financial_deal_count_mismatch"));
   assert.equal(e.romi,undefined);
 });
+
+test("global incomplete attribution blocks FULL_ROMI even when listing-local coverage is direct",()=>{
+ const coverage={total:1,attributed:1,direct:1,inferred:0,ambiguous:0,unattributed:0,attributedRate:1,directRate:1,globalCoverageComplete:false};
+ const x=buildListingUnitEconomics({listingId:"l1",deals:1,spendKopecks:100000},coverage,300000);
+ assert.equal(x.status,"DOWNSTREAM_PROXY");
+ assert.ok(x.limitations.includes("global_financial_attribution_incomplete"));
+});

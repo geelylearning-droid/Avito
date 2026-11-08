@@ -56,17 +56,19 @@ export function attributeDealFinancialOutcomes(input: {
   const attributed = rows.filter((row) => row.attribution.status === "DIRECT");
   const unresolved = rows.filter((row) => row.attribution.status !== "DIRECT");
   const byListing = new Map<UUID, ListingDealEconomics>();
+  const revenueCompleteByListing = new Map<UUID, boolean>();
 
   for (const row of attributed) {
     const listingId = row.attribution.listingId!;
     const current = byListing.get(listingId);
+    const revenueComplete = (revenueCompleteByListing.get(listingId) ?? true)
+      && row.outcome.revenueKopecks !== undefined;
+    revenueCompleteByListing.set(listingId, revenueComplete);
     byListing.set(listingId, {
       listingId,
       deals: (current?.deals ?? 0) + 1,
       marginKopecks: (current?.marginKopecks ?? 0) + row.outcome.marginKopecks,
-      revenueKopecks: row.outcome.revenueKopecks === undefined
-        ? current?.revenueKopecks
-        : (current?.revenueKopecks ?? 0) + row.outcome.revenueKopecks,
+      ...(revenueComplete ? { revenueKopecks: (current?.revenueKopecks ?? 0) + row.outcome.revenueKopecks! } : {}),
     });
   }
 

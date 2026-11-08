@@ -69,6 +69,8 @@ export function buildEconomicSnapshot(input: {
       unattributed: unresolvedForListing.filter((x) => x.status === "UNATTRIBUTED").length,
       attributedRate: listingAttributions.length / allKnown.length,
       directRate: listingAttributions.length / allKnown.length,
+      globalCoverageComplete: financialAttribution.coverage.total > 0
+        && financialAttribution.coverage.direct === financialAttribution.coverage.total,
     };
     const unitEconomics = buildListingUnitEconomics(funnel, attribution, dealEconomics?.marginKopecks, financialDealCount);
     listings.set(listingId, {

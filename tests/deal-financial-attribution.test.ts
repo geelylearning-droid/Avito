@@ -49,3 +49,12 @@ test("negative contribution margin is preserved",()=>{
   const result=attributeDealFinancialOutcomes({outcomes:[loss]});
   assert.equal(result.byListing.get(direct.listingId!)?.marginKopecks,-50_000);
 });
+
+test("listing revenue is omitted when any directly attributed deal lacks revenue",()=>{
+  const withoutRevenue={...direct,id:"00000000-0000-4000-8000-000000000005",dealId:"deal-2",sourceRecordId:"crm-2"};
+  delete (withoutRevenue as Partial<typeof withoutRevenue>).revenueKopecks;
+  const result=attributeDealFinancialOutcomes({outcomes:[direct,withoutRevenue]});
+  assert.equal(result.byListing.get(direct.listingId!)?.deals,2);
+  assert.equal(result.byListing.get(direct.listingId!)?.marginKopecks,600_000);
+  assert.equal(result.byListing.get(direct.listingId!)?.revenueKopecks,undefined);
+});

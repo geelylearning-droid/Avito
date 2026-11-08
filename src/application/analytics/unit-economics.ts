@@ -8,6 +8,7 @@ export interface FinancialAttributionCoverage {
   unattributed: number;
   attributedRate: number;
   directRate: number;
+  globalCoverageComplete?: boolean;
 }
 
 
@@ -49,10 +50,11 @@ export function buildListingUnitEconomics(f:FunnelSnapshot, attribution?:Financi
  if(!attribution&&f.deals!==undefined) limitations.push("outcome_attribution_unknown");
  if(attribution&&attribution.total>0&&attribution.attributedRate<1) limitations.push("outcome_attribution_incomplete");
  if(attribution&&attribution.total>0&&attribution.directRate<1) limitations.push("outcome_attribution_not_fully_direct");
+ if(attribution?.globalCoverageComplete===false) limitations.push("global_financial_attribution_incomplete");
  const financialDealCountMatches=financialDealCount===undefined||f.deals===undefined||financialDealCount===f.deals;
  const romi=f.spendKopecks!==undefined&&f.spendKopecks>0&&marginKopecks!==undefined&&financialDealCountMatches
    ? (marginKopecks-f.spendKopecks)/f.spendKopecks : undefined;
- const attributionEligible=f.deals===undefined||Boolean(attribution&&attribution.total>0&&attribution.attributedRate===1&&attribution.directRate===1);
+ const attributionEligible=f.deals===undefined||Boolean(attribution&&attribution.total>0&&attribution.attributedRate===1&&attribution.directRate===1&&attribution.globalCoverageComplete!==false);
  const status:ListingUnitEconomics["status"]=romi!==undefined&&f.deals!==undefined&&attributionEligible
    ?"FULL_ROMI":f.qualifiedLeads!==undefined||f.viewings!==undefined||f.reservations!==undefined||f.deals!==undefined
    ?"DOWNSTREAM_PROXY":f.spendKopecks!==undefined&&(f.contacts!==undefined||f.views!==undefined)
