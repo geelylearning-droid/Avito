@@ -30,3 +30,12 @@ test("bottleneck confidence cannot exceed the cohort sample confidence", () => {
   const signal = compareWithCohort(listing, cohort).find((x) => x.stage === "IMPRESSION_TO_VIEW");
   assert.equal(signal?.confidence, "INSUFFICIENT_DATA");
 });
+
+
+test("funnel detects overlap by timestamp instant across timezone offsets", () => {
+ const windows:any[] = [
+  {id:"offset",listingId:"l",from:"2026-09-30T22:00:00.000-03:00",to:"2026-09-30T23:00:00.000-03:00",source:"avito",capturedAt:"2026-10-01T04:00:00Z",views:10},
+  {id:"utc",listingId:"l",from:"2026-10-01T00:00:00.000Z",to:"2026-10-01T02:00:00.000Z",source:"avito",capturedAt:"2026-10-01T04:00:00Z",views:20},
+ ];
+ assert.throws(() => buildFunnel("l", windows, []), /Overlapping metric windows/);
+});

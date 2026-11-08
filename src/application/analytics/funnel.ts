@@ -32,13 +32,20 @@ function assertNonOverlappingWindows(windows: readonly PlatformMetricWindow[]): 
   }
 
   for (const [source, sourceWindows] of bySource) {
-    const sorted = [...sourceWindows].sort((a, b) => a.from.localeCompare(b.from));
+    const sorted = sourceWindows.map((row) => {
+      const fromMs = Date.parse(row.from);
+      const toMs = Date.parse(row.to);
+      if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || fromMs >= toMs) {
+        throw new Error(`Invalid metric window for listing ${row.listingId} from source ${source}: ${row.from}..${row.to}`);
+      }
+      return { row, fromMs, toMs };
+    }).sort((a, b) => a.fromMs - b.fromMs || a.toMs - b.toMs);
     for (let i = 1; i < sorted.length; i += 1) {
       const previous = sorted[i - 1]!;
       const current = sorted[i]!;
-      if (current.from < previous.to) {
+      if (current.fromMs < previous.toMs) {
         throw new Error(
-          `Overlapping metric windows for listing ${current.listingId} from source ${source}: ${previous.from}..${previous.to} overlaps ${current.from}..${current.to}`,
+          `Overlapping metric windows for listing ${current.row.listingId} from source ${source}: ${previous.row.from}..${previous.row.to} overlaps ${current.row.from}..${current.row.to}`,
         );
       }
     }
