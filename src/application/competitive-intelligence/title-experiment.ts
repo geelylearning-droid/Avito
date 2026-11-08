@@ -78,7 +78,7 @@ function normalCdf(z:number):number {
 }
 function aggregate(rows:TitleExperimentMetric[]){
  const impressions=rows.reduce((s,x)=>s+x.impressions,0),views=rows.reduce((s,x)=>s+x.views,0),contacts=rows.reduce((s,x)=>s+x.contacts,0);
- const crm=rows.filter(x=>x.crmCovered&&x.qualifiedLeads!==null),qualified=crm.length?crm.reduce((s,x)=>s+(x.qualifiedLeads??0),0):null;
+ const crmComplete=rows.length>0&&rows.every(x=>x.crmCovered&&x.qualifiedLeads!==null),qualified=crmComplete?rows.reduce((s,x)=>s+(x.qualifiedLeads??0),0):null;
  return {listings:rows.length,impressions,views,contacts,qualifiedLeads:qualified,ctr:impressions?views/impressions:null,viewToContactRate:views?contacts/views:null};
 }
 /** Evaluates only a single, aligned post-assignment window for every randomized listing. */
