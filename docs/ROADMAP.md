@@ -37,13 +37,17 @@ Still required:
 - funnel, cohort, anomaly, bottleneck and unit-economics modules;
 - listing conversion intelligence and photo/media analysis;
 - content validation and recommendation building blocks;
-- decision objects, work queue and management/shadow reports.
+- decision objects, work queue and management/shadow reports;
+- daily agency financial center with portfolio CPQL/ROMI completeness gates;
+- read-only API for the latest financial center and reconciliations;
+- monthly promotion run-rate forecast from fresh, exact-window Avito Stats spend, gated on complete account scope and an explicit monthly cap.
 
 Still required:
 - prove recommendations on representative live data;
 - expose data coverage and uncertainty clearly;
 - prioritize by incremental contribution margin;
-- provide a minimal operator-facing report/dashboard/API.
+- provide a minimal operator-facing report/dashboard/API;
+- persist and compare non-overlapping daily spend / qualified-lead / margin observations before making time-series deterioration claims; rolling 90-day economics and overlapping 14-day spend windows must not be misrepresented as independent daily observations.
 
 **Exit:** recommendations are reproducible, explainable and reconciled to agency economics.
 
@@ -106,7 +110,7 @@ Still required:
 
 1. **P0: Data-to-margin and spend reconciliation.** Connect Avito item/spend/contacts to CRM leads and financial deals using stable IDs; report missing links and coverage. The daily economic snapshot now uses exact exposure-period CRM contact IDs, includes later deal closures through a shared 90-day maturity horizon, and requires separate lead and financial completeness watermarks before claiming FULL_ROMI. An exact-window promotion-spend reconciliation now reads persisted Stats and agent promotion ledger into the daily run summary, including cross-period outstanding reservations. It deliberately labels unexplained differences as unmatched, and fails closed unless account scope and ledger authority are verified. Next: audit these two verification gates against a live Avito account, then add persistent reconciliation history and an operator-facing financial center; validate attribution against real agency exports.
 2. **P1: One economic decision model.** The code path now ranks and funds additions from the same causal dose-segment margin and gates cuts on the highest validated marginal segment. Validate the model on representative live data, then extend the same evidence contract to portfolio-level opportunity cost and counterfactual measurement.
-3. **P2: Conversion experiments.** Test cover/photo order/title/hook/description/response speed against qualified leads and deals.
+3. **P2: Conversion experiments and marginal-return monitoring.** Use the existing randomized promotion dose-response protocol to identify diminishing marginal contribution, while building non-overlapping daily evidence for trend alerts. Do not infer deterioration from overlapping rolling windows or observational averages.
 4. **P3: Minimal operator surface.** Show economics, data quality, bottlenecks, recommendations, approvals and outcomes.
 5. **P4: Live account pilot.** Verify official capabilities and run read-only, then human-approved mutations.
 
