@@ -20,7 +20,7 @@ test("management report exposes data and measurement bottlenecks",()=>{
  const r=buildManagementIntelligenceReport({shadow,decisionQuality:quality});
  assert.ok(r.priorities.some(x=>x.kind==="DATA_QUALITY"));
  assert.ok(r.priorities.some(x=>x.kind==="DECISION_PROCESS"));
- assert.equal(r.headline.moneyAtRiskKopecks,50000);
+ assert.equal(r.headline.moneyAtRiskKopecks,50000);\n assert.equal(r.agencyEconomics,shadow.agencyEconomics);
 });
 
 
