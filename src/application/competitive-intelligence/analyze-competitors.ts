@@ -40,7 +40,7 @@ const median = (values: number[]): number | null => {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
 };
 
 function contentSignals(item: CompetitorObservation): string[] {
@@ -62,6 +62,7 @@ function compatibleSegment(items: CompetitorObservation[]): CompetitorObservatio
   const valid = items.filter(x => x.city && x.propertyType && x.rooms !== null);
   if (!valid.length) return [];
   const anchor = valid[0];
+  if (!anchor) return [];
   return valid.filter(x =>
     x.city?.toLocaleLowerCase() === anchor.city?.toLocaleLowerCase() &&
     x.propertyType === anchor.propertyType &&
