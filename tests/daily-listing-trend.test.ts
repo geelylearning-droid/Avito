@@ -22,7 +22,7 @@ function fixture() {
       id: "metric-" + day, listingId, from: new Date(from).toISOString(), to: new Date(to).toISOString(),
       views: 200, contacts: 10, spendKopecks: 10_000, source: "avito", capturedAt: generatedAt,
     });
-    const qualifiedCount = day >= 22 && day < 29 ? 3 : day >= 15 && day < 22 ? 5 : 4;
+    const qualifiedCount = day >= 23 && day < 30 ? 3 : day >= 16 && day < 23 ? 5 : 4;
     for (let index = 0; index < qualifiedCount; index += 1) {
       leads.push({
         id: "contact-" + day + "-" + index, listingId, propertyId,
@@ -73,7 +73,7 @@ test("builds separate non-overlapping listing-day signals for CPQL and matured n
   assert.equal(result.observationUnit, "LISTING_UTC_DAY");
   assert.equal(result.cohortMaturationDays, 90);
   assert.equal(result.coverage.exactDailyWindows, 105);
-  const latestCohort = result.observations.find((row) => row.day === new Date(Date.UTC(2026, 7, 9)).toISOString());
+  const latestCohort = result.observations.find((row) => row.day === new Date(Date.UTC(2026, 7, 10)).toISOString());
   assert.equal(latestCohort?.crmContacts, 3);
   assert.equal(latestCohort?.qualifiedLeads, 3);
   assert.equal(latestCohort?.viewings, 1);
@@ -88,7 +88,7 @@ test("builds separate non-overlapping listing-day signals for CPQL and matured n
   assert.equal(cpql.direction, "WORSENING");
   assert.equal(cpql.previousPeriod.qualifiedLeads, 35);
   assert.equal(cpql.recentPeriod.qualifiedLeads, 21);
-  assert.equal(cpql.recentPeriod.to, "2026-08-10T00:00:00.000Z");
+  assert.equal(cpql.recentPeriod.to, "2026-08-11T00:00:00.000Z");
   const margin = result.signals.find((signal) => signal.metric === "NET_CONTRIBUTION_PER_SPEND");
   assert.ok(margin);
   assert.equal(margin.evidence, "MATURED_FINANCIAL_COHORT");
@@ -193,8 +193,8 @@ test("flags a complete seven-day collapse in qualified leads even when CPQL is u
   const data = fixture();
   const now = Date.parse(generatedAt);
   const today = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
-  const matureRecentStart = today - 98 * DAY;
-  const matureRecentEnd = today - 91 * DAY;
+  const matureRecentStart = today - 97 * DAY;
+  const matureRecentEnd = today - 90 * DAY;
   const filtered = data.leads.filter((lead) =>
     !(lead.stage === "QUALIFIED" && Date.parse(lead.occurredAt) >= matureRecentStart
       && Date.parse(lead.occurredAt) < matureRecentEnd));
@@ -213,13 +213,13 @@ test("flags a complete seven-day collapse in qualified leads even when CPQL is u
 
 test("withholds cohort qualification when a linked CRM stage has a mismatched person identity", () => {
   const data = fixture();
-  const event = data.leads.find((lead) => lead.stage === "QUALIFIED" && lead.occurredAt.startsWith("2026-08-09"))!;
+  const event = data.leads.find((lead) => lead.stage === "QUALIFIED" && lead.occurredAt.startsWith("2026-08-10"))!;
   event.personKey = "different-person";
   const result = buildDailyListingTrend({
     generatedAt, listingIds: [listingId], ...data,
     crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
   });
-  const affectedDay = result.observations.find((row) => row.day === "2026-08-09T00:00:00.000Z");
+  const affectedDay = result.observations.find((row) => row.day === "2026-08-10T00:00:00.000Z");
   assert.equal(affectedDay?.qualifiedLeadCoverage, "INCOMPLETE");
   assert.equal(affectedDay?.qualifiedLeads, undefined);
 });
