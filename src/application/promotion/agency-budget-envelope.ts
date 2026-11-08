@@ -10,6 +10,8 @@ export interface AgencyPromotionBudgetEnvelope {
   dayStart: string;
   dayEnd: string;
   monthStart: string;
+  dailyCapKopecks: number;
+  monthlyCapKopecks: number;
   monthEnd: string;
   dailyExposureKopecks: number;
   monthlyExposureKopecks: number;
@@ -46,6 +48,8 @@ export function buildAgencyPromotionBudgetEnvelope(
     dayEnd:new Date(dayEndMs).toISOString(),
     monthStart:new Date(monthStartMs).toISOString(),
     monthEnd:new Date(monthEndMs).toISOString(),
+    dailyCapKopecks:input.dailyCapKopecks,
+    monthlyCapKopecks:input.monthlyCapKopecks,
     dailyExposureKopecks:input.dailyExposureKopecks,
     monthlyExposureKopecks:input.monthlyExposureKopecks,
     dailyRemainingKopecks,
