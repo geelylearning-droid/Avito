@@ -69,6 +69,8 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div id="financial-center-details" class="photo-grid"></div>
 <h3 style="font-size:14px;margin:18px 0 8px">Предельная эффективность продвижения</h3>
 <div id="financial-center-marginal" class="photo-grid"></div>
+<h3 style="font-size:14px;margin:18px 0 8px">Динамика по непересекающимся дневным когортам</h3>
+<div id="financial-center-trends" class="photo-grid"></div>
 </section>
 <section class="photo-panel" id="competitor-panel">
 <h2>Конкурентная разведка · наблюдения по публичным объявлениям</h2>
@@ -154,7 +156,7 @@ const photoFiles=document.getElementById("photo-files"),photoButton=document.get
 const savedObjects=document.getElementById("saved-objects"),loadHistory=document.getElementById("load-history"),historyStatus=document.getElementById("history-status");
 const comparePanel=document.getElementById("compare-panel"),compareA=document.getElementById("compare-a"),compareB=document.getElementById("compare-b"),compareNow=document.getElementById("compare-now"),compareOutput=document.getElementById("compare-output");
 const assignmentPanel=document.getElementById("assignment-panel"),assignmentListing=document.getElementById("assignment-listing"),assignmentStatus=document.getElementById("assignment-status"),assignmentPerformance=document.getElementById("assignment-performance");
-const financialCenterRefresh=document.getElementById("refresh-financial-center"),financialCenterStatus=document.getElementById("financial-center-status"),financialCenterMetrics=document.getElementById("financial-center-metrics"),financialCenterDetails=document.getElementById("financial-center-details"),financialCenterMarginal=document.getElementById("financial-center-marginal"),financialCenterUpdated=document.getElementById("financial-center-updated");
+const financialCenterRefresh=document.getElementById("refresh-financial-center"),financialCenterStatus=document.getElementById("financial-center-status"),financialCenterMetrics=document.getElementById("financial-center-metrics"),financialCenterDetails=document.getElementById("financial-center-details"),financialCenterMarginal=document.getElementById("financial-center-marginal"),financialCenterTrends=document.getElementById("financial-center-trends"),financialCenterUpdated=document.getElementById("financial-center-updated");
 let activeHistory=[];
 const labels={FACT_FIRST:"ФАКТЫ НА ПЕРВОМ МЕСТЕ",LIFESTYLE:"ОБРАЗ ЖИЗНИ",INVESTMENT:"ИНВЕСТИЦИОННЫЙ УГОЛ"};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -185,6 +187,22 @@ async function refreshFinancialCenter(){
       metricCard("Месячный лимит",forecast.monthlyCapKopecks===undefined?"Не настроен":rubles(forecast.monthlyCapKopecks),forecast.projectedCapUtilization===undefined?"Доля лимита неизвестна":(forecast.projectedCapUtilization*100).toFixed(1)+"% прогнозного использования"),
       metricCard("Отклонение от лимита",forecast.projectedOverCapKopecks===undefined?"Не рассчитано":rubles(forecast.projectedOverCapKopecks))
     ].join("");
+    const trend=data.dailyListingTrend||{};
+    const trendSignals=Array.isArray(trend.signals)?trend.signals:[];
+    const trendDirection={WORSENING:"Ухудшение",IMPROVING:"Улучшение",STABLE:"Без существенных изменений"};
+    const trendCards=trendSignals.slice(0,12).map(signal=>{
+      const metric=signal.metric==="CPQL"?"Стоимость квалифицированного лида":signal.metric==="VIEW_TO_CONTACT_RATE"?"Конверсия просмотров в контакты":"Чистый вклад на рубль";
+      const format=value=>signal.metric==="CPQL"?rubles(value):signal.metric==="VIEW_TO_CONTACT_RATE"?(value*100).toFixed(2)+"%":(value*100).toFixed(1)+"%";
+      return metricCard(metric+" · "+trendDirection[signal.direction],format(signal.previousValue)+" → "+format(signal.recentValue),
+        "Объявление "+signal.listingId+" · изменение "+(signal.relativeChange*100).toFixed(1)+"% · "+signal.evidence);
+    });
+    trendCards.unshift(metricCard("Дневные наблюдения",String((trend.observations||[]).length),
+      "Точные UTC-дни: "+(trend.coverage?.exactDailyWindows??0)+" · созревшие финансовые когорты: "+(trend.coverage?.maturedFinancialDays??0)));
+    if(!trendSignals.length)trendCards.push(metricCard("Статус динамики","Недостаточно данных",
+      (trend.limitations||[]).join("; ")||"Нужны точные суточные окна Avito и полные CRM watermarks."));
+    trendCards.push(metricCard("Область выводов","Только уровень объявления",
+      "Исторический состав портфеля не подтверждён. Финансовые сигналы запаздывают на 90 дней и не являются причинным доказательством."));
+    financialCenterTrends.innerHTML=trendCards.join("");
     const portfolio=data.promotionPortfolio||null;
     if(!portfolio){
       financialCenterMarginal.innerHTML=metricCard("Статус","Нет решения по перераспределению","Для анализа нужны подтверждённые причинные dose-response кривые и включённый теневой контур.");
@@ -205,7 +223,7 @@ async function refreshFinancialCenter(){
     financialCenterUpdated.textContent="Отчёт: "+new Date(data.startedAt).toLocaleString("ru-RU")+" · запуск "+data.runStatus;
   }catch(error){
     financialCenterStatus.textContent=error.message;
-    financialCenterMetrics.innerHTML="";financialCenterDetails.innerHTML="";financialCenterMarginal.innerHTML="";
+    financialCenterMetrics.innerHTML="";financialCenterDetails.innerHTML="";financialCenterMarginal.innerHTML="";financialCenterTrends.innerHTML="";
   }finally{financialCenterRefresh.disabled=false}
 }
 financialCenterRefresh.addEventListener("click",refreshFinancialCenter);
