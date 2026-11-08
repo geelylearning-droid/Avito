@@ -109,7 +109,6 @@ export function buildPromotionDoseLearningReport(input: {
         :"В этой сопоставимой когорте снижение дополнительных показов на рубль между последующими ступенями бюджета не подтверждено.",
     }];
   });
-  const latestByExperiment=experiments.map(x=>x.latestEvaluation).filter((x):x is NonNullable<typeof x>=>Boolean(x));
   return {
     generatedAt:input.now,experimentCount:experiments.length,
     validatedCount:experiments.filter(x=>x.status==="VALIDATED").length,
