@@ -23,8 +23,8 @@ const causalCutCurve = (marginKopecks: number, scopeKey: string) => ({
     toSpendKopecks: 100000,
     incrementalSpendKopecks: 20000,
     incrementalImpressions: 200,
-    impressionsPerRuble: 1,
-    incrementalMarginKopecks: marginKopecks,
+    impressionsPerRuble: 1,impressionsLowerBound:1,
+    incrementalMarginKopecks: marginKopecks,incrementalMarginLowerBoundKopecks: marginKopecks,incrementalMarginUpperBoundKopecks: marginKopecks,
     marginPerRuble: marginKopecks / 200,
   }],
 });
@@ -121,8 +121,8 @@ test("budget reallocation returns only actually funded additions", () => {
     limitations: [],
     segments: [{
       fromSpendKopecks: 0, toSpendKopecks: 10000, incrementalSpendKopecks: 10000,
-      incrementalImpressions: 1000, impressionsPerRuble: 10,
-      incrementalMarginKopecks: 20000, marginPerRuble: 2,
+      incrementalImpressions: 1000, impressionsPerRuble: 10,impressionsLowerBound:1,
+      incrementalMarginKopecks: 20000,incrementalMarginLowerBoundKopecks: 20000,incrementalMarginUpperBoundKopecks: 20000, marginPerRuble: 2,
     }],
   };
   const result = buildBudgetReallocationActionPlan({
@@ -228,8 +228,8 @@ test("budget reallocation rejects released-budget totals outside the safe moneta
           toSpendKopecks: Number.MAX_SAFE_INTEGER,
           incrementalSpendKopecks: Number.MAX_SAFE_INTEGER,
           incrementalImpressions: 3,
-          impressionsPerRuble: 0,
-          incrementalMarginKopecks: 0,
+          impressionsPerRuble: 0,impressionsLowerBound:1,
+          incrementalMarginKopecks: 0,incrementalMarginLowerBoundKopecks: 0,incrementalMarginUpperBoundKopecks: 0,
           marginPerRuble: 0,
         }],
         diminishingReturns: false,
