@@ -116,4 +116,4 @@ API:
 - `POST /api/promotion-intelligence/observations` — сохранение замера позиции и фактического расхода;
 - `GET /api/promotion-intelligence/report` — исторические диапазоны расходов для топ-1/3/5/10.
 
-Для запуска требуется миграция `0041_promotion_rank_intelligence.sql`. Для автоматического получения расходов требуется синхронизация Stats API с метрикой `promoSpending`; ручные суммы должны быть сверены с кабинетом.
+Для запуска требуются миграции `0041_promotion_rank_intelligence.sql` и `0042_promotion_rank_quote.sql`. Для автоматического получения расходов требуется синхронизация Stats API с метрикой `promoSpending`; ручные суммы должны быть сверены с кабинетом.
