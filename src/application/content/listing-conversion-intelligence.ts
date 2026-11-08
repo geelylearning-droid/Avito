@@ -36,18 +36,23 @@ export function buildListingConversionObservation(input:{listingId:string;conten
  return {listingId:input.listingId,capturedAt:input.capturedAt,features,performance,evidence:performance.viewToContactRate===undefined?"INSUFFICIENT_DATA":"OBSERVATIONAL"};
 }
 
+function latestObservationPerListing(observations:readonly ListingConversionObservation[]):ListingConversionObservation[]{
+ const latestByListing=new Map<string,ListingConversionObservation>();
+ for(const observation of observations){const previous=latestByListing.get(observation.listingId);if(!previous||observation.capturedAt>previous.capturedAt)latestByListing.set(observation.listingId,observation);}
+ return [...latestByListing.values()];
+}
+
 export function compareConversionFeatures(observations:readonly ListingConversionObservation[],minListingsPerArm=3):ConversionFeatureSignal[]{
- const latestByListingAndContent=new Map<string,ListingConversionObservation>();
- for(const observation of observations){const key=observation.listingId+"|"+observation.features.contentVersionId;const previous=latestByListingAndContent.get(key);if(!previous||observation.capturedAt>previous.capturedAt)latestByListingAndContent.set(key,observation);}
- const comparable=[...latestByListingAndContent.values()];
+ // Each listing is one independent observational unit. Historical content versions
+ // are useful for longitudinal experiments, but must not inflate cross-sectional
+ // arm sizes or make a frequently edited listing count as several listings.
+ const comparable=latestObservationPerListing(observations);
  const signals:ConversionFeatureSignal[]=[],keys=Object.keys(comparable[0]?.features.featureFlags??{}) as ConversionFeatureKey[];
  for(const feature of keys){const known=comparable.filter(x=>x.features.featureFlags[feature]!==undefined&&x.performance.viewToContactRate!==undefined),withFeature=known.filter(x=>x.features.featureFlags[feature]===true),withoutFeature=known.filter(x=>x.features.featureFlags[feature]===false),enough=withFeature.length>=minListingsPerArm&&withoutFeature.length>=minListingsPerArm;const withRate=enough?withFeature.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/withFeature.length:undefined;const withoutRate=enough?withoutFeature.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/withoutFeature.length:undefined;signals.push({feature,listingsWithFeature:withFeature.length,listingsWithoutFeature:withoutFeature.length,...(withRate===undefined?{}:{withRate}),...(withoutRate===undefined?{}:{withoutRate}),...(withRate!==undefined&&withoutRate!==undefined?{delta:withRate-withoutRate}:{}),evidence:enough?"OBSERVATIONAL":"INSUFFICIENT_DATA",causalClaimAllowed:false});}
  return signals.sort((a,b)=>Math.abs(b.delta??0)-Math.abs(a.delta??0));
 }
 export function compareConversionInteractions(observations:readonly ListingConversionObservation[],minListingsPerArm=3):ConversionInteractionSignal[]{
- const latestByListingAndContent=new Map<string,ListingConversionObservation>();
- for(const observation of observations){const key=observation.listingId+"|"+observation.features.contentVersionId;const previous=latestByListingAndContent.get(key);if(!previous||observation.capturedAt>previous.capturedAt)latestByListingAndContent.set(key,observation);}
- const comparable=[...latestByListingAndContent.values()], keys=Object.keys(comparable[0]?.features.featureFlags??{}) as ConversionFeatureKey[], signals:ConversionInteractionSignal[]=[];
+ const comparable=latestObservationPerListing(observations), keys=Object.keys(comparable[0]?.features.featureFlags??{}) as ConversionFeatureKey[], signals:ConversionInteractionSignal[]=[];
  for(let i=0;i<keys.length;i++){for(let j=i+1;j<keys.length;j++){const pair:[ConversionFeatureKey,ConversionFeatureKey]=[keys[i]!,keys[j]!];const known=comparable.filter(x=>x.features.featureFlags[pair[0]]!==undefined&&x.features.featureFlags[pair[1]]!==undefined&&x.performance.viewToContactRate!==undefined);const withInteraction=known.filter(x=>x.features.featureFlags[pair[0]]===true&&x.features.featureFlags[pair[1]]===true);const withoutInteraction=known.filter(x=>!(x.features.featureFlags[pair[0]]===true&&x.features.featureFlags[pair[1]]===true));const enough=withInteraction.length>=minListingsPerArm&&withoutInteraction.length>=minListingsPerArm;const withRate=enough?withInteraction.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/withInteraction.length:undefined;const withoutRate=enough?withoutInteraction.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/withoutInteraction.length:undefined;signals.push({features:pair,listingsWithInteraction:withInteraction.length,listingsWithoutInteraction:withoutInteraction.length,...(withRate===undefined?{}:{withRate}),...(withoutRate===undefined?{}:{withoutRate}),...(withRate!==undefined&&withoutRate!==undefined?{delta:withRate-withoutRate}:{}),evidence:enough?"OBSERVATIONAL":"INSUFFICIENT_DATA",causalClaimAllowed:false});}}
  return signals.sort((a,b)=>Math.abs(b.delta??0)-Math.abs(a.delta??0));
 }
