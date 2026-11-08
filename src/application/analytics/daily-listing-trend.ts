@@ -209,7 +209,7 @@ export function buildDailyListingTrend(input: {
       const linkedPipelineEvents = input.leads.filter((lead) => lead.stage !== "CONTACT" && lead.source === "crm"
         && lead.originatingContactSourceRecordId !== undefined
         && cohortContactIds.has(lead.originatingContactSourceRecordId)
-        && Date.parse(lead.occurredAt) >= cohortStartAt && Date.parse(lead.occurredAt) <= maturityAt);
+        && Date.parse(lead.occurredAt) <= maturityAt);
       const contactBySourceId = new Map(cohortContacts.flatMap((lead) =>
         lead.sourceRecordId ? [[lead.sourceRecordId, lead] as const] : []));
       const invalidLinkedPipelineEvent = linkedPipelineEvents.some((event) => {
