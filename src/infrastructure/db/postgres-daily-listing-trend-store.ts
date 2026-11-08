@@ -2,7 +2,7 @@ import type { DailyListingObservation } from "../../application/analytics/daily-
 
 export class PostgresDailyListingTrendStore {
   constructor(private readonly db: {
-    query<T = any>(sql: string, params?: unknown[]): Promise<{ rowCount?: number | null; rows: T[] }>;
+    query(sql: string, params?: unknown[]): Promise<{ rowCount?: number | null; rows: Array<Record<string, unknown>> }>;
   }) {}
 
   /**
@@ -106,12 +106,7 @@ export class PostgresDailyListingTrendStore {
     }
     const days = input.days ?? 30;
     if (!Number.isSafeInteger(days) || days < 1 || days > 180) throw new Error("Invalid daily trend history days");
-    const result = await this.db.query<{
-      observation_day: Date | string; views: string | null; contacts: string | null;
-      spend_kopecks: string | null; qualified_leads: string | null; qualified_lead_coverage: string;
-      margin_kopecks: string | null; financial_evidence: string; cohort_matures_at: Date | string;
-      stats_captured_at: Date | string;
-    }>(`
+    const result = await this.db.query(`
       SELECT observation_day,views,contacts,spend_kopecks,qualified_leads,qualified_lead_coverage,
         margin_kopecks,financial_evidence,cohort_matures_at,stats_captured_at
       FROM daily_listing_trend_observations
@@ -120,11 +115,15 @@ export class PostgresDailyListingTrendStore {
     `, [input.listingId, days]);
     return result.rows.map((row) => ({
       day: row.observation_day instanceof Date ? row.observation_day.toISOString().slice(0,10) : String(row.observation_day).slice(0,10),
-      views: row.views, contacts: row.contacts, spendKopecks: row.spend_kopecks,
-      qualifiedLeads: row.qualified_leads, qualifiedLeadCoverage: row.qualified_lead_coverage,
-      marginKopecks: row.margin_kopecks, financialEvidence: row.financial_evidence,
-      cohortMaturesAt: new Date(row.cohort_matures_at).toISOString(),
-      statsCapturedAt: new Date(row.stats_captured_at).toISOString(),
+      views: row.views == null ? null : String(row.views),
+      contacts: row.contacts == null ? null : String(row.contacts),
+      spendKopecks: row.spend_kopecks == null ? null : String(row.spend_kopecks),
+      qualifiedLeads: row.qualified_leads == null ? null : String(row.qualified_leads),
+      qualifiedLeadCoverage: String(row.qualified_lead_coverage),
+      marginKopecks: row.margin_kopecks == null ? null : String(row.margin_kopecks),
+      financialEvidence: String(row.financial_evidence),
+      cohortMaturesAt: new Date(String(row.cohort_matures_at)).toISOString(),
+      statsCapturedAt: new Date(String(row.stats_captured_at)).toISOString(),
     }));
   }
 
