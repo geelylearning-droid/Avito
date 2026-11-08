@@ -201,3 +201,17 @@ test("flags a complete seven-day collapse in qualified leads even when CPQL is u
   assert.equal(volume.recentValue, 0);
   assert.equal(result.signals.some((signal) => signal.metric === "CPQL"), false);
 });
+
+
+test("withholds cohort qualification when a linked CRM stage has a mismatched person identity", () => {
+  const data = fixture();
+  const event = data.leads.find((lead) => lead.stage === "QUALIFIED")!;
+  event.personKey = "different-person";
+  const result = buildDailyListingTrend({
+    generatedAt, listingIds: [listingId], ...data,
+    crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
+  });
+  const affectedDay = result.observations.find((row) => row.day === "2026-11-08T00:00:00.000Z");
+  assert.equal(affectedDay?.qualifiedLeadCoverage, "INCOMPLETE");
+  assert.equal(affectedDay?.qualifiedLeads, undefined);
+});
