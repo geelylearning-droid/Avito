@@ -1,3 +1,4 @@
+import { buildProfitabilityRanking } from "../src/application/analytics/profitability-ranking.js";
 import { createServer } from "node:http";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
@@ -420,6 +421,9 @@ const server = createServer(async (req, res) => {
         if(!item)return {listingId:String(listing.id),evidence:"INCOMPLETE_COHORT",status:"INSUFFICIENT_DATA",romi:null,marginRub:null,deals:null,cohortMaturesAt:null,limitations:["Расчёт экономики недоступен."]};
         return {listingId:item.listingId,evidence:item.financialEvidence,status:item.unitEconomics.status,
           romi:item.unitEconomics.romi??null,marginRub:item.unitEconomics.marginKopecks===undefined?null:item.unitEconomics.marginKopecks/100,
+          marginKopecks:item.unitEconomics.marginKopecks??null,spendKopecks:item.unitEconomics.spendKopecks??null,
+          qualifiedLeads:item.unitEconomics.qualifiedLeads??null,costPerQualifiedLeadKopecks:item.unitEconomics.costPerQualifiedLeadKopecks??null,
+          costPerDealKopecks:item.unitEconomics.costPerDealKopecks??null,
           deals:item.financialDealCount??null,spendRub:item.unitEconomics.spendKopecks===undefined?null:item.unitEconomics.spendKopecks/100,
           cohortMaturesAt:item.cohortMaturesAt??null,limitations:item.unitEconomics.limitations};
       });
@@ -441,7 +445,13 @@ const server = createServer(async (req, res) => {
         now:new Date().toISOString(),
       }):null;
       sendJson(res,200,{generatedAt:new Date().toISOString(),observations:observations.length,reports,integrated,
-        decisions:financiallyGatedDecisions,economics,portfolioReadiness:economicSnapshot?buildPortfolioBudgetReadiness([...economicSnapshot.listings.values()]):null,
+        decisions:financiallyGatedDecisions,economics,
+        profitabilityRanking:buildProfitabilityRanking(economics.map(item=>({
+          listingId:item.listingId,status:item.status,spendKopecks:item.spendKopecks,marginKopecks:item.marginKopecks,
+          romi:item.romi,qualifiedLeads:item.qualifiedLeads,costPerQualifiedLeadKopecks:item.costPerQualifiedLeadKopecks,
+          deals:item.deals,costPerDealKopecks:item.costPerDealKopecks,
+        }))),
+        portfolioReadiness:economicSnapshot?buildPortfolioBudgetReadiness([...economicSnapshot.listings.values()]):null,
         doseLearning,financialAttribution:economicSnapshot?.financialAttribution.coverage??null}); return;
     }
     if (req.method === "POST" && req.url === "/api/promotion-intelligence/observations") {
