@@ -159,3 +159,18 @@ The system does not interpolate a listing whose current spend falls between test
 Financial attribution and current spend are deliberately separated. The daily agent selects each listing's latest contiguous Avito measurement run whose end is at least the full lead-to-deal maturation horizon in the past for ROMI/CRM attribution. Separately, the current spend resolver uses the latest recent window of the experiment's duration to align the listing with a tested dose arm. The mature financial cohort must not be confused with the current spend period.
 
 Budget allocation funds only complete, sequentially tested marginal tranches. If the agency's remaining daily budget cannot cover a full tranche, it stays unallocated rather than funding a partial, untested dose. Cuts are likewise limited to a listing whose current spend exactly matches the tested HIGH tier and whose optimistic margin bound fails to cover the final marginal spend. This remains a recommendation/action-plan layer only; platform mutations stay blocked.
+
+
+## Agency-managed daily and monthly budget envelope
+
+The daily agent now applies two independent ceilings to every portfolio recommendation:
+- `AGENT_PROMOTION_DAILY_BUDGET_KOPECKS`;
+- `AGENT_PROMOTION_MONTHLY_BUDGET_KOPECKS`.
+
+Both values are integer kopecks. Promotion optimization refuses to start when either cap is missing or invalid. Available budget is the smaller of the remaining daily and monthly envelopes after subtracting:
+1. financial reservations and committed amounts recorded in `financial_ledger`;
+2. still-live, unexpired `AVITO_REALLOCATE_PROMOTION_BUDGET` plans that have a positive financial commitment but have not yet entered the ledger.
+
+A live proposal therefore consumes recommendation capacity and cannot be duplicated by a later daily run. The current plan is excluded from its own atomic reservation check; the reservation transaction takes UTC day and month advisory locks and rechecks both envelopes before reserving. Promotion execution also requires a monthly cap in the execution policy, in addition to the daily cap.
+
+**Scope limitation:** this is an envelope for agency-managed, recorded commitments and live agent proposals. It does not include manually purchased Avito services, spend outside this agent, or any external campaign/account that has not been reconciled into the financial ledger. It must not be represented as a complete Avito account spend cap until Stats/finance reconciliation covers all account spend. Paid mutations remain disabled pending live-account validation and explicit approval.
