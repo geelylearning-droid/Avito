@@ -11,9 +11,9 @@ const curve=(scopeKey:string)=>({
   validatedAt:"2026-10-01T00:00:00Z",
   staleAfter:"2026-11-30T00:00:00Z",
   segments:[
-    {fromSpendKopecks:0,toSpendKopecks:10000,incrementalSpendKopecks:10000,incrementalImpressions:1000,impressionsPerRuble:10,incrementalMarginKopecks:100000,marginPerRuble:1000},
-    {fromSpendKopecks:10000,toSpendKopecks:20000,incrementalSpendKopecks:10000,incrementalImpressions:500,impressionsPerRuble:5,incrementalMarginKopecks:50000,marginPerRuble:500},
-    {fromSpendKopecks:20000,toSpendKopecks:30000,incrementalSpendKopecks:10000,incrementalImpressions:250,impressionsPerRuble:2.5,incrementalMarginKopecks:25000,marginPerRuble:250},
+    {fromSpendKopecks:0,toSpendKopecks:10000,incrementalSpendKopecks:10000,incrementalImpressions:1000,impressionsPerRuble:10,impressionsLowerBound:1,incrementalMarginKopecks:100000,incrementalMarginLowerBoundKopecks:100000,incrementalMarginUpperBoundKopecks:100000,marginPerRuble:1000},
+    {fromSpendKopecks:10000,toSpendKopecks:20000,incrementalSpendKopecks:10000,incrementalImpressions:500,impressionsPerRuble:5,impressionsLowerBound:1,incrementalMarginKopecks:50000,incrementalMarginLowerBoundKopecks:50000,incrementalMarginUpperBoundKopecks:50000,marginPerRuble:500},
+    {fromSpendKopecks:20000,toSpendKopecks:30000,incrementalSpendKopecks:10000,incrementalImpressions:250,impressionsPerRuble:2.5,impressionsLowerBound:1,incrementalMarginKopecks:25000,incrementalMarginLowerBoundKopecks:25000,incrementalMarginUpperBoundKopecks:25000,marginPerRuble:250},
   ],
   arms:{CONTROL:{listings:10,meanSpendKopecks:0,meanImpressions:0,meanMarginKopecks:0},LOW:{listings:10,meanSpendKopecks:10000,meanImpressions:1000,meanMarginKopecks:100000},MEDIUM:{listings:10,meanSpendKopecks:20000,meanImpressions:1500,meanMarginKopecks:150000},HIGH:{listings:10,meanSpendKopecks:30000,meanImpressions:1750,meanMarginKopecks:175000}},
   diminishingReturns:true,
@@ -79,7 +79,7 @@ test("allocates diminishing causal tranches before a weaker alternative",()=>{
 
 
 test("confidence can outweigh a higher raw marginal ROMI",()=>{
-  const highRaw={...base,listingId:"00000000-0000-4000-8000-000000000040",confidence:"MEDIUM" as const,expectedAdditionalImpressions:1200,economicValuePerDealKopecks:20,patternKey:"HIGH_RAW",causalDoseResponseCurve:{...curve("HIGH_RAW"),segments:[{...curve("HIGH_RAW").segments[0]!,incrementalImpressions:1200,impressionsPerRuble:12,incrementalMarginKopecks:150000,marginPerRuble:1500}]}};
+  const highRaw={...base,listingId:"00000000-0000-4000-8000-000000000040",confidence:"MEDIUM" as const,expectedAdditionalImpressions:1200,economicValuePerDealKopecks:20,patternKey:"HIGH_RAW",causalDoseResponseCurve:{...curve("HIGH_RAW"),segments:[{...curve("HIGH_RAW").segments[0]!,incrementalImpressions:1200,impressionsPerRuble:12,impressionsLowerBound:1,incrementalMarginKopecks:150000,incrementalMarginLowerBoundKopecks:150000,incrementalMarginUpperBoundKopecks:150000,marginPerRuble:1500}]}};
   const reliable={...base,listingId:"00000000-0000-4000-8000-000000000041",confidence:"HIGH" as const,expectedAdditionalImpressions:1000,economicValuePerDealKopecks:20,patternKey:"RELIABLE",causalDoseResponseCurve:curve("RELIABLE")};
   const ranked=rankBudgetOpportunities({
     availableAdditionalBudgetKopecks:10000,
@@ -96,7 +96,7 @@ test("confidence can outweigh a higher raw marginal ROMI",()=>{
 
 test("allocation interleaves listings when later causal tranche saturates",()=>{
   const a={...base,listingId:"00000000-0000-4000-8000-000000000050",proposedAdditionalSpendKopecks:30000,patternKey:"PROPERTY_TYPE:APARTMENT",causalDoseResponseCurve:curve("PROPERTY_TYPE:APARTMENT")};
-  const weakerCurve={...curve("PROPERTY_TYPE:STUDIO"),segments:[{...curve("PROPERTY_TYPE:STUDIO").segments[0]!,incrementalMarginKopecks:80000,marginPerRuble:800}]};
+  const weakerCurve={...curve("PROPERTY_TYPE:STUDIO"),segments:[{...curve("PROPERTY_TYPE:STUDIO").segments[0]!,incrementalMarginKopecks:80000,incrementalMarginLowerBoundKopecks:80000,incrementalMarginUpperBoundKopecks:80000,marginPerRuble:800}]};
   const b={...base,listingId:"00000000-0000-4000-8000-000000000051",proposedAdditionalSpendKopecks:10000,expectedAdditionalImpressions:300,economicValuePerDealKopecks:200,patternKey:"PROPERTY_TYPE:STUDIO",causalDoseResponseCurve:weakerCurve};
   const result=buildPromotionBudgetActionPlan({
     availableAdditionalBudgetKopecks:30000,
