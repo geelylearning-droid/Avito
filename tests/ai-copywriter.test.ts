@@ -159,7 +159,7 @@ test("copywriter cannot promote an unverified derived fact into a claim", async 
 test("research-based title quality validator flags hype, price, contacts and keyword stuffing", async () => {
   const { validateContent } = await import("../src/application/content/content-validator.js");
   const base = {
-    id: "content-title-check", propertyId: "p1", title: "СРОЧНО!!! Шикарная квартира 9 000 000 руб.",
+    id: "content-title-check", propertyId: "p1", title: "СРОЧНО!!! ШИКАРНАЯ КВАРТИРА 9 000 000 руб.",
     description: "Квартира с проверенными характеристиками объекта.",
     sellingPoints: [], claims: [], generator: { promptVersion: "test" },
     complianceStatus: "PENDING" as const, createdAt: "2026-11-09T00:00:00Z",
