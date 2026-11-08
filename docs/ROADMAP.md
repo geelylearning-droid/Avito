@@ -87,12 +87,14 @@ Still required:
 **Exit:** narrow reversible actions operate autonomously within measured bounds.
 
 ## Phase 6 — Optimization
-**Status: PARTIAL DESIGN / BACKEND FOUNDATIONS.**
-- portfolio budget allocation and opportunity ranking exist;
-- causal dose curves constrain paid allocation.
+**Status: BACKEND DECISION MODEL ALIGNED IN SHADOW CODE; live validation remains.**
+- portfolio budget ranking and funded allocation now use the same validated causal dose-segment contribution margin;
+- observational funnel rates and average cohort ROMI remain diagnostics and cannot price additional paid spend;
+- validated creative-pattern effects no longer multiply or inflate causal paid-spend margin;
+- budget cuts require a fresh, exact-scope causal curve and are bounded to the highest validated marginal dose segment; average cohort ROMI alone cannot authorize a cut.
 
 Still required:
-- single source of truth for marginal economics;
+- representative live dose experiments and validation of scope transfer / contamination assumptions;
 - incremental portfolio-level counterfactual;
 - forecast calibration and stress testing;
 - continuous measurement of contribution-margin lift.
@@ -100,7 +102,7 @@ Still required:
 ## Current development priority
 
 1. **P0: Data-to-margin reconciliation.** Connect Avito item/spend/contacts to CRM leads and financial deals using stable IDs; report missing links and coverage. The daily economic snapshot now uses exact exposure-period CRM contact IDs, includes later deal closures through a shared 90-day maturity horizon, and requires separate lead and financial completeness watermarks before claiming FULL_ROMI. Validate these assumptions and attribution coverage against real agency exports.
-2. **P1: One economic decision model.** Align ranking, eligibility and final budget allocation to the same incremental contribution-margin estimator.
+2. **P1: One economic decision model.** The code path now ranks and funds additions from the same causal dose-segment margin and gates cuts on the highest validated marginal segment. Validate the model on representative live data, then extend the same evidence contract to portfolio-level opportunity cost and counterfactual measurement.
 3. **P2: Conversion experiments.** Test cover/photo order/title/hook/description/response speed against qualified leads and deals.
 4. **P3: Minimal operator surface.** Show economics, data quality, bottlenecks, recommendations, approvals and outcomes.
 5. **P4: Live account pilot.** Verify official capabilities and run read-only, then human-approved mutations.
