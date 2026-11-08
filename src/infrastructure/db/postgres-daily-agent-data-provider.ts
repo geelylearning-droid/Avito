@@ -94,7 +94,7 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
             AND originating_contact.source_record_id=le.originating_contact_source_record_id
             AND (originating_contact.listing_id = ANY($3::uuid[]) OR originating_contact.property_id = ANY($4::uuid[]))
         )
-        OR (le.listing_id IS NULL AND le.property_id IS NULL)) ORDER BY le.occurred_at",
+        OR (le.source='crm' AND le.listing_id IS NULL AND le.property_id IS NULL)) ORDER BY le.occurred_at",
       [input.from, input.to, listingIds, propertyIds, input.capturedAt, LEAD_TO_DEAL_MATURATION_DAYS],
     )).rows : [];
     const activePropertyIds = new Set(listings.map((listing) => listing.property_id));
