@@ -160,6 +160,28 @@ test("buyer-segment diagnostics show only verified arguments and missing facts",
 });
 
 
+
+test("buyer-fit report asks to verify missing and untrusted facts without inventing property claims", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: {
+      ...content("Двухкомнатная квартира, 56 м². Напишите для просмотра."),
+      audience: "Семья с детьми",
+    },
+    facts: [...facts, {
+      key: "school",
+      value: "Школа № 12",
+      provenance: { source: "ai" as const, observedAt: at },
+    }],
+  });
+  const school = result.buyerFit.verificationQuestions.find((item) => item.factKey === "school");
+  const kindergarten = result.buyerFit.verificationQuestions.find((item) => item.factKey === "kindergarten");
+  assert.equal(school?.status, "UNVERIFIED");
+  assert.equal(kindergarten?.status, "MISSING");
+  assert.ok(school?.reason.includes("не имеет достаточного подтверждения"));
+  assert.ok(kindergarten?.question.includes("конкретный детский сад"));
+  assert.ok(!result.buyerFit.argumentHypotheses.some((item) => item.factKey === "school"));
+});
+
 test("semantic report separates grounded coverage by cluster and does not count competitor frequency as effectiveness", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Двухкомнатная квартира площадью 56 м². Напишите для просмотра."),
