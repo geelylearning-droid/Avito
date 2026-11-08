@@ -92,7 +92,7 @@ function isTrusted(fact: VerifiedPropertyFact): boolean {
     (fact.provenance.source !== "derived" || !!fact.provenance.verifiedAt);
 }
 function normalizeNumber(value: string): string {
-  return value.replace(",", ".");
+  return value.replace(/[\\s\\u00a0]/g, "").replace(",", ".");
 }
 function extractNumericClaims(text: string): string[] {
   return [...text.matchAll(/\b\d+(?:[.,]\d+)?\s*(?:м²|м2|кв\.?\s*м|этаж(?:е|а|ей)?|минут\w*|км|лет|руб\w*|%)/gi)]
