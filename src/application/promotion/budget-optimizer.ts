@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { ActionPlan, ISODateTime, MoneyKopecks, UUID } from "../../domain/model.js";
-import type { PromotionPattern } from "../experiments/pattern-knowledge.js";
 import type { CausalDoseResponseCurve } from "../experiments/promotion-dose-response.js";
 import { confidenceAdjustedMarginalRomi } from "../budget/economic-score.js";
 
@@ -33,7 +32,6 @@ export interface BudgetAllocationInput {
   expiresAt: ISODateTime;
   minimumConfidence?: "MEDIUM" | "HIGH";
   requiresApproval?: boolean;
-  validatedPatterns?: readonly PromotionPattern[];
 }
 
 export interface RankedBudgetOpportunity extends BudgetOpportunity {
