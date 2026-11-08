@@ -9,6 +9,8 @@ export interface FunnelSnapshot {
   viewings?: number;
   reservations?: number;
   deals?: number;
+  /** Distinct CRM people with a DEAL stage; may differ from financial deal records. */
+  crmDealStageCount?: number;
   spendKopecks?: number;
 }
 
@@ -88,6 +90,7 @@ export function buildFunnel(
     viewings: stageCount("VIEWING"),
     reservations: stageCount("RESERVATION"),
     deals: stageCount("DEAL"),
+    crmDealStageCount: stageCount("DEAL"),
     spendKopecks: sumFromSources(relevant, "spendKopecks", ["avito"]),
 
   };

@@ -77,3 +77,14 @@ test("global incomplete attribution blocks FULL_ROMI even when listing-local cov
  assert.equal(x.status,"DOWNSTREAM_PROXY");
  assert.ok(x.limitations.includes("global_financial_attribution_incomplete"));
 });
+
+
+test("CRM deal-stage count exceeding financial deals prevents full ROMI",()=>{
+ const result=buildListingUnitEconomics(
+  {listingId:"l",contacts:10,qualifiedLeads:2,viewings:1,reservations:1,deals:1,crmDealStageCount:2,spendKopecks:10000},
+  {total:1,attributed:1,direct:1,inferred:0,ambiguous:0,unattributed:0,attributedRate:1,directRate:1,globalCoverageComplete:true},
+  50000,1
+ );
+ assert.equal(result.romi,undefined);
+ assert.ok(result.limitations.includes("crm_deal_stage_exceeds_financial_records"));
+});

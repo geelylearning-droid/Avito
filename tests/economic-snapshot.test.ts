@@ -99,3 +99,33 @@ test("economic snapshot blocks FULL_ROMI when Avito evidence has a time gap",()=
   assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
   assert.ok(item.unitEconomics.limitations.includes("global_financial_attribution_incomplete"));
 });
+
+
+test("financial deal records provide deal count without requiring duplicate CRM DEAL stage events",()=>{
+ const snapshot=buildEconomicSnapshot({
+  listingIds:[listingId],
+  windows:[{id:"w",listingId,source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",contacts:10,spendKopecks:100000,capturedAt:"2026-10-30T00:00:00Z"}],
+  leads:[{id:"q",listingId,personKey:"p",stage:"QUALIFIED",occurredAt:"2026-10-10T00:00:00Z",source:"crm"}],
+  dealFinancialOutcomes:[{id:"f",dealId:"deal",listingId,personKey:"p",marginKopecks:300000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-deal"}],
+ });
+ const item=snapshot.listings.get(listingId)!;
+ assert.equal(item.funnel.deals,1);
+ assert.equal(item.unitEconomics.romi,2);
+ assert.equal(item.unitEconomics.status,"FULL_ROMI");
+});
+
+test("more CRM DEAL-stage people than attributed financial deals blocks full ROMI",()=>{
+ const snapshot=buildEconomicSnapshot({
+  listingIds:[listingId],
+  windows:[{id:"w",listingId,source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",contacts:10,spendKopecks:100000,capturedAt:"2026-10-30T00:00:00Z"}],
+  leads:[
+   {id:"d1",listingId,personKey:"p1",stage:"DEAL",occurredAt:"2026-10-20T00:00:00Z",source:"crm"},
+   {id:"d2",listingId,personKey:"p2",stage:"DEAL",occurredAt:"2026-10-21T00:00:00Z",source:"crm"}
+  ],
+  dealFinancialOutcomes:[{id:"f",dealId:"deal",listingId,personKey:"p1",marginKopecks:300000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-deal"}],
+ });
+ const item=snapshot.listings.get(listingId)!;
+ assert.equal(item.funnel.deals,1);
+ assert.equal(item.unitEconomics.romi,undefined);
+ assert.ok(item.unitEconomics.limitations.includes("crm_deal_stage_exceeds_financial_records"));
+});

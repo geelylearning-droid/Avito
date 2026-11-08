@@ -50,7 +50,7 @@ export function buildEconomicSnapshot(input: {
     const periodLeads = hasMeasurementWindow
       ? input.leads.filter((event) => event.occurredAt >= evidenceFrom! && event.occurredAt <= evidenceTo!)
       : input.leads;
-    const funnel = buildFunnel(listingId, input.windows, periodLeads, input.activeListingIdsByProperty);
+    const observedFunnel = buildFunnel(listingId, input.windows, periodLeads, input.activeListingIdsByProperty);
     const periodOutcomes = hasMeasurementWindow
       ? input.dealFinancialOutcomes.filter((outcome) => outcome.occurredAt >= evidenceFrom! && outcome.occurredAt <= evidenceTo!)
       : input.dealFinancialOutcomes;
@@ -60,6 +60,14 @@ export function buildEconomicSnapshot(input: {
     });
     const dealEconomics = periodAttribution.byListing.get(listingId);
     const financialDealCount = periodAttribution.attributed.filter((row) => row.attribution.listingId === listingId).length;
+    const allFinancialOutcomesDirect = periodAttribution.coverage.total > 0
+      && periodAttribution.coverage.direct === periodAttribution.coverage.total;
+    // Financial deal records are the source of truth for deal counts when the
+    // complete period's financial outcomes are directly attributed. CRM DEAL
+    // stage events remain a reconciliation signal, not a required duplicate.
+    const funnel = allFinancialOutcomesDirect && financialDealCount > 0
+      ? { ...observedFunnel, deals: financialDealCount }
+      : observedFunnel;
     const listingAttributions = periodAttribution.attributed
       .filter((row) => row.attribution.listingId === listingId)
       .map((row) => row.attribution);

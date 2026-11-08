@@ -47,11 +47,13 @@ export function buildListingUnitEconomics(f:FunnelSnapshot, attribution?:Financi
  if(f.deals===undefined) limitations.push("deals_unknown");
  if(marginKopecks===undefined) limitations.push("margin_unknown");
  if(financialDealCount!==undefined && f.deals!==undefined && financialDealCount!==f.deals) limitations.push("financial_deal_count_mismatch");
+ if(f.crmDealStageCount!==undefined && f.deals!==undefined && f.crmDealStageCount>f.deals) limitations.push("crm_deal_stage_exceeds_financial_records");
  if(!attribution&&f.deals!==undefined) limitations.push("outcome_attribution_unknown");
  if(attribution&&attribution.total>0&&attribution.attributedRate<1) limitations.push("outcome_attribution_incomplete");
  if(attribution&&attribution.total>0&&attribution.directRate<1) limitations.push("outcome_attribution_not_fully_direct");
  if(attribution?.globalCoverageComplete===false) limitations.push("global_financial_attribution_incomplete");
- const financialDealCountMatches=financialDealCount===undefined||f.deals===undefined||financialDealCount===f.deals;
+ const financialDealCountMatches=(financialDealCount===undefined||f.deals===undefined||financialDealCount===f.deals)
+   && !(f.crmDealStageCount!==undefined&&f.deals!==undefined&&f.crmDealStageCount>f.deals);
  const romi=f.spendKopecks!==undefined&&f.spendKopecks>0&&marginKopecks!==undefined&&financialDealCountMatches
    ? (marginKopecks-f.spendKopecks)/f.spendKopecks : undefined;
  const attributionEligible=f.deals===undefined||Boolean(attribution&&attribution.total>0&&attribution.attributedRate===1&&attribution.directRate===1&&attribution.globalCoverageComplete!==false);
