@@ -136,13 +136,14 @@ function buildCausalSpendTranches(opportunity: BudgetOpportunity, inputNow: ISOD
   for (const segment of segments) {
     if (remainingSpend <= 0) break;
     if (cursorSpend >= segment.toSpendKopecks) continue;
-    // A gap in the validated curve means the requested spend is not fully priced.
-    if (cursorSpend < segment.fromSpendKopecks) return [];
-    const amount = Math.min(remainingSpend, segment.toSpendKopecks - cursorSpend);
-    if (amount <= 0) continue;
-    const margin = Math.round(segment.incrementalMarginKopecks * amount / segment.incrementalSpendKopecks);
-    const conservativeMargin = Math.floor(segment.incrementalMarginLowerBoundKopecks! * amount / segment.incrementalSpendKopecks);
-    const impressions = segment.incrementalImpressions * amount / segment.incrementalSpendKopecks;
+    // Only exact tested dose boundaries are eligible. Never interpolate a listing's
+    // current spend into the middle of a randomized tranche.
+    if (cursorSpend !== segment.fromSpendKopecks) return [];
+    const amount = segment.incrementalSpendKopecks;
+    if (remainingSpend < amount) break;
+    const margin = segment.incrementalMarginKopecks;
+    const conservativeMargin = segment.incrementalMarginLowerBoundKopecks!;
+    const impressions = segment.incrementalImpressions;
     // Budget is allocated only through the first contiguous tranche whose
     // conservative lower bound of incremental margin exceeds incremental spend.
     // A later tier cannot be reached by skipping an unprofitable intermediate tier.
@@ -250,11 +251,11 @@ export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): Bu
   const allocations = [];
   for (const tranche of tranches) {
     if (remaining <= 0) break;
-    const amount = Math.min(remaining, tranche.additionalSpendKopecks);
-    if (amount <= 0) continue;
-    const expectedMargin = amount === tranche.additionalSpendKopecks
-      ? tranche.expectedAdditionalMarginKopecks
-      : Math.round(tranche.expectedAdditionalMarginKopecks * (amount / tranche.additionalSpendKopecks));
+    // A partial budget cannot buy a partial experimental dose. Leave it unallocated
+    // until the full next tested tranche is available.
+    const amount = tranche.additionalSpendKopecks;
+    if (remaining < amount) continue;
+    const expectedMargin = tranche.expectedAdditionalMarginKopecks;
     allocations.push({
       listingId: tranche.listingId,
       additionalSpendKopecks: amount,
