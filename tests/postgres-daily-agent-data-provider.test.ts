@@ -21,6 +21,7 @@ test("daily provider selects the latest capture for each metric-window snapshot"
   const listingsQuery = queries.find((query) => query.sql.includes("FROM listings"));
   const metricsQuery = queries.find((query) => query.sql.includes("metric_windows"));
   assert.ok(queries.some((query) => query.sql.includes("crm_financial_sync_state")));
+  assert.ok(queries.some((query) => query.sql.includes("crm_lead_sync_state")));
 
   assert.ok(listingsQuery);
   assert.ok(listingsQuery.sql.includes("p.status='AVAILABLE'"));
@@ -233,4 +234,19 @@ test("daily provider retains historical listings assigned to unfinished dose exp
  assert.equal(dataset.dealFinancialOutcomes?.[0]?.listingId,"listing-sold");
  assert.equal(dataset.dealFinancialOutcomes?.[0]?.leadSourceRecordId,"lead-1");
  assert.equal(dataset.leads[0]?.listingId,"listing-sold");
+});
+
+
+test("daily provider exposes CRM lead completeness watermark separately from financial completeness",async()=>{
+ const leadsThrough="2026-10-30T00:00:00.000Z";
+ const financialsThrough="2027-01-28T00:00:00.000Z";
+ const db={async query(sql:string){
+  if(sql.includes("crm_lead_sync_state")) return {rows:[{complete_through:leadsThrough}]};
+  if(sql.includes("crm_financial_sync_state")) return {rows:[{complete_through:financialsThrough}]};
+  return {rows:[]};
+ }};
+ const provider=new PostgresDailyAgentDataProvider(db as never,{} as never);
+ const dataset=await provider.loadDataset({from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",capturedAt:"2027-01-30T00:00:00Z"});
+ assert.equal(dataset.crmLeadsCompleteThrough,leadsThrough);
+ assert.equal(dataset.crmFinancialsCompleteThrough,financialsThrough);
 });

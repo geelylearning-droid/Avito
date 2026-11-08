@@ -10,7 +10,7 @@ test("CRM batch normalizes and atomically hands leads and financial outcomes to 
  let saved:any;
  const store:CrmIngestionStore={async saveBatch(input){saved=input;}};
  const result=await ingestCrmBatch({store,leads:[lead],deals:[deal]});
- assert.deepEqual(result,{leadsReceived:1,dealsReceived:1,financialsWatermarkUpdated:false});
+ assert.deepEqual(result,{leadsReceived:1,dealsReceived:1,financialsWatermarkUpdated:false,leadsWatermarkUpdated:false});
  assert.equal(saved.leads[0].source,"crm");
  assert.equal(saved.leads[0].sourceRecordId,"crm-lead-1");
  assert.equal(saved.leads[0].firstResponseSeconds,45);
@@ -69,7 +69,7 @@ test("CRM import accepts a financial completeness watermark and can advance it w
  let saved:any;
  const store:CrmIngestionStore={async saveBatch(input){saved=input;}};
  const result=await ingestCrmBatch({store,financialsCompleteThrough:"2026-11-08T10:00:00+00:00"});
- assert.deepEqual(result,{leadsReceived:0,dealsReceived:0,financialsWatermarkUpdated:true});
+ assert.deepEqual(result,{leadsReceived:0,dealsReceived:0,financialsWatermarkUpdated:true,leadsWatermarkUpdated:false});
  assert.equal(saved.financialsCompleteThrough,"2026-11-08T10:00:00.000Z");
 });
 
@@ -84,4 +84,26 @@ test("CRM batch parser accepts and validates financial completeness watermark",a
  const {parseCrmBatchPayload}=await import("../src/application/ingestion/crm-ingestion.js");
  assert.equal(parseCrmBatchPayload({leads:[],deals:[],financialsCompleteThrough:"2026-11-08T10:00:00Z"}).financialsCompleteThrough,"2026-11-08T10:00:00Z");
  assert.throws(()=>parseCrmBatchPayload({leads:[],financialsCompleteThrough:"yesterday"}),/financialsCompleteThrough must be a valid timestamp/);
+});
+
+
+test("CRM import can advance the lead completeness watermark without lead rows",async()=>{
+ let saved:any;
+ const store:CrmIngestionStore={async saveBatch(input){saved=input;}};
+ const result=await ingestCrmBatch({store,leadsCompleteThrough:"2026-11-08T10:00:00Z"});
+ assert.deepEqual(result,{leadsReceived:0,dealsReceived:0,financialsWatermarkUpdated:false,leadsWatermarkUpdated:true});
+ assert.equal(saved.leadsCompleteThrough,"2026-11-08T10:00:00.000Z");
+});
+
+test("CRM import rejects an invalid lead completeness watermark before persistence",async()=>{
+ let called=false;
+ const store:CrmIngestionStore={async saveBatch(){called=true;}};
+ await assert.rejects(ingestCrmBatch({store,leadsCompleteThrough:"not-a-date"}),/leadsCompleteThrough must be a valid timestamp/);
+ assert.equal(called,false);
+});
+
+test("CRM batch parser accepts and validates lead completeness watermark",async()=>{
+ const {parseCrmBatchPayload}=await import("../src/application/ingestion/crm-ingestion.js");
+ assert.equal(parseCrmBatchPayload({leads:[],leadsCompleteThrough:"2026-11-08T10:00:00Z"}).leadsCompleteThrough,"2026-11-08T10:00:00Z");
+ assert.throws(()=>parseCrmBatchPayload({leads:[],leadsCompleteThrough:"yesterday"}),/leadsCompleteThrough must be a valid timestamp/);
 });

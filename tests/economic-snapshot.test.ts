@@ -16,7 +16,7 @@ const finance={id:"f",dealId:"deal",listingId,personKey:"p",leadSourceRecordId:"
 function build(overrides:Partial<Parameters<typeof buildEconomicSnapshot>[0]>={}) {
  return buildEconomicSnapshot({
   listingIds:[listingId],windows:[window],leads:[contact,dealStage],dealFinancialOutcomes:[finance],
-  crmFinancialsCompleteThrough:watermark,now,...overrides,
+  crmFinancialsCompleteThrough:watermark,crmLeadsCompleteThrough:to,now,...overrides,
  });
 }
 

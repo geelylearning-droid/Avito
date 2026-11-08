@@ -29,6 +29,7 @@ export interface CrmIngestionStore {
     leads: readonly LeadEvent[];
     deals: readonly DealFinancialOutcome[];
     financialsCompleteThrough?: string;
+    leadsCompleteThrough?: string;
   }): Promise<void>;
 }
 
@@ -37,22 +38,29 @@ export interface CrmBatchPayload {
   deals?: readonly CrmDealRecord[];
   /** Asserted only by an export complete for all financial outcomes through this timestamp. */
   financialsCompleteThrough?: string;
+  /** Asserted only by a CRM export complete for all lead events through this timestamp. */
+  leadsCompleteThrough?: string;
 }
 export function parseCrmBatchPayload(value: unknown): CrmBatchPayload {
  if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Error("CRM batch must be a JSON object");
  const payload=value as Record<string,unknown>;
  if (payload.leads !== undefined && !Array.isArray(payload.leads)) throw new Error("CRM batch leads must be an array");
  if (payload.deals !== undefined && !Array.isArray(payload.deals)) throw new Error("CRM batch deals must be an array");
- const unknown=Object.keys(payload).filter(key=>!["leads","deals","financialsCompleteThrough"].includes(key));
+ const unknown=Object.keys(payload).filter(key=>!["leads","deals","financialsCompleteThrough","leadsCompleteThrough"].includes(key));
  if (unknown.length) throw new Error("CRM batch contains unsupported top-level fields: "+unknown.join(", "));
  if (payload.financialsCompleteThrough !== undefined &&
      (typeof payload.financialsCompleteThrough !== "string" || !Number.isFinite(Date.parse(payload.financialsCompleteThrough)))) {
    throw new Error("CRM batch financialsCompleteThrough must be a valid timestamp");
  }
+ if (payload.leadsCompleteThrough !== undefined &&
+     (typeof payload.leadsCompleteThrough !== "string" || !Number.isFinite(Date.parse(payload.leadsCompleteThrough)))) {
+   throw new Error("CRM batch leadsCompleteThrough must be a valid timestamp");
+ }
  return {
    ...(payload.leads===undefined?{}:{leads:payload.leads as CrmLeadRecord[]}),
    ...(payload.deals===undefined?{}:{deals:payload.deals as CrmDealRecord[]}),
    ...(payload.financialsCompleteThrough===undefined?{}:{financialsCompleteThrough:payload.financialsCompleteThrough as string}),
+   ...(payload.leadsCompleteThrough===undefined?{}:{leadsCompleteThrough:payload.leadsCompleteThrough as string}),
  };
 }
 const stages = new Set<LeadStage>(["CONTACT","QUALIFIED","VIEWING","RESERVATION","DEAL","LOST"]);
@@ -85,10 +93,12 @@ export async function ingestCrmBatch(input: {
   leads?: readonly CrmLeadRecord[];
   deals?: readonly CrmDealRecord[];
   financialsCompleteThrough?: string;
-}): Promise<{leadsReceived:number;dealsReceived:number;financialsWatermarkUpdated:boolean}> {
+  leadsCompleteThrough?: string;
+}): Promise<{leadsReceived:number;dealsReceived:number;financialsWatermarkUpdated:boolean;leadsWatermarkUpdated:boolean}> {
   const leadsInput = input.leads ?? [];
   const dealsInput = input.deals ?? [];
   if (input.financialsCompleteThrough !== undefined) validTimestamp(input.financialsCompleteThrough, "financialsCompleteThrough");
+  if (input.leadsCompleteThrough !== undefined) validTimestamp(input.leadsCompleteThrough, "leadsCompleteThrough");
   assertUniqueSourceIds(leadsInput, "lead");
   assertUniqueSourceIds(dealsInput, "deal");
 
@@ -132,12 +142,13 @@ export async function ingestCrmBatch(input: {
     };
   });
 
-  if (leads.length === 0 && deals.length === 0 && input.financialsCompleteThrough === undefined) {
-    return {leadsReceived:0,dealsReceived:0,financialsWatermarkUpdated:false};
+  if (leads.length === 0 && deals.length === 0 && input.financialsCompleteThrough === undefined && input.leadsCompleteThrough === undefined) {
+    return {leadsReceived:0,dealsReceived:0,financialsWatermarkUpdated:false,leadsWatermarkUpdated:false};
   }
   await input.store.saveBatch({
     leads, deals,
     ...(input.financialsCompleteThrough === undefined ? {} : {financialsCompleteThrough:new Date(input.financialsCompleteThrough).toISOString()}),
+    ...(input.leadsCompleteThrough === undefined ? {} : {leadsCompleteThrough:new Date(input.leadsCompleteThrough).toISOString()}),
   });
-  return {leadsReceived:leads.length,dealsReceived:deals.length,financialsWatermarkUpdated:input.financialsCompleteThrough !== undefined};
+  return {leadsReceived:leads.length,dealsReceived:deals.length,financialsWatermarkUpdated:input.financialsCompleteThrough !== undefined,leadsWatermarkUpdated:input.leadsCompleteThrough !== undefined};
 }

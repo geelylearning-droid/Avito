@@ -62,3 +62,12 @@ test("Postgres CRM store rejects a deal dated before its originating lead",async
  const fake=fakePool(undefined,{person_key:"hashed-person-1",listing_id:null,property_id:null,occurred_at:"2026-11-03T10:00:00Z"});
  await assert.rejects(ingestCrmBatch({store:new PostgresCrmIngestionStore(fake.pool as any),deals:[deal]}),/precedes its originating lead/);
 });
+
+
+test("Postgres CRM store persists lead completeness watermark in the batch transaction",async()=>{
+ const fake=fakePool();
+ const store=new PostgresCrmIngestionStore(fake.pool as any);
+ await ingestCrmBatch({store,leadsCompleteThrough:"2026-11-08T10:00:00Z"});
+ assert.deepEqual(fake.calls,["BEGIN","INSERT INTO crm_lead_sync_state(source_key,complete_through)","COMMIT"]);
+ assert.equal(fake.released,true);
+});

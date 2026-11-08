@@ -63,3 +63,10 @@ The general listing economic snapshot uses a separate lead-cohort rule; a deal c
 - The 90-day financial query is capped at dataset `capturedAt`; future records are never presumed present.
 
 This snapshot is cohort-associated economics, not proof of incremental causal lift. Causal incremental margin still requires a valid counterfactual/experiment.
+
+
+## CRM lead completeness watermark
+
+The optional top-level `leadsCompleteThrough` field is a separate assertion that **all lead events** through the stated timestamp have been exported and included, not merely that the latest imported lead has that date. It is distinct from `financialsCompleteThrough`: complete financial rows do not prove that the CRM lead cohort itself is complete.
+
+Only publish this watermark after a full or otherwise completeness-guaranteed lead export. Incremental exports may advance it only when the adapter can guarantee no earlier lead event was omitted. The importer stores the maximum confirmed lead watermark independently and atomically with the batch. A lead watermark must reach the Avito exposure interval's end before the daily economic snapshot can establish a complete lead cohort.

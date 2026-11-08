@@ -34,6 +34,7 @@ test("daily promotion portfolio can cut a loss-making listing only after a matur
     ],
     dealFinancialOutcomes:[{id:"deal-loss",dealId:"deal-loss",listingId:"loss",personKey:"person-loss",leadSourceRecordId:"crm-lead-loss",marginKopecks:-20000,occurredAt:"2026-11-10T00:00:00Z",source:"crm",sourceRecordId:"crm-loss"}],
     crmFinancialsCompleteThrough:"2027-01-29T00:00:00Z",
+    crmLeadsCompleteThrough:"2026-10-30T00:00:00Z",
     listingIds:["loss"],
     policy:{incrementalSpendPerListingKopecks:10000,availableAdditionalBudgetKopecks:0,minimumProtectedSpendKopecks:10000},
     now:"2027-01-30T00:00:00Z",

@@ -23,6 +23,7 @@ export async function runDailyAgentFromProvider(input: {
     dealFinancialOutcomes: dataset.dealFinancialOutcomes ?? [],
     activeListingIdsByProperty: dataset.activeListingIdsByProperty,
     crmFinancialsCompleteThrough: dataset.crmFinancialsCompleteThrough,
+    crmLeadsCompleteThrough: dataset.crmLeadsCompleteThrough,
     now: input.now,
   });
   const result=await runDailyAgentCycle({

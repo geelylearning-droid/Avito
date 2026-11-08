@@ -96,6 +96,7 @@ export function buildDailyPromotionPortfolio(
     dealFinancialOutcomes?: readonly DealFinancialOutcome[];
     activeListingIdsByProperty?: ReadonlyMap<UUID, readonly UUID[]>;
     crmFinancialsCompleteThrough?: string;
+    crmLeadsCompleteThrough?: string;
     listingIds: readonly UUID[];
     policy: PromotionPortfolioPolicy;
     validatedPatterns?: readonly PromotionPattern[];
@@ -119,6 +120,7 @@ export function buildDailyPromotionPortfolio(
     dealFinancialOutcomes: input.dealFinancialOutcomes ?? [],
     activeListingIdsByProperty: input.activeListingIdsByProperty,
     crmFinancialsCompleteThrough: input.crmFinancialsCompleteThrough,
+    crmLeadsCompleteThrough: input.crmLeadsCompleteThrough,
     now: input.now,
   });
   const funnels = input.listingIds.map((listingId) => economicSnapshot.listings.get(listingId)!.funnel);

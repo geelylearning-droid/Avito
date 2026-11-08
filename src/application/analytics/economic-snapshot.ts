@@ -60,6 +60,7 @@ export function buildEconomicSnapshot(input: {
   dealFinancialOutcomes: readonly DealFinancialOutcome[];
   activeListingIdsByProperty?: ReadonlyMap<UUID, readonly UUID[]>;
   crmFinancialsCompleteThrough?: string;
+  crmLeadsCompleteThrough?: string;
   now?: string;
   maturationDays?: number;
 }): EconomicSnapshot {
@@ -73,6 +74,7 @@ export function buildEconomicSnapshot(input: {
     throw new Error("maturationDays must be an integer between 1 and 365");
   }
   const completeThroughMs = input.crmFinancialsCompleteThrough ? Date.parse(input.crmFinancialsCompleteThrough) : Number.NaN;
+  const leadCompleteThroughMs = input.crmLeadsCompleteThrough ? Date.parse(input.crmLeadsCompleteThrough) : Number.NaN;
   const nowMs = input.now ? Date.parse(input.now) : Number.NaN;
 
   for (const listingId of input.listingIds) {
@@ -92,7 +94,10 @@ export function buildEconomicSnapshot(input: {
     const cohortMaturesAt = hasMeasurementWindow
       ? new Date(Date.parse(evidenceTo!) + maturationDays * DAY_MS).toISOString()
       : undefined;
+    const leadsComplete = hasMeasurementWindow && Number.isFinite(leadCompleteThroughMs)
+      && leadCompleteThroughMs >= Date.parse(evidenceTo!);
     const financiallyMature = cohortMaturesAt !== undefined
+      && leadsComplete
       && Number.isFinite(nowMs) && nowMs >= Date.parse(cohortMaturesAt)
       && Number.isFinite(completeThroughMs) && completeThroughMs >= Date.parse(cohortMaturesAt);
 

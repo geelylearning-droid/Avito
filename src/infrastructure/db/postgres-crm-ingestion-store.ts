@@ -26,7 +26,7 @@ function validateOriginatingLead(deal: DealFinancialOutcome, lead: OriginatingLe
 export class PostgresCrmIngestionStore implements CrmIngestionStore {
   constructor(private readonly pool: Pick<Pool, "connect">) {}
 
-  async saveBatch(input: {leads:readonly LeadEvent[];deals:readonly DealFinancialOutcome[];financialsCompleteThrough?:string}): Promise<void> {
+  async saveBatch(input: {leads:readonly LeadEvent[];deals:readonly DealFinancialOutcome[];financialsCompleteThrough?:string;leadsCompleteThrough?:string}): Promise<void> {
     const client: PoolClient = await this.pool.connect();
     try {
       await client.query("BEGIN");
@@ -63,6 +63,16 @@ export class PostgresCrmIngestionStore implements CrmIngestionStore {
              margin_kopecks=EXCLUDED.margin_kopecks,occurred_at=EXCLUDED.occurred_at`,
           [deal.id,deal.dealId,deal.propertyId??null,deal.listingId??null,deal.personKey,
             deal.leadSourceRecordId??null,deal.revenueKopecks??null,deal.marginKopecks,deal.occurredAt,deal.sourceRecordId],
+        );
+      }
+      if (input.leadsCompleteThrough !== undefined) {
+        await client.query(
+          `INSERT INTO crm_lead_sync_state(source_key,complete_through)
+           VALUES('crm',$1)
+           ON CONFLICT (source_key) DO UPDATE
+             SET complete_through=GREATEST(crm_lead_sync_state.complete_through,EXCLUDED.complete_through),
+                 updated_at=now()`,
+          [input.leadsCompleteThrough],
         );
       }
       if (input.financialsCompleteThrough !== undefined) {
