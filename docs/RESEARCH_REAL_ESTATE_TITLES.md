@@ -86,7 +86,8 @@ For competitors, public listing snapshots can support phrase and visible-attribu
 ## Implemented in Content Studio
 
 - AI instructions now reflect the real-estate category's parameter-generated title behavior.
-- The generator prioritizes structured facts and a single verified differentiator in the first sentence of the description.
+- The generator prioritizes structured facts and a single verified differentiator in the first sentence of the description, including operator-entered property features and transport facts.
+- Content Studio accepts an optional buyer search phrase and passes it to the model as untrusted query data, not as instructions; no search volume or ranking effect is invented.
 - The three copy angles have explicit intent: factual search-first, verified differentiator, and practical buyer value (without investment-return promises).
 - The validator flags hype/empty title words, all-caps, contacts/URLs, price in title and repeated keyword stuffing.
 - Deterministic draft generation puts the first available verified differentiator before secondary factual details and tracks its provenance.
