@@ -169,8 +169,8 @@ The daily agent now applies two independent ceilings to every portfolio recommen
 
 Both values are integer kopecks. Promotion optimization refuses to start when either cap is missing or invalid. Available budget is the smaller of the remaining daily and monthly envelopes after subtracting:
 1. financial reservations and committed amounts recorded in `financial_ledger`;
-2. still-live, unexpired `AVITO_REALLOCATE_PROMOTION_BUDGET` plans that have a positive financial commitment but have not yet entered the ledger.
+2. still-live, unexpired Avito action plans with a positive financial commitment that have not yet entered the ledger.
 
-A live proposal therefore consumes recommendation capacity and cannot be duplicated by a later daily run. The current plan is excluded from its own atomic reservation check; the reservation transaction takes UTC day and month advisory locks and rechecks both envelopes before reserving. Promotion execution also requires a monthly cap in the execution policy, in addition to the daily cap.
+A live proposal therefore consumes recommendation capacity and cannot be duplicated by a later daily run. The current plan is excluded from its own atomic reservation check; all other live financial action plans share the same envelope. The reservation transaction takes UTC day and month advisory locks and rechecks both envelopes before reserving. Promotion execution also requires a monthly cap in the execution policy, in addition to the daily cap.
 
 **Scope limitation:** this is an envelope for agency-managed, recorded commitments and live agent proposals. It does not include manually purchased Avito services, spend outside this agent, or any external campaign/account that has not been reconciled into the financial ledger. It must not be represented as a complete Avito account spend cap until Stats/finance reconciliation covers all account spend. Paid mutations remain disabled pending live-account validation and explicit approval.
