@@ -82,7 +82,7 @@ test("CPX mutation requires a fresh live preflight before sending a write reques
   const executor=new AvitoMutationExecutor({
    config,
    cpxMutationPreflight:{async check(intent){preflightCalled=true;assert.equal(intent.itemId,"123");return {ready:false,blockers:["stale"]};}},
-   fetchImpl:async(url)=>url.endsWith("/token")
+   fetchImpl:async(url)=>String(url).endsWith("/token")
     ? new Response(JSON.stringify({access_token:"token",expires_in:3600}),{status:200,headers:{"content-type":"application/json"}})
     : (()=>{throw new Error("mutation request must not be sent");})()
   });
@@ -101,7 +101,7 @@ test("CPX mutation fails closed when live preflight is not wired",async()=>{
  try {
   const executor=new AvitoMutationExecutor({
    config,
-   fetchImpl:async(url)=>url.endsWith("/token")
+   fetchImpl:async(url)=>String(url).endsWith("/token")
     ? new Response(JSON.stringify({access_token:"token",expires_in:3600}),{status:200,headers:{"content-type":"application/json"}})
     : (()=>{throw new Error("mutation request must not be called");})()
   });
