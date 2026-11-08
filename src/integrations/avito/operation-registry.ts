@@ -42,6 +42,11 @@ export const AVITO_OPERATIONS = {
     evidence: "CONFIRMED_EXACT", method: "POST", path: "/core/v1/items/{item_id}/update_price",
     mutation: true, financial: false, executable: false,
   },
+  getVasPrices: {
+    capability: "vas_prices", operationId: "vasPrices",
+    evidence: "CONFIRMED_SCHEMA_AUDIT", method: "POST", path: "/core/v1/accounts/{userId}/vas/prices",
+    mutation: false, financial: false, executable: true,
+  },
   getCpxBids: {
     capability: "cpx_get_bids", operationId: "getBids",
     evidence: "CONFIRMED_EXACT", method: "GET", path: "/cpxpromo/1/getBids/{itemId}",
