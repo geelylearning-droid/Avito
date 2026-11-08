@@ -248,17 +248,10 @@ function buildAllocationTranches(opportunity: RankedBudgetOpportunity, inputNow:
     if (remaining === 0 && tranches.length > 0) return tranches;
   }
 
-  // A causally eligible opportunity must be fully covered by its causal response segments.
-  // Never fall back to observational expected margin when the causal curve cannot price the tranche.
-  if (!doseUsable) return [];
-  if (opportunity.expectedAdditionalMarginKopecks <= 0) return [];
-  return [{
-    listingId: opportunity.listingId,
-    additionalSpendKopecks: fullSpend,
-    expectedAdditionalMarginKopecks: opportunity.expectedAdditionalMarginKopecks,
-    marginalRomI: opportunity.marginalRomI,
-    confidenceAdjustedMarginalRomI: opportunity.confidenceAdjustedMarginalRomI,
-  }];
+  // Every allocated kopeck must be priced by a validated causal segment.
+  // A partial curve cannot authorize the uncovered remainder, and aggregate
+  // funnel-based estimates must never be used as a fallback for paid spend.
+  return [];
 }
 
 export function buildPromotionBudgetActionPlan(input: BudgetAllocationInput): BudgetAllocationResult {

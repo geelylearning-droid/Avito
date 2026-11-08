@@ -143,3 +143,24 @@ test("stale causal curve cannot allocate advertising budget",()=>{
   assert.equal(result.ranked.length,0);
   assert.equal(result.plan,undefined);
 });
+
+
+test("does not fall back to aggregate margin when causal curve covers only part of requested spend",()=>{
+  const opportunity={
+    ...base,
+    currentSpendKopecks:25000,
+    proposedAdditionalSpendKopecks:10000,
+    patternKey:"PARTIAL_SCOPE",
+    causalDoseResponseCurve:curve("PARTIAL_SCOPE"),
+  };
+  const result=buildPromotionBudgetActionPlan({
+    availableAdditionalBudgetKopecks:10000,
+    opportunities:[opportunity],
+    decisionId:"00000000-0000-4000-8000-000000000080",
+    createdAt:"2026-10-30T00:00:00Z",
+    expiresAt:"2026-10-31T00:00:00Z",
+  });
+  assert.equal(result.allocatedAdditionalBudgetKopecks,0);
+  assert.equal(result.unallocatedBudgetKopecks,10000);
+  assert.equal(result.plan,undefined);
+});
