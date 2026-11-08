@@ -17,8 +17,8 @@ const lossDoseCurve = {
   staleAfter:"2027-02-01T00:00:00Z",
   segments:[{
     fromSpendKopecks:80000,toSpendKopecks:100000,incrementalSpendKopecks:20000,
-    incrementalImpressions:200,impressionsPerRuble:1,
-    incrementalMarginKopecks:-10000,marginPerRuble:-50,
+    incrementalImpressions:200,impressionsPerRuble:1,impressionsLowerBound:1,
+    incrementalMarginKopecks:-10000,incrementalMarginLowerBoundKopecks:-10000,incrementalMarginUpperBoundKopecks:-10000,marginPerRuble:-50,
   }],
   arms:{
     CONTROL:{listings:30,meanSpendKopecks:0,meanImpressions:0,meanMarginKopecks:0},
