@@ -73,8 +73,7 @@ export class PostgresExecutionStore implements ExecutionStore {
     const pending=await client.query<{total:string}>(
       `SELECT COALESCE(SUM(ap.max_commitment_kopecks),0)::text AS total
        FROM action_plans ap
-       WHERE ap.action_type='AVITO_REALLOCATE_PROMOTION_BUDGET'
-         AND ap.max_commitment_kopecks>0
+       WHERE ap.max_commitment_kopecks>0
          AND ap.created_at < $2 AND ap.expires_at > $3
          AND ($4::uuid IS NULL OR ap.id<>$4::uuid)
          AND NOT EXISTS (SELECT 1 FROM financial_ledger fl WHERE fl.action_plan_id=ap.id)`,
@@ -828,8 +827,7 @@ export class PostgresExecutionStore implements ExecutionStore {
        pending AS (
          SELECT COALESCE(SUM(ap.max_commitment_kopecks),0)::text AS total
          FROM action_plans ap
-         WHERE ap.action_type='AVITO_REALLOCATE_PROMOTION_BUDGET'
-           AND ap.max_commitment_kopecks>0
+         WHERE ap.max_commitment_kopecks>0
            AND ap.created_at < $2 AND ap.expires_at > $3
            AND NOT EXISTS (SELECT 1 FROM financial_ledger fl WHERE fl.action_plan_id=ap.id)
        )
