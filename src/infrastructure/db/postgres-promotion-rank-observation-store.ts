@@ -41,6 +41,7 @@ export class PostgresPromotionRankObservationStore{
     o.placement_type,o.device_type,o.sort_order,o.search_filters,o.avito_quote_kopecks,
     m.impressions AS avito_impressions,m.views AS avito_views,m.contacts AS avito_contacts,
     m.promo_spend_kopecks AS synced_promo_spend_kopecks,m.captured_at AS stats_captured_at,
+    cv.content_version_id AS live_content_version_id,cv.title AS live_content_title,cv.description AS live_content_description,cv.assignment_covers_window,
     crm.crm_event_count,crm.crm_contacts,crm.qualified_leads,crm.responded_contacts,crm.avg_first_response_seconds,
     vas.fetched_at AS vas_fetched_at,vas.services AS vas_services,
     cpx.fetched_at AS cpx_fetched_at,cpx.action_type_id,cpx.selected_type,
@@ -54,6 +55,16 @@ export class PostgresPromotionRankObservationStore{
        AND window_from=o.spend_window_from AND window_to=o.spend_window_to
      ORDER BY captured_at DESC LIMIT 1
    ) m ON true
+   LEFT JOIN LATERAL (
+     SELECT a.content_version_id,c.title,c.description,
+       (a.starts_at<=o.spend_window_from AND (a.ends_at IS NULL OR a.ends_at>=o.spend_window_to)) AS assignment_covers_window
+     FROM listing_content_assignments a
+     JOIN content_versions c ON c.id=a.content_version_id
+     WHERE a.listing_id=o.listing_id
+       AND a.starts_at<o.spend_window_to
+       AND COALESCE(a.ends_at,'infinity'::timestamptz)>o.spend_window_from
+     ORDER BY a.starts_at DESC LIMIT 1
+   ) cv ON true
    LEFT JOIN LATERAL (
      SELECT COUNT(*)::int AS crm_event_count,
        COUNT(*) FILTER(WHERE stage='CONTACT')::int AS crm_contacts,
@@ -89,6 +100,7 @@ export class PostgresPromotionRankObservationStore{
    avitoStats:r.stats_captured_at==null?null:{capturedAt:new Date(String(r.stats_captured_at)).toISOString(),
     impressions:r.avito_impressions==null?null:Number(r.avito_impressions),views:r.avito_views==null?null:Number(r.avito_views),
     contacts:r.avito_contacts==null?null:Number(r.avito_contacts),promoSpendRub:r.synced_promo_spend_kopecks==null?null:Number(r.synced_promo_spend_kopecks)/100},
+   liveContent:r.live_content_version_id==null?null:{versionId:String(r.live_content_version_id),title:String(r.live_content_title),description:String(r.live_content_description??''),assignmentCoversWindow:r.assignment_covers_window===true},
    crm:r.crm_event_count==null||Number(r.crm_event_count)===0?null:{events:Number(r.crm_event_count),contacts:Number(r.crm_contacts),
     qualifiedLeads:Number(r.qualified_leads),respondedContacts:Number(r.responded_contacts),
     avgFirstResponseSeconds:r.avg_first_response_seconds==null?null:Number(r.avg_first_response_seconds)},
