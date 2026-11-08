@@ -2,6 +2,7 @@ import type { ShadowProductionReport } from "./shadow-production-report.js";
 import type { DecisionQualityScorecard } from "./decision-quality-scorecard.js";
 import type { ShadowBudgetOpportunity } from "../promotion/shadow-opportunity-ranking.js";
 import type { DataReconciliationReport, ListingDataReconciliation } from "../analytics/data-reconciliation.js";
+import type { FinancialReconciliationReport } from "../analytics/financial-reconciliation.js";
 
 export interface ManagementPriority {
   rank: number;
@@ -27,7 +28,7 @@ export interface ManagementIntelligenceReport {
   priorities: ManagementPriority[];
   decisionQuality: DecisionQualityScorecard;
   blockers: string[];
-  dataQuality?: {
+  accountingReconciliation?: { status: "NO_SOURCE_CONFIGURED" | "NOT_AUTHORIZED" | "INCOMPLETE" | "DISCREPANCY" | "RECONCILED"; sources: Array<FinancialReconciliationReport & {sourceName:string}> };\n  dataQuality?: {
     listings: number;
     economicsReady: number;
     observationOnly: number;
@@ -122,6 +123,22 @@ export function buildManagementIntelligenceReport(input: {
       });
     }
   }
+  const accountingReports=input.accountingReconciliation ?? [];
+  for (const report of accountingReports) {
+    if (report.status === "RECONCILED") continue;
+    const action = report.status === "NOT_AUTHORIZED"
+      ? "Проверить и документально подтвердить полномочия бухгалтерского источника"
+      : report.status === "INCOMPLETE"
+        ? "Довести бухгалтерскую выгрузку до требуемого watermark полноты"
+        : "Разобрать расхождения бухгалтерии и CRM по конкретным сделкам";
+    priorities.push({
+      kind: "DATA_QUALITY",
+      confidence: "HIGH",
+      action,
+      reason: `Бухгалтерский источник ${report.sourceName}: ${report.status}; совпало ${report.matchedDealCount} из ${report.crmDealCount} CRM-сделок, отсутствует в учёте ${report.missingInAccounting}, отсутствует в CRM ${report.missingInCrm}, расхождений сумм ${report.amountMismatches}, дат ${report.dateMismatches}`,
+      executable: false,
+    });
+  }
   if (input.shadow.dataReadiness.grade !== "READY") {
     priorities.push({
       kind: "DATA_QUALITY",
@@ -159,7 +176,7 @@ export function buildManagementIntelligenceReport(input: {
     },
     priorities: priorities.slice(0, 20).map((priority, index) => ({ ...priority, rank: index + 1 })),
     decisionQuality: input.decisionQuality,
-    blockers: [...input.shadow.blockers],
+    blockers: [...input.shadow.blockers],\n    ...(input.accountingReconciliation ? { accountingReconciliation: {\n      status: input.accountingReconciliation.length === 0 ? "NO_SOURCE_CONFIGURED" as const\n        : input.accountingReconciliation.every((report) => report.status === "RECONCILED") ? "RECONCILED" as const\n        : input.accountingReconciliation.some((report) => report.status === "DISCREPANCY") ? "DISCREPANCY" as const\n        : input.accountingReconciliation.some((report) => report.status === "INCOMPLETE") ? "INCOMPLETE" as const : "NOT_AUTHORIZED" as const,\n      sources: input.accountingReconciliation,\n    } } : {}),
     ...(reconciliation ? {
       dataQuality: {
         listings: reconciliation.portfolio.listings,

@@ -22,6 +22,7 @@ import { compareShadowMeasurements, pointFromShadowReport, type ShadowMeasuremen
 import { buildDecisionQualityScorecard } from "../src/application/agent/decision-quality-scorecard.js";
 import { buildManagementIntelligenceReport } from "../src/application/agent/management-intelligence-report.js";
 import { buildDataReconciliationReport } from "../src/application/analytics/data-reconciliation.js";
+import { reconcileDealFinancialOutcomes, type FinancialReconciliationReport } from "../src/application/analytics/financial-reconciliation.js";
 import { PostgresListingConversionIntelligenceStore } from "../src/infrastructure/db/postgres-listing-conversion-intelligence-store.js";
 import { buildConversionHypotheses, compareConversionFeatures, compareConversionInteractions } from "../src/application/content/listing-conversion-intelligence.js";
 
@@ -292,6 +293,55 @@ async function main() {
         capturedAt:startedAt,
       });
       const dataReconciliation=buildDataReconciliationReport({dataset:reconciliationDataset,generatedAt:startedAt});
+      // Independent accounting feeds are queried separately from CRM outcomes.
+      // A source is never considered authoritative merely because amounts match.
+      const accountingSourcesResult=await pool.query<{
+        source_key:string; authority_status:"UNVERIFIED"|"VERIFIED"; complete_through:Date|string|null;
+      }>(`
+        SELECT r.source_key,r.authority_status,s.complete_through
+        FROM accounting_source_registry r
+        LEFT JOIN accounting_financial_sync_state s ON s.source_key=r.source_key
+        ORDER BY r.source_key
+      `);
+      const accountingReconciliation: Array<FinancialReconciliationReport & {sourceName:string}> = [];
+      for (const source of accountingSourcesResult.rows) {
+        const accountingRows=await pool.query<{
+          source_record_id:string; deal_id:string; revenue_kopecks:string|number|null;
+          margin_kopecks:string|number; occurred_at:Date|string;
+        }>(`
+          SELECT source_record_id,deal_id,revenue_kopecks,margin_kopecks,occurred_at
+          FROM accounting_deal_financial_outcomes
+          WHERE source_key=$1 AND occurred_at >= $2 AND occurred_at <= $3
+          ORDER BY occurred_at,deal_id
+        `,[source.source_key,reconciliationDataset.from ?? new Date(Date.parse(startedAt)-reconciliationLookbackDays*86400000).toISOString(),startedAt]);
+        const safeMoney=(value:string|number|null,field:string,dealId:string):number|undefined=>{
+          if(value===null) return undefined;
+          const parsed=Number(value);
+          if(!Number.isSafeInteger(parsed)) throw new Error(`Accounting evidence ${field} for deal ${dealId} is not a safe integer`);
+          return parsed;
+        };
+        const crmDeals=(reconciliationDataset.dealFinancialOutcomes ?? [])
+          .filter((deal)=>Date.parse(deal.occurredAt)>=Date.parse(new Date(Date.parse(startedAt)-reconciliationLookbackDays*86400000).toISOString())
+            && Date.parse(deal.occurredAt)<=Date.parse(startedAt))
+          .map((deal)=>({dealId:deal.dealId,occurredAt:deal.occurredAt,marginKopecks:deal.marginKopecks,
+            ...(deal.revenueKopecks===undefined?{}:{revenueKopecks:deal.revenueKopecks})}));
+        const accountingDeals=accountingRows.rows.map((row)=>({
+          sourceKey:source.source_key,sourceRecordId:row.source_record_id,dealId:row.deal_id,
+          occurredAt:new Date(row.occurred_at).toISOString(),
+          marginKopecks:safeMoney(row.margin_kopecks,"margin_kopecks",row.deal_id)!,
+          ...(row.revenue_kopecks===null?{}:{revenueKopecks:safeMoney(row.revenue_kopecks,"revenue_kopecks",row.deal_id)!}),
+        }));
+        const report=reconcileDealFinancialOutcomes({
+          sourceKey:source.source_key,authorityStatus:source.authority_status,
+          ...(source.complete_through?{accountingCompleteThrough:new Date(source.complete_through).toISOString()}:{}),
+          requiredThrough:startedAt,crmDeals,accountingDeals,
+        });
+        accountingReconciliation.push({...report,sourceName:source.source_key});
+      }
+      const accountingPortfolioStatus=accountingReconciliation.length===0?"NO_SOURCE_CONFIGURED"
+        :accountingReconciliation.every((report)=>report.status==="RECONCILED")?"RECONCILED"
+        :accountingReconciliation.some((report)=>report.status==="DISCREPANCY")?"DISCREPANCY"
+        :accountingReconciliation.some((report)=>report.status==="INCOMPLETE")?"INCOMPLETE":"NOT_AUTHORIZED";
       const conversionStore=new PostgresListingConversionIntelligenceStore(pool);
       for (const observation of result.conversionObservations) await conversionStore.save(observation);
       const conversionHistory=await conversionStore.loadRecent(Number(process.env.CONVERSION_INTELLIGENCE_HISTORY_LIMIT || 5000));
@@ -314,7 +364,7 @@ async function main() {
         ) o ON true
       `);
       const decisionQuality=buildDecisionQualityScorecard(qualityRows.rows.map(r=>({disposition:r.disposition,...(r.verdict?{verdict:r.verdict}:{}),...(r.causal_claim_allowed!==undefined?{causalClaimAllowed:r.causal_claim_allowed}:{}),...(r.learning_eligible!==undefined?{learningEligible:r.learning_eligible}:{})})));
-      const managementIntelligence=result.shadowReport?buildManagementIntelligenceReport({shadow:result.shadowReport,decisionQuality,dataReconciliation,...(promotionPortfolio?{opportunities:promotionPortfolio.shadowOpportunities}:{})}):undefined;
+      const managementIntelligence=result.shadowReport?buildManagementIntelligenceReport({shadow:result.shadowReport,decisionQuality,dataReconciliation,accountingReconciliation,...(promotionPortfolio?{opportunities:promotionPortfolio.shadowOpportunities}:{})}):undefined;
       let shadowTrend;
       if (result.shadowReport) {
         const previous=await pool.query<{id:string;summary:any}>(`
