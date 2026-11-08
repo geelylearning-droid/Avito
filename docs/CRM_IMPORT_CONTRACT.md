@@ -114,3 +114,8 @@ The importer validates that the referenced event exists, is a CRM `CONTACT`, has
 Legacy stage events without this field remain importable for backward compatibility, but they are not eligible for contact-cohort conversion counts. When relevant unlinked or invalid events exist, the affected cohort is marked incomplete and its qualified-lead count/CPQL is withheld rather than inferred from `personKey` or status-change date.
 
 A CRM adapter should export event history, not just the current mutable stage. If the CRM only exposes a current status, it cannot provide reliable stage conversion by acquisition cohort. Deal financial outcomes continue to use `leadSourceRecordId` to point directly to the original `CONTACT` event.
+
+
+## Fixed follow-up horizon for cohort funnel metrics
+
+Daily CRM pipeline conversion and cohort CPQL use the same initial 90-day follow-up horizon as the financial maturation policy. A CONTACT-day cohort is not considered complete for pipeline conversion until the entire day plus 90 days has elapsed and the lead completeness watermark reaches that boundary. Stage events after that boundary do not change the measured 90-day cohort result. Comparisons use two adjacent seven-day CONTACT cohorts with identical follow-up duration; current, not-yet-matured contacts are deliberately withheld from cohort CPQL. This is a conservative initial policy, not a claim that every agency lead converts within 90 days. Calibrate the horizon from actual agency stage-delay distributions before shortening it.
