@@ -8,6 +8,17 @@ import { deriveControlledEvidence, type ControlledExposure } from "./controlled-
 import type { Property } from "../../domain/model.js";
 import { contextualHypothesisKey, globalHypothesisKey } from "../learning/contextual-hypothesis.js";
 
+function funnelDenominator(snapshot: FunnelSnapshot, stage: ExperimentPlan["primaryMetric"]): number {
+  switch (stage) {
+    case "IMPRESSION_TO_VIEW": return snapshot.impressions ?? 0;
+    case "VIEW_TO_CONTACT": return snapshot.views ?? 0;
+    case "CONTACT_TO_QUALIFIED": return snapshot.contacts ?? 0;
+    case "QUALIFIED_TO_VIEWING": return snapshot.qualifiedLeads ?? 0;
+    case "VIEWING_TO_RESERVATION": return snapshot.viewings ?? 0;
+    case "RESERVATION_TO_DEAL": return snapshot.reservations ?? 0;
+  }
+}
+
 export interface ExperimentLearningResult {
   verdict: "IMPROVED" | "WORSENED" | "NO_CLEAR_CHANGE" | "INSUFFICIENT_DATA";
   evidence?: LearningEvidence;
@@ -103,6 +114,8 @@ export async function completeExperimentLearning(input: {
         contexts: await input.store.getControlledUnitContexts(plan.id),
         testFrom: plan.testFrom,
         testTo: plan.testTo,
+        controlDenominator: input.control ? funnelDenominator(input.control, plan.primaryMetric) : 0,
+        treatmentDenominator: input.treatment ? funnelDenominator(input.treatment, plan.primaryMetric) : 0,
       }).evidence
     : undefined;
 
