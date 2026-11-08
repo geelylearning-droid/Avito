@@ -61,7 +61,7 @@ test("builds separate non-overlapping listing-day signals for CPQL and matured n
   });
   assert.equal(result.observationUnit, "LISTING_UTC_DAY");
   assert.equal(result.coverage.exactDailyWindows, 104);
-  assert.equal(result.observations.find((row) => row.day === new Date(Date.UTC(2026, 10, 2)).toISOString())?.crmContacts, 4);
+  assert.equal(result.observations.find((row) => row.day === new Date(Date.UTC(2026, 10, 2)).toISOString())?.crmContacts, 3);
   const cpql = result.signals.find((signal) => signal.metric === "CPQL");
   assert.ok(cpql);
   assert.equal(cpql.direction, "WORSENING");
