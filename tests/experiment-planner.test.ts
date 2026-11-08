@@ -191,3 +191,52 @@ test("before-after evaluator rejects snapshots from another listing", () => {
   assert.equal(outcome.verdict,"INSUFFICIENT_DATA");
   assert.equal(outcome.causalClaimAllowed,false);
 });
+
+
+test("controlled evaluator rejects fractional funnel denominators", () => {
+  const plan = planExperiment({
+    decision,
+    baselineFrom:"2026-10-01T00:00:00Z", baselineTo:"2026-10-08T00:00:00Z",
+    testFrom:"2026-10-08T00:00:00Z", testTo:"2026-10-15T00:00:00Z",
+    design:"CONTROLLED",
+  });
+  const outcome = evaluateControlledExperiment({
+    plan,
+    control:{listingId:"l1",impressions:65000.5,views:6500},
+    treatment:{listingId:"l1",impressions:65000,views:9100},
+    evidence:{
+      design:"CONTROLLED",assignmentIntegrity:true,exposureVerified:true,
+      contaminationDetected:false,balanceVerified:true,
+      controlDenominator:65000.5,treatmentDenominator:65000,
+      controlExposedUnits:50,treatmentExposedUnits:50,
+    },
+    evaluatedAt:"2026-10-16T00:00:00Z",
+  });
+  assert.equal(outcome.verdict,"INSUFFICIENT_DATA");
+  assert.equal(outcome.causalClaimAllowed,false);
+  assert.equal(outcome.learningEligible,false);
+});
+
+test("controlled evaluator rejects non-finite funnel denominators", () => {
+  const plan = planExperiment({
+    decision,
+    baselineFrom:"2026-10-01T00:00:00Z", baselineTo:"2026-10-08T00:00:00Z",
+    testFrom:"2026-10-08T00:00:00Z", testTo:"2026-10-15T00:00:00Z",
+    design:"CONTROLLED",
+  });
+  const outcome = evaluateControlledExperiment({
+    plan,
+    control:{listingId:"l1",impressions:Number.POSITIVE_INFINITY,views:6500},
+    treatment:{listingId:"l1",impressions:65000,views:9100},
+    evidence:{
+      design:"CONTROLLED",assignmentIntegrity:true,exposureVerified:true,
+      contaminationDetected:false,balanceVerified:true,
+      controlDenominator:Number.POSITIVE_INFINITY,treatmentDenominator:65000,
+      controlExposedUnits:50,treatmentExposedUnits:50,
+    },
+    evaluatedAt:"2026-10-16T00:00:00Z",
+  });
+  assert.equal(outcome.verdict,"INSUFFICIENT_DATA");
+  assert.equal(outcome.causalClaimAllowed,false);
+  assert.equal(outcome.learningEligible,false);
+});
