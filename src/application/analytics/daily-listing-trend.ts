@@ -269,7 +269,8 @@ export function buildDailyListingTrend(input: {
         !outcome.listingId && Date.parse(outcome.occurredAt) >= dayStart
         && Date.parse(outcome.occurredAt) <= maturityAt
         && propertyCouldBelongToListing(outcome.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing));
-      const historicalIdentityAmbiguous = propertyOnlyCohortContacts || propertyOnlyFinancialOutcomes;
+      const historicalIdentityAmbiguous = propertyOnlyCohortContacts || unscopedCohortContacts
+        || invalidCohortContactIdentity || propertyOnlyFinancialOutcomes;
       const hasMaturedZeroDeals = listingSnapshot?.financialEvidence === "MATURED_ZERO_DEALS";
       const hasDirectMaturedMargin = listingSnapshot?.financialEvidence === "DIRECT_ONLY"
         && listingSnapshot.dealEconomics?.marginKopecks !== undefined;
