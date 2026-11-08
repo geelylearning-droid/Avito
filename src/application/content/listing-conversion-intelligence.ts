@@ -56,10 +56,11 @@ export function buildListingConversionObservation(input:{listingId:string;conten
  const impressions=ordered.reduce((sum,row)=>sum+(row.impressions??0),0);
  const views=ordered.reduce((sum,row)=>sum+(row.views??0),0);
  const contacts=ordered.reduce((sum,row)=>sum+(row.contacts??0),0);
+ const hasImpressionEvidence=validWindowSet&&ordered.every(row=>row.impressions!==undefined);
  const hasViewEvidence=validWindowSet&&ordered.every(row=>row.views!==undefined);
  const hasContactEvidence=validWindowSet&&ordered.every(row=>row.contacts!==undefined);
  const performance:ListingConversionPerformance={
-   ...(validWindowSet&&ordered.some(row=>row.impressions!==undefined)?{impressions}:{}),
+   ...(hasImpressionEvidence?{impressions}:{}),
    ...(hasViewEvidence?{views}:{}),
    ...(hasContactEvidence?{contacts}:{}),
    ...(hasViewEvidence&&hasContactEvidence&&views>0?{viewToContactRate:contacts/views}:{}),
