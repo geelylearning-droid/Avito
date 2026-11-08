@@ -17,6 +17,7 @@ import { PostgresPromotionRankObservationStore } from "../src/infrastructure/db/
 import { PostgresVasPriceSnapshotStore } from "../src/infrastructure/db/postgres-vas-price-snapshot-store.js";
 import { PostgresCpxSnapshotStore } from "../src/infrastructure/db/postgres-cpx-snapshot-store.js";
 import { PostgresEconomicSnapshotStore } from "../src/infrastructure/db/postgres-economic-snapshot-store.js";
+import { PostgresDailyListingTrendStore } from "../src/infrastructure/db/postgres-daily-listing-trend-store.js";
 import { buildPromotionDecisions, type PromotionDecisionInput } from "../src/application/promotion/promotion-budget-advisor.js";
 import { buildPortfolioBudgetReadiness } from "../src/application/promotion/portfolio-budget-readiness.js";
 import { PostgresLearningStore } from "../src/infrastructure/db/postgres-learning-store.js";
@@ -408,6 +409,24 @@ const server = createServer(async (req, res) => {
         dataReconciliation: row.data_reconciliation,
         accountingReconciliation: row.accounting_reconciliation,
       });
+      return;
+    }
+
+    const dailyTrendHistoryMatch = req.method === "GET"
+      ? /^\\/api\\/financial-center\\/trends\\/([0-9a-f-]{36})(?:\\?days=(\\d{1,3}))?$/.exec(req.url ?? "")
+      : null;
+    if (dailyTrendHistoryMatch) {
+      if (!pool) { sendJson(res,503,{error:"Для истории динамики настройте DATABASE_URL"}); return; }
+      try {
+        const days=dailyTrendHistoryMatch[2] ? Number(dailyTrendHistoryMatch[2]) : 30;
+        const observations=await new PostgresDailyListingTrendStore(pool).listHistory({
+          listingId:dailyTrendHistoryMatch[1]!,
+          days,
+        });
+        sendJson(res,200,{listingId:dailyTrendHistoryMatch[1],days,observations});
+      } catch(error) {
+        sendJson(res,400,{error:error instanceof Error?error.message:"Некорректный запрос истории"});
+      }
       return;
     }
 
