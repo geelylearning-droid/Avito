@@ -123,3 +123,20 @@ test("response-speed feature uses only contacts in the measured listing window",
  assert.equal(observation.features.medianFirstResponseSeconds,60);
  assert.equal(observation.features.featureFlags.FAST_RESPONSE,true);
 });
+
+test("conversion evidence retains valid post-edit windows while excluding older windows",()=>{
+ const current=content("content-current","2-комн. 50 м² центр","Преимущества: светлая. Покажем объект.");
+ current.createdAt="2026-10-02T00:00:00Z";
+ const observation=buildListingConversionObservation({
+  listingId:"listing-1",content:current,
+  windows:[
+   windowFor("listing-1",100,20),
+   {...windowFor("listing-1",80,8),id:"after-edit",from:"2026-10-02T00:00:00Z",to:"2026-10-03T00:00:00Z"},
+  ],
+  capturedAt:"2026-10-04T00:00:00Z",
+ });
+ assert.equal(observation.evidence,"OBSERVATIONAL");
+ assert.equal(observation.performance.views,80);
+ assert.equal(observation.performance.contacts,8);
+ assert.equal(observation.performance.viewToContactRate,0.1);
+});
