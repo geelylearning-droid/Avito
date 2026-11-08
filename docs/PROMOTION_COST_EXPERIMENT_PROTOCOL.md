@@ -112,3 +112,17 @@ This is a historical portfolio diagnostic, not a ranking of marginal budget retu
 ## CRM completeness gate for dose learning
 
 A dose observation may record zero contribution margin only when **both** CRM lead-event and CRM financial sync watermarks cover the required boundaries. During an open exposure window, the lead watermark must cover the observation boundary; once exposure closes, it must cover the registered exposure end. The financial watermark must cover the observation boundary while collecting interim evidence and the full 90-day maturity boundary before final evaluation. A missing or lagging lead watermark is not evidence of zero leads or zero deals; the listing contributes no dose observation until completeness is certified.
+
+
+## Promotion dose-response learning history
+
+Migration `0046_promotion_dose_evaluation_history.sql` adds an append-only timeline of dose-response evaluations. Each evaluation is written alongside the current per-experiment snapshot; duplicate writes for the same experiment and evaluation timestamp are ignored. The migration backfills the last available evaluation for experiments created before this history was introduced.
+
+The Content Studio report now displays:
+- total experiments and their current lifecycle status;
+- sample sizes assigned to CONTROL / LOW / MEDIUM / HIGH;
+- the latest evaluation, its confidence, causal eligibility and dose segments;
+- the sequence of saved evaluations, including changes from insufficient data to a final result;
+- fresh, high-confidence causal findings about diminishing impressions per additional ruble.
+
+A finding is considered current only when the latest evaluation is VALIDATED, causalEligible, HIGH confidence, and has a valid future `staleAfter`. Findings are scoped to the exact experiment cohort and are never generalized to other complexes or market segments. No budget, VAS, CPX or listing mutation is triggered by this report.
