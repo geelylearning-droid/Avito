@@ -81,3 +81,12 @@ Only publish this watermark after a full or otherwise completeness-guaranteed le
 
 
 For exposure-cohort economics, export the CRM event history rather than only the current lead state. The `leadSourceRecordId` on a financial deal must point to the stable source ID of the original `CONTACT` event. A later `QUALIFIED`, `VIEWING`, `RESERVATION` or `DEAL` stage event is a separate event and must not overwrite the original contact event's source identity. If the CRM only exports mutable current-state lead rows and cannot preserve the initial contact event, cohort attribution remains incomplete and `FULL_ROMI` is withheld.
+
+
+## Financial amount correction history and authority boundary
+
+A repeated financial `sourceRecordId` identifies the same deal outcome. Its deal ID, person, event time, listing/property, originating CONTACT link, source, and source record ID are immutable. A correction that changes one of those fields is rejected and requires explicit source-side reconciliation.
+
+Revenue and contribution margin may be corrected while the deal identity remains unchanged. Migration `0033_financial_outcome_revision_audit.sql` adds a database-level trigger that records the previous and new amounts, outcome/deal/source identifiers, timestamp, and database user in an append-only revision table within the same transaction. If the update rolls back, its audit revision rolls back too. The trigger also protects identity for writes that bypass the CRM importer.
+
+This audit trail proves that a value changed and preserves the prior value; it does **not** prove that either value is independently verified by accounting. The current `source='crm'` label identifies the ingestion channel only. It must not be interpreted as accounting-system confirmation. Until an accounting feed or independently reconciled accounting document is connected with stable source IDs and its own completeness watermark, financial evidence remains CRM-supplied and its authority must be reported as unverified.
