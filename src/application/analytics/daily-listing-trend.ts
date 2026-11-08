@@ -72,6 +72,15 @@ function listingForLead(
   return candidates.length === 1 ? candidates[0] : undefined;
 }
 
+function propertyCouldBelongToListing(
+  propertyId: string | undefined,
+  listingId: string,
+  activeListingIdsByProperty?: ReadonlyMap<UUID, readonly UUID[]>,
+): boolean {
+  if (!propertyId) return false;
+  return (activeListingIdsByProperty?.get(propertyId) ?? []).includes(listingId);
+}
+
 function periodSummary(rows: readonly DailyListingObservation[], from: number, to: number) {
   return rows.filter((row) => Date.parse(row.day) >= from && Date.parse(row.day) < to);
 }
@@ -184,20 +193,30 @@ export function buildDailyListingTrend(input: {
     });
     for (const row of dayWindows) {
       const listingSnapshot = snapshot.listings.get(row.listingId);
-      const qualifiedLeads = leadComplete
-        ? new Set(input.leads.filter((lead) => lead.stage === "QUALIFIED" && lead.source === "crm"
-          && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd
-          && listingForLead(lead, input.activeListingIdsByProperty) === row.listingId)
-          .map((lead) => lead.personKey)).size
+      const qualifiedEvents = input.leads.filter((lead) => lead.stage === "QUALIFIED" && lead.source === "crm"
+        && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd
+        && (lead.listingId === row.listingId
+          || (!lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty))));
+      const qualifiedAttributionAmbiguous = qualifiedEvents.some((lead) => !lead.listingId);
+      const qualifiedLeads = leadComplete && !qualifiedAttributionAmbiguous
+        ? new Set(qualifiedEvents.filter((lead) => lead.listingId === row.listingId).map((lead) => lead.personKey)).size
         : undefined;
       const maturityAt = dayEnd + LEAD_TO_DEAL_MATURATION_DAYS * DAY_MS;
       const cohortMaturesAt = iso(maturityAt);
       const financiallyMature = nowMs >= maturityAt && Number.isFinite(financialWatermark)
         && financialWatermark >= maturityAt && leadComplete;
+      const propertyOnlyCohortContacts = input.leads.some((lead) => lead.stage === "CONTACT" && lead.source === "crm"
+        && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd
+        && !lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty));
+      const propertyOnlyFinancialOutcomes = input.dealFinancialOutcomes.some((outcome) =>
+        !outcome.listingId && Date.parse(outcome.occurredAt) >= dayStart
+        && Date.parse(outcome.occurredAt) <= maturityAt
+        && propertyCouldBelongToListing(outcome.propertyId, row.listingId, input.activeListingIdsByProperty));
+      const historicalIdentityAmbiguous = propertyOnlyCohortContacts || propertyOnlyFinancialOutcomes;
       const hasMaturedZeroDeals = listingSnapshot?.financialEvidence === "MATURED_ZERO_DEALS";
       const hasDirectMaturedMargin = listingSnapshot?.financialEvidence === "DIRECT_ONLY"
         && listingSnapshot.dealEconomics?.marginKopecks !== undefined;
-      const financialEvidence = hasMaturedZeroDeals || hasDirectMaturedMargin
+      const financialEvidence = !historicalIdentityAmbiguous && (hasMaturedZeroDeals || hasDirectMaturedMargin)
         ? "MATURED" : financiallyMature ? "INCOMPLETE" : "IMMATURE";
       const marginKopecks = hasMaturedZeroDeals ? 0
         : hasDirectMaturedMargin ? listingSnapshot!.dealEconomics!.marginKopecks : undefined;
@@ -209,7 +228,7 @@ export function buildDailyListingTrend(input: {
         ...(row.views === undefined ? {} : { views: row.views }),
         ...(row.contacts === undefined ? {} : { contacts: row.contacts }),
         ...(qualifiedLeads === undefined ? {} : { qualifiedLeads }),
-        qualifiedLeadCoverage: leadComplete ? "COMPLETE" : "INCOMPLETE",
+        qualifiedLeadCoverage: leadComplete && !qualifiedAttributionAmbiguous ? "COMPLETE" : "INCOMPLETE",
         ...(marginKopecks === undefined ? {} : { marginKopecks }),
         financialEvidence,
         cohortMaturesAt,
