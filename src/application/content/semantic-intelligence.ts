@@ -79,6 +79,16 @@ function stem(token: string): string {
   }
   return token;
 }
+
+function textContainsTerm(text: string, term: string): boolean {
+  const termTokens = tokens(term).map(stem);
+  const bodyTokens = tokens(text).map(stem);
+  if (!termTokens.length) return false;
+  for (let start = 0; start <= bodyTokens.length - termTokens.length; start++) {
+    if (termTokens.every((token, index) => bodyTokens[start + index] === token)) return true;
+  }
+  return false;
+}
 function isTrusted(fact: VerifiedPropertyFact): boolean {
   return fact.provenance.source !== "ai" &&
     (fact.provenance.source !== "derived" || !!fact.provenance.verifiedAt);
@@ -154,7 +164,7 @@ export function analyzeSemanticCoverage(input: {
     for (const token of [...new Set(tokens(input.searchIntent))]) {
       const matchingFacts = trustedFacts.filter((fact) => factMatchesPhrase(fact, token));
       if (terms.some((term) => normalize(term.term) === token)) continue;
-      const inCopy = normalize(input.description).split(" ").includes(token);
+      const inCopy = textContainsTerm(input.description, token);
       terms.push({
         term: token, cluster: "BUYER_INTENT",
         status: matchingFacts.length > 0 ? "GROUNDED" : "NEEDS_VERIFICATION",
@@ -190,7 +200,7 @@ export function analyzeSemanticCoverage(input: {
           const fact = trustedFacts.find((candidate) => candidate.key === key);
           return !!fact && factAppearsInText(fact, input.description);
         })
-      : normalize(input.description).split(" ").includes(normalize(term.term))
+      : textContainsTerm(input.description, term.term)
   )).map((term) => term.term);
   const missingGroundedTerms = terms.filter((term) => term.status === "GROUNDED" && !coveredTerms.includes(term.term)).map((term) => term.term);
   const unsupportedTerms = terms.filter((term) => term.status === "NEEDS_VERIFICATION" || term.status === "OBSERVED_ONLY")
