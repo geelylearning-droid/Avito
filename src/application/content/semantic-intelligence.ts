@@ -1,14 +1,8 @@
 import type { VerifiedPropertyFact } from "./content-engine.js";
 
 export type SemanticClusterKind =
-  | "OBJECT"
-  | "GEOGRAPHY"
-  | "LAYOUT"
-  | "CONDITION"
-  | "INFRASTRUCTURE"
-  | "BUYER_INTENT"
-  | "ATTRIBUTE";
-
+  | "OBJECT" | "GEOGRAPHY" | "LAYOUT" | "CONDITION"
+  | "INFRASTRUCTURE" | "BUYER_INTENT" | "ATTRIBUTE";
 export type SemanticTermStatus = "GROUNDED" | "NEEDS_VERIFICATION" | "OBSERVED_ONLY";
 
 export interface CompetitorPhraseObservation {
@@ -16,7 +10,6 @@ export interface CompetitorPhraseObservation {
   listingCount: number;
   sampleSize: number;
 }
-
 export interface SemanticTerm {
   term: string;
   cluster: SemanticClusterKind;
@@ -26,18 +19,14 @@ export interface SemanticTerm {
   prevalence?: number;
   note: string;
 }
-
 export interface SemanticAnalysis {
   terms: SemanticTerm[];
   coveredTerms: string[];
   missingGroundedTerms: string[];
   unsupportedTerms: string[];
   competitorObservations: Array<{
-    phrase: string;
-    listingCount: number;
-    sampleSize: number;
-    prevalence: number;
-    status: "FREQUENCY_ONLY";
+    phrase: string; listingCount: number; sampleSize: number;
+    prevalence: number; status: "FREQUENCY_ONLY"; usedInDescription: boolean;
   }>;
   limitations: string[];
 }
@@ -47,57 +36,87 @@ const STOP_WORDS = new Set([
   "не", "это", "как", "что", "или", "а", "но", "за", "при", "без", "над",
   "под", "купить", "покупка", "продажа", "квартира", "квартиру", "недвижимость",
 ]);
-
 const KEY_CLUSTER: Record<string, SemanticClusterKind> = {
-  rooms: "OBJECT", propertyType: "OBJECT", areaM2: "OBJECT", complex: "GEOGRAPHY",
-  address: "GEOGRAPHY", district: "GEOGRAPHY", city: "GEOGRAPHY", microdistrict: "GEOGRAPHY",
+  rooms: "OBJECT", propertyType: "OBJECT", areaM2: "OBJECT",
+  complex: "GEOGRAPHY", address: "GEOGRAPHY", district: "GEOGRAPHY",
+  city: "GEOGRAPHY", microdistrict: "GEOGRAPHY",
   layout: "LAYOUT", kitchenAreaM2: "LAYOUT", balcony: "LAYOUT", loggia: "LAYOUT",
   renovation: "CONDITION", finish: "CONDITION", condition: "CONDITION",
   transport: "INFRASTRUCTURE", infrastructure: "INFRASTRUCTURE", school: "INFRASTRUCTURE",
   kindergarten: "INFRASTRUCTURE", park: "INFRASTRUCTURE", metro: "INFRASTRUCTURE",
   view: "ATTRIBUTE", floor: "ATTRIBUTE", floorsTotal: "ATTRIBUTE", ceilingHeight: "ATTRIBUTE",
 };
+const ROOM_WORDS: Record<string, number> = {
+  однокомнатная: 1, однокомнатную: 1, однокомнатной: 1, однокомнатные: 1,
+  двухкомнатная: 2, двухкомнатную: 2, двухкомнатной: 2, двухкомнатные: 2,
+  трехкомнатная: 3, трехкомнатную: 3, трехкомнатной: 3, трехкомнатные: 3,
+  трёхкомнатная: 3, трёхкомнатную: 3, трёхкомнатной: 3, трёхкомнатные: 3,
+  четырехкомнатная: 4, четырехкомнатную: 4, четырехкомнатной: 4, четырехкомнатные: 4,
+  четырёхкомнатная: 4, четырёхкомнатную: 4, четырёхкомнатной: 4, четырёхкомнатные: 4,
+  пятикомнатная: 5, пятикомнатную: 5, пятикомнатной: 5, пятикомнатные: 5,
+};
 
 function normalize(value: string): string {
-  return value.toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+  return value.toLocaleLowerCase("ru").replace(/ё/g, "е")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
 }
-
 function tokens(value: string): string[] {
   return normalize(value).split(" ").filter((token) => token.length > 2 && !STOP_WORDS.has(token));
 }
-
-function clusterForFact(key: string): SemanticClusterKind {
-  return KEY_CLUSTER[key] ?? (key.startsWith("transport") ? "INFRASTRUCTURE" : key.startsWith("feature") ? "ATTRIBUTE" : "ATTRIBUTE");
+function stem(token: string): string {
+  const endings = ["иями", "ями", "ами", "ого", "ему", "ыми", "ими", "ее", "ие", "ые", "ое", "ей", "ий", "ый", "ой", "ая", "яя", "ую", "юю", "ом", "ем", "ам", "ям", "ах", "ях", "ов", "ев", "ы", "и", "а", "я", "у", "ю", "е"];
+  for (const ending of endings) {
+    if (token.length > ending.length + 2 && token.endsWith(ending)) return token.slice(0, -ending.length);
+  }
+  return token;
 }
-
 function isTrusted(fact: VerifiedPropertyFact): boolean {
   return fact.provenance.source !== "ai" &&
     (fact.provenance.source !== "derived" || !!fact.provenance.verifiedAt);
 }
-
 function factMatchesPhrase(fact: VerifiedPropertyFact, phrase: string): boolean {
   const value = normalize(String(fact.value));
   const candidate = normalize(phrase);
   if (!value || !candidate) return false;
-  if (value.includes(candidate) || candidate.includes(value)) return true;
+  if (value === candidate || value.includes(candidate) || candidate.includes(value)) return true;
   if (fact.key === "rooms") {
-    const roomCount = Number(value);
-    const wordCounts: Record<string, number> = {
-      однокомнатная: 1, однокомнатную: 1, однокомнатной: 1,
-      двухкомнатная: 2, двухкомнатную: 2, двухкомнатной: 2,
-      трехкомнатная: 3, трехкомнатную: 3, трехкомнатной: 3,
-      трёхкомнатная: 3, трёхкомнатную: 3, трёхкомнатной: 3,
-      четырехкомнатная: 4, четырехкомнатную: 4, четырехкомнатной: 4,
-      четырёхкомнатная: 4, четырёхкомнатную: 4, четырёхкомнатной: 4,
-      пятикомнатная: 5, пятикомнатную: 5, пятикомнатной: 5,
-    };
-    const compact = candidate.replace(/\\s+/g, "");
-    const numericMatch = /^(\\d+)-?комнатн\\w*$/.exec(compact);
-    if ((numericMatch && Number(numericMatch[1]) === roomCount) || wordCounts[compact] === roomCount) return true;
+    const count = Number(value);
+    const compact = candidate.replace(/\s+/g, "");
+    const numeric = /^(\d+)-?комнатн\w*$/.exec(compact);
+    if ((numeric && Number(numeric[1]) === count) || ROOM_WORDS[compact] === count) return true;
   }
-  const factTokens = new Set(tokens(value));
-  const phraseTokens = tokens(candidate);
-  return phraseTokens.length > 0 && phraseTokens.every((token) => factTokens.has(token));
+  const valueStems = new Set(tokens(value).map(stem));
+  const phraseTokens = tokens(candidate).map(stem);
+  return phraseTokens.length > 0 && phraseTokens.every((token) => valueStems.has(token));
+}
+function factTerm(fact: VerifiedPropertyFact): string {
+  const value = String(fact.value).trim();
+  if (fact.key === "rooms" && /^\d+$/.test(value)) return value + "-комнатная квартира";
+  if (fact.key === "areaM2") return value + " м²";
+  if (fact.key === "kitchenAreaM2") return "кухня " + value + " м²";
+  if (fact.key === "floor") return value + " этаж";
+  if (fact.key === "floorsTotal") return value + " этажей";
+  return value.length > 100 ? value.slice(0, 100) : value;
+}
+function factAppearsInText(fact: VerifiedPropertyFact, text: string): boolean {
+  const body = normalize(text);
+  const value = normalize(String(fact.value));
+  if (!value) return false;
+  if (body.includes(value)) return true;
+  if (fact.key === "rooms") {
+    const count = Number(value);
+    const roomPattern = new RegExp("(?:^|\\s)" + count + "\\s*[- ]?комнатн[а-я]*", "i");
+    return roomPattern.test(body) || tokens(body).some((token) => ROOM_WORDS[token] === count);
+  }
+  if (["areaM2", "kitchenAreaM2"].includes(fact.key)) {
+    return new RegExp("(?:^|\\s)" + value.replace(".", "\\.") + "\\s*(?:м2|кв м|квадратн\\w* метр\\w*)", "i").test(body);
+  }
+  if (fact.key === "floor" || fact.key === "floorsTotal") {
+    return new RegExp("(?:^|\\s)" + value + "\\s*(?:этаж\\w*|/)", "i").test(body);
+  }
+  const factStems = new Set(tokens(value).map(stem));
+  const bodyStems = new Set(tokens(body).map(stem));
+  return factStems.size > 0 && [...factStems].every((token) => bodyStems.has(token));
 }
 
 export function analyzeSemanticCoverage(input: {
@@ -106,38 +125,28 @@ export function analyzeSemanticCoverage(input: {
   searchIntent?: string;
   competitorPhrases?: readonly CompetitorPhraseObservation[];
 }): SemanticAnalysis {
-  const body = normalize(input.description);
   const trustedFacts = input.facts.filter(isTrusted);
   const terms: SemanticTerm[] = [];
-
   for (const fact of trustedFacts) {
-    const value = String(fact.value).trim();
-    if (!value) continue;
-    const term = value.length > 100 ? value.slice(0, 100) : value;
-    const covered = body.includes(normalize(term));
+    const term = factTerm(fact);
+    if (!term) continue;
+    const covered = factAppearsInText(fact, input.description);
     terms.push({
-      term,
-      cluster: clusterForFact(fact.key),
-      status: "GROUNDED",
-      source: "PROPERTY_FACT",
-      matchedFactKeys: [fact.key],
-      note: covered ? "Подтверждённый факт используется в описании." : "Подтверждённый факт пока не раскрыт в описании; проверьте его пользу для покупателя.",
+      term, cluster: KEY_CLUSTER[fact.key] ?? (fact.key.startsWith("transport") ? "INFRASTRUCTURE" : "ATTRIBUTE"),
+      status: "GROUNDED", source: "PROPERTY_FACT", matchedFactKeys: [fact.key],
+      note: covered ? "Подтверждённый факт раскрыт в описании." : "Факт подтверждён, но его формулировка не обнаружена в описании; проверьте полезность для покупателя.",
     });
   }
 
   if (input.searchIntent?.trim()) {
-    const intentTokens = [...new Set(tokens(input.searchIntent))];
-    for (const token of intentTokens) {
+    for (const token of [...new Set(tokens(input.searchIntent))]) {
       const matchingFacts = trustedFacts.filter((fact) => factMatchesPhrase(fact, token));
-      const alreadyExists = terms.some((term) => normalize(term.term) === token);
-      if (alreadyExists) continue;
-      const inCopy = body.split(" ").includes(token);
+      if (terms.some((term) => normalize(term.term) === token)) continue;
+      const inCopy = normalize(input.description).split(" ").includes(token);
       terms.push({
-        term: token,
-        cluster: "BUYER_INTENT",
+        term: token, cluster: "BUYER_INTENT",
         status: matchingFacts.length > 0 ? "GROUNDED" : "NEEDS_VERIFICATION",
-        source: "BUYER_QUERY",
-        matchedFactKeys: matchingFacts.map((fact) => fact.key),
+        source: "BUYER_QUERY", matchedFactKeys: matchingFacts.map((fact) => fact.key),
         note: matchingFacts.length > 0
           ? (inCopy ? "Фрагмент поискового намерения покрыт и связан с фактом." : "Релевантный фрагмент запроса можно естественно раскрыть.")
           : "Фрагмент запроса нельзя считать характеристикой объекта без подтверждающего факта.",
@@ -146,43 +155,44 @@ export function analyzeSemanticCoverage(input: {
   }
 
   const competitorObservations = (input.competitorPhrases ?? []).map((item) => {
-    const sampleSize = Math.max(0, Math.floor(item.sampleSize));
-    const listingCount = Math.max(0, Math.min(sampleSize, Math.floor(item.listingCount)));
+    const sampleSize = Number.isFinite(item.sampleSize) ? Math.max(0, Math.floor(item.sampleSize)) : 0;
+    const listingCount = Number.isFinite(item.listingCount) ? Math.max(0, Math.min(sampleSize, Math.floor(item.listingCount))) : 0;
     const prevalence = sampleSize > 0 ? listingCount / sampleSize : 0;
     const phrase = item.phrase.trim().slice(0, 160);
     const matches = trustedFacts.filter((fact) => factMatchesPhrase(fact, phrase));
-    const exists = body.includes(normalize(phrase));
+    const exists = normalize(input.description).includes(normalize(phrase));
     terms.push({
-      term: phrase,
-      cluster: "ATTRIBUTE",
+      term: phrase, cluster: "ATTRIBUTE",
       status: matches.length > 0 ? "GROUNDED" : "OBSERVED_ONLY",
-      source: "COMPETITOR_OBSERVATION",
-      matchedFactKeys: matches.map((fact) => fact.key),
-      prevalence,
+      source: "COMPETITOR_OBSERVATION", matchedFactKeys: matches.map((fact) => fact.key), prevalence,
       note: matches.length > 0
-        ? "Наблюдаемая формулировка соответствует фактам объекта; частота не доказывает эффективность."
+        ? "Наблюдаемая формулировка совместима с фактами объекта; частота не доказывает эффективность."
         : "Рыночное наблюдение не подтверждает соответствие этому объекту и не является рекомендацией копировать фразу.",
     });
     return { phrase, listingCount, sampleSize, prevalence, status: "FREQUENCY_ONLY" as const, usedInDescription: exists };
   });
 
-  const grounded = terms.filter((term) => term.status === "GROUNDED");
-  const coveredTerms = grounded.filter((term) => body.includes(normalize(term.term))).map((term) => term.term);
-  const missingGroundedTerms = grounded.filter((term) => !body.includes(normalize(term.term))).map((term) => term.term);
+  const coveredTerms = terms.filter((term) => term.status === "GROUNDED" && (
+    term.source === "PROPERTY_FACT"
+      ? term.matchedFactKeys.some((key) => {
+          const fact = trustedFacts.find((candidate) => candidate.key === key);
+          return !!fact && factAppearsInText(fact, input.description);
+        })
+      : normalize(input.description).split(" ").includes(normalize(term.term))
+  )).map((term) => term.term);
+  const missingGroundedTerms = terms.filter((term) => term.status === "GROUNDED" && !coveredTerms.includes(term.term)).map((term) => term.term);
   const unsupportedTerms = terms.filter((term) => term.status === "NEEDS_VERIFICATION" || term.status === "OBSERVED_ONLY")
-    .filter((term) => body.includes(normalize(term.term))).map((term) => term.term);
+    .filter((term) => normalize(input.description).includes(normalize(term.term))).map((term) => term.term);
 
   return {
-    terms,
-    coveredTerms: [...new Set(coveredTerms)],
-    missingGroundedTerms: [...new Set(missingGroundedTerms)],
-    unsupportedTerms: [...new Set(unsupportedTerms)],
-    competitorObservations,
+    terms, coveredTerms: [...new Set(coveredTerms)], missingGroundedTerms: [...new Set(missingGroundedTerms)],
+    unsupportedTerms: [...new Set(unsupportedTerms)], competitorObservations,
     limitations: [
       "Частота фраз у конкурентов показывает распространённость, а не эффективность.",
       "Без авторитетного источника нельзя выводить просмотры, контакты, конверсию или поисковый объём конкурентов.",
       "Внешние поисковые подсказки не являются частотностью запросов внутри Avito.",
       "Отсутствие факта означает NEEDS_VERIFICATION, а не доказательство ложности характеристики.",
+      "Семантическое совпадение использует консервативные текстовые правила и требует проверки человеком при неоднозначной формулировке.",
     ],
   };
 }
