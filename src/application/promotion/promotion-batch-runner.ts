@@ -32,6 +32,14 @@ export async function runPromotionExecutionBatch(input:{
 }):Promise<PromotionBatchRunResult>{
  const childStates:{[id:string]:PromotionChildExecutionState}={...(input.initialProgress?.childStates??{})};
  const executedChildIds:string[]=[];
+ const nowMs=Date.parse(input.now),parentExpiryMs=Date.parse(input.parent.expiresAt),childExpiryMs=Date.parse(input.expiresAt);
+ if(!Number.isFinite(nowMs)||!Number.isFinite(parentExpiryMs)||!Number.isFinite(childExpiryMs)||
+    childExpiryMs<=nowMs||childExpiryMs>parentExpiryMs) {
+  return {status:"BLOCKED",progress:{childStates},executedChildIds,reason:"invalid_or_expired_promotion_action_window"};
+ }
+ if(nowMs>=parentExpiryMs) {
+  return {status:"BLOCKED",progress:{childStates},executedChildIds,reason:"parent_promotion_action_plan_expired"};
+ }
  for(;;){
   const gate=evaluatePromotionBatchGate(input.batch,{childStates});
   if(gate.status==="BLOCKED"||gate.status==="FAILED"||gate.status==="UNCERTAIN"||gate.status==="SUCCEEDED")
