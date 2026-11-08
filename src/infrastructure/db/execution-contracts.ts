@@ -45,6 +45,9 @@ export interface ExecutionStore {
     dayKey: string;
     dayEnd: ISODateTime;
     dailyCapKopecks: number;
+    monthKey?: ISODateTime;
+    monthEnd?: ISODateTime;
+    monthlyCapKopecks?: number;
     occurredAt: ISODateTime;
   }): Promise<{ reserved: boolean; reservedTotalKopecks: number }>;
   settleReservation(input: {
