@@ -126,3 +126,21 @@ The Content Studio report now displays:
 - fresh, high-confidence causal findings about diminishing impressions per additional ruble.
 
 A finding is considered current only when the latest evaluation is VALIDATED, causalEligible, HIGH confidence, and has a valid future `staleAfter`. Findings are scoped to the exact experiment cohort and are never generalized to other complexes or market segments. No budget, VAS, CPX or listing mutation is triggered by this report.
+
+
+## Conservative optimal tested-dose forecast
+
+The dose evaluator now separates two questions:
+1. Is the randomized response curve causally identifiable and statistically usable?
+2. Is each adjacent spend tranche economically worth funding?
+
+A mature curve can be VALIDATED even when one or more higher spend tranches are unprofitable. Each segment stores a conservative lower and upper confidence bound for incremental contribution margin, plus a lower bound for incremental impressions. The budget forecast:
+- starts at the zero-spend control arm and walks LOW → MEDIUM → HIGH in order;
+- recommends the highest tested tier for which **every preceding tranche** has a lower confidence bound of incremental margin strictly above incremental spend;
+- stops at the first unproven or loss-making tranche; it cannot skip a bad middle tranche to fund a higher tier;
+- uses no interpolation or extrapolation beyond the tested arm values;
+- refuses legacy curves without the new confidence bounds, stale curves, incomplete curves, and curves without high-confidence causal eligibility.
+
+For budget increases, the allocator now prices each tranche using its conservative margin lower bound, not the point estimate. If the next tranche is not proven profitable, later tranches are not funded. For budget reductions, a cut is considered only when even the optimistic upper confidence bound of the final marginal tranche does not exceed its spend. Uncertainty therefore leads to hold/collect-data, not a speculative change.
+
+The Content Studio displays the recommended tested spend tier and the confidence-bound economics for each tranche. This is a cohort-level recommendation tied to the exact experiment scope; it is not a claim that every individual listing has an identical response. It does not execute any paid mutation. A future per-listing recommendation must first align the listing's current spend measurement window with the experiment window and verify that the listing belongs to the exact cohort.
