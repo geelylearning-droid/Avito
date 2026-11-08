@@ -10,7 +10,7 @@ const port = Number(process.env.CONTENT_STUDIO_PORT ?? 4173);
 const apiKey = process.env.OPENAI_API_KEY;
 const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
 
-const html = String.raw\`<!doctype html>
+const html = String.raw`<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Avito AI · Content Studio</title>
 <style>
@@ -59,7 +59,7 @@ cards.querySelectorAll("[data-copy]").forEach(btn=>btn.addEventListener("click",
 if(result.variants.length<3){notice.textContent="Модель вернула меньше трёх вариантов. Проверьте данные и повторите запрос при необходимости.";notice.style.display="block"}
 }catch(err){notice.textContent=err.message;notice.style.display="block";empty.style.display="block";empty.innerHTML="<strong>Не удалось подготовить варианты</strong>Исправьте данные или проверьте подключение API." ;meta.textContent="Ошибка"}
 finally{button.disabled=false;button.textContent="Создать 3 варианта объявления"}});
-</script></body></html>\`;
+</script></body></html>`;
 
 function sendJson(res: import("node:http").ServerResponse, status: number, value: unknown): void {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
