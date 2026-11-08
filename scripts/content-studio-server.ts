@@ -299,11 +299,12 @@ const server = createServer(async (req, res) => {
       if (!pool) { sendJson(res, 503, { error: "Для финансового центра настройте DATABASE_URL" }); return; }
       const latest = await pool.query<{
         id: string; started_at: Date | string; finished_at: Date | string | null; status: string;
-        agency_financial_center: unknown; promotion_spend_reconciliation: unknown; data_reconciliation: unknown; accounting_reconciliation: unknown;
+        agency_financial_center: unknown; promotion_spend_reconciliation: unknown; promotion_budget_forecast: unknown; data_reconciliation: unknown; accounting_reconciliation: unknown;
       }>(`
         SELECT id,started_at,finished_at,status,
           summary->'agencyFinancialCenter' AS agency_financial_center,
           summary->'promotionSpendReconciliation' AS promotion_spend_reconciliation,
+          summary->'promotionBudgetForecast' AS promotion_budget_forecast,
           summary->'dataReconciliation' AS data_reconciliation,
           summary->'accountingReconciliation' AS accounting_reconciliation
         FROM agent_run_history
@@ -320,6 +321,7 @@ const server = createServer(async (req, res) => {
         runStatus: row.status,
         agencyFinancialCenter: row.agency_financial_center,
         promotionSpendReconciliation: row.promotion_spend_reconciliation,
+        promotionBudgetForecast: row.promotion_budget_forecast,
         dataReconciliation: row.data_reconciliation,
         accountingReconciliation: row.accounting_reconciliation,
       });
