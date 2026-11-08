@@ -4,6 +4,7 @@ import { validateContent } from "./content-validator.js";
 import {
   analyzeSemanticCoverage,
   isVerifiedFactExpressedInText,
+  verifiedFactSupportsPhrase,
   type CompetitorPhraseObservation,
   type SemanticAnalysis,
 } from "./semantic-intelligence.js";
@@ -26,6 +27,7 @@ export interface FactIntegrityReport {
   declaredFactKeys: string[];
   unsupportedDeclaredClaims: string[];
   suspiciousNumericClaims: string[];
+  unverifiedDescriptorClaims: string[];
   issues: DescriptionQualityIssue[];
 }
 export interface BuyerArgumentHypothesis {
@@ -242,6 +244,27 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
   };
 }
 
+const MATERIAL_DESCRIPTOR_PATTERNS = [
+  /панорамн[а-яё]*\s+вид/giu,
+  /балкон[а-яё]*/giu,
+  /лоджи[а-яё]*/giu,
+  /(?:евроремонт|косметическ[а-яё]* ремонт|дизайнерск[а-яё]* ремонт|без ремонт[а-яё]*|требует ремонт[а-яё]*)/giu,
+  /метро/giu,
+  /школ[а-яё]*/giu,
+  /детск[а-яё]* сад/giu,
+  /парк[а-яё]*/giu,
+  /парковк[а-яё]*/giu,
+  /потолк[а-яё]*/giu,
+  /террас[а-яё]*/giu,
+  /гардеробн[а-яё]*/giu,
+  /кладов[а-яё]*/giu,
+  /консьерж[а-яё]*/giu,
+  /охран[а-яё]*/giu,
+  /закрыт[а-яё]* территор[а-яё]*/giu,
+  /кирпичн[а-яё]* дом/giu,
+  /монолитн[а-яё]* дом/giu,
+];
+
 function analyzeFactIntegrity(content: ContentVersion, facts: readonly VerifiedPropertyFact[]): FactIntegrityReport {
   const trusted = facts.filter(isTrusted);
   const trustedByKey = new Map(trusted.map((fact) => [fact.key, fact]));
@@ -254,6 +277,9 @@ function analyzeFactIntegrity(content: ContentVersion, facts: readonly VerifiedP
   const fullText = content.title + "\n" + content.description;
   const suspiciousNumericClaims = extractNumericClaims(fullText)
     .filter((claim) => !numericClaimHasMatchingFact(claim, trusted, fullText));
+  const unverifiedDescriptorClaims = [...new Set(MATERIAL_DESCRIPTOR_PATTERNS.flatMap((pattern) =>
+    [...fullText.matchAll(pattern)].map((match) => match[0].trim()),
+  ))].filter((phrase) => !trusted.some((fact) => verifiedFactSupportsPhrase(fact, phrase)));
   const issues: DescriptionQualityIssue[] = [];
   for (const claim of unsupportedDeclaredClaims) {
     issues.push({
@@ -269,12 +295,20 @@ function analyzeFactIntegrity(content: ContentVersion, facts: readonly VerifiedP
       message: "Числовое утверждение требует проверки по факту того же типа: " + claim,
     });
   }
+  for (const phrase of unverifiedDescriptorClaims) {
+    issues.push({
+      code: "unverified_descriptor_claim:" + phrase,
+      severity: "REVIEW",
+      message: "Характеристика «" + phrase + "» упомянута, но не найдена среди подтверждённых фактов объекта. Проверьте её или удалите.",
+    });
+  }
   return {
     status: issues.some((issue) => issue.severity === "BLOCK") ? "BLOCK" : issues.length ? "REVIEW" : "PASS",
     verifiedFactKeys: trusted.map((fact) => fact.key),
     declaredFactKeys,
     unsupportedDeclaredClaims,
     suspiciousNumericClaims,
+    unverifiedDescriptorClaims,
     issues,
   };
 }
