@@ -48,6 +48,18 @@ export function parseCrmBatchPayload(value: unknown): CrmBatchPayload {
  const payload=value as Record<string,unknown>;
  if (payload.leads !== undefined && !Array.isArray(payload.leads)) throw new Error("CRM batch leads must be an array");
  if (payload.deals !== undefined && !Array.isArray(payload.deals)) throw new Error("CRM batch deals must be an array");
+ const leadKeys = new Set(["sourceRecordId","originatingContactSourceRecordId","personKey","stage","occurredAt","propertyId","listingId","firstResponseSeconds"]);
+ const dealKeys = new Set(["sourceRecordId","dealId","personKey","leadSourceRecordId","occurredAt","marginKopecks","revenueKopecks","propertyId","listingId"]);
+ for (const [index, row] of (payload.leads ?? []).entries()) {
+   if (row === null || typeof row !== "object" || Array.isArray(row)) throw new Error("CRM batch lead " + index + " must be an object");
+   const extra = Object.keys(row as Record<string,unknown>).filter(key => !leadKeys.has(key));
+   if (extra.length) throw new Error("CRM batch lead " + index + " contains unsupported fields: " + extra.join(", "));
+ }
+ for (const [index, row] of (payload.deals ?? []).entries()) {
+   if (row === null || typeof row !== "object" || Array.isArray(row)) throw new Error("CRM batch deal " + index + " must be an object");
+   const extra = Object.keys(row as Record<string,unknown>).filter(key => !dealKeys.has(key));
+   if (extra.length) throw new Error("CRM batch deal " + index + " contains unsupported fields: " + extra.join(", "));
+ }
  const unknown=Object.keys(payload).filter(key=>!["leads","deals","financialsCompleteThrough","leadsCompleteThrough"].includes(key));
  if (unknown.length) throw new Error("CRM batch contains unsupported top-level fields: "+unknown.join(", "));
  if (payload.financialsCompleteThrough !== undefined &&
