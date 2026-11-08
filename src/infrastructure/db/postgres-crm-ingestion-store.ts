@@ -40,10 +40,19 @@ export class PostgresCrmIngestionStore implements CrmIngestionStore {
            ON CONFLICT (source,source_record_id) WHERE source_record_id IS NOT NULL
            DO UPDATE SET property_id=EXCLUDED.property_id,listing_id=EXCLUDED.listing_id,
              person_key=EXCLUDED.person_key,stage=EXCLUDED.stage,occurred_at=EXCLUDED.occurred_at,
-             first_response_seconds=EXCLUDED.first_response_seconds`,
+             first_response_seconds=EXCLUDED.first_response_seconds
+           WHERE lead_events.person_key=EXCLUDED.person_key
+             AND lead_events.stage=EXCLUDED.stage
+             AND lead_events.occurred_at=EXCLUDED.occurred_at
+             AND lead_events.listing_id IS NOT DISTINCT FROM EXCLUDED.listing_id
+             AND lead_events.property_id IS NOT DISTINCT FROM EXCLUDED.property_id
+           RETURNING id`,
           [lead.id,lead.propertyId??null,lead.listingId??null,lead.personKey,lead.stage,lead.occurredAt,
             lead.firstResponseSeconds??null,lead.sourceRecordId],
         );
+        if (result.rowCount === 0) {
+          throw new Error("CRM lead sourceRecordId conflicts with an existing event identity; corrections require an explicit source-side reconciliation");
+        }
       }
       for (const deal of input.deals) {
         if (deal.leadSourceRecordId) {

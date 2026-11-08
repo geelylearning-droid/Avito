@@ -6,9 +6,9 @@ import { ingestCrmBatch } from "../src/application/ingestion/crm-ingestion.js";
 const lead={sourceRecordId:"crm-lead-1",personKey:"hashed-person-1",stage:"CONTACT" as const,occurredAt:"2026-11-01T10:00:00Z"};
 const deal={sourceRecordId:"crm-deal-1",dealId:"deal-1",personKey:"hashed-person-1",leadSourceRecordId:"crm-lead-1",occurredAt:"2026-11-02T10:00:00Z",marginKopecks:250000};
 
-function fakePool(failAt?:number, originatingLead:any={person_key:"hashed-person-1",listing_id:null,property_id:null,occurred_at:"2026-11-01T10:00:00Z",stage:"CONTACT"}){
+function fakePool(failAt?:number, originatingLead:any={person_key:"hashed-person-1",listing_id:null,property_id:null,occurred_at:"2026-11-01T10:00:00Z",stage:"CONTACT"}, rejectLeadIdentityConflict=false){
  const calls:string[]=[];let released=false;
- const client:any={query:async(sql:string)=>{calls.push(sql.trim().split(/\s+/).slice(0,3).join(" "));if(failAt===calls.length)throw new Error("db failure");return{rows:sql.includes("SELECT person_key, listing_id")?(originatingLead?[originatingLead]:[]):[]};},release(){released=true;}};
+ const client:any={query:async(sql:string)=>{calls.push(sql.trim().split(/\s+/).slice(0,3).join(" "));if(failAt===calls.length)throw new Error("db failure");return{rows:sql.includes("SELECT person_key, listing_id")?(originatingLead?[originatingLead]:[]):[],rowCount:rejectLeadIdentityConflict && sql.includes("INSERT INTO lead_events")?0:1};},release(){released=true;}};
  return{pool:{connect:async()=>client},calls,get released(){return released;}};
 }
 
@@ -77,4 +77,16 @@ test("Postgres CRM store requires the deal source link to reference the initial 
  const fake=fakePool(undefined,{person_key:"hashed-person-1",listing_id:null,property_id:null,occurred_at:"2026-11-01T10:00:00Z",stage:"QUALIFIED"});
  await assert.rejects(ingestCrmBatch({store:new PostgresCrmIngestionStore(fake.pool as any),deals:[deal]}),/must reference a CRM CONTACT event/);
  assert.equal(fake.calls.at(-1),"ROLLBACK");
+});
+
+
+test("Postgres CRM store rejects mutation of an existing source event identity",async()=>{
+ const fake=fakePool(undefined,undefined,true);
+ const store=new PostgresCrmIngestionStore(fake.pool as any);
+ await assert.rejects(
+  ingestCrmBatch({store,leads:[{...lead,stage:"QUALIFIED"}]}),
+  /sourceRecordId conflicts with an existing event identity/,
+ );
+ assert.equal(fake.calls.at(-1),"ROLLBACK");
+ assert.equal(fake.released,true);
 });
