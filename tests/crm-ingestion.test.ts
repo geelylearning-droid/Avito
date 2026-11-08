@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ingestCrmBatch, type CrmIngestionStore } from "../src/application/ingestion/crm-ingestion.js";
+
+const listingId="00000000-0000-4000-8000-000000000010";
+const lead={sourceRecordId:"crm-lead-1",personKey:"hashed-person-1",stage:"CONTACT" as const,occurredAt:"2026-11-01T10:00:00Z",listingId,firstResponseSeconds:45};
+const deal={sourceRecordId:"crm-deal-1",dealId:"deal-1",personKey:"hashed-person-1",occurredAt:"2026-11-02T10:00:00Z",marginKopecks:250000,revenueKopecks:900000,listingId};
+
+test("CRM batch normalizes and atomically hands leads and financial outcomes to the store",async()=>{
+ let saved:any;
+ const store:CrmIngestionStore={async saveBatch(input){saved=input;}};
+ const result=await ingestCrmBatch({store,leads:[lead],deals:[deal]});
+ assert.deepEqual(result,{leadsReceived:1,dealsReceived:1});
+ assert.equal(saved.leads[0].source,"crm");
+ assert.equal(saved.leads[0].sourceRecordId,"crm-lead-1");
+ assert.equal(saved.leads[0].firstResponseSeconds,45);
+ assert.equal(saved.deals[0].source,"crm");
+ assert.equal(saved.deals[0].marginKopecks,250000);
+});
+
+test("repeated source IDs in one batch fail before persistence",async()=>{
+ let called=false;
+ const store:CrmIngestionStore={async saveBatch(){called=true;}};
+ await assert.rejects(ingestCrmBatch({store,leads:[lead,{...lead,stage:"QUALIFIED"}]}),/duplicate lead sourceRecordId/);
+ assert.equal(called,false);
+});
+
+test("invalid financial values fail before persistence",async()=>{
+ let called=false;
+ const store:CrmIngestionStore={async saveBatch(){called=true;}};
+ await assert.rejects(ingestCrmBatch({store,deals:[{...deal,marginKopecks:1.5}]}),/marginKopecks must be a safe integer/);
+ assert.equal(called,false);
+});
+
+test("invalid listing identity fails closed",async()=>{
+ const store:CrmIngestionStore={async saveBatch(){assert.fail("must not persist");}};
+ await assert.rejects(ingestCrmBatch({store,leads:[{...lead,listingId:"not-a-uuid"}]}),/listingId must be a UUID/);
+});
+
+test("empty CRM batch is a no-op",async()=>{
+ let called=false;
+ const result=await ingestCrmBatch({store:{async saveBatch(){called=true;}}});
+ assert.deepEqual(result,{leadsReceived:0,dealsReceived:0});
+ assert.equal(called,false);
+});

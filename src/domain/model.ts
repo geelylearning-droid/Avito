@@ -145,6 +145,7 @@ export interface LeadEvent {
   stage: LeadStage;
   occurredAt: ISODateTime;
   source: "crm" | "operator" | "avito";
+  sourceRecordId?: string;
   firstResponseSeconds?: number;
 }
 

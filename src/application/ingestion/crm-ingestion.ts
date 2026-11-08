@@ -1,0 +1,108 @@
+import { randomUUID } from "node:crypto";
+import type { DealFinancialOutcome, LeadEvent, LeadStage, UUID } from "../../domain/model.js";
+
+export interface CrmLeadRecord {
+  sourceRecordId: string;
+  personKey: string;
+  stage: LeadStage;
+  occurredAt: string;
+  propertyId?: UUID;
+  listingId?: UUID;
+  firstResponseSeconds?: number;
+}
+
+export interface CrmDealRecord {
+  sourceRecordId: string;
+  dealId: string;
+  personKey: string;
+  occurredAt: string;
+  marginKopecks: number;
+  revenueKopecks?: number;
+  propertyId?: UUID;
+  listingId?: UUID;
+}
+
+export interface CrmIngestionStore {
+  saveBatch(input: {
+    leads: readonly LeadEvent[];
+    deals: readonly DealFinancialOutcome[];
+  }): Promise<void>;
+}
+
+const stages = new Set<LeadStage>(["CONTACT","QUALIFIED","VIEWING","RESERVATION","DEAL","LOST"]);
+
+function requiredText(value: string, field: string): void {
+  if (typeof value !== "string" || value.trim().length === 0) throw new Error(field + " is required");
+}
+
+function validTimestamp(value: string, field: string): void {
+  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) throw new Error(field + " must be a valid timestamp");
+}
+
+function validOptionalUuid(value: string | undefined, field: string): void {
+  if (value !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+    throw new Error(field + " must be a UUID");
+  }
+}
+
+function assertUniqueSourceIds<T extends {sourceRecordId:string}>(records: readonly T[], kind: string): void {
+  const seen = new Set<string>();
+  for (const record of records) {
+    requiredText(record.sourceRecordId, kind + ".sourceRecordId");
+    if (seen.has(record.sourceRecordId)) throw new Error("duplicate " + kind + " sourceRecordId in batch");
+    seen.add(record.sourceRecordId);
+  }
+}
+
+export async function ingestCrmBatch(input: {
+  store: CrmIngestionStore;
+  leads?: readonly CrmLeadRecord[];
+  deals?: readonly CrmDealRecord[];
+}): Promise<{leadsReceived:number;dealsReceived:number}> {
+  const leadsInput = input.leads ?? [];
+  const dealsInput = input.deals ?? [];
+  assertUniqueSourceIds(leadsInput, "lead");
+  assertUniqueSourceIds(dealsInput, "deal");
+
+  const leads: LeadEvent[] = leadsInput.map((record) => {
+    requiredText(record.personKey, "lead.personKey");
+    validTimestamp(record.occurredAt, "lead.occurredAt");
+    validOptionalUuid(record.propertyId, "lead.propertyId");
+    validOptionalUuid(record.listingId, "lead.listingId");
+    if (!stages.has(record.stage)) throw new Error("lead.stage is invalid");
+    if (record.firstResponseSeconds !== undefined && (!Number.isSafeInteger(record.firstResponseSeconds) || record.firstResponseSeconds < 0)) {
+      throw new Error("lead.firstResponseSeconds must be a non-negative safe integer");
+    }
+    return {
+      id: randomUUID(), personKey:record.personKey, stage:record.stage, occurredAt:new Date(record.occurredAt).toISOString(),
+      source:"crm", sourceRecordId:record.sourceRecordId,
+      ...(record.propertyId ? {propertyId:record.propertyId} : {}),
+      ...(record.listingId ? {listingId:record.listingId} : {}),
+      ...(record.firstResponseSeconds === undefined ? {} : {firstResponseSeconds:record.firstResponseSeconds}),
+    };
+  });
+
+  const deals: DealFinancialOutcome[] = dealsInput.map((record) => {
+    requiredText(record.dealId, "deal.dealId");
+    requiredText(record.personKey, "deal.personKey");
+    validTimestamp(record.occurredAt, "deal.occurredAt");
+    validOptionalUuid(record.propertyId, "deal.propertyId");
+    validOptionalUuid(record.listingId, "deal.listingId");
+    if (!Number.isSafeInteger(record.marginKopecks)) throw new Error("deal.marginKopecks must be a safe integer");
+    if (record.revenueKopecks !== undefined && (!Number.isSafeInteger(record.revenueKopecks) || record.revenueKopecks < 0)) {
+      throw new Error("deal.revenueKopecks must be a non-negative safe integer");
+    }
+    return {
+      id:randomUUID(), dealId:record.dealId, personKey:record.personKey,
+      marginKopecks:record.marginKopecks, occurredAt:new Date(record.occurredAt).toISOString(),
+      source:"crm", sourceRecordId:record.sourceRecordId,
+      ...(record.propertyId ? {propertyId:record.propertyId} : {}),
+      ...(record.listingId ? {listingId:record.listingId} : {}),
+      ...(record.revenueKopecks === undefined ? {} : {revenueKopecks:record.revenueKopecks}),
+    };
+  });
+
+  if (leads.length === 0 && deals.length === 0) return {leadsReceived:0,dealsReceived:0};
+  await input.store.saveBatch({leads,deals});
+  return {leadsReceived:leads.length,dealsReceived:deals.length};
+}
