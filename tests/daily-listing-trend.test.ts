@@ -11,7 +11,7 @@ const propertyId = "22222222-2222-4222-8222-222222222222";
 function fixture() {
   const now = Date.parse(generatedAt);
   const today = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
-  const first = today - 104 * DAY;
+  const first = today - 120 * DAY;
   const windows: PlatformMetricWindow[] = [];
   const leads: LeadEvent[] = [];
   const outcomes: DealFinancialOutcome[] = [];
@@ -22,7 +22,7 @@ function fixture() {
       id: "metric-" + day, listingId, from: new Date(from).toISOString(), to: new Date(to).toISOString(),
       views: 200, contacts: 10, spendKopecks: 10_000, source: "avito", capturedAt: generatedAt,
     });
-    const qualifiedCount = day >= 97 ? 3 : day >= 90 ? 5 : 4;
+    const qualifiedCount = day >= 22 && day < 29 ? 3 : day >= 15 && day < 22 ? 5 : 4;
     for (let index = 0; index < qualifiedCount; index += 1) {
       leads.push({
         id: "contact-" + day + "-" + index, listingId, propertyId,
@@ -71,8 +71,8 @@ test("builds separate non-overlapping listing-day signals for CPQL and matured n
     activeListingIdsByProperty: new Map([[propertyId, [listingId]]]),
   });
   assert.equal(result.observationUnit, "LISTING_UTC_DAY");
-  assert.equal(result.coverage.exactDailyWindows, 104);
-  const latestCohort = result.observations.find((row) => row.day === new Date(Date.UTC(2026, 10, 2)).toISOString());
+  assert.equal(result.coverage.exactDailyWindows, 105);
+  const latestCohort = result.observations.find((row) => row.day === new Date(Date.UTC(2026, 7, 9)).toISOString());
   assert.equal(latestCohort?.crmContacts, 3);
   assert.equal(latestCohort?.qualifiedLeads, 3);
   assert.equal(latestCohort?.viewings, 1);
@@ -110,7 +110,7 @@ test("requires exact single UTC-day Avito windows and refuses duplicate daily ro
     generatedAt, listingIds: [listingId], ...data,
     crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
   });
-  assert.equal(result.coverage.exactDailyWindows, 103);
+  assert.equal(result.coverage.exactDailyWindows, 104);
   assert.equal(result.signals.some((signal) => signal.metric === "CPQL"), false);
 });
 
@@ -140,7 +140,7 @@ test("rejects invalid thresholds, lookback and metric values", () => {
 
 test("does not infer historical listing attribution from current property-only records", () => {
   const data = fixture();
-  const propertyOnly = { ...data.outcomes[0]!, id: "property-only-finance", dealId: "property-only-deal",
+  const propertyOnly = { ...data.outcomes[15]!, id: "property-only-finance", dealId: "property-only-deal",
     listingId: undefined, propertyId, sourceRecordId: "property-only-source" };
   data.outcomes.push(propertyOnly);
   const result = buildDailyListingTrend({
@@ -148,7 +148,7 @@ test("does not infer historical listing attribution from current property-only r
     crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
     propertyIdByListing: new Map([[listingId, propertyId]]),
   });
-  assert.equal(result.coverage.maturedFinancialDays, 13);
+  assert.equal(result.coverage.maturedFinancialDays, 14);
   assert.equal(result.signals.some((signal) => signal.metric === "NET_CONTRIBUTION_PER_SPEND"), false);
 });
 
@@ -156,7 +156,7 @@ test("does not use property-only qualified leads in historical listing CPQL", ()
   const data = fixture();
   data.leads.push({
     id: "ambiguous-qualified", propertyId, personKey: "ambiguous-person", stage: "QUALIFIED",
-    occurredAt: "2026-11-08T12:00:00.000Z", source: "crm", sourceRecordId: "ambiguous-qualified-source",
+    occurredAt: "2026-08-09T12:00:00.000Z", source: "crm", sourceRecordId: "ambiguous-qualified-source",
   });
   const result = buildDailyListingTrend({
     generatedAt, listingIds: [listingId], ...data,
@@ -187,9 +187,11 @@ test("flags a complete seven-day collapse in qualified leads even when CPQL is u
   const data = fixture();
   const now = Date.parse(generatedAt);
   const today = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
-  const lastWeek = today - 7 * DAY;
+  const matureRecentStart = today - 98 * DAY;
+  const matureRecentEnd = today - 91 * DAY;
   const filtered = data.leads.filter((lead) =>
-    !(lead.stage === "QUALIFIED" && Date.parse(lead.occurredAt) >= lastWeek));
+    !(lead.stage === "QUALIFIED" && Date.parse(lead.occurredAt) >= matureRecentStart
+      && Date.parse(lead.occurredAt) < matureRecentEnd));
   const result = buildDailyListingTrend({
     generatedAt, listingIds: [listingId], windows: data.windows, leads: filtered,
     dealFinancialOutcomes: data.outcomes,
@@ -205,7 +207,7 @@ test("flags a complete seven-day collapse in qualified leads even when CPQL is u
 
 test("withholds cohort qualification when a linked CRM stage has a mismatched person identity", () => {
   const data = fixture();
-  const event = data.leads.find((lead) => lead.stage === "QUALIFIED" && lead.occurredAt.startsWith("2026-11-08"))!;
+  const event = data.leads.find((lead) => lead.stage === "QUALIFIED" && lead.occurredAt.startsWith("2026-08-09"))!;
   event.personKey = "different-person";
   const result = buildDailyListingTrend({
     generatedAt, listingIds: [listingId], ...data,
