@@ -40,6 +40,8 @@ test("persists one idempotent daily row per listing/day with zero and negative v
   assert.equal(count, 1);
   assert.ok(captured?.sql.includes("ON CONFLICT (listing_id,observation_day) DO UPDATE"));
   assert.ok(captured?.sql.includes("EXCLUDED.financial_evidence <> 'IMMATURE'"));
+  assert.ok(captured?.sql.includes("AND NOT (EXCLUDED.crm_leads_complete_through = daily_listing_trend_observations.crm_leads_complete_through"));
+  assert.ok(captured?.sql.includes("AND NOT (EXCLUDED.crm_financials_complete_through = daily_listing_trend_observations.crm_financials_complete_through"));
   const rows = JSON.parse(String(captured?.params?.[0]));
   assert.equal(rows[0].crm_contacts, 4);
   assert.equal(rows[0].qualified_leads, 0);
