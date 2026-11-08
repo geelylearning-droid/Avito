@@ -65,6 +65,7 @@ export function buildManagementIntelligenceReport(input: {
   decisionQuality: DecisionQualityScorecard;
   opportunities?: readonly ShadowBudgetOpportunity[];
   dataReconciliation?: DataReconciliationReport;
+  accountingReconciliation?: Array<FinancialReconciliationReport & {sourceName:string}>;
 }): ManagementIntelligenceReport {
   const priorities: Omit<ManagementPriority, "rank">[] = [];
   for (const leak of input.shadow.moneyLeaks) {
