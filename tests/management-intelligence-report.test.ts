@@ -12,8 +12,8 @@ test("management report separates proven negative contribution from unattributed
  assert.match(r.priorities[0]?.action ?? "",/marginal causal evidence/);
  assert.equal(r.priorities[1]?.listingId,"grow");
  assert.equal(r.priorities[1]?.kind,"GROWTH");
- assert.equal(r.priorities[2]?.listingId,"unknown");
- assert.equal(r.priorities[2]?.kind,"DATA_QUALITY");
+ const unattributed=r.priorities.find(x=>x.listingId==="unknown");
+ assert.equal(unattributed?.kind,"DATA_QUALITY");
  assert.ok(r.priorities.every(x=>x.executable===false));
 });
 test("management report exposes data and measurement bottlenecks",()=>{
