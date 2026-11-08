@@ -20,6 +20,8 @@ function denominator(f: FunnelSnapshot, stage: FunnelStage): number | undefined 
 function controlledInterval(control: MeasurementPoint, treatment: MeasurementPoint): { low: number; high: number } | undefined {
   if (control.value === undefined || control.denominator === undefined ||
       treatment.value === undefined || treatment.denominator === undefined ||
+      !Number.isFinite(control.value) || !Number.isFinite(treatment.value) ||
+      !Number.isSafeInteger(control.denominator) || !Number.isSafeInteger(treatment.denominator) ||
       control.denominator <= 0 || treatment.denominator <= 0) return undefined;
   const pControl = control.value;
   const pTreatment = treatment.value;
@@ -88,6 +90,9 @@ export function evaluateControlledExperiment(input: {
   };
 
   const denominatorIntegrity =
+    controlDenominator !== undefined && treatmentDenominator !== undefined &&
+    Number.isSafeInteger(controlDenominator) && Number.isSafeInteger(treatmentDenominator) &&
+    controlDenominator > 0 && treatmentDenominator > 0 &&
     controlDenominator === input.evidence.controlDenominator &&
     treatmentDenominator === input.evidence.treatmentDenominator;
   const eligibleEvidence = controlledEvidenceEligible(
