@@ -40,6 +40,10 @@ export interface DataReconciliationReport {
   generatedAt: string;
   portfolio: {
     listings: number; listingsWithAvitoEvidence: number; listingsWithSpendEvidence: number;
+    inventorySourceAvailable: boolean; activeInventoryListings?: number; activeListingsWithContent?: number;
+    activeListingsMissingContent?: number; activeContentCoveragePercent?: number;
+    experimentListings?: number; experimentListingsMissingContent?: number;
+    activeListingsMissingContentIds?: string[];
     listingsWithOverlappingAvitoWindows: number; listingsWithInvalidAvitoWindows: number;
     latestAvitoCapturedAt?: string; avitoDataAgeSeconds?: number;
     crmContactEvents: number; contactsMissingSourceId: number; financialOutcomes: number;
@@ -230,6 +234,18 @@ export function buildDataReconciliationReport(input: {
     generatedAt,
     portfolio: {
       listings: listingIds.length,
+      inventorySourceAvailable: Boolean(dataset.inventory),
+      ...(dataset.inventory ? {
+        activeInventoryListings: dataset.inventory.activeListingIds.length,
+        activeListingsWithContent: dataset.inventory.activeListingIds.length - dataset.inventory.activeListingsMissingContentIds.length,
+        activeListingsMissingContent: dataset.inventory.activeListingsMissingContentIds.length,
+        activeContentCoveragePercent: dataset.inventory.activeListingIds.length === 0 ? 100
+          : Math.round(((dataset.inventory.activeListingIds.length - dataset.inventory.activeListingsMissingContentIds.length)
+            / dataset.inventory.activeListingIds.length) * 10000) / 100,
+        experimentListings: dataset.inventory.experimentListingIds.length,
+        experimentListingsMissingContent: dataset.inventory.experimentListingsMissingContentIds.length,
+        activeListingsMissingContentIds: [...dataset.inventory.activeListingsMissingContentIds],
+      } : {}),
       listingsWithAvitoEvidence: new Set(avitoWindows.map((window) => window.listingId)).size,
       listingsWithSpendEvidence: new Set(avitoWindows.filter((window) => window.spendKopecks !== undefined).map((window) => window.listingId)).size,
       listingsWithOverlappingAvitoWindows: listings.filter((listing) => listing.overlappingAvitoWindowPairs > 0).length,

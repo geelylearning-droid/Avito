@@ -192,3 +192,38 @@ test("invalid Avito window boundaries are reported as blockers", () => {
   assert.equal(report.listings[0]?.readiness, "BLOCKED");
   assert.ok(report.listings[0]?.blockers.some((blocker) => blocker.code === "AVITO_WINDOW_INVALID"));
 });
+
+
+test("reconciliation reports active inventory content coverage including listings filtered from analysis", () => {
+  const dataset = {
+    items: [{ listing: { id: listingId } } as never],
+    properties: [],
+    windows: [],
+    leads: [],
+    inventory: {
+      activeListingIds: [listingId, "listing-no-content"],
+      experimentListingIds: ["historical-experiment"],
+      activeListingsMissingContentIds: ["listing-no-content"],
+      experimentListingsMissingContentIds: ["historical-experiment"],
+    },
+  };
+  const report = buildDataReconciliationReport({dataset,generatedAt:"2026-11-01T00:00:00.000Z"});
+  assert.equal(report.portfolio.inventorySourceAvailable,true);
+  assert.equal(report.portfolio.activeInventoryListings,2);
+  assert.equal(report.portfolio.activeListingsWithContent,1);
+  assert.equal(report.portfolio.activeListingsMissingContent,1);
+  assert.equal(report.portfolio.activeContentCoveragePercent,50);
+  assert.deepEqual(report.portfolio.activeListingsMissingContentIds,["listing-no-content"]);
+  assert.equal(report.portfolio.experimentListings,1);
+  assert.equal(report.portfolio.experimentListingsMissingContent,1);
+});
+
+test("reconciliation marks inventory coverage unknown when provider has no inventory source snapshot", () => {
+  const report = buildDataReconciliationReport({
+    dataset: {items:[],properties:[],windows:[],leads:[]},
+    generatedAt:"2026-11-01T00:00:00.000Z",
+  });
+  assert.equal(report.portfolio.inventorySourceAvailable,false);
+  assert.equal(report.portfolio.activeInventoryListings,undefined);
+  assert.equal(report.portfolio.activeContentCoveragePercent,undefined);
+});

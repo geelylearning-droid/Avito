@@ -12,6 +12,13 @@ export interface DailyAgentDataset {
   /** CRM confirms all lead events are imported through this timestamp. */
   crmLeadsCompleteThrough?: string;
   activeListingIdsByProperty?: ReadonlyMap<UUID, readonly UUID[]>;
+  /** Source inventory captured before content-based filtering; absent for non-DB snapshot providers. */
+  inventory?: {
+    activeListingIds: readonly UUID[];
+    experimentListingIds: readonly UUID[];
+    activeListingsMissingContentIds: readonly UUID[];
+    experimentListingsMissingContentIds: readonly UUID[];
+  };
 }
 
 export interface DailyAgentDataProvider {
