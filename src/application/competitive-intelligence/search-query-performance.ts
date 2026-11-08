@@ -10,6 +10,7 @@ export interface SearchQueryPerformanceObservation {
   impressions:number|null;
   views:number|null;
   contacts:number|null;
+  crmContacts:number|null;
   qualifiedLeads:number|null;
   crmObserved:boolean;
   placementType:string|null;
@@ -31,6 +32,7 @@ export interface SearchQueryPerformanceReport {
   impressions:number|null;
   views:number|null;
   contacts:number|null;
+  crmContacts:number|null;
   qualifiedLeads:number|null;
   ctr:number|null;
   viewToContactRate:number|null;
@@ -40,6 +42,7 @@ export interface SearchQueryPerformanceReport {
   limitations:string[];
 }
 const MIN_LISTINGS=20;
+const MIN_CRM_LISTINGS=10;
 const normalize=(s:string)=>s.trim().toLocaleLowerCase("ru-RU").replace(/\s+/g," ");
 const sum=(values:number[])=>values.reduce((a,b)=>a+b,0);
 function valid(x:SearchQueryPerformanceObservation):boolean{
@@ -52,7 +55,7 @@ function valid(x:SearchQueryPerformanceObservation):boolean{
     x.contacts!==null&&Number.isFinite(x.contacts)&&x.contacts>=0;
 }
 /**
- * Descriptive query-level funnel. A listing contributes once per exact cohort;
+ * Descriptive listing-window funnel grouped by observed search query. A listing contributes once per exact cohort;
  * repeated rank snapshots are deduplicated by listing and metric window.
  * No per-query spend/lead attribution is inferred beyond the recorded window.
  */
@@ -78,10 +81,11 @@ export function buildSearchQueryPerformanceReports(input:readonly SearchQueryPer
    if(!previous||String(row.windowTo)>String(previous.windowTo))latestByListing.set(row.listingId,row);
   }
   const latest=[...latestByListing.values()];
-  const crmRows=latest.filter(x=>x.crmObserved&&x.qualifiedLeads!==null&&x.contacts!==null);
+  const crmRows=latest.filter(x=>x.crmObserved&&x.qualifiedLeads!==null&&x.crmContacts!==null&&x.crmContacts>=0);
   const impressions=sum(latest.map(x=>x.impressions!));
   const views=sum(latest.map(x=>x.views!));
   const contacts=sum(latest.map(x=>x.contacts!));
+  const crmContacts=sum(crmRows.map(x=>x.crmContacts!));
   const qualified=sum(crmRows.map(x=>x.qualifiedLeads!));
   const first=latest[0]!;
   const uniqueListings=latest.length;
@@ -92,18 +96,19 @@ export function buildSearchQueryPerformanceReports(input:readonly SearchQueryPer
    "Сравнение запросов не доказывает причинный эффект фразы: влияют цена, район, фото, позиция, продвижение, сезонность и возраст объявления.",
    "Расходы и CPQL не распределяются между поисковыми запросами: Stats и CRM здесь связаны с объявлением и временным окном, а не с конкретным поисковым запросом."
   ];
-  if(uniqueListings<MIN_LISTINGS)limitations.push("Меньше пяти независимых объявлений в когорте; результат показывается только как предварительное наблюдение.");
-  if(crmRows.length<MIN_LISTINGS)limitations.push("Недостаточно объявлений с подтверждённым CRM-покрытием для вывода о качестве лидов.");
+  if(uniqueListings<MIN_LISTINGS)limitations.push("Меньше 20 независимых объявлений в когорте; результат показывается только как предварительное наблюдение.");
+  if(crmRows.length<MIN_CRM_LISTINGS)limitations.push("Меньше 10 объявлений с подтверждённым CRM-покрытием; вывод о качестве лидов преждевременен.");
   return {key,city:first.city!,searchQuery:first.searchQuery!,propertyType:first.propertyType!,rooms:first.rooms!,
    placementType:first.placementType??"UNKNOWN",deviceType:first.deviceType??"UNKNOWN",sortOrder:first.sortOrder??"OTHER",
    uniqueListings,metricWindows:windows.length,crmCoveredListings:crmRows.length,
    impressions:latest.some(x=>x.impressions!==null)?impressions:null,
    views:latest.some(x=>x.views!==null)?views:null,
    contacts:latest.some(x=>x.contacts!==null)?contacts:null,
+   crmContacts:crmRows.length?crmContacts:null,
    qualifiedLeads:crmRows.length?qualified:null,
    ctr:impressions>0?views/impressions:null,
    viewToContactRate:views>0?contacts/views:null,
-   contactToQualifiedRate:crmRows.length&&contacts>0?qualified/contacts:null,
+   contactToQualifiedRate:crmRows.length&&crmContacts>0?qualified/crmContacts:null,
    costPerQualifiedLeadRub:null,
    status:uniqueListings>=MIN_LISTINGS?"OBSERVATIONAL":"INSUFFICIENT_DATA",
    limitations
