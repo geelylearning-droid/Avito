@@ -149,7 +149,7 @@ test("buyer-segment diagnostics show only verified arguments and missing facts",
   assert.ok(result.buyerFit.notExpressedFactKeys.includes("areaM2"));
   assert.ok(result.buyerFit.argumentHypotheses.some((item) => item.factKey === "rooms" && item.status === "EXPRESSED"));
   assert.ok(result.buyerFit.argumentHypotheses.some((item) => item.factKey === "areaM2" && item.status === "NOT_EXPRESSED"));
-  assert.match(result.buyerFit.argumentHypotheses.find((item) => item.factKey === "areaM2")?.editorialDirection ?? "", /не заменяйте/);
+  assert.match(result.buyerFit.argumentHypotheses.find((item) => item.factKey === "areaM2")?.editorialDirection ?? "", /не подменяйте/);
   assert.match(result.buyerFit.limitation, /эвристическая/);
 });
 
