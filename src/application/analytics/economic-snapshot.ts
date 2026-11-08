@@ -85,7 +85,8 @@ export function buildEconomicSnapshot(input: {
   // reconciliation, but fail closed instead of allowing the attribution layer to throw or
   // silently credit one of the conflicting records.
   const financialAttribution = attributeDealFinancialOutcomes({
-    outcomes: duplicateFinancialKeys.size > 0 ? [] : input.dealFinancialOutcomes,
+    outcomes: input.dealFinancialOutcomes.filter((outcome) =>
+      !duplicateFinancialKeys.has(outcome.source + ":" + outcome.sourceRecordId)),
     activeListingIdsByProperty: input.activeListingIdsByProperty,
   });
   const listings = new Map<UUID, ListingEconomicSnapshot>();
