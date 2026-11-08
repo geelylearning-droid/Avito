@@ -334,7 +334,16 @@ test("daily provider rejects financial outcomes that exceed safe integer precisi
       return { rows: [] };
     },
   };
-  const provider = new PostgresDailyAgentDataProvider(db as never, {} as never);
+  const content = {
+    async getCurrentForListing() {
+      return {
+        id: "content-1", propertyId: "property-1", listingId: "listing-1",
+        title: "Квартира", description: "Описание", sellingPoints: [], claims: [],
+        complianceStatus: "PASSED" as const, createdAt: from,
+      };
+    },
+  };
+  const provider = new PostgresDailyAgentDataProvider(db as never, content as never);
   await assert.rejects(
     provider.loadDataset({ from, to, capturedAt: to }),
     /margin_kopecks.*unsafe-finance.*safe integer/,
