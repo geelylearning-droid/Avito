@@ -3,7 +3,6 @@ import { buildEconomicSnapshot } from "./economic-snapshot.js";
 import { LEAD_TO_DEAL_MATURATION_DAYS } from "../../domain/financial-policy.js";
 
 const DAY_MS = 86_400_000;
-const DAY_SECONDS = 86_400;
 
 export interface DailyListingObservation {
   listingId: string;
@@ -195,13 +194,13 @@ export function buildDailyListingTrend(input: {
       const cohortMaturesAt = iso(maturityAt);
       const financiallyMature = nowMs >= maturityAt && Number.isFinite(financialWatermark)
         && financialWatermark >= maturityAt && leadComplete;
-      const financialEvidence = listingSnapshot?.financialEvidence === "DIRECT_ONLY"
-        || listingSnapshot?.financialEvidence === "MATURED_ZERO_DEALS"
-        ? "MATURED"
-        : financiallyMature ? "INCOMPLETE" : "IMMATURE";
-      const marginKopecks = financialEvidence === "MATURED"
-        ? (listingSnapshot?.dealEconomics?.marginKopecks ?? 0)
-        : undefined;
+      const hasMaturedZeroDeals = listingSnapshot?.financialEvidence === "MATURED_ZERO_DEALS";
+      const hasDirectMaturedMargin = listingSnapshot?.financialEvidence === "DIRECT_ONLY"
+        && listingSnapshot.dealEconomics?.marginKopecks !== undefined;
+      const financialEvidence = hasMaturedZeroDeals || hasDirectMaturedMargin
+        ? "MATURED" : financiallyMature ? "INCOMPLETE" : "IMMATURE";
+      const marginKopecks = hasMaturedZeroDeals ? 0
+        : hasDirectMaturedMargin ? listingSnapshot!.dealEconomics!.marginKopecks : undefined;
       if (financialEvidence === "MATURED") maturedFinancialDays += 1;
       observations.push({
         listingId: row.listingId,
