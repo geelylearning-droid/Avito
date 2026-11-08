@@ -89,6 +89,14 @@ test("builds separate non-overlapping listing-day signals for CPQL and matured n
   assert.equal(cpql.previousPeriod.qualifiedLeads, 35);
   assert.equal(cpql.recentPeriod.qualifiedLeads, 21);
   assert.equal(cpql.recentPeriod.to, "2026-08-11T00:00:00.000Z");
+  const contactToViewing = result.signals.find((signal) => signal.metric === "CONTACT_TO_VIEWING_RATE");
+  assert.ok(contactToViewing);
+  assert.equal(contactToViewing.previousValue, 0.2);
+  assert.ok(Math.abs(contactToViewing.recentValue - 1 / 3) < 1e-9);
+  assert.equal(contactToViewing.direction, "IMPROVING");
+  const contactToLost = result.signals.find((signal) => signal.metric === "CONTACT_TO_LOST_RATE");
+  assert.ok(contactToLost);
+  assert.equal(contactToLost.direction, "WORSENING");
   const margin = result.signals.find((signal) => signal.metric === "NET_CONTRIBUTION_PER_SPEND");
   assert.ok(margin);
   assert.equal(margin.evidence, "MATURED_FINANCIAL_COHORT");
