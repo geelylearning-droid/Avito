@@ -42,7 +42,7 @@ test("daily promotion portfolio fails closed when downstream economic evidence i
   assert.equal(result.allocation.ranked.length,0);
 });
 
-test("daily promotion portfolio can cut a loss-making listing only after a mature lead-linked cohort", () => {
+test("daily promotion portfolio does not cut historical spend without a recent comparable dose window", () => {
   const lossWindows = [
     {
       id:"loss-avito", listingId:"loss", source:"avito" as const, from:"2026-10-01T00:00:00Z", to:"2026-10-30T00:00:00Z",
@@ -64,8 +64,8 @@ test("daily promotion portfolio can cut a loss-making listing only after a matur
     patternKeyByListing:() => "loss-scope",
     now:"2027-01-30T00:00:00Z",
   });
-  assert.equal(result.cuts.length,1);
-  assert.equal(result.cuts[0]?.reduceSpendKopecks,20000);
+  assert.equal(result.cuts.length,0);
+  assert.equal(result.releasedBudgetKopecks,0);
   assert.equal(result.plan?.maxCommitmentKopecks,0);
   assert.equal(result.plan?.preconditions.executionMustFailClosedUntilContractVerified,true);
 });
