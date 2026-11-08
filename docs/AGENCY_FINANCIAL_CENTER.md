@@ -9,7 +9,7 @@ The financial center adds agency-level economics on top of Avito's own statistic
 The daily agent builds a 90-day-matured economic snapshot from CRM exposure cohorts and produces:
 - observed spend subtotal;
 - observed qualified-lead subtotal;
-- operational cost per qualified-lead status event only when the whole included inventory has spend and qualified-stage coverage; this is aligned by the date the CRM status changed, not by the originating CONTACT cohort, because the current CRM event contract has no explicit stage-to-contact source link;
+- contact-cohort qualified-lead cost only when the included listing scope has spend and complete CRM event-history coverage, with later stages linked by stable source ID to the original CONTACT event; legacy unlinked events block the affected cohort;
 - attributed contribution margin, net contribution after Avito spend and portfolio ROMI only when every included listing has FULL_ROMI and attribution coverage is complete;
 - listing leaders ranked by net contribution after Avito spend per ruble, but only for listings with FULL_ROMI evidence;
 - coverage counters and explicit limitations.
