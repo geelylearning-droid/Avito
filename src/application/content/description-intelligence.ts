@@ -100,7 +100,7 @@ function normalizeNumber(value: string): string {
   return value.replace(/[\s\u00a0]/g, "").replace(",", ".");
 }
 function extractNumericClaims(text: string): string[] {
-  return [...text.matchAll(/\b(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,]\d+)?\s*(?:м²|м2|кв\.?\s*м|этаж(?:е|а|ей)?|минут\w*|км|лет|руб\w*|%)/gi)]
+  return [...text.matchAll(/\b(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,]\d+)?\s*(?:м²|м2|кв\.?\s*м|этаж(?:е|а|ей)?|минут[а-яё]*|км|лет|руб[а-яё]*|%)/gi)]
     .map((match) => match[0].trim());
 }
 function numericClaimHasMatchingFact(claim: string, facts: readonly VerifiedPropertyFact[]): boolean {
