@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { ContentVersion, Property } from "../../domain/model.js";
 
 interface QueryResult { rows: Record<string, unknown>[]; rowCount?: number | null }
@@ -90,8 +91,33 @@ export class PostgresContentStudioStore {
     });
   }
 
-  async updateVersion(id: string,title: string,description: string): Promise<boolean> {
-    const r = await this.db.query("UPDATE content_versions SET title=$2,description=$3,compliance_status='REVIEW' WHERE id=$1 RETURNING id",[id,title,description]);
-    return (r.rowCount ?? r.rows.length) > 0;
+  async updateVersion(id: string,title: string,description: string): Promise<string | undefined> {
+    const client = await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await client.query("SELECT * FROM content_versions WHERE id=$1 FOR UPDATE",[id]);
+      const previous = result.rows[0];
+      if (!previous) {
+        await client.query("ROLLBACK");
+        return undefined;
+      }
+      const nextId = randomUUID();
+      const generator = {
+        ...((previous.generator ?? {}) as Record<string,unknown>),
+        editedFromVersionId: id,
+        editedAt: new Date().toISOString(),
+      };
+      await client.query(
+        \`INSERT INTO content_versions(id,property_id,listing_id,title,description,audience,selling_points,claims,generator,compliance_status,created_at,is_selected)
+         VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,'REVIEW',NOW(),false)\`,
+        [nextId,previous.property_id,previous.listing_id ?? null,title,description,previous.audience ?? null,
+         JSON.stringify(previous.selling_points ?? []),JSON.stringify(previous.claims ?? []),JSON.stringify(generator)],
+      );
+      await client.query("COMMIT");
+      return nextId;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally { client.release(); }
   }
 }

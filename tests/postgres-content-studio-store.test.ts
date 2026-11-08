@@ -31,19 +31,30 @@ test("content studio saves property and all generated variants in one transactio
   assert.equal(calls[3]?.sql, "COMMIT");
 });
 
-test("content studio marks manually edited copy for review", async () => {
-  let captured: { sql: string; params?: unknown[] } | undefined;
-  const db = {
-    async query(sql: string, params?: unknown[]) {
-      captured = { sql, params };
-      return { rows: [{ id: "version-id" }], rowCount: 1 };
+test("content studio saves manual edits as a new REVIEW version and preserves the original", async () => {
+  const calls: Array<{sql:string;params?:unknown[]}> = [];
+  const client = {
+    async query(sql:string,params?:unknown[]) {
+      calls.push({sql,params});
+      if (sql.includes("SELECT * FROM content_versions")) return {rows:[{
+        id:"version-original",property_id:"property-id",listing_id:null,title:"Старый",description:"Старое описание",
+        audience:"Семья",selling_points:["светлая"],claims:[],generator:{angle:"FACT_FIRST"},
+      }],rowCount:1};
+      return {rows:[],rowCount:1};
     },
-    async connect() { throw new Error("not used"); },
+    release() {},
   };
+  const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
   const store = new PostgresContentStudioStore(db);
-  assert.equal(await store.updateVersion("version-id", "Новый заголовок", "Новое описание"), true);
-  assert.match(captured?.sql ?? "", /compliance_status='REVIEW'/);
-  assert.deepEqual(captured?.params, ["version-id", "Новый заголовок", "Новое описание"]);
+  const newId = await store.updateVersion("version-original","Новый заголовок","Новое описание");
+  assert.ok(newId);
+  assert.equal(calls[0]?.sql,"BEGIN");
+  assert.match(calls[1]?.sql ?? "",/SELECT \\* FROM content_versions WHERE id=\\$1 FOR UPDATE/);
+  assert.match(calls[2]?.sql ?? "",/INSERT INTO content_versions/);
+  assert.match(calls[2]?.sql ?? "",/'REVIEW'/);
+  assert.equal(calls[3]?.sql,"COMMIT");
+  assert.equal(calls[2]?.params?.[1],"property-id");
+  assert.equal(calls[2]?.params?.[3],"Новый заголовок");
 });
 
 test("content studio returns a saved object's version history", async () => {
