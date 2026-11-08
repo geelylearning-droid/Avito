@@ -46,6 +46,7 @@ export function buildDeterministicDraft(input: ContentDraftInput): ContentDraft 
   if (usableFact(rooms)) titleParts.push(`${text(rooms.value)}-комн. квартира`);
   else titleParts.push("Квартира");
   if (usableFact(area)) titleParts.push(`${text(area.value)} м²`);
+  if (usableFact(floor) && usableFact(floorsTotal)) titleParts.push(`${text(floor.value)}/${text(floorsTotal.value)} эт.`);
   if (usableFact(complex)) titleParts.push(text(complex.value));
 
   const candidates = [
@@ -82,7 +83,7 @@ export function buildDeterministicDraft(input: ContentDraftInput): ContentDraft 
   if (usableFact(complex) && differentiator?.key !== "complex") lines.push(`Жилой комплекс: ${text(complex.value)}.`);
   if (usableFact(address)) lines.push(`Адрес: ${text(address.value)}.`);
 
-  const used = [rooms, area, complex, floor, floorsTotal, address]
+  const used = [rooms, area, complex, floor, floorsTotal, address, differentiator]
     .filter(usableFact)
     .map((fact) => fact.key);
 
