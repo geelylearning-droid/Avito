@@ -34,16 +34,25 @@ test("projects monthly run rate only from fresh reconciled exact-window spend", 
   assert.ok(result.limitations.includes("run_rate_projection_not_month_to_date_actual"));
 });
 
-test("does not forecast from unauthorized, incomplete or discrepant spend", () => {
-  for (const status of ["NOT_AUTHORIZED", "INCOMPLETE", "DISCREPANCY"] as const) {
-    const result = buildPromotionBudgetForecast({
-      generatedAt: "2026-11-08T06:00:00.000Z",
-      reconciliation: report({ status }),
-      monthlyCapKopecks: 300_000,
-    });
-    assert.equal(result.status, "INSUFFICIENT_DATA");
-    assert.equal(result.projectedMonthlySpendKopecks, undefined);
-  }
+test("uses complete Avito Stats spend even when agent-ledger reconciliation is discrepant", () => {
+  const result = buildPromotionBudgetForecast({
+    generatedAt: "2026-11-08T06:00:00.000Z",
+    reconciliation: report({ status: "DISCREPANCY" }),
+    monthlyCapKopecks: 300_000,
+  });
+  assert.equal(result.status, "AT_RISK");
+  assert.equal(result.projectedMonthlySpendKopecks, 300_000);
+  assert.ok(result.limitations.some((item) => item.includes("agent_ledger_differs")));
+});
+
+test("does not forecast when Avito account spend scope is incomplete", () => {
+  const result = buildPromotionBudgetForecast({
+    generatedAt: "2026-11-08T06:00:00.000Z",
+    reconciliation: report({ status: "INCOMPLETE", scopeComplete: false }),
+    monthlyCapKopecks: 300_000,
+  });
+  assert.equal(result.status, "INSUFFICIENT_DATA");
+  assert.equal(result.projectedMonthlySpendKopecks, undefined);
 });
 
 test("rejects short, stale and future evidence windows", () => {
