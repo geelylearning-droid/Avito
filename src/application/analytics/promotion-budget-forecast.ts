@@ -91,9 +91,10 @@ export function buildPromotionBudgetForecast(input: {
       status: report.avitoPromoSpendKopecks > 0 ? "OVER_CAP" : "WITHIN_CAP",
       basis,
       monthlyCapKopecks: 0,
-      projectedMonthlySpendKopecks: report.avitoPromoSpendKopecks > 0 ? Number.POSITIVE_INFINITY : 0,
-      projectedCapUtilization: report.avitoPromoSpendKopecks > 0 ? Number.POSITIVE_INFINITY : 0,
-      projectedOverCapKopecks: report.avitoPromoSpendKopecks,
+      projectedMonthlySpendKopecks: Math.ceil(report.avitoPromoSpendKopecks / observedDays
+        * new Date(Date.UTC(new Date(generatedMs).getUTCFullYear(), new Date(generatedMs).getUTCMonth() + 1, 0)).getUTCDate()),
+      projectedOverCapKopecks: Math.ceil(report.avitoPromoSpendKopecks / observedDays
+        * new Date(Date.UTC(new Date(generatedMs).getUTCFullYear(), new Date(generatedMs).getUTCMonth() + 1, 0)).getUTCDate()),
       limitations: ["zero_monthly_cap_means_no_spend_authorized"],
     };
   }
