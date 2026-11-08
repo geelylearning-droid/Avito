@@ -1,5 +1,6 @@
 import type { ISODateTime, UUID } from "../../domain/model.js";
 import type { PromotionDoseExperiment, CausalDoseResponseCurve } from "./promotion-dose-response.js";
+import { forecastPromotionDoseBudget, type PromotionDoseBudgetForecast } from "./promotion-dose-budget-forecast.js";
 
 export interface PromotionDoseLearningSnapshot {
   experimentId: UUID;
@@ -31,6 +32,7 @@ export interface PromotionDoseLearningExperiment {
     segments: CausalDoseResponseCurve["segments"];
     arms: CausalDoseResponseCurve["arms"];
     limitations: string[];
+    budgetForecast: PromotionDoseBudgetForecast;
   };
   history: PromotionDoseLearningSnapshot[];
 }
@@ -91,6 +93,7 @@ export function buildPromotionDoseLearningReport(input: {
         causalEligible:curve.causalEligible,staleAfter:curve.staleAfter,
         diminishingReturns:curve.diminishingReturns,segments:curve.segments,arms:curve.arms,
         limitations:curve.limitations,
+        budgetForecast:forecastPromotionDoseBudget({curve,now:input.now}),
       }}:{}),
       history:snapshots,
     };
