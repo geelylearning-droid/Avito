@@ -195,7 +195,7 @@ async function refreshFinancialCenter(){
       (a.direction==="WORSENING"?0:1)-(b.direction==="WORSENING"?0:1)
       ||Math.abs(b.relativeChange)-Math.abs(a.relativeChange));
     const trendCards=rankedTrendSignals.slice(0,12).map(signal=>{
-      const metric=signal.metric==="CPQL"?"Стоимость квалифицированного лида":signal.metric==="QUALIFIED_LEAD_COUNT"?"Квалифицированные лиды":signal.metric==="VIEW_TO_CONTACT_RATE"?"Конверсия просмотров в контакты":"Чистый вклад на рубль";
+      const metric=signal.metric==="CPQL"?"Стоимость квалифицированного лида · дата статуса":signal.metric==="QUALIFIED_LEAD_COUNT"?"Квалифицированные лиды · дата статуса":signal.metric==="VIEW_TO_CONTACT_RATE"?"Конверсия просмотров в контакты":"Чистый вклад на рубль";
       const format=value=>signal.metric==="CPQL"?rubles(value):signal.metric==="QUALIFIED_LEAD_COUNT"?String(value):signal.metric==="VIEW_TO_CONTACT_RATE"?(value*100).toFixed(2)+"%":(value*100).toFixed(1)+"%";
       const periods=signal.previousPeriod&&signal.recentPeriod
         ? "Периоды: "+signal.previousPeriod.from.slice(0,10)+"—"+signal.previousPeriod.to.slice(0,10)+" → "+signal.recentPeriod.from.slice(0,10)+"—"+signal.recentPeriod.to.slice(0,10)
@@ -208,7 +208,7 @@ async function refreshFinancialCenter(){
     if(!trendSignals.length)trendCards.push(metricCard("Статус динамики","Недостаточно данных",
       (trend.limitations||[]).join("; ")||"Нужны точные суточные окна Avito и полные CRM watermarks."));
     trendCards.push(metricCard("Область выводов","Только уровень объявления",
-      "Исторический состав портфеля не подтверждён. Финансовые сигналы запаздывают на 90 дней и не являются причинным доказательством."));
+      "Исторический состав портфеля не подтверждён. CPQL здесь привязан к дате статуса QUALIFIED, а не к исходному CONTACT. Финансовые сигналы запаздывают на 90 дней и не являются причинным доказательством."));
     financialCenterTrends.innerHTML=trendCards.join("");
     const portfolio=data.promotionPortfolio||null;
     if(!portfolio){
