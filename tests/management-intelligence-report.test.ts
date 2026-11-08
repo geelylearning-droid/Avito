@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildManagementIntelligenceReport } from "../src/application/agent/management-intelligence-report.js";
 
-const shadow:any={generatedAt:"2026-10-30T00:00:00Z",mode:"SHADOW",economics:{portfolioRomi:-.2},managementSummary:{moneyAtRiskKopecks:50000,provenLossKopecks:10000,unprovenSpendKopecks:40000},moneyLeaks:[{listingId:"loss",spendKopecks:10000,marginKopecks:0,romi:-1,status:"FULL_ROMI",limitations:[]},{listingId:"unknown",spendKopecks:40000,status:"PLATFORM_ONLY",limitations:["margin_unknown"]}],dataReadiness:{score:40,grade:"POOR"},blockers:["financial_attribution_not_fully_direct"]};
+const shadow:any={generatedAt:"2026-10-30T00:00:00Z",mode:"SHADOW",profitabilityRanking:{basis:"OBSERVED_FULL_ROMI_COHORTS_NOT_MARGINAL_CAUSAL",eligibleListings:1,excludedListings:2,rows:[{rank:1,listingId:"best",spendKopecks:10000,marginKopecks:30000,netContributionAfterAvitoSpendKopecks:20000,romi:2}]},economics:{portfolioRomi:-.2},managementSummary:{moneyAtRiskKopecks:50000,provenLossKopecks:10000,unprovenSpendKopecks:40000},moneyLeaks:[{listingId:"loss",spendKopecks:10000,marginKopecks:0,romi:-1,status:"FULL_ROMI",limitations:[]},{listingId:"unknown",spendKopecks:40000,status:"PLATFORM_ONLY",limitations:["margin_unknown"]}],dataReadiness:{score:40,grade:"POOR"},blockers:["financial_attribution_not_fully_direct"]};
 const quality:any={total:3,evaluated:0};
 
 test("management report separates proven negative contribution from unattributed spend",()=>{
@@ -22,6 +22,7 @@ test("management report exposes data and measurement bottlenecks",()=>{
  assert.ok(r.priorities.some(x=>x.kind==="DECISION_PROCESS"));
  assert.equal(r.headline.moneyAtRiskKopecks,50000);
  assert.equal(r.agencyEconomics,shadow.agencyEconomics);
+ assert.equal(r.profitabilityRanking,shadow.profitabilityRanking);
 });
 
 
