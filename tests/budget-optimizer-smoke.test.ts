@@ -96,7 +96,7 @@ test("validated creative patterns do not inflate causal paid-spend margin", () =
   assert.equal(ranked[0]?.economicBasis, "VALIDATED_CAUSAL_DOSE_INCREMENTAL_CONTRIBUTION_MARGIN");
 });
 
-test("stale or mismatched causal scope evidence does not affect ranking", () => {
+test("stale or mismatched patterns cannot make break-even dose evidence eligible", () => {
   const patternOpportunity = {
     listingId: "listing-pattern-2",
     currentSpendKopecks: 100000,
@@ -135,7 +135,7 @@ test("stale or mismatched causal scope evidence does not affect ranking", () => 
       },
     ],
   });
-  assert.equal(result[0]?.appliedPatternId, undefined);
+  assert.equal(result.length, 0);
 });
 
 
