@@ -33,6 +33,10 @@ export function evaluateExecutionGate(
   if (!validMoney(context.committedTodayKopecks)) reasons.push("invalid_committed_today");
   if (!validMoney(policy.perActionFinancialCapKopecks)) reasons.push("invalid_per_action_cap");
   if (!validMoney(policy.dailyFinancialCapKopecks)) reasons.push("invalid_daily_cap");
+  if (commitment > 0 && context.plan.actionType === "AVITO_REALLOCATE_PROMOTION_BUDGET" &&
+      (policy.monthlyFinancialCapKopecks === undefined || !validMoney(policy.monthlyFinancialCapKopecks))) {
+    reasons.push("invalid_monthly_cap");
+  }
 
   if(!validExecutionEnabled) reasons.push("invalid_execution_enabled_policy");
   if (policy.executionEnabled!==true) reasons.push("execution_disabled");
