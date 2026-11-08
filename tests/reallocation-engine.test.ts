@@ -2,6 +2,33 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildBudgetReallocationActionPlan, extractFundedBudgetAdditions } from "../src/application/promotion/reallocation-engine.js";
 
+const causalCutCurve = (marginKopecks: number, scopeKey: string) => ({
+  experimentId: "exp-" + scopeKey,
+  scopeKey,
+  status: "VALIDATED" as const,
+  causalEligible: true,
+  validatedAt: "2026-10-01T00:00:00Z",
+  staleAfter: "2026-11-30T00:00:00Z",
+  confidence: "HIGH" as const,
+  arms: {
+    CONTROL: { listings: 30, meanSpendKopecks: 0, meanImpressions: 0, meanMarginKopecks: 0 },
+    LOW: { listings: 30, meanSpendKopecks: 40000, meanImpressions: 400, meanMarginKopecks: 20000 },
+    MEDIUM: { listings: 30, meanSpendKopecks: 70000, meanImpressions: 700, meanMarginKopecks: 35000 },
+    HIGH: { listings: 30, meanSpendKopecks: 100000, meanImpressions: 1000, meanMarginKopecks: 35000 + marginKopecks },
+  },
+  diminishingReturns: true,
+  limitations: [],
+  segments: [{
+    fromSpendKopecks: 80000,
+    toSpendKopecks: 100000,
+    incrementalSpendKopecks: 20000,
+    incrementalImpressions: 200,
+    impressionsPerRuble: 1,
+    incrementalMarginKopecks: marginKopecks,
+    marginPerRuble: marginKopecks / 200,
+  }],
+});
+
 test("budget reallocation can create a cut-only fail-closed plan", () => {
   const result = buildBudgetReallocationActionPlan({
     availableAdditionalBudgetKopecks: 0,
@@ -12,6 +39,8 @@ test("budget reallocation can create a cut-only fail-closed plan", () => {
       currentExpectedMarginKopecks: 50000,
       minimumProtectedSpendKopecks: 20000,
       confidence: "HIGH",
+      patternKey: "cut-scope-1",
+      causalDoseResponseCurve: causalCutCurve(10000, "cut-scope-1"),
     }],
     decisionId: "decision-1",
     createdAt: "2026-10-30T00:00:00Z",
@@ -36,6 +65,8 @@ test("budget reallocation does not cut spend when expected ROMI is positive", ()
       currentExpectedMarginKopecks: 150000,
       minimumProtectedSpendKopecks: 20000,
       confidence: "HIGH",
+      patternKey: "cut-scope-2",
+      causalDoseResponseCurve: causalCutCurve(30000, "cut-scope-2"),
     }],
     decisionId: "decision-2",
     createdAt: "2026-10-30T00:00:00Z",
@@ -57,6 +88,8 @@ test("budget reallocation cuts loss-making spend", () => {
       currentExpectedMarginKopecks: -20000,
       minimumProtectedSpendKopecks: 10000,
       confidence: "HIGH",
+      patternKey: "cut-scope-3",
+      causalDoseResponseCurve: causalCutCurve(10000, "cut-scope-3"),
     }],
     decisionId: "decision-loss",
     createdAt: "2026-10-30T00:00:00Z",
