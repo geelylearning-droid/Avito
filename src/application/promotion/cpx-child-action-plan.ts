@@ -9,6 +9,11 @@ function stableJson(value:unknown):string{
 }
 const hash=(value:unknown)=>createHash("sha256").update(stableJson(value)).digest("hex");
 
+export function promotionChildActionPlanId(parentActionPlanId:string,childMutationId:string):string{
+ if(!parentActionPlanId.trim()||!childMutationId.trim()) throw new Error("Promotion child plan identity is required");
+ return hash([parentActionPlanId,childMutationId]);
+}
+
 export function buildPromotionChildActionPlan(input:{
  parent:ActionPlan;
  batch:PromotionExecutionBatch;
@@ -42,7 +47,7 @@ export function buildPromotionChildActionPlan(input:{
  };
  const payloadHash=hash(payload);
  return{
-   id:hash([input.parent.id,input.child.id]),
+   id:promotionChildActionPlanId(input.parent.id,input.child.id),
    decisionId:input.parent.decisionId,
    actionType:input.child.operation==="SET_MANUAL"?"CPX_SET_MANUAL":input.child.operation==="SET_AUTO"?"CPX_SET_AUTO":"CPX_REMOVE",
    target:{scope:"promotion-listing",listingId:input.child.listingId,itemId:String(input.child.itemId)},

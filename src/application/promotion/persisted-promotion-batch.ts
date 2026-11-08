@@ -4,7 +4,7 @@ import type { RemoteExecutionResolver } from "../execution/reconcile-uncertain.j
 import { reconcileUncertainExecution } from "../execution/reconcile-uncertain.js";
 import type { PromotionExecutionBatch } from "./portfolio-execution-batch.js";
 import type { PromotionBatchProgress, PromotionChildExecutionState } from "./portfolio-reconciliation-gate.js";
-import { buildPromotionChildActionPlan } from "./cpx-child-action-plan.js";
+import { buildPromotionChildActionPlan, promotionChildActionPlanId } from "./cpx-child-action-plan.js";
 import { runPromotionExecutionBatch, type PromotionBatchRunResult } from "./promotion-batch-runner.js";
 
 function stateOf(record:ExecutionRecord):PromotionChildExecutionState {
@@ -18,12 +18,22 @@ export async function loadPromotionBatchProgress(input:{
 }):Promise<PromotionBatchProgress>{
  const childStates:Record<string,PromotionChildExecutionState>={};
  for(const child of input.batch.children){
-  const plan=buildPromotionChildActionPlan({parent:input.parent,batch:input.batch,child,createdAt:input.now,expiresAt:input.expiresAt});
   if(!input.store.findActionPlan) throw new Error("Persisted child plan lookup is required for batch recovery");
-  const persisted=await input.store.findActionPlan(plan.id);
+  const planId=promotionChildActionPlanId(input.parent.id,child.id);
+  const persisted=await input.store.findActionPlan(planId);
   if(persisted){
+   const expected=buildPromotionChildActionPlan({parent:input.parent,batch:input.batch,child,createdAt:persisted.createdAt,expiresAt:persisted.expiresAt});
+   if(persisted.id!==expected.id||persisted.actionType!==expected.actionType||persisted.payloadHash!==expected.payloadHash||
+      JSON.stringify(persisted.target)!==JSON.stringify(expected.target)||JSON.stringify(persisted.payload)!==JSON.stringify(expected.payload)||
+      persisted.maxCommitmentKopecks!==expected.maxCommitmentKopecks||persisted.idempotencyKey!==expected.idempotencyKey||
+      persisted.createdAt!==expected.createdAt||persisted.expiresAt!==expected.expiresAt) {
+    throw new Error("Persisted promotion child plan does not match batch definition");
+   }
    const record=await input.store.findExecutionRecord(persisted.id);
-   if(record) childStates[child.id]=stateOf(record);
+   if(record){
+    if(record.actionPlanId!==persisted.id) throw new Error("Persisted promotion execution identity mismatch");
+    childStates[child.id]=stateOf(record);
+   }
   }
  }
  return {childStates};
@@ -38,8 +48,18 @@ export async function reconcilePromotionBatchProgress(input:{
  const progress:PromotionBatchProgress={childStates};
  for(const child of input.batch.children){
   if(progress.childStates[child.id]!=="UNCERTAIN") continue;
-  const plan=buildPromotionChildActionPlan({parent:input.parent,batch:input.batch,child,createdAt:input.now,expiresAt:input.expiresAt});
+  if(!input.store.findActionPlan) throw new Error("Persisted child plan lookup is required for batch recovery");
+  const planId=promotionChildActionPlanId(input.parent.id,child.id);
+  const plan=await input.store.findActionPlan(planId);
+  if(!plan) continue;
+  const expected=buildPromotionChildActionPlan({parent:input.parent,batch:input.batch,child,createdAt:plan.createdAt,expiresAt:plan.expiresAt});
+  if(plan.id!==expected.id||plan.actionType!==expected.actionType||plan.payloadHash!==expected.payloadHash||
+     JSON.stringify(plan.target)!==JSON.stringify(expected.target)||JSON.stringify(plan.payload)!==JSON.stringify(expected.payload)||
+     plan.maxCommitmentKopecks!==expected.maxCommitmentKopecks||plan.idempotencyKey!==expected.idempotencyKey) {
+   throw new Error("Persisted promotion child plan does not match batch definition");
+  }
   const record=await input.store.findExecutionRecord(plan.id);
+  if(record&&record.actionPlanId!==plan.id) throw new Error("Persisted promotion execution identity mismatch");
   if(!record || (record.result!=="UNCERTAIN" && record.result!=="IN_PROGRESS")) continue;
   const commitment=plan.maxCommitmentKopecks;
   if(commitment===undefined || !Number.isSafeInteger(commitment) || commitment<0) throw new Error("Promotion child has invalid commitment");

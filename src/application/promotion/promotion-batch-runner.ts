@@ -39,7 +39,12 @@ export async function runPromotionExecutionBatch(input:{
   for(const id of gate.nextChildIds){
    const child=input.batch.children.find(c=>c.id===id);
    if(!child) return {status:"BLOCKED",progress:{childStates},executedChildIds,reason:"released_child_missing_from_batch"};
-   const plan=buildPromotionChildActionPlan({parent:input.parent,batch:input.batch,child,createdAt:input.now,expiresAt:input.expiresAt});
+   let plan:ActionPlan;
+   try {
+    plan=buildPromotionChildActionPlan({parent:input.parent,batch:input.batch,child,createdAt:input.now,expiresAt:input.expiresAt});
+   } catch(error) {
+    return {status:"BLOCKED",progress:{childStates},executedChildIds,reason:error instanceof Error?error.message:"child_action_plan_invalid"};
+   }
    const record=await input.runner.run(plan);
    executedChildIds.push(id);
    if(!isValidChildExecutionRecord(record,plan)){

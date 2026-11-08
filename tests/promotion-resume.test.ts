@@ -17,3 +17,24 @@ test("resume reconciles uncertain cut before executing add",async()=>{
  const result=await resumePersistedPromotionBatch({store,parent,batch,now:"2026-10-30T16:30:00Z",expiresAt:"2026-10-30T17:30:00Z",resolver:{resolve:async()=> "SUCCEEDED"},runChild:async(p:any)=>{called.push(String(p.payload.childMutationId));return {id:"e2",actionPlanId:p.id,result:"SUCCEEDED",startedAt:"2026-10-30T16:30:00Z",completedAt:"2026-10-30T16:31:00Z"};}});
  assert.deepEqual(called,["add"]); assert.equal(result.status,"SUCCEEDED");
 });
+
+test("resume reconciles an existing uncertain child after parent expiry but does not create new paid actions",async()=>{
+ const plans=new Map<string,any>(),records=new Map<string,any>();
+ const store:any={saveActionPlan:async(p:any)=>plans.set(p.id,p),saveExecutionRecord:async(r:any)=>records.set(r.actionPlanId,r),findExecutionRecord:async(id:string)=>records.get(id)??null,findActionPlan:async(id:string)=>plans.get(id)??null,appendAuditEvent:async()=>{},settleReservation:async()=> "COMMITTED",activeReservationKopecks:async()=>10};
+ const cutPlan=buildPromotionChildActionPlan({parent,batch,child:cut,createdAt:"2026-10-30T16:10:00Z",expiresAt:"2026-10-30T17:00:00Z"});
+ await store.saveActionPlan(cutPlan);
+ await store.saveExecutionRecord({id:"e1",actionPlanId:cutPlan.id,result:"UNCERTAIN",startedAt:"2026-10-30T16:10:00Z"});
+ const called:string[]=[];
+ const result=await resumePersistedPromotionBatch({store,parent,batch,now:"2026-10-30T18:30:00Z",expiresAt:"2026-10-30T17:30:00Z",resolver:{resolve:async()=> "SUCCEEDED"},runChild:async(p:any)=>{called.push(String(p.payload.childMutationId));return {id:"e2",actionPlanId:p.id,result:"SUCCEEDED",startedAt:"2026-10-30T18:30:00Z",completedAt:"2026-10-30T18:31:00Z"};}});
+ assert.deepEqual(called,[]);
+ assert.equal(result.status,"BLOCKED");
+ assert.equal(result.progress.childStates.cut,"SUCCEEDED");
+ assert.match(result.reason,/expired/);
+});
+test("persisted child plan mismatch blocks recovery rather than trusting old progress",async()=>{
+ const plans=new Map<string,any>(),records=new Map<string,any>();
+ const store:any={saveActionPlan:async(p:any)=>plans.set(p.id,p),saveExecutionRecord:async(r:any)=>records.set(r.actionPlanId,r),findExecutionRecord:async(id:string)=>records.get(id)??null,findActionPlan:async(id:string)=>plans.get(id)??null,appendAuditEvent:async()=>{},settleReservation:async()=> "COMMITTED"};
+ const cutPlan=buildPromotionChildActionPlan({parent,batch,child:cut,createdAt:"2026-10-30T16:10:00Z",expiresAt:"2026-10-30T17:00:00Z"});
+ await store.saveActionPlan({...cutPlan,payload:{...cutPlan.payload,bidPenny:999}});
+ await assert.rejects(resumePersistedPromotionBatch({store,parent,batch,now:"2026-10-30T16:30:00Z",expiresAt:"2026-10-30T17:30:00Z",resolver:{resolve:async()=> "UNKNOWN"},runChild:async(p:any)=>({id:"e",actionPlanId:p.id,result:"SUCCEEDED",startedAt:"2026-10-30T16:30:00Z",completedAt:"2026-10-30T16:31:00Z"})}),/does not match batch definition/);
+});
