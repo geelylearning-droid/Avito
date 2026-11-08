@@ -28,3 +28,12 @@ test("promotion intelligence controls initialize independently of competitor for
   assert.ok(init >= 0 && competitorHandler > init, "promotion controls must be declared before competitor submit handler");
   assert.ok(refresh >= init && refresh < competitorHandler, "own listings must load during page initialization");
 });
+
+test("promotion report exposes unified VAS, CPX, Avito Stats, CRM and finance evidence", () => {
+  const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+  assert.ok(source.includes("promotionRankStore.listIntegratedObservations()"));
+  assert.ok(source.includes("promotionCpxSnapshotStore") || source.includes("cpxSnapshotStore"));
+  assert.ok(source.includes("Единая история: позиция · цены Avito · расходы · результаты"));
+  assert.ok(source.includes("CRM: нет событий в окне / источник не подтверждён"));
+  assert.ok(source.includes("Avito Stats: нет точного окна"));
+});
