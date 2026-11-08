@@ -12,7 +12,12 @@ export interface DailyListingObservation {
   spendKopecks?: number;
   views?: number;
   contacts?: number;
+  crmContacts?: number;
   qualifiedLeads?: number;
+  viewings?: number;
+  reservations?: number;
+  deals?: number;
+  lost?: number;
   qualifiedLeadCoverage: "COMPLETE" | "INCOMPLETE";
   marginKopecks?: number;
   financialEvidence: "MATURED" | "IMMATURE" | "INCOMPLETE";
@@ -193,19 +198,19 @@ export function buildDailyListingTrend(input: {
         && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd
         && lead.listingId === row.listingId);
       const cohortContactIds = new Set(cohortContacts.flatMap((lead) => lead.sourceRecordId ? [lead.sourceRecordId] : []));
-      const linkedQualifiedEvents = input.leads.filter((lead) => lead.stage === "QUALIFIED" && lead.source === "crm"
+      const linkedPipelineEvents = input.leads.filter((lead) => lead.stage !== "CONTACT" && lead.source === "crm"
         && lead.originatingContactSourceRecordId !== undefined
         && cohortContactIds.has(lead.originatingContactSourceRecordId));
       const contactBySourceId = new Map(cohortContacts.flatMap((lead) =>
         lead.sourceRecordId ? [[lead.sourceRecordId, lead] as const] : []));
-      const invalidLinkedQualifiedEvent = linkedQualifiedEvents.some((event) => {
+      const invalidLinkedPipelineEvent = linkedPipelineEvents.some((event) => {
         const contact = contactBySourceId.get(event.originatingContactSourceRecordId!);
         return !contact || event.personKey !== contact.personKey
           || Date.parse(event.occurredAt) < Date.parse(contact.occurredAt)
           || (event.listingId !== undefined && event.listingId !== row.listingId)
           || (event.propertyId !== undefined && contact.propertyId !== undefined && event.propertyId !== contact.propertyId);
       });
-      const unlinkedQualifiedEvents = input.leads.some((lead) => lead.stage === "QUALIFIED" && lead.source === "crm"
+      const unlinkedPipelineEvents = input.leads.some((lead) => lead.stage !== "CONTACT" && lead.source === "crm"
         && !lead.originatingContactSourceRecordId
         && (lead.listingId === row.listingId
           || (!lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing)))
@@ -216,11 +221,16 @@ export function buildDailyListingTrend(input: {
       const duplicateContactIds = cohortContacts.some((contact) => !contact.sourceRecordId
         || input.leads.filter((event) => event.source === "crm" && event.sourceRecordId === contact.sourceRecordId).length !== 1);
       const qualifiedEvidenceComplete = Number.isFinite(leadWatermark) && leadWatermark >= nowMs
-        && !invalidLinkedQualifiedEvent && !unlinkedQualifiedEvents && !duplicateContactIds && !propertyOnlyCohortContacts;
+        && !invalidLinkedPipelineEvent && !unlinkedPipelineEvents && !duplicateContactIds && !propertyOnlyCohortContacts;
       if (qualifiedEvidenceComplete) qualifiedLeadCompleteListingDays += 1;
-      const qualifiedLeads = qualifiedEvidenceComplete
-        ? new Set(linkedQualifiedEvents.map((event) => event.originatingContactSourceRecordId!)).size
-        : undefined;
+      const countStage = (stage: LeadEvent["stage"]) => new Set(linkedPipelineEvents
+        .filter((event) => event.stage === stage).map((event) => event.originatingContactSourceRecordId)).size;
+      const crmContacts = qualifiedEvidenceComplete ? cohortContactIds.size : undefined;
+      const qualifiedLeads = qualifiedEvidenceComplete ? countStage("QUALIFIED") : undefined;
+      const viewings = qualifiedEvidenceComplete ? countStage("VIEWING") : undefined;
+      const reservations = qualifiedEvidenceComplete ? countStage("RESERVATION") : undefined;
+      const deals = qualifiedEvidenceComplete ? countStage("DEAL") : undefined;
+      const lost = qualifiedEvidenceComplete ? countStage("LOST") : undefined;
       const maturityAt = dayEnd + LEAD_TO_DEAL_MATURATION_DAYS * DAY_MS;
       const cohortMaturesAt = iso(maturityAt);
       const financiallyMature = nowMs >= maturityAt && Number.isFinite(financialWatermark)
@@ -249,7 +259,12 @@ export function buildDailyListingTrend(input: {
         ...(row.spendKopecks === undefined ? {} : { spendKopecks: row.spendKopecks }),
         ...(row.views === undefined ? {} : { views: row.views }),
         ...(row.contacts === undefined ? {} : { contacts: row.contacts }),
+        ...(crmContacts === undefined ? {} : { crmContacts }),
         ...(qualifiedLeads === undefined ? {} : { qualifiedLeads }),
+        ...(viewings === undefined ? {} : { viewings }),
+        ...(reservations === undefined ? {} : { reservations }),
+        ...(deals === undefined ? {} : { deals }),
+        ...(lost === undefined ? {} : { lost }),
         qualifiedLeadCoverage: qualifiedEvidenceComplete ? "COMPLETE" : "INCOMPLETE",
         ...(marginKopecks === undefined ? {} : { marginKopecks }),
         financialEvidence,
