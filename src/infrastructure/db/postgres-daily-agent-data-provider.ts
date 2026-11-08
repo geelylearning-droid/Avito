@@ -87,14 +87,14 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
     // Include exposure-period leads and every originating lead referenced by a
     // financial outcome in the maturation horizon, even when that lead predates the window.
     const leads = listingIds.length ? (await this.db.query(
-      `SELECT DISTINCT le.* FROM lead_events le WHERE ((le.occurred_at >= $1 AND le.occurred_at <= $2) OR le.source_record_id IN (SELECT d.lead_source_record_id FROM deal_financial_outcomes d WHERE d.occurred_at >= $1 AND d.occurred_at < LEAST($2::timestamptz + ($6::int * INTERVAL '1 day'), $5::timestamptz) AND d.lead_source_record_id IS NOT NULL AND (d.listing_id = ANY($3::uuid[]) OR d.property_id = ANY($4::uuid[])))) AND (le.listing_id = ANY($3::uuid[]) OR le.property_id = ANY($4::uuid[])
+      \`SELECT DISTINCT le.* FROM lead_events le WHERE ((le.occurred_at >= $1 AND le.occurred_at <= $2) OR le.source_record_id IN (SELECT d.lead_source_record_id FROM deal_financial_outcomes d WHERE d.occurred_at >= $1 AND d.occurred_at < LEAST($2::timestamptz + ($6::int * INTERVAL '1 day'), $5::timestamptz) AND d.lead_source_record_id IS NOT NULL AND (d.listing_id = ANY($3::uuid[]) OR d.property_id = ANY($4::uuid[])))) AND (le.listing_id = ANY($3::uuid[]) OR le.property_id = ANY($4::uuid[])
         OR EXISTS (
           SELECT 1 FROM lead_events originating_contact
           WHERE originating_contact.source='crm'
             AND originating_contact.source_record_id=le.originating_contact_source_record_id
             AND (originating_contact.listing_id = ANY($3::uuid[]) OR originating_contact.property_id = ANY($4::uuid[]))
         )
-        
+        OR (le.source='crm' AND le.listing_id IS NULL AND le.property_id IS NULL)) ORDER BY le.occurred_at\`,
       [input.from, input.to, listingIds, propertyIds, input.capturedAt, LEAD_TO_DEAL_MATURATION_DAYS],
     )).rows : [];
     const activePropertyIds = new Set(listings.map((listing) => listing.property_id));
