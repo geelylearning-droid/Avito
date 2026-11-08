@@ -92,8 +92,9 @@ export function buildFunnel(
         && (activeListingIdsByProperty?.get(event.propertyId) ?? []).length === 1
         && activeListingIdsByProperty?.get(event.propertyId)?.[0] === listingId)));
   const scopedContactIds = new Set(scopedContacts.flatMap((event) => event.sourceRecordId ? [event.sourceRecordId] : []));
-  const allContactSourceIds = new Set(leads.flatMap((event) =>
-    event.source === "crm" && event.stage === "CONTACT" && event.sourceRecordId ? [event.sourceRecordId] : []));
+  const allContactsBySourceId = new Map(leads.flatMap((event) =>
+    event.source === "crm" && event.stage === "CONTACT" && event.sourceRecordId
+      ? [[event.sourceRecordId, event] as const] : []));
   const listingLeads = leads.filter((event) => {
     if (event.listingId !== undefined) return event.listingId === listingId;
     if (event.source === "crm" && event.stage !== "CONTACT"
@@ -104,8 +105,16 @@ export function buildFunnel(
     }
     // An unscoped, unlinked CRM stage event may belong to any listing.
     // A link to a known CONTACT belonging elsewhere is not a blocker here.
-    return event.source === "crm" && event.stage !== "CONTACT"
-      && (!event.originatingContactSourceRecordId || !allContactSourceIds.has(event.originatingContactSourceRecordId));
+    if (event.source !== "crm" || event.stage === "CONTACT") return false;
+    if (!event.originatingContactSourceRecordId) return true;
+    const origin = allContactsBySourceId.get(event.originatingContactSourceRecordId);
+    if (!origin) return true;
+    if (origin.listingId !== undefined) return origin.listingId === listingId;
+    if (origin.propertyId !== undefined) {
+      const candidates = activeListingIdsByProperty?.get(origin.propertyId) ?? [];
+      return candidates.length === 0 || candidates.includes(listingId);
+    }
+    return true;
   });
   const contactEvents = listingLeads.filter((event) =>
     event.source === "crm" && event.stage === "CONTACT");
