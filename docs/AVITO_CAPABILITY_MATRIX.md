@@ -126,7 +126,7 @@ The project has a typed read-only CPX bid reader, but this is not evidence that 
 
 The CPX response fields `recBidPenny`, `minBidPenny`, `maxBidPenny` and forecast values must be described as the platform's returned bid/forecast data for that item/action type. They do not expose competitor spend or prove the minimum amount required to reach a particular search position.
 
-A separate VAS price lookup appears in public API references, but it has not yet been validated against the project's bundled official snapshot. It remains a discovery item, not an executable project capability.
+The VAS price lookup is implemented as a read-only integration from the API reference contract. The code and fixtures are tested, but real-estate category/account availability remains NEEDS_LIVE_VERIFICATION until an authorized live item request succeeds.
 
 
 ### VAS price lookup
@@ -134,3 +134,16 @@ A separate VAS price lookup appears in public API references, but it has not yet
 Content Studio now performs a read-only price lookup for the selected own listing using `GET /core/v1/accounts/self` followed by `POST /core/v1/accounts/{userId}/vas/prices` with `itemIds`. The returned per-listing `vas` array contains service `slug`, `price` and optional `priceOld`; available stickers are returned separately. Price quotes are saved as immutable timestamped snapshots in migrations `0044_promotion_vas_price_snapshots.sql`.
 
 The VAS quote is a current price for a named promotion service, not a bid for search rank and not a guarantee of top-N placement. No purchase/mutation endpoint is called. A missing item in the response or 401/403/404 is reported as unavailable for that request; it does not prove global real-estate category ineligibility.
+
+
+### Unified promotion evidence report — 2026-11-08
+
+Content Studio now retains read-only CPX snapshots as well as VAS price snapshots. Each manual search-position observation is joined to:
+- the latest Avito Stats record for the exact same listing and spend interval (impressions, views, contacts and promo spend);
+- CRM lead events and first-response time inside that interval, when CRM events exist;
+- deal count and recorded margin inside that interval, when linked financial outcomes exist;
+- the latest VAS and CPX quote snapshots captured no later than the position observation.
+
+Missing sources remain `null` / "нет данных", never zero. A VAS or CPX snapshot is time-stamped and does not prove that the quoted price was actually purchased or that a search rank was caused by it. CRM/deal values are reported only when source rows exist; their coverage and attribution must still be validated before causal or unit-economics claims.
+
+New storage migrations: `0045_promotion_cpx_snapshots.sql`. Readiness checks require rank, VAS and CPX snapshot tables after all migrations are applied.
