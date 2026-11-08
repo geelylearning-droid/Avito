@@ -57,7 +57,7 @@ function fixture() {
       source: "crm", sourceRecordId: "finance-deal-" + day,
     });
   }
-  return { windows, leads, outcomes };
+  return { windows, leads, dealFinancialOutcomes: outcomes };
 }
 
 test("builds separate non-overlapping listing-day signals for CPQL and matured net contribution", () => {
