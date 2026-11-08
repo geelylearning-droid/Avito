@@ -11,7 +11,12 @@ const observation = (overrides: Partial<DailyListingObservation> = {}): DailyLis
   views: 120,
   contacts: 8,
   spendKopecks: 10_000,
+  crmContacts: 4,
   qualifiedLeads: 0,
+  viewings: 1,
+  reservations: 2,
+  deals: 1,
+  lost: 0,
   qualifiedLeadCoverage: "COMPLETE",
   marginKopecks: -5_000,
   financialEvidence: "MATURED",
@@ -36,7 +41,12 @@ test("persists one idempotent daily row per listing/day with zero and negative v
   assert.ok(captured?.sql.includes("ON CONFLICT (listing_id,observation_day) DO UPDATE"));
   assert.ok(captured?.sql.includes("EXCLUDED.financial_evidence <> 'IMMATURE'"));
   const rows = JSON.parse(String(captured?.params?.[0]));
+  assert.equal(rows[0].crm_contacts, 4);
   assert.equal(rows[0].qualified_leads, 0);
+  assert.equal(rows[0].viewings, 1);
+  assert.equal(rows[0].reservations, 2);
+  assert.equal(rows[0].deals, 1);
+  assert.equal(rows[0].lost, 0);
   assert.equal(rows[0].margin_kopecks, -5_000);
   assert.equal(rows[0].qualified_lead_coverage, "COMPLETE");
 });
@@ -76,7 +86,8 @@ test("reads bounded listing history and normalizes dates", async () => {
       params = values;
       return { rows: [{
         observation_day: "2026-11-01",
-        views: "120", contacts: "8", spend_kopecks: "10000", qualified_leads: "0",
+        views: "120", contacts: "8", spend_kopecks: "10000", crm_contacts: "4", qualified_leads: "0",
+        viewings: "1", reservations: "2", deals: "1", lost: "0",
         qualified_lead_coverage: "COMPLETE", margin_kopecks: "-5000",
         financial_evidence: "MATURED", cohort_matures_at: "2027-01-30T00:00:00.000Z",
         stats_captured_at: "2026-11-09T06:00:00.000Z",
@@ -89,7 +100,12 @@ test("reads bounded listing history and normalizes dates", async () => {
   });
   assert.deepEqual(params, ["11111111-1111-4111-8111-111111111111", 30]);
   assert.equal(rows[0]?.day, "2026-11-01");
+  assert.equal(rows[0]?.crmContacts, "4");
   assert.equal(rows[0]?.qualifiedLeads, "0");
+  assert.equal(rows[0]?.viewings, "1");
+  assert.equal(rows[0]?.reservations, "2");
+  assert.equal(rows[0]?.deals, "1");
+  assert.equal(rows[0]?.lost, "0");
   assert.equal(rows[0]?.marginKopecks, "-5000");
 });
 
