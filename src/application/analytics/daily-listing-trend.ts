@@ -202,7 +202,7 @@ export function buildDailyListingTrend(input: {
         && financialWatermark >= maturityAt && leadComplete;
       const propertyOnlyCohortContacts = input.leads.some((lead) => lead.stage === "CONTACT" && lead.source === "crm"
         && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd
-        && !lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty));
+        && !lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing));
       const propertyOnlyFinancialOutcomes = input.dealFinancialOutcomes.some((outcome) =>
         !outcome.listingId && Date.parse(outcome.occurredAt) >= dayStart
         && Date.parse(outcome.occurredAt) <= maturityAt
@@ -287,7 +287,7 @@ export function buildDailyListingTrend(input: {
           if (priorNet !== 0) signals.push(compareRate(listingId, "NET_CONTRIBUTION_PER_SPEND", priorNet, latestNet,
             { from: prior[0]!.day, to: iso(Date.parse(prior[6]!.day) + DAY_MS), observations: 7 },
             { from: latest[0]!.day, to: iso(Date.parse(latest[6]!.day) + DAY_MS), observations: 7 },
-            "MATURED_FINANCIAL_COHORT", false));
+            "MATURED_FINANCIAL_COHORT", false, threshold));
         }
       }
     }
@@ -307,7 +307,7 @@ export function buildDailyListingTrend(input: {
     observations,
     signals,
     coverage: {
-      exactDailyWindows, missingSpendWindows, qualifiedLeadCompleteDays, maturedFinancialDays,
+      exactDailyWindows, missingSpendWindows, qualifiedLeadCompleteListingDays, maturedFinancialDays,
       listingsWithSignals: new Set(signals.map((row) => row.listingId)).size,
     },
     limitations,
