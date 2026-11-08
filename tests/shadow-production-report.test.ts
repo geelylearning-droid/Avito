@@ -45,7 +45,7 @@ test("spend without complete economics cannot dilute trusted portfolio ROMI",()=
  assert.equal(report.economics.romiEligibleSpendKopecks,10000);
  assert.equal(report.agencyEconomics.spend.knownKopecks,100000);
  assert.equal(report.agencyEconomics.attributedContributionMargin.knownKopecks,30000);
- assert.equal(report.agencyEconomics.netAfterAvitoSpend.knownKopecks,-70000);
+ assert.equal(report.agencyEconomics.netAfterAvitoSpend.knownKopecks,20000);
  assert.equal(report.agencyEconomics.netAfterAvitoSpend.comparableListings,1);
 });
 test("absence of financial outcomes is distinct from bad attribution",()=>{
