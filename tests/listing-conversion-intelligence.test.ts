@@ -17,7 +17,7 @@ test("observation is insufficient without view-to-contact evidence",()=>{
 
 test("feature comparison stays observational",()=>{
  const rows=["1","2","3","4","5","6"].map((id,i)=>buildListingConversionObservation({listingId:"listing-"+id,content:content("content-"+id,i<3?"2-комн. 50 м² центр":"Квартира","Преимущества: светлая. Покажем объект."),windows:[windowFor("listing-"+id,100,i<3?10:5)],capturedAt:"2026-10-30T00:00:00Z"}));
- const signal=compareConversionFeatures(rows).find(x=>x.feature==="TITLE_HAS_NUMERIC_DETAIL")!;
+ const signal=compareConversionFeatures(rows,3).find(x=>x.feature==="TITLE_HAS_NUMERIC_DETAIL")!;
  assert.equal(signal.evidence,"OBSERVATIONAL"); assert.equal(signal.causalClaimAllowed,false); assert.ok(Math.abs(signal.delta!-.05)<1e-10);
 });
 
@@ -35,7 +35,7 @@ test("historical comparison deduplicates repeated snapshots of the same listing/
 
 test("interaction signals remain observational",()=>{
  const rows=["1","2","3","4","5","6"].map((id,i)=>buildListingConversionObservation({listingId:"listing-"+id,content:content("content-"+id,i<3?"2-комн. 50 м² центр":"Квартира","Преимущества: светлая. Покажем объект."),windows:[windowFor("listing-"+id,100,i<3?10:5)],capturedAt:"2026-10-30T00:00:00Z"}));
- const interactions=compareConversionInteractions(rows);
+ const interactions=compareConversionInteractions(rows,3);
  const signal=interactions.find((x)=>x.features[0]==="TITLE_HAS_NUMERIC_DETAIL"&&x.features[1]==="TITLE_HAS_LOCATION_SIGNAL")!;
  assert.equal(signal.evidence,"OBSERVATIONAL");
  assert.equal(signal.causalClaimAllowed,false);
@@ -45,8 +45,14 @@ test("interaction signals remain observational",()=>{
 });
 
 
+test("default evidence policy refuses to infer a market pattern from three listings per arm",()=>{
+ const rows=["1","2","3","4","5","6"].map((id,i)=>buildListingConversionObservation({listingId:"listing-"+id,content:content("content-"+id,i<3?"2-комн. 50 м² центр":"Квартира","Преимущества: светлая. Покажем объект."),windows:[windowFor("listing-"+id,100,i<3?10:5)],capturedAt:"2026-10-30T00:00:00Z"}));
+ const signal=compareConversionFeatures(rows).find(x=>x.feature==="TITLE_HAS_NUMERIC_DETAIL")!;
+ assert.equal(signal.evidence,"INSUFFICIENT_DATA");
+ assert.equal(signal.adjustedDelta,undefined);
+});
 test("observational signals can become non-executable hypotheses",()=>{
- const signal={feature:"TITLE_HAS_NUMERIC_DETAIL" as const,listingsWithFeature:8,listingsWithoutFeature:7,withRate:.12,withoutRate:.08,delta:.04,adjustedDelta:.03,matchedCohorts:3,matchedListingsWithFeature:5,matchedListingsWithoutFeature:5,unmatchedListings:5,evidence:"OBSERVATIONAL" as const,causalClaimAllowed:false as const};
+ const signal={feature:"TITLE_HAS_NUMERIC_DETAIL" as const,listingsWithFeature:18,listingsWithoutFeature:17,withRate:.12,withoutRate:.08,delta:.04,adjustedDelta:.03,matchedCohorts:3,matchedListingsWithFeature:15,matchedListingsWithoutFeature:15,unmatchedListings:5,evidence:"OBSERVATIONAL" as const,causalClaimAllowed:false as const};
  const hypothesis=buildConversionHypotheses([signal])[0]!;
  assert.equal(hypothesis.evidence,"OBSERVATIONAL_HYPOTHESIS");
  assert.equal(hypothesis.executable,false);
