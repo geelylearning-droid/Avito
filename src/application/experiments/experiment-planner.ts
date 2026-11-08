@@ -10,6 +10,8 @@ export interface ControlledExperimentEvidence {
   design: "CONTROLLED";
   assignmentIntegrity: boolean;
   exposureVerified: boolean;
+  /** Authoritative proof that the channel actually delivered the assigned variant. */
+  deliveryVerified: boolean;
   contaminationDetected: boolean;
   balanceVerified: boolean;
   controlDenominator: number;
@@ -119,6 +121,7 @@ export function controlledEvidenceEligible(evidence: ControlledExperimentEvidenc
   return Number.isSafeInteger(minimumDenominator) && minimumDenominator > 0 &&
     evidence.assignmentIntegrity &&
     evidence.exposureVerified &&
+    evidence.deliveryVerified &&
     !evidence.contaminationDetected &&
     evidence.balanceVerified &&
     validCount(evidence.controlExposedUnits) &&
