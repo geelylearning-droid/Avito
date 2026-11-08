@@ -109,3 +109,27 @@ test("Postgres CRM store allows financial amount corrections without changing de
  await ingestCrmBatch({store,deals:[{...deal,marginKopecks:275000,revenueKopecks:900000}]});
  assert.equal(fake.calls.at(-1),"COMMIT");
 });
+
+
+test("Postgres CRM store validates and persists later pipeline events against exact CONTACT source IDs",async()=>{
+ const fake=fakePool();
+ const store=new PostgresCrmIngestionStore(fake.pool as any);
+ const qualified={sourceRecordId:"crm-qualified-1",originatingContactSourceRecordId:"crm-lead-1",
+  personKey:"hashed-person-1",stage:"QUALIFIED" as const,occurredAt:"2026-11-01T11:00:00Z"};
+ await ingestCrmBatch({store,leads:[qualified,lead]});
+ assert.deepEqual(fake.calls,[
+  "BEGIN",
+  "INSERT INTO lead_events(id,property_id,listing_id,person_key,stage,occurred_at,source,first_response_seconds,source_record_id,originating_contact_source_record_id)",
+  "SELECT person_key,listing_id,property_id,occurred_at,stage FROM",
+  "INSERT INTO lead_events(id,property_id,listing_id,person_key,stage,occurred_at,source,first_response_seconds,source_record_id,originating_contact_source_record_id)",
+  "COMMIT",
+ ]);
+});
+
+test("Postgres CRM store rejects a pipeline event linked to another person's CONTACT",async()=>{
+ const fake=fakePool(undefined,{person_key:"another-person",listing_id:null,property_id:null,occurred_at:"2026-11-01T10:00:00Z",stage:"CONTACT"});
+ const qualified={sourceRecordId:"crm-qualified-1",originatingContactSourceRecordId:"crm-lead-1",
+  personKey:"hashed-person-1",stage:"QUALIFIED" as const,occurredAt:"2026-11-01T11:00:00Z"};
+ await assert.rejects(ingestCrmBatch({store:new PostgresCrmIngestionStore(fake.pool as any),leads:[lead,qualified]}),/originating CONTACT personKey does not match/);
+ assert.equal(fake.calls.at(-1),"ROLLBACK");
+});
