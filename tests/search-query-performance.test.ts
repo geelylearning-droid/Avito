@@ -8,7 +8,7 @@ const row=(id:string,listingId:string,overrides:Partial<SearchQueryPerformanceOb
  placementType:"PROMOTED",deviceType:"MOBILE",sortOrder:"RELEVANCE",...overrides
 });
 test("aggregates the query funnel and reports CTR separately from lead quality",()=>{
- const reports=buildSearchQueryPerformanceReports(Array.from({length:5},(_,i)=>row("r"+i,"l"+i)));
+ const reports=buildSearchQueryPerformanceReports(Array.from({length:20},(_,i)=>row("r"+i,"l"+i)));
  assert.equal(reports.length,1);
  assert.equal(reports[0]!.ctr,0.1);
  assert.equal(reports[0]!.viewToContactRate,0.1);
@@ -17,7 +17,7 @@ test("aggregates the query funnel and reports CTR separately from lead quality",
  assert.equal(reports[0]!.status,"OBSERVATIONAL");
 });
 test("does not turn missing CRM coverage into zero qualified leads",()=>{
- const reports=buildSearchQueryPerformanceReports(Array.from({length:5},(_,i)=>row("r"+i,"l"+i,{crmObserved:false,qualifiedLeads:null})));
+ const reports=buildSearchQueryPerformanceReports(Array.from({length:20},(_,i)=>row("r"+i,"l"+i,{crmObserved:false,qualifiedLeads:null})));
  assert.equal(reports[0]!.qualifiedLeads,null);
  assert.equal(reports[0]!.contactToQualifiedRate,null);
  assert.equal(reports[0]!.crmCoveredListings,0);
