@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzeMarketContentPatterns, type MarketContentRow } from "../src/application/competitive-intelligence/market-content-patterns.js";
-const make=(id:string):MarketContentRow=>({id,city:"Казань",propertyType:"apartment",rooms:2,title:"2-комнатная квартира 54 м² в центре, светлая рядом с метро",description:"Планировка:\nКухня 12 м².\n\nПреимущества:\nРядом метро 5 минут. Звоните.",photoCount:10});
+const make=(id:string):MarketContentRow=>({id,city:"Казань",propertyType:"apartment",rooms:2,title:"2-комнатная квартира 54 м² в центре, светлая рядом с метро",description:"Планировка:\nКухня 12 м².\n\nПреимущества:\nРядом метро 5 минут. Звоните.",photoCount:10,areaSqm:54,priceRub:9000000});
 test("does not promote repeated phrases from three listings to market patterns",()=>{
  const reports=analyzeMarketContentPatterns(["1","2","3"].map(make));
  assert.equal(reports[0]!.evidence,"INSUFFICIENT_DATA");
