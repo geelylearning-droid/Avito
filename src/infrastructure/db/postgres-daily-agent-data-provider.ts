@@ -134,6 +134,8 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
       ...(leadSync?.complete_through ? {crmLeadsCompleteThrough:new Date(leadSync.complete_through).toISOString()} : {}),
       inventory: {
         activeListingIds: inventoryListingIds,
+        financialEvidenceListingIds: listingIds,
+        financialEvidencePropertyIds: propertyIds,
         experimentListingIds: [...new Set(experimentListings.map((listing) => listing.id as string))],
         activeListingsMissingContentIds: inventoryListingIds.filter((listingId) => !currentContentByListingId.get(listingId)),
         experimentListingsMissingContentIds: experimentListings.filter((listing) => !currentContentByListingId.get(listing.id)).map((listing) => listing.id),

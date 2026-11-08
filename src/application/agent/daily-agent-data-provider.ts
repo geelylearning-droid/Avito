@@ -15,6 +15,9 @@ export interface DailyAgentDataset {
   /** Source inventory captured before content-based filtering; absent for non-DB snapshot providers. */
   inventory?: {
     activeListingIds: readonly UUID[];
+    /** Exact listing/property scope used to load CRM dealFinancialOutcomes, including unfinished experiment cohorts. */
+    financialEvidenceListingIds: readonly UUID[];
+    financialEvidencePropertyIds: readonly UUID[];
     experimentListingIds: readonly UUID[];
     activeListingsMissingContentIds: readonly UUID[];
     experimentListingsMissingContentIds: readonly UUID[];
