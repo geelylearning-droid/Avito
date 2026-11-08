@@ -66,12 +66,12 @@ export class PostgresTitleExperimentStore {
     "SELECT e.listing_id,e.content_version_id AS expected_version,a.id AS active_assignment_id,a.content_version_id AS active_version,a.starts_at " +
     "FROM title_experiment_assignments e LEFT JOIN listing_content_assignments a ON a.listing_id=e.listing_id AND a.ends_at IS NULL " +
     "WHERE e.experiment_id=$1 ORDER BY e.listing_id",[id]);
-   if(active.rows.length!==plan.assignments.length||active.rows.some(x=>!x.active_version||String(x.active_version)!==String(x.expected_version)||!x.starts_at||Date.parse(String(x.starts_at))<Date.parse(String(row.planned_at))))
+   if(active.rows.length!==plan.assignments.length||active.rows.some(x=>!x.active_version||String(x.active_version)!==String(x.expected_version)||!x.starts_at))
     throw new Error("Не все объявления имеют подтверждённую активную версию из плана. Сначала примените версии вручную и зафиксируйте их через Content Studio.");
    for(const assignment of active.rows){
     await client.query("UPDATE title_experiment_assignments SET activated_assignment_id=$3,activated_at=$4 WHERE experiment_id=$1 AND listing_id=$2",[id,assignment.listing_id,assignment.active_assignment_id,assignment.starts_at]);
    }
-   const effectiveStart=new Date(Math.max(...active.rows.map(x=>new Date(String(x.starts_at)).getTime())));
+   const effectiveStart=new Date(Math.max(Date.parse(String(row.planned_at)),...active.rows.map(x=>new Date(String(x.starts_at)).getTime())));
    if(!Number.isFinite(effectiveStart.getTime()))throw new Error("Не удалось определить время активации версий");
    const updated=await client.query("UPDATE title_experiments SET status='RUNNING',started_at=$2,updated_at=now() WHERE id=$1 RETURNING *",[id,effectiveStart.toISOString()]);
    await client.query("INSERT INTO title_experiment_events(experiment_id,event_type,payload) VALUES($1,'STARTED',$2::jsonb)",
@@ -99,12 +99,12 @@ export class PostgresTitleExperimentStore {
   }catch(error){await client.query("ROLLBACK");throw error;}
   finally{client.release();}
  }
- async activationAssignments(id:string):Promise<Array<{listingId:string;arm:"CONTROL"|"VARIANT";contentVersionId:string;assignedAt:string|null}>>{
+ async activationAssignments(id:string):Promise<Array<{listingId:string;arm:"CONTROL"|"VARIANT";contentVersionId:string;assignedAt:string|null;endsAt:string|null}>>{
   const r=await this.db.query(
-   "SELECT e.listing_id,e.arm,e.content_version_id,e.activated_at FROM title_experiment_assignments e " +
-   "WHERE e.experiment_id=$1 ORDER BY e.listing_id",[id]);
+   "SELECT e.listing_id,e.arm,e.content_version_id,e.activated_at,a.ends_at FROM title_experiment_assignments e " +
+   "LEFT JOIN listing_content_assignments a ON a.id=e.activated_assignment_id WHERE e.experiment_id=$1 ORDER BY e.listing_id",[id]);
   return r.rows.map(x=>({listingId:String(x.listing_id),arm:String(x.arm) as "CONTROL"|"VARIANT",
-   contentVersionId:String(x.content_version_id),assignedAt:x.activated_at?new Date(String(x.activated_at)).toISOString():null}));
+   contentVersionId:String(x.content_version_id),assignedAt:x.activated_at?new Date(String(x.activated_at)).toISOString():null,endsAt:x.ends_at?new Date(String(x.ends_at)).toISOString():null}));
  }
  async events(id:string):Promise<Array<{eventType:string;occurredAt:string;payload:unknown}>>{
   const r=await this.db.query("SELECT event_type,occurred_at,payload FROM title_experiment_events WHERE experiment_id=$1 ORDER BY occurred_at,id",[id]);
