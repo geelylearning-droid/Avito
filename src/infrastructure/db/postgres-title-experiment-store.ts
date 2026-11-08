@@ -75,7 +75,7 @@ export class PostgresTitleExperimentStore {
    if(!Number.isFinite(effectiveStart.getTime()))throw new Error("Не удалось определить время активации версий");
    const updated=await client.query("UPDATE title_experiments SET status='RUNNING',started_at=$2,updated_at=now() WHERE id=$1 RETURNING *",[id,effectiveStart.toISOString()]);
    await client.query("INSERT INTO title_experiment_events(experiment_id,event_type,payload) VALUES($1,'STARTED',$2::jsonb)",
-    [id,JSON.stringify({startedAt:at.toISOString(),operatorConfirmationRequired:true})]);
+    [id,JSON.stringify({startedAt:effectiveStart.toISOString(),operatorConfirmedAt:at.toISOString(),operatorConfirmationRequired:true})]);
    await client.query("COMMIT");
    return updated.rows[0]?mapRow(updated.rows[0]):undefined;
   }catch(error){await client.query("ROLLBACK");throw error;}
