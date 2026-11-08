@@ -21,7 +21,7 @@ export interface DailyListingObservation {
 
 export interface ListingTrendSignal {
   listingId: string;
-  metric: "CPQL" | "VIEW_TO_CONTACT_RATE" | "NET_CONTRIBUTION_PER_SPEND";
+  metric: "CPQL" | "QUALIFIED_LEAD_COUNT" | "VIEW_TO_CONTACT_RATE" | "NET_CONTRIBUTION_PER_SPEND";
   direction: "WORSENING" | "IMPROVING" | "STABLE";
   previousValue: number;
   recentValue: number;
@@ -246,14 +246,20 @@ export function buildDailyListingTrend(input: {
     if (complete(previous) && complete(recent)) {
       const previousLeads = previous.reduce((sum, row) => sum + row.qualifiedLeads!, 0);
       const recentLeads = recent.reduce((sum, row) => sum + row.qualifiedLeads!, 0);
-      if (previousLeads >= minimumQualified && recentLeads >= minimumQualified) {
-        const previousSpend = previous.reduce((sum, row) => sum + row.spendKopecks!, 0);
-        const recentSpend = recent.reduce((sum, row) => sum + row.spendKopecks!, 0);
-        if (previousSpend > 0 && recentSpend > 0) {
-          signals.push(compareRate(listingId, "CPQL", previousSpend / previousLeads, recentSpend / recentLeads,
-            { from: iso(previousFrom), to: iso(recentFrom), observations: 7, qualifiedLeads: previousLeads },
-            { from: iso(recentFrom), to: iso(todayStart), observations: 7, qualifiedLeads: recentLeads },
-            "OBSERVATIONAL", true, threshold));
+      if (previousLeads >= minimumQualified) {
+        signals.push(compareRate(listingId, "QUALIFIED_LEAD_COUNT", previousLeads, recentLeads,
+          { from: iso(previousFrom), to: iso(recentFrom), observations: 7, qualifiedLeads: previousLeads },
+          { from: iso(recentFrom), to: iso(todayStart), observations: 7, qualifiedLeads: recentLeads },
+          "OBSERVATIONAL", false, threshold));
+        if (recentLeads >= minimumQualified) {
+          const previousSpend = previous.reduce((sum, row) => sum + row.spendKopecks!, 0);
+          const recentSpend = recent.reduce((sum, row) => sum + row.spendKopecks!, 0);
+          if (previousSpend > 0 && recentSpend > 0) {
+            signals.push(compareRate(listingId, "CPQL", previousSpend / previousLeads, recentSpend / recentLeads,
+              { from: iso(previousFrom), to: iso(recentFrom), observations: 7, qualifiedLeads: previousLeads },
+              { from: iso(recentFrom), to: iso(todayStart), observations: 7, qualifiedLeads: recentLeads },
+              "OBSERVATIONAL", true, threshold));
+          }
         }
       }
     }
