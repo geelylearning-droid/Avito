@@ -50,7 +50,7 @@ test("zero-deal assigned listing is retained as zero margin when CRM and finance
     store,
     now:"2026-10-30T12:00:00Z",
     dataset:{
-      items:[],properties:[],leads:[],dealFinancialOutcomes:[],
+      items:[],properties:[],leads:[],dealFinancialOutcomes:[],crmFinancialsCompleteThrough:"2026-10-30T12:00:00Z",
       windows:[{id:id(700),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-30T12:00:00Z",impressions:10,spendKopecks:0,source:"avito",capturedAt:"2026-10-30T12:00:00Z"}],
     },
   });
@@ -146,4 +146,56 @@ test("dose evidence rejects overlapping Avito windows that would double count sp
     {id:id(954),listingId,from:"2026-10-30T06:00:00Z",to:"2026-10-30T12:00:00Z",impressions:10,spendKopecks:100,source:"avito",capturedAt:"2026-10-30T12:00:00Z"},
   ]}});
   assert.equal(observations.length,0);
+});
+
+
+test("dose evidence does not turn missing CRM finance completeness into zero margin",async()=>{
+ const listingId=id(1);
+ const experiment:any={id:id(910),decisionId:id(911),scopeKey:"PROPERTY_TYPE:APARTMENT",
+  assignments:[{experimentId:id(910),listingId,arm:"CONTROL",targetSpendKopecks:0,assignedAt:"2026-10-30T00:00:00Z"}],
+  measurementWindow:{startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-10-31T00:00:00Z"},
+  createdAt:"2026-10-30T00:00:00Z",minimumListingsPerArm:10,status:"RUNNING"};
+ const observations:any[]=[];
+ const store:any={listPromotionDoseExperiments:async()=>[experiment],savePromotionDoseObservation:async(_id:string,o:any)=>observations.push(o),
+  getPromotionDoseExperiment:async()=>experiment,getPromotionDoseObservations:async()=>observations,
+  savePromotionDoseEvaluation:async()=>{},savePromotionDoseExperiment:async()=>{}};
+ await collectRunningPromotionDoseEvidence({store,now:"2026-10-30T12:00:00Z",
+  dataset:{items:[],properties:[],leads:[],dealFinancialOutcomes:[],windows:[
+   {id:id(912),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-30T12:00:00Z",impressions:10,spendKopecks:0,source:"avito",capturedAt:"2026-10-30T12:00:00Z"}]}});
+ assert.equal(observations.length,0);
+});
+
+test("dose evidence accepts directly attributed financial deals without duplicate CRM DEAL-stage events",async()=>{
+ const listingId=id(1);
+ const experiment:any={id:id(920),decisionId:id(921),scopeKey:"PROPERTY_TYPE:APARTMENT",
+  assignments:[{experimentId:id(920),listingId,arm:"LOW",targetSpendKopecks:100,assignedAt:"2026-10-30T00:00:00Z"}],
+  measurementWindow:{startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-10-31T00:00:00Z"},
+  createdAt:"2026-10-30T00:00:00Z",minimumListingsPerArm:10,status:"RUNNING"};
+ const observations:any[]=[];
+ const store:any={listPromotionDoseExperiments:async()=>[experiment],savePromotionDoseObservation:async(_id:string,o:any)=>observations.push(o),
+  getPromotionDoseExperiment:async()=>experiment,getPromotionDoseObservations:async()=>observations,
+  savePromotionDoseEvaluation:async()=>{},savePromotionDoseExperiment:async()=>{}};
+ await collectRunningPromotionDoseEvidence({store,now:"2026-10-30T12:00:00Z",
+  dataset:{items:[],properties:[],leads:[],crmFinancialsCompleteThrough:"2026-10-30T12:00:00Z",
+   dealFinancialOutcomes:[{id:id(922),dealId:"deal-1",listingId,personKey:"p1",marginKopecks:50000,occurredAt:"2026-10-30T10:00:00Z",source:"crm",sourceRecordId:"crm-deal-1"}],
+   windows:[{id:id(923),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-30T12:00:00Z",impressions:100,spendKopecks:100,source:"avito",capturedAt:"2026-10-30T12:00:00Z"}]}});
+ assert.equal(observations.length,1);
+ assert.equal(observations[0].marginKopecks,50000);
+});
+
+test("dose evidence rejects unresolved financial outcomes instead of dropping them from margin",async()=>{
+ const listingId=id(1);
+ const experiment:any={id:id(930),decisionId:id(931),scopeKey:"PROPERTY_TYPE:APARTMENT",
+  assignments:[{experimentId:id(930),listingId,arm:"LOW",targetSpendKopecks:100,assignedAt:"2026-10-30T00:00:00Z"}],
+  measurementWindow:{startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-10-31T00:00:00Z"},
+  createdAt:"2026-10-30T00:00:00Z",minimumListingsPerArm:10,status:"RUNNING"};
+ const observations:any[]=[];
+ const store:any={listPromotionDoseExperiments:async()=>[experiment],savePromotionDoseObservation:async(_id:string,o:any)=>observations.push(o),
+  getPromotionDoseExperiment:async()=>experiment,getPromotionDoseObservations:async()=>observations,
+  savePromotionDoseEvaluation:async()=>{},savePromotionDoseExperiment:async()=>{}};
+ await collectRunningPromotionDoseEvidence({store,now:"2026-10-30T12:00:00Z",
+  dataset:{items:[],properties:[],leads:[],crmFinancialsCompleteThrough:"2026-10-30T12:00:00Z",
+   dealFinancialOutcomes:[{id:id(932),dealId:"deal-unattributed",personKey:"p1",marginKopecks:50000,occurredAt:"2026-10-30T10:00:00Z",source:"crm",sourceRecordId:"crm-deal-unattributed"}],
+   windows:[{id:id(933),listingId,from:"2026-10-30T00:00:00Z",to:"2026-10-30T12:00:00Z",impressions:100,spendKopecks:100,source:"avito",capturedAt:"2026-10-30T12:00:00Z"}]}});
+ assert.equal(observations.length,0);
 });

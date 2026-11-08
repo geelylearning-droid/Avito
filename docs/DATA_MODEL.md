@@ -314,3 +314,8 @@ Each ingestion path must distinguish:
 - stale field.
 
 Invalid/stale facts must not silently become valid defaults.
+
+
+## Financial completeness
+
+The daily analytics dataset may expose `crmFinancialsCompleteThrough` only when the CRM/accounting connector has confirmed that its financial outcome export is complete through that timestamp. This is a completeness watermark, not the latest record timestamp. Causal promotion experiments must not infer zero margin from an empty or lagging export.

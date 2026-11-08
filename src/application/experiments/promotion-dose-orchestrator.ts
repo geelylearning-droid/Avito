@@ -120,16 +120,30 @@ export async function collectRunningPromotionDoseEvidence(input: {
   now: ISODateTime;
 }): Promise<Array<{ experimentId: UUID; observations: number; status: string }>> {
   const running = await input.store.listPromotionDoseExperiments(undefined, ["RUNNING"]);
-  const financialAttribution = attributeDealFinancialOutcomes({
-    outcomes: input.dataset.dealFinancialOutcomes ?? [],
-    activeListingIdsByProperty: input.dataset.activeListingIdsByProperty,
-  });
   const result: Array<{ experimentId: UUID; observations: number; status: string }> = [];
 
   for (const experiment of running) {
     const observedAt = input.now < experiment.measurementWindow.endsAt ? input.now : experiment.measurementWindow.endsAt;
     let observations = 0;
     for (const assignment of experiment.assignments) {
+      // A zero margin is meaningful only when the CRM/accounting export explicitly
+      // confirms completeness through this observation boundary. Missing data is not zero.
+      const financialsCompleteThrough = input.dataset.crmFinancialsCompleteThrough;
+      if (!financialsCompleteThrough || !Number.isFinite(Date.parse(financialsCompleteThrough)) ||
+          Date.parse(financialsCompleteThrough) < Date.parse(observedAt)) continue;
+
+      const periodOutcomes = (input.dataset.dealFinancialOutcomes ?? []).filter((outcome) =>
+        outcome.occurredAt >= experiment.measurementWindow.startsAt &&
+        outcome.occurredAt < observedAt,
+      );
+      const financialAttribution = attributeDealFinancialOutcomes({
+        outcomes: periodOutcomes,
+        activeListingIdsByProperty: input.dataset.activeListingIdsByProperty,
+      });
+      // Unresolved financial outcomes anywhere in the measurement period make
+      // listing-level margin incomplete; never hide them by dropping those rows.
+      if (financialAttribution.coverage.total !== financialAttribution.coverage.direct) continue;
+
       const metrics = aggregateWindow(
         input.dataset.windows,
         financialAttribution.attributed.map((row) => row.outcome),
@@ -139,7 +153,7 @@ export async function collectRunningPromotionDoseEvidence(input: {
       );
       if (metrics.impressions === undefined || metrics.spendKopecks === undefined) continue;
       if (metrics.spendKopecks !== assignment.targetSpendKopecks) continue;
-      const dealCount = new Set(
+      const crmDealStageCount = new Set(
         input.dataset.leads
           .filter((event) =>
             event.listingId === assignment.listingId &&
@@ -150,11 +164,12 @@ export async function collectRunningPromotionDoseEvidence(input: {
           .map((event) => event.personKey),
       ).size;
       const directFinancialDealCount = financialAttribution.attributed.filter((row) =>
-        row.outcome.listingId === assignment.listingId &&
-        row.outcome.occurredAt >= experiment.measurementWindow.startsAt &&
-        row.outcome.occurredAt < observedAt,
+        row.outcome.listingId === assignment.listingId,
       ).length;
-      if (dealCount !== directFinancialDealCount) continue;
+      // Financial outcomes are the source of truth. CRM DEAL-stage events are
+      // a reconciliation signal: more stage events than financial deals is a gap,
+      // but duplicate DEAL events are not required for every financial record.
+      if (crmDealStageCount > directFinancialDealCount) continue;
       const observation: PromotionDoseObservation = {
         listingId: assignment.listingId,
         arm: assignment.arm,

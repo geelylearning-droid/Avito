@@ -26,3 +26,8 @@ DATABASE_URL=... npm run crm:import -- ./crm-batch.json --apply
 ```
 
 The first command validates the complete batch without writing to the database. The second performs an atomic, idempotent upsert. The importer does not connect to a named CRM until the agency's CRM and supported API/export contract are confirmed.
+
+
+## Financial completeness watermark for causal promotion experiments
+
+Promotion dose-response observations require an explicit `crmFinancialsCompleteThrough` watermark from the CRM/accounting ingestion source. The watermark must be at or after the observation boundary. An absent or stale watermark means missing financial rows cannot be interpreted as zero contribution margin, so no dose observation is recorded. All financial outcomes in the measurement period must be directly attributed; unresolved outcomes block the observation. Financial deal records are the source of truth for closed-deal counts; CRM `DEAL` stage events are a reconciliation signal, and a larger CRM stage count blocks the observation.

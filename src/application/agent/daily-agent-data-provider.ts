@@ -7,6 +7,8 @@ export interface DailyAgentDataset {
   windows: readonly PlatformMetricWindow[];
   leads: readonly LeadEvent[];
   dealFinancialOutcomes?: readonly DealFinancialOutcome[];
+  /** Explicit CRM/accounting completeness watermark; required before zero-deal margins can be treated as observed zero. */
+  crmFinancialsCompleteThrough?: string;
   activeListingIdsByProperty?: ReadonlyMap<UUID, readonly UUID[]>;
 }
 
