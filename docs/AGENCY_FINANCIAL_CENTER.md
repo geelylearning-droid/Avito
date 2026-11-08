@@ -57,7 +57,7 @@ When Content Studio is started with `DATABASE_URL`, the latest persisted daily f
 
 `GET /api/financial-center/latest`
 
-The endpoint reads the latest `agent_run_history.summary` and returns the financial center together with promotion-spend, monthly run-rate forecast, CRM data and accounting reconciliation evidence. Content Studio renders these fields in a read-only operator panel with coverage, spend, qualified leads, CPQL, margin, net contribution, ROMI, reconciliation and forecast status. It does not trigger a new run or perform mutations. The server is intended for local use; do not expose it publicly without authentication and TLS.
+The endpoint reads the latest `agent_run_history.summary` and returns the financial center together with promotion-spend, monthly run-rate forecast, CRM data and accounting reconciliation evidence. Content Studio renders these fields in a read-only operator panel with coverage, spend, qualified leads, CPQL, margin, net contribution, ROMI, reconciliation and forecast status. It also displays the daily portfolio's validated marginal dose-response cuts/additions and experiment evidence; average ROMI or observational funnel rates are not used to authorize marginal budget changes. It does not trigger a new run or perform mutations. The server is intended for local use; do not expose it publicly without authentication and TLS.
 
 ## Next steps
 
