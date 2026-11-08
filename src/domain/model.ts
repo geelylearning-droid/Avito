@@ -146,6 +146,8 @@ export interface LeadEvent {
   occurredAt: ISODateTime;
   source: "crm" | "operator" | "avito";
   sourceRecordId?: string;
+  /** Stable sourceRecordId of the originating CRM CONTACT event for later pipeline stages. */
+  originatingContactSourceRecordId?: string;
   firstResponseSeconds?: number;
 }
 
