@@ -303,6 +303,7 @@ export function buildDailyListingTrend(input: {
   const limitations = [
     "portfolio_trends_withheld_without_historical_inventory_snapshots",
     "signals_are_observational_not_causal",
+    "qualified_stage_date_is_not_linked_to_originating_contact_cohort",
     "financial_cohorts_are_delayed_by_90_day_maturation",
     "only_exact_utc_day_avito_windows_are_eligible",
     "trend_scope_contains_only_listings_in_the_loaded_analytics_dataset",
