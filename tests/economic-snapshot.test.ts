@@ -162,3 +162,32 @@ test("property-only deal outcomes for a property with multiple active listings s
  assert.equal(snapshot.financialAttribution.coverage.ambiguous,1);
  assert.equal(snapshot.financialAttribution.coverage.direct,0);
 });
+
+
+test("Avito windows and CRM timestamps are ordered by instants, not timezone string spelling", () => {
+ const earlyWindow = {
+  ...window, id: "early-offset", from: "2026-10-01T00:00:00.000Z",
+  to: "2026-10-01T03:00:00.000Z",
+ };
+ const lateWindow = {
+  ...window, id: "late-offset", from: "2026-10-01T00:00:00.000-03:00",
+  to: "2026-10-01T01:00:00.000-03:00",
+ };
+ const offsetContact = {
+  ...contact, occurredAt: "2026-10-01T01:00:00.000-02:00",
+ };
+ const offsetFinance = {
+  ...finance, occurredAt: "2026-10-01T05:00:00.000-03:00",
+ };
+ const item = build({
+  windows: [lateWindow, earlyWindow],
+  leads: [offsetContact],
+  dealFinancialOutcomes: [offsetFinance],
+  crmLeadsCompleteThrough: "2026-10-01T03:00:00.000Z",
+  crmFinancialsCompleteThrough: watermark,
+ }).listings.get(listingId)!;
+ assert.equal(item.evidenceFrom, earlyWindow.from);
+ assert.equal(item.evidenceTo, lateWindow.to);
+ assert.equal(item.financialDealCount, 1);
+ assert.equal(item.unitEconomics.status, "FULL_ROMI");
+});

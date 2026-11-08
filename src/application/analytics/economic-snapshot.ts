@@ -96,7 +96,7 @@ export function buildEconomicSnapshot(input: {
 
   for (const listingId of input.listingIds) {
     const listingWindows = input.windows.filter((window) => window.listingId === listingId && window.source === "avito");
-    const orderedWindows = [...listingWindows].sort((a, b) => a.from.localeCompare(b.from));
+    const orderedWindows = [...listingWindows].sort((a, b) => Date.parse(a.from) - Date.parse(b.from));
     const invalidAvitoWindows = orderedWindows.some((window) => {
       const fromMs = Date.parse(window.from);
       const toMs = Date.parse(window.to);
@@ -112,16 +112,19 @@ export function buildEconomicSnapshot(input: {
         latestWindowEnd = Math.max(latestWindowEnd, toMs);
       }
     }
-    const hasGap = orderedWindows.some((window, index) => index > 0 && window.from > orderedWindows[index - 1]!.to);
+    const hasGap = orderedWindows.some((window, index) => index > 0
+      && Date.parse(window.from) > Date.parse(orderedWindows[index - 1]!.to));
     const evidenceIsContiguous = orderedWindows.length > 0 && !hasGap && !hasOverlap && !invalidAvitoWindows;
-    const evidenceFrom = evidenceIsContiguous ? orderedWindows[0]!.from : undefined;
-    const evidenceTo = evidenceIsContiguous ? orderedWindows.reduce(
-      (latest, window) => window.to > latest ? window.to : latest,
-      orderedWindows[0]!.to,
-    ) : undefined;
+    const evidenceFrom = evidenceIsContiguous
+      ? orderedWindows.reduce((earliest, window) => Date.parse(window.from) < Date.parse(earliest) ? window.from : earliest, orderedWindows[0]!.from)
+      : undefined;
+    const evidenceTo = evidenceIsContiguous
+      ? orderedWindows.reduce((latest, window) => Date.parse(window.to) > Date.parse(latest) ? window.to : latest, orderedWindows[0]!.to)
+      : undefined;
     const hasMeasurementWindow = evidenceFrom !== undefined && evidenceTo !== undefined;
     const periodLeads = hasMeasurementWindow
-      ? input.leads.filter((event) => event.occurredAt >= evidenceFrom! && event.occurredAt <= evidenceTo!)
+      ? input.leads.filter((event) => Date.parse(event.occurredAt) >= Date.parse(evidenceFrom!)
+        && Date.parse(event.occurredAt) <= Date.parse(evidenceTo!))
       : input.leads;
     // Invalid/overlapping Avito windows are not additive evidence. Exclude them from
     // the funnel so a reconciliation run reports the defect instead of crashing or
@@ -143,11 +146,12 @@ export function buildEconomicSnapshot(input: {
     // Only first-contact CRM records with stable source IDs define the exposure cohort.
     const cohortContacts = hasMeasurementWindow ? input.leads.filter((lead) =>
       lead.stage === "CONTACT" && lead.source === "crm"
-      && lead.occurredAt >= evidenceFrom! && lead.occurredAt <= evidenceTo!
+      && Date.parse(lead.occurredAt) >= Date.parse(evidenceFrom!)
+      && Date.parse(lead.occurredAt) <= Date.parse(evidenceTo!)
       && resolveLeadListing(lead, input.activeListingIdsByProperty) === listingId,
     ) : [];
     const cohortByPerson = new Map<string, LeadEvent>();
-    for (const lead of cohortContacts.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))) {
+    for (const lead of cohortContacts.sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt))) {
       if (!cohortByPerson.has(lead.personKey)) cohortByPerson.set(lead.personKey, lead);
     }
     const cohortLeads = [...cohortByPerson.values()];
@@ -164,7 +168,8 @@ export function buildEconomicSnapshot(input: {
     // A duplicate on another listing is still an ambiguous identity and blocks this cohort.
     const ambiguousPropertyOnlyCohortContacts = hasMeasurementWindow ? input.leads.filter((lead) => {
       if (lead.stage !== "CONTACT" || lead.source !== "crm" || lead.listingId || !lead.propertyId) return false;
-      if (lead.occurredAt < evidenceFrom! || lead.occurredAt > evidenceTo!) return false;
+      if (Date.parse(lead.occurredAt) < Date.parse(evidenceFrom!)
+        || Date.parse(lead.occurredAt) > Date.parse(evidenceTo!)) return false;
       const candidates = input.activeListingIdsByProperty?.get(lead.propertyId) ?? [];
       return candidates.length > 1 && candidates.includes(listingId);
     }) : [];
@@ -175,8 +180,8 @@ export function buildEconomicSnapshot(input: {
     const candidateOutcomes = input.dealFinancialOutcomes.filter((outcome) =>
       matchesListing(outcome, listingId, input.activeListingIdsByProperty)
       && hasMeasurementWindow
-      && outcome.occurredAt >= evidenceFrom!
-      && outcome.occurredAt <= cohortMaturesAt!,
+      && Date.parse(outcome.occurredAt) >= Date.parse(evidenceFrom!)
+      && Date.parse(outcome.occurredAt) <= Date.parse(cohortMaturesAt!),
     );
     const matchedOutcomes: DealFinancialOutcome[] = [];
     let unresolvedCohortOutcome = false;
