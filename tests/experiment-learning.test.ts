@@ -106,6 +106,8 @@ test("controlled experiment updates learning only after causal gate passes", asy
       exposureVerified:true,
       contaminationDetected:false,
       balanceVerified:true,
+      controlExposedUnits:50,
+      treatmentExposedUnits:50,
       controlDenominator:5000,
       treatmentDenominator:5000,
     },
@@ -153,6 +155,8 @@ test("controlled experiment with contamination never updates learning", async ()
       exposureVerified:true,
       contaminationDetected:true,
       balanceVerified:true,
+      controlExposedUnits:50,
+      treatmentExposedUnits:50,
       controlDenominator:5000,
       treatmentDenominator:5000,
     },
@@ -199,7 +203,7 @@ test("derived assignment evidence overrides forged caller flags", async () => {
     treatment:{listingId:"l1",impressions:50,views:10},
     controlledEvidence:{
       design:"CONTROLLED",assignmentIntegrity:true,exposureVerified:true,
-      contaminationDetected:false,balanceVerified:true,controlDenominator:50,treatmentDenominator:50,
+      contaminationDetected:false,balanceVerified:true,controlExposedUnits:50,treatmentExposedUnits:50,controlDenominator:50,treatmentDenominator:50,
     },
     assignments,exposures,evaluatedAt:"2026-10-16",
   });
