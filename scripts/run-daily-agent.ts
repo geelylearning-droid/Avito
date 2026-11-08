@@ -459,6 +459,10 @@ async function main() {
         decisionQuality,
         productionReadiness:result.productionReadiness,
         dataReconciliation,
+        accountingReconciliation:{
+          status:accountingPortfolioStatus,
+          sources:accountingReconciliation,
+        },
         ...(managementIntelligence ? {managementIntelligence} : {}),
         ...(promotionPortfolio ? { promotionPortfolio: {
           decisionId:promotionPortfolio.decisionId,
