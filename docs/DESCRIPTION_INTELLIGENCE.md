@@ -179,3 +179,26 @@ The first Description Intelligence Core should provide:
 - tests using synthetic fixtures, with no claim of live Avito or CRM validation.
 
 Do not add a second Avito analytics dashboard, live integrations, automatic publication, paid promotion changes or unverified SEO claims in this phase.
+
+
+## First code implementation — status 2026-11-09
+
+The first implementation slice is present in the Content Engine:
+
+- \`src/application/content/semantic-intelligence.ts\`: property-grounded semantic clusters, buyer-query term checks, conservative text matching, competitor phrase prevalence explicitly labelled \`FREQUENCY_ONLY\`.
+- \`src/application/content/description-intelligence.ts\`: diagnostic report for semantic coverage, buyer-segment evidence, hook, CTA count/placement, lead-magnet promise availability, readability and numeric/fact consistency.
+- \`src/application/content/copy-critic.ts\`: combines the new diagnostics with the existing content validator.
+- \`src/application/content/content-pipeline.ts\`: passes the buyer's search intent into the review.
+- \`src/integrations/openai/openai-copywriter-model.ts\`: instructs generation to use a grounded hook, one natural CTA, no unsupported lead-magnet promise, natural search language and no default hashtag block.
+- \`scripts/content-studio-server.ts\`: displays the diagnostic report and buyer-segment evidence next to editable variants.
+- \`tests/description-intelligence.test.ts\`: synthetic tests for competitor-frequency semantics, buyer intent, hook, CTA, lead magnets, numeric matching and buyer-segment evidence.
+
+Important limits of this first slice:
+- Buyer-segment matching is an explainable heuristic over supplied audience text and verified fact keys; it is not a psychological buyer model or a conversion predictor.
+- Semantic text matching is conservative and may require human review for inflection, synonyms or unusual property terminology.
+- The current generator input has no asset registry. Therefore it must not promise a presentation/video/plan; the analyzer can validate an asset only when an approved, ready, deliverable asset is explicitly supplied.
+- Competitor observations can show only wording and sample frequency. No competitor performance is inferred.
+- No Avito or CRM accounts/data are connected; no live SEO, ranking, CTR or conversion claims are made.
+- The diagnostic score is a copy-quality lint score, not a business KPI.
+
+This is the first executable foundation, not a claim that the entire Description Intelligence product is complete. The next content-only work is to deepen semantic clustering and buyer-intent representation, improve explainable fact-to-benefit reasoning, and expand the operator's analysis of competitor description structure without treating frequency as effectiveness.
