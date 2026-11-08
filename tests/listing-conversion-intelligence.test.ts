@@ -140,3 +140,20 @@ test("conversion evidence retains valid post-edit windows while excluding older 
  assert.equal(observation.performance.contacts,8);
  assert.equal(observation.performance.viewToContactRate,0.1);
 });
+
+test("response-speed feature ignores CRM contacts in gaps between measured windows",()=>{
+ const observation=buildListingConversionObservation({
+  listingId:"listing-1",content:content("content-1","2-комн. 50 м² центр","Преимущества: светлая. Покажем объект."),
+  windows:[
+   windowFor("listing-1",100,10),
+   {...windowFor("listing-1",100,10),id:"later",from:"2026-10-03T00:00:00Z",to:"2026-10-04T00:00:00Z"},
+  ],
+  leads:[
+   {listingId:"listing-1",stage:"CONTACT",firstResponseSeconds:60,id:"lead-in",personKey:"p1",occurredAt:"2026-10-01T12:00:00Z",source:"crm"} as any,
+   {listingId:"listing-1",stage:"CONTACT",firstResponseSeconds:3600,id:"lead-gap",personKey:"p2",occurredAt:"2026-10-02T12:00:00Z",source:"crm"} as any,
+   {listingId:"listing-1",stage:"CONTACT",firstResponseSeconds:7200,id:"lead-non-crm",personKey:"p3",occurredAt:"2026-10-03T12:00:00Z",source:"avito"} as any,
+  ],
+  capturedAt:"2026-10-05T00:00:00Z",
+ });
+ assert.equal(observation.features.medianFirstResponseSeconds,60);
+});
