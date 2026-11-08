@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { ActionPlan, ISODateTime, MoneyKopecks, UUID } from "../../domain/model.js";
 import type { PromotionPattern } from "../experiments/pattern-knowledge.js";
-import type { CausalDoseResponseCurve, CausalDoseSegment } from "../experiments/promotion-dose-response.js";
+import type { CausalDoseResponseCurve } from "../experiments/promotion-dose-response.js";
 import { confidenceAdjustedMarginalRomi } from "../budget/economic-score.js";
 
 export type BudgetOpportunityStatus = "INSUFFICIENT_DATA" | "NO_POSITIVE_MARGIN" | "ELIGIBLE";
@@ -159,18 +159,24 @@ function rankOpportunity(input: BudgetAllocationInput, opportunity: BudgetOpport
   const expectedAdditionalImpressions = tranches.reduce((sum, tranche) => sum + tranche.expectedAdditionalImpressions, 0);
   if (!positiveSafeMoney(eligibleAdditionalSpendKopecks) ||
       !positiveSafeMoney(expectedAdditionalMarginKopecks) ||
-      expectedAdditionalMarginKopecks <= eligibleAdditionalSpendKopecks) return undefined;
+      expectedAdditionalMarginKopecks <= eligibleAdditionalSpendKopecks ||
+      !Number.isSafeInteger(eligibleAdditionalSpendKopecks + expectedAdditionalMarginKopecks) ||
+      !Number.isFinite(expectedAdditionalImpressions)) return undefined;
 
   // Funnel-derived deals remain an observational diagnostic; they do not price
   // the allocation. The same causal segment margin below is used for ranking
   // and for the final funded tranche.
-  const expectedAdditionalDeals = expectedAdditionalImpressions *
-    opportunity.expectedViewRate *
-    opportunity.expectedContactRate *
-    opportunity.expectedQualifiedRate *
-    opportunity.expectedViewingRate *
-    opportunity.expectedReservationRate *
-    opportunity.expectedDealRate;
+  const observedFunnelRates = [
+    opportunity.expectedViewRate,
+    opportunity.expectedContactRate,
+    opportunity.expectedQualifiedRate,
+    opportunity.expectedViewingRate,
+    opportunity.expectedReservationRate,
+    opportunity.expectedDealRate,
+  ];
+  const expectedAdditionalDeals = observedFunnelRates.every(boundedRate)
+    ? expectedAdditionalImpressions * observedFunnelRates.reduce((product, rate) => product * rate, 1)
+    : 0;
   const marginalMarginPerRuble = expectedAdditionalMarginKopecks / eligibleAdditionalSpendKopecks;
   const marginalRomI = marginalMarginPerRuble - 1;
   return {
