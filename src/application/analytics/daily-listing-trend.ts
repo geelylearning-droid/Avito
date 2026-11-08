@@ -40,6 +40,7 @@ export interface DailyListingTrendReport {
   generatedAt: string;
   status: "SIGNALS_AVAILABLE" | "INSUFFICIENT_DATA";
   observationUnit: "LISTING_UTC_DAY";
+  cohortMaturationDays: number;
   observations: DailyListingObservation[];
   signals: ListingTrendSignal[];
   coverage: {
@@ -129,7 +130,7 @@ export function buildDailyListingTrend(input: {
 }): DailyListingTrendReport {
   const nowMs = Date.parse(input.generatedAt);
   if (!Number.isFinite(nowMs)) throw new Error("Invalid daily trend generatedAt");
-  const lookbackDays = input.lookbackDays ?? LEAD_TO_DEAL_MATURATION_DAYS + 14;
+  const lookbackDays = input.lookbackDays ?? LEAD_TO_DEAL_MATURATION_DAYS + 15;
   const minimumQualified = input.minimumQualifiedLeadsPerPeriod ?? 3;
   const minimumViews = input.minimumViewsPerPeriod ?? 100;
   const threshold = input.relativeChangeThreshold ?? 0.2;
@@ -179,7 +180,6 @@ export function buildDailyListingTrend(input: {
       dayWindows.push(row);
     }
     if (!dayWindows.length) continue;
-    const leadComplete = Number.isFinite(leadWatermark) && leadWatermark >= dayEnd;
     const snapshot = buildEconomicSnapshot({
       listingIds: dayWindows.map((row) => row.listingId),
       windows: dayWindows,
@@ -194,13 +194,15 @@ export function buildDailyListingTrend(input: {
       const listingSnapshot = snapshot.listings.get(row.listingId);
       // Attribute pipeline progression to the original CONTACT cohort, not the
       // date when a mutable CRM status happened to change.
+      const maturityAt = dayEnd + LEAD_TO_DEAL_MATURATION_DAYS * DAY_MS;
       const cohortContacts = input.leads.filter((lead) => lead.stage === "CONTACT" && lead.source === "crm"
         && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd
         && lead.listingId === row.listingId);
       const cohortContactIds = new Set(cohortContacts.flatMap((lead) => lead.sourceRecordId ? [lead.sourceRecordId] : []));
       const linkedPipelineEvents = input.leads.filter((lead) => lead.stage !== "CONTACT" && lead.source === "crm"
         && lead.originatingContactSourceRecordId !== undefined
-        && cohortContactIds.has(lead.originatingContactSourceRecordId));
+        && cohortContactIds.has(lead.originatingContactSourceRecordId)
+        && Date.parse(lead.occurredAt) >= cohortStartAt && Date.parse(lead.occurredAt) <= maturityAt);
       const contactBySourceId = new Map(cohortContacts.flatMap((lead) =>
         lead.sourceRecordId ? [[lead.sourceRecordId, lead] as const] : []));
       const invalidLinkedPipelineEvent = linkedPipelineEvents.some((event) => {
@@ -216,13 +218,13 @@ export function buildDailyListingTrend(input: {
         && !lead.originatingContactSourceRecordId
         && (lead.listingId === row.listingId
           || (!lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing)))
-        && Date.parse(lead.occurredAt) >= cohortStartAt && Date.parse(lead.occurredAt) <= nowMs);
+        && Date.parse(lead.occurredAt) >= cohortStartAt && Date.parse(lead.occurredAt) <= maturityAt);
       const propertyOnlyCohortContacts = input.leads.some((lead) => lead.stage === "CONTACT" && lead.source === "crm"
         && !lead.listingId && propertyCouldBelongToListing(lead.propertyId, row.listingId, input.activeListingIdsByProperty, input.propertyIdByListing)
         && Date.parse(lead.occurredAt) >= dayStart && Date.parse(lead.occurredAt) < dayEnd);
       const duplicateContactIds = cohortContacts.some((contact) => !contact.sourceRecordId
         || input.leads.filter((event) => event.source === "crm" && event.sourceRecordId === contact.sourceRecordId).length !== 1);
-      const qualifiedEvidenceComplete = Number.isFinite(leadWatermark) && leadWatermark >= nowMs
+      const qualifiedEvidenceComplete = nowMs >= maturityAt && Number.isFinite(leadWatermark) && leadWatermark >= maturityAt
         && !invalidLinkedPipelineEvent && !unlinkedPipelineEvents && !duplicateContactIds && !propertyOnlyCohortContacts;
       if (qualifiedEvidenceComplete) qualifiedLeadCompleteListingDays += 1;
       const countStage = (stage: LeadEvent["stage"]) => new Set(linkedPipelineEvents
@@ -233,10 +235,9 @@ export function buildDailyListingTrend(input: {
       const reservations = qualifiedEvidenceComplete ? countStage("RESERVATION") : undefined;
       const deals = qualifiedEvidenceComplete ? countStage("DEAL") : undefined;
       const lost = qualifiedEvidenceComplete ? countStage("LOST") : undefined;
-      const maturityAt = dayEnd + LEAD_TO_DEAL_MATURATION_DAYS * DAY_MS;
       const cohortMaturesAt = iso(maturityAt);
       const financiallyMature = nowMs >= maturityAt && Number.isFinite(financialWatermark)
-        && financialWatermark >= maturityAt && leadComplete;
+        && financialWatermark >= maturityAt && Number.isFinite(leadWatermark) && leadWatermark >= maturityAt;
       const propertyOnlyFinancialOutcomes = input.dealFinancialOutcomes.some((outcome) =>
         !outcome.listingId && Date.parse(outcome.occurredAt) >= dayStart
         && Date.parse(outcome.occurredAt) <= maturityAt
@@ -273,14 +274,18 @@ export function buildDailyListingTrend(input: {
   }
 
   const signals: ListingTrendSignal[] = [];
-  const recentFrom = todayStart - 7 * DAY_MS;
-  const previousFrom = todayStart - 14 * DAY_MS;
+  // Compare only fully matured CONTACT cohorts. Each period gets the same
+  // 90-day follow-up horizon, avoiding right-censoring of recent leads.
+  const cohortMaturityCutoff = todayStart - (LEAD_TO_DEAL_MATURATION_DAYS + 1) * DAY_MS;
+  const recentFrom = cohortMaturityCutoff - 7 * DAY_MS;
+  const previousFrom = cohortMaturityCutoff - 14 * DAY_MS;
   for (const listingId of listingIds) {
     const rows = observations.filter((row) => row.listingId === listingId);
     const previous = periodSummary(rows, previousFrom, recentFrom);
     const recent = periodSummary(rows, recentFrom, todayStart);
     const complete = (period: readonly DailyListingObservation[]) => period.length === 7
-      && period.every((row) => row.spendKopecks !== undefined && row.qualifiedLeads !== undefined);
+      && period.every((row) => row.spendKopecks !== undefined && row.qualifiedLeads !== undefined
+        && row.qualifiedLeadCoverage === "COMPLETE");
     if (complete(previous) && complete(recent)) {
       const previousLeads = previous.reduce((sum, row) => sum + row.qualifiedLeads!, 0);
       const recentLeads = recent.reduce((sum, row) => sum + row.qualifiedLeads!, 0);
@@ -351,6 +356,7 @@ export function buildDailyListingTrend(input: {
     generatedAt: input.generatedAt,
     status: signals.length ? "SIGNALS_AVAILABLE" : "INSUFFICIENT_DATA",
     observationUnit: "LISTING_UTC_DAY",
+    cohortMaturationDays: LEAD_TO_DEAL_MATURATION_DAYS,
     observations,
     signals,
     coverage: {
