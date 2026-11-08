@@ -211,6 +211,7 @@ async function main() {
           leads:promotionDataset.leads,
           dealFinancialOutcomes:promotionDataset.dealFinancialOutcomes,
           activeListingIdsByProperty:promotionDataset.activeListingIdsByProperty,
+          crmFinancialsCompleteThrough:promotionDataset.crmFinancialsCompleteThrough,
           listingIds:promotionDataset.items.map((item) => item.listing.id),
           policy:{incrementalSpendPerListingKopecks:incrementalSpendKopecks,availableAdditionalBudgetKopecks,minimumProtectedSpendKopecks},
           validatedPatterns,

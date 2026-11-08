@@ -3,129 +3,90 @@ import test from "node:test";
 import { buildEconomicSnapshot } from "../src/application/analytics/economic-snapshot.js";
 
 const listingId="00000000-0000-4000-8000-000000000010";
+const from="2026-10-01T00:00:00.000Z";
+const to="2026-10-30T00:00:00.000Z";
+const maturity="2027-01-28T00:00:00.000Z";
+const now="2027-01-30T00:00:00.000Z";
+const watermark="2027-01-29T00:00:00.000Z";
+const window={id:"w",listingId,source:"avito" as const,from,to,contacts:10,spendKopecks:100000,capturedAt:to};
+const contact={id:"lead-row",listingId,personKey:"p",stage:"CONTACT" as const,occurredAt:"2026-10-20T00:00:00.000Z",source:"crm" as const,sourceRecordId:"crm-lead-1"};
+const dealStage={id:"deal-stage",listingId,personKey:"p",stage:"DEAL" as const,occurredAt:"2026-10-25T00:00:00.000Z",source:"crm" as const};
+const finance={id:"f",dealId:"deal",listingId,personKey:"p",leadSourceRecordId:"crm-lead-1",marginKopecks:300000,occurredAt:"2026-11-15T00:00:00.000Z",source:"crm" as const,sourceRecordId:"crm-deal"};
 
-test("economic snapshot grants full ROMI only from direct deal finance",()=>{
-  const snapshot=buildEconomicSnapshot({
-    listingIds:[listingId],
-    windows:[{id:"w",listingId,source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",contacts:10,spendKopecks:100000,capturedAt:"2026-10-30T00:00:00Z"}],
-    leads:[{id:"d",listingId,personKey:"p",stage:"DEAL",occurredAt:"2026-10-20T00:00:00Z",source:"crm"}],
-    dealFinancialOutcomes:[{id:"f",dealId:"deal",listingId,personKey:"p",marginKopecks:300000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-deal"}],
-  });
-  const item=snapshot.listings.get(listingId)!;
-  assert.equal(item.unitEconomics.status,"FULL_ROMI");
-  assert.equal(item.unitEconomics.romi,2);
-  assert.equal(item.financialEvidence,"DIRECT_ONLY");
-});
-
-test("economic snapshot refuses full ROMI for property inferred finance",()=>{
-  const propertyId="00000000-0000-4000-8000-000000000020";
-  const snapshot=buildEconomicSnapshot({
-    listingIds:[listingId],
-    windows:[{id:"w",listingId,source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",contacts:10,spendKopecks:100000,capturedAt:"2026-10-30T00:00:00Z"}],
-    leads:[{id:"d",listingId,personKey:"p",stage:"DEAL",occurredAt:"2026-10-20T00:00:00Z",source:"crm"}],
-    dealFinancialOutcomes:[{id:"f",dealId:"deal",propertyId,personKey:"p",marginKopecks:300000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-deal"}],
-    activeListingIdsByProperty:new Map([[propertyId,[listingId]]]),
-  });
-  const item=snapshot.listings.get(listingId)!;
-  assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
-  assert.equal(item.unitEconomics.marginKopecks,undefined);
-  assert.equal(item.financialEvidence,"NO_DIRECT_FINANCIAL_OUTCOME");
-});
-
-
-test("ambiguous property financial outcome blocks full ROMI for every active candidate listing", () => {
-  const windows = ["a","b"].map((listingId) => ({id:"w-"+listingId,listingId,source:"avito" as const,from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",impressions:1000,views:100,contacts:10,spendKopecks:10000,capturedAt:"2026-10-30T00:00:00Z"}));
-  const snap = buildEconomicSnapshot({
-    listingIds:["a","b"],
-    windows,
-    leads:[],
-    dealFinancialOutcomes:[{id:"f",dealId:"d",propertyId:"property-1",personKey:"p",marginKopecks:500000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-d"}],
-    activeListingIdsByProperty:new Map([["property-1",["a","b"]]]),
-  });
-  assert.notEqual(snap.listings.get("a")!.unitEconomics.status,"FULL_ROMI");
-  assert.notEqual(snap.listings.get("b")!.unitEconomics.status,"FULL_ROMI");
-  assert.equal(snap.listings.get("a")!.unitEconomics.marginKopecks,undefined);
-  assert.equal(snap.listings.get("b")!.unitEconomics.marginKopecks,undefined);
-});
-
-test("unattributed financial outcomes anywhere block listing FULL ROMI",()=>{
-  const snapshot=buildEconomicSnapshot({
-    listingIds:[listingId],
-    windows:[{id:"w",listingId,source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",contacts:10,spendKopecks:100000,capturedAt:"2026-10-30T00:00:00Z"}],
-    leads:[{id:"d",listingId,personKey:"p",stage:"DEAL",occurredAt:"2026-10-20T00:00:00Z",source:"crm"}],
-    dealFinancialOutcomes:[
-      {id:"f1",dealId:"deal-1",listingId,personKey:"p",marginKopecks:300000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-deal-1"},
-      {id:"f2",dealId:"deal-2",personKey:"unknown",marginKopecks:500000,occurredAt:"2026-10-21T00:00:00Z",source:"crm",sourceRecordId:"crm-deal-2"}
-    ],
-  });
-  const item=snapshot.listings.get(listingId)!;
-  assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
-  assert.ok(item.unitEconomics.limitations.includes("global_financial_attribution_incomplete"));
-});
-
-test("economic snapshot aligns CRM outcomes and funnel stages to the Avito evidence period",()=>{
-  const snapshot=buildEconomicSnapshot({
-    listingIds:[listingId],
-    windows:[{id:"w",listingId,source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",contacts:10,spendKopecks:100000,capturedAt:"2026-10-30T00:00:00Z"}],
-    leads:[
-      {id:"inside",listingId,personKey:"p1",stage:"DEAL",occurredAt:"2026-10-20T00:00:00Z",source:"crm"},
-      {id:"outside",listingId,personKey:"p2",stage:"DEAL",occurredAt:"2026-11-05T00:00:00Z",source:"crm"}
-    ],
-    dealFinancialOutcomes:[
-      {id:"inside-finance",dealId:"inside-deal",listingId,personKey:"p1",marginKopecks:200000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-inside"},
-      {id:"outside-finance",dealId:"outside-deal",listingId,personKey:"p2",marginKopecks:900000,occurredAt:"2026-11-05T00:00:00Z",source:"crm",sourceRecordId:"crm-outside"}
-    ],
-  });
-  const item=snapshot.listings.get(listingId)!;
-  assert.equal(item.funnel.deals,1);
-  assert.equal(item.financialDealCount,1);
-  assert.equal(item.dealEconomics?.marginKopecks,200000);
-  assert.equal(item.unitEconomics.romi,1);
-  assert.equal(item.unitEconomics.status,"FULL_ROMI");
-});
-
-test("economic snapshot blocks FULL_ROMI when Avito evidence has a time gap",()=>{
-  const snapshot=buildEconomicSnapshot({
-    listingIds:[listingId],
-    windows:[
-      {id:"w1",listingId,source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-10T00:00:00Z",contacts:5,spendKopecks:50000,capturedAt:"2026-10-10T00:00:00Z"},
-      {id:"w2",listingId,source:"avito",from:"2026-10-20T00:00:00Z",to:"2026-10-30T00:00:00Z",contacts:5,spendKopecks:50000,capturedAt:"2026-10-30T00:00:00Z"}
-    ],
-    leads:[{id:"d",listingId,personKey:"p",stage:"DEAL",occurredAt:"2026-10-25T00:00:00Z",source:"crm"}],
-    dealFinancialOutcomes:[{id:"f",dealId:"deal",listingId,personKey:"p",marginKopecks:300000,occurredAt:"2026-10-25T00:00:00Z",source:"crm",sourceRecordId:"crm-deal"}],
-  });
-  const item=snapshot.listings.get(listingId)!;
-  assert.equal(item.evidenceFrom,undefined);
-  assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
-  assert.ok(item.unitEconomics.limitations.includes("global_financial_attribution_incomplete"));
-});
-
-
-test("financial deal records provide deal count without requiring duplicate CRM DEAL stage events",()=>{
- const snapshot=buildEconomicSnapshot({
-  listingIds:[listingId],
-  windows:[{id:"w",listingId,source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",contacts:10,spendKopecks:100000,capturedAt:"2026-10-30T00:00:00Z"}],
-  leads:[{id:"q",listingId,personKey:"p",stage:"QUALIFIED",occurredAt:"2026-10-10T00:00:00Z",source:"crm"}],
-  dealFinancialOutcomes:[{id:"f",dealId:"deal",listingId,personKey:"p",marginKopecks:300000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-deal"}],
+function build(overrides:Partial<Parameters<typeof buildEconomicSnapshot>[0]>={}) {
+ return buildEconomicSnapshot({
+  listingIds:[listingId],windows:[window],leads:[contact,dealStage],dealFinancialOutcomes:[finance],
+  crmFinancialsCompleteThrough:watermark,now,...overrides,
  });
- const item=snapshot.listings.get(listingId)!;
- assert.equal(item.funnel.deals,1);
- assert.equal(item.unitEconomics.romi,2);
+}
+
+test("FULL_ROMI uses only financial deals linked to leads acquired in the Avito exposure cohort",()=>{
+ const item=build().listings.get(listingId)!;
  assert.equal(item.unitEconomics.status,"FULL_ROMI");
+ assert.equal(item.unitEconomics.romi,2);
+ assert.equal(item.financialDealCount,1);
+ assert.equal(item.dealEconomics?.marginKopecks,300000);
+ assert.equal(item.financialEvidence,"DIRECT_ONLY");
 });
 
-test("more CRM DEAL-stage people than attributed financial deals blocks full ROMI",()=>{
- const snapshot=buildEconomicSnapshot({
-  listingIds:[listingId],
-  windows:[{id:"w",listingId,source:"avito",from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",contacts:10,spendKopecks:100000,capturedAt:"2026-10-30T00:00:00Z"}],
-  leads:[
-   {id:"d1",listingId,personKey:"p1",stage:"DEAL",occurredAt:"2026-10-20T00:00:00Z",source:"crm"},
-   {id:"d2",listingId,personKey:"p2",stage:"DEAL",occurredAt:"2026-10-21T00:00:00Z",source:"crm"}
-  ],
-  dealFinancialOutcomes:[{id:"f",dealId:"deal",listingId,personKey:"p1",marginKopecks:300000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-deal"}],
- });
- const item=snapshot.listings.get(listingId)!;
- assert.equal(item.funnel.deals,1);
- assert.equal(item.unitEconomics.romi,undefined);
- assert.ok(item.unitEconomics.limitations.includes("crm_deal_stage_exceeds_financial_records"));
+test("a deal closed in the maturation period is attributed to its exposure-period lead",()=>{
+ const item=build().listings.get(listingId)!;
+ assert.equal(item.financialDealCount,1);
+ assert.equal(item.dealEconomics?.marginKopecks,300000);
+});
+
+test("a deal linked to a lead acquired before the exposure window is excluded",()=>{
+ const oldLead={...contact,occurredAt:"2026-09-15T00:00:00.000Z",sourceRecordId:"old-lead"};
+ const oldFinance={...finance,leadSourceRecordId:"old-lead"};
+ const item=build({leads:[oldLead],dealFinancialOutcomes:[oldFinance]}).listings.get(listingId)!;
+ assert.equal(item.financialDealCount,undefined);
+ assert.equal(item.dealEconomics,undefined);
+ assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
+});
+
+test("an immature cohort cannot infer zero margin from missing financial outcomes",()=>{
+ const item=build({dealFinancialOutcomes:[],now:"2026-11-08T00:00:00.000Z",crmFinancialsCompleteThrough:"2026-11-08T00:00:00.000Z"}).listings.get(listingId)!;
+ assert.equal(item.financialDealCount,undefined);
+ assert.equal(item.unitEconomics.marginKopecks,undefined);
+ assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
+});
+
+test("a mature and financially complete cohort can record a true zero-deal outcome",()=>{
+ const item=build({dealFinancialOutcomes:[],leads:[contact],crmFinancialsCompleteThrough:watermark}).listings.get(listingId)!;
+ assert.equal(item.financialDealCount,0);
+ assert.equal(item.unitEconomics.marginKopecks,0);
+ assert.equal(item.unitEconomics.romi,-1);
+ assert.equal(item.unitEconomics.status,"FULL_ROMI");
+ assert.equal(item.financialEvidence,"MATURED_ZERO_DEALS");
+});
+
+test("an unlinked financial outcome blocks cohort ROMI even when listing identity is direct",()=>{
+ const item=build({dealFinancialOutcomes:[{...finance,leadSourceRecordId:undefined}]}).listings.get(listingId)!;
+ assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
+ assert.equal(item.financialEvidence,"INCOMPLETE_COHORT");
+});
+
+test("a cohort lead without a stable CRM source ID cannot establish FULL_ROMI",()=>{
+ const item=build({leads:[{...contact,sourceRecordId:undefined}]}).listings.get(listingId)!;
+ assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
+});
+
+test("property-inferred financial outcomes cannot establish direct cohort ROMI",()=>{
+ const propertyId="00000000-0000-4000-8000-000000000020";
+ const propertyLead={...contact,listingId:undefined,propertyId};
+ const propertyFinance={...finance,listingId:undefined,propertyId};
+ const item=build({
+  leads:[propertyLead],dealFinancialOutcomes:[propertyFinance],
+  activeListingIdsByProperty:new Map([[propertyId,[listingId]]]),
+ }).listings.get(listingId)!;
+ assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
+});
+
+test("Avito evidence gaps prevent cohort ROMI",()=>{
+ const item=build({windows:[
+  {...window,id:"w1",from:"2026-10-01T00:00:00.000Z",to:"2026-10-10T00:00:00.000Z"},
+  {...window,id:"w2",from:"2026-10-20T00:00:00.000Z",to:"2026-10-30T00:00:00.000Z"},
+ ]}).listings.get(listingId)!;
+ assert.equal(item.evidenceFrom,undefined);
+ assert.notEqual(item.unitEconomics.status,"FULL_ROMI");
 });

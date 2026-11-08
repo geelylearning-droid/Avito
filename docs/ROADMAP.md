@@ -97,7 +97,7 @@ Still required:
 
 ## Current development priority
 
-1. **P0: Data-to-margin reconciliation.** Connect Avito item/spend/contacts to CRM leads and financial deals using stable IDs; report missing links and coverage.
+1. **P0: Data-to-margin reconciliation.** Connect Avito item/spend/contacts to CRM leads and financial deals using stable IDs; report missing links and coverage. The daily economic snapshot now uses exact exposure-period CRM contact IDs, includes later deal closures through a 90-day maturity horizon, and requires the financial watermark before claiming FULL_ROMI. Validate this assumption and attribution coverage against real agency exports.
 2. **P1: One economic decision model.** Align ranking, eligibility and final budget allocation to the same incremental contribution-margin estimator.
 3. **P2: Conversion experiments.** Test cover/photo order/title/hook/description/response speed against qualified leads and deals.
 4. **P3: Minimal operator surface.** Show economics, data quality, bottlenecks, recommendations, approvals and outcomes.

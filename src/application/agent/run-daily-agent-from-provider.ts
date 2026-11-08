@@ -22,6 +22,8 @@ export async function runDailyAgentFromProvider(input: {
     leads: dataset.leads,
     dealFinancialOutcomes: dataset.dealFinancialOutcomes ?? [],
     activeListingIdsByProperty: dataset.activeListingIdsByProperty,
+    crmFinancialsCompleteThrough: dataset.crmFinancialsCompleteThrough,
+    now: input.now,
   });
   const result=await runDailyAgentCycle({
     ...dataset, economicSnapshot, copywriter: input.copywriter, workStateStore: input.workStateStore,

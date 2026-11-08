@@ -19,7 +19,7 @@ test("daily promotion portfolio fails closed when downstream economic evidence i
   assert.equal(result.allocation.ranked.length,0);
 });
 
-test("daily promotion portfolio can cut a loss-making listing without inventing deal value", () => {
+test("daily promotion portfolio can cut a loss-making listing only after a mature lead-linked cohort", () => {
   const lossWindows = [
     {
       id:"loss-avito", listingId:"loss", source:"avito" as const, from:"2026-10-01T00:00:00Z", to:"2026-10-30T00:00:00Z",
@@ -28,11 +28,15 @@ test("daily promotion portfolio can cut a loss-making listing without inventing 
   ];
   const result = buildDailyPromotionPortfolio({
     windows:lossWindows,
-    leads:[{id:"deal-event-loss",listingId:"loss",personKey:"person-loss",stage:"DEAL",occurredAt:"2026-10-20T00:00:00Z",source:"crm"}],
-    dealFinancialOutcomes:[{id:"deal-loss",dealId:"deal-loss",listingId:"loss",personKey:"person-loss",marginKopecks:-20000,occurredAt:"2026-10-20T00:00:00Z",source:"crm",sourceRecordId:"crm-loss"}],
+    leads:[
+      {id:"lead-loss",sourceRecordId:"crm-lead-loss",listingId:"loss",personKey:"person-loss",stage:"CONTACT",occurredAt:"2026-10-12T00:00:00Z",source:"crm"},
+      {id:"deal-event-loss",listingId:"loss",personKey:"person-loss",stage:"DEAL",occurredAt:"2026-11-10T00:00:00Z",source:"crm"},
+    ],
+    dealFinancialOutcomes:[{id:"deal-loss",dealId:"deal-loss",listingId:"loss",personKey:"person-loss",leadSourceRecordId:"crm-lead-loss",marginKopecks:-20000,occurredAt:"2026-11-10T00:00:00Z",source:"crm",sourceRecordId:"crm-loss"}],
+    crmFinancialsCompleteThrough:"2027-01-29T00:00:00Z",
     listingIds:["loss"],
     policy:{incrementalSpendPerListingKopecks:10000,availableAdditionalBudgetKopecks:0,minimumProtectedSpendKopecks:10000},
-    now:"2026-10-30T00:00:00Z",
+    now:"2027-01-30T00:00:00Z",
   });
   assert.equal(result.cuts.length,1);
   assert.equal(result.cuts[0]?.reduceSpendKopecks,90000);

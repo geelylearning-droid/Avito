@@ -208,4 +208,4 @@ Guardrails:
 
 **Keep the strategic direction. Change the development sequence.**
 
-The next meaningful engineering work should be P0/P1: data-to-margin reconciliation and one consistent economic decision model. Do not deepen the dose experiment engine until those foundations are connected to representative real data.
+The next meaningful engineering work should be P0/P1: data-to-margin reconciliation and one consistent economic decision model. The daily snapshot's close-date attribution and post-window deal loading have been corrected in code, but the 90-day maturity assumption and all cohort-linkage rules still require validation against representative agency CRM history. Do not deepen the dose experiment engine until those foundations are connected to representative real data.

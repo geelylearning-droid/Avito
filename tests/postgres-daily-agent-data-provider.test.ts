@@ -80,7 +80,7 @@ test("daily provider includes CRM lead events in the analysis dataset", async ()
 
   assert.ok(leadsQuery);
   assert.match(leadsQuery.sql, /listing_id = ANY\(\$3::uuid\[\]\) OR property_id = ANY\(\$4::uuid\[\]\)/);
-  assert.deepEqual(leadsQuery.params, [from, to, ["listing-1"], ["property-1"]]);
+  assert.deepEqual(leadsQuery.params, [from, to, ["listing-1"], ["property-1"], to]);
   assert.deepEqual(dataset.leads, [{
     id: "lead-1", propertyId: "property-1", listingId: "listing-1",
     personKey: "person-1", stage: "VIEWING", occurredAt: "2026-10-20T12:00:00.000Z",

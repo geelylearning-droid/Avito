@@ -45,14 +45,18 @@ export class PostgresDailyAgentDataProvider implements DailyAgentDataProvider {
       "SELECT DISTINCT ON (listing_id, source, window_from, window_to) * FROM metric_windows WHERE window_from >= $1 AND window_to <= $2 ORDER BY listing_id, source, window_from, window_to, captured_at DESC, id DESC",
       [input.from, input.to],
     )).rows;
+    // Pull deal closures through the cohort maturation horizon, capped at the dataset capture time.
+    // A deal closed after the Avito exposure window can still belong to a lead acquired inside it.
     const financialOutcomes = listingIds.length ? (await this.db.query(
-      "SELECT * FROM deal_financial_outcomes WHERE occurred_at >= $1 AND occurred_at < $2 AND (listing_id = ANY($3::uuid[]) OR property_id = ANY($4::uuid[])) ORDER BY occurred_at",
-      [input.from, input.to, listingIds, propertyIds],
+      "SELECT * FROM deal_financial_outcomes WHERE occurred_at >= $1 AND occurred_at < LEAST($2::timestamptz + INTERVAL '90 days', $5::timestamptz) AND (listing_id = ANY($3::uuid[]) OR property_id = ANY($4::uuid[])) ORDER BY occurred_at",
+      [input.from, input.to, listingIds, propertyIds, input.capturedAt],
     )).rows : [];
     const media = listings.length ? (await this.db.query("SELECT * FROM listing_media WHERE listing_id = ANY($1) ORDER BY listing_id,position", [listings.map((x) => x.id)])).rows : [];
+    // Include exposure-period leads and every originating lead referenced by a
+    // financial outcome in the maturation horizon, even when that lead predates the window.
     const leads = listingIds.length ? (await this.db.query(
-      "SELECT * FROM lead_events WHERE occurred_at >= $1 AND occurred_at < $2 AND (listing_id = ANY($3::uuid[]) OR property_id = ANY($4::uuid[])) ORDER BY occurred_at",
-      [input.from, input.to, listingIds, propertyIds],
+      "SELECT DISTINCT le.* FROM lead_events le WHERE ((le.occurred_at >= $1 AND le.occurred_at <= $2) OR le.source_record_id IN (SELECT d.lead_source_record_id FROM deal_financial_outcomes d WHERE d.occurred_at >= $1 AND d.occurred_at < LEAST($2::timestamptz + INTERVAL '90 days', $5::timestamptz) AND d.lead_source_record_id IS NOT NULL AND (d.listing_id = ANY($3::uuid[]) OR d.property_id = ANY($4::uuid[])))) AND (le.listing_id = ANY($3::uuid[]) OR le.property_id = ANY($4::uuid[])) ORDER BY le.occurred_at",
+      [input.from, input.to, listingIds, propertyIds, input.capturedAt],
     )).rows : [];
     const activePropertyIds = new Set(listings.map((listing) => listing.property_id));
     const mappedProperties = properties.filter((p) => activePropertyIds.has(p.id)).map((p) => ({

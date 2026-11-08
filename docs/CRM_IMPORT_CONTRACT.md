@@ -49,3 +49,17 @@ A promotion dose experiment has two distinct clocks:
 - **Financial maturation window:** contribution margin is collected for up to 90 days after exposure ends. The experiment cannot become causally validated before this window closes and the CRM financial completeness watermark reaches its end. An additional 30-day retry grace allows late reconciliation; after 120 days from exposure end, incomplete experiments stop being reprocessed.
 
 A deal contributes to an experiment only when the CRM deal record includes `leadSourceRecordId`, matching the exact stable `sourceRecordId` of a lead event from the same listing during the exposure window. Matching only by personKey or deal close date is not sufficient. Existing deal imports without this link remain accepted for general accounting, but cannot be used as causal evidence for promotion experiments. CRM exports must preserve this relationship and include all financial outcomes, including zero/negative margin, through the maturation boundary.
+
+
+## Daily economic snapshot: exposure cohort attribution
+
+The general listing economic snapshot uses a separate lead-cohort rule; a deal close date inside the Avito spend period is not sufficient attribution.
+
+- The exposure cohort consists of CRM `CONTACT` lead records created inside the contiguous Avito evidence interval, resolved to the exact listing and carrying a stable `sourceRecordId`.
+- A financial deal contributes to cohort margin only when `leadSourceRecordId` matches that exact contact record, the person matches, the listing identity matches directly, and the deal closes after the lead and no later than the cohort maturation boundary.
+- Deals linked to known leads from before/after the exposure cohort are excluded from that cohort. Unlinked or unresolvable financial outcomes in the relevant listing/maturation interval block complete ROMI.
+- The initial maturation horizon is 90 days after exposure ends. This is a conservative engineering assumption, not a learned agency parameter; calibrate it from actual lead-to-deal delay distributions.
+- `FULL_ROMI` requires both the passage of the maturation horizon and a CRM/accounting completeness watermark at or beyond the same boundary. Only then may a cohort with no matched financial deals be represented as zero margin.
+- The 90-day financial query is capped at dataset `capturedAt`; future records are never presumed present.
+
+This snapshot is cohort-associated economics, not proof of incremental causal lift. Causal incremental margin still requires a valid counterfactual/experiment.

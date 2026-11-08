@@ -95,6 +95,7 @@ export function buildDailyPromotionPortfolio(
     leads: readonly LeadEvent[];
     dealFinancialOutcomes?: readonly DealFinancialOutcome[];
     activeListingIdsByProperty?: ReadonlyMap<UUID, readonly UUID[]>;
+    crmFinancialsCompleteThrough?: string;
     listingIds: readonly UUID[];
     policy: PromotionPortfolioPolicy;
     validatedPatterns?: readonly PromotionPattern[];
@@ -117,14 +118,16 @@ export function buildDailyPromotionPortfolio(
     listingIds: input.listingIds, windows: input.windows, leads: input.leads,
     dealFinancialOutcomes: input.dealFinancialOutcomes ?? [],
     activeListingIdsByProperty: input.activeListingIdsByProperty,
+    crmFinancialsCompleteThrough: input.crmFinancialsCompleteThrough,
+    now: input.now,
   });
   const funnels = input.listingIds.map((listingId) => economicSnapshot.listings.get(listingId)!.funnel);
-  const marginFor = (listingId: UUID) => economicSnapshot.listings.get(listingId)?.dealEconomics?.marginKopecks;
-  const evidenceWindowMatchesFinancialOutcomes = (listingId: UUID): boolean => {
+  const marginFor = (listingId: UUID) => economicSnapshot.listings.get(listingId)?.unitEconomics.marginKopecks;
+  const cohortFinancialEvidenceComplete = (listingId: UUID): boolean => {
     const snapshot = economicSnapshot.listings.get(listingId);
-    if (!snapshot?.evidenceFrom || !snapshot.evidenceTo) return false;
-    const directRows = economicSnapshot.financialAttribution.attributed.filter((row) => row.attribution.listingId === listingId);
-    return directRows.length > 0 && directRows.every((row) => row.outcome.occurredAt >= snapshot.evidenceFrom! && row.outcome.occurredAt < snapshot.evidenceTo!);
+    return snapshot !== undefined
+      && (snapshot.financialEvidence === "DIRECT_ONLY" || snapshot.financialEvidence === "MATURED_ZERO_DEALS")
+      && snapshot.unitEconomics.status === "FULL_ROMI";
   };
   const opportunities = funnels.map((funnel) => {
     const economics = economicSnapshot.listings.get(funnel.listingId)?.unitEconomics;
@@ -135,7 +138,7 @@ export function buildDailyPromotionPortfolio(
     buildCutCandidate(funnel, marginFor(funnel.listingId), input.policy),
   ).filter((candidate) => {
     const snapshot = economicSnapshot.listings.get(candidate.listingId);
-    return snapshot?.financialEvidence === "DIRECT_ONLY" && snapshot.dealEconomics !== undefined && snapshot.unitEconomics.status === "FULL_ROMI" && evidenceWindowMatchesFinancialOutcomes(candidate.listingId);
+    return cohortFinancialEvidenceComplete(candidate.listingId);
   });
   const decisionId = randomUUID();
 

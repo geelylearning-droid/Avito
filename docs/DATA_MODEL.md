@@ -318,4 +318,6 @@ Invalid/stale facts must not silently become valid defaults.
 
 ## Financial completeness
 
-The daily analytics dataset may expose `crmFinancialsCompleteThrough` only when the CRM/accounting connector has confirmed that its financial outcome export is complete through that timestamp. This is a completeness watermark, not the latest record timestamp. Causal promotion experiments must not infer zero margin from an empty or lagging export.
+The daily analytics dataset may expose `crmFinancialsCompleteThrough` only when the CRM/accounting connector has confirmed that its financial outcome export is complete through that timestamp. This is a completeness watermark, not the latest record timestamp.
+
+The general economic snapshot also requires the watermark to reach the end of the lead-to-deal maturation horizon before it can infer zero cohort margin. Its initial horizon is 90 days after the Avito exposure window and is an explicit assumption pending calibration against the agency's observed lead-to-deal delay distribution. Financial deals must be joined by exact `leadSourceRecordId` to CRM contact leads from the exposure cohort; close date or listing ID alone is not causal attribution. A matured cohort with no matched deal may show zero margin only when its CRM/accounting export is complete through the cohort maturity boundary.
