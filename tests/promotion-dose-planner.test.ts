@@ -1,10 +1,11 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
+import type { Property } from "../src/domain/model.js";
 import { findPromotionDoseCohorts, doseTargets } from "../src/application/experiments/promotion-dose-planner.js";
 
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
 const dataset=(count:number)=>{
-  const properties=Array.from({length:count},(_,i)=>({
+  const properties: Property[]=Array.from({length:count},(_,i)=>({
     id:id(i+1),complex:"ЖК Северный",propertyType:"APARTMENT",rooms:2,
     priceKopecks:850_000_000,areaM2:62,status:"AVAILABLE" as const,available:true,
     features:[],advantages:[],disadvantages:[],infrastructureFacts:[],transportFacts:[],
