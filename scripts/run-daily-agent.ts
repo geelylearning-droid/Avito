@@ -366,8 +366,11 @@ async function main() {
         ledgerAuthorityVerified:process.env.AGENT_PROMOTION_LEDGER_AUTHORITY_VERIFIED === "true",
       });
       const monthlyPromotionCapRaw=process.env.AGENT_PROMOTION_MONTHLY_BUDGET_KOPECKS;
-      const monthlyPromotionCap=monthlyPromotionCapRaw === undefined || monthlyPromotionCapRaw.trim() === ""
+      const monthlyPromotionCapCandidate=monthlyPromotionCapRaw === undefined || monthlyPromotionCapRaw.trim() === ""
         ? undefined : Number(monthlyPromotionCapRaw);
+      const monthlyPromotionCap=monthlyPromotionCapCandidate !== undefined
+        && Number.isSafeInteger(monthlyPromotionCapCandidate) && monthlyPromotionCapCandidate >= 0
+        ? monthlyPromotionCapCandidate : undefined;
       const promotionBudgetForecast=buildPromotionBudgetForecast({
         generatedAt:startedAt,
         reconciliation:promotionSpendReconciliation,
