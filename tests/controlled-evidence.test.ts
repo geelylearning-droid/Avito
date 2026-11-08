@@ -130,3 +130,41 @@ test("listing exposure counts are not substituted for traffic denominators",()=>
  assert.equal(result.evidence.controlDenominator,24000);
  assert.equal(result.evidence.treatmentDenominator,26000);
 });
+
+
+test("context selection uses the latest pre-test snapshot, not array order", () => {
+  const assigned = assignments(100);
+  const exposures = assigned.map(({assignedAt, ...assignment}) => ({...assignment, exposedAt:assignedAt}));
+  const contexts = contextsFor(assigned);
+  const older = {...contexts[0]!, priceKopecks: 1_000_000, capturedAt: "2026-10-07T00:00:00Z"};
+  contexts.push(older);
+  const result = deriveControlledEvidence({
+    experimentId:"e1", assignments:assigned, exposures, contexts,
+    testFrom:"2026-10-09T00:00:00Z",
+  });
+  assert.equal(result.evidence.balanceVerified, true);
+});
+
+test("duplicate context snapshots at the same timestamp are ambiguous", () => {
+  const assigned = assignments(100);
+  const exposures = assigned.map(({assignedAt, ...assignment}) => ({...assignment, exposedAt:assignedAt}));
+  const contexts = contextsFor(assigned);
+  contexts.push({...contexts[0]!, priceKopecks: 12_000_000});
+  const result = deriveControlledEvidence({
+    experimentId:"e1", assignments:assigned, exposures, contexts,
+    testFrom:"2026-10-08T00:00:00Z",
+  });
+  assert.equal(result.evidence.balanceVerified, false);
+});
+
+test("invalid baseline context values cannot establish covariate balance", () => {
+  const assigned = assignments(100);
+  const exposures = assigned.map(({assignedAt, ...assignment}) => ({...assignment, exposedAt:assignedAt}));
+  const contexts = contextsFor(assigned);
+  contexts[0] = {...contexts[0]!, priceKopecks: Number.POSITIVE_INFINITY};
+  const result = deriveControlledEvidence({
+    experimentId:"e1", assignments:assigned, exposures, contexts,
+    testFrom:"2026-10-08T00:00:00Z",
+  });
+  assert.equal(result.evidence.balanceVerified, false);
+});
