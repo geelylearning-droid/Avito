@@ -369,6 +369,7 @@ async function main() {
         leads:reconciliationDataset.leads,
         dealFinancialOutcomes:reconciliationDataset.dealFinancialOutcomes ?? [],
         activeListingIdsByProperty:reconciliationDataset.activeListingIdsByProperty,
+        propertyIdByListing:new Map(reconciliationDataset.items.map((item)=>[item.listing.id,item.listing.propertyId] as const)),
         crmFinancialsCompleteThrough:reconciliationDataset.crmFinancialsCompleteThrough,
         crmLeadsCompleteThrough:reconciliationDataset.crmLeadsCompleteThrough,
         lookbackDays:reconciliationLookbackDays-1,
