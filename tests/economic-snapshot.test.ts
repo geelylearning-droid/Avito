@@ -204,3 +204,19 @@ test("a deal linked to a QUALIFIED stage instead of the originating CONTACT bloc
  assert.notEqual(item.unitEconomics.status, "FULL_ROMI");
  assert.equal(item.financialDealCount, undefined);
 });
+
+
+test("a deal linked to a later CONTACT event for the same person remains in the exposure cohort", () => {
+ const laterContact = {
+  ...contact, id: "lead-row-later", sourceRecordId: "crm-lead-later",
+  occurredAt: "2026-10-25T00:00:00.000Z",
+ };
+ const laterFinance = { ...finance, leadSourceRecordId: "crm-lead-later" };
+ const item = build({
+  leads: [contact, laterContact],
+  dealFinancialOutcomes: [laterFinance],
+ }).listings.get(listingId)!;
+ assert.equal(item.financialDealCount, 1);
+ assert.equal(item.dealEconomics?.marginKopecks, finance.marginKopecks);
+ assert.equal(item.unitEconomics.status, "FULL_ROMI");
+});

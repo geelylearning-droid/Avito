@@ -62,6 +62,7 @@ A deal contributes to an experiment only when the CRM deal record includes `lead
 The general listing economic snapshot uses a separate lead-cohort rule; a deal close date inside the Avito spend period is not sufficient attribution.
 
 - The exposure cohort consists of CRM `CONTACT` lead records created inside the contiguous Avito evidence interval, resolved to the exact listing and carrying a stable `sourceRecordId`.
+- Cohort membership is event-based: if the same person has multiple distinct `CONTACT` events in the exposure interval, each unique source ID remains a valid exact link target. Person-level funnel deduplication must not discard a later CRM contact event that a deal explicitly references.
 - A financial deal contributes to cohort margin only when `leadSourceRecordId` matches that exact contact record, the person matches, the listing identity matches directly, and the deal closes after the lead and no later than the cohort maturation boundary.
 - Deals linked to known leads from before/after the exposure cohort are excluded from that cohort. Unlinked or unresolvable financial outcomes in the relevant listing/maturation interval block complete ROMI.
 - A link that resolves to a CRM event but not to the original `CONTACT` stage is invalid, not an ordinary outside-cohort deal. Person identity, event chronology, and any jointly supplied listing/property identities must also agree. Such records are surfaced as `FINANCIAL_LINK_INVALID` and block complete cohort ROMI; they must be corrected at the source rather than silently excluded.

@@ -159,12 +159,10 @@ export function buildEconomicSnapshot(input: {
       && Date.parse(lead.occurredAt) <= Date.parse(evidenceTo!)
       && resolveLeadListing(lead, input.activeListingIdsByProperty) === listingId,
     ) : [];
-    const cohortByPerson = new Map<string, LeadEvent>();
-    for (const lead of cohortContacts.sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt))) {
-      if (!cohortByPerson.has(lead.personKey)) cohortByPerson.set(lead.personKey, lead);
-    }
-    const cohortLeads = [...cohortByPerson.values()];
-    const cohortIds = new Set(cohortLeads.flatMap((lead) => lead.sourceRecordId ? [lead.sourceRecordId] : []));
+    // Cohort membership is event-based, not person-deduplicated: a deal must be
+    // allowed to resolve to the exact CONTACT event the CRM says originated it.
+    // Funnel person-level deduplication is separate from financial event attribution.
+    const cohortIds = new Set(cohortContacts.flatMap((lead) => lead.sourceRecordId ? [lead.sourceRecordId] : []));
     // An empty cohort is valid when the lead watermark proves that no CONTACT events were omitted.
     // Any observed cohort contact must still carry a stable source ID.
     const crmLeadSourceIdCounts = new Map<string, number>();
