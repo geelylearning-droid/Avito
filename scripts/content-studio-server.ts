@@ -295,6 +295,37 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && req.url === "/api/financial-center/latest") {
+      if (!pool) { sendJson(res, 503, { error: "Для финансового центра настройте DATABASE_URL" }); return; }
+      const latest = await pool.query<{
+        id: string; started_at: Date | string; finished_at: Date | string | null; status: string;
+        agency_financial_center: unknown; promotion_spend_reconciliation: unknown; data_reconciliation: unknown; accounting_reconciliation: unknown;
+      }>(`
+        SELECT id,started_at,finished_at,status,
+          summary->'agencyFinancialCenter' AS agency_financial_center,
+          summary->'promotionSpendReconciliation' AS promotion_spend_reconciliation,
+          summary->'dataReconciliation' AS data_reconciliation,
+          summary->'accountingReconciliation' AS accounting_reconciliation
+        FROM agent_run_history
+        WHERE summary ? 'agencyFinancialCenter'
+        ORDER BY started_at DESC
+        LIMIT 1
+      `);
+      const row = latest.rows[0];
+      if (!row) { sendJson(res, 404, { error: "Ежедневный финансовый отчёт ещё не сформирован" }); return; }
+      sendJson(res, 200, {
+        runId: row.id,
+        startedAt: new Date(row.started_at).toISOString(),
+        ...(row.finished_at ? { finishedAt: new Date(row.finished_at).toISOString() } : {}),
+        runStatus: row.status,
+        agencyFinancialCenter: row.agency_financial_center,
+        promotionSpendReconciliation: row.promotion_spend_reconciliation,
+        dataReconciliation: row.data_reconciliation,
+        accountingReconciliation: row.accounting_reconciliation,
+      });
+      return;
+    }
+
     if (req.method === "GET" && req.url === "/api/objects") {
       if (!contentStore) { sendJson(res, 200, { enabled: false, objects: [] }); return; }
       sendJson(res, 200, { enabled: true, objects: await contentStore.listObjects() }); return;
