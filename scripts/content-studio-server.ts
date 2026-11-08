@@ -12,6 +12,7 @@ import { PostgresListingContentAssignmentStore } from "../src/infrastructure/db/
 import { buildCompetitorSnapshot } from "../src/application/competitive-intelligence/competitor-url.js";
 import { PostgresCompetitorObservationStore } from "../src/infrastructure/db/postgres-competitor-observation-store.js";
 import { analyzeCompetitorCohorts, type CompetitorObservation } from "../src/application/competitive-intelligence/analyze-competitors.js";
+import { analyzeMarketContentPatterns } from "../src/application/competitive-intelligence/market-content-patterns.js";
 import { buildPromotionCostReports, type PromotionRankObservation } from "../src/application/promotion/promotion-cost-estimator.js";
 import { PostgresPromotionRankObservationStore } from "../src/infrastructure/db/postgres-promotion-rank-observation-store.js";
 import { PostgresVasPriceSnapshotStore } from "../src/infrastructure/db/postgres-vas-price-snapshot-store.js";
@@ -636,7 +637,8 @@ const server = createServer(async (req, res) => {
       if (!competitorStore) { sendJson(res, 503, { error: "Для конкурентной разведки настройте DATABASE_URL и примените миграции" }); return; }
       const items = await competitorStore.listLatest(200);
       const cohorts = analyzeCompetitorCohorts(items as unknown as CompetitorObservation[]);
-      sendJson(res, 200, { generatedAt: new Date().toISOString(), observations: items.length, cohorts });
+      const marketContent = analyzeMarketContentPatterns(items as unknown as import("../src/application/competitive-intelligence/market-content-patterns.js").MarketContentRow[]);
+      sendJson(res, 200, { generatedAt: new Date().toISOString(), observations: items.length, cohorts, marketContent });
       return;
     }
     if (req.method === "GET" && req.url === "/api/competitors") {
