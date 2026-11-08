@@ -126,7 +126,7 @@ test("does not infer historical listing attribution from current property-only r
   const result = buildDailyListingTrend({
     generatedAt, listingIds: [listingId], ...data,
     crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
-    activeListingIdsByProperty: new Map([[propertyId, [listingId]]]),
+    propertyIdByListing: new Map([[listingId, propertyId]]),
   });
   assert.equal(result.coverage.maturedFinancialDays, 13);
   assert.equal(result.signals.some((signal) => signal.metric === "NET_CONTRIBUTION_PER_SPEND"), false);
@@ -141,7 +141,7 @@ test("does not use property-only qualified leads in historical listing CPQL", ()
   const result = buildDailyListingTrend({
     generatedAt, listingIds: [listingId], ...data,
     crmLeadsCompleteThrough: generatedAt, crmFinancialsCompleteThrough: generatedAt,
-    activeListingIdsByProperty: new Map([[propertyId, [listingId]]]),
+    propertyIdByListing: new Map([[listingId, propertyId]]),
   });
   assert.equal(result.signals.some((signal) => signal.metric === "CPQL"), false);
 });
