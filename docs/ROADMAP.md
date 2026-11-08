@@ -39,7 +39,7 @@ Still required:
 - content validation and recommendation building blocks;
 - decision objects, work queue and management/shadow reports;
 - daily agency financial center with portfolio CPQL/ROMI completeness gates;
-- read-only API for the latest financial center and reconciliations;
+- read-only API and Content Studio operator panel for the latest financial center, reconciliations and monthly spend run-rate;
 - monthly promotion run-rate forecast from fresh, exact-window Avito Stats spend, gated on complete account scope and an explicit monthly cap.
 
 Still required:
