@@ -29,6 +29,7 @@ test("uncertain execution replay reconciles without executing again", async () =
   };
   const store = {
     async saveActionPlan() {}, async findExecutionRecord() { return existing; }, async saveApproval() {},
+    async claimRecovery() { return true; },
     async saveExecutionRecord(record: any) { saved = record; }, async appendFinancialEntry() {},
     async appendAuditEvent(e: { eventType: string }) { events.push(e.eventType); },
     async committedTodayKopecks() { return 0; },

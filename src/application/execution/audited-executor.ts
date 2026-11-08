@@ -59,6 +59,23 @@ export async function executeWithAudit(input: {
       return previous;
     }
 
+    // Reconciliation is a recovery operation too. It must share the same per-record
+    // lease with the background recovery worker, otherwise two processes can race.
+    const recoveryNowMs=Date.parse(input.context.now);
+    if(!Number.isFinite(recoveryNowMs)) throw new Error("Invalid execution recovery timestamp");
+    const recoveryStaleBefore=new Date(recoveryNowMs-5*60*1000).toISOString();
+    const recoveryClaimed=input.store.claimRecovery
+      ? await input.store.claimRecovery(previous.id,input.context.now,recoveryStaleBefore)
+      : false;
+    if(!recoveryClaimed) {
+      await input.store.appendAuditEvent({
+        id:randomUUID(),actionPlanId:input.context.plan.id,eventType:"EXECUTION_RECONCILIATION_CLAIM_BLOCKED",
+        actorType:"SYSTEM",occurredAt:input.context.now,
+        payload:{executionRecordId:previous.id,reason:"recovery_claim_unavailable_or_not_stale"},
+      });
+      return previous;
+    }
+
     // An uncertain or in-progress replay must reconcile the existing remote attempt. Never
     // call execute() again: the remote mutation may already have succeeded.
     let reconciled: ExecutionRecord;
