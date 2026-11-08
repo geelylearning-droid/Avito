@@ -2,6 +2,11 @@
 
 The importer accepts normalized JSON from an agency CRM export. It is adapter-neutral: no named CRM API is assumed or scraped.
 
+## Financial record identity
+
+- Each imported financial outcome represents one deal. `dealId` must be unique within a CRM batch, independently of the idempotency `sourceRecordId`; two source rows must not silently overwrite or double-count the same deal under different source IDs.
+- Repeated `sourceRecordId` values are rejected within a batch; across retries, the same source ID remains an idempotent upsert identity.
+
 ## Privacy and identity
 
 - Use stable opaque sourceRecordId values from the CRM so retries update the same event.
