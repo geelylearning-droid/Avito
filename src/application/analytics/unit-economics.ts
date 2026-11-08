@@ -56,7 +56,7 @@ export function buildListingUnitEconomics(f:FunnelSnapshot, attribution?:Financi
    && !(f.crmDealStageCount!==undefined&&f.deals!==undefined&&f.crmDealStageCount>f.deals);
  const romi=f.spendKopecks!==undefined&&f.spendKopecks>0&&marginKopecks!==undefined&&financialDealCountMatches
    ? (marginKopecks-f.spendKopecks)/f.spendKopecks : undefined;
- const attributionEligible=f.deals===undefined||Boolean(attribution&&attribution.total>0&&attribution.attributedRate===1&&attribution.directRate===1&&attribution.globalCoverageComplete!==false);
+ const attributionEligible=f.deals===undefined||Boolean(attribution&&(attribution.total===0?attribution.globalCoverageComplete===true:attribution.attributedRate===1&&attribution.directRate===1&&attribution.globalCoverageComplete!==false));
  const status:ListingUnitEconomics["status"]=romi!==undefined&&f.deals!==undefined&&attributionEligible
    ?"FULL_ROMI":f.qualifiedLeads!==undefined||f.viewings!==undefined||f.reservations!==undefined||f.deals!==undefined
    ?"DOWNSTREAM_PROXY":f.spendKopecks!==undefined&&(f.contacts!==undefined||f.views!==undefined)
