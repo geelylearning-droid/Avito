@@ -14,6 +14,7 @@ import { PostgresLearningStore } from "../src/infrastructure/db/postgres-learnin
 import { StoreExperimentLearningProvider } from "../src/application/agent/experiment-learning-provider.js";
 import { buildDailyPromotionPortfolio } from "../src/application/promotion/daily-promotion-portfolio.js";
 import { collectRunningPromotionDoseEvidence, planPromotionDoseExperiments, activatePromotionDoseExperimentAfterExecution } from "../src/application/experiments/promotion-dose-orchestrator.js";
+import { promotionDoseScopeKey } from "../src/application/experiments/promotion-dose-planner.js";
 import { buildPromotionDoseActivationPlan } from "../src/application/experiments/promotion-dose-activation-plan.js";
 import { PostgresExecutionStore } from "../src/infrastructure/db/postgres-execution-store.js";
 import { compareShadowMeasurements, pointFromShadowReport, type ShadowMeasurementPoint } from "../src/application/agent/shadow-measurement-history.js";
@@ -212,7 +213,7 @@ async function main() {
             const item=promotionDataset.items.find((candidate) => candidate.listing.id === listingId);
             if (!item) return undefined;
             const property=promotionDataset.properties.find((candidate) => candidate.id === item.listing.propertyId);
-            return property ? `PROPERTY_TYPE:${property.propertyType}` : undefined;
+            return property ? promotionDoseScopeKey(property) : undefined;
           },
           now:startedAt,
         });

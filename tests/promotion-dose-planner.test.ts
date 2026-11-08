@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 import type { ContentVersion, Listing, Property } from "../src/domain/model.js";
-import { findPromotionDoseCohorts, doseTargets } from "../src/application/experiments/promotion-dose-planner.js";
+import { findPromotionDoseCohorts, doseTargets, promotionDoseScopeKey } from "../src/application/experiments/promotion-dose-planner.js";
 
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
 const dataset=(count:number)=>{
@@ -89,4 +89,13 @@ test("deduplicates repeated listing records and rejects undersized comparable co
 
 test("rejects dose targets that overflow safe integer accounting",()=>{
   assert.throws(()=>doseTargets(Math.floor(Number.MAX_SAFE_INTEGER/2)),/safe integer range/);
+});
+
+
+test("daily optimizer scope key is identical to the randomized cohort scope",()=>{
+  const d=dataset(40);
+  const cohort=findPromotionDoseCohorts(d,policy)[0]!;
+  const property=d.properties[0]!;
+  assert.equal(promotionDoseScopeKey(property),cohort.scopeKey);
+  assert.match(cohort.scopeKey,/COMPARABLE_PROPERTY/);
 });

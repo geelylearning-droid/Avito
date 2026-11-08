@@ -24,7 +24,7 @@ function isComparableProperty(property: DailyAgentDataset["properties"][number])
     Number.isFinite(property.areaM2) && property.areaM2! > 0;
 }
 
-function comparableScopeKey(property: DailyAgentDataset["properties"][number]): string {
+export function promotionDoseScopeKey(property: DailyAgentDataset["properties"][number]): string {
   const key = cohortKey(property, DEFAULT_COHORT_POLICY);
   return "COMPARABLE_PROPERTY:" + JSON.stringify([
     key.policyVersion,
@@ -70,7 +70,7 @@ export function findPromotionDoseCohorts(
   for (const [propertyId, listingIds] of listingIdsByProperty) {
     if (listingIds.size !== 1) continue;
     const property = propertiesById.get(propertyId)!;
-    const scopeKey = comparableScopeKey(property);
+    const scopeKey = promotionDoseScopeKey(property);
     const existing = byScope.get(scopeKey) ?? new Set<UUID>();
     for (const listingId of listingIds) existing.add(listingId);
     byScope.set(scopeKey, existing);
