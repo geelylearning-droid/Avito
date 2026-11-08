@@ -185,7 +185,7 @@ async function refreshFinancialCenter(){
     ].join("");
     const limitations=[...(center.limitations||[]),...(forecast.limitations||[])];
     if(limitations.length)financialCenterStatus.textContent+=" Ограничения: "+limitations.join(", ");
-    financialCenterUpdated.textContent="Отчёт: "+new Date(data.startedAt).toLocaleString("ru-RU")+" · запуск "+esc(data.runStatus);
+    financialCenterUpdated.textContent="Отчёт: "+new Date(data.startedAt).toLocaleString("ru-RU")+" · запуск "+data.runStatus;
   }catch(error){
     financialCenterStatus.textContent=error.message;
     financialCenterMetrics.innerHTML="";financialCenterDetails.innerHTML="";
