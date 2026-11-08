@@ -144,3 +144,18 @@ A mature curve can be VALIDATED even when one or more higher spend tranches are 
 For budget increases, the allocator now prices each tranche using its conservative margin lower bound, not the point estimate. If the next tranche is not proven profitable, later tranches are not funded. For budget reductions, a cut is considered only when even the optimistic upper confidence bound of the final marginal tranche does not exceed its spend. Uncertainty therefore leads to hold/collect-data, not a speculative change.
 
 The Content Studio displays the recommended tested spend tier and the confidence-bound economics for each tranche. This is a cohort-level recommendation tied to the exact experiment scope; it is not a claim that every individual listing has an identical response. It does not execute any paid mutation. A future per-listing recommendation must first align the listing's current spend measurement window with the experiment window and verify that the listing belongs to the exact cohort.
+
+
+## Listing-level budget alignment and separate evidence windows
+
+A cohort curve is not attached to a live listing merely because its scope key matches. Before an individual listing can use it, the system now requires:
+- a recent Avito spend window ending no more than 48 hours before evaluation;
+- complete, gap-free, non-overlapping Avito spend windows covering exactly the same duration as the randomized experiment;
+- spend recorded for every interval;
+- the resulting total spend to equal one of the experiment's actually tested arm levels exactly.
+
+The system does not interpolate a listing whose current spend falls between tested levels. It does not treat missing spend as zero. Old curves without their experiment measurement window cannot authorize listing-level decisions.
+
+Financial attribution and current spend are deliberately separated. The daily agent selects each listing's latest contiguous Avito measurement run whose end is at least the full lead-to-deal maturation horizon in the past for ROMI/CRM attribution. Separately, the current spend resolver uses the latest recent window of the experiment's duration to align the listing with a tested dose arm. The mature financial cohort must not be confused with the current spend period.
+
+Budget allocation funds only complete, sequentially tested marginal tranches. If the agency's remaining daily budget cannot cover a full tranche, it stays unallocated rather than funding a partial, untested dose. Cuts are likewise limited to a listing whose current spend exactly matches the tested HIGH tier and whose optimistic margin bound fails to cover the final marginal spend. This remains a recommendation/action-plan layer only; platform mutations stay blocked.
