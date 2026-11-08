@@ -63,3 +63,31 @@ test("rejects causal evidence when realized spend drifts from randomized dose",(
  assert.equal(result.causalEligible,false);
  assert.match(result.limitations[0]!,/spend/);
 });
+
+
+test("validates only when the lower confidence bound of incremental margin exceeds incremental spend",()=>{
+ const e=buildPromotionDoseExperiment({decisionId:"decision-profitable",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
+ const marginByArm={CONTROL:0,LOW:100000,MEDIUM:250000,HIGH:450000};
+ const impressionsByArm={CONTROL:0,LOW:100,MEDIUM:250,HIGH:450};
+ const observations=e.assignments.map(a=>({listingId:a.listingId,arm:a.arm,spendKopecks:a.targetSpendKopecks,impressions:impressionsByArm[a.arm],marginKopecks:marginByArm[a.arm],observedAt:"2026-11-06T00:00:00Z"}));
+ const result=evaluatePromotionDoseExperiment(e,observations,"2026-11-06T00:00:00Z");
+ assert.equal(result.status,"VALIDATED");
+ assert.equal(result.causalEligible,true);
+});
+
+test("rejects positive but economically loss-making incremental margin",()=>{
+ const e=buildPromotionDoseExperiment({decisionId:"decision-unprofitable",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
+ const marginByArm={CONTROL:0,LOW:5000,MEDIUM:10000,HIGH:15000};
+ const impressionsByArm={CONTROL:0,LOW:100,MEDIUM:250,HIGH:450};
+ const observations=e.assignments.map(a=>({listingId:a.listingId,arm:a.arm,spendKopecks:a.targetSpendKopecks,impressions:impressionsByArm[a.arm],marginKopecks:marginByArm[a.arm],observedAt:"2026-11-06T00:00:00Z"}));
+ const result=evaluatePromotionDoseExperiment(e,observations,"2026-11-06T00:00:00Z");
+ assert.equal(result.status,"REJECTED");
+ assert.equal(result.causalEligible,false);
+});
+
+test("uses a conservative small-sample confidence bound when margin variance is high",()=>{
+ const e=buildPromotionDoseExperiment({decisionId:"decision-variance",listingIds:ids(40),targetSpendsKopecks:targets,startsAt:"2026-10-30T00:00:00Z",endsAt:"2026-11-06T00:00:00Z",createdAt:"2026-10-30T00:00:00Z"});
+ const observations=e.assignments.map(a=>{const i=Number(a.listingId.split("-")[1]);const armIndex={CONTROL:0,LOW:1,MEDIUM:2,HIGH:3}[a.arm];return{listingId:a.listingId,arm:a.arm,spendKopecks:a.targetSpendKopecks,impressions:armIndex*100,marginKopecks:armIndex*100000+(i%2===0?150000:-150000),observedAt:"2026-11-06T00:00:00Z"};});
+ const result=evaluatePromotionDoseExperiment(e,observations,"2026-11-06T00:00:00Z");
+ assert.notEqual(result.causalEligible,true);
+});
