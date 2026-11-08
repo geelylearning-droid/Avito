@@ -1,5 +1,6 @@
 import type { DealFinancialOutcome, LeadEvent, PlatformMetricWindow, UUID } from "../../domain/model.js";
 import { buildEconomicSnapshot } from "./economic-snapshot.js";
+import { LEAD_TO_DEAL_MATURATION_DAYS } from "../../domain/financial-policy.js";
 
 const DAY_MS = 86_400_000;
 const DAY_SECONDS = 86_400;
@@ -38,7 +39,7 @@ export interface DailyListingTrendReport {
   coverage: {
     exactDailyWindows: number;
     missingSpendWindows: number;
-    qualifiedLeadCompleteDays: number;
+    qualifiedLeadCompleteListingDays: number;
     maturedFinancialDays: number;
     listingsWithSignals: number;
   };
@@ -85,10 +86,12 @@ function compareRate(
   recentPeriod: ListingTrendSignal["recentPeriod"],
   evidence: ListingTrendSignal["evidence"],
   worseningWhenHigher: boolean,
+  threshold: number,
 ): ListingTrendSignal {
-  const relativeChange = previous === 0 ? (recent === 0 ? 0 : Number.POSITIVE_INFINITY) : (recent - previous) / previous;
-  const worsening = worseningWhenHigher ? relativeChange >= 0.2 : relativeChange <= -0.2;
-  const improving = worseningWhenHigher ? relativeChange <= -0.2 : relativeChange >= 0.2;
+  const relativeChange = previous === 0 ? (recent === 0 ? 0 : (recent > 0 ? 1 : -1))
+    : (recent - previous) / Math.abs(previous);
+  const worsening = worseningWhenHigher ? relativeChange >= threshold : relativeChange <= -threshold;
+  const improving = worseningWhenHigher ? relativeChange <= -threshold : relativeChange >= threshold;
   return {
     listingId, metric,
     direction: worsening ? "WORSENING" : improving ? "IMPROVING" : "STABLE",
@@ -147,7 +150,7 @@ export function buildDailyListingTrend(input: {
   const observations: DailyListingObservation[] = [];
   let exactDailyWindows = 0;
   let missingSpendWindows = 0;
-  let qualifiedLeadCompleteDays = 0;
+  let qualifiedLeadCompleteListingDays = 0;
   let maturedFinancialDays = 0;
   const leadWatermark = input.crmLeadsCompleteThrough ? Date.parse(input.crmLeadsCompleteThrough) : Number.NaN;
   const financialWatermark = input.crmFinancialsCompleteThrough ? Date.parse(input.crmFinancialsCompleteThrough) : Number.NaN;
@@ -169,7 +172,7 @@ export function buildDailyListingTrend(input: {
     }
     if (!dayWindows.length) continue;
     const leadComplete = Number.isFinite(leadWatermark) && leadWatermark >= dayEnd;
-    if (leadComplete) qualifiedLeadCompleteDays += dayWindows.length;
+    if (leadComplete) qualifiedLeadCompleteListingDays += dayWindows.length;
     const snapshot = buildEconomicSnapshot({
       listingIds: dayWindows.map((row) => row.listingId),
       windows: dayWindows,
@@ -188,11 +191,14 @@ export function buildDailyListingTrend(input: {
           && listingForLead(lead, input.activeListingIdsByProperty) === row.listingId)
           .map((lead) => lead.personKey)).size
         : undefined;
-      const cohortMaturesAt = iso(dayEnd + 90 * DAY_MS);
-      const financialEvidence = listingSnapshot?.financialEvidence === "INCOMPLETE_COHORT"
-        ? (nowMs < dayEnd + 90 * DAY_MS || !Number.isFinite(financialWatermark) || financialWatermark < dayEnd + 90 * DAY_MS
-          ? "IMMATURE" : "INCOMPLETE")
-        : "MATURED";
+      const maturityAt = dayEnd + LEAD_TO_DEAL_MATURATION_DAYS * DAY_MS;
+      const cohortMaturesAt = iso(maturityAt);
+      const financiallyMature = nowMs >= maturityAt && Number.isFinite(financialWatermark)
+        && financialWatermark >= maturityAt && leadComplete;
+      const financialEvidence = listingSnapshot?.financialEvidence === "DIRECT_ONLY"
+        || listingSnapshot?.financialEvidence === "MATURED_ZERO_DEALS"
+        ? "MATURED"
+        : financiallyMature ? "INCOMPLETE" : "IMMATURE";
       const marginKopecks = financialEvidence === "MATURED"
         ? (listingSnapshot?.dealEconomics?.marginKopecks ?? 0)
         : undefined;
@@ -231,7 +237,7 @@ export function buildDailyListingTrend(input: {
           signals.push(compareRate(listingId, "CPQL", previousSpend / previousLeads, recentSpend / recentLeads,
             { from: iso(previousFrom), to: iso(recentFrom), observations: 7, qualifiedLeads: previousLeads },
             { from: iso(recentFrom), to: iso(todayStart), observations: 7, qualifiedLeads: recentLeads },
-            "OBSERVATIONAL", true));
+            "OBSERVATIONAL", true, threshold));
         }
       }
     }
@@ -246,7 +252,7 @@ export function buildDailyListingTrend(input: {
         signals.push(compareRate(listingId, "VIEW_TO_CONTACT_RATE", previousContacts / previousViews, recentContacts / recentViews,
           { from: iso(previousFrom), to: iso(recentFrom), observations: 7 },
           { from: iso(recentFrom), to: iso(todayStart), observations: 7 },
-          "OBSERVATIONAL", false));
+          "OBSERVATIONAL", false, threshold));
       }
     }
     const matured = rows.filter((row) => row.financialEvidence === "MATURED" && row.spendKopecks !== undefined && row.marginKopecks !== undefined)
@@ -254,13 +260,16 @@ export function buildDailyListingTrend(input: {
     if (matured.length >= 14) {
       const prior = matured.slice(-14, -7);
       const latest = matured.slice(-7);
-      if (prior.length === 7 && latest.length === 7) {
+      const consecutive = (period: readonly DailyListingObservation[]) => period.every((row, index) =>
+        index === 0 || Date.parse(row.day) - Date.parse(period[index - 1]!.day) === DAY_MS);
+      if (prior.length === 7 && latest.length === 7 && consecutive(prior) && consecutive(latest)
+        && Date.parse(latest[0]!.day) - Date.parse(prior[6]!.day) === DAY_MS) {
         const priorSpend = prior.reduce((sum, row) => sum + row.spendKopecks!, 0);
         const latestSpend = latest.reduce((sum, row) => sum + row.spendKopecks!, 0);
         if (priorSpend > 0 && latestSpend > 0) {
           const priorNet = prior.reduce((sum, row) => sum + row.marginKopecks! - row.spendKopecks!, 0) / priorSpend;
           const latestNet = latest.reduce((sum, row) => sum + row.marginKopecks! - row.spendKopecks!, 0) / latestSpend;
-          signals.push(compareRate(listingId, "NET_CONTRIBUTION_PER_SPEND", priorNet, latestNet,
+          if (priorNet !== 0) signals.push(compareRate(listingId, "NET_CONTRIBUTION_PER_SPEND", priorNet, latestNet,
             { from: prior[0]!.day, to: iso(Date.parse(prior[6]!.day) + DAY_MS), observations: 7 },
             { from: latest[0]!.day, to: iso(Date.parse(latest[6]!.day) + DAY_MS), observations: 7 },
             "MATURED_FINANCIAL_COHORT", false));
