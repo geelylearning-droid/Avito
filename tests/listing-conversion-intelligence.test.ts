@@ -157,3 +157,21 @@ test("response-speed feature ignores CRM contacts in gaps between measured windo
  });
  assert.equal(observation.features.medianFirstResponseSeconds,60);
 });
+
+test("conversion window membership compares timezone-aware instants rather than ISO text",()=>{
+ const observation=buildListingConversionObservation({
+  listingId:"listing-1",content:content("content-1","2-комн. 50 м² центр","Преимущества: светлая. Покажем объект."),
+  windows:[{
+   ...windowFor("listing-1",100,10),
+   from:"2026-10-01T05:00:00+02:00",
+   to:"2026-10-02T05:00:00+02:00",
+  }],
+  leads:[{
+   listingId:"listing-1",stage:"CONTACT",firstResponseSeconds:60,id:"lead-offset",
+   personKey:"p1",occurredAt:"2026-10-01T00:30:00-04:00",source:"crm",
+  } as any],
+  capturedAt:"2026-10-02T04:00:00Z",
+ });
+ assert.equal(observation.evidence,"OBSERVATIONAL");
+ assert.equal(observation.features.medianFirstResponseSeconds,60);
+});
