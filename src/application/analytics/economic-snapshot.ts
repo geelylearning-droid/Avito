@@ -52,6 +52,24 @@ function isValidLeadDealPair(outcome: DealFinancialOutcome, lead: LeadEvent, lis
     && Date.parse(lead.occurredAt) <= Date.parse(outcome.occurredAt);
 }
 
+function duplicateFinancialIdentityKeys(outcomes: readonly DealFinancialOutcome[]): Set<string> {
+  const sourceCounts = new Map<string, number>();
+  const dealCounts = new Map<string, number>();
+  for (const outcome of outcomes) {
+    const sourceKey = outcome.source + ":" + outcome.sourceRecordId;
+    sourceCounts.set(sourceKey, (sourceCounts.get(sourceKey) ?? 0) + 1);
+    dealCounts.set(outcome.dealId, (dealCounts.get(outcome.dealId) ?? 0) + 1);
+  }
+  const duplicates = new Set<string>();
+  for (const outcome of outcomes) {
+    const sourceKey = outcome.source + ":" + outcome.sourceRecordId;
+    if ((sourceCounts.get(sourceKey) ?? 0) > 1 || (dealCounts.get(outcome.dealId) ?? 0) > 1) {
+      duplicates.add(sourceKey);
+    }
+  }
+  return duplicates;
+}
+
 export function buildEconomicSnapshot(input: {
   listingIds: readonly UUID[];
   windows: readonly PlatformMetricWindow[];
@@ -62,8 +80,12 @@ export function buildEconomicSnapshot(input: {
   crmLeadsCompleteThrough?: string;
   now?: string;
 }): EconomicSnapshot {
+  const duplicateFinancialKeys = duplicateFinancialIdentityKeys(input.dealFinancialOutcomes);
+  // Duplicate financial identities are invalid evidence. Keep the snapshot available for
+  // reconciliation, but fail closed instead of allowing the attribution layer to throw or
+  // silently credit one of the conflicting records.
   const financialAttribution = attributeDealFinancialOutcomes({
-    outcomes: input.dealFinancialOutcomes,
+    outcomes: duplicateFinancialKeys.size > 0 ? [] : input.dealFinancialOutcomes,
     activeListingIdsByProperty: input.activeListingIdsByProperty,
   });
   const listings = new Map<UUID, ListingEconomicSnapshot>();
@@ -120,6 +142,11 @@ export function buildEconomicSnapshot(input: {
     const matchedOutcomes: DealFinancialOutcome[] = [];
     let unresolvedCohortOutcome = false;
     for (const outcome of candidateOutcomes) {
+      const sourceKey = outcome.source + ":" + outcome.sourceRecordId;
+      if (duplicateFinancialKeys.has(sourceKey)) {
+        unresolvedCohortOutcome = true;
+        continue;
+      }
       if (!outcome.leadSourceRecordId) {
         unresolvedCohortOutcome = true;
         continue;
