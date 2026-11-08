@@ -49,7 +49,9 @@ export class OpenAIVisionMediaAnalyzer implements MediaQualityAnalyzer {
   ) {}
 
   async analyze(input: { mediaId: string; sourceUrl: string }): Promise<MediaQualityAssessment> {
-    const isInlineImage = /^data:image\\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(input.sourceUrl);
+    const inlinePrefixes = ["data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,", "data:image/gif;base64,"];
+    const comma = input.sourceUrl.indexOf(",");
+    const isInlineImage = inlinePrefixes.some((prefix) => input.sourceUrl.startsWith(prefix)) && comma > 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(input.sourceUrl.slice(comma + 1)) && input.sourceUrl.length <= 5_600_000;
     if (!isInlineImage) {
       const url = new URL(input.sourceUrl);
       if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Unsupported media URL protocol");
