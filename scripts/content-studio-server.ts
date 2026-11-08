@@ -517,7 +517,7 @@ const server = createServer(async (req, res) => {
       if(!titleExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
       sendJson(res,200,{experiments:await titleExperimentStore.list()});return;
     }
-    const titleExperimentMatch=req.method==="GET"?/^\\/api\\/title-experiments\\/([a-zA-Z0-9._-]{1,100})$/.exec(req.url??""):null;
+    const titleExperimentMatch=req.method==="GET"?/^\/api\/title-experiments\/([a-zA-Z0-9._-]{1,100})$/.exec(req.url??""):null;
     if(titleExperimentMatch){
       if(!titleExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
       const experiment=await titleExperimentStore.get(titleExperimentMatch[1]!);
@@ -539,7 +539,7 @@ const server = createServer(async (req, res) => {
       }catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось сохранить план эксперимента"});}
       return;
     }
-    const titleExperimentStart=req.method==="POST"?/^\\/api\\/title-experiments\\/([a-zA-Z0-9._-]{1,100})\\/start$/.exec(req.url??""):null;
+    const titleExperimentStart=req.method==="POST"?/^\/api\/title-experiments\/([a-zA-Z0-9._-]{1,100})\/start$/.exec(req.url??""):null;
     if(titleExperimentStart){
       if(!titleExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
       try{
@@ -549,7 +549,7 @@ const server = createServer(async (req, res) => {
       }catch(error){sendJson(res,409,{error:error instanceof Error?error.message:"Не удалось запустить эксперимент"});}
       return;
     }
-    const titleExperimentEvaluate=req.method==="POST"?/^\\/api\\/title-experiments\\/([a-zA-Z0-9._-]{1,100})\\/evaluate$/.exec(req.url??""):null;
+    const titleExperimentEvaluate=req.method==="POST"?/^\/api\/title-experiments\/([a-zA-Z0-9._-]{1,100})\/evaluate$/.exec(req.url??""):null;
     if(titleExperimentEvaluate){
       if(!titleExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
       const raw=await readBody(req);
