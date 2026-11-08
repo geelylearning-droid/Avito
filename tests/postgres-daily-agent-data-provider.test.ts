@@ -295,3 +295,48 @@ test("daily provider exposes CRM lead completeness watermark separately from fin
  assert.equal(dataset.crmLeadsCompleteThrough,leadsThrough);
  assert.equal(dataset.crmFinancialsCompleteThrough,financialsThrough);
 });
+
+
+test("daily provider rejects metric money and counters that exceed safe integer precision", async () => {
+  const db = {
+    async query(sql: string) {
+      if (sql.includes("FROM metric_windows")) return { rows: [{
+        id: "unsafe-window", listing_id: "listing-1", window_from: "2026-10-20T00:00:00Z",
+        window_to: "2026-10-21T00:00:00Z", impressions: 1, views: 1, contacts: 1,
+        qualified_leads: null, spend_kopecks: "9007199254740993", source: "avito",
+        captured_at: "2026-10-21T01:00:00Z",
+      }] };
+      return { rows: [] };
+    },
+  };
+  const provider = new PostgresDailyAgentDataProvider(db as never, {} as never);
+  await assert.rejects(
+    provider.loadDataset({ from: "2026-10-20T00:00:00Z", to: "2026-10-21T00:00:00Z", capturedAt: "2026-10-21T02:00:00Z" }),
+    /spend_kopecks.*unsafe-window.*safe integer/,
+  );
+});
+
+test("daily provider rejects financial outcomes that exceed safe integer precision", async () => {
+  const from = "2026-10-20T00:00:00Z";
+  const to = "2026-10-21T00:00:00Z";
+  const listing = { id: "listing-1", property_id: "property-1", state: "ACTIVE", autonomy_level: "L1", created_at: from, updated_at: to };
+  const property = { id: "property-1", property_type: "apartment", status: "AVAILABLE", created_at: from, updated_at: to };
+  const finance = {
+    id: "unsafe-finance", deal_id: "deal-1", property_id: "property-1", listing_id: "listing-1",
+    person_key: "person-1", margin_kopecks: "9007199254740993", occurred_at: to,
+    source: "crm", source_record_id: "crm-deal-1",
+  };
+  const db = {
+    async query(sql: string) {
+      if (sql.includes("FROM listings")) return { rows: [listing] };
+      if (sql.includes("FROM properties")) return { rows: [property] };
+      if (sql.includes("FROM deal_financial_outcomes")) return { rows: [finance] };
+      return { rows: [] };
+    },
+  };
+  const provider = new PostgresDailyAgentDataProvider(db as never, {} as never);
+  await assert.rejects(
+    provider.loadDataset({ from, to, capturedAt: to }),
+    /margin_kopecks.*unsafe-finance.*safe integer/,
+  );
+});
