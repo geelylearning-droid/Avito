@@ -361,6 +361,7 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
   const kitchenArea = optionalNumber(raw.kitchenArea, "Площадь кухни");
   if (floor && floorsTotal && floor > floorsTotal) throw new Error("Этаж не может быть выше этажности дома");
   const searchIntent = optionalText(raw.searchIntent);
+  if (searchIntent && searchIntent.length > 200) throw new Error("Поисковая фраза не должна превышать 200 символов");
   const maxTitleLength = Number(raw.maxTitleLength ?? 50);
   if (!Number.isInteger(maxTitleLength) || maxTitleLength < 10 || maxTitleLength > 100) throw new Error("Некорректный лимит заголовка");
   const observedAt = new Date().toISOString();
