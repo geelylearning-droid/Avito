@@ -100,6 +100,7 @@ interface CausalSpendTranche {
   additionalSpendKopecks: number;
   expectedAdditionalImpressions: number;
   expectedAdditionalMarginKopecks: number;
+  conservativeMarginLowerBoundKopecks: number;
 }
 
 function buildCausalSpendTranches(opportunity: BudgetOpportunity, inputNow: ISODateTime): CausalSpendTranche[] {
@@ -117,6 +118,13 @@ function buildCausalSpendTranches(opportunity: BudgetOpportunity, inputNow: ISOD
         segment.incrementalSpendKopecks <= 0 ||
         segment.fromSpendKopecks < previousTo ||
         !Number.isSafeInteger(segment.incrementalMarginKopecks) ||
+        typeof segment.incrementalMarginLowerBoundKopecks !== "number" ||
+        !Number.isSafeInteger(segment.incrementalMarginLowerBoundKopecks) ||
+        typeof segment.incrementalMarginUpperBoundKopecks !== "number" ||
+        !Number.isSafeInteger(segment.incrementalMarginUpperBoundKopecks) ||
+        segment.incrementalMarginLowerBoundKopecks > segment.incrementalMarginUpperBoundKopecks ||
+        typeof segment.impressionsLowerBound !== "number" || !Number.isFinite(segment.impressionsLowerBound) ||
+        segment.impressionsLowerBound <= 0 ||
         !Number.isFinite(segment.incrementalImpressions) ||
         segment.incrementalImpressions < 0) return [];
     previousTo = segment.toSpendKopecks;
@@ -133,21 +141,23 @@ function buildCausalSpendTranches(opportunity: BudgetOpportunity, inputNow: ISOD
     const amount = Math.min(remainingSpend, segment.toSpendKopecks - cursorSpend);
     if (amount <= 0) continue;
     const margin = Math.round(segment.incrementalMarginKopecks * amount / segment.incrementalSpendKopecks);
+    const conservativeMargin = Math.floor(segment.incrementalMarginLowerBoundKopecks! * amount / segment.incrementalSpendKopecks);
     const impressions = segment.incrementalImpressions * amount / segment.incrementalSpendKopecks;
-    // Loss-making or break-even segments are not funded, but they still consume
-    // their position in the dose curve; only profitable adjacent tranches survive.
-    if (margin > amount) {
-      tranches.push({
-        listingId: opportunity.listingId,
-        additionalSpendKopecks: amount,
-        expectedAdditionalImpressions: impressions,
-        expectedAdditionalMarginKopecks: margin,
-      });
-    }
+    // Budget is allocated only through the first contiguous tranche whose
+    // conservative lower bound of incremental margin exceeds incremental spend.
+    // A later tier cannot be reached by skipping an unprofitable intermediate tier.
+    if (conservativeMargin <= amount) break;
+    tranches.push({
+      listingId: opportunity.listingId,
+      additionalSpendKopecks: amount,
+      expectedAdditionalImpressions: impressions,
+      expectedAdditionalMarginKopecks: conservativeMargin,
+      conservativeMarginLowerBoundKopecks: conservativeMargin,
+    });
     remainingSpend -= amount;
     cursorSpend += amount;
   }
-  return remainingSpend === 0 ? tranches : [];
+  return tranches;
 }
 
 function rankOpportunity(input: BudgetAllocationInput, opportunity: BudgetOpportunity): RankedBudgetOpportunity | undefined {
