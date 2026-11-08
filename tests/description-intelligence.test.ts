@@ -133,3 +133,19 @@ test("verified numeric area and room count can support a factual hook", () => {
   assert.equal(result.quality.hook.type, "FACTUAL");
   assert.equal(result.factIntegrity.suspiciousNumericClaims.length, 0);
 });
+
+
+test("buyer-segment diagnostics show only verified arguments and missing facts", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: {
+      ...content("Двухкомнатная квартира с кухней-гостиной 18 м². 12 минут пешком до метро. Напишите для просмотра."),
+      audience: "Семьи, которым важны комфорт и инфраструктура",
+    },
+    facts,
+  });
+  assert.equal(result.buyerFit.segment, "FAMILY");
+  assert.ok(result.buyerFit.relevantFactKeys.includes("rooms"));
+  assert.ok(result.buyerFit.expressedFactKeys.includes("rooms"));
+  assert.ok(result.buyerFit.notExpressedFactKeys.includes("areaM2"));
+  assert.match(result.buyerFit.limitation, /эвристическая/);
+});
