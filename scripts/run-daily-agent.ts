@@ -336,7 +336,8 @@ async function main() {
         const report=reconcileDealFinancialOutcomes({
           sourceKey:source.source_key,authorityStatus:source.authority_status,
           ...(source.complete_through?{accountingCompleteThrough:new Date(source.complete_through).toISOString()}:{}),
-          comparisonFrom:new Date(Date.parse(startedAt)-reconciliationLookbackDays*86400000).toISOString(),\n          requiredThrough:startedAt,crmDeals,accountingDeals,
+          comparisonFrom:new Date(Date.parse(startedAt)-reconciliationLookbackDays*86400000).toISOString(),
+          requiredThrough:startedAt,crmDeals,accountingDeals,
         });
         accountingReconciliation.push({...report,sourceName:source.display_name});
       }
