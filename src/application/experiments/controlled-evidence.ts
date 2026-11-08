@@ -180,6 +180,9 @@ export function deriveControlledEvidence(input: {
       design: "CONTROLLED",
       assignmentIntegrity,
       exposureVerified,
+      // Internal assignment/exposure consistency is not proof of channel delivery.
+      // No authoritative Avito variant-delivery source is integrated yet.
+      deliveryVerified: false,
       contaminationDetected,
       balanceVerified,
       controlDenominator: input.controlDenominator ?? 0,
