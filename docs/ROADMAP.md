@@ -30,7 +30,7 @@ Still required:
 
 **Exit:** a trustworthy read-only digital twin with reconciled data-to-margin traceability.
 
-**Additional P0 semantic gate:** the current economic snapshot must stop calling close-date/direct-listing joins causal ROMI. Cohort margin must be joined by exact CRM originating lead ID from the Avito exposure interval, and no-deal conclusions require a complete financial watermark through the declared maturation horizon.\n\n## Phase 2 — Analyze & Recommend (L1)
+**P0 semantic gate implemented in code:** the economic snapshot joins margin to exact CRM contact source IDs from the Avito exposure interval, includes later deal closures through a shared 90-day horizon, and requires both a lead-completeness watermark through exposure end and a financial-completeness watermark through cohort maturity. The 90-day horizon and watermark guarantees still require validation against real agency exports.\n\n## Phase 2 — Analyze & Recommend (L1)
 **Status: SUBSTANTIAL BACKEND MODULES; operator product surface and live validation remain.**
 - funnel, cohort, anomaly, bottleneck and unit-economics modules;
 - listing conversion intelligence and photo/media analysis;
@@ -97,7 +97,7 @@ Still required:
 
 ## Current development priority
 
-1. **P0: Data-to-margin reconciliation.** Connect Avito item/spend/contacts to CRM leads and financial deals using stable IDs; report missing links and coverage. The daily economic snapshot now uses exact exposure-period CRM contact IDs, includes later deal closures through a 90-day maturity horizon, and requires the financial watermark before claiming FULL_ROMI. Validate this assumption and attribution coverage against real agency exports.
+1. **P0: Data-to-margin reconciliation.** Connect Avito item/spend/contacts to CRM leads and financial deals using stable IDs; report missing links and coverage. The daily economic snapshot now uses exact exposure-period CRM contact IDs, includes later deal closures through a shared 90-day maturity horizon, and requires separate lead and financial completeness watermarks before claiming FULL_ROMI. Validate these assumptions and attribution coverage against real agency exports.
 2. **P1: One economic decision model.** Align ranking, eligibility and final budget allocation to the same incremental contribution-margin estimator.
 3. **P2: Conversion experiments.** Test cover/photo order/title/hook/description/response speed against qualified leads and deals.
 4. **P3: Minimal operator surface.** Show economics, data quality, bottlenecks, recommendations, approvals and outcomes.

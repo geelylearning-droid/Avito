@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PostgresDailyAgentDataProvider } from "../src/infrastructure/db/postgres-daily-agent-data-provider.js";
+import { LEAD_TO_DEAL_MATURATION_DAYS } from "../src/domain/financial-policy.js";
 
 test("daily provider selects the latest capture for each metric-window snapshot", async () => {
   const queries: Array<{ sql: string; params?: unknown[] }> = [];
@@ -21,6 +22,7 @@ test("daily provider selects the latest capture for each metric-window snapshot"
   const listingsQuery = queries.find((query) => query.sql.includes("FROM listings"));
   const metricsQuery = queries.find((query) => query.sql.includes("metric_windows"));
   assert.ok(queries.some((query) => query.sql.includes("crm_financial_sync_state")));
+  assert.ok(queries.some((query) => query.sql.includes("crm_lead_sync_state")));
   assert.ok(queries.some((query) => query.sql.includes("crm_lead_sync_state")));
 
   assert.ok(listingsQuery);
@@ -81,7 +83,7 @@ test("daily provider includes CRM lead events in the analysis dataset", async ()
 
   assert.ok(leadsQuery);
   assert.match(leadsQuery.sql, /le\.listing_id = ANY\(\$3::uuid\[\]\) OR le\.property_id = ANY\(\$4::uuid\[\]\)/);
-  assert.deepEqual(leadsQuery.params, [from, to, ["listing-1"], ["property-1"], to]);
+  assert.deepEqual(leadsQuery.params, [from, to, ["listing-1"], ["property-1"], to, LEAD_TO_DEAL_MATURATION_DAYS]);
   assert.deepEqual(dataset.leads, [{
     id: "lead-1", propertyId: "property-1", listingId: "listing-1",
     personKey: "person-1", stage: "VIEWING", occurredAt: "2026-10-20T12:00:00.000Z",
@@ -236,6 +238,49 @@ test("daily provider retains historical listings assigned to unfinished dose exp
  assert.equal(dataset.leads[0]?.listingId,"listing-sold");
 });
 
+
+test("daily provider exposes CRM lead completeness watermark separately from financial completeness",async()=>{
+ const leadsThrough="2026-10-30T00:00:00.000Z";
+ const financialsThrough="2027-01-28T00:00:00.000Z";
+ const db={async query(sql:string){
+  if(sql.includes("crm_lead_sync_state")) return {rows:[{complete_through:leadsThrough}]};
+  if(sql.includes("crm_financial_sync_state")) return {rows:[{complete_through:financialsThrough}]};
+  return {rows:[]};
+ }};
+ const provider=new PostgresDailyAgentDataProvider(db as never,{} as never);
+ const dataset=await provider.loadDataset({from:"2026-10-01T00:00:00Z",to:"2026-10-30T00:00:00Z",capturedAt:"2027-01-30T00:00:00Z"});
+ assert.equal(dataset.crmLeadsCompleteThrough,leadsThrough);
+ assert.equal(dataset.crmFinancialsCompleteThrough,financialsThrough);
+});
+
+
+test("daily provider loads late financial outcomes and their originating leads through the maturation horizon",async()=>{
+ const from="2026-10-01T00:00:00.000Z",to="2026-10-30T00:00:00.000Z",capturedAt="2027-01-30T00:00:00.000Z";
+ const finance={id:"f-late",deal_id:"d-late",listing_id:"listing-1",property_id:"property-1",person_key:"p1",lead_source_record_id:"lead-origin",margin_kopecks:400000,occurred_at:"2026-11-20T00:00:00.000Z",source:"crm",source_record_id:"deal-origin"};
+ const lead={id:"lead-origin",listing_id:"listing-1",property_id:"property-1",person_key:"p1",stage:"CONTACT",occurred_at:"2026-10-15T00:00:00.000Z",source:"crm",source_record_id:"lead-origin"};
+ const queries:Array<{sql:string;params?:unknown[]}>=[];
+ const listing={id:"listing-1",property_id:"property-1",external_item_id:"e1",state:"ACTIVE",autonomy_level:"L1",created_at:from,updated_at:to};
+ const property={id:"property-1",property_type:"apartment",status:"AVAILABLE",created_at:from,updated_at:to};
+ const db={async query(sql:string,params?:unknown[]){
+  queries.push({sql,params});
+  if(sql.includes("FROM listings")) return {rows:[listing]};
+  if(sql.includes("FROM properties")) return {rows:[property]};
+  if(sql.includes("FROM deal_financial_outcomes")) return {rows:[finance]};
+  if(sql.includes("FROM lead_events")) return {rows:[lead]};
+  return {rows:[]};
+ }};
+ const content={async getCurrentForListing(){return{id:"c",propertyId:"property-1",listingId:"listing-1",title:"T",description:"D",sellingPoints:[],claims:[],complianceStatus:"PASSED" as const,createdAt:from};}};
+ const provider=new PostgresDailyAgentDataProvider(db as never,content as never);
+ const dataset=await provider.loadDataset({from,to,capturedAt});
+ const financeQuery=queries.find(q=>q.sql.includes("FROM deal_financial_outcomes"));
+ const leadsQuery=queries.find(q=>q.sql.includes("FROM lead_events"));
+ assert.ok(financeQuery?.sql.includes("$6::int * INTERVAL '1 day'"));
+ assert.deepEqual(financeQuery?.params,[from,to,["listing-1"],["property-1"],capturedAt,LEAD_TO_DEAL_MATURATION_DAYS]);
+ assert.ok(leadsQuery?.sql.includes("source_record_id IN (SELECT d.lead_source_record_id"));
+ assert.deepEqual(leadsQuery?.params,[from,to,["listing-1"],["property-1"],capturedAt,LEAD_TO_DEAL_MATURATION_DAYS]);
+ assert.equal(dataset.dealFinancialOutcomes?.[0]?.occurredAt,finance.occurred_at);
+ assert.equal(dataset.leads[0]?.sourceRecordId,"lead-origin");
+});
 
 test("daily provider exposes CRM lead completeness watermark separately from financial completeness",async()=>{
  const leadsThrough="2026-10-30T00:00:00.000Z";

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ISODateTime, MoneyKopecks, UUID } from "../../domain/model.js";
+import { LEAD_TO_DEAL_MATURATION_DAYS } from "../../domain/financial-policy.js";
 
 export type PromotionDoseArm = "CONTROL" | "LOW" | "MEDIUM" | "HIGH";
 const ARMS: PromotionDoseArm[] = ["CONTROL","LOW","MEDIUM","HIGH"];
@@ -8,7 +9,7 @@ const ARMS: PromotionDoseArm[] = ["CONTROL","LOW","MEDIUM","HIGH"];
 // alpha=0.05/6, at the minimum sample (10 listings per arm, df >= 9).
 // 2.934 is the df=9 critical value; reusing it for larger samples is conservative.
 const BONFERRONI_T_CRITICAL = 2.934;
-export const PROMOTION_DOSE_FINANCIAL_MATURATION_DAYS = 90;
+export const PROMOTION_DOSE_FINANCIAL_MATURATION_DAYS = LEAD_TO_DEAL_MATURATION_DAYS;
 export const PROMOTION_DOSE_RETRY_GRACE_DAYS = 30;
 
 export interface PromotionDoseAssignment { experimentId: UUID; listingId: UUID; arm: PromotionDoseArm; targetSpendKopecks: MoneyKopecks; assignedAt: ISODateTime; }

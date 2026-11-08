@@ -1,10 +1,9 @@
 import type { DealFinancialOutcome, LeadEvent, PlatformMetricWindow, UUID } from "../../domain/model.js";
+import { LEAD_TO_DEAL_MATURATION_DAYS } from "../../domain/financial-policy.js";
 import { buildFunnel, type FunnelSnapshot } from "./funnel.js";
 import { attributeDealFinancialOutcomes, type DealFinancialAttributionResult, type ListingDealEconomics } from "./deal-financial-attribution.js";
 import { buildListingUnitEconomics, type ListingUnitEconomics } from "./unit-economics.js";
 
-/** Conservative initial lead-to-deal maturation assumption; calibrate from agency CRM history. */
-export const LEAD_TO_DEAL_MATURATION_DAYS = 90;
 const DAY_MS = 86_400_000;
 
 export interface ListingEconomicSnapshot {
@@ -62,17 +61,12 @@ export function buildEconomicSnapshot(input: {
   crmFinancialsCompleteThrough?: string;
   crmLeadsCompleteThrough?: string;
   now?: string;
-  maturationDays?: number;
 }): EconomicSnapshot {
   const financialAttribution = attributeDealFinancialOutcomes({
     outcomes: input.dealFinancialOutcomes,
     activeListingIdsByProperty: input.activeListingIdsByProperty,
   });
   const listings = new Map<UUID, ListingEconomicSnapshot>();
-  const maturationDays = input.maturationDays ?? LEAD_TO_DEAL_MATURATION_DAYS;
-  if (!Number.isSafeInteger(maturationDays) || maturationDays < 1 || maturationDays > 365) {
-    throw new Error("maturationDays must be an integer between 1 and 365");
-  }
   const completeThroughMs = input.crmFinancialsCompleteThrough ? Date.parse(input.crmFinancialsCompleteThrough) : Number.NaN;
   const leadCompleteThroughMs = input.crmLeadsCompleteThrough ? Date.parse(input.crmLeadsCompleteThrough) : Number.NaN;
   const nowMs = input.now ? Date.parse(input.now) : Number.NaN;
@@ -92,7 +86,7 @@ export function buildEconomicSnapshot(input: {
       : input.leads;
     const observedFunnel = buildFunnel(listingId, input.windows, periodLeads, input.activeListingIdsByProperty);
     const cohortMaturesAt = hasMeasurementWindow
-      ? new Date(Date.parse(evidenceTo!) + maturationDays * DAY_MS).toISOString()
+      ? new Date(Date.parse(evidenceTo!) + LEAD_TO_DEAL_MATURATION_DAYS * DAY_MS).toISOString()
       : undefined;
     const leadsComplete = hasMeasurementWindow && Number.isFinite(leadCompleteThroughMs)
       && leadCompleteThroughMs >= Date.parse(evidenceTo!);

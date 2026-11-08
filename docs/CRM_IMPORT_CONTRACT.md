@@ -15,7 +15,8 @@ The importer accepts normalized JSON from an agency CRM export. It is adapter-ne
 {
   "leads": [{"sourceRecordId":"crm-event-8472","personKey":"hmac-sha256:opaque-person-token","stage":"QUALIFIED","occurredAt":"2026-11-07T12:30:00Z","listingId":"00000000-0000-4000-8000-000000000010","firstResponseSeconds":95}],
   "deals": [{"sourceRecordId":"crm-deal-220","dealId":"deal-220","personKey":"hmac-sha256:opaque-person-token","leadSourceRecordId":"crm-event-8472","occurredAt":"2026-11-08T09:00:00Z","listingId":"00000000-0000-4000-8000-000000000010","revenueKopecks":125000000,"marginKopecks":42000000}],
-  "financialsCompleteThrough": "2026-11-08T10:00:00Z"
+  "financialsCompleteThrough": "2026-11-08T10:00:00Z",
+  "leadsCompleteThrough": "2026-11-08T10:00:00Z"
 }
 ```
 
