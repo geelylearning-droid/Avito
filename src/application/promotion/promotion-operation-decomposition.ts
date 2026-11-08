@@ -17,7 +17,7 @@ export interface PromotionOperationDecomposition {
 }
 
 function positiveItemId(value:string|undefined):number|undefined{
- if(!value||!/^\\d+$/.test(value))return undefined;
+ if(!value||!/^\d+$/.test(value))return undefined;
  const n=Number(value);return Number.isSafeInteger(n)&&n>0?n:undefined;
 }
 function money(value:unknown):value is number{return Number.isSafeInteger(value)&&(value as number)>=0;}
