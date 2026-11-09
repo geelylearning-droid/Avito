@@ -665,7 +665,16 @@ const server = createServer(async (req, res) => {
       const [storedActivations,events]=await Promise.all([descriptionExperimentStore.activations(id),descriptionExperimentStore.events(id)]);
       const activations=storedActivations.map(x=>({listingId:x.listingId,arm:x.arm,contentVersionId:x.contentVersionId,assignedAt:x.assignedAt??"",endsAt:x.endsAt}));
       const evaluation=evaluateDescriptionExperiment(experiment.plan,activations,raw.snapshots as DescriptionExperimentMetricSnapshot[],experiment.status,events);
-      sendJson(res,200,{experimentId:id,evaluation});return;
+      const auditRecord=await descriptionExperimentStore.recordEvaluation(id,raw.snapshots as DescriptionExperimentMetricSnapshot[],evaluation);
+      sendJson(res,200,{experimentId:id,evaluation,auditRecord});return;
+    }
+    const descriptionExperimentEvaluationHistory=req.method==="GET"?/^\\/api\\/description-experiments\\/([a-zA-Z0-9._-]{1,100})\\/evaluations$/.exec(req.url??""):null;
+    if(descriptionExperimentEvaluationHistory){
+      if(!descriptionExperimentStore){sendJson(res,503,{error:"Для истории оценок настройте DATABASE_URL и примените миграции"});return;}
+      const id=descriptionExperimentEvaluationHistory[1]!,experiment=await descriptionExperimentStore.get(id);
+      if(!experiment){sendJson(res,404,{error:"Эксперимент не найден"});return;}
+      const history=await descriptionExperimentStore.evaluationHistory(id);
+      sendJson(res,200,{experimentId:id,history});return;
     }
 
     if(req.method==="GET"&&req.url==="/api/title-experiments"){
