@@ -483,9 +483,9 @@ function sendJson(res: import("node:http").ServerResponse, status: number, value
 }
 function readRawBody(req: import("node:http").IncomingMessage, maxBytes = 10 * 1024 * 1024): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const chunks:Buffer[]=[];let total=0;
-    req.on("data",(chunk:Buffer)=>{total+=chunk.length;if(total>maxBytes){reject(new Error("Файл превышает допустимый размер 10 МБ"));req.destroy();return;}chunks.push(chunk);});
-    req.on("end",()=>resolve(Buffer.concat(chunks,total)));
+    const chunks:Buffer[]=[];let total=0,tooLarge=false;
+    req.on("data",(chunk:Buffer)=>{total+=chunk.length;if(total>maxBytes){tooLarge=true;chunks.length=0;return;}if(!tooLarge)chunks.push(chunk);});
+    req.on("end",()=>tooLarge?reject(new Error("Файл превышает допустимый размер 10 МБ")):resolve(Buffer.concat(chunks,total)));
     req.on("error",reject);
   });
 }
