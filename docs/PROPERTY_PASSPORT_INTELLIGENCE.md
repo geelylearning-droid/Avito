@@ -12,7 +12,7 @@ The Content Studio workflow is **property passport → persistent fact card → 
 - Each uploaded document is stored as immutable bytes with SHA-256, file metadata and the extraction snapshot.
 - A persistent passport object stores extracted facts, explicit `MISSING` fields for required room count, area and price, and review status.
 - Every employee confirmation or review change is written to an append-only event history with actor and timestamp.
-- The UI requires a named employee and an explicit confirmation action before selected facts can be used.
+- The UI lets an employee correct extracted values, resolve detected conflicts, fill suggested missing fields and explicitly confirm selected facts under their name.
 - The `POST /api/draft` route accepts `propertyPassportId`, reloads the object server-side, and builds generator input only from facts whose status is `USER_CONFIRMED`. Client-supplied factual form values are ignored on this path.
 - Generator output records whether it came from `CONFIRMED_PROPERTY_PASSPORT` or `MANUAL_FORM`; the provenance references the persistent passport object.
 - API endpoints expose list, read, upload and fact-review operations under `/api/property-passports`.
@@ -25,7 +25,7 @@ The Content Studio workflow is **property passport → persistent fact card → 
 - `MISSING`: required field was not found; it is not passed to the generator.
 - `UNVERIFIED`: value is not approved for generation.
 
-The generator can create a partial draft from confirmed facts; it does not invent missing characteristics. A partial object may remain in `NEEDS_REVIEW` or `BLOCKED` while missing/conflicting/unverified fields remain. The UI supports explicit resolution of detected conflicts and entry of the suggested missing fields (rooms, area and price); broader editing and table-based mapping remain incomplete.
+The generator can create a partial draft from confirmed facts; it does not invent missing characteristics. A partial object may remain in `NEEDS_REVIEW` or `BLOCKED` while missing/conflicting/unverified fields remain. The UI supports correction of extracted values, explicit resolution of detected conflicts and entry of the suggested missing fields (rooms, area and price); arbitrary complex table mapping remains incomplete.
 
 ## Storage and safety
 
