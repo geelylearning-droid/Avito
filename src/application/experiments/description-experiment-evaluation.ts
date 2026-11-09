@@ -21,7 +21,7 @@ function aggregate(rows:DescriptionExperimentMetricSnapshot[]){
  return {listings:rows.length,views,contacts,rate:views>0?contacts/views:null,qualifiedLeads:crmComplete?rows.reduce((s,x)=>s+(x.qualifiedLeads??0),0):null};
 }
 /** Descriptive matched-pair evaluator. It never declares a winner or causal lift. */
-export function evaluateDescriptionExperiment(plan:DescriptionExperimentPlan,activations:readonly DescriptionExperimentActivation[],snapshots:readonly DescriptionExperimentMetricSnapshot[]):DescriptionExperimentEvaluation{
+export function evaluateDescriptionExperiment(plan:DescriptionExperimentPlan,activations:readonly DescriptionExperimentActivation[],snapshots:readonly DescriptionExperimentMetricSnapshot[],experimentStatus:"PLANNED"|"RUNNING"|"CONTAMINATED"|"CLOSED",events:readonly {eventType:string}[]=[]):DescriptionExperimentEvaluation{
  const limitations=[
   "Сравнивается конверсия просмотров в контакты (контакты / просмотры); это разные стадии воронки.",
   "Сравнение описательное: внутренняя запись версии не доказывает, что площадка фактически показывала именно эту версию.",
@@ -31,7 +31,7 @@ export function evaluateDescriptionExperiment(plan:DescriptionExperimentPlan,act
   "Результат не доказывает рост сделок, маржи, ROMI или эффективность конкретных поисковых фраз."
  ];
  const empty=():DescriptionExperimentEvaluation=>({status:"NOT_EVALUABLE",causalConclusion:"NOT_ESTABLISHED",primaryMetric:"VIEW_TO_CONTACT_RATE",control:aggregate([]),variant:aggregate([]),matchedPairs:0,meanPairedLiftPercentagePoints:null,medianPairedLiftPercentagePoints:null,limitations});
- if(plan.status!=="READY"||plan.matchedPairs<10||snapshots.length!==plan.assignments.length||activations.length!==plan.assignments.length)return empty();
+ if(plan.status!=="READY"||plan.matchedPairs<10||experimentStatus!=="CLOSED"||events.some(x=>x.eventType==="CONFOUNDER_CHANGED")||snapshots.length!==plan.assignments.length||activations.length!==plan.assignments.length)return empty();
  const assignments=new Map(plan.assignments.map(x=>[x.listingId,x])),active=new Map<string,DescriptionExperimentActivation>(),data=new Map<string,DescriptionExperimentMetricSnapshot>();
  for(const x of activations){if(active.has(x.listingId))return empty();active.set(x.listingId,x);}
  for(const x of snapshots){if(data.has(x.listingId))return empty();data.set(x.listingId,x);}
