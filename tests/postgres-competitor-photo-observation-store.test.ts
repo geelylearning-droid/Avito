@@ -44,7 +44,7 @@ test("checks that a photo snapshot belongs to the requested competitor listing",
 test("rolls back duplicate photo positions before writing a partial gallery",async()=>{
  const db=new FakeDb();
  const store=new PostgresCompetitorObservationStore(db as never);
- await assert.rejects(()=>store.recordPhotoObservations(listingId,snapshotId,[photo,{...photo,sha256:"b".repeat(64)}],"vision-test"),/позиции фотографий должны быть уникальными/);
+ await assert.rejects(()=>store.recordPhotoObservations(listingId,snapshotId,[photo,{...photo,sha256:"b".repeat(64)}],"vision-test"),/Позиции фотографий должны быть уникальными/);
  assert.ok(db.statements.includes("ROLLBACK"));
  assert.equal(db.statements.filter(sql=>sql.includes("INSERT INTO competitor_listing_photo_observations")).length,0);
  assert.equal(db.released,true);
