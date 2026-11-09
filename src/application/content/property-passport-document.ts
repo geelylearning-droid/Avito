@@ -249,6 +249,7 @@ async function parsePdf(bytes: Buffer, documentName: string, ocrRecognizer: (byt
       }
     }
     paragraphs.forEach((paragraph, index) => { paragraph.index = index + 1; });
+    if (paragraphs.length === 0 && ocrError) throw new Error(`PDF OCR не удалось выполнить: ${ocrError}`);
     const recognizedPages = new Set(ocrPages);
     return {
       paragraphs,
