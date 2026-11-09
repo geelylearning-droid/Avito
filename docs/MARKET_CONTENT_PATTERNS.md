@@ -63,3 +63,21 @@ A pattern can be labelled `REPEATED_OBSERVATION` only when the cohort has at lea
 The description layer separately observes factual opening hooks, paragraphing, headings, numeric specifics, layout, location, CTA, lead-magnet offers and generic clichés. These are structural observations, not evidence that a technique persuades buyers. Competitor phrases are shown as observations only and must never be copied automatically or described as high-converting.
 
 The report does not infer impressions, views, contacts, CTR, conversion, search demand or ranking effects. It is not a duplicate of Avito analytics. The current public/manual source does not supply competitor outcome metrics.
+## Competitor description argument-quality signals
+
+The report now adds a separate deterministic editorial assessment of each available competitor description. It does not collapse the dimensions into one opaque quality score.
+
+### Dimensions
+- **Specificity:** LOW / MEDIUM / HIGH based on the number of detectable concrete detail markers (numeric property parameters, distances, floor/room details, and years). This counts textual markers, not verified property facts.
+- **Fact-to-value bridge:** detects whether a concrete detail marker and a practical-value expression occur in the same sentence. This is a linguistic co-occurrence heuristic; it does not establish that the benefit is true or that the fact causes the benefit.
+- **Benefit without concrete anchor:** detects practical-value language without a concrete detail marker in the same sentence.
+- **CTA:** separates a specific next step (e.g. request a floor plan/video or arrange a viewing), a generic contact invitation, and no detected CTA.
+- **Generic claim markers:** counts common evaluative adjectives. They are not automatically labelled false; the count only signals that the wording is subjective and may need factual support.
+
+### Evidence and safety
+These are deterministic editorial heuristics, not an AI semantic judgement, buyer-response measure, CTR, conversion estimate, or ranking forecast. The report shows category counts, not a blended score. It requires at least 20 available descriptions and an aligned observation period before describing the aggregate as repeated evidence; otherwise it returns `INSUFFICIENT_DATA`.
+
+Public competitor descriptions cannot establish the truth of the stated property characteristics. `factualTruthfulness` therefore remains `NOT_VERIFIABLE_FROM_PUBLIC_TEXT`. An operator must independently verify any fact before using it in an agency listing. The system must not copy competitor claims or phrase strings automatically.
+
+### How the signals may be used
+Use the output to form editorial hypotheses for the agency's own verified property facts: replace unsupported adjectives with concrete characteristics; connect a verified characteristic to a practical buyer value only where the connection is reasonable; make the next step clear; and test alternative wording on own listings. Do not claim a technique works until the experiment layer has sufficient attributed outcome data.
