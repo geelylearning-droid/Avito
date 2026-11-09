@@ -30,6 +30,13 @@ export class PostgresPropertyPassportStore {
         [documentId,objectId,input.fileName,input.format,input.bytes.byteLength,hash,Buffer.from(input.bytes),JSON.stringify(input.extraction)]);
       await client.query("INSERT INTO property_passport_events(object_id,event_type,actor,payload) VALUES($1,'OBJECT_CREATED','system',$2::jsonb),($1,'DOCUMENT_UPLOADED','system',$3::jsonb)",
         [objectId,JSON.stringify({label:label ?? input.fileName}),JSON.stringify({documentId,fileName:input.fileName,sha256:hash,byteSize:input.bytes.byteLength})]);
+      for(const key of input.extraction.missingSuggestedFields){
+        const inserted=await client.query(
+          "INSERT INTO property_passport_facts(object_id,document_id,fact_key,fact_value,status,sources) VALUES($1,$2,$3,NULL,'MISSING','[]'::jsonb) RETURNING id",
+          [objectId,documentId,key]);
+        await client.query("INSERT INTO property_passport_events(object_id,fact_id,event_type,actor,payload) VALUES($1,$2,'FACT_EXTRACTED','system',$3::jsonb)",
+          [objectId,inserted.rows[0]?.id,JSON.stringify({key,status:"MISSING",reason:"required_field_not_found_in_source"})]);
+      }
       for(const fact of input.extraction.facts){
         if(!allowedKeys.has(fact.key)) continue;
         const inserted=await client.query(
