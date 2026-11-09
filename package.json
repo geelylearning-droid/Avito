@@ -27,8 +27,6 @@
   },
   "dependencies": {
     "pg": "^8.13.0",
-    "pdfjs-dist": "6.5.438",
-    "tesseract.js": "7.0.0",
-    "@napi-rs/canvas": "1.1.0"
+    "pdfjs-dist": "6.5.438"
   }
 }
