@@ -2,42 +2,34 @@
 
 ## Purpose
 
-The next Content Studio workflow is **property passport → verified fact card → complete listing draft**. This module is the first conservative extraction layer. It does not replace the existing copywriter or content quality diagnostics.
+The Content Studio workflow is **property passport → persistent fact card → employee-confirmed facts → listing draft**. The parser is intentionally conservative: it accepts explicit labelled values and does not infer missing facts from narrative text.
 
-## Current implementation slice
+## Implemented
 
-`src/application/content/property-passport.ts` accepts text that has already been extracted from a property document and recognizes only explicit labelled rows such as:
+- DOCX and UTF-8 TXT upload; PDF and OCR are not supported.
+- Extracted values retain the original filename and paragraph/line quote.
+- Repeated contradictory values are marked `CONFLICTING`; no value is silently selected.
+- Each uploaded document is stored as immutable bytes with SHA-256, file metadata and the extraction snapshot.
+- A persistent passport object stores extracted facts, explicit `MISSING` fields for required room count, area and price, and review status.
+- Every employee confirmation or review change is written to an append-only event history with actor and timestamp.
+- The UI requires a named employee and an explicit confirmation action before transferring selected fields into the listing form.
+- API endpoints expose list, read, upload and fact-review operations under `/api/property-passports`.
 
-- `Комнат: 2`
-- `Общая площадь: 61,4 м²`
-- `Этаж: 7`
-- `Этажей в доме: 17`
-- `Цена: 12 500 000 руб.`
-- `Город: Казань`
+## Fact status and trust boundary
 
-Every extracted fact retains the source filename, line number and original source line. Repeated values are retained as multiple sources. If repeated values disagree, the fact becomes `CONFLICTING`; the parser never chooses one silently.
+- `EXTRACTED_UNCONFIRMED`: parsed from the source, not yet checked.
+- `USER_CONFIRMED`: explicitly checked by a named employee; only this status is returned by the confirmed-facts read operation.
+- `CONFLICTING`: source contains disagreeing values; cannot be confirmed without an explicit reviewed value.
+- `MISSING`: required field was not found; it must be supplied and confirmed manually.
+- `UNVERIFIED`: value is not approved for generation.
 
-The parser reports suggested missing fields (rooms, area and price), but missing values are not fabricated. Text that does not match a known explicit label is not interpreted as a property fact.
+A passport object is not marked `READY` while any fact remains missing, conflicting, unverified or unconfirmed. The existing `POST /api/draft` generator has not yet been switched to consume the persistent passport object directly; the current UI still transfers confirmed values into the existing form. That direct handoff is the next integration task.
 
-## Trust boundary
+## Storage and safety
 
-All output facts are `EXTRACTED_UNCONFIRMED`, not verified. The employee must confirm extracted facts before they are converted into the existing `VerifiedPropertyFact` input for listing generation. Conflicting facts must be resolved first. No AI-extracted value may be assigned operator provenance automatically.
-
-## Not included yet
-
-- PDF/DOCX file upload and document text extraction.
-- Scanned documents and OCR.
-- Page-level citations for PDF/DOCX or table extraction.
-- Persistent passport records and immutable document version history.
-- Employee confirmation UI and one-click handoff into `POST /api/draft`.
-- Full listing package output and explicit READY / NEEDS_CLARIFICATION / BLOCKED gate.
-
-These are the next integration slices. This module intentionally does not claim that a user can upload a PDF/DOCX yet.
-
-## Safety and product rules
-
-- “Паспорт объекта” means a property-information document, never a person's identity/passport document.
-- Do not upload personal identity documents, tenant/owner IDs, phone numbers, bank details or access credentials.
-- Unsupported or ambiguous facts must remain missing/unconfirmed.
-- The existing listing generator remains the single generation engine; no parallel copywriter is introduced.
-- No Avito publishing, CRM connection or platform account mutation is part of this work.
+- Source document bytes and event history are append-only at the database level.
+- Fact review state is mutable, but every change creates an immutable audit event.
+- Upload limit: 10 MiB; extracted text limit: 100,000 characters.
+- `DATABASE_URL` and migration `0055_property_passports.sql` are required for persistence. The migration is committed but has not been applied to production.
+- “Паспорт объекта” means a property-information document, never a person's identity/passport document. Do not upload identity documents, personal IDs, phone numbers, bank details or access credentials.
+- No Avito/CRM connection, publishing or account mutation is included.
