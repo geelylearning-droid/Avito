@@ -1,7 +1,7 @@
 import { buildProfitabilityRanking } from "../src/application/analytics/profitability-ranking.js";
 import { createServer } from "node:http";
 import pg from "pg";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
@@ -216,7 +216,7 @@ photoButton.addEventListener("click",async()=>{
   const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photos,propertyId})});
   const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка сохранения фотографий");
   photoResults.innerHTML=result.assessments.map(item=>{const a=item.assessment;const pct=n=>Math.round(n*100)+"%";return '<article class="photo-card"><img src="'+esc(item.preview)+'" alt="'+esc(item.name)+'"><strong>'+esc(item.name)+'</strong><div class="photo-score">Общее качество: '+pct(a.qualityScore)+' · Привлекательность: '+pct(a.attractivenessScore??0)+'</div><p class="photo-feedback">'+esc(a.visualFeedback||"Нет дополнительных рекомендаций")+'</p><p class="photo-feedback">Свет: '+pct(a.brightnessScore)+' · Информативность: '+pct(a.informationScore??0)+' · Загруженность кадра: '+pct(a.clutterScore)+'</p><p class="photo-feedback">Сцена: '+esc(a.scene||"не определена")+' · Текст: '+(a.hasTextOverlay?"есть":"нет")+' · Водяной знак: '+(a.hasWatermark?"есть":"нет")+'</p><p class="photo-feedback">Сохранено: '+esc(item.mediaId)+'</p></article>'}).join("");
-  photoNotice.textContent="Сохранено фотографий: "+result.assessments.length+" · объект: "+result.propertyId;photoNotice.style.display="block";photoFiles.value="";
+  form.elements.namedItem("propertyId").value=result.propertyId;photoNotice.textContent="Сохранено фотографий: "+result.assessments.length+" · объект: "+result.propertyId;photoNotice.style.display="block";photoFiles.value="";
  }catch(err){photoNotice.textContent=err.message;photoNotice.style.display="block"}
  finally{photoButton.disabled=false;photoButton.textContent="Сохранить и оценить фотографии"}
 });
@@ -1118,8 +1118,8 @@ const server = createServer(async (req, res) => {
         try {
           const assessment = await analyzer.analyze({ mediaId, sourceUrl: item.dataUrl });
           await pool.query(
-            "INSERT INTO listing_media (id,listing_id,position,kind,source_url,captured_at,original_name,mime_type,byte_size,sha256,storage_key) VALUES ($1,$2,$3,$4,$5,NOW(),$6,$7,$8,encode(digest($9,'sha256'),'hex'),$10)",
-            [mediaId, propertyId, i + 1, "OTHER", storageKey, item.name.slice(0,160), mime, bytes.length, bytes, storageKey],
+            "INSERT INTO listing_media (id,listing_id,position,kind,source_url,captured_at,original_name,mime_type,byte_size,sha256,storage_key) VALUES ($1,$2,$3,$4,$5,NOW(),$6,$7,$8,$9,$10)",
+            [mediaId, propertyId, i + 1, "OTHER", storageKey, item.name.slice(0,160), mime, bytes.length, createHash("sha256").update(bytes).digest("hex"), storageKey],
           );
           assessments.push({ mediaId, name: item.name.slice(0,160), preview: item.dataUrl, assessment });
         } catch (error) {
