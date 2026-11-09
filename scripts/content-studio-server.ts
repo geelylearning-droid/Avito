@@ -287,8 +287,9 @@ const photoFiles=document.getElementById("photo-files"),photoFolder=document.get
 let selectedPhotoFiles=[];
 function setSelectedPhotoFiles(input){
  const files=Array.from(input.files||[]);
- const supported=files.filter(file=>/\.(jpe?g|png|webp|gif)$/i.test(file.name)&&file.size>0&&file.size<=4*1024*1024);
- const tooLarge=files.filter(file=>/\.(jpe?g|png|webp|gif)$/i.test(file.name)&&file.size>4*1024*1024).length;
+ const isSupportedImage=file=>[".jpg",".jpeg",".png",".webp",".gif"].some(ext=>file.name.toLowerCase().endsWith(ext));
+ const supported=files.filter(file=>isSupportedImage(file)&&file.size>0&&file.size<=4*1024*1024);
+ const tooLarge=files.filter(file=>isSupportedImage(file)&&file.size>4*1024*1024).length;
  selectedPhotoFiles=supported.slice(0,40);
  const unsupported=files.length-supported.length-tooLarge;
  photoSelectionStatus.textContent=selectedPhotoFiles.length+" фотографий выбрано"+(tooLarge?"; пропущено из-за размера (>4 МБ): "+tooLarge:"")+(unsupported?"; пропущено неподдерживаемых файлов: "+unsupported:"")+(supported.length>40?"; в анализ включены первые 40":"");
