@@ -11,6 +11,7 @@ import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-co
 import { PostgresListingContentAssignmentStore } from "../src/infrastructure/db/postgres-listing-content-assignment-store.js";
 import { buildCompetitorSnapshot } from "../src/application/competitive-intelligence/competitor-url.js";
 import { PostgresCompetitorObservationStore } from "../src/infrastructure/db/postgres-competitor-observation-store.js";
+import { PostgresCompetitorMediaStore } from "../src/infrastructure/db/postgres-competitor-media-store.js";
 import { analyzeCompetitorCohorts, type CompetitorObservation } from "../src/application/competitive-intelligence/analyze-competitors.js";
 import { analyzeMarketContentPatterns } from "../src/application/competitive-intelligence/market-content-patterns.js";
 import { buildCompetitorEditorialGuidance } from "../src/application/content/competitor-editorial-guidance.js";
@@ -49,6 +50,7 @@ const titleExperimentStore = pool ? new PostgresTitleExperimentStore(pool) : und
 const descriptionExperimentStore = pool ? new PostgresDescriptionExperimentStore(pool) : undefined;
 const metricSourceArtifactStore = pool ? new PostgresMetricSourceArtifactStore(pool) : undefined;
 const competitorStore = pool ? new PostgresCompetitorObservationStore(pool) : undefined;
+const competitorMediaStore = pool ? new PostgresCompetitorMediaStore(pool) : undefined;
 const promotionRankStore = pool ? new PostgresPromotionRankObservationStore(pool) : undefined;
 const vasPriceStore = pool ? new PostgresVasPriceSnapshotStore(pool) : undefined;
 const cpxSnapshotStore = pool ? new PostgresCpxSnapshotStore(pool) : undefined;
@@ -137,7 +139,8 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </div>
 <div class="twocol">
 <div class="field"><label>Цена, ₽</label><input name="priceRub" type="number" min="0" step="1"></div>
-<div class="field"><label>Количество фотографий</label><input name="photoCount" type="number" min="0" step="1"></div>
+<div class="field"><label>Количество фотографий в объявлении</label><input name="photoCount" type="number" min="0" step="1"></div>
+<div class="field"><label>Загрузить фотографии конкурента (необязательно, до 8 файлов)</label><input id="competitor-photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple><p class="muted">Фото добавляются вручную из публичной карточки или локальной папки. Автоматического скачивания с Avito нет.</p></div>
 </div>
 <div class="field"><label>Заголовок объявления</label><input name="title" maxlength="200"></div>
 <div class="field"><label>Описание (если доступно)</label><textarea name="description" maxlength="10000"></textarea></div>
@@ -480,9 +483,89 @@ assignmentListing.addEventListener("change",loadContentPerformance);
 function wireAssignmentButtons(){cards.querySelectorAll("[data-assign]").forEach(btn=>btn.addEventListener("click",async()=>{const propertyId=savedObjects.value,listingId=assignmentListing.value,versionId=btn.closest(".result").dataset.versionId;if(!propertyId||!listingId){assignmentStatus.textContent="Сначала выберите сохранённый объект и объявление Avito.";return;}btn.disabled=true;try{const r=await fetch("/api/objects/"+encodeURIComponent(propertyId)+"/listings/"+encodeURIComponent(listingId)+"/versions/"+encodeURIComponent(versionId)+"/assign",{method:"POST"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось зафиксировать версию");assignmentStatus.textContent=d.alreadyActive?"Эта версия уже отмечена как действующая.":"Зафиксировано начало использования версии: "+new Date(d.startsAt).toLocaleString("ru-RU")+". Само объявление на Avito не изменялось.";await loadContentPerformance();}catch(e){assignmentStatus.textContent=e.message;}finally{btn.disabled=false;}}));}
 
 const competitorForm=document.getElementById("competitor-form"),competitorSubmit=document.getElementById("competitor-submit"),competitorStatus=document.getElementById("competitor-status"),competitorList=document.getElementById("competitor-list");
+const competitorPhotoFiles=document.getElementById("competitor-photo-files");
 const competitorReportButton=document.getElementById("competitor-report-button"),competitorReport=document.getElementById("competitor-report");
 competitorReportButton.addEventListener("click",async()=>{competitorReportButton.disabled=true;competitorReportButton.textContent="Анализируем…";competitorReport.textContent="Формируем сопоставимые группы…";try{const r=await fetch("/api/competitors/report");const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось сформировать отчёт");if(!d.cohorts.length&&!(d.marketContent||[]).length&&!(d.titlePerformance||[]).length){competitorReport.innerHTML='<p class="muted">Пока нет достаточных данных. Добавьте объявления с городом, типом недвижимости и количеством комнат.</p>';return;}competitorReport.innerHTML=d.cohorts.map(c=>{const i=c.insight;const labels={strong:"выше медианы",weak:"ниже медианы",unknown:"нет данных"};return '<article class="photo-card"><h3>'+esc(i.segment)+'</h3><p class="photo-feedback">В выборке: '+i.sampleSize+' · уверенность: '+(i.confidence==="moderate"?"умеренная":"низкая")+'</p><p class="photo-feedback">Видимость: '+i.assessed.filter(x=>x.visibility==="strong").length+' сильных · '+i.assessed.filter(x=>x.visibility==="weak").length+' слабых · '+i.assessed.filter(x=>x.visibility==="unknown").length+' без замера</p><p class="photo-feedback">Популярность: '+(i.assessed.some(x=>x.popularity!=="unknown")?"есть подтверждённые данные просмотров":"данных о просмотрах нет") +'</p><p class="photo-feedback">Конверсия: '+(i.assessed.some(x=>x.conversionRate!==null)?"доступна только для объявлений с подтверждёнными просмотрами и контактами":"не рассчитывается — метрики не предоставлены") +'</p><strong>Рекомендации для проверки</strong><ul>'+i.recommendations.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><strong>Ограничения</strong><ul>'+i.limitations.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><details><summary>Оценки объявлений в группе</summary>'+i.assessed.map(a=>'<p class="photo-feedback">ID '+esc(a.id)+' · видимость: '+labels[a.visibility]+' · популярность: '+labels[a.popularity]+' · '+(a.conversionRate===null?"конверсия неизвестна":"контакты/просмотры: "+(a.conversionRate*100).toFixed(2)+"%") +'</p>').join("")+'</details></article>';}).join("")+(d.marketContent||[]).map(m=>'<article class="photo-card"><h3>Паттерны описаний · '+esc(m.segment)+'</h3><p class="photo-feedback">Уникальных объявлений: '+m.uniqueListings+' · заголовки доступны: '+m.titleAvailableListings+' · описания доступны: '+m.descriptionAvailableListings+' · статус: '+(m.evidence==="REPEATED_OBSERVATION"?"повторяющиеся наблюдения":"данных недостаточно")+'</p><p class="photo-feedback">Когорта: '+esc(m.cohortDimensions.city)+' · '+esc(m.cohortDimensions.propertyType)+' · '+m.cohortDimensions.rooms+' комн. · район: '+esc(m.cohortDimensions.district)+' · площадь: '+esc(m.cohortDimensions.areaBand)+' · цена/м²: '+esc(m.cohortDimensions.pricePerSqmBand)+' · запрос: '+esc(m.cohortDimensions.searchQuery)+'</p><p class="photo-feedback">Период наблюдений: '+(m.observationPeriod.start?new Date(m.observationPeriod.start).toLocaleDateString("ru-RU"):"неизвестен")+' — '+(m.observationPeriod.end?new Date(m.observationPeriod.end).toLocaleDateString("ru-RU"):"неизвестен")+' · '+(m.observationPeriod.aligned?"сопоставимый (до 30 дней)":"не подтверждён / более 30 дней")+'</p><strong>Конструкции заголовков</strong><ul>'+m.titlePatterns.map(p=>'<li>'+esc(p.label)+': '+p.listings+'/'+p.denominator+' ('+(p.prevalence*100).toFixed(0)+'%) · '+(p.evidence==="REPEATED_OBSERVATION"?"повторяется":"недостаточно данных")+'</li>').join("")+'</ul><strong>Структура и приёмы описаний</strong><ul>'+m.descriptionPatterns.map(p=>'<li>'+esc(p.label)+': '+p.listings+'/'+p.denominator+' ('+(p.prevalence*100).toFixed(0)+'%) · '+(p.evidence==="REPEATED_OBSERVATION"?"повторяется":"недостаточно данных")+'</li>').join("")+'</ul><strong>Качество аргументации · эвристическая оценка</strong><p class="photo-feedback">Оценено описаний: '+m.descriptionQuality.assessedListings+' · статус: '+(m.descriptionQuality.evidence==="REPEATED_OBSERVATION"?"достаточная выборка для повторяющихся текстовых сигналов":"данных недостаточно")+'</p><p class="photo-feedback">Конкретика: высокая '+m.descriptionQuality.specificity.high+' · средняя '+m.descriptionQuality.specificity.medium+' · низкая '+m.descriptionQuality.specificity.low+'.</p><p class="photo-feedback">Связка характеристики с практической ценностью в одном предложении: '+m.descriptionQuality.argumentation.factToValueBridge+' · польза без конкретной опоры: '+m.descriptionQuality.argumentation.benefitWithoutConcreteAnchor+' · не обнаружена: '+m.descriptionQuality.argumentation.notDetected+'.</p><p class="photo-feedback">CTA: конкретный '+m.descriptionQuality.cta.specific+' · общий '+m.descriptionQuality.cta.generic+' · отсутствует '+m.descriptionQuality.cta.missing+'. Маркеры общих оценочных обещаний: '+m.descriptionQuality.genericClaimMarkers+'.</p><p class="photo-feedback">Метод: '+esc(m.descriptionQuality.method)+'. Достоверность фактов конкурента: '+esc(m.descriptionQuality.factualTruthfulness)+'.</p><ul>'+m.descriptionQuality.limitations.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><strong>Часто встречающиеся фразы (только наблюдение)</strong><ul>'+m.recurringTitlePhrases.map(p=>'<li>'+esc(p.label)+' · '+p.listings+'/'+p.denominator+' объявлений</li>').join("")+'</ul><p class="photo-feedback">Частота не доказывает эффективность и не означает, что фразу нужно копировать. Все паттерны имеют класс FREQUENCY_ONLY.</p><p class="photo-feedback">Фото: медианное количество '+(m.photoEvidence.medianPhotoCount===null?"нет данных":m.photoEvidence.medianPhotoCount)+'. Порядок и визуальные характеристики фото конкурентов не собираются.</p><strong>Ограничения</strong><ul>'+m.limitations.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></article>').join("")+(d.titlePerformance||[]).map(t=>'<article class="photo-card"><h3>Эффективность заголовков · '+esc(t.segment)+'</h3><p class="photo-feedback">Уникальных объявлений: '+t.uniqueListings+' · с проверенными метриками: '+t.verifiedMetricListings+' · статус: '+(t.status==="OBSERVATIONAL"?"есть наблюдательные данные":"данных недостаточно")+'</p><p class="photo-feedback">CTR (просмотры / показы), просмотры в день и контакты / просмотры — разные этапы воронки, они оцениваются отдельно.</p><table><thead><tr><th>Конструкция заголовка</th><th>CTR с ней</th><th>CTR без неё</th><th>Статус</th></tr></thead><tbody>'+t.features.map(f=>'<tr><td>'+esc(f.label)+'</td><td>'+(f.medianCtrWith===null?"н/д":(f.medianCtrWith*100).toFixed(2)+"%")+'</td><td>'+(f.medianCtrWithout===null?"н/д":(f.medianCtrWithout*100).toFixed(2)+"%")+'</td><td>'+(f.evidence==="OBSERVATIONAL"?"наблюдение":"недостаточно данных")+'</td></tr>').join("")+'</tbody></table><strong>Ограничения</strong><ul>'+t.overallLimitations.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></article>').join("");}catch(e){competitorReport.textContent=e.message;}finally{competitorReportButton.disabled=false;competitorReportButton.textContent="Сформировать сравнительный отчёт";}});
-async function refreshCompetitors(){try{const r=await fetch("/api/competitors");const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось загрузить наблюдения");competitorList.innerHTML=(d.items||[]).map(x=>'<article class="photo-card"><strong>'+esc(x.title||("Объявление "+x.externalItemId))+'</strong><p class="photo-feedback">'+esc([x.city,x.district,x.rooms==null?"":x.rooms+" комн.",x.areaSqm==null?"":x.areaSqm+" м²"].filter(Boolean).join(" · "))+'</p><p class="photo-feedback">Цена: '+(x.priceRub==null?"нет данных":Number(x.priceRub).toLocaleString("ru-RU")+" ₽")+' · Фото: '+(x.photoCount==null?"нет данных":x.photoCount)+' · Позиция: '+(x.searchPosition==null?"не замерялась":x.searchPosition)+'</p><p class="photo-feedback">Последнее наблюдение: '+esc(new Date(x.lastObservedAt).toLocaleString("ru-RU"))+' · качество данных: '+esc(x.captureQuality)+'</p><p class="photo-feedback">Просмотры/контакты: '+(x.metricsObserved?"получены из источника":"не предоставлены — не оцениваются")+'</p><div class="photo-upload"><a href="'+esc(x.sourceUrl)+'" target="_blank" rel="noopener noreferrer">Открыть объявление</a><button class="copy" type="button" data-competitor-history="'+esc(x.id)+'">История</button></div><div id="competitor-history-'+esc(x.id)+'"></div></article>').join("")||'<p class="muted">Пока нет сохранённых объявлений конкурентов.</p>';competitorList.querySelectorAll("[data-competitor-history]").forEach(b=>b.addEventListener("click",()=>loadCompetitorHistory(b.dataset.competitorHistory)));}catch(e){competitorStatus.textContent=e.message;}}
+async function refreshCompetitors(){
+ try{
+  const r=await fetch("/api/competitors");const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось загрузить наблюдения");
+  competitorList.innerHTML=(d.items||[]).map(x=>'<article class="photo-card"><strong>'+esc(x.title||("Объявление "+x.externalItemId))+'</strong><p class="photo-feedback">'+esc([x.city,x.district,x.rooms==null?"":x.rooms+" комн.",x.areaSqm==null?"":x.areaSqm+" м²"].filter(Boolean).join(" · "))+'</p><p class="photo-feedback">Цена: '+(x.priceRub==null?"нет данных":Number(x.priceRub).toLocaleString("ru-RU")+" ₽")+' · Фото в карточке: '+(x.photoCount==null?"нет данных":x.photoCount)+' · Позиция: '+(x.searchPosition==null?"не замерялась":x.searchPosition)+'</p><p class="photo-feedback">Последнее наблюдение: '+esc(new Date(x.lastObservedAt).toLocaleString("ru-RU"))+' · качество данных: '+esc(x.captureQuality)+'</p><p class="photo-feedback">Просмотры/контакты: '+(x.metricsObserved?"получены из источника":"не предоставлены — не оцениваются")+'</p><div class="photo-upload"><a href="'+esc(x.sourceUrl)+'" target="_blank" rel="noopener noreferrer">Открыть объявление</a><button class="copy" type="button" data-competitor-history="'+esc(x.id)+'">История</button><button class="copy" type="button" data-competitor-gallery="'+esc(x.id)+'">Галерея фото</button><button class="copy" type="button" data-competitor-add-photos="'+esc(x.id)+'">Добавить фото</button><input id="competitor-add-files-'+esc(x.id)+'" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-competitor-photo-input="'+esc(x.id)+'"></div><div id="competitor-history-'+esc(x.id)+'"></div><div id="competitor-gallery-'+esc(x.id)+'"></div></article>').join("")||'<p class="muted">Пока нет сохранённых объявлений конкурентов.</p>';
+  competitorList.querySelectorAll("[data-competitor-history]").forEach(b=>b.addEventListener("click",()=>loadCompetitorHistory(b.dataset.competitorHistory)));
+ }catch(e){competitorStatus.textContent=e.message;}
+}
+async function encodeCompetitorFiles(files){
+ return Promise.all(Array.from(files).map(file=>new Promise((resolve,reject)=>{
+  const reader=new FileReader();reader.onload=()=>resolve({name:file.name,dataUrl:String(reader.result)});reader.onerror=()=>reject(new Error("Не удалось прочитать файл "+file.name));reader.readAsDataURL(file);
+ })));
+}
+async function uploadCompetitorGallery(listingId,files){
+ const items=Array.from(files);
+ if(!items.length)return null;
+ if(items.length>8)throw new Error("За один раз можно загрузить не более 8 фотографий");
+ if(items.some(file=>file.size<=0||file.size>4*1024*1024))throw new Error("Каждая фотография должна весить не более 4 МБ");
+ if(items.some(file=>!["image/jpeg","image/png","image/webp"].includes(file.type)))throw new Error("Поддерживаются только JPEG, PNG и WEBP");
+ const photos=await encodeCompetitorFiles(items);
+ const response=await fetch("/api/competitor-gallery/upload",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({competitorListingId:listingId,photos})});
+ const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить галерею конкурента");
+ return data;
+}
+async function loadCompetitorGallery(listingId){
+ const target=document.getElementById("competitor-gallery-"+listingId);if(!target)return;
+ target.textContent="Загружаем галерею конкурента…";
+ try{
+  const response=await fetch("/api/competitor-gallery?listingId="+encodeURIComponent(listingId));const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить галерею");
+  const gallery=data.gallery;
+  if(!gallery){target.innerHTML='<p class="muted">Галерея ещё не загружена. Добавьте фотографии из публичной карточки.</p>';return;}
+  target.innerHTML='<p class="photo-feedback">Галерея собрана вручную · '+new Date(gallery.observedAt).toLocaleString("ru-RU")+' · фотографий: '+gallery.photos.length+'</p><div class="photo-grid">'+gallery.photos.map((p,i)=>'<article class="photo-card" data-competitor-photo-id="'+esc(p.id)+'"><img src="'+esc(p.url)+'" alt="'+esc(p.originalName)+'" style="width:100%;max-height:240px;object-fit:contain"><strong>'+esc(p.originalName)+(p.isCover?' · ОБЛОЖКА':'')+'</strong><p class="photo-feedback">Позиция: '+(i+1)+'</p><div class="photo-upload"><button class="copy" type="button" data-gallery-move="up" '+(i===0?'disabled':'')+'>↑ Выше</button><button class="copy" type="button" data-gallery-move="down" '+(i===gallery.photos.length-1?'disabled':'')+'>↓ Ниже</button><button class="copy" type="button" data-gallery-cover="true" '+(p.isCover?'disabled':'')+'>★ Обложка</button></div></article>').join("")+'</div><div class="photo-upload"><button class="copy" type="button" data-gallery-save-order="'+esc(gallery.id)+'" disabled>Сохранить порядок</button></div>';
+  target.dataset.galleryId=gallery.id;
+ }catch(error){target.textContent=error.message;}
+}
+async function saveCompetitorGalleryOrder(target){
+ const galleryId=target.dataset.galleryId;
+ const photoIds=Array.from(target.querySelectorAll("[data-competitor-photo-id]")).map(el=>el.dataset.competitorPhotoId);
+ const button=target.querySelector("[data-gallery-save-order]");
+ if(!galleryId||!button)return;
+ button.disabled=true;
+ try{
+  const response=await fetch("/api/competitor-gallery/reorder",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({galleryId,photoIds})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить порядок");
+  await loadCompetitorGallery(target.id.replace("competitor-gallery-",""));
+ }catch(error){button.disabled=false;competitorStatus.textContent=error.message;}
+}
+competitorList.addEventListener("click",async event=>{
+ const galleryButton=event.target.closest("button[data-competitor-gallery]");
+ if(galleryButton){await loadCompetitorGallery(galleryButton.dataset.competitorGallery);return;}
+ const addButton=event.target.closest("button[data-competitor-add-photos]");
+ if(addButton){document.getElementById("competitor-add-files-"+addButton.dataset.competitorAddPhotos)?.click();return;}
+ const coverButton=event.target.closest("button[data-gallery-cover]");
+ if(coverButton){
+  const target=coverButton.closest('[id^="competitor-gallery-"]');const card=coverButton.closest("[data-competitor-photo-id]");
+  if(!target?.dataset.galleryId||!card)return;
+  coverButton.disabled=true;
+  try{const response=await fetch("/api/competitor-gallery/cover",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({galleryId:target.dataset.galleryId,photoId:card.dataset.competitorPhotoId})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось назначить обложку");await loadCompetitorGallery(target.id.replace("competitor-gallery-",""));}catch(error){competitorStatus.textContent=error.message;coverButton.disabled=false;}
+  return;
+ }
+ const moveButton=event.target.closest("button[data-gallery-move]");
+ if(moveButton){
+  const card=moveButton.closest("[data-competitor-photo-id]");const target=moveButton.closest('[id^="competitor-gallery-"]');if(!card||!target)return;
+  const sibling=moveButton.dataset.galleryMove==="up"?card.previousElementSibling:card.nextElementSibling;if(!sibling)return;
+  if(moveButton.dataset.galleryMove==="up")card.parentElement.insertBefore(card,sibling);else card.parentElement.insertBefore(sibling,card);
+  const saveButton=target.querySelector("[data-gallery-save-order]");if(saveButton)saveButton.disabled=false;
+  Array.from(target.querySelectorAll("[data-competitor-photo-id]")).forEach((el,index)=>{const p=el.querySelector(".photo-feedback");if(p)p.textContent="Позиция: "+(index+1);});
+  return;
+ }
+ const saveButton=event.target.closest("button[data-gallery-save-order]");
+ if(saveButton){const target=saveButton.closest('[id^="competitor-gallery-"]');if(target)await saveCompetitorGalleryOrder(target);}
+});
+competitorList.addEventListener("change",async event=>{
+ const input=event.target.closest("input[data-competitor-photo-input]");if(!input)return;
+ const listingId=input.dataset.competitorPhotoInput;const files=input.files;
+ if(!listingId||!files?.length)return;
+ input.disabled=true;
+ try{const result=await uploadCompetitorGallery(listingId,files);competitorStatus.textContent="Сохранена новая галерея конкурента: "+result.count+" фото.";await loadCompetitorGallery(listingId);}
+ catch(error){competitorStatus.textContent=error.message;}
+ finally{input.value="";input.disabled=false;}
+});
 async function loadCompetitorHistory(id){const target=document.getElementById("competitor-history-"+id);if(!target)return;target.textContent="Загружаем историю…";try{const r=await fetch("/api/competitors/"+encodeURIComponent(id)+"/history");const d=await r.json();if(!r.ok)throw new Error(d.error||"Ошибка истории");target.innerHTML=(d.items||[]).map(x=>'<p class="photo-feedback">'+esc(new Date(x.observedAt).toLocaleString("ru-RU"))+' · '+(x.priceRub==null?"цена не указана":Number(x.priceRub).toLocaleString("ru-RU")+" ₽")+' · '+(x.title?esc(x.title):"без заголовка")+' · '+(x.searchPosition==null?"позиция неизвестна":"позиция "+x.searchPosition)+'</p>').join("")||'<p class="muted">История пока пуста.</p>';}catch(e){target.textContent=e.message;}}
 const promotionRankForm=document.getElementById("promotion-rank-form"),promotionRankStatus=document.getElementById("promotion-rank-status"),promotionListingSelect=document.getElementById("promotion-listing-select"),promotionRankSubmit=document.getElementById("promotion-rank-submit"),promotionCostReportButton=document.getElementById("promotion-cost-report-button"),promotionCostReport=document.getElementById("promotion-cost-report"),promotionCpxProbeButton=document.getElementById("promotion-cpx-probe"),promotionCpxProbeStatus=document.getElementById("promotion-cpx-probe-status"),promotionVasProbeButton=document.getElementById("promotion-vas-probe"),promotionVasProbeStatus=document.getElementById("promotion-vas-probe-status"),promotionVasPrices=document.getElementById("promotion-vas-prices");
 async function refreshPromotionListings(){try{const r=await fetch("/api/promotion-intelligence/listings");const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось загрузить объявления");promotionListingSelect.innerHTML='<option value="">Выберите своё объявление</option>'+(d.items||[]).map(x=>'<option value="'+esc(x.id)+'">Avito №'+esc(x.externalItemId)+' · '+esc(x.propertyType)+' · '+x.rooms+' комн. · '+x.areaSqm+' м²</option>').join("");if(!(d.items||[]).length)promotionListingSelect.innerHTML='<option value="">Нет активных объявлений с заполненными характеристиками</option>';}catch(e){promotionListingSelect.innerHTML='<option value="">Не удалось загрузить объявления</option>';promotionRankStatus.textContent=e.message;}}
@@ -511,7 +594,26 @@ promotionCostReportButton.addEventListener("click",async()=>{promotionCostReport
 }).join("") || '<p class="muted">Нет полных периодов статистики, покрытых подтверждённой версией контента.</p>');promotionCostReport.innerHTML=rankingHtml+portfolioHtml+doseHtml+queryPerformanceHtml+queryContentHtml+advisorHtml+d.reports.map(c=>'<article class="photo-card"><h3>'+esc(c.city)+' · '+esc(c.searchQuery)+'</h3><p class="photo-feedback">'+esc(c.propertyType)+' · '+c.rooms+' комн. · '+(c.placementType==="PROMOTED"?"рекламная позиция":c.placementType==="ORGANIC"?"органическая позиция":"тип позиции не определён")+' · '+(c.deviceType==="MOBILE"?"телефон":c.deviceType==="DESKTOP"?"компьютер":"устройство неизвестно")+' · сортировка: '+esc(c.sortOrder)+' · '+(c.searchFilters?"фильтры: "+esc(c.searchFilters):"без дополнительных фильтров")+' · медианная площадь '+c.medianAreaSqm+' м² · '+c.uniqueListings+' объявлений / '+c.sampleSize+' замеров</p>'+c.targets.map(t=>'<div class="photo-feedback"><strong>Топ-'+t.targetPosition+'</strong>: '+(t.spendMedianRub===null?'недостаточно данных':('медиана '+Number(t.spendMedianRub).toLocaleString("ru-RU")+' ₽ · минимум '+Number(t.spendMinRub).toLocaleString("ru-RU")+' ₽ · P75 '+Number(t.spendP75Rub).toLocaleString("ru-RU")+' ₽'))+' · '+t.uniqueListings+' объявлений / '+t.qualifyingObservations+' замеров · уверенность: '+(t.confidence==="MODERATE"?"умеренная":t.confidence==="LOW"?"низкая":"недостаточно данных")+'</div>'+(t.avitoQuoteMedianRub===null?"":'<p class="photo-feedback">Предложение Avito: '+Number(t.avitoQuoteMedianRub).toLocaleString("ru-RU")+' ₽ · фактический расход в этих же замерах: '+(t.actualSpendWithQuoteMedianRub===null?"нет данных":Number(t.actualSpendWithQuoteMedianRub).toLocaleString("ru-RU")+" ₽")+' · отношение: '+(t.quoteToActualRatio===null?"не рассчитывается":t.quoteToActualRatio+"×")+' · замеров с предложением: '+t.quoteObservations+'</p>')).join("")+'<ul>'+c.limitations.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><p class="photo-feedback">Последний замер: '+esc(new Date(c.latestObservedAt).toLocaleString("ru-RU"))+'</p></article>').join("")+'<h3 style="margin:24px 0 10px">Единая история: позиция · цены Avito · расходы · результаты</h3>'+((d.integrated||[]).map(x=>{const rub=v=>v===null||v===undefined?"нет данных":Number(v).toLocaleString("ru-RU",{maximumFractionDigits:2})+" ₽";const count=v=>v===null||v===undefined?"нет данных":Number(v).toLocaleString("ru-RU");const vas=Array.isArray(x.vas?.services)?x.vas.services.map(v=>esc(v.slug)+": "+rub(v.priceRub)).join(" · "):"";const cpx=x.cpx?(x.cpx.manualRecommendedBidRub!==null?"ставка "+rub(x.cpx.manualRecommendedBidRub)+" ("+rub(x.cpx.manualMinBidRub)+"–"+rub(x.cpx.manualMaxBidRub)+")": "бюджет "+rub(x.cpx.autoMinBudgetRub)+"–"+rub(x.cpx.autoMaxBudgetRub)):"нет снимка";const crm=x.crm?"CRM: "+count(x.crm.contacts)+" контактов · "+count(x.crm.qualifiedLeads)+" квалифицированных · первый ответ "+(x.crm.avgFirstResponseSeconds===null?"нет данных":Math.round(x.crm.avgFirstResponseSeconds/60)+" мин"):"CRM: нет событий в окне / источник не подтверждён";const fin="маржа по этой строке не рассчитывается: совпадение сделки с периодом расходов не доказывает связь с лидом Avito; нужна зрелая когорта с точным leadSourceRecordId";const stats=x.avitoStats?"Avito: показы "+count(x.avitoStats.impressions)+" · просмотры "+count(x.avitoStats.views)+" · контакты "+count(x.avitoStats.contacts)+" · расход продвижения "+rub(x.avitoStats.promoSpendRub):"Avito Stats: нет точного окна";return '<article class="photo-card"><strong>'+esc(x.city)+' · '+esc(x.searchQuery)+' · позиция '+count(x.searchPosition)+'</strong><p class="photo-feedback">'+esc(x.propertyType)+' · '+count(x.rooms)+' комн. · '+esc(x.placementType)+' · '+esc(x.deviceType)+' · '+esc(x.sortOrder)+' · '+new Date(x.observedAt).toLocaleString("ru-RU")+'</p><p class="photo-feedback">Фактический расход: '+rub(x.spendRub)+' ('+esc(x.spendSource)+') · предложение Avito при замере: '+rub(x.avitoQuoteRub)+'</p><p class="photo-feedback">'+stats+'</p><p class="photo-feedback">'+crm+'</p><p class="photo-feedback">'+fin+'</p><p class="photo-feedback">CPX: '+cpx+(x.cpx?' · снимок '+new Date(x.cpx.fetchedAt).toLocaleString("ru-RU"):"")+'</p><p class="photo-feedback">VAS: '+(vas||"нет снимка или услуги не возвращены")+(x.vas?' · снимок '+new Date(x.vas.fetchedAt).toLocaleString("ru-RU"):"")+'</p></article>';}).join("")||'<p class="muted">Нет сохранённых замеров позиций. После накопления данных здесь появится связанная история по каждому окну расходов.</p>');}catch(e){promotionCostReport.textContent=e.message;}finally{promotionCostReportButton.disabled=false;promotionCostReportButton.textContent="Рассчитать исторические диапазоны";}});
 
 refreshPromotionListings();
-competitorForm.addEventListener("submit",async e=>{e.preventDefault();competitorSubmit.disabled=true;competitorSubmit.textContent="Сохраняем…";competitorStatus.textContent="";try{const data=Object.fromEntries(new FormData(competitorForm).entries());const r=await fetch("/api/competitors/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось сохранить наблюдение");competitorStatus.textContent=d.snapshotCreated?"Наблюдение сохранено.":"Данные не изменились — дубликат снимка не создан, время последней проверки обновлено.";refreshCompetitors();}catch(e){competitorStatus.textContent=e.message;}finally{competitorSubmit.disabled=false;competitorSubmit.textContent="Сохранить наблюдение";}});
+competitorForm.addEventListener("submit",async e=>{
+ e.preventDefault();competitorSubmit.disabled=true;competitorSubmit.textContent="Сохраняем…";competitorStatus.textContent="";
+ let listingSaved=false;let listingId="";
+ try{
+  const data=Object.fromEntries(new FormData(competitorForm).entries());
+  const response=await fetch("/api/competitors/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось сохранить наблюдение");
+  listingSaved=true;listingId=result.id;
+  competitorStatus.textContent=result.snapshotCreated?"Наблюдение сохранено.":"Данные не изменились — дубликат снимка не создан, время последней проверки обновлено.";
+  if(competitorPhotoFiles?.files?.length){
+   const gallery=await uploadCompetitorGallery(listingId,competitorPhotoFiles.files);
+   competitorStatus.textContent+=" Галерея конкурента сохранена: "+gallery.count+" фото.";
+   competitorPhotoFiles.value="";
+  }
+  await refreshCompetitors();
+  if(competitorPhotoFiles)competitorPhotoFiles.value="";
+  if(listingId)await loadCompetitorGallery(listingId);
+ }catch(error){competitorStatus.textContent=listingSaved?"Объявление сохранено, но загрузка галереи не завершена: "+error.message:error.message;}
+ finally{competitorSubmit.disabled=false;competitorSubmit.textContent="Сохранить наблюдение";}
+});
 refreshCompetitors();
 refreshTitleExperiments();
 refreshDescriptionExperiments();
@@ -1046,6 +1148,128 @@ const server = createServer(async (req, res) => {
       });
       sendJson(res,200,{observation}); return;
     }
+    if (req.method === "POST" && req.url === "/api/competitor-gallery/upload") {
+      if (!competitorMediaStore) { sendJson(res,503,{error:"Для хранения галерей конкурентов настройте DATABASE_URL и примените миграции"}); return; }
+      const raw = await readBody(req,48_000_000);
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!isObject(raw) || typeof raw.competitorListingId !== "string" || !uuid.test(raw.competitorListingId) ||
+          !Array.isArray(raw.photos) || raw.photos.length < 1 || raw.photos.length > 8) {
+        sendJson(res,400,{error:"Передайте ID объявления конкурента и от 1 до 8 фотографий"}); return;
+      }
+      const mediaRoot = resolve(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
+      const batchId = randomUUID();
+      const destination = resolve(mediaRoot,"competitors",raw.competitorListingId,batchId);
+      const { mkdir, writeFile, unlink } = await import("node:fs/promises");
+      const { join } = await import("node:path");
+      const writtenFiles: string[] = [];
+      const photos = [];
+      const fingerprints = new Set<string>();
+      try {
+        await mkdir(destination,{recursive:true});
+        for (let index=0;index<raw.photos.length;index++) {
+          const item = raw.photos[index];
+          if (!isObject(item) || typeof item.name !== "string" || typeof item.dataUrl !== "string") {
+            throw new Error("Некорректный файл фотографии конкурента");
+          }
+          const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(item.dataUrl);
+          if (!match) throw new Error("Поддерживаются только JPEG, PNG и WEBP");
+          const extension = match[1] === "jpeg" ? "jpg" : match[1]!;
+          const mimeType: "image/jpeg" | "image/png" | "image/webp" =
+            match[1] === "jpeg" ? "image/jpeg" : match[1] === "png" ? "image/png" : "image/webp";
+          const base64 = match[2]!;
+          const bytes = Buffer.from(base64,"base64");
+          if (!bytes.length || bytes.length > 4_194_304 ||
+              bytes.toString("base64").replace(/=+$/,"") !== base64.replace(/=+$/,"")) {
+            throw new Error("Каждая фотография должна весить не более 4 МБ и иметь корректный формат");
+          }
+          const validSignature = mimeType === "image/jpeg"
+            ? bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+            : mimeType === "image/png"
+              ? bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+              : bytes.length >= 12 && bytes.toString("ascii",0,4) === "RIFF" && bytes.toString("ascii",8,12) === "WEBP";
+          if (!validSignature) throw new Error("Содержимое файла не соответствует указанному типу изображения");
+          const sha256 = createHash("sha256").update(bytes).digest("hex");
+          if (fingerprints.has(sha256)) throw new Error("В выбранной галерее обнаружены одинаковые файлы");
+          fingerprints.add(sha256);
+          const mediaId = randomUUID();
+          const storageKey = join("competitors",raw.competitorListingId,batchId,mediaId+"."+extension);
+          const filePath = resolve(mediaRoot,storageKey);
+          const originalName = item.name.replace(/[\/\\\u0000-\u001f]/g,"_").trim().slice(-180) || ("photo."+extension);
+          await writeFile(filePath,bytes,{flag:"wx"});
+          writtenFiles.push(filePath);
+          photos.push({
+            id:mediaId, position:index+1, originalName, mimeType,
+            byteSize:bytes.length, sha256, storageKey,
+          });
+        }
+        const gallery = await competitorMediaStore.saveGallery(raw.competitorListingId,photos);
+        sendJson(res,200,{saved:true,galleryId:gallery.id,observedAt:gallery.observedAt,count:gallery.count});
+      } catch (error) {
+        await Promise.all(writtenFiles.map(filePath=>unlink(filePath).catch(()=>undefined)));
+        throw error;
+      }
+      return;
+    }
+
+    if (req.method === "GET" && req.url?.startsWith("/api/competitor-gallery?")) {
+      if (!competitorMediaStore) { sendJson(res,503,{error:"Для конкурентной разведки настройте DATABASE_URL"}); return; }
+      const url = new URL(req.url,"http://localhost");
+      const listingId = url.searchParams.get("listingId") ?? "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(listingId)) {
+        sendJson(res,400,{error:"Некорректный ID объявления конкурента"}); return;
+      }
+      const gallery = await competitorMediaStore.getLatestGallery(listingId);
+      sendJson(res,200,{gallery});
+      return;
+    }
+
+    if (req.method === "GET" && req.url?.startsWith("/api/competitor-photo-file/")) {
+      if (!competitorMediaStore) { sendJson(res,503,{error:"Для конкурентной разведки настройте DATABASE_URL"}); return; }
+      const id = req.url.slice("/api/competitor-photo-file/".length).split("?")[0] ?? "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+        sendJson(res,400,{error:"Некорректный ID фотографии"}); return;
+      }
+      const photo = await competitorMediaStore.getPhotoFile(id);
+      if (!photo) { sendJson(res,404,{error:"Фотография конкурента не найдена"}); return; }
+      const { readFile } = await import("node:fs/promises");
+      const root = resolve(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
+      const path = resolve(root,photo.storageKey);
+      if (!path.startsWith(root + sep)) { sendJson(res,400,{error:"Некорректный путь хранения"}); return; }
+      const bytes = await readFile(path);
+      res.writeHead(200,{"Content-Type":photo.mimeType,"Content-Length":bytes.length,"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff"});
+      res.end(bytes);
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/competitor-gallery/reorder") {
+      if (!competitorMediaStore) { sendJson(res,503,{error:"Для конкурентной разведки настройте DATABASE_URL"}); return; }
+      const raw = await readBody(req,128_000);
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!isObject(raw) || typeof raw.galleryId !== "string" || !uuid.test(raw.galleryId) ||
+          !Array.isArray(raw.photoIds) || raw.photoIds.length < 1 || raw.photoIds.length > 100 ||
+          !raw.photoIds.every(id=>typeof id==="string" && uuid.test(id)) || new Set(raw.photoIds).size!==raw.photoIds.length) {
+        sendJson(res,400,{error:"Некорректный порядок фотографий конкурента"}); return;
+      }
+      const saved = await competitorMediaStore.reorderGallery(raw.galleryId,raw.photoIds);
+      if (!saved) { sendJson(res,400,{error:"Галерея не найдена или список фотографий неполный"}); return; }
+      sendJson(res,200,{saved:true,count:raw.photoIds.length});
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/competitor-gallery/cover") {
+      if (!competitorMediaStore) { sendJson(res,503,{error:"Для конкурентной разведки настройте DATABASE_URL"}); return; }
+      const raw = await readBody(req,16_000);
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!isObject(raw) || typeof raw.galleryId !== "string" || !uuid.test(raw.galleryId) ||
+          typeof raw.photoId !== "string" || !uuid.test(raw.photoId)) {
+        sendJson(res,400,{error:"Некорректные ID галереи или фотографии"}); return;
+      }
+      const saved = await competitorMediaStore.selectCover(raw.galleryId,raw.photoId);
+      if (!saved) { sendJson(res,404,{error:"Фотография не найдена в выбранной галерее"}); return; }
+      sendJson(res,200,{saved:true,photoId:raw.photoId});
+      return;
+    }
+
     if (req.method === "GET" && req.url === "/api/competitors/report") {
       if (!competitorStore) { sendJson(res, 503, { error: "Для конкурентной разведки настройте DATABASE_URL и примените миграции" }); return; }
       const items = await competitorStore.listLatest(200);
