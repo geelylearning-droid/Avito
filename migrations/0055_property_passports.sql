@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS property_passport_documents (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   object_id uuid NOT NULL REFERENCES property_passport_objects(id) ON DELETE RESTRICT,
   file_name text NOT NULL CHECK (length(file_name) BETWEEN 1 AND 180),
-  format text NOT NULL CHECK (format IN ('DOCX','TXT')),
+  format text NOT NULL CHECK (format IN ('DOCX','PDF','TXT')),
   byte_size integer NOT NULL CHECK (byte_size BETWEEN 1 AND 10485760),
   sha256 char(64) NOT NULL CHECK (sha256 ~ '^[a-f0-9]{64}$'),
   content bytea NOT NULL,
