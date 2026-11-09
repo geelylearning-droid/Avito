@@ -65,7 +65,12 @@ export function analyzeMarketContentPatterns(input:readonly MarketContentRow[]):
    GENERIC_CLICHE:{label:"Есть распространённые общие оценочные слова",re:/(?:уютн[а-яё]*|идеальн[а-яё]*|шикарн[а-яё]*|уникальн[а-яё]*|прекрасн[а-яё]*|невероятн[а-яё]*)/i},
    SEARCH_TERMS:{label:"Есть локальные и поисковые формулировки",re:/(?:\bжк\b|район|метро|улиц|комнатн|студия|новостройк)/i}
   };
-  const build=(defs:Record<string,{label:string;re:RegExp}>,sourceRows:MarketContentRow[])=>Object.entries(defs).map(([k,d])=>makePattern(k,d.label,sourceRows.filter(x=>d.re.test(k==="FACTUAL_HOOK"?(x.description??"").trim().slice(0,160):(k==="GENERIC_CLICHE"||k==="LEAD_MAGNET"||k==="CTA"||k==="PARAGRAPHS"||k==="HEADINGS"||k==="NUMBERS"||k==="LAYOUT"||k==="BENEFITS"||k==="LOCATION"||k==="SEARCH_TERMS"?(x.description??""):(x.title??""))).length,sourceRows.length,cohortAligned));
+  const patternText=(row:MarketContentRow,key:string):string=>{
+   if(key==="FACTUAL_HOOK")return (row.description??"").trim().slice(0,160);
+   if(["GENERIC_CLICHE","LEAD_MAGNET","CTA","PARAGRAPHS","HEADINGS","NUMBERS","LAYOUT","BENEFITS","LOCATION","SEARCH_TERMS"].includes(key))return row.description??"";
+   return row.title??"";
+  };
+  const build=(defs:Record<string,{label:string;re:RegExp}>,sourceRows:MarketContentRow[])=>Object.entries(defs).map(([key,definition])=>makePattern(key,definition.label,sourceRows.filter(row=>definition.re.test(patternText(row,key))).length,sourceRows.length,cohortAligned));
   const photoRows=rows.filter(x=>x.photoCount!==null&&x.photoCount!==undefined);
   const photoCounts=photoRows.map(x=>Number(x.photoCount)).filter(x=>Number.isFinite(x)&&x>=0);
   const limitations:string[]=[];
