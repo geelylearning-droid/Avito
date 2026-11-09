@@ -315,3 +315,9 @@ No Avito or CRM integration, publication, promotion purchase, or live account mu
 5. Add outcome evaluation only after authorized, trustworthy Avito metrics are available; add CRM-qualified outcomes only after the separate CRM integration is authorized.
 
 Acceptance requires synthetic regression fixtures for evidence leakage, non-comparable cohorts, missing denominators, version immutability, overlapping periods, and unmeasured experiments. Passing tests validates software behavior, not market effectiveness.
+
+## Buyer fact priority rules
+
+Buyer-segment verification questions are ordered by editorial priority: CRITICAL, HIGH, then NORMAL. Each question also declares whether the fact is a hard requirement for evaluating the stated scenario, a buyer preference, or an optional signal. The UI shows the priority rationale so an operator understands why a question is surfaced first.
+
+These labels are workflow heuristics, not measured conversion weights or universal truths about every buyer. They are segment-specific defaults and should be overridden by explicit buyer requirements when those are collected. A missing fact is never inferred from the priority assigned to its question.
