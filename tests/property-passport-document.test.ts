@@ -33,7 +33,29 @@ function makeDocx(xml: string): Buffer {
   return Buffer.concat([local, data, central, eocd]);
 }
 
-test("extracts DOCX paragraphs and keeps paragraph-level provenance", () => {
+
+function makePdf(content: string): Buffer {
+  const stream = content;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Length ${Buffer.byteLength(stream)} >>\\nstream\\n${stream}\\nendstream`,
+  ];
+  let pdf = "%PDF-1.4\\n";
+  const offsets = [0];
+  for (let i = 0; i < objects.length; i++) {
+    offsets.push(Buffer.byteLength(pdf));
+    pdf += `${i + 1} 0 obj\\n${objects[i]}\\nendobj\\n`;
+  }
+  const xrefOffset = Buffer.byteLength(pdf);
+  pdf += `xref\\n0 ${objects.length + 1}\\n0000000000 65535 f \\n`;
+  for (const offset of offsets.slice(1)) pdf += `${String(offset).padStart(10, "0")} 00000 n \\n`;
+  pdf += `trailer\\n<< /Size ${objects.length + 1} /Root 1 0 R >>\\nstartxref\\n${xrefOffset}\\n%%EOF`;
+  return Buffer.from(pdf, "utf8");
+}
+\ntest("extracts DOCX paragraphs and keeps paragraph-level provenance", () => {
   const bytes = makeDocx("<w:document xmlns:w=\"x\"><w:body><w:p><w:r><w:t>Комнат: 2</w:t></w:r></w:p><w:p><w:r><w:t>Общая площадь: 61,4 м²</w:t></w:r></w:p></w:body></w:document>");
   const result = extractPropertyPassportDocument("object.docx", bytes);
   assert.equal(result.format, "DOCX");
@@ -47,7 +69,7 @@ test("extracts UTF-8 text files and rejects unsupported PDF instead of guessing"
   assert.throws(() => extractPropertyPassportDocument("scan.pdf", Buffer.from("%PDF-1.7")), /PDF пока не поддерживается/);
 });
 
-test("rejects empty, oversized and path-like document names", () => {
+test("rejects empty, oversized and path-like document names", async () => {
   assert.throws(() => extractPropertyPassportDocument("../object.docx", Buffer.from("x")), /имя документа/);
   assert.throws(() => extractPropertyPassportDocument("object.txt", Buffer.alloc(0)), /пуст/);
   assert.throws(() => extractPropertyPassportDocument("object.txt", Buffer.alloc(10 * 1024 * 1024 + 1)), /10 МБ/);
