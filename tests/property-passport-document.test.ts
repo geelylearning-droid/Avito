@@ -86,7 +86,7 @@ test("uses OCR for scanned PDF pages and retains confidence provenance", async (
 });
 
 test("extracts PDF text and retains page provenance", async () => {
-  const pdf = makePdf("BT /F1 12 Tf 72 720 Td (City: Kazan) Tj 0 -18 Td (Rooms: 2) Tj ET");
+  const pdf = makePdf("BT /F1 12 Tf 72 720 Td (City: Kazan - Rooms: 2 - Property: Residential apartment) Tj ET");
   const result = await extractPropertyPassportDocument("object.pdf", pdf);
   assert.equal(result.format, "PDF");
   assert.match(result.text, /City: Kazan/);
