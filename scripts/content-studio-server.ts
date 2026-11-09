@@ -746,7 +746,7 @@ const server = createServer(async (req, res) => {
         let fileName:string;try{fileName=decodeURIComponent(rawName);}catch{fileName=rawName;}
         const bytes=await readRawBody(req,10*1024*1024);
         const document=await extractPropertyPassportDocument(fileName,bytes);
-        const extraction=extractPropertyPassportFacts(document.text,document.documentName,document.paragraphs.flatMap(item=>item.text.split(/\r?\n/).map(()=>({page:item.source.page}))));
+        const extraction=extractPropertyPassportFacts(document.text,document.documentName,document.paragraphs.flatMap(item=>item.text.split(/\r?\n/).map(()=>({page:item.source.page,extractionMethod:item.source.extractionMethod,confidence:item.source.confidence}))));
         sendJson(res,200,{document:{format:document.format,documentName:document.documentName,paragraphs:document.paragraphs.length},extraction:{
           ...extraction,
           limitations:[...document.limitations,...extraction.limitations],
