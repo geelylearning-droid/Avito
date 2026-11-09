@@ -1,23 +1,23 @@
 # Property Passport Document Extraction
 
 ## Implemented
-- Safe format/size/name validation for document input.
-- DOCX text extraction from `word/document.xml` using Node built-ins; no macros or external relationships are executed.
+- Safe filename, format and size validation.
+- DOCX text extraction from `word/document.xml` using Node built-ins; macros and external relationships are not executed.
 - UTF-8 TXT extraction.
 - Paragraph-level source references are retained and passed to the explicit-label fact extractor.
 - Extracted text is limited to 100,000 characters; uploaded bytes are limited to 10 MiB.
-- `POST /api/property-passport/extract` accepts the raw document bytes and the URL-encoded original filename in `X-File-Name`.
-- Content Studio browser panel accepts DOCX/TXT, displays extracted facts with their source paragraphs and conflicts, and requires the employee to manually select facts before transferring them into the listing form.
-- Upload processing is stateless: document bytes and extracted passport data are not persisted.
+- `POST /api/property-passport/extract` provides stateless preview.
+- `POST /api/property-passports` stores the original bytes, SHA-256, extraction snapshot and fact records when PostgreSQL is configured.
+- The Content Studio UI requires a named employee to explicitly confirm selected facts before transferring them into the listing form.
+- Confirmations and subsequent reviews are recorded in immutable event history.
 
 ## Not yet implemented
-- PDF text extraction. PDF support is deliberately rejected until a maintained parser is added and tested.
-- OCR for scanned documents and images.
-- Persistent passport records, editable fact-review workflow, and direct mapping into a canonical verified property object.
-- Automatic handoff from the confirmed form into `POST /api/draft` is still the existing employee-driven generate action.
-- Page-level PDF citations. DOCX currently records paragraph number, not visual page.
+- PDF text extraction and OCR for scanned documents/images.
+- Page-level PDF citations; DOCX provenance currently uses paragraph numbers.
+- Direct generator handoff from a persistent passport object. The existing listing form and `POST /api/draft` remain the generation path.
+- Full conflict-resolution interface; conflicts remain blocked in the current UI and must be resolved through the review API or source correction.
 
 ## Trust boundary
-Document text is untrusted input. Extracted facts remain `EXTRACTED_UNCONFIRMED`; none are preselected. The employee must explicitly select facts after checking them. Conflicting values are disabled and must be resolved manually in the source before using them. Never upload a person's identity passport, personal data, bank details or access credentials.
+Document text is untrusted input. Extracted facts remain `EXTRACTED_UNCONFIRMED`; none are preselected. A named employee must explicitly confirm facts. Missing required fields are stored as `MISSING`. Contradictory values remain `CONFLICTING` until an explicit reviewed value is submitted. Only `USER_CONFIRMED` facts are exposed by the confirmed-facts store method.
 
-No Avito or CRM connection, publishing, or account mutation is included.
+Never upload a person's identity passport, personal data, bank details or access credentials. No Avito/CRM connection, publishing or account mutation is included.
