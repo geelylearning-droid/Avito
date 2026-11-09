@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import {PostgresDescriptionExperimentStore} from "../src/infrastructure/db/postgres-description-experiment-store.js";
 import type {DescriptionExperimentEvaluation,DescriptionExperimentMetricSnapshot} from "../src/application/experiments/description-experiment-evaluation.js";
 
@@ -7,6 +8,8 @@ const snapshot=(listingId:string):DescriptionExperimentMetricSnapshot=>({
  listingId,arm:"CONTROL",contentVersionId:"version-1",windowFrom:"2026-10-01T00:00:00Z",windowTo:"2026-10-08T00:00:00Z",
  capturedAt:"2026-10-09T00:00:00Z",source:"MANUAL_VERIFIED",sourceReference:"verified-export-row",complete:true,views:100,contacts:8,qualifiedLeads:null
 });
+const canonical=(v:any):string=>v===null||typeof v!=="object"?JSON.stringify(v):Array.isArray(v)?"["+v.map(canonical).join(",")+"]":"{"+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+":"+canonical(v[k])).join(",")+"}";
+const digest=(v:unknown)=>createHash("sha256").update(canonical(v),"utf8").digest("hex");
 const evaluation:DescriptionExperimentEvaluation={
  status:"NOT_EVALUABLE",causalConclusion:"NOT_ESTABLISHED",primaryMetric:"VIEW_TO_CONTACT_RATE",
  control:{listings:0,views:0,contacts:0,rate:null,qualifiedLeads:null},
@@ -46,7 +49,7 @@ test("refuses to append an evaluation while the experiment is not closed",async(
 test("loads evaluation history together with the exact stored snapshot payloads",async()=>{
  const stored=snapshot("listing-1");
  const db={query:async(sql:string)=>{
-  if(sql.includes("FROM description_experiment_evaluations"))return {rows:[{id:"audit-1",evaluated_at:"2026-10-09T12:00:00.000Z",input_sha256:"a".repeat(64),snapshot_count:1,result:evaluation}]};
+  if(sql.includes("FROM description_experiment_evaluations"))return {rows:[{id:"audit-1",evaluated_at:"2026-10-09T12:00:00.000Z",input_sha256:digest([stored]),snapshot_count:1,result:evaluation}]};
   if(sql.includes("FROM description_experiment_metric_snapshots"))return {rows:[{snapshot:stored}]};
   return {rows:[]};
  }};
@@ -56,4 +59,13 @@ test("loads evaluation history together with the exact stored snapshot payloads"
  assert.equal(history[0]!.id,"audit-1");
  assert.deepEqual(history[0]!.snapshots,[stored]);
  assert.equal(history[0]!.result.status,"NOT_EVALUABLE");
+ assert.equal(history[0]!.integrity,"VERIFIED");
+});
+
+test("marks stored audit snapshots as mismatched when their digest no longer matches",async()=>{
+ const original=snapshot("listing-1"),tampered={...original,contacts:99};
+ const db={query:async(sql:string)=>sql.includes("FROM description_experiment_evaluations")?{rows:[{id:"audit-2",evaluated_at:"2026-10-09T12:00:00.000Z",input_sha256:digest([original]),snapshot_count:1,result:evaluation}]}:sql.includes("FROM description_experiment_metric_snapshots")?{rows:[{snapshot:tampered}]}:{rows:[]}};
+ const store=new PostgresDescriptionExperimentStore(db as any);
+ const history=await store.evaluationHistory("experiment-1");
+ assert.equal(history[0]!.integrity,"MISMATCH");
 });
