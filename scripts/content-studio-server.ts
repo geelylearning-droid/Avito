@@ -255,12 +255,12 @@ passportUpload.addEventListener("click",async()=>{
    try{
     for(let index=0;index<facts.length;index++){
      const fact=facts[index],checkbox=passportFacts.querySelector('[data-passport-fact="'+index+'"]');
-     if(checkbox?.checked&&fact.status!=="CONFLICTING"){const valueInput=passportFacts.querySelector<HTMLInputElement>('[data-passport-value-key="'+fact.key+'"]');await confirmValue(fact.key,valueInput?.value??String(fact.value));}
+     if(checkbox?.checked&&fact.status!=="CONFLICTING"){const valueInput=passportFacts.querySelector('[data-passport-value-key="'+fact.key+'"]');await confirmValue(fact.key,valueInput?.value??String(fact.value));}
     }
     for(const input of passportFacts.querySelectorAll("[data-passport-resolve-key]")){
      const value=input.value.trim(),key=input.getAttribute("data-passport-resolve-key");if(value&&key)await confirmValue(key,value);
     }
-    for(const input of passportFacts.querySelectorAll<HTMLInputElement>("[data-passport-missing-key]")){
+    for(const input of passportFacts.querySelectorAll("[data-passport-missing-key]")){
      const value=input.value.trim(),key=input.getAttribute("data-passport-missing-key");if(value&&key)await confirmValue(key,value);
     }
     passportStatus.textContent="Подтверждено и перенесено полей: "+count+". Проверенные значения записаны в историю карточки объекта. Теперь можно создавать объявление.";
