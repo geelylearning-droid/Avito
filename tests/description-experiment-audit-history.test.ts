@@ -11,7 +11,7 @@ const evaluation:DescriptionExperimentEvaluation={
  status:"NOT_EVALUABLE",causalConclusion:"NOT_ESTABLISHED",primaryMetric:"VIEW_TO_CONTACT_RATE",
  control:{listings:0,views:0,contacts:0,rate:null,qualifiedLeads:null},
  variant:{listings:0,views:0,contacts:0,rate:null,qualifiedLeads:null},
- matchedPairs:0,meanPairedLiftPercentagePoints:null,medianPairedLiftPercentagePoints:null,limitations:["Insufficient evidence"]
+ matchedPairs:0,meanPairedLiftPercentagePoints:null,medianPairedLiftPercentagePoints:null,reasons:["Insufficient evidence"],limitations:["Insufficient evidence"]
 };
 
 test("records submitted snapshots and evaluation atomically with a SHA-256 input digest",async()=>{
