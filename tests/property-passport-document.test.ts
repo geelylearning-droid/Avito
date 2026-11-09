@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { deflateRawSync } from "node:zlib";
+import { extractPropertyPassportDocument } from "../src/application/content/property-passport-document.js";
+
+function makeDocx(xml: string): Buffer {
+  const name = Buffer.from("word/document.xml");
+  const data = deflateRawSync(Buffer.from(xml, "utf8"));
+  const local = Buffer.alloc(30 + name.length);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(data.length, 18);
+  local.writeUInt32LE(Buffer.byteLength(xml), 22);
+  local.writeUInt16LE(name.length, 26);
+  name.copy(local, 30);
+  const central = Buffer.alloc(46 + name.length);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt16LE(8, 10);
+  central.writeUInt32LE(data.length, 20);
+  central.writeUInt32LE(Buffer.byteLength(xml), 24);
+  central.writeUInt16LE(name.length, 28);
+  central.writeUInt32LE(0, 42);
+  name.copy(central, 46);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(1, 8);
+  eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(central.length, 12);
+  eocd.writeUInt32LE(local.length + data.length, 16);
+  return Buffer.concat([local, data, central, eocd]);
+}
+
+test("extracts DOCX paragraphs and keeps paragraph-level provenance", () => {
+  const bytes = makeDocx("<w:document xmlns:w=\"x\"><w:body><w:p><w:r><w:t>Комнат: 2</w:t></w:r></w:p><w:p><w:r><w:t>Общая площадь: 61,4 м²</w:t></w:r></w:p></w:body></w:document>");
+  const result = extractPropertyPassportDocument("object.docx", bytes);
+  assert.equal(result.format, "DOCX");
+  assert.equal(result.text, "Комнат: 2\nОбщая площадь: 61,4 м²");
+  assert.deepEqual(result.paragraphs[1]?.source, { documentName: "object.docx", paragraph: 2 });
+});
+
+test("extracts UTF-8 text files and rejects unsupported PDF instead of guessing", () => {
+  const result = extractPropertyPassportDocument("object.txt", Buffer.from("\uFEFFГород: Казань\nКомнат: 2"));
+  assert.equal(result.paragraphs.length, 2);
+  assert.throws(() => extractPropertyPassportDocument("scan.pdf", Buffer.from("%PDF-1.7")), /PDF пока не поддерживается/);
+});
+
+test("rejects empty, oversized and path-like document names", () => {
+  assert.throws(() => extractPropertyPassportDocument("../object.docx", Buffer.from("x")), /имя документа/);
+  assert.throws(() => extractPropertyPassportDocument("object.txt", Buffer.alloc(0)), /пуст/);
+  assert.throws(() => extractPropertyPassportDocument("object.txt", Buffer.alloc(10 * 1024 * 1024 + 1)), /10 МБ/);
+});
