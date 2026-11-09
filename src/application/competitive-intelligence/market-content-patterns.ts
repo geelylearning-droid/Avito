@@ -43,7 +43,7 @@ function phrasePatterns(rows:MarketContentRow[],cohortAligned:boolean):MarketPat
  return [...counts].map(([p,ids])=>makePattern("phrase:"+p,"Наблюдаемая конструкция: «"+p+"»",ids.size,rows.filter(x=>!!x.title?.trim()).length,cohortAligned)).filter(x=>x.evidence==="REPEATED_OBSERVATION").sort((a,b)=>b.listings-a.listings||a.label.localeCompare(b.label,"ru")).slice(0,15);
 }
 const CONCRETE_DETAIL_MARKERS=[
-  /\b\d+(?:[,.]\d+)?\s*(?:м²?|кв\.?\s*м|минут[аы]?|км|этаж(?:е|а|ей)?|руб(?:лей|ля)?|₽)\b/gi,
+  /\b\d+(?:[,.]\d+)?\s*(?:м²?|кв\.?\s*м|минут[аы]?|км|этаж(?:е|а|ей)?|руб(?:лей|ля)?|₽)(?=$|[\s,.;:!?])/gi,
   /(?:до\s+)?метро[^.!?\n]{0,35}\d+\s*минут/gi,
   /(?:школ[а-яё]*|детск[а-яё]* сад[а-яё]*|парк|набережн[а-яё]*)[^.!?\n]{0,35}\d+\s*(?:минут|км)/gi,
   /\b(?:19|20)\d{2}\s*года?\b/gi,
