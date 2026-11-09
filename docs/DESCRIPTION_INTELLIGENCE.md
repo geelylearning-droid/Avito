@@ -414,3 +414,11 @@ Every evaluation request for a closed experiment is recorded, including `NOT_EVA
 ### Metric provenance and trust boundary
 
 Experiment metric snapshots may include `sourceEvidence` with `artifactReference`, a 64-character hexadecimal `artifactSha256`, and an optional `recordLocator`. The evaluator validates the metadata shape and reports `REFERENCE_ONLY` or `ARTIFACT_HASH_DECLARED`, including counts. The artifact hash is currently format-checked only: the original file bytes are not uploaded or fetched, and there is no trusted connector, signature verification, authenticated operator identity, or source-system attestation. Therefore `sourceProvenance.authenticated` is always `false`; neither `MANUAL_VERIFIED` nor `AVITO_API` source labels are treated as proof of origin. The audit SHA-256 protects the stored snapshot payload from unnoticed changes, not the truth of the metric in the original platform. Metrics remain descriptive observations and must not be used as verified qualified-lead, deal, margin, or ROMI outcomes.
+
+
+| Classification | Meaning | May be called verified? |
+|---|---|---|
+| `REFERENCE_ONLY` | Snapshot contains a source reference but no declared source-file fingerprint. | No |
+| `ARTIFACT_HASH_DECLARED` | Snapshot also declares a file reference and SHA-256-shaped fingerprint. The file itself has not been retrieved and hashed by the system. | No |
+
+A future authenticated source connector must verify the actual bytes or a signed provider response, bind the evidence to the listing and time window, and record the authenticated provider identity before any source can receive a stronger trust classification.
