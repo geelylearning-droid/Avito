@@ -21,6 +21,7 @@ import { buildQueryContentComparisons } from "../src/application/competitive-int
 import { planTitleExperiment, evaluateTitleExperiment } from "../src/application/competitive-intelligence/title-experiment.js";
 import { PostgresTitleExperimentStore } from "../src/infrastructure/db/postgres-title-experiment-store.js";
 import { planDescriptionExperiment, type DescriptionExperimentCandidate } from "../src/application/experiments/description-experiment.js";
+import { evaluateDescriptionExperiment, type DescriptionExperimentMetricSnapshot } from "../src/application/experiments/description-experiment-evaluation.js";
 import { PostgresDescriptionExperimentStore, type DescriptionConfounder } from "../src/infrastructure/db/postgres-description-experiment-store.js";
 import { PostgresPromotionRankObservationStore } from "../src/infrastructure/db/postgres-promotion-rank-observation-store.js";
 import { PostgresVasPriceSnapshotStore } from "../src/infrastructure/db/postgres-vas-price-snapshot-store.js";
@@ -93,6 +94,9 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="photo-upload"><button class="primary" id="description-experiment-create" type="button">Сформировать и сохранить план</button><button class="copy" id="description-experiment-refresh" type="button">Обновить список</button><span id="description-experiment-status" class="muted" aria-live="polite"></span></div>
 <div id="description-experiment-list" class="photo-grid"></div>
 <div id="description-experiment-detail" style="margin-top:14px"></div>
+<div class="field" style="margin-top:16px"><label>Снимки метрик по каждому объявлению (JSON-массив)</label><textarea id="description-experiment-snapshots" rows="9" placeholder='[{"listingId":"UUID объявления","arm":"CONTROL","contentVersionId":"UUID назначенной версии","windowFrom":"ISO","windowTo":"ISO","capturedAt":"ISO","source":"MANUAL_VERIFIED","sourceReference":"номер отчёта / ссылка на выгрузку","complete":true,"views":100,"contacts":8,"qualifiedLeads":null}]'></textarea><p class="hint">Одно общее окно не короче 7 дней для всех объявлений. SYNTHETIC запрещён. qualifiedLeads оставляйте null, если нет полного подтверждённого покрытия.</p></div>
+<button class="copy" id="description-experiment-evaluate" type="button">Оценить закрытый эксперимент</button>
+<div id="description-experiment-evaluation" class="photo-grid" aria-live="polite"></div>
 </section>
 <section class="photo-panel" id="financial-center-panel" style="margin:0 0 20px">
 <h2>Финансовый центр агентства</h2>
@@ -324,6 +328,7 @@ titleExperimentEvaluate.addEventListener("click",async()=>{
 });
 const descriptionExperimentId=document.getElementById("description-experiment-id"),descriptionExperimentSeed=document.getElementById("description-experiment-seed"),descriptionExperimentCandidates=document.getElementById("description-experiment-candidates");
 const descriptionExperimentCreate=document.getElementById("description-experiment-create"),descriptionExperimentRefresh=document.getElementById("description-experiment-refresh"),descriptionExperimentStatus=document.getElementById("description-experiment-status"),descriptionExperimentList=document.getElementById("description-experiment-list"),descriptionExperimentDetail=document.getElementById("description-experiment-detail");
+const descriptionExperimentSnapshots=document.getElementById("description-experiment-snapshots"),descriptionExperimentEvaluate=document.getElementById("description-experiment-evaluate"),descriptionExperimentEvaluation=document.getElementById("description-experiment-evaluation");
 let selectedDescriptionExperimentId="";
 async function refreshDescriptionExperiments(){
  descriptionExperimentRefresh.disabled=true;
@@ -344,6 +349,17 @@ async function loadDescriptionExperiment(id){
   const save=document.getElementById("description-confounder-save");if(save)save.addEventListener("click",async()=>{save.disabled=true;try{const cr=await fetch("/api/description-experiments/"+encodeURIComponent(id)+"/confounders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({listingId:document.getElementById("description-confounder-listing").value,type:document.getElementById("description-confounder-type").value,details:document.getElementById("description-confounder-details").value})}),cd=await cr.json();if(!cr.ok)throw new Error(cd.error||"Не удалось записать изменение");descriptionExperimentStatus.textContent="Изменение записано. Сравнение помечено как CONTAMINATED.";await refreshDescriptionExperiments();await loadDescriptionExperiment(id);}catch(err){descriptionExperimentStatus.textContent=err.message;save.disabled=false;}});
  }catch(e){descriptionExperimentDetail.textContent=e.message;}
 }
+descriptionExperimentEvaluate.addEventListener("click",async()=>{
+ if(!selectedDescriptionExperimentId){descriptionExperimentStatus.textContent="Сначала откройте эксперимент.";return;}
+ descriptionExperimentEvaluate.disabled=true;descriptionExperimentEvaluation.innerHTML="";
+ try{const snapshots=JSON.parse(descriptionExperimentSnapshots.value);if(!Array.isArray(snapshots))throw new Error("Снимки метрик должны быть JSON-массивом");
+  const r=await fetch("/api/description-experiments/"+encodeURIComponent(selectedDescriptionExperimentId)+"/evaluate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({snapshots})});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось оценить эксперимент");
+  const e=d.evaluation,fmt=v=>v===null||v===undefined?"н/д":(v*100).toFixed(2)+"%";
+  descriptionExperimentEvaluation.innerHTML='<article class="photo-card"><strong>Результат: '+esc(e.status)+'</strong><p class="photo-feedback">Вывод о причинности: '+esc(e.causalConclusion)+' · метрика: просмотры → контакты</p><div class="photo-grid"><div><b>Контроль</b><p class="photo-feedback">Объявлений: '+e.control.listings+' · просмотров: '+e.control.views+' · контактов: '+e.control.contacts+' · конверсия: '+fmt(e.control.rate)+' · квалифицированных лидов: '+(e.control.qualifiedLeads??"н/д")+'</p></div><div><b>Вариант</b><p class="photo-feedback">Объявлений: '+e.variant.listings+' · просмотров: '+e.variant.views+' · контактов: '+e.variant.contacts+' · конверсия: '+fmt(e.variant.rate)+' · квалифицированных лидов: '+(e.variant.qualifiedLeads??"н/д")+'</p></div></div><p class="photo-feedback">Сопоставимых пар: '+e.matchedPairs+' · средняя парная разница: '+(e.meanPairedLiftPercentagePoints===null?"н/д":e.meanPairedLiftPercentagePoints.toFixed(2)+" п.п.")+' · медианная: '+(e.medianPairedLiftPercentagePoints===null?"н/д":e.medianPairedLiftPercentagePoints.toFixed(2)+" п.п.")+'</p><p class="photo-feedback">Это описательное наблюдение, не победитель и не доказательство причинного эффекта.</p><ul>'+e.limitations.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></article>';
+  descriptionExperimentStatus.textContent="Оценка рассчитана. Результат не сохраняется как победитель; при необходимости повторите с проверенными снимками.";
+ }catch(e){descriptionExperimentEvaluation.innerHTML='<article class="photo-card"><strong>NOT_EVALUABLE / ошибка проверки</strong><p class="photo-feedback">'+esc(e.message)+'</p></article>';descriptionExperimentStatus.textContent=e.message;}finally{descriptionExperimentEvaluate.disabled=false;}
+});
 descriptionExperimentRefresh.addEventListener("click",refreshDescriptionExperiments);
 descriptionExperimentCreate.addEventListener("click",async()=>{
  descriptionExperimentCreate.disabled=true;
@@ -635,6 +651,21 @@ const server = createServer(async (req, res) => {
        sendJson(res,200,{experiment});
       }catch(error){sendJson(res,409,{error:error instanceof Error?error.message:"Не удалось закрыть эксперимент"});}
       return;
+    }
+
+    const descriptionExperimentEvaluateMatch=req.method==="POST"?/^\\/api\\/description-experiments\\/([a-zA-Z0-9._-]{1,100})\\/evaluate$/.exec(req.url??""):null;
+    if(descriptionExperimentEvaluateMatch){
+      if(!descriptionExperimentStore){sendJson(res,503,{error:"Для оценки экспериментов настройте DATABASE_URL и примените миграции"});return;}
+      const raw=await readBody(req,512_000);
+      if(!isObject(raw)||!Array.isArray(raw.snapshots)){sendJson(res,400,{error:"Передайте массив snapshots"});return;}
+      const id=descriptionExperimentEvaluateMatch[1]!,experiment=await descriptionExperimentStore.get(id);
+      if(!experiment){sendJson(res,404,{error:"Эксперимент не найден"});return;}
+      if(experiment.status!=="CLOSED"){sendJson(res,409,{error:"Оценивать можно только закрытый эксперимент"});return;}
+      if(raw.snapshots.some((x:unknown)=>!isObject(x)||!(["SYNTHETIC","MANUAL_VERIFIED","AVITO_API"] as unknown[]).includes(x.source))){sendJson(res,400,{error:"У каждого снимка должен быть допустимый источник: SYNTHETIC, MANUAL_VERIFIED или AVITO_API"});return;}
+      const [storedActivations,events]=await Promise.all([descriptionExperimentStore.activations(id),descriptionExperimentStore.events(id)]);
+      const activations=storedActivations.map(x=>({listingId:x.listingId,arm:x.arm,contentVersionId:x.contentVersionId,assignedAt:x.assignedAt??"",endsAt:x.endsAt}));
+      const evaluation=evaluateDescriptionExperiment(experiment.plan,activations,raw.snapshots as DescriptionExperimentMetricSnapshot[],experiment.status,events);
+      sendJson(res,200,{experimentId:id,evaluation});return;
     }
 
     if(req.method==="GET"&&req.url==="/api/title-experiments"){
