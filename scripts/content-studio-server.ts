@@ -238,7 +238,7 @@ if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
   }catch(error){photoLibraryStatus.textContent=error.message}
  };
  photoLibraryButton.addEventListener("click",loadPhotoLibrary);
- photoLibrary.addEventListener("click",event=>{
+ photoLibrary.addEventListener("click",async event=>{
   const action=event.target.closest("button[data-move],button[data-cover],button[data-delete]");
   if(!action)return;
   const card=action.closest("[data-photo-id]");if(!card)return;
