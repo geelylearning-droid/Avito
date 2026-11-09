@@ -31,7 +31,7 @@ The generator can create a partial draft from confirmed facts; it does not inven
 
 - Source document bytes and event history are append-only at the database level.
 - Fact review state is mutable, but every change creates an immutable audit event.
-- Upload limit: 10 MiB; PDF limit: 200 pages; extracted text limit: 100,000 characters. OCR runs in the application process; language data can be self-hosted with `SCRIBE_LANG_PATH`.
+- Upload limit: 10 MiB; PDF limit: 200 pages; extracted text limit: 100,000 characters. OCR runs in the application process; language data can be self-hosted with `TESSDATA_PATH`.
 - `DATABASE_URL` and migration `0055_property_passports.sql` are required for persistence. The migration is committed but has not been applied to production.
 - “Паспорт объекта” means a property-information document, never a person's identity/passport document. Do not upload identity documents, personal IDs, phone numbers, bank details or access credentials.
 - No Avito/CRM connection, publishing or account mutation is included.
