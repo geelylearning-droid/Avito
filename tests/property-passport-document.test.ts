@@ -66,7 +66,23 @@ test("extracts DOCX paragraphs and keeps paragraph-level provenance", async () =
 test("extracts UTF-8 text files and rejects unsupported extensions", async () => {
   const result = await extractPropertyPassportDocument("object.txt", Buffer.from("\uFEFFГород: Казань\nКомнат: 2"));
   assert.equal(result.paragraphs.length, 2);
-  await assert.rejects(() => extractPropertyPassportDocument("scan.pdf", makePdf("")), /OCR/);
+  await assert.rejects(() => extractPropertyPassportDocument("scan.pdf", makePdf(""), { recognizePdfPages: async () => [] }), /не найден текст/);
+});
+
+test("uses OCR for scanned PDF pages and retains confidence provenance", async () => {
+  const pdf = makePdf("");
+  const result = await extractPropertyPassportDocument("scan.pdf", pdf, {
+    recognizePdfPages: async (_bytes, pages) => {
+      assert.deepEqual(pages, [1]);
+      return [{ pageNumber: 1, lines: [{ text: "Город: Казань", confidence: 92 }] }];
+    },
+  });
+  assert.equal(result.format, "PDF");
+  assert.equal(result.paragraphs[0]?.text, "Город: Казань");
+  assert.equal(result.paragraphs[0]?.source.page, 1);
+  assert.equal(result.paragraphs[0]?.source.extractionMethod, "PDF_OCR");
+  assert.equal(result.paragraphs[0]?.source.confidence, 92);
+  assert.ok(result.limitations.some(item => item.includes("OCR распознал страницы")));
 });
 
 test("extracts PDF text and retains page provenance", async () => {
