@@ -4,8 +4,8 @@ export function isDescriptionMetricSource(value: unknown): value is DescriptionM
  return value === "SYNTHETIC" || value === "MANUAL_VERIFIED" || value === "AVITO_API";
 }
 export interface DescriptionExperimentActivation { listingId:string; arm:"CONTROL"|"VARIANT"; contentVersionId:string; assignedAt:string; endsAt:string|null }
-export interface DescriptionMetricSourceEvidence { artifactReference:string; artifactSha256:string; recordLocator?:string }
-export interface DescriptionMetricProvenanceAssessment { classification:"REFERENCE_ONLY"|"ARTIFACT_HASH_DECLARED"; snapshotCount:number; referenceOnlyCount:number; artifactHashDeclaredCount:number; authenticated:false }
+export interface DescriptionMetricSourceEvidence { artifactReference:string; artifactSha256:string; recordLocator?:string; artifactVerificationStatus?:"VERIFIED"|"MISSING"|"HASH_MISMATCH" }
+export interface DescriptionMetricProvenanceAssessment { classification:"REFERENCE_ONLY"|"ARTIFACT_HASH_DECLARED"|"ARTIFACT_BYTES_VERIFIED"; snapshotCount:number; referenceOnlyCount:number; artifactHashDeclaredCount:number; artifactBytesVerifiedCount:number; authenticated:false }
 export interface DescriptionExperimentMetricSnapshot {
  listingId:string; arm:"CONTROL"|"VARIANT"; contentVersionId:string; windowFrom:string; windowTo:string; capturedAt:string;
  source:DescriptionMetricSource; sourceReference:string|null; sourceEvidence?:DescriptionMetricSourceEvidence; complete:boolean; views:number; contacts:number;
@@ -21,8 +21,9 @@ export interface DescriptionExperimentEvaluation {
 const DAY=86400000, validCount=(n:number)=>Number.isSafeInteger(n)&&n>=0, date=(s:string)=>Date.parse(s);
 function assessSourceProvenance(snapshots:readonly DescriptionExperimentMetricSnapshot[]):DescriptionMetricProvenanceAssessment{
  const artifactHashDeclaredCount=snapshots.filter(x=>x.sourceEvidence!==undefined).length;
- return {classification:artifactHashDeclaredCount>0?"ARTIFACT_HASH_DECLARED":"REFERENCE_ONLY",snapshotCount:snapshots.length,
-  referenceOnlyCount:snapshots.length-artifactHashDeclaredCount,artifactHashDeclaredCount,authenticated:false};
+ const artifactBytesVerifiedCount=snapshots.filter(x=>x.sourceEvidence?.artifactVerificationStatus==="VERIFIED").length;
+ return {classification:artifactBytesVerifiedCount>0?"ARTIFACT_BYTES_VERIFIED":artifactHashDeclaredCount>0?"ARTIFACT_HASH_DECLARED":"REFERENCE_ONLY",snapshotCount:snapshots.length,
+  referenceOnlyCount:snapshots.length-artifactHashDeclaredCount,artifactHashDeclaredCount,artifactBytesVerifiedCount,authenticated:false};
 }
 function sourceEvidenceError(snapshot:DescriptionExperimentMetricSnapshot):string|null{
  const evidence=snapshot.sourceEvidence;
@@ -32,6 +33,7 @@ function sourceEvidenceError(snapshot:DescriptionExperimentMetricSnapshot):strin
   return "Для снимка "+snapshot.listingId+" некорректно указаны ссылка на исходный файл и SHA-256.";
  if(evidence.recordLocator!==undefined&&(typeof evidence.recordLocator!=="string"||!evidence.recordLocator.trim()||evidence.recordLocator.length>200))
   return "Для снимка "+snapshot.listingId+" некорректно указан идентификатор строки исходного файла.";
+ if(evidence.artifactVerificationStatus!==undefined&&evidence.artifactVerificationStatus!=="VERIFIED")return "Не удалось подтвердить байты исходного CSV-файла для объявления "+snapshot.listingId+" ("+evidence.artifactVerificationStatus+").";
  return null;
 }
 
