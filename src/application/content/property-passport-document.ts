@@ -288,7 +288,7 @@ export interface PropertyPassportDocumentOptions {
 /**
  * Extracts text from a property-information document. DOCX is parsed from its
  * OOXML body without executing macros or external relationships. PDFs use
- * Mozilla PDF.js for text extraction and Scribe.js for Russian/English OCR of image-only pages.
+ * Mozilla PDF.js for text extraction and Tesseract.js for Russian/English OCR of image-only pages.
  */
 export async function extractPropertyPassportDocument(
   fileName: string,
