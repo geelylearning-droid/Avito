@@ -119,3 +119,35 @@ test("competitor gallery reorder rejects a partial photo set without changing po
     "ROLLBACK",
   ]);
 });
+
+test("competitor photo assessments are persisted as visual observations", async () => {
+  const calls: Array<{ sql: string; params?: unknown[] }> = [];
+  const db = {
+    async query(sql: string, params?: unknown[]) { calls.push({ sql, params }); return { rows: [], rowCount: 1 }; },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresCompetitorMediaStore(db);
+  await store.savePhotoAssessment("photo-a", {
+    roomType: "KITCHEN", scene: "INTERIOR", visualQualityScore: 0.9,
+    brightnessScore: 0.8, clutterScore: 0.2, attractivenessScore: 0.7,
+    informationScore: 0.85, hasTextOverlay: false, hasWatermark: true,
+    visualFeedback: "Светлая кухня, заметен водяной знак.", model: "gpt-4.1-mini",
+  });
+  assert.match(calls[0]?.sql ?? "", /analysis_status='COMPLETED'/);
+  assert.equal(calls[0]?.params?.[1], "KITCHEN");
+  assert.equal(calls[0]?.params?.[2], "INTERIOR");
+  assert.equal(calls[0]?.params?.[10], "Светлая кухня, заметен водяной знак.");
+  assert.equal(calls[0]?.params?.[11], "gpt-4.1-mini");
+});
+
+test("failed competitor photo analysis records a bounded error", async () => {
+  const calls: Array<{ sql: string; params?: unknown[] }> = [];
+  const db = {
+    async query(sql: string, params?: unknown[]) { calls.push({ sql, params }); return { rows: [], rowCount: 1 }; },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresCompetitorMediaStore(db);
+  await store.markPhotoAnalysisFailed("photo-a", "x".repeat(1500));
+  assert.match(calls[0]?.sql ?? "", /analysis_status='FAILED'/);
+  assert.equal(String(calls[0]?.params?.[1]).length, 1000);
+});
