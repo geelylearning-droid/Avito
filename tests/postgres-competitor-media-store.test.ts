@@ -151,3 +151,31 @@ test("failed competitor photo analysis records a bounded error", async () => {
   assert.match(calls[0]?.sql ?? "", /analysis_status='FAILED'/);
   assert.equal(String(calls[0]?.params?.[1]).length, 1000);
 });
+
+test("latest visual observations join the latest gallery with the latest listing snapshot", async () => {
+  let sql = "";
+  let params: unknown[] | undefined;
+  const db = {
+    async query(query: string, values?: unknown[]) {
+      sql = query; params = values;
+      return { rows: [{
+        listing_id:"listing-a",city:"Казань",property_type:"Квартира",rooms:2,district:"Центр",
+        area_sqm:"55",price_rub:"9000000",observed_at:"2026-11-09T10:00:00.000Z",
+        photo_id:"photo-a",position:1,is_cover:true,analysis_status:"COMPLETED",room_type:"KITCHEN",
+        scene:"INTERIOR",visual_quality_score:"0.9",brightness_score:"0.8",clutter_score:"0.2",
+        attractiveness_score:"0.75",information_score:"0.85",has_text_overlay:false,has_watermark:true,
+      }],rowCount:1 };
+    },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresCompetitorMediaStore(db);
+  const rows = await store.getLatestVisualObservations(5000);
+  assert.match(sql,/DISTINCT ON \(competitor_listing_id\)/);
+  assert.match(sql,/latest_gallery/);
+  assert.match(sql,/latest_snapshot/);
+  assert.equal(params?.[0],5000);
+  assert.equal(rows[0]?.listingId,"listing-a");
+  assert.equal(rows[0]?.roomType,"KITCHEN");
+  assert.equal(rows[0]?.visualQualityScore,0.9);
+  assert.equal(rows[0]?.hasWatermark,true);
+});
