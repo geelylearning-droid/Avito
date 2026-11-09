@@ -775,7 +775,7 @@ const server = createServer(async (req, res) => {
         let fileName:string;try{fileName=decodeURIComponent(rawName);}catch{fileName=rawName;}
         const bytes=await readRawBody(req,10*1024*1024);
         const document=await extractPropertyPassportDocument(fileName,bytes);
-        const extraction=extractPropertyPassportFacts(document.text,document.documentName,document.paragraphs.flatMap(item=>item.text.split(/\r?\n/).map(()=>({page:item.source.page}))));
+        const extraction=extractPropertyPassportFacts(document.text,document.documentName,document.paragraphs.flatMap(item=>item.text.split(/\r?\n/).map(()=>({page:item.source.page,extractionMethod:item.source.extractionMethod,confidence:item.source.confidence}))));
         const object=await propertyPassportStore.create({fileName:document.documentName,format:document.format,bytes,extraction});
         sendJson(res,201,{object,document:{format:document.format,documentName:document.documentName,paragraphs:document.paragraphs.length},extraction,limitations:[...document.limitations,...extraction.limitations]});return;
       }catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось сохранить паспорт объекта"});return;}
