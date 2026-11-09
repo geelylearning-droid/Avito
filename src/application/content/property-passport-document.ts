@@ -128,7 +128,6 @@ async function parsePdf(bytes: Buffer, documentName: string): Promise<{ paragrap
   const loadingTask = getDocument({
     data: new Uint8Array(bytes),
     useSystemFonts: true,
-    isEvalSupported: false,
     stopAtErrors: true,
   });
   try {
