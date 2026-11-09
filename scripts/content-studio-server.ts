@@ -523,7 +523,7 @@ async function refreshCompetitors(){
   competitorList.querySelectorAll("[data-competitor-history]").forEach(b=>b.addEventListener("click",()=>loadCompetitorHistory(b.dataset.competitorHistory)));
   competitorList.querySelectorAll("[data-competitor-upload]").forEach(button=>button.addEventListener("click",async()=>{
    const id=button.dataset.competitorUpload,snapshotId=button.dataset.snapshotId,input=competitorList.querySelector('[data-competitor-photos="'+id+'"]'),folder=competitorList.querySelector('[data-competitor-folder="'+id+'"]'),status=document.getElementById("competitor-photo-status-"+id);
-   const files=[...Array.from(input?.files||[]),...Array.from(folder?.files||[])];if(!files.length){status.textContent="Сначала выберите фотографии или папку с галереей.";return;}
+   const files=Array.from(folder?.files?.length?folder.files:input?.files||[]);if(!files.length){status.textContent="Сначала выберите фотографии или папку с галереей.";return;}
    if(files.length>40){status.textContent="Можно загрузить не более 40 фотографий.";return;}
    if(files.some(file=>file.size<=0||file.size>4*1024*1024)){status.textContent="Каждый файл должен быть не более 4 МБ.";return;}
    if(files.some(file=>!/^image\/(jpeg|png|webp|gif)$/i.test(file.type))){status.textContent="Поддерживаются JPEG, PNG, WEBP и GIF.";return;}
