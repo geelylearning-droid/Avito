@@ -21,7 +21,7 @@
 
 - OCR for images embedded inside DOCX documents and images that are not full-page PDF scans.
 - Reliable reconstruction of complex multi-column PDF/DOCX tables; current extraction retains readable text but does not guarantee cell-to-value mapping.
-- Full UI for editing missing fields and resolving conflicting values; the review API exists, but the interface remains partial.
+- UI supports explicit resolution of detected conflicts and entry of the suggested missing fields (rooms, area, price); arbitrary editing of every extracted characteristic and broader table-based field mapping remain future work.
 - End-to-end OCR runtime verification against a representative collection of real scanned property passports.
 
 ## OCR runtime configuration
