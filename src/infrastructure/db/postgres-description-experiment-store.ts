@@ -1,4 +1,6 @@
+import { createHash, randomUUID } from "node:crypto";
 import type { DescriptionExperimentPlan } from "../../application/experiments/description-experiment.js";
+import type { DescriptionExperimentEvaluation, DescriptionExperimentMetricSnapshot } from "../../application/experiments/description-experiment-evaluation.js";
 
 interface QueryResult { rows:Array<Record<string,unknown>>; rowCount?:number|null }
 interface DbClient { query(sql:string,params?:unknown[]):Promise<QueryResult>; release():void }
@@ -114,6 +116,39 @@ export class PostgresDescriptionExperimentStore {
    assignedAt:x.activated_at?new Date(String(x.activated_at)).toISOString():null,
    endsAt:x.ends_at?new Date(String(x.ends_at)).toISOString():null,baseline:jsonValue(x.baseline_snapshot),
    currentVersionMatches:!!x.actual_version&&String(x.actual_version)===String(x.content_version_id)}));
+ }
+ async recordEvaluation(id:string,snapshots:readonly DescriptionExperimentMetricSnapshot[],evaluation:DescriptionExperimentEvaluation):Promise<{id:string;evaluatedAt:string;inputSha256:string;snapshotCount:number;status:DescriptionExperimentEvaluation["status"]}>{
+  const batchId=randomUUID();
+  const inputSha256=createHash("sha256").update(JSON.stringify(snapshots),"utf8").digest("hex");
+  const client=await this.db.connect();
+  try{
+   await client.query("BEGIN");
+   const found=await client.query("SELECT status FROM description_experiments WHERE id=$1 FOR SHARE",[id]);
+   if(!found.rows[0])throw new Error("Эксперимент не найден");
+   if(found.rows[0].status!=="CLOSED")throw new Error("Сохранять оценку можно только для закрытого эксперимента");
+   const inserted=await client.query(
+    "INSERT INTO description_experiment_evaluations(id,experiment_id,status,input_sha256,snapshot_count,result) VALUES($1,$2,$3,$4,$5,$6::jsonb) RETURNING evaluated_at",
+    [batchId,id,evaluation.status,inputSha256,snapshots.length,JSON.stringify(evaluation)]);
+   for(let i=0;i<snapshots.length;i++){
+    const snapshot=snapshots[i]!;
+    await client.query(
+     "INSERT INTO description_experiment_metric_snapshots(id,evaluation_id,ordinal,listing_id,source,snapshot) VALUES($1,$2,$3,$4,$5,$6::jsonb)",
+     [randomUUID(),batchId,i,typeof snapshot.listingId==="string"?snapshot.listingId:null,typeof snapshot.source==="string"?snapshot.source:null,JSON.stringify(snapshot)]);
+   }
+   await client.query("COMMIT");
+   return {id:batchId,evaluatedAt:new Date(String(inserted.rows[0]!.evaluated_at)).toISOString(),inputSha256,snapshotCount:snapshots.length,status:evaluation.status};
+  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+ }
+ async evaluationHistory(id:string):Promise<Array<{id:string;evaluatedAt:string;inputSha256:string;snapshotCount:number;result:DescriptionExperimentEvaluation;snapshots:unknown[]}>>{
+  const evaluations=await this.db.query(
+   "SELECT id,evaluated_at,input_sha256,snapshot_count,result FROM description_experiment_evaluations WHERE experiment_id=$1 ORDER BY evaluated_at DESC,id DESC LIMIT 50",[id]);
+  const history=[];
+  for(const row of evaluations.rows){
+   const snapshots=await this.db.query("SELECT snapshot FROM description_experiment_metric_snapshots WHERE evaluation_id=$1 ORDER BY ordinal",[row.id]);
+   history.push({id:String(row.id),evaluatedAt:new Date(String(row.evaluated_at)).toISOString(),inputSha256:String(row.input_sha256),
+    snapshotCount:Number(row.snapshot_count),result:jsonValue<DescriptionExperimentEvaluation>(row.result),snapshots:snapshots.rows.map(x=>jsonValue(x.snapshot))});
+  }
+  return history;
  }
  async events(id:string):Promise<Array<{eventType:string;listingId:string|null;occurredAt:string;payload:unknown}>>{
   const r=await this.db.query("SELECT event_type,listing_id,occurred_at,payload FROM description_experiment_events WHERE experiment_id=$1 ORDER BY occurred_at,id",[id]);
