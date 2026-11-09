@@ -241,8 +241,8 @@ passportUpload.addEventListener("click",async()=>{
    const numericKeys=new Set(["rooms","areaM2","kitchenAreaM2","floor","floorsTotal","priceRubles"]);
    let count=0;
    const confirmValue=async(key,rawValue)=>{
-    const value=numericKeys.has(key)?Number(rawValue):rawValue.trim();
-    if(numericKeys.has(key)&&(!Number.isFinite(value)||value<=0))throw new Error("Проверьте числовое значение поля "+(labels[key]||key));
+    const value:string|number=numericKeys.has(key)?Number(rawValue):rawValue.trim();
+    if(numericKeys.has(key)&&(typeof value!=="number"||!Number.isFinite(value)||value<=0))throw new Error("Проверьте числовое значение поля "+(labels[key]||key));
     const response=await fetch("/api/property-passports/"+window.activePassportObjectId+"/facts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key,value,status:"USER_CONFIRMED",actor})});
     const reviewed=await response.json();if(!response.ok)throw new Error(reviewed.error||"Не удалось подтвердить факт "+key);
     const target=fields[key],input=target?form.elements.namedItem(target):null;
@@ -257,11 +257,11 @@ passportUpload.addEventListener("click",async()=>{
      const fact=facts[index],checkbox=passportFacts.querySelector('[data-passport-fact="'+index+'"]');
      if(checkbox?.checked&&fact.status!=="CONFLICTING")await confirmValue(fact.key,String(fact.value));
     }
-    for(const input of passportFacts.querySelectorAll("[data-passport-resolve-key]")){
-     const value=input.value.trim();if(value)await confirmValue(input.dataset.passportResolveKey,value);
+    for(const input of passportFacts.querySelectorAll<HTMLInputElement>("[data-passport-resolve-key]")){
+     const value=input.value.trim(),key=input.getAttribute("data-passport-resolve-key");if(value&&key)await confirmValue(key,value);
     }
-    for(const input of passportFacts.querySelectorAll("[data-passport-missing-key]")){
-     const value=input.value.trim();if(value)await confirmValue(input.dataset.passportMissingKey,value);
+    for(const input of passportFacts.querySelectorAll<HTMLInputElement>("[data-passport-missing-key]")){
+     const value=input.value.trim(),key=input.getAttribute("data-passport-missing-key");if(value&&key)await confirmValue(key,value);
     }
     passportStatus.textContent="Подтверждено и перенесено полей: "+count+". Проверенные значения записаны в историю карточки объекта. Теперь можно создавать объявление.";
    }catch(error){passportStatus.textContent=error instanceof Error?error.message:"Ошибка подтверждения";}finally{apply.disabled=false;}
