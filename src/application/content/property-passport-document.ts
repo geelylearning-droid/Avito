@@ -311,7 +311,7 @@ export async function extractPropertyPassportDocument(
   } else if (extension === "txt") {
     format = "TXT";
     paragraphs = bytes.toString("utf8").replace(/^\uFEFF/, "").split(/\r?\n/).map((text, index) => ({
-      index: index + 1, text: text.trim(), source: { documentName: name, paragraph: index + 1, extractionMethod: "TXT" },
+      index: index + 1, text: text.trim(), source: { documentName: name, paragraph: index + 1, extractionMethod: "TXT" as const },
     })).filter(item => item.text.length > 0);
   } else {
     throw new Error("Поддерживаются PDF, DOCX и TXT");
