@@ -1208,19 +1208,17 @@ const server = createServer(async (req, res) => {
           }finally{clearTimeout(timer);}
         }}
       },modelName);
-      const assessments=[];
-      for(let i=0;i<raw.photos.length;i++){
-        const item=raw.photos[i];
-        if(!isObject(item)||typeof item.name!=="string"||typeof item.dataUrl!=="string")throw new Error("Некорректная фотография №"+(i+1));
+      const assessments=await Promise.all(raw.photos.map(async(item,index)=>{
+        if(!isObject(item)||typeof item.name!=="string"||typeof item.dataUrl!=="string")throw new Error("Некорректная фотография №"+(index+1));
         const position=Number(item.position);
         if(!Number.isInteger(position)||position<1||position>40)throw new Error("Позиция фотографии должна быть от 1 до 40");
-        const match=/^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(item.dataUrl);
+        const match=/^data:image\\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(item.dataUrl);
         if(!match)throw new Error("Поддерживаются только JPEG, PNG, WEBP и GIF");
         const bytes=Buffer.from(match[2]??"","base64");
         if(!bytes.length||bytes.length>4*1024*1024)throw new Error("Каждая фотография должна быть не более 4 МБ");
-        const fileName=item.name.replace(/[\\/]/g,"_").slice(0,160)||("photo-"+position);
-        assessments.push(await analyzer.analyze({position,fileName,dataUrl:item.dataUrl,sha256:createHash("sha256").update(bytes).digest("hex")}));
-      }
+        const fileName=item.name.replace(/[\\\\/]/g,"_").slice(0,160)||("photo-"+position);
+        return analyzer.analyze({position,fileName,dataUrl:item.dataUrl,sha256:createHash("sha256").update(bytes).digest("hex")});
+      }));
       sendJson(res,200,{model:modelName,assessments});return;
     }
     const competitorPhotoSaveMatch = req.method === "POST" ? /^\/api\/competitors\/([0-9a-f-]{36})\/photos$/.exec(req.url ?? "") : null;
