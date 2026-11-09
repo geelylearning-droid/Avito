@@ -11,6 +11,13 @@ export interface StoredDescriptionExperiment {
  plan:DescriptionExperimentPlan;plannedAt:string;startedAt:string|null;closedAt:string|null;
 }
 const jsonValue=<T>(value:unknown):T=>typeof value==="string"?JSON.parse(value) as T:value as T;
+function canonicalJson(value:unknown):string{
+ if(value===null||typeof value!=="object")return JSON.stringify(value)??"null";
+ if(Array.isArray(value))return "["+value.map(canonicalJson).join(",")+"]";
+ const object=value as Record<string,unknown>;
+ return "{"+Object.keys(object).sort().filter(key=>object[key]!==undefined).map(key=>JSON.stringify(key)+":"+canonicalJson(object[key])).join(",")+"}";
+}
+
 function mapRow(row:Record<string,unknown>):StoredDescriptionExperiment {
  return {id:String(row.id),seed:String(row.seed),status:String(row.status) as StoredDescriptionExperiment["status"],
   plan:jsonValue<DescriptionExperimentPlan>(row.plan),plannedAt:new Date(String(row.planned_at)).toISOString(),
@@ -119,7 +126,7 @@ export class PostgresDescriptionExperimentStore {
  }
  async recordEvaluation(id:string,snapshots:readonly DescriptionExperimentMetricSnapshot[],evaluation:DescriptionExperimentEvaluation):Promise<{id:string;evaluatedAt:string;inputSha256:string;snapshotCount:number;status:DescriptionExperimentEvaluation["status"]}>{
   const batchId=randomUUID();
-  const inputSha256=createHash("sha256").update(JSON.stringify(snapshots),"utf8").digest("hex");
+  const inputSha256=createHash("sha256").update(canonicalJson(snapshots),"utf8").digest("hex");
   const client=await this.db.connect();
   try{
    await client.query("BEGIN");
@@ -139,14 +146,18 @@ export class PostgresDescriptionExperimentStore {
    return {id:batchId,evaluatedAt:new Date(String(inserted.rows[0]!.evaluated_at)).toISOString(),inputSha256,snapshotCount:snapshots.length,status:evaluation.status};
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }
- async evaluationHistory(id:string):Promise<Array<{id:string;evaluatedAt:string;inputSha256:string;snapshotCount:number;result:DescriptionExperimentEvaluation;snapshots:unknown[]}>>{
+ async evaluationHistory(id:string):Promise<Array<{id:string;evaluatedAt:string;inputSha256:string;snapshotCount:number;integrity:"VERIFIED"|"MISMATCH";result:DescriptionExperimentEvaluation;snapshots:unknown[]}>>{
   const evaluations=await this.db.query(
    "SELECT id,evaluated_at,input_sha256,snapshot_count,result FROM description_experiment_evaluations WHERE experiment_id=$1 ORDER BY evaluated_at DESC,id DESC LIMIT 50",[id]);
   const history=[];
   for(const row of evaluations.rows){
    const snapshots=await this.db.query("SELECT snapshot FROM description_experiment_metric_snapshots WHERE evaluation_id=$1 ORDER BY ordinal",[row.id]);
-   history.push({id:String(row.id),evaluatedAt:new Date(String(row.evaluated_at)).toISOString(),inputSha256:String(row.input_sha256),
-    snapshotCount:Number(row.snapshot_count),result:jsonValue<DescriptionExperimentEvaluation>(row.result),snapshots:snapshots.rows.map(x=>jsonValue(x.snapshot))});
+   const payloads=snapshots.rows.map(x=>jsonValue(x.snapshot));
+   const actualDigest=createHash("sha256").update(canonicalJson(payloads),"utf8").digest("hex");
+   const expectedDigest=String(row.input_sha256);
+   const integrity:"VERIFIED"|"MISMATCH"=payloads.length===Number(row.snapshot_count)&&actualDigest===expectedDigest?"VERIFIED":"MISMATCH";
+   history.push({id:String(row.id),evaluatedAt:new Date(String(row.evaluated_at)).toISOString(),inputSha256:expectedDigest,
+    snapshotCount:Number(row.snapshot_count),integrity,result:jsonValue<DescriptionExperimentEvaluation>(row.result),snapshots:payloads});
   }
   return history;
  }
