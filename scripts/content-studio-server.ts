@@ -174,6 +174,12 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="photo-upload"><button class="primary" id="promotion-cost-report-button" type="button">Рассчитать исторические диапазоны</button></div>
 <div id="promotion-cost-report" aria-live="polite"></div>
 </section>
+<section class="photo-panel" id="photo-intelligence-panel" style="margin:0 0 20px">
+<h2>Photo Intelligence · фотографии объекта</h2>
+<p>Загрузите фотографии с компьютера. Изображения сохраняются в файловом хранилище, а метаданные и порядок — в PostgreSQL. До 8 файлов за одну загрузку, не более 4 МБ каждый. Поддерживаются JPEG, PNG и WEBP.</p>
+<div class="photo-upload"><input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple><button class="primary" id="analyze-photos" type="button">Сохранить и оценить фотографии</button></div>
+<p id="photo-notice" class="notice" role="status"></p><div id="photo-results" class="photo-grid"></div>
+</section>
 <h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
 <div class="layout"><section class="panel"><h2>Карточка объекта</h2>
 <form id="property-form"><input type="hidden" name="propertyId" value="">
@@ -196,6 +202,25 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <script>
 const form=document.getElementById("property-form"),button=document.getElementById("generate"),cards=document.getElementById("cards"),empty=document.getElementById("empty"),notice=document.getElementById("notice"),meta=document.getElementById("meta");
 const photoFiles=document.getElementById("photo-files"),photoButton=document.getElementById("analyze-photos"),photoResults=document.getElementById("photo-results"),photoNotice=document.getElementById("photo-notice");
+if(photoFiles&&photoButton&&photoResults&&photoNotice){
+photoButton.addEventListener("click",async()=>{
+ const files=Array.from(photoFiles.files||[]);
+ photoNotice.style.display="none";photoResults.innerHTML="";
+ if(!files.length){photoNotice.textContent="Сначала выберите фотографии.";photoNotice.style.display="block";return}
+ if(files.length>8){photoNotice.textContent="За один запрос можно загрузить не более 8 фотографий.";photoNotice.style.display="block";return}
+ if(files.some(f=>f.size>4*1024*1024)){photoNotice.textContent="Размер каждого изображения не должен превышать 4 МБ.";photoNotice.style.display="block";return}
+ photoButton.disabled=true;photoButton.textContent="Сохраняем и анализируем…";
+ try{
+  const photos=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({name:file.name,type:file.type,dataUrl:reader.result});reader.onerror=()=>reject(new Error("Не удалось прочитать файл "+file.name));reader.readAsDataURL(file)})));
+  const propertyId=form.elements.namedItem("propertyId")?.value||"";
+  const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photos,propertyId})});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка сохранения фотографий");
+  photoResults.innerHTML=result.assessments.map(item=>{const a=item.assessment;const pct=n=>Math.round(n*100)+"%";return '<article class="photo-card"><img src="'+esc(item.preview)+'" alt="'+esc(item.name)+'"><strong>'+esc(item.name)+'</strong><div class="photo-score">Общее качество: '+pct(a.qualityScore)+' · Привлекательность: '+pct(a.attractivenessScore??0)+'</div><p class="photo-feedback">'+esc(a.visualFeedback||"Нет дополнительных рекомендаций")+'</p><p class="photo-feedback">Свет: '+pct(a.brightnessScore)+' · Информативность: '+pct(a.informationScore??0)+' · Загруженность кадра: '+pct(a.clutterScore)+'</p><p class="photo-feedback">Сцена: '+esc(a.scene||"не определена")+' · Текст: '+(a.hasTextOverlay?"есть":"нет")+' · Водяной знак: '+(a.hasWatermark?"есть":"нет")+'</p><p class="photo-feedback">Сохранено: '+esc(item.mediaId)+'</p></article>'}).join("");
+  photoNotice.textContent="Сохранено фотографий: "+result.assessments.length+" · объект: "+result.propertyId;photoNotice.style.display="block";photoFiles.value="";
+ }catch(err){photoNotice.textContent=err.message;photoNotice.style.display="block"}
+ finally{photoButton.disabled=false;photoButton.textContent="Сохранить и оценить фотографии"}
+});
+}
 const savedObjects=document.getElementById("saved-objects"),loadHistory=document.getElementById("load-history"),historyStatus=document.getElementById("history-status");
 const comparePanel=document.getElementById("compare-panel"),compareA=document.getElementById("compare-a"),compareB=document.getElementById("compare-b"),compareNow=document.getElementById("compare-now"),compareOutput=document.getElementById("compare-output");
 const assignmentPanel=document.getElementById("assignment-panel"),assignmentListing=document.getElementById("assignment-listing"),assignmentStatus=document.getElementById("assignment-status"),assignmentPerformance=document.getElementById("assignment-performance");
@@ -1044,10 +1069,16 @@ const server = createServer(async (req, res) => {
 
     if (req.method === "POST" && req.url === "/api/photo-assess") {
       if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
+      if (!pool) { sendJson(res, 503, { error: "Для постоянного хранения фотографий настройте DATABASE_URL" }); return; }
       const raw = await readBody(req, 24_000_000);
       if (!isObject(raw) || !Array.isArray(raw.photos) || raw.photos.length < 1 || raw.photos.length > 8) {
         sendJson(res, 400, { error: "Передайте от 1 до 8 фотографий" }); return;
       }
+      const propertyId = typeof raw.propertyId === "string" && /^[0-9a-f-]{36}$/i.test(raw.propertyId) ? raw.propertyId : randomUUID();
+      const mediaRoot = process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media";
+      const { mkdir, writeFile } = await import("node:fs/promises");
+      const { join } = await import("node:path");
+      await mkdir(mediaRoot, { recursive: true });
       const analyzer = new OpenAIVisionMediaAnalyzer({
         responses: { create: async (input: Record<string, unknown>) => {
           const controller = new AbortController();
@@ -1069,14 +1100,35 @@ const server = createServer(async (req, res) => {
         if (!isObject(item) || typeof item.name !== "string" || typeof item.dataUrl !== "string") {
           throw new Error("Некорректный формат фотографии №" + (i + 1));
         }
-        const match = /^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(item.dataUrl);
-        if (!match) throw new Error("Поддерживаются только JPEG, PNG, WEBP и GIF");
+        const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(item.dataUrl);
+        if (!match) throw new Error("Поддерживаются только JPEG, PNG и WEBP");
         const bytes = Buffer.from(match[2] ?? "", "base64");
         if (bytes.length === 0 || bytes.length > 4 * 1024 * 1024) throw new Error("Каждая фотография должна быть не более 4 МБ");
-        const assessment = await analyzer.analyze({ mediaId: "upload-" + (i + 1), sourceUrl: item.dataUrl });
-        assessments.push({ name: item.name.slice(0, 160), preview: item.dataUrl, assessment });
+        const mime = "image/" + match[1];
+        const signatureOk = (match[1] === "jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
+          || (match[1] === "png" && bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))
+          || (match[1] === "webp" && bytes.toString("ascii",0,4) === "RIFF" && bytes.toString("ascii",8,12) === "WEBP");
+        if (!signatureOk) throw new Error("Содержимое файла не соответствует заявленному формату изображения");
+        const mediaId = randomUUID();
+        const extension = match[1] === "jpeg" ? "jpg" : match[1];
+        const storageKey = propertyId + "/" + mediaId + "." + extension;
+        const destination = join(mediaRoot, propertyId);
+        await mkdir(destination, { recursive: true });
+        await writeFile(join(destination, mediaId + "." + extension), bytes, { flag: "wx" });
+        try {
+          const assessment = await analyzer.analyze({ mediaId, sourceUrl: item.dataUrl });
+          await pool.query(
+            "INSERT INTO listing_media (id,listing_id,position,kind,source_url,captured_at,original_name,mime_type,byte_size,sha256,storage_key) VALUES ($1,$2,$3,$4,$5,NOW(),$6,$7,$8,encode(digest($9,'sha256'),'hex'),$10)",
+            [mediaId, propertyId, i + 1, "OTHER", storageKey, item.name.slice(0,160), mime, bytes.length, bytes, storageKey],
+          );
+          assessments.push({ mediaId, name: item.name.slice(0,160), preview: item.dataUrl, assessment });
+        } catch (error) {
+          const { unlink } = await import("node:fs/promises");
+          await unlink(join(destination, mediaId + "." + extension)).catch(() => undefined);
+          throw error;
+        }
       }
-      sendJson(res, 200, { model: modelName, assessments });
+      sendJson(res, 200, { model: modelName, propertyId, assessments });
       return;
     }
     sendJson(res, 404, { error: "Not found" });
