@@ -182,7 +182,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <h2>Загрузить паспорт объекта</h2>
 <p>Загрузите DOCX или TXT с характеристиками недвижимости. Система извлечёт только явно подписанные поля. Каждый факт нужно проверить и подтвердить перед переносом в карточку объявления.</p>
 <div class="photo-upload"><input id="property-passport-file" type="file" accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"><button class="copy" id="property-passport-upload" type="button">Разобрать документ</button><span id="property-passport-status" class="muted" aria-live="polite"></span></div>
-<div id="property-passport-facts" style="margin-top:14px"></div>
+<div class="field" style="margin-top:12px"><label>Сотрудник, подтверждающий факты</label><input id="property-passport-actor" maxlength="120" placeholder="Имя или рабочий ID сотрудника"></div><div id="property-passport-facts" style="margin-top:14px"></div>
 </section>
 <h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
 <div class="layout"><section class="panel"><h2>Карточка объекта</h2>
@@ -214,17 +214,32 @@ passportUpload.addEventListener("click",async()=>{
   const response=await fetch("/api/property-passport/extract",{method:"POST",headers:{"Content-Type":file.type||"application/octet-stream","X-File-Name":encodeURIComponent(file.name)},body:file});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось разобрать документ");
   passportExtraction=data.extraction;
+  const persisted=await fetch("/api/property-passports",{method:"POST",headers:{"Content-Type":file.type||"application/octet-stream","X-File-Name":encodeURIComponent(file.name)},body:file});
+  const persistedData=await persisted.json();
+  window.activePassportObjectId=persisted.ok?persistedData.object?.id:null;
   const labels={propertyType:"Тип объекта",rooms:"Комнат",areaM2:"Общая площадь, м²",kitchenAreaM2:"Площадь кухни, м²",floor:"Этаж",floorsTotal:"Этажей в доме",priceRubles:"Цена, ₽",city:"Город",district:"Район",complex:"ЖК",address:"Адрес",renovation:"Ремонт",layout:"Планировка",view:"Вид из окна",transport:"Транспорт",infrastructure:"Инфраструктура"};
   passportFacts.innerHTML='<p class="photo-feedback">Найдено характеристик: '+data.extraction.facts.length+' · неподдержанных строк: '+data.extraction.unsupportedLineCount+' · статус: '+esc(data.extraction.status)+'</p>'+
    (data.extraction.facts.length?'<div class="photo-grid">'+data.extraction.facts.map((fact,index)=>'<label class="photo-card" style="display:block"><span style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-passport-fact="'+index+'" '+(fact.status==="CONFLICTING"?"disabled":"")+'><span><strong>'+esc(labels[fact.key]||fact.key)+': '+esc(String(fact.value))+'</strong><span class="photo-feedback">'+(fact.status==="CONFLICTING"?"КОНФЛИКТ — требуется ручное разрешение":"Извлечено, но ещё не подтверждено")+' · '+fact.sources.map(s=>"абзац "+s.lineNumber+": "+s.quote).map(esc).join(" · ")+'</span></span></span></label>').join("")+'</div><button class="primary" id="property-passport-apply" type="button" style="margin-top:12px">Перенести выбранные факты после проверки</button>':'<p class="photo-feedback">Явно подписанные характеристики не найдены. Проверьте формат документа и используйте строки вида «Площадь: 61,4».</p>')+
    '<p class="hint">'+data.extraction.limitations.map(esc).join(" ")+'</p>';
-  const apply=document.getElementById("property-passport-apply");if(apply)apply.addEventListener("click",()=>{
+  const apply=document.getElementById("property-passport-apply");if(apply)apply.addEventListener("click",async()=>{
+   const actor=document.getElementById("property-passport-actor").value.trim();
+   if(!window.activePassportObjectId){passportStatus.textContent="Документ разобран, но не сохранён. Настройте DATABASE_URL и примените миграцию 0055; без сохранённой карточки перенос запрещён.";return;}
+   if(!actor){passportStatus.textContent="Укажите сотрудника, который лично проверил значения.";return;}
+   apply.disabled=true;
    const fields={rooms:"rooms",areaM2:"area",kitchenAreaM2:"kitchenArea",floor:"floor",floorsTotal:"floorsTotal",priceRubles:"price",city:"city",district:"district",complex:"complex",address:"address"};
    let count=0;
-   data.extraction.facts.forEach((fact,index)=>{const checkbox=passportFacts.querySelector('[data-passport-fact="'+index+'"]'),target=fields[fact.key];if(!checkbox?.checked||!target||fact.status==="CONFLICTING")return;const input=form.elements.namedItem(target);if(input&&"value"in input){input.value=String(fact.value);count++;}});
-   passportStatus.textContent="Перенесено полей: "+count+". Проверьте каждое значение и только затем создавайте объявление.";
+   try{
+    for(let index=0;index<data.extraction.facts.length;index++){
+     const fact=data.extraction.facts[index],checkbox=passportFacts.querySelector('[data-passport-fact="'+index+'"]'),target=fields[fact.key];
+     if(!checkbox?.checked||!target||fact.status==="CONFLICTING")continue;
+     const response=await fetch("/api/property-passports/"+window.activePassportObjectId+"/facts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:fact.key,value:fact.value,status:"USER_CONFIRMED",actor})});
+     const reviewed=await response.json();if(!response.ok)throw new Error(reviewed.error||"Не удалось подтвердить факт");
+     const input=form.elements.namedItem(target);if(input&&"value"in input){input.value=String(fact.value);count++;}
+    }
+    passportStatus.textContent="Подтверждено и перенесено полей: "+count+". Каждое подтверждение записано в историю объекта.";
+   }catch(error){passportStatus.textContent=error instanceof Error?error.message:"Ошибка подтверждения";}finally{apply.disabled=false;}
   });
-  passportStatus.textContent="Документ разобран. Извлечённые факты не считаются подтверждёнными автоматически.";
+  passportStatus.textContent=persisted.ok?"Документ сохранён в карточке объекта "+window.activePassportObjectId+". Проверьте значения и укажите сотрудника перед подтверждением.":("Извлечение выполнено, но постоянное сохранение недоступно: "+(persistedData.error||"неизвестная ошибка"));
  }catch(error){passportStatus.textContent=error instanceof Error?error.message:"Ошибка разбора документа";}
  finally{passportUpload.disabled=false;}
 });
@@ -756,14 +771,14 @@ const server = createServer(async (req, res) => {
         sendJson(res,201,{object,limitations:[...document.limitations,...extraction.limitations]});return;
       }catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось сохранить паспорт объекта"});return;}
     }
-    const passportObjectMatch=req.method==="GET"?/^\\/api\\/property-passports\\/([0-9a-f-]{36})$/.exec(req.url??""):null;
+    const passportObjectMatch=req.method==="GET"?/^\/api\/property-passports\/([0-9a-f-]{36})$/.exec(req.url??""):null;
     if(passportObjectMatch){
       if(!propertyPassportStore){sendJson(res,503,{error:"Для просмотра паспортов настройте DATABASE_URL"});return;}
       const object=await propertyPassportStore.get(passportObjectMatch[1]!);
       if(!object){sendJson(res,404,{error:"Объект не найден"});return;}
       sendJson(res,200,{object,confirmedFacts:await propertyPassportStore.confirmedFacts(passportObjectMatch[1]!)});return;
     }
-    const passportFactReview=req.method==="POST"?/^\\/api\\/property-passports\\/([0-9a-f-]{36})\\/facts$/.exec(req.url??""):null;
+    const passportFactReview=req.method==="POST"?/^\/api\/property-passports\/([0-9a-f-]{36})\\/facts$/.exec(req.url??""):null;
     if(passportFactReview){
       if(!propertyPassportStore){sendJson(res,503,{error:"Для подтверждения фактов настройте DATABASE_URL"});return;}
       const raw=await readBody(req,32_000);
