@@ -778,7 +778,10 @@ const server = createServer(async (req, res) => {
       if (!competitorStore) { sendJson(res, 503, { error: "Для конкурентной разведки настройте DATABASE_URL и примените миграции" }); return; }
       const items = await competitorStore.listLatest(200);
       const cohorts = analyzeCompetitorCohorts(items as unknown as CompetitorObservation[]);
-      const marketContent = analyzeMarketContentPatterns(items as unknown as import("../src/application/competitive-intelligence/market-content-patterns.js").MarketContentRow[]);
+      const marketContent = analyzeMarketContentPatterns(items.map((item: any) => ({
+        ...item,
+        observedAt: item.observedAt ?? item.lastObservedAt ?? null,
+      })) as unknown as import("../src/application/competitive-intelligence/market-content-patterns.js").MarketContentRow[]);
       const titlePerformance = analyzeTitlePerformance(items.map((item: any) => ({ ...item, impressions: null, metricsWindowDays: null, metricsSourceVerified: false })));
       sendJson(res, 200, { generatedAt: new Date().toISOString(), observations: items.length, cohorts, marketContent, titlePerformance });
       return;
