@@ -96,3 +96,26 @@ test("competitor cover selection is restricted to the target gallery", async () 
   assert.match(calls[3] ?? "", /SET is_cover=TRUE WHERE gallery_id=\$1 AND id=\$2/);
   assert.equal(calls[4], "COMMIT");
 });
+
+test("competitor gallery reorder rejects a partial photo set without changing positions", async () => {
+  const calls: string[] = [];
+  const client = {
+    async query(sql: string) {
+      calls.push(sql);
+      if (sql.includes("SELECT id FROM competitor_listing_galleries")) return { rows: [{ id: "gallery-a" }], rowCount: 1 };
+      if (sql.includes("SELECT id FROM competitor_listing_media")) return { rows: [{ id: "photo-a" }, { id: "photo-b" }], rowCount: 2 };
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  };
+  const db = { async query() { return { rows: [], rowCount: 0 }; }, async connect() { return client; } };
+  const store = new PostgresCompetitorMediaStore(db);
+
+  assert.equal(await store.reorderGallery("gallery-a", ["photo-a"]), false);
+  assert.deepEqual(calls, [
+    "BEGIN",
+    "SELECT id FROM competitor_listing_galleries WHERE id=$1 FOR UPDATE",
+    "SELECT id FROM competitor_listing_media WHERE gallery_id=$1 FOR UPDATE",
+    "ROLLBACK",
+  ]);
+});
