@@ -236,3 +236,10 @@ The first fact-integrity layer now detects a narrow class of direct contradictio
 
 This is deliberately not a general natural-language entailment engine. Ambiguous source values are not interpreted as present or absent; indirect implications and other material claim families still require review. Synthetic regression cases cover both contradiction directions and a nearby unrelated negative phrase. The checks do not connect to Avito or CRM and do not establish business performance.
 
+
+
+## Buyer fact priority rules
+
+Buyer-segment verification questions are ordered by editorial priority: CRITICAL, HIGH, then NORMAL. Each question also declares whether the fact is a hard requirement for evaluating the stated scenario, a buyer preference, or an optional signal. The UI must show the priority rationale so an operator understands why a question is surfaced first.
+
+These labels are workflow heuristics, not measured conversion weights or universal truths about every buyer. They are segment-specific defaults and should be overridden by explicit buyer requirements when those are collected. A missing fact is never inferred from the priority assigned to its question.
