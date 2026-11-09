@@ -60,7 +60,7 @@ test("extracts DOCX paragraphs and keeps paragraph-level provenance", async () =
   const result = await extractPropertyPassportDocument("object.docx", bytes);
   assert.equal(result.format, "DOCX");
   assert.equal(result.text, "Комнат: 2\nОбщая площадь: 61,4 м²");
-  assert.deepEqual(result.paragraphs[1]?.source, { documentName: "object.docx", paragraph: 2 });
+  assert.deepEqual(result.paragraphs[1]?.source, { documentName: "object.docx", paragraph: 2, extractionMethod: "DOCX_TEXT" });
 });
 
 test("extracts DOCX table key-value cells into labelled source rows", async () => {
