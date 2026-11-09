@@ -18,6 +18,6 @@
 - Full editing and conflict-resolution interface for missing/conflicting facts; the review API exists, but the UI is still partial.
 
 ## Trust boundary
-Document text is untrusted input. Extracted facts remain `EXTRACTED_UNCONFIRMED`; none are preselected. A named employee must explicitly confirm facts. Missing required fields are stored as `MISSING`. Contradictory values remain `CONFLICTING` until an explicit reviewed value is submitted. Only `USER_CONFIRMED` facts are passed to the generator when a passport object is selected.
+PDF, DOCX and TXT content is untrusted input. PDF files are limited to 10 MiB and 200 pages; documents without a text layer are detected and reported instead of silently producing empty facts. Extracted facts remain `EXTRACTED_UNCONFIRMED`; none are preselected. A named employee must explicitly confirm facts. Missing required fields are stored as `MISSING`. Contradictory values remain `CONFLICTING` until an explicit reviewed value is submitted. Only `USER_CONFIRMED` facts are passed to the generator when a passport object is selected.
 
 Never upload a person's identity passport, personal data, bank details or access credentials. No Avito/CRM connection, publishing or account mutation is included.
