@@ -364,3 +364,34 @@ The operator can append a timestamped event when price, photos, promotion, avail
 - The 10-pair threshold is an operational minimum, not a statistical-power guarantee.
 
 The next experiment slice should add a preregistered metric contract and an evaluation adapter only after authorized, reliable listing-level metric sources are available. It must use aligned post-assignment windows, preserve missing coverage, and report price/photo/promotion/availability changes as confounders rather than silently attributing their effect to description text.
+
+
+## Description Experiment Evaluation Engine — first offline evaluator
+
+The first evaluation slice adds a pure application-level evaluator for operator-supplied metric snapshots. It deliberately adds no Avito/CRM connector, database migration, scheduled import or live account mutation.
+
+### Metric contract
+
+Each snapshot is tied to exactly one randomized listing, arm and assigned content version, and carries:
+- one common windowFrom / windowTo interval for every assigned listing;
+- capturedAt, source kind, source reference and an explicit completeness flag;
+- views and contacts as non-negative integer funnel counts;
+- qualifiedLeads, which remains null unless every row has qualified-lead coverage.
+
+The primary description metric is **views-to-contacts conversion** (contacts / views). The evaluator also reports arm-level counts and matched-pair differences in percentage points. It does not compare raw arm totals as if allocation sizes were equal.
+
+### Fail-closed validation
+
+Evaluation returns NOT_EVALUABLE if any assignment or snapshot is missing or duplicated; arm/version identities differ; the snapshot is synthetic or incomplete; counts are impossible; windows differ, begin before activation, are shorter than seven days, or extend beyond a known assignment end; or a matched pair is incomplete.
+
+A valid snapshot produces OBSERVATION_ONLY, never a winner. Content Studio's internal assignment history does not prove that Avito actually served the version. The output therefore keeps causalConclusion=NOT_ESTABLISHED. No p-value, significance label, causal lift, qualified-lead outcome, deal outcome, margin or ROMI is inferred.
+
+### Evidence and limitations
+
+- SYNTHETIC fixtures are rejected as evidence.
+- MANUAL_VERIFIED and AVITO_API snapshots are accepted only as supplied records with a source reference; the evaluator does not independently authenticate them.
+- Missing CRM coverage stays null; platform contacts are not treated as qualified leads.
+- The matched-pair lift is descriptive, not statistical proof. Ten pairs is an operational plan threshold, not a power guarantee.
+- Price, photos, promotion, availability and other changes remain confounders; a contaminated experiment must not be evaluated as a clean comparison.
+
+This is an offline evaluation contract, not a production performance report. Real outcome evaluation still requires authorized source integration, verified delivery semantics and a separate qualified-lead/financial attribution chain.
