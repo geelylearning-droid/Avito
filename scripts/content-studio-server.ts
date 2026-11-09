@@ -23,6 +23,7 @@ import { PostgresTitleExperimentStore } from "../src/infrastructure/db/postgres-
 import { planDescriptionExperiment, type DescriptionExperimentCandidate } from "../src/application/experiments/description-experiment.js";
 import { evaluateDescriptionExperiment, isDescriptionMetricSource, type DescriptionExperimentMetricSnapshot } from "../src/application/experiments/description-experiment-evaluation.js";
 import { PostgresDescriptionExperimentStore, type DescriptionConfounder } from "../src/infrastructure/db/postgres-description-experiment-store.js";
+import { PostgresMetricSourceArtifactStore } from "../src/infrastructure/db/postgres-metric-source-artifact-store.js";
 import { PostgresPromotionRankObservationStore } from "../src/infrastructure/db/postgres-promotion-rank-observation-store.js";
 import { PostgresVasPriceSnapshotStore } from "../src/infrastructure/db/postgres-vas-price-snapshot-store.js";
 import { PostgresCpxSnapshotStore } from "../src/infrastructure/db/postgres-cpx-snapshot-store.js";
@@ -46,6 +47,7 @@ const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
 const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) : undefined;
 const titleExperimentStore = pool ? new PostgresTitleExperimentStore(pool) : undefined;
 const descriptionExperimentStore = pool ? new PostgresDescriptionExperimentStore(pool) : undefined;
+const metricSourceArtifactStore = pool ? new PostgresMetricSourceArtifactStore(pool) : undefined;
 const competitorStore = pool ? new PostgresCompetitorObservationStore(pool) : undefined;
 const promotionRankStore = pool ? new PostgresPromotionRankObservationStore(pool) : undefined;
 const vasPriceStore = pool ? new PostgresVasPriceSnapshotStore(pool) : undefined;
@@ -465,6 +467,14 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
 function sendJson(res: import("node:http").ServerResponse, status: number, value: unknown): void {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   res.end(JSON.stringify(value));
+}
+function readRawBody(req: import("node:http").IncomingMessage, maxBytes = 10 * 1024 * 1024): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks:Buffer[]=[];let total=0;
+    req.on("data",(chunk:Buffer)=>{total+=chunk.length;if(total>maxBytes){reject(new Error("Файл превышает допустимый размер 10 МБ"));req.destroy();return;}chunks.push(chunk);});
+    req.on("end",()=>resolve(Buffer.concat(chunks,total)));
+    req.on("error",reject);
+  });
 }
 function readBody(req: import("node:http").IncomingMessage, maxBytes = 32_000): Promise<unknown> {
   return new Promise((resolve, reject) => {
