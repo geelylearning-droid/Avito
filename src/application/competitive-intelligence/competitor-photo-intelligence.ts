@@ -30,6 +30,7 @@ export interface CompetitorPhotoCohortInput {
   searchQuery: string | null;
   searchPosition: number | null;
   observedAt: string;
+  photoCapturedAt: string | null;
   photos: CompetitorPhotoDescriptor[];
 }
 export interface PhotoRoleCount { scene: CompetitorPhotoScene; listings: number; share: number; }
@@ -47,7 +48,7 @@ export interface CompetitorPhotoCohortReport {
   listings: number;
   listingsWithPhotos: number;
   listingsWithPosition: number;
-  observationPeriod: { start: string | null; end: string | null; spanDays: number | null; aligned: boolean };
+  observationPeriod: { start: string | null; end: string | null; spanDays: number | null; aligned: boolean; photoCaptureAligned: boolean };
   evidence: "REPEATED_OBSERVATION" | "INSUFFICIENT_DATA";
   groups: CompetitorPhotoVisibilityGroup[];
   limitations: string[];
@@ -111,11 +112,13 @@ export function analyzeCompetitorPhotoCohorts(items: CompetitorPhotoCohortInput[
     const end=dates.length?new Date(Math.max(...dates)).toISOString():null;
     const spanDays=dates.length?Math.round((Math.max(...dates)-Math.min(...dates))/86400000):null;
     const aligned=spanDays!==null&&spanDays<=MAX_PERIOD_DAYS;
+    const photoCaptureAligned=withPhotos.length>0&&withPhotos.every(row=>row.photoCapturedAt!==null&&
+      Math.abs(Date.parse(row.photoCapturedAt)-Date.parse(row.observedAt))<=24*60*60*1000);
     const positionMedian=median(positioned.map(row=>row.searchPosition!));
     const higher=positionMedian===null?[]:positioned.filter(row=>row.searchPosition!<=positionMedian);
     const lower=positionMedian===null?[]:positioned.filter(row=>row.searchPosition!>positionMedian);
     const evidence=rows.length>=MIN_COHORT&&withPhotos.length>=MIN_COHORT&&positioned.length>=MIN_COHORT&&
-      higher.length>=MIN_PER_VISIBILITY_GROUP&&lower.length>=MIN_PER_VISIBILITY_GROUP&&aligned
+      higher.length>=MIN_PER_VISIBILITY_GROUP&&lower.length>=MIN_PER_VISIBILITY_GROUP&&aligned&&photoCaptureAligned
       ?"REPEATED_OBSERVATION" as const:"INSUFFICIENT_DATA" as const;
     const limitations:string[]=[];
     if(rows.length<MIN_COHORT)limitations.push("Меньше 20 уникальных объявлений в сопоставимой когорте.");
@@ -123,12 +126,13 @@ export function analyzeCompetitorPhotoCohorts(items: CompetitorPhotoCohortInput[
     if(positioned.length<MIN_COHORT)limitations.push("Недостаточно замеров позиции в одинаковом поисковом контексте.");
     if(higher.length<MIN_PER_VISIBILITY_GROUP||lower.length<MIN_PER_VISIBILITY_GROUP)limitations.push("Недостаточно объявлений в одной из групп наблюдаемой видимости.");
     if(!aligned)limitations.push("Период наблюдений превышает 30 дней или не подтверждён.");
+    if(!photoCaptureAligned)limitations.push("Фотографии зафиксированы не в пределах 24 часов от замера позиции; сравнение видимости недопустимо.");
     limitations.push("Частота сцены показывает распространённость, а не CTR или конверсию.");
     limitations.push("Позиция в выдаче не доказывает, что её вызвали фотографии; на неё влияют цена, продвижение, возраст и другие факторы.");
     const dimensions={city:rows[0]?.city??"",district:rows[0]?.district??"",propertyType:rows[0]?.propertyType??"",rooms:rows[0]?.rooms??0,searchQuery:rows[0]?.searchQuery??""};
     return {key,segment:[dimensions.city,dimensions.district,dimensions.propertyType,dimensions.rooms+" комн.",dimensions.searchQuery].join(" · "),
       dimensions,listings:rows.length,listingsWithPhotos:withPhotos.length,listingsWithPosition:positioned.length,
-      observationPeriod:{start,end,spanDays,aligned},evidence,
+      observationPeriod:{start,end,spanDays,aligned,photoCaptureAligned},evidence,
       groups:evidence==="REPEATED_OBSERVATION"?[
         buildVisibilityGroup("HIGHER_OBSERVED_VISIBILITY",higher),
         buildVisibilityGroup("LOWER_OBSERVED_VISIBILITY",lower),
