@@ -149,3 +149,14 @@ Content Studio can now read the current VAS service price list for a selected ow
 For controlled budget calibration use the existing four-arm promotion-dose experiment engine, not observational rank/spend ranges as if they were causal. The experiment requires at least 10 independent listings per arm in a strict cohort (property type, complex, rooms, price band and area band); properties with multiple active Avito listings are excluded. Actual spend/impressions must reconcile to each registered dose and full exposure window. Margin evidence waits for the financial maturation period and direct CRM-to-deal attribution.
 
 Detailed runbook: `docs/PROMOTION_COST_EXPERIMENT_PROTOCOL.md`.
+
+
+## Photo Intelligence integration — competitor baseline first
+
+Photo Intelligence must extend this existing Competitive Intelligence subsystem. Do not create a second competitor collector or begin arbitrary own-photo experiments before building a comparable market baseline.
+
+The current competitor observation form captures photo count but not a structured visual description of the cover and gallery sequence. The next extension is to capture competitor-visible photo roles/scenes, cover type, composition, image quality signals, gallery order and comparable search context. These observations are analyzed within the same segment cohorts already used for competitor content and visibility.
+
+Competitor position is only an observed visibility signal. It must not be described as competitor CTR, views, contacts or conversion. Such metrics remain unknown unless a direct, verifiable source provides them for a matching time window. Competitor photo patterns are descriptive or correlational; they do not prove that an image style caused more clicks.
+
+The full visual taxonomy, cohort rules, evidence levels and experiment gate are specified in `docs/PHOTO_INTELLIGENCE_COMPETITOR_FIRST.md`.
