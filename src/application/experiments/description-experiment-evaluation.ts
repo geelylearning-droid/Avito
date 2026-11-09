@@ -78,7 +78,8 @@ export function evaluateDescriptionExperiment(plan:DescriptionExperimentPlan,act
    return empty("Окно метрик выходит за пределы фактического назначения версии для объявления "+a.listingId+".");
   if(s.complete!==true)return empty("Снимок помечен как неполный для объявления "+a.listingId+".");
   if(!isDescriptionMetricSource(s.source)||s.source==="SYNTHETIC")return empty("Источник снимка не является допустимым фактическим источником для объявления "+a.listingId+".");
-  if(typeof s.sourceReference!=="string"||!s.sourceReference.trim())return empty("Не указана ссылка или идентификатор источника метрик для объявления "+a.listingId+".");\n  const provenanceError=sourceEvidenceError(s);if(provenanceError)return empty(provenanceError);
+  if(typeof s.sourceReference!=="string"||!s.sourceReference.trim())return empty("Не указана ссылка или идентификатор источника метрик для объявления "+a.listingId+".");
+  const provenanceError=sourceEvidenceError(s);if(provenanceError)return empty(provenanceError);
   if(!validCount(s.views)||!validCount(s.contacts)||s.contacts>s.views)return empty("Количество просмотров или контактов некорректно для объявления "+a.listingId+".");
   if(s.qualifiedLeads!==null&&(!validCount(s.qualifiedLeads)||s.qualifiedLeads>s.contacts))return empty("Количество квалифицированных лидов превышает контакты или некорректно для объявления "+a.listingId+".");
   windows.add(JSON.stringify([s.windowFrom,s.windowTo]));
@@ -94,7 +95,8 @@ export function evaluateDescriptionExperiment(plan:DescriptionExperimentPlan,act
  for(const p of pairs.values()){if(!p.control||!p.variant)return empty("Не во всех сопоставимых парах есть контрольное и тестовое объявление.");if(!p.control.views||!p.variant.views)return empty("В одной из групп сопоставимой пары нет просмотров.");deltas.push((p.variant.contacts/p.variant.views-p.control.contacts/p.control.views)*100);}
  if(deltas.length!==plan.matchedPairs)return empty("Фактическое количество полных пар не совпадает с планом.");
  limitations.push("10 пар — операционный минимум плана, а не подтверждение статистической мощности; p-value и победитель не рассчитываются.");
- limitations.push("Значения MANUAL_VERIFIED и AVITO_API — заявленный тип источника, а не подтверждение его подлинности; независимая аутентификация источника не выполняется.");\n limitations.push("SHA-256 исходного файла, если передан, проверяется только по формату; без самого файла или доверенного коннектора он не подтверждает содержимое. Все источники остаются неаутентифицированными.");
+ limitations.push("Значения MANUAL_VERIFIED и AVITO_API — заявленный тип источника, а не подтверждение его подлинности; независимая аутентификация источника не выполняется.");
+ limitations.push("SHA-256 исходного файла, если передан, проверяется только по формату; без самого файла или доверенного коннектора он не подтверждает содержимое. Все источники остаются неаутентифицированными.");
  return {status:"OBSERVATION_ONLY",causalConclusion:"NOT_ESTABLISHED",primaryMetric:"VIEW_TO_CONTACT_RATE",control,variant,matchedPairs:deltas.length,
   meanPairedLiftPercentagePoints:deltas.reduce((s,x)=>s+x,0)/deltas.length,medianPairedLiftPercentagePoints:median(deltas),reasons:[],limitations};
 }
