@@ -293,3 +293,38 @@ test("presence contradiction detection ignores unrelated nearby negative stateme
   assert.equal(result.factIntegrity.contradictoryFactClaims.length, 0);
 });
 
+
+
+test("buyer fact verification questions are prioritized by segment with explicit rationale", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: {
+      ...content("Квартира. Напишите для просмотра."),
+      audience: "Семья с детьми",
+    },
+    facts: [],
+  });
+  assert.equal(result.buyerFit.verificationQuestions[0]?.factKey, "layout");
+  assert.equal(result.buyerFit.verificationQuestions[0]?.priority, "CRITICAL");
+  assert.equal(result.buyerFit.verificationQuestions[0]?.requirement, "HARD_REQUIREMENT");
+  assert.match(result.buyerFit.verificationQuestions[0]?.priorityReason ?? "", /планировк/);
+  const school = result.buyerFit.verificationQuestions.find((item) => item.factKey === "school");
+  const park = result.buyerFit.verificationQuestions.find((item) => item.factKey === "park");
+  assert.equal(school?.priority, "HIGH");
+  assert.equal(park?.priority, "NORMAL");
+  assert.equal(park?.requirement, "OPTIONAL_SIGNAL");
+});
+
+test("investment fact priorities put confirmed price before rental evidence and avoid claiming expected returns", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: {
+      ...content("Квартира. Напишите для просмотра."),
+      audience: "Инвестиция под аренду",
+    },
+    facts: [],
+  });
+  assert.equal(result.buyerFit.verificationQuestions[0]?.factKey, "priceRubles");
+  assert.equal(result.buyerFit.verificationQuestions[0]?.priority, "CRITICAL");
+  const rent = result.buyerFit.verificationQuestions.find((item) => item.factKey === "rent");
+  assert.equal(rent?.priority, "HIGH");
+  assert.match(rent?.question ?? "", /фактической аренде/);
+});
