@@ -395,3 +395,10 @@ A valid snapshot produces OBSERVATION_ONLY, never a winner. Content Studio's int
 - Price, photos, promotion, availability and other changes remain confounders; a contaminated experiment must not be evaluated as a clean comparison.
 
 This is an offline evaluation contract, not a production performance report. Real outcome evaluation still requires authorized source integration, verified delivery semantics and a separate qualified-lead/financial attribution chain.
+
+
+## Description experiment evaluation in Content Studio
+
+The Content Studio experiment panel now accepts operator-supplied per-listing metric snapshots for a closed description experiment and displays the evaluator output alongside the experiment workflow. Each row must identify the randomized listing, arm, exact assigned content version, common observation window, capture timestamp, completeness, source and source reference, views, contacts, and optional qualified leads. Only the declared source kinds (`SYNTHETIC`, `MANUAL_VERIFIED`, `AVITO_API`) are accepted by the API; synthetic evidence remains explicitly non-evaluable. The evaluator itself rejects synthetic snapshots and returns `NOT_EVALUABLE` when evidence is incomplete or inconsistent.
+
+The panel shows control and variant totals, views-to-contacts rates, matched-pair percentage-point differences, qualified-lead coverage, and all limitations. It does not save a winner, persist an evaluation result, infer causality, or treat platform contacts as qualified leads. The evaluation is recalculated from supplied snapshots when requested. Manual and API source references are operator-supplied and are not independently authenticated. No Avito or CRM connection is activated by this UI slice.
