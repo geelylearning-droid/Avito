@@ -25,7 +25,10 @@ export interface CompetitorPhotoCohortInput {
   snapshotId: string;
   city: string | null;
   district: string | null;
+  residentialComplex: string | null;
   propertyType: string | null;
+  areaSqm: number | null;
+  priceRub: number | null;
   rooms: number | null;
   searchQuery: string | null;
   searchPosition: number | null;
@@ -44,10 +47,11 @@ export interface CompetitorPhotoVisibilityGroup {
 export interface CompetitorPhotoCohortReport {
   key: string;
   segment: string;
-  dimensions: { city: string; district: string; propertyType: string; rooms: number; searchQuery: string };
+  dimensions: { city: string; district: string; residentialComplex: string | null; propertyType: string; rooms: number; searchQuery: string; medianAreaSqm: number | null; medianPricePerSqmRub: number | null };
   listings: number;
   listingsWithPhotos: number;
   listingsWithPosition: number;
+  listingsWithAreaAndPrice: number;
   observationPeriod: { start: string | null; end: string | null; spanDays: number | null; aligned: boolean; photoCaptureAligned: boolean };
   evidence: "REPEATED_OBSERVATION" | "INSUFFICIENT_DATA";
   groups: CompetitorPhotoVisibilityGroup[];
@@ -94,48 +98,82 @@ function buildVisibilityGroup(
 }
 
 /** Descriptive market observation only: visibility is observed search position, never CTR or causal photo impact. */
+function pricePerSqm(row:CompetitorPhotoCohortInput):number|null {
+ return row.areaSqm!==null&&row.areaSqm>0&&row.priceRub!==null&&row.priceRub>0?row.priceRub/row.areaSqm:null;
+}
+function compatiblePhotoSegment(anchor:CompetitorPhotoCohortInput,row:CompetitorPhotoCohortInput):boolean {
+ if(anchor.residentialComplex&&row.residentialComplex&&norm(anchor.residentialComplex)!==norm(row.residentialComplex))return false;
+ if(anchor.areaSqm!==null&&row.areaSqm!==null&&Math.abs(row.areaSqm-anchor.areaSqm)/anchor.areaSqm>0.2)return false;
+ const a=pricePerSqm(anchor),b=pricePerSqm(row);
+ if(a!==null&&b!==null&&Math.abs(b-a)/a>0.2)return false;
+ return true;
+}
+function medianNullable(values:Array<number|null>):number|null {
+ return median(values.filter((value):value is number=>value!==null&&Number.isFinite(value)));
+}
+
+/** Descriptive market observation only: visibility is observed search position, never CTR or causal photo impact. */
 export function analyzeCompetitorPhotoCohorts(items: CompetitorPhotoCohortInput[]): CompetitorPhotoCohortReport[] {
-  const groups=new Map<string,CompetitorPhotoCohortInput[]>();
-  for(const item of items){
-    if(!item.city||!item.district||!item.propertyType||item.rooms===null||!item.searchQuery) continue;
-    const key=[item.city,item.district,item.propertyType,String(item.rooms),item.searchQuery].map(norm).join("|");
-    const group=groups.get(key)??[];group.push(item);groups.set(key,group);
+ const baseGroups=new Map<string,CompetitorPhotoCohortInput[]>();
+ for(const item of items){
+  if(!item.city||!item.district||!item.propertyType||item.rooms===null||!item.searchQuery)continue;
+  const key=[item.city,item.district,item.propertyType,String(item.rooms),item.searchQuery].map(norm).join("|");
+  const group=baseGroups.get(key)??[];group.push(item);baseGroups.set(key,group);
+ }
+ const reports:CompetitorPhotoCohortReport[]=[];
+ for(const [baseKey,observations] of baseGroups){
+  const latestByListing=new Map<string,CompetitorPhotoCohortInput>();
+  for(const row of observations){const previous=latestByListing.get(row.listingId);if(!previous||Date.parse(row.observedAt)>Date.parse(previous.observedAt))latestByListing.set(row.listingId,row);}
+  const unique=[...latestByListing.values()].sort((a,b)=>{
+   const completeness=(row:CompetitorPhotoCohortInput)=>(row.areaSqm!==null?1:0)+(pricePerSqm(row)!==null?1:0)+(row.residentialComplex?1:0);
+   return completeness(b)-completeness(a)||Date.parse(a.observedAt)-Date.parse(b.observedAt);
+  });
+  const clusters:CompetitorPhotoCohortInput[][]=[];
+  for(const row of unique){
+   const cluster=clusters.find(candidate=>compatiblePhotoSegment(candidate[0]!,row));
+   if(cluster)cluster.push(row);else clusters.push([row]);
   }
-  return [...groups.entries()].map(([key,all])=>{
-    const byListing=new Map<string,CompetitorPhotoCohortInput>();
-    for(const row of all){const previous=byListing.get(row.listingId);if(!previous||Date.parse(row.observedAt)>Date.parse(previous.observedAt))byListing.set(row.listingId,row);}
-    const rows=[...byListing.values()];
-    const withPhotos=rows.filter(row=>row.photos.some(photo=>photo.position===1));
-    const positioned=rows.filter(row=>row.searchPosition!==null);
-    const dates=rows.map(row=>Date.parse(row.observedAt)).filter(Number.isFinite);
-    const start=dates.length?new Date(Math.min(...dates)).toISOString():null;
-    const end=dates.length?new Date(Math.max(...dates)).toISOString():null;
-    const spanDays=dates.length?Math.round((Math.max(...dates)-Math.min(...dates))/86400000):null;
-    const aligned=spanDays!==null&&spanDays<=MAX_PERIOD_DAYS;
-    const photoCaptureAligned=withPhotos.length>0&&withPhotos.every(row=>row.photoCapturedAt!==null&&
-      Math.abs(Date.parse(row.photoCapturedAt)-Date.parse(row.observedAt))<=24*60*60*1000);
-    const positionMedian=median(positioned.map(row=>row.searchPosition!));
-    const higher=positionMedian===null?[]:positioned.filter(row=>row.searchPosition!<=positionMedian);
-    const lower=positionMedian===null?[]:positioned.filter(row=>row.searchPosition!>positionMedian);
-    const evidence=rows.length>=MIN_COHORT&&withPhotos.length>=MIN_COHORT&&positioned.length>=MIN_COHORT&&
-      higher.length>=MIN_PER_VISIBILITY_GROUP&&lower.length>=MIN_PER_VISIBILITY_GROUP&&aligned&&photoCaptureAligned
-      ?"REPEATED_OBSERVATION" as const:"INSUFFICIENT_DATA" as const;
-    const limitations:string[]=[];
-    if(rows.length<MIN_COHORT)limitations.push("Меньше 20 уникальных объявлений в сопоставимой когорте.");
-    if(withPhotos.length<MIN_COHORT)limitations.push("Недостаточно объявлений с подтверждённым порядком фотографий.");
-    if(positioned.length<MIN_COHORT)limitations.push("Недостаточно замеров позиции в одинаковом поисковом контексте.");
-    if(higher.length<MIN_PER_VISIBILITY_GROUP||lower.length<MIN_PER_VISIBILITY_GROUP)limitations.push("Недостаточно объявлений в одной из групп наблюдаемой видимости.");
-    if(!aligned)limitations.push("Период наблюдений превышает 30 дней или не подтверждён.");
-    if(!photoCaptureAligned)limitations.push("Фотографии зафиксированы не в пределах 24 часов от замера позиции; сравнение видимости недопустимо.");
-    limitations.push("Частота сцены показывает распространённость, а не CTR или конверсию.");
-    limitations.push("Позиция в выдаче не доказывает, что её вызвали фотографии; на неё влияют цена, продвижение, возраст и другие факторы.");
-    const dimensions={city:rows[0]?.city??"",district:rows[0]?.district??"",propertyType:rows[0]?.propertyType??"",rooms:rows[0]?.rooms??0,searchQuery:rows[0]?.searchQuery??""};
-    return {key,segment:[dimensions.city,dimensions.district,dimensions.propertyType,dimensions.rooms+" комн.",dimensions.searchQuery].join(" · "),
-      dimensions,listings:rows.length,listingsWithPhotos:withPhotos.length,listingsWithPosition:positioned.length,
-      observationPeriod:{start,end,spanDays,aligned,photoCaptureAligned},evidence,
-      groups:evidence==="REPEATED_OBSERVATION"?[
-        buildVisibilityGroup("HIGHER_OBSERVED_VISIBILITY",higher),
-        buildVisibilityGroup("LOWER_OBSERVED_VISIBILITY",lower),
-      ]:[],limitations};
-  }).sort((a,b)=>b.listings-a.listings||a.segment.localeCompare(b.segment,"ru"));
+  clusters.forEach((rows,clusterIndex)=>{
+   const withPhotos=rows.filter(row=>row.photos.some(photo=>photo.position===1));
+   const positioned=rows.filter(row=>row.searchPosition!==null);
+   const areaPrice=rows.filter(row=>row.areaSqm!==null&&pricePerSqm(row)!==null);
+   const dates=rows.map(row=>Date.parse(row.observedAt)).filter(Number.isFinite);
+   const start=dates.length?new Date(Math.min(...dates)).toISOString():null;
+   const end=dates.length?new Date(Math.max(...dates)).toISOString():null;
+   const spanDays=dates.length?Math.round((Math.max(...dates)-Math.min(...dates))/86400000):null;
+   const aligned=spanDays!==null&&spanDays<=MAX_PERIOD_DAYS;
+   const photoCaptureAligned=withPhotos.length>0&&withPhotos.every(row=>row.photoCapturedAt!==null&&
+    Math.abs(Date.parse(row.photoCapturedAt)-Date.parse(row.observedAt))<=24*60*60*1000);
+   const positionMedian=median(positioned.map(row=>row.searchPosition!));
+   const higher=positionMedian===null?[]:positioned.filter(row=>row.searchPosition!<=positionMedian);
+   const lower=positionMedian===null?[]:positioned.filter(row=>row.searchPosition!>positionMedian);
+   const evidence=rows.length>=MIN_COHORT&&withPhotos.length>=MIN_COHORT&&positioned.length>=MIN_COHORT&&
+    areaPrice.length>=MIN_COHORT&&higher.length>=MIN_PER_VISIBILITY_GROUP&&lower.length>=MIN_PER_VISIBILITY_GROUP&&aligned&&photoCaptureAligned
+    ?"REPEATED_OBSERVATION" as const:"INSUFFICIENT_DATA" as const;
+   const limitations:string[]=[];
+   if(rows.length<MIN_COHORT)limitations.push("Меньше 20 уникальных объявлений в сопоставимой когорте.");
+   if(withPhotos.length<MIN_COHORT)limitations.push("Недостаточно объявлений с подтверждённым порядком фотографий.");
+   if(positioned.length<MIN_COHORT)limitations.push("Недостаточно замеров позиции в одинаковом поисковом контексте.");
+   if(areaPrice.length<MIN_COHORT)limitations.push("Недостаточно объявлений с подтверждёнными площадью и ценой для сравнения цены за м².");
+   if(higher.length<MIN_PER_VISIBILITY_GROUP||lower.length<MIN_PER_VISIBILITY_GROUP)limitations.push("Недостаточно объявлений в одной из групп наблюдаемой видимости.");
+   if(!aligned)limitations.push("Период наблюдений превышает 30 дней или не подтверждён.");
+   if(!photoCaptureAligned)limitations.push("Фотографии зафиксированы не в пределах 24 часов от замера позиции; сравнение видимости недопустимо.");
+   limitations.push("Частота сцены показывает распространённость, а не CTR или конверсию.");
+   limitations.push("Позиция в выдаче не доказывает, что её вызвали фотографии; на неё влияют цена, продвижение, возраст и другие факторы.");
+   const first=rows[0];
+   const dimensions={city:first?.city??"",district:first?.district??"",residentialComplex:first?.residentialComplex??null,
+    propertyType:first?.propertyType??"",rooms:first?.rooms??0,searchQuery:first?.searchQuery??"",
+    medianAreaSqm:medianNullable(rows.map(row=>row.areaSqm)),medianPricePerSqmRub:medianNullable(rows.map(pricePerSqm))};
+   reports.push({key:baseKey+"|"+clusterIndex,segment:[dimensions.city,dimensions.district,dimensions.residentialComplex??"ЖК не указан",
+    dimensions.propertyType,dimensions.rooms+" комн.",dimensions.medianAreaSqm===null?"площадь не указана":Math.round(dimensions.medianAreaSqm)+" м²",
+    dimensions.medianPricePerSqmRub===null?"цена/м² не указана":Math.round(dimensions.medianPricePerSqmRub).toLocaleString("ru-RU")+" ₽/м²",dimensions.searchQuery].join(" · "),
+    dimensions,listings:rows.length,listingsWithPhotos:withPhotos.length,listingsWithPosition:positioned.length,
+    listingsWithAreaAndPrice:areaPrice.length,observationPeriod:{start,end,spanDays,aligned,photoCaptureAligned},evidence,
+    groups:evidence==="REPEATED_OBSERVATION"?[
+     buildVisibilityGroup("HIGHER_OBSERVED_VISIBILITY",higher),
+     buildVisibilityGroup("LOWER_OBSERVED_VISIBILITY",lower),
+    ]:[],limitations});
+  });
+ }
+ return reports.sort((a,b)=>b.listings-a.listings||a.segment.localeCompare(b.segment,"ru"));
 }
