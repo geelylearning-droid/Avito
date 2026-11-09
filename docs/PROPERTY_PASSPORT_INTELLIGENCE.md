@@ -6,7 +6,7 @@ The Content Studio workflow is **property passport → persistent fact card → 
 
 ## Implemented
 
-- DOCX and UTF-8 TXT upload; PDF and OCR are not supported.
+- DOCX, text-layer PDF and UTF-8 TXT upload; scanned PDF pages, OCR and embedded-image extraction remain a separate pending capability.
 - Extracted values retain the original filename and paragraph/line quote.
 - Repeated contradictory values are marked `CONFLICTING`; no value is silently selected.
 - Each uploaded document is stored as immutable bytes with SHA-256, file metadata and the extraction snapshot.
