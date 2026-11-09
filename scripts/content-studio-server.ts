@@ -242,7 +242,8 @@ passportUpload.addEventListener("click",async()=>{
    let count=0;
    const confirmValue=async(key,rawValue)=>{
     const value=numericKeys.has(key)?Number(rawValue):rawValue.trim();
-    if(numericKeys.has(key)&&(typeof value!=="number"||!Number.isFinite(value)||value<=0))throw new Error("Проверьте числовое значение поля "+(labels[key]||key));
+    if(numericKeys.has(key)&&(typeof value!=="number"||!Number.isFinite(value)||(key==="rooms"?value<0:value<=0)))throw new Error("Проверьте числовое значение поля "+(labels[key]||key));
+    if(!numericKeys.has(key)&&typeof value==="string"&&!value.trim())throw new Error("Введите проверенное значение поля "+(labels[key]||key));
     const response=await fetch("/api/property-passports/"+window.activePassportObjectId+"/facts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key,value,status:"USER_CONFIRMED",actor})});
     const reviewed=await response.json();if(!response.ok)throw new Error(reviewed.error||"Не удалось подтвердить факт "+key);
     const target=fields[key],input=target?form.elements.namedItem(target):null;
