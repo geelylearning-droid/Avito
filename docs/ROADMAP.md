@@ -150,3 +150,23 @@ A new feature is in scope only if it:
 - creates durable proprietary learning.
 
 Do not recreate Avito's native descriptive analytics or add vanity metrics. Do not increase statistical complexity until the data and economic estimators are validated.
+
+
+## Photo Intelligence workstream — competitor research is a required gate
+
+Owner direction (2026-11-09): keep the property passport text-only and move photos through a separate, fast upload path. Do not add DOCX image extraction.
+
+Development sequence:
+
+1. **Passport + media intake.** Make text-only DOCX the preferred passport format; keep PDF as an optional text/OCR fallback. Support multiple image selection and folder selection independently from the passport.
+2. **Extend existing Competitive Intelligence.** Before photo experiments, capture competitor photo roles, cover composition, technical quality and gallery order in comparable cohorts. Reuse the existing manual URL import, snapshot history and cohort/report infrastructure.
+3. **Competitive visual baseline.** Compare observable patterns across high/low *observed visibility* cohorts for the same query/device/sort/time and segment. Do not equate position with CTR or conversion. Use "недостаточно данных" when the cohort is weak.
+4. **Own-photo analysis.** Build a persistent object media library, then classify scenes/roles, technical quality, duplicates and gallery completeness. Compare an object's own photos with competitor patterns in its exact cohort.
+5. **Photo experiments.** Only propose an experiment when competitor evidence and basic technical checks do not settle the question. Isolate cover from gallery order, keep other variables stable and use own listing metrics for the outcome.
+6. **Economic validation.** Do not optimize CTR alone. The downstream measure is qualified-lead cost and, when mature source-linked CRM/deal data exists and is explicitly authorized, incremental contribution margin / ROMI.
+
+Current code has a separate photo preview uploader and visual assessor, but the photos are not persisted as property media assets. The existing competitor workflow is manual and does not yet store structured visual observations for competitor covers/gallery order. These are the next implementation gaps.
+
+The current hard-coded cover score and gallery role order are diagnostic heuristics only. They are not proven conversion rules and must not be used to declare a winner or trigger paid experiments without the competitive evidence gate.
+
+Detailed contract: `docs/PHOTO_INTELLIGENCE_COMPETITOR_FIRST.md`; intake contract: `docs/PASSPORT_AND_MEDIA_WORKFLOW.md`.
