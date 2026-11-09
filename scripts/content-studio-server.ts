@@ -778,7 +778,7 @@ const server = createServer(async (req, res) => {
       if(!object){sendJson(res,404,{error:"Объект не найден"});return;}
       sendJson(res,200,{object,confirmedFacts:await propertyPassportStore.confirmedFacts(passportObjectMatch[1]!)});return;
     }
-    const passportFactReview=req.method==="POST"?/^\/api\/property-passports\/([0-9a-f-]{36})\\/facts$/.exec(req.url??""):null;
+    const passportFactReview=req.method==="POST"?/^\/api\/property-passports\/([0-9a-f-]{36})\/facts$/.exec(req.url??""):null;
     if(passportFactReview){
       if(!propertyPassportStore){sendJson(res,503,{error:"Для подтверждения фактов настройте DATABASE_URL"});return;}
       const raw=await readBody(req,32_000);
