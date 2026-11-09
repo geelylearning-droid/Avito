@@ -241,7 +241,7 @@ passportUpload.addEventListener("click",async()=>{
    const numericKeys=new Set(["rooms","areaM2","kitchenAreaM2","floor","floorsTotal","priceRubles"]);
    let count=0;
    const confirmValue=async(key,rawValue)=>{
-    const value:string|number=numericKeys.has(key)?Number(rawValue):rawValue.trim();
+    const value=numericKeys.has(key)?Number(rawValue):rawValue.trim();
     if(numericKeys.has(key)&&(typeof value!=="number"||!Number.isFinite(value)||value<=0))throw new Error("Проверьте числовое значение поля "+(labels[key]||key));
     const response=await fetch("/api/property-passports/"+window.activePassportObjectId+"/facts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key,value,status:"USER_CONFIRMED",actor})});
     const reviewed=await response.json();if(!response.ok)throw new Error(reviewed.error||"Не удалось подтвердить факт "+key);
@@ -257,7 +257,7 @@ passportUpload.addEventListener("click",async()=>{
      const fact=facts[index],checkbox=passportFacts.querySelector('[data-passport-fact="'+index+'"]');
      if(checkbox?.checked&&fact.status!=="CONFLICTING"){const valueInput=passportFacts.querySelector<HTMLInputElement>('[data-passport-value-key="'+fact.key+'"]');await confirmValue(fact.key,valueInput?.value??String(fact.value));}
     }
-    for(const input of passportFacts.querySelectorAll<HTMLInputElement>("[data-passport-resolve-key]")){
+    for(const input of passportFacts.querySelectorAll("[data-passport-resolve-key]")){
      const value=input.value.trim(),key=input.getAttribute("data-passport-resolve-key");if(value&&key)await confirmValue(key,value);
     }
     for(const input of passportFacts.querySelectorAll<HTMLInputElement>("[data-passport-missing-key]")){
