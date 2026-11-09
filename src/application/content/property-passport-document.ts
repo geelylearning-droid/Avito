@@ -6,7 +6,13 @@ export type PropertyPassportDocumentFormat = "DOCX" | "PDF" | "TXT";
 export interface ExtractedDocumentParagraph {
   index: number;
   text: string;
-  source: { documentName: string; paragraph: number; page?: number };
+  source: {
+    documentName: string;
+    paragraph: number;
+    page?: number;
+    extractionMethod?: "DOCX_TEXT" | "PDF_TEXT" | "PDF_OCR" | "TXT";
+    confidence?: number;
+  };
 }
 
 export interface PropertyPassportDocumentText {
@@ -20,6 +26,8 @@ export interface PropertyPassportDocumentText {
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const MAX_EXTRACTED_CHARS = 100_000;
 const MAX_PDF_PAGES = 200;
+const OCR_MIN_CONFIDENCE = 65;
+let pdfOcrQueue: Promise<void> = Promise.resolve();
 
 function decodeXml(value: string): string {
   return value
@@ -123,7 +131,57 @@ function parsePdfLineItems(items: Array<{ str: string; transform: number[]; widt
   return lines;
 }
 
-async function parsePdf(bytes: Buffer, documentName: string): Promise<{ paragraphs: ExtractedDocumentParagraph[]; pagesWithoutText: number[] }> {
+interface OcrPageResult {
+  pageNumber: number;
+  lines: Array<{ text: string; confidence: number }>;
+}
+
+async function recognizeScannedPdfPages(bytes: Buffer, pageNumbers: number[]): Promise<OcrPageResult[]> {
+  if (pageNumbers.length === 0) return [];
+  const run = async (): Promise<OcrPageResult[]> => {
+    const module = await import("scribe.js-ocr");
+    const scribe = module.default as unknown as {
+      opt: { workerN: number };
+      openDocument(input: { pdfFiles: ArrayBuffer[] }): Promise<{
+        recognize(options: { langs: string[]; modeAdv: "lstm" }): Promise<void>;
+        ocr: { active: Array<{ lines: Array<{ words: Array<{ text: string; conf: number }> }> }> };
+        close(): Promise<void>;
+      }>;
+    };
+    scribe.opt.workerN = 1;
+    const arrayBuffer = new ArrayBuffer(bytes.length);
+    new Uint8Array(arrayBuffer).set(bytes);
+    const doc = await scribe.openDocument({ pdfFiles: [arrayBuffer] });
+    try {
+      await doc.recognize({ langs: ["rus", "eng"], modeAdv: "lstm" });
+      return pageNumbers.map(pageNumber => {
+        const page = doc.ocr.active[pageNumber - 1];
+        const lines = (page?.lines ?? []).map(line => {
+          const words = line.words.filter(word => word.text.trim().length > 0);
+          const confidence = words.length
+            ? words.reduce((sum, word) => sum + word.conf, 0) / words.length
+            : 0;
+          return { text: words.map(word => word.text).join(" ").trim(), confidence };
+        }).filter(line => line.text.length > 0);
+        return { pageNumber, lines };
+      });
+    } finally {
+      await doc.close();
+    }
+  };
+
+  const current = pdfOcrQueue.then(run, run);
+  pdfOcrQueue = current.then(() => undefined, () => undefined);
+  return current;
+}
+
+async function parsePdf(bytes: Buffer, documentName: string): Promise<{
+  paragraphs: ExtractedDocumentParagraph[];
+  pagesWithoutText: number[];
+  lowConfidenceOcrPages: number[];
+  ocrPages: number[];
+  ocrError?: string;
+}> {
   if (!bytes.subarray(0, 1024).includes(Buffer.from("%PDF-"))) throw new Error("Файл с расширением PDF не имеет корректной сигнатуры PDF");
   const loadingTask = getDocument({
     data: new Uint8Array(bytes),
@@ -145,15 +203,52 @@ async function parsePdf(bytes: Buffer, documentName: string): Promise<{ paragrap
         paragraphs.push({
           index: paragraphs.length + 1,
           text,
-          source: { documentName, paragraph: paragraphs.length + 1, page: pageNumber },
+          source: { documentName, paragraph: paragraphs.length + 1, page: pageNumber, extractionMethod: "PDF_TEXT" },
         });
       }
       page.cleanup();
     }
-    if (paragraphs.length === 0) {
-      throw new Error("В PDF не найден текстовый слой. Похоже, это скан или изображения страниц: для такого файла требуется OCR.");
+
+    let lowConfidenceOcrPages: number[] = [];
+    let ocrPages: number[] = [];
+    let ocrError: string | undefined;
+    if (pagesWithoutText.length > 0) {
+      try {
+        const ocrResults = await recognizeScannedPdfPages(bytes, pagesWithoutText);
+        for (const result of ocrResults) {
+          if (result.lines.length === 0) continue;
+          ocrPages.push(result.pageNumber);
+          const confidenceValues = result.lines.map(line => line.confidence).filter(value => Number.isFinite(value));
+          const averageConfidence = confidenceValues.length
+            ? confidenceValues.reduce((sum, value) => sum + value, 0) / confidenceValues.length
+            : 0;
+          if (averageConfidence < OCR_MIN_CONFIDENCE) lowConfidenceOcrPages.push(result.pageNumber);
+          for (const line of result.lines) {
+            paragraphs.push({
+              index: paragraphs.length + 1,
+              text: line.text,
+              source: {
+                documentName,
+                paragraph: paragraphs.length + 1,
+                page: result.pageNumber,
+                extractionMethod: "PDF_OCR",
+                confidence: Math.round(line.confidence),
+              },
+            });
+          }
+        }
+      } catch (error) {
+        ocrError = error instanceof Error ? error.message : "неизвестная ошибка OCR";
+      }
     }
-    return { paragraphs, pagesWithoutText };
+    const recognizedPages = new Set(ocrPages);
+    return {
+      paragraphs,
+      pagesWithoutText: pagesWithoutText.filter(page => !recognizedPages.has(page)),
+      lowConfidenceOcrPages,
+      ocrPages,
+      ...(ocrError ? { ocrError } : {}),
+    };
   } catch (error) {
     if (error instanceof Error && (error.message.includes("OCR") || error.message.includes("страниц") || error.message.includes("сигнатур"))) throw error;
     throw new Error(`Не удалось прочитать PDF: ${error instanceof Error ? error.message : "неизвестная ошибка"}`);
@@ -187,14 +282,23 @@ export async function extractPropertyPassportDocument(
     format = "PDF";
     const parsed = await parsePdf(bytes, name);
     paragraphs = parsed.paragraphs;
-    if (parsed.pagesWithoutText.length > 0) {
-      limitations.push(`На страницах без текстового слоя (${parsed.pagesWithoutText.join(", ")}) содержимое не извлечено; для них потребуется OCR.`);
+    if (parsed.ocrPages.length > 0) {
+      limitations.push(`OCR распознал страницы: ${parsed.ocrPages.join(", ")}. Все значения из OCR остаются неподтверждёнными и требуют ручной сверки.`);
     }
-    limitations.push("Из PDF извлекается текстовый слой; изображения, схемы, планы БТИ и сканированные страницы пока не распознаются автоматически.");
+    if (parsed.lowConfidenceOcrPages.length > 0) {
+      limitations.push(`Низкая средняя уверенность OCR на страницах: ${parsed.lowConfidenceOcrPages.join(", ")}. Проверьте цифры и названия по оригиналу.`);
+    }
+    if (parsed.pagesWithoutText.length > 0) {
+      limitations.push(`Не удалось извлечь текст даже после OCR на страницах: ${parsed.pagesWithoutText.join(", ")}.`);
+    }
+    if (parsed.ocrError) {
+      limitations.push(`OCR не удалось запустить: ${parsed.ocrError}. Не распознанные страницы не использованы.`);
+    }
+    limitations.push("OCR выполняется локально в процессе приложения; языковые данные rus/eng загружаются из настроенного источника Scribe.js.");
   } else if (extension === "txt") {
     format = "TXT";
     paragraphs = bytes.toString("utf8").replace(/^\uFEFF/, "").split(/\r?\n/).map((text, index) => ({
-      index: index + 1, text: text.trim(), source: { documentName: name, paragraph: index + 1 },
+      index: index + 1, text: text.trim(), source: { documentName: name, paragraph: index + 1, extractionMethod: "TXT" },
     })).filter(item => item.text.length > 0);
   } else {
     throw new Error("Поддерживаются PDF, DOCX и TXT");
