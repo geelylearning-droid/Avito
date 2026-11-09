@@ -12,6 +12,7 @@ import { PostgresListingContentAssignmentStore } from "../src/infrastructure/db/
 import { buildCompetitorSnapshot } from "../src/application/competitive-intelligence/competitor-url.js";
 import { PostgresCompetitorObservationStore } from "../src/infrastructure/db/postgres-competitor-observation-store.js";
 import { PostgresCompetitorMediaStore } from "../src/infrastructure/db/postgres-competitor-media-store.js";
+import { OpenAICompetitorPhotoAnalyzer } from "../src/integrations/openai/openai-competitor-photo-analyzer.js";
 import { analyzeCompetitorCohorts, type CompetitorObservation } from "../src/application/competitive-intelligence/analyze-competitors.js";
 import { analyzeMarketContentPatterns } from "../src/application/competitive-intelligence/market-content-patterns.js";
 import { buildCompetitorEditorialGuidance } from "../src/application/content/competitor-editorial-guidance.js";
@@ -1208,6 +1209,59 @@ const server = createServer(async (req, res) => {
         await Promise.all(writtenFiles.map(filePath=>unlink(filePath).catch(()=>undefined)));
         throw error;
       }
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/competitor-gallery/analyze") {
+      if (!competitorMediaStore) { sendJson(res,503,{error:"Для анализа конкурентных фотографий настройте DATABASE_URL"}); return; }
+      if (!apiKey) { sendJson(res,503,{error:"Для AI-анализа настройте OPENAI_API_KEY"}); return; }
+      const raw = await readBody(req,16_000);
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!isObject(raw) || typeof raw.galleryId !== "string" || !uuid.test(raw.galleryId)) {
+        sendJson(res,400,{error:"Некорректный ID галереи"}); return;
+      }
+      const photos = await competitorMediaStore.getGalleryPhotosForAnalysis(raw.galleryId);
+      if (!photos.length) { sendJson(res,404,{error:"В галерее нет фотографий"}); return; }
+      const { readFile } = await import("node:fs/promises");
+      const { resolve, sep } = await import("node:path");
+      const root = resolve(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
+      const analyzer = new OpenAICompetitorPhotoAnalyzer({
+        responses: { create: async (input: Record<string, unknown>) => {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 35_000);
+          try {
+            const response = await fetch("https://api.openai.com/v1/responses", {
+              method:"POST", signal:controller.signal,
+              headers:{"Authorization":"Bearer "+apiKey,"Content-Type":"application/json"},
+              body:JSON.stringify(input),
+            });
+            if (!response.ok) throw new Error("OpenAI Vision HTTP "+response.status);
+            return await response.json() as { output_text?: string };
+          } finally { clearTimeout(timer); }
+        } },
+      },modelName);
+      const results = [];
+      for (const photo of photos) {
+        try {
+          const path = resolve(root,photo.storageKey);
+          if (!path.startsWith(root+sep)) throw new Error("Некорректный путь хранения фотографии");
+          const bytes = await readFile(path);
+          const dataUrl = "data:"+photo.mimeType+";base64,"+bytes.toString("base64");
+          const assessment = await analyzer.analyze({photoId:photo.id,dataUrl});
+          await competitorMediaStore.savePhotoAssessment(photo.id,{...assessment,model:modelName});
+          results.push({photoId:photo.id,status:"COMPLETED",roomType:assessment.roomType,scene:assessment.scene});
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Не удалось проанализировать фотографию";
+          await competitorMediaStore.markPhotoAnalysisFailed(photo.id,message);
+          results.push({photoId:photo.id,status:"FAILED",error:message});
+        }
+      }
+      sendJson(res,200,{
+        galleryId:raw.galleryId,
+        analyzed:results.filter(item=>item.status==="COMPLETED").length,
+        failed:results.filter(item=>item.status==="FAILED").length,
+        results,
+      });
       return;
     }
 
