@@ -140,21 +140,23 @@ export function analyzeCompetitorPhotoCohorts(items: CompetitorPhotoCohortInput[
    const dates=rows.map(row=>Date.parse(row.observedAt)).filter(Number.isFinite);
    const start=dates.length?new Date(Math.min(...dates)).toISOString():null;
    const end=dates.length?new Date(Math.max(...dates)).toISOString():null;
-   const spanDays=dates.length?Math.round((Math.max(...dates)-Math.min(...dates))/86400000):null;
-   const aligned=spanDays!==null&&spanDays<=MAX_PERIOD_DAYS;
+   const spanMs=dates.length?Math.max(...dates)-Math.min(...dates):null;
+   const spanDays=spanMs===null?null:Math.round(spanMs/86400000);
+   const aligned=spanMs!==null&&spanMs<=MAX_PERIOD_DAYS*86400000;
    const photoCaptureAligned=withPhotos.length>0&&withPhotos.every(row=>row.photoCapturedAt!==null&&
     Math.abs(Date.parse(row.photoCapturedAt)-Date.parse(row.observedAt))<=24*60*60*1000);
    const positionMedian=median(positioned.map(row=>row.searchPosition!));
    const higher=positionMedian===null?[]:positioned.filter(row=>row.searchPosition!<=positionMedian);
    const lower=positionMedian===null?[]:positioned.filter(row=>row.searchPosition!>positionMedian);
    const evidence=rows.length>=MIN_COHORT&&withPhotos.length>=MIN_COHORT&&positioned.length>=MIN_COHORT&&
-    areaPrice.length>=MIN_COHORT&&higher.length>=MIN_PER_VISIBILITY_GROUP&&lower.length>=MIN_PER_VISIBILITY_GROUP&&aligned&&photoCaptureAligned
+    areaPrice.length>=MIN_COHORT&&areaPrice.length===rows.length&&higher.length>=MIN_PER_VISIBILITY_GROUP&&lower.length>=MIN_PER_VISIBILITY_GROUP&&aligned&&photoCaptureAligned
     ?"REPEATED_OBSERVATION" as const:"INSUFFICIENT_DATA" as const;
    const limitations:string[]=[];
    if(rows.length<MIN_COHORT)limitations.push("Меньше 20 уникальных объявлений в сопоставимой когорте.");
    if(withPhotos.length<MIN_COHORT)limitations.push("Недостаточно объявлений с подтверждённым порядком фотографий.");
    if(positioned.length<MIN_COHORT)limitations.push("Недостаточно замеров позиции в одинаковом поисковом контексте.");
    if(areaPrice.length<MIN_COHORT)limitations.push("Недостаточно объявлений с подтверждёнными площадью и ценой для сравнения цены за м².");
+   else if(areaPrice.length<rows.length)limitations.push("Не у всех объявлений в группе подтверждены площадь и цена; выборка не считается полностью сопоставимой.");
    if(higher.length<MIN_PER_VISIBILITY_GROUP||lower.length<MIN_PER_VISIBILITY_GROUP)limitations.push("Недостаточно объявлений в одной из групп наблюдаемой видимости.");
    if(!aligned)limitations.push("Период наблюдений превышает 30 дней или не подтверждён.");
    if(!photoCaptureAligned)limitations.push("Фотографии зафиксированы не в пределах 24 часов от замера позиции; сравнение видимости недопустимо.");
