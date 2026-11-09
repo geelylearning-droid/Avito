@@ -1,5 +1,8 @@
 import type { DescriptionExperimentPlan } from "./description-experiment.js";
 export type DescriptionMetricSource = "SYNTHETIC" | "MANUAL_VERIFIED" | "AVITO_API";
+export function isDescriptionMetricSource(value: unknown): value is DescriptionMetricSource {
+ return value === "SYNTHETIC" || value === "MANUAL_VERIFIED" || value === "AVITO_API";
+}
 export interface DescriptionExperimentActivation { listingId:string; arm:"CONTROL"|"VARIANT"; contentVersionId:string; assignedAt:string; endsAt:string|null }
 export interface DescriptionExperimentMetricSnapshot {
  listingId:string; arm:"CONTROL"|"VARIANT"; contentVersionId:string; windowFrom:string; windowTo:string; capturedAt:string;

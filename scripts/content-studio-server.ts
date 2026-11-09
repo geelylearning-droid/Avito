@@ -21,7 +21,7 @@ import { buildQueryContentComparisons } from "../src/application/competitive-int
 import { planTitleExperiment, evaluateTitleExperiment } from "../src/application/competitive-intelligence/title-experiment.js";
 import { PostgresTitleExperimentStore } from "../src/infrastructure/db/postgres-title-experiment-store.js";
 import { planDescriptionExperiment, type DescriptionExperimentCandidate } from "../src/application/experiments/description-experiment.js";
-import { evaluateDescriptionExperiment, type DescriptionExperimentMetricSnapshot } from "../src/application/experiments/description-experiment-evaluation.js";
+import { evaluateDescriptionExperiment, isDescriptionMetricSource, type DescriptionExperimentMetricSnapshot } from "../src/application/experiments/description-experiment-evaluation.js";
 import { PostgresDescriptionExperimentStore, type DescriptionConfounder } from "../src/infrastructure/db/postgres-description-experiment-store.js";
 import { PostgresPromotionRankObservationStore } from "../src/infrastructure/db/postgres-promotion-rank-observation-store.js";
 import { PostgresVasPriceSnapshotStore } from "../src/infrastructure/db/postgres-vas-price-snapshot-store.js";
@@ -661,7 +661,7 @@ const server = createServer(async (req, res) => {
       const id=descriptionExperimentEvaluateMatch[1]!,experiment=await descriptionExperimentStore.get(id);
       if(!experiment){sendJson(res,404,{error:"Эксперимент не найден"});return;}
       if(experiment.status!=="CLOSED"){sendJson(res,409,{error:"Оценивать можно только закрытый эксперимент"});return;}
-      if(raw.snapshots.some((x:unknown)=>!isObject(x)||!(["SYNTHETIC","MANUAL_VERIFIED","AVITO_API"] as unknown[]).includes(x.source))){sendJson(res,400,{error:"У каждого снимка должен быть допустимый источник: SYNTHETIC, MANUAL_VERIFIED или AVITO_API"});return;}
+      if(raw.snapshots.some((x:unknown)=>!isObject(x)||!isDescriptionMetricSource(x.source))){sendJson(res,400,{error:"У каждого снимка должен быть допустимый источник: SYNTHETIC, MANUAL_VERIFIED или AVITO_API"});return;}
       const [storedActivations,events]=await Promise.all([descriptionExperimentStore.activations(id),descriptionExperimentStore.events(id)]);
       const activations=storedActivations.map(x=>({listingId:x.listingId,arm:x.arm,contentVersionId:x.contentVersionId,assignedAt:x.assignedAt??"",endsAt:x.endsAt}));
       const evaluation=evaluateDescriptionExperiment(experiment.plan,activations,raw.snapshots as DescriptionExperimentMetricSnapshot[],experiment.status,events);
