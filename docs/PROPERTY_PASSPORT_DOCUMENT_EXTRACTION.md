@@ -3,7 +3,7 @@
 ## Implemented
 
 - Safe filename, format and size validation.
-- DOCX extraction from `word/document.xml`; macros and external relationships are not executed.
+- DOCX extraction from `word/document.xml`; macros and external relationships are not executed. Basic two-column and label/value table rows are converted to labelled facts.
 - PDF text-layer extraction with Mozilla PDF.js.
 - Scanned and sparse-text PDF pages are rendered with `@napi-rs/canvas` and recognized locally with Tesseract.js using Russian and English language models.
 - OCR page confidence, page number, extraction method and source quote are retained in fact provenance.
@@ -13,14 +13,14 @@
 - `POST /api/property-passport/extract` provides stateless preview.
 - `POST /api/property-passports` stores original bytes, SHA-256, extraction snapshot and fact records when PostgreSQL is configured.
 - The persistent upload response includes the extraction result, so the UI does not run expensive OCR twice.
-- The Content Studio UI requires a named employee to explicitly confirm selected facts before they can be used.
+- The Content Studio UI lets an employee edit extracted values, explicitly resolve detected conflicts, fill suggested missing fields and confirm selected facts under their name.
 - `POST /api/draft` reloads a persistent passport object server-side and uses only `USER_CONFIRMED` facts as factual input.
 - Confirmations and subsequent reviews are recorded in immutable event history.
 
 ## Not yet implemented
 
 - OCR for images embedded inside DOCX documents and images that are not full-page PDF scans.
-- Reliable reconstruction of complex multi-column PDF/DOCX tables; current extraction retains readable text but does not guarantee cell-to-value mapping.
+- Reliable reconstruction of complex multi-column PDF/DOCX tables; basic DOCX label/value rows and known PDF/OCR labels without punctuation are supported, but arbitrary merged cells and complex layouts still need review.
 - UI supports explicit resolution of detected conflicts and entry of the suggested missing fields (rooms, area, price); arbitrary editing of every extracted characteristic and broader table-based field mapping remain future work.
 - End-to-end OCR runtime verification against a representative collection of real scanned property passports.
 
