@@ -43,19 +43,19 @@ function phrasePatterns(rows:MarketContentRow[],cohortAligned:boolean):MarketPat
  return [...counts].map(([p,ids])=>makePattern("phrase:"+p,"Наблюдаемая конструкция: «"+p+"»",ids.size,rows.filter(x=>!!x.title?.trim()).length,cohortAligned)).filter(x=>x.evidence==="REPEATED_OBSERVATION").sort((a,b)=>b.listings-a.listings||a.label.localeCompare(b.label,"ru")).slice(0,15);
 }
 const CONCRETE_DETAIL_MARKERS=[
-  /\\b\\d+(?:[,.]\\d+)?\\s*(?:м²?|кв\\.?\\s*м|минут[аы]?|км|этаж(?:е|а|ей)?|руб(?:лей|ля)?|₽)\\b/gi,
-  /(?:до\\s+)?метро[^.!?\\n]{0,35}\\d+\\s*минут/gi,
-  /(?:школ[а-яё]*|детск[а-яё]* сад[а-яё]*|парк|набережн[а-яё]*)[^.!?\\n]{0,35}\\d+\\s*(?:минут|км)/gi,
-  /\\b(?:19|20)\\d{2}\\s*года?\\b/gi,
-  /\\b\\d+\\s*(?:комнатн[а-яё]*|комн\\.?)/gi
+  /\b\d+(?:[,.]\d+)?\s*(?:м²?|кв\.?\s*м|минут[аы]?|км|этаж(?:е|а|ей)?|руб(?:лей|ля)?|₽)\b/gi,
+  /(?:до\s+)?метро[^.!?\n]{0,35}\d+\s*минут/gi,
+  /(?:школ[а-яё]*|детск[а-яё]* сад[а-яё]*|парк|набережн[а-яё]*)[^.!?\n]{0,35}\d+\s*(?:минут|км)/gi,
+  /\b(?:19|20)\d{2}\s*года?\b/gi,
+  /\b\d+\s*(?:комнатн[а-яё]*|комн\.?)/gi
 ];
-const VALUE_BRIDGE=/\\b(?:поэтому|благодаря|позволяет|подойд[её]т|удобно|экономит|можно использовать|для семьи|для работы|для сдачи|сдавать|подходит)\\b/i;
-const GENERIC_CLAIM_MARKERS=/\\b(?:уютн[а-яё]*|идеальн[а-яё]*|шикарн[а-яё]*|уникальн[а-яё]*|прекрасн[а-яё]*|невероятн[а-яё]*|лучший|элитн[а-яё]*|комфортн[а-яё]*)\\b/gi;
-const CTA_ACTION=/\\b(?:напишите|пишите|звоните|позвоните|свяжитесь|запишитесь|приходите|задайте вопрос|уточните)\\b/i;
-const CTA_ASSET=/\\b(?:планировк[а-яё]*|видео(?:обзор|тур)?|презентац[а-яё]*|документ[а-яё]*|расч[её]т|подборк[а-яё]*|гид[а-яё]*)\\b/i;
-const SPECIFIC_VIEWING=/\\b(?:запишитесь на просмотр|назначим просмотр|выберите время|согласуем время просмотра|пришлите удобное время)\\b/i;
+const VALUE_BRIDGE=/\b(?:поэтому|благодаря|позволяет|подойд[её]т|удобно|экономит|можно использовать|для семьи|для работы|для сдачи|сдавать|подходит)\b/i;
+const GENERIC_CLAIM_MARKERS=/\b(?:уютн[а-яё]*|идеальн[а-яё]*|шикарн[а-яё]*|уникальн[а-яё]*|прекрасн[а-яё]*|невероятн[а-яё]*|лучший|элитн[а-яё]*|комфортн[а-яё]*)\b/gi;
+const CTA_ACTION=/\b(?:напишите|пишите|звоните|позвоните|свяжитесь|запишитесь|приходите|задайте вопрос|уточните)\b/i;
+const CTA_ASSET=/\b(?:планировк[а-яё]*|видео(?:обзор|тур)?|презентац[а-яё]*|документ[а-яё]*|расч[её]т|подборк[а-яё]*|гид[а-яё]*)\b/i;
+const SPECIFIC_VIEWING=/\b(?:запишитесь на просмотр|назначим просмотр|выберите время|согласуем время просмотра|пришлите удобное время)\b/i;
 function assessCompetitorDescription(value:string):{specificity:"HIGH"|"MEDIUM"|"LOW";argumentation:"FACT_TO_VALUE_BRIDGE"|"BENEFIT_WITHOUT_CONCRETE_ANCHOR"|"NOT_DETECTED";cta:"SPECIFIC"|"GENERIC"|"MISSING";concreteDetails:number;genericClaims:number}{
- const sentences=value.split(/[.!?\\n]+/).map(x=>x.trim()).filter(Boolean);
+ const sentences=value.split(/[.!?\n]+/).map(x=>x.trim()).filter(Boolean);
  const concreteDetails=CONCRETE_DETAIL_MARKERS.reduce((sum,re)=>sum+(value.match(re)??[]).length,0);
  const genericClaims=(value.match(GENERIC_CLAIM_MARKERS)??[]).length;
  const hasBridge=sentences.some(sentence=>VALUE_BRIDGE.test(sentence));
