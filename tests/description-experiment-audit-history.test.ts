@@ -8,7 +8,7 @@ const snapshot=(listingId:string):DescriptionExperimentMetricSnapshot=>({
  listingId,arm:"CONTROL",contentVersionId:"version-1",windowFrom:"2026-10-01T00:00:00Z",windowTo:"2026-10-08T00:00:00Z",
  capturedAt:"2026-10-09T00:00:00Z",source:"MANUAL_VERIFIED",sourceReference:"verified-export-row",complete:true,views:100,contacts:8,qualifiedLeads:null
 });
-const canonical=(v:any):string=>v===null||typeof v!=="object"?JSON.stringify(v):Array.isArray(v)?"["+v.map(canonical).join(",")+"]":"{"+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+":"+canonical(v[k])).join(",")+"}";
+const canonical=(v:any):string=>v===null||typeof v!=="object"?(JSON.stringify(v)??"null"):Array.isArray(v)?"["+v.map(canonical).join(",")+"]":"{"+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+":"+canonical(v[k])).join(",")+"}";
 const digest=(v:unknown)=>createHash("sha256").update(canonical(v),"utf8").digest("hex");
 const evaluation:DescriptionExperimentEvaluation={
  status:"NOT_EVALUABLE",causalConclusion:"NOT_ESTABLISHED",primaryMetric:"VIEW_TO_CONTACT_RATE",
