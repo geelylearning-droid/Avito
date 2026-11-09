@@ -178,7 +178,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <h2>Photo Intelligence · фотографии объекта</h2>
 <p>Загрузите фотографии с компьютера. Изображения сохраняются в файловом хранилище, а метаданные и порядок — в PostgreSQL. До 8 файлов за одну загрузку, не более 4 МБ каждый. Поддерживаются JPEG, PNG и WEBP.</p>
 <div class="photo-upload"><input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple><button class="primary" id="analyze-photos" type="button">Сохранить и оценить фотографии</button></div>
-<p id="photo-notice" class="notice" role="status"></p><div id="photo-results" class="photo-grid"></div>
+<p id="photo-notice" class="notice" role="status"></p><div id="photo-results" class="photo-grid"></div><div class="photo-upload" style="margin-top:14px"><button class="copy" id="load-photo-library" type="button">Открыть сохранённую галерею</button><button class="copy" id="save-photo-order" type="button" disabled>Сохранить порядок</button></div><p id="photo-library-status" class="muted" aria-live="polite"></p><div id="photo-library" class="photo-grid"></div>
 </section>
 <h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
 <div class="layout"><section class="panel"><h2>Карточка объекта</h2>
@@ -220,6 +220,38 @@ photoButton.addEventListener("click",async()=>{
  }catch(err){photoNotice.textContent=err.message;photoNotice.style.display="block"}
  finally{photoButton.disabled=false;photoButton.textContent="Сохранить и оценить фотографии"}
 });
+}
+const photoLibraryButton=document.getElementById("load-photo-library"),savePhotoOrder=document.getElementById("save-photo-order"),photoLibrary=document.getElementById("photo-library"),photoLibraryStatus=document.getElementById("photo-library-status");
+let photoLibraryIds=[];
+if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
+ const loadPhotoLibrary=async()=>{
+  const propertyId=form.elements.namedItem("propertyId")?.value||"";
+  if(!propertyId){photoLibraryStatus.textContent="Сначала загрузите фотографии объекта, чтобы определить его ID.";return}
+  photoLibraryStatus.textContent="Загружаем сохранённую галерею…";
+  try{
+   const response=await fetch("/api/photo-library?propertyId="+encodeURIComponent(propertyId));
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить галерею");
+   photoLibraryIds=data.photos.map(p=>p.id);
+   photoLibrary.innerHTML=data.photos.map((p,i)=>'<article class="photo-card" data-photo-id="'+esc(p.id)+'"><img src="'+esc(p.url)+'" alt="'+esc(p.original_name||"Фото объекта")+'"><strong>'+esc(p.original_name||"Фотография")+'</strong><p class="photo-feedback">Позиция: '+(i+1)+' · Качество: '+(p.quality_score==null?"—":Math.round(p.quality_score*100)+"%")+' · Сцена: '+esc(p.scene||"не определена")+'</p><div class="photo-upload"><button class="copy" type="button" data-move="up" '+(i===0?"disabled":"")+'>↑ Выше</button><button class="copy" type="button" data-move="down" '+(i===data.photos.length-1?"disabled":"")+'>↓ Ниже</button></div></article>').join("");
+   savePhotoOrder.disabled=data.photos.length<2;
+   photoLibraryStatus.textContent="В галерее сохранено фотографий: "+data.photos.length+". Измените порядок стрелками и сохраните его.";
+  }catch(error){photoLibraryStatus.textContent=error.message}
+ };
+ photoLibraryButton.addEventListener("click",loadPhotoLibrary);
+ photoLibrary.addEventListener("click",event=>{
+  const button=event.target.closest("button[data-move]");if(!button)return;
+  const card=button.closest("[data-photo-id]");if(!card)return;
+  const sibling=button.dataset.move==="up"?card.previousElementSibling:card.nextElementSibling;
+  if(!sibling)return;
+  if(button.dataset.move==="up")photoLibrary.insertBefore(card,sibling);else photoLibrary.insertBefore(sibling,card);
+  savePhotoOrder.disabled=false;
+  Array.from(photoLibrary.children).forEach((el,i)=>{const p=el.querySelector(".photo-feedback");if(p)p.textContent=p.textContent.replace(/Позиция: \\d+/,"Позиция: "+(i+1));});
+ });
+ savePhotoOrder.addEventListener("click",async()=>{
+  const propertyId=form.elements.namedItem("propertyId")?.value||"";
+  const photoIds=Array.from(photoLibrary.querySelectorAll("[data-photo-id]")).map(el=>el.dataset.photoId);
+  try{const response=await fetch("/api/photo-reorder",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({propertyId,photoIds})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить порядок");photoLibraryIds=photoIds;photoLibraryStatus.textContent="Порядок фотографий сохранён.";savePhotoOrder.disabled=true;}catch(error){photoLibraryStatus.textContent=error.message}
+ });
 }
 const savedObjects=document.getElementById("saved-objects"),loadHistory=document.getElementById("load-history"),historyStatus=document.getElementById("history-status");
 const comparePanel=document.getElementById("compare-panel"),compareA=document.getElementById("compare-a"),compareB=document.getElementById("compare-b"),compareNow=document.getElementById("compare-now"),compareOutput=document.getElementById("compare-output");
