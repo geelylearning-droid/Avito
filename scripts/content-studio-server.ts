@@ -180,9 +180,20 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </section>
 <section class="photo-panel" id="property-passport-panel" style="margin:0 0 20px">
 <h2>Загрузить паспорт объекта</h2>
-<p>Загрузите PDF или DOCX с характеристиками недвижимости. Система извлечёт текст, распознает сканированные PDF на русском и английском и покажет источники фактов. Проверьте извлечённые значения, разрешите противоречия и заполните важные пропуски перед генерацией объявления.</p>
-<div class="photo-upload"><input id="property-passport-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><button class="copy" id="property-passport-upload" type="button">Разобрать документ</button><span id="property-passport-status" class="muted" aria-live="polite"></span></div>
+<p>Загрузите текстовый DOCX с характеристиками недвижимости — это основной и самый быстрый формат. PDF поддерживается, если содержит текст; сканированные PDF могут обрабатываться дольше. Изображения из DOCX не извлекаются: фотографии загружаются отдельно ниже. Система покажет источники фактов, пропуски и противоречия.</p>
+<div class="photo-upload"><input id="property-passport-file" type="file" accept=".docx,.txt,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"><button class="copy" id="property-passport-upload" type="button">Разобрать документ</button><span id="property-passport-status" class="muted" aria-live="polite"></span></div>
 <div class="field" style="margin-top:12px"><label>Сотрудник, подтверждающий факты</label><input id="property-passport-actor" maxlength="120" placeholder="Имя или рабочий ID сотрудника"></div><div id="property-passport-facts" style="margin-top:14px"></div>
+</section>
+<section class="photo-panel" id="photo-intelligence-panel" style="margin:0 0 20px">
+<h2>Фотографии объекта — отдельная загрузка</h2>
+<p>Выберите сразу несколько изображений с компьютера или всю папку с фотографиями. Изображения не добавляются в DOCX и не участвуют в извлечении текстовых фактов. Порядок анализа соответствует порядку файлов в выбранном списке; поддерживаются JPG, PNG, WEBP и GIF, до 40 файлов по 4 МБ каждый.</p>
+<div class="photo-upload">
+<label>Выбрать отдельные фотографии <input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
+<label>Выбрать папку целиком <input id="photo-folder" type="file" accept="image/jpeg,image/png,image/webp,image/gif" webkitdirectory multiple></label>
+</div>
+<div class="photo-upload"><span id="photo-selection-status" class="muted" aria-live="polite">Фотографии пока не выбраны.</span><button class="primary" id="analyze-photos" type="button">Оценить фотографии</button></div>
+<div class="notice" id="photo-notice" aria-live="polite"></div>
+<div id="photo-results" class="photo-grid"></div>
 </section>
 <h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
 <div class="layout"><section class="panel"><h2>Карточка объекта</h2>
@@ -272,7 +283,20 @@ passportUpload.addEventListener("click",async()=>{
  finally{passportUpload.disabled=false;}
 });
 const form=document.getElementById("property-form"),button=document.getElementById("generate"),cards=document.getElementById("cards"),empty=document.getElementById("empty"),notice=document.getElementById("notice"),meta=document.getElementById("meta");
-const photoFiles=document.getElementById("photo-files"),photoButton=document.getElementById("analyze-photos"),photoResults=document.getElementById("photo-results"),photoNotice=document.getElementById("photo-notice");
+const photoFiles=document.getElementById("photo-files"),photoFolder=document.getElementById("photo-folder"),photoSelectionStatus=document.getElementById("photo-selection-status"),photoButton=document.getElementById("analyze-photos"),photoResults=document.getElementById("photo-results"),photoNotice=document.getElementById("photo-notice");
+let selectedPhotoFiles=[];
+function setSelectedPhotoFiles(input){
+ const files=Array.from(input.files||[]);
+ const supported=files.filter(file=>/\\.(jpe?g|png|webp|gif)$/i.test(file.name)&&file.size>0&&file.size<=4*1024*1024);
+ const tooLarge=files.filter(file=>/\\.(jpe?g|png|webp|gif)$/i.test(file.name)&&file.size>4*1024*1024).length;
+ selectedPhotoFiles=supported.slice(0,40);
+ const unsupported=files.length-supported.length-tooLarge;
+ photoSelectionStatus.textContent=selectedPhotoFiles.length+" фотографий выбрано"+(tooLarge?"; пропущено из-за размера (>4 МБ): "+tooLarge:"")+(unsupported?"; пропущено неподдерживаемых файлов: "+unsupported:"")+(supported.length>40?"; в анализ включены первые 40":"");
+ photoResults.innerHTML="";
+ photoNotice.style.display="none";
+}
+photoFiles.addEventListener("change",()=>setSelectedPhotoFiles(photoFiles));
+photoFolder.addEventListener("change",()=>setSelectedPhotoFiles(photoFolder));
 const savedObjects=document.getElementById("saved-objects"),loadHistory=document.getElementById("load-history"),historyStatus=document.getElementById("history-status");
 const comparePanel=document.getElementById("compare-panel"),compareA=document.getElementById("compare-a"),compareB=document.getElementById("compare-b"),compareNow=document.getElementById("compare-now"),compareOutput=document.getElementById("compare-output");
 const assignmentPanel=document.getElementById("assignment-panel"),assignmentListing=document.getElementById("assignment-listing"),assignmentStatus=document.getElementById("assignment-status"),assignmentPerformance=document.getElementById("assignment-performance");
@@ -527,18 +551,23 @@ refreshFinancialCenter();
 loadHistory.addEventListener("click",async()=>{if(!savedObjects.value)return;loadHistory.disabled=true;try{const id=savedObjects.value;const objectResponse=await fetch("/api/objects/"+encodeURIComponent(id));const objectData=await objectResponse.json();if(!objectResponse.ok)throw new Error(objectData.error||"Ошибка загрузки объекта");for(const [key,value] of Object.entries(objectData.object||{})){const field=form.elements.namedItem(key);if(field&&value!=null)field.value=Array.isArray(value)?value.join("\n"):String(value);}form.elements.namedItem("propertyId").value=id;await loadListingsForObject(id);const r=await fetch("/api/objects/"+encodeURIComponent(id)+"/versions");const d=await r.json();if(!r.ok)throw new Error(d.error||"Ошибка загрузки");renderVersions(d.versions||[]);empty.style.display="none";meta.textContent=(d.versions||[]).length+" сохранённых версий · карточка загружена";}catch(e){notice.textContent=e.message;notice.style.display="block";}finally{loadHistory.disabled=false;}});
 
 photoButton.addEventListener("click",async()=>{
- const files=Array.from(photoFiles.files||[]);
+ const files=selectedPhotoFiles;
  photoNotice.style.display="none";photoResults.innerHTML="";
- if(!files.length){photoNotice.textContent="Сначала выберите фотографии.";photoNotice.style.display="block";return}
- if(files.length>8){photoNotice.textContent="За один запрос можно оценить не более 8 фотографий.";photoNotice.style.display="block";return}
- if(files.some(f=>f.size>4*1024*1024)){photoNotice.textContent="Размер каждого изображения не должен превышать 4 МБ.";photoNotice.style.display="block";return}
+ if(!files.length){photoNotice.textContent="Сначала выберите фотографии или папку.";photoNotice.style.display="block";return}
  photoButton.disabled=true;photoButton.textContent="Анализируем…";
  try{
-  const photos=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({name:file.name,dataUrl:reader.result});reader.onerror=()=>reject(new Error("Не удалось прочитать файл "+file.name));reader.readAsDataURL(file)})));
-  const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photos})});
-  const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка анализа фотографий");
-  photoResults.innerHTML=result.assessments.map(item=>{const a=item.assessment;const pct=n=>Math.round(n*100)+"%";return '<article class="photo-card"><img src="'+esc(item.preview)+'" alt="'+esc(item.name)+'"><strong>'+esc(item.name)+'</strong><div class="photo-score">Общее качество: '+pct(a.qualityScore)+' · Привлекательность: '+pct(a.attractivenessScore??0)+'</div><p class="photo-feedback">'+esc(a.visualFeedback||"Нет дополнительных рекомендаций")+'</p><p class="photo-feedback">Свет: '+pct(a.brightnessScore)+' · Информативность: '+pct(a.informationScore??0)+' · Загруженность кадра: '+pct(a.clutterScore)+'</p><p class="photo-feedback">Сцена: '+esc(a.scene||"не определена")+' · Текст: '+(a.hasTextOverlay?"есть":"нет")+' · Водяной знак: '+(a.hasWatermark?"есть":"нет")+'</p></article>'}).join("");
- }catch(err){photoNotice.textContent=err.message;photoNotice.style.display="block"}
+  let completed=0;
+  for(let offset=0;offset<files.length;offset+=4){
+   const batch=files.slice(offset,offset+4);
+   photoSelectionStatus.textContent="Анализ фотографий: "+completed+" из "+files.length+"…";
+   const photos=await Promise.all(batch.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({name:file.webkitRelativePath||file.name,dataUrl:reader.result});reader.onerror=()=>reject(new Error("Не удалось прочитать файл "+file.name));reader.readAsDataURL(file)})));
+   const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photos})});
+   const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка анализа фотографий");
+   photoResults.insertAdjacentHTML("beforeend",result.assessments.map((item,index)=>{const a=item.assessment;const pct=n=>Math.round(n*100)+"%";return '<article class="photo-card"><img src="'+esc(item.preview)+'" alt="'+esc(item.name)+'"><strong>'+(offset+index+1)+'. '+esc(item.name)+'</strong><div class="photo-score">Общее качество: '+pct(a.qualityScore)+' · Привлекательность: '+pct(a.attractivenessScore??0)+'</div><p class="photo-feedback">'+esc(a.visualFeedback||"Нет дополнительных рекомендаций")+'</p><p class="photo-feedback">Свет: '+pct(a.brightnessScore)+' · Информативность: '+pct(a.informationScore??0)+' · Загруженность кадра: '+pct(a.clutterScore)+'</p><p class="photo-feedback">Сцена: '+esc(a.scene||"не определена")+' · Текст: '+(a.hasTextOverlay?"есть":"нет")+' · Водяной знак: '+(a.hasWatermark?"есть":"нет")+'</p></article>'}).join(""));
+   completed+=batch.length;
+  }
+  photoSelectionStatus.textContent="Готово: проанализировано "+completed+" из "+files.length+" фотографий. Оценки — предварительный визуальный разбор, не прогноз CTR.";
+ }catch(err){photoNotice.textContent=err.message+" Уже обработанные фотографии сохранены на экране.";photoNotice.style.display="block"}
  finally{photoButton.disabled=false;photoButton.textContent="Оценить фотографии"}
 });
 
