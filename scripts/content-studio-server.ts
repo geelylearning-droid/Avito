@@ -653,7 +653,7 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    const descriptionExperimentEvaluateMatch=req.method==="POST"?/^\/api\/description-experiments\/([a-zA-Z0-9._-]{1,100})\\/evaluate$/.exec(req.url??""):null;
+    const descriptionExperimentEvaluateMatch=req.method==="POST"?/^\/api\/description-experiments\/([a-zA-Z0-9._-]{1,100})\/evaluate$/.exec(req.url??""):null;
     if(descriptionExperimentEvaluateMatch){
       if(!descriptionExperimentStore){sendJson(res,503,{error:"Для оценки экспериментов настройте DATABASE_URL и примените миграции"});return;}
       const raw=await readBody(req,512_000);
