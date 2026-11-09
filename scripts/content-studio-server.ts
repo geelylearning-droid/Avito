@@ -96,6 +96,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="photo-upload"><button class="primary" id="description-experiment-create" type="button">Сформировать и сохранить план</button><button class="copy" id="description-experiment-refresh" type="button">Обновить список</button><span id="description-experiment-status" class="muted" aria-live="polite"></span></div>
 <div id="description-experiment-list" class="photo-grid"></div>
 <div id="description-experiment-detail" style="margin-top:14px"></div>
+<div class="photo-card" style="margin:14px 0"><strong>Исходный файл метрик · CSV</strong><p class="photo-feedback">Загрузите CSV-выгрузку метрик без ФИО, телефонов, сообщений и других персональных данных. Файл хранится в PostgreSQL неизменяемо; размер до 10 МБ. После загрузки используйте выданные artifactReference и artifactSha256 в sourceEvidence каждого снимка.</p><div class="photo-upload"><input id="description-metric-artifact-file" type="file" accept=".csv,text/csv"><button class="copy" id="description-metric-artifact-upload" type="button">Загрузить и зафиксировать SHA-256</button></div><p id="description-metric-artifact-status" class="photo-feedback" aria-live="polite"></p></div>
 <div class="field" style="margin-top:16px"><label>Снимки метрик по каждому объявлению (JSON-массив)</label><textarea id="description-experiment-snapshots" rows="9" placeholder='[{"listingId":"UUID объявления","arm":"CONTROL","contentVersionId":"UUID назначенной версии","windowFrom":"ISO","windowTo":"ISO","capturedAt":"ISO","source":"MANUAL_VERIFIED","sourceReference":"номер отчёта / ссылка на выгрузку","complete":true,"views":100,"contacts":8,"qualifiedLeads":null}]'></textarea><p class="hint">Одно общее окно не короче 7 дней для всех объявлений. SYNTHETIC запрещён. qualifiedLeads оставляйте null, если нет полного подтверждённого покрытия. Для исходного файла можно дополнительно указать sourceEvidence с artifactReference и artifactSha256; это фиксирует заявленный отпечаток, но не подтверждает подлинность файла. Без доверенного коннектора все источники считаются неаутентифицированными.</p></div>
 <button class="copy" id="description-experiment-evaluate" type="button">Оценить закрытый эксперимент</button>
 <div id="description-experiment-evaluation" class="photo-grid" aria-live="polite"></div>
@@ -333,6 +334,18 @@ const descriptionExperimentId=document.getElementById("description-experiment-id
 const descriptionExperimentCreate=document.getElementById("description-experiment-create"),descriptionExperimentRefresh=document.getElementById("description-experiment-refresh"),descriptionExperimentStatus=document.getElementById("description-experiment-status"),descriptionExperimentList=document.getElementById("description-experiment-list"),descriptionExperimentDetail=document.getElementById("description-experiment-detail");
 const descriptionExperimentSnapshots=document.getElementById("description-experiment-snapshots"),descriptionExperimentEvaluate=document.getElementById("description-experiment-evaluate"),descriptionExperimentEvaluation=document.getElementById("description-experiment-evaluation");
 const descriptionExperimentHistory=document.getElementById("description-experiment-history");
+const metricArtifactFile=document.getElementById("description-metric-artifact-file"),metricArtifactUpload=document.getElementById("description-metric-artifact-upload"),metricArtifactStatus=document.getElementById("description-metric-artifact-status");
+metricArtifactUpload.addEventListener("click",async()=>{
+ const file=metricArtifactFile.files?.[0];if(!file){metricArtifactStatus.textContent="Выберите CSV-файл.";return;}
+ metricArtifactUpload.disabled=true;metricArtifactStatus.textContent="Проверяем и сохраняем файл…";
+ try{
+  const response=await fetch("/api/description-metric-artifacts",{method:"POST",headers:{"Content-Type":"text/csv","X-File-Name":encodeURIComponent(file.name)},body:file});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить файл");
+  const snippet=JSON.stringify({artifactReference:data.artifact.id,artifactSha256:data.artifact.sha256,recordLocator:"строка/запись в CSV"});
+  metricArtifactStatus.textContent="Файл сохранён. SHA-256 вычислен сервером. Используйте sourceEvidence: "+snippet+"; bytes: "+data.artifact.byteSize+"; файл: "+data.artifact.fileName;
+ }catch(error){metricArtifactStatus.textContent=error.message;}finally{metricArtifactUpload.disabled=false;}
+});
+
 let selectedDescriptionExperimentId="";
 async function refreshDescriptionExperiments(){
  descriptionExperimentRefresh.disabled=true;
