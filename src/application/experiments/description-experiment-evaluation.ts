@@ -14,7 +14,7 @@ export interface DescriptionExperimentEvaluation {
  status:"NOT_EVALUABLE"|"OBSERVATION_ONLY"; causalConclusion:"NOT_ESTABLISHED"; primaryMetric:"VIEW_TO_CONTACT_RATE";
  control:{listings:number;views:number;contacts:number;rate:number|null;qualifiedLeads:number|null};
  variant:{listings:number;views:number;contacts:number;rate:number|null;qualifiedLeads:number|null};
- matchedPairs:number; meanPairedLiftPercentagePoints:number|null; medianPairedLiftPercentagePoints:number|null; limitations:string[];
+ matchedPairs:number; meanPairedLiftPercentagePoints:number|null; medianPairedLiftPercentagePoints:number|null; reasons:string[]; limitations:string[];
 }
 const DAY=86400000, validCount=(n:number)=>Number.isSafeInteger(n)&&n>=0, date=(s:string)=>Date.parse(s);
 const median=(v:number[])=>{if(!v.length)return null;const a=[...v].sort((x,y)=>x-y),m=Math.floor(a.length/2);return a.length%2?a[m]!:(a[m-1]!+a[m]!)/2;};
@@ -33,35 +33,50 @@ export function evaluateDescriptionExperiment(plan:DescriptionExperimentPlan,act
   "Изменения цены, фото, продвижения, доступности, заголовка или других условий загрязняют период эксперимента.",
   "Результат не доказывает рост сделок, маржи, ROMI или эффективность конкретных поисковых фраз."
  ];
- const empty=():DescriptionExperimentEvaluation=>({status:"NOT_EVALUABLE",causalConclusion:"NOT_ESTABLISHED",primaryMetric:"VIEW_TO_CONTACT_RATE",control:aggregate([]),variant:aggregate([]),matchedPairs:0,meanPairedLiftPercentagePoints:null,medianPairedLiftPercentagePoints:null,limitations});
- if(plan.status!=="READY"||plan.matchedPairs<10||experimentStatus!=="CLOSED"||events.some(x=>x.eventType==="CONFOUNDER_CHANGED")||snapshots.length!==plan.assignments.length||activations.length!==plan.assignments.length)return empty();
- const assignments=new Map(plan.assignments.map(x=>[x.listingId,x])),active=new Map<string,DescriptionExperimentActivation>(),data=new Map<string,DescriptionExperimentMetricSnapshot>();
- for(const x of activations){if(active.has(x.listingId))return empty();active.set(x.listingId,x);}
- for(const x of snapshots){if(data.has(x.listingId))return empty();data.set(x.listingId,x);}
- if(assignments.size!==plan.assignments.length)return empty();
+ const empty=(reason:string):DescriptionExperimentEvaluation=>({status:"NOT_EVALUABLE",causalConclusion:"NOT_ESTABLISHED",primaryMetric:"VIEW_TO_CONTACT_RATE",control:aggregate([]),variant:aggregate([]),matchedPairs:0,meanPairedLiftPercentagePoints:null,medianPairedLiftPercentagePoints:null,reasons:[reason],limitations});
+ if(plan.status!=="READY"||plan.matchedPairs<10)return empty("План не готов или содержит меньше 10 сопоставимых пар.");
+ if(experimentStatus!=="CLOSED")return empty("Эксперимент не закрыт; сначала завершите период наблюдения.");
+ if(events.some(x=>x.eventType==="CONFOUNDER_CHANGED"))return empty("Зарегистрировано изменение условий объявления; период загрязнён и не подходит для чистого сравнения.");
+ if(snapshots.length!==plan.assignments.length)return empty("Количество снимков не совпадает с количеством объявлений в плане.");
+ if(activations.length!==plan.assignments.length)return empty("Количество подтверждённых назначений не совпадает с количеством объявлений в плане.");
+ const assignments=new Map(plan.assignments.map(x=>[x.listingId,x]));
+ if(assignments.size!==plan.assignments.length)return empty("В плане обнаружены повторяющиеся ID объявлений.");
+ const active=new Map<string,DescriptionExperimentActivation>();
+ for(const x of activations){if(active.has(x.listingId))return empty("Для объявления обнаружено больше одного назначения.");active.set(x.listingId,x);}
+ const data=new Map<string,DescriptionExperimentMetricSnapshot>();
+ for(const x of snapshots){if(data.has(x.listingId))return empty("Для объявления передано больше одного снимка метрик.");data.set(x.listingId,x);}
  const windows=new Set<string>();
  for(const a of plan.assignments){
   const activation=active.get(a.listingId),s=data.get(a.listingId);
-  if(!activation||!s||activation.arm!==a.arm||s.arm!==a.arm||activation.contentVersionId!==a.contentVersionId||s.contentVersionId!==a.contentVersionId||
-   !s.complete||s.source==="SYNTHETIC"||!s.sourceReference?.trim()||!Number.isFinite(date(activation.assignedAt))||
-   !Number.isFinite(date(s.windowFrom))||!Number.isFinite(date(s.windowTo))||!Number.isFinite(date(s.capturedAt))||
-   date(s.windowFrom)<date(activation.assignedAt)||date(s.windowTo)-date(s.windowFrom)<7*DAY||
-   (activation.endsAt!==null&&(!Number.isFinite(date(activation.endsAt))||date(s.windowTo)>date(activation.endsAt)))||
-   !validCount(s.views)||!validCount(s.contacts)||s.contacts>s.views||
-   (s.qualifiedLeads!==null&&(!validCount(s.qualifiedLeads)||s.qualifiedLeads>s.contacts)))return empty();
+  if(!activation||!s)return empty("Отсутствует назначение или снимок метрик для объявления "+a.listingId+".");
+  if(activation.arm!==a.arm||s.arm!==a.arm||activation.contentVersionId!==a.contentVersionId||s.contentVersionId!==a.contentVersionId)
+   return empty("Группа или ID версии не совпадает с рандомизированным планом для объявления "+a.listingId+".");
+  if(typeof activation.assignedAt!=="string"||!Number.isFinite(date(activation.assignedAt)))return empty("Не подтверждено корректное время фактического назначения для объявления "+a.listingId+".");
+  if(typeof s.windowFrom!=="string"||typeof s.windowTo!=="string"||typeof s.capturedAt!=="string"||!Number.isFinite(date(s.windowFrom))||!Number.isFinite(date(s.windowTo))||!Number.isFinite(date(s.capturedAt)))
+   return empty("В снимке некорректные даты окна или сбора для объявления "+a.listingId+".");
+  if(s.windowFrom&&date(s.windowFrom)<date(activation.assignedAt))return empty("Окно метрик начинается до фактического назначения версии для объявления "+a.listingId+".");
+  if(date(s.windowTo)-date(s.windowFrom)<7*DAY)return empty("Окно метрик короче 7 дней для объявления "+a.listingId+".");
+  if(activation.endsAt!==null&&(typeof activation.endsAt!=="string"||!Number.isFinite(date(activation.endsAt))||date(s.windowTo)>date(activation.endsAt)))
+   return empty("Окно метрик выходит за пределы фактического назначения версии для объявления "+a.listingId+".");
+  if(s.complete!==true)return empty("Снимок помечен как неполный для объявления "+a.listingId+".");
+  if(!isDescriptionMetricSource(s.source)||s.source==="SYNTHETIC")return empty("Источник снимка не является допустимым фактическим источником для объявления "+a.listingId+".");
+  if(typeof s.sourceReference!=="string"||!s.sourceReference.trim())return empty("Не указана ссылка или идентификатор источника метрик для объявления "+a.listingId+".");
+  if(!validCount(s.views)||!validCount(s.contacts)||s.contacts>s.views)return empty("Количество просмотров или контактов некорректно для объявления "+a.listingId+".");
+  if(s.qualifiedLeads!==null&&(!validCount(s.qualifiedLeads)||s.qualifiedLeads>s.contacts))return empty("Количество квалифицированных лидов превышает контакты или некорректно для объявления "+a.listingId+".");
   windows.add(JSON.stringify([s.windowFrom,s.windowTo]));
  }
- if(windows.size!==1)return empty();
+ if(windows.size!==1)return empty("У всех объявлений должно быть одно и то же общее окно наблюдения.");
  const controlRows=snapshots.filter(x=>x.arm==="CONTROL"),variantRows=snapshots.filter(x=>x.arm==="VARIANT");
  const control=aggregate(controlRows),variant=aggregate(variantRows);
- if(control.listings!==plan.controlListings||variant.listings!==plan.variantListings||!control.views||!variant.views)return empty();
+ if(control.listings!==plan.controlListings||variant.listings!==plan.variantListings)return empty("Число объявлений по группам не совпадает с планом.");
+ if(!control.views||!variant.views)return empty("В одной из групп нет просмотров; конверсию сравнить невозможно.");
  const pairs=new Map<string,{control?:DescriptionExperimentMetricSnapshot;variant?:DescriptionExperimentMetricSnapshot}>();
  for(const a of plan.assignments){const p=pairs.get(a.pairId)??{};p[a.arm==="CONTROL"?"control":"variant"]=data.get(a.listingId)!;pairs.set(a.pairId,p);}
  const deltas:number[]=[];
- for(const p of pairs.values()){if(!p.control||!p.variant||!p.control.views||!p.variant.views)return empty();deltas.push((p.variant.contacts/p.variant.views-p.control.contacts/p.control.views)*100);}
- if(deltas.length!==plan.matchedPairs)return empty();
+ for(const p of pairs.values()){if(!p.control||!p.variant)return empty("Не во всех сопоставимых парах есть контрольное и тестовое объявление.");if(!p.control.views||!p.variant.views)return empty("В одной из групп сопоставимой пары нет просмотров.");deltas.push((p.variant.contacts/p.variant.views-p.control.contacts/p.control.views)*100);}
+ if(deltas.length!==plan.matchedPairs)return empty("Фактическое количество полных пар не совпадает с планом.");
  limitations.push("10 пар — операционный минимум плана, а не подтверждение статистической мощности; p-value и победитель не рассчитываются.");
  limitations.push("MANUAL_VERIFIED и AVITO_API принимаются как переданные снимки с sourceReference; независимая аутентификация источника не выполняется.");
  return {status:"OBSERVATION_ONLY",causalConclusion:"NOT_ESTABLISHED",primaryMetric:"VIEW_TO_CONTACT_RATE",control,variant,matchedPairs:deltas.length,
-  meanPairedLiftPercentagePoints:deltas.reduce((s,x)=>s+x,0)/deltas.length,medianPairedLiftPercentagePoints:median(deltas),limitations};
+  meanPairedLiftPercentagePoints:deltas.reduce((s,x)=>s+x,0)/deltas.length,medianPairedLiftPercentagePoints:median(deltas),reasons:[],limitations};
 }
