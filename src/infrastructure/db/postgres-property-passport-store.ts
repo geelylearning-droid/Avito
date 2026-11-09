@@ -76,7 +76,7 @@ export class PostgresPropertyPassportStore {
       await client.query("BEGIN");
       const prior=await client.query("SELECT * FROM property_passport_facts WHERE object_id=$1 AND fact_key=$2 FOR UPDATE",[objectId,key]);
       if(!prior.rows.length){await client.query("ROLLBACK");return false;}
-      const row=prior.rows[0]!, id=String(row.id), eventType=status==="USER_CONFIRMED"?"FACT_CONFIRMED":status==="MISSING"?"FACT_REJECTED":status==="CONFLICTING"?"CONFLICT_RESOLVED":"FACT_EDITED";
+      const row=prior.rows[0]!, id=String(row.id), eventType=status==="USER_CONFIRMED"&&row.status==="CONFLICTING"?"CONFLICT_RESOLVED":status==="USER_CONFIRMED"?"FACT_CONFIRMED":status==="MISSING"?"FACT_REJECTED":"FACT_EDITED";
       await client.query("UPDATE property_passport_facts SET fact_value=$3::jsonb,status=$4,confirmed_by=$5,confirmed_at=$6,updated_at=now() WHERE id=$1 AND object_id=$2",
         [id,objectId,JSON.stringify(value ?? null),status,status==="USER_CONFIRMED"?actor.trim():null,status==="USER_CONFIRMED"?new Date().toISOString():null]);
       await client.query("INSERT INTO property_passport_events(object_id,fact_id,event_type,actor,payload) VALUES($1,$2,$3,$4,$5::jsonb)",
