@@ -131,7 +131,7 @@ export function analyzeCompetitorVisualPatterns(input: readonly CompetitorVisual
     const key=[norm(row.city),norm(row.propertyType),row.rooms,norm(row.district)||"unknown",areaBand(row.areaSqm),priceBand(row)].join("|");
     const list=latest.get(key)??[];list.push(row);latest.set(key,list);
   }
-  return [...latest].map(([segment,raw])=>{
+  return [...latest].map(([segment,raw]): CompetitorVisualReport => {
     const perListing=new Map<string,CompetitorVisualObservation[]>();
     for(const row of raw){const list=perListing.get(row.listingId)??[];list.push(row);perListing.set(row.listingId,list);}
     const deduped=[...perListing.values()].flatMap(items=>{
