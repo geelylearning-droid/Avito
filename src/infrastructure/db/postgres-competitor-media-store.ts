@@ -42,6 +42,7 @@ function serializePhoto(row: Record<string, unknown>) {
     hasTextOverlay: row.has_text_overlay == null ? null : row.has_text_overlay === true,
     hasWatermark: row.has_watermark == null ? null : row.has_watermark === true,
     visualFeedback: row.visual_feedback == null ? null : String(row.visual_feedback),
+    analysisError: row.analysis_error == null ? null : String(row.analysis_error),
     analyzedAt: row.analyzed_at == null ? null : new Date(String(row.analyzed_at)).toISOString(),
     url: "/api/competitor-photo-file/" + String(row.id),
   };
@@ -107,7 +108,7 @@ export class PostgresCompetitorMediaStore {
     if (!gallery) return null;
 
     const photos = await this.db.query(
-      "SELECT id,position,original_name,mime_type,byte_size,is_cover,analysis_status,room_type,scene,visual_quality_score,brightness_score,clutter_score,attractiveness_score,information_score,has_text_overlay,has_watermark,visual_feedback,analyzed_at FROM competitor_listing_media WHERE gallery_id=$1 ORDER BY position ASC,id ASC",
+      "SELECT id,position,original_name,mime_type,byte_size,is_cover,analysis_status,room_type,scene,visual_quality_score,brightness_score,clutter_score,attractiveness_score,information_score,has_text_overlay,has_watermark,visual_feedback,analysis_error,analyzed_at FROM competitor_listing_media WHERE gallery_id=$1 ORDER BY position ASC,id ASC",
       [gallery.id],
     );
     return {
