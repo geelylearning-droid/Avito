@@ -59,3 +59,47 @@ test("wide or missing observation periods cannot produce repeated market evidenc
  assert.equal(report.evidence,"INSUFFICIENT_DATA");
  assert.ok(report.limitations.some(x=>x.includes("30 дней")));
 });
+
+test("assesses competitor argumentation separately from wording frequency",()=>{
+ const rows=Array.from({length:20},(_,i)=>({
+  ...make(String(i)),
+  description:"Кухня 12 м² позволяет удобно разместить обеденную зону. Напишите, пришлю планировку. Уютная квартира."
+ }));
+ const report=analyzeMarketContentPatterns(rows)[0]!;
+ assert.equal(report.descriptionQuality.assessedListings,20);
+ assert.equal(report.descriptionQuality.evidence,"REPEATED_OBSERVATION");
+ assert.equal(report.descriptionQuality.specificity.medium,20);
+ assert.equal(report.descriptionQuality.argumentation.factToValueBridge,20);
+ assert.equal(report.descriptionQuality.cta.specific,20);
+ assert.equal(report.descriptionQuality.genericClaimMarkers,20);
+ assert.equal(report.descriptionQuality.factualTruthfulness,"NOT_VERIFIABLE_FROM_PUBLIC_TEXT");
+ assert.equal(report.descriptionQuality.method,"DETERMINISTIC_EDITORIAL_HEURISTICS");
+});
+test("distinguishes unsupported benefit language from fact-to-value bridges",()=>{
+ const rows=Array.from({length:20},(_,i)=>({...make(String(i)),description:"Просторная квартира подойдёт для семьи. Звоните."}));
+ const report=analyzeMarketContentPatterns(rows)[0]!;
+ assert.equal(report.descriptionQuality.argumentation.benefitWithoutConcreteAnchor,20);
+ assert.equal(report.descriptionQuality.argumentation.factToValueBridge,0);
+ assert.equal(report.descriptionQuality.specificity.low,20);
+ assert.equal(report.descriptionQuality.cta.generic,20);
+});
+test("does not claim quality evidence when the cohort is too small",()=>{
+ const report=analyzeMarketContentPatterns(["1","2","3"].map(id=>({...make(id),description:"Кухня 12 м² позволяет удобно разместить стол. Напишите, пришлю видеообзор."})))[0]!;
+ assert.equal(report.descriptionQuality.assessedListings,3);
+ assert.equal(report.descriptionQuality.evidence,"INSUFFICIENT_DATA");
+ assert.equal(report.descriptionQuality.specificity.medium,3);
+ assert.ok(report.descriptionQuality.limitations.some(x=>x.includes("эвристическая")));
+});
+test("does not verify competitor facts or infer conversion from quality signals",()=>{
+ const report=analyzeMarketContentPatterns(Array.from({length:20},(_,i)=>({...make(String(i)),description:"До метро 5 минут. Идеальная квартира. Звоните."})))[0]!;
+ assert.equal(report.descriptionQuality.factualTruthfulness,"NOT_VERIFIABLE_FROM_PUBLIC_TEXT");
+ assert.ok(report.descriptionQuality.limitations.some(x=>x.includes("не проверены")));
+ assert.ok(report.descriptionQuality.limitations.some(x=>x.includes("не являются CTR")));
+});
+
+test("does not double-count the same metro travel-time detail",()=>{
+ const rows=Array.from({length:20},(_,i)=>({...make(String(i)),description:"До метро 5 минут. Идеальная квартира. Звоните."}));
+ const report=analyzeMarketContentPatterns(rows)[0]!;
+ assert.equal(report.descriptionQuality.specificity.medium,20);
+ assert.equal(report.descriptionQuality.specificity.high,0);
+});

@@ -11,7 +11,20 @@ export interface MarketContentReport {
   titlePatterns:MarketPattern[];
   recurringTitlePhrases:MarketPattern[];
   descriptionPatterns:MarketPattern[];
+  descriptionQuality:CompetitorDescriptionQualityAssessment;
   photoEvidence:{listingsWithPhotoCount:number;medianPhotoCount:number|null;sequenceAndVisualAnalysis:"NOT_AVAILABLE"};
+  limitations:string[];
+}
+export interface CompetitorDescriptionQualityAssessment {
+  assessedListings:number;
+  evidence:PatternEvidence;
+  specificity:{high:number;medium:number;low:number};
+  argumentation:{factToValueBridge:number;benefitWithoutConcreteAnchor:number;notDetected:number};
+  cta:{specific:number;generic:number;missing:number};
+  genericClaimMarkers:number;
+  concreteDetailMarkers:number;
+  factualTruthfulness:"NOT_VERIFIABLE_FROM_PUBLIC_TEXT";
+  method:"DETERMINISTIC_EDITORIAL_HEURISTICS";
   limitations:string[];
 }
 export interface MarketContentRow {
@@ -28,6 +41,60 @@ function phrasePatterns(rows:MarketContentRow[],cohortAligned:boolean):MarketPat
  const counts=new Map<string,Set<string>>();
  for(const row of rows){const t=words(row.title??""),seen=new Set<string>();for(let n=2;n<=4;n++)for(let i=0;i+n<=t.length;i++){const p=t.slice(i,i+n).join(" ");if(seen.has(p))continue;seen.add(p);const ids=counts.get(p)??new Set<string>();ids.add(row.id);counts.set(p,ids);}}
  return [...counts].map(([p,ids])=>makePattern("phrase:"+p,"Наблюдаемая конструкция: «"+p+"»",ids.size,rows.filter(x=>!!x.title?.trim()).length,cohortAligned)).filter(x=>x.evidence==="REPEATED_OBSERVATION").sort((a,b)=>b.listings-a.listings||a.label.localeCompare(b.label,"ru")).slice(0,15);
+}
+const CONCRETE_DETAIL_MARKERS=[
+  /\b\d+(?:[,.]\d+)?\s*(?:м²?|кв\.?\s*м|минут[аы]?|км|этаж(?:е|а|ей)?|руб(?:лей|ля)?|₽)(?=$|[\s,.;:!?])/gi,
+  /(?:до\s+)?метро[^.!?\n]{0,35}\d+\s*минут/gi,
+  /(?:школ[а-яё]*|детск[а-яё]* сад[а-яё]*|парк|набережн[а-яё]*)[^.!?\n]{0,35}\d+\s*(?:минут|км)/gi,
+  /\b(?:19|20)\d{2}\s*года?\b/gi,
+  /\b\d+\s*(?:комнатн[а-яё]*|комн\.?)/gi
+];
+const VALUE_BRIDGE=/(?:^|[^а-яё])(?:поэтому|благодаря|позволяет|подойд[её]т|удобно|экономит|можно использовать|для семьи|для работы|для сдачи|сдавать|подходит)(?=$|[^а-яё])/i;
+const GENERIC_CLAIM_MARKERS=/(?:^|[^а-яё])(?:уютн[а-яё]*|идеальн[а-яё]*|шикарн[а-яё]*|уникальн[а-яё]*|прекрасн[а-яё]*|невероятн[а-яё]*|лучший|элитн[а-яё]*|комфортн[а-яё]*)(?=$|[^а-яё])/gi;
+const CTA_ACTION=/(?:^|[^а-яё])(?:напишите|пишите|звоните|позвоните|свяжитесь|запишитесь|приходите|задайте вопрос|уточните)(?=$|[^а-яё])/i;
+const CTA_ASSET=/(?:^|[^а-яё])(?:планировк[а-яё]*|видео(?:обзор|тур)?|презентац[а-яё]*|документ[а-яё]*|расч[её]т|подборк[а-яё]*|гид[а-яё]*)(?=$|[^а-яё])/i;
+const SPECIFIC_VIEWING=/(?:^|[^а-яё])(?:запишитесь на просмотр|назначим просмотр|выберите время|согласуем время просмотра|пришлите удобное время)(?=$|[^а-яё])/i;
+function assessCompetitorDescription(value:string):{specificity:"HIGH"|"MEDIUM"|"LOW";argumentation:"FACT_TO_VALUE_BRIDGE"|"BENEFIT_WITHOUT_CONCRETE_ANCHOR"|"NOT_DETECTED";cta:"SPECIFIC"|"GENERIC"|"MISSING";concreteDetails:number;genericClaims:number}{
+ const sentences=value.split(/[.!?\n]+/).map(x=>x.trim()).filter(Boolean);
+ const detailSpans:Array<{start:number;end:number}>=[];
+ for(const re of CONCRETE_DETAIL_MARKERS){
+  re.lastIndex=0;
+  let match:RegExpExecArray|null;
+  while((match=re.exec(value))!==null){
+   const start=match.index,end=start+match[0].length;
+   if(!detailSpans.some(span=>start<span.end&&end>span.start))detailSpans.push({start,end});
+   if(match[0].length===0)re.lastIndex++;
+  }
+ }
+ const concreteDetails=detailSpans.length;
+ const genericClaims=(value.match(GENERIC_CLAIM_MARKERS)??[]).length;
+ const hasBridge=sentences.some(sentence=>VALUE_BRIDGE.test(sentence));
+ const hasGroundedBridge=sentences.some(sentence=>VALUE_BRIDGE.test(sentence)&&CONCRETE_DETAIL_MARKERS.some(re=>{re.lastIndex=0;return re.test(sentence);}));
+ const cta=SPECIFIC_VIEWING.test(value)||(CTA_ACTION.test(value)&&CTA_ASSET.test(value))?"SPECIFIC":CTA_ACTION.test(value)?"GENERIC":"MISSING";
+ return{specificity:concreteDetails>=3?"HIGH":concreteDetails>0?"MEDIUM":"LOW",argumentation:hasGroundedBridge?"FACT_TO_VALUE_BRIDGE":hasBridge?"BENEFIT_WITHOUT_CONCRETE_ANCHOR":"NOT_DETECTED",cta,concreteDetails,genericClaims};
+}
+function aggregateDescriptionQuality(rows:MarketContentRow[],cohortAligned:boolean):CompetitorDescriptionQualityAssessment{
+ const assessed=rows.map(row=>assessCompetitorDescription(row.description??""));
+ const count=(key:string,value:string)=>assessed.filter(item=>(item as unknown as Record<string,string>)[key]===value).length;
+ return{
+  assessedListings:assessed.length,
+  evidence:cohortAligned&&assessed.length>=MIN_SAMPLE?"REPEATED_OBSERVATION":"INSUFFICIENT_DATA",
+  specificity:{high:count("specificity","HIGH"),medium:count("specificity","MEDIUM"),low:count("specificity","LOW")},
+  argumentation:{factToValueBridge:count("argumentation","FACT_TO_VALUE_BRIDGE"),benefitWithoutConcreteAnchor:count("argumentation","BENEFIT_WITHOUT_CONCRETE_ANCHOR"),notDetected:count("argumentation","NOT_DETECTED")},
+  cta:{specific:count("cta","SPECIFIC"),generic:count("cta","GENERIC"),missing:count("cta","MISSING")},
+  genericClaimMarkers:assessed.reduce((sum,item)=>sum+item.genericClaims,0),
+  concreteDetailMarkers:assessed.reduce((sum,item)=>sum+item.concreteDetails,0),
+  factualTruthfulness:"NOT_VERIFIABLE_FROM_PUBLIC_TEXT",
+  method:"DETERMINISTIC_EDITORIAL_HEURISTICS",
+  limitations:[
+   "Это эвристическая оценка языковых сигналов, а не экспертная оценка смысла или качества объекта.",
+   "Связка факта и пользы означает только их совместное присутствие в одном предложении; причинная связь не подтверждена.",
+   "Числовые и локальные утверждения конкурента не проверены по документам или независимым источникам.",
+   "Общие оценочные слова подсчитываются как маркеры, но не доказывают ложность утверждения.",
+   "Наличие конкретного CTA не доказывает, что покупатель совершает целевое действие.",
+   "Показатели не являются CTR, конверсией, спросом или прогнозом эффективности."
+  ]
+ };
 }
 function normalizeKey(value:string|null|undefined):string{return (value??"").trim().toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/\s+/g," ");}
 function areaBand(value:number|null|undefined):string{if(value===null||value===undefined||!Number.isFinite(value)||value<=0)return"unknown";return value<35?"under-35":value<50?"35-49":value<70?"50-69":value<90?"70-89":"90-plus";}
@@ -83,6 +150,6 @@ export function analyzeMarketContentPatterns(input:readonly MarketContentRow[]):
   limitations.push("Без подтверждённых просмотров и контактов нельзя утверждать, что паттерн повышает конверсию.");
   limitations.push("Повторяющиеся фразы — только наблюдения; их нельзя автоматически копировать в объявления агентства.");
   limitations.push("Для конкурентных фото доступно только число снимков: порядок, типы кадров и визуальные характеристики не собираются.");
-  return{segment,uniqueListings:rows.length,titleAvailableListings:titleRows.length,descriptionAvailableListings:descriptionRows.length,observationPeriod:period,cohortDimensions:dimensions,evidence:rows.length>=MIN_SAMPLE&&descriptionRows.length>=MIN_SAMPLE&&cohortAligned?"REPEATED_OBSERVATION":"INSUFFICIENT_DATA",titlePatterns:build(titleDefs,titleRows),recurringTitlePhrases:phrasePatterns(titleRows,cohortAligned),descriptionPatterns:build(descDefs,descriptionRows),photoEvidence:{listingsWithPhotoCount:photoRows.length,medianPhotoCount:median(photoCounts),sequenceAndVisualAnalysis:"NOT_AVAILABLE"},limitations};
+  return{segment,uniqueListings:rows.length,titleAvailableListings:titleRows.length,descriptionAvailableListings:descriptionRows.length,observationPeriod:period,cohortDimensions:dimensions,evidence:rows.length>=MIN_SAMPLE&&descriptionRows.length>=MIN_SAMPLE&&cohortAligned?"REPEATED_OBSERVATION":"INSUFFICIENT_DATA",titlePatterns:build(titleDefs,titleRows),recurringTitlePhrases:phrasePatterns(titleRows,cohortAligned),descriptionPatterns:build(descDefs,descriptionRows),descriptionQuality:aggregateDescriptionQuality(descriptionRows,cohortAligned),photoEvidence:{listingsWithPhotoCount:photoRows.length,medianPhotoCount:median(photoCounts),sequenceAndVisualAnalysis:"NOT_AVAILABLE"},limitations};
  }).sort((a,b)=>b.uniqueListings-a.uniqueListings);
 }
