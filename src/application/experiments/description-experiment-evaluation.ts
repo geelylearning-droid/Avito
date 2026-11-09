@@ -97,6 +97,6 @@ export function evaluateDescriptionExperiment(plan:DescriptionExperimentPlan,act
  limitations.push("10 пар — операционный минимум плана, а не подтверждение статистической мощности; p-value и победитель не рассчитываются.");
  limitations.push("Значения MANUAL_VERIFIED и AVITO_API — заявленный тип источника, а не подтверждение его подлинности; независимая аутентификация источника не выполняется.");
  limitations.push("SHA-256 исходного файла, если передан, проверяется только по формату; без самого файла или доверенного коннектора он не подтверждает содержимое. Все источники остаются неаутентифицированными.");
- return {status:"OBSERVATION_ONLY",causalConclusion:"NOT_ESTABLISHED",primaryMetric:"VIEW_TO_CONTACT_RATE",control,variant,matchedPairs:deltas.length,
+ return {status:"OBSERVATION_ONLY",causalConclusion:"NOT_ESTABLISHED",primaryMetric:"VIEW_TO_CONTACT_RATE",control,variant,matchedPairs:deltas.length,sourceProvenance:assessSourceProvenance(snapshots),
   meanPairedLiftPercentagePoints:deltas.reduce((s,x)=>s+x,0)/deltas.length,medianPairedLiftPercentagePoints:median(deltas),reasons:[],limitations};
 }
