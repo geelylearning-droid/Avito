@@ -23,7 +23,7 @@ test("extracts explicitly labelled property facts with line provenance", () => {
 });
 
 test("extracts known fact labels from table rows without punctuation", () => {
-  const result = extractPropertyPassportFacts("Комнат 2\\nОбщая площадь 61,4 м²\\nЦена 12500000");
+  const result = extractPropertyPassportFacts("Комнат 2\nОбщая площадь 61,4 м²\nЦена 12500000");
   assert.equal(result.facts.find(fact => fact.key === "rooms")?.value, 2);
   assert.equal(result.facts.find(fact => fact.key === "areaM2")?.value, 61.4);
   assert.equal(result.facts.find(fact => fact.key === "priceRubles")?.value, 12500000);
