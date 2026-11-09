@@ -96,11 +96,22 @@ export function extractPropertyPassportFacts(
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]!.trim();
     if (!line) continue;
-    const match = /^([^:—–-]{1,70})\s*[:—–-]\s*(.+)$/.exec(line);
-    if (!match) { unsupportedLineCount++; continue; }
-    const definition = labels.get(normalizeLabel(match[1]!));
+    const explicitMatch = /^([^:—–-]{1,70})\\s*[:—–-]\\s*(.+)$/.exec(line);
+    let label: string;
+    let rawValue: string;
+    if (explicitMatch) {
+      label = normalizeLabel(explicitMatch[1]!);
+      rawValue = explicitMatch[2]!;
+    } else {
+      const normalizedLine = normalizeLabel(line);
+      const matchedLabel = [...labels.keys()].sort((a, b) => b.length - a.length).find(candidate => normalizedLine.startsWith(candidate + " "));
+      if (!matchedLabel) { unsupportedLineCount++; continue; }
+      label = matchedLabel;
+      rawValue = line.slice(matchedLabel.length).trim();
+    }
+    const definition = labels.get(label);
     if (!definition) { unsupportedLineCount++; continue; }
-    const value = normalizeValue(match[2]!, definition.kind);
+    const value = normalizeValue(rawValue, definition.kind);
     if (value === undefined) { unsupportedLineCount++; continue; }
     const source: PassportFactSource = { sourceName, lineNumber: index + 1, quote: line.slice(0, 300), ...(lineSources[index]?.page ? { pageNumber: lineSources[index]!.page } : {}), ...(lineSources[index]?.extractionMethod ? { extractionMethod: lineSources[index]!.extractionMethod } : {}), ...(lineSources[index]?.confidence !== undefined ? { confidence: lineSources[index]!.confidence } : {}) };
     const existing = byKey.get(definition.key);
