@@ -4,9 +4,11 @@ export function isDescriptionMetricSource(value: unknown): value is DescriptionM
  return value === "SYNTHETIC" || value === "MANUAL_VERIFIED" || value === "AVITO_API";
 }
 export interface DescriptionExperimentActivation { listingId:string; arm:"CONTROL"|"VARIANT"; contentVersionId:string; assignedAt:string; endsAt:string|null }
+export interface DescriptionMetricSourceEvidence { artifactReference:string; artifactSha256:string; recordLocator?:string }
+export interface DescriptionMetricProvenanceAssessment { classification:"REFERENCE_ONLY"|"ARTIFACT_HASH_DECLARED"; snapshotCount:number; referenceOnlyCount:number; artifactHashDeclaredCount:number; authenticated:false }
 export interface DescriptionExperimentMetricSnapshot {
  listingId:string; arm:"CONTROL"|"VARIANT"; contentVersionId:string; windowFrom:string; windowTo:string; capturedAt:string;
- source:DescriptionMetricSource; sourceReference:string|null; complete:boolean; views:number; contacts:number;
+ source:DescriptionMetricSource; sourceReference:string|null; sourceEvidence?:DescriptionMetricSourceEvidence; complete:boolean; views:number; contacts:number;
  /** Null means CRM qualification data is not available, not zero. */
  qualifiedLeads:number|null;
 }
@@ -14,9 +16,25 @@ export interface DescriptionExperimentEvaluation {
  status:"NOT_EVALUABLE"|"OBSERVATION_ONLY"; causalConclusion:"NOT_ESTABLISHED"; primaryMetric:"VIEW_TO_CONTACT_RATE";
  control:{listings:number;views:number;contacts:number;rate:number|null;qualifiedLeads:number|null};
  variant:{listings:number;views:number;contacts:number;rate:number|null;qualifiedLeads:number|null};
- matchedPairs:number; meanPairedLiftPercentagePoints:number|null; medianPairedLiftPercentagePoints:number|null; reasons:string[]; limitations:string[];
+ matchedPairs:number; meanPairedLiftPercentagePoints:number|null; medianPairedLiftPercentagePoints:number|null; sourceProvenance:DescriptionMetricProvenanceAssessment; reasons:string[]; limitations:string[];
 }
 const DAY=86400000, validCount=(n:number)=>Number.isSafeInteger(n)&&n>=0, date=(s:string)=>Date.parse(s);
+function assessSourceProvenance(snapshots:readonly DescriptionExperimentMetricSnapshot[]):DescriptionMetricProvenanceAssessment{
+ const artifactHashDeclaredCount=snapshots.filter(x=>x.sourceEvidence!==undefined).length;
+ return {classification:artifactHashDeclaredCount>0?"ARTIFACT_HASH_DECLARED":"REFERENCE_ONLY",snapshotCount:snapshots.length,
+  referenceOnlyCount:snapshots.length-artifactHashDeclaredCount,artifactHashDeclaredCount,authenticated:false};
+}
+function sourceEvidenceError(snapshot:DescriptionExperimentMetricSnapshot):string|null{
+ const evidence=snapshot.sourceEvidence;
+ if(evidence===undefined)return null;
+ if(!evidence||typeof evidence!=="object"||typeof evidence.artifactReference!=="string"||!evidence.artifactReference.trim()||
+  evidence.artifactReference.length>500||typeof evidence.artifactSha256!=="string"||!/^[a-f0-9]{64}$/i.test(evidence.artifactSha256))
+  return "Для снимка "+snapshot.listingId+" некорректно указаны ссылка на исходный файл и SHA-256.";
+ if(evidence.recordLocator!==undefined&&(typeof evidence.recordLocator!=="string"||!evidence.recordLocator.trim()||evidence.recordLocator.length>200))
+  return "Для снимка "+snapshot.listingId+" некорректно указан идентификатор строки исходного файла.";
+ return null;
+}
+
 const median=(v:number[])=>{if(!v.length)return null;const a=[...v].sort((x,y)=>x-y),m=Math.floor(a.length/2);return a.length%2?a[m]!:(a[m-1]!+a[m]!)/2;};
 function aggregate(rows:DescriptionExperimentMetricSnapshot[]){
  const views=rows.reduce((s,x)=>s+x.views,0),contacts=rows.reduce((s,x)=>s+x.contacts,0);
@@ -33,7 +51,7 @@ export function evaluateDescriptionExperiment(plan:DescriptionExperimentPlan,act
   "Изменения цены, фото, продвижения, доступности, заголовка или других условий загрязняют период эксперимента.",
   "Результат не доказывает рост сделок, маржи, ROMI или эффективность конкретных поисковых фраз."
  ];
- const empty=(reason:string):DescriptionExperimentEvaluation=>({status:"NOT_EVALUABLE",causalConclusion:"NOT_ESTABLISHED",primaryMetric:"VIEW_TO_CONTACT_RATE",control:aggregate([]),variant:aggregate([]),matchedPairs:0,meanPairedLiftPercentagePoints:null,medianPairedLiftPercentagePoints:null,reasons:[reason],limitations});
+ const empty=(reason:string):DescriptionExperimentEvaluation=>({status:"NOT_EVALUABLE",causalConclusion:"NOT_ESTABLISHED",primaryMetric:"VIEW_TO_CONTACT_RATE",control:aggregate([]),variant:aggregate([]),matchedPairs:0,meanPairedLiftPercentagePoints:null,medianPairedLiftPercentagePoints:null,sourceProvenance:assessSourceProvenance(snapshots),reasons:[reason],limitations});
  if(plan.status!=="READY"||plan.matchedPairs<10)return empty("План не готов или содержит меньше 10 сопоставимых пар.");
  if(experimentStatus!=="CLOSED")return empty("Эксперимент не закрыт; сначала завершите период наблюдения.");
  if(events.some(x=>x.eventType==="CONFOUNDER_CHANGED"))return empty("Зарегистрировано изменение условий объявления; период загрязнён и не подходит для чистого сравнения.");
@@ -60,7 +78,7 @@ export function evaluateDescriptionExperiment(plan:DescriptionExperimentPlan,act
    return empty("Окно метрик выходит за пределы фактического назначения версии для объявления "+a.listingId+".");
   if(s.complete!==true)return empty("Снимок помечен как неполный для объявления "+a.listingId+".");
   if(!isDescriptionMetricSource(s.source)||s.source==="SYNTHETIC")return empty("Источник снимка не является допустимым фактическим источником для объявления "+a.listingId+".");
-  if(typeof s.sourceReference!=="string"||!s.sourceReference.trim())return empty("Не указана ссылка или идентификатор источника метрик для объявления "+a.listingId+".");
+  if(typeof s.sourceReference!=="string"||!s.sourceReference.trim())return empty("Не указана ссылка или идентификатор источника метрик для объявления "+a.listingId+".");\n  const provenanceError=sourceEvidenceError(s);if(provenanceError)return empty(provenanceError);
   if(!validCount(s.views)||!validCount(s.contacts)||s.contacts>s.views)return empty("Количество просмотров или контактов некорректно для объявления "+a.listingId+".");
   if(s.qualifiedLeads!==null&&(!validCount(s.qualifiedLeads)||s.qualifiedLeads>s.contacts))return empty("Количество квалифицированных лидов превышает контакты или некорректно для объявления "+a.listingId+".");
   windows.add(JSON.stringify([s.windowFrom,s.windowTo]));
@@ -76,7 +94,7 @@ export function evaluateDescriptionExperiment(plan:DescriptionExperimentPlan,act
  for(const p of pairs.values()){if(!p.control||!p.variant)return empty("Не во всех сопоставимых парах есть контрольное и тестовое объявление.");if(!p.control.views||!p.variant.views)return empty("В одной из групп сопоставимой пары нет просмотров.");deltas.push((p.variant.contacts/p.variant.views-p.control.contacts/p.control.views)*100);}
  if(deltas.length!==plan.matchedPairs)return empty("Фактическое количество полных пар не совпадает с планом.");
  limitations.push("10 пар — операционный минимум плана, а не подтверждение статистической мощности; p-value и победитель не рассчитываются.");
- limitations.push("MANUAL_VERIFIED и AVITO_API принимаются как переданные снимки с sourceReference; независимая аутентификация источника не выполняется.");
+ limitations.push("Значения MANUAL_VERIFIED и AVITO_API — заявленный тип источника, а не подтверждение его подлинности; независимая аутентификация источника не выполняется.");\n limitations.push("SHA-256 исходного файла, если передан, проверяется только по формату; без самого файла или доверенного коннектора он не подтверждает содержимое. Все источники остаются неаутентифицированными.");
  return {status:"OBSERVATION_ONLY",causalConclusion:"NOT_ESTABLISHED",primaryMetric:"VIEW_TO_CONTACT_RATE",control,variant,matchedPairs:deltas.length,
   meanPairedLiftPercentagePoints:deltas.reduce((s,x)=>s+x,0)/deltas.length,medianPairedLiftPercentagePoints:median(deltas),reasons:[],limitations};
 }
