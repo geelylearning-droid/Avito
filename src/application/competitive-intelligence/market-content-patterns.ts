@@ -56,7 +56,17 @@ const CTA_ASSET=/\b(?:планировк[а-яё]*|видео(?:обзор|ту�
 const SPECIFIC_VIEWING=/\b(?:запишитесь на просмотр|назначим просмотр|выберите время|согласуем время просмотра|пришлите удобное время)\b/i;
 function assessCompetitorDescription(value:string):{specificity:"HIGH"|"MEDIUM"|"LOW";argumentation:"FACT_TO_VALUE_BRIDGE"|"BENEFIT_WITHOUT_CONCRETE_ANCHOR"|"NOT_DETECTED";cta:"SPECIFIC"|"GENERIC"|"MISSING";concreteDetails:number;genericClaims:number}{
  const sentences=value.split(/[.!?\n]+/).map(x=>x.trim()).filter(Boolean);
- const concreteDetails=CONCRETE_DETAIL_MARKERS.reduce((sum,re)=>sum+(value.match(re)??[]).length,0);
+ const detailSpans:Array<{start:number;end:number}>=[];
+ for(const re of CONCRETE_DETAIL_MARKERS){
+  re.lastIndex=0;
+  let match:RegExpExecArray|null;
+  while((match=re.exec(value))!==null){
+   const start=match.index,end=start+match[0].length;
+   if(!detailSpans.some(span=>start<span.end&&end>span.start))detailSpans.push({start,end});
+   if(match[0].length===0)re.lastIndex++;
+  }
+ }
+ const concreteDetails=detailSpans.length;
  const genericClaims=(value.match(GENERIC_CLAIM_MARKERS)??[]).length;
  const hasBridge=sentences.some(sentence=>VALUE_BRIDGE.test(sentence));
  const hasGroundedBridge=sentences.some(sentence=>VALUE_BRIDGE.test(sentence)&&CONCRETE_DETAIL_MARKERS.some(re=>{re.lastIndex=0;return re.test(sentence);}));
