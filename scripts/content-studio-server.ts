@@ -668,7 +668,7 @@ const server = createServer(async (req, res) => {
       const auditRecord=await descriptionExperimentStore.recordEvaluation(id,raw.snapshots as DescriptionExperimentMetricSnapshot[],evaluation);
       sendJson(res,200,{experimentId:id,evaluation,auditRecord});return;
     }
-    const descriptionExperimentEvaluationHistory=req.method==="GET"?/^\\/api\\/description-experiments\\/([a-zA-Z0-9._-]{1,100})\\/evaluations$/.exec(req.url??""):null;
+    const descriptionExperimentEvaluationHistory=req.method==="GET"?/^\/api\/description-experiments\/([a-zA-Z0-9._-]{1,100})\/evaluations$/.exec(req.url??""):null;
     if(descriptionExperimentEvaluationHistory){
       if(!descriptionExperimentStore){sendJson(res,503,{error:"Для истории оценок настройте DATABASE_URL и примените миграции"});return;}
       const id=descriptionExperimentEvaluationHistory[1]!,experiment=await descriptionExperimentStore.get(id);
