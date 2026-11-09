@@ -4,7 +4,7 @@ import { analyzeCompetitorPhotoCohorts, type CompetitorPhotoCohortInput } from "
 
 function row(index:number,position:number,scene:"LIVING_ROOM"|"FLOORPLAN"|"KITCHEN"="LIVING_ROOM"):CompetitorPhotoCohortInput {
  const listingId="listing-"+index;
- return {listingId,snapshotId:"snapshot-"+index,city:"Казань",district:"Центр",propertyType:"apartment",rooms:2,
+ return {listingId,snapshotId:"snapshot-"+index,city:"Казань",district:"Центр",residentialComplex:"ЖК Центральный",propertyType:"apartment",rooms:2,areaSqm:60,priceRub:9000000,
   searchQuery:"2-комнатная квартира центр",searchPosition:position,observedAt:"2026-11-09T10:00:00.000Z",photoCapturedAt:"2026-11-09T10:10:00.000Z",
   photos:[{position:1,fileName:"01.jpg",sha256:"a".repeat(63)+String(index%10),scene,qualityScore:0.8,brightnessScore:0.7,
    clutterScore:0.2,informationScore:0.8,hasTextOverlay:false,hasWatermark:false,width:1600,height:1200,
@@ -47,4 +47,13 @@ test("requires competitor gallery capture to be close to the position observatio
  assert.equal(report.evidence,"INSUFFICIENT_DATA");
  assert.equal(report.observationPeriod.photoCaptureAligned,false);
  assert.ok(report.limitations.some(x=>x.includes("24 часов")));
+});
+
+test("splits visual cohorts when area or price per square metre is not comparable",()=>{
+ const base=Array.from({length:20},(_,i)=>row(i,i+1));
+ const changed=base.map((item,i)=>i===19?{...item,areaSqm:100,priceRub:20000000}:item);
+ const reports=analyzeCompetitorPhotoCohorts(changed);
+ assert.equal(reports.length,2);
+ assert.ok(reports.every(report=>report.evidence==="INSUFFICIENT_DATA"));
+ assert.ok(reports.some(report=>report.dimensions.medianAreaSqm===100));
 });
