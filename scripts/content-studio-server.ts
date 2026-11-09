@@ -1153,9 +1153,13 @@ const server = createServer(async (req, res) => {
       if (!isObject(raw) || !Array.isArray(raw.photos) || raw.photos.length < 1 || raw.photos.length > 8) {
         sendJson(res, 400, { error: "Передайте от 1 до 8 фотографий" }); return;
       }
-      const propertyId = typeof raw.propertyId === "string" && /^[0-9a-f-]{36}$/i.test(raw.propertyId) ? raw.propertyId : randomUUID();
+      const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (raw.propertyId !== undefined && raw.propertyId !== null && (typeof raw.propertyId !== "string" || !uuidPattern.test(raw.propertyId))) {
+        sendJson(res, 400, { error: "Некорректный ID объекта" }); return;
+      }
+      const propertyId = typeof raw.propertyId === "string" ? raw.propertyId : randomUUID();
       const mediaRoot = process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media";
-      const { mkdir, writeFile } = await import("node:fs/promises");
+      const { mkdir, writeFile, unlink } = await import("node:fs/promises");
       const { join } = await import("node:path");
       await mkdir(mediaRoot, { recursive: true });
       const analyzer = new OpenAIVisionMediaAnalyzer({
@@ -1174,38 +1178,46 @@ const server = createServer(async (req, res) => {
         } },
       }, modelName);
       const assessments = [];
-      for (let i = 0; i < raw.photos.length; i++) {
-        const item = raw.photos[i];
-        if (!isObject(item) || typeof item.name !== "string" || typeof item.dataUrl !== "string") {
-          throw new Error("Некорректный формат фотографии №" + (i + 1));
-        }
-        const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(item.dataUrl);
-        if (!match) throw new Error("Поддерживаются только JPEG, PNG и WEBP");
-        const bytes = Buffer.from(match[2] ?? "", "base64");
-        if (bytes.length === 0 || bytes.length > 4 * 1024 * 1024) throw new Error("Каждая фотография должна быть не более 4 МБ");
-        const mime = "image/" + match[1];
-        const signatureOk = (match[1] === "jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
-          || (match[1] === "png" && bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))
-          || (match[1] === "webp" && bytes.toString("ascii",0,4) === "RIFF" && bytes.toString("ascii",8,12) === "WEBP");
-        if (!signatureOk) throw new Error("Содержимое файла не соответствует заявленному формату изображения");
-        const mediaId = randomUUID();
-        const extension = match[1] === "jpeg" ? "jpg" : match[1];
-        const storageKey = propertyId + "/" + mediaId + "." + extension;
-        const destination = join(mediaRoot, propertyId);
-        await mkdir(destination, { recursive: true });
-        await writeFile(join(destination, mediaId + "." + extension), bytes, { flag: "wx" });
-        try {
+      const writtenFiles: string[] = [];
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        for (let i = 0; i < raw.photos.length; i++) {
+          const item = raw.photos[i];
+          if (!isObject(item) || typeof item.name !== "string" || typeof item.dataUrl !== "string") {
+            throw new Error("Некорректный формат фотографии №" + (i + 1));
+          }
+          const match = /^data:image\\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(item.dataUrl);
+          if (!match) throw new Error("Поддерживаются только JPEG, PNG и WEBP");
+          const bytes = Buffer.from(match[2] ?? "", "base64");
+          if (bytes.length === 0 || bytes.length > 4 * 1024 * 1024) throw new Error("Каждая фотография должна быть не более 4 МБ");
+          const mime = "image/" + match[1];
+          const signatureOk = (match[1] === "jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
+            || (match[1] === "png" && bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))
+            || (match[1] === "webp" && bytes.toString("ascii",0,4) === "RIFF" && bytes.toString("ascii",8,12) === "WEBP");
+          if (!signatureOk) throw new Error("Содержимое файла не соответствует заявленному формату изображения");
+          const mediaId = randomUUID();
+          const extension = match[1] === "jpeg" ? "jpg" : match[1];
+          const storageKey = propertyId + "/" + mediaId + "." + extension;
+          const destination = join(mediaRoot, propertyId);
+          await mkdir(destination, { recursive: true });
+          const filePath = join(destination, mediaId + "." + extension);
+          await writeFile(filePath, bytes, { flag: "wx" });
+          writtenFiles.push(filePath);
           const assessment = await analyzer.analyze({ mediaId, sourceUrl: item.dataUrl });
-          await pool.query(
+          await client.query(
             "INSERT INTO listing_media (id,property_id,position,kind,source_url,captured_at,original_name,mime_type,byte_size,sha256,storage_key,width,height,quality_score,brightness_score,clutter_score,scene,has_text_overlay,has_watermark,attractiveness_score,information_score,visual_feedback,analysis_attempts,last_analysis_at) VALUES ($1,$2,$3,$4,NULL,NOW(),$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,1,NOW())",
             [mediaId, propertyId, i + 1, "OTHER", item.name.slice(0,160), mime, bytes.length, createHash("sha256").update(bytes).digest("hex"), storageKey, assessment.width ?? null, assessment.height ?? null, assessment.qualityScore, assessment.brightnessScore, assessment.clutterScore, assessment.scene ?? null, assessment.hasTextOverlay ?? null, assessment.hasWatermark ?? null, assessment.attractivenessScore ?? null, assessment.informationScore ?? null, assessment.visualFeedback ?? null],
           );
           assessments.push({ mediaId, name: item.name.slice(0,160), preview: item.dataUrl, assessment });
-        } catch (error) {
-          const { unlink } = await import("node:fs/promises");
-          await unlink(join(destination, mediaId + "." + extension)).catch(() => undefined);
-          throw error;
         }
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        await Promise.all(writtenFiles.map(filePath => unlink(filePath).catch(() => undefined)));
+        throw error;
+      } finally {
+        client.release();
       }
       sendJson(res, 200, { model: modelName, propertyId, assessments });
       return;
