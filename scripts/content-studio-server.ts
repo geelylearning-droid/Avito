@@ -36,6 +36,8 @@ import { buildPromotionDoseLearningReport } from "../src/application/experiments
 import { loadAvitoConfig } from "../src/integrations/avito/config.js";
 import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
+import { extractPropertyPassportDocument } from "../src/application/content/property-passport-document.js";
+import { extractPropertyPassportFacts } from "../src/application/content/property-passport.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
 const port = Number(process.env.CONTENT_STUDIO_PORT ?? 4173);
@@ -174,6 +176,12 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="photo-upload"><button class="primary" id="promotion-cost-report-button" type="button">Рассчитать исторические диапазоны</button></div>
 <div id="promotion-cost-report" aria-live="polite"></div>
 </section>
+<section class="photo-panel" id="property-passport-panel" style="margin:0 0 20px">
+<h2>Загрузить паспорт объекта</h2>
+<p>Загрузите DOCX или TXT с характеристиками недвижимости. Система извлечёт только явно подписанные поля. Каждый факт нужно проверить и подтвердить перед переносом в карточку объявления.</p>
+<div class="photo-upload"><input id="property-passport-file" type="file" accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"><button class="copy" id="property-passport-upload" type="button">Разобрать документ</button><span id="property-passport-status" class="muted" aria-live="polite"></span></div>
+<div id="property-passport-facts" style="margin-top:14px"></div>
+</section>
 <h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
 <div class="layout"><section class="panel"><h2>Карточка объекта</h2>
 <form id="property-form"><input type="hidden" name="propertyId" value="">
@@ -194,6 +202,30 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="notice" id="notice"></div><div class="empty" id="empty"><strong>Здесь появятся три варианта</strong>Заполните карточку объекта и нажмите «Создать».</div><div class="cards" id="cards"></div></section></div>
 </main>
 <script>
+const passportFile=document.getElementById("property-passport-file"),passportUpload=document.getElementById("property-passport-upload"),passportStatus=document.getElementById("property-passport-status"),passportFacts=document.getElementById("property-passport-facts");
+let passportExtraction=null;
+passportUpload.addEventListener("click",async()=>{
+ const file=passportFile.files?.[0];if(!file){passportStatus.textContent="Сначала выберите DOCX или TXT.";return;}
+ if(file.size>10*1024*1024){passportStatus.textContent="Файл больше 10 МБ.";return;}
+ passportUpload.disabled=true;passportStatus.textContent="Извлекаем текст и проверяем подписанные поля…";passportFacts.innerHTML="";
+ try{
+  const response=await fetch("/api/property-passport/extract",{method:"POST",headers:{"Content-Type":file.type||"application/octet-stream","X-File-Name":encodeURIComponent(file.name)},body:file});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось разобрать документ");
+  passportExtraction=data.extraction;
+  const labels={propertyType:"Тип объекта",rooms:"Комнат",areaM2:"Общая площадь, м²",kitchenAreaM2:"Площадь кухни, м²",floor:"Этаж",floorsTotal:"Этажей в доме",priceRubles:"Цена, ₽",city:"Город",district:"Район",complex:"ЖК",address:"Адрес",renovation:"Ремонт",layout:"Планировка",view:"Вид из окна",transport:"Транспорт",infrastructure:"Инфраструктура"};
+  passportFacts.innerHTML='<p class="photo-feedback">Найдено характеристик: '+data.extraction.facts.length+' · неподдержанных строк: '+data.extraction.unsupportedLineCount+' · статус: '+esc(data.extraction.status)+'</p>'+
+   (data.extraction.facts.length?'<div class="photo-grid">'+data.extraction.facts.map((fact,index)=>'<label class="photo-card" style="display:block"><span style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-passport-fact="'+index+'" '+(fact.status==="CONFLICTING"?"disabled":"checked")+'><span><strong>'+esc(labels[fact.key]||fact.key)+': '+esc(String(fact.value))+'</strong><span class="photo-feedback">'+(fact.status==="CONFLICTING"?"КОНФЛИКТ — требуется ручное разрешение":"Извлечено, но ещё не подтверждено")+' · '+fact.sources.map(s=>"абзац "+s.lineNumber+": "+s.quote).map(esc).join(" · ")+'</span></span></span></label>').join("")+'</div><button class="primary" id="property-passport-apply" type="button" style="margin-top:12px">Перенести подтверждённые факты в карточку</button>':'<p class="photo-feedback">Явно подписанные характеристики не найдены. Проверьте формат документа и используйте строки вида «Площадь: 61,4».</p>')+
+   '<p class="hint">'+data.extraction.limitations.map(esc).join(" ")+'</p>';
+  const apply=document.getElementById("property-passport-apply");if(apply)apply.addEventListener("click",()=>{
+   const fields={rooms:"rooms",areaM2:"area",kitchenAreaM2:"kitchenArea",floor:"floor",floorsTotal:"floorsTotal",priceRubles:"price",city:"city",district:"district",complex:"complex",address:"address"};
+   let count=0;
+   data.extraction.facts.forEach((fact,index)=>{const checkbox=passportFacts.querySelector('[data-passport-fact="'+index+'"]'),target=fields[fact.key];if(!checkbox?.checked||!target||fact.status==="CONFLICTING")return;const input=form.elements.namedItem(target);if(input&&"value"in input){input.value=String(fact.value);count++;}});
+   passportStatus.textContent="Перенесено полей: "+count+". Проверьте каждое значение и только затем создавайте объявление.";
+  });
+  passportStatus.textContent="Документ разобран. Извлечённые факты не считаются подтверждёнными автоматически.";
+ }catch(error){passportStatus.textContent=error instanceof Error?error.message:"Ошибка разбора документа";}
+ finally{passportUpload.disabled=false;}
+});
 const form=document.getElementById("property-form"),button=document.getElementById("generate"),cards=document.getElementById("cards"),empty=document.getElementById("empty"),notice=document.getElementById("notice"),meta=document.getElementById("meta");
 const photoFiles=document.getElementById("photo-files"),photoButton=document.getElementById("analyze-photos"),photoResults=document.getElementById("photo-results"),photoNotice=document.getElementById("photo-notice");
 const savedObjects=document.getElementById("saved-objects"),loadHistory=document.getElementById("load-history"),historyStatus=document.getElementById("history-status");
@@ -686,6 +718,22 @@ const server = createServer(async (req, res) => {
        if(!experiment){sendJson(res,404,{error:"Эксперимент не найден"});return;}
        sendJson(res,200,{experiment});
       }catch(error){sendJson(res,409,{error:error instanceof Error?error.message:"Не удалось закрыть эксперимент"});}
+      return;
+    }
+
+    if(req.method==="POST"&&req.url==="/api/property-passport/extract"){
+      try{
+        const rawName=req.headers["x-file-name"];
+        if(typeof rawName!=="string"){sendJson(res,400,{error:"Передайте имя документа в заголовке X-File-Name"});return;}
+        let fileName:string;try{fileName=decodeURIComponent(rawName);}catch{fileName=rawName;}
+        const bytes=await readRawBody(req,10*1024*1024);
+        const document=extractPropertyPassportDocument(fileName,bytes);
+        const extraction=extractPropertyPassportFacts(document.text,document.documentName);
+        sendJson(res,200,{document:{format:document.format,documentName:document.documentName,paragraphs:document.paragraphs.length},extraction:{
+          ...extraction,
+          limitations:[...document.limitations,...extraction.limitations],
+        }});
+      }catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось разобрать паспорт объекта"});}
       return;
     }
 
