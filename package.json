@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "pg": "^8.13.0",
-    "pdfjs-dist": "6.5.438"
+    "pdfjs-dist": "6.5.438",
+    "scribe.js-ocr": "0.16.1"
   }
 }
