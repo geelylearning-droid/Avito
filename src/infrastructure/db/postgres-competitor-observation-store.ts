@@ -112,6 +112,15 @@ export class PostgresCompetitorObservationStore {
     }));
   }
 
+  async snapshotBelongsToListing(listingId:string,snapshotId:string):Promise<boolean> {
+    if(!/^[0-9a-f-]{36}$/i.test(listingId)||!/^[0-9a-f-]{36}$/i.test(snapshotId))return false;
+    const result=await this.db.query(
+      "SELECT 1 FROM competitor_listing_snapshots WHERE id=$1 AND competitor_listing_id=$2 LIMIT 1",
+      [snapshotId,listingId],
+    );
+    return !!result.rows[0];
+  }
+
   async recordPhotoObservations(listingId:string,snapshotId:string,photos:Array<Record<string,unknown>>,modelName:string):Promise<{saved:number}> {
     if(!/^[0-9a-f-]{36}$/i.test(snapshotId))throw new Error("Некорректный ID снимка конкурента");
     if(!photos.length||photos.length>40)throw new Error("Передайте от 1 до 40 фотографий");
