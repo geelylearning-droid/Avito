@@ -78,7 +78,7 @@ test("extracts PDF text and retains page provenance", async () => {
 });
 
 test("rejects empty, oversized and path-like document names", async () => {
-  assert.throws(() => extractPropertyPassportDocument("../object.docx", Buffer.from("x")), /имя документа/);
+  await assert.rejects(() => extractPropertyPassportDocument("../object.docx", Buffer.from("x")), /имя документа/);
   await assert.rejects(() => extractPropertyPassportDocument("object.txt", Buffer.alloc(0)), /пуст/);
   await assert.rejects(() => extractPropertyPassportDocument("object.txt", Buffer.alloc(10 * 1024 * 1024 + 1)), /10 МБ/);
 });
