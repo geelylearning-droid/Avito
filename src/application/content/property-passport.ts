@@ -11,6 +11,8 @@ export interface PassportFactSource {
   lineNumber: number;
   quote: string;
   pageNumber?: number;
+  extractionMethod?: "DOCX_TEXT" | "PDF_TEXT" | "PDF_OCR" | "TXT";
+  confidence?: number;
 }
 
 export interface PassportFact {
@@ -75,7 +77,7 @@ function normalizeValue(value: string, kind: FieldDefinition["kind"]): string | 
 export function extractPropertyPassportFacts(
   text: string,
   sourceName = "property-passport.txt",
-  lineSources: Array<{ page?: number }> = [],
+  lineSources: Array<{ page?: number; extractionMethod?: "DOCX_TEXT" | "PDF_TEXT" | "PDF_OCR" | "TXT"; confidence?: number }> = [],
 ): PropertyPassportExtraction {
   if (typeof text !== "string" || text.trim().length === 0) {
     throw new Error("Текст паспорта объекта пуст");
@@ -100,7 +102,7 @@ export function extractPropertyPassportFacts(
     if (!definition) { unsupportedLineCount++; continue; }
     const value = normalizeValue(match[2]!, definition.kind);
     if (value === undefined) { unsupportedLineCount++; continue; }
-    const source: PassportFactSource = { sourceName, lineNumber: index + 1, quote: line.slice(0, 300), ...(lineSources[index]?.page ? { pageNumber: lineSources[index]!.page } : {}) };
+    const source: PassportFactSource = { sourceName, lineNumber: index + 1, quote: line.slice(0, 300), ...(lineSources[index]?.page ? { pageNumber: lineSources[index]!.page } : {}), ...(lineSources[index]?.extractionMethod ? { extractionMethod: lineSources[index]!.extractionMethod } : {}), ...(lineSources[index]?.confidence !== undefined ? { confidence: lineSources[index]!.confidence } : {}) };
     const existing = byKey.get(definition.key);
     if (!existing) {
       byKey.set(definition.key, { key: definition.key, value, status: "EXTRACTED_UNCONFIRMED", sources: [source] });
@@ -125,7 +127,7 @@ export function extractPropertyPassportFacts(
       "Извлечение основано только на явно подписанных строках; свободный текст не интерпретируется.",
       "Все извлечённые значения требуют подтверждения сотрудником и не считаются проверенными фактами.",
       "Для PDF сохраняется номер страницы исходного документа; для DOCX — номер абзаца.",
-      "Сканы, OCR и автоматическое извлечение сложных таблиц требуют отдельного этапа обработки.",
+      "OCR-значения требуют обязательной ручной сверки; автоматическое извлечение сложных таблиц требует отдельной проверки.",
     ],
   };
 }
