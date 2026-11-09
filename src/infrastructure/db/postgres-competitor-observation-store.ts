@@ -43,37 +43,30 @@ export class PostgresCompetitorObservationStore {
       const listing = listingResult.rows[0];
       if (!listing) throw new Error("Не удалось зарегистрировать объявление конкурента");
       const listingId = String(listing.id);
-      const latest = await client.query(
-        "SELECT id,payload_fingerprint FROM competitor_listing_snapshots WHERE competitor_listing_id=$1 ORDER BY observed_at DESC,id DESC LIMIT 1",
-        [listingId],
+      const inserted = await client.query(
+        `INSERT INTO competitor_listing_snapshots(
+           competitor_listing_id,observed_at,source_kind,source_reference,city,district,residential_complex,
+           property_type,rooms,area_sqm,floor,floors_total,price_rub,title,description,photo_count,
+           search_query,search_position,impressions,views,contacts,favorites,metrics_observed,
+           availability_state,capture_quality,payload_fingerprint
+         ) VALUES(
+           $1,$2,'manual_url',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,
+           NULL,NULL,NULL,NULL,false,$18,$19,$20
+         ) ON CONFLICT(competitor_listing_id,observed_at,payload_fingerprint) DO NOTHING RETURNING id`,
+        [listingId,snapshot.observedAt,snapshot.sourceUrl,snapshot.city,snapshot.district,
+         snapshot.residentialComplex,snapshot.propertyType,snapshot.rooms,snapshot.areaSqm,
+         snapshot.floor,snapshot.floorsTotal,snapshot.priceRub,snapshot.title,snapshot.description,
+         snapshot.photoCount,snapshot.searchQuery,snapshot.searchPosition,snapshot.availabilityState,
+         snapshot.captureQuality,payloadFingerprint],
       );
-      let snapshotId = latest.rows[0]?.payload_fingerprint === payloadFingerprint ? String(latest.rows[0]?.id ?? "") : "";
-      const unchanged = snapshotId.length > 0;
-      if (!unchanged) {
-        const inserted = await client.query(
-          `INSERT INTO competitor_listing_snapshots(
-             competitor_listing_id,observed_at,source_kind,source_reference,city,district,residential_complex,
-             property_type,rooms,area_sqm,floor,floors_total,price_rub,title,description,photo_count,
-             search_query,search_position,impressions,views,contacts,favorites,metrics_observed,
-             availability_state,capture_quality,payload_fingerprint
-           ) VALUES(
-             $1,$2,'manual_url',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,
-             NULL,NULL,NULL,NULL,false,$18,$19,$20
-           ) ON CONFLICT(competitor_listing_id,observed_at,payload_fingerprint) DO NOTHING RETURNING id`,
-          [listingId,snapshot.observedAt,snapshot.sourceUrl,snapshot.city,snapshot.district,
-           snapshot.residentialComplex,snapshot.propertyType,snapshot.rooms,snapshot.areaSqm,
-           snapshot.floor,snapshot.floorsTotal,snapshot.priceRub,snapshot.title,snapshot.description,
-           snapshot.photoCount,snapshot.searchQuery,snapshot.searchPosition,snapshot.availabilityState,
-           snapshot.captureQuality,payloadFingerprint],
+      let snapshotId = String(inserted.rows[0]?.id ?? "");
+      const snapshotCreated = snapshotId.length > 0;
+      if (!snapshotId) {
+        const found = await client.query(
+          "SELECT id FROM competitor_listing_snapshots WHERE competitor_listing_id=$1 AND observed_at=$2 AND payload_fingerprint=$3",
+          [listingId,snapshot.observedAt,payloadFingerprint],
         );
-        snapshotId = String(inserted.rows[0]?.id ?? "");
-        if (!snapshotId) {
-          const found = await client.query(
-            "SELECT id FROM competitor_listing_snapshots WHERE competitor_listing_id=$1 AND observed_at=$2 AND payload_fingerprint=$3",
-            [listingId,snapshot.observedAt,payloadFingerprint],
-          );
-          snapshotId = String(found.rows[0]?.id ?? "");
-        }
+        snapshotId = String(found.rows[0]?.id ?? "");
       }
       if (!snapshotId) throw new Error("Не удалось получить снимок объявления конкурента");
       await client.query("COMMIT");
@@ -81,7 +74,7 @@ export class PostgresCompetitorObservationStore {
         id: listingId,
         snapshotId,
         externalItemId: String(listing.external_item_id ?? snapshot.externalItemId),
-        snapshotCreated: !unchanged,
+        snapshotCreated,
         lastObservedAt: new Date(String(listing.last_observed_at ?? snapshot.observedAt)).toISOString(),
       };
     } catch (error) {
