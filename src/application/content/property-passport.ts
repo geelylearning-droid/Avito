@@ -96,7 +96,7 @@ export function extractPropertyPassportFacts(
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]!.trim();
     if (!line) continue;
-    const explicitMatch = /^([^:—–-]{1,70})\\s*[:—–-]\\s*(.+)$/.exec(line);
+    const explicitMatch = /^([^:—–-]{1,70})\s*[:—–-]\s*(.+)$/.exec(line);
     let label: string;
     let rawValue: string;
     if (explicitMatch) {
