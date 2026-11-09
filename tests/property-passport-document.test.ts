@@ -64,12 +64,12 @@ test("extracts DOCX paragraphs and keeps paragraph-level provenance", async () =
 });
 
 test("extracts DOCX table key-value cells into labelled source rows", async () => {
-  const xml = "<w:document xmlns:w=\\"x\\"><w:body><w:tbl>" +
+  const xml = "<w:document xmlns:w=\"x\"><w:body><w:tbl>" +
     "<w:tr><w:tc><w:p><w:r><w:t>Комнат</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>2</w:t></w:r></w:p></w:tc></w:tr>" +
     "<w:tr><w:tc><w:p><w:r><w:t>Общая площадь</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>61,4 м²</w:t></w:r></w:p></w:tc></w:tr>" +
     "</w:tbl></w:body></w:document>";
   const result = await extractPropertyPassportDocument("table.docx", makeDocx(xml));
-  assert.equal(result.text, "Комнат: 2\\nОбщая площадь: 61,4 м²");
+  assert.equal(result.text, "Комнат: 2\nОбщая площадь: 61,4 м²");
   assert.equal(result.paragraphs[1]?.source.extractionMethod, "DOCX_TEXT");
 });
 
