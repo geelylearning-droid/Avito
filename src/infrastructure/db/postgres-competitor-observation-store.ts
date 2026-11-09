@@ -93,7 +93,7 @@ export class PostgresCompetitorObservationStore {
   async listLatest(limit = 100): Promise<Array<Record<string, unknown>>> {
     const result = await this.db.query(
       `SELECT l.id,l.source_url,l.external_item_id,l.first_observed_at,l.last_observed_at,
-       s.observed_at,s.city,s.district,s.residential_complex,s.property_type,s.rooms,s.area_sqm,
+       s.id AS snapshot_id,s.observed_at,s.city,s.district,s.residential_complex,s.property_type,s.rooms,s.area_sqm,
        s.floor,s.floors_total,s.price_rub,s.title,s.description,s.photo_count,s.search_query,
        s.search_position,s.availability_state,s.capture_quality,s.metrics_observed,s.views,s.contacts
        FROM competitor_listings l
@@ -105,7 +105,7 @@ export class PostgresCompetitorObservationStore {
       [Math.max(1,Math.min(200,Math.trunc(limit)))],
     );
     return result.rows.map(row => ({
-      id: String(row.id), sourceUrl: String(row.source_url), externalItemId: String(row.external_item_id ?? ""),
+      id: String(row.id), snapshotId:String(row.snapshot_id), sourceUrl: String(row.source_url), externalItemId: String(row.external_item_id ?? ""),
       firstObservedAt: new Date(String(row.first_observed_at)).toISOString(),
       lastObservedAt: new Date(String(row.last_observed_at)).toISOString(),
       observedAt: new Date(String(row.observed_at)).toISOString(),
@@ -119,13 +119,13 @@ export class PostgresCompetitorObservationStore {
     }));
   }
 
-  async recordPhotoObservations(snapshotId:string,photos:Array<Record<string,unknown>>,modelName:string):Promise<{saved:number}> {
+  async recordPhotoObservations(listingId:string,snapshotId:string,photos:Array<Record<string,unknown>>,modelName:string):Promise<{saved:number}> {
     if(!/^[0-9a-f-]{36}$/i.test(snapshotId))throw new Error("Некорректный ID снимка конкурента");
     if(!photos.length||photos.length>4)throw new Error("За один запрос можно сохранить от 1 до 4 фотографий");
     const client=await this.db.connect();
     try {
       await client.query("BEGIN");
-      const snapshot=await client.query("SELECT id FROM competitor_listing_snapshots WHERE id=$1 FOR UPDATE",[snapshotId]);
+      const snapshot=await client.query("SELECT id FROM competitor_listing_snapshots WHERE id=$1 AND competitor_listing_id=$2 FOR UPDATE",[snapshotId,listingId]);
       if(!snapshot.rows[0])throw new Error("Снимок конкурента не найден");
       const existing=await client.query("SELECT count(*)::int AS count FROM competitor_listing_photo_observations WHERE snapshot_id=$1",[snapshotId]);
       const existingCount=Number(existing.rows[0]?.count??0);
