@@ -38,7 +38,6 @@ function parse(raw:string,input:CompetitorPhotoInput):CompetitorPhotoDescriptor 
 export class OpenAIVisionCompetitorPhotoAnalyzer {
  constructor(private readonly client:ResponsesClient,private readonly model:string){}
  async analyze(input:CompetitorPhotoInput):Promise<CompetitorPhotoDescriptor>{
-  const comma=input.dataUrl.indexOf(",");
   const response=await this.client.responses.create({
    model:this.model,instructions:INSTRUCTIONS,
    input:[{role:"user",content:[
@@ -48,7 +47,6 @@ export class OpenAIVisionCompetitorPhotoAnalyzer {
    text:{format:{type:"json_object"}},max_output_tokens:350,
   });
   if(!response.output_text)throw new Error("Vision не вернул результат для фотографии №"+input.position);
-  void comma;
   return parse(response.output_text,input);
  }
 }
