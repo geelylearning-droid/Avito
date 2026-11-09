@@ -584,7 +584,7 @@ const server = createServer(async (req, res) => {
       if(!descriptionExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
       sendJson(res,200,{experiments:await descriptionExperimentStore.list()});return;
     }
-    const descriptionExperimentMatch=req.method==="GET"?/^\\/api\\/description-experiments\\/([a-zA-Z0-9._-]{1,100})$/.exec(req.url??""):null;
+    const descriptionExperimentMatch=req.method==="GET"?/^\/api\/description-experiments\/([a-zA-Z0-9._-]{1,100})$/.exec(req.url??""):null;
     if(descriptionExperimentMatch){
       if(!descriptionExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
       const experiment=await descriptionExperimentStore.get(descriptionExperimentMatch[1]!);
@@ -606,7 +606,7 @@ const server = createServer(async (req, res) => {
       }catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось сохранить план эксперимента"});}
       return;
     }
-    const descriptionExperimentStart=req.method==="POST"?/^\\/api\\/description-experiments\\/([a-zA-Z0-9._-]{1,100})\\/start$/.exec(req.url??""):null;
+    const descriptionExperimentStart=req.method==="POST"?/^\/api\/description-experiments\/([a-zA-Z0-9._-]{1,100})\/start$/.exec(req.url??""):null;
     if(descriptionExperimentStart){
       if(!descriptionExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
       try{const experiment=await descriptionExperimentStore.start(descriptionExperimentStart[1]!);
@@ -615,7 +615,7 @@ const server = createServer(async (req, res) => {
       }catch(error){sendJson(res,409,{error:error instanceof Error?error.message:"Не удалось запустить эксперимент"});}
       return;
     }
-    const descriptionConfounder=req.method==="POST"?/^\\/api\\/description-experiments\\/([a-zA-Z0-9._-]{1,100})\\/confounders$/.exec(req.url??""):null;
+    const descriptionConfounder=req.method==="POST"?/^\/api\/description-experiments\/([a-zA-Z0-9._-]{1,100})\/confounders$/.exec(req.url??""):null;
     if(descriptionConfounder){
       if(!descriptionExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
       const raw=await readBody(req);
@@ -627,7 +627,7 @@ const server = createServer(async (req, res) => {
       }catch(error){sendJson(res,409,{error:error instanceof Error?error.message:"Не удалось записать смешивающий фактор"});}
       return;
     }
-    const descriptionExperimentClose=req.method==="POST"?/^\\/api\\/description-experiments\\/([a-zA-Z0-9._-]{1,100})\\/close$/.exec(req.url??""):null;
+    const descriptionExperimentClose=req.method==="POST"?/^\/api\/description-experiments\/([a-zA-Z0-9._-]{1,100})\/close$/.exec(req.url??""):null;
     if(descriptionExperimentClose){
       if(!descriptionExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
       try{const experiment=await descriptionExperimentStore.close(descriptionExperimentClose[1]!);
