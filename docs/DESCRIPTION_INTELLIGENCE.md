@@ -321,3 +321,12 @@ Acceptance requires synthetic regression fixtures for evidence leakage, non-comp
 Buyer-segment verification questions are ordered by editorial priority: CRITICAL, HIGH, then NORMAL. Each question also declares whether the fact is a hard requirement for evaluating the stated scenario, a buyer preference, or an optional signal. The UI shows the priority rationale so an operator understands why a question is surfaced first.
 
 These labels are workflow heuristics, not measured conversion weights or universal truths about every buyer. They are segment-specific defaults and should be overridden by explicit buyer requirements when those are collected. A missing fact is never inferred from the priority assigned to its question.
+## Competitor-to-copywriter evidence bridge
+
+When a fully matched competitor cohort is available, Content Studio may pass abstract editorial hypotheses to the existing AI copywriter. This is not a second generator and it does not change the trusted-fact boundary.
+
+The bridge requires exact matching across city, property type, rooms, district, area band, price-per-square-metre band and search query. Missing target dimensions match only an explicit `unknown` cohort; no wildcard matching is allowed. It also requires at least 20 available descriptions, an aligned observation period, and `REPEATED_OBSERVATION` in both the cohort and description-quality layer.
+
+The bridge can suggest concrete proof, a reasonable fact-to-value explanation, or one clear CTA. Each suggestion carries the observed numerator/denominator, `FREQUENCY_ONLY`, `EDITORIAL_HYPOTHESIS`, and `NOT_MEASURED` labels. It contains no competitor quote or claim. The writer must use only `allowedFacts`, ignore unsupported suggestions, and preserve the existing lead-magnet and CTA constraints.
+
+If the cohort is absent, ambiguous, too small, temporally misaligned, or has no strong editorial gap, the copywriter receives no competitor recommendations. The UI reports the reason. No performance winner or conversion claim is made.
