@@ -35,3 +35,14 @@ The OCR implementation uses Tesseract.js (Apache-2.0) and `@napi-rs/canvas` (MIT
 PDF, DOCX and TXT content is untrusted input. Extracted facts remain `EXTRACTED_UNCONFIRMED`; none are preselected. OCR values must be checked against the source page, especially prices, areas, room counts and addresses. Contradictory values remain `CONFLICTING` until an explicit reviewed value is submitted. Only `USER_CONFIRMED` facts are passed to the generator when a passport object is selected.
 
 Never upload a person's identity passport, personal data, bank details or access credentials. No Avito/CRM connection, publishing or account mutation is included.
+
+
+## Recommended workflow: DOCX for facts, separate photo upload
+
+Use a text-only DOCX as the default property/complex passport. Keep only typed facts and simple label/value tables in that document. Do not embed photographs, scans of floorplans or image collages for the parser to extract. The DOCX parser intentionally reads text and basic tables only.
+
+PDF remains a supported fallback; scanned pages may invoke OCR and cost more processing time. If the same facts can be supplied in DOCX, prefer DOCX for speed and predictable provenance. TXT is also supported by the extraction service.
+
+Photographs enter through the separate Content Studio photo picker: select multiple files or choose a folder in a compatible desktop browser. Current photo review is temporary; images are sent to configured OpenAI Vision and are not yet stored in a persistent property media library. This is separate from passport fact extraction.
+
+See `docs/PASSPORT_AND_MEDIA_WORKFLOW.md` for the product-level workflow and current limitations.
