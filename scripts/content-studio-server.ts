@@ -516,6 +516,7 @@ photoButton.addEventListener("click",async()=>{
 
 form.addEventListener("submit",async e=>{e.preventDefault();button.disabled=true;button.textContent="Готовим варианты…";notice.style.display="none";cards.innerHTML="";empty.style.display="none";meta.textContent="AI анализирует объект";
 const data=Object.fromEntries(new FormData(form).entries());
+if(window.activePassportObjectId)data.propertyPassportId=window.activePassportObjectId;
 try{const response=await fetch("/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось создать варианты");
 const cg=result.competitorGuidance;const cgStatus=cg?.status==="MATCHED_EVIDENCE"?"Найдены редакционные гипотезы по точной конкурентной когорте":cg?.status==="INSUFFICIENT_DATA"?"Когорта совпала, но данных недостаточно — гипотезы не передавались":cg?.status==="NO_ACTIONABLE_SIGNAL"?"В сопоставимой выборке нет достаточно выраженных текстовых сигналов":"Сопоставимая конкурентная когорта не найдена — генерация без конкурентных гипотез";const cgHtml=cg?'<article class="photo-card"><h3>Конкурентные редакционные гипотезы</h3><p class="photo-feedback">'+esc(cgStatus)+' · описаний: '+esc(cg.assessedListings)+'</p>'+(cg.matchedCohort?'<p class="photo-feedback">Сегмент: '+esc(cg.matchedCohort.city)+' · '+esc(cg.matchedCohort.propertyType)+' · '+esc(cg.matchedCohort.rooms)+' комн. · '+esc(cg.matchedCohort.district)+' · '+esc(cg.matchedCohort.areaBand)+' · '+esc(cg.matchedCohort.pricePerSqmBand)+' · '+esc(cg.matchedCohort.searchQuery)+'</p>':'')+((cg.items||[]).length?'<ul>'+cg.items.map(x=>'<li><strong>'+esc(x.direction)+'</strong><br>'+esc(x.observation)+' · '+Math.round(x.prevalence*100)+'% ('+x.listings+'/'+x.denominator+')<br>Класс: '+esc(x.observationClass)+' → '+esc(x.evidenceClass)+' · эффект: не измерен<br>'+esc(x.guardrail)+'</li>').join("")+'</ul>':'')+'<p class="photo-feedback">'+esc(cg.limitation||"")+'</p></article>':"";cards.innerHTML=cgHtml+result.variants.map((v,i)=>{const status=v.complianceStatus;const cls=status==="BLOCKED"?"block":status==="REVIEW"||status==="PENDING"?"review":"";const issues=(v.critique?.issues||[]).map(x=>"<li>"+esc(x.message)+"</li>").join("");const facts=(v.usedFacts||[]).join(" · ");const intel=v.critique?.intelligence;const semantic=intel?.semantic;const quality=intel?.quality;const buyerFit=intel?.buyerFit;const intelHtml=intel?'<div class="photo-card" style="margin-top:12px"><strong>Анализ описания · диагностическая оценка '+esc(quality?.score??"н/д")+'/100</strong><p class="photo-feedback">Hook: '+esc(quality?.hook?.type??"н/д")+' · CTA: '+(quality?.cta?.present?"есть":"нет")+' · достоверность: '+esc(intel.factIntegrity?.status??"н/д")+' · неподтверждённые характеристики: '+esc((intel.factIntegrity?.unverifiedDescriptorClaims||[]).join(", ")||"нет")+'</p><p class="photo-feedback">Аудитория: '+esc(buyerFit?.segment??"н/д")+' · аргументы в тексте: '+esc((buyerFit?.expressedFactKeys||[]).join(", ")||"не обнаружены")+' · подтверждённые, но не раскрытые: '+esc((buyerFit?.notExpressedFactKeys||[]).join(", ")||"нет")+'</p><p class="photo-feedback">'+esc(buyerFit?.limitation??"")+'</p>'+((buyerFit?.argumentHypotheses||[]).length?'<ul class="issues">'+buyerFit.argumentHypotheses.map(x=>'<li><strong>'+esc(x.factKey)+'</strong> · '+esc(String(x.factValue))+'<br>Потребность: '+esc(x.buyerNeed)+'<br>Практическая ценность: '+esc(x.practicalValue)+'<br>Аргумент: '+esc(x.argument)+'<br>Черновик формулировки: «'+esc(x.suggestedCopy)+'»<br>Редакционное направление: '+esc(x.editorialDirection)+' · '+(x.status==="EXPRESSED"?"уже раскрыто":"не раскрыто")+' · эффект: не измерен</li>').join("")+'</ul>':"")+((buyerFit?.verificationQuestions||[]).length?'<p class="photo-feedback">Проверить исходные данные:</p><ul class="issues">'+buyerFit.verificationQuestions.map(x=>'<li><strong>'+esc(x.factKey)+'</strong> · приоритет: '+esc(x.priority==="CRITICAL"?"критичный":x.priority==="HIGH"?"высокий":"обычный")+' · '+esc(x.requirement==="HARD_REQUIREMENT"?"обязательный критерий":x.requirement==="PREFERENCE"?"предпочтение":"дополнительный сигнал")+' · '+esc(x.status==="MISSING"?"факт не передан":"факт не подтверждён")+'<br>'+esc(x.priorityReason)+'<br>'+esc(x.question)+'</li>').join("")+'</ul>':"")+'<p class="photo-feedback">Семантика: покрыто '+(semantic?.coveredTerms?.length??0)+' подтверждённых терминов · не раскрыто: '+esc((semantic?.missingGroundedTerms||[]).join(", ")||"нет")+'</p>'+((semantic?.clusterSummary||[]).length?'<p class="photo-feedback">Кластеры: '+semantic.clusterSummary.map(x=>esc(x.cluster)+': '+x.coveredGroundedTerms+'/'+x.groundedTerms+' раскрыто'+(x.termsNeedingVerification?' · '+x.termsNeedingVerification+' требуют проверки':"")).join(" · ")+'</p>':"")+((semantic?.unsupportedTerms||[]).length?'<p class="photo-feedback">Нужна проверка неподтверждённых слов: '+esc(semantic.unsupportedTerms.join(", "))+'</p>':"")+((semantic?.competitorObservations||[]).length?'<p class="photo-feedback">Конкурентные формулировки (только частота, не эффективность): '+semantic.competitorObservations.map(x=>esc(x.phrase)+" — "+Math.round(x.prevalence*100)+"% выборки").join(" · ")+'</p>':"")+(quality?.leadMagnet?.issues?.length?'<p class="photo-feedback">Лид-магнит: '+esc(quality.leadMagnet.issues.join(" "))+'</p>':"")+(intel.scoreDisclaimer?'<p class="photo-feedback">'+esc(intel.scoreDisclaimer)+'</p>':"")+'</div>':"";return '<article class="result" data-version-id="'+esc(v.id||"") +'"><div class="result-top"><span class="angle">'+esc(labels[v.angle]||v.angle)+'</span><span class="verdict '+cls+'">'+esc(status)+'</span></div><input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea>'+(issues?'<ul class="issues">'+issues+'</ul>':'')+intelHtml+'<div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button></div><div class="facts">Факты: '+esc(facts||"не указаны")+'</div></article>'}).join("");
 meta.textContent=result.variants.length+" варианта · модель "+result.model+(result.saved?" · история сохранена":" · без БД");
@@ -568,7 +569,7 @@ function optionalText(value: unknown): string | undefined {
   const result = value.trim();
   return result || undefined;
 }
-function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyFact[]; audience: string; searchIntent?: string; maxTitleLength: number; city: string; district?: string } {
+function makeInput(raw: unknown, sourceRecordId = "content-studio-form"): { property: Property; facts: VerifiedPropertyFact[]; audience: string; searchIntent?: string; maxTitleLength: number; city: string; district?: string } {
   if (!isObject(raw)) throw new Error("Некорректная карточка объекта");
   const rooms = optionalNumber(raw.rooms, "Комнатность");
   const area = optionalNumber(raw.area, "Площадь");
@@ -585,21 +586,21 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
   const maxTitleLength = Number(raw.maxTitleLength ?? 50);
   if (!Number.isInteger(maxTitleLength) || maxTitleLength < 10 || maxTitleLength > 100) throw new Error("Некорректный лимит заголовка");
   const observedAt = new Date().toISOString();
-  const provenance: Provenance = { source: "operator", sourceRecordId: "content-studio-form", observedAt, verifiedAt: observedAt };
+  const provenance: Provenance = { source: "operator", sourceRecordId, observedAt, verifiedAt: observedAt };
   const facts: VerifiedPropertyFact[] = [];
   const add = (key: string, value: string | number | undefined): void => {
     if (value !== undefined && String(value).trim()) facts.push({ key, value, provenance });
   };
-  add("rooms", rooms); add("areaM2", area); add("complex", optionalText(raw.complex));
+  add("propertyType", optionalText(raw.propertyType) ?? "apartment"); add("rooms", rooms); add("areaM2", area); add("complex", optionalText(raw.complex));
   add("address", optionalText(raw.address)); add("floor", floor); add("floorsTotal", floorsTotal);
-  add("priceRubles", price); add("kitchenAreaM2", kitchenArea);
+  add("priceRubles", price); add("kitchenAreaM2", kitchenArea); add("city", city); add("district", district); add("renovation", optionalText(raw.renovation)); add("layout", optionalText(raw.layout)); add("view", optionalText(raw.view)); add("infrastructure", optionalText(raw.infrastructure));
   const features = typeof raw.features === "string" ? raw.features.split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 20) : [];
   const transport = typeof raw.transport === "string" ? raw.transport.split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 20) : [];
   features.forEach((value, i) => add("feature" + (i + 1), value));
   transport.forEach((value, i) => add("transport" + (i + 1), value));
   const id = typeof raw.propertyId === "string" && /^[0-9a-f-]{36}$/i.test(raw.propertyId) ? raw.propertyId : randomUUID();
   const property: Property = {
-    id, propertyType: "apartment", status: "UNKNOWN",
+    id, propertyType: optionalText(raw.propertyType) ?? "apartment", status: "UNKNOWN",
     ...(rooms !== undefined ? { rooms } : {}), ...(area !== undefined ? { areaM2: area } : {}),
     ...(kitchenArea !== undefined ? { kitchenAreaM2: kitchenArea } : {}),
     ...(floor !== undefined ? { floor } : {}), ...(floorsTotal !== undefined ? { floorsTotal } : {}),
@@ -1112,7 +1113,30 @@ const server = createServer(async (req, res) => {
     if (req.method === "POST" && req.url === "/api/draft") {
       if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
       const raw = await readBody(req);
-      const input = makeInput(raw);
+      let input: ReturnType<typeof makeInput>;
+      if (isObject(raw) && typeof raw.propertyPassportId === "string" && raw.propertyPassportId.length > 0) {
+        if (!/^[0-9a-f-]{36}$/i.test(raw.propertyPassportId)) { sendJson(res, 400, { error: "Некорректный ID карточки объекта" }); return; }
+        if (!propertyPassportStore) { sendJson(res, 503, { error: "Для генерации из карточки объекта настройте DATABASE_URL и примените миграции" }); return; }
+        const passport = await propertyPassportStore.get(raw.propertyPassportId);
+        if (!passport) { sendJson(res, 404, { error: "Карточка объекта не найдена" }); return; }
+        const confirmed = await propertyPassportStore.confirmedFacts(raw.propertyPassportId);
+        if (!confirmed.length) { sendJson(res, 409, { error: "В карточке пока нет подтверждённых фактов. Проверьте документ и подтвердите характеристики." }); return; }
+        const fieldMap: Record<string, string> = {
+          propertyType:"propertyType", rooms:"rooms", areaM2:"area", kitchenAreaM2:"kitchenArea", floor:"floor",
+          floorsTotal:"floorsTotal", priceRubles:"price", city:"city", district:"district", complex:"complex",
+          address:"address", renovation:"renovation", layout:"layout", view:"view", transport:"transport", infrastructure:"infrastructure"
+        };
+        const trusted: Record<string, unknown> = {
+          propertyId: passport.id, audience: raw.audience, searchIntent: raw.searchIntent, maxTitleLength: raw.maxTitleLength
+        };
+        for (const fact of confirmed) {
+          const field = fieldMap[fact.key];
+          if (field) trusted[field] = fact.value;
+        }
+        input = makeInput(trusted, "property-passport:" + passport.id);
+      } else {
+        input = makeInput(raw);
+      }
       const marketReports = competitorStore
         ? analyzeMarketContentPatterns((await competitorStore.listLatest(200)).map((item: any) => ({
             ...item, observedAt: item.observedAt ?? item.lastObservedAt ?? null,
@@ -1133,6 +1157,7 @@ const server = createServer(async (req, res) => {
       sendJson(res, 200, {
         model: modelName,
         generatedAt: new Date().toISOString(), propertyId: input.property.id, saved,
+        ...(isObject(raw) && typeof raw.propertyPassportId === "string" ? { source: "CONFIRMED_PROPERTY_PASSPORT", propertyPassportId: raw.propertyPassportId } : { source: "MANUAL_FORM" }),
         competitorGuidance,
         variants: variants.map(({ angle, content, critique }) => ({
           id: content.id, angle, title: content.title, description: content.description,
