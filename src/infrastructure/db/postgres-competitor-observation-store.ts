@@ -157,6 +157,7 @@ export class PostgresCompetitorObservationStore {
     const result=await this.db.query(
       `SELECT l.id AS listing_id,s.id AS snapshot_id,s.city,s.district,s.property_type,s.rooms,
        s.search_query,s.search_position,s.observed_at,
+       (SELECT max(p.analyzed_at) FROM competitor_listing_photo_observations p WHERE p.snapshot_id=s.id) AS photo_captured_at,
        COALESCE((SELECT json_agg(json_build_object(
          'position',p.position,'fileName',p.file_name,'sha256',p.sha256,'scene',p.scene,
          'qualityScore',p.quality_score,'brightnessScore',p.brightness_score,'clutterScore',p.clutter_score,
@@ -175,7 +176,7 @@ export class PostgresCompetitorObservationStore {
       return {listingId:String(row.listing_id),snapshotId:String(row.snapshot_id),city:row.city??null,district:row.district??null,
         propertyType:row.property_type??null,rooms:row.rooms==null?null:Number(row.rooms),searchQuery:row.search_query??null,
         searchPosition:row.search_position==null?null:Number(row.search_position),
-        observedAt:new Date(String(row.observed_at)).toISOString(),photos};
+        observedAt:new Date(String(row.observed_at)).toISOString(),photoCapturedAt:row.photo_captured_at?new Date(String(row.photo_captured_at)).toISOString():null,photos};
     });
   }
 
