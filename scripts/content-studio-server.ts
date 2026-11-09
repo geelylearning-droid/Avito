@@ -20,6 +20,8 @@ import { buildSearchQueryPerformanceReports } from "../src/application/competiti
 import { buildQueryContentComparisons } from "../src/application/competitive-intelligence/query-content-performance.js";
 import { planTitleExperiment, evaluateTitleExperiment } from "../src/application/competitive-intelligence/title-experiment.js";
 import { PostgresTitleExperimentStore } from "../src/infrastructure/db/postgres-title-experiment-store.js";
+import { planDescriptionExperiment, type DescriptionExperimentCandidate } from "../src/application/experiments/description-experiment.js";
+import { PostgresDescriptionExperimentStore, type DescriptionConfounder } from "../src/infrastructure/db/postgres-description-experiment-store.js";
 import { PostgresPromotionRankObservationStore } from "../src/infrastructure/db/postgres-promotion-rank-observation-store.js";
 import { PostgresVasPriceSnapshotStore } from "../src/infrastructure/db/postgres-vas-price-snapshot-store.js";
 import { PostgresCpxSnapshotStore } from "../src/infrastructure/db/postgres-cpx-snapshot-store.js";
@@ -42,6 +44,7 @@ const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
 const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) : undefined;
 const titleExperimentStore = pool ? new PostgresTitleExperimentStore(pool) : undefined;
+const descriptionExperimentStore = pool ? new PostgresDescriptionExperimentStore(pool) : undefined;
 const competitorStore = pool ? new PostgresCompetitorObservationStore(pool) : undefined;
 const promotionRankStore = pool ? new PostgresPromotionRankObservationStore(pool) : undefined;
 const vasPriceStore = pool ? new PostgresVasPriceSnapshotStore(pool) : undefined;
@@ -80,6 +83,16 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div id="title-experiment-detail" style="margin-top:14px"></div>
 <div class="field"><label>Метрики одного общего окна (JSON-массив)</label><textarea id="title-experiment-metrics" rows="7" placeholder='[{"listingId":"UUID","arm":"CONTROL","assignedAt":"ISO дата из подтверждённых назначений","windowFrom":"ISO","windowTo":"ISO","impressions":1000,"views":100,"contacts":10,"qualifiedLeads":4,"crmCovered":true}]'></textarea></div>
 <button class="copy" id="title-experiment-evaluate" type="button">Оценить результаты выбранного эксперимента</button>
+</section>
+<section class="photo-panel" id="description-experiment-panel" style="margin:0 0 20px">
+<h2>Центр экспериментов с описаниями</h2>
+<p>Проверяем только влияние описания: заголовки контрольной и тестовой версии должны совпадать. Сначала сотрудник вручную применяет назначенные версии и фиксирует их в истории Content Studio. Не менее 10 сопоставимых пар. Никаких изменений на Avito отсюда не выполняется.</p>
+<div class="field"><label>ID эксперимента</label><input id="description-experiment-id" maxlength="100" placeholder="description-kazan-01"></div>
+<div class="field"><label>Seed рандомизации</label><input id="description-experiment-seed" maxlength="120" placeholder="description-seed-2026-11"></div>
+<div class="field"><label>Кандидаты (JSON-массив)</label><textarea id="description-experiment-candidates" rows="9" placeholder='[{"listingId":"UUID объявления","city":"Казань","district":"Центр","propertyType":"apartment","rooms":2,"areaSqm":54,"priceRub":9000000,"controlVersionId":"UUID версии A","variantVersionId":"UUID версии B","controlTitle":"Одинаковый заголовок","variantTitle":"Одинаковый заголовок","controlDescription":"Описание A","variantDescription":"Описание B","photoSetFingerprint":"photos-v1","promotionState":"standard","availabilityState":"available","listingAgeDays":12}]'></textarea></div>
+<div class="photo-upload"><button class="primary" id="description-experiment-create" type="button">Сформировать и сохранить план</button><button class="copy" id="description-experiment-refresh" type="button">Обновить список</button><span id="description-experiment-status" class="muted" aria-live="polite"></span></div>
+<div id="description-experiment-list" class="photo-grid"></div>
+<div id="description-experiment-detail" style="margin-top:14px"></div>
 </section>
 <section class="photo-panel" id="financial-center-panel" style="margin:0 0 20px">
 <h2>Финансовый центр агентства</h2>
@@ -309,6 +322,36 @@ titleExperimentEvaluate.addEventListener("click",async()=>{
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось оценить эксперимент");titleExperimentStatus.textContent="Результат: "+d.evaluation.status;await refreshTitleExperiments();await loadTitleExperiment(selectedTitleExperimentId);
  }catch(e){titleExperimentStatus.textContent=e.message;}finally{titleExperimentEvaluate.disabled=false;}
 });
+const descriptionExperimentId=document.getElementById("description-experiment-id"),descriptionExperimentSeed=document.getElementById("description-experiment-seed"),descriptionExperimentCandidates=document.getElementById("description-experiment-candidates");
+const descriptionExperimentCreate=document.getElementById("description-experiment-create"),descriptionExperimentRefresh=document.getElementById("description-experiment-refresh"),descriptionExperimentStatus=document.getElementById("description-experiment-status"),descriptionExperimentList=document.getElementById("description-experiment-list"),descriptionExperimentDetail=document.getElementById("description-experiment-detail");
+let selectedDescriptionExperimentId="";
+async function refreshDescriptionExperiments(){
+ descriptionExperimentRefresh.disabled=true;
+ try{const r=await fetch("/api/description-experiments",{cache:"no-store"}),d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось загрузить эксперименты");
+  descriptionExperimentList.innerHTML=(d.experiments||[]).map(e=>'<article class="photo-card"><strong>'+esc(e.id)+'</strong><p class="photo-feedback">Статус: '+esc(e.status)+' · пар: '+e.plan.matchedPairs+' · объявлений: '+e.plan.assignments.length+'</p><p class="photo-feedback">Создан: '+esc(new Date(e.plannedAt).toLocaleString("ru-RU"))+'</p><button class="copy" type="button" data-open-description-experiment="'+esc(e.id)+'">Открыть</button></article>').join("")||'<p class="muted">Сохранённых экспериментов пока нет.</p>';
+  descriptionExperimentList.querySelectorAll("[data-open-description-experiment]").forEach(b=>b.addEventListener("click",()=>loadDescriptionExperiment(b.dataset.openDescriptionExperiment)));
+  descriptionExperimentStatus.textContent="Экспериментов: "+(d.experiments||[]).length;
+ }catch(e){descriptionExperimentStatus.textContent=e.message;}finally{descriptionExperimentRefresh.disabled=false;}
+}
+async function loadDescriptionExperiment(id){
+ try{const r=await fetch("/api/description-experiments/"+encodeURIComponent(id),{cache:"no-store"}),d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось открыть эксперимент");
+  selectedDescriptionExperimentId=id;const e=d.experiment,activation=new Map((d.activations||[]).map(a=>[a.listingId,a]));
+  const rows=e.plan.assignments.map(a=>{const actual=activation.get(a.listingId),confirmed=actual&&actual.contentVersionId===a.contentVersionId&&actual.assignedAt;return '<tr><td>'+esc(a.arm)+'</td><td>'+esc(a.listingId)+'</td><td>'+esc(a.contentVersionId)+'</td><td>'+(confirmed?'С '+esc(new Date(actual.assignedAt).toLocaleString("ru-RU"))+' · до '+esc(actual.endsAt?new Date(actual.endsAt).toLocaleString("ru-RU"):"настоящее время"):'Не применено / не зафиксировано')+'</td><td>'+(actual?.currentVersionMatches?'Совпадает':'Проверить назначение')+'</td></tr>';}).join("");
+  const canStart=e.status==="PLANNED",canClose=e.status==="RUNNING"||e.status==="CONTAMINATED";
+  descriptionExperimentDetail.innerHTML='<article class="photo-card"><h3>'+esc(e.id)+' · '+esc(e.status)+'</h3><p class="photo-feedback">Пар: '+e.plan.matchedPairs+' · исключено: '+e.plan.excludedListingIds.length+' · seed: '+esc(e.seed)+'</p><p class="photo-feedback">Фактический период: '+esc(e.startedAt?new Date(e.startedAt).toLocaleString("ru-RU"):"ещё не начат")+' — '+esc(e.closedAt?new Date(e.closedAt).toLocaleString("ru-RU"):"идёт / не начат")+'</p><p class="photo-feedback">Перед запуском примените вручную версии из плана и зафиксируйте каждую в Content Studio. Изменения цены, фотографий, продвижения и доступности обязательно регистрируйте: они загрязняют сравнение.</p>'+(canStart?'<button class="primary" id="description-experiment-start" type="button">Проверить назначения и запустить</button>':"")+(canClose?'<button class="copy" id="description-experiment-close" type="button">Закрыть период</button><div class="field" style="margin-top:12px"><label>Объявление с изменившимися условиями</label><select id="description-confounder-listing">'+e.plan.assignments.map(a=>'<option value="'+esc(a.listingId)+'">'+esc(a.listingId)+'</option>').join("")+'</select></div><div class="twocol"><div class="field"><label>Что изменилось</label><select id="description-confounder-type"><option value="PRICE">Цена</option><option value="PHOTOS">Фотографии</option><option value="PROMOTION">Продвижение</option><option value="AVAILABILITY">Доступность</option><option value="OTHER">Другое</option></select></div><div class="field"><label>Описание изменения</label><input id="description-confounder-details" maxlength="1000" placeholder="Например, цена снижена на 200 000 ₽"></div></div><button class="copy" id="description-confounder-save" type="button">Зафиксировать смешивающий фактор</button>':"")+'<details open><summary>Назначения и периоды использования</summary><table><thead><tr><th>Группа</th><th>Объявление</th><th>Версия</th><th>Период</th><th>Проверка</th></tr></thead><tbody>'+rows+'</tbody></table></details><details><summary>Исходные условия</summary><ul>'+e.plan.assignments.map(a=>'<li>'+esc(a.listingId)+' · '+esc(JSON.stringify(a.baseline))+'</li>').join("")+'</ul></details><details><summary>Журнал событий</summary><ul>'+(d.events||[]).map(v=>'<li>'+esc(v.eventType)+' · '+esc(v.listingId||"эксперимент")+' · '+esc(new Date(v.occurredAt).toLocaleString("ru-RU"))+' · '+esc(JSON.stringify(v.payload))+'</li>').join("")+'</ul></details></article>';
+  const start=document.getElementById("description-experiment-start");if(start)start.addEventListener("click",async()=>{start.disabled=true;try{const sr=await fetch("/api/description-experiments/"+encodeURIComponent(id)+"/start",{method:"POST"}),sd=await sr.json();if(!sr.ok)throw new Error(sd.error||"Не удалось запустить");descriptionExperimentStatus.textContent="Эксперимент запущен после сверки активных версий.";await refreshDescriptionExperiments();await loadDescriptionExperiment(id);}catch(err){descriptionExperimentStatus.textContent=err.message;start.disabled=false;}});
+  const close=document.getElementById("description-experiment-close");if(close)close.addEventListener("click",async()=>{close.disabled=true;try{const cr=await fetch("/api/description-experiments/"+encodeURIComponent(id)+"/close",{method:"POST"}),cd=await cr.json();if(!cr.ok)throw new Error(cd.error||"Не удалось закрыть период");await refreshDescriptionExperiments();await loadDescriptionExperiment(id);}catch(err){descriptionExperimentStatus.textContent=err.message;close.disabled=false;}});
+  const save=document.getElementById("description-confounder-save");if(save)save.addEventListener("click",async()=>{save.disabled=true;try{const cr=await fetch("/api/description-experiments/"+encodeURIComponent(id)+"/confounders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({listingId:document.getElementById("description-confounder-listing").value,type:document.getElementById("description-confounder-type").value,details:document.getElementById("description-confounder-details").value})}),cd=await cr.json();if(!cr.ok)throw new Error(cd.error||"Не удалось записать изменение");descriptionExperimentStatus.textContent="Изменение записано. Сравнение помечено как CONTAMINATED.";await refreshDescriptionExperiments();await loadDescriptionExperiment(id);}catch(err){descriptionExperimentStatus.textContent=err.message;save.disabled=false;}});
+ }catch(e){descriptionExperimentDetail.textContent=e.message;}
+}
+descriptionExperimentRefresh.addEventListener("click",refreshDescriptionExperiments);
+descriptionExperimentCreate.addEventListener("click",async()=>{
+ descriptionExperimentCreate.disabled=true;
+ try{const candidates=JSON.parse(descriptionExperimentCandidates.value);if(!Array.isArray(candidates))throw new Error("Кандидаты должны быть JSON-массивом");
+  const r=await fetch("/api/description-experiments/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({experimentId:descriptionExperimentId.value.trim(),seed:descriptionExperimentSeed.value.trim(),candidates})});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось создать план");descriptionExperimentStatus.textContent="План сохранён. Проверьте и вручную примените назначения.";await refreshDescriptionExperiments();await loadDescriptionExperiment(d.experiment.id);
+ }catch(e){descriptionExperimentStatus.textContent=e.message;}finally{descriptionExperimentCreate.disabled=false;}
+});
 async function refreshObjects(){try{const r=await fetch("/api/objects");const d=await r.json();savedObjects.innerHTML='<option value="">Выберите сохранённый объект</option>'+(d.objects||[]).map(o=>'<option value="'+esc(o.id)+'">'+esc(o.label)+' · '+o.versionsCount+' верс.</option>').join("");historyStatus.textContent=d.enabled?"История сохраняется автоматически. Выберите объект, чтобы открыть все версии.":"История отключена: настройте DATABASE_URL и примените миграции.";}catch{historyStatus.textContent="Не удалось загрузить историю объектов.";}}
 function wireCardActions(){cards.querySelectorAll("[data-copy]").forEach(btn=>btn.addEventListener("click",()=>{const card=btn.closest(".result");navigator.clipboard.writeText(card.querySelector("input").value+"\n\n"+card.querySelector("textarea").value).then(()=>btn.textContent="Скопировано").catch(()=>btn.textContent="Не удалось скопировать");}));cards.querySelectorAll("[data-save]").forEach(btn=>btn.addEventListener("click",async()=>{const card=btn.closest(".result");btn.disabled=true;try{const r=await fetch("/api/versions/"+encodeURIComponent(card.dataset.versionId),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:card.querySelector("input").value,description:card.querySelector("textarea").value})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось сохранить");card.dataset.versionId=d.versionId;btn.textContent="Сохранено новой версией";card.querySelector(".verdict").textContent="REVIEW";}catch(e){btn.textContent=e.message;}finally{btn.disabled=false;}}));}
 function renderVersions(versions){activeHistory=versions;cards.innerHTML=versions.map(v=>'<article class="result" data-version-id="'+esc(v.id)+'"><div class="result-top"><span class="angle">'+esc(v.angle||"СОХРАНЁННАЯ ВЕРСИЯ")+'</span><span class="verdict '+(v.selected?"":"review")+'">'+(v.selected?"ВЫБРАННЫЙ ВАРИАНТ":esc(v.complianceStatus))+'</span></div><input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea><div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button><button class="copy" type="button" data-select>Выбрать основной</button><button class="copy" type="button" data-assign>Зафиксировать применение</button></div><div class="facts">Сохранено: '+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+'</div></article>').join("");comparePanel.style.display=versions.length>1?"block":"none";const opts=versions.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.angle||"Вариант")+" · "+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+(v.selected?" · выбран":"")+'</option>').join("");compareA.innerHTML=opts;compareB.innerHTML=opts;if(versions.length>1)compareB.selectedIndex=1;wireCardActions();wireAssignmentButtons();cards.querySelectorAll("[data-select]").forEach(btn=>btn.addEventListener("click",async()=>{const id=btn.closest(".result").dataset.versionId;btn.disabled=true;try{const r=await fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/versions/"+encodeURIComponent(id)+"/select",{method:"POST"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось выбрать вариант");historyStatus.textContent="Основной вариант сохранён. После появления метрик его можно будет связать с результатами объявления.";const refreshed=await fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/versions");const data=await refreshed.json();renderVersions(data.versions||[]);}catch(e){notice.textContent=e.message;notice.style.display="block";}finally{btn.disabled=false;}}));}
@@ -357,6 +400,7 @@ refreshPromotionListings();
 competitorForm.addEventListener("submit",async e=>{e.preventDefault();competitorSubmit.disabled=true;competitorSubmit.textContent="Сохраняем…";competitorStatus.textContent="";try{const data=Object.fromEntries(new FormData(competitorForm).entries());const r=await fetch("/api/competitors/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось сохранить наблюдение");competitorStatus.textContent=d.snapshotCreated?"Наблюдение сохранено.":"Данные не изменились — дубликат снимка не создан, время последней проверки обновлено.";refreshCompetitors();}catch(e){competitorStatus.textContent=e.message;}finally{competitorSubmit.disabled=false;competitorSubmit.textContent="Сохранить наблюдение";}});
 refreshCompetitors();
 refreshTitleExperiments();
+refreshDescriptionExperiments();
 refreshObjects();
 refreshFinancialCenter();
 loadHistory.addEventListener("click",async()=>{if(!savedObjects.value)return;loadHistory.disabled=true;try{const id=savedObjects.value;const objectResponse=await fetch("/api/objects/"+encodeURIComponent(id));const objectData=await objectResponse.json();if(!objectResponse.ok)throw new Error(objectData.error||"Ошибка загрузки объекта");for(const [key,value] of Object.entries(objectData.object||{})){const field=form.elements.namedItem(key);if(field&&value!=null)field.value=Array.isArray(value)?value.join("\n"):String(value);}form.elements.namedItem("propertyId").value=id;await loadListingsForObject(id);const r=await fetch("/api/objects/"+encodeURIComponent(id)+"/versions");const d=await r.json();if(!r.ok)throw new Error(d.error||"Ошибка загрузки");renderVersions(d.versions||[]);empty.style.display="none";meta.textContent=(d.versions||[]).length+" сохранённых версий · карточка загружена";}catch(e){notice.textContent=e.message;notice.style.display="block";}finally{loadHistory.disabled=false;}});
@@ -533,6 +577,63 @@ const server = createServer(async (req, res) => {
       } catch(error) {
         sendJson(res,400,{error:error instanceof Error?error.message:"Некорректный запрос истории"});
       }
+      return;
+    }
+
+    if(req.method==="GET"&&req.url==="/api/description-experiments"){
+      if(!descriptionExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
+      sendJson(res,200,{experiments:await descriptionExperimentStore.list()});return;
+    }
+    const descriptionExperimentMatch=req.method==="GET"?/^\/api\/description-experiments\/([a-zA-Z0-9._-]{1,100})$/.exec(req.url??""):null;
+    if(descriptionExperimentMatch){
+      if(!descriptionExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
+      const experiment=await descriptionExperimentStore.get(descriptionExperimentMatch[1]!);
+      if(!experiment){sendJson(res,404,{error:"Эксперимент не найден"});return;}
+      const [activations,events]=await Promise.all([descriptionExperimentStore.activations(experiment.id),descriptionExperimentStore.events(experiment.id)]);
+      sendJson(res,200,{experiment,activations,events});return;
+    }
+    if(req.method==="POST"&&req.url==="/api/description-experiments/plan"){
+      if(!descriptionExperimentStore){sendJson(res,503,{error:"Для сохранения экспериментов настройте DATABASE_URL и примените миграции"});return;}
+      const raw=await readBody(req,512_000);
+      if(!isObject(raw)||typeof raw.experimentId!=="string"||typeof raw.seed!=="string"||!Array.isArray(raw.candidates)){
+        sendJson(res,400,{error:"Передайте experimentId, seed и массив candidates"});return;
+      }
+      try{
+        const plan=planDescriptionExperiment(raw.experimentId,raw.seed,raw.candidates as DescriptionExperimentCandidate[]);
+        if(plan.status!=="READY"){sendJson(res,422,{plan,error:"Недостаточно сопоставимых пар: требуется минимум 10"});return;}
+        const experiment=await descriptionExperimentStore.create(plan);
+        sendJson(res,201,{experiment});
+      }catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось сохранить план эксперимента"});}
+      return;
+    }
+    const descriptionExperimentStart=req.method==="POST"?/^\/api\/description-experiments\/([a-zA-Z0-9._-]{1,100})\/start$/.exec(req.url??""):null;
+    if(descriptionExperimentStart){
+      if(!descriptionExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
+      try{const experiment=await descriptionExperimentStore.start(descriptionExperimentStart[1]!);
+       if(!experiment){sendJson(res,404,{error:"Эксперимент не найден"});return;}
+       sendJson(res,200,{experiment,activations:await descriptionExperimentStore.activations(experiment.id)});
+      }catch(error){sendJson(res,409,{error:error instanceof Error?error.message:"Не удалось запустить эксперимент"});}
+      return;
+    }
+    const descriptionConfounder=req.method==="POST"?/^\/api\/description-experiments\/([a-zA-Z0-9._-]{1,100})\/confounders$/.exec(req.url??""):null;
+    if(descriptionConfounder){
+      if(!descriptionExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
+      const raw=await readBody(req);
+      if(!isObject(raw)||typeof raw.listingId!=="string"||typeof raw.type!=="string"||typeof raw.details!=="string"){
+       sendJson(res,400,{error:"Передайте listingId, type и details"});return;
+      }
+      try{await descriptionExperimentStore.recordConfounderChange(descriptionConfounder[1]!,raw.listingId,raw.type as DescriptionConfounder,raw.details);
+       sendJson(res,200,{status:"CONTAMINATED"});
+      }catch(error){sendJson(res,409,{error:error instanceof Error?error.message:"Не удалось записать смешивающий фактор"});}
+      return;
+    }
+    const descriptionExperimentClose=req.method==="POST"?/^\/api\/description-experiments\/([a-zA-Z0-9._-]{1,100})\/close$/.exec(req.url??""):null;
+    if(descriptionExperimentClose){
+      if(!descriptionExperimentStore){sendJson(res,503,{error:"Для центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
+      try{const experiment=await descriptionExperimentStore.close(descriptionExperimentClose[1]!);
+       if(!experiment){sendJson(res,404,{error:"Эксперимент не найден"});return;}
+       sendJson(res,200,{experiment});
+      }catch(error){sendJson(res,409,{error:error instanceof Error?error.message:"Не удалось закрыть эксперимент"});}
       return;
     }
 

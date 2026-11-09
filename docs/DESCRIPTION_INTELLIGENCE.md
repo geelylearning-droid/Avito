@@ -330,3 +330,37 @@ The bridge requires exact matching across city, property type, rooms, district, 
 The bridge can suggest concrete proof, a reasonable fact-to-value explanation, or one clear CTA. Each suggestion carries the observed numerator/denominator, `FREQUENCY_ONLY`, `EDITORIAL_HYPOTHESIS`, and `NOT_MEASURED` labels. It contains no competitor quote or claim. The writer must use only `allowedFacts`, ignore unsupported suggestions, and preserve the existing lead-magnet and CTA constraints.
 
 If the cohort is absent, ambiguous, too small, temporally misaligned, or has no strong editorial gap, the copywriter receives no competitor recommendations. The UI reports the reason. No performance winner or conversion claim is made.
+
+## Description Experiment Engine — first implementation
+
+The first implementation establishes an operator-controlled, matched-pair protocol for testing description variants on the agency's own listings. It deliberately does not evaluate performance yet.
+
+### Protocol
+
+- Each candidate listing supplies two immutable Content Studio version IDs.
+- The control and variant versions must have the same normalized title and different non-empty descriptions. A title change invalidates the candidate because this experiment isolates description only.
+- Listings are paired within exact normalized city, district, property type, room count, area band and price-per-square-metre band.
+- A seeded deterministic assignment puts one listing in each pair into CONTROL and the other into VARIANT.
+- At least 10 matched pairs are required to create a runnable experiment. Smaller samples are returned as `INSUFFICIENT_MATCHED_PAIRS` and cannot be started.
+- The plan stores each assigned version ID, a SHA-256 fingerprint of its normalized description, pair/stratum, and baseline snapshots.
+- Baseline snapshots include price, photo-set fingerprint, promotion state, availability state and listing age. Unknown values remain null; they are never replaced with zero or guessed values.
+
+### Version and period integrity
+
+An experiment cannot start until every listing has an active `listing_content_assignments` row whose content version exactly matches the randomized plan. The start time is derived from the actual assignment timestamps, not the time the operator clicks Start. The store captures the active assignment ID and timestamp for each listing.
+
+The experiment detail view exposes the version, arm, actual start time and end time. If a version is replaced later, its assignment period closes through the existing content-assignment history. Closing the experiment records the end of the experiment period without changing the live listing.
+
+### Confounders and contamination
+
+The operator can append a timestamped event when price, photos, promotion, availability or another material condition changes. The experiment is then marked `CONTAMINATED`; the event remains in the append-only event journal. This is a conservative invalidation signal, not an automatic claim that the new version lost. Baseline snapshots and event history remain available for later analysis.
+
+### Explicit non-goals of this slice
+
+- No automatic publication, content assignment, promotion changes or Avito account mutation.
+- No live Avito or CRM integration is activated by this feature.
+- No CTR, contact conversion, qualified-lead or ROMI winner is calculated yet.
+- No causal conclusion is made from a before/after comparison.
+- The 10-pair threshold is an operational minimum, not a statistical-power guarantee.
+
+The next experiment slice should add a preregistered metric contract and an evaluation adapter only after authorized, reliable listing-level metric sources are available. It must use aligned post-assignment windows, preserve missing coverage, and report price/photo/promotion/availability changes as confounders rather than silently attributing their effect to description text.
