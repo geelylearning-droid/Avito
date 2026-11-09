@@ -1,23 +1,37 @@
 # Property Passport Document Extraction
 
 ## Implemented
+
 - Safe filename, format and size validation.
-- DOCX text extraction from `word/document.xml` using Node built-ins; macros and external relationships are not executed.
+- DOCX extraction from `word/document.xml`; macros and external relationships are not executed.
+- PDF text-layer extraction with Mozilla PDF.js.
+- Scanned and sparse-text PDF pages are rendered with `@napi-rs/canvas` and recognized locally with Tesseract.js using Russian and English language models.
+- OCR page confidence, page number, extraction method and source quote are retained in fact provenance.
+- Low-confidence OCR pages and pages that remain unreadable are explicitly reported; OCR facts remain unconfirmed.
 - UTF-8 TXT extraction.
-- Paragraph-level source references are retained and passed to the explicit-label fact extractor.
-- Extracted text is limited to 100,000 characters; uploaded bytes are limited to 10 MiB.
+- Extracted text is limited to 100,000 characters; uploaded bytes are limited to 10 MiB; PDF files are limited to 200 pages.
 - `POST /api/property-passport/extract` provides stateless preview.
-- `POST /api/property-passports` stores the original bytes, SHA-256, extraction snapshot and fact records when PostgreSQL is configured.
+- `POST /api/property-passports` stores original bytes, SHA-256, extraction snapshot and fact records when PostgreSQL is configured.
+- The persistent upload response includes the extraction result, so the UI does not run expensive OCR twice.
 - The Content Studio UI requires a named employee to explicitly confirm selected facts before they can be used.
-- `POST /api/draft` can load a persistent passport object by ID and uses only its `USER_CONFIRMED` facts as factual input; unconfirmed, conflicting, missing and unverified facts are excluded.
+- `POST /api/draft` reloads a persistent passport object server-side and uses only `USER_CONFIRMED` facts as factual input.
 - Confirmations and subsequent reviews are recorded in immutable event history.
 
 ## Not yet implemented
-- PDF text extraction and OCR for scanned documents/images.
-- Page-level PDF citations; DOCX provenance currently uses paragraph numbers.
-- Full editing and conflict-resolution interface for missing/conflicting facts; the review API exists, but the UI is still partial.
+
+- OCR for images embedded inside DOCX documents and images that are not full-page PDF scans.
+- Reliable reconstruction of complex multi-column PDF/DOCX tables; current extraction retains readable text but does not guarantee cell-to-value mapping.
+- Full UI for editing missing fields and resolving conflicting values; the review API exists, but the interface remains partial.
+- End-to-end OCR runtime verification against a representative collection of real scanned property passports.
+
+## OCR runtime configuration
+
+Tesseract.js runs inside the application process; the uploaded property document is not sent to an OCR provider. Tesseract.js language data is fetched from its configured source by default. For deterministic/offline deployment, set `TESSDATA_PATH` to a local directory containing `rus.traineddata.gz` and `eng.traineddata.gz`. The OCR worker is limited to one worker and PDF pages are rendered with a pixel budget to control memory use.
+
+The OCR implementation uses Tesseract.js (Apache-2.0) and `@napi-rs/canvas` (MIT), not AGPL-licensed Scribe.js.
 
 ## Trust boundary
-PDF, DOCX and TXT content is untrusted input. PDF files are limited to 10 MiB and 200 pages. PDF pages with a text layer are extracted directly; pages without one are sent to local Tesseract.js OCR using Russian and English models. The document itself is processed in the application process and is not uploaded to an OCR provider. By default, language data is downloaded from Tesseract.js configured language-data source; set `TESSDATA_PATH` to a local directory containing `rus.traineddata.gz` and `eng.traineddata.gz` for offline/self-hosted language data. Extracted facts remain `EXTRACTED_UNCONFIRMED`; none are preselected. A named employee must explicitly confirm facts. Missing required fields are stored as `MISSING`. Contradictory values remain `CONFLICTING` until an explicit reviewed value is submitted. Only `USER_CONFIRMED` facts are passed to the generator when a passport object is selected.
+
+PDF, DOCX and TXT content is untrusted input. Extracted facts remain `EXTRACTED_UNCONFIRMED`; none are preselected. OCR values must be checked against the source page, especially prices, areas, room counts and addresses. Contradictory values remain `CONFLICTING` until an explicit reviewed value is submitted. Only `USER_CONFIRMED` facts are passed to the generator when a passport object is selected.
 
 Never upload a person's identity passport, personal data, bank details or access credentials. No Avito/CRM connection, publishing or account mutation is included.
