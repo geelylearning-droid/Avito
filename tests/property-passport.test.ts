@@ -22,6 +22,20 @@ test("extracts explicitly labelled property facts with line provenance", () => {
   assert.deepEqual(result.missingSuggestedFields, []);
 });
 
+test("retains PDF OCR page and confidence provenance on extracted facts", () => {
+  const result = extractPropertyPassportFacts("Город: Казань", "scan.pdf", [
+    { page: 2, extractionMethod: "PDF_OCR", confidence: 91 },
+  ]);
+  assert.deepEqual(result.facts[0]?.sources[0], {
+    sourceName: "scan.pdf",
+    lineNumber: 1,
+    quote: "Город: Казань",
+    pageNumber: 2,
+    extractionMethod: "PDF_OCR",
+    confidence: 91,
+  });
+});
+
 test("marks repeated conflicting values instead of choosing one", () => {
   const result = extractPropertyPassportFacts([
     "Комнат: 2",
