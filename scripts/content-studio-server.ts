@@ -1114,7 +1114,7 @@ const server = createServer(async (req, res) => {
 
     if (req.method === "GET" && req.url?.startsWith("/api/photo-file/")) {
       if (!pool) { sendJson(res,503,{error:"DATABASE_URL не настроен"}); return; }
-      const id = req.url.slice("/api/photo-file/".length).split("?")[0];
+      const id = req.url.slice("/api/photo-file/".length).split("?")[0] ?? "";
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) { sendJson(res,400,{error:"Некорректный ID фото"}); return; }
       const result = await pool.query("SELECT storage_key,mime_type FROM listing_media WHERE id=$1 AND storage_key IS NOT NULL",[id]);
       if (!result.rows.length) { sendJson(res,404,{error:"Фото не найдено"}); return; }
