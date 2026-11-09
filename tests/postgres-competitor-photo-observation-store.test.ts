@@ -11,7 +11,7 @@ const photo={position:1,fileName:"01-cover.jpg",sha256:"a".repeat(64),scene:"LIV
 class FakeDb {
  statements:string[]=[];
  released=false;
- async query(sql:string){this.statements.push(sql);return{rows:[]};}
+ async query(sql:string){this.statements.push(sql);return sql.includes("SELECT 1 FROM competitor_listing_snapshots")?{rows:[{id:snapshotId}]}:{rows:[]};}
  async connect(){
   const owner=this;
   return {query:async(sql:string)=>{
@@ -34,7 +34,7 @@ test("persists only derived competitor photo descriptors under the matching snap
  assert.ok(!db.statements.some(sql=>sql.includes("content bytea")));
 });
 
-test("rejects a snapshot that belongs to another competitor listing",async()=>{
+test("checks that a photo snapshot belongs to the requested competitor listing",async()=>{
  const db=new FakeDb();
  const store=new PostgresCompetitorObservationStore(db as never);
  const result=await store.snapshotBelongsToListing(listingId,snapshotId);
