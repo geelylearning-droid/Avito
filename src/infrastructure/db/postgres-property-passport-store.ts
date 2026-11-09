@@ -89,7 +89,7 @@ export class PostgresPropertyPassportStore {
     } catch(error){await client.query("ROLLBACK");throw error;} finally{client.release();}
   }
   async confirmedFacts(objectId:string) {
-    const result=await this.db.query("SELECT fact_key,fact_value,confirmed_by,confirmed_at FROM property_passport_facts WHERE object_id=$1 AND status='USER_CONFIRMED' ORDER BY fact_key",[objectId]);
-    return result.rows.map(x=>({key:String(x.fact_key),value:x.fact_value,confirmedBy:String(x.confirmed_by),confirmedAt:new Date(String(x.confirmed_at)).toISOString()}));
+    const result=await this.db.query("SELECT fact_key,fact_value,document_id,confirmed_by,confirmed_at,sources FROM property_passport_facts WHERE object_id=$1 AND status='USER_CONFIRMED' ORDER BY fact_key",[objectId]);
+    return result.rows.map(x=>({key:String(x.fact_key),value:x.fact_value,documentId:String(x.document_id),sources:x.sources,confirmedBy:String(x.confirmed_by),confirmedAt:new Date(String(x.confirmed_at)).toISOString()}));
   }
 }
