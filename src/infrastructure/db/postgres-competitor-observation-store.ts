@@ -26,7 +26,7 @@ function fingerprint(snapshot: CompetitorSnapshotInput): string {
 export class PostgresCompetitorObservationStore {
   constructor(private readonly db: DbPool) {}
 
-  async recordObservation(snapshot: CompetitorSnapshotInput): Promise<{ id: string; externalItemId: string; snapshotCreated: boolean; lastObservedAt: string }> {
+  async recordObservation(snapshot: CompetitorSnapshotInput): Promise<{ id: string; snapshotId: string; externalItemId: string; snapshotCreated: boolean; lastObservedAt: string }> {
     const client = await this.db.connect();
     const payloadFingerprint = fingerprint(snapshot);
     try {
