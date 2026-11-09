@@ -180,8 +180,8 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </section>
 <section class="photo-panel" id="property-passport-panel" style="margin:0 0 20px">
 <h2>Загрузить паспорт объекта</h2>
-<p>Загрузите DOCX или TXT с характеристиками недвижимости. Система извлечёт только явно подписанные поля. Каждый факт нужно проверить и подтвердить перед переносом в карточку объявления.</p>
-<div class="photo-upload"><input id="property-passport-file" type="file" accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"><button class="copy" id="property-passport-upload" type="button">Разобрать документ</button><span id="property-passport-status" class="muted" aria-live="polite"></span></div>
+<p>Загрузите PDF или DOCX с характеристиками недвижимости. Система извлечёт текст и явно подписанные поля. Сканированные страницы и изображения пока требуют отдельного OCR. Каждый факт нужно проверить и подтвердить перед переносом в карточку объявления.</p>
+<div class="photo-upload"><input id="property-passport-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><button class="copy" id="property-passport-upload" type="button">Разобрать документ</button><span id="property-passport-status" class="muted" aria-live="polite"></span></div>
 <div class="field" style="margin-top:12px"><label>Сотрудник, подтверждающий факты</label><input id="property-passport-actor" maxlength="120" placeholder="Имя или рабочий ID сотрудника"></div><div id="property-passport-facts" style="margin-top:14px"></div>
 </section>
 <h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
@@ -207,7 +207,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 const passportFile=document.getElementById("property-passport-file"),passportUpload=document.getElementById("property-passport-upload"),passportStatus=document.getElementById("property-passport-status"),passportFacts=document.getElementById("property-passport-facts");
 let passportExtraction=null;
 passportUpload.addEventListener("click",async()=>{
- const file=passportFile.files?.[0];if(!file){passportStatus.textContent="Сначала выберите DOCX или TXT.";return;}
+ const file=passportFile.files?.[0];if(!file){passportStatus.textContent="Сначала выберите PDF или DOCX.";return;}
  if(file.size>10*1024*1024){passportStatus.textContent="Файл больше 10 МБ.";return;}
  passportUpload.disabled=true;passportStatus.textContent="Извлекаем текст и проверяем подписанные поля…";passportFacts.innerHTML="";
  try{
@@ -745,8 +745,8 @@ const server = createServer(async (req, res) => {
         if(typeof rawName!=="string"){sendJson(res,400,{error:"Передайте имя документа в заголовке X-File-Name"});return;}
         let fileName:string;try{fileName=decodeURIComponent(rawName);}catch{fileName=rawName;}
         const bytes=await readRawBody(req,10*1024*1024);
-        const document=extractPropertyPassportDocument(fileName,bytes);
-        const extraction=extractPropertyPassportFacts(document.text,document.documentName);
+        const document=await extractPropertyPassportDocument(fileName,bytes);
+        const extraction=extractPropertyPassportFacts(document.text,document.documentName,document.paragraphs.flatMap(item=>item.text.split(/\\r?\\n/).map(()=>({page:item.source.page}))));
         sendJson(res,200,{document:{format:document.format,documentName:document.documentName,paragraphs:document.paragraphs.length},extraction:{
           ...extraction,
           limitations:[...document.limitations,...extraction.limitations],
