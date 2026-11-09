@@ -1,11 +1,12 @@
 import { inflateRawSync } from "node:zlib";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
-export type PropertyPassportDocumentFormat = "DOCX" | "TXT";
+export type PropertyPassportDocumentFormat = "DOCX" | "PDF" | "TXT";
 
 export interface ExtractedDocumentParagraph {
   index: number;
   text: string;
-  source: { documentName: string; paragraph: number };
+  source: { documentName: string; paragraph: number; page?: number };
 }
 
 export interface PropertyPassportDocumentText {
@@ -18,6 +19,7 @@ export interface PropertyPassportDocumentText {
 
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const MAX_EXTRACTED_CHARS = 100_000;
+const MAX_PDF_PAGES = 200;
 
 function decodeXml(value: string): string {
   return value
@@ -91,15 +93,85 @@ function parseDocx(bytes: Buffer, documentName: string): ExtractedDocumentParagr
   return paragraphs;
 }
 
+function parsePdfLineItems(items: Array<{ str: string; transform: number[]; width: number; hasEOL: boolean }>): string[] {
+  const lines: string[] = [];
+  let line = "";
+  let previousY: number | undefined;
+  let previousEndX: number | undefined;
+  let previousFontSize = 10;
+  const flush = () => {
+    const value = line.replace(/\s+/g, " ").trim();
+    if (value) lines.push(value);
+    line = "";
+    previousEndX = undefined;
+  };
+  for (const item of items) {
+    const value = item.str;
+    if (!value) continue;
+    const x = item.transform[4] ?? 0;
+    const y = item.transform[5] ?? 0;
+    const fontSize = Math.max(1, Math.hypot(item.transform[0] ?? 0, item.transform[1] ?? 0));
+    if (previousY !== undefined && Math.abs(y - previousY) > Math.max(fontSize, previousFontSize) * 0.45) flush();
+    else if (line && previousEndX !== undefined && x - previousEndX > fontSize * 0.18) line += " ";
+    line += value;
+    previousY = y;
+    previousEndX = x + item.width;
+    previousFontSize = fontSize;
+    if (item.hasEOL) flush();
+  }
+  flush();
+  return lines;
+}
+
+async function parsePdf(bytes: Buffer, documentName: string): Promise<{ paragraphs: ExtractedDocumentParagraph[]; pagesWithoutText: number[] }> {
+  if (!bytes.subarray(0, 1024).includes(Buffer.from("%PDF-"))) throw new Error("Файл с расширением PDF не имеет корректной сигнатуры PDF");
+  const loadingTask = getDocument({
+    data: new Uint8Array(bytes),
+    useSystemFonts: true,
+    isEvalSupported: false,
+    stopAtErrors: true,
+  });
+  try {
+    const pdf = await loadingTask.promise;
+    if (pdf.numPages > MAX_PDF_PAGES) throw new Error(`PDF содержит больше ${MAX_PDF_PAGES} страниц`);
+    const paragraphs: ExtractedDocumentParagraph[] = [];
+    const pagesWithoutText: number[] = [];
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent({ includeMarkedContent: false });
+      const items = content.items.filter((item): item is typeof item & { str: string; transform: number[]; width: number; hasEOL: boolean } => "str" in item);
+      const lines = parsePdfLineItems(items);
+      if (lines.length === 0) pagesWithoutText.push(pageNumber);
+      for (const text of lines) {
+        paragraphs.push({
+          index: paragraphs.length + 1,
+          text,
+          source: { documentName, paragraph: paragraphs.length + 1, page: pageNumber },
+        });
+      }
+      page.cleanup();
+    }
+    if (paragraphs.length === 0) {
+      throw new Error("В PDF не найден текстовый слой. Похоже, это скан или изображения страниц: для такого файла требуется OCR.");
+    }
+    return { paragraphs, pagesWithoutText };
+  } catch (error) {
+    if (error instanceof Error && (error.message.includes("OCR") || error.message.includes("страниц") || error.message.includes("сигнатур"))) throw error;
+    throw new Error(`Не удалось прочитать PDF: ${error instanceof Error ? error.message : "неизвестная ошибка"}`);
+  } finally {
+    await loadingTask.destroy();
+  }
+}
+
 /**
  * Extracts text from a property-information document. DOCX is parsed from its
- * OOXML document body without executing macros or external relationships.
- * Scanned PDFs/OCR are intentionally not guessed or silently accepted.
+ * OOXML body without executing macros or external relationships. PDFs use
+ * Mozilla PDF.js in text-only mode; image-only pages are reported for OCR.
  */
-export function extractPropertyPassportDocument(
+export async function extractPropertyPassportDocument(
   fileName: string,
   input: Uint8Array,
-): PropertyPassportDocumentText {
+): Promise<PropertyPassportDocumentText> {
   const name = fileName.trim();
   if (!name || name.length > 180 || /[\\/]/.test(name)) throw new Error("Некорректное имя документа");
   const bytes = Buffer.from(input);
@@ -108,18 +180,25 @@ export function extractPropertyPassportDocument(
   const extension = name.toLocaleLowerCase("en-US").split(".").pop();
   let format: PropertyPassportDocumentFormat;
   let paragraphs: ExtractedDocumentParagraph[];
+  let limitations: string[] = [];
   if (extension === "docx") {
     format = "DOCX";
     paragraphs = parseDocx(bytes, name);
+  } else if (extension === "pdf") {
+    format = "PDF";
+    const parsed = await parsePdf(bytes, name);
+    paragraphs = parsed.paragraphs;
+    if (parsed.pagesWithoutText.length > 0) {
+      limitations.push(`На страницах без текстового слоя (${parsed.pagesWithoutText.join(", ")}) содержимое не извлечено; для них потребуется OCR.`);
+    }
+    limitations.push("Из PDF извлекается текстовый слой; изображения, схемы, планы БТИ и сканированные страницы пока не распознаются автоматически.");
   } else if (extension === "txt") {
     format = "TXT";
     paragraphs = bytes.toString("utf8").replace(/^\uFEFF/, "").split(/\r?\n/).map((text, index) => ({
       index: index + 1, text: text.trim(), source: { documentName: name, paragraph: index + 1 },
     })).filter(item => item.text.length > 0);
-  } else if (extension === "pdf") {
-    throw new Error("PDF пока не поддерживается: нужен полноценный PDF text extractor; сканированные документы потребуют OCR");
   } else {
-    throw new Error("Поддерживаются DOCX и TXT. PDF будет подключён отдельным проверенным адаптером");
+    throw new Error("Поддерживаются PDF, DOCX и TXT");
   }
   const text = paragraphs.map(item => item.text).join("\n");
   if (text.length > MAX_EXTRACTED_CHARS) throw new Error("Извлечённый текст превышает 100 000 символов");
@@ -127,9 +206,9 @@ export function extractPropertyPassportDocument(
   return {
     format, documentName: name, text, paragraphs,
     limitations: [
-      "Извлекается только текстовый слой документа; изображения и сканы не распознаются.",
-      "Для DOCX источник привязан к номеру абзаца, а не к визуальной странице.",
+      ...limitations,
       "Извлечённые характеристики остаются неподтверждёнными до проверки сотрудником.",
+      "Для DOCX источник привязан к номеру абзаца; для PDF — к странице и строке извлечённого текста.",
     ],
   };
 }
