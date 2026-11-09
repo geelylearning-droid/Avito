@@ -139,7 +139,7 @@ async function parsePdf(bytes: Buffer, documentName: string): Promise<{ paragrap
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent({ includeMarkedContent: false });
-      const items = content.items.filter((item): item is typeof item & { str: string; transform: number[]; width: number; hasEOL: boolean } => "str" in item);
+      const items = content.items.filter(item => "str" in item) as Array<{ str: string; transform: number[]; width: number; hasEOL: boolean }>;
       const lines = parsePdfLineItems(items);
       if (lines.length === 0) pagesWithoutText.push(pageNumber);
       for (const text of lines) {
