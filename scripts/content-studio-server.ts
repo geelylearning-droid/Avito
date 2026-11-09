@@ -1118,8 +1118,8 @@ const server = createServer(async (req, res) => {
         try {
           const assessment = await analyzer.analyze({ mediaId, sourceUrl: item.dataUrl });
           await pool.query(
-            "INSERT INTO listing_media (id,property_id,position,kind,source_url,captured_at,original_name,mime_type,byte_size,sha256,storage_key) VALUES ($1,$2,$3,$4,$5,NOW(),$6,$7,$8,$9,$10)",
-            [mediaId, propertyId, i + 1, "OTHER", storageKey, item.name.slice(0,160), mime, bytes.length, createHash("sha256").update(bytes).digest("hex"), storageKey],
+            "INSERT INTO listing_media (id,property_id,position,kind,source_url,captured_at,original_name,mime_type,byte_size,sha256,storage_key,width,height,quality_score,brightness_score,clutter_score,scene,has_text_overlay,has_watermark,attractiveness_score,information_score,visual_feedback,analysis_attempts,last_analysis_at) VALUES ($1,$2,$3,$4,NULL,NOW(),$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,1,NOW())",
+            [mediaId, propertyId, i + 1, "OTHER", item.name.slice(0,160), mime, bytes.length, createHash("sha256").update(bytes).digest("hex"), storageKey, assessment.width ?? null, assessment.height ?? null, assessment.qualityScore, assessment.brightnessScore, assessment.clutterScore, assessment.scene ?? null, assessment.hasTextOverlay ?? null, assessment.hasWatermark ?? null, assessment.attractivenessScore ?? null, assessment.informationScore ?? null, assessment.visualFeedback ?? null],
           );
           assessments.push({ mediaId, name: item.name.slice(0,160), preview: item.dataUrl, assessment });
         } catch (error) {
