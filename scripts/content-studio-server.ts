@@ -186,7 +186,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </section>
 <section class="photo-panel" id="photo-intelligence-panel" style="margin:0 0 20px">
 <h2>Фотографии объекта — отдельная загрузка</h2>
-<p>Выберите сразу несколько изображений с компьютера или всю папку с фотографиями. Изображения не добавляются в DOCX и не участвуют в извлечении текстовых фактов. Порядок анализа соответствует порядку файлов в выбранном списке; поддерживаются JPG, PNG, WEBP и GIF, до 40 файлов по 4 МБ каждый.</p>
+<p>Выберите несколько изображений или целую папку. Файлы передаются в настроенный OpenAI Vision для предварительной оценки и в этой версии не сохраняются в карточке объекта или базе данных. Не загружайте изображения с персональными документами и другими чувствительными данными. Порядок анализа соответствует списку файлов; JPG, PNG, WEBP и GIF, до 40 файлов по 4 МБ.</p>
 <div class="photo-upload">
 <label>Выбрать отдельные фотографии <input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
 <label>Выбрать папку целиком <input id="photo-folder" type="file" accept="image/jpeg,image/png,image/webp,image/gif" webkitdirectory multiple></label>
@@ -287,8 +287,8 @@ const photoFiles=document.getElementById("photo-files"),photoFolder=document.get
 let selectedPhotoFiles=[];
 function setSelectedPhotoFiles(input){
  const files=Array.from(input.files||[]);
- const supported=files.filter(file=>/\\.(jpe?g|png|webp|gif)$/i.test(file.name)&&file.size>0&&file.size<=4*1024*1024);
- const tooLarge=files.filter(file=>/\\.(jpe?g|png|webp|gif)$/i.test(file.name)&&file.size>4*1024*1024).length;
+ const supported=files.filter(file=>/\.(jpe?g|png|webp|gif)$/i.test(file.name)&&file.size>0&&file.size<=4*1024*1024);
+ const tooLarge=files.filter(file=>/\.(jpe?g|png|webp|gif)$/i.test(file.name)&&file.size>4*1024*1024).length;
  selectedPhotoFiles=supported.slice(0,40);
  const unsupported=files.length-supported.length-tooLarge;
  photoSelectionStatus.textContent=selectedPhotoFiles.length+" фотографий выбрано"+(tooLarge?"; пропущено из-за размера (>4 МБ): "+tooLarge:"")+(unsupported?"; пропущено неподдерживаемых файлов: "+unsupported:"")+(supported.length>40?"; в анализ включены первые 40":"");
@@ -563,7 +563,7 @@ photoButton.addEventListener("click",async()=>{
    const photos=await Promise.all(batch.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({name:file.webkitRelativePath||file.name,dataUrl:reader.result});reader.onerror=()=>reject(new Error("Не удалось прочитать файл "+file.name));reader.readAsDataURL(file)})));
    const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photos})});
    const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка анализа фотографий");
-   photoResults.insertAdjacentHTML("beforeend",result.assessments.map((item,index)=>{const a=item.assessment;const pct=n=>Math.round(n*100)+"%";return '<article class="photo-card"><img src="'+esc(item.preview)+'" alt="'+esc(item.name)+'"><strong>'+(offset+index+1)+'. '+esc(item.name)+'</strong><div class="photo-score">Общее качество: '+pct(a.qualityScore)+' · Привлекательность: '+pct(a.attractivenessScore??0)+'</div><p class="photo-feedback">'+esc(a.visualFeedback||"Нет дополнительных рекомендаций")+'</p><p class="photo-feedback">Свет: '+pct(a.brightnessScore)+' · Информативность: '+pct(a.informationScore??0)+' · Загруженность кадра: '+pct(a.clutterScore)+'</p><p class="photo-feedback">Сцена: '+esc(a.scene||"не определена")+' · Текст: '+(a.hasTextOverlay?"есть":"нет")+' · Водяной знак: '+(a.hasWatermark?"есть":"нет")+'</p></article>'}).join(""));
+   photoResults.insertAdjacentHTML("beforeend",result.assessments.map((item,index)=>{const a=item.assessment;const pct=n=>Math.round(n*100)+"%";return '<article class="photo-card"><img src="'+esc(item.preview)+'" alt="'+esc(item.name)+'"><strong>'+(offset+index+1)+'. '+esc(item.name)+'</strong><div class="photo-score">Общее качество: '+pct(a.qualityScore)+' · Визуальная оценка модели: '+pct(a.attractivenessScore??0)+' (не CTR)+'</div><p class="photo-feedback">'+esc(a.visualFeedback||"Нет дополнительных рекомендаций")+'</p><p class="photo-feedback">Свет: '+pct(a.brightnessScore)+' · Информативность: '+pct(a.informationScore??0)+' · Загруженность кадра: '+pct(a.clutterScore)+'</p><p class="photo-feedback">Сцена: '+esc(a.scene||"не определена")+' · Текст: '+(a.hasTextOverlay?"есть":"нет")+' · Водяной знак: '+(a.hasWatermark?"есть":"нет")+'</p></article>'}).join(""));
    completed+=batch.length;
   }
   photoSelectionStatus.textContent="Готово: проанализировано "+completed+" из "+files.length+" фотографий. Оценки — предварительный визуальный разбор, не прогноз CTR.";
