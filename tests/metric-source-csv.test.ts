@@ -51,7 +51,7 @@ test("rejects ambiguous headers, malformed quoting and inconsistent column count
 });
 
 test("flags potentially sensitive columns without exposing their contents", () => {
- const parsed = parseMetricSourceCsv(Buffer.from("listing_id,views,phone\nA-1,10,123456\n"));
- const result = mapMetricCsvRows(parsed, { ...mapping, qualifiedLeads: undefined });
+ const parsed = parseMetricSourceCsv(Buffer.from("listing_id,views,contacts,captured_at,window_from,window_to,phone\nA-1,10,1,2026-11-09T12:00:00Z,2026-11-01T00:00:00Z,2026-11-08T00:00:00Z,123456\n"));
+ const result = mapMetricCsvRows(parsed, { listingId:"listing_id", views:"views", contacts:"contacts", capturedAt:"captured_at", windowFrom:"window_from", windowTo:"window_to" });
  assert.deepEqual(result.sensitiveHeaders, ["phone"]);
 });
