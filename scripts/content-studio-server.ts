@@ -1067,6 +1067,53 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && req.url?.startsWith("/api/photo-library?")) {
+      if (!pool) { sendJson(res,503,{error:"DATABASE_URL не настроен"}); return; }
+      const url = new URL(req.url,"http://localhost");
+      const propertyId = url.searchParams.get("propertyId") ?? "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(propertyId)) { sendJson(res,400,{error:"Некорректный ID объекта"}); return; }
+      const result = await pool.query(
+        "SELECT id,position,original_name,mime_type,byte_size,quality_score,brightness_score,clutter_score,attractiveness_score,information_score,scene,has_text_overlay,has_watermark,visual_feedback FROM listing_media WHERE property_id=$1 ORDER BY position ASC,captured_at ASC",
+        [propertyId],
+      );
+      sendJson(res,200,{propertyId,photos:result.rows.map(row=>({...row,url:"/api/photo-file/"+row.id}))});
+      return;
+    }
+
+    if (req.method === "GET" && req.url?.startsWith("/api/photo-file/")) {
+      if (!pool) { sendJson(res,503,{error:"DATABASE_URL не настроен"}); return; }
+      const id = req.url.slice("/api/photo-file/".length).split("?")[0];
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) { sendJson(res,400,{error:"Некорректный ID фото"}); return; }
+      const result = await pool.query("SELECT storage_key,mime_type FROM listing_media WHERE id=$1 AND storage_key IS NOT NULL",[id]);
+      if (!result.rows.length) { sendJson(res,404,{error:"Фото не найдено"}); return; }
+      const { readFile } = await import("node:fs/promises");
+      const { resolve, sep } = await import("node:path");
+      const root = resolve(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
+      const path = resolve(root,String(result.rows[0].storage_key));
+      if (!path.startsWith(root + sep)) { sendJson(res,400,{error:"Некорректный путь хранения"}); return; }
+      const bytes = await readFile(path);
+      res.writeHead(200,{"Content-Type":String(result.rows[0].mime_type ?? "application/octet-stream"),"Content-Length":bytes.length,"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff"});
+      res.end(bytes);
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/photo-reorder") {
+      if (!pool) { sendJson(res,503,{error:"DATABASE_URL не настроен"}); return; }
+      const raw = await readBody(req,128_000);
+      if (!isObject(raw) || typeof raw.propertyId !== "string" || !Array.isArray(raw.photoIds) || raw.photoIds.length > 100 || !raw.photoIds.every(id=>typeof id==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) || new Set(raw.photoIds).size!==raw.photoIds.length) { sendJson(res,400,{error:"Некорректный порядок фотографий"}); return; }
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const found = await client.query("SELECT id FROM listing_media WHERE property_id=$1 AND id=ANY($2::uuid[]) FOR UPDATE",[raw.propertyId,raw.photoIds]);
+        if (found.rows.length !== raw.photoIds.length) { await client.query("ROLLBACK"); sendJson(res,400,{error:"Список содержит фото другого объекта или неизвестные фото"}); return; }
+        for (let i=0;i<raw.photoIds.length;i++) await client.query("UPDATE listing_media SET position=$2 WHERE id=$1 AND property_id=$3",[raw.photoIds[i],i+1,raw.propertyId]);
+        await client.query("COMMIT");
+        sendJson(res,200,{saved:true,count:raw.photoIds.length});
+      } catch (error) { await client.query("ROLLBACK").catch(()=>undefined); throw error; }
+      finally { client.release(); }
+      return;
+    }
+
     if (req.method === "POST" && req.url === "/api/photo-assess") {
       if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
       if (!pool) { sendJson(res, 503, { error: "Для постоянного хранения фотографий настройте DATABASE_URL" }); return; }
