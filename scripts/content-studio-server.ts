@@ -23,6 +23,7 @@ import { PostgresTitleExperimentStore } from "../src/infrastructure/db/postgres-
 import { planDescriptionExperiment, type DescriptionExperimentCandidate } from "../src/application/experiments/description-experiment.js";
 import { evaluateDescriptionExperiment, isDescriptionMetricSource, type DescriptionExperimentMetricSnapshot } from "../src/application/experiments/description-experiment-evaluation.js";
 import { PostgresDescriptionExperimentStore, type DescriptionConfounder } from "../src/infrastructure/db/postgres-description-experiment-store.js";
+import { PostgresMetricSourceArtifactStore } from "../src/infrastructure/db/postgres-metric-source-artifact-store.js";
 import { PostgresPromotionRankObservationStore } from "../src/infrastructure/db/postgres-promotion-rank-observation-store.js";
 import { PostgresVasPriceSnapshotStore } from "../src/infrastructure/db/postgres-vas-price-snapshot-store.js";
 import { PostgresCpxSnapshotStore } from "../src/infrastructure/db/postgres-cpx-snapshot-store.js";
@@ -46,6 +47,7 @@ const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
 const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) : undefined;
 const titleExperimentStore = pool ? new PostgresTitleExperimentStore(pool) : undefined;
 const descriptionExperimentStore = pool ? new PostgresDescriptionExperimentStore(pool) : undefined;
+const metricSourceArtifactStore = pool ? new PostgresMetricSourceArtifactStore(pool) : undefined;
 const competitorStore = pool ? new PostgresCompetitorObservationStore(pool) : undefined;
 const promotionRankStore = pool ? new PostgresPromotionRankObservationStore(pool) : undefined;
 const vasPriceStore = pool ? new PostgresVasPriceSnapshotStore(pool) : undefined;
@@ -94,6 +96,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="photo-upload"><button class="primary" id="description-experiment-create" type="button">Сформировать и сохранить план</button><button class="copy" id="description-experiment-refresh" type="button">Обновить список</button><span id="description-experiment-status" class="muted" aria-live="polite"></span></div>
 <div id="description-experiment-list" class="photo-grid"></div>
 <div id="description-experiment-detail" style="margin-top:14px"></div>
+<div class="photo-card" style="margin:14px 0"><strong>Исходный файл метрик · CSV</strong><p class="photo-feedback">Загрузите CSV-выгрузку метрик без ФИО, телефонов, сообщений и других персональных данных. Файл хранится в PostgreSQL неизменяемо; размер до 10 МБ. После загрузки используйте выданные artifactReference и artifactSha256 в sourceEvidence каждого снимка.</p><div class="photo-upload"><input id="description-metric-artifact-file" type="file" accept=".csv,text/csv"><button class="copy" id="description-metric-artifact-upload" type="button">Загрузить и зафиксировать SHA-256</button></div><p id="description-metric-artifact-status" class="photo-feedback" aria-live="polite"></p></div>
 <div class="field" style="margin-top:16px"><label>Снимки метрик по каждому объявлению (JSON-массив)</label><textarea id="description-experiment-snapshots" rows="9" placeholder='[{"listingId":"UUID объявления","arm":"CONTROL","contentVersionId":"UUID назначенной версии","windowFrom":"ISO","windowTo":"ISO","capturedAt":"ISO","source":"MANUAL_VERIFIED","sourceReference":"номер отчёта / ссылка на выгрузку","complete":true,"views":100,"contacts":8,"qualifiedLeads":null}]'></textarea><p class="hint">Одно общее окно не короче 7 дней для всех объявлений. SYNTHETIC запрещён. qualifiedLeads оставляйте null, если нет полного подтверждённого покрытия. Для исходного файла можно дополнительно указать sourceEvidence с artifactReference и artifactSha256; это фиксирует заявленный отпечаток, но не подтверждает подлинность файла. Без доверенного коннектора все источники считаются неаутентифицированными.</p></div>
 <button class="copy" id="description-experiment-evaluate" type="button">Оценить закрытый эксперимент</button>
 <div id="description-experiment-evaluation" class="photo-grid" aria-live="polite"></div>
@@ -331,6 +334,18 @@ const descriptionExperimentId=document.getElementById("description-experiment-id
 const descriptionExperimentCreate=document.getElementById("description-experiment-create"),descriptionExperimentRefresh=document.getElementById("description-experiment-refresh"),descriptionExperimentStatus=document.getElementById("description-experiment-status"),descriptionExperimentList=document.getElementById("description-experiment-list"),descriptionExperimentDetail=document.getElementById("description-experiment-detail");
 const descriptionExperimentSnapshots=document.getElementById("description-experiment-snapshots"),descriptionExperimentEvaluate=document.getElementById("description-experiment-evaluate"),descriptionExperimentEvaluation=document.getElementById("description-experiment-evaluation");
 const descriptionExperimentHistory=document.getElementById("description-experiment-history");
+const metricArtifactFile=document.getElementById("description-metric-artifact-file"),metricArtifactUpload=document.getElementById("description-metric-artifact-upload"),metricArtifactStatus=document.getElementById("description-metric-artifact-status");
+metricArtifactUpload.addEventListener("click",async()=>{
+ const file=metricArtifactFile.files?.[0];if(!file){metricArtifactStatus.textContent="Выберите CSV-файл.";return;}
+ metricArtifactUpload.disabled=true;metricArtifactStatus.textContent="Проверяем и сохраняем файл…";
+ try{
+  const response=await fetch("/api/description-metric-artifacts",{method:"POST",headers:{"Content-Type":"text/csv","X-File-Name":encodeURIComponent(file.name)},body:file});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить файл");
+  const snippet=JSON.stringify({artifactReference:data.artifact.id,artifactSha256:data.artifact.sha256,recordLocator:"строка/запись в CSV"});
+  metricArtifactStatus.textContent="Файл сохранён. SHA-256 вычислен сервером. Используйте sourceEvidence: "+snippet+"; bytes: "+data.artifact.byteSize+"; файл: "+data.artifact.fileName;
+ }catch(error){metricArtifactStatus.textContent=error.message;}finally{metricArtifactUpload.disabled=false;}
+});
+
 let selectedDescriptionExperimentId="";
 async function refreshDescriptionExperiments(){
  descriptionExperimentRefresh.disabled=true;
@@ -369,7 +384,7 @@ descriptionExperimentEvaluate.addEventListener("click",async()=>{
   const r=await fetch("/api/description-experiments/"+encodeURIComponent(selectedDescriptionExperimentId)+"/evaluate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({snapshots})});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось оценить эксперимент");
   const e=d.evaluation,fmt=v=>v===null||v===undefined?"н/д":(v*100).toFixed(2)+"%";
-  descriptionExperimentEvaluation.innerHTML='<article class="photo-card"><strong>Результат: '+esc(e.status)+'</strong><p class="photo-feedback">Вывод о причинности: '+esc(e.causalConclusion)+' · метрика: просмотры → контакты · причина статуса: '+esc((e.reasons||[]).join("; ")||"нет") +'</p><div class="photo-grid"><div><b>Контроль</b><p class="photo-feedback">Объявлений: '+e.control.listings+' · просмотров: '+e.control.views+' · контактов: '+e.control.contacts+' · конверсия: '+fmt(e.control.rate)+' · квалифицированных лидов: '+(e.control.qualifiedLeads??"н/д")+'</p></div><div><b>Вариант</b><p class="photo-feedback">Объявлений: '+e.variant.listings+' · просмотров: '+e.variant.views+' · контактов: '+e.variant.contacts+' · конверсия: '+fmt(e.variant.rate)+' · квалифицированных лидов: '+(e.variant.qualifiedLeads??"н/д")+'</p></div></div><p class="photo-feedback">Происхождение метрик: '+esc(e.sourceProvenance.classification)+' · только ссылка: '+e.sourceProvenance.referenceOnlyCount+' · указан хеш файла: '+e.sourceProvenance.artifactHashDeclaredCount+' · источник аутентифицирован: НЕТ</p><p class="photo-feedback">Сопоставимых пар: '+e.matchedPairs+' · средняя парная разница: '+(e.meanPairedLiftPercentagePoints===null?"н/д":e.meanPairedLiftPercentagePoints.toFixed(2)+" п.п.")+' · медианная: '+(e.medianPairedLiftPercentagePoints===null?"н/д":e.medianPairedLiftPercentagePoints.toFixed(2)+" п.п.")+'</p><p class="photo-feedback">Это описательное наблюдение, не победитель и не доказательство причинного эффекта.</p><ul>'+e.limitations.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></article>';
+  descriptionExperimentEvaluation.innerHTML='<article class="photo-card"><strong>Результат: '+esc(e.status)+'</strong><p class="photo-feedback">Вывод о причинности: '+esc(e.causalConclusion)+' · метрика: просмотры → контакты · причина статуса: '+esc((e.reasons||[]).join("; ")||"нет") +'</p><div class="photo-grid"><div><b>Контроль</b><p class="photo-feedback">Объявлений: '+e.control.listings+' · просмотров: '+e.control.views+' · контактов: '+e.control.contacts+' · конверсия: '+fmt(e.control.rate)+' · квалифицированных лидов: '+(e.control.qualifiedLeads??"н/д")+'</p></div><div><b>Вариант</b><p class="photo-feedback">Объявлений: '+e.variant.listings+' · просмотров: '+e.variant.views+' · контактов: '+e.variant.contacts+' · конверсия: '+fmt(e.variant.rate)+' · квалифицированных лидов: '+(e.variant.qualifiedLeads??"н/д")+'</p></div></div><p class="photo-feedback">Происхождение метрик: '+esc(e.sourceProvenance.classification)+' · только ссылка: '+e.sourceProvenance.referenceOnlyCount+' · заявлен хеш файла: '+e.sourceProvenance.artifactHashDeclaredCount+' · байты файла проверены: '+e.sourceProvenance.artifactBytesVerifiedCount+' · источник аутентифицирован: НЕТ</p><p class="photo-feedback">Сопоставимых пар: '+e.matchedPairs+' · средняя парная разница: '+(e.meanPairedLiftPercentagePoints===null?"н/д":e.meanPairedLiftPercentagePoints.toFixed(2)+" п.п.")+' · медианная: '+(e.medianPairedLiftPercentagePoints===null?"н/д":e.medianPairedLiftPercentagePoints.toFixed(2)+" п.п.")+'</p><p class="photo-feedback">Это описательное наблюдение, не победитель и не доказательство причинного эффекта.</p><ul>'+e.limitations.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></article>';
   descriptionExperimentStatus.textContent="Оценка и исходные снимки сохранены в неизменяемой истории. Статус: "+e.status+".";await loadDescriptionEvaluationHistory(selectedDescriptionExperimentId);
  }catch(e){descriptionExperimentEvaluation.innerHTML='<article class="photo-card"><strong>NOT_EVALUABLE / ошибка проверки</strong><p class="photo-feedback">'+esc(e.message)+'</p></article>';descriptionExperimentStatus.textContent=e.message;}finally{descriptionExperimentEvaluate.disabled=false;}
 });
@@ -465,6 +480,14 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
 function sendJson(res: import("node:http").ServerResponse, status: number, value: unknown): void {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   res.end(JSON.stringify(value));
+}
+function readRawBody(req: import("node:http").IncomingMessage, maxBytes = 10 * 1024 * 1024): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks:Buffer[]=[];let total=0,tooLarge=false;
+    req.on("data",(chunk:Buffer)=>{total+=chunk.length;if(total>maxBytes){tooLarge=true;chunks.length=0;return;}if(!tooLarge)chunks.push(chunk);});
+    req.on("end",()=>tooLarge?reject(new Error("Файл превышает допустимый размер 10 МБ")):resolve(Buffer.concat(chunks,total)));
+    req.on("error",reject);
+  });
 }
 function readBody(req: import("node:http").IncomingMessage, maxBytes = 32_000): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -666,6 +689,19 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if(req.method==="POST"&&req.url==="/api/description-metric-artifacts"){
+      if(!metricSourceArtifactStore){sendJson(res,503,{error:"Для загрузки исходных файлов настройте DATABASE_URL и примените миграции"});return;}
+      try{
+        const rawName=req.headers["x-file-name"];
+        if(typeof rawName!=="string"){sendJson(res,400,{error:"Передайте имя CSV-файла в заголовке X-File-Name"});return;}
+        let fileName:string;try{fileName=decodeURIComponent(rawName);}catch{fileName=rawName;}
+        const bytes=await readRawBody(req);
+        const artifact=await metricSourceArtifactStore.create(fileName,req.headers["content-type"]??"",bytes);
+        sendJson(res,201,{artifact,usage:{artifactReference:artifact.id,artifactSha256:artifact.sha256}});
+      }catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось сохранить CSV-файл"});}
+      return;
+    }
+
     const descriptionExperimentEvaluateMatch=req.method==="POST"?/^\/api\/description-experiments\/([a-zA-Z0-9._-]{1,100})\/evaluate$/.exec(req.url??""):null;
     if(descriptionExperimentEvaluateMatch){
       if(!descriptionExperimentStore){sendJson(res,503,{error:"Для оценки экспериментов настройте DATABASE_URL и примените миграции"});return;}
@@ -676,9 +712,17 @@ const server = createServer(async (req, res) => {
       if(experiment.status!=="CLOSED"){sendJson(res,409,{error:"Оценивать можно только закрытый эксперимент"});return;}
       if(raw.snapshots.some((x:unknown)=>!isObject(x)||!isDescriptionMetricSource(x.source))){sendJson(res,400,{error:"У каждого снимка должен быть допустимый источник: SYNTHETIC, MANUAL_VERIFIED или AVITO_API"});return;}
       const [storedActivations,events]=await Promise.all([descriptionExperimentStore.activations(id),descriptionExperimentStore.events(id)]);
+      for(const snapshot of raw.snapshots){
+        if(isObject(snapshot)&&isObject(snapshot.sourceEvidence)){
+          delete snapshot.sourceEvidence.artifactVerificationStatus;
+          const verification=metricSourceArtifactStore?await metricSourceArtifactStore.verify(String(snapshot.sourceEvidence.artifactReference??""),String(snapshot.sourceEvidence.artifactSha256??"")):{status:"MISSING" as const};
+          snapshot.sourceEvidence.artifactVerificationStatus=verification.status;
+        }
+      }
       const activations=storedActivations.map(x=>({listingId:x.listingId,arm:x.arm,contentVersionId:x.contentVersionId,assignedAt:x.assignedAt??"",endsAt:x.endsAt}));
-      const evaluation=evaluateDescriptionExperiment(experiment.plan,activations,raw.snapshots as DescriptionExperimentMetricSnapshot[],experiment.status,events);
-      const auditRecord=await descriptionExperimentStore.recordEvaluation(id,raw.snapshots as DescriptionExperimentMetricSnapshot[],evaluation);
+      const snapshots=raw.snapshots as DescriptionExperimentMetricSnapshot[];
+      const evaluation=evaluateDescriptionExperiment(experiment.plan,activations,snapshots,experiment.status,events);
+      const auditRecord=await descriptionExperimentStore.recordEvaluation(id,snapshots,evaluation);
       sendJson(res,200,{experimentId:id,evaluation,auditRecord});return;
     }
     const descriptionExperimentEvaluationHistory=req.method==="GET"?/^\/api\/description-experiments\/([a-zA-Z0-9._-]{1,100})\/evaluations$/.exec(req.url??""):null;

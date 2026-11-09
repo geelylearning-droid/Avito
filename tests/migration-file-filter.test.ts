@@ -7,6 +7,7 @@ test("migration file filter accepts numbered SQL migrations", () => {
     "0001_initial.sql",
     "0015_agent_run_history.sql",
     "0053_description_experiment_audit_history.sql",
+    "0054_metric_source_artifacts.sql",
     "999_add_outcome_learning_eligible.sql",
   ]) {
     assert.equal(isMigrationFile(filename), true, filename);

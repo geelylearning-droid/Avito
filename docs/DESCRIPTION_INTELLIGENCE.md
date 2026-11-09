@@ -430,3 +430,10 @@ The audit store computes SHA-256 over canonical JSON: object keys are sorted rec
 
 
 Operational note: migration `0053_description_experiment_audit_history.sql` is prepared but is not applied automatically by the application server. The append-only evaluation history API is available only after the deployment database has applied migration 0053. Do not treat a successful CI run as evidence that a production database has been migrated.
+
+
+### Source artifact upload and byte verification
+
+The Content Studio can accept a UTF-8 CSV metric export (maximum 10 MiB, `text/csv`). The server computes SHA-256 from the uploaded bytes and stores the original bytes, filename, media type, byte count and digest in `description_metric_source_artifacts`. The table is append-only under ordinary database operations. When a metric snapshot supplies `sourceEvidence.artifactReference` (artifact UUID), `artifactSha256` (server-issued digest) and `recordLocator` (row or record locator), the evaluation endpoint reloads the artifact and recomputes SHA-256 over the stored bytes. It overwrites any client-supplied verification status. Missing or changed artifacts make the snapshot `NOT_EVALUABLE`; `ARTIFACT_BYTES_VERIFIED` means the uploaded bytes match the stored artifact digest and supplied digest, not that the source platform itself is authentic or that the manually entered metric values match the referenced CSV row. Row-level parsing and metric extraction are not yet automated. No source connector or identity attestation is present; `authenticated` remains false.
+
+Only upload metric-only exports. Do not upload names, phone numbers, message text, account credentials, or other personal or sensitive data. Files are retained in the database until a separately designed retention and deletion policy exists; this migration intentionally does not add an automated purge.
