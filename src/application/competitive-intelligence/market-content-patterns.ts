@@ -29,7 +29,7 @@ function phrasePatterns(rows:MarketContentRow[],cohortAligned:boolean):MarketPat
  for(const row of rows){const t=words(row.title??""),seen=new Set<string>();for(let n=2;n<=4;n++)for(let i=0;i+n<=t.length;i++){const p=t.slice(i,i+n).join(" ");if(seen.has(p))continue;seen.add(p);const ids=counts.get(p)??new Set<string>();ids.add(row.id);counts.set(p,ids);}}
  return [...counts].map(([p,ids])=>makePattern("phrase:"+p,"Наблюдаемая конструкция: «"+p+"»",ids.size,rows.filter(x=>!!x.title?.trim()).length,cohortAligned)).filter(x=>x.evidence==="REPEATED_OBSERVATION").sort((a,b)=>b.listings-a.listings||a.label.localeCompare(b.label,"ru")).slice(0,15);
 }
-function normalizeKey(value:string|null|undefined):string{return (value??"").trim().toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/\\s+/g," ");}
+function normalizeKey(value:string|null|undefined):string{return (value??"").trim().toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/\s+/g," ");}
 function areaBand(value:number|null|undefined):string{if(value===null||value===undefined||!Number.isFinite(value)||value<=0)return"unknown";return value<35?"under-35":value<50?"35-49":value<70?"50-69":value<90?"70-89":"90-plus";}
 function pricePerSqmBand(row:MarketContentRow):string{const area=Number(row.areaSqm),price=Number(row.priceRub);if(!Number.isFinite(area)||area<=0||!Number.isFinite(price)||price<=0)return"unknown";const value=price/area;return value<150000?"under-150k":value<250000?"150-249k":value<400000?"250-399k":"400k-plus";}
 function observationPeriod(rows:MarketContentRow[]):MarketContentReport["observationPeriod"]{const dates=rows.map(x=>x.observedAt).filter((x):x is string=>!!x&&Number.isFinite(Date.parse(x))).map(x=>Date.parse(x));if(!dates.length)return{start:null,end:null,spanDays:null,aligned:false};const min=Math.min(...dates),max=Math.max(...dates),spanDays=Math.ceil((max-min)/86400000);return{start:new Date(min).toISOString(),end:new Date(max).toISOString(),spanDays,aligned:spanDays<=MAX_PERIOD_SPAN_DAYS};}
@@ -45,25 +45,25 @@ export function analyzeMarketContentPatterns(input:readonly MarketContentRow[]):
   const first=rows[0]!;
   const dimensions={city:normalizeKey(first.city),propertyType:normalizeKey(first.propertyType),rooms:first.rooms!,district:normalizeKey(first.district)||"unknown",areaBand:areaBand(first.areaSqm),pricePerSqmBand:pricePerSqmBand(first),searchQuery:normalizeKey(first.searchQuery)||"unknown"};
   const titleDefs:Record<string,{label:string;re:RegExp}>={
-   ROOM_AREA:{label:"Комнатность или площадь в заголовке",re:/(?:\\d\\s*[- ]?комн|\\d+(?:[,.]\\d+)?\\s*м²?)/i},
+   ROOM_AREA:{label:"Комнатность или площадь в заголовке",re:/(?:\d\s*[- ]?комн|\d+(?:[,.]\d+)?\s*м²?)/i},
    LOCATION:{label:"Локация или район в заголовке",re:/(?:район|центр|метро|улиц|проспект|набережн|мкр)/i},
-   COMPLEX:{label:"Название ЖК в заголовке",re:/\\bжк\\b|жилой комплекс/i},
+   COMPLEX:{label:"Название ЖК в заголовке",re:/\bжк\b|жилой комплекс/i},
    CONDITION:{label:"Ремонт или состояние в заголовке",re:/(?:ремонт|отделк|состояни|дизайн)/i},
    DOCUMENTS:{label:"Документы или юридическая готовность",re:/(?:собственник|документ|ипотек|обремен)/i},
    PRICE:{label:"Цена или финансовое условие",re:/(?:₽|руб|млн|торг|цена)/i}
   };
   const descDefs:Record<string,{label:string;re:RegExp}>={
-   PARAGRAPHS:{label:"Описание разделено на абзацы",re:/\\n\\s*\\n/},
-   HEADINGS:{label:"Есть смысловые подзаголовки",re:/(?:^|\\n)\\s*(?:планировка|преимущества|о доме|инфраструктура|рядом|условия)\\s*:/im},
-   NUMBERS:{label:"Есть конкретные числовые параметры",re:/\\d+(?:[,.]\\d+)?\\s*(?:м²?|минут|км|этаж|лет|руб|₽)/i},
+   PARAGRAPHS:{label:"Описание разделено на абзацы",re:/\n\s*\n/},
+   HEADINGS:{label:"Есть смысловые подзаголовки",re:/(?:^|\n)\s*(?:планировка|преимущества|о доме|инфраструктура|рядом|условия)\s*:/im},
+   NUMBERS:{label:"Есть конкретные числовые параметры",re:/\d+(?:[,.]\d+)?\s*(?:м²?|минут|км|этаж|лет|руб|₽)/i},
    LAYOUT:{label:"Раскрыта планировка",re:/(?:планировк|кухн|комнат|санузел|гардеробн)/i},
    BENEFITS:{label:"Выделены преимущества объекта",re:/(?:преимуществ|особенност|просторн|светл)/i},
    LOCATION:{label:"Описана локация или инфраструктура",re:/(?:метро|остановк|школ|сад|парк|магазин|инфраструктур|район)/i},
    CTA:{label:"Есть призыв связаться или записаться",re:/(?:звон|пишите|напишите|свяж|покажем|запишитесь|задайте вопрос|приходите на просмотр)/i},
-   LEAD_MAGNET:{label:"Предлагается конкретный дополнительный материал",re:/(?:пришл|отправ|вышл|получ)[а-яё]*[^.!?\\n]{0,70}(?:презентац|видеообзор|видеотур|планировк|гид по району)/i},
-   FACTUAL_HOOK:{label:"Начало описания содержит проверяемую характеристику",re:/^(?:.{0,100})(?:\\d+(?:[,.]\\d+)?\\s*м²?|\\d\\s*[- ]?комн|\\d+\\s*этаж|метро|ремонт|планировк)/i},
+   LEAD_MAGNET:{label:"Предлагается конкретный дополнительный материал",re:/(?:пришл|отправ|вышл|получ)[а-яё]*[^.!?\n]{0,70}(?:презентац|видеообзор|видеотур|планировк|гид по району)/i},
+   FACTUAL_HOOK:{label:"Начало описания содержит проверяемую характеристику",re:/^(?:.{0,100})(?:\d+(?:[,.]\d+)?\s*м²?|\d\s*[- ]?комн|\d+\s*этаж|метро|ремонт|планировк)/i},
    GENERIC_CLICHE:{label:"Есть распространённые общие оценочные слова",re:/(?:уютн[а-яё]*|идеальн[а-яё]*|шикарн[а-яё]*|уникальн[а-яё]*|прекрасн[а-яё]*|невероятн[а-яё]*)/i},
-   SEARCH_TERMS:{label:"Есть локальные и поисковые формулировки",re:/(?:\\bжк\\b|район|метро|улиц|комнатн|студия|новостройк)/i}
+   SEARCH_TERMS:{label:"Есть локальные и поисковые формулировки",re:/(?:\bжк\b|район|метро|улиц|комнатн|студия|новостройк)/i}
   };
   const build=(defs:Record<string,{label:string;re:RegExp}>,sourceRows:MarketContentRow[])=>Object.entries(defs).map(([k,d])=>makePattern(k,d.label,sourceRows.filter(x=>d.re.test(k==="FACTUAL_HOOK"?(x.description??"").trim().slice(0,160):(k==="GENERIC_CLICHE"||k==="LEAD_MAGNET"||k==="CTA"||k==="PARAGRAPHS"||k==="HEADINGS"||k==="NUMBERS"||k==="LAYOUT"||k==="BENEFITS"||k==="LOCATION"||k==="SEARCH_TERMS"?(x.description??""):(x.title??""))).length,sourceRows.length,cohortAligned));
   const photoRows=rows.filter(x=>x.photoCount!==null&&x.photoCount!==undefined);
