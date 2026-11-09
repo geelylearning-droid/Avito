@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { PostgresCompetitorMediaStore } from "../src/infrastructure/db/postgres-competitor-media-store.js";
+
+test("competitor gallery and every photo are saved in one transaction", async () => {
+  const calls: Array<{ sql: string; params?: unknown[] }> = [];
+  const client = {
+    async query(sql: string, params?: unknown[]) {
+      calls.push({ sql, params });
+      if (sql.includes("SELECT id FROM competitor_listings")) {
+        return { rows: [{ id: "listing-a" }], rowCount: 1 };
+      }
+      if (sql.includes("INSERT INTO competitor_listing_galleries")) {
+        return { rows: [{ id: "gallery-a", observed_at: "2026-11-09T10:00:00.000Z" }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  };
+  const db = {
+    async query(sql: string, params?: unknown[]) { calls.push({ sql, params }); return { rows: [], rowCount: 0 }; },
+    async connect() { return client; },
+  };
+  const store = new PostgresCompetitorMediaStore(db);
+  const result = await store.saveGallery("listing-a", [{
+    id: "photo-a", position: 1, originalName: "room.webp", mimeType: "image/webp",
+    byteSize: 1024, sha256: "a".repeat(64), storageKey: "competitors/listing-a/gallery-a/photo-a.webp",
+  }]);
+
+  assert.equal(result.id, "gallery-a");
+  assert.equal(result.count, 1);
+  assert.equal(calls[0]?.sql, "BEGIN");
+  assert.match(calls[1]?.sql ?? "", /FROM competitor_listings WHERE id=\$1 FOR UPDATE/);
+  assert.match(calls[2]?.sql ?? "", /INSERT INTO competitor_listing_galleries/);
+  assert.match(calls[3]?.sql ?? "", /INSERT INTO competitor_listing_media/);
+  assert.equal(calls.at(-1)?.sql, "COMMIT");
+});
+
+test("competitor gallery upload rolls back when the parent listing does not exist", async () => {
+  const calls: string[] = [];
+  const client = {
+    async query(sql: string) { calls.push(sql); return { rows: [], rowCount: 0 }; },
+    release() {},
+  };
+  const db = { async query() { return { rows: [], rowCount: 0 }; }, async connect() { return client; } };
+  const store = new PostgresCompetitorMediaStore(db);
+
+  await assert.rejects(() => store.saveGallery("missing-listing", [{
+    id: "photo-a", position: 1, originalName: "room.jpg", mimeType: "image/jpeg",
+    byteSize: 1024, sha256: "b".repeat(64), storageKey: "competitors/missing/gallery/photo-a.jpg",
+  }]), /Объявление конкурента не найдено/);
+  assert.deepEqual(calls, [
+    "BEGIN",
+    "SELECT id FROM competitor_listings WHERE id=$1 FOR UPDATE",
+    "ROLLBACK",
+  ]);
+});
+
+test("competitor gallery reorder requires the complete requested set and swaps positions safely", async () => {
+  const calls: Array<{ sql: string; params?: unknown[] }> = [];
+  const client = {
+    async query(sql: string, params?: unknown[]) {
+      calls.push({ sql, params });
+      if (sql.includes("SELECT id FROM competitor_listing_galleries")) return { rows: [{ id: "gallery-a" }], rowCount: 1 };
+      if (sql.includes("SELECT id FROM competitor_listing_media")) return { rows: [{ id: "photo-b" }, { id: "photo-a" }], rowCount: 2 };
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  };
+  const db = { async query() { return { rows: [], rowCount: 0 }; }, async connect() { return client; } };
+  const store = new PostgresCompetitorMediaStore(db);
+
+  assert.equal(await store.reorderGallery("gallery-a", ["photo-b", "photo-a"]), true);
+  assert.equal(calls[0]?.sql, "BEGIN");
+  assert.match(calls[3]?.sql ?? "", /position=position\+100000/);
+  assert.deepEqual(calls.slice(4, 6).map(x => x.params?.slice(1)), [["photo-b", 1], ["photo-a", 2]]);
+  assert.equal(calls.at(-1)?.sql, "COMMIT");
+});
+
+test("competitor cover selection is restricted to the target gallery", async () => {
+  const calls: string[] = [];
+  const client = {
+    async query(sql: string) {
+      calls.push(sql);
+      if (sql.includes("SELECT id FROM competitor_listing_media")) return { rows: [{ id: "photo-a" }], rowCount: 1 };
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  };
+  const db = { async query() { return { rows: [], rowCount: 0 }; }, async connect() { return client; } };
+  const store = new PostgresCompetitorMediaStore(db);
+
+  assert.equal(await store.selectCover("gallery-a", "photo-a"), true);
+  assert.equal(calls[0], "BEGIN");
+  assert.match(calls[2] ?? "", /SET is_cover=FALSE WHERE gallery_id=\$1/);
+  assert.match(calls[3] ?? "", /SET is_cover=TRUE WHERE gallery_id=\$1 AND id=\$2/);
+  assert.equal(calls[4], "COMMIT");
+});
