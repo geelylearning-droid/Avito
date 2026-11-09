@@ -119,6 +119,55 @@ export class PostgresCompetitorMediaStore {
   }
 
 
+  async getLatestVisualObservations(limit = 2000): Promise<Array<{
+    listingId: string; city: string | null; propertyType: string | null; rooms: number | null;
+    district: string | null; areaSqm: number | null; priceRub: number | null; observedAt: string | null;
+    photoId: string; position: number; isCover: boolean; analysisStatus: string;
+    roomType: string | null; scene: string | null; visualQualityScore: number | null;
+    brightnessScore: number | null; clutterScore: number | null; attractivenessScore: number | null;
+    informationScore: number | null; hasTextOverlay: boolean | null; hasWatermark: boolean | null;
+  }>> {
+    const result = await this.db.query(
+      `WITH latest_gallery AS (
+         SELECT DISTINCT ON (competitor_listing_id) id,competitor_listing_id,observed_at
+         FROM competitor_listing_galleries
+         ORDER BY competitor_listing_id,observed_at DESC,id DESC
+       ), latest_snapshot AS (
+         SELECT DISTINCT ON (competitor_listing_id)
+           competitor_listing_id,city,property_type,rooms,district,area_sqm,price_rub
+         FROM competitor_listing_snapshots
+         ORDER BY competitor_listing_id,observed_at DESC,id DESC
+       )
+       SELECT g.competitor_listing_id AS listing_id,s.city,s.property_type,s.rooms,s.district,
+         s.area_sqm,s.price_rub,g.observed_at,m.id AS photo_id,m.position,m.is_cover,
+         m.analysis_status,m.room_type,m.scene,m.visual_quality_score,m.brightness_score,
+         m.clutter_score,m.attractiveness_score,m.information_score,m.has_text_overlay,m.has_watermark
+       FROM latest_gallery g
+       JOIN latest_snapshot s ON s.competitor_listing_id=g.competitor_listing_id
+       JOIN competitor_listing_media m ON m.gallery_id=g.id
+       ORDER BY g.observed_at DESC,g.competitor_listing_id,m.position
+       LIMIT $1`,
+      [Math.max(1, Math.min(10000, Math.floor(limit)))],
+    );
+    return result.rows.map(row => ({
+      listingId:String(row.listing_id),city:row.city==null?null:String(row.city),
+      propertyType:row.property_type==null?null:String(row.property_type),
+      rooms:row.rooms==null?null:Number(row.rooms),district:row.district==null?null:String(row.district),
+      areaSqm:row.area_sqm==null?null:Number(row.area_sqm),priceRub:row.price_rub==null?null:Number(row.price_rub),
+      observedAt:row.observed_at==null?null:new Date(String(row.observed_at)).toISOString(),
+      photoId:String(row.photo_id),position:Number(row.position),isCover:row.is_cover===true,
+      analysisStatus:String(row.analysis_status??"PENDING"),roomType:row.room_type==null?null:String(row.room_type),
+      scene:row.scene==null?null:String(row.scene),
+      visualQualityScore:row.visual_quality_score==null?null:Number(row.visual_quality_score),
+      brightnessScore:row.brightness_score==null?null:Number(row.brightness_score),
+      clutterScore:row.clutter_score==null?null:Number(row.clutter_score),
+      attractivenessScore:row.attractiveness_score==null?null:Number(row.attractiveness_score),
+      informationScore:row.information_score==null?null:Number(row.information_score),
+      hasTextOverlay:row.has_text_overlay==null?null:row.has_text_overlay===true,
+      hasWatermark:row.has_watermark==null?null:row.has_watermark===true,
+    }));
+  }
+
   async getGalleryPhotosForAnalysis(galleryId: string): Promise<Array<{
     id: string;
     storageKey: string;
