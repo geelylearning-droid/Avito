@@ -676,6 +676,19 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if(req.method==="POST"&&req.url==="/api/description-metric-artifacts"){
+      if(!metricSourceArtifactStore){sendJson(res,503,{error:"Для загрузки исходных файлов настройте DATABASE_URL и примените миграции"});return;}
+      try{
+        const rawName=req.headers["x-file-name"];
+        if(typeof rawName!=="string"){sendJson(res,400,{error:"Передайте имя CSV-файла в заголовке X-File-Name"});return;}
+        let fileName:string;try{fileName=decodeURIComponent(rawName);}catch{fileName=rawName;}
+        const bytes=await readRawBody(req);
+        const artifact=await metricSourceArtifactStore.create(fileName,req.headers["content-type"]??"",bytes);
+        sendJson(res,201,{artifact,usage:{artifactReference:artifact.id,artifactSha256:artifact.sha256}});
+      }catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось сохранить CSV-файл"});}
+      return;
+    }
+
     const descriptionExperimentEvaluateMatch=req.method==="POST"?/^\/api\/description-experiments\/([a-zA-Z0-9._-]{1,100})\/evaluate$/.exec(req.url??""):null;
     if(descriptionExperimentEvaluateMatch){
       if(!descriptionExperimentStore){sendJson(res,503,{error:"Для оценки экспериментов настройте DATABASE_URL и примените миграции"});return;}
