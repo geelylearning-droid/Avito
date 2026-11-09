@@ -35,3 +35,14 @@ The generator can create a partial draft from confirmed facts; it does not inven
 - `DATABASE_URL` and migration `0055_property_passports.sql` are required for persistence. The migration is committed but has not been applied to production.
 - “Паспорт объекта” means a property-information document, never a person's identity/passport document. Do not upload identity documents, personal IDs, phone numbers, bank details or access credentials.
 - No Avito/CRM connection, publishing or account mutation is included.
+
+
+## Preferred input format and separate photographs
+
+The preferred source is a text-only DOCX with clearly labelled facts and simple label/value tables. TXT is supported; PDF is an optional source, and scanned PDFs may take longer because OCR is a fallback. The DOCX parser does not extract embedded photographs, diagrams or floorplan images. This is intentional: photographs are uploaded separately.
+
+The photo intake has a separate multiple-file picker and a folder picker. The current first-release photo review sends selected images to the configured OpenAI Vision endpoint for temporary analysis; it does not persist them as object assets or link them to the passport. Permanent object photo storage and order/version management are a later media-library step.
+
+The project distinguishes the logical **complex passport** (shared building/complex facts) from the **property passport** (facts of an individual unit). Their fact sets must be merged only by explicit provenance-aware rules; a complex-level value must never be guessed as a unit-level fact. The current upload flow reads one source document at a time; separate storage and merging of both passport types remains future work.
+
+See `docs/PASSPORT_AND_MEDIA_WORKFLOW.md` for the intake contract.
