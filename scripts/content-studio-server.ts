@@ -1156,11 +1156,11 @@ const server = createServer(async (req, res) => {
           !Array.isArray(raw.photos) || raw.photos.length < 1 || raw.photos.length > 8) {
         sendJson(res,400,{error:"Передайте ID объявления конкурента и от 1 до 8 фотографий"}); return;
       }
+      const { resolve, join } = await import("node:path");
       const mediaRoot = resolve(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
       const batchId = randomUUID();
       const destination = resolve(mediaRoot,"competitors",raw.competitorListingId,batchId);
       const { mkdir, writeFile, unlink } = await import("node:fs/promises");
-      const { join } = await import("node:path");
       const writtenFiles: string[] = [];
       const photos = [];
       const fingerprints = new Set<string>();
@@ -1232,6 +1232,7 @@ const server = createServer(async (req, res) => {
       const photo = await competitorMediaStore.getPhotoFile(id);
       if (!photo) { sendJson(res,404,{error:"Фотография конкурента не найдена"}); return; }
       const { readFile } = await import("node:fs/promises");
+      const { resolve, sep } = await import("node:path");
       const root = resolve(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
       const path = resolve(root,photo.storageKey);
       if (!path.startsWith(root + sep)) { sendJson(res,400,{error:"Некорректный путь хранения"}); return; }
