@@ -272,6 +272,7 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
     const candidates = factsByKey.get(factKey) ?? [];
     if (candidates.some(isTrusted)) return [];
     const status = candidates.length ? "UNVERIFIED" as const : "MISSING" as const;
+    const priorityRule = priorityRules[segment][factKey];
     return [{
       factKey,
       buyerNeed: prompt.buyerNeed,
@@ -280,11 +281,9 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
       reason: status === "MISSING"
         ? "Для этого критерия пока нет переданного факта объекта."
         : "Переданное значение не имеет достаточного подтверждения источником или проверкой.",
-      ...(priorityRules[segment][factKey] ?? {
-        priority: "NORMAL" as const,
-        requirement: "OPTIONAL_SIGNAL" as const,
-        reason: "Дополнительный критерий для уточнения покупательского сценария.",
-      }),
+      priority: priorityRule?.priority ?? "NORMAL",
+      requirement: priorityRule?.requirement ?? "OPTIONAL_SIGNAL",
+      priorityReason: priorityRule?.reason ?? "Дополнительный критерий для уточнения покупательского сценария.",
     }];
   }).sort((a, b) => {
     const rank = { CRITICAL: 0, HIGH: 1, NORMAL: 2 };
