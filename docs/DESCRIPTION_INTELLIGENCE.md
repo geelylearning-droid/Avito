@@ -422,3 +422,11 @@ Experiment metric snapshots may include `sourceEvidence` with `artifactReference
 | `ARTIFACT_HASH_DECLARED` | Snapshot also declares a file reference and SHA-256-shaped fingerprint. The file itself has not been retrieved and hashed by the system. | No |
 
 A future authenticated source connector must verify the actual bytes or a signed provider response, bind the evidence to the listing and time window, and record the authenticated provider identity before any source can receive a stronger trust classification.
+
+
+### Audit integrity verification
+
+The audit store computes SHA-256 over canonical JSON: object keys are sorted recursively while array order is preserved. When history is read, the digest is recomputed from the snapshots retrieved from PostgreSQL JSONB and compared with the stored digest; the UI reports `VERIFIED` or `MISMATCH`. A snapshot-count mismatch also fails verification. This detects accidental or unauthorized payload changes that bypass normal append-only controls, but SHA-256 is not a signature, does not identify who made a change, and does not authenticate the original source. Existing audit records must be created by the canonical-digest implementation for this check to pass.
+
+
+Operational note: migration `0053_description_experiment_audit_history.sql` is prepared but is not applied automatically by the application server. The append-only evaluation history API is available only after the deployment database has applied migration 0053. Do not treat a successful CI run as evidence that a production database has been migrated.
