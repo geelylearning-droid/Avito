@@ -13,6 +13,7 @@ import { buildCompetitorSnapshot } from "../src/application/competitive-intellig
 import { PostgresCompetitorObservationStore } from "../src/infrastructure/db/postgres-competitor-observation-store.js";
 import { analyzeCompetitorCohorts, type CompetitorObservation } from "../src/application/competitive-intelligence/analyze-competitors.js";
 import { analyzeMarketContentPatterns } from "../src/application/competitive-intelligence/market-content-patterns.js";
+import { buildCompetitorEditorialGuidance } from "../src/application/content/competitor-editorial-guidance.js";
 import { analyzeTitlePerformance } from "../src/application/competitive-intelligence/title-performance-intelligence.js";
 import { buildPromotionCostReports, type PromotionRankObservation } from "../src/application/promotion/promotion-cost-estimator.js";
 import { buildSearchQueryPerformanceReports } from "../src/application/competitive-intelligence/search-query-performance.js";
@@ -155,7 +156,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
 <div class="layout"><section class="panel"><h2>Карточка объекта</h2>
 <form id="property-form"><input type="hidden" name="propertyId" value="">
-<div class="twocol"><div class="field"><label>Комнат</label><input name="rooms" type="number" min="0" max="20" placeholder="2"></div><div class="field"><label>Площадь, м²</label><input name="area" type="number" min="1" step=".1" placeholder="61.4"></div></div>
+<div class="twocol"><div class="field"><label>Город (для точного сравнения)</label><input name="city" maxlength="120" placeholder="Казань"></div><div class="field"><label>Район (если известен)</label><input name="district" maxlength="120" placeholder="Центр"></div></div><div class="twocol"><div class="field"><label>Комнат</label><input name="rooms" type="number" min="0" max="20" placeholder="2"></div><div class="field"><label>Площадь, м²</label><input name="area" type="number" min="1" step=".1" placeholder="61.4"></div></div>
 <div class="field"><label>Жилой комплекс</label><input name="complex" placeholder="Название ЖК"></div>
 <div class="field"><label>Адрес / район</label><input name="address" placeholder="Улица, район, город"></div>
 <div class="twocol"><div class="field"><label>Этаж</label><input name="floor" type="number" min="1" placeholder="7"></div><div class="field"><label>Этажей в доме</label><input name="floorsTotal" type="number" min="1" placeholder="17"></div></div>
@@ -422,7 +423,7 @@ function optionalText(value: unknown): string | undefined {
   const result = value.trim();
   return result || undefined;
 }
-function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyFact[]; audience: string; searchIntent?: string; maxTitleLength: number } {
+function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyFact[]; audience: string; searchIntent?: string; maxTitleLength: number; city: string; district?: string } {
   if (!isObject(raw)) throw new Error("Некорректная карточка объекта");
   const rooms = optionalNumber(raw.rooms, "Комнатность");
   const area = optionalNumber(raw.area, "Площадь");
@@ -431,6 +432,9 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
   const price = optionalNumber(raw.price, "Цена");
   const kitchenArea = optionalNumber(raw.kitchenArea, "Площадь кухни");
   if (floor && floorsTotal && floor > floorsTotal) throw new Error("Этаж не может быть выше этажности дома");
+  const city = optionalText(raw.city) ?? "";
+  const district = optionalText(raw.district);
+  if (city.length > 120 || (district?.length ?? 0) > 120) throw new Error("Город и район не должны превышать 120 символов");
   const searchIntent = optionalText(raw.searchIntent);
   if (searchIntent && searchIntent.length > 200) throw new Error("Поисковая фраза не должна превышать 200 символов");
   const maxTitleLength = Number(raw.maxTitleLength ?? 50);
@@ -462,7 +466,7 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
     createdAt: observedAt, updatedAt: observedAt,
   };
   if (!facts.length) throw new Error("Добавьте хотя бы одну характеристику объекта");
-  return { property, facts, audience: String(raw.audience ?? ""), ...(searchIntent ? { searchIntent } : {}), maxTitleLength };
+  return { property, facts, audience: String(raw.audience ?? ""), city, ...(district ? { district } : {}), ...(searchIntent ? { searchIntent } : {}), maxTitleLength };
 }
 
 const server = createServer(async (req, res) => {
@@ -808,12 +812,27 @@ const server = createServer(async (req, res) => {
       if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
       const raw = await readBody(req);
       const input = makeInput(raw);
+      const marketReports = competitorStore
+        ? analyzeMarketContentPatterns((await competitorStore.listLatest(200)).map((item: any) => ({
+            ...item, observedAt: item.observedAt ?? item.lastObservedAt ?? null,
+          })) as unknown as import("../src/application/competitive-intelligence/market-content-patterns.js").MarketContentRow[])
+        : [];
+      const competitorGuidance = buildCompetitorEditorialGuidance(marketReports, {
+        city: input.city, ...(input.district ? { district: input.district } : {}),
+        propertyType: "apartment", rooms: input.property.rooms ?? -1,
+        ...(input.property.areaM2 !== undefined ? { areaSqm: input.property.areaM2 } : {}),
+        ...(input.property.priceKopecks !== undefined ? { priceRub: input.property.priceKopecks / 100 } : {}),
+        ...(input.searchIntent ? { searchQuery: input.searchIntent } : {}),
+      });
       const model = new OpenAICopywriterModel(apiKey, modelName);
-      const variants = await createReviewedVariants(model, input);
+      const variants = await createReviewedVariants(model, {
+        ...input, ...(competitorGuidance.items.length ? { editorialGuidance: competitorGuidance.items } : {}),
+      });
       const saved = contentStore ? await contentStore.saveDraft(input.property, variants.map(({ angle, content }) => ({ ...content, generator: { ...content.generator, provider: "openai", model: modelName, angle } }))) : false;
       sendJson(res, 200, {
         model: modelName,
         generatedAt: new Date().toISOString(), propertyId: input.property.id, saved,
+        competitorGuidance,
         variants: variants.map(({ angle, content, critique }) => ({
           id: content.id, angle, title: content.title, description: content.description,
           complianceStatus: content.complianceStatus, critique,
