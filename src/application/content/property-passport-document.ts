@@ -140,35 +140,50 @@ export interface OcrPageResult {
 async function recognizeScannedPdfPages(bytes: Buffer, pageNumbers: number[]): Promise<OcrPageResult[]> {
   if (pageNumbers.length === 0) return [];
   const run = async (): Promise<OcrPageResult[]> => {
-    const module = await import("scribe.js-ocr");
-    const scribe = module.default as unknown as {
-      opt: { workerN: number; langPath?: string | null };
-      openDocument(input: { pdfFiles: ArrayBuffer[] }): Promise<{
-        recognize(options: { langs: string[]; modeAdv: "lstm" }): Promise<void>;
-        ocr: { active: Array<{ lines: Array<{ words: Array<{ text: string; conf: number }> }> }> };
-        close(): Promise<void>;
-      }>;
-    };
-    scribe.opt.workerN = 1;
-    if (process.env.SCRIBE_LANG_PATH) scribe.opt.langPath = process.env.SCRIBE_LANG_PATH;
-    const arrayBuffer = new ArrayBuffer(bytes.length);
-    new Uint8Array(arrayBuffer).set(bytes);
-    const doc = await scribe.openDocument({ pdfFiles: [arrayBuffer] });
+    const [{ createCanvas }, { createWorker }] = await Promise.all([
+      import("@napi-rs/canvas"),
+      import("tesseract.js"),
+    ]);
+    const workerOptions = process.env.TESSDATA_PATH
+      ? { langPath: process.env.TESSDATA_PATH }
+      : {};
+    const worker = await createWorker(["rus", "eng"], 1, workerOptions);
+    const loadingTask = getDocument({
+      data: new Uint8Array(bytes),
+      useSystemFonts: true,
+      stopAtErrors: true,
+    });
     try {
-      await doc.recognize({ langs: ["rus", "eng"], modeAdv: "lstm" });
-      return pageNumbers.map(pageNumber => {
-        const page = doc.ocr.active[pageNumber - 1];
-        const lines = (page?.lines ?? []).map(line => {
-          const words = line.words.filter(word => word.text.trim().length > 0);
-          const confidence = words.length
-            ? words.reduce((sum, word) => sum + word.conf, 0) / words.length
-            : 0;
-          return { text: words.map(word => word.text).join(" ").trim(), confidence };
-        }).filter(line => line.text.length > 0);
-        return { pageNumber, lines };
-      });
+      const pdf = await loadingTask.promise;
+      const results: OcrPageResult[] = [];
+      for (const pageNumber of pageNumbers) {
+        const page = await pdf.getPage(pageNumber);
+        try {
+          const baseViewport = page.getViewport({ scale: 1 });
+          const scale = Math.min(2, Math.sqrt(12_000_000 / (baseViewport.width * baseViewport.height)));
+          const viewport = page.getViewport({ scale: Math.max(0.5, scale) });
+          const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+          const context = canvas.getContext("2d");
+          await page.render({
+            canvas: canvas as unknown as HTMLCanvasElement,
+            canvasContext: context as unknown as CanvasRenderingContext2D,
+            viewport,
+          }).promise;
+          const recognized = await worker.recognize(canvas.toBuffer("image/png"));
+          const confidence = Number.isFinite(recognized.data.confidence) ? recognized.data.confidence : 0;
+          const lines = recognized.data.text
+            .split(/\r?\n/)
+            .map(text => ({ text: text.trim(), confidence }))
+            .filter(line => line.text.length > 0);
+          results.push({ pageNumber, lines });
+        } finally {
+          page.cleanup();
+        }
+      }
+      return results;
     } finally {
-      await doc.close();
+      await loadingTask.destroy();
+      await worker.terminate();
     }
   };
 
