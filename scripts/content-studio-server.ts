@@ -1216,7 +1216,7 @@ const server = createServer(async (req, res) => {
         if(!isObject(item)||typeof item.name!=="string"||typeof item.dataUrl!=="string")throw new Error("Некорректная фотография №"+(index+1));
         const position=Number(item.position);
         if(!Number.isInteger(position)||position<1||position>40)throw new Error("Позиция фотографии должна быть от 1 до 40");
-        const match=/^data:image\\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(item.dataUrl);
+        const match=/^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(item.dataUrl);
         if(!match)throw new Error("Поддерживаются только JPEG, PNG, WEBP и GIF");
         const bytes=Buffer.from(match[2]??"","base64");
         if(!bytes.length||bytes.length>4*1024*1024)throw new Error("Каждая фотография должна быть не более 4 МБ");
