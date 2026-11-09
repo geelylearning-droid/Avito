@@ -232,15 +232,28 @@ if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
    const response=await fetch("/api/photo-library?propertyId="+encodeURIComponent(propertyId));
    const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить галерею");
    photoLibraryIds=data.photos.map(p=>p.id);
-   photoLibrary.innerHTML=data.photos.map((p,i)=>'<article class="photo-card" data-photo-id="'+esc(p.id)+'"><img src="'+esc(p.url)+'" alt="'+esc(p.original_name||"Фото объекта")+'"><strong>'+esc(p.original_name||"Фотография")+'</strong><p class="photo-feedback">Позиция: '+(i+1)+' · Качество: '+(p.quality_score==null?"—":Math.round(p.quality_score*100)+"%")+' · Сцена: '+esc(p.scene||"не определена")+'</p><div class="photo-upload"><button class="copy" type="button" data-move="up" '+(i===0?"disabled":"")+'>↑ Выше</button><button class="copy" type="button" data-move="down" '+(i===data.photos.length-1?"disabled":"")+'>↓ Ниже</button></div></article>').join("");
+   photoLibrary.innerHTML=data.photos.map((p,i)=>'<article class="photo-card" data-photo-id="'+esc(p.id)+'"><img src="'+esc(p.url)+'" alt="'+esc(p.original_name||"Фото объекта")+'"><strong>'+esc(p.original_name||"Фотография")+(p.is_cover?' · ОБЛОЖКА':'')+'</strong><p class="photo-feedback">Позиция: '+(i+1)+' · Качество: '+(p.quality_score==null?"—":Math.round(p.quality_score*100)+"%")+' · Сцена: '+esc(p.scene||"не определена")+'</p><div class="photo-upload"><button class="copy" type="button" data-cover="true" '+(p.is_cover?"disabled":"")+'>★ Обложка</button><button class="copy" type="button" data-move="up" '+(i===0?"disabled":"")+'>↑ Выше</button><button class="copy" type="button" data-move="down" '+(i===data.photos.length-1?"disabled":"")+'>↓ Ниже</button><button class="copy" type="button" data-delete="true">Удалить</button></div></article>').join("");
    savePhotoOrder.disabled=data.photos.length<2;
    photoLibraryStatus.textContent="В галерее сохранено фотографий: "+data.photos.length+". Измените порядок стрелками и сохраните его.";
   }catch(error){photoLibraryStatus.textContent=error.message}
  };
  photoLibraryButton.addEventListener("click",loadPhotoLibrary);
  photoLibrary.addEventListener("click",event=>{
-  const button=event.target.closest("button[data-move]");if(!button)return;
-  const card=button.closest("[data-photo-id]");if(!card)return;
+  const action=event.target.closest("button[data-move],button[data-cover],button[data-delete]");
+  if(!action)return;
+  const card=action.closest("[data-photo-id]");if(!card)return;
+  const propertyId=form.elements.namedItem("propertyId")?.value||"";
+  if(action.dataset.cover){
+   action.disabled=true;
+   try{const response=await fetch("/api/photo-cover",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({propertyId,photoId:card.dataset.photoId})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось назначить обложку");await loadPhotoLibrary();photoLibraryStatus.textContent="Обложка сохранена.";}catch(error){photoLibraryStatus.textContent=error.message;action.disabled=false}
+   return;
+  }
+  if(action.dataset.delete){
+   if(!confirm("Удалить эту фотографию из галереи?"))return;
+   action.disabled=true;
+   try{const response=await fetch("/api/photo-delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({propertyId,photoId:card.dataset.photoId})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось удалить фотографию");card.remove();photoLibraryIds=Array.from(photoLibrary.querySelectorAll("[data-photo-id]")).map(el=>el.dataset.photoId);savePhotoOrder.disabled=photoLibraryIds.length<2;photoLibraryStatus.textContent="Фотография удалена.";}catch(error){photoLibraryStatus.textContent=error.message;action.disabled=false}
+   return;
+  }
   const sibling=button.dataset.move==="up"?card.previousElementSibling:card.nextElementSibling;
   if(!sibling)return;
   if(button.dataset.move==="up")photoLibrary.insertBefore(card,sibling);else photoLibrary.insertBefore(sibling,card);
@@ -1105,7 +1118,7 @@ const server = createServer(async (req, res) => {
       const propertyId = url.searchParams.get("propertyId") ?? "";
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(propertyId)) { sendJson(res,400,{error:"Некорректный ID объекта"}); return; }
       const result = await pool.query(
-        "SELECT id,position,original_name,mime_type,byte_size,quality_score,brightness_score,clutter_score,attractiveness_score,information_score,scene,has_text_overlay,has_watermark,visual_feedback FROM listing_media WHERE property_id=$1 ORDER BY position ASC,captured_at ASC",
+        "SELECT id,position,original_name,mime_type,byte_size,quality_score,brightness_score,clutter_score,attractiveness_score,information_score,scene,has_text_overlay,has_watermark,visual_feedback,is_cover FROM listing_media WHERE property_id=$1 ORDER BY position ASC,captured_at ASC",
         [propertyId],
       );
       sendJson(res,200,{propertyId,photos:result.rows.map(row=>({...row,url:"/api/photo-file/"+row.id}))});
@@ -1126,6 +1139,52 @@ const server = createServer(async (req, res) => {
       const bytes = await readFile(path);
       res.writeHead(200,{"Content-Type":String(result.rows[0].mime_type ?? "application/octet-stream"),"Content-Length":bytes.length,"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff"});
       res.end(bytes);
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/photo-cover") {
+      if (!pool) { sendJson(res,503,{error:"DATABASE_URL не настроен"}); return; }
+      const raw = await readBody(req,16_000);
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!isObject(raw) || typeof raw.propertyId !== "string" || !uuid.test(raw.propertyId) || typeof raw.photoId !== "string" || !uuid.test(raw.photoId)) { sendJson(res,400,{error:"Некорректные ID объекта или фотографии"}); return; }
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const found = await client.query("SELECT id FROM listing_media WHERE id=$1 AND property_id=$2 FOR UPDATE",[raw.photoId,raw.propertyId]);
+        if (!found.rows.length) { await client.query("ROLLBACK"); sendJson(res,404,{error:"Фотография не найдена в галерее этого объекта"}); return; }
+        await client.query("UPDATE listing_media SET is_cover=FALSE WHERE property_id=$1",[raw.propertyId]);
+        await client.query("UPDATE listing_media SET is_cover=TRUE WHERE id=$1 AND property_id=$2",[raw.photoId,raw.propertyId]);
+        await client.query("COMMIT");
+        sendJson(res,200,{saved:true,photoId:raw.photoId});
+      } catch (error) { await client.query("ROLLBACK").catch(()=>undefined); throw error; }
+      finally { client.release(); }
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/photo-delete") {
+      if (!pool) { sendJson(res,503,{error:"DATABASE_URL не настроен"}); return; }
+      const raw = await readBody(req,16_000);
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!isObject(raw) || typeof raw.propertyId !== "string" || !uuid.test(raw.propertyId) || typeof raw.photoId !== "string" || !uuid.test(raw.photoId)) { sendJson(res,400,{error:"Некорректные ID объекта или фотографии"}); return; }
+      const client = await pool.connect();
+      let storageKey = null;
+      try {
+        await client.query("BEGIN");
+        const found = await client.query("SELECT storage_key FROM listing_media WHERE id=$1 AND property_id=$2 FOR UPDATE",[raw.photoId,raw.propertyId]);
+        if (!found.rows.length) { await client.query("ROLLBACK"); sendJson(res,404,{error:"Фотография не найдена в галерее этого объекта"}); return; }
+        storageKey = typeof found.rows[0].storage_key === "string" ? found.rows[0].storage_key : null;
+        await client.query("DELETE FROM listing_media WHERE id=$1 AND property_id=$2",[raw.photoId,raw.propertyId]);
+        await client.query("COMMIT");
+      } catch (error) { await client.query("ROLLBACK").catch(()=>undefined); throw error; }
+      finally { client.release(); }
+      if (storageKey) {
+        const { resolve, sep } = await import("node:path");
+        const { unlink } = await import("node:fs/promises");
+        const root = resolve(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
+        const path = resolve(root,storageKey);
+        if (path.startsWith(root + sep)) await unlink(path).catch(()=>undefined);
+      }
+      sendJson(res,200,{deleted:true,photoId:raw.photoId});
       return;
     }
 
