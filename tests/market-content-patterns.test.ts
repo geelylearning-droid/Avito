@@ -96,3 +96,10 @@ test("does not verify competitor facts or infer conversion from quality signals"
  assert.ok(report.descriptionQuality.limitations.some(x=>x.includes("не проверены")));
  assert.ok(report.descriptionQuality.limitations.some(x=>x.includes("не являются CTR")));
 });
+
+test("does not double-count the same metro travel-time detail",()=>{
+ const rows=Array.from({length:20},(_,i)=>({...make(String(i)),description:"До метро 5 минут. Идеальная квартира. Звоните."}));
+ const report=analyzeMarketContentPatterns(rows)[0]!;
+ assert.equal(report.descriptionQuality.specificity.medium,20);
+ assert.equal(report.descriptionQuality.specificity.high,0);
+});
