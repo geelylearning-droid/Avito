@@ -517,7 +517,7 @@ async function loadCompetitorGallery(listingId){
   const response=await fetch("/api/competitor-gallery?listingId="+encodeURIComponent(listingId));const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить галерею");
   const gallery=data.gallery;
   if(!gallery){target.innerHTML='<p class="muted">Галерея ещё не загружена. Добавьте фотографии из публичной карточки.</p>';return;}
-  target.innerHTML='<p class="photo-feedback">Галерея собрана вручную · '+new Date(gallery.observedAt).toLocaleString("ru-RU")+' · фотографий: '+gallery.photos.length+'</p><div class="photo-grid">'+gallery.photos.map((p,i)=>'<article class="photo-card" data-competitor-photo-id="'+esc(p.id)+'"><img src="'+esc(p.url)+'" alt="'+esc(p.originalName)+'" style="width:100%;max-height:240px;object-fit:contain"><strong>'+esc(p.originalName)+(p.isCover?' · ОБЛОЖКА':'')+'</strong><p class="photo-feedback">Позиция: '+(i+1)+'</p><div class="photo-upload"><button class="copy" type="button" data-gallery-move="up" '+(i===0?'disabled':'')+'>↑ Выше</button><button class="copy" type="button" data-gallery-move="down" '+(i===gallery.photos.length-1?'disabled':'')+'>↓ Ниже</button><button class="copy" type="button" data-gallery-cover="true" '+(p.isCover?'disabled':'')+'>★ Обложка</button></div></article>').join("")+'</div><div class="photo-upload"><button class="copy" type="button" data-gallery-save-order="'+esc(gallery.id)+'" disabled>Сохранить порядок</button></div>';
+  target.innerHTML='<p class="photo-feedback">Галерея собрана вручную · '+new Date(gallery.observedAt).toLocaleString("ru-RU")+' · фотографий: '+gallery.photos.length+'</p><div class="photo-upload"><button class="copy" type="button" data-gallery-analyze="'+esc(gallery.id)+'">Проанализировать фотографии с AI</button><span class="muted">Оценка визуальных признаков, не конверсии</span></div><div class="photo-grid">'+gallery.photos.map((p,i)=>'<article class="photo-card" data-competitor-photo-id="'+esc(p.id)+'"><img src="'+esc(p.url)+'" alt="'+esc(p.originalName)+'" style="width:100%;max-height:240px;object-fit:contain"><strong>'+esc(p.originalName)+(p.isCover?' · ОБЛОЖКА':'')+'</strong><p class="photo-feedback">Позиция: '+(i+1)+' · анализ: '+esc(p.analysisStatus||"PENDING")+'</p>'+(p.roomType?'<p class="photo-feedback">Сцена: '+esc(p.scene)+' · тип: '+esc(p.roomType)+'</p><p class="photo-feedback">Качество: '+Math.round((p.visualQualityScore??0)*100)+'% · свет: '+Math.round((p.brightnessScore??0)*100)+'% · загруженность: '+Math.round((p.clutterScore??0)*100)+'%</p><p class="photo-feedback">Визуальная привлекательность: '+Math.round((p.attractivenessScore??0)*100)+'% · информативность: '+Math.round((p.informationScore??0)*100)+'%</p><p class="photo-feedback">'+esc(p.visualFeedback||"")+'</p><p class="photo-feedback">Текст: '+(p.hasTextOverlay?"есть":"нет")+' · водяной знак: '+(p.hasWatermark?"есть":"нет")+'</p>':(p.analysisStatus==="FAILED"?'<p class="photo-feedback">Ошибка анализа: '+esc(p.analysisError||"Неизвестная ошибка")+'</p>':'<p class="photo-feedback">Визуальный анализ ещё не выполнен.</p>'))+'<div class="photo-upload"><button class="copy" type="button" data-gallery-move="up" '+(i===0?'disabled':'')+'>↑ Выше</button><button class="copy" type="button" data-gallery-move="down" '+(i===gallery.photos.length-1?'disabled':'')+'>↓ Ниже</button><button class="copy" type="button" data-gallery-cover="true" '+(p.isCover?'disabled':'')+'>★ Обложка</button></div></article>').join("")+'</div><div class="photo-upload"><button class="copy" type="button" data-gallery-save-order="'+esc(gallery.id)+'" disabled>Сохранить порядок</button></div>';
   target.dataset.galleryId=gallery.id;
  }catch(error){target.textContent=error.message;}
 }
@@ -534,6 +534,18 @@ async function saveCompetitorGalleryOrder(target){
  }catch(error){button.disabled=false;competitorStatus.textContent=error.message;}
 }
 competitorList.addEventListener("click",async event=>{
+ const analyzeButton=event.target.closest("button[data-gallery-analyze]");
+ if(analyzeButton){
+  const galleryId=analyzeButton.dataset.galleryAnalyze;const listingId=analyzeButton.closest('[id^="competitor-gallery-"]')?.id.replace("competitor-gallery-","");
+  analyzeButton.disabled=true;analyzeButton.textContent="AI анализирует фотографии…";competitorStatus.textContent="Анализируем каждую фотографию отдельно. Это может занять некоторое время.";
+  try{
+   const response=await fetch("/api/competitor-gallery/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({galleryId})});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось проанализировать галерею");
+   competitorStatus.textContent="AI-анализ завершён: успешно "+data.analyzed+", ошибок "+data.failed+".";
+   if(listingId)await loadCompetitorGallery(listingId);
+  }catch(error){competitorStatus.textContent=error.message;analyzeButton.disabled=false;analyzeButton.textContent="Повторить AI-анализ";}
+  return;
+ }
  const galleryButton=event.target.closest("button[data-competitor-gallery]");
  if(galleryButton){await loadCompetitorGallery(galleryButton.dataset.competitorGallery);return;}
  const addButton=event.target.closest("button[data-competitor-add-photos]");
