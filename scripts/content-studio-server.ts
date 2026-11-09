@@ -1193,10 +1193,14 @@ const server = createServer(async (req, res) => {
     }
     const competitorPhotoAnalyzeMatch = req.method === "POST" ? /^\/api\/competitors\/([0-9a-f-]{36})\/photos\/analyze$/.exec(req.url ?? "") : null;
     if (competitorPhotoAnalyzeMatch) {
+      if (!competitorStore) { sendJson(res,503,{error:"Для анализа конкурентных фотографий настройте DATABASE_URL и примените миграцию 0056"}); return; }
       if (!apiKey) { sendJson(res,503,{error:"На сервере не задан OPENAI_API_KEY"}); return; }
       const raw=await readBody(req,24_000_000);
       if(!isObject(raw)||typeof raw.snapshotId!=="string"||!Array.isArray(raw.photos)||raw.photos.length<1||raw.photos.length>4){
         sendJson(res,400,{error:"Передайте ID снимка и от 1 до 4 фотографий"});return;
+      }
+      if(!await competitorStore.snapshotBelongsToListing(competitorPhotoAnalyzeMatch[1]!,raw.snapshotId)){
+        sendJson(res,404,{error:"Снимок не принадлежит выбранному объявлению конкурента"});return;
       }
       const analyzer=new OpenAIVisionCompetitorPhotoAnalyzer({
         responses:{create:async(input:Record<string,unknown>)=>{
