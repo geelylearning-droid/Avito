@@ -712,9 +712,17 @@ const server = createServer(async (req, res) => {
       if(experiment.status!=="CLOSED"){sendJson(res,409,{error:"Оценивать можно только закрытый эксперимент"});return;}
       if(raw.snapshots.some((x:unknown)=>!isObject(x)||!isDescriptionMetricSource(x.source))){sendJson(res,400,{error:"У каждого снимка должен быть допустимый источник: SYNTHETIC, MANUAL_VERIFIED или AVITO_API"});return;}
       const [storedActivations,events]=await Promise.all([descriptionExperimentStore.activations(id),descriptionExperimentStore.events(id)]);
+      for(const snapshot of raw.snapshots){
+        if(isObject(snapshot)&&isObject(snapshot.sourceEvidence)){
+          delete snapshot.sourceEvidence.artifactVerificationStatus;
+          const verification=metricSourceArtifactStore?await metricSourceArtifactStore.verify(String(snapshot.sourceEvidence.artifactReference??""),String(snapshot.sourceEvidence.artifactSha256??"")):{status:"MISSING" as const};
+          snapshot.sourceEvidence.artifactVerificationStatus=verification.status;
+        }
+      }
       const activations=storedActivations.map(x=>({listingId:x.listingId,arm:x.arm,contentVersionId:x.contentVersionId,assignedAt:x.assignedAt??"",endsAt:x.endsAt}));
-      const evaluation=evaluateDescriptionExperiment(experiment.plan,activations,raw.snapshots as DescriptionExperimentMetricSnapshot[],experiment.status,events);
-      const auditRecord=await descriptionExperimentStore.recordEvaluation(id,raw.snapshots as DescriptionExperimentMetricSnapshot[],evaluation);
+      const snapshots=raw.snapshots as DescriptionExperimentMetricSnapshot[];
+      const evaluation=evaluateDescriptionExperiment(experiment.plan,activations,snapshots,experiment.status,events);
+      const auditRecord=await descriptionExperimentStore.recordEvaluation(id,snapshots,evaluation);
       sendJson(res,200,{experimentId:id,evaluation,auditRecord});return;
     }
     const descriptionExperimentEvaluationHistory=req.method==="GET"?/^\/api\/description-experiments\/([a-zA-Z0-9._-]{1,100})\/evaluations$/.exec(req.url??""):null;
