@@ -131,7 +131,7 @@ function parsePdfLineItems(items: Array<{ str: string; transform: number[]; widt
   return lines;
 }
 
-interface OcrPageResult {
+export interface OcrPageResult {
   pageNumber: number;
   lines: Array<{ text: string; confidence: number }>;
 }
@@ -175,7 +175,7 @@ async function recognizeScannedPdfPages(bytes: Buffer, pageNumbers: number[]): P
   return current;
 }
 
-async function parsePdf(bytes: Buffer, documentName: string): Promise<{
+async function parsePdf(bytes: Buffer, documentName: string, ocrRecognizer: (bytes: Buffer, pageNumbers: number[]) => Promise<OcrPageResult[]> = recognizeScannedPdfPages): Promise<{
   paragraphs: ExtractedDocumentParagraph[];
   pagesWithoutText: number[];
   lowConfidenceOcrPages: number[];
@@ -214,7 +214,7 @@ async function parsePdf(bytes: Buffer, documentName: string): Promise<{
     let ocrError: string | undefined;
     if (pagesWithoutText.length > 0) {
       try {
-        const ocrResults = await recognizeScannedPdfPages(bytes, pagesWithoutText);
+        const ocrResults = await ocrRecognizer(bytes, pagesWithoutText);
         for (const result of ocrResults) {
           if (result.lines.length === 0) continue;
           ocrPages.push(result.pageNumber);
@@ -257,6 +257,10 @@ async function parsePdf(bytes: Buffer, documentName: string): Promise<{
   }
 }
 
+export interface PropertyPassportDocumentOptions {
+  recognizePdfPages?: (bytes: Buffer, pageNumbers: number[]) => Promise<OcrPageResult[]>;
+}
+
 /**
  * Extracts text from a property-information document. DOCX is parsed from its
  * OOXML body without executing macros or external relationships. PDFs use
@@ -265,6 +269,7 @@ async function parsePdf(bytes: Buffer, documentName: string): Promise<{
 export async function extractPropertyPassportDocument(
   fileName: string,
   input: Uint8Array,
+  options: PropertyPassportDocumentOptions = {},
 ): Promise<PropertyPassportDocumentText> {
   const name = fileName.trim();
   if (!name || name.length > 180 || /[\\/]/.test(name)) throw new Error("Некорректное имя документа");
@@ -280,7 +285,7 @@ export async function extractPropertyPassportDocument(
     paragraphs = parseDocx(bytes, name);
   } else if (extension === "pdf") {
     format = "PDF";
-    const parsed = await parsePdf(bytes, name);
+    const parsed = await parsePdf(bytes, name, options.recognizePdfPages);
     paragraphs = parsed.paragraphs;
     if (parsed.ocrPages.length > 0) {
       limitations.push(`OCR распознал страницы: ${parsed.ocrPages.join(", ")}. Все значения из OCR остаются неподтверждёнными и требуют ручной сверки.`);
