@@ -127,10 +127,11 @@ export class PostgresCompetitorMediaStore {
         return false;
       }
       const found = await client.query(
-        "SELECT id FROM competitor_listing_media WHERE gallery_id=$1 AND id=ANY($2::uuid[]) FOR UPDATE",
-        [galleryId, photoIds],
+        "SELECT id FROM competitor_listing_media WHERE gallery_id=$1 FOR UPDATE",
+        [galleryId],
       );
-      if (found.rows.length !== photoIds.length) {
+      const existingIds = new Set(found.rows.map(row => String(row.id)));
+      if (found.rows.length !== photoIds.length || photoIds.some(id => !existingIds.has(id))) {
         await client.query("ROLLBACK");
         return false;
       }
