@@ -121,7 +121,7 @@ export class PostgresCompetitorObservationStore {
 
   async recordPhotoObservations(listingId:string,snapshotId:string,photos:Array<Record<string,unknown>>,modelName:string):Promise<{saved:number}> {
     if(!/^[0-9a-f-]{36}$/i.test(snapshotId))throw new Error("Некорректный ID снимка конкурента");
-    if(!photos.length||photos.length>4)throw new Error("За один запрос можно сохранить от 1 до 4 фотографий");
+    if(!photos.length||photos.length>40)throw new Error("Передайте от 1 до 40 фотографий");
     const client=await this.db.connect();
     try {
       await client.query("BEGIN");
@@ -139,7 +139,10 @@ export class PostgresCompetitorObservationStore {
         if(hashes.has(sha256))throw new Error("В одной партии обнаружены одинаковые фотографии");
         positions.add(position);hashes.add(sha256);
       }
-      if(existingCount+photos.length>40)throw new Error("В галерее конкурента допускается не более 40 фотографий");
+      if(existingCount>0)throw new Error("Для этого снимка галерея уже сохранена. Создайте новое наблюдение, чтобы зафиксировать другую версию.");
+      if(photos.length>40)throw new Error("В галерее конкурента допускается не более 40 фотографий");
+      const ordered=[...positions].sort((a,b)=>a-b);
+      if(ordered.some((position,index)=>position!==index+1))throw new Error("Позиции фотографий должны идти подряд от 1 до N");
       for(const item of photos){
         await client.query(
           `INSERT INTO competitor_listing_photo_observations(
