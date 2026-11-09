@@ -51,6 +51,9 @@ export interface BuyerFactVerificationQuestion {
   question: string;
   status: "MISSING" | "UNVERIFIED";
   reason: string;
+  priority: "CRITICAL" | "HIGH" | "NORMAL";
+  requirement: "HARD_REQUIREMENT" | "PREFERENCE" | "OPTIONAL_SIGNAL";
+  priorityReason: string;
 }
 export interface BuyerFitReport {
   audience?: string;
@@ -221,6 +224,42 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
     floor: { buyerNeed: "оценить расположение квартиры в доме", question: "Какой этаж у квартиры и сколько этажей в доме? Проверьте оба значения отдельно." },
     storage: { buyerNeed: "оценить места для хранения", question: "Есть ли отдельная кладовая или гардеробная? Уточните тип и подтверждённое наличие." },
   };
+  const priorityRules: Record<BuyerFitReport["segment"], Record<string, { priority: BuyerFactVerificationQuestion["priority"]; requirement: BuyerFactVerificationQuestion["requirement"]; reason: string }>> = {
+    FAMILY: {
+      layout: { priority: "CRITICAL", requirement: "HARD_REQUIREMENT", reason: "Без подтверждённой планировки нельзя надёжно оценить пригодность пространства для семьи." },
+      school: { priority: "HIGH", requirement: "PREFERENCE", reason: "Школа может быть важна для семейного сценария, но её значимость зависит от конкретной семьи." },
+      kindergarten: { priority: "HIGH", requirement: "PREFERENCE", reason: "Детский сад важен не каждой семье; уточнение помогает оценить конкретный маршрут." },
+      transport: { priority: "HIGH", requirement: "PREFERENCE", reason: "Маршрут влияет на повседневную логистику, но предпочтения покупателя индивидуальны." },
+      park: { priority: "NORMAL", requirement: "OPTIONAL_SIGNAL", reason: "Прогулочная инфраструктура может быть преимуществом, но не является обязательным критерием для всех семей." },
+    },
+    FIRST_HOME: {
+      priceRubles: { priority: "CRITICAL", requirement: "HARD_REQUIREMENT", reason: "Без актуальной цены нельзя сопоставить объект с бюджетом покупателя." },
+      condition: { priority: "HIGH", requirement: "HARD_REQUIREMENT", reason: "Состояние определяет возможный объём дополнительных вложений и работ." },
+      renovation: { priority: "HIGH", requirement: "PREFERENCE", reason: "Состояние отделки важно для оценки готовности объекта, но зависит от планов покупателя." },
+      transport: { priority: "NORMAL", requirement: "PREFERENCE", reason: "Транспортная доступность помогает оценить ежедневные маршруты." },
+    },
+    INVESTMENT: {
+      priceRubles: { priority: "CRITICAL", requirement: "HARD_REQUIREMENT", reason: "Входная стоимость необходима для любой последующей оценки инвестиционного сценария." },
+      rent: { priority: "HIGH", requirement: "HARD_REQUIREMENT", reason: "Без подтверждённых арендных данных нельзя обоснованно оценивать доходный сценарий." },
+      transport: { priority: "NORMAL", requirement: "PREFERENCE", reason: "Локация может влиять на арендный сценарий, но сама по себе не доказывает спрос." },
+      areaM2: { priority: "NORMAL", requirement: "PREFERENCE", reason: "Метраж помогает сегментировать объект, но не заменяет данные о фактической аренде." },
+    },
+    PRACTICAL: {
+      layout: { priority: "CRITICAL", requirement: "HARD_REQUIREMENT", reason: "Планировка — центральный критерий оценки функциональности пространства." },
+      areaM2: { priority: "HIGH", requirement: "HARD_REQUIREMENT", reason: "Метраж нужен для сопоставления доступного пространства с практическими задачами." },
+      condition: { priority: "HIGH", requirement: "HARD_REQUIREMENT", reason: "Состояние определяет, какие работы могут потребоваться." },
+      floor: { priority: "NORMAL", requirement: "PREFERENCE", reason: "Этаж важен для части покупателей, но предпочтение индивидуально." },
+      storage: { priority: "NORMAL", requirement: "OPTIONAL_SIGNAL", reason: "Места хранения могут быть полезны, но не обязательны для каждого сценария." },
+      transport: { priority: "NORMAL", requirement: "PREFERENCE", reason: "Маршрут помогает оценить ежедневное использование объекта." },
+    },
+    GENERAL: {
+      rooms: { priority: "CRITICAL", requirement: "HARD_REQUIREMENT", reason: "Комнатность — базовая характеристика для первичного отбора квартиры." },
+      areaM2: { priority: "CRITICAL", requirement: "HARD_REQUIREMENT", reason: "Метраж — базовая характеристика для сопоставления объектов." },
+      layout: { priority: "HIGH", requirement: "PREFERENCE", reason: "Планировка помогает понять, как организовано пространство." },
+      renovation: { priority: "NORMAL", requirement: "PREFERENCE", reason: "Состояние отделки влияет на предпочтения и возможные затраты." },
+      transport: { priority: "NORMAL", requirement: "PREFERENCE", reason: "Маршрут важен для повседневной логистики, но зависит от покупателя." },
+    },
+  };
   const factsByKey = new Map<string, VerifiedPropertyFact[]>();
   for (const fact of facts) {
     const rows = factsByKey.get(fact.key) ?? [];
@@ -241,7 +280,15 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
       reason: status === "MISSING"
         ? "Для этого критерия пока нет переданного факта объекта."
         : "Переданное значение не имеет достаточного подтверждения источником или проверкой.",
+      ...(priorityRules[segment][factKey] ?? {
+        priority: "NORMAL" as const,
+        requirement: "OPTIONAL_SIGNAL" as const,
+        reason: "Дополнительный критерий для уточнения покупательского сценария.",
+      }),
     }];
+  }).sort((a, b) => {
+    const rank = { CRITICAL: 0, HIGH: 1, NORMAL: 2 };
+    return rank[a.priority] - rank[b.priority];
   });
   const relevant = facts.filter((fact) => isTrusted(fact) && patterns[segment].some((pattern) => pattern.test(fact.key)));
   const expressed = relevant.filter((fact) => isVerifiedFactExpressedInText(fact, content.description));
