@@ -10,7 +10,7 @@ export interface ExtractedDocumentParagraph {
     documentName: string;
     paragraph: number;
     page?: number;
-    extractionMethod?: "DOCX_TEXT" | "PDF_TEXT" | "PDF_OCR" | "TXT";
+    extractionMethod?: "DOCX_TEXT" | "PDF_TEXT" | "TXT";
     confidence?: number;
   };
 }
@@ -26,9 +26,6 @@ export interface PropertyPassportDocumentText {
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const MAX_EXTRACTED_CHARS = 100_000;
 const MAX_PDF_PAGES = 200;
-const OCR_MIN_CONFIDENCE = 65;
-const MIN_NATIVE_TEXT_CHARS = 40;
-let pdfOcrQueue: Promise<void> = Promise.resolve();
 
 function decodeXml(value: string): string {
   return value
@@ -166,74 +163,10 @@ function parsePdfLineItems(items: Array<{ str: string; transform: number[]; widt
   return lines;
 }
 
-export interface OcrPageResult {
-  pageNumber: number;
-  lines: Array<{ text: string; confidence: number }>;
-}
-
-async function recognizeScannedPdfPages(bytes: Buffer, pageNumbers: number[]): Promise<OcrPageResult[]> {
-  if (pageNumbers.length === 0) return [];
-  const run = async (): Promise<OcrPageResult[]> => {
-    const [{ createCanvas }, { createWorker }] = await Promise.all([
-      import("@napi-rs/canvas"),
-      import("tesseract.js"),
-    ]);
-    const workerOptions = process.env.TESSDATA_PATH
-      ? { langPath: process.env.TESSDATA_PATH }
-      : {};
-    const worker = await createWorker(["rus", "eng"], 1, workerOptions);
-    const loadingTask = getDocument({
-      data: new Uint8Array(bytes),
-      useSystemFonts: true,
-      stopAtErrors: true,
-    });
-    try {
-      const pdf = await loadingTask.promise;
-      const results: OcrPageResult[] = [];
-      for (const pageNumber of pageNumbers) {
-        const page = await pdf.getPage(pageNumber);
-        try {
-          const baseViewport = page.getViewport({ scale: 1 });
-          const scale = Math.min(2, Math.sqrt(12_000_000 / (baseViewport.width * baseViewport.height)));
-          const viewport = page.getViewport({ scale: Math.max(0.5, scale) });
-          const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
-          const context = canvas.getContext("2d");
-          await page.render({
-            canvas: canvas as unknown as HTMLCanvasElement,
-            canvasContext: context as unknown as CanvasRenderingContext2D,
-            viewport,
-          }).promise;
-          const recognized = await worker.recognize(canvas.toBuffer("image/png"));
-          const confidence = Number.isFinite(recognized.data.confidence) ? recognized.data.confidence : 0;
-          const lines = recognized.data.text
-            .split(/\r?\n/)
-            .map(text => ({ text: text.trim(), confidence }))
-            .filter(line => line.text.length > 0);
-          results.push({ pageNumber, lines });
-        } finally {
-          page.cleanup();
-        }
-      }
-      return results;
-    } finally {
-      await loadingTask.destroy();
-      await worker.terminate();
-    }
-  };
-
-  const current = pdfOcrQueue.then(run, run);
-  pdfOcrQueue = current.then(() => undefined, () => undefined);
-  return current;
-}
-
-async function parsePdf(bytes: Buffer, documentName: string, ocrRecognizer: (bytes: Buffer, pageNumbers: number[]) => Promise<OcrPageResult[]> = recognizeScannedPdfPages): Promise<{
-  paragraphs: ExtractedDocumentParagraph[];
-  pagesWithoutText: number[];
-  lowConfidenceOcrPages: number[];
-  ocrPages: number[];
-  ocrError?: string;
-}> {
-  if (!bytes.subarray(0, 1024).includes(Buffer.from("%PDF-"))) throw new Error("Файл с расширением PDF не имеет корректной сигнатуры PDF");
+async function parsePdf(bytes: Buffer, documentName: string): Promise<ExtractedDocumentParagraph[]> {
+  if (!bytes.subarray(0, 1024).includes(Buffer.from("%PDF-"))) {
+    throw new Error("Файл с расширением PDF не имеет корректной сигнатуры PDF");
+  }
   const loadingTask = getDocument({
     data: new Uint8Array(bytes),
     useSystemFonts: true,
@@ -246,88 +179,40 @@ async function parsePdf(bytes: Buffer, documentName: string, ocrRecognizer: (byt
     const pagesWithoutText: number[] = [];
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
-      const content = await page.getTextContent({ includeMarkedContent: false });
-      const items = content.items.filter(item => "str" in item) as Array<{ str: string; transform: number[]; width: number; hasEOL: boolean }>;
-      const lines = parsePdfLineItems(items);
-      if (lines.join(" ").replace(/\s/g, "").length < MIN_NATIVE_TEXT_CHARS) pagesWithoutText.push(pageNumber);
-      for (const text of lines) {
-        paragraphs.push({
-          index: paragraphs.length + 1,
-          text,
-          source: { documentName, paragraph: paragraphs.length + 1, page: pageNumber, extractionMethod: "PDF_TEXT" },
-        });
-      }
-      page.cleanup();
-    }
-
-    let lowConfidenceOcrPages: number[] = [];
-    let ocrPages: number[] = [];
-    let ocrError: string | undefined;
-    if (pagesWithoutText.length > 0) {
       try {
-        const ocrResults = await ocrRecognizer(bytes, pagesWithoutText);
-        for (const result of ocrResults) {
-          if (result.lines.length === 0) continue;
-          ocrPages.push(result.pageNumber);
-          for (let index = paragraphs.length - 1; index >= 0; index--) {
-            if (paragraphs[index]?.source.page === result.pageNumber && paragraphs[index]?.source.extractionMethod === "PDF_TEXT") {
-              paragraphs.splice(index, 1);
-            }
-          }
-          const confidenceValues = result.lines.map(line => line.confidence).filter(value => Number.isFinite(value));
-          const averageConfidence = confidenceValues.length
-            ? confidenceValues.reduce((sum, value) => sum + value, 0) / confidenceValues.length
-            : 0;
-          if (averageConfidence < OCR_MIN_CONFIDENCE) lowConfidenceOcrPages.push(result.pageNumber);
-          for (const line of result.lines) {
-            paragraphs.push({
-              index: paragraphs.length + 1,
-              text: line.text,
-              source: {
-                documentName,
-                paragraph: paragraphs.length + 1,
-                page: result.pageNumber,
-                extractionMethod: "PDF_OCR",
-                confidence: Math.round(line.confidence),
-              },
-            });
-          }
+        const content = await page.getTextContent({ includeMarkedContent: false });
+        const items = content.items.filter(item => "str" in item) as Array<{ str: string; transform: number[]; width: number; hasEOL: boolean }>;
+        const lines = parsePdfLineItems(items);
+        if (lines.length === 0) pagesWithoutText.push(pageNumber);
+        for (const text of lines) {
+          paragraphs.push({
+            index: paragraphs.length + 1,
+            text,
+            source: { documentName, paragraph: paragraphs.length + 1, page: pageNumber, extractionMethod: "PDF_TEXT" },
+          });
         }
-      } catch (error) {
-        ocrError = error instanceof Error ? error.message : "неизвестная ошибка OCR";
+      } finally {
+        page.cleanup();
       }
     }
-    paragraphs.forEach((paragraph, index) => { paragraph.index = index + 1; });
-    if (paragraphs.length === 0 && ocrError) throw new Error(`PDF OCR не удалось выполнить: ${ocrError}`);
-    const recognizedPages = new Set(ocrPages);
-    return {
-      paragraphs,
-      pagesWithoutText: pagesWithoutText.filter(page => !recognizedPages.has(page)),
-      lowConfidenceOcrPages,
-      ocrPages,
-      ...(ocrError ? { ocrError } : {}),
-    };
+    if (pagesWithoutText.length > 0) {
+      throw new Error(`На страницах PDF ${pagesWithoutText.join(", ")} нет выделяемого текстового слоя. Сохраните паспорт объекта как DOCX с обычным текстом.`);
+    }
+    if (paragraphs.length === 0) {
+      throw new Error("В PDF нет текстового слоя. Для паспорта объекта используйте DOCX.");
+    }
+    return paragraphs;
   } catch (error) {
-    if (error instanceof Error && (error.message.includes("OCR") || error.message.includes("страниц") || error.message.includes("сигнатур"))) throw error;
+    if (error instanceof Error && (error.message.includes("OCR") || error.message.includes("страниц") || error.message.includes("сигнатур") || error.message.includes("текстового слоя"))) throw error;
     throw new Error(`Не удалось прочитать PDF: ${error instanceof Error ? error.message : "неизвестная ошибка"}`);
   } finally {
     await loadingTask.destroy();
   }
 }
 
-export interface PropertyPassportDocumentOptions {
-  recognizePdfPages?: (bytes: Buffer, pageNumbers: number[]) => Promise<OcrPageResult[]>;
-}
-
-/**
- * Extracts text from a property-information document. DOCX is parsed from its
- * OOXML body without executing macros or external relationships. PDFs use
- * Mozilla PDF.js for text extraction and Tesseract.js for Russian/English OCR of image-only pages.
- */
 export async function extractPropertyPassportDocument(
   fileName: string,
   input: Uint8Array,
-  options: PropertyPassportDocumentOptions = {},
 ): Promise<PropertyPassportDocumentText> {
   const name = fileName.trim();
   if (!name || name.length > 180 || /[\\/]/.test(name)) throw new Error("Некорректное имя документа");
@@ -343,28 +228,15 @@ export async function extractPropertyPassportDocument(
     paragraphs = parseDocx(bytes, name);
   } else if (extension === "pdf") {
     format = "PDF";
-    const parsed = await parsePdf(bytes, name, options.recognizePdfPages);
-    paragraphs = parsed.paragraphs;
-    if (parsed.ocrPages.length > 0) {
-      limitations.push(`OCR распознал страницы: ${parsed.ocrPages.join(", ")}. Все значения из OCR остаются неподтверждёнными и требуют ручной сверки.`);
-    }
-    if (parsed.lowConfidenceOcrPages.length > 0) {
-      limitations.push(`Низкая средняя уверенность OCR на страницах: ${parsed.lowConfidenceOcrPages.join(", ")}. Проверьте цифры и названия по оригиналу.`);
-    }
-    if (parsed.pagesWithoutText.length > 0) {
-      limitations.push(`Не удалось извлечь текст даже после OCR на страницах: ${parsed.pagesWithoutText.join(", ")}.`);
-    }
-    if (parsed.ocrError) {
-      limitations.push(`OCR не удалось запустить: ${parsed.ocrError}. Не распознанные страницы не использованы.`);
-    }
-    limitations.push("OCR выполняется локально в процессе приложения; языковые данные rus/eng загружаются из настроенного источника Scribe.js.");
+    paragraphs = await parsePdf(bytes, name);
+    limitations.push("PDF принимается только с выделяемым текстом. Сканированные страницы не распознаются; для стабильной загрузки используйте DOCX.");
   } else if (extension === "txt") {
     format = "TXT";
     paragraphs = bytes.toString("utf8").replace(/^\uFEFF/, "").split(/\r?\n/).map((text, index) => ({
       index: index + 1, text: text.trim(), source: { documentName: name, paragraph: index + 1, extractionMethod: "TXT" as const },
     })).filter(item => item.text.length > 0);
   } else {
-    throw new Error("Поддерживаются PDF, DOCX и TXT");
+    throw new Error("Поддерживаются DOCX, PDF с выделяемым текстом и TXT. Сканированные PDF нужно пересохранить в DOCX.");
   }
   const text = paragraphs.map(item => item.text).join("\n");
   if (text.length > MAX_EXTRACTED_CHARS) throw new Error("Извлечённый текст превышает 100 000 символов");
