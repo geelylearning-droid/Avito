@@ -83,18 +83,18 @@ function readZipEntry(bytes: Buffer, entryName: string): Buffer {
 
 function extractWordFragmentText(fragment: string): string {
   const pieces: string[] = [];
-  const tokenPattern = /<w:t\\b[^>]*>([\\s\\S]*?)<\\/w:t>|<w:tab\\b[^>]*\\/>|<w:br\\b[^>]*\\/>/g;
+  const tokenPattern = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>|<w:tab\b[^>]*\/>|<w:br\b[^>]*\/>/g;
   let token: RegExpExecArray | null;
   while ((token = tokenPattern.exec(fragment)) !== null) {
     if (token[1] !== undefined) pieces.push(decodeXml(token[1]));
     else pieces.push(token[0].startsWith("<w:tab") ? " " : " ");
   }
-  return pieces.join("").replace(/\\s+/g, " ").trim();
+  return pieces.join("").replace(/\s+/g, " ").trim();
 }
 
 function parseDocx(bytes: Buffer, documentName: string): ExtractedDocumentParagraph[] {
   const xml = readZipEntry(bytes, "word/document.xml").toString("utf8");
-  const body = /<w:body\\b[^>]*>([\\s\\S]*?)<\\/w:body>/.exec(xml)?.[1];
+  const body = /<w:body\b[^>]*>([\s\S]*?)<\/w:body>/.exec(xml)?.[1];
   if (!body) throw new Error("DOCX: document body not found");
   const paragraphs: ExtractedDocumentParagraph[] = [];
   const append = (text: string) => {
@@ -105,7 +105,7 @@ function parseDocx(bytes: Buffer, documentName: string): ExtractedDocumentParagr
       source: { documentName, paragraph: paragraphs.length + 1, extractionMethod: "DOCX_TEXT" },
     });
   };
-  const elementPattern = /<w:p\\b[^>]*>[\\s\\S]*?<\\/w:p>|<w:tbl\\b[^>]*>[\\s\\S]*?<\\/w:tbl>/g;
+  const elementPattern = /<w:p\b[^>]*>[\s\S]*?<\/w:p>|<w:tbl\b[^>]*>[\s\S]*?<\/w:tbl>/g;
   let element: RegExpExecArray | null;
   while ((element = elementPattern.exec(body)) !== null) {
     const fragment = element[0];
@@ -113,11 +113,11 @@ function parseDocx(bytes: Buffer, documentName: string): ExtractedDocumentParagr
       append(extractWordFragmentText(fragment));
       continue;
     }
-    const rowPattern = /<w:tr\\b[^>]*>([\\s\\S]*?)<\\/w:tr>/g;
+    const rowPattern = /<w:tr\b[^>]*>([\s\S]*?)<\/w:tr>/g;
     let row: RegExpExecArray | null;
     while ((row = rowPattern.exec(fragment)) !== null) {
       const cells: string[] = [];
-      const cellPattern = /<w:tc\\b[^>]*>([\\s\\S]*?)<\\/w:tc>/g;
+      const cellPattern = /<w:tc\b[^>]*>([\s\S]*?)<\/w:tc>/g;
       let cell: RegExpExecArray | null;
       while ((cell = cellPattern.exec(row[1]!)) !== null) {
         cells.push(extractWordFragmentText(cell[1]!));
