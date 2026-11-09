@@ -70,7 +70,7 @@ test("extracts UTF-8 text files and rejects unsupported extensions", async () =>
 });
 
 test("uses OCR for scanned PDF pages and retains confidence provenance", async () => {
-  const pdf = makePdf("");
+  const pdf = makePdf("BT /F1 12 Tf 72 720 Td (A) Tj ET");
   const result = await extractPropertyPassportDocument("scan.pdf", pdf, {
     recognizePdfPages: async (_bytes, pages) => {
       assert.deepEqual(pages, [1]);
