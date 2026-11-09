@@ -164,7 +164,7 @@ export class PostgresCompetitorObservationStore {
 
   async listLatestPhotoCohort(limit=200):Promise<Array<Record<string,unknown>>> {
     const result=await this.db.query(
-      `SELECT l.id AS listing_id,s.id AS snapshot_id,s.city,s.district,s.property_type,s.rooms,
+      `SELECT l.id AS listing_id,s.id AS snapshot_id,s.city,s.district,s.residential_complex,s.property_type,s.rooms,s.area_sqm,s.price_rub,
        s.search_query,s.search_position,s.observed_at,
        (SELECT max(p.analyzed_at) FROM competitor_listing_photo_observations p WHERE p.snapshot_id=s.id) AS photo_captured_at,
        COALESCE((SELECT json_agg(json_build_object(
@@ -183,7 +183,8 @@ export class PostgresCompetitorObservationStore {
       const rawPhotos=row.photos;
       const photos=Array.isArray(rawPhotos)?rawPhotos:typeof rawPhotos==="string"?JSON.parse(rawPhotos) as unknown[]:[];
       return {listingId:String(row.listing_id),snapshotId:String(row.snapshot_id),city:row.city??null,district:row.district??null,
-        propertyType:row.property_type??null,rooms:row.rooms==null?null:Number(row.rooms),searchQuery:row.search_query??null,
+        residentialComplex:row.residential_complex??null,propertyType:row.property_type??null,rooms:row.rooms==null?null:Number(row.rooms),
+        areaSqm:row.area_sqm==null?null:Number(row.area_sqm),priceRub:row.price_rub==null?null:Number(row.price_rub),searchQuery:row.search_query??null,
         searchPosition:row.search_position==null?null:Number(row.search_position),
         observedAt:new Date(String(row.observed_at)).toISOString(),photoCapturedAt:row.photo_captured_at?new Date(String(row.photo_captured_at)).toISOString():null,photos};
     });
