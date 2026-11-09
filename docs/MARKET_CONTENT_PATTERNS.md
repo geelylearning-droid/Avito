@@ -46,3 +46,20 @@ Manual public Avito URL observations do not provide verified competitor impressi
 
 ### Hypothesis lifecycle
 A frequent title construction is a descriptive market pattern, not a high-performing title. A title hypothesis can be promoted to a test candidate only after verified CTR differences across comparable groups. It can be called a conversion winner only after sufficient downstream contact/qualified-lead evidence. Causality requires a controlled test on the agency's own listings with exposure and confounders managed.
+
+## Comparable-cohort hardening (2026-11-09)
+
+The description-frequency report now keeps observations in narrower cohorts. In addition to city, property type, rooms and area band, it separates district, price-per-square-metre band and exact search query. Unknown values stay in an explicit `unknown` cohort; they are not silently treated as matches.
+
+Each report exposes:
+- unique listing count;
+- number of listings with a title and with a description;
+- the observation period and whether it spans no more than 30 days;
+- the cohort dimensions used for comparison;
+- for every pattern, its numerator, its actual text-available denominator and prevalence.
+
+A pattern can be labelled `REPEATED_OBSERVATION` only when the cohort has at least 20 unique listings, at least 20 available texts for the relevant text field, the observation period is aligned, and the pattern occurs in at least 5 listings and 20% of that denominator. Otherwise the result remains `INSUFFICIENT_DATA`.
+
+The description layer separately observes factual opening hooks, paragraphing, headings, numeric specifics, layout, location, CTA, lead-magnet offers and generic clichés. These are structural observations, not evidence that a technique persuades buyers. Competitor phrases are shown as observations only and must never be copied automatically or described as high-converting.
+
+The report does not infer impressions, views, contacts, CTR, conversion, search demand or ranking effects. It is not a duplicate of Avito analytics. The current public/manual source does not supply competitor outcome metrics.
