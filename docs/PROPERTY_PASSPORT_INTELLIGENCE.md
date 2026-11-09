@@ -25,7 +25,7 @@ The Content Studio workflow is **property passport → persistent fact card → 
 - `MISSING`: required field was not found; it is not passed to the generator.
 - `UNVERIFIED`: value is not approved for generation.
 
-The generator can create a partial draft from confirmed facts; it does not invent missing characteristics. A partial object may remain in `NEEDS_REVIEW` or `BLOCKED` while missing/conflicting/unverified fields remain. The current UI does not yet provide a complete editing interface for manually resolving every missing field.
+The generator can create a partial draft from confirmed facts; it does not invent missing characteristics. A partial object may remain in `NEEDS_REVIEW` or `BLOCKED` while missing/conflicting/unverified fields remain. The UI supports explicit resolution of detected conflicts and entry of the suggested missing fields (rooms, area and price); broader editing and table-based mapping remain incomplete.
 
 ## Storage and safety
 
