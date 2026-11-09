@@ -12,18 +12,20 @@ The Content Studio workflow is **property passport → persistent fact card → 
 - Each uploaded document is stored as immutable bytes with SHA-256, file metadata and the extraction snapshot.
 - A persistent passport object stores extracted facts, explicit `MISSING` fields for required room count, area and price, and review status.
 - Every employee confirmation or review change is written to an append-only event history with actor and timestamp.
-- The UI requires a named employee and an explicit confirmation action before transferring selected fields into the listing form.
+- The UI requires a named employee and an explicit confirmation action before selected facts can be used.
+- The `POST /api/draft` route accepts `propertyPassportId`, reloads the object server-side, and builds generator input only from facts whose status is `USER_CONFIRMED`. Client-supplied factual form values are ignored on this path.
+- Generator output records whether it came from `CONFIRMED_PROPERTY_PASSPORT` or `MANUAL_FORM`; the provenance references the persistent passport object.
 - API endpoints expose list, read, upload and fact-review operations under `/api/property-passports`.
 
 ## Fact status and trust boundary
 
 - `EXTRACTED_UNCONFIRMED`: parsed from the source, not yet checked.
-- `USER_CONFIRMED`: explicitly checked by a named employee; only this status is returned by the confirmed-facts read operation.
-- `CONFLICTING`: source contains disagreeing values; cannot be confirmed without an explicit reviewed value.
-- `MISSING`: required field was not found; it must be supplied and confirmed manually.
+- `USER_CONFIRMED`: explicitly checked by a named employee; only this status is used as factual generator input.
+- `CONFLICTING`: source contains disagreeing values; cannot be used until an explicit reviewed value is confirmed.
+- `MISSING`: required field was not found; it is not passed to the generator.
 - `UNVERIFIED`: value is not approved for generation.
 
-A passport object is not marked `READY` while any fact remains missing, conflicting, unverified or unconfirmed. The existing `POST /api/draft` generator has not yet been switched to consume the persistent passport object directly; the current UI still transfers confirmed values into the existing form. That direct handoff is the next integration task.
+The generator can create a partial draft from confirmed facts; it does not invent missing characteristics. A partial object may remain in `NEEDS_REVIEW` or `BLOCKED` while missing/conflicting/unverified fields remain. The current UI does not yet provide a complete editing interface for manually resolving every missing field.
 
 ## Storage and safety
 
