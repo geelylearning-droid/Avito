@@ -27,6 +27,7 @@ const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const MAX_EXTRACTED_CHARS = 100_000;
 const MAX_PDF_PAGES = 200;
 const OCR_MIN_CONFIDENCE = 65;
+const MIN_NATIVE_TEXT_CHARS = 40;
 let pdfOcrQueue: Promise<void> = Promise.resolve();
 
 function decodeXml(value: string): string {
@@ -199,7 +200,7 @@ async function parsePdf(bytes: Buffer, documentName: string, ocrRecognizer: (byt
       const content = await page.getTextContent({ includeMarkedContent: false });
       const items = content.items.filter(item => "str" in item) as Array<{ str: string; transform: number[]; width: number; hasEOL: boolean }>;
       const lines = parsePdfLineItems(items);
-      if (lines.length === 0) pagesWithoutText.push(pageNumber);
+      if (lines.join(" ").replace(/\s/g, "").length < MIN_NATIVE_TEXT_CHARS) pagesWithoutText.push(pageNumber);
       for (const text of lines) {
         paragraphs.push({
           index: paragraphs.length + 1,
@@ -219,6 +220,11 @@ async function parsePdf(bytes: Buffer, documentName: string, ocrRecognizer: (byt
         for (const result of ocrResults) {
           if (result.lines.length === 0) continue;
           ocrPages.push(result.pageNumber);
+          for (let index = paragraphs.length - 1; index >= 0; index--) {
+            if (paragraphs[index]?.source.page === result.pageNumber && paragraphs[index]?.source.extractionMethod === "PDF_TEXT") {
+              paragraphs.splice(index, 1);
+            }
+          }
           const confidenceValues = result.lines.map(line => line.confidence).filter(value => Number.isFinite(value));
           const averageConfidence = confidenceValues.length
             ? confidenceValues.reduce((sum, value) => sum + value, 0) / confidenceValues.length
@@ -242,6 +248,7 @@ async function parsePdf(bytes: Buffer, documentName: string, ocrRecognizer: (byt
         ocrError = error instanceof Error ? error.message : "неизвестная ошибка OCR";
       }
     }
+    paragraphs.forEach((paragraph, index) => { paragraph.index = index + 1; });
     const recognizedPages = new Set(ocrPages);
     return {
       paragraphs,
