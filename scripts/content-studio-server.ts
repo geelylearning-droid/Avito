@@ -1187,7 +1187,7 @@ const server = createServer(async (req, res) => {
           if (!isObject(item) || typeof item.name !== "string" || typeof item.dataUrl !== "string") {
             throw new Error("Некорректный формат фотографии №" + (i + 1));
           }
-          const match = /^data:image\\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(item.dataUrl);
+          const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(item.dataUrl);
           if (!match) throw new Error("Поддерживаются только JPEG, PNG и WEBP");
           const bytes = Buffer.from(match[2] ?? "", "base64");
           if (bytes.length === 0 || bytes.length > 4 * 1024 * 1024) throw new Error("Каждая фотография должна быть не более 4 МБ");
