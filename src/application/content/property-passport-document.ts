@@ -141,7 +141,7 @@ async function recognizeScannedPdfPages(bytes: Buffer, pageNumbers: number[]): P
   const run = async (): Promise<OcrPageResult[]> => {
     const module = await import("scribe.js-ocr");
     const scribe = module.default as unknown as {
-      opt: { workerN: number };
+      opt: { workerN: number; langPath?: string | null };
       openDocument(input: { pdfFiles: ArrayBuffer[] }): Promise<{
         recognize(options: { langs: string[]; modeAdv: "lstm" }): Promise<void>;
         ocr: { active: Array<{ lines: Array<{ words: Array<{ text: string; conf: number }> }> }> };
@@ -149,6 +149,7 @@ async function recognizeScannedPdfPages(bytes: Buffer, pageNumbers: number[]): P
       }>;
     };
     scribe.opt.workerN = 1;
+    if (process.env.SCRIBE_LANG_PATH) scribe.opt.langPath = process.env.SCRIBE_LANG_PATH;
     const arrayBuffer = new ArrayBuffer(bytes.length);
     new Uint8Array(arrayBuffer).set(bytes);
     const doc = await scribe.openDocument({ pdfFiles: [arrayBuffer] });
@@ -264,7 +265,7 @@ export interface PropertyPassportDocumentOptions {
 /**
  * Extracts text from a property-information document. DOCX is parsed from its
  * OOXML body without executing macros or external relationships. PDFs use
- * Mozilla PDF.js in text-only mode; image-only pages are reported for OCR.
+ * Mozilla PDF.js for text extraction and Scribe.js for Russian/English OCR of image-only pages.
  */
 export async function extractPropertyPassportDocument(
   fileName: string,
