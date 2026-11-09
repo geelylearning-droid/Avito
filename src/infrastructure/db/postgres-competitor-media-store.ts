@@ -31,6 +31,18 @@ function serializePhoto(row: Record<string, unknown>) {
     mimeType: String(row.mime_type),
     byteSize: Number(row.byte_size),
     isCover: row.is_cover === true,
+    analysisStatus: String(row.analysis_status ?? "PENDING"),
+    roomType: row.room_type == null ? null : String(row.room_type),
+    scene: row.scene == null ? null : String(row.scene),
+    visualQualityScore: row.visual_quality_score == null ? null : Number(row.visual_quality_score),
+    brightnessScore: row.brightness_score == null ? null : Number(row.brightness_score),
+    clutterScore: row.clutter_score == null ? null : Number(row.clutter_score),
+    attractivenessScore: row.attractiveness_score == null ? null : Number(row.attractiveness_score),
+    informationScore: row.information_score == null ? null : Number(row.information_score),
+    hasTextOverlay: row.has_text_overlay == null ? null : row.has_text_overlay === true,
+    hasWatermark: row.has_watermark == null ? null : row.has_watermark === true,
+    visualFeedback: row.visual_feedback == null ? null : String(row.visual_feedback),
+    analyzedAt: row.analyzed_at == null ? null : new Date(String(row.analyzed_at)).toISOString(),
     url: "/api/competitor-photo-file/" + String(row.id),
   };
 }
@@ -95,7 +107,7 @@ export class PostgresCompetitorMediaStore {
     if (!gallery) return null;
 
     const photos = await this.db.query(
-      "SELECT id,position,original_name,mime_type,byte_size,is_cover FROM competitor_listing_media WHERE gallery_id=$1 ORDER BY position ASC,id ASC",
+      "SELECT id,position,original_name,mime_type,byte_size,is_cover,analysis_status,room_type,scene,visual_quality_score,brightness_score,clutter_score,attractiveness_score,information_score,has_text_overlay,has_watermark,visual_feedback,analyzed_at FROM competitor_listing_media WHERE gallery_id=$1 ORDER BY position ASC,id ASC",
       [gallery.id],
     );
     return {
@@ -103,6 +115,57 @@ export class PostgresCompetitorMediaStore {
       observedAt: new Date(String(gallery.observed_at)).toISOString(),
       photos: photos.rows.map(serializePhoto),
     };
+  }
+
+
+  async getGalleryPhotosForAnalysis(galleryId: string): Promise<Array<{
+    id: string;
+    storageKey: string;
+    mimeType: "image/jpeg" | "image/png" | "image/webp";
+    analysisStatus: string;
+  }>> {
+    const result = await this.db.query(
+      "SELECT id,storage_key,mime_type,analysis_status FROM competitor_listing_media WHERE gallery_id=$1 ORDER BY position ASC,id ASC",
+      [galleryId],
+    );
+    return result.rows.map(row => ({
+      id: String(row.id),
+      storageKey: String(row.storage_key),
+      mimeType: String(row.mime_type) as "image/jpeg" | "image/png" | "image/webp",
+      analysisStatus: String(row.analysis_status ?? "PENDING"),
+    }));
+  }
+
+  async savePhotoAssessment(
+    photoId: string,
+    assessment: {
+      roomType: string;
+      scene: string;
+      visualQualityScore: number;
+      brightnessScore: number;
+      clutterScore: number;
+      attractivenessScore: number;
+      informationScore: number;
+      hasTextOverlay: boolean;
+      hasWatermark: boolean;
+      visualFeedback: string;
+      model: string;
+    },
+  ): Promise<void> {
+    await this.db.query(
+      "UPDATE competitor_listing_media SET analysis_status='COMPLETED',room_type=$2,scene=$3,visual_quality_score=$4,brightness_score=$5,clutter_score=$6,attractiveness_score=$7,information_score=$8,has_text_overlay=$9,has_watermark=$10,visual_feedback=$11,analysis_model=$12,analyzed_at=NOW(),analysis_error=NULL WHERE id=$1",
+      [photoId,assessment.roomType,assessment.scene,assessment.visualQualityScore,
+        assessment.brightnessScore,assessment.clutterScore,assessment.attractivenessScore,
+        assessment.informationScore,assessment.hasTextOverlay,assessment.hasWatermark,
+        assessment.visualFeedback,assessment.model],
+    );
+  }
+
+  async markPhotoAnalysisFailed(photoId: string, message: string): Promise<void> {
+    await this.db.query(
+      "UPDATE competitor_listing_media SET analysis_status='FAILED',analysis_error=$2,analyzed_at=NOW() WHERE id=$1",
+      [photoId,message.slice(0,1000)],
+    );
   }
 
   async getPhotoFile(photoId: string): Promise<{ storageKey: string; mimeType: string } | null> {
