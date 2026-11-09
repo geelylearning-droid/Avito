@@ -1,6 +1,7 @@
 import type { ContentVersion, Property, UUID } from "../../domain/model.js";
 import { validateContent } from "./content-validator.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
+import type { CompetitorEditorialGuidanceItem } from "./competitor-editorial-guidance.js";
 
 export interface CopyVariant {
   angle: "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT";
@@ -16,6 +17,7 @@ export interface CopywriterInput {
   audience?: string;
   searchIntent?: string;
   maxTitleLength?: number;
+  editorialGuidance?: readonly CompetitorEditorialGuidanceItem[];
 }
 
 export interface CopywriterModel {
@@ -25,6 +27,7 @@ export interface CopywriterModel {
     searchIntent?: string;
     maxTitleLength: number;
     requiredAngles: CopyVariant["angle"][];
+    editorialGuidance?: readonly CompetitorEditorialGuidanceItem[];
   }): Promise<CopyVariant[]>;
 }
 
@@ -47,6 +50,7 @@ export async function generateCopyVariants(
     ...(input.searchIntent ? { searchIntent: input.searchIntent } : {}),
     maxTitleLength: input.maxTitleLength ?? 50,
     requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
+    ...(input.editorialGuidance?.length ? { editorialGuidance: input.editorialGuidance } : {}),
   });
 }
 

@@ -81,3 +81,17 @@ Public competitor descriptions cannot establish the truth of the stated property
 
 ### How the signals may be used
 Use the output to form editorial hypotheses for the agency's own verified property facts: replace unsupported adjectives with concrete characteristics; connect a verified characteristic to a practical buyer value only where the connection is reasonable; make the next step clear; and test alternative wording on own listings. Do not claim a technique works until the experiment layer has sufficient attributed outcome data.
+## Feeding competitor observations into copy generation
+
+The draft endpoint may pass a small set of editorial hypotheses to the existing copywriter. It does so only when a single competitor cohort exactly matches the operator-entered target on city, property type, room count, district (including explicit unknown), area band, price-per-square-metre band, and exact search query (including explicit unknown). The matcher does not silently broaden a cohort when a target field is missing.
+
+The cohort and its description-quality report must both have `REPEATED_OBSERVATION`, at least 20 descriptions, and an aligned observation window. Otherwise the copywriter receives no competitor guidance and the response explains whether the cohort was not found or the evidence was insufficient.
+
+The bridge emits abstract directions only:
+- lead with a concrete, verified differentiator when low-specificity descriptions dominate;
+- connect a relevant buyer value to a verified property fact when unsupported benefit language is common;
+- use one clear next step when generic or missing CTAs dominate.
+
+Every item remains `FREQUENCY_ONLY` → `EDITORIAL_HYPOTHESIS` with `effectiveness: NOT_MEASURED`. No competitor description, fact, phrase, amenity, location, promise, or asset is copied into the prompt. The existing copywriter receives the hypotheses as optional editorial context and is explicitly instructed to ignore any direction that cannot be grounded in `allowedFacts`. The generated copy still passes the existing fact-integrity and compliance review.
+
+The UI shows the cohort match, observation counts, evidence labels and guardrails beside generated drafts. This is a workflow aid, not proof of buyer preference, CTR lift, conversion, or ROMI.

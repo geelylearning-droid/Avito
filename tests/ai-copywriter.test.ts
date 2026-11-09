@@ -217,3 +217,34 @@ test("buyer search intent is passed to the copywriter without inventing keyword 
   await createReviewedVariants(model, { property, facts, searchIntent: "2-комнатная квартира 56 м²" });
   assert.equal(receivedSearchIntent, "2-комнатная квартира 56 м²");
 });
+
+test("passes only explicit competitor editorial hypotheses to the copywriter", async () => {
+  let receivedGuidance: unknown;
+  const model: CopywriterModel = {
+    async generate(input) {
+      receivedGuidance = input.editorialGuidance;
+      return [{
+        angle: "FACT_FIRST",
+        title: "2-комнатная квартира, 56 м²",
+        description: "Квартира площадью 56 м². Две комнаты. Напишите, чтобы договориться о просмотре.",
+        usedFactKeys: ["rooms", "areaM2"],
+      }];
+    },
+  };
+  const guidance = [{
+    code: "ADD_CONCRETE_PROOF" as const,
+    direction: "Начать с подтверждённой характеристики.",
+    observation: "Низкая конкретика в 12 из 20 описаний.",
+    listings: 12, denominator: 20, prevalence: 0.6,
+    observationClass: "FREQUENCY_ONLY" as const,
+    evidenceClass: "EDITORIAL_HYPOTHESIS" as const,
+    effectiveness: "NOT_MEASURED" as const,
+    guardrail: "Использовать только проверенные факты.",
+  }];
+  const facts = [
+    { key: "rooms", value: 2, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "areaM2", value: 56, provenance: { source: "property_system" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+  await createReviewedVariants(model, { property, facts, editorialGuidance: guidance });
+  assert.deepEqual(receivedGuidance, guidance);
+});
