@@ -38,6 +38,7 @@ import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
 import { extractPropertyPassportDocument } from "../src/application/content/property-passport-document.js";
 import { extractPropertyPassportFacts } from "../src/application/content/property-passport.js";
+import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
 const port = Number(process.env.CONTENT_STUDIO_PORT ?? 4173);
@@ -46,6 +47,7 @@ const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
 const databaseUrl = process.env.DATABASE_URL?.trim();
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
+const propertyPassportStore = pool ? new PostgresPropertyPassportStore(pool) : undefined;
 const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) : undefined;
 const titleExperimentStore = pool ? new PostgresTitleExperimentStore(pool) : undefined;
 const descriptionExperimentStore = pool ? new PostgresDescriptionExperimentStore(pool) : undefined;
@@ -735,6 +737,44 @@ const server = createServer(async (req, res) => {
         }});
       }catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось разобрать паспорт объекта"});}
       return;
+    }
+
+    if(req.method==="GET"&&req.url==="/api/property-passports"){
+      if(!propertyPassportStore){sendJson(res,503,{error:"Для сохранения паспортов настройте DATABASE_URL и примените миграции"});return;}
+      sendJson(res,200,{objects:await propertyPassportStore.list()});return;
+    }
+    if(req.method==="POST"&&req.url==="/api/property-passports"){
+      if(!propertyPassportStore){sendJson(res,503,{error:"Для сохранения паспортов настройте DATABASE_URL и примените миграции"});return;}
+      try{
+        const rawName=req.headers["x-file-name"];
+        if(typeof rawName!=="string"){sendJson(res,400,{error:"Передайте имя документа в X-File-Name"});return;}
+        let fileName:string;try{fileName=decodeURIComponent(rawName);}catch{fileName=rawName;}
+        const bytes=await readRawBody(req,10*1024*1024);
+        const document=extractPropertyPassportDocument(fileName,bytes);
+        const extraction=extractPropertyPassportFacts(document.text,document.documentName);
+        const object=await propertyPassportStore.create({fileName:document.documentName,format:document.format,bytes,extraction});
+        sendJson(res,201,{object,limitations:[...document.limitations,...extraction.limitations]});return;
+      }catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось сохранить паспорт объекта"});return;}
+    }
+    const passportObjectMatch=req.method==="GET"?/^\\/api\\/property-passports\\/([0-9a-f-]{36})$/.exec(req.url??""):null;
+    if(passportObjectMatch){
+      if(!propertyPassportStore){sendJson(res,503,{error:"Для просмотра паспортов настройте DATABASE_URL"});return;}
+      const object=await propertyPassportStore.get(passportObjectMatch[1]!);
+      if(!object){sendJson(res,404,{error:"Объект не найден"});return;}
+      sendJson(res,200,{object,confirmedFacts:await propertyPassportStore.confirmedFacts(passportObjectMatch[1]!)});return;
+    }
+    const passportFactReview=req.method==="POST"?/^\\/api\\/property-passports\\/([0-9a-f-]{36})\\/facts$/.exec(req.url??""):null;
+    if(passportFactReview){
+      if(!propertyPassportStore){sendJson(res,503,{error:"Для подтверждения фактов настройте DATABASE_URL"});return;}
+      const raw=await readBody(req,32_000);
+      if(!isObject(raw)||typeof raw.key!=="string"||typeof raw.status!=="string"||typeof raw.actor!=="string"){
+        sendJson(res,400,{error:"Передайте key, status и actor"});return;
+      }
+      try{
+        const updated=await propertyPassportStore.reviewFact(passportFactReview[1]!,raw.key as import("../src/application/content/property-passport.js").PassportFactKey,raw.value,raw.status as import("../src/infrastructure/db/postgres-property-passport-store.js").PassportFactReviewStatus,raw.actor);
+        if(!updated){sendJson(res,404,{error:"Поле объекта не найдено"});return;}
+        sendJson(res,200,{object:await propertyPassportStore.get(passportFactReview[1]!),confirmedFacts:await propertyPassportStore.confirmedFacts(passportFactReview[1]!)});return;
+      }catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось обновить статус факта"});return;}
     }
 
     if(req.method==="POST"&&req.url==="/api/description-metric-artifacts"){
