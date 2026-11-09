@@ -171,3 +171,20 @@ Content Studio can now read the current VAS service price list for a selected ow
 For controlled budget calibration use the existing four-arm promotion-dose experiment engine, not observational rank/spend ranges as if they were causal. The experiment requires at least 10 independent listings per arm in a strict cohort (property type, complex, rooms, price band and area band); properties with multiple active Avito listings are excluded. Actual spend/impressions must reconcile to each registered dose and full exposure window. Margin evidence waits for the financial maturation period and direct CRM-to-deal attribution.
 
 Detailed runbook: `docs/PROMOTION_COST_EXPERIMENT_PROTOCOL.md`.
+
+
+## Visual Intelligence Engine
+
+Миграция 0058 добавляет независимые поля AI-анализа к фотографиям конкурентных галерей. Анализ запускается сотрудником из интерфейса, после загрузки галереи.
+
+Для каждого кадра сохраняются:
+- тип видимой сцены/помещения: гостиная, кухня, спальня, санузел, планировка, экстерьер, вид, здание, вход, балкон, парковка, двор, инфраструктура или другое;
+- общая сцена: интерьер, экстерьер, планировка или другое;
+- техническое визуальное качество, освещённость, визуальная загруженность;
+- субъективная визуальная привлекательность и информативность;
+- наличие рекламного текста и водяного знака;
+- краткая обратная связь по видимым достоинствам/недостаткам.
+
+Все числовые оценки нормированы в диапазон 0..1. Неизвестная сцена должна классифицироваться как OTHER, а не додумываться. Аттрактивность является субъективной визуальной оценкой и не означает вероятность клика, лида или сделки.
+
+Анализ выполняется отдельно по каждой фотографии. Ошибка одного изображения фиксируется как FAILED и не мешает обработке остальных. Результаты хранятся в competitor_listing_media и не смешиваются с аналитикой собственных объявлений.
