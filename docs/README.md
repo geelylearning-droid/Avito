@@ -2,8 +2,14 @@
 
 Project documentation lives here.
 
-Suggested sections as the project grows:
-- `architecture/` — architecture and data-flow decisions
+## Product architecture
+- `PRODUCT_DOMAINS.md` — mandatory three-direction architecture: Publication, Analytics & Optimization, and Competitive Intelligence Lab. Read this before designing or implementing Content Studio work.
+- `ARCHITECTURE.md` — system-level architecture, domain boundaries and integration constraints.
+- `MASTER_PROMPT.md` — persistent instructions for AI coding agents.
+- `ROADMAP.md` — implementation priorities and evidence gates.
+
+## Other references
+- `architecture/` — detailed architecture and data-flow decisions
 - `api/` — external/internal API notes
 - `audits/` — independent audit reports and remediation notes
 - `adr/` — Architecture Decision Records
