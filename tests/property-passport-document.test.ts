@@ -76,23 +76,14 @@ test("extracts DOCX table key-value cells into labelled source rows", async () =
 test("extracts UTF-8 text files and rejects unsupported extensions", async () => {
   const result = await extractPropertyPassportDocument("object.txt", Buffer.from("\uFEFFГород: Казань\nКомнат: 2"));
   assert.equal(result.paragraphs.length, 2);
-  await assert.rejects(() => extractPropertyPassportDocument("scan.pdf", makePdf(""), { recognizePdfPages: async () => [] }), /не найден текст/);
+  await assert.rejects(() => extractPropertyPassportDocument("object.bmp", Buffer.from("x")), /Поддерживаются DOCX/);
 });
 
-test("uses OCR for scanned PDF pages and retains confidence provenance", async () => {
-  const pdf = makePdf("BT /F1 12 Tf 72 720 Td (A) Tj ET");
-  const result = await extractPropertyPassportDocument("scan.pdf", pdf, {
-    recognizePdfPages: async (_bytes, pages) => {
-      assert.deepEqual(pages, [1]);
-      return [{ pageNumber: 1, lines: [{ text: "Город: Казань", confidence: 92 }] }];
-    },
-  });
-  assert.equal(result.format, "PDF");
-  assert.equal(result.paragraphs[0]?.text, "Город: Казань");
-  assert.equal(result.paragraphs[0]?.source.page, 1);
-  assert.equal(result.paragraphs[0]?.source.extractionMethod, "PDF_OCR");
-  assert.equal(result.paragraphs[0]?.source.confidence, 92);
-  assert.ok(result.limitations.some(item => item.includes("OCR распознал страницы")));
+test("rejects scanned PDF and instructs the operator to use DOCX", async () => {
+  await assert.rejects(
+    () => extractPropertyPassportDocument("scan.pdf", makePdf("")),
+    /нет выделяемого текстового слоя|нет текстового слоя.*DOCX/i,
+  );
 });
 
 test("extracts PDF text and retains page provenance", async () => {
