@@ -8,7 +8,7 @@ interface DbClient {
 }
 export type PassportFactReviewStatus = "EXTRACTED_UNCONFIRMED" | "USER_CONFIRMED" | "CONFLICTING" | "MISSING" | "UNVERIFIED";
 export interface PassportDocumentInput {
-  fileName: string; format: "DOCX" | "TXT"; bytes: Uint8Array; extraction: PropertyPassportExtraction;
+  fileName: string; format: "DOCX" | "PDF" | "TXT"; bytes: Uint8Array; extraction: PropertyPassportExtraction;
 }
 const allowedKeys = new Set<PassportFactKey>(["propertyType","rooms","areaM2","kitchenAreaM2","floor","floorsTotal","priceRubles","city","district","complex","address","renovation","layout","view","transport","infrastructure"]);
 function mapFact(row: Record<string, unknown>) {
