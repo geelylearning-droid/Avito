@@ -5,7 +5,7 @@ import { analyzeCompetitorPhotoCohorts, type CompetitorPhotoCohortInput } from "
 function row(index:number,position:number,scene:"LIVING_ROOM"|"FLOORPLAN"|"KITCHEN"="LIVING_ROOM"):CompetitorPhotoCohortInput {
  const listingId="listing-"+index;
  return {listingId,snapshotId:"snapshot-"+index,city:"Казань",district:"Центр",propertyType:"apartment",rooms:2,
-  searchQuery:"2-комнатная квартира центр",searchPosition:position,observedAt:"2026-11-09T10:00:00.000Z",
+  searchQuery:"2-комнатная квартира центр",searchPosition:position,observedAt:"2026-11-09T10:00:00.000Z",photoCapturedAt:"2026-11-09T10:10:00.000Z",
   photos:[{position:1,fileName:"01.jpg",sha256:"a".repeat(63)+String(index%10),scene,qualityScore:0.8,brightnessScore:0.7,
    clutterScore:0.2,informationScore:0.8,hasTextOverlay:false,hasWatermark:false,width:1600,height:1200,
    visualFeedback:"",modelConfidence:0.9},
@@ -39,4 +39,12 @@ test("requires matching search context and a maximum 30-day observation period",
  assert.equal(report.evidence,"INSUFFICIENT_DATA");
  assert.ok(report.limitations.some(x=>x.includes("30 дней")));
  assert.equal(analyzeCompetitorPhotoCohorts(input.map((x,i)=>({...x,searchQuery:i===0?"другой запрос":x.searchQuery}))).length,2);
+});
+
+test("requires competitor gallery capture to be close to the position observation",()=>{
+ const input=Array.from({length:20},(_,i)=>({...row(i,i+1),photoCapturedAt:i===0?"2026-11-12T10:00:00.000Z":"2026-11-09T10:10:00.000Z"}));
+ const report=analyzeCompetitorPhotoCohorts(input)[0]!;
+ assert.equal(report.evidence,"INSUFFICIENT_DATA");
+ assert.equal(report.observationPeriod.photoCaptureAligned,false);
+ assert.ok(report.limitations.some(x=>x.includes("24 часов")));
 });
