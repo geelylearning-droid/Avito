@@ -81,23 +81,57 @@ function readZipEntry(bytes: Buffer, entryName: string): Buffer {
   throw new Error("DOCX: word/document.xml not found");
 }
 
+function extractWordFragmentText(fragment: string): string {
+  const pieces: string[] = [];
+  const tokenPattern = /<w:t\\b[^>]*>([\\s\\S]*?)<\\/w:t>|<w:tab\\b[^>]*\\/>|<w:br\\b[^>]*\\/>/g;
+  let token: RegExpExecArray | null;
+  while ((token = tokenPattern.exec(fragment)) !== null) {
+    if (token[1] !== undefined) pieces.push(decodeXml(token[1]));
+    else pieces.push(token[0].startsWith("<w:tab") ? " " : " ");
+  }
+  return pieces.join("").replace(/\\s+/g, " ").trim();
+}
+
 function parseDocx(bytes: Buffer, documentName: string): ExtractedDocumentParagraph[] {
   const xml = readZipEntry(bytes, "word/document.xml").toString("utf8");
-  const body = /<w:body\b[^>]*>([\s\S]*?)<\/w:body>/.exec(xml)?.[1];
+  const body = /<w:body\\b[^>]*>([\\s\\S]*?)<\\/w:body>/.exec(xml)?.[1];
   if (!body) throw new Error("DOCX: document body not found");
   const paragraphs: ExtractedDocumentParagraph[] = [];
-  const paragraphPattern = /<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g;
-  let match: RegExpExecArray | null;
-  while ((match = paragraphPattern.exec(body)) !== null) {
-    const pieces: string[] = [];
-    const tokenPattern = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>|<w:tab\b[^>]*\/>|<w:br\b[^>]*\/>/g;
-    let token: RegExpExecArray | null;
-    while ((token = tokenPattern.exec(match[1]!)) !== null) {
-      if (token[1] !== undefined) pieces.push(decodeXml(token[1]));
-      else pieces.push(token[0].startsWith("<w:tab") ? "\t" : "\n");
+  const append = (text: string) => {
+    if (!text) return;
+    paragraphs.push({
+      index: paragraphs.length + 1,
+      text,
+      source: { documentName, paragraph: paragraphs.length + 1, extractionMethod: "DOCX_TEXT" },
+    });
+  };
+  const elementPattern = /<w:p\\b[^>]*>[\\s\\S]*?<\\/w:p>|<w:tbl\\b[^>]*>[\\s\\S]*?<\\/w:tbl>/g;
+  let element: RegExpExecArray | null;
+  while ((element = elementPattern.exec(body)) !== null) {
+    const fragment = element[0];
+    if (fragment.startsWith("<w:p")) {
+      append(extractWordFragmentText(fragment));
+      continue;
     }
-    const text = pieces.join("").trim();
-    if (text) paragraphs.push({ index: paragraphs.length + 1, text, source: { documentName, paragraph: paragraphs.length + 1 } });
+    const rowPattern = /<w:tr\\b[^>]*>([\\s\\S]*?)<\\/w:tr>/g;
+    let row: RegExpExecArray | null;
+    while ((row = rowPattern.exec(fragment)) !== null) {
+      const cells: string[] = [];
+      const cellPattern = /<w:tc\\b[^>]*>([\\s\\S]*?)<\\/w:tc>/g;
+      let cell: RegExpExecArray | null;
+      while ((cell = cellPattern.exec(row[1]!)) !== null) {
+        cells.push(extractWordFragmentText(cell[1]!));
+      }
+      if (cells.length === 1) {
+        append(cells[0]!);
+      } else {
+        for (let index = 0; index + 1 < cells.length; index += 2) {
+          const label = cells[index]!.replace(/[:：]$/, "").trim();
+          const value = cells[index + 1]!.trim();
+          if (label && value) append(label + ": " + value);
+        }
+      }
+    }
   }
   return paragraphs;
 }
