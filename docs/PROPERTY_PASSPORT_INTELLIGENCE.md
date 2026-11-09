@@ -6,8 +6,8 @@ The Content Studio workflow is **property passport → persistent fact card → 
 
 ## Implemented
 
-- DOCX, text-layer PDF and UTF-8 TXT upload; scanned PDF pages, OCR and embedded-image extraction remain a separate pending capability.
-- Extracted values retain the original filename and paragraph/line quote.
+- DOCX, text-layer PDF, scanned PDF with Russian/English OCR, and UTF-8 TXT upload; OCR confidence and page provenance are retained.
+- Extracted values retain the original filename, source quote, page/paragraph, extraction method and OCR confidence where applicable.
 - Repeated contradictory values are marked `CONFLICTING`; no value is silently selected.
 - Each uploaded document is stored as immutable bytes with SHA-256, file metadata and the extraction snapshot.
 - A persistent passport object stores extracted facts, explicit `MISSING` fields for required room count, area and price, and review status.
@@ -31,7 +31,7 @@ The generator can create a partial draft from confirmed facts; it does not inven
 
 - Source document bytes and event history are append-only at the database level.
 - Fact review state is mutable, but every change creates an immutable audit event.
-- Upload limit: 10 MiB; extracted text limit: 100,000 characters.
+- Upload limit: 10 MiB; PDF limit: 200 pages; extracted text limit: 100,000 characters. OCR runs in the application process; language data can be self-hosted with `SCRIBE_LANG_PATH`.
 - `DATABASE_URL` and migration `0055_property_passports.sql` are required for persistence. The migration is committed but has not been applied to production.
 - “Паспорт объекта” means a property-information document, never a person's identity/passport document. Do not upload identity documents, personal IDs, phone numbers, bank details or access credentials.
 - No Avito/CRM connection, publishing or account mutation is included.
