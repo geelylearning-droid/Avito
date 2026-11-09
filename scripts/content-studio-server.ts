@@ -1070,7 +1070,7 @@ const server = createServer(async (req, res) => {
     if (req.method === "POST" && req.url === "/api/photo-assess") {
       if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
       if (!pool) { sendJson(res, 503, { error: "Для постоянного хранения фотографий настройте DATABASE_URL" }); return; }
-      const raw = await readBody(req, 24_000_000);
+      const raw = await readBody(req, 48_000_000);
       if (!isObject(raw) || !Array.isArray(raw.photos) || raw.photos.length < 1 || raw.photos.length > 8) {
         sendJson(res, 400, { error: "Передайте от 1 до 8 фотографий" }); return;
       }
