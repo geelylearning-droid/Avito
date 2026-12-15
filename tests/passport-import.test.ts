@@ -36,3 +36,14 @@ test("passport parser rejects unsupported formats and malformed signatures", asy
   await assert.rejects(extractPassportText("passport.pdf", "application/pdf", Buffer.from("not a pdf")), /сигнатура|корректным PDF/);
   await assert.rejects(extractPassportText("passport.docx", "application/octet-stream", Buffer.from("not a zip")), /корректным DOCX/);
 });
+
+
+test("passport review requires every extracted suggestion to be explicitly confirmed", async () => {
+  const { validateReviewedPassportFields, reviewedPassportFieldsMatch } = await import("../src/application/content/passport-import.js");
+  const suggestions = { city: "Казань", area: "54.2", price: "8500000" };
+  assert.deepEqual(validateReviewedPassportFields(suggestions, { city: "Казань", area: "54.2", price: "9000000" }), { city: "Казань", area: "54.2", price: "9000000" });
+  assert.throws(() => validateReviewedPassportFields(suggestions, { city: "Казань", area: "54.2" }), /Не подтверждено поле паспорта: price/);
+  const reviewed = { city: "Казань", area: "54.2", price: "9000000" };
+  assert.equal(reviewedPassportFieldsMatch(reviewed, { ...reviewed }), true);
+  assert.equal(reviewedPassportFieldsMatch(reviewed, { ...reviewed, price: "8500000" }), false);
+});
