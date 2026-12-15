@@ -15,6 +15,7 @@ import { PostgresCompetitorObservationStore } from "../src/infrastructure/db/pos
 import { PostgresCompetitorMediaStore } from "../src/infrastructure/db/postgres-competitor-media-store.js";
 import { OpenAICompetitorPhotoAnalyzer } from "../src/integrations/openai/openai-competitor-photo-analyzer.js";
 import { analyzeCompetitorCohorts, type CompetitorObservation } from "../src/application/competitive-intelligence/analyze-competitors.js";
+import { analyzeMarketContentPatterns } from "../src/application/competitive-intelligence/market-content-patterns.js";
 import { analyzeCompetitorVisualPatterns, type CompetitorVisualObservation } from "../src/application/competitive-intelligence/visual-pattern-discovery.js";
 import { analyzeTitlePerformance } from "../src/application/competitive-intelligence/title-performance-intelligence.js";
 import { buildPromotionCostReports, type PromotionRankObservation } from "../src/application/promotion/promotion-cost-estimator.js";
