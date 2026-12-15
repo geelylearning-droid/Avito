@@ -15,16 +15,6 @@ const baseUrl = process.env.TEST_DATABASE_URL?.trim();
 function dbUrl(base: string, name: string): string {
   const url = new URL(base); url.pathname = "/" + name; return url.toString();
 }
-function runNode(args: string[], env: NodeJS.ProcessEnv, label: string): Promise<void> {
-  return new Promise((resolve,reject) => {
-    const child=spawn(process.execPath,["--import","tsx",...args],{env,stdio:["ignore","pipe","pipe"]});
-    let output="";
-    child.stdout.setEncoding("utf8").on("data",(s:string)=>{output+=s;});
-    child.stderr.setEncoding("utf8").on("data",(s:string)=>{output+=s;});
-    child.once("error",reject);
-    child.once("close",code=>code===0?resolve():reject(new Error(label+" exited "+code+": "+output.slice(-5000))));
-  });
-}
 async function freePort(): Promise<number> {
   const server=createServer();
   await new Promise<void>((resolve,reject)=>server.listen(0,"127.0.0.1",()=>resolve()).once("error",reject));
