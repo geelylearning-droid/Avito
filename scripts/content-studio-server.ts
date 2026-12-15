@@ -6,7 +6,9 @@ import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
 import { PASSPORT_PARSER_VERSION, extractPassportText, extractPassportSuggestions } from "../src/application/content/passport-import.js";
-import { PassportReviewError, reviewPassportDocument, requireReviewedPassportDocument } from "../src/application/content/passport-review.js";
+import { PassportReviewError, requireReviewedPassportDocument } from "../src/application/content/passport-review.js";
+import { reviewAndImportPassportDocument } from "../src/application/content/passport-knowledge-import.js";
+import { PostgresPropertyKnowledgeStore } from "../src/infrastructure/db/postgres-property-knowledge-store.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
@@ -1478,8 +1480,8 @@ const server = createServer(async (req, res) => {
       const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
       if(!isObject(raw)||typeof raw.passportId!=="string"||!uuid.test(raw.passportId)||typeof raw.propertyId!=="string"||!uuid.test(raw.propertyId)){sendJson(res,400,{error:"Некорректные ID паспорта или объекта"});return;}
       try {
-        const confirmedFields = await reviewPassportDocument(pool, raw.passportId, raw.propertyId, raw.confirmedFields);
-        sendJson(res,200,{reviewed:true,passportId:raw.passportId,propertyId:raw.propertyId,confirmedFields});
+        const result = await reviewAndImportPassportDocument(pool, new PostgresPropertyKnowledgeStore(pool), raw.passportId, raw.propertyId, raw.confirmedFields);
+        sendJson(res,200,{reviewed:true,passportId:raw.passportId,propertyId:raw.propertyId,confirmedFields:result.reviewedFields,knowledgeProfile:{status:result.status,importedFacts:result.importedFactIds.length}});
       } catch(error) {
         const status = error instanceof PassportReviewError ? error.statusCode : 500;
         sendJson(res,status,{error:error instanceof Error?error.message:"Не удалось сохранить подтверждение паспорта"});
