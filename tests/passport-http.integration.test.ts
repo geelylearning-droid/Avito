@@ -1,0 +1,122 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createServer } from "node:net";
+import pg from "pg";
+import { createSyntheticPassportDocx } from "./helpers/synthetic-passport-docx.js";
+
+const { Pool } = pg;
+const baseUrl = process.env.TEST_DATABASE_URL?.trim();
+
+function dbUrl(base: string, name: string): string {
+  const url = new URL(base); url.pathname = "/" + name; return url.toString();
+}
+function runNode(args: string[], env: NodeJS.ProcessEnv, label: string): Promise<void> {
+  return new Promise((resolve,reject) => {
+    const child=spawn(process.execPath,["--import","tsx",...args],{env,stdio:["ignore","pipe","pipe"]});
+    let output="";
+    child.stdout.setEncoding("utf8").on("data",(s:string)=>{output+=s;});
+    child.stderr.setEncoding("utf8").on("data",(s:string)=>{output+=s;});
+    child.once("error",reject);
+    child.once("close",code=>code===0?resolve():reject(new Error(label+" exited "+code+": "+output.slice(-5000))));
+  });
+}
+async function freePort(): Promise<number> {
+  const server=createServer();
+  await new Promise<void>((resolve,reject)=>server.listen(0,"127.0.0.1",()=>resolve()).once("error",reject));
+  const address=server.address(); if(!address||typeof address==="string") throw new Error("Could not allocate test port");
+  const port=address.port; await new Promise<void>(resolve=>server.close(()=>resolve())); return port;
+}
+async function waitForServer(url:string, child:ReturnType<typeof spawn>):Promise<void>{
+  const deadline=Date.now()+15000;
+  while(Date.now()<deadline){
+    if(child.exitCode!==null) throw new Error("Content Studio server exited before becoming ready");
+    try{const response=await fetch(url+"/health");if(response.ok)return;}catch{}
+    await new Promise(resolve=>setTimeout(resolve,150));
+  }
+  throw new Error("Content Studio server did not become ready");
+}
+
+test("HTTP passport import, review and draft gate are persisted and property-scoped", {skip:!baseUrl,timeout:120000}, async()=>{
+  const parsed=new URL(baseUrl!);
+  const baseDb=decodeURIComponent(parsed.pathname.replace(/^\//,""));
+  assert.match(baseDb,/test/i,"TEST_DATABASE_URL must point to a test database");
+  assert.ok(["localhost","127.0.0.1"].includes(parsed.hostname),"Integration test is restricted to localhost PostgreSQL");
+  const suffix=randomUUID().replace(/-/g,"");
+  const database="passport_http_test_"+suffix;
+  const databaseUrl=dbUrl(baseUrl!,database);
+  const workDir=await mkdtemp(join(tmpdir(),"passport-http-test-"));
+  const mediaDir=join(workDir,"media");
+  const admin=new Pool({connectionString:baseUrl,max:1});
+  let server:ReturnType<typeof spawn>|undefined;
+  try{
+    await admin.query('CREATE DATABASE "'+database+'"');
+    const env={...process.env,DATABASE_URL:databaseUrl,CONTENT_STUDIO_MEDIA_DIR:mediaDir,CONTENT_STUDIO_HOST:"127.0.0.1",OPENAI_API_KEY:""};
+    await runNode(["scripts/migrate.ts"],env,"Database migrations");
+    const port=await freePort();
+    server=spawn(process.execPath,["--import","tsx","scripts/content-studio-server.ts"],{env:{...env,CONTENT_STUDIO_PORT:String(port)},stdio:["ignore","pipe","pipe"]});
+    let serverOutput="";
+    server.stdout.setEncoding("utf8").on("data",(s:string)=>{serverOutput+=s;});
+    server.stderr.setEncoding("utf8").on("data",(s:string)=>{serverOutput+=s;});
+    const base="http://127.0.0.1:"+port;
+    await waitForServer(base,server);
+    const propertyId=randomUUID();
+    const docx=createSyntheticPassportDocx([
+      ["Название проекта","Клубный дом «Тестовый»","Подтверждено"],
+      ["Адрес","г. Воронеж, ул. Тестовая, д. 10","Подтверждено"],
+      ["Район","Центральный","Подтверждено"],
+    ]);
+    const imported=await fetch(base+"/api/passport/import",{method:"POST",headers:{"Content-Type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","X-File-Name":"synthetic-test.docx","X-Property-Id":propertyId},body:docx});
+    assert.equal(imported.status,201,await imported.text());
+    const importedBody=await imported.json() as {passportId:string;propertyId:string;status:string;suggestedFields:Record<string,string>;verified:boolean};
+    assert.equal(importedBody.propertyId,propertyId);
+    assert.equal(importedBody.status,"EXTRACTED");
+    assert.equal(importedBody.verified,false);
+    assert.ok(importedBody.suggestedFields.address);
+    const db=new Pool({connectionString:databaseUrl,max:1});
+    try{
+      const saved=await db.query("SELECT id,property_id,status,storage_key,byte_size,sha256,extracted_fields FROM passport_documents WHERE id=$1",[importedBody.passportId]);
+      assert.equal(saved.rowCount,1);
+      assert.equal(saved.rows[0].property_id,null,"property is bound only when employee confirms");
+      assert.equal(saved.rows[0].status,"EXTRACTED");
+      assert.equal(Number(saved.rows[0].byte_size),docx.length);
+      assert.equal(saved.rows[0].sha256,createHash("sha256").update(docx).digest("hex"));
+      const stored=await readFile(join(mediaDir,...String(saved.rows[0].storage_key).split("/")));
+      assert.deepEqual(stored,docx);
+    }finally{await db.end();}
+
+    const draftPayload={passportId:importedBody.passportId,propertyId,...importedBody.suggestedFields};
+    const blocked=await fetch(base+"/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(draftPayload)});
+    assert.equal(blocked.status,409,"draft generation must be blocked before employee review");
+
+    const reviewed=await fetch(base+"/api/passport/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passportId:importedBody.passportId,propertyId,confirmedFields:importedBody.suggestedFields})});
+    assert.equal(reviewed.status,200,await reviewed.text());
+    const reviewBody=await reviewed.json() as {reviewed:boolean};
+    assert.equal(reviewBody.reviewed,true);
+
+    const allowedToProvider=await fetch(base+"/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(draftPayload)});
+    assert.equal(allowedToProvider.status,503,"after the passport gate, the missing OpenAI key is the next expected blocker");
+
+    const changed=await fetch(base+"/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...draftPayload,address:"г. Воронеж, другой адрес"})});
+    assert.equal(changed.status,409,"changed reviewed facts must invalidate generation");
+
+    const otherProperty=randomUUID();
+    const crossObject=await fetch(base+"/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...draftPayload,propertyId:otherProperty})});
+    assert.equal(crossObject.status,409,"a reviewed passport must not be reusable for another property");
+    const secondReview=await fetch(base+"/api/passport/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passportId:importedBody.passportId,propertyId:otherProperty,confirmedFields:importedBody.suggestedFields})});
+    assert.equal(secondReview.status,409,"passport review must remain bound to its first property");
+  }catch(error){
+    if(server) throw new Error((error instanceof Error?error.message:String(error))+"\nServer output:\n"+serverOutput);
+    throw error;
+  }finally{
+    server?.kill("SIGTERM");
+    if(server) await new Promise<void>(resolve=>{if(server!.exitCode!==null)return resolve();server!.once("exit",()=>resolve());setTimeout(()=>{server!.kill("SIGKILL");resolve();},3000);});
+    await admin.query('DROP DATABASE IF EXISTS "'+database+'" WITH (FORCE)').catch(()=>undefined);
+    await admin.end();
+    await rm(workDir,{recursive:true,force:true});
+  }
+});
