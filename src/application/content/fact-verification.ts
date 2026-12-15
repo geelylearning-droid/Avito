@@ -99,8 +99,8 @@ export async function verifyFactForListingClaim(
   let hasOldEvidence = false;
   const fieldKey = String(first.field_key);
   const defaultMaxAgeDays = fieldKey === "price" ? 7 :
-    /^transport\\d+$/.test(fieldKey) ? 90 :
-    /^feature\\d+$/.test(fieldKey) ? 365 : undefined;
+    /^transport\d+$/.test(fieldKey) ? 90 :
+    /^feature\d+$/.test(fieldKey) ? 365 : undefined;
   const maxAgeDays = policy.maxEvidenceAgeDaysByField?.[fieldKey] ?? defaultMaxAgeDays;
 
   if (status !== "confirmed") reasons.push("not_confirmed");
