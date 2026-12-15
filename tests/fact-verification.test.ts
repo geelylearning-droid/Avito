@@ -47,6 +47,7 @@ test("manual passport evidence requires a completed human confirmation", async (
   })]), "fact-1", { asOf: now });
   assert.equal(unreviewed.eligible, false);
   assert.ok(unreviewed.reasons.includes("manual_review_missing"));
+  assert.ok(!unreviewed.reasons.includes("source_access_not_approved"));
 });
 
 test("contradictory trusted evidence blocks eligibility", async () => {
