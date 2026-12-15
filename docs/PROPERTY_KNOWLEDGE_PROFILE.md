@@ -71,6 +71,8 @@ Evidence linked only through an unmapped `source_record_id` is not treated as tr
 
 The verification result includes `eligible`, a list of machine-readable reasons, evidence counts and the evaluation timestamp. It is an assessment, not an automatic status mutation. Expired facts are ineligible immediately; a separate reconciliation can mark them stale.
 
+The `/api/draft` route now checks every requested claim against the same property's PKP before invoking the copywriter. Client-supplied values must exactly match a stored fact; a fact must pass the evidence gate, and competing active values block the claim. Unsupported fields and arbitrary client-supplied provenance fail closed. Passport import splits multiline feature and transport values into individual facts so they can be independently verified. A passport's initial employee review only confirms extraction; it does not make the imported PKP facts eligible for copy.
+
 The `property_fact_reviews` audit table is protected by a database trigger against UPDATE and DELETE, so review decisions are append-only at the application database level.
 
 ## Current implementation slice
@@ -84,12 +86,10 @@ The `property_fact_reviews` audit table is protected by a database trigger again
 
 ## Next implementation steps
 
-1. Add repository methods for profiles, source registry, facts and evidence using parameterized SQL.
-2. Add transactional fact review commands with actor, timestamp and review note.
-3. Add source snapshot ingestion with idempotency and provenance.
-4. Import synthetic passport fixtures into the PKP without treating extracted suggestions as confirmed facts.
-5. Add integration tests against a temporary PostgreSQL database and test the complete migration chain.
-6. Connect the existing passport review flow to PKP only after the repository and migration tests pass.
+1. Add an authenticated employee review interface for individual PKP facts; do not accept reviewer identity from an unauthenticated request body.
+2. Add trusted source-record mapping and source-specific freshness policies.
+3. Add transactional group-level conflict resolution and explicit supersedes links.
+4. Add full migration-chain integration coverage against a clean PostgreSQL database.
 
 ## Explicit non-goals
 
