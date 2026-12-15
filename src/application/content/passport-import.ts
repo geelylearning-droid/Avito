@@ -208,3 +208,60 @@ export function validateReviewedPassportFields(suggestions: Record<string, strin
 export function reviewedPassportFieldsMatch(reviewed: Record<string, string>, submitted: Record<string, unknown>): boolean {
   return Object.entries(reviewed).every(([key, value]) => typeof submitted[key] === "string" && submitted[key].trim() === value);
 }
+
+
+/**
+ * Return every distinct parseable value for each known field.
+ * Unlike the single-value suggestion API, this preserves contradictions for review.
+ */
+export function extractPassportFieldCandidates(text: string): Record<string, string[]> {
+  const source = normalizePassportText(text);
+  const candidates: Record<string, string[]> = {};
+  const add = (field: PassportField, raw: string): void => {
+    const value = normalizeFieldValue(field, raw);
+    if (!value) return;
+    const values = candidates[field] ?? (candidates[field] = []);
+    if (!values.includes(value)) values.push(value);
+  };
+
+  const lines = source.split("\n").map(line => line.trim()).filter(Boolean);
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index] ?? "";
+    if (line.includes("\t")) {
+      const cells = line.split("\t").map(cell => cell.trim());
+      const field = TABLE_LABELS[normalizeLabel(cells[0] ?? "")];
+      if (field && cells[1]) add(field, cells[1]);
+      continue;
+    }
+    const field = TABLE_LABELS[normalizeLabel(line)];
+    if (field) {
+      const next = lines[index + 1] ?? "";
+      if (next && !TABLE_LABELS[normalizeLabel(next)] &&
+          !/^(?:поле|значение|статус|комментарий)$/i.test(next)) {
+        add(field, next);
+      }
+    }
+  }
+
+  const patterns: Array<[PassportField, RegExp]> = [
+    ["city", /(?:^|\n)\s*(?:город|насел[её]нный пункт)\s*[:—-]\s*([^\n;]+)/gi],
+    ["district", /(?:^|\n)\s*(?:район|микрорайон)\s*[:—-]\s*([^\n;]+)/gi],
+    ["complex", /(?:^|\n)\s*(?:жк|жилой комплекс|название комплекса|название проекта)\s*[:—-]\s*([^\n;]+)/gi],
+    ["address", /(?:^|\n)\s*(?:адрес|местоположение)\s*[:—-]\s*([^\n;]+)/gi],
+    ["rooms", /(?:^|\n)\s*(?:комнатность|количество комнат|комнат)\s*[:—-]\s*([^\n;]+)/gi],
+    ["area", /(?:^|\n)\s*(?:общая площадь|площадь квартиры|площадь)\s*[:—-]\s*([^\n;]+)/gi],
+    ["kitchenArea", /(?:^|\n)\s*(?:площадь кухни|кухня)\s*[:—-]\s*([^\n;]+)/gi],
+    ["price", /(?:^|\n)\s*(?:цена|стоимость)\s*[:—-]\s*([^\n;]+)/gi],
+    ["floor", /(?:^|\n)\s*этаж\s*[:—-]\s*([^\n;]+)/gi],
+    ["floorsTotal", /(?:^|\n)\s*(?:этажность|этажей в доме)\s*[:—-]\s*([^\n;]+)/gi],
+    ["features", /(?:^|\n)\s*(?:особенности|преимущества|характеристики)\s*[:—-]\s*([^\n]+)/gi],
+    ["transport", /(?:^|\n)\s*(?:транспорт и инфраструктура|транспорт|инфраструктура)\s*[:—-]\s*([^\n]+)/gi],
+  ];
+  for (const [field, pattern] of patterns) {
+    for (const match of source.matchAll(pattern)) {
+      if (match[1]) add(field, match[1]);
+    }
+  }
+
+  return candidates;
+}
