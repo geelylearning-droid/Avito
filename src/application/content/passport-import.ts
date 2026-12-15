@@ -135,7 +135,7 @@ function extractTableSuggestions(source: string): Record<string, string> {
   // not tabs. Support both the tab-delimited representation and this real output.
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index] ?? "";
-    const cells = line.includes("\\t") ? line.split("\\t").map(cell => cell.trim()) : [line];
+    const cells = line.includes("\t") ? line.split("\t").map(cell => cell.trim()) : [line];
     if (cells.length >= 2) {
       const field = TABLE_LABELS[normalizeLabel(cells[0] ?? "")];
       if (field && !result[field]) {
