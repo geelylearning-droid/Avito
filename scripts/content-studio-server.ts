@@ -1487,7 +1487,6 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method === "POST" && req.url === "/api/draft") {
-      if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
       const raw = await readBody(req);
       if (isObject(raw) && typeof raw.passportId === "string") {
         if (!pool || typeof raw.propertyId !== "string") { sendJson(res,409,{error:"Паспорт нельзя использовать без сохранённого ID объекта"}); return; }
@@ -1499,6 +1498,7 @@ const server = createServer(async (req, res) => {
           return;
         }
       }
+      if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
       const input = makeInput(raw);
       // Publication is deliberately isolated from competitor research.
       // Only property facts and employee-reviewed passport fields may shape this draft.
