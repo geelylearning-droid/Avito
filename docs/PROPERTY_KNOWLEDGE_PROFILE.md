@@ -65,7 +65,7 @@ The gate requires:
 - no trusted evidence marked `contradicts`;
 - evidence timestamps not to be in the future;
 - the fact not to be past `valid_until`;
-- optional field-specific evidence-age limits when a caller supplies them.
+- field-specific evidence-age limits: price evidence defaults to 7 days, transport evidence to 90 days and individual features to 365 days; callers may override these policies.
 
 Evidence linked only through an unmapped `source_record_id` is not treated as trusted yet. This is intentionally fail-closed until source-record provenance is mapped to the approved source registry. Unapproved sources cannot make a claim eligible even if a fact was mistakenly marked confirmed.
 
