@@ -1,11 +1,22 @@
 import * as mammoth from "mammoth";
 
-export const PASSPORT_PARSER_VERSION = "passport-parser-v1";
+export const PASSPORT_PARSER_VERSION = "passport-parser-v2";
 const MAX_TEXT_LENGTH = 1_000_000;
 
 export function normalizePassportText(value: string): string {
-  const normalized = value.replace(/\u0000/g, "").replace(/\r\n?/g, "\n").replace(/[\t\u00a0]+/g, " ").replace(/[ ]{2,}/g, " ");
-  const compact = normalized.split("\n").map(line => line.trim()).filter((line, index, lines) => line.length > 0 || (index > 0 && lines[index - 1] !== "")).join("\n").trim();
+  // Mammoth separates DOCX table cells with tabs. Keep that delimiter intact:
+  // collapsing it to spaces makes the label/value/status relationship ambiguous.
+  const normalized = value
+    .replace(/\u0000/g, "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\u00a0/g, " ")
+    .replace(/[ ]{2,}/g, " ");
+  const compact = normalized
+    .split("\n")
+    .map(line => line.trim())
+    .filter((line, index, lines) => line.length > 0 || (index > 0 && lines[index - 1] !== ""))
+    .join("\n")
+    .trim();
   if (!compact) throw new Error("В документе не найден текст. Проверьте, что PDF содержит текстовый слой; сканированные документы без OCR не поддерживаются.");
   if (compact.length > MAX_TEXT_LENGTH) throw new Error("Извлечённый текст превышает допустимый размер 1 МБ.");
   return compact;
@@ -47,32 +58,116 @@ function capture(text: string, pattern: RegExp): string | undefined {
   return match?.[1]?.trim().replace(/\s+/g, " ");
 }
 
-export function extractPassportSuggestions(text: string): Record<string, string> {
-  const source = text.replace(/\u00a0/g, " ");
-  const result: Record<string, string> = {};
-  const fields: Array<[string, RegExp]> = [
-    ["city", /(?:^|\n)\s*(?:город|насел[её]нный пункт)\s*[:—-]\s*([^\n;]+)/i],
-    ["district", /(?:^|\n)\s*(?:район|микрорайон)\s*[:—-]\s*([^\n;]+)/i],
-    ["complex", /(?:^|\n)\s*(?:жк|жилой комплекс|название комплекса)\s*[:—-]\s*([^\n;]+)/i],
-    ["address", /(?:^|\n)\s*(?:адрес|местоположение)\s*[:—-]\s*([^\n;]+)/i],
-    ["rooms", /(?:^|\n)\s*(?:комнатность|количество комнат|комнат)\s*[:—-]\s*(\d{1,2})/i],
-    ["area", /(?:^|\n)\s*(?:общая площадь|площадь квартиры|площадь)\s*[:—-]\s*(\d{1,3}(?:[.,]\d{1,2})?)/i],
-    ["kitchenArea", /(?:^|\n)\s*(?:площадь кухни|кухня)\s*[:—-]\s*(\d{1,3}(?:[.,]\d{1,2})?)/i],
-    ["price", /(?:^|\n)\s*(?:цена|стоимость)\s*[:—-]\s*([\d\s.,]+)/i],
-    ["floor", /(?:^|\n)\s*этаж\s*[:—-]\s*(\d{1,2})(?:\s*(?:из|\/)\s*\d{1,2})?/i],
-    ["floorsTotal", /(?:^|\n)\s*(?:этажность|этажей в доме)\s*[:—-]\s*(\d{1,3})/i],
-  ];
-  for (const [key, pattern] of fields) {
-    const value = capture(source, pattern);
-    if (value) result[key] = key === "price" ? value.replace(/\s/g, "") : value.replace(",", ".");
+type PassportField =
+  | "city" | "district" | "complex" | "address" | "rooms" | "area"
+  | "kitchenArea" | "price" | "floor" | "floorsTotal" | "features" | "transport";
+
+const TABLE_LABELS: Record<string, PassportField> = {
+  "город": "city",
+  "населенный пункт": "city",
+  "район": "district",
+  "микрорайон": "district",
+  "жк": "complex",
+  "жилой комплекс": "complex",
+  "название комплекса": "complex",
+  "название проекта": "complex",
+  "адрес": "address",
+  "местоположение": "address",
+  "комнатность": "rooms",
+  "количество комнат": "rooms",
+  "комнат": "rooms",
+  "общая площадь": "area",
+  "площадь квартиры": "area",
+  "площадь": "area",
+  "площадь кухни": "kitchenArea",
+  "площадь кухни / кухни-гостиной": "kitchenArea",
+  "кухня": "kitchenArea",
+  "цена": "price",
+  "стоимость": "price",
+  "этаж": "floor",
+  "этажность": "floorsTotal",
+  "этажей в доме": "floorsTotal",
+  "особенности": "features",
+  "преимущества": "features",
+  "транспорт": "transport",
+  "транспорт и инфраструктура": "transport",
+  "инфраструктура": "transport",
+};
+
+function normalizeLabel(value: string): string {
+  return value.toLocaleLowerCase("ru").replace(/\s+/g, " ").trim().replace(/[：:]$/, "");
+}
+
+function normalizeFieldValue(field: PassportField, rawValue: string): string | undefined {
+  const value = rawValue.replace(/\s+/g, " ").trim();
+  if (!value || /^(?:не указано|не указана|не указан|не указаны|нужен|нужна|нет данных|[-—])$/i.test(value)) {
+    return undefined;
   }
-  const features = capture(source, /(?:^|\n)\s*(?:особенности|преимущества|характеристики)\s*[:—-]\s*([^\n]+)/i);
-  if (features) result.features = features;
-  const transport = capture(source, /(?:^|\n)\s*(?:транспорт и инфраструктура|транспорт|инфраструктура)\s*[:—-]\s*([^\n]+)/i);
-  if (transport) result.transport = transport;
+
+  if (field === "rooms") {
+    const match = /^(\d{1,2})$/.exec(value);
+    return match?.[1];
+  }
+  if (field === "area" || field === "kitchenArea") {
+    const match = /^(\d{1,3}(?:[.,]\d{1,2})?)(?:\s*(?:м²|м2|кв\.?\s*м))?$/i.exec(value);
+    return match?.[1]?.replace(",", ".");
+  }
+  if (field === "price") {
+    const match = /^([\d\s.,]+?)(?:\s*(?:руб\.?|₽))?$/i.exec(value);
+    return match?.[1]?.replace(/[\s.,]/g, "") || undefined;
+  }
+  if (field === "floor") {
+    const match = /^(\d{1,2})(?:\s*(?:из|\/)\s*\d{1,3})?$/.exec(value);
+    return match?.[1];
+  }
+  if (field === "floorsTotal") {
+    // A range or conflicting source summary is not a single confirmed floor count.
+    return /^\d{1,3}$/.test(value) ? value : undefined;
+  }
+  return value;
+}
+
+function extractTableSuggestions(source: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const line of source.split("\n")) {
+    if (!line.includes("\t")) continue;
+    const cells = line.split("\t").map(cell => cell.trim());
+    if (cells.length < 2) continue;
+    const field = TABLE_LABELS[normalizeLabel(cells[0] ?? "")];
+    if (!field || result[field]) continue;
+    const value = normalizeFieldValue(field, cells[1] ?? "");
+    if (value) result[field] = value;
+  }
   return result;
 }
 
+export function extractPassportSuggestions(text: string): Record<string, string> {
+  const source = text.replace(/\u00a0/g, " ");
+  const result = extractTableSuggestions(source);
+  const fields: Array<[PassportField, RegExp]> = [
+    ["city", /(?:^|\n)\s*(?:город|насел[её]нный пункт)\s*[:—-]\s*([^\n;]+)/i],
+    ["district", /(?:^|\n)\s*(?:район|микрорайон)\s*[:—-]\s*([^\n;]+)/i],
+    ["complex", /(?:^|\n)\s*(?:жк|жилой комплекс|название комплекса|название проекта)\s*[:—-]\s*([^\n;]+)/i],
+    ["address", /(?:^|\n)\s*(?:адрес|местоположение)\s*[:—-]\s*([^\n;]+)/i],
+    ["rooms", /(?:^|\n)\s*(?:комнатность|количество комнат|комнат)\s*[:—-]\s*([^\n;]+)/i],
+    ["area", /(?:^|\n)\s*(?:общая площадь|площадь квартиры|площадь)\s*[:—-]\s*([^\n;]+)/i],
+    ["kitchenArea", /(?:^|\n)\s*(?:площадь кухни|кухня)\s*[:—-]\s*([^\n;]+)/i],
+    ["price", /(?:^|\n)\s*(?:цена|стоимость)\s*[:—-]\s*([^\n;]+)/i],
+    ["floor", /(?:^|\n)\s*этаж\s*[:—-]\s*([^\n;]+)/i],
+    ["floorsTotal", /(?:^|\n)\s*(?:этажность|этажей в доме)\s*[:—-]\s*([^\n;]+)/i],
+    ["features", /(?:^|\n)\s*(?:особенности|преимущества|характеристики)\s*[:—-]\s*([^\n]+)/i],
+    ["transport", /(?:^|\n)\s*(?:транспорт и инфраструктура|транспорт|инфраструктура)\s*[:—-]\s*([^\n]+)/i],
+  ];
+
+  for (const [key, pattern] of fields) {
+    if (result[key]) continue;
+    const rawValue = capture(source, pattern);
+    if (!rawValue) continue;
+    const value = normalizeFieldValue(key, rawValue);
+    if (value) result[key] = value;
+  }
+  return result;
+}
 
 /** Validate the exact values an employee reviewed against the passport suggestions. */
 export function validateReviewedPassportFields(suggestions: Record<string, string>, submitted: unknown): Record<string, string> {
