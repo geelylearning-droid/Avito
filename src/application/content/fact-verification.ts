@@ -183,7 +183,7 @@ export async function verifyDraftClaims(
     "SELECT id, field_key, normalized_value FROM property_facts WHERE property_id=$1::uuid",
     [propertyId],
   );
-  return Promise.all(claims.map(async (claim) => {
+  return Promise.all(claims.map(async (claim): Promise<DraftClaimVerification> => {
     const fieldKey = fieldKeyByClaim[claim.key] ??
       (/^(feature|transport)\d+$/.test(claim.key) ? claim.key : undefined);
     if (!fieldKey) {
