@@ -35,6 +35,7 @@ test("reconciliation removes only old unreferenced files and reports missing ref
   const f = await fixture();
   const orphanKey = randomUUID() + "/" + randomUUID() + ".png";
   const recentKey = randomUUID() + "/" + randomUUID() + ".webp";
+  const temporaryKey = randomUUID() + "/" + randomUUID() + ".jpg." + randomUUID() + ".tmp";
   const missingKey = randomUUID() + "/" + randomUUID() + ".jpg";
   try {
     await f.storage.write(f.key, Buffer.from("referenced"));
