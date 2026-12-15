@@ -96,7 +96,7 @@ class ReviewDb {
   async query(sql: string, values: any[] = []): Promise<{ rows: any[] }> {
     if (sql.startsWith("SELECT extracted_fields")) {
       return this.status === "EXTRACTED" || (this.status === "REVIEWED" && this.propertyId === values[1])
-        ? { rows: [{ extracted_fields: values[0] === "passport-1" ? { city: "Воронеж", area: "47.15", floorsTotal: "17" } : {} }] }
+        ? { rows: [{ extracted_fields: values[0] === "passport-1" ? { city: "Воронеж", area: "47.15", floorsTotal: "17", features: "Балкон\\nКладовая", transport: "Остановка рядом\\nМетро в перспективе" } : {} }] }
         : { rows: [] };
     }
     if (sql.startsWith("UPDATE passport_documents")) {
@@ -138,4 +138,33 @@ test("employee-reviewed passport fields flow into PKP as pending review facts", 
     ["floorsTotal", "building"],
   ]);
   assert.ok(calls.every(call => call.passportId === "passport-1"));
+});
+
+
+test("passport feature and transport lines become individually verifiable PKP facts", async () => {
+  const db = new ReviewDb();
+  const calls: Array<{ propertyId: string; passportId: string; scope: string; fieldKey: string; value: string }> = [];
+  const fakeKnowledge = {
+    async ensureProfile(propertyId: string) { assert.equal(propertyId, "property-1"); },
+    async upsertReviewedPassportFact(input: any) {
+      calls.push(input);
+      return "fact-" + input.fieldKey;
+    },
+  } as unknown as PostgresPropertyKnowledgeStore;
+
+  const result = await reviewAndImportPassportDocument(
+    db,
+    fakeKnowledge,
+    "passport-1",
+    "property-1",
+    { features: "Балкон\\nКладовая", transport: "Остановка рядом\\nМетро в перспективе" },
+    "2026-12-16T00:00:00.000Z",
+  );
+  assert.equal(result.importedFactIds.length, 4);
+  assert.deepEqual(calls.map(call => [call.fieldKey, call.scope, call.value]), [
+    ["feature1", "unit", "Балкон"],
+    ["feature2", "unit", "Кладовая"],
+    ["transport1", "location", "Остановка рядом"],
+    ["transport2", "location", "Метро в перспективе"],
+  ]);
 });
