@@ -129,13 +129,28 @@ function normalizeFieldValue(field: PassportField, rawValue: string): string | u
 
 function extractTableSuggestions(source: string): Record<string, string> {
   const result: Record<string, string> = {};
-  for (const line of source.split("\n")) {
-    if (!line.includes("\t")) continue;
-    const cells = line.split("\t").map(cell => cell.trim());
-    if (cells.length < 2) continue;
-    const field = TABLE_LABELS[normalizeLabel(cells[0] ?? "")];
+  const lines = source.split("\n").map(line => line.trim()).filter(Boolean);
+
+  // Mammoth's extractRawText emits table cells as separate paragraphs (newlines),
+  // not tabs. Support both the tab-delimited representation and this real output.
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index] ?? "";
+    const cells = line.includes("\\t") ? line.split("\\t").map(cell => cell.trim()) : [line];
+    if (cells.length >= 2) {
+      const field = TABLE_LABELS[normalizeLabel(cells[0] ?? "")];
+      if (field && !result[field]) {
+        const value = normalizeFieldValue(field, cells[1] ?? "");
+        if (value) result[field] = value;
+      }
+      continue;
+    }
+
+    const field = TABLE_LABELS[normalizeLabel(line)];
     if (!field || result[field]) continue;
-    const value = normalizeFieldValue(field, cells[1] ?? "");
+    const next = lines[index + 1] ?? "";
+    // A following label/header is not a value. The status/third cell is ignored.
+    if (!next || TABLE_LABELS[normalizeLabel(next)] || /^(?:поле|значение|статус|комментарий)$/i.test(next)) continue;
+    const value = normalizeFieldValue(field, next);
     if (value) result[field] = value;
   }
   return result;
