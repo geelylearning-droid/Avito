@@ -51,19 +51,32 @@ export async function reviewAndImportPassportDocument(
   await knowledge.ensureProfile(propertyId);
   const importedFactIds: string[] = [];
 
-  for (const [fieldKey, value] of Object.entries(reviewedFields)) {
-    const scope = FIELD_SCOPE[fieldKey];
-    if (!scope) continue;
+  for (const [fieldKey, originalValue] of Object.entries(reviewedFields)) {
+    const expandedValues: Array<{ fieldKey: string; value: string }> =
+      fieldKey === "features" || fieldKey === "transport"
+        ? originalValue.split(/\\r?\\n/).map((value) => value.trim()).filter(Boolean)
+            .map((value, index) => ({
+              fieldKey: (fieldKey === "features" ? "feature" : "transport") + (index + 1),
+              value,
+            }))
+        : [{ fieldKey, value: originalValue }];
 
-    const factId = await knowledge.upsertReviewedPassportFact({
-      propertyId,
-      passportId,
-      scope,
-      fieldKey,
-      value,
-      observedAt,
-    });
-    importedFactIds.push(factId);
+    for (const item of expandedValues) {
+      const scope = FIELD_SCOPE[item.fieldKey] ??
+        (/^feature\\d+$/.test(item.fieldKey) ? "unit" :
+          /^transport\\d+$/.test(item.fieldKey) ? "location" : undefined);
+      if (!scope) continue;
+
+      const factId = await knowledge.upsertReviewedPassportFact({
+        propertyId,
+        passportId,
+        scope,
+        fieldKey: item.fieldKey,
+        value: item.value,
+        observedAt,
+      });
+      importedFactIds.push(factId);
+    }
   }
 
   return {
