@@ -181,8 +181,8 @@ export class PostgresPropertyKnowledgeStore {
   }): Promise<string> {
     const fieldKey = requiredText(input.fieldKey, "fieldKey", 120);
     const value = requiredText(input.value, "value", 2000);
-    const originKey = ["passport", input.passportId, fieldKey, value].join(":");
-    const sourceUrl = "passport-document:" + input.passportId + "#field=" + encodeURIComponent(fieldKey) + "&value=" + encodeURIComponent(value);
+    const originKey = ["passport", input.propertyId, input.passportId, fieldKey, value].join(":");
+    const sourceUrl = "passport-document:" + input.propertyId + ":" + input.passportId + "#field=" + encodeURIComponent(fieldKey) + "&value=" + encodeURIComponent(value);
     const result = await this.db.query(
       `WITH fact AS (
          INSERT INTO property_facts
