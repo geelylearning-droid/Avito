@@ -5,7 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
-import { PASSPORT_PARSER_VERSION, extractPassportText, extractPassportSuggestions } from "../src/application/content/passport-import.js";
+import { PASSPORT_PARSER_VERSION, extractPassportText, extractPassportSuggestions, extractPassportFieldCandidates } from "../src/application/content/passport-import.js";
 import { PassportReviewError, requireReviewedPassportDocument } from "../src/application/content/passport-review.js";
 import { reviewAndImportPassportDocument } from "../src/application/content/passport-knowledge-import.js";
 import { PostgresPropertyKnowledgeStore } from "../src/infrastructure/db/postgres-property-knowledge-store.js";
@@ -262,7 +262,8 @@ if(passportFile&&passportButton&&passportNotice&&passportText){
     if(field&&typeof value==="string"&&value.trim()&&!String(field.value||"").trim())field.value=value;
    }
    renderPassportReviewFields(result.suggestedFields||{});
-   passportNotice.textContent="Текст извлечён. Найдено полей: "+Object.keys(result.suggestedFields||{}).length+". Проверьте значения в карточке и подтвердите каждое распознанное поле отдельно.";
+   const conflicts=Object.entries(result.fieldCandidates||{}).filter(([,values])=>Array.isArray(values)&&values.length>1).map(([key,values])=>key+": "+values.join(" / "));
+   passportNotice.textContent="Текст извлечён. Найдено однозначных полей: "+Object.keys(result.suggestedFields||{}).length+". Проверьте значения в карточке и подтвердите каждое распознанное поле отдельно."+(conflicts.length?" Конфликты (не перенесены в профиль): "+conflicts.join("; ")+". Уточните по документу вручную.":"");
    passportFile.value="";
   }catch(error){passportNotice.textContent=error instanceof Error?error.message:"Ошибка импорта паспорта"}
   finally{passportButton.disabled=false;passportButton.textContent="Загрузить и извлечь данные"}
@@ -1453,6 +1454,8 @@ const server = createServer(async (req, res) => {
       const mimeType=extension==="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document";
       const extractedText=await extractPassportText(fileName,mimeType,bytes);
       const suggestedFields=extractPassportSuggestions(extractedText);
+      const fieldCandidates=extractPassportFieldCandidates(extractedText);
+      for(const [key,values] of Object.entries(fieldCandidates)){if(values.length>1)delete suggestedFields[key];}
       const passportId=randomUUID();
       const requestedPropertyId=req.headers["x-property-id"];
       const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -1471,7 +1474,7 @@ const server = createServer(async (req, res) => {
           [passportId,fileName.slice(0,255),mimeType,bytes.length,createHash("sha256").update(bytes).digest("hex"),storageKey,extractedText,JSON.stringify(suggestedFields),PASSPORT_PARSER_VERSION],
         );
       }catch(error){await unlink(filePath).catch(()=>undefined);throw error;}
-      sendJson(res,201,{passportId,propertyId,status:"EXTRACTED",extractedText,suggestedFields,verified:false,note:"Извлечённые значения требуют проверки сотрудником."});
+      sendJson(res,201,{passportId,propertyId,status:"EXTRACTED",extractedText,suggestedFields,fieldCandidates,verified:false,note:"Извлечённые значения требуют проверки сотрудником."});
       return;
     }
     if (req.method === "POST" && req.url === "/api/passport/review") {
