@@ -72,3 +72,23 @@ export function extractPassportSuggestions(text: string): Record<string, string>
   if (transport) result.transport = transport;
   return result;
 }
+
+
+/** Validate the exact values an employee reviewed against the passport suggestions. */
+export function validateReviewedPassportFields(suggestions: Record<string, string>, submitted: unknown): Record<string, string> {
+  if (!submitted || typeof submitted !== "object" || Array.isArray(submitted)) throw new Error("Не переданы подтверждённые поля паспорта.");
+  const input = submitted as Record<string, unknown>;
+  const reviewed: Record<string, string> = {};
+  for (const key of Object.keys(suggestions)) {
+    const value = input[key];
+    if (typeof value !== "string" || !value.trim()) throw new Error(`Не подтверждено поле паспорта: ${key}.`);
+    reviewed[key] = value.trim();
+  }
+  if (Object.keys(reviewed).length === 0) throw new Error("В паспорте нет распознанных полей для подтверждения.");
+  return reviewed;
+}
+
+/** Prevent generation from using values that differ from the employee-reviewed snapshot. */
+export function reviewedPassportFieldsMatch(reviewed: Record<string, string>, submitted: Record<string, unknown>): boolean {
+  return Object.entries(reviewed).every(([key, value]) => typeof submitted[key] === "string" && submitted[key].trim() === value);
+}
