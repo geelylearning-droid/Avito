@@ -1245,7 +1245,7 @@ const server = createServer(async (req, res) => {
       const batchId = randomUUID();
       const destination = resolve(mediaRoot,"competitors",raw.competitorListingId,batchId);
       const { mkdir, writeFile, unlink } = await import("node:fs/promises");
-      const writtenStorageKeys: string[] = [];
+      const writtenFiles: string[] = [];
       const photos = [];
       const fingerprints = new Set<string>();
       try {
@@ -1644,7 +1644,7 @@ const server = createServer(async (req, res) => {
         } },
       }, modelName);
       const assessments = [];
-      const writtenFiles: string[] = [];
+      const writtenStorageKeys: string[] = [];
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
