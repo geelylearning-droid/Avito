@@ -20,6 +20,7 @@ const FIELD_SCOPE: Record<string, PropertyFactScope> = {
   price: "transaction",
   features: "unit",
   transport: "location",
+  windowOrientation: "unit",
 };
 
 export interface PassportKnowledgeImportResult {
