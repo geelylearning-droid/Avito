@@ -10,8 +10,8 @@ Passport Import belongs to **Direction 1 — Publication**. It turns a text-only
 2. The server validates file extension, signature, MIME compatibility and size.
 3. The extractor reads text only. It does not extract embedded images.
 4. A deterministic label-based mapper proposes values for known form fields.
-5. The employee checks the extracted text, edits the proposed values and explicitly confirms the review.
-6. The server records the passport as `REVIEWED`; the generation endpoint independently checks this state before accepting `passportId`.
+5. The employee checks the extracted text, edits proposed values and explicitly confirms each recognized field separately.
+6. The server stores the exact reviewed field snapshot with status `REVIEWED`; the generation endpoint checks both this state and that submitted values still match the reviewed snapshot. If a value changes after review, generation is blocked until the employee reviews it again.
 7. The existing content pipeline generates title/description variants from the reviewed form values.
 8. The system reports a **basic preparation checklist** for employee review. It does not claim that the listing is published or that every Avito compliance rule has been checked.
 
@@ -34,7 +34,7 @@ The parser version is stored with each imported document so future extraction ch
 
 ## Data and provenance
 
-Migration: `0059_passport_documents.sql`.
+Migrations: `0059_passport_documents.sql` and `0060_passport_reviewed_fields.sql`.
 
 The `passport_documents` record stores:
 - original name, MIME type and byte size;
@@ -46,7 +46,7 @@ The `passport_documents` record stores:
 
 The original file is stored under `CONTENT_STUDIO_MEDIA_DIR/passports/`. The property ID is not a foreign key in this table because the employee may upload a passport before the property draft has been persisted.
 
-Extracted suggestions are **not verified facts**. The employee must confirm the data before generation. The generation endpoint checks that the referenced passport is in `REVIEWED` state and belongs to the submitted property ID. The resulting fact provenance is attributed to the operator and references the passport record.
+Extracted suggestions are **not verified facts**. The employee must confirm every recognized field individually. The exact confirmed values are stored in `reviewed_fields`; the generation endpoint checks that the referenced passport is in `REVIEWED` state, belongs to the submitted property ID and that submitted form values still match the reviewed snapshot. The resulting fact provenance is attributed to the operator and references the passport record.
 
 City, district and search intent are persisted in the property's JSON source payload; they must not be discarded when the draft is saved and reloaded.
 
@@ -64,7 +64,7 @@ A passing checklist means **ready for final employee review only**. It is not a 
 
 ## Operational requirements
 
-- Apply migrations `0055`–`0059` in order for the complete photo + passport workflow.
+- Apply migrations `0055`–`0060` in order for the complete photo + passport workflow.
 - Configure `DATABASE_URL`.
 - Configure persistent storage through `CONTENT_STUDIO_MEDIA_DIR`; ephemeral container storage is not durable.
 - Runtime requirement: Node.js `>=22.13.0`.
