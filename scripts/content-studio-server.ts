@@ -8,6 +8,7 @@ import { createReviewedVariants } from "../src/application/content/content-pipel
 import { PASSPORT_PARSER_VERSION, extractPassportText, extractPassportSuggestions, extractPassportFieldCandidates } from "../src/application/content/passport-import.js";
 import { PassportReviewError, requireReviewedPassportDocument } from "../src/application/content/passport-review.js";
 import { reviewAndImportPassportDocument } from "../src/application/content/passport-knowledge-import.js";
+import { verifyDraftClaims } from "../src/application/content/fact-verification.js";
 import { PostgresPropertyKnowledgeStore } from "../src/infrastructure/db/postgres-property-knowledge-store.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
@@ -1493,8 +1494,13 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "POST" && req.url === "/api/draft") {
       const raw = await readBody(req);
-      if (isObject(raw) && typeof raw.passportId === "string") {
-        if (!pool || typeof raw.propertyId !== "string") { sendJson(res,409,{error:"Паспорт нельзя использовать без сохранённого ID объекта"}); return; }
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!pool) { sendJson(res,503,{error:"Для генерации с проверенными фактами настройте DATABASE_URL"}); return; }
+      if (!isObject(raw) || typeof raw.propertyId !== "string" || !uuid.test(raw.propertyId)) {
+        sendJson(res,409,{error:"Генерация требует существующий объект с профилем проверенных знаний"});
+        return;
+      }
+      if (typeof raw.passportId === "string") {
         try {
           await requireReviewedPassportDocument(pool, raw.passportId, raw.propertyId, raw);
         } catch(error) {
@@ -1503,8 +1509,21 @@ const server = createServer(async (req, res) => {
           return;
         }
       }
-      if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
       const input = makeInput(raw);
+      const factChecks = await verifyDraftClaims(pool, input.property.id, input.facts);
+      const rejectedClaims = factChecks.filter((check) => !check.eligible);
+      if (rejectedClaims.length) {
+        sendJson(res,409,{
+          error:"Нельзя создавать объявление: часть характеристик не подтверждена в профиле знаний объекта.",
+          factVerification:{
+            eligible:false,
+            blockedClaims:rejectedClaims.map((check)=>({key:check.key,reasons:check.reasons})),
+            verifiedClaims:factChecks.filter((check)=>check.eligible).map((check)=>check.key),
+          },
+        });
+        return;
+      }
+      if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
       // Publication is deliberately isolated from competitor research.
       // Only property facts and employee-reviewed passport fields may shape this draft.
       const model = new OpenAICopywriterModel(apiKey, modelName);
