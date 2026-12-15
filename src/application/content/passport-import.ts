@@ -60,7 +60,7 @@ function capture(text: string, pattern: RegExp): string | undefined {
 
 type PassportField =
   | "city" | "district" | "complex" | "address" | "rooms" | "area"
-  | "kitchenArea" | "price" | "floor" | "floorsTotal" | "features" | "transport";
+  | "kitchenArea" | "price" | "floor" | "floorsTotal" | "features" | "transport" | "windowOrientation";
 
 const TABLE_LABELS: Record<string, PassportField> = {
   "город": "city",
@@ -92,6 +92,8 @@ const TABLE_LABELS: Record<string, PassportField> = {
   "транспорт": "transport",
   "транспорт и инфраструктура": "transport",
   "инфраструктура": "transport",
+  "ориентация окон": "windowOrientation",
+  "окна": "windowOrientation",
 };
 
 function normalizeLabel(value: string): string {
