@@ -5,7 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
-import { PASSPORT_PARSER_VERSION, extractPassportText, extractPassportSuggestions } from "../src/application/content/passport-import.js";
+import { PASSPORT_PARSER_VERSION, extractPassportText, extractPassportSuggestions, validateReviewedPassportFields, reviewedPassportFieldsMatch } from "../src/application/content/passport-import.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
@@ -204,7 +204,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="field"><label>Поисковая фраза покупателя (если известна)</label><input name="searchIntent" maxlength="200" placeholder="Например: 2-комнатная квартира 55 м² в ЖК ..."></div>
 <div class="field"><label>Целевая аудитория</label><select name="audience"><option value="Покупатели квартир, которым важны планировка и практичность">Практичный покупатель</option><option value="Семьи, которым важны комфорт и инфраструктура">Семья</option><option value="Покупатели первого жилья">Первое жильё</option><option value="Покупатели, рассматривающие недвижимость для инвестиций">Инвестиционная аудитория</option></select></div>
 <div class="field"><label>Лимит заголовка</label><select name="maxTitleLength"><option>50</option><option>45</option><option>40</option><option>60</option></select></div>
-<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#596057;margin:10px 0"><input type="checkbox" name="passportConfirmed" style="margin-top:2px"> Я сверил извлечённые сведения с паспортом объекта и подтвердил корректность заполненных полей.</label><button class="primary" id="generate" type="submit">Создать 3 варианта объявления</button>
+<div id="passport-review-fields" style="display:none;margin:12px 0;padding:12px;border:1px solid #e5e8e1;border-radius:10px"><strong style="font-size:13px">Подтверждение полей паспорта</strong><p class="hint">Поставьте отдельную отметку у каждого распознанного поля после сверки с документом. Изменение значения после отметки автоматически снимет подтверждение.</p><div id="passport-review-list"></div></div><button class="primary" id="generate" type="submit">Создать 3 варианта объявления</button>
 <p class="hint">Используются только введённые сведения. Неизвестные характеристики не додумываются. Результаты требуют проверки сотрудником перед публикацией.</p>
 </form></section>
 <section><div class="results-head"><h2>Варианты объявления</h2><span class="muted" id="meta">Пока нет результатов</span></div>
@@ -213,6 +213,34 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <script>
 const form=document.getElementById("property-form"),button=document.getElementById("generate"),cards=document.getElementById("cards"),empty=document.getElementById("empty"),notice=document.getElementById("notice"),meta=document.getElementById("meta");
 const passportFile=document.getElementById("passport-file"),passportButton=document.getElementById("import-passport"),passportNotice=document.getElementById("passport-notice"),passportText=document.getElementById("passport-extracted-text");
+const passportReviewFields=document.getElementById("passport-review-fields"),passportReviewList=document.getElementById("passport-review-list");
+let passportSuggestedKeys=[];
+function renderPassportReviewFields(fields){
+ passportSuggestedKeys=Object.keys(fields||{});
+ if(!passportReviewFields||!passportReviewList)return;
+ passportReviewList.innerHTML="";
+ if(!passportSuggestedKeys.length){passportReviewFields.style.display="none";return;}
+ passportReviewFields.style.display="block";
+ for(const key of passportSuggestedKeys){
+  const field=form.elements.namedItem(key);if(!field)continue;
+  const row=document.createElement("label");row.style.cssText="display:flex;gap:9px;align-items:flex-start;font-size:12px;margin:9px 0;color:#465044";
+  const check=document.createElement("input");check.type="checkbox";check.dataset.passportKey=key;check.style.marginTop="2px";
+  const label=document.createElement("span");
+  const update=()=>{label.textContent=key+": "+String(field.value||"").trim();};
+  update();field.addEventListener("input",()=>{check.checked=false;update();});field.addEventListener("change",()=>{check.checked=false;update();});
+  row.append(check,label);passportReviewList.append(row);
+ }
+}
+function collectConfirmedPassportFields(){
+ const confirmed={};
+ if(!passportSuggestedKeys.length)throw new Error("В паспорте не распознаны поля для подтверждения. Заполните карточку вручную без привязки паспорта.");
+ for(const key of passportSuggestedKeys){
+  const check=passportReviewList?.querySelector('input[data-passport-key="'+key+'"]'),field=form.elements.namedItem(key);
+  if(!check||!field||!check.checked||!String(field.value||"").trim())throw new Error("Сверьте и отдельно подтвердите каждое распознанное поле паспорта.");
+  confirmed[key]=String(field.value).trim();
+ }
+ return confirmed;
+}
 if(passportFile&&passportButton&&passportNotice&&passportText){
  passportButton.addEventListener("click",async()=>{
   const file=passportFile.files?.[0];passportNotice.textContent="";
@@ -224,13 +252,13 @@ if(passportFile&&passportButton&&passportNotice&&passportText){
    const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось обработать паспорт");
    form.elements.namedItem("passportId").value=result.passportId;
    if(!form.elements.namedItem("propertyId").value)form.elements.namedItem("propertyId").value=result.propertyId;
-   form.elements.namedItem("passportConfirmed").checked=false;
    passportText.value=result.extractedText;
    for(const [key,value] of Object.entries(result.suggestedFields||{})){
     const field=form.elements.namedItem(key);
     if(field&&typeof value==="string"&&value.trim()&&!String(field.value||"").trim())field.value=value;
    }
-   passportNotice.textContent="Текст извлечён. Найдено полей: "+Object.keys(result.suggestedFields||{}).length+". Проверьте и исправьте каждое поле, затем подтвердите данные перед генерацией.";
+   renderPassportReviewFields(result.suggestedFields||{});
+   passportNotice.textContent="Текст извлечён. Найдено полей: "+Object.keys(result.suggestedFields||{}).length+". Проверьте значения в карточке и подтвердите каждое распознанное поле отдельно.";
    passportFile.value="";
   }catch(error){passportNotice.textContent=error instanceof Error?error.message:"Ошибка импорта паспорта"}
   finally{passportButton.disabled=false;passportButton.textContent="Загрузить и извлечь данные"}
@@ -685,8 +713,8 @@ form.addEventListener("submit",async e=>{e.preventDefault();button.disabled=true
 const data=Object.fromEntries(new FormData(form).entries());
 try{
 if(data.passportId){
- if(data.passportConfirmed!=="on")throw new Error("Перед генерацией отметьте подтверждение: вы проверили извлечённые данные по паспорту.");
- const reviewResponse=await fetch("/api/passport/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passportId:data.passportId,propertyId:data.propertyId})});
+ const confirmedFields=collectConfirmedPassportFields();
+ const reviewResponse=await fetch("/api/passport/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passportId:data.passportId,propertyId:data.propertyId,confirmedFields})});
  const reviewResult=await reviewResponse.json();if(!reviewResponse.ok)throw new Error(reviewResult.error||"Не удалось зафиксировать проверку паспорта");
 }
 const response=await fetch("/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось создать варианты");
@@ -1447,9 +1475,14 @@ const server = createServer(async (req, res) => {
       const raw=await readBody(req,16_000);
       const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
       if(!isObject(raw)||typeof raw.passportId!=="string"||!uuid.test(raw.passportId)||typeof raw.propertyId!=="string"||!uuid.test(raw.propertyId)){sendJson(res,400,{error:"Некорректный ID паспорта или объекта"});return;}
-      const reviewed=await pool.query("UPDATE passport_documents SET property_id=$2,status='REVIEWED',reviewed_at=COALESCE(reviewed_at,NOW()) WHERE id=$1 AND (status='EXTRACTED' OR (status='REVIEWED' AND property_id=$2)) RETURNING id",[raw.passportId,raw.propertyId]);
-      if(!reviewed.rows.length){sendJson(res,409,{error:"Паспорт не найден или уже проверен"});return;}
-      sendJson(res,200,{reviewed:true,passportId:raw.passportId,propertyId:raw.propertyId});
+      const existing=await pool.query("SELECT extracted_fields FROM passport_documents WHERE id=$1 AND (status='EXTRACTED' OR (status='REVIEWED' AND property_id=$2))",[raw.passportId,raw.propertyId]);
+      if(!existing.rows.length){sendJson(res,409,{error:"Паспорт не найден или уже проверен"});return;}
+      let confirmedFields:Record<string,string>;
+      try { confirmedFields=validateReviewedPassportFields((existing.rows[0]!.extracted_fields??{}) as Record<string,string>,raw.confirmedFields); }
+      catch(error) { sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось проверить поля паспорта"});return; }
+      const reviewed=await pool.query("UPDATE passport_documents SET property_id=$2,status='REVIEWED',reviewed_fields=$3::jsonb,reviewed_at=NOW() WHERE id=$1 AND (status='EXTRACTED' OR (status='REVIEWED' AND property_id=$2)) RETURNING id",[raw.passportId,raw.propertyId,JSON.stringify(confirmedFields)]);
+      if(!reviewed.rows.length){sendJson(res,409,{error:"Не удалось сохранить подтверждение паспорта"});return;}
+      sendJson(res,200,{reviewed:true,passportId:raw.passportId,propertyId:raw.propertyId,confirmedFields});
       return;
     }
     if (req.method === "POST" && req.url === "/api/draft") {
@@ -1457,8 +1490,10 @@ const server = createServer(async (req, res) => {
       const raw = await readBody(req);
       if (isObject(raw) && typeof raw.passportId === "string") {
         if (!pool || typeof raw.propertyId !== "string") { sendJson(res,409,{error:"Паспорт нельзя использовать без сохранённого ID объекта"}); return; }
-        const reviewed = await pool.query("SELECT id FROM passport_documents WHERE id=$1 AND property_id=$2 AND status='REVIEWED'",[raw.passportId,raw.propertyId]);
+        const reviewed = await pool.query("SELECT id,reviewed_fields FROM passport_documents WHERE id=$1 AND property_id=$2 AND status='REVIEWED'",[raw.passportId,raw.propertyId]);
         if (!reviewed.rows.length) { sendJson(res,409,{error:"Сначала проверьте паспорт и подтвердите извлечённые сведения"}); return; }
+        const reviewedFields=(reviewed.rows[0]!.reviewed_fields??{}) as Record<string,string>;
+        if(!reviewedPassportFieldsMatch(reviewedFields,raw)) { sendJson(res,409,{error:"Поля объекта изменились после проверки паспорта. Повторно сверьте их перед генерацией."}); return; }
       }
       const input = makeInput(raw);
       const marketReports = competitorStore
