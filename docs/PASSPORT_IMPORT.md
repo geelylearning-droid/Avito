@@ -70,3 +70,8 @@ A passing checklist means **ready for final employee review only**. It is not a 
 - Runtime requirement: Node.js `>=22.13.0`.
 - Do not connect Avito or CRM in this phase.
 - Do not add OCR, automatic publication, competitor-photo downloading or bypasses for platform protections without a separate approved scope.
+
+
+## Проверка сохранённого подтверждения
+
+CI поднимает временный PostgreSQL и выполняет интеграционный тест миграций `0059`–`0060` и сохранённого снимка подтверждённых полей. Проверяется отказ до подтверждения, успешное прохождение после подтверждения, блокировка после изменения значения, повторное подтверждение исправленного значения и запрет использовать паспорт с другим объектом. Тест использует отдельную временную схему и удаляет её после выполнения; рабочая база данных не затрагивается.
