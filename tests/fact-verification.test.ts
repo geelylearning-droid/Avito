@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { verifyFactForListingClaim, type FactVerificationDb } from "../src/application/content/fact-verification.js";
+import { verifyFactForListingClaim, verifyDraftClaims, type FactVerificationDb } from "../src/application/content/fact-verification.js";
 
 class VerificationDb implements FactVerificationDb {
   constructor(private readonly rows: any[]) {}
@@ -18,7 +18,7 @@ function row(overrides: Record<string, unknown> = {}) {
     evidence_id: "evidence-1", observed_at: "2026-12-15T12:00:00.000Z",
     evidence_role: "supports", source_url: "https://developer.example/object",
     source_record_id: null, access_review_status: "approved",
-    latest_review_decision: "confirm", latest_review_status: "confirmed",
+    latest_review_decision: "confirm", latest_review_status: "confirmed", active_value_count: 1,
     ...overrides,
   };
 }
@@ -86,4 +86,60 @@ test("invalid evidence age policy is rejected", async () => {
   await assert.rejects(() => verifyFactForListingClaim(new VerificationDb([row()]), "fact-1", {
     asOf: now, maxEvidenceAgeDaysByField: { area: -1 },
   }), /non-negative number/);
+});
+
+
+class DraftClaimsDb implements FactVerificationDb {
+  constructor(private readonly factRows: any[], private readonly evidenceRows: any[]) {}
+  async query(sql: string, params: unknown[] = []): Promise<{ rows: any[] }> {
+    if (sql.startsWith("SELECT id, field_key, normalized_value")) {
+      assert.deepEqual(params, ["property-1"]);
+      return { rows: this.factRows };
+    }
+    assert.match(sql, /property_fact_reviews/);
+    return { rows: this.evidenceRows };
+  }
+}
+
+test("draft claims must exactly match a verified fact in the same property", async () => {
+  const db = new DraftClaimsDb(
+    [{ id: "fact-1", field_key: "area", normalized_value: "47.15" }],
+    [row()],
+  );
+  const [accepted, missing] = await verifyDraftClaims(db, "property-1", [
+    { key: "areaM2", value: 47.15 },
+    { key: "areaM2", value: 50 },
+  ], { asOf: now });
+  assert.equal(accepted?.eligible, true);
+  assert.equal(accepted?.factId, "fact-1");
+  assert.equal(missing?.eligible, false);
+  assert.ok(missing?.reasons.includes("no_matching_property_fact"));
+});
+
+test("draft claims remain blocked when their PKP fact is pending or conflicting", async () => {
+  const pendingDb = new DraftClaimsDb(
+    [{ id: "fact-1", field_key: "area", normalized_value: "47.15" }],
+    [row({ status: "pending_review" })],
+  );
+  const [pending] = await verifyDraftClaims(pendingDb, "property-1", [
+    { key: "areaM2", value: 47.15 },
+  ], { asOf: now });
+  assert.ok(pending?.reasons.includes("not_confirmed"));
+
+  const conflictDb = new DraftClaimsDb(
+    [{ id: "fact-1", field_key: "area", normalized_value: "47.15" }],
+    [row({ active_value_count: 2 })],
+  );
+  const [conflict] = await verifyDraftClaims(conflictDb, "property-1", [
+    { key: "areaM2", value: 47.15 },
+  ], { asOf: now });
+  assert.ok(conflict?.reasons.includes("competing_values"));
+});
+
+test("unsupported draft fields fail closed instead of trusting client provenance", async () => {
+  const result = await verifyDraftClaims(new DraftClaimsDb([], []), "property-1", [
+    { key: "inventedFeature", value: "Панорамный вид" },
+  ], { asOf: now });
+  assert.equal(result[0]?.eligible, false);
+  assert.ok(result[0]?.reasons.includes("no_matching_property_fact"));
 });
