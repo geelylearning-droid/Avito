@@ -2,7 +2,7 @@ BEGIN;
 
 CREATE TABLE property_fact_reviews (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  fact_id uuid NOT NULL REFERENCES property_facts(id) ON DELETE CASCADE,
+  fact_id uuid NOT NULL REFERENCES property_facts(id) ON DELETE RESTRICT,
   reviewer_id text NOT NULL CHECK (length(trim(reviewer_id)) BETWEEN 1 AND 160),
   decision text NOT NULL CHECK (decision IN ('confirm','reject')),
   resulting_status text NOT NULL
