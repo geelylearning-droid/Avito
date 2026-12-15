@@ -5,7 +5,8 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
-import { PASSPORT_PARSER_VERSION, extractPassportText, extractPassportSuggestions, validateReviewedPassportFields, reviewedPassportFieldsMatch } from "../src/application/content/passport-import.js";
+import { PASSPORT_PARSER_VERSION, extractPassportText, extractPassportSuggestions } from "../src/application/content/passport-import.js";
+import { PassportReviewError, reviewPassportDocument, requireReviewedPassportDocument } from "../src/application/content/passport-review.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
@@ -1473,15 +1474,14 @@ const server = createServer(async (req, res) => {
       if (!pool) { sendJson(res,503,{error:"Для проверки паспорта настройте DATABASE_URL"}); return; }
       const raw=await readBody(req,16_000);
       const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-      if(!isObject(raw)||typeof raw.passportId!=="string"||!uuid.test(raw.passportId)||typeof raw.propertyId!=="string"||!uuid.test(raw.propertyId)){sendJson(res,400,{error:"Некорректный ID паспорта или объекта"});return;}
-      const existing=await pool.query("SELECT extracted_fields FROM passport_documents WHERE id=$1 AND (status='EXTRACTED' OR (status='REVIEWED' AND property_id=$2))",[raw.passportId,raw.propertyId]);
-      if(!existing.rows.length){sendJson(res,409,{error:"Паспорт не найден или уже проверен"});return;}
-      let confirmedFields:Record<string,string>;
-      try { confirmedFields=validateReviewedPassportFields((existing.rows[0]!.extracted_fields??{}) as Record<string,string>,raw.confirmedFields); }
-      catch(error) { sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось проверить поля паспорта"});return; }
-      const reviewed=await pool.query("UPDATE passport_documents SET property_id=$2,status='REVIEWED',reviewed_fields=$3::jsonb,reviewed_at=NOW() WHERE id=$1 AND (status='EXTRACTED' OR (status='REVIEWED' AND property_id=$2)) RETURNING id",[raw.passportId,raw.propertyId,JSON.stringify(confirmedFields)]);
-      if(!reviewed.rows.length){sendJson(res,409,{error:"Не удалось сохранить подтверждение паспорта"});return;}
-      sendJson(res,200,{reviewed:true,passportId:raw.passportId,propertyId:raw.propertyId,confirmedFields});
+      if(!isObject(raw)||typeof raw.passportId!=="string"||!uuid.test(raw.passportId)||typeof raw.propertyId!=="string"||!uuid.test(raw.propertyId)){sendJson(res,400,{error:"Некорректные ID паспорта или объекта"});return;}
+      try {
+        const confirmedFields = await reviewPassportDocument(pool, raw.passportId, raw.propertyId, raw.confirmedFields);
+        sendJson(res,200,{reviewed:true,passportId:raw.passportId,propertyId:raw.propertyId,confirmedFields});
+      } catch(error) {
+        const status = error instanceof PassportReviewError ? error.statusCode : 500;
+        sendJson(res,status,{error:error instanceof Error?error.message:"Не удалось сохранить подтверждение паспорта"});
+      }
       return;
     }
     if (req.method === "POST" && req.url === "/api/draft") {
@@ -1489,10 +1489,13 @@ const server = createServer(async (req, res) => {
       const raw = await readBody(req);
       if (isObject(raw) && typeof raw.passportId === "string") {
         if (!pool || typeof raw.propertyId !== "string") { sendJson(res,409,{error:"Паспорт нельзя использовать без сохранённого ID объекта"}); return; }
-        const reviewed = await pool.query("SELECT id,reviewed_fields FROM passport_documents WHERE id=$1 AND property_id=$2 AND status='REVIEWED'",[raw.passportId,raw.propertyId]);
-        if (!reviewed.rows.length) { sendJson(res,409,{error:"Сначала проверьте паспорт и подтвердите извлечённые сведения"}); return; }
-        const reviewedFields=(reviewed.rows[0]!.reviewed_fields??{}) as Record<string,string>;
-        if(!Object.keys(reviewedFields).length || !reviewedPassportFieldsMatch(reviewedFields,raw)) { sendJson(res,409,{error:"Нет актуального снимка подтверждённых полей или данные изменились. Повторно сверьте паспорт перед генерацией."}); return; }
+        try {
+          await requireReviewedPassportDocument(pool, raw.passportId, raw.propertyId, raw);
+        } catch(error) {
+          const status = error instanceof PassportReviewError ? error.statusCode : 500;
+          sendJson(res,status,{error:error instanceof Error?error.message:"Не удалось проверить подтверждение паспорта"});
+          return;
+        }
       }
       const input = makeInput(raw);
       // Publication is deliberately isolated from competitor research.
