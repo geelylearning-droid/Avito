@@ -180,6 +180,7 @@ export function extractPassportSuggestions(text: string): Record<string, string>
     ["floorsTotal", /(?:^|\n)\s*(?:этажность|этажей в доме)\s*[:—-]\s*([^\n;]+)/i],
     ["features", /(?:^|\n)\s*(?:особенности|преимущества|характеристики)\s*[:—-]\s*([^\n]+)/i],
     ["transport", /(?:^|\n)\s*(?:транспорт и инфраструктура|транспорт|инфраструктура)\s*[:—-]\s*([^\n]+)/i],
+    ["windowOrientation", /(?:^|\n)\s*(?:ориентация окон|окна)\s*[:—-]\s*([^\n;]+)/i],
   ];
 
   for (const [key, pattern] of fields) {
