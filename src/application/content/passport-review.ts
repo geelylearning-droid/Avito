@@ -1,3 +1,5 @@
+import { validateReviewedPassportFields, reviewedPassportFieldsMatch } from "./passport-import.js";
+
 export interface PassportReviewQueryable {
   query(text: string, values?: any[]): Promise<{ rows: any[] }>;
 }
