@@ -18,7 +18,8 @@ export type FactVerificationReason =
   | "manual_review_missing"
   | "competing_values"
   | "no_matching_property_fact"
-  | "human_review_missing";
+  | "human_review_missing"
+  | "verification_timestamp_missing";
 
 export interface FactVerificationResult {
   factId: string;
@@ -100,6 +101,7 @@ export async function verifyFactForListingClaim(
 
   if (status !== "confirmed") reasons.push("not_confirmed");
   if (first.latest_review_decision !== "confirm" || first.latest_review_status !== "confirmed") reasons.push("human_review_missing");
+  if (first.verified_at == null && first.latest_review_at == null) reasons.push("verification_timestamp_missing");
   if (Number(first.active_value_count ?? 0) > 1) reasons.push("competing_values");
   if (rows.length === 0) reasons.push("no_evidence");
 
