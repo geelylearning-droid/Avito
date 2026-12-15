@@ -70,6 +70,10 @@ CREATE TABLE property_fact_evidence (
   CHECK (source_id IS NOT NULL OR source_record_id IS NOT NULL OR source_url IS NOT NULL)
 );
 
+CREATE UNIQUE INDEX property_fact_evidence_passport_origin_idx
+  ON property_fact_evidence(source_url)
+  WHERE source_url LIKE 'passport-document:%';
+
 CREATE INDEX property_fact_evidence_fact_idx
   ON property_fact_evidence(fact_id, observed_at DESC);
 
