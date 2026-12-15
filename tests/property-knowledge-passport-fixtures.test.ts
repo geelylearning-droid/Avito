@@ -97,7 +97,7 @@ class ReviewDb {
   async query(sql: string, values: any[] = []): Promise<{ rows: any[] }> {
     if (sql.startsWith("SELECT extracted_fields")) {
       return this.status === "EXTRACTED" || (this.status === "REVIEWED" && this.propertyId === values[1])
-        ? { rows: [{ extracted_fields: values[0] === "passport-1" ? { city: "Воронеж", area: "47.15", floorsTotal: "17", features: "Балкон\nКладовая", transport: "Остановка рядом\nМетро в перспективе" } : {} }] }
+        ? { rows: [{ extracted_fields: values[0] === "passport-1" ? { city: "Воронеж", area: "47.15", floorsTotal: "17", ...(this.includeFeatureFields ? { features: "Балкон\nКладовая", transport: "Остановка рядом\nМетро в перспективе" } : {}) } : {} }] }
         : { rows: [] };
     }
     if (sql.startsWith("UPDATE passport_documents")) {
