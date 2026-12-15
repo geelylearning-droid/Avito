@@ -24,10 +24,14 @@ test("content studio saves property and all generated variants in one transactio
     title: "Двухкомнатная квартира", description: "Описание", sellingPoints: [], claims: [],
     complianceStatus: "PASSED" as const, createdAt: "2026-11-08T10:01:00.000Z",
   };
-  assert.equal(await store.saveDraft(property, [version]), true);
+  assert.equal(await store.saveDraft(property, [version], { city: "Казань", district: "Советский", searchIntent: "2-комнатная квартира" }), true);
   assert.equal(calls[0]?.sql, "BEGIN");
   assert.match(calls[1]?.sql ?? "", /INSERT INTO properties/);
   assert.match(calls[2]?.sql ?? "", /INSERT INTO content_versions/);
+  const persistedPayload = String(calls[1]?.params?.[10] ?? "");
+  assert.match(persistedPayload, /"city":"Казань"/);
+  assert.match(persistedPayload, /"district":"Советский"/);
+  assert.match(persistedPayload, /"searchIntent":"2-комнатная квартира"/);
   assert.equal(calls[3]?.sql, "COMMIT");
 });
 
