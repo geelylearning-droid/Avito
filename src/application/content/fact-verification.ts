@@ -77,6 +77,7 @@ export async function verifyFactForListingClaim(
   let trustedSupporting = 0;
   let trustedContradicting = 0;
   let hasUnapprovedSource = false;
+  let hasManualReviewMissing = false;
   let hasFutureEvidence = false;
   let hasOldEvidence = false;
   const maxAgeDays = policy.maxEvidenceAgeDaysByField?.[String(first.field_key)];
@@ -104,7 +105,11 @@ export async function verifyFactForListingClaim(
       row.latest_review_decision === "confirm" &&
       row.latest_review_status === "confirmed";
     if (!approvedRegisteredSource && !reviewedPassport) {
-      hasUnapprovedSource = true;
+      if (typeof row.source_url === "string" && row.source_url.startsWith("passport-document:")) {
+        hasManualReviewMissing = true;
+      } else {
+        hasUnapprovedSource = true;
+      }
       continue;
     }
 
@@ -113,11 +118,8 @@ export async function verifyFactForListingClaim(
   }
 
   if (hasUnapprovedSource) reasons.push("source_access_not_approved");
-  if (rows.length > 0 && trustedSupporting === 0) {
-    const hasPassportEvidence = rows.some((row: any) => typeof row.source_url === "string" && row.source_url.startsWith("passport-document:"));
-    if (hasPassportEvidence && first.latest_review_decision !== "confirm") reasons.push("manual_review_missing");
-    else reasons.push("no_trusted_supporting_evidence");
-  }
+  if (hasManualReviewMissing) reasons.push("manual_review_missing");
+  if (rows.length > 0 && trustedSupporting === 0) reasons.push("no_trusted_supporting_evidence");
   if (trustedContradicting > 0) reasons.push("contradictory_evidence");
   if (hasFutureEvidence) reasons.push("future_dated_evidence");
   if (hasOldEvidence) reasons.push("evidence_too_old");
