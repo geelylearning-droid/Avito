@@ -51,12 +51,9 @@ async function main(): Promise<void> {
   const backupMediaDir = join(workDir, "backup-media");
   const restoredMediaDir = join(workDir, "restored-media");
   const admin = new Pool({ connectionString: baseUrl, max: 1 });
-  let sourceCreated = false;
-  let targetCreated = false;
 
   try {
     await admin.query(`CREATE DATABASE "${sourceDatabase}"`);
-    sourceCreated = true;
     const source = new Pool({ connectionString: sourceUrl, max: 1 });
     const propertyId = randomUUID();
     const mediaId = randomUUID();
@@ -66,8 +63,8 @@ async function main(): Promise<void> {
     const sha256 = createHash("sha256").update(bytes).digest("hex");
 
     try {
-      // Minimal final-shape table for the media metadata contract. The drill
-      // validates the database+filesystem backup pair without touching app data.
+      // Mirrors the final listing_media storage columns and cover constraint.
+      // The drill validates the backup pair without touching application data.
       await source.query(`
         CREATE TABLE listing_media (
           id uuid PRIMARY KEY,
@@ -88,6 +85,11 @@ async function main(): Promise<void> {
           sha256 text,
           is_cover boolean NOT NULL DEFAULT false
         )
+      `);
+      await source.query(`
+        CREATE UNIQUE INDEX listing_media_one_cover_per_property_idx
+        ON listing_media(property_id)
+        WHERE property_id IS NOT NULL AND is_cover = TRUE
       `);
       await mkdir(sourceMediaDir, { recursive: true });
       const sourceStorage = new LocalMediaStorage(sourceMediaDir);
@@ -110,7 +112,6 @@ async function main(): Promise<void> {
     await rm(sourceMediaDir, { recursive: true, force: true });
 
     await admin.query(`CREATE DATABASE "${restoredDatabase}"`);
-    targetCreated = true;
     await run("pg_restore", ["--exit-on-error", "--no-owner", "--no-acl", "--dbname", restoredUrl, dumpPath]);
     await cp(backupMediaDir, restoredMediaDir, { recursive: true });
 
@@ -149,9 +150,6 @@ async function main(): Promise<void> {
     await admin.query(`DROP DATABASE IF EXISTS "${sourceDatabase}"`).catch(() => undefined);
     await admin.end();
     await rm(workDir, { recursive: true, force: true });
-    // These flags are intentionally retained for debugging and future hardening.
-    void sourceCreated;
-    void targetCreated;
   }
 }
 
