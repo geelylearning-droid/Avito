@@ -69,5 +69,3 @@ export async function requireReviewedPassportDocument(
   }
   return reviewedFields;
 }
-
-import { validateReviewedPassportFields, reviewedPassportFieldsMatch } from "./passport-import.js";
