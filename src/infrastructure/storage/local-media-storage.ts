@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, open, readdir, rename, rm, stat, unlink } from "node:fs/promises";
+import { lstat, mkdir, open, readdir, rename, rm, stat, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 export interface MediaStorageReconciliation {
   deletedOrphans: string[];
+  deletedTemporaryFiles: string[];
   missingFiles: string[];
   errors: Array<{ storageKey: string; message: string }>;
 }
@@ -35,6 +36,8 @@ export class LocalMediaStorage {
   async write(storageKey: string, bytes: Uint8Array): Promise<void> {
     const target = this.resolveKey(storageKey);
     await mkdir(dirname(target), { recursive: true });
+    const directoryInfo = await lstat(dirname(target));
+    if (!directoryInfo.isDirectory() || directoryInfo.isSymbolicLink()) throw new Error("Media directory must be a real directory");
     const temporary = target + "." + randomUUID() + ".tmp";
     let handle: Awaited<ReturnType<typeof open>> | undefined;
     try {
@@ -44,6 +47,8 @@ export class LocalMediaStorage {
       await handle.close();
       handle = undefined;
       await rename(temporary, target);
+      const directoryHandle = await open(dirname(target), "r");
+      try { await directoryHandle.sync(); } finally { await directoryHandle.close(); }
     } catch (error) {
       await handle?.close().catch(() => undefined);
       await rm(temporary, { force: true }).catch(() => undefined);
@@ -60,21 +65,24 @@ export class LocalMediaStorage {
   }
 
   async reconcile(referencedKeys: ReadonlySet<string>, gracePeriodMs = 24 * 60 * 60 * 1000, now = Date.now()): Promise<MediaStorageReconciliation> {
-    const report: MediaStorageReconciliation = { deletedOrphans: [], missingFiles: [], errors: [] };
+    const report: MediaStorageReconciliation = { deletedOrphans: [], deletedTemporaryFiles: [], missingFiles: [], errors: [] };
     await mkdir(this.root, { recursive: true });
     const properties = await readdir(this.root, { withFileTypes: true });
     for (const property of properties) {
       if (!property.isDirectory() || !/^[0-9a-f-]{36}$/i.test(property.name)) continue;
       const propertyDir = resolve(this.root, property.name);
       for (const entry of await readdir(propertyDir, { withFileTypes: true })) {
-        if (!entry.isFile() || !/^[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(entry.name)) continue;
+        if (!entry.isFile()) continue;
+        const temporaryFile = /^[0-9a-f-]{36}\.(jpg|png|webp)\.[0-9a-f-]{36}\.tmp$/i.test(entry.name);
+        const imageFile = /^[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(entry.name);
+        if (!temporaryFile && !imageFile) continue;
         const key = property.name + "/" + entry.name;
         try {
           const info = await stat(resolve(propertyDir, entry.name));
-          if (referencedKeys.has(key)) continue;
           if (now - info.mtimeMs < gracePeriodMs) continue;
           await unlink(resolve(propertyDir, entry.name));
-          report.deletedOrphans.push(key);
+          if (temporaryFile) report.deletedTemporaryFiles.push(key);
+          else if (!referencedKeys.has(key)) report.deletedOrphans.push(key);
         } catch (error) {
           report.errors.push({ storageKey: key, message: error instanceof Error ? error.message : "unknown_error" });
         }

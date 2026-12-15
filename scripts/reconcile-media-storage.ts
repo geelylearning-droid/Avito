@@ -15,6 +15,7 @@ if (!connectionString) {
     process.stdout.write(JSON.stringify({
       referencedFiles: referenced.size,
       deletedOrphans: report.deletedOrphans,
+      deletedTemporaryFiles: report.deletedTemporaryFiles,
       missingFiles: report.missingFiles,
       errors: report.errors,
       gracePeriodHours: 24,
