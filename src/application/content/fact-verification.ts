@@ -97,7 +97,11 @@ export async function verifyFactForListingClaim(
   let hasManualReviewMissing = false;
   let hasFutureEvidence = false;
   let hasOldEvidence = false;
-  const maxAgeDays = policy.maxEvidenceAgeDaysByField?.[String(first.field_key)];
+  const fieldKey = String(first.field_key);
+  const defaultMaxAgeDays = fieldKey === "price" ? 7 :
+    /^transport\\d+$/.test(fieldKey) ? 90 :
+    /^feature\\d+$/.test(fieldKey) ? 365 : undefined;
+  const maxAgeDays = policy.maxEvidenceAgeDaysByField?.[fieldKey] ?? defaultMaxAgeDays;
 
   if (status !== "confirmed") reasons.push("not_confirmed");
   if (first.latest_review_decision !== "confirm" || first.latest_review_status !== "confirmed") reasons.push("human_review_missing");
