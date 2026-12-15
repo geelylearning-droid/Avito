@@ -1493,7 +1493,7 @@ const server = createServer(async (req, res) => {
         const reviewed = await pool.query("SELECT id,reviewed_fields FROM passport_documents WHERE id=$1 AND property_id=$2 AND status='REVIEWED'",[raw.passportId,raw.propertyId]);
         if (!reviewed.rows.length) { sendJson(res,409,{error:"Сначала проверьте паспорт и подтвердите извлечённые сведения"}); return; }
         const reviewedFields=(reviewed.rows[0]!.reviewed_fields??{}) as Record<string,string>;
-        if(!reviewedPassportFieldsMatch(reviewedFields,raw)) { sendJson(res,409,{error:"Поля объекта изменились после проверки паспорта. Повторно сверьте их перед генерацией."}); return; }
+        if(!Object.keys(reviewedFields).length || !reviewedPassportFieldsMatch(reviewedFields,raw)) { sendJson(res,409,{error:"Нет актуального снимка подтверждённых полей или данные изменились. Повторно сверьте паспорт перед генерацией."}); return; }
       }
       const input = makeInput(raw);
       const marketReports = competitorStore
