@@ -15,6 +15,7 @@ const now = new Date("2026-12-16T12:00:00.000Z");
 function row(overrides: Record<string, unknown> = {}) {
   return {
     id: "fact-1", status: "confirmed", field_key: "area", valid_until: null,
+    verified_at: "2026-12-16T10:00:00.000Z", latest_review_at: "2026-12-16T10:00:00.000Z",
     evidence_id: "evidence-1", observed_at: "2026-12-15T12:00:00.000Z",
     evidence_role: "supports", source_url: "https://developer.example/object",
     source_record_id: null, access_review_status: "approved",
@@ -142,4 +143,14 @@ test("unsupported draft fields fail closed instead of trusting client provenance
   ], { asOf: now });
   assert.equal(result[0]?.eligible, false);
   assert.ok(result[0]?.reasons.includes("no_matching_property_fact"));
+});
+
+
+test("confirmed-looking facts without a human review timestamp are blocked", async () => {
+  const result = await verifyFactForListingClaim(new VerificationDb([row({
+    verified_at: null, latest_review_at: null,
+  })]), "fact-1", { asOf: now });
+  assert.equal(result.eligible, false);
+  assert.ok(result.reasons.includes("verification_timestamp_missing"));
+  assert.ok(result.reasons.includes("human_review_missing"));
 });
