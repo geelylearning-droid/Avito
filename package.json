@@ -14,7 +14,8 @@
     "agent:history": "tsx scripts/show-agent-history.ts",
     "agent:check": "tsx scripts/check-agent-readiness.ts",
     "content:draft": "tsx scripts/draft-listing-content.ts",
-    "content:studio": "tsx scripts/content-studio-server.ts"
+    "content:studio": "tsx scripts/content-studio-server.ts",
+    "media:reconcile": "tsx scripts/reconcile-media-storage.ts"
   },
   "engines": {
     "node": ">=22.13.0"
