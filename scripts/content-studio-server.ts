@@ -1526,9 +1526,17 @@ const server = createServer(async (req, res) => {
       if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
       // Publication is deliberately isolated from competitor research.
       // Only property facts and employee-reviewed passport fields may shape this draft.
+      const verifiedFacts = input.facts.map((fact) => {
+        const check = factChecks.find((candidate) =>
+          candidate.key === fact.key && String(candidate.value) === String(fact.value) && candidate.eligible,
+        );
+        if (!check?.provenance) throw new Error("Не удалось восстановить проверенное происхождение факта " + fact.key);
+        return { ...fact, provenance: check.provenance };
+      });
+      const verifiedInput = { ...input, facts: verifiedFacts };
       const model = new OpenAICopywriterModel(apiKey, modelName);
-      const variants = await createReviewedVariants(model, input);
-      const saved = contentStore ? await contentStore.saveDraft(input.property, variants.map(({ angle, content }) => ({ ...content, generator: { ...content.generator, provider: "openai", model: modelName, angle } })), { city: input.city, district: input.district, searchIntent: input.searchIntent }) : false;
+      const variants = await createReviewedVariants(model, verifiedInput);
+      const saved = contentStore ? await contentStore.saveDraft(verifiedInput.property, variants.map(({ angle, content }) => ({ ...content, generator: { ...content.generator, provider: "openai", model: modelName, angle } })), { city: verifiedInput.city, district: verifiedInput.district, searchIntent: verifiedInput.searchIntent }) : false;
       sendJson(res, 200, {
         model: modelName,
         generatedAt: new Date().toISOString(), propertyId: input.property.id, saved,
