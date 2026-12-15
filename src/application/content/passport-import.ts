@@ -258,6 +258,7 @@ export function extractPassportFieldCandidates(text: string): Record<string, str
     ["floorsTotal", /(?:^|\n)\s*(?:этажность|этажей в доме)\s*[:—-]\s*([^\n;]+)/gi],
     ["features", /(?:^|\n)\s*(?:особенности|преимущества|характеристики)\s*[:—-]\s*([^\n]+)/gi],
     ["transport", /(?:^|\n)\s*(?:транспорт и инфраструктура|транспорт|инфраструктура)\s*[:—-]\s*([^\n]+)/gi],
+    ["windowOrientation", /(?:^|\n)\s*(?:ориентация окон|окна)\s*[:—-]\s*([^\n;]+)/gi],
   ];
   for (const [field, pattern] of patterns) {
     for (const match of source.matchAll(pattern)) {
