@@ -155,7 +155,7 @@ test("real DOCX bytes are extracted through Mammoth and table fields are parsed"
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     docx,
   );
-  assert.match(extracted, /Название проекта\\tКлубный дом/);
+  assert.match(extracted, /Название проекта\tКлубный дом/);
   const fields = extractPassportSuggestions(extracted);
   assert.equal(fields.complex, "Клубный дом «К-15» / ЖК «К15»");
   assert.equal(fields.address, "г. Воронеж, ул. Кольцовская, д. 15");
