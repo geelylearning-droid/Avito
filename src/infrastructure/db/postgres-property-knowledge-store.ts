@@ -171,6 +171,46 @@ export class PostgresPropertyKnowledgeStore {
     return String(result.rows[0].id);
   }
 
+  async upsertReviewedPassportFact(input: {
+    propertyId: string;
+    passportId: string;
+    scope: PropertyFactScope;
+    fieldKey: string;
+    value: string;
+    observedAt: string;
+  }): Promise<string> {
+    const fieldKey = requiredText(input.fieldKey, "fieldKey", 120);
+    const value = requiredText(input.value, "value", 2000);
+    const originKey = ["passport", input.passportId, fieldKey, value].join(":");
+    const sourceUrl = "passport-document:" + input.passportId + "#field=" + encodeURIComponent(fieldKey) + "&value=" + encodeURIComponent(value);
+    const result = await this.db.query(
+      `WITH fact AS (
+         INSERT INTO property_facts
+           (property_id, scope, field_key, origin_key, value, normalized_value, status)
+         VALUES ($1::uuid, $2, $3, $4, to_jsonb($5::text), $5, 'pending_review')
+         ON CONFLICT (origin_key) DO UPDATE SET updated_at = property_facts.updated_at
+         RETURNING id
+       ), evidence AS (
+         INSERT INTO property_fact_evidence
+           (fact_id, source_url, excerpt, observed_at, evidence_role)
+         SELECT id, $6, $7, $8::timestamptz, 'supports' FROM fact
+         ON CONFLICT (source_url) WHERE source_url LIKE 'passport-document:%' DO NOTHING
+       )
+       SELECT id FROM fact`,
+      [
+        input.propertyId,
+        input.scope,
+        fieldKey,
+        originKey,
+        value,
+        sourceUrl,
+        "Employee-reviewed passport field " + fieldKey + ": " + value,
+        input.observedAt,
+      ],
+    );
+    return String(result.rows[0].id);
+  }
+
   async listFacts(propertyId: string): Promise<PropertyFactRecord[]> {
     const result = await this.db.query(
       `SELECT id, property_id, scope, field_key, value, normalized_value,
