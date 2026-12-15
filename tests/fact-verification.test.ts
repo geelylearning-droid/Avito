@@ -149,6 +149,7 @@ test("unsupported draft fields fail closed instead of trusting client provenance
 test("confirmed-looking facts without a human review timestamp are blocked", async () => {
   const result = await verifyFactForListingClaim(new VerificationDb([row({
     verified_at: null, latest_review_at: null,
+    latest_review_decision: null, latest_review_status: null,
   })]), "fact-1", { asOf: now });
   assert.equal(result.eligible, false);
   assert.ok(result.reasons.includes("verification_timestamp_missing"));
