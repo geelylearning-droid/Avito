@@ -154,3 +154,16 @@ test("confirmed-looking facts without a human review timestamp are blocked", asy
   assert.ok(result.reasons.includes("verification_timestamp_missing"));
   assert.ok(result.reasons.includes("human_review_missing"));
 });
+
+
+test("volatile price and transport facts use conservative default evidence age limits", async () => {
+  const oldPrice = await verifyFactForListingClaim(new VerificationDb([row({
+    field_key: "price", observed_at: "2026-12-01T00:00:00.000Z",
+  })]), "fact-1", { asOf: now });
+  assert.ok(oldPrice.reasons.includes("evidence_too_old"));
+
+  const oldTransport = await verifyFactForListingClaim(new VerificationDb([row({
+    field_key: "transport1", observed_at: "2026-08-01T00:00:00.000Z",
+  })]), "fact-1", { asOf: now });
+  assert.ok(oldTransport.reasons.includes("evidence_too_old"));
+});
