@@ -116,7 +116,12 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     } finally { await knowledgeDb.end(); }
 
     const allowedToProvider=await fetch(base+"/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(draftPayload)});
-    assert.equal(allowedToProvider.status,503,"after the passport gate, the missing OpenAI key is the next expected blocker");
+    assert.equal(allowedToProvider.status,409,"passport review alone must not bypass the separate PKP fact verification gate");
+    const verificationBody=await allowedToProvider.json() as {factVerification?:{eligible:boolean;blockedClaims:Array<{key:string;reasons:string[]}>}};
+    assert.equal(verificationBody.factVerification?.eligible,false);
+    assert.ok(verificationBody.factVerification?.blockedClaims.length);
+    assert.ok(verificationBody.factVerification?.blockedClaims.every(claim=>claim.reasons.includes("not_confirmed")),
+      "passport-imported facts must remain blocked until individually confirmed in PKP");
 
     const changed=await fetch(base+"/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...draftPayload,address:"г. Воронеж, другой адрес"})});
     assert.equal(changed.status,409,"changed reviewed facts must invalidate generation");
