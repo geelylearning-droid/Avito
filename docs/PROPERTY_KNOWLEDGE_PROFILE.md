@@ -45,6 +45,14 @@ The parser also exposes all distinct candidates for a field. If a passport conta
 
 Synthetic fixtures cover a structured table, free text, and an incomplete passport with conflicting area, price, building floors and window orientation.
 
+## Human fact review
+
+The persistence layer now supports explicit `confirm` and `reject` decisions for a single fact. Every decision requires a reviewer identifier and a non-empty reason and is written to the append-only `property_fact_reviews` audit table.
+
+A confirmation requires at least one evidence record. Before confirming, the store checks for competing active values for the same property/scope/field. If another value exists, the attempted confirmation and the competing facts are marked `conflict`; the reviewer must reject or otherwise resolve the competing value and explicitly review the retained fact again. A rejection is never silently reversed.
+
+This review operation is currently a backend persistence capability only. It is intentionally not exposed as a public HTTP action until the application has a trusted authenticated reviewer identity and authorization checks. Passing a reviewer ID supplied directly by an unauthenticated client would not be an acceptable audit trail.
+
 ## Current implementation slice
 
 - Migration `0061_property_knowledge_profile.sql` creates the initial schema.
