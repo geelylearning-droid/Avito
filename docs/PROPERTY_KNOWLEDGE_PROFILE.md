@@ -33,6 +33,18 @@ Fact states are `confirmed`, `pending_review`, `conflict`, `rejected`, `stale`, 
 6. Automated collection must not use a source until its access review is approved. Public sources and explicitly authorized sources are allowed; authentication bypass, CAPTCHA bypass and hidden endpoints are out of scope.
 7. Missing information remains unknown. Do not infer property attributes from generic market patterns or competitor wording.
 
+## Passport integration
+
+The existing DOCX/PDF extraction and employee-review flow is reused. The `POST /api/passport/review` route now:
+1. persists the employee-reviewed passport snapshot using the existing review gate;
+2. ensures the property's PKP profile exists;
+3. imports each supported reviewed field as a `pending_review` fact with its original passport-document evidence pointer;
+4. uses property-scoped origin keys so retrying the same import is idempotent and a corrected value creates a new fact rather than overwriting history.
+
+The parser also exposes all distinct candidates for a field. If a passport contains conflicting values, the import route removes that field from the one-value suggestions and surfaces the alternatives to the employee; ambiguous values are not imported into PKP. Unknown/missing values remain absent.
+
+Synthetic fixtures cover a structured table, free text, and an incomplete passport with conflicting area, price, building floors and window orientation.
+
 ## Current implementation slice
 
 - Migration `0061_property_knowledge_profile.sql` creates the initial schema.
