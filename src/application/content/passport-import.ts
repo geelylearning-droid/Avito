@@ -147,7 +147,7 @@ export function extractPassportSuggestions(text: string): Record<string, string>
   // Some property passports include the city only as part of a fully written address.
   // Extract it only from an explicit Russian city prefix; never infer it from the complex name.
   if (!result.city && result.address) {
-    const city = /^(?:г\\.?|город)\\s*([А-ЯЁ][А-ЯЁа-яё-]+(?:\\s+[А-ЯЁа-яё-]+){0,2})\\s*[,;]/i.exec(result.address);
+    const city = /^(?:г\.?|город)\s*([А-ЯЁ][А-ЯЁа-яё-]+(?:\s+[А-ЯЁа-яё-]+){0,2})\s*[,;]/i.exec(result.address);
     if (city?.[1]) result.city = city[1].trim();
   }
   const fields: Array<[PassportField, RegExp]> = [
