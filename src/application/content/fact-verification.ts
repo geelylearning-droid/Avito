@@ -61,7 +61,7 @@ export async function verifyFactForListingClaim(
      LEFT JOIN property_fact_evidence e ON e.fact_id = f.id
      LEFT JOIN knowledge_sources s ON s.id = e.source_id
      LEFT JOIN LATERAL (
-       SELECT decision, resulting_status
+       SELECT decision, resulting_status, created_at
        FROM property_fact_reviews
        WHERE fact_id = f.id
        ORDER BY created_at DESC, id DESC
