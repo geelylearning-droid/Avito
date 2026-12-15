@@ -220,10 +220,11 @@ if(passportFile&&passportButton&&passportNotice&&passportText){
   if(file.size>10*1024*1024){passportNotice.textContent="Размер паспорта не должен превышать 10 МБ.";return}
   passportButton.disabled=true;passportButton.textContent="Извлекаем текст…";
   try{
-   const response=await fetch("/api/passport/import",{method:"POST",headers:{"Content-Type":file.type||"application/octet-stream","X-File-Name":encodeURIComponent(file.name)},body:file});
+   const response=await fetch("/api/passport/import",{method:"POST",headers:{"Content-Type":file.type||"application/octet-stream","X-File-Name":encodeURIComponent(file.name),"X-Property-Id":form.elements.namedItem("propertyId").value||""},body:file});
    const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось обработать паспорт");
    form.elements.namedItem("passportId").value=result.passportId;
-   form.elements.namedItem("propertyId").value=result.propertyId;
+   if(!form.elements.namedItem("propertyId").value)form.elements.namedItem("propertyId").value=result.propertyId;
+   form.elements.namedItem("passportConfirmed").checked=false;
    passportText.value=result.extractedText;
    for(const [key,value] of Object.entries(result.suggestedFields||{})){
     const field=form.elements.namedItem(key);
@@ -690,7 +691,8 @@ if(data.passportId){
 }
 const response=await fetch("/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось создать варианты");
 const cg=result.competitorGuidance;const cgStatus=cg?.status==="MATCHED_EVIDENCE"?"Найдены редакционные гипотезы по точной конкурентной когорте":cg?.status==="INSUFFICIENT_DATA"?"Когорта совпала, но данных недостаточно — гипотезы не передавались":cg?.status==="NO_ACTIONABLE_SIGNAL"?"В сопоставимой выборке нет достаточно выраженных текстовых сигналов":"Сопоставимая конкурентная когорта не найдена — генерация без конкурентных гипотез";const cgHtml=cg?'<article class="photo-card"><h3>Конкурентные редакционные гипотезы</h3><p class="photo-feedback">'+esc(cgStatus)+' · описаний: '+esc(cg.assessedListings)+'</p>'+(cg.matchedCohort?'<p class="photo-feedback">Сегмент: '+esc(cg.matchedCohort.city)+' · '+esc(cg.matchedCohort.propertyType)+' · '+esc(cg.matchedCohort.rooms)+' комн. · '+esc(cg.matchedCohort.district)+' · '+esc(cg.matchedCohort.areaBand)+' · '+esc(cg.matchedCohort.pricePerSqmBand)+' · '+esc(cg.matchedCohort.searchQuery)+'</p>':'')+((cg.items||[]).length?'<ul>'+cg.items.map(x=>'<li><strong>'+esc(x.direction)+'</strong><br>'+esc(x.observation)+' · '+Math.round(x.prevalence*100)+'% ('+x.listings+'/'+x.denominator+')<br>Класс: '+esc(x.observationClass)+' → '+esc(x.evidenceClass)+' · эффект: не измерен<br>'+esc(x.guardrail)+'</li>').join("")+'</ul>':'')+'<p class="photo-feedback">'+esc(cg.limitation||"")+'</p></article>':"";cards.innerHTML=cgHtml+result.variants.map((v,i)=>{const status=v.complianceStatus;const cls=status==="BLOCKED"?"block":status==="REVIEW"||status==="PENDING"?"review":"";const issues=(v.critique?.issues||[]).map(x=>"<li>"+esc(x.message)+"</li>").join("");const facts=(v.usedFacts||[]).join(" · ");const intel=v.critique?.intelligence;const semantic=intel?.semantic;const quality=intel?.quality;const buyerFit=intel?.buyerFit;const intelHtml=intel?'<div class="photo-card" style="margin-top:12px"><strong>Анализ описания · диагностическая оценка '+esc(quality?.score??"н/д")+'/100</strong><p class="photo-feedback">Hook: '+esc(quality?.hook?.type??"н/д")+' · CTA: '+(quality?.cta?.present?"есть":"нет")+' · достоверность: '+esc(intel.factIntegrity?.status??"н/д")+' · неподтверждённые характеристики: '+esc((intel.factIntegrity?.unverifiedDescriptorClaims||[]).join(", ")||"нет")+'</p><p class="photo-feedback">Аудитория: '+esc(buyerFit?.segment??"н/д")+' · аргументы в тексте: '+esc((buyerFit?.expressedFactKeys||[]).join(", ")||"не обнаружены")+' · подтверждённые, но не раскрытые: '+esc((buyerFit?.notExpressedFactKeys||[]).join(", ")||"нет")+'</p><p class="photo-feedback">'+esc(buyerFit?.limitation??"")+'</p>'+((buyerFit?.argumentHypotheses||[]).length?'<ul class="issues">'+buyerFit.argumentHypotheses.map(x=>'<li><strong>'+esc(x.factKey)+'</strong> · '+esc(String(x.factValue))+'<br>Потребность: '+esc(x.buyerNeed)+'<br>Практическая ценность: '+esc(x.practicalValue)+'<br>Аргумент: '+esc(x.argument)+'<br>Черновик формулировки: «'+esc(x.suggestedCopy)+'»<br>Редакционное направление: '+esc(x.editorialDirection)+' · '+(x.status==="EXPRESSED"?"уже раскрыто":"не раскрыто")+' · эффект: не измерен</li>').join("")+'</ul>':"")+((buyerFit?.verificationQuestions||[]).length?'<p class="photo-feedback">Проверить исходные данные:</p><ul class="issues">'+buyerFit.verificationQuestions.map(x=>'<li><strong>'+esc(x.factKey)+'</strong> · приоритет: '+esc(x.priority==="CRITICAL"?"критичный":x.priority==="HIGH"?"высокий":"обычный")+' · '+esc(x.requirement==="HARD_REQUIREMENT"?"обязательный критерий":x.requirement==="PREFERENCE"?"предпочтение":"дополнительный сигнал")+' · '+esc(x.status==="MISSING"?"факт не передан":"факт не подтверждён")+'<br>'+esc(x.priorityReason)+'<br>'+esc(x.question)+'</li>').join("")+'</ul>':"")+'<p class="photo-feedback">Семантика: покрыто '+(semantic?.coveredTerms?.length??0)+' подтверждённых терминов · не раскрыто: '+esc((semantic?.missingGroundedTerms||[]).join(", ")||"нет")+'</p>'+((semantic?.clusterSummary||[]).length?'<p class="photo-feedback">Кластеры: '+semantic.clusterSummary.map(x=>esc(x.cluster)+': '+x.coveredGroundedTerms+'/'+x.groundedTerms+' раскрыто'+(x.termsNeedingVerification?' · '+x.termsNeedingVerification+' требуют проверки':"")).join(" · ")+'</p>':"")+((semantic?.unsupportedTerms||[]).length?'<p class="photo-feedback">Нужна проверка неподтверждённых слов: '+esc(semantic.unsupportedTerms.join(", "))+'</p>':"")+((semantic?.competitorObservations||[]).length?'<p class="photo-feedback">Конкурентные формулировки (только частота, не эффективность): '+semantic.competitorObservations.map(x=>esc(x.phrase)+" — "+Math.round(x.prevalence*100)+"% выборки").join(" · ")+'</p>':"")+(quality?.leadMagnet?.issues?.length?'<p class="photo-feedback">Лид-магнит: '+esc(quality.leadMagnet.issues.join(" "))+'</p>':"")+(intel.scoreDisclaimer?'<p class="photo-feedback">'+esc(intel.scoreDisclaimer)+'</p>':"")+'</div>':"";return '<article class="result" data-version-id="'+esc(v.id||"") +'"><div class="result-top"><span class="angle">'+esc(labels[v.angle]||v.angle)+'</span><span class="verdict '+cls+'">'+esc(status)+'</span></div><input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea>'+(issues?'<ul class="issues">'+issues+'</ul>':'')+intelHtml+'<div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button></div><div class="facts">Факты: '+esc(facts||"не указаны")+'</div></article>'}).join("");
-meta.textContent=result.variants.length+" варианта · модель "+result.model+(result.saved?" · история сохранена":" · без БД");
+const checklist=result.preparationChecklist;
+meta.textContent=result.variants.length+" варианта · модель "+result.model+(result.saved?" · история сохранена":" · без БД")+(checklist?" · комплект: "+(checklist.readyForEmployeeReview?"готов к финальной проверке":"неполон ("+checklist.blockers.join(", ")+")"):"");
 wireCardActions();
 await refreshObjects();
 if(result.variants.length<3){notice.textContent="Модель вернула меньше трёх вариантов. Проверьте данные и повторите запрос при необходимости.";notice.style.display="block"}
@@ -1418,7 +1420,10 @@ const server = createServer(async (req, res) => {
       const mimeType=extension==="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document";
       const extractedText=await extractPassportText(fileName,mimeType,bytes);
       const suggestedFields=extractPassportSuggestions(extractedText);
-      const passportId=randomUUID(),propertyId=randomUUID();
+      const passportId=randomUUID();
+      const requestedPropertyId=req.headers["x-property-id"];
+      const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      const propertyId=typeof requestedPropertyId==="string"&&uuidPattern.test(requestedPropertyId)?requestedPropertyId:randomUUID();
       const {mkdir,writeFile,unlink}=await import("node:fs/promises");
       const {join}=await import("node:path");
       const {createHash}=await import("node:crypto");
@@ -1441,7 +1446,7 @@ const server = createServer(async (req, res) => {
       const raw=await readBody(req,16_000);
       const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
       if(!isObject(raw)||typeof raw.passportId!=="string"||!uuid.test(raw.passportId)||typeof raw.propertyId!=="string"||!uuid.test(raw.propertyId)){sendJson(res,400,{error:"Некорректный ID паспорта или объекта"});return;}
-      const reviewed=await pool.query("UPDATE passport_documents SET property_id=$2,status='REVIEWED',reviewed_at=NOW() WHERE id=$1 AND status='EXTRACTED' RETURNING id",[raw.passportId,raw.propertyId]);
+      const reviewed=await pool.query("UPDATE passport_documents SET property_id=$2,status='REVIEWED',reviewed_at=COALESCE(reviewed_at,NOW()) WHERE id=$1 AND (status='EXTRACTED' OR (status='REVIEWED' AND property_id=$2)) RETURNING id",[raw.passportId,raw.propertyId]);
       if(!reviewed.rows.length){sendJson(res,409,{error:"Паспорт не найден или уже проверен"});return;}
       sendJson(res,200,{reviewed:true,passportId:raw.passportId,propertyId:raw.propertyId});
       return;
@@ -1471,7 +1476,7 @@ const server = createServer(async (req, res) => {
       const variants = await createReviewedVariants(model, {
         ...input, ...(competitorGuidance.items.length ? { editorialGuidance: competitorGuidance.items } : {}),
       });
-      const saved = contentStore ? await contentStore.saveDraft(input.property, variants.map(({ angle, content }) => ({ ...content, generator: { ...content.generator, provider: "openai", model: modelName, angle } }))) : false;
+      const saved = contentStore ? await contentStore.saveDraft(input.property, variants.map(({ angle, content }) => ({ ...content, generator: { ...content.generator, provider: "openai", model: modelName, angle } })), { city: input.city, district: input.district, searchIntent: input.searchIntent }) : false;
       sendJson(res, 200, {
         model: modelName,
         generatedAt: new Date().toISOString(), propertyId: input.property.id, saved,

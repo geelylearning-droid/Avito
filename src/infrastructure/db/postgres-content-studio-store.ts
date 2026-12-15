@@ -10,7 +10,7 @@ interface DbClient {
 export class PostgresContentStudioStore {
   constructor(private readonly db: DbClient) {}
 
-  async saveDraft(property: Property, versions: readonly ContentVersion[]): Promise<boolean> {
+  async saveDraft(property: Property, versions: readonly ContentVersion[], context: { city?: string; district?: string; searchIntent?: string } = {}): Promise<boolean> {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
@@ -25,7 +25,7 @@ export class PostgresContentStudioStore {
          property.rooms ?? null,property.areaM2 ?? null,property.floor ?? null,property.floorsTotal ?? null,
          property.priceKopecks ?? null,JSON.stringify({kitchenAreaM2:property.kitchenAreaM2,features:property.features,
          advantages:property.advantages,disadvantages:property.disadvantages,transportFacts:property.transportFacts,
-         infrastructureFacts:property.infrastructureFacts,targetAudiences:property.targetAudiences,provenance:property.provenance,city:property.city,district:property.district,searchIntent:property.searchIntent}),
+         infrastructureFacts:property.infrastructureFacts,targetAudiences:property.targetAudiences,provenance:property.provenance,city:context.city,district:context.district,searchIntent:context.searchIntent}),
          property.createdAt],
       );
       for (const v of versions) {

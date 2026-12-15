@@ -32,7 +32,7 @@ export async function extractPassportText(fileName: string, mimeType: string, by
       for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
         const page = await document.getPage(pageNumber);
         const content = await page.getTextContent();
-        pages.push(content.items.filter((item): item is typeof item & { str: string } => "str" in item).map(item => item.str).join(" "));
+        pages.push(content.items.flatMap(item => "str" in item ? [item.str] : []).join(" "));
       }
       return normalizePassportText(pages.join("\n"));
     } finally {
@@ -64,7 +64,7 @@ export function extractPassportSuggestions(text: string): Record<string, string>
   ];
   for (const [key, pattern] of fields) {
     const value = capture(source, pattern);
-    if (value) result[key] = value.replace(",", ".");
+    if (value) result[key] = key === "price" ? value.replace(/\s/g, "") : value.replace(",", ".");
   }
   const features = capture(source, /(?:^|\n)\s*(?:особенности|преимущества|характеристики)\s*[:—-]\s*([^\n]+)/i);
   if (features) result.features = features;
