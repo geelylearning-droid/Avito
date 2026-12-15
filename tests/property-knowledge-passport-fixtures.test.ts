@@ -89,6 +89,7 @@ test("incomplete passport preserves all conflicting candidates instead of choosi
 });
 
 class ReviewDb {
+  constructor(private readonly includeFeatureFields = false) {}
   status = "EXTRACTED";
   propertyId: string | null = null;
   reviewedFields: Record<string, string> | null = null;
@@ -110,7 +111,7 @@ class ReviewDb {
 }
 
 test("employee-reviewed passport fields flow into PKP as pending review facts", async () => {
-  const db = new ReviewDb();
+  const db = new ReviewDb(true);
   const calls: Array<{ propertyId: string; passportId: string; scope: string; fieldKey: string; value: string }> = [];
   const fakeKnowledge = {
     async ensureProfile(propertyId: string) { assert.equal(propertyId, "property-1"); },
