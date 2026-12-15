@@ -211,6 +211,51 @@ export class PostgresPropertyKnowledgeStore {
     return String(result.rows[0].id);
   }
 
+  async reviewFact(input: {
+    factId: string;
+    reviewerId: string;
+    decision: "confirm" | "reject";
+    note: string;
+  }): Promise<{ factId: string; status: "confirmed" | "rejected" | "conflict" }> {
+    const reviewerId = requiredText(input.reviewerId, "reviewerId", 160);
+    const note = requiredText(input.note, "note", 2000);
+    const result = await this.db.query(`WITH target AS MATERIALIZED (
+      SELECT id, property_id, scope, field_key, normalized_value
+      FROM property_facts WHERE id = $1::uuid FOR UPDATE
+    ), competing AS MATERIALIZED (
+      SELECT EXISTS (
+        SELECT 1 FROM property_facts other JOIN target t
+          ON other.property_id=t.property_id AND other.scope=t.scope AND other.field_key=t.field_key
+        WHERE other.id<>t.id AND other.normalized_value<>t.normalized_value
+          AND other.status IN ('confirmed','pending_review','conflict','stale')
+      ) AS has_conflict
+    ), evidence AS MATERIALIZED (
+      SELECT EXISTS (SELECT 1 FROM property_fact_evidence e JOIN target t ON e.fact_id=t.id) AS has_evidence
+    ), updated AS (
+      UPDATE property_facts f
+      SET status=CASE WHEN $3='reject' THEN 'rejected' WHEN competing.has_conflict THEN 'conflict' ELSE 'confirmed' END,
+          verified_at=CASE WHEN $3='confirm' AND NOT competing.has_conflict THEN now() ELSE NULL END,
+          review_note=$4, updated_at=now()
+      FROM target, competing, evidence
+      WHERE f.id=target.id AND f.status IN ('pending_review','conflict','stale','confirmed')
+        AND ($3='reject' OR evidence.has_evidence)
+      RETURNING f.id,f.status,f.property_id,f.scope,f.field_key
+    ), sibling_conflicts AS (
+      UPDATE property_facts sibling SET status='conflict',verified_at=NULL,updated_at=now()
+      FROM updated WHERE updated.status='conflict'
+        AND sibling.property_id=updated.property_id AND sibling.scope=updated.scope
+        AND sibling.field_key=updated.field_key AND sibling.id<>updated.id
+        AND sibling.status IN ('confirmed','pending_review','conflict','stale')
+      RETURNING sibling.id
+    ), audit AS (
+      INSERT INTO property_fact_reviews(fact_id,reviewer_id,decision,resulting_status,review_note)
+      SELECT id,$2,$3,status,$4 FROM updated RETURNING fact_id
+    )
+    SELECT updated.id,updated.status FROM updated JOIN audit ON audit.fact_id=updated.id`,
+    [input.factId,reviewerId,input.decision,note]);
+    if (!result.rows[0]) throw new Error("Fact was not reviewable: it may not exist, may already be rejected, or may have no evidence.");
+    return {factId:String(result.rows[0].id),status:result.rows[0].status as "confirmed" | "rejected" | "conflict"};
+  }
   async listFacts(propertyId: string): Promise<PropertyFactRecord[]> {
     const result = await this.db.query(
       `SELECT id, property_id, scope, field_key, value, normalized_value,
