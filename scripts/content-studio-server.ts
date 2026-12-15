@@ -10,6 +10,7 @@ import { PassportReviewError, reviewPassportDocument, requireReviewedPassportDoc
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
+import { LocalMediaStorage } from "../src/infrastructure/storage/local-media-storage.js";
 import { PostgresListingContentAssignmentStore } from "../src/infrastructure/db/postgres-listing-content-assignment-store.js";
 import { buildCompetitorSnapshot } from "../src/application/competitive-intelligence/competitor-url.js";
 import { PostgresCompetitorObservationStore } from "../src/infrastructure/db/postgres-competitor-observation-store.js";
@@ -47,6 +48,7 @@ const apiKey = process.env.OPENAI_API_KEY;
 const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
 const databaseUrl = process.env.DATABASE_URL?.trim();
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
+const mediaStorage = new LocalMediaStorage(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
 const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) : undefined;
 const titleExperimentStore = pool ? new PostgresTitleExperimentStore(pool) : undefined;
@@ -1243,7 +1245,7 @@ const server = createServer(async (req, res) => {
       const batchId = randomUUID();
       const destination = resolve(mediaRoot,"competitors",raw.competitorListingId,batchId);
       const { mkdir, writeFile, unlink } = await import("node:fs/promises");
-      const writtenFiles: string[] = [];
+      const writtenStorageKeys: string[] = [];
       const photos = [];
       const fingerprints = new Set<string>();
       try {
@@ -1546,12 +1548,7 @@ const server = createServer(async (req, res) => {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) { sendJson(res,400,{error:"Некорректный ID фото"}); return; }
       const result = await pool.query("SELECT storage_key,mime_type FROM listing_media WHERE id=$1 AND storage_key IS NOT NULL",[id]);
       if (!result.rows.length) { sendJson(res,404,{error:"Фото не найдено"}); return; }
-      const { readFile } = await import("node:fs/promises");
-      const { resolve, sep } = await import("node:path");
-      const root = resolve(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
-      const path = resolve(root,String(result.rows[0].storage_key));
-      if (!path.startsWith(root + sep)) { sendJson(res,400,{error:"Некорректный путь хранения"}); return; }
-      const bytes = await readFile(path);
+      const bytes = await mediaStorage.read(String(result.rows[0].storage_key));
       res.writeHead(200,{"Content-Type":String(result.rows[0].mime_type ?? "application/octet-stream"),"Content-Length":bytes.length,"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff"});
       res.end(bytes);
       return;
@@ -1592,14 +1589,12 @@ const server = createServer(async (req, res) => {
         await client.query("COMMIT");
       } catch (error) { await client.query("ROLLBACK").catch(()=>undefined); throw error; }
       finally { client.release(); }
+      let cleanupPending = false;
       if (storageKey) {
-        const { resolve, sep } = await import("node:path");
-        const { unlink } = await import("node:fs/promises");
-        const root = resolve(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
-        const path = resolve(root,storageKey);
-        if (path.startsWith(root + sep)) await unlink(path).catch(()=>undefined);
+        try { await mediaStorage.remove(storageKey); }
+        catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") cleanupPending = true; }
       }
-      sendJson(res,200,{deleted:true,photoId:raw.photoId});
+      sendJson(res,200,{deleted:true,photoId:raw.photoId,cleanupPending});
       return;
     }
 
@@ -1632,10 +1627,7 @@ const server = createServer(async (req, res) => {
         sendJson(res, 400, { error: "Некорректный ID объекта" }); return;
       }
       const propertyId = typeof raw.propertyId === "string" ? raw.propertyId : randomUUID();
-      const mediaRoot = process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media";
-      const { mkdir, writeFile, unlink } = await import("node:fs/promises");
-      const { join } = await import("node:path");
-      await mkdir(mediaRoot, { recursive: true });
+
       const analyzer = new OpenAIVisionMediaAnalyzer({
         responses: { create: async (input: Record<string, unknown>) => {
           const controller = new AbortController();
@@ -1673,11 +1665,8 @@ const server = createServer(async (req, res) => {
           const mediaId = randomUUID();
           const extension = match[1] === "jpeg" ? "jpg" : match[1];
           const storageKey = propertyId + "/" + mediaId + "." + extension;
-          const destination = join(mediaRoot, propertyId);
-          await mkdir(destination, { recursive: true });
-          const filePath = join(destination, mediaId + "." + extension);
-          await writeFile(filePath, bytes, { flag: "wx" });
-          writtenFiles.push(filePath);
+          await mediaStorage.write(storageKey, bytes);
+          writtenStorageKeys.push(storageKey);
           const assessment = await analyzer.analyze({ mediaId, sourceUrl: item.dataUrl });
           await client.query(
             "INSERT INTO listing_media (id,property_id,position,kind,source_url,captured_at,original_name,mime_type,byte_size,sha256,storage_key,width,height,quality_score,brightness_score,clutter_score,scene,has_text_overlay,has_watermark,attractiveness_score,information_score,visual_feedback,analysis_attempts,last_analysis_at) VALUES ($1,$2,$3,$4,NULL,NOW(),$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,1,NOW())",
@@ -1688,7 +1677,7 @@ const server = createServer(async (req, res) => {
         await client.query("COMMIT");
       } catch (error) {
         await client.query("ROLLBACK").catch(() => undefined);
-        await Promise.all(writtenFiles.map(filePath => unlink(filePath).catch(() => undefined)));
+        await Promise.all(writtenStorageKeys.map(storageKey => mediaStorage.remove(storageKey).catch(() => undefined)));
         throw error;
       } finally {
         client.release();
