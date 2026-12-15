@@ -28,7 +28,7 @@ Fact states are `confirmed`, `pending_review`, `conflict`, `rejected`, `stale`, 
 1. AI confidence is not proof and cannot promote a fact to `confirmed`.
 2. A disagreement between candidate values for the same property/scope/field marks the candidate group `conflict`; the system does not silently choose a winner.
 3. Expired confirmed facts become `stale`.
-4. A listing claim is eligible only when its source fact is confirmed, has at least one evidence record, and is not expired.
+4. A listing claim is eligible only when its source fact is confirmed, has fresh supporting evidence from an approved source (or a human-confirmed passport snapshot), has no trusted contradictory evidence, and is not expired. Unknown source-record mappings fail closed.
 5. Every fact retains scope. A building-level fact must not be presented as a unit-level fact.
 6. Automated collection must not use a source until its access review is approved. Public sources and explicitly authorized sources are allowed; authentication bypass, CAPTCHA bypass and hidden endpoints are out of scope.
 7. Missing information remains unknown. Do not infer property attributes from generic market patterns or competitor wording.
@@ -53,10 +53,33 @@ A confirmation requires at least one evidence record. Before confirming, the sto
 
 This review operation is currently a backend persistence capability only. It is intentionally not exposed as a public HTTP action until the application has a trusted authenticated reviewer identity and authorization checks. Passing a reviewer ID supplied directly by an unauthenticated client would not be an acceptable audit trail.
 
+## Fact Verification Engine
+
+`verifyFactForListingClaim` is the application-level gate used before a fact can support generated listing content. It evaluates the current fact and its evidence at a supplied point in time and returns explicit reason codes; it does not silently repair or promote records.
+
+The gate requires:
+- the fact status to be `confirmed`;
+- at least one trusted supporting evidence item;
+- registered automated sources to have `access_review_status='approved'`;
+- passport-document evidence to have a latest human review with decision `confirm` and resulting status `confirmed`;
+- no trusted evidence marked `contradicts`;
+- evidence timestamps not to be in the future;
+- the fact not to be past `valid_until`;
+- optional field-specific evidence-age limits when a caller supplies them.
+
+Evidence linked only through an unmapped `source_record_id` is not treated as trusted yet. This is intentionally fail-closed until source-record provenance is mapped to the approved source registry. Unapproved sources cannot make a claim eligible even if a fact was mistakenly marked confirmed.
+
+The verification result includes `eligible`, a list of machine-readable reasons, evidence counts and the evaluation timestamp. It is an assessment, not an automatic status mutation. Expired facts are ineligible immediately; a separate reconciliation can mark them stale.
+
+The `property_fact_reviews` audit table is protected by a database trigger against UPDATE and DELETE, so review decisions are append-only at the application database level.
+
 ## Current implementation slice
 
 - Migration `0061_property_knowledge_profile.sql` creates the initial schema.
-- `src/domain/property-knowledge.ts` contains pure reconciliation and claim-eligibility rules.
+- `src/domain/property-knowledge.ts` contains pure reconciliation rules.
+- `src/application/content/fact-verification.ts` checks evidence provenance, source approval, human passport review, contradictions, timestamps and expiry before allowing a listing claim.
+- `tests/fact-verification.test.ts` covers approved and unapproved sources, passport review, contradictory evidence, freshness, missing evidence and fail-closed behavior.
+- `migrations/0062_property_fact_reviews.sql` creates an append-only audit log for fact review decisions.
 - `tests/property-knowledge.test.ts` covers conflict handling, no automatic confirmation, stale facts, rejected facts, group validation and claim eligibility.
 
 ## Next implementation steps
