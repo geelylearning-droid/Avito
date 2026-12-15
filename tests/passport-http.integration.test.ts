@@ -57,11 +57,17 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
   try{
     await admin.query('CREATE DATABASE "'+database+'"');
     const env={...process.env,DATABASE_URL:databaseUrl,CONTENT_STUDIO_MEDIA_DIR:mediaDir,CONTENT_STUDIO_HOST:"127.0.0.1",OPENAI_API_KEY:""};
-    await runNode(["scripts/migrate.ts"],env,"Database migrations");
+    const setup = new Pool({connectionString:databaseUrl,max:1});
+    try {
+      for (const migration of ["0059_passport_documents.sql","0060_passport_reviewed_fields.sql"]) {
+        const sql = await readFile(join(process.cwd(),"migrations",migration),"utf8");
+        await setup.query(sql);
+      }
+    } finally { await setup.end(); }
     const port=await freePort();
     server=spawn(process.execPath,["--import","tsx","scripts/content-studio-server.ts"],{env:{...env,CONTENT_STUDIO_PORT:String(port)},stdio:["ignore","pipe","pipe"]});
-    server.stdout.setEncoding("utf8").on("data",(s:string)=>{serverOutput+=s;});
-    server.stderr.setEncoding("utf8").on("data",(s:string)=>{serverOutput+=s;});
+    server.stdout?.setEncoding("utf8").on("data",(s:string)=>{serverOutput+=s;});
+    server.stderr?.setEncoding("utf8").on("data",(s:string)=>{serverOutput+=s;});
     const base="http://127.0.0.1:"+port;
     await waitForServer(base,server);
     const propertyId=randomUUID();
@@ -70,7 +76,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       ["Адрес","г. Воронеж, ул. Тестовая, д. 10","Подтверждено"],
       ["Район","Центральный","Подтверждено"],
     ]);
-    const imported=await fetch(base+"/api/passport/import",{method:"POST",headers:{"Content-Type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","X-File-Name":"synthetic-test.docx","X-Property-Id":propertyId},body:docx});
+    const imported=await fetch(base+"/api/passport/import",{method:"POST",headers:{"Content-Type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","X-File-Name":"synthetic-test.docx","X-Property-Id":propertyId},body:new Uint8Array(docx)});
     assert.equal(imported.status,201,await imported.clone().text());
     const importedBody=await imported.json() as {passportId:string;propertyId:string;status:string;suggestedFields:Record<string,string>;verified:boolean};
     assert.equal(importedBody.propertyId,propertyId);
