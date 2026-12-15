@@ -15,5 +15,6 @@ Project documentation lives here.
 - `adr/` — Architecture Decision Records
 - `runbooks/` — operational procedures
 - `PROPERTY_INVENTORY_SOURCE_CONTRACT.md` — requirements for an authoritative agency property inventory source
+- `PASSPORT_IMPORT.md` — DOCX/PDF passport extraction, employee fact review, provenance, limits and operational requirements.
 
 Do not store secrets or credentials in documentation.
