@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import pg from "pg";
 import { PostgresPropertyKnowledgeStore } from "../src/infrastructure/db/postgres-property-knowledge-store.js";
+import { verifyFactForListingClaim } from "../src/application/content/fact-verification.js";
 
 const connectionString = process.env.TEST_DATABASE_URL;
 
@@ -115,6 +116,21 @@ test("PKP migration and passport fact import are idempotent and property-scoped"
     );
     assert.equal(audit.rows.length, 2);
     assert.ok(audit.rows.every(row => row.reviewer_id === "employee-test"));
+
+    const claimCheck = await verifyFactForListingClaim(client, first, {
+      asOf: new Date("2026-12-17T00:00:00.000Z"),
+    });
+    assert.equal(claimCheck.eligible, true);
+    assert.deepEqual(claimCheck.reasons, []);
+
+    await assert.rejects(
+      () => client.query("UPDATE property_fact_reviews SET review_note='tampered' WHERE fact_id=$1", [first]),
+      /append-only/,
+    );
+    await assert.rejects(
+      () => client.query("DELETE FROM property_fact_reviews WHERE fact_id=$1", [first]),
+      /append-only/,
+    );
 
     const profile = await client.query(
       "SELECT property_id FROM property_knowledge_profiles WHERE property_id=$1",
