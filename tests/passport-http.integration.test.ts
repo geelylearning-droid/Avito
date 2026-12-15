@@ -52,7 +52,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       await setup.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
       await setup.query("CREATE TABLE properties (id uuid PRIMARY KEY)");
       await setup.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
-      for (const migration of ["0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql"]) {
+      for (const migration of ["0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql"]) {
         const sql = await readFile(join(process.cwd(),"migrations",migration),"utf8");
         await setup.query(sql);
       }
@@ -98,6 +98,22 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     assert.equal(reviewed.status,200,await reviewed.clone().text());
     const reviewBody=await reviewed.json() as {reviewed:boolean};
     assert.equal(reviewBody.reviewed,true);
+    const knowledgeDb=new Pool({connectionString:databaseUrl,max:1});
+    try {
+      const importedFacts=await knowledgeDb.query(
+        "SELECT id,field_key,status FROM property_facts WHERE property_id=$1",
+        [propertyId],
+      );
+      assert.ok(importedFacts.rows.length>0,"reviewed passport fields must be copied into PKP");
+      assert.ok(importedFacts.rows.every(row=>row.status==="pending_review"),
+        "passport review must not auto-confirm PKP facts");
+      const evidence=await knowledgeDb.query(
+        "SELECT e.id FROM property_fact_evidence e JOIN property_facts f ON f.id=e.fact_id WHERE f.property_id=$1",
+        [propertyId],
+      );
+      assert.equal(evidence.rows.length,importedFacts.rows.length,
+        "each imported passport fact must retain evidence");
+    } finally { await knowledgeDb.end(); }
 
     const allowedToProvider=await fetch(base+"/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(draftPayload)});
     assert.equal(allowedToProvider.status,503,"after the passport gate, the missing OpenAI key is the next expected blocker");
