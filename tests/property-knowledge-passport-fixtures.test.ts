@@ -111,7 +111,7 @@ class ReviewDb {
 }
 
 test("employee-reviewed passport fields flow into PKP as pending review facts", async () => {
-  const db = new ReviewDb(true);
+  const db = new ReviewDb();
   const calls: Array<{ propertyId: string; passportId: string; scope: string; fieldKey: string; value: string }> = [];
   const fakeKnowledge = {
     async ensureProfile(propertyId: string) { assert.equal(propertyId, "property-1"); },
@@ -143,7 +143,7 @@ test("employee-reviewed passport fields flow into PKP as pending review facts", 
 
 
 test("passport feature and transport lines become individually verifiable PKP facts", async () => {
-  const db = new ReviewDb();
+  const db = new ReviewDb(true);
   const calls: Array<{ propertyId: string; passportId: string; scope: string; fieldKey: string; value: string }> = [];
   const fakeKnowledge = {
     async ensureProfile(propertyId: string) { assert.equal(propertyId, "property-1"); },
