@@ -27,6 +27,7 @@ test("passport field extraction maps only explicitly labelled values", () => {
   assert.equal(fields.area, "54.2");
   assert.equal(fields.kitchenArea, "11");
   assert.equal(fields.floor, "7");
+  assert.equal(fields.price, "8500000");
   assert.equal(fields.features, "гардеробная, лоджия");
 });
 

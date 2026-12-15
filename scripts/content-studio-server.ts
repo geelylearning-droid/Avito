@@ -5,7 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
-import { extractPassportText, extractPassportSuggestions } from "../src/application/content/passport-import.js";
+import { PASSPORT_PARSER_VERSION, extractPassportText, extractPassportSuggestions } from "../src/application/content/passport-import.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
@@ -1435,7 +1435,7 @@ const server = createServer(async (req, res) => {
       try{
         await pool.query(
           "INSERT INTO passport_documents(id,original_name,mime_type,byte_size,sha256,storage_key,extracted_text,extracted_fields,parser_version,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,'EXTRACTED')",
-          [passportId,fileName.slice(0,255),mimeType,bytes.length,createHash("sha256").update(bytes).digest("hex"),storageKey,extractedText,JSON.stringify(suggestedFields),"passport-parser-v1"],
+          [passportId,fileName.slice(0,255),mimeType,bytes.length,createHash("sha256").update(bytes).digest("hex"),storageKey,extractedText,JSON.stringify(suggestedFields),PASSPORT_PARSER_VERSION],
         );
       }catch(error){await unlink(filePath).catch(()=>undefined);throw error;}
       sendJson(res,201,{passportId,propertyId,status:"EXTRACTED",extractedText,suggestedFields,verified:false,note:"Извлечённые значения требуют проверки сотрудником."});
