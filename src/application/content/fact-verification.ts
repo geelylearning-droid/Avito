@@ -14,7 +14,9 @@ export type FactVerificationReason =
   | "expired"
   | "future_dated_evidence"
   | "evidence_too_old"
-  | "manual_review_missing";
+  | "manual_review_missing"
+  | "competing_values"
+  | "no_matching_property_fact";
 
 export interface FactVerificationResult {
   factId: string;
@@ -48,7 +50,8 @@ export async function verifyFactForListingClaim(
             e.id AS evidence_id, e.observed_at, e.evidence_role, e.source_url,
             e.source_record_id, s.access_review_status,
             latest_review.decision AS latest_review_decision,
-            latest_review.resulting_status AS latest_review_status
+            latest_review.resulting_status AS latest_review_status,
+            group_state.active_value_count
      FROM property_facts f
      LEFT JOIN property_fact_evidence e ON e.fact_id = f.id
      LEFT JOIN knowledge_sources s ON s.id = e.source_id
@@ -59,6 +62,14 @@ export async function verifyFactForListingClaim(
        ORDER BY created_at DESC, id DESC
        LIMIT 1
      ) latest_review ON true
+     LEFT JOIN LATERAL (
+       SELECT COUNT(DISTINCT other.normalized_value)::integer AS active_value_count
+       FROM property_facts other
+       WHERE other.property_id = f.property_id
+         AND other.scope = f.scope
+         AND other.field_key = f.field_key
+         AND other.status IN ('confirmed','pending_review','conflict','stale')
+     ) group_state ON true
      WHERE f.id = $1::uuid
      ORDER BY e.observed_at DESC NULLS LAST, e.id`,
     [factId],
@@ -83,6 +94,7 @@ export async function verifyFactForListingClaim(
   const maxAgeDays = policy.maxEvidenceAgeDaysByField?.[String(first.field_key)];
 
   if (status !== "confirmed") reasons.push("not_confirmed");
+  if (Number(first.active_value_count ?? 0) > 1) reasons.push("competing_values");
   if (rows.length === 0) reasons.push("no_evidence");
 
   for (const row of rows) {
@@ -134,4 +146,64 @@ export async function verifyFactForListingClaim(
     factId: String(first.id), status, eligible: uniqueReasons.length === 0, reasons: uniqueReasons,
     evidence: { total: rows.length, trustedSupporting, trustedContradicting }, evaluatedAt,
   };
+}
+
+
+export interface DraftClaimToVerify {
+  key: string;
+  value: string | number;
+}
+
+export interface DraftClaimVerification {
+  key: string;
+  value: string | number;
+  factId?: string;
+  eligible: boolean;
+  reasons: FactVerificationReason[];
+}
+
+/** Verify every proposed draft claim against the canonical PKP record for this property. */
+export async function verifyDraftClaims(
+  db: FactVerificationDb,
+  propertyId: string,
+  claims: readonly DraftClaimToVerify[],
+  policy: FactVerificationPolicy = {},
+): Promise<DraftClaimVerification[]> {
+  const fieldKeyByClaim: Record<string, string> = {
+    rooms: "rooms",
+    areaM2: "area",
+    complex: "complex",
+    address: "address",
+    floor: "floor",
+    floorsTotal: "floorsTotal",
+    priceRubles: "price",
+    kitchenAreaM2: "kitchenArea",
+  };
+  const rows = await db.query(
+    "SELECT id, field_key, normalized_value FROM property_facts WHERE property_id=$1::uuid",
+    [propertyId],
+  );
+  return Promise.all(claims.map(async (claim) => {
+    const fieldKey = fieldKeyByClaim[claim.key] ??
+      (/^(feature|transport)\d+$/.test(claim.key) ? claim.key : undefined);
+    if (!fieldKey) {
+      return { ...claim, eligible: false, reasons: ["no_matching_property_fact"] };
+    }
+    const normalized = String(claim.value).trim();
+    const matches = rows.rows.filter((row: any) =>
+      row.field_key === fieldKey && String(row.normalized_value).trim() === normalized,
+    );
+    if (!matches.length) {
+      return { ...claim, eligible: false, reasons: ["no_matching_property_fact"] };
+    }
+    const assessments = await Promise.all(matches.map((match: any) =>
+      verifyFactForListingClaim(db, String(match.id), policy),
+    ));
+    const eligible = assessments.find((assessment) => assessment.eligible);
+    if (eligible) {
+      return { ...claim, factId: eligible.factId, eligible: true, reasons: [] };
+    }
+    const reasons = [...new Set(assessments.flatMap((assessment) => assessment.reasons))];
+    return { ...claim, factId: assessments[0]?.factId, eligible: false, reasons };
+  }));
 }
