@@ -1,4 +1,5 @@
 import type { PropertyFactStatus } from "../../domain/property-knowledge.js";
+import type { Provenance } from "../../domain/model.js";
 
 export interface FactVerificationDb {
   query(sql: string, params?: unknown[]): Promise<{ rows: any[] }>;
@@ -24,6 +25,7 @@ export interface FactVerificationResult {
   eligible: boolean;
   reasons: FactVerificationReason[];
   evidence: { total: number; trustedSupporting: number; trustedContradicting: number };
+  provenance?: Provenance;
   evaluatedAt: string;
 }
 
@@ -46,11 +48,12 @@ export async function verifyFactForListingClaim(
   if (!Number.isFinite(asOf.getTime())) throw new Error("asOf must be a valid date.");
 
   const result = await db.query(
-    `SELECT f.id, f.status, f.field_key, f.valid_until,
+    `SELECT f.id, f.status, f.field_key, f.valid_until, f.verified_at,
             e.id AS evidence_id, e.observed_at, e.evidence_role, e.source_url,
             e.source_record_id, s.access_review_status,
             latest_review.decision AS latest_review_decision,
             latest_review.resulting_status AS latest_review_status,
+            latest_review.created_at AS latest_review_at,
             group_state.active_value_count
      FROM property_facts f
      LEFT JOIN property_fact_evidence e ON e.fact_id = f.id
@@ -87,6 +90,7 @@ export async function verifyFactForListingClaim(
   const rows = result.rows.filter((row: any) => row.evidence_id != null);
   let trustedSupporting = 0;
   let trustedContradicting = 0;
+  const trustedSupportingRows: any[] = [];
   let hasUnapprovedSource = false;
   let hasManualReviewMissing = false;
   let hasFutureEvidence = false;
@@ -125,7 +129,7 @@ export async function verifyFactForListingClaim(
       continue;
     }
 
-    if (row.evidence_role === "supports") trustedSupporting += 1;
+    if (row.evidence_role === "supports") { trustedSupporting += 1; trustedSupportingRows.push(row); }
     if (row.evidence_role === "contradicts") trustedContradicting += 1;
   }
 
@@ -142,9 +146,25 @@ export async function verifyFactForListingClaim(
   }
 
   const uniqueReasons = [...new Set(reasons)];
+  const eligible = uniqueReasons.length === 0;
+  const bestEvidence = trustedSupportingRows
+    .slice()
+    .sort((a, b) => new Date(b.observed_at).getTime() - new Date(a.observed_at).getTime())[0];
+  const verifiedAt = first.verified_at ?? first.latest_review_at;
+  const provenance: Provenance | undefined = eligible && bestEvidence && verifiedAt
+    ? {
+        source: typeof bestEvidence.source_url === "string" && bestEvidence.source_url.startsWith("passport-document:")
+          ? "operator"
+          : "property_system",
+        sourceRecordId: String(bestEvidence.source_record_id ?? bestEvidence.source_url ?? ("pkp-fact:" + first.id)),
+        observedAt: new Date(bestEvidence.observed_at).toISOString(),
+        verifiedAt: new Date(verifiedAt).toISOString(),
+      }
+    : undefined;
   return {
-    factId: String(first.id), status, eligible: uniqueReasons.length === 0, reasons: uniqueReasons,
-    evidence: { total: rows.length, trustedSupporting, trustedContradicting }, evaluatedAt,
+    factId: String(first.id), status, eligible, reasons: uniqueReasons,
+    evidence: { total: rows.length, trustedSupporting, trustedContradicting },
+    ...(provenance ? { provenance } : {}), evaluatedAt,
   };
 }
 
@@ -158,6 +178,7 @@ export interface DraftClaimVerification {
   key: string;
   value: string | number;
   factId?: string;
+  provenance?: Provenance;
   eligible: boolean;
   reasons: FactVerificationReason[];
 }
@@ -201,7 +222,7 @@ export async function verifyDraftClaims(
     ));
     const eligible = assessments.find((assessment) => assessment.eligible);
     if (eligible) {
-      return { ...claim, factId: eligible.factId, eligible: true, reasons: [] };
+      return { ...claim, factId: eligible.factId, provenance: eligible.provenance, eligible: true, reasons: [] };
     }
     const reasons = [...new Set(assessments.flatMap((assessment) => assessment.reasons))];
     return { ...claim, factId: assessments[0]?.factId, eligible: false, reasons };
