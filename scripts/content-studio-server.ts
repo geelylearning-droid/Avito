@@ -5,6 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
+import { extractPassportText, extractPassportSuggestions } from "../src/application/content/passport-import.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
@@ -185,11 +186,16 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="photo-upload"><input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple><button class="primary" id="analyze-photos" type="button">Сохранить и оценить фотографии</button></div>
 <p id="photo-notice" class="notice" role="status"></p><div id="photo-results" class="photo-grid"></div><div class="photo-upload" style="margin-top:14px"><button class="copy" id="load-photo-library" type="button">Открыть сохранённую галерею</button><button class="copy" id="save-photo-order" type="button" disabled>Сохранить порядок</button></div><p id="photo-library-status" class="muted" aria-live="polite"></p><div id="photo-library" class="photo-grid"></div>
 </section>
-<h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
+<section class="photo-panel" id="passport-import-panel" style="margin:0 0 20px">
+<h2>Паспорт объекта · DOCX / PDF</h2>
+<p>Загрузите текстовый паспорт объекта. Система извлечёт текст и предложит заполнить поля. Извлечённые значения не считаются подтверждёнными, пока сотрудник не проверит их и не отметит подтверждение в карточке. Сканированные PDF без текстового слоя не поддерживаются.</p>
+<div class="photo-upload"><input id="passport-file" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><button class="copy" id="import-passport" type="button">Загрузить и извлечь данные</button></div>
+<p id="passport-notice" class="muted" aria-live="polite"></p><textarea id="passport-extracted-text" readonly aria-label="Извлечённый текст паспорта" style="width:100%;min-height:120px;border:1px solid #dfe3da;border-radius:9px;padding:11px;font:inherit;font-size:12px"></textarea>
+</section><h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
 <div class="layout"><section class="panel"><h2>Карточка объекта</h2>
-<form id="property-form"><input type="hidden" name="propertyId" value="">
+<form id="property-form"><input type="hidden" name="propertyId" value=""><input type="hidden" name="passportId" value="">
 <div class="twocol"><div class="field"><label>Город (для точного сравнения)</label><input name="city" maxlength="120" placeholder="Казань"></div><div class="field"><label>Район (если известен)</label><input name="district" maxlength="120" placeholder="Центр"></div></div><div class="twocol"><div class="field"><label>Комнат</label><input name="rooms" type="number" min="0" max="20" placeholder="2"></div><div class="field"><label>Площадь, м²</label><input name="area" type="number" min="1" step=".1" placeholder="61.4"></div></div>
-<div class="field"><label>Жилой комплекс</label><input name="complex" placeholder="Название ЖК"></div>
+<div class="field"><label>Статус объекта (для предпубликационной проверки)</label><select name="status"><option value="UNKNOWN">Не подтверждён</option><option value="AVAILABLE">Доступен к продаже</option><option value="RESERVED">Забронирован</option><option value="SOLD">Продан</option></select></div><div class="field"><label>Жилой комплекс</label><input name="complex" placeholder="Название ЖК"></div>
 <div class="field"><label>Адрес / район</label><input name="address" placeholder="Улица, район, город"></div>
 <div class="twocol"><div class="field"><label>Этаж</label><input name="floor" type="number" min="1" placeholder="7"></div><div class="field"><label>Этажей в доме</label><input name="floorsTotal" type="number" min="1" placeholder="17"></div></div>
 <div class="twocol"><div class="field"><label>Цена, ₽</label><input name="price" type="number" min="1" placeholder="12500000"></div><div class="field"><label>Кухня, м²</label><input name="kitchenArea" type="number" min="1" step=".1" placeholder="12"></div></div>
@@ -198,7 +204,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="field"><label>Поисковая фраза покупателя (если известна)</label><input name="searchIntent" maxlength="200" placeholder="Например: 2-комнатная квартира 55 м² в ЖК ..."></div>
 <div class="field"><label>Целевая аудитория</label><select name="audience"><option value="Покупатели квартир, которым важны планировка и практичность">Практичный покупатель</option><option value="Семьи, которым важны комфорт и инфраструктура">Семья</option><option value="Покупатели первого жилья">Первое жильё</option><option value="Покупатели, рассматривающие недвижимость для инвестиций">Инвестиционная аудитория</option></select></div>
 <div class="field"><label>Лимит заголовка</label><select name="maxTitleLength"><option>50</option><option>45</option><option>40</option><option>60</option></select></div>
-<button class="primary" id="generate" type="submit">Создать 3 варианта объявления</button>
+<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#596057;margin:10px 0"><input type="checkbox" name="passportConfirmed" style="margin-top:2px"> Я сверил извлечённые сведения с паспортом объекта и подтвердил корректность заполненных полей.</label><button class="primary" id="generate" type="submit">Создать 3 варианта объявления</button>
 <p class="hint">Используются только введённые сведения. Неизвестные характеристики не додумываются. Результаты требуют проверки сотрудником перед публикацией.</p>
 </form></section>
 <section><div class="results-head"><h2>Варианты объявления</h2><span class="muted" id="meta">Пока нет результатов</span></div>
@@ -206,6 +212,29 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </main>
 <script>
 const form=document.getElementById("property-form"),button=document.getElementById("generate"),cards=document.getElementById("cards"),empty=document.getElementById("empty"),notice=document.getElementById("notice"),meta=document.getElementById("meta");
+const passportFile=document.getElementById("passport-file"),passportButton=document.getElementById("import-passport"),passportNotice=document.getElementById("passport-notice"),passportText=document.getElementById("passport-extracted-text");
+if(passportFile&&passportButton&&passportNotice&&passportText){
+ passportButton.addEventListener("click",async()=>{
+  const file=passportFile.files?.[0];passportNotice.textContent="";
+  if(!file){passportNotice.textContent="Выберите DOCX или PDF-файл.";return}
+  if(file.size>10*1024*1024){passportNotice.textContent="Размер паспорта не должен превышать 10 МБ.";return}
+  passportButton.disabled=true;passportButton.textContent="Извлекаем текст…";
+  try{
+   const response=await fetch("/api/passport/import",{method:"POST",headers:{"Content-Type":file.type||"application/octet-stream","X-File-Name":encodeURIComponent(file.name)},body:file});
+   const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось обработать паспорт");
+   form.elements.namedItem("passportId").value=result.passportId;
+   form.elements.namedItem("propertyId").value=result.propertyId;
+   passportText.value=result.extractedText;
+   for(const [key,value] of Object.entries(result.suggestedFields||{})){
+    const field=form.elements.namedItem(key);
+    if(field&&typeof value==="string"&&value.trim()&&!String(field.value||"").trim())field.value=value;
+   }
+   passportNotice.textContent="Текст извлечён. Найдено полей: "+Object.keys(result.suggestedFields||{}).length+". Проверьте и исправьте каждое поле, затем подтвердите данные перед генерацией.";
+   passportFile.value="";
+  }catch(error){passportNotice.textContent=error instanceof Error?error.message:"Ошибка импорта паспорта"}
+  finally{passportButton.disabled=false;passportButton.textContent="Загрузить и извлечь данные"}
+ });
+}
 const photoFiles=document.getElementById("photo-files"),photoButton=document.getElementById("analyze-photos"),photoResults=document.getElementById("photo-results"),photoNotice=document.getElementById("photo-notice");
 if(photoFiles&&photoButton&&photoResults&&photoNotice){
 photoButton.addEventListener("click",async()=>{
@@ -653,7 +682,13 @@ photoButton.addEventListener("click",async()=>{
 
 form.addEventListener("submit",async e=>{e.preventDefault();button.disabled=true;button.textContent="Готовим варианты…";notice.style.display="none";cards.innerHTML="";empty.style.display="none";meta.textContent="AI анализирует объект";
 const data=Object.fromEntries(new FormData(form).entries());
-try{const response=await fetch("/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось создать варианты");
+try{
+if(data.passportId){
+ if(data.passportConfirmed!=="on")throw new Error("Перед генерацией отметьте подтверждение: вы проверили извлечённые данные по паспорту.");
+ const reviewResponse=await fetch("/api/passport/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passportId:data.passportId,propertyId:data.propertyId})});
+ const reviewResult=await reviewResponse.json();if(!reviewResponse.ok)throw new Error(reviewResult.error||"Не удалось зафиксировать проверку паспорта");
+}
+const response=await fetch("/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось создать варианты");
 const cg=result.competitorGuidance;const cgStatus=cg?.status==="MATCHED_EVIDENCE"?"Найдены редакционные гипотезы по точной конкурентной когорте":cg?.status==="INSUFFICIENT_DATA"?"Когорта совпала, но данных недостаточно — гипотезы не передавались":cg?.status==="NO_ACTIONABLE_SIGNAL"?"В сопоставимой выборке нет достаточно выраженных текстовых сигналов":"Сопоставимая конкурентная когорта не найдена — генерация без конкурентных гипотез";const cgHtml=cg?'<article class="photo-card"><h3>Конкурентные редакционные гипотезы</h3><p class="photo-feedback">'+esc(cgStatus)+' · описаний: '+esc(cg.assessedListings)+'</p>'+(cg.matchedCohort?'<p class="photo-feedback">Сегмент: '+esc(cg.matchedCohort.city)+' · '+esc(cg.matchedCohort.propertyType)+' · '+esc(cg.matchedCohort.rooms)+' комн. · '+esc(cg.matchedCohort.district)+' · '+esc(cg.matchedCohort.areaBand)+' · '+esc(cg.matchedCohort.pricePerSqmBand)+' · '+esc(cg.matchedCohort.searchQuery)+'</p>':'')+((cg.items||[]).length?'<ul>'+cg.items.map(x=>'<li><strong>'+esc(x.direction)+'</strong><br>'+esc(x.observation)+' · '+Math.round(x.prevalence*100)+'% ('+x.listings+'/'+x.denominator+')<br>Класс: '+esc(x.observationClass)+' → '+esc(x.evidenceClass)+' · эффект: не измерен<br>'+esc(x.guardrail)+'</li>').join("")+'</ul>':'')+'<p class="photo-feedback">'+esc(cg.limitation||"")+'</p></article>':"";cards.innerHTML=cgHtml+result.variants.map((v,i)=>{const status=v.complianceStatus;const cls=status==="BLOCKED"?"block":status==="REVIEW"||status==="PENDING"?"review":"";const issues=(v.critique?.issues||[]).map(x=>"<li>"+esc(x.message)+"</li>").join("");const facts=(v.usedFacts||[]).join(" · ");const intel=v.critique?.intelligence;const semantic=intel?.semantic;const quality=intel?.quality;const buyerFit=intel?.buyerFit;const intelHtml=intel?'<div class="photo-card" style="margin-top:12px"><strong>Анализ описания · диагностическая оценка '+esc(quality?.score??"н/д")+'/100</strong><p class="photo-feedback">Hook: '+esc(quality?.hook?.type??"н/д")+' · CTA: '+(quality?.cta?.present?"есть":"нет")+' · достоверность: '+esc(intel.factIntegrity?.status??"н/д")+' · неподтверждённые характеристики: '+esc((intel.factIntegrity?.unverifiedDescriptorClaims||[]).join(", ")||"нет")+'</p><p class="photo-feedback">Аудитория: '+esc(buyerFit?.segment??"н/д")+' · аргументы в тексте: '+esc((buyerFit?.expressedFactKeys||[]).join(", ")||"не обнаружены")+' · подтверждённые, но не раскрытые: '+esc((buyerFit?.notExpressedFactKeys||[]).join(", ")||"нет")+'</p><p class="photo-feedback">'+esc(buyerFit?.limitation??"")+'</p>'+((buyerFit?.argumentHypotheses||[]).length?'<ul class="issues">'+buyerFit.argumentHypotheses.map(x=>'<li><strong>'+esc(x.factKey)+'</strong> · '+esc(String(x.factValue))+'<br>Потребность: '+esc(x.buyerNeed)+'<br>Практическая ценность: '+esc(x.practicalValue)+'<br>Аргумент: '+esc(x.argument)+'<br>Черновик формулировки: «'+esc(x.suggestedCopy)+'»<br>Редакционное направление: '+esc(x.editorialDirection)+' · '+(x.status==="EXPRESSED"?"уже раскрыто":"не раскрыто")+' · эффект: не измерен</li>').join("")+'</ul>':"")+((buyerFit?.verificationQuestions||[]).length?'<p class="photo-feedback">Проверить исходные данные:</p><ul class="issues">'+buyerFit.verificationQuestions.map(x=>'<li><strong>'+esc(x.factKey)+'</strong> · приоритет: '+esc(x.priority==="CRITICAL"?"критичный":x.priority==="HIGH"?"высокий":"обычный")+' · '+esc(x.requirement==="HARD_REQUIREMENT"?"обязательный критерий":x.requirement==="PREFERENCE"?"предпочтение":"дополнительный сигнал")+' · '+esc(x.status==="MISSING"?"факт не передан":"факт не подтверждён")+'<br>'+esc(x.priorityReason)+'<br>'+esc(x.question)+'</li>').join("")+'</ul>':"")+'<p class="photo-feedback">Семантика: покрыто '+(semantic?.coveredTerms?.length??0)+' подтверждённых терминов · не раскрыто: '+esc((semantic?.missingGroundedTerms||[]).join(", ")||"нет")+'</p>'+((semantic?.clusterSummary||[]).length?'<p class="photo-feedback">Кластеры: '+semantic.clusterSummary.map(x=>esc(x.cluster)+': '+x.coveredGroundedTerms+'/'+x.groundedTerms+' раскрыто'+(x.termsNeedingVerification?' · '+x.termsNeedingVerification+' требуют проверки':"")).join(" · ")+'</p>':"")+((semantic?.unsupportedTerms||[]).length?'<p class="photo-feedback">Нужна проверка неподтверждённых слов: '+esc(semantic.unsupportedTerms.join(", "))+'</p>':"")+((semantic?.competitorObservations||[]).length?'<p class="photo-feedback">Конкурентные формулировки (только частота, не эффективность): '+semantic.competitorObservations.map(x=>esc(x.phrase)+" — "+Math.round(x.prevalence*100)+"% выборки").join(" · ")+'</p>':"")+(quality?.leadMagnet?.issues?.length?'<p class="photo-feedback">Лид-магнит: '+esc(quality.leadMagnet.issues.join(" "))+'</p>':"")+(intel.scoreDisclaimer?'<p class="photo-feedback">'+esc(intel.scoreDisclaimer)+'</p>':"")+'</div>':"";return '<article class="result" data-version-id="'+esc(v.id||"") +'"><div class="result-top"><span class="angle">'+esc(labels[v.angle]||v.angle)+'</span><span class="verdict '+cls+'">'+esc(status)+'</span></div><input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea>'+(issues?'<ul class="issues">'+issues+'</ul>':'')+intelHtml+'<div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button></div><div class="facts">Факты: '+esc(facts||"не указаны")+'</div></article>'}).join("");
 meta.textContent=result.variants.length+" варианта · модель "+result.model+(result.saved?" · история сохранена":" · без БД");
 wireCardActions();
@@ -722,7 +757,8 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
   const maxTitleLength = Number(raw.maxTitleLength ?? 50);
   if (!Number.isInteger(maxTitleLength) || maxTitleLength < 10 || maxTitleLength > 100) throw new Error("Некорректный лимит заголовка");
   const observedAt = new Date().toISOString();
-  const provenance: Provenance = { source: "operator", sourceRecordId: "content-studio-form", observedAt, verifiedAt: observedAt };
+  const passportId = typeof raw.passportId === "string" ? raw.passportId : undefined;
+  const provenance: Provenance = { source: "operator", sourceRecordId: passportId ? "passport:" + passportId : "content-studio-form", observedAt, verifiedAt: observedAt };
   const facts: VerifiedPropertyFact[] = [];
   const add = (key: string, value: string | number | undefined): void => {
     if (value !== undefined && String(value).trim()) facts.push({ key, value, provenance });
@@ -735,8 +771,9 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
   features.forEach((value, i) => add("feature" + (i + 1), value));
   transport.forEach((value, i) => add("transport" + (i + 1), value));
   const id = typeof raw.propertyId === "string" && /^[0-9a-f-]{36}$/i.test(raw.propertyId) ? raw.propertyId : randomUUID();
+  const propertyStatus = raw.status === "AVAILABLE" ? "AVAILABLE" : raw.status === "RESERVED" ? "RESERVED" : raw.status === "SOLD" ? "SOLD" : "UNKNOWN";
   const property: Property = {
-    id, propertyType: "apartment", status: "UNKNOWN",
+    id, propertyType: "apartment", status: propertyStatus, available: propertyStatus === "AVAILABLE",
     ...(rooms !== undefined ? { rooms } : {}), ...(area !== undefined ? { areaM2: area } : {}),
     ...(kitchenArea !== undefined ? { kitchenAreaM2: kitchenArea } : {}),
     ...(floor !== undefined ? { floor } : {}), ...(floorsTotal !== undefined ? { floorsTotal } : {}),
@@ -1370,9 +1407,53 @@ const server = createServer(async (req, res) => {
       sendJson(res, 200, { ...result, note: "Метрики просмотров и контактов не получены и не предполагаются." }); return;
     }
 
+    if (req.method === "POST" && req.url === "/api/passport/import") {
+      if (!pool) { sendJson(res,503,{error:"Для сохранения паспорта настройте DATABASE_URL"}); return; }
+      const rawName=req.headers["x-file-name"];
+      if(typeof rawName!=="string"){sendJson(res,400,{error:"Не передано имя файла паспорта"});return;}
+      let fileName:string;try{fileName=decodeURIComponent(rawName);}catch{fileName=rawName;}
+      const extension=fileName.toLowerCase().split(".").pop();
+      if(extension!=="docx"&&extension!=="pdf"){sendJson(res,415,{error:"Поддерживаются только DOCX и PDF"});return;}
+      const bytes=await readRawBody(req,10*1024*1024);
+      const mimeType=extension==="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      const extractedText=await extractPassportText(fileName,mimeType,bytes);
+      const suggestedFields=extractPassportSuggestions(extractedText);
+      const passportId=randomUUID(),propertyId=randomUUID();
+      const {mkdir,writeFile,unlink}=await import("node:fs/promises");
+      const {join}=await import("node:path");
+      const {createHash}=await import("node:crypto");
+      const root=process.env.CONTENT_STUDIO_MEDIA_DIR??"data/content-studio-media";
+      const directory=join(root,"passports");await mkdir(directory,{recursive:true});
+      const storageKey="passports/"+passportId+"."+extension;
+      const filePath=join(directory,passportId+"."+extension);
+      await writeFile(filePath,bytes,{flag:"wx"});
+      try{
+        await pool.query(
+          "INSERT INTO passport_documents(id,original_name,mime_type,byte_size,sha256,storage_key,extracted_text,extracted_fields,parser_version,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,'EXTRACTED')",
+          [passportId,fileName.slice(0,255),mimeType,bytes.length,createHash("sha256").update(bytes).digest("hex"),storageKey,extractedText,JSON.stringify(suggestedFields),"passport-parser-v1"],
+        );
+      }catch(error){await unlink(filePath).catch(()=>undefined);throw error;}
+      sendJson(res,201,{passportId,propertyId,status:"EXTRACTED",extractedText,suggestedFields,verified:false,note:"Извлечённые значения требуют проверки сотрудником."});
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/passport/review") {
+      if (!pool) { sendJson(res,503,{error:"Для проверки паспорта настройте DATABASE_URL"}); return; }
+      const raw=await readBody(req,16_000);
+      const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if(!isObject(raw)||typeof raw.passportId!=="string"||!uuid.test(raw.passportId)||typeof raw.propertyId!=="string"||!uuid.test(raw.propertyId)){sendJson(res,400,{error:"Некорректный ID паспорта или объекта"});return;}
+      const reviewed=await pool.query("UPDATE passport_documents SET property_id=$2,status='REVIEWED',reviewed_at=NOW() WHERE id=$1 AND status='EXTRACTED' RETURNING id",[raw.passportId,raw.propertyId]);
+      if(!reviewed.rows.length){sendJson(res,409,{error:"Паспорт не найден или уже проверен"});return;}
+      sendJson(res,200,{reviewed:true,passportId:raw.passportId,propertyId:raw.propertyId});
+      return;
+    }
     if (req.method === "POST" && req.url === "/api/draft") {
       if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
       const raw = await readBody(req);
+      if (isObject(raw) && typeof raw.passportId === "string") {
+        if (!pool || typeof raw.propertyId !== "string") { sendJson(res,409,{error:"Паспорт нельзя использовать без сохранённого ID объекта"}); return; }
+        const reviewed = await pool.query("SELECT id FROM passport_documents WHERE id=$1 AND property_id=$2 AND status='REVIEWED'",[raw.passportId,raw.propertyId]);
+        if (!reviewed.rows.length) { sendJson(res,409,{error:"Сначала проверьте паспорт и подтвердите извлечённые сведения"}); return; }
+      }
       const input = makeInput(raw);
       const marketReports = competitorStore
         ? analyzeMarketContentPatterns((await competitorStore.listLatest(200)).map((item: any) => ({
@@ -1400,7 +1481,17 @@ const server = createServer(async (req, res) => {
           complianceStatus: content.complianceStatus, critique,
           usedFacts: content.claims.map(claim => claim.claim),
         })),
-        publicationReady: variants.some(v => v.content.complianceStatus === "PASSED"),
+        textPassed: variants.some(v => v.content.complianceStatus === "PASSED"),
+        preparationChecklist: await (async () => {
+          const mediaRows = pool ? (await pool.query("SELECT id FROM listing_media WHERE property_id=$1",[input.property.id])).rows : [];
+          const blockers = [
+            input.property.status !== "AVAILABLE" ? "property_availability_not_confirmed" : null,
+            input.property.priceKopecks === undefined || input.property.priceKopecks <= 0 ? "price_missing" : null,
+            !variants.some(v => v.content.complianceStatus === "PASSED") ? "text_not_passed" : null,
+            mediaRows.length === 0 ? "photos_missing" : null,
+          ].filter((value): value is string => value !== null);
+          return { readyForEmployeeReview: blockers.length === 0, blockers, checks: { propertyStatus: input.property.status, pricePresent: input.property.priceKopecks !== undefined, textPassed: variants.some(v => v.content.complianceStatus === "PASSED"), photoCount: mediaRows.length }, note: "Это базовая проверка комплектности, а не подтверждение публикации или прохождения всех правил Avito. Финальная проверка сотрудником обязательна." };
+        })(),
         note: "Черновики не публикуются. Перед публикацией обязательна проверка сотрудником.",
       });
       return;
