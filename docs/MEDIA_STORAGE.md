@@ -51,3 +51,21 @@ Restore both into an isolated environment first, then run
 files and zero errors is a useful integrity check, but it does not replace
 periodic restore drills. No automated backup provider or production restore
 has been configured or verified by this change.
+
+### Automated isolated restore drill
+
+CI runs `npm run media:restore-drill`. It creates two uniquely named,
+temporary PostgreSQL databases using the local `TEST_DATABASE_URL`, writes a
+synthetic `listing_media` record and image, creates a custom-format
+`pg_dump` plus a media-directory copy, removes the original media directory,
+and restores both copies into the second database and a fresh directory. It
+then verifies the restored metadata, exact image bytes, SHA-256 metadata, and
+a zero-error `LocalMediaStorage.reconcile()` result. Both temporary databases
+and all drill files are removed afterward.
+
+The drill is deliberately restricted to a localhost database whose name
+contains `test`; it never targets a production database. It validates the
+database-plus-media backup/restore contract with a synthetic final-shape
+`listing_media` table. It does not prove that a production backup provider,
+persistent volume, deployment snapshot, or full production schema restore is
+configured or working.
