@@ -47,6 +47,12 @@ function requiredText(value: string, field: string, maxLength = 500): string {
   return normalized;
 }
 
+function serializeJson(value: unknown, field: string): string {
+  const serialized = JSON.stringify(value);
+  if (serialized === undefined) throw new Error(field + " must be JSON-serializable.");
+  return serialized;
+}
+
 function mapFact(row: any): PropertyFactRecord {
   return {
     id: String(row.id),
@@ -101,6 +107,8 @@ export class PostgresPropertyKnowledgeStore {
          base_url = EXCLUDED.base_url,
          terms_url = EXCLUDED.terms_url,
          metadata = EXCLUDED.metadata,
+         access_review_status = 'pending',
+         reviewed_at = NULL,
          updated_at = now()
        RETURNING id, access_review_status`,
       [
@@ -111,13 +119,9 @@ export class PostgresPropertyKnowledgeStore {
         input.trustLevel ?? null,
         input.baseUrl?.trim() || null,
         input.termsUrl?.trim() || null,
-        JSON.stringify(input.metadata ?? {}),
+        serializeJson(input.metadata ?? {}, "metadata"),
       ],
     );
-    // Upserting metadata must never silently approve a source.
-    if (result.rows[0]?.access_review_status !== "approved") {
-      // The record is retained as pending, but callers must not use it for collection.
-    }
     return String(result.rows[0].id);
   }
 
@@ -136,7 +140,7 @@ export class PostgresPropertyKnowledgeStore {
         input.propertyId,
         input.scope,
         fieldKey,
-        JSON.stringify(input.value),
+        serializeJson(input.value, "value"),
         normalizedValue,
         input.confidence ?? null,
         input.validUntil ?? null,
