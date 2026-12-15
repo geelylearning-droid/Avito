@@ -24,9 +24,9 @@ export async function extractPassportText(fileName: string, mimeType: string, by
     if (bytes.subarray(0, 5).toString("ascii") !== "%PDF-") throw new Error("Файл не является корректным PDF.");
     if (mimeType && mimeType !== "application/octet-stream" && mimeType !== "application/pdf") throw new Error("Тип файла не соответствует PDF.");
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-    const task = pdfjs.getDocument({ data: new Uint8Array(bytes), useSystemFonts: true, isEvalSupported: false });
-    const document = await task.promise;
+    const task = pdfjs.getDocument({ data: new Uint8Array(bytes), useSystemFonts: true });
     try {
+      const document = await task.promise;
       if (document.numPages > 100) throw new Error("PDF содержит более 100 страниц; разделите паспорт на несколько файлов.");
       const pages: string[] = [];
       for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
@@ -36,7 +36,7 @@ export async function extractPassportText(fileName: string, mimeType: string, by
       }
       return normalizePassportText(pages.join("\n"));
     } finally {
-      await document.destroy();
+      await task.destroy();
     }
   }
   throw new Error("Поддерживаются только текстовые файлы DOCX и PDF.");

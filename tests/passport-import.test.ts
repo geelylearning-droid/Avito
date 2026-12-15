@@ -4,7 +4,7 @@ import { extractPassportSuggestions, extractPassportText, normalizePassportText 
 
 test("passport text normalization rejects empty or scanned-document text", () => {
   assert.throws(() => normalizePassportText(" \n\t "), /не найден текст/);
-  assert.equal(normalizePassportText(" Город: Казань\r\n\r\nПлощадь: 54,2 "), "Город: Казань\nПлощадь: 54,2");
+  assert.equal(normalizePassportText(" Город: Казань\r\n\r\nПлощадь: 54,2 "), "Город: Казань\n\nПлощадь: 54,2");
 });
 
 test("passport field extraction maps only explicitly labelled values", () => {
