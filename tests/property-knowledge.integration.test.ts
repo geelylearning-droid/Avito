@@ -28,6 +28,11 @@ test("PKP migration and passport fact import are idempotent and property-scoped"
       "utf8",
     );
     await client.query(migration);
+    const reviewMigration = await readFile(
+      join(process.cwd(), "migrations", "0062_property_fact_reviews.sql"),
+      "utf8",
+    );
+    await client.query(reviewMigration);
     await client.query("INSERT INTO properties(id) VALUES ($1)", [propertyId]);
 
     const store = new PostgresPropertyKnowledgeStore(client);
@@ -73,6 +78,43 @@ test("PKP migration and passport fact import are idempotent and property-scoped"
     );
     assert.equal(evidence.rows.length, 2);
     assert.ok(evidence.rows.every(row => row.source_url.includes(propertyId)));
+
+    const conflictReview = await store.reviewFact({
+      factId: first,
+      reviewerId: "employee-test",
+      decision: "confirm",
+      note: "Checking conflict behavior.",
+    });
+    assert.equal(conflictReview.status, "conflict");
+
+    const afterConflict = await client.query(
+      "SELECT id,status FROM property_facts WHERE property_id=$1 ORDER BY normalized_value",
+      [propertyId],
+    );
+    assert.ok(afterConflict.rows.every(row => row.status === "conflict"));
+
+    const rejected = await store.reviewFact({
+      factId: corrected,
+      reviewerId: "employee-test",
+      decision: "reject",
+      note: "The passport note is superseded by the verified table.",
+    });
+    assert.equal(rejected.status, "rejected");
+
+    const confirmed = await store.reviewFact({
+      factId: first,
+      reviewerId: "employee-test",
+      decision: "confirm",
+      note: "The conflicting value was rejected after document review.",
+    });
+    assert.equal(confirmed.status, "confirmed");
+
+    const audit = await client.query(
+      "SELECT reviewer_id,decision,resulting_status FROM property_fact_reviews WHERE fact_id=$1 ORDER BY created_at",
+      [first],
+    );
+    assert.equal(audit.rows.length, 2);
+    assert.ok(audit.rows.every(row => row.reviewer_id === "employee-test"));
 
     const profile = await client.query(
       "SELECT property_id FROM property_knowledge_profiles WHERE property_id=$1",
