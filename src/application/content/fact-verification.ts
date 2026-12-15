@@ -17,7 +17,8 @@ export type FactVerificationReason =
   | "evidence_too_old"
   | "manual_review_missing"
   | "competing_values"
-  | "no_matching_property_fact";
+  | "no_matching_property_fact"
+  | "human_review_missing";
 
 export interface FactVerificationResult {
   factId: string;
@@ -98,6 +99,7 @@ export async function verifyFactForListingClaim(
   const maxAgeDays = policy.maxEvidenceAgeDaysByField?.[String(first.field_key)];
 
   if (status !== "confirmed") reasons.push("not_confirmed");
+  if (first.latest_review_decision !== "confirm" || first.latest_review_status !== "confirmed") reasons.push("human_review_missing");
   if (Number(first.active_value_count ?? 0) > 1) reasons.push("competing_values");
   if (rows.length === 0) reasons.push("no_evidence");
 
