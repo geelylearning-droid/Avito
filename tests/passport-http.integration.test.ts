@@ -49,7 +49,10 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     const env={...process.env,DATABASE_URL:databaseUrl,CONTENT_STUDIO_MEDIA_DIR:mediaDir,CONTENT_STUDIO_HOST:"127.0.0.1",OPENAI_API_KEY:""};
     const setup = new Pool({connectionString:databaseUrl,max:1});
     try {
-      for (const migration of ["0059_passport_documents.sql","0060_passport_reviewed_fields.sql"]) {
+      await setup.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
+      await setup.query("CREATE TABLE properties (id uuid PRIMARY KEY)");
+      await setup.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
+      for (const migration of ["0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql"]) {
         const sql = await readFile(join(process.cwd(),"migrations",migration),"utf8");
         await setup.query(sql);
       }
@@ -61,6 +64,8 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     const base="http://127.0.0.1:"+port;
     await waitForServer(base,server);
     const propertyId=randomUUID();
+    const propertyDb=new Pool({connectionString:databaseUrl,max:1});
+    try { await propertyDb.query("INSERT INTO properties(id) VALUES ($1)",[propertyId]); } finally { await propertyDb.end(); }
     const docx=createSyntheticPassportDocx([
       ["Название проекта","Клубный дом «Тестовый»","Подтверждено"],
       ["Адрес","г. Воронеж, ул. Тестовая, д. 10","Подтверждено"],
