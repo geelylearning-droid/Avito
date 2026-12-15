@@ -17,11 +17,11 @@ CREATE INDEX property_fact_reviews_fact_idx
 CREATE FUNCTION prevent_property_fact_review_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $fn$
 BEGIN
   RAISE EXCEPTION 'property_fact_reviews is append-only';
 END;
-$;
+$fn$;
 
 CREATE TRIGGER property_fact_reviews_append_only
 BEFORE UPDATE OR DELETE ON property_fact_reviews
