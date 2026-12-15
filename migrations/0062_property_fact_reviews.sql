@@ -14,6 +14,19 @@ CREATE TABLE property_fact_reviews (
 CREATE INDEX property_fact_reviews_fact_idx
   ON property_fact_reviews(fact_id, created_at DESC);
 
+CREATE FUNCTION prevent_property_fact_review_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $
+BEGIN
+  RAISE EXCEPTION 'property_fact_reviews is append-only';
+END;
+$;
+
+CREATE TRIGGER property_fact_reviews_append_only
+BEFORE UPDATE OR DELETE ON property_fact_reviews
+FOR EACH ROW EXECUTE FUNCTION prevent_property_fact_review_mutation();
+
 COMMENT ON TABLE property_fact_reviews IS
   'Immutable audit trail of human decisions for individual property facts.';
 
