@@ -57,6 +57,7 @@ test("table-shaped K-15 passport excerpt extracts building identity but not apar
   ].join("\n"));
   assert.equal(fields.complex, "Клубный дом «К-15» / ЖК «К15»");
   assert.equal(fields.address, "г. Воронеж, ул. Кольцовская, д. 15");
+  assert.equal(fields.city, "Воронеж");
   assert.equal(fields.district, "Центральный");
   assert.equal(fields.floorsTotal, undefined);
   assert.equal(fields.rooms, undefined);
