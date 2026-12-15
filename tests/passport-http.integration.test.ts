@@ -53,13 +53,13 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
   const mediaDir=join(workDir,"media");
   const admin=new Pool({connectionString:baseUrl,max:1});
   let server:ReturnType<typeof spawn>|undefined;
+  let serverOutput="";
   try{
     await admin.query('CREATE DATABASE "'+database+'"');
     const env={...process.env,DATABASE_URL:databaseUrl,CONTENT_STUDIO_MEDIA_DIR:mediaDir,CONTENT_STUDIO_HOST:"127.0.0.1",OPENAI_API_KEY:""};
     await runNode(["scripts/migrate.ts"],env,"Database migrations");
     const port=await freePort();
     server=spawn(process.execPath,["--import","tsx","scripts/content-studio-server.ts"],{env:{...env,CONTENT_STUDIO_PORT:String(port)},stdio:["ignore","pipe","pipe"]});
-    let serverOutput="";
     server.stdout.setEncoding("utf8").on("data",(s:string)=>{serverOutput+=s;});
     server.stderr.setEncoding("utf8").on("data",(s:string)=>{serverOutput+=s;});
     const base="http://127.0.0.1:"+port;
@@ -71,7 +71,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       ["Район","Центральный","Подтверждено"],
     ]);
     const imported=await fetch(base+"/api/passport/import",{method:"POST",headers:{"Content-Type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","X-File-Name":"synthetic-test.docx","X-Property-Id":propertyId},body:docx});
-    assert.equal(imported.status,201,await imported.text());
+    assert.equal(imported.status,201,await imported.clone().text());
     const importedBody=await imported.json() as {passportId:string;propertyId:string;status:string;suggestedFields:Record<string,string>;verified:boolean};
     assert.equal(importedBody.propertyId,propertyId);
     assert.equal(importedBody.status,"EXTRACTED");
@@ -94,7 +94,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     assert.equal(blocked.status,409,"draft generation must be blocked before employee review");
 
     const reviewed=await fetch(base+"/api/passport/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passportId:importedBody.passportId,propertyId,confirmedFields:importedBody.suggestedFields})});
-    assert.equal(reviewed.status,200,await reviewed.text());
+    assert.equal(reviewed.status,200,await reviewed.clone().text());
     const reviewBody=await reviewed.json() as {reviewed:boolean};
     assert.equal(reviewBody.reviewed,true);
 
