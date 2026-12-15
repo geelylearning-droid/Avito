@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { lstat, mkdir, open, readdir, rename, rm, stat, unlink } from "node:fs/promises";
+import { lstat, mkdir, open, readFile, readdir, rename, rm, stat, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 export interface MediaStorageReconciliation {
@@ -61,7 +61,7 @@ export class LocalMediaStorage {
   }
 
   async read(storageKey: string): Promise<Buffer> {
-    return await import("node:fs/promises").then(({ readFile }) => readFile(this.resolveKey(storageKey)));
+    return await readFile(this.resolveKey(storageKey));
   }
 
   async reconcile(referencedKeys: ReadonlySet<string>, gracePeriodMs = 24 * 60 * 60 * 1000, now = Date.now()): Promise<MediaStorageReconciliation> {
@@ -78,11 +78,12 @@ export class LocalMediaStorage {
         if (!temporaryFile && !imageFile) continue;
         const key = property.name + "/" + entry.name;
         try {
+          if (imageFile && referencedKeys.has(key)) continue;
           const info = await stat(resolve(propertyDir, entry.name));
           if (now - info.mtimeMs < gracePeriodMs) continue;
           await unlink(resolve(propertyDir, entry.name));
           if (temporaryFile) report.deletedTemporaryFiles.push(key);
-          else if (!referencedKeys.has(key)) report.deletedOrphans.push(key);
+          else report.deletedOrphans.push(key);
         } catch (error) {
           report.errors.push({ storageKey: key, message: error instanceof Error ? error.message : "unknown_error" });
         }
