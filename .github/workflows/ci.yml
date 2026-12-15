@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, feat/photo-upload-storage-p0]
+    branches: [main]
 
 permissions:
   contents: read
