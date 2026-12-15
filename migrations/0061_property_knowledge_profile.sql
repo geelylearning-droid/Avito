@@ -35,6 +35,7 @@ CREATE TABLE property_facts (
   scope text NOT NULL
     CHECK (scope IN ('unit','building','complex','location','transaction')),
   field_key text NOT NULL CHECK (length(trim(field_key)) BETWEEN 1 AND 120),
+  origin_key text UNIQUE,
   value jsonb NOT NULL,
   normalized_value text NOT NULL CHECK (length(trim(normalized_value)) > 0),
   status text NOT NULL DEFAULT 'pending_review'
