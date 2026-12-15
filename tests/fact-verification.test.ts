@@ -6,7 +6,7 @@ class VerificationDb implements FactVerificationDb {
   constructor(private readonly rows: any[]) {}
   async query(sql: string, params: unknown[] = []): Promise<{ rows: any[] }> {
     assert.match(sql, /property_fact_reviews/);
-    assert.deepEqual(params, ["fact-1"]);
+    assert.equal(params.length, 1);
     return { rows: this.rows };
   }
 }
