@@ -47,6 +47,7 @@ test("reconciliation removes only old unreferenced files and reports missing ref
     const old = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
     const orphanPath = join(f.root, orphanKey);
     await utimes(orphanPath, old, old);
+    await utimes(join(f.root, f.key), old, old);
     await utimes(join(f.root, temporaryKey), old, old);
     const report = await f.storage.reconcile(new Set([f.key, missingKey]), 24 * 60 * 60 * 1000);
     assert.deepEqual(report.deletedOrphans, [orphanKey]);
