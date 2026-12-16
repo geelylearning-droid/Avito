@@ -122,3 +122,25 @@ Responses must distinguish unauthenticated (401), unauthorized (403), not found/
 ## Explicit non-goals
 
 No Avito or CRM integration, no automatic publication, no third-party identity provider, no public registration, no password-reset email workflow, no bulk fact approval, and no change to PR #176 or PR #177.
+
+
+## Implementation status (2026-12-16)
+
+Implemented in the current stacked branch:
+- Migration `0063_content_studio_employee_auth.sql`: employee accounts, opaque sessions, explicit property grants, authenticated reviewer FK, and a database trigger that rejects new fact-review audit rows without `reviewer_user_id`.
+- Scrypt password hash helpers, login normalization, opaque 256-bit session/CSRF tokens, SHA-256 token hashing and timing-safe token/password comparisons.
+- One-time initial admin bootstrap command: `npm run auth:bootstrap-admin -- <login> <display-name>`; password is read from hidden TTY input or stdin and is never accepted as a command-line argument.
+- Login/session/logout endpoints, same-origin checks, HttpOnly session cookie, CSRF token cookie/header validation, login throttling, and prior-session revocation on re-login.
+- Admin user list/create/deactivate endpoints; deactivation revokes all active sessions and the UI prevents self-deactivation.
+- Admin property grant/revoke endpoints.
+- Authenticated PKP fact/evidence listing, confirm/reject, and audit history. The server derives reviewer identity from the authenticated session and persists it in `reviewer_user_id`.
+- Basic employee UI for login/logout, fact review, evidence, audit history, user provisioning and property grants.
+- Loopback-only startup guard until the remaining application routes are protected.
+
+Still pending before any network/LAN deployment:
+- Apply authentication/authorization to every remaining Content Studio API route, not only PKP/auth routes.
+- HTTPS termination and `Secure` cookie enforcement for a supported trusted deployment boundary.
+- Admin-only source-access review UI/API and broader user/property administration UX.
+- Session expiry cleanup and operational security monitoring.
+
+The current server is intentionally restricted to `127.0.0.1`, `localhost`, or `::1`. The current HTTP cookie omits `Secure` only because the supported deployment is loopback HTTP; this must not be changed into a public/network deployment without the remaining controls.
