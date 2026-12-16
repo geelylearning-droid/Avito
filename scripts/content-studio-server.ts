@@ -111,13 +111,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </form>
 <div id="auth-current" class="photo-upload" hidden><strong id="auth-user-label"></strong><button class="copy" id="auth-logout" type="button">Выйти</button></div>
 </section>
-<section class="photo-panel" id="pkp-review-panel" style="margin:0 0 20px" hidden>
-<h2>Проверка фактов объекта</h2>
-<p>Здесь проверяются атомарные факты и доказательства из профиля знаний. Решение сохраняется в неизменяемом аудите с учётной записью сотрудника.</p>
-<div class="photo-upload"><input id="pkp-property-id" placeholder="UUID объекта" maxlength="36" style="padding:11px;border:1px solid #dfe3da;border-radius:9px;min-width:280px"><button class="copy" id="pkp-load-facts" type="button">Загрузить факты</button></div>
-<div id="pkp-facts-status" class="muted" style="margin-top:12px" aria-live="polite"></div>
-<div id="pkp-facts-list" class="photo-grid"></div>
-</section>
+
 <section class="photo-panel" id="admin-users-panel" style="margin:0 0 20px" hidden>
 <h2>Управление сотрудниками и доступом</h2>
 <p>Создавайте учётные записи и выдавайте доступ только к нужным объектам. Администратор не получает доступ к объекту автоматически.</p>
@@ -242,7 +236,15 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="field"><label for="passport-property-select">Объект, к которому привязывается паспорт</label><select id="passport-property-select" required><option value="">Войдите и выберите доступный объект</option></select></div>
 <div class="photo-upload"><input id="passport-file" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><button class="copy" id="import-passport" type="button">Загрузить и извлечь данные</button></div>
 <p id="passport-notice" class="muted" aria-live="polite"></p><textarea id="passport-extracted-text" readonly aria-label="Извлечённый текст паспорта" style="width:100%;min-height:120px;border:1px solid #dfe3da;border-radius:9px;padding:11px;font:inherit;font-size:12px"></textarea>
-</section><h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
+</section>
+<section class="photo-panel" id="pkp-review-panel" style="margin:0 0 20px" hidden>
+<h2>Проверка фактов объекта</h2>
+<p>Здесь проверяются атомарные факты и доказательства из профиля знаний. Решение сохраняется в неизменяемом аудите с учётной записью сотрудника.</p>
+<div class="photo-upload"><input id="pkp-property-id" placeholder="UUID объекта" maxlength="36" style="padding:11px;border:1px solid #dfe3da;border-radius:9px;min-width:280px"><button class="copy" id="pkp-load-facts" type="button">Загрузить факты</button></div>
+<div id="pkp-facts-status" class="muted" style="margin-top:12px" aria-live="polite"></div>
+<div id="pkp-facts-list" class="photo-grid"></div>
+</section>
+<h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
 <div class="layout"><section class="panel"><h2>Карточка объекта</h2>
 <form id="property-form"><input type="hidden" name="propertyId" value=""><input type="hidden" name="passportId" value="">
 <div class="twocol"><div class="field"><label>Город (для точного сравнения)</label><input name="city" maxlength="120" placeholder="Казань"></div><div class="field"><label>Район (если известен)</label><input name="district" maxlength="120" placeholder="Центр"></div></div><div class="twocol"><div class="field"><label>Комнат</label><input name="rooms" type="number" min="0" max="20" placeholder="2"></div><div class="field"><label>Площадь, м²</label><input name="area" type="number" min="1" step=".1" placeholder="61.4"></div></div>
