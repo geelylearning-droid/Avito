@@ -881,8 +881,25 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
 <script>
 (function(){
   let authUser = null;
+  let accessibleProperties = [];
   const byId = function(id){ return document.getElementById(id); };
   const setText = function(id, value){ byId(id).textContent = value; };
+  function applySelectedPropertyToForm(propertyId){
+    const property=accessibleProperties.find(item=>item.propertyId===propertyId);
+    const propertyForm=byId("property-form");
+    if(!propertyForm)return;
+    const values={
+      address:property?.address??"",
+      complex:property?.complex_name??"",
+      rooms:property?.rooms??"",
+      area:property?.area_m2??"",
+      price:property?.price_kopecks!=null?Math.round(Number(property.price_kopecks)/100):""
+    };
+    for(const [name,value] of Object.entries(values)){
+      const field=propertyForm.elements.namedItem(name);
+      if(field)field.value=String(value);
+    }
+  }
   async function request(url, options){
     const response = await fetch(url, Object.assign({credentials:"same-origin"}, options || {}));
     let body = {};
@@ -900,7 +917,8 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       const response=await fetch("/api/properties/accessible");
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||"Не удалось загрузить доступные объекты");
-      for(const property of result.properties||[]){
+      accessibleProperties=result.properties||[];
+      for(const property of accessibleProperties){
         const option=document.createElement("option");
         option.value=property.propertyId;
         const details=[property.label,property.rooms!==null&&property.rooms!==undefined?property.rooms+" комн.":null,property.area_m2?property.area_m2+" м²":null].filter(Boolean);
@@ -910,8 +928,9 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       if(previous&&Array.from(select.options).some(option=>option.value===previous))select.value=previous;
       byId("property-form").elements.namedItem("propertyId").value=select.value;
       byId("pkp-property-id").value=select.value;
+      applySelectedPropertyToForm(select.value);
       if(select.value)await loadFacts();
-      if(!(result.properties||[]).length)select.innerHTML='<option value="">Нет доступных объектов — обратитесь к администратору</option>';
+      if(!accessibleProperties.length)select.innerHTML='<option value="">Нет доступных объектов — обратитесь к администратору</option>';
     }catch(error){select.innerHTML='<option value="">Ошибка загрузки объектов</option>';setText("auth-message",error.message);}
   }
   byId("passport-property-select")?.addEventListener("change",function(){
@@ -919,6 +938,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
     byId("property-form").elements.namedItem("propertyId").value=this.value;
     byId("property-form").elements.namedItem("passportId").value="";
     byId("pkp-property-id").value=this.value;
+    applySelectedPropertyToForm(this.value);
     if(this.value)loadFacts();else{byId("pkp-facts-list").replaceChildren();setText("pkp-facts-status","Выберите объект, чтобы проверить его факты.");}
     setText("passport-notice",this.value?"Паспорт будет привязан к выбранному объекту.":"Сначала выберите объект.");
   });
