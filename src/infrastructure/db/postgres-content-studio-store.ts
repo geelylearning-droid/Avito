@@ -17,10 +17,7 @@ export class PostgresContentStudioStore {
       await client.query(
         `INSERT INTO properties(id,property_type,status,complex_name,address,rooms,area_m2,floor,floors_total,price_kopecks,source_payload,created_at,updated_at)
          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$12)
-         ON CONFLICT(id) DO UPDATE SET property_type=EXCLUDED.property_type,status=EXCLUDED.status,
-         complex_name=EXCLUDED.complex_name,address=EXCLUDED.address,rooms=EXCLUDED.rooms,area_m2=EXCLUDED.area_m2,
-         floor=EXCLUDED.floor,floors_total=EXCLUDED.floors_total,price_kopecks=EXCLUDED.price_kopecks,
-         source_payload=EXCLUDED.source_payload,updated_at=EXCLUDED.updated_at`,
+         ON CONFLICT(id) DO NOTHING`,
         [property.id,property.propertyType,property.status,property.complex ?? null,property.address ?? null,
          property.rooms ?? null,property.areaM2 ?? null,property.floor ?? null,property.floorsTotal ?? null,
          property.priceKopecks ?? null,JSON.stringify({kitchenAreaM2:property.kitchenAreaM2,features:property.features,
