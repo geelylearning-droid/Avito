@@ -84,6 +84,35 @@ export class PostgresEmployeeAuthStore {
     return result.rows[0] as AuthenticatedEmployee;
   }
 
+  async deactivateUser(userId: string): Promise<boolean> {
+    const result = await this.db.query(
+      `WITH admin_lock AS MATERIALIZED (
+         SELECT pg_advisory_xact_lock(761829343)
+       ), target AS MATERIALIZED (
+         SELECT id, role FROM content_studio_users WHERE id=$1::uuid
+       ), deactivated AS (
+         UPDATE content_studio_users u
+         SET is_active=false, updated_at=now()
+         FROM target, admin_lock
+         WHERE u.id=target.id AND u.is_active=true
+           AND (target.role <> 'admin' OR EXISTS (
+             SELECT 1 FROM content_studio_users other
+             WHERE other.role='admin' AND other.is_active=true AND other.id<>target.id
+           ))
+         RETURNING u.id
+       ), revoked AS (
+         UPDATE content_studio_sessions s
+         SET revoked_at=now()
+         FROM deactivated d
+         WHERE s.user_id=d.id AND s.revoked_at IS NULL
+         RETURNING s.id
+       )
+       SELECT id::text FROM deactivated`,
+      [userId],
+    );
+    return result.rows.length > 0;
+  }
+
   async listUsers(): Promise<Array<AuthenticatedEmployee & { isActive: boolean }>> {
     const result = await this.db.query(
       `SELECT id::text, login_normalized AS login, display_name AS "displayName",
