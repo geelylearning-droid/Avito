@@ -39,6 +39,7 @@ export async function reviewAndImportPassportDocument(
   passportId: string,
   propertyId: string,
   submittedFields: unknown,
+  reviewerUserId: string,
   observedAt: string = new Date().toISOString(),
 ): Promise<PassportKnowledgeImportResult> {
   const reviewedFields = await reviewPassportDocument(
@@ -46,6 +47,7 @@ export async function reviewAndImportPassportDocument(
     passportId,
     propertyId,
     submittedFields,
+    reviewerUserId,
   );
 
   await knowledge.ensureProfile(propertyId);
