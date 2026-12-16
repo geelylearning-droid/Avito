@@ -8,6 +8,7 @@ export interface AuthenticatedReviewer {
   propertyIds: ReadonlySet<string>;
   issuer: "trusted_reverse_proxy";
   authenticatedAt: string;
+  nonce: string;
 }
 
 export interface TrustedReviewerRequest {
@@ -54,6 +55,7 @@ export function trustedReviewerSigningPayload(input: {
   properties: string;
   timestamp: string;
   bodySha256: string;
+  nonce: string;
 }): string {
   return [
     input.method.toUpperCase(),
@@ -63,6 +65,7 @@ export function trustedReviewerSigningPayload(input: {
     canonicalList(input.properties).join(","),
     input.timestamp,
     input.bodySha256.toLowerCase(),
+    input.nonce,
   ].join("\n");
 }
 
@@ -91,8 +94,9 @@ export function authenticateTrustedReviewer(
   const timestamp = header(headers, "x-cs-timestamp");
   const bodySha256 = header(headers, "x-cs-body-sha256");
   const signature = header(headers, "x-cs-signature");
+  const nonce = header(headers, "x-cs-nonce");
 
-  if (!subject || !rolesHeader || !propertiesHeader || !timestamp || !bodySha256 || !signature) {
+  if (!subject || !rolesHeader || !propertiesHeader || !timestamp || !bodySha256 || !signature || !nonce) {
     throw new ReviewerAuthenticationError("review_auth_missing", "A trusted reviewer assertion is required.");
   }
   if (!SUBJECT.test(subject) || !/^\d{10}$/.test(timestamp) || !/^[a-f0-9]{64}$/i.test(bodySha256) || !/^[a-f0-9]{64}$/i.test(signature)) {
@@ -124,6 +128,7 @@ export function authenticateTrustedReviewer(
     properties: properties.join(","),
     timestamp,
     bodySha256,
+    nonce,
   });
   const expected = createHmac("sha256", secret).update(payload).digest();
   const supplied = Buffer.from(signature, "hex");
@@ -137,6 +142,7 @@ export function authenticateTrustedReviewer(
     propertyIds: new Set(properties),
     issuer: "trusted_reverse_proxy",
     authenticatedAt: new Date(issuedAt).toISOString(),
+    nonce,
   };
 }
 
