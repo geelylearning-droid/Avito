@@ -107,32 +107,31 @@ Still required:
 - forecast calibration and stress testing;
 - continuous measurement of contribution-margin lift.
 
-## Current development priority
+## Current development priority — owner-approved delivery sequence
 
-**Owner-approved active scope (2026-12-16):** deliver a reliable local employee workflow first. Avito and CRM integrations, live listing mutations, automatic publication and public/network deployment remain explicitly deferred until separately authorized. The older data-to-margin and live-account priorities below remain future backlog, not current execution instructions.
+**Decision date: 2026-12-16.** This section is the authoritative execution order. Older phases above describe long-term architecture/backlog and are not permission to start those workstreams.
 
-1. **P0: Stabilize Publication Studio and verify the employee journey.** Complete the property-scoped workflow: select object → upload passport → review extracted suggestions → separately confirm PKP facts → generate and edit title/description variants → select the primary version → upload and organize photos → review a preparation-readiness checklist. Keep the product local; no publication. The continuous synthetic HTTP journey now covers passport through photo lifecycle in one isolated database and local server. Browser-level visual validation and real employee usability remain open.
-2. **P1: Description Intelligence.** Improve semantic coverage, buyer-intent arguments, factual consistency, editorial quality, hook and CTA checks, and optional lead-magnet validation. Distinguish observed facts, hypotheses and measured effects; never treat competitor phrase frequency or synthetic scores as conversion evidence.
-3. **P2: Photo Intelligence.** Assess hero-image suitability, technical quality and gallery order. Treat scores as heuristics until real listing performance data is lawfully available; do not claim marketplace CTR lift from synthetic tests.
-4. **P3: Segmented Competitive Intelligence.** Keep competitor research as a separate workflow by comparable property segment. Report sample size and uncertainty; say “данных недостаточно” when evidence is weak.
-5. **P4: Own-listing analytics and unit economics — offline design only for now.** Preserve the non-duplicative analytics direction and evidence contracts, but do not connect Avito or CRM or infer live performance without authorized source data.
-6. **P5: Avito/CRM integration and live pilot — deferred.** The prior roadmap's data-to-margin reconciliation, causal promotion optimization, operator financial center and live pilot remain future work. Start only after explicit owner authorization, account/data access and verified official capabilities.
+1. **P0 — Finish the Publication Studio vertical slice.** Complete the currently stacked Description/Photo Intelligence work only to the extent needed for the employee journey. Resolve the concrete PR #197 migration failure, validate the photo role/cover/gallery experience once in a real browser, then perform one end-to-end synthetic employee walkthrough: select object → import passport → review suggestions → separately confirm PKP facts → generate/edit/select text → upload/classify/reorder photos and choose cover → preparation-readiness checklist. Do not publish. No further feature expansion inside this gate.
+2. **P0 exit and stabilization.** Review the actual PR dependency chain and diffs; reconcile migrations and docs; keep the candidate local-only; record exact SHA and evidence. CI green is necessary, not sufficient. Do not merge a large or stacked PR automatically; integration into `main` requires a separate explicit decision after safe diff review.
+3. **P1 — Listing Intelligence.** After Publication Studio passes its acceptance gate, deliver a useful read-only operator view of our own listings and their economics. Begin with offline/synthetic contracts and the minimum data model/report needed; do not build a speculative analytics platform. Reuse Avito-native metrics when a future authorized API integration becomes available rather than duplicating them.
+4. **P2 — Official Avito API integration (deferred).** Start only after separate owner authorization and verified account access, official scopes, method eligibility and data semantics. First deliver a read-only connector for the exact Listing Intelligence use cases, with provenance, completeness/freshness, idempotent sync and audit. No live listing mutations, paid promotion actions or automatic publication by default.
+5. **P3 — Competitive Intelligence.** A separate segment-based workflow, not a required step for each listing. Show sample size and uncertainty; say “данных недостаточно” where appropriate. Do not infer performance from phrase frequency.
+6. **P4 — Experiment & Learning Engine.** Use our own listing outcomes and controlled, valid comparisons. Separate observation from causal evidence and business impact. No CTR, ranking, conversion or profit claims from synthetic fixtures or editorial heuristics.
 
+CRM integration, automatic publication, live Avito mutations, public/network deployment and bounded autonomy remain deferred until separately authorized. See [the product delivery governance decision](ARCHITECTURE_DECISIONS/2026-12-16-product-delivery-governance.md).
 
-## New active workstream — Content Intelligence before live integrations
+## Product delivery operating rules
 
-**Owner direction (2026-11-09): do not connect Avito or CRM yet.** The accounts/data are not available for live integration. Do not start those integrations until the owner explicitly opens that phase and provides access/data.
-
-Current workstream:
-1. **Description Intelligence Core.** Implement property fact validation/provenance, buyer-intent analysis, semantic clusters, description linting, hook/CTA checks, optional lead-magnet validation, "Пиши, сокращай" editorial checks and fact/compliance checks.
-2. **Competitor description research.** Compare comparable public listings for structure, wording, semantic patterns, hooks, CTAs and lead-magnet offers. Record only observable facts and sample sizes. Frequency is not effectiveness; do not invent competitor views, contacts, conversion or spend.
-3. **Description variants and operator review.** Generate editable, fact-grounded alternatives with clear explanations and unresolved questions. No automatic publication.
-4. **Offline evaluation.** Use manual verified facts and synthetic fixtures clearly marked as synthetic. Expert scores and offline tests are not evidence of Avito ranking or conversion lift.
-5. **Later, after explicit authorization:** connect official Avito data and CRM outcomes, then measure impressions-to-views, views-to-contacts, qualified leads, viewings, deals and margin using validated windows and provenance.
-
-`Description Intelligence Core` has an initial implementation slice in code: semantic coverage by cluster, buyer-segment evidence and explainable argument hypotheses, copy quality lint, hook/CTA checks, optional lead-magnet promise validation, numeric fact matching and Content Studio display. Synthetic regression tests are present. This is still partial functionality, not a measured conversion improvement. The owner-approved Publication foundation and Content Intelligence sequence above take priority over the older data-to-margin integration backlog until Avito/CRM integration is explicitly authorized.
-
-Editorial requirements are specified in `docs/DESCRIPTION_INTELLIGENCE.md`. Hook and one CTA are required design checks in a standard description. A lead magnet is optional and may only be offered when the actual asset is ready and deliverable. Apply the principles of "Пиши, сокращай": clarity, concrete facts, useful information first, no filler or misleading hype. Hashtags are not used by default. Semantic keywords must be relevant, natural and true for the property.
+- Optimize for a completed employee capability and measurable business value, not commits, PR count, module count or test count.
+- Work in vertical slices. Keep Publication, Listing Intelligence, Competitive Intelligence and Experiment/Learning as distinct product workflows; retain a modular monolith until a real deployment/ownership boundary justifies separation.
+- Do not start a new product workstream while the current release gate is blocked. A stacked PR is acceptable only when it is a direct dependency of the same vertical slice.
+- Every PR must state: operator problem, visible capability delivered, acceptance evidence, known limitations and what is explicitly out of scope. Prefer small, reviewable diffs. No direct commits to `main`.
+- Tests are risk controls, not deliverables. Add or change tests only for a new behavior, regression, security boundary or concrete defect. Do not repeat a successful test cycle without code change or a specific risk. Use fast CI for routine changes and browser acceptance only for UI/critical workflows.
+- A successful CI run proves only the exact SHA and checks it executed. It does not prove employee usability, live integration, Avito ranking or business lift.
+- For each vertical slice, use the smallest sufficient acceptance sequence: exact-SHA automated checks → one browser walkthrough on synthetic/local data → record defects and fix only real blockers → stop. Do not endlessly polish already accepted functionality.
+- Report evidence in distinct states: **implemented**, **automated checks passed**, **browser-verified**, **employee-pilot verified**, **business impact measured**. Never collapse these into “done”.
+- Keep synthetic data clearly labelled. Missing or incomplete data is UNKNOWN, not zero. Separate facts, hypotheses and measured outcomes.
+- Preserve the security and autonomy boundary: no Avito/CRM credentials or connections, no live listing changes, no publication and no public deployment unless the owner explicitly opens that phase.
 
 ## CRM acquisition-cohort attribution
 
