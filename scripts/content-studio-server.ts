@@ -929,7 +929,10 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       byId("property-form").elements.namedItem("propertyId").value=select.value;
       byId("pkp-property-id").value=select.value;
       applySelectedPropertyToForm(select.value);
-      if(select.value)await loadFacts();
+      if(select.value){
+        await loadFacts();
+        byId("load-photo-library")?.click();
+      }
       if(!accessibleProperties.length)select.innerHTML='<option value="">Нет доступных объектов — обратитесь к администратору</option>';
     }catch(error){select.innerHTML='<option value="">Ошибка загрузки объектов</option>';setText("auth-message",error.message);}
   }
@@ -939,8 +942,22 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
     byId("property-form").elements.namedItem("passportId").value="";
     byId("pkp-property-id").value=this.value;
     applySelectedPropertyToForm(this.value);
-    if(this.value)loadFacts();else{byId("pkp-facts-list").replaceChildren();setText("pkp-facts-status","Выберите объект, чтобы проверить его факты.");}
-    setText("passport-notice",this.value?"Паспорт будет привязан к выбранному объекту.":"Сначала выберите объект.");
+    passportSuggestedKeys=[];
+    passportFile.value="";
+    passportText.value="";
+    passportReviewList.replaceChildren();
+    byId("passport-review-fields").style.display="none";
+    setText("passport-review-summary","");
+    byId("photo-library").replaceChildren();
+    setText("photo-library-status",this.value?"Загружаем галерею выбранного объекта…":"Сначала выберите объект.");
+    if(this.value){
+      loadFacts();
+      byId("load-photo-library")?.click();
+    }else{
+      byId("pkp-facts-list").replaceChildren();
+      setText("pkp-facts-status","Выберите объект, чтобы проверить его факты.");
+    }
+    setText("passport-notice",this.value?"Паспорт будет привязан к выбранному объекту. Предыдущий паспорт очищен.":"Сначала выберите объект.");
   });
   async function refreshAuth(){
     try {
