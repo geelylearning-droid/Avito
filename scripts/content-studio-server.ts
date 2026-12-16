@@ -1379,12 +1379,43 @@ const server = createServer(async (req, res) => {
         return;
       }
       if (session.user.role !== "admin") {
-        sendJson(res, 403, { error: "Administrator role required for this legacy API. Use the property-scoped PKP endpoints." });
-        return;
+        // Only allow legacy GET handlers whose resource can be resolved to one
+        // property before the handler runs. Everything else stays denied.
+        let scopedPropertyId: string | null = null;
+        if (req.method === "GET" && pool) {
+          const objectRoute = /^\\/api\\/objects\\/([0-9a-f-]{36})(?:\\/(?:listings|versions))?$/.exec(req.url ?? "");
+          const photoLibraryUrl = req.url?.startsWith("/api/photo-library?")
+            ? new URL(req.url, "http://localhost") : null;
+          const photoId = /^\\/api\\/photo-file\\/([0-9a-f-]{36})(?:\\?.*)?$/.exec(req.url ?? "");
+          const listingId = /^\\/api\\/listings\\/([0-9a-f-]{36})\\/content-performance$/.exec(req.url ?? "");
+          const trendId = /^\\/api\\/financial-center\\/trends\\/([0-9a-f-]{36})(?:\\?.*)?$/.exec(req.url ?? "");
+          if (objectRoute) {
+            scopedPropertyId = objectRoute[1]!;
+          } else if (photoLibraryUrl) {
+            scopedPropertyId = photoLibraryUrl.searchParams.get("propertyId");
+          } else if (photoId) {
+            const result = await pool.query("SELECT property_id::text FROM listing_media WHERE id=$1::uuid", [photoId[1]]);
+            scopedPropertyId = result.rows[0]?.property_id ? String(result.rows[0].property_id) : null;
+          } else if (listingId || trendId) {
+            const id = listingId?.[1] ?? trendId?.[1];
+            const result = await pool.query("SELECT property_id::text FROM listings WHERE id=$1::uuid", [id]);
+            scopedPropertyId = result.rows[0]?.property_id ? String(result.rows[0].property_id) : null;
+          }
+        }
+        if (!scopedPropertyId || !await employeeAuthStore!.hasPropertyGrant(session.user.id, scopedPropertyId)) {
+          sendJson(res, 404, { error: "Resource not found or property access is not granted." });
+          return;
+        }
       }
-      if (req.method !== "GET" && !hasValidCsrf(req, session.csrfTokenHash)) {
-        sendJson(res, 403, { error: "CSRF validation failed." });
-        return;
+      if (req.method !== "GET") {
+        if (!hasValidCsrf(req, session.csrfTokenHash)) {
+          sendJson(res, 403, { error: "CSRF validation failed." });
+          return;
+        }
+        if (session.user.role !== "admin") {
+          sendJson(res, 403, { error: "Administrator role required for this legacy mutation." });
+          return;
+        }
       }
     }
 
