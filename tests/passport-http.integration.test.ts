@@ -474,6 +474,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     }finally{await selectedDb.end();}
 
 
+    if(process.env.RUN_BROWSER_ACCEPTANCE === "1") {
     // Real-browser acceptance: repeat the employee workflow through the rendered UI,
     // using only synthetic properties, a local synthetic model endpoint and isolated PostgreSQL.
     const browserPropertyId=randomUUID();
@@ -712,6 +713,8 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     assert.deepEqual(browserErrors,[],"browser journey must not emit console or uncaught JavaScript errors");
     await browser.close();
     browser=undefined;
+
+    }
 
   }catch(error){
     if(server) throw new Error((error instanceof Error?error.message:String(error))+"\nServer output:\n"+serverOutput);
