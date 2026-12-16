@@ -562,15 +562,16 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       pendingFacts=page.locator("#pkp-facts-list article").filter({hasText:"pending_review"});
       pendingCount=await pendingFacts.count();
     }
+    const draftResponsePromise=page.waitForResponse(response=>(
+      new URL(response.url()).pathname==="/api/draft"
+    ));
     await page.locator("#generate").click();
-    await page.waitForFunction(()=>(
-      document.querySelectorAll("#cards .result").length===3 ||
-      ((document.querySelector("#notice") as HTMLElement|null)?.style.display!=="none" &&
-        !!document.querySelector("#notice")?.textContent?.trim())
-    ),undefined,{timeout:60000});
-    const browserGeneratedCount=await page.locator("#cards .result").count();
-    assert.equal(browserGeneratedCount,3,
-      "browser UI must render all three generated approaches; notice: "+(await page.locator("#notice").textContent()??""));
+    const draftResponse=await draftResponsePromise;
+    const draftResponseBody=await draftResponse.json();
+    assert.equal(draftResponse.status(),200,
+      "browser draft endpoint must accept only reviewed facts: "+JSON.stringify(draftResponseBody));
+    await page.locator("#cards .result").nth(2).waitFor({state:"visible",timeout:30000});
+    assert.equal(await page.locator("#cards .result").count(),3,"browser UI must render all three generated approaches");
 
     const firstResult=page.locator("#cards .result").first();
     await firstResult.locator('input[aria-label="Заголовок"]').fill("Синтетическая квартира — проверенный заголовок");
