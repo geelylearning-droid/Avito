@@ -100,7 +100,7 @@ No Avito or CRM connection, no automatic publication, no competitor scraping, no
 - A passport upload requires an authenticated admin or reviewer, a valid CSRF token, and an existing properties.id selected by the employee.
 - The server checks the property row before writing the document, then persists passport_documents.property_id in the same insert as the document metadata. A client-generated UUID is never treated as a property.
 - Review resolves the property's ID from the persisted passport row. Any propertyId supplied by the client is ignored; reviewers must hold an explicit grant for that persisted property. Admins may review any existing property.
-- Migration 0064_passport_property_binding.sql adds NOT VALID check and foreign-key constraints. Existing historical unbound passport rows remain readable for reconciliation, while new writes must carry a real property ID.
+- Migration 0064_passport_property_binding.sql adds NOT VALID check and foreign-key constraints. Existing historical unbound passport rows are preserved but remain inaccessible through property-scoped HTTP routes until a controlled reconciliation assigns a valid property ID.
 - GET /api/properties/accessible returns all existing properties to admins and only explicitly granted properties to other employees. The passport UI uses this endpoint for the property selector rather than asking employees to enter UUIDs.
 - GET /api/properties/:propertyId/passports and GET /api/passports/:passportId are authenticated, property-scoped reads. Non-granted and unknown resources return 404.
 - Passport upload/review allow only admins and reviewers and require same-origin CSRF validation. Readers cannot upload or review.
