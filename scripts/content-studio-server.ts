@@ -738,7 +738,11 @@ async function refreshListingIntelligence(){
     : "Недостаточно данных";
   const latestCapture=observations.reduce((max,row)=>!max||Date.parse(row.statsCapturedAt)>Date.parse(max)?row.statsCapturedAt:max,null);
   const recentSeven=observations.slice(-7);
-  const sevenDaysComplete=recentSeven.length===7&&recentSeven.every((row,index)=>index===0||Date.parse(row.day)-Date.parse(recentSeven[index-1].day)===86400000);
+  const nowUtc=new Date();
+  const expectedLastCompleteDay=Date.UTC(nowUtc.getUTCFullYear(),nowUtc.getUTCMonth(),nowUtc.getUTCDate())-86400000;
+  const sevenDaysComplete=recentSeven.length===7
+    &&recentSeven.every((row,index)=>index===0||Date.parse(row.day)-Date.parse(recentSeven[index-1].day)===86400000)
+    &&Date.parse(recentSeven[6].day)===expectedLastCompleteDay;
   const funnelComplete=sevenDaysComplete&&recentSeven.every(row=>row.views!==null&&row.views!==undefined&&row.contacts!==null&&row.contacts!==undefined);
   const spendComplete=sevenDaysComplete&&recentSeven.every(row=>row.spendKopecks!==null&&row.spendKopecks!==undefined);
   const diagnostics=[];
