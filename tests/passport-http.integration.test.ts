@@ -437,7 +437,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       headers:{...reviewerHeaders("application/json"),"X-Property-ID":propertyId},
       body:JSON.stringify(draftPayload),
     });
-    const reviewerDraftBody=await reviewerDraft.json() as {saved?:boolean;variants?:Array<{id:string;angle:string;title:string;description:string;usedFacts:string[]}>;preparationChecklist?:{readyForEmployeeReview:boolean;blockers:string[];checks:{syntheticTestData:boolean}}};
+    const reviewerDraftBody=await reviewerDraft.json() as {saved?:boolean;variants?:Array<{id:string;angle:string;title:string;description:string;usedFacts:string[]}>;preparationChecklist?:{readyForEmployeeReview:boolean;publicationReadiness:string;blockers:string[];checks:{syntheticFixture:boolean}}};
     assert.equal(reviewerDraft.status,200,JSON.stringify(reviewerDraftBody));
     assert.equal(reviewerDraftBody.saved,true);
     assert.equal(reviewerDraftBody.variants?.length,3,"the employee must receive three distinct content angles");
@@ -445,7 +445,8 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       "the Metropol synthetic fixture must never become publication-ready");
     assert.ok(reviewerDraftBody.preparationChecklist?.blockers.includes("synthetic_test_data"),
       "the checklist must explain that this object is test data");
-    assert.equal(reviewerDraftBody.preparationChecklist?.checks.syntheticTestData,true);
+    assert.equal(reviewerDraftBody.preparationChecklist?.publicationReadiness,"BLOCKED_TEST_DATA");
+    assert.equal(reviewerDraftBody.preparationChecklist?.checks.syntheticFixture,true);
     assert.equal(copywriterRequests,1,"draft generation must use the synthetic copywriter endpoint, not the public API");
     assert.ok(reviewerDraftBody.variants?.every(item=>item.title.trim()&&item.description.length>=80));
     assert.ok(reviewerDraftBody.variants?.every(item=>item.usedFacts.length>0),"generated variants must retain references to verified PKP facts");
