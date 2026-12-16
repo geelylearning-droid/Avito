@@ -253,7 +253,9 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
   }finally{
     server?.kill("SIGTERM");
     if(server) await new Promise<void>(resolve=>{if(server!.exitCode!==null)return resolve();server!.once("exit",()=>resolve());setTimeout(()=>{server!.kill("SIGKILL");resolve();},3000);});
-    await admin.query('DROP DATABASE IF EXISTS "'+database+'" WITH (FORCE)').catch(()=>undefined);
+    await admin.query('DROP DATABASE IF EXISTS "'+database+'"').catch((error: unknown) => {
+      console.error("Could not clean up passport HTTP integration database", database, error);
+    });
     await admin.end();
     await rm(workDir,{recursive:true,force:true});
   }
