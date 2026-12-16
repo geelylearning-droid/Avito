@@ -24,7 +24,8 @@ export class ReviewerAuthenticationError extends Error {
       | "review_auth_not_configured"
       | "review_auth_missing"
       | "review_auth_invalid"
-      | "review_auth_expired",
+      | "review_auth_expired"
+      | "review_auth_forbidden",
     message: string,
   ) {
     super(message);
@@ -146,7 +147,7 @@ export function requireReviewerPermission(
 ): void {
   if (!reviewer.roles.has(permission) || !reviewer.propertyIds.has(propertyId)) {
     throw new ReviewerAuthenticationError(
-      "review_auth_invalid",
+      "review_auth_forbidden",
       "The reviewer is not authorized for this operation.",
     );
   }
