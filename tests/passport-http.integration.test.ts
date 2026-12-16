@@ -164,7 +164,13 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     const docx=createSyntheticPassportDocx([
       ["Название проекта","Клубный дом «Тестовый»","Подтверждено"],
       ["Адрес","г. Воронеж, ул. Тестовая, д. 10","Подтверждено"],
+      ["Город","Воронеж","Подтверждено"],
       ["Район","Центральный","Подтверждено"],
+      ["Комнатность","1","Подтверждено"],
+      ["Общая площадь","34.8","Подтверждено"],
+      ["Цена","7395000","Подтверждено"],
+      ["Этаж","8","Подтверждено"],
+      ["Этажность","25","Подтверждено"],
     ]);
     const imported=await fetch(base+"/api/passport/import",{method:"POST",headers:{...authHeaders("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),"X-File-Name":"synthetic-test.docx","X-Property-Id":propertyId},body:new Uint8Array(docx)});
     assert.equal(imported.status,201,await imported.clone().text());
