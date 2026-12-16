@@ -254,7 +254,7 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     assert.equal(readerPhoto.status, 200, await readerPhoto.text() + " | granted reader may view property media");
     assert.equal(storedPhoto.status, 200, await storedPhoto.clone().text() + " | granted reviewer may read property media");
     assert.equal(storedPhoto.headers.get("content-type"), "image/jpeg");
-    assert.match(storedPhoto.headers.get("cache-control") ?? "", /(?:^|,)\\s*no-store(?:,|$)/i, "authorized media must not be retained in browser caches");
+    assert.match(storedPhoto.headers.get("cache-control") ?? "", /(?:^|,)\s*no-store(?:,|$)/i, "authorized media must not be retained in browser caches");
     assert.deepEqual(Buffer.from(await storedPhoto.arrayBuffer()), photoBytes);
 
     const reorderWithoutCsrf = await fetch(base + "/api/photo-reorder", {
