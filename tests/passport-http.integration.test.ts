@@ -600,48 +600,70 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     assert.equal(await page.locator("#compare-output article").count(),2,
       "employee must be able to compare saved titles and descriptions in the browser");
 
+    // Photo mutations are intentionally admin-only. Keep the reviewer workflow
+    // above unchanged and exercise upload/reorder/cover/delete in a separate admin session.
+    const adminPage=await browser.newPage();
+    const adminBrowserErrors:string[]=[];
+    adminPage.on("pageerror",error=>adminBrowserErrors.push("pageerror: "+error.message));
+    adminPage.on("console",message=>{if(message.type()==="error")adminBrowserErrors.push("console: "+message.text());});
+    await adminPage.goto(base,{waitUntil:"domcontentloaded"});
+    await adminPage.locator("#auth-login").fill("passport.http.admin");
+    await adminPage.locator("#auth-password").fill("passport-http-admin-password-2026");
+    await adminPage.locator("#auth-login-form button[type=submit]").click();
+    await adminPage.locator("#auth-current").waitFor({state:"visible"});
+    await adminPage.waitForFunction((id)=>(
+      Array.from((document.querySelector("#passport-property-select") as HTMLSelectElement|null)?.options??[])
+        .some(option=>option.value===id)
+    ),browserPropertyId);
+    await adminPage.locator("#passport-property-select").selectOption(browserPropertyId);
+    await adminPage.waitForFunction((id)=>(
+      (document.querySelector('#property-form [name="propertyId"]') as HTMLInputElement|null)?.value===id
+    ),browserPropertyId);
+
     const tinyPng=Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/r9sAAAAASUVORK5CYII=",
       "base64",
     );
-    const initialGalleryStatus=await page.locator("#photo-library-status").textContent();
-    await page.locator("#photo-files").setInputFiles([
+    const initialGalleryStatus=await adminPage.locator("#photo-library-status").textContent();
+    await adminPage.locator("#photo-files").setInputFiles([
       {name:"synthetic-room-a.png",mimeType:"image/png",buffer:tinyPng},
       {name:"synthetic-room-b.png",mimeType:"image/png",buffer:tinyPng},
     ]);
-    const photoResponsePromise=page.waitForResponse(response=>(
+    const photoResponsePromise=adminPage.waitForResponse(response=>(
       new URL(response.url()).pathname==="/api/photo-assess"
     ));
-    await page.locator("#analyze-photos").click();
+    await adminPage.locator("#analyze-photos").click();
     const photoResponse=await photoResponsePromise;
     const photoResponseBody=await photoResponse.json();
-    assert.equal(photoResponse.status(),200,"photo assessment API failed: "+JSON.stringify(photoResponseBody));
-    await page.waitForFunction(()=>(
+    assert.equal(photoResponse.status(),200,"admin photo assessment API failed: "+JSON.stringify(photoResponseBody));
+    await adminPage.waitForFunction(()=>(
       (document.querySelector("#photo-notice") as HTMLElement|null)?.style.display!=="none" &&
       !!document.querySelector("#photo-notice")?.textContent?.trim()
     ),undefined,{timeout:30000});
-    const photoNoticeText=await page.locator("#photo-notice").textContent();
-    assert.match(photoNoticeText??"",/Сохранено фотографий: 2/,"photo upload was not confirmed by the UI: "+(photoNoticeText??""));
-    await page.waitForFunction((initial)=>(
+    const photoNoticeText=await adminPage.locator("#photo-notice").textContent();
+    assert.match(photoNoticeText??"",/Сохранено фотографий: 2/,"admin photo upload was not confirmed by the UI: "+(photoNoticeText??""));
+    await adminPage.waitForFunction((initial)=>(
       (document.querySelector("#photo-library-status")?.textContent??"")!==initial &&
       (document.querySelector("#photo-library-status")?.textContent??"")!=="Загружаем сохранённую галерею…"
-    ),initialGalleryStatus, {timeout:30000});
-    const galleryStatus=await page.locator("#photo-library-status").textContent();
-    assert.equal(await page.locator("#photo-library [data-photo-id]").count(),2,
-      "photo gallery did not load two saved images: "+(galleryStatus??""));
-    const secondPhoto=page.locator("#photo-library [data-photo-id]").nth(1);
+    ),initialGalleryStatus,{timeout:30000});
+    const galleryStatus=await adminPage.locator("#photo-library-status").textContent();
+    assert.equal(await adminPage.locator("#photo-library [data-photo-id]").count(),2,
+      "admin photo gallery did not load two saved images: "+(galleryStatus??""));
+    const secondPhoto=adminPage.locator("#photo-library [data-photo-id]").nth(1);
     await secondPhoto.locator('button[data-move="up"]').click();
-    await page.locator("#save-photo-order").click();
-    await page.waitForFunction(()=>(
+    await adminPage.locator("#save-photo-order").click();
+    await adminPage.waitForFunction(()=>(
       (document.querySelector("#photo-library-status")?.textContent||"").includes("Порядок фотографий сохранён")
     ));
-    await page.locator('#photo-library [data-photo-id]').first().locator("button[data-cover]").click();
-    await page.waitForFunction(()=>(
+    await adminPage.locator('#photo-library [data-photo-id]').first().locator("button[data-cover]").click();
+    await adminPage.waitForFunction(()=>(
       (document.querySelector("#photo-library-status")?.textContent||"").includes("Обложка сохранена")
     ));
-    page.on("dialog",dialog=>dialog.accept());
-    await page.locator('#photo-library [data-photo-id]').last().locator("button[data-delete]").click();
-    await page.waitForFunction(()=>document.querySelectorAll("#photo-library [data-photo-id]").length===1);
+    adminPage.on("dialog",dialog=>dialog.accept());
+    await adminPage.locator('#photo-library [data-photo-id]').last().locator("button[data-delete]").click();
+    await adminPage.waitForFunction(()=>document.querySelectorAll("#photo-library [data-photo-id]").length===1);
+    assert.deepEqual(adminBrowserErrors,[],"admin photo workflow must not emit console or uncaught JavaScript errors");
+    await adminPage.close();
 
     const deniedPkpStatus=await page.evaluate(async (id)=>{
       const response=await fetch("/api/pkp/properties/"+id+"/facts");
