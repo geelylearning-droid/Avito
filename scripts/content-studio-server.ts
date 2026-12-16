@@ -3,6 +3,15 @@ import { createServer } from "node:http";
 import { assertLoopbackBindHost } from "../src/application/auth/deployment-security.js";
 import pg from "pg";
 import { createHash, randomUUID } from "node:crypto";
+import { TLSSocket } from "node:tls";
+import {
+  createOpaqueSessionToken,
+  normalizeEmployeeLogin,
+  sha256Hex,
+  verifyEmployeePassword,
+  verifyTokenAgainstHash,
+} from "../src/application/auth/employee-auth-crypto.js";
+import { PostgresEmployeeAuthStore } from "../src/infrastructure/db/postgres-employee-auth-store.js";
 import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
@@ -55,6 +64,8 @@ const databaseUrl = process.env.DATABASE_URL?.trim();
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
 const mediaStorage = new LocalMediaStorage(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
+const employeeAuthStore = pool ? new PostgresEmployeeAuthStore(pool) : undefined;
+const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) : undefined;
 const titleExperimentStore = pool ? new PostgresTitleExperimentStore(pool) : undefined;
 const descriptionExperimentStore = pool ? new PostgresDescriptionExperimentStore(pool) : undefined;
@@ -737,8 +748,13 @@ if(result.variants.length<3){notice.textContent="Модель вернула м�
 finally{button.disabled=false;button.textContent="Создать 3 варианта объявления"}});
 </script></body></html>`;
 
-function sendJson(res: import("node:http").ServerResponse, status: number, value: unknown): void {
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+function sendJson(
+  res: import("node:http").ServerResponse,
+  status: number,
+  value: unknown,
+  headers: Record<string, string | string[]> = {},
+): void {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers });
   res.end(JSON.stringify(value));
 }
 function readRawBody(req: import("node:http").IncomingMessage, maxBytes = 10 * 1024 * 1024): Promise<Buffer> {
@@ -764,6 +780,61 @@ function readBody(req: import("node:http").IncomingMessage, maxBytes = 32_000): 
     });
     req.on("error", reject);
   });
+}
+function readCookie(req: import("node:http").IncomingMessage, name: string): string | undefined {
+  const header = req.headers.cookie;
+  if (!header) return undefined;
+  for (const part of header.split(";")) {
+    const separator = part.indexOf("=");
+    if (separator < 0) continue;
+    if (part.slice(0, separator).trim() === name) return part.slice(separator + 1).trim();
+  }
+  return undefined;
+}
+function isSameOrigin(req: import("node:http").IncomingMessage): boolean {
+  const origin = req.headers.origin;
+  const hostHeader = req.headers.host;
+  if (typeof origin !== "string" || typeof hostHeader !== "string") return false;
+  try {
+    const parsed = new URL(origin);
+    const expectedProtocol = req.socket instanceof TLSSocket ? "https:" : "http:";
+    return parsed.protocol === expectedProtocol && parsed.host.toLowerCase() === hostHeader.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+function authCookieHeaders(req: import("node:http").IncomingMessage, sessionToken: string, csrfToken: string): Record<string, string[]> {
+  const secure = req.socket instanceof TLSSocket ? "; Secure" : "";
+  return {
+    "set-cookie": [
+      "cs_session=" + sessionToken + "; Path=/api; HttpOnly; SameSite=Strict; Max-Age=28800" + secure,
+      "cs_csrf=" + csrfToken + "; Path=/api; SameSite=Strict; Max-Age=28800" + secure,
+    ],
+  };
+}
+function clearAuthCookieHeaders(req: import("node:http").IncomingMessage): Record<string, string[]> {
+  const secure = req.socket instanceof TLSSocket ? "; Secure" : "";
+  return {
+    "set-cookie": [
+      "cs_session=; Path=/api; HttpOnly; SameSite=Strict; Max-Age=0" + secure,
+      "cs_csrf=; Path=/api; SameSite=Strict; Max-Age=0" + secure,
+    ],
+  };
+}
+function allowLoginAttempt(key: string): boolean {
+  const now = Date.now();
+  const current = loginAttempts.get(key);
+  if (!current || current.resetAt <= now) {
+    loginAttempts.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
+    if (loginAttempts.size > 1000) {
+      for (const [candidate, value] of loginAttempts) if (value.resetAt <= now) loginAttempts.delete(candidate);
+      while (loginAttempts.size > 1000) loginAttempts.delete(loginAttempts.keys().next().value as string);
+    }
+    return true;
+  }
+  if (current.count >= 5) return false;
+  current.count += 1;
+  return true;
 }
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -836,6 +907,81 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "GET" && req.url === "/health") {
       sendJson(res, 200, { status: "ok", openaiConfigured: !!apiKey, databaseConfigured: !!contentStore, model: modelName });
+      return;
+    }
+    if (req.method === "GET" && req.url === "/api/auth/session") {
+      if (!employeeAuthStore) { sendJson(res, 503, { error: "Employee authentication requires DATABASE_URL and migration 0063." }); return; }
+      const rawSession = readCookie(req, "cs_session");
+      const session = rawSession ? await employeeAuthStore.resolveSession(sha256Hex(rawSession)) : undefined;
+      if (!session) {
+        sendJson(res, 200, { authenticated: false });
+        return;
+      }
+      let csrfToken = readCookie(req, "cs_csrf");
+      if (!csrfToken || !verifyTokenAgainstHash(csrfToken, session.csrfTokenHash)) {
+        csrfToken = createOpaqueSessionToken();
+        await employeeAuthStore.rotateCsrfToken(session.sessionId, sha256Hex(csrfToken));
+      }
+      const secure = req.socket instanceof TLSSocket ? "; Secure" : "";
+      sendJson(res, 200, {
+        authenticated: true,
+        user: { id: session.user.id, login: session.user.login, displayName: session.user.displayName, role: session.user.role },
+        csrfToken,
+      }, { "set-cookie": ["cs_csrf=" + csrfToken + "; Path=/api; SameSite=Strict; Max-Age=28800" + secure] });
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/auth/login") {
+      if (!employeeAuthStore) { sendJson(res, 503, { error: "Employee authentication requires DATABASE_URL and migration 0063." }); return; }
+      if (!isSameOrigin(req)) { sendJson(res, 403, { error: "Origin check failed." }); return; }
+      const remoteKey = req.socket.remoteAddress ?? "unknown";
+      if (!allowLoginAttempt(remoteKey)) { sendJson(res, 429, { error: "Too many login attempts. Try again later." }); return; }
+      const raw = await readBody(req, 4096);
+      if (!isObject(raw) || typeof raw.login !== "string" || typeof raw.password !== "string" || raw.password.length > 1024) {
+        sendJson(res, 400, { error: "Invalid login request." }); return;
+      }
+      let account;
+      try {
+        account = await employeeAuthStore.findActiveUserByLogin(normalizeEmployeeLogin(raw.login));
+      } catch {
+        account = undefined;
+      }
+      const passwordOk = account ? await verifyEmployeePassword(raw.password, account.passwordHash) : false;
+      if (!account || !passwordOk) {
+        sendJson(res, 401, { error: "Invalid login or password." });
+        return;
+      }
+      loginAttempts.delete(remoteKey);
+      const sessionToken = createOpaqueSessionToken();
+      const csrfToken = createOpaqueSessionToken();
+      await employeeAuthStore.createSession({
+        userId: account.id,
+        tokenHash: sha256Hex(sessionToken),
+        csrfTokenHash: sha256Hex(csrfToken),
+        expiresAt: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString(),
+      });
+      sendJson(res, 200, {
+        authenticated: true,
+        user: { id: account.id, login: account.login, displayName: account.displayName, role: account.role },
+        csrfToken,
+      }, authCookieHeaders(req, sessionToken, csrfToken));
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/auth/logout") {
+      if (!employeeAuthStore) { sendJson(res, 503, { error: "Employee authentication requires DATABASE_URL and migration 0063." }); return; }
+      if (!isSameOrigin(req)) { sendJson(res, 403, { error: "Origin check failed." }); return; }
+      const rawSession = readCookie(req, "cs_session");
+      const session = rawSession ? await employeeAuthStore.resolveSession(sha256Hex(rawSession)) : undefined;
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }, clearAuthCookieHeaders(req)); return; }
+      const csrfHeader = req.headers["x-csrf-token"];
+      const csrfCookie = readCookie(req, "cs_csrf");
+      if (typeof csrfHeader !== "string" || !csrfCookie || csrfHeader !== csrfCookie ||
+          !verifyTokenAgainstHash(csrfHeader, session.csrfTokenHash)) {
+        sendJson(res, 403, { error: "CSRF validation failed." }); return;
+      }
+      await employeeAuthStore.revokeSession(sha256Hex(rawSession));
+      sendJson(res, 200, { authenticated: false }, clearAuthCookieHeaders(req));
       return;
     }
 
