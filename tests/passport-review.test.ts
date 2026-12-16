@@ -11,6 +11,7 @@ class FakePassportDb {
   propertyId: string | null = null;
   extractedFields = { city: "Воронеж", address: "г. Воронеж, ул. Кольцовская, д. 15" };
   reviewedFields: Record<string, string> | null = null;
+  reviews: Array<{ reviewerUserId: string; propertyId: string; fields: Record<string, string> }> = [];
 
   async query(text: string, values: any[] = []): Promise<{ rows: any[] }> {
     if (text.startsWith("SELECT extracted_fields")) {
@@ -20,8 +21,8 @@ class FakePassportDb {
         ? { rows: [{ extracted_fields: this.extractedFields }] }
         : { rows: [] };
     }
-    if (text.startsWith("UPDATE passport_documents")) {
-      const [passportId, propertyId, fields] = values;
+    if (text.includes("INSERT INTO passport_document_reviews")) {
+      const [passportId, propertyId, fields, reviewerUserId] = values;
       if (passportId !== "passport-1" ||
           !(this.status === "EXTRACTED" || (this.status === "REVIEWED" && this.propertyId === propertyId))) {
         return { rows: [] };
@@ -29,7 +30,8 @@ class FakePassportDb {
       this.propertyId = propertyId;
       this.status = "REVIEWED";
       this.reviewedFields = JSON.parse(fields);
-      return { rows: [{ id: passportId }] };
+      this.reviews.push({ reviewerUserId, propertyId, fields: this.reviewedFields });
+      return { rows: [{ passport_id: passportId }] };
     }
     if (text.startsWith("SELECT id,reviewed_fields")) {
       const [passportId, propertyId] = values;
@@ -43,6 +45,7 @@ class FakePassportDb {
 
 test("passport review gate blocks generation until employee confirms every extracted field", async () => {
   const db = new FakePassportDb();
+  const reviewerUserId = "11111111-1111-4111-8111-111111111111";
   await assert.rejects(
     requireReviewedPassportDocument(db, "passport-1", "property-1", {
       city: "Воронеж",
@@ -52,15 +55,19 @@ test("passport review gate blocks generation until employee confirms every extra
   );
 
   await assert.rejects(
-    reviewPassportDocument(db, "passport-1", "property-1", { city: "Воронеж" }),
+    reviewPassportDocument(db, "passport-1", "property-1", { city: "Воронеж" }, reviewerUserId),
     /Не подтверждено поле паспорта: address/,
   );
 
   const confirmed = await reviewPassportDocument(db, "passport-1", "property-1", {
     city: "Воронеж",
     address: "г. Воронеж, ул. Кольцовская, д. 15",
-  });
+  }, reviewerUserId);
   assert.deepEqual(confirmed, db.reviewedFields);
+  assert.equal(db.reviews.length, 1);
+  assert.equal(db.reviews[0]?.reviewerUserId, reviewerUserId);
+  assert.equal(db.reviews[0]?.propertyId, "property-1");
+  assert.deepEqual(db.reviews[0]?.fields, confirmed);
 
   assert.deepEqual(
     await requireReviewedPassportDocument(db, "passport-1", "property-1", confirmed),
