@@ -62,6 +62,37 @@ export class PostgresEmployeeAuthStore {
     return result.rows[0];
   }
 
+  async createUser(input: {
+    login: string;
+    displayName: string;
+    passwordHash: string;
+    role: EmployeeRole;
+  }): Promise<AuthenticatedEmployee> {
+    const login = normalizeEmployeeLogin(input.login);
+    const displayName = input.displayName.trim();
+    if (!displayName || displayName.length > 120) throw new Error("displayName must contain 1–120 characters.");
+    if (!["admin", "reviewer", "reader"].includes(input.role)) throw new Error("Invalid employee role.");
+    if (!/^scrypt\$16384\$8\$1\$[A-Za-z0-9_-]{20,30}\$[A-Za-z0-9_-]{80,100}$/.test(input.passwordHash)) {
+      throw new Error("passwordHash must use the supported scrypt password format.");
+    }
+    const result = await this.db.query(
+      `INSERT INTO content_studio_users(login_normalized, display_name, password_hash, role)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id::text, login_normalized AS login, display_name AS "displayName", role`,
+      [login, displayName, input.passwordHash, input.role],
+    );
+    return result.rows[0] as AuthenticatedEmployee;
+  }
+
+  async listUsers(): Promise<Array<AuthenticatedEmployee & { isActive: boolean }>> {
+    const result = await this.db.query(
+      `SELECT id::text, login_normalized AS login, display_name AS "displayName",
+              role, is_active AS "isActive"
+       FROM content_studio_users ORDER BY created_at, login_normalized`,
+    );
+    return result.rows as Array<AuthenticatedEmployee & { isActive: boolean }>;
+  }
+
   async findActiveUserByLogin(loginInput: string): Promise<EmployeeAccount | undefined> {
     const login = normalizeEmployeeLogin(loginInput);
     const result = await this.db.query(
