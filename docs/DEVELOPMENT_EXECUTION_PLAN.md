@@ -136,7 +136,7 @@ Evidence/progress:
 Release gate: no claim of P0 employee acceptance or production readiness before the manual walkthrough and owner-approved integration.
 
 ### Stage 2 — Deliver Listing Intelligence first vertical slice (P1)
-**Status: FIRST SLICE IMPLEMENTED; EXACT-SHA CI VERIFIED; 7-DAY EVIDENCE-GATED DIAGNOSTICS IMPLEMENTED; LATEST DIAGNOSTIC CI IN PROGRESS**
+**Status: IMPLEMENTED; EXACT-SHA CI VERIFIED; EMPLOYEE ACCEPTANCE OPEN**
 
 Employee outcome:
 An employee selects an accessible property and listing, sees available listing observations for a defined period, understands metric provenance/completeness, and can inspect the performance history of assigned content versions. This first slice is read-only. It must not invent recommendations unsupported by evidence.
@@ -169,29 +169,43 @@ Evidence/progress:
 - [ ] Review remaining empty-state and data-freshness behavior during the employee walkthrough; no PC is currently available.
 - [x] Added a 7-day evidence-gated diagnostic panel on the latest feature branch: it requires seven consecutive UTC-day observations, flags samples below the existing 100-view minimum without calling this a market benchmark, reports views with no contacts as an observation, and withholds economic conclusions when qualified-lead coverage or financial maturity is incomplete.
 - [x] The diagnostic panel distinguishes missing daily coverage from zero values and labels all outputs as observations rather than recommendations or causal conclusions.
-- [ ] Automatic CI for diagnostic implementation SHA `5ecb952bbec811f398292b8f0d501f69c4961e72` is running in PR workflow #49915046190; do not mark this change CI-verified until both jobs pass.
+- [x] Automatic CI run [#49915046190](https://github.com/geelylearning-droid/Avito/actions/runs/49915046190) passed on exact diagnostic SHA `5ecb952bbec811f398292b8f0d501f69c4961e72`; both `repository-sanity` and `typecheck-and-tests` completed successfully.
 - [ ] Manual employee walkthrough when a PC is available.
 - [ ] Owner-approved merge into integration after evidence.
 
 
-### Stage 3 — Economic decision usefulness (after P1)
-**Status: NOT STARTED AS ACTIVE DELIVERY**
+### Stage 3 — Economic decision usefulness
+**Status: IMPLEMENTED IN PR #203; EXACT-SHA CI PENDING; EMPLOYEE ACCEPTANCE OPEN**
 
-Purpose: add only the next employee-facing view or decision that materially improves economic decisions using already available, provenance-aware data.
+Purpose: help an employee understand whether already-matured listing cohorts produced attributed deal margin above or below the associated Avito spend. This is a historical descriptive decision aid, not a causal budget recommendation.
 
-Candidate tasks:
-1. Inventory existing spend, contact, qualified-lead, margin and daily trend data.
-2. Identify one operator decision that can be supported without live integrations.
-3. Define completeness, maturity, attribution and uncertainty gates before showing a derived metric.
-4. Build a thin read-only view over existing data; do not duplicate Avito's native analytics.
-5. Validate with synthetic data for software behavior and clearly label it as synthetic.
-6. Do not claim real business impact until authoritative live data is separately authorized and reconciled.
+Operator question supported:
+- For a selected listing, did the seven latest consecutive, fully matured daily acquisition cohorts produce attributed margin greater than, equal to, or less than the Avito spend recorded for those same daily windows?
+- What was the observed Avito spend per qualified lead, where the qualified-lead sample is large enough?
+
+Evidence gates:
+1. Seven consecutive UTC-day observations for the same listing.
+2. Exact daily Avito spend exists for every day.
+3. CRM qualified-lead coverage is complete for every day.
+4. Every daily cohort is marked `MATURED` and has a non-null margin after the existing 90-day maturation and direct originating-CONTACT attribution checks.
+5. CPQL is displayed only when there are at least 3 qualified leads and positive Avito spend.
+6. Missing data remains unknown; no missing value is converted to zero.
+
+Implementation/evidence:
+- [x] Reused the existing property-scoped read-only daily trend endpoint; no new API, ingestion, database schema, or analytics engine.
+- [x] Added a per-listing economic panel in PR #203 showing attributed deal margin, Avito spend, margin less Avito spend, qualified-lead count and gated CPQL.
+- [x] The panel identifies the seven-day period and source roles; the existing listing summary shows the latest Avito Stats capture time.
+- [x] The panel explicitly states that margin less Avito spend is not agency net profit and does not prove causal advertising impact.
+- [x] No budget increase/cut recommendation, publication, listing mutation, or live integration is added.
+- [ ] Automatic CI for implementation SHA `7d0dd5b1a5fb5d456da72bef2a7dea7385044d9e` is running in PR workflow #49915798501; do not mark CI-verified until both jobs pass.
+- [ ] One employee walkthrough when a PC is available.
+- [ ] Owner-approved merge into integration after evidence.
 
 Exit criteria:
-- One clear operator decision is supported.
-- Every metric shows source, period, freshness and completeness.
-- Unknowns remain unknown.
-- No new duplicate analytics engine.
+- The selected listing shows a reproducible historical margin-versus-spend result only when all cohort gates pass.
+- CPQL is withheld below the minimum sample or without spend.
+- Incomplete/missing evidence is visible as a gap, never as zero.
+- No causal or budget action is inferred from observational economics.
 
 ### Stage 4 — Official Avito data access (deferred; separate authorization)
 **Status: BLOCKED BY OWNER AUTHORIZATION AND ACCOUNT ACCESS**
@@ -270,10 +284,10 @@ Rules:
 
 ## 5. Immediate next actions (ordered)
 
-1. Confirm automatic CI passes on diagnostic implementation SHA `5ecb952bbec811f398292b8f0d501f69c4961e72`.
-2. If CI passes, stop adding diagnostic rules; perform only a final bounded review of the new calculations and the already-reviewed property-scoped GET flow.
+1. Confirm automatic CI passes on economic panel SHA `7d0dd5b1a5fb5d456da72bef2a7dea7385044d9e`.
+2. If CI passes, perform one bounded review of economic completeness/maturity gates and then stop expanding P1/P2 until employee acceptance is possible.
 3. Keep PR #203 Draft until the one employee walkthrough is possible; do not merge without a separate owner decision.
 4. Keep P0 frozen at IMPLEMENTED / CI VERIFIED with employee acceptance open; return only for a concrete blocker or the one planned walkthrough.
-5. Continue legacy PR inventory/governance reconciliation without letting it block the P1 vertical slice.
+5. Keep Avito/CRM integrations, live listing mutations and budget execution deferred without separate authorization.
 
-**Current overall position:** P0 implementation candidate has successful exact-SHA CI; employee acceptance remains open. P1 Listing Intelligence first slice, descriptive contact/view signal and 7-day evidence-gated diagnostic panel are implemented on PR #203. The prior P1 SHA `6f5bce03bd349977ff097265bff6e3896222ddb2` passed exact-SHA CI (run #49914289610); diagnostic SHA `5ecb952bbec811f398292b8f0d501f69c4961e72` is in automatic CI run #49915046190. Property-scoped authorization/data-contract review is complete; manual employee acceptance remains open. No Avito/CRM integration, live listing mutation, publication, or merge to `main` is authorized.
+**Current overall position:** P0 implementation candidate has successful exact-SHA CI; employee acceptance remains open. P1 Listing Intelligence and its 7-day evidence-gated diagnostics are implemented on PR #203; exact-SHA CI run #49915046190 passed on `5ecb952bbec811f398292b8f0d501f69c4961e72`. P2 historical economics panel is implemented on the same read-only feature branch; exact-SHA CI run #49915798501 is in progress on `7d0dd5b1a5fb5d456da72bef2a7dea7385044d9e`. Property-scoped authorization/data-contract review is complete; manual employee acceptance remains open. No Avito/CRM integration, live listing mutation, publication, budget execution, or merge to `main` is authorized.
