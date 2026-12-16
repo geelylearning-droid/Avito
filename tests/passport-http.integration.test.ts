@@ -611,6 +611,16 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       document.querySelectorAll("#photo-library [data-photo-id]").length===0 &&
       document.querySelectorAll("#cards .result").length===0
     ));
+    assert.match(
+      await page.locator("#readiness-summary").textContent()??"",
+      /Публикация через Content Studio не выполняется|Комплект собран для финальной проверки сотрудником/,
+      "readiness must explain that this workflow prepares a draft for employee review and does not publish it",
+    );
+    assert.equal(
+      await page.getByRole("button",{name:/опубликовать/i}).count(),
+      0,
+      "the local Content Studio workflow must not expose a publication action",
+    );
     assert.deepEqual(browserErrors,[],"browser journey must not emit console or uncaught JavaScript errors");
     await browser.close();
     browser=undefined;
