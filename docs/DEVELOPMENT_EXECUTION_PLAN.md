@@ -175,35 +175,39 @@ Evidence/progress:
 
 
 ### Stage 3 — Economic decision usefulness
-**Status: IMPLEMENTED IN PR #203; EXACT-SHA CI PENDING; EMPLOYEE ACCEPTANCE OPEN**
+**Status: IMPLEMENTED IN PR #203; FINAL COHORT-WINDOW CORRECTION COMMITTED; EXACT-SHA CI PENDING; EMPLOYEE ACCEPTANCE OPEN**
 
-Purpose: help an employee understand whether already-matured listing cohorts produced attributed deal margin above or below the associated Avito spend. This is a historical descriptive decision aid, not a causal budget recommendation.
+Purpose: show historical financial outcomes only for acquisition cohorts that have completed the configured maturation horizon. Keep recent operational signals separate from matured financial results.
 
-Operator question supported:
-- For a selected listing, did the seven latest consecutive, fully matured daily acquisition cohorts produce attributed margin greater than, equal to, or less than the Avito spend recorded for those same daily windows?
-- What was the observed Avito spend per qualified lead, where the qualified-lead sample is large enough?
+Operator questions supported:
+- For the latest seven consecutive fully matured daily acquisition cohorts, did directly attributed deal margin exceed or fall below Avito spend for those same acquisition days?
+- What was observed Avito spend per qualified lead, where qualified-lead evidence and sample size are sufficient?
+- Separately, what happened to views and contacts in the latest seven completed calendar days?
 
 Evidence gates:
-1. Seven consecutive UTC-day observations for the same listing.
-2. Exact daily Avito spend exists for every day.
-3. CRM qualified-lead coverage is complete for every day.
-4. Every daily cohort is marked `MATURED` and has a non-null margin after the existing 90-day maturation and direct originating-CONTACT attribution checks.
-5. CPQL is displayed only when there are at least 3 qualified leads and positive Avito spend.
-6. Missing data remains unknown; no missing value is converted to zero.
+1. Operational diagnostics use the latest seven consecutive completed UTC days ending yesterday.
+2. Economic analysis uses the latest seven consecutive acquisition-cohort days ending at the cutoff implied by the API's configured `cohortMaturationDays`; do not use the most recent seven calendar days for financial outcomes.
+3. Exact daily Avito spend exists for every economic cohort day.
+4. CRM qualified-lead coverage is complete for every economic cohort day.
+5. Every economic cohort day is `MATURED` with a non-null margin after the existing direct originating-CONTACT attribution and 90-day maturation checks.
+6. CPQL is displayed only when there are at least 3 qualified leads and positive Avito spend.
+7. Missing data remains unknown; no missing value is converted to zero.
 
 Implementation/evidence:
 - [x] Reused the existing property-scoped read-only daily trend endpoint; no new API, ingestion, database schema, or analytics engine.
 - [x] Added a per-listing economic panel in PR #203 showing attributed deal margin, Avito spend, margin less Avito spend, qualified-lead count and gated CPQL.
-- [x] The panel identifies the seven-day period and source roles; the existing listing summary shows the latest Avito Stats capture time.
-- [x] Tightened the period gate to require the seven latest complete UTC days ending yesterday; stale but internally consecutive historical rows cannot masquerade as the latest week.
-- [x] The panel explicitly states that margin less Avito spend is not agency net profit and does not prove causal advertising impact.
+- [x] Found and corrected a temporal mismatch: latest calendar days are immature for financial outcomes. The panel now selects the latest seven matured acquisition cohorts based on the API-provided maturation horizon, while operational diagnostics remain on the latest completed calendar week.
+- [x] The economic window must contain seven consecutive rows and end exactly at the latest matured-cohort cutoff; stale or incomplete windows are withheld.
+- [x] The panel identifies the cohort period and explicitly states that margin less Avito spend is not agency net profit and does not prove causal advertising impact.
 - [x] No budget increase/cut recommendation, publication, listing mutation, or live integration is added.
-- [ ] Automatic CI for latest implementation SHA `9fda9e8b5b9be5e6d3316b16dad8197c5886bfe5` is awaiting its automatic PR CI run; do not mark CI-verified until both jobs pass.
+- [x] Prior freshness-guard SHA `9fda9e8b5b9be5e6d3316b16dad8197c5886bfe5` passed exact-SHA CI run [#49916065202](https://github.com/geelylearning-droid/Avito/actions/runs/49916065202), but the subsequent cohort-window correction supersedes that SHA.
+- [ ] Automatic CI for final cohort-window correction SHA `6a2cad05192509ff0a96090eb9322bd2983f40b5` is not yet visible; no CI run or status is currently returned for that exact SHA. Do not mark CI-verified until its automatic run completes.
 - [ ] One employee walkthrough when a PC is available.
 - [ ] Owner-approved merge into integration after evidence.
 
 Exit criteria:
-- The selected listing shows a reproducible historical margin-versus-spend result only when all cohort gates pass.
+- The selected listing shows a reproducible historical margin-versus-spend result only when all matured-cohort gates pass.
+- Recent operational metrics and matured economic cohorts are clearly separated.
 - CPQL is withheld below the minimum sample or without spend.
 - Incomplete/missing evidence is visible as a gap, never as zero.
 - No causal or budget action is inferred from observational economics.
@@ -285,7 +289,7 @@ Rules:
 
 ## 5. Immediate next actions (ordered)
 
-1. Confirm automatic CI passes on economic panel SHA `9fda9e8b5b9be5e6d3316b16dad8197c5886bfe5`.
+1. Confirm automatic CI passes on final cohort-window correction SHA `6a2cad05192509ff0a96090eb9322bd2983f40b5`.
 2. If CI passes, perform one bounded review of economic completeness/maturity gates and then stop expanding P1/P2 until employee acceptance is possible.
 3. Keep PR #203 Draft until the one employee walkthrough is possible; do not merge without a separate owner decision.
 4. Keep P0 frozen at IMPLEMENTED / CI VERIFIED with employee acceptance open; return only for a concrete blocker or the one planned walkthrough.
