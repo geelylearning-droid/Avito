@@ -52,7 +52,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     const setup = new Pool({connectionString:databaseUrl,max:1});
     try {
       await setup.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
-      await setup.query("CREATE TABLE properties (id uuid PRIMARY KEY)");
+      await setup.query("CREATE TABLE properties (id uuid PRIMARY KEY, address text, complex_name text, rooms integer, area_m2 numeric, price_kopecks bigint, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now())");
       await setup.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
       for (const migration of ["0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql","0063_content_studio_employee_auth.sql","0064_passport_property_binding.sql"]) {
         const sql = await readFile(join(process.cwd(),"migrations",migration),"utf8");
