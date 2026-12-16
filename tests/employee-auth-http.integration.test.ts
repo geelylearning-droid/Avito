@@ -143,6 +143,38 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     assert.match(setCookie, /cs_session=[^;,]+; Path=\/api; HttpOnly; SameSite=Strict/);
     const cookie = "cs_session=" + sessionToken + "; cs_csrf=" + csrfCookie;
 
+    const createReviewer = await fetch(origin + "/api/auth/users", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ login: "reviewer.one", displayName: "Reviewer One", password: "reviewer-account-password-2026", role: "reviewer" }),
+    });
+    assert.equal(createReviewer.status, 201, await createReviewer.clone().text());
+    const reviewerUser = (await createReviewer.json() as { user: { id: string } }).user;
+    const grant = await fetch(origin + "/api/pkp/properties/" + propertyId + "/grants", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: reviewerUser.id }),
+    });
+    assert.equal(grant.status, 200, await grant.clone().text());
+
+    const reviewerLogin = await fetch(origin + "/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: origin },
+      body: JSON.stringify({ login: "reviewer.one", password: "reviewer-account-password-2026" }),
+    });
+    assert.equal(reviewerLogin.status, 200, await reviewerLogin.clone().text());
+    const reviewerSetCookie = reviewerLogin.headers.get("set-cookie") ?? "";
+    const reviewerSessionToken = /cs_session=([^;,]+)/.exec(reviewerSetCookie)?.[1];
+    const reviewerCsrfToken = /cs_csrf=([^;,]+)/.exec(reviewerSetCookie)?.[1];
+    assert.ok(reviewerSessionToken);
+    assert.ok(reviewerCsrfToken);
+    const reviewerCookie = "cs_session=" + reviewerSessionToken + "; cs_csrf=" + reviewerCsrfToken;
+
+    const reviewerPropertyAccess = await fetch(origin + "/api/pkp/properties/" + propertyId + "/facts", {
+      headers: { Cookie: reviewerCookie },
+    });
+    assert.equal(reviewerPropertyAccess.status, 200, "explicit property grant should permit reviewer access");
+
     const deniedProperty = await fetch(origin + "/api/pkp/properties/" + randomUUID() + "/facts", { headers: { Cookie: cookie } });
     assert.equal(deniedProperty.status, 404, "property UUID alone must not grant access");
 
@@ -186,6 +218,16 @@ test("employee login creates opaque session, exposes CSRF token and supports log
       [factId],
     );
     assert.equal(auditIdentity.rows[0]?.reviewer_user_id, adminUser.id);
+
+    const deactivateReviewer = await fetch(origin + "/api/auth/users/" + reviewerUser.id + "/deactivate", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    assert.equal(deactivateReviewer.status, 200, await deactivateReviewer.clone().text());
+    const reviewerAfterDeactivation = await fetch(origin + "/api/auth/session", { headers: { Cookie: reviewerCookie } });
+    assert.equal((await reviewerAfterDeactivation.json() as { authenticated: boolean }).authenticated, false,
+      "deactivation must revoke active employee sessions");
 
     const authenticated = await fetch(origin + "/api/auth/session", { headers: { Cookie: cookie } });
     const sessionBody = await authenticated.json() as { authenticated: boolean; user: { login: string }; csrfToken: string };
