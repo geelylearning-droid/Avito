@@ -76,3 +76,7 @@ OPENAI_API_KEY=... npm run content:studio
 Стандарт сбора и проверки сведений, структура паспорта ЖК/корпуса/квартиры, реестр источников, единый промпт и целевой процесс «исходные документы или идентификатор → исследование → проверенный паспорт → продающее объявление» описаны в [RESIDENTIAL_PROPERTY_PASSPORT_STANDARD.md](RESIDENTIAL_PROPERTY_PASSPORT_STANDARD.md).
 
 Важно: текущий импорт DOCX/PDF извлекает текст и предлагает значения полей; автоматическое веб-исследование ЖК и конкретного лота ещё не реализовано. Для работы по одному запросу внутри самого приложения потребуются Research Orchestrator, Source Registry, нормализация/сопоставление фактов и интерфейс проверки сотрудником. До реализации этих компонентов сбор из открытых источников выполняется внешним AI-агентом при наличии веб-поиска.
+
+## Product delivery governance
+
+The authoritative product boundaries, delivery sequence, acceptance evidence states and testing discipline are recorded in [the product delivery governance architecture decision](ARCHITECTURE_DECISIONS/2026-12-16-product-delivery-governance.md). The current execution order is maintained in [ROADMAP.md](ROADMAP.md). Keep Publication, Listing Intelligence, Competitive Intelligence and Experiment/Learning as distinct workflows inside the current modular monolith. This document describes product behavior; it does not authorize Avito/CRM connections, live listing changes, automatic publication or public deployment.
