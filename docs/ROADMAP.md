@@ -157,6 +157,8 @@ Do not recreate Avito's native descriptive analytics or add vanity metrics. Do n
 
 ## Content Studio engineering delivery track (2026-12-16)
 
+**Historical snapshot — superseded by the authoritative “Current development priority” section above.** The PR #187 status and browser-validation statements below describe the earlier integration-stack checkpoint only; do not treat them as current release status. The current candidate evidence for PR #194 → #196 → #197, including the completed synthetic browser walkthrough and the remaining manual visual/usability gate, is recorded in the priority section above.
+
 This track stabilizes the shared Publication foundation without changing the product priorities above. It is an engineering prerequisite for reliable passport, fact-review and media workflows; it does not authorize live Avito/CRM integrations or automatic publication.
 
 ### Product and architecture boundaries
