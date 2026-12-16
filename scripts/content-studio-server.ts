@@ -889,6 +889,21 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
         const item = document.createElement("article"); item.className = "photo-card";
         const label = document.createElement("strong"); label.textContent = user.displayName + " · " + user.role; item.appendChild(label);
         const id = document.createElement("p"); id.className = "muted"; id.textContent = user.login + " · " + user.id; item.appendChild(id);
+        const state = document.createElement("p"); state.className = "muted"; state.textContent = user.isActive ? "Активен" : "Отключён"; item.appendChild(state);
+        if (user.isActive && user.id !== authUser.id) {
+          const deactivate = document.createElement("button"); deactivate.type = "button"; deactivate.className = "copy"; deactivate.textContent = "Отключить сотрудника";
+          deactivate.addEventListener("click", async function(){
+            if (!confirm("Отключить учётную запись и отозвать все её сессии?")) return;
+            try {
+              await request("/api/auth/users/" + user.id + "/deactivate", {
+                method:"POST",headers:{"X-CSRF-Token":authCsrf,"Content-Type":"application/json"},body:"{}"
+              });
+              setText("admin-users-status","Учётная запись отключена; её сессии отозваны.");
+              await loadUsers();
+            } catch(error) { setText("admin-users-status",error.message); }
+          });
+          item.appendChild(deactivate);
+        }
         list.appendChild(item);
       });
     } catch(error) { setText("admin-users-status",error.message); }
