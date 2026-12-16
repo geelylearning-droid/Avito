@@ -249,6 +249,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="field"><label>Адрес / район</label><input name="address" placeholder="Улица, район, город"></div>
 <div class="twocol"><div class="field"><label>Этаж</label><input name="floor" type="number" min="1" placeholder="7"></div><div class="field"><label>Этажей в доме</label><input name="floorsTotal" type="number" min="1" placeholder="17"></div></div>
 <div class="twocol"><div class="field"><label>Цена, ₽</label><input name="price" type="number" min="1" placeholder="12500000"></div><div class="field"><label>Кухня, м²</label><input name="kitchenArea" type="number" min="1" step=".1" placeholder="12"></div></div>
+<div class="field"><label>Ориентация окон (если подтверждена)</label><input name="windowOrientation" maxlength="160" placeholder="Например: во двор, на юго-запад"></div>
 <div class="field"><label>Особенности и преимущества</label><textarea name="features" placeholder="Например: кухня-гостиная, панорамное остекление, гардеробная. Каждая характеристика с новой строки."></textarea></div>
 <div class="field"><label>Транспорт и инфраструктура</label><textarea name="transport" placeholder="Только подтверждённые факты: метро 10 минут пешком, школа рядом..."></textarea></div>
 <div class="field"><label>Поисковая фраза покупателя (если известна)</label><input name="searchIntent" maxlength="200" placeholder="Например: 2-комнатная квартира 55 м² в ЖК ..."></div>
@@ -1163,7 +1164,7 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
   const add = (key: string, value: string | number | undefined): void => {
     if (value !== undefined && String(value).trim()) facts.push({ key, value, provenance });
   };
-  add("rooms", rooms); add("areaM2", area); add("complex", optionalText(raw.complex));
+  add("rooms", rooms); add("areaM2", area); add("complex", optionalText(raw.complex)); add("windowOrientation", optionalText(raw.windowOrientation));
   add("address", optionalText(raw.address)); add("floor", floor); add("floorsTotal", floorsTotal);
   add("priceRubles", price); add("kitchenAreaM2", kitchenArea);
   const features = typeof raw.features === "string" ? raw.features.split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 20) : [];
@@ -1180,7 +1181,7 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
     ...(price !== undefined ? { priceKopecks: Math.round(price * 100) } : {}),
     ...(optionalText(raw.complex) ? { complex: optionalText(raw.complex) } : {}),
     ...(optionalText(raw.address) ? { address: optionalText(raw.address) } : {}),
-    features, advantages: [], disadvantages: [], infrastructureFacts: [], transportFacts: transport,
+    features: [...features, ...(optionalText(raw.windowOrientation) ? ["Ориентация окон: " + optionalText(raw.windowOrientation)] : [])], advantages: [], disadvantages: [], infrastructureFacts: [], transportFacts: transport,
     targetAudiences: [String(raw.audience ?? "Покупатели квартир")], provenance: {},
     createdAt: observedAt, updatedAt: observedAt,
   };
