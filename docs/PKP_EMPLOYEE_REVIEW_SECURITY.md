@@ -66,6 +66,17 @@ Property access must be checked independently of role. Until property membership
 Responses must distinguish unauthenticated (401), unauthorized (403), not found/out-of-scope (404 where appropriate to avoid enumeration), invalid input (400), and domain conflict (409). Do not return stack traces.
 
 
+
+### Property-scoped legacy reads — first slice
+
+Non-admin employees may now use only a narrow allowlist of read-only legacy endpoints when the target resolves to a property with an explicit grant:
+- `GET /api/objects/:propertyId`, `/listings`, and `/versions` (the property ID is the route ID).
+- `GET /api/photo-library?propertyId=…`.
+- `GET /api/photo-file/:photoId` (property ID is resolved from `listing_media`).
+- `GET /api/listings/:listingId/content-performance` and `GET /api/financial-center/trends/:listingId` (property ID is resolved from `listings`).
+
+Unknown, unscoped, or ungranted resources return 404. Non-admin writes remain denied, even with valid CSRF. Global financial, competitor, promotion, experiment and unscoped collection endpoints remain admin-only. This is intentionally a small first slice; do not broaden the allowlist without a route-specific property-resolution test.
+
 ### Legacy API protection — interim lockdown
 
 The current branch now applies a central guard to every remaining `/api/*` route after the explicit auth and property-scoped PKP handlers:
@@ -152,7 +163,8 @@ Implemented in the current stacked branch:
 - Loopback-only startup guard until the remaining application routes are protected.
 
 Still pending before any network/LAN deployment:
-- Replace the temporary admin-only legacy API gate with route-level role checks and explicit property grants for every object/listing/media resource.
+- Extend property-scoped access to remaining routes: passport upload/review, draft generation, competitor research, promotion intelligence, experiment data, and write operations currently remain admin-only.
+- Add a dedicated employee workflow for selecting an authorized property and filtered object lists; the unscoped `/api/objects` collection remains admin-only.
 - HTTPS termination and `Secure` cookie enforcement for a supported trusted deployment boundary.
 - Admin-only source-access review UI/API and broader user/property administration UX.
 - Session expiry cleanup and operational security monitoring.
