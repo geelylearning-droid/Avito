@@ -34,6 +34,11 @@ test("PKP migration and passport fact import are idempotent and property-scoped"
       "utf8",
     );
     await client.query(reviewMigration);
+    const employeeAuthMigration = await readFile(
+      join(process.cwd(), "migrations", "0063_content_studio_employee_auth.sql"),
+      "utf8",
+    );
+    await client.query(employeeAuthMigration);
     await client.query("INSERT INTO properties(id) VALUES ($1)", [propertyId]);
 
     const store = new PostgresPropertyKnowledgeStore(client);
