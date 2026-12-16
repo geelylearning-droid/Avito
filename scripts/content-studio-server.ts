@@ -435,8 +435,10 @@ if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
    const galleryRecommendation=data.galleryRecommendation;
    if(photoGalleryRecommendation){
     photoGalleryRecommendation.hidden=!data.photos.length;
+    const roleNames={COVER_CANDIDATE:"обложка",FLOORPLAN:"планировка",LIVING_ROOM:"гостиная",KITCHEN:"кухня",BEDROOM:"спальня",BATHROOM:"санузел",VIEW:"вид",BUILDING:"здание",YARD:"двор",ENTRANCE:"подъезд",PARKING:"парковка",INFRASTRUCTURE:"инфраструктура",MAP:"карта",OTHER:"сюжет не распознан"};
+    const orderText=(data.galleryRecommendationSummary||[]).map(item=>roleNames[item.role]||"сюжет не распознан").join(" → ");
     photoGalleryRecommendation.innerHTML=galleryRecommendation
-     ? '<strong>Рекомендуемый порядок фотографий · гипотеза</strong><p class="photo-feedback">Система распознала типы снимков и предлагает последовательность: обложка, планировка, жилые помещения, кухня, спальня, санузел, вид и окружение.</p><button class="copy" type="button" data-apply-gallery-order="true">Применить порядок</button><p class="muted">Порядок основан на распознанных сюжетах, а не на измеренном CTR. Его можно изменить вручную.</p>'
+     ? '<strong>Рекомендуемый порядок фотографий · гипотеза</strong><p class="photo-feedback">'+esc(orderText)+'</p><button class="copy" type="button" data-apply-gallery-order="true">Применить порядок</button><p class="muted">Сортировка по распознанным сюжетам. Это редакционная гипотеза, не прогноз CTR или контактов. Порядок можно изменить вручную.</p>'
      : '<strong>Пока недостаточно данных для рекомендации порядка.</strong><p class="muted">Нужно распознать типы хотя бы двух фотографий. Ручная сортировка доступна.</p>';
    }
    if(photoCoverRecommendation){
@@ -2667,8 +2669,12 @@ const server = createServer(async (req, res) => {
         isCover:Boolean(row.is_cover),
       })));
       const classifiedPhotoCount = photos.filter(row => row.photo_role && row.photo_role !== "OTHER").length;
-      const galleryRecommendation = classifiedPhotoCount >= 2 ? orderGallery(photos.map(row => ({ id:String(row.id), role:row.photo_role as PhotoRole | undefined }))) : null;
-      sendJson(res,200,{propertyId,photos,coverRecommendation,galleryRecommendation,galleryRecommendationType:"ROLE_BASED_EDITORIAL_HYPOTHESIS",coverRecommendationType:"HEURISTIC_NOT_PERFORMANCE_EVIDENCE"});
+      const orderedPhotoIds = orderGallery(photos.map(row => ({ id:String(row.id), role:row.photo_role as PhotoRole | undefined })));
+      const galleryRecommendation = classifiedPhotoCount >= 2 && photos.length >= 2 ? orderedPhotoIds : null;
+      const galleryRecommendationSummary = galleryRecommendation
+        ? orderedPhotoIds.map(id => { const photo=photos.find(row=>String(row.id)===id); return {id,role:photo?.photo_role ?? "OTHER"}; })
+        : [];
+      sendJson(res,200,{propertyId,photos,coverRecommendation,galleryRecommendation,galleryRecommendationSummary,galleryRecommendationType:"ROLE_BASED_EDITORIAL_HYPOTHESIS",coverRecommendationType:"HEURISTIC_NOT_PERFORMANCE_EVIDENCE"});
       return;
     }
 
