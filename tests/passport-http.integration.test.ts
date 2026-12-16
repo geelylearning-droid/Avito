@@ -604,13 +604,19 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     // above unchanged and exercise upload/reorder/cover/delete in a separate admin session.
     const adminPage=await browser.newPage();
     const adminBrowserErrors:string[]=[];
+    let adminBrowserAuthenticated=false;
     adminPage.on("pageerror",error=>adminBrowserErrors.push("pageerror: "+error.message));
-    adminPage.on("console",message=>{if(message.type()==="error")adminBrowserErrors.push("console: "+message.text());});
+    // The unauthenticated landing page intentionally probes protected endpoints and receives 401.
+    // Start collecting console errors after successful admin login; keep uncaught JS errors visible throughout.
+    adminPage.on("console",message=>{
+      if(adminBrowserAuthenticated&&message.type()==="error")adminBrowserErrors.push("console: "+message.text());
+    });
     await adminPage.goto(base,{waitUntil:"domcontentloaded"});
     await adminPage.locator("#auth-login").fill("passport.http.admin");
     await adminPage.locator("#auth-password").fill("passport-http-admin-password-2026");
     await adminPage.locator("#auth-login-form button[type=submit]").click();
     await adminPage.locator("#auth-current").waitFor({state:"visible"});
+    adminBrowserAuthenticated=true;
     await adminPage.waitForFunction((id)=>(
       Array.from((document.querySelector("#passport-property-select") as HTMLSelectElement|null)?.options??[])
         .some(option=>option.value===id)
