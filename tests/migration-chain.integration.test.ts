@@ -1,0 +1,119 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { readdir } from "node:fs/promises";
+import { resolve } from "node:path";
+import pg from "pg";
+import { isMigrationFile } from "../src/infrastructure/db/migration-file-filter.js";
+
+const baseUrl = process.env.TEST_DATABASE_URL?.trim();
+
+function databaseUrl(base: string, database: string): string {
+  const url = new URL(base);
+  url.pathname = "/" + database;
+  return url.toString();
+}
+
+async function runMigrations(url: string): Promise<{ code: number | null; output: string }> {
+  const child = spawn(process.execPath, ["--import", "tsx", "scripts/migrate.ts"], {
+    cwd: process.cwd(),
+    env: { ...process.env, DATABASE_URL: url },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let output = "";
+  child.stdout?.setEncoding("utf8").on("data", (chunk: string) => { output += chunk; });
+  child.stderr?.setEncoding("utf8").on("data", (chunk: string) => { output += chunk; });
+  const code = await new Promise<number | null>((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", resolve);
+  });
+  return { code, output };
+}
+
+test("complete migration chain installs cleanly and is checksum-idempotent", {
+  skip: !baseUrl ? "TEST_DATABASE_URL is not configured" : false,
+  timeout: 240_000,
+}, async () => {
+  const parsed = new URL(baseUrl!);
+  const baseDatabase = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
+  assert.match(baseDatabase, /test/i, "TEST_DATABASE_URL must point to a test database");
+  assert.ok(["localhost", "127.0.0.1"].includes(parsed.hostname), "migration acceptance is restricted to localhost PostgreSQL");
+
+  const database = "migration_chain_test_" + randomUUID().replace(/-/g, "");
+  const url = databaseUrl(baseUrl!, database);
+  const admin = new pg.Pool({ connectionString: baseUrl!, max: 1 });
+  try {
+    await admin.query('CREATE DATABASE "' + database + '"');
+
+    const expectedFiles = (await readdir(resolve("migrations"))).filter(isMigrationFile).sort();
+    assert.ok(expectedFiles.length > 0, "migration directory must not be empty");
+    for (const filename of [
+      "0055_listing_media_storage.sql", "0056_listing_media_cover.sql",
+      "0057_competitor_gallery_media.sql", "0058_competitor_photo_intelligence.sql",
+      "0059_passport_documents.sql", "0060_passport_reviewed_fields.sql",
+      "0061_property_knowledge_profile.sql", "0062_property_fact_reviews.sql",
+      "0063_content_studio_employee_auth.sql", "0064_passport_property_binding.sql",
+      "0065_passport_document_review_audit.sql",
+    ]) assert.ok(expectedFiles.includes(filename), "missing required migration " + filename);
+
+    const first = await runMigrations(url);
+    assert.equal(first.code, 0, "fresh-database migration run failed:\n" + first.output);
+
+    const pool = new pg.Pool({ connectionString: url, max: 1 });
+    let firstSnapshot: Array<{ filename: string; checksum: string }> = [];
+    try {
+      const applied = await pool.query<{ filename: string; checksum: string }>(
+        "SELECT filename, checksum FROM schema_migrations ORDER BY filename",
+      );
+      firstSnapshot = applied.rows;
+      assert.deepEqual(firstSnapshot.map(row => row.filename), expectedFiles,
+        "every numbered migration must be applied in deterministic filename order");
+      assert.ok(firstSnapshot.every(row => /^[0-9a-f]{64}$/.test(row.checksum)),
+        "every applied migration must have a persisted SHA-256 checksum");
+
+      const requiredTables = [
+        "properties", "listing_media", "competitor_listing_galleries", "competitor_listing_media",
+        "passport_documents", "property_knowledge_profiles", "knowledge_sources", "property_facts",
+        "property_fact_evidence", "property_fact_reviews", "content_studio_users",
+        "content_studio_sessions", "content_studio_property_grants", "passport_document_reviews",
+      ];
+      const tables = await pool.query<{ table_name: string }>(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'",
+      );
+      const tableNames = new Set(tables.rows.map(row => row.table_name));
+      for (const table of requiredTables) assert.ok(tableNames.has(table),
+        "full migration chain must create required table " + table);
+
+      const columns = await pool.query<{ table_name: string; column_name: string }>(
+        "SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public' AND ((table_name='listing_media' AND column_name IN ('property_id','storage_key','is_cover')) OR (table_name='competitor_listing_media' AND column_name IN ('analysis_status','visual_quality_score')) OR (table_name='passport_documents' AND column_name IN ('reviewed_fields','property_id')))",
+      );
+      const columnKeys = new Set(columns.rows.map(row => row.table_name + "." + row.column_name));
+      for (const key of [
+        "listing_media.property_id", "listing_media.storage_key", "listing_media.is_cover",
+        "competitor_listing_media.analysis_status", "competitor_listing_media.visual_quality_score",
+        "passport_documents.reviewed_fields", "passport_documents.property_id",
+      ]) assert.ok(columnKeys.has(key), "missing migrated column " + key);
+    } finally {
+      await pool.end();
+    }
+
+    const second = await runMigrations(url);
+    assert.equal(second.code, 0, "second migration run must be idempotent:\n" + second.output);
+    const verify = new pg.Pool({ connectionString: url, max: 1 });
+    try {
+      const applied = await verify.query<{ filename: string; checksum: string }>(
+        "SELECT filename, checksum FROM schema_migrations ORDER BY filename",
+      );
+      assert.deepEqual(applied.rows, firstSnapshot,
+        "re-running migrations must not add, mutate or reorder migration records");
+    } finally {
+      await verify.end();
+    }
+  } finally {
+    await admin.query('DROP DATABASE IF EXISTS "' + database + '"').catch((error: unknown) => {
+      console.error("Could not clean up migration acceptance database", database, error);
+    });
+    await admin.end();
+  }
+});
