@@ -841,7 +841,7 @@ photoButton.addEventListener("click",async()=>{
  photoButton.disabled=true;photoButton.textContent="Анализируем…";
  try{
   const photos=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({name:file.name,dataUrl:reader.result});reader.onerror=()=>reject(new Error("Не удалось прочитать файл "+file.name));reader.readAsDataURL(file)})));
-  const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photos})});
+  const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({propertyId:form.elements.namedItem("propertyId")?.value||"",photos})});
   const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка анализа фотографий");
   photoResults.innerHTML=result.assessments.map(item=>{const a=item.assessment;const pct=n=>Math.round(n*100)+"%";return '<article class="photo-card"><img src="'+esc(item.preview)+'" alt="'+esc(item.name)+'"><strong>'+esc(item.name)+'</strong><div class="photo-score">Общее качество: '+pct(a.qualityScore)+' · Привлекательность: '+pct(a.attractivenessScore??0)+'</div><p class="photo-feedback">'+esc(a.visualFeedback||"Нет дополнительных рекомендаций")+'</p><p class="photo-feedback">Свет: '+pct(a.brightnessScore)+' · Информативность: '+pct(a.informationScore??0)+' · Загруженность кадра: '+pct(a.clutterScore)+'</p><p class="photo-feedback">Сцена: '+esc(a.scene||"не определена")+' · Текст: '+(a.hasTextOverlay?"есть":"нет")+' · Водяной знак: '+(a.hasWatermark?"есть":"нет")+'</p></article>'}).join("");
  }catch(err){photoNotice.textContent=err.message;photoNotice.style.display="block"}
@@ -949,6 +949,23 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
     byId("passport-review-fields").style.display="none";
     setText("passport-review-summary","");
     byId("photo-library").replaceChildren();
+    byId("photo-results").replaceChildren();
+    byId("photo-files").value="";
+    byId("photo-notice").style.display="none";
+    byId("save-photo-order").disabled=true;
+    cards.replaceChildren();
+    activeHistory=[];
+    savedObjects.value="";
+    comparePanel.style.display="none";
+    compareOutput.replaceChildren();
+    assignmentPanel.style.display="none";
+    assignmentListing.innerHTML='<option value="">Сначала выберите объект и загрузите историю</option>';
+    assignmentPerformance.replaceChildren();
+    assignmentStatus.textContent="Выберите сохранённый объект, чтобы посмотреть связанные объявления.";
+    empty.style.display="block";
+    empty.innerHTML="<strong>"+(this.value?"Объект выбран":"Выберите объект")+"</strong>Создайте новые варианты или отдельно откройте историю нужного объекта.";
+    meta.textContent="Варианты предыдущего объекта очищены";
+    notice.style.display="none";
     setText("photo-library-status",this.value?"Загружаем галерею выбранного объекта…":"Сначала выберите объект.");
     if(this.value){
       loadFacts();
