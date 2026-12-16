@@ -258,6 +258,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="notice" id="notice"></div><div class="empty" id="empty"><strong>Здесь появятся три варианта</strong>Заполните карточку объекта и нажмите «Создать».</div><div class="cards" id="cards"></div></section></div>
 </main>
 <script>
+let authCsrf = "";
 const form=document.getElementById("property-form"),button=document.getElementById("generate"),cards=document.getElementById("cards"),empty=document.getElementById("empty"),notice=document.getElementById("notice"),meta=document.getElementById("meta");
 const passportFile=document.getElementById("passport-file"),passportButton=document.getElementById("import-passport"),passportNotice=document.getElementById("passport-notice"),passportText=document.getElementById("passport-extracted-text");
 const passportReviewFields=document.getElementById("passport-review-fields"),passportReviewList=document.getElementById("passport-review-list");
@@ -778,7 +779,6 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
 </script>
 <script>
 (function(){
-  let authCsrf = "";
   let authUser = null;
   const byId = function(id){ return document.getElementById(id); };
   const setText = function(id, value){ byId(id).textContent = value; };
