@@ -136,31 +136,34 @@ Evidence/progress:
 Release gate: no claim of P0 employee acceptance or production readiness before the manual walkthrough and owner-approved integration.
 
 ### Stage 2 — Deliver Listing Intelligence first vertical slice (P1)
-**Status: CODE PRESENT; AUTOMATIC CI AND EMPLOYEE ACCEPTANCE PENDING**
+**Status: FIRST SLICE CI VERIFIED; PRODUCT VALIDATION IN PROGRESS**
 
 Employee outcome:
-An employee selects an accessible property and listing, sees available listing observations for a defined period, understands metric provenance/completeness, and can inspect the performance history of assigned content versions. This first slice is read-only and does not invent recommendations unsupported by evidence.
+An employee selects an accessible property and listing, sees available listing observations for a defined period, understands metric provenance/completeness, and can inspect the performance history of assigned content versions. This first slice is read-only. It must not invent recommendations unsupported by evidence.
 
 Tasks:
-1. Safely synchronize PR #200 with its integration base; do not create an empty commit.
-2. Confirm CI triggers on the new exact head SHA and inspect the resulting run.
-3. Verify that only authorized GET endpoints are used and property scoping is enforced.
+1. Keep the P1 feature on the current integration base; do not revive the stale original branch when a safe transplant exists.
+2. Verify automatic CI on the exact current feature SHA.
+3. Review the read-only GET flow, property-scoped authorization and data-source contracts.
 4. Verify source labels and completeness gates: Avito Stats values, CRM qualified leads only when coverage is complete, margin only when financial evidence is matured.
 5. Verify missing values display as unavailable/insufficient data, not zero.
-6. Perform one employee walkthrough when a PC is available.
-7. Fix only concrete defects; keep PR #200 Draft until CI and acceptance evidence are available.
-8. Present a separate integration decision after evidence is complete.
+6. Add a thin, explainable diagnostic layer only where existing data supports it; distinguish observed facts from hypotheses and avoid causal claims.
+7. Perform one employee walkthrough when a PC is available.
+8. Fix only confirmed defects; keep the feature PR Draft until the required acceptance evidence is available.
+9. Present a separate integration decision after evidence is complete.
 
 Evidence/progress:
-- [x] Property/listing selectors and read-only listing analytics panel implemented in PR #200.
-- [x] Existing data endpoints reused; no new ingestion engine.
+- [x] Property/listing selectors and read-only listing analytics panel implemented.
+- [x] Feature safely transplanted from stale PR #200 to current integration base in PR #203; only `scripts/content-studio-server.ts` changed (+86/-1).
+- [x] Existing property/listing, daily trend and content-performance GET endpoints reused; no new ingestion engine.
 - [x] No Avito/CRM integration, scraping, publication, or listing mutation added.
-- [x] Issue #199 records the P1 scope and constraints.
-- [ ] Synchronize branch safely with updated integration base.
-- [ ] Automatic CI passes on exact resulting PR #200 head SHA.
-- [ ] Review any failing run and fix only confirmed defects.
-- [ ] Manual employee walkthrough.
+- [x] Automatic CI run [#49911995647](https://github.com/geelylearning-droid/Avito/actions/runs/49911995647) completed successfully on exact PR #203 head SHA `47a18b58da75f0b43e00d68d7169a7f24b675b30`.
+- [x] PR #203 is based on current integration SHA `46ee12e5c056a0ccca64b94169d37d2048189a6f`; no force-push/rebase or unrelated file overwrite.
+- [ ] Complete bounded review of endpoint authorization, metric units/order/freshness and empty-state behavior.
+- [ ] Add evidence-backed diagnostics as a small follow-on only after review identifies a clear employee decision.
+- [ ] Manual employee walkthrough when a PC is available.
 - [ ] Owner-approved merge into integration after evidence.
+
 
 ### Stage 3 — Economic decision usefulness (after P1)
 **Status: NOT STARTED AS ACTIVE DELIVERY**
@@ -258,10 +261,10 @@ Rules:
 
 ## 5. Immediate next actions (ordered)
 
-1. Complete the bounded PR inventory audit and decide the fate of legacy PRs without merging them.
-2. Safely synchronize PR #200 with the current integration branch; get CI on the resulting exact SHA.
-3. Keep #187 as the P0 candidate; finish bounded review and wait for the one employee visual walkthrough.
-4. Reconcile and integrate the governance documents without maintaining competing roadmaps.
-5. After #200 CI evidence, continue only with concrete defects and one employee walkthrough; then request the next owner decision.
+1. Complete the bounded review of P1 PR #203: property-scoped GET authorization, metric provenance/units, ordering, freshness and missing-data behavior.
+2. If review finds no blocker, define one small employee-facing diagnostic that the existing data can support; do not add live integrations or a new ingestion engine.
+3. Keep PR #203 Draft until the bounded review and (when a PC is available) one employee walkthrough are complete; do not merge without a separate owner decision.
+4. Keep P0 frozen at IMPLEMENTED / CI VERIFIED with employee acceptance open; return only for a concrete blocker or the one planned walkthrough.
+5. Continue the legacy PR inventory/governance reconciliation without letting it block the P1 vertical slice.
 
-**Current overall position:** governance consolidation is in progress; Publication Studio is an automated-check-passing candidate with manual acceptance open; Listing Intelligence has an implemented first slice but no CI evidence on its current SHA; later analytics, competitive research, experiments and live integrations remain deferred.
+**Current overall position:** P0 implementation candidate has successful exact-SHA CI; employee acceptance remains open. P1 Listing Intelligence first slice is implemented and CI-verified on PR #203 exact SHA; bounded source review and employee acceptance remain open. No Avito/CRM integration, live listing mutation, publication, or merge to `main` is authorized.
