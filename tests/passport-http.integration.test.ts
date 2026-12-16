@@ -200,11 +200,11 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       const users=await reviewerAuditDb.query("SELECT id::text,role FROM content_studio_users");
       const reviewerUser=users.rows.find(row=>row.role==="reviewer");
       assert.ok(reviewerUser);
-      assert.equal(audit.rows[0].reviewer_user_id,reviewerUser.id,
+      assert.equal(audit.rows[0]?.reviewer_user_id,reviewerUser.id,
         "reviewer identity must be derived from the authenticated session");
-      assert.equal(audit.rows[0].property_id,propertyId);
-      assert.equal(audit.rows[0].decision,"CONFIRM_EXTRACTED_FIELDS");
-      assert.deepEqual(audit.rows[0].reviewed_fields,reviewerPassport.suggestedFields);
+      assert.equal(audit.rows[0]?.property_id,propertyId);
+      assert.equal(audit.rows[0]?.decision,"CONFIRM_EXTRACTED_FIELDS");
+      assert.deepEqual(audit.rows[0]?.reviewed_fields,reviewerPassport.suggestedFields);
     } finally { await reviewerAuditDb.end(); }
 
 
@@ -280,10 +280,10 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       );
       assert.equal(audit.rows.length,1,"administrator passport review must also be audited");
       const adminUser=await adminAuditDb.query("SELECT id::text FROM content_studio_users WHERE role='admin' AND is_active=true");
-      assert.equal(audit.rows[0].reviewer_user_id,adminUser.rows[0]?.id);
-      assert.equal(audit.rows[0].property_id,propertyId);
-      assert.equal(audit.rows[0].decision,"CONFIRM_EXTRACTED_FIELDS");
-      assert.deepEqual(audit.rows[0].reviewed_fields,importedBody.suggestedFields);
+      assert.equal(audit.rows[0]?.reviewer_user_id,adminUser.rows[0]?.id);
+      assert.equal(audit.rows[0]?.property_id,propertyId);
+      assert.equal(audit.rows[0]?.decision,"CONFIRM_EXTRACTED_FIELDS");
+      assert.deepEqual(audit.rows[0]?.reviewed_fields,importedBody.suggestedFields);
     } finally { await adminAuditDb.end(); }
 
     const knowledgeDb=new Pool({connectionString:databaseUrl,max:1});
