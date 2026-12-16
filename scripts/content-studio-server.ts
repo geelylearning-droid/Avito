@@ -9,6 +9,7 @@ import { PASSPORT_PARSER_VERSION, extractPassportText, extractPassportSuggestion
 import { PassportReviewError, requireReviewedPassportDocument } from "../src/application/content/passport-review.js";
 import { reviewAndImportPassportDocument } from "../src/application/content/passport-knowledge-import.js";
 import { verifyDraftClaims } from "../src/application/content/fact-verification.js";
+import { authenticateTrustedReviewer, requireReviewerPermission, ReviewerAuthenticationError } from "../src/application/security/trusted-reviewer-auth.js";
 import { PostgresPropertyKnowledgeStore } from "../src/infrastructure/db/postgres-property-knowledge-store.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
@@ -50,6 +51,7 @@ const port = Number(process.env.CONTENT_STUDIO_PORT ?? 4173);
 const apiKey = process.env.OPENAI_API_KEY;
 const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
 const databaseUrl = process.env.DATABASE_URL?.trim();
+const trustedReviewerSecret = process.env.CONTENT_STUDIO_TRUSTED_REVIEWER_SECRET;
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
 const mediaStorage = new LocalMediaStorage(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
@@ -1492,6 +1494,106 @@ const server = createServer(async (req, res) => {
       }
       return;
     }
+
+    if (req.method === "GET" && req.url?.startsWith("/api/pkp/facts?")) {
+      if (!pool) { sendJson(res,503,{error:"Для профиля знаний настройте DATABASE_URL"}); return; }
+      const target = req.url;
+      let reviewer;
+      try {
+        reviewer = authenticateTrustedReviewer(req.headers, {method:req.method,target,body:Buffer.alloc(0)}, trustedReviewerSecret);
+      } catch (error) {
+        const status = error instanceof ReviewerAuthenticationError && error.code === "review_auth_not_configured" ? 503 : 401;
+        sendJson(res,status,{error:error instanceof Error?error.message:"Не удалось проверить личность сотрудника"}); return;
+      }
+      const url = new URL(req.url,"http://localhost");
+      const propertyId = url.searchParams.get("propertyId") ?? "";
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!uuid.test(propertyId)) { sendJson(res,400,{error:"Некорректный ID объекта"}); return; }
+      try { requireReviewerPermission(reviewer,"pkp:read",propertyId); }
+      catch { sendJson(res,404,{error:"Объект не найден"}); return; }
+      const result = await pool.query(
+        `SELECT f.id,f.property_id,f.scope,f.field_key,f.value,f.normalized_value,f.status,
+                f.confidence,f.valid_until,f.verified_at,f.created_at,f.updated_at,
+                e.id AS evidence_id,e.source_record_id,e.source_url,e.excerpt,e.observed_at,e.evidence_role,
+                s.display_name AS source_name,s.access_review_status,
+                r.id AS review_id,r.reviewer_id,r.decision,r.resulting_status,r.review_note,r.created_at AS review_created_at
+         FROM property_facts f
+         LEFT JOIN property_fact_evidence e ON e.fact_id=f.id
+         LEFT JOIN knowledge_sources s ON s.id=e.source_id
+         LEFT JOIN property_fact_reviews r ON r.fact_id=f.id
+         WHERE f.property_id=$1::uuid
+         ORDER BY f.scope,f.field_key,f.created_at DESC,e.observed_at DESC NULLS LAST,r.created_at DESC NULLS LAST`,
+        [propertyId],
+      );
+      const facts = new Map<string,any>();
+      for (const row of result.rows) {
+        let fact = facts.get(String(row.id));
+        if (!fact) {
+          fact = {
+            id:String(row.id),propertyId:String(row.property_id),scope:row.scope,fieldKey:row.field_key,
+            value:row.value,normalizedValue:row.normalized_value,status:row.status,
+            confidence:row.confidence==null?null:Number(row.confidence),
+            validUntil:row.valid_until,verifiedAt:row.verified_at,createdAt:row.created_at,updatedAt:row.updated_at,
+            evidence:[],reviews:[],
+          };
+          facts.set(String(row.id),fact);
+        }
+        if (row.evidence_id && !fact.evidence.some((item:any)=>item.id===String(row.evidence_id))) {
+          fact.evidence.push({
+            id:String(row.evidence_id),sourceRecordId:row.source_record_id,sourceUrl:row.source_url,
+            excerpt:row.excerpt,observedAt:row.observed_at,evidenceRole:row.evidence_role,
+            sourceName:row.source_name,sourceAccessReviewStatus:row.access_review_status,
+          });
+        }
+        if (row.review_id && !fact.reviews.some((item:any)=>item.id===String(row.review_id))) {
+          fact.reviews.push({
+            id:String(row.review_id),reviewerId:row.reviewer_id,decision:row.decision,
+            resultingStatus:row.resulting_status,note:row.review_note,createdAt:row.review_created_at,
+          });
+        }
+      }
+      sendJson(res,200,{propertyId,facts:[...facts.values()]});
+      return;
+    }
+
+    if (req.method === "POST" && /^\/api\/pkp\/facts\/[0-9a-f-]+\/review$/i.test(req.url ?? "")) {
+      if (!pool) { sendJson(res,503,{error:"Для профиля знаний настройте DATABASE_URL"}); return; }
+      const match = /^\/api\/pkp\/facts\/([0-9a-f-]+)\/review$/i.exec(req.url ?? "");
+      const factId = match?.[1] ?? "";
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!uuid.test(factId)) { sendJson(res,400,{error:"Некорректный ID факта"}); return; }
+      const bytes = await readRawBody(req,16_000);
+      let raw: unknown;
+      try { raw = JSON.parse(bytes.toString("utf8")); }
+      catch { sendJson(res,400,{error:"Некорректный JSON"}); return; }
+      let reviewer;
+      try {
+        reviewer = authenticateTrustedReviewer(req.headers,{method:req.method,target:req.url ?? "/",body:bytes},trustedReviewerSecret);
+      } catch (error) {
+        const status = error instanceof ReviewerAuthenticationError && error.code === "review_auth_not_configured" ? 503 : 401;
+        sendJson(res,status,{error:error instanceof Error?error.message:"Не удалось проверить личность сотрудника"}); return;
+      }
+      if (!isObject(raw) || Object.keys(raw).some(key=>key!=="decision"&&key!=="note") ||
+          (raw.decision!=="confirm"&&raw.decision!=="reject") ||
+          typeof raw.note!=="string" || !raw.note.trim() || raw.note.length>2000) {
+        sendJson(res,400,{error:"Передайте decision (confirm/reject) и обязательную причину note; идентификатор сотрудника передавать нельзя."}); return;
+      }
+      const found = await pool.query("SELECT property_id FROM property_facts WHERE id=$1::uuid",[factId]);
+      if (!found.rows.length) { sendJson(res,404,{error:"Факт не найден"}); return; }
+      const propertyId = String(found.rows[0].property_id);
+      try { requireReviewerPermission(reviewer,"pkp:review",propertyId); }
+      catch { sendJson(res,404,{error:"Факт не найден"}); return; }
+      try {
+        const result = await new PostgresPropertyKnowledgeStore(pool).reviewFact({
+          factId,reviewerId:reviewer.subject,decision:raw.decision,note:raw.note,
+        });
+        sendJson(res,200,{reviewed:true,...result});
+      } catch (error) {
+        sendJson(res,409,{error:error instanceof Error?error.message:"Факт не удалось проверить"});
+      }
+      return;
+    }
+
     if (req.method === "POST" && req.url === "/api/draft") {
       const raw = await readBody(req);
       const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
