@@ -214,12 +214,12 @@ export class PostgresPropertyKnowledgeStore {
   async reviewFact(input: {
     factId: string;
     reviewerId: string;
-    reviewerUserId?: string;
+    reviewerUserId: string;
     decision: "confirm" | "reject";
     note: string;
   }): Promise<{ factId: string; status: "confirmed" | "rejected" | "conflict" }> {
     const reviewerId = requiredText(input.reviewerId, "reviewerId", 160);
-    if (input.reviewerUserId !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.reviewerUserId)) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.reviewerUserId)) {
       throw new Error("reviewerUserId must be an authenticated employee UUID.");
     }
     const note = requiredText(input.note, "note", 2000);
@@ -256,7 +256,7 @@ export class PostgresPropertyKnowledgeStore {
       SELECT id,$2,$5::uuid,$3,status,$4 FROM updated RETURNING fact_id
     )
     SELECT updated.id,updated.status FROM updated JOIN audit ON audit.fact_id=updated.id`,
-    [input.factId,reviewerId,input.decision,note,input.reviewerUserId ?? null]);
+    [input.factId,reviewerId,input.decision,note,input.reviewerUserId]);
     if (!result.rows[0]) throw new Error("Fact was not reviewable: it may not exist, may already be rejected, or may have no evidence.");
     return {factId:String(result.rows[0].id),status:result.rows[0].status as "confirmed" | "rejected" | "conflict"};
   }
