@@ -70,3 +70,33 @@ test("remove deletes a file but does not silently accept a missing file", async 
     await assert.rejects(f.storage.remove(f.key), (error: NodeJS.ErrnoException) => error.code === "ENOENT");
   } finally { await rm(f.root, { recursive: true, force: true }); }
 });
+
+test("reconciliation includes passport and competitor media namespaces", async () => {
+  const f = await fixture();
+  const passportId = randomUUID();
+  const competitorListingId = randomUUID();
+  const galleryId = randomUUID();
+  const competitorPhotoId = randomUUID();
+  const orphanPassportId = randomUUID();
+  const passportKey = "passports/" + passportId + ".docx";
+  const competitorKey = "competitors/" + competitorListingId + "/" + galleryId + "/" + competitorPhotoId + ".jpg";
+  const orphanPassportKey = "passports/" + orphanPassportId + ".pdf";
+  const missingKey = "passports/" + randomUUID() + ".pdf";
+  try {
+    await mkdir(join(f.root, "passports"), { recursive: true });
+    await writeFile(join(f.root, passportKey), "passport");
+    await writeFile(join(f.root, orphanPassportKey), "orphan-passport");
+    const competitorPath = join(f.root, "competitors", competitorListingId, galleryId);
+    await mkdir(competitorPath, { recursive: true });
+    await writeFile(join(competitorPath, competitorPhotoId + ".jpg"), "competitor-photo");
+    const old = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+    await utimes(join(f.root, orphanPassportKey), old, old);
+    const report = await f.storage.reconcile(new Set([passportKey, competitorKey, missingKey]), 24 * 60 * 60 * 1000);
+    assert.ok(report.deletedOrphans.includes(orphanPassportKey));
+    assert.ok(report.missingFiles.includes(missingKey));
+    assert.deepEqual(report.errors, []);
+    assert.equal(await readFile(join(f.root, passportKey), "utf8"), "passport");
+    assert.equal(await readFile(join(f.root, competitorKey), "utf8"), "competitor-photo");
+    await assert.rejects(readFile(join(f.root, orphanPassportKey)));
+  } finally { await rm(f.root, { recursive: true, force: true }); }
+});
