@@ -207,10 +207,13 @@ test("employee login creates opaque session, exposes CSRF token and supports log
       });
       assert.equal(denied.status, 403, route + " must reject missing CSRF");
 
+      const routePayload = route === "/api/photo-assess"
+        ? { propertyId, photos: [{ name: "csrf-check.jpg", dataUrl: "data:image/jpeg;base64,AA==" }] }
+        : {};
       const acceptedByGuard = await fetch(origin + route, {
         method: "POST",
         headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken, "Content-Type": "application/json" },
-        body: "{}",
+        body: JSON.stringify(routePayload),
       });
       const expectedStatus = route === "/api/photo-assess" ? 503 : 400;
       assert.equal(acceptedByGuard.status, expectedStatus, route + " must pass CSRF and reach route handling");
