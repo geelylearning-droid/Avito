@@ -353,3 +353,17 @@ A stage is done only when all applicable conditions are met:
 - docs and runbooks match implementation;
 - unresolved external dependencies are explicitly listed;
 - no unapproved integration, publication or financial action is performed.
+
+
+## 10. Branch integration update — 2026-12-16
+
+The PR stack has been re-audited after the photo HTTP test and replay-test corrections. See `docs/audits/PR176_REVIEW_2026-12-16.md` §10 for exact SHAs, CI run IDs, branch ancestry and overlapping files.
+
+Key decisions:
+- Keep PR #179 as the selected employee-auth and passport-audit path.
+- Keep PR #178 as a non-selected trusted-proxy alternative; its replay test now resends the exact same signed assertion and its updated exact-head CI passed.
+- PR #183 now enforces admin-only photo mutations, while reviewer/reader gallery and media access remains property-grant scoped. Its latest CI is still in progress at HEAD `bf13b7407dfe65958a7af57266c6f92c022710d6`; it is not approved.
+- PR #177 is mergeable=false and overlaps #176 in workflow, server, passport-import and passport HTTP test files. Resolve those four paths deliberately before stacking further work.
+- PR #181's repeated-upload position fix is already present in #176; carry forward the HTTP integration coverage without duplicating that server change.
+
+No merge, force-push, manual CI rerun, Avito integration or CRM integration is authorized by this update.
