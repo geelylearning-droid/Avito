@@ -668,6 +668,16 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       const galleryStatus=await adminPage.locator("#photo-library-status").textContent();
       assert.equal(await adminPage.locator("#photo-library [data-photo-id]").count(),2,
         "admin photo gallery did not load two saved images: "+(galleryStatus??""));
+      const loadedMedia=await adminPage.evaluate(async propertyId=>{
+        const response=await fetch("/api/photo-library?propertyId="+encodeURIComponent(propertyId));
+        if(!response.ok) throw new Error("photo library metadata request failed: "+response.status);
+        return response.json();
+      },browserPropertyId) as {photos:Array<{kind?:string;width?:number;height?:number}>};
+      assert.equal(loadedMedia.photos.length,2);
+      assert.ok(loadedMedia.photos.every(photo=>photo.kind!==undefined&&photo.width===640&&photo.height===480),
+        "photo library must return persisted kind, width and height for cover scoring: "+JSON.stringify(loadedMedia.photos));
+      assert.match(await adminPage.locator("#photo-cover-recommendation").textContent()??"",/Рекомендация обложки/,
+        "cover recommendation must be visible in the employee gallery");
       const roleTexts=await adminPage.locator("#photo-library [data-photo-id]").allTextContents();
       assert.ok(roleTexts.some(value=>value.includes("Тип: LIVING_ROOM")),"gallery must show the recognized living-room role: "+roleTexts.join(" | "));
       assert.ok(roleTexts.some(value=>value.includes("Тип: COVER_CANDIDATE")),"gallery must show the recognized cover-candidate role: "+roleTexts.join(" | "));
