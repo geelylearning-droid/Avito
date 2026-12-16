@@ -24,6 +24,8 @@ import { PostgresPropertyKnowledgeStore } from "../src/infrastructure/db/postgre
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { recommendCover } from "../src/application/content/cover-intelligence.js";
+import { orderGallery } from "../src/application/media/gallery-order.js";
+import type { PhotoRole } from "../src/application/media/photo-intelligence.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
 import { LocalMediaStorage } from "../src/infrastructure/storage/local-media-storage.js";
 import { PostgresListingContentAssignmentStore } from "../src/infrastructure/db/postgres-listing-content-assignment-store.js";
@@ -265,7 +267,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <h2>Photo Intelligence · фотографии объекта</h2>
 <p>Загрузите фотографии с компьютера. Изображения сохраняются в файловом хранилище, а метаданные и порядок — в PostgreSQL. До 8 файлов за одну загрузку, не более 4 МБ каждый. Поддерживаются JPEG, PNG и WEBP.</p>
 <div class="photo-upload"><input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple><button class="primary" id="analyze-photos" type="button">Сохранить и оценить фотографии</button></div>
-<p id="photo-notice" class="notice" role="status"></p><div id="photo-results" class="photo-grid"></div><div class="photo-upload" style="margin-top:14px"><button class="copy" id="load-photo-library" type="button">Открыть сохранённую галерею</button><button class="copy" id="save-photo-order" type="button" disabled>Сохранить порядок</button></div><p id="photo-library-status" class="muted" aria-live="polite"></p><div id="photo-cover-recommendation" class="photo-card" aria-live="polite" hidden></div><div id="photo-library" class="photo-grid"></div>
+<p id="photo-notice" class="notice" role="status"></p><div id="photo-results" class="photo-grid"></div><div class="photo-upload" style="margin-top:14px"><button class="copy" id="load-photo-library" type="button">Открыть сохранённую галерею</button><button class="copy" id="save-photo-order" type="button" disabled>Сохранить порядок</button></div><p id="photo-library-status" class="muted" aria-live="polite"></p><div id="photo-cover-recommendation" class="photo-card" aria-live="polite" hidden></div><div id="photo-gallery-recommendation" class="photo-card" aria-live="polite" hidden></div><div id="photo-library" class="photo-grid"></div>
 </section>
 </main>
 <script>
@@ -414,7 +416,7 @@ photoButton.addEventListener("click",async()=>{
 });
 }
 const photoLibraryButton=document.getElementById("load-photo-library"),savePhotoOrder=document.getElementById("save-photo-order"),photoLibrary=document.getElementById("photo-library"),photoLibraryStatus=document.getElementById("photo-library-status");
-const photoCoverRecommendation=document.getElementById("photo-cover-recommendation");
+const photoCoverRecommendation=document.getElementById("photo-cover-recommendation"),photoGalleryRecommendation=document.getElementById("photo-gallery-recommendation");
 let photoLibraryIds=[];
 let photoLibraryLoadSequence=0;
 if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
@@ -430,6 +432,13 @@ if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
    photoLibraryIds=data.photos.map(p=>p.id);
    document.dispatchEvent(new CustomEvent("content-studio:photos-loaded",{detail:{count:data.photos.length,cover:data.photos.some(p=>p.is_cover)}}));
    const recommendation=data.coverRecommendation;
+   const galleryRecommendation=data.galleryRecommendation;
+   if(photoGalleryRecommendation){
+    photoGalleryRecommendation.hidden=!galleryRecommendation;
+    photoGalleryRecommendation.innerHTML=galleryRecommendation
+     ? '<strong>Рекомендуемый порядок фотографий · гипотеза</strong><p class="photo-feedback">Система распознала типы снимков и предлагает последовательность: обложка, планировка, жилые помещения, кухня, спальня, санузел, вид и окружение.</p><button class="copy" type="button" data-apply-gallery-order="true">Применить порядок</button><p class="muted">Порядок основан на распознанных сюжетах, а не на измеренном CTR. Его можно изменить вручную.</p>'
+     : '<strong>Пока недостаточно данных для рекомендации порядка.</strong><p class="muted">Нужно распознать типы хотя бы двух фотографий. Ручная сортировка доступна.</p>';
+   }
    if(photoCoverRecommendation){
     photoCoverRecommendation.hidden=!recommendation||!data.photos.length;
     photoCoverRecommendation.innerHTML=recommendation?'<strong>Рекомендация обложки · эвристика</strong><p class="photo-feedback">'+esc(recommendation.reason)+'</p>'+(recommendation.improvementAdvice?'<p class="photo-feedback">'+esc(recommendation.improvementAdvice)+'</p>':'')+(recommendation.shouldChange&&recommendation.recommendedCoverId?'<button class="copy" type="button" data-apply-cover="'+esc(recommendation.recommendedCoverId)+'">Назначить рекомендуемую обложку</button>':'<p class="photo-feedback">Менять обложку сейчас не рекомендуется.</p>')+'<p class="muted">Это редакционная подсказка по качеству кадра, а не прогноз просмотров или контактов.</p>':'';
@@ -2619,7 +2628,7 @@ const server = createServer(async (req, res) => {
       const photoSession = await requirePhotoEmployee(req, res);
       if (!photoSession || !await requirePhotoPropertyAccess(res, photoSession, propertyId)) return;
       const result = await pool.query(
-        "SELECT id,position,original_name,mime_type,byte_size,quality_score,brightness_score,clutter_score,attractiveness_score,information_score,scene,has_text_overlay,has_watermark,visual_feedback,is_cover FROM listing_media WHERE property_id=$1 ORDER BY position ASC,captured_at ASC",
+        "SELECT id,position,original_name,mime_type,byte_size,quality_score,brightness_score,clutter_score,attractiveness_score,information_score,scene,has_text_overlay,has_watermark,visual_feedback,photo_role,is_cover FROM listing_media WHERE property_id=$1 ORDER BY position ASC,captured_at ASC",
         [propertyId],
       );
       const photos = result.rows.map(row=>({...row,url:"/api/photo-file/"+row.id}));
@@ -2639,7 +2648,9 @@ const server = createServer(async (req, res) => {
         ...(row.visual_feedback == null ? {} : {visualFeedback:String(row.visual_feedback)}),
         isCover:Boolean(row.is_cover),
       })));
-      sendJson(res,200,{propertyId,photos,coverRecommendation,coverRecommendationType:"HEURISTIC_NOT_PERFORMANCE_EVIDENCE"});
+      const classifiedPhotoCount = photos.filter(row => row.photo_role && row.photo_role !== "OTHER").length;
+      const galleryRecommendation = classifiedPhotoCount >= 2 ? orderGallery(photos.map(row => ({ id:String(row.id), role:row.photo_role as PhotoRole | undefined }))) : null;
+      sendJson(res,200,{propertyId,photos,coverRecommendation,galleryRecommendation,galleryRecommendationType:"ROLE_BASED_EDITORIAL_HYPOTHESIS",coverRecommendationType:"HEURISTIC_NOT_PERFORMANCE_EVIDENCE"});
       return;
     }
 
@@ -2820,8 +2831,8 @@ const server = createServer(async (req, res) => {
             const photo = prepared[i]!;
             const assessment = photo.assessment;
             await client.query(
-              "INSERT INTO listing_media (id,property_id,position,kind,source_url,captured_at,original_name,mime_type,byte_size,sha256,storage_key,width,height,quality_score,brightness_score,clutter_score,scene,has_text_overlay,has_watermark,attractiveness_score,information_score,visual_feedback,analysis_attempts,last_analysis_at) VALUES ($1,$2,$3,$4,NULL,NOW(),$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,1,NOW())",
-              [photo.mediaId, propertyId, firstPosition + i, "OTHER", photo.name, photo.mime, photo.bytes.length, createHash("sha256").update(photo.bytes).digest("hex"), photo.storageKey, assessment.width ?? null, assessment.height ?? null, assessment.qualityScore, assessment.brightnessScore, assessment.clutterScore, assessment.scene ?? null, assessment.hasTextOverlay ?? null, assessment.hasWatermark ?? null, assessment.attractivenessScore ?? null, assessment.informationScore ?? null, assessment.visualFeedback ?? null],
+              "INSERT INTO listing_media (id,property_id,position,kind,source_url,captured_at,original_name,mime_type,byte_size,sha256,storage_key,width,height,quality_score,brightness_score,clutter_score,scene,has_text_overlay,has_watermark,attractiveness_score,information_score,visual_feedback,photo_role,analysis_attempts,last_analysis_at) VALUES ($1,$2,$3,$4,NULL,NOW(),$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,1,NOW())",
+              [photo.mediaId, propertyId, firstPosition + i, "OTHER", photo.name, photo.mime, photo.bytes.length, createHash("sha256").update(photo.bytes).digest("hex"), photo.storageKey, assessment.width ?? null, assessment.height ?? null, assessment.qualityScore, assessment.brightnessScore, assessment.clutterScore, assessment.scene ?? null, assessment.hasTextOverlay ?? null, assessment.hasWatermark ?? null, assessment.attractivenessScore ?? null, assessment.informationScore ?? null, assessment.visualFeedback ?? null, assessment.photoRole ?? null],
             );
           }
           await client.query("COMMIT");
