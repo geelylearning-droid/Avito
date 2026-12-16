@@ -214,10 +214,14 @@ export class PostgresPropertyKnowledgeStore {
   async reviewFact(input: {
     factId: string;
     reviewerId: string;
+    reviewerUserId?: string;
     decision: "confirm" | "reject";
     note: string;
   }): Promise<{ factId: string; status: "confirmed" | "rejected" | "conflict" }> {
     const reviewerId = requiredText(input.reviewerId, "reviewerId", 160);
+    if (input.reviewerUserId !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.reviewerUserId)) {
+      throw new Error("reviewerUserId must be an authenticated employee UUID.");
+    }
     const note = requiredText(input.note, "note", 2000);
     const result = await this.db.query(`WITH target AS MATERIALIZED (
       SELECT id, property_id, scope, field_key, normalized_value
@@ -248,14 +252,93 @@ export class PostgresPropertyKnowledgeStore {
         AND sibling.status IN ('confirmed','pending_review','conflict','stale')
       RETURNING sibling.id
     ), audit AS (
-      INSERT INTO property_fact_reviews(fact_id,reviewer_id,decision,resulting_status,review_note)
-      SELECT id,$2,$3,status,$4 FROM updated RETURNING fact_id
+      INSERT INTO property_fact_reviews(fact_id,reviewer_id,reviewer_user_id,decision,resulting_status,review_note)
+      SELECT id,$2,$5::uuid,$3,status,$4 FROM updated RETURNING fact_id
     )
     SELECT updated.id,updated.status FROM updated JOIN audit ON audit.fact_id=updated.id`,
-    [input.factId,reviewerId,input.decision,note]);
+    [input.factId,reviewerId,input.decision,note,input.reviewerUserId ?? null]);
     if (!result.rows[0]) throw new Error("Fact was not reviewable: it may not exist, may already be rejected, or may have no evidence.");
     return {factId:String(result.rows[0].id),status:result.rows[0].status as "confirmed" | "rejected" | "conflict"};
   }
+  async getFactPropertyId(factId: string): Promise<string | undefined> {
+    const result = await this.db.query(
+      "SELECT property_id::text FROM property_facts WHERE id=$1::uuid",
+      [factId],
+    );
+    return result.rows[0] ? String(result.rows[0].property_id) : undefined;
+  }
+
+  async listFactsWithEvidence(propertyId: string): Promise<Array<{
+    id: string;
+    scope: PropertyFactScope;
+    fieldKey: string;
+    value: unknown;
+    normalizedValue: string;
+    status: PropertyFactStatus;
+    validUntil?: string;
+    verifiedAt?: string;
+    evidence: Array<{
+      id: string;
+      sourceId?: string;
+      sourceRecordId?: string;
+      sourceUrl?: string;
+      sourceName?: string;
+      excerpt?: string;
+      observedAt: string;
+      evidenceRole: "supports" | "contradicts" | "context";
+    }>;
+  }>> {
+    const result = await this.db.query(
+      `SELECT f.id, f.scope, f.field_key, f.value, f.normalized_value, f.status,
+              f.valid_until, f.verified_at,
+              e.id AS evidence_id, e.source_id, e.source_record_id, e.source_url,
+              e.excerpt, e.observed_at, e.evidence_role, s.display_name AS source_name
+       FROM property_facts f
+       LEFT JOIN property_fact_evidence e ON e.fact_id=f.id
+       LEFT JOIN knowledge_sources s ON s.id=e.source_id
+       WHERE f.property_id=$1::uuid
+       ORDER BY f.scope, f.field_key, f.created_at DESC, e.observed_at DESC`,
+      [propertyId],
+    );
+    const facts = new Map<string, {
+      id: string; scope: PropertyFactScope; fieldKey: string; value: unknown;
+      normalizedValue: string; status: PropertyFactStatus; validUntil?: string;
+      verifiedAt?: string; evidence: Array<{
+        id: string; sourceId?: string; sourceRecordId?: string; sourceUrl?: string;
+        sourceName?: string; excerpt?: string; observedAt: string;
+        evidenceRole: "supports" | "contradicts" | "context";
+      }>;
+    }>();
+    for (const row of result.rows) {
+      const id = String(row.id);
+      let fact = facts.get(id);
+      if (!fact) {
+        fact = {
+          id, scope: row.scope as PropertyFactScope, fieldKey: String(row.field_key),
+          value: row.value, normalizedValue: String(row.normalized_value),
+          status: row.status as PropertyFactStatus,
+          ...(row.valid_until == null ? {} : { validUntil: new Date(row.valid_until).toISOString() }),
+          ...(row.verified_at == null ? {} : { verifiedAt: new Date(row.verified_at).toISOString() }),
+          evidence: [],
+        };
+        facts.set(id, fact);
+      }
+      if (row.evidence_id) {
+        fact.evidence.push({
+          id: String(row.evidence_id),
+          ...(row.source_id == null ? {} : { sourceId: String(row.source_id) }),
+          ...(row.source_record_id == null ? {} : { sourceRecordId: String(row.source_record_id) }),
+          ...(row.source_url == null ? {} : { sourceUrl: String(row.source_url) }),
+          ...(row.source_name == null ? {} : { sourceName: String(row.source_name) }),
+          ...(row.excerpt == null ? {} : { excerpt: String(row.excerpt) }),
+          observedAt: new Date(row.observed_at).toISOString(),
+          evidenceRole: row.evidence_role as "supports" | "contradicts" | "context",
+        });
+      }
+    }
+    return [...facts.values()];
+  }
+
   async listFacts(propertyId: string): Promise<PropertyFactRecord[]> {
     const result = await this.db.query(
       `SELECT id, property_id, scope, field_key, value, normalized_value,
