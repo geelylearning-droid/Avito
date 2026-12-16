@@ -915,6 +915,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
     }catch(error){select.innerHTML='<option value="">Ошибка загрузки объектов</option>';setText("auth-message",error.message);}
   }
   byId("passport-property-select")?.addEventListener("change",function(){
+    readinessState.passport="NOT_USED";readinessState.facts=null;readinessState.text=null;readinessState.photos=null;renderReadiness();
     byId("property-form").elements.namedItem("propertyId").value=this.value;
     byId("property-form").elements.namedItem("passportId").value="";
     byId("pkp-property-id").value=this.value;
