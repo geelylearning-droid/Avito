@@ -65,4 +65,20 @@ COMMENT ON TABLE content_studio_property_grants IS
 COMMENT ON COLUMN property_fact_reviews.reviewer_user_id IS
   'Authenticated employee identity for new reviews; reviewer_id remains as a legacy display/audit field.';
 
+CREATE FUNCTION require_property_fact_review_employee()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $fn$
+BEGIN
+  IF NEW.reviewer_user_id IS NULL THEN
+    RAISE EXCEPTION 'property fact review requires an authenticated employee identity';
+  END IF;
+  RETURN NEW;
+END;
+$fn$;
+
+CREATE TRIGGER property_fact_reviews_require_employee
+BEFORE INSERT ON property_fact_reviews
+FOR EACH ROW EXECUTE FUNCTION require_property_fact_review_employee();
+
 COMMIT;
