@@ -403,20 +403,25 @@ photoButton.addEventListener("click",async()=>{
 }
 const photoLibraryButton=document.getElementById("load-photo-library"),savePhotoOrder=document.getElementById("save-photo-order"),photoLibrary=document.getElementById("photo-library"),photoLibraryStatus=document.getElementById("photo-library-status");
 let photoLibraryIds=[];
+let photoLibraryLoadSequence=0;
 if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
  const loadPhotoLibrary=async()=>{
   const propertyId=form.elements.namedItem("propertyId")?.value||"";
-  if(!propertyId){photoLibraryStatus.textContent="Сначала загрузите фотографии объекта, чтобы определить его ID.";return}
+  const requestSequence=++photoLibraryLoadSequence;
+  if(!propertyId){photoLibraryIds=[];photoLibraryStatus.textContent="Сначала выберите объект.";return}
   photoLibraryStatus.textContent="Загружаем сохранённую галерею…";
   try{
    const response=await fetch("/api/photo-library?propertyId="+encodeURIComponent(propertyId));
    const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить галерею");
+   if(requestSequence!==photoLibraryLoadSequence||form.elements.namedItem("propertyId")?.value!==propertyId)return;
    photoLibraryIds=data.photos.map(p=>p.id);
    document.dispatchEvent(new CustomEvent("content-studio:photos-loaded",{detail:{count:data.photos.length,cover:data.photos.some(p=>p.is_cover)}}));
    photoLibrary.innerHTML=data.photos.map((p,i)=>'<article class="photo-card" data-photo-id="'+esc(p.id)+'"><img src="'+esc(p.url)+'" alt="'+esc(p.original_name||"Фото объекта")+'"><strong>'+esc(p.original_name||"Фотография")+(p.is_cover?' · ОБЛОЖКА':'')+'</strong><p class="photo-feedback">Позиция: '+(i+1)+' · Качество: '+(p.quality_score==null?"—":Math.round(p.quality_score*100)+"%")+' · Сцена: '+esc(p.scene||"не определена")+'</p><div class="photo-upload"><button class="copy" type="button" data-cover="true" '+(p.is_cover?"disabled":"")+'>★ Обложка</button><button class="copy" type="button" data-move="up" '+(i===0?"disabled":"")+'>↑ Выше</button><button class="copy" type="button" data-move="down" '+(i===data.photos.length-1?"disabled":"")+'>↓ Ниже</button><button class="copy" type="button" data-delete="true">Удалить</button></div></article>').join("");
    savePhotoOrder.disabled=data.photos.length<2;
    photoLibraryStatus.textContent="В галерее сохранено фотографий: "+data.photos.length+". Измените порядок стрелками и сохраните его.";
-  }catch(error){photoLibraryStatus.textContent=error.message}
+  }catch(error){
+   if(requestSequence===photoLibraryLoadSequence&&form.elements.namedItem("propertyId")?.value===propertyId)photoLibraryStatus.textContent=error.message;
+  }
  };
  photoLibraryButton.addEventListener("click",loadPhotoLibrary);
  photoLibrary.addEventListener("click",async event=>{
@@ -999,11 +1004,14 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       authCsrf = ""; authUser = null; byId("pkp-facts-list").replaceChildren(); await refreshAuth();
     } catch(error) { setText("auth-message", error.message); }
   });
+  let factsLoadSequence = 0;
   async function loadFacts(){
     const propertyId = byId("pkp-property-id").value.trim();
+    const requestSequence = ++factsLoadSequence;
     if (!/^[0-9a-f-]{36}$/i.test(propertyId)) { setText("pkp-facts-status","Введите корректный UUID объекта."); return; }
     try {
       const result = await request("/api/pkp/properties/" + propertyId + "/facts");
+      if (requestSequence !== factsLoadSequence || byId("pkp-property-id").value.trim() !== propertyId) return;
       const list = byId("pkp-facts-list"); list.replaceChildren();
       setText("pkp-facts-status", "Фактов: " + result.facts.length);
       const factCounts={total:result.facts.length,confirmed:result.facts.filter(f=>f.status==="confirmed").length,pending:result.facts.filter(f=>f.status==="pending_review").length,rejected:result.facts.filter(f=>f.status==="rejected").length,other:result.facts.filter(f=>["conflict","stale","unknown"].includes(f.status)).length};
@@ -1053,7 +1061,11 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
         card.appendChild(historyButton);
         list.appendChild(card);
       });
-    } catch(error) { setText("pkp-facts-status",error.message); }
+    } catch(error) {
+      if (requestSequence === factsLoadSequence && byId("pkp-property-id").value.trim() === propertyId) {
+        setText("pkp-facts-status",error.message);
+      }
+    }
   }
   byId("pkp-load-facts").addEventListener("click",loadFacts);
   document.addEventListener("content-studio:passport-reviewed",function(){loadFacts();setText("pkp-facts-status","Паспорт проверен. Импортированные факты ожидают отдельного подтверждения.");});
