@@ -520,7 +520,13 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     const browserDocx=createSyntheticPassportDocx([
       ["Название проекта","Клубный дом «Тестовый»","Подтверждено"],
       ["Адрес","г. Воронеж, ул. Тестовая, д. 10","Подтверждено"],
+      ["Город","Воронеж","Подтверждено"],
       ["Район","Центральный","Подтверждено"],
+      ["Комнатность","1","Подтверждено"],
+      ["Общая площадь","34.8","Подтверждено"],
+      ["Цена","7395000","Подтверждено"],
+      ["Этаж","8","Подтверждено"],
+      ["Этажность","25","Подтверждено"],
     ]);
     await page.locator("#passport-file").setInputFiles({
       name:"browser-synthetic-passport.docx",
@@ -540,7 +546,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     await page.locator('#property-form [name="status"]').selectOption("AVAILABLE");
     const passportChecks=page.locator("#passport-review-list input[data-passport-key]");
     const passportCheckCount=await passportChecks.count();
-    assert.ok(passportCheckCount>=2,"browser passport review must render extracted field confirmations");
+    assert.equal(passportCheckCount,9,"browser passport parser must extract every fact later used in the draft");
     for(let index=0;index<passportCheckCount;index++) await passportChecks.nth(index).check();
     await page.locator("#generate").click();
     await page.waitForFunction(()=>(
