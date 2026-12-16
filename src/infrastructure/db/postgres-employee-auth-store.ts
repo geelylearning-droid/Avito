@@ -64,7 +64,7 @@ export class PostgresEmployeeAuthStore {
 
   async findActiveUserByLogin(loginInput: string): Promise<EmployeeAccount | undefined> {
     const login = normalizeEmployeeLogin(loginInput);
-    const result = await this.db.query<any>(
+    const result = await this.db.query(
       `SELECT id::text, login_normalized AS login, display_name AS "displayName",
               password_hash AS "passwordHash", role, is_active AS "isActive"
        FROM content_studio_users
@@ -97,7 +97,7 @@ export class PostgresEmployeeAuthStore {
 
   async resolveSession(tokenHash: string): Promise<EmployeeSession | undefined> {
     if (!/^[0-9a-f]{64}$/.test(tokenHash)) return undefined;
-    const result = await this.db.query<any>(
+    const result = await this.db.query(
       `UPDATE content_studio_sessions s
        SET last_seen_at=now()
        FROM content_studio_users u
