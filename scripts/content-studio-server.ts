@@ -1000,6 +1000,86 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && req.url === "/api/auth/users") {
+      if (!employeeAuthStore) { sendJson(res, 503, { error: "Employee authentication requires DATABASE_URL and migration 0063." }); return; }
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      if (session.user.role !== "admin") { sendJson(res, 403, { error: "Administrator role required." }); return; }
+      sendJson(res, 200, { users: await employeeAuthStore.listUsers() });
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/auth/users") {
+      if (!employeeAuthStore) { sendJson(res, 503, { error: "Employee authentication requires DATABASE_URL and migration 0063." }); return; }
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      if (session.user.role !== "admin") { sendJson(res, 403, { error: "Administrator role required." }); return; }
+      if (!hasValidCsrf(req, session.csrfTokenHash)) { sendJson(res, 403, { error: "CSRF validation failed." }); return; }
+      const raw = await readBody(req, 8192);
+      if (!isObject(raw) || Object.keys(raw).some(key => !["login", "displayName", "password", "role"].includes(key)) ||
+          typeof raw.login !== "string" || typeof raw.displayName !== "string" ||
+          typeof raw.password !== "string" || !["admin", "reviewer", "reader"].includes(String(raw.role))) {
+        sendJson(res, 400, { error: "Invalid employee account request." }); return;
+      }
+      try {
+        const passwordHash = await hashEmployeePassword(raw.password);
+        const user = await employeeAuthStore.createUser({
+          login: raw.login,
+          displayName: raw.displayName,
+          passwordHash,
+          role: raw.role as "admin" | "reviewer" | "reader",
+        });
+        sendJson(res, 201, { user });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Employee creation failed.";
+        sendJson(res, /duplicate key|already exists/i.test(message) ? 409 : 400, { error: message });
+      }
+      return;
+    }
+
+    const propertyGrantMatch = req.method === "POST"
+      ? /^\/api\/pkp\/properties\/([0-9a-f-]{36})\/grants$/i.exec(req.url ?? "")
+      : null;
+    if (propertyGrantMatch) {
+      if (!pool || !employeeAuthStore) { sendJson(res, 503, { error: "Employee authentication requires DATABASE_URL." }); return; }
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      if (session.user.role !== "admin") { sendJson(res, 403, { error: "Administrator role required." }); return; }
+      if (!hasValidCsrf(req, session.csrfTokenHash)) { sendJson(res, 403, { error: "CSRF validation failed." }); return; }
+      const raw = await readBody(req, 2048);
+      if (!isObject(raw) || Object.keys(raw).some(key => key !== "userId") ||
+          typeof raw.userId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.userId)) {
+        sendJson(res, 400, { error: "A valid userId is required." }); return;
+      }
+      const propertyId = propertyGrantMatch[1]!;
+      const target = await pool.query(
+        "SELECT id FROM content_studio_users WHERE id=$1::uuid AND is_active=true",
+        [raw.userId],
+      );
+      const property = await pool.query("SELECT id FROM properties WHERE id=$1::uuid", [propertyId]);
+      if (!target.rows[0] || !property.rows[0]) { sendJson(res, 404, { error: "User or property not found." }); return; }
+      await employeeAuthStore.grantProperty({ userId: raw.userId, propertyId, grantedBy: session.user.id });
+      sendJson(res, 200, { granted: true, userId: raw.userId, propertyId });
+      return;
+    }
+
+    const propertyGrantRevokeMatch = req.method === "DELETE"
+      ? /^\/api\/pkp\/properties\/([0-9a-f-]{36})\/grants\/([0-9a-f-]{36})$/i.exec(req.url ?? "")
+      : null;
+    if (propertyGrantRevokeMatch) {
+      if (!employeeAuthStore) { sendJson(res, 503, { error: "Employee authentication requires DATABASE_URL." }); return; }
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      if (session.user.role !== "admin") { sendJson(res, 403, { error: "Administrator role required." }); return; }
+      if (!hasValidCsrf(req, session.csrfTokenHash)) { sendJson(res, 403, { error: "CSRF validation failed." }); return; }
+      const revoked = await employeeAuthStore.revokeProperty({
+        propertyId: propertyGrantRevokeMatch[1]!,
+        userId: propertyGrantRevokeMatch[2]!,
+      });
+      sendJson(res, revoked ? 200 : 404, { revoked });
+      return;
+    }
+
     const pkpFactsMatch = req.method === "GET"
       ? /^\/api\/pkp\/properties\/([0-9a-f-]{36})\/facts$/i.exec(req.url ?? "")
       : null;
