@@ -216,6 +216,17 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </form></section>
 <section><div class="results-head"><h2>Варианты объявления</h2><span class="muted" id="meta">Пока нет результатов</span></div>
 <div class="notice" id="notice"></div><div class="empty" id="empty"><strong>Здесь появятся три варианта</strong>Заполните карточку объекта и нажмите «Создать».</div><div class="cards" id="cards"></div></section></div>
+
+<section class="photo-panel" id="pkp-review-panel" style="margin-top:20px">
+  <h2>Проверка фактов объекта (PKP)</h2>
+  <p>Каждый факт проверяется отдельно. Перед подтверждением изучите доказательства и конфликтующие значения. Решение сохраняется в неизменяемой истории.</p>
+  <div class="photo-upload">
+    <input id="pkp-property-id" aria-label="ID объекта" placeholder="UUID объекта" style="min-width:280px;padding:11px;border:1px solid #dfe3da;border-radius:9px">
+    <button class="copy" id="pkp-load-facts" type="button">Загрузить факты</button>
+    <span id="pkp-review-status" class="muted" aria-live="polite"></span>
+  </div>
+  <div id="pkp-facts-list" class="photo-grid"></div>
+</section>
 </main>
 <script>
 const form=document.getElementById("property-form"),button=document.getElementById("generate"),cards=document.getElementById("cards"),empty=document.getElementById("empty"),notice=document.getElementById("notice"),meta=document.getElementById("meta");
@@ -735,6 +746,43 @@ await refreshObjects();
 if(result.variants.length<3){notice.textContent="Модель вернула меньше трёх вариантов. Проверьте данные и повторите запрос при необходимости.";notice.style.display="block"}
 }catch(err){notice.textContent=err.message;notice.style.display="block";empty.style.display="block";empty.innerHTML="<strong>Не удалось подготовить варианты</strong>Исправьте данные или проверьте подключение API." ;meta.textContent="Ошибка"}
 finally{button.disabled=false;button.textContent="Создать 3 варианта объявления"}});
+
+const pkpPropertyInput=document.getElementById("pkp-property-id");
+const pkpLoadButton=document.getElementById("pkp-load-facts");
+const pkpReviewStatus=document.getElementById("pkp-review-status");
+const pkpFactsList=document.getElementById("pkp-facts-list");
+function pkpValue(value){if(value===null||value===undefined)return "н/д";return typeof value==="string"?value:JSON.stringify(value);}
+function pkpFactCard(f){
+ const evidence=(f.evidence||[]).map(e=>'<li><strong>'+esc(e.evidenceRole)+'</strong> · '+esc(e.sourceName||e.sourceUrl||e.sourceRecordId||"Источник не указан")+' · '+esc(e.observedAt?new Date(e.observedAt).toLocaleString("ru-RU"):"дата не указана")+(e.sourceAccessReviewStatus?' · доступ: '+esc(e.sourceAccessReviewStatus):"")+(e.excerpt?'<p>'+esc(e.excerpt)+'</p>':"")+'</li>').join("");
+ const reviews=(f.reviews||[]).map(r=>'<li>'+esc(r.decision)+' → '+esc(r.resultingStatus)+' · '+esc(r.reviewerId)+' · '+esc(r.createdAt?new Date(r.createdAt).toLocaleString("ru-RU"):"")+'<p>'+esc(r.note)+'</p></li>').join("");
+ const blocked=f.status==="rejected";
+ return '<article class="photo-card" data-pkp-fact="'+esc(f.id)+'"><div class="result-top"><strong>'+esc(f.fieldKey)+' · '+esc(f.scope)+'</strong><span class="verdict '+(f.status==="conflict"?"block":f.status==="pending_review"||f.status==="stale"?"review":"")+'">'+esc(f.status)+'</span></div><p class="photo-feedback"><strong>Значение:</strong> '+esc(pkpValue(f.value))+'</p><p class="photo-feedback"><strong>Нормализовано:</strong> '+esc(f.normalizedValue)+'</p><p class="photo-feedback"><strong>Проверено:</strong> '+esc(f.verifiedAt?new Date(f.verifiedAt).toLocaleString("ru-RU"):"нет")+' · <strong>Действительно до:</strong> '+esc(f.validUntil||"не задано")+'</p><details open><summary>Доказательства ('+(f.evidence||[]).length+')</summary><ul>'+evidence+'</ul></details><details><summary>История решений ('+(f.reviews||[]).length+')</summary><ul>'+reviews+'</ul></details>'+(blocked?'<p class="photo-feedback">Отклонённый факт нельзя подтвердить повторно. Создайте/импортируйте корректный факт с новым доказательством.</p>':'<label class="field" style="display:block;margin-top:12px">Причина решения<textarea data-pkp-note rows="2" maxlength="2000" placeholder="Укажите, что именно проверено"></textarea></label><div class="photo-upload"><button class="copy" type="button" data-pkp-review="confirm">Подтвердить</button><button class="copy" type="button" data-pkp-review="reject">Отклонить</button></div>')+'</article>';
+}
+async function loadPkpFacts(){
+ const propertyId=pkpPropertyInput.value.trim();
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(propertyId)){pkpReviewStatus.textContent="Введите корректный UUID объекта.";return;}
+ pkpLoadButton.disabled=true;pkpReviewStatus.textContent="Загружаем факты…";
+ try{
+  const response=await fetch("/api/pkp/facts?propertyId="+encodeURIComponent(propertyId),{cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить факты");
+  pkpFactsList.innerHTML=(data.facts||[]).map(pkpFactCard).join("")||'<p class="muted">Для объекта пока нет фактов PKP.</p>';
+  pkpReviewStatus.textContent="Фактов: "+(data.facts||[]).length;
+ }catch(error){pkpFactsList.innerHTML="";pkpReviewStatus.textContent=error.message;}
+ finally{pkpLoadButton.disabled=false;}
+}
+pkpLoadButton.addEventListener("click",loadPkpFacts);
+pkpFactsList.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-pkp-review]");if(!button)return;
+ const card=button.closest("[data-pkp-fact]");const note=card.querySelector("[data-pkp-note]").value.trim();
+ if(!note){pkpReviewStatus.textContent="Укажите причину решения.";return;}
+ const decision=button.dataset.pkpReview;button.disabled=true;pkpReviewStatus.textContent="Сохраняем решение…";
+ try{
+  const response=await fetch("/api/pkp/facts/"+encodeURIComponent(card.dataset.pkpFact)+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision,note})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить решение");
+  pkpReviewStatus.textContent="Решение сохранено: "+data.status;
+  await loadPkpFacts();
+ }catch(error){pkpReviewStatus.textContent=error.message;button.disabled=false;}
+});
 </script></body></html>`;
 
 function sendJson(res: import("node:http").ServerResponse, status: number, value: unknown): void {
