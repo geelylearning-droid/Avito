@@ -54,7 +54,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       await setup.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
       await setup.query("CREATE TABLE properties (id uuid PRIMARY KEY)");
       await setup.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
-      for (const migration of ["0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql","0063_content_studio_employee_auth.sql"]) {
+      for (const migration of ["0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql","0063_content_studio_employee_auth.sql","0064_passport_property_binding.sql"]) {
         const sql = await readFile(join(process.cwd(),"migrations",migration),"utf8");
         await setup.query(sql);
       }
@@ -63,6 +63,12 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
         login: "passport.http.admin",
         displayName: "Passport HTTP Admin",
         passwordHash: await hashEmployeePassword("passport-http-admin-password-2026"),
+      });
+      await authStore.createUser({
+        login: "passport.http.reviewer",
+        displayName: "Passport HTTP Reviewer",
+        passwordHash: await hashEmployeePassword("passport-http-reviewer-password-2026"),
+        role: "reviewer",
       });
     } finally { await setup.end(); }
     const port=await freePort();
@@ -91,8 +97,17 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       ...(contentType?{"Content-Type":contentType}:{}),
     });
     const propertyId=randomUUID();
+    const ungrantedPropertyId=randomUUID();
     const propertyDb=new Pool({connectionString:databaseUrl,max:1});
-    try { await propertyDb.query("INSERT INTO properties(id) VALUES ($1)",[propertyId]); } finally { await propertyDb.end(); }
+    try {
+      await propertyDb.query("INSERT INTO properties(id) VALUES ($1),($2)",[propertyId,ungrantedPropertyId]);
+      const authStore=new PostgresEmployeeAuthStore(propertyDb);
+      const users=await authStore.listUsers();
+      const adminUser=users.find(user=>user.role==="admin");
+      const reviewerUser=users.find(user=>user.role==="reviewer");
+      assert.ok(adminUser&&reviewerUser);
+      await authStore.grantProperty({userId:reviewerUser.id,propertyId,grantedBy:adminUser.id});
+    } finally { await propertyDb.end(); }
     const docx=createSyntheticPassportDocx([
       ["Название проекта","Клубный дом «Тестовый»","Подтверждено"],
       ["Адрес","г. Воронеж, ул. Тестовая, д. 10","Подтверждено"],
@@ -109,7 +124,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     try{
       const saved=await db.query("SELECT id,property_id,status,storage_key,byte_size,sha256,extracted_fields FROM passport_documents WHERE id=$1",[importedBody.passportId]);
       assert.equal(saved.rowCount,1);
-      assert.equal(saved.rows[0].property_id,null,"property is bound only when employee confirms");
+      assert.equal(saved.rows[0].property_id,propertyId,"passport must be bound to the selected existing property at upload");
       assert.equal(saved.rows[0].status,"EXTRACTED");
       assert.equal(Number(saved.rows[0].byte_size),docx.length);
       assert.equal(saved.rows[0].sha256,createHash("sha256").update(docx).digest("hex"));
@@ -157,7 +172,9 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     const crossObject=await fetch(base+"/api/draft",{method:"POST",headers:authHeaders("application/json"),body:JSON.stringify({...draftPayload,propertyId:otherProperty})});
     assert.equal(crossObject.status,409,"a reviewed passport must not be reusable for another property");
     const secondReview=await fetch(base+"/api/passport/review",{method:"POST",headers:authHeaders("application/json"),body:JSON.stringify({passportId:importedBody.passportId,propertyId:otherProperty,confirmedFields:importedBody.suggestedFields})});
-    assert.equal(secondReview.status,409,"passport review must remain bound to its first property");
+    assert.equal(secondReview.status,200,"client-supplied property IDs are ignored; review uses the persisted passport binding");
+    const secondReviewBody=await secondReview.json() as {propertyId:string};
+    assert.equal(secondReviewBody.propertyId,propertyId,"review response must expose the server-resolved property binding");
   }catch(error){
     if(server) throw new Error((error instanceof Error?error.message:String(error))+"\nServer output:\n"+serverOutput);
     throw error;
