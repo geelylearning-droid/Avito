@@ -1559,6 +1559,11 @@ const server = createServer(async (req, res) => {
       if (!uuid.test(propertyId)) { sendJson(res,400,{error:"Некорректный ID объекта"}); return; }
       try { requireReviewerPermission(reviewer,"pkp:read",propertyId); }
       catch { sendJson(res,404,{error:"Объект не найден"}); return; }
+      const nonceResult = await pool.query(
+        "INSERT INTO property_fact_review_nonces(nonce,reviewer_id,expires_at) VALUES($1::uuid,$2,now()+interval '2 minutes') ON CONFLICT(nonce) DO NOTHING RETURNING nonce",
+        [reviewer.nonce,reviewer.subject],
+      );
+      if (!nonceResult.rows.length) { sendJson(res,409,{error:"Повторное использование токена сотрудника запрещено"}); return; }
       const result = await pool.query(
         `SELECT f.id,f.property_id,f.scope,f.field_key,f.value,f.normalized_value,f.status,
                 f.confidence,f.valid_until,f.verified_at,f.created_at,f.updated_at,
@@ -1631,6 +1636,11 @@ const server = createServer(async (req, res) => {
       const propertyId = String(found.rows[0].property_id);
       try { requireReviewerPermission(reviewer,"pkp:review",propertyId); }
       catch { sendJson(res,404,{error:"Факт не найден"}); return; }
+      const nonceResult = await pool.query(
+        "INSERT INTO property_fact_review_nonces(nonce,reviewer_id,expires_at) VALUES($1::uuid,$2,now()+interval '2 minutes') ON CONFLICT(nonce) DO NOTHING RETURNING nonce",
+        [reviewer.nonce,reviewer.subject],
+      );
+      if (!nonceResult.rows.length) { sendJson(res,409,{error:"Повторное использование токена сотрудника запрещено"}); return; }
       try {
         const result = await new PostgresPropertyKnowledgeStore(pool).reviewFact({
           factId,reviewerId:reviewer.subject,decision:raw.decision,note:raw.note,
