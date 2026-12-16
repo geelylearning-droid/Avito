@@ -338,7 +338,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     assert.deepEqual(galleryBody.photos.map(photo=>photo.position),[1,2]);
     const storedPhoto=await fetch(base+galleryBody.photos[0]!.url,{headers:{Cookie:reviewerCookie}});
     assert.equal(storedPhoto.status,200,await storedPhoto.clone().text());
-    assert.match(storedPhoto.headers.get("cache-control")??"",/(?:^|,)\\s*no-store(?:,|$)/i);
+    assert.match(storedPhoto.headers.get("cache-control")??"",/(?:^|,)\s*no-store(?:,|$)/i);
     assert.deepEqual(Buffer.from(await storedPhoto.arrayBuffer()),photoBytesA);
     const reordered=await fetch(base+"/api/photo-reorder",{
       method:"POST",headers:authHeaders("application/json"),
@@ -394,7 +394,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     await admin.query('DROP DATABASE IF EXISTS "'+database+'"').catch((error: unknown) => {
       console.error("Could not clean up passport HTTP integration database", database, error);
     });
-    if(vision) await new Promise<void>(resolve=>vision!.close(()=>resolve()));
+    if(vision?.listening) await new Promise<void>(resolve=>vision!.close(()=>resolve()));
     await admin.end();
     await rm(workDir,{recursive:true,force:true});
   }
