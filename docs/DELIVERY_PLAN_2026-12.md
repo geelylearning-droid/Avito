@@ -357,17 +357,23 @@ A stage is done only when all applicable conditions are met:
 
 ## 10. Branch integration update — 2026-12-16 (latest)
 
-**PR #183 full-suite status: green on synchronized base.** The stale-base test fixture was corrected by synchronizing the employee-auth HTTP test from current #179. A non-force two-parent commit `dca83c9...` now makes #183 21 commits ahead / 0 behind #179. Automatic run `49799789403` validated the synchronized tree: **860 tests passed, 0 failed**, TypeScript passed, repository-sanity passed. PR #183 remains Draft and unmerged.
+**PR #183 — synchronized and full-suite green.** Current head `dca83c909e18a9ad0271497cf245bf9525aa5cec`, based on current #179 `765b9e1...`; 21 commits ahead / 0 behind. Automatic run `49799789403` validated the same tree: 860 tests passed, 0 failed; typecheck and repository-sanity passed. PR remains Draft and unmerged.
+
+**Photo test decision:** PR #183 already includes the meaningful #181 lifecycle coverage plus authentication, CSRF, role and property-grant checks. Do not copy #181's older unauthenticated route test or duplicate server fixes.
+
+**Remaining integration gate:** PR #177 remains diverged from #176 (71 ahead / 10 behind), mergeable=false. Four shared paths need manual reconciliation. PR #179 builds PKP and employee auth on #177; PR #183 adds secure photo lifecycle on #179. None of these yet contains all ten latest #176 media-storage/reconciliation commits in one validated branch. A dedicated unified integration branch is still required.
 
 Current branch gates:
 - **PR #176** — photo-storage baseline, exact-head CI passed.
-- **PR #177** — PKP branch remains diverged from #176 (71 ahead / 10 behind), mergeable=false; four overlapping paths need deliberate reconciliation.
-- **PR #179** — selected employee-auth/passport-audit branch; current HEAD `765b9e1...`, exact-head CI `49798948188` passed.
-- **PR #181** — standalone photo HTTP lifecycle tests; exact-head CI previously passed, branch remains 12 ahead / 2 behind #176. Compare unique coverage with #183; avoid duplicating server fixes.
-- **PR #183** — photo auth/lifecycle work, synchronized with current #179 via non-force merge commit `dca83c9...`; 21 ahead / 0 behind. Full CI run `49799789403`: 860/860 tests pass.
+- **PR #177** — PKP branch, isolated CI passed, but branch conflict/integration unresolved.
+- **PR #179** — selected employee-auth/passport-audit branch; current HEAD `765b9e1...`, exact-head CI passed.
+- **PR #181** — older standalone photo lifecycle suite; retain as reference, no unique coverage requiring port identified.
+- **PR #183** — secure photo routes and lifecycle; synchronized with #179 and full suite green (860/860).
 - **PR #178** — alternative trusted-proxy HMAC design; do not combine with #179.
-- **PR #180** — roadmap/audit documentation; latest documentation changes are being checked by automatic CI.
+- **PR #180** — roadmap/audit documentation; latest documentation CI is being checked.
 
-Next order: reconcile #177 against #176 → validate #179 on the reconciled PKP base → compare/carry unique #181 tests → review #183's final diff against #176/#179 → run combined synthetic acceptance (passport → PKP review → auth/grants → draft fact gate → photo lifecycle → reconciliation → backup/restore). No PR merge, force-push, manual workflow rerun, Avito integration or CRM integration has been performed.
+Next order: create/review a unified integration branch that combines current #176 media storage + reconciliation, #177 PKP fact/evidence core, #179 employee auth/audit and #183 secure photo routes → validate migrations 0055–0065 → run the combined synthetic acceptance flow (passport → PKP review → auth/grants → draft fact gate → photo lifecycle → reconciliation → backup/restore). Do not merge any PR before that evidence exists.
 
-See `docs/audits/PR176_REVIEW_2026-12-16.md` §§11–15 for commit IDs and CI evidence.
+See `docs/audits/PR176_REVIEW_2026-12-16.md` §§11–16 for commit IDs, CI evidence and the coverage comparison.
+
+No PR merge, force-push, manual workflow rerun, Avito integration or CRM integration has been performed.
