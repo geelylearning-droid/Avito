@@ -37,7 +37,9 @@ Keep the application independent of a particular identity provider. Define a ser
 - property authorization scope;
 - authentication method and issuer metadata for audit/debugging.
 
-The first adapter may accept a signed assertion from a trusted reverse proxy, but only when all of the following are true:
+The P0 adapter uses a signed assertion from a trusted reverse proxy. It uses these headers: `x-cs-reviewer`, `x-cs-roles`, `x-cs-properties`, `x-cs-timestamp`, `x-cs-body-sha256`, and `x-cs-signature`. The HMAC-SHA256 payload binds the HTTP method, exact request target (including query string), reviewer subject, sorted roles, sorted property UUIDs, timestamp and actual request-body digest. The application reads and hashes the request body before executing a review action. It uses `CONTENT_STUDIO_TRUSTED_REVIEWER_SECRET` as the shared secret.
+
+The trusted proxy must satisfy all of the following:
 
 - a dedicated shared secret is configured on the application server;
 - the reverse proxy strips all client-supplied identity/signature headers before setting its own;
@@ -45,7 +47,7 @@ The first adapter may accept a signed assertion from a trusted reverse proxy, bu
 - the assertion is bound to the HTTP method, normalized path, timestamp and request-body digest;
 - timestamps outside a short configured clock-skew window are rejected;
 - the application is reachable only from the trusted proxy on a private network;
-- missing or invalid assertions fail closed with 401.
+- missing or invalid assertions fail closed with 401; missing server configuration returns 503.
 
 Do not treat plain `X-Forwarded-User`, `Remote-User`, a browser-supplied user ID, or a request-body field as authentication. Do not add a development bypass that can be enabled in production accidentally. If a trusted proxy is not configured, review routes remain unavailable.
 
@@ -62,7 +64,7 @@ A later OIDC/JWT adapter can implement the same contract without changing the fa
 
 ## HTTP contract
 
-Suggested routes (final names may follow existing server conventions):
+Implemented routes:
 
 - `GET /api/pkp/facts?propertyId=<uuid>` — authenticated, property-scoped fact/evidence/review view.
 - `POST /api/pkp/facts/:factId/review` — authenticated confirm/reject action.
@@ -71,7 +73,7 @@ Review request JSON contains only:
 - `decision`: `confirm` or `reject`;
 - `note`: required non-empty reason.
 
-The server resolves the reviewer subject and permissions from the verified authentication context and passes that subject to the store. A client-supplied reviewer identity is rejected or ignored; it is never used for audit.
+The server resolves the reviewer subject and permissions from the verified authentication context and passes that subject to the store. The endpoint rejects unexpected JSON keys, including a client-supplied reviewer identity; it is never used for audit. The UI sends only the decision and reason.
 
 Responses must distinguish:
 - unauthorized (401);
@@ -120,6 +122,7 @@ Do not leak whether a fact exists outside the reviewer's authorized property sco
 - every decision creates an append-only audit row;
 - retries do not silently reverse rejected facts;
 - `/api/draft` remains blocked until the fact verification gate passes.
+- The API and UI never accept reviewer identity from the browser; the trusted proxy must add and sign the assertion headers.
 
 ### HTTP integration
 Run against isolated PostgreSQL with migrations applied. Cover authenticated list, evidence visibility, confirm/reject, conflict, unauthorized access, property isolation and the unchanged draft gate.
