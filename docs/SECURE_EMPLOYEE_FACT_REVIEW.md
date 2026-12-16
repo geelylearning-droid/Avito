@@ -37,7 +37,7 @@ Keep the application independent of a particular identity provider. Define a ser
 - property authorization scope;
 - authentication method and issuer metadata for audit/debugging.
 
-The P0 adapter uses a signed assertion from a trusted reverse proxy. It uses these headers: `x-cs-reviewer`, `x-cs-roles`, `x-cs-properties`, `x-cs-timestamp`, `x-cs-body-sha256`, and `x-cs-signature`. The HMAC-SHA256 payload binds the HTTP method, exact request target (including query string), reviewer subject, sorted roles, sorted property UUIDs, timestamp and actual request-body digest. The application reads and hashes the request body before executing a review action. It uses `CONTENT_STUDIO_TRUSTED_REVIEWER_SECRET` as the shared secret.
+The P0 adapter uses a signed assertion from a trusted reverse proxy. It uses these headers: `x-cs-reviewer`, `x-cs-roles`, `x-cs-properties`, `x-cs-timestamp`, `x-cs-body-sha256`, `x-cs-nonce`, and `x-cs-signature`. The HMAC-SHA256 payload binds the HTTP method, exact request target (including query string), reviewer subject, sorted roles, sorted property UUIDs, timestamp and actual request-body digest. The application reads and hashes the request body before executing a review action. Every assertion carries a UUID nonce; the application records it in `property_fact_review_nonces` and rejects reuse, including on read requests. Expired nonce rows can be pruned after their validity window. It uses `CONTENT_STUDIO_TRUSTED_REVIEWER_SECRET` as the shared secret.
 
 The trusted proxy must satisfy all of the following:
 
