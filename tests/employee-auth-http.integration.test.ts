@@ -190,6 +190,15 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     });
     assert.equal(adminLegacyWriteWithoutCsrf.status, 403, "legacy writes must require CSRF validation");
 
+    const reviewerGrantedPhotoLibrary = await fetch(origin + "/api/photo-library?propertyId=" + propertyId, {
+      headers: { Cookie: reviewerCookie },
+    });
+    assert.equal(reviewerGrantedPhotoLibrary.status, 200, await reviewerGrantedPhotoLibrary.clone().text());
+    const reviewerUnassignedPhotoLibrary = await fetch(origin + "/api/photo-library?propertyId=" + randomUUID(), {
+      headers: { Cookie: reviewerCookie },
+    });
+    assert.equal(reviewerUnassignedPhotoLibrary.status, 404, "property-scoped legacy reads must hide ungranted properties");
+
     const reviewerPropertyAccess = await fetch(origin + "/api/pkp/properties/" + propertyId + "/facts", {
       headers: { Cookie: reviewerCookie },
     });
