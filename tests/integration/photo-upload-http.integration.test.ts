@@ -128,6 +128,12 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     });
     assert.equal(invalidImage.status, 400, await invalidImage.text());
 
+    const tooManyPhotos = await fetch(base + "/api/photo-assess", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ propertyId, photos: Array.from({ length: 9 }, () => photo) }),
+    });
+    assert.equal(tooManyPhotos.status, 400, "upload must reject more than eight photos");
+
     const upload = async (name: string) => {
       const response = await fetch(base + "/api/photo-assess", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -146,6 +152,11 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     const gallery = await galleryResponse.json() as { photos: Array<{ id: string; position: number; is_cover: boolean; url: string }> };
     assert.deepEqual(gallery.photos.map(item => item.id), [firstId, secondId]);
     assert.deepEqual(gallery.photos.map(item => item.position), [1, 2]);
+
+    const otherGalleryResponse = await fetch(base + "/api/photo-library?propertyId=" + otherPropertyId);
+    assert.equal(otherGalleryResponse.status, 200);
+    const otherGallery = await otherGalleryResponse.json() as { photos: Array<{ id: string }> };
+    assert.deepEqual(otherGallery.photos, [], "gallery reads must not expose another property's photos");
     const storedPhoto = await fetch(base + gallery.photos[0]!.url);
     assert.equal(storedPhoto.status, 200);
     assert.equal(storedPhoto.headers.get("content-type"), "image/jpeg");
