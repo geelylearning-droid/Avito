@@ -182,6 +182,15 @@ export class PostgresEmployeeAuthStore {
     return result.rows.length > 0;
   }
 
+  async revokeProperty(input: { userId: string; propertyId: string }): Promise<boolean> {
+    const result = await this.db.query(
+      `DELETE FROM content_studio_property_grants
+       WHERE user_id=$1::uuid AND property_id=$2::uuid RETURNING user_id`,
+      [input.userId, input.propertyId],
+    );
+    return (result.rowCount ?? result.rows.length) > 0;
+  }
+
   async grantProperty(input: { userId: string; propertyId: string; grantedBy: string }): Promise<void> {
     await this.db.query(
       `INSERT INTO content_studio_property_grants(user_id, property_id, granted_by)
