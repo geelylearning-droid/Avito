@@ -66,6 +66,7 @@ const mediaStorage = new LocalMediaStorage(process.env.CONTENT_STUDIO_MEDIA_DIR 
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
 const employeeAuthStore = pool ? new PostgresEmployeeAuthStore(pool) : undefined;
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+const dummyPasswordHashPromise = hashEmployeePassword("content-studio-dummy-auth-check-" + randomUUID());
 const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) : undefined;
 const titleExperimentStore = pool ? new PostgresTitleExperimentStore(pool) : undefined;
 const descriptionExperimentStore = pool ? new PostgresDescriptionExperimentStore(pool) : undefined;
@@ -946,7 +947,8 @@ const server = createServer(async (req, res) => {
       } catch {
         account = undefined;
       }
-      const passwordOk = account ? await verifyEmployeePassword(raw.password, account.passwordHash) : false;
+      const passwordHash = account?.passwordHash ?? await dummyPasswordHashPromise;
+      const passwordOk = await verifyEmployeePassword(raw.password, passwordHash);
       if (!account || !passwordOk) {
         sendJson(res, 401, { error: "Invalid login or password." });
         return;
