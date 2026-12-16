@@ -181,7 +181,7 @@ test("employee login creates opaque session, exposes CSRF token and supports log
       headers: { Cookie: reviewerCookie, Origin: origin, "X-CSRF-Token": reviewerCsrfToken, "Content-Type": "application/json" },
       body: "{}",
     });
-    assert.equal(reviewerLegacyWrite.status, 403, "reviewers must not mutate unscoped legacy resources");
+    assert.equal(reviewerLegacyWrite.status, 404, "unscoped legacy mutation routes must be hidden from non-admin users");
 
     const adminLegacyWriteWithoutCsrf = await fetch(origin + "/api/competitor-gallery/reorder", {
       method: "POST",
