@@ -1636,7 +1636,7 @@ const server = createServer(async (req, res) => {
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), 45_000);
           try {
-            const response = await fetch("https://api.openai.com/v1/responses", {
+            const response = await fetch(openAiApiBaseUrl + "/v1/responses", {
               method: "POST", signal: controller.signal,
               headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
               body: JSON.stringify(input),
