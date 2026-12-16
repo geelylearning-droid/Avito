@@ -3,7 +3,7 @@ name: Browser acceptance
 on:
   workflow_dispatch:
   pull_request:
-    branches: ["integration/**"]
+    branches: ["feat/**", "integration/**"]
     paths:
       - "scripts/content-studio-server.ts"
       - "tests/passport-http.integration.test.ts"
