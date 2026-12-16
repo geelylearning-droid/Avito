@@ -99,7 +99,7 @@ export function authenticateTrustedReviewer(
   if (!subject || !rolesHeader || !propertiesHeader || !timestamp || !bodySha256 || !signature || !nonce) {
     throw new ReviewerAuthenticationError("review_auth_missing", "A trusted reviewer assertion is required.");
   }
-  if (!SUBJECT.test(subject) || !/^\d{10}$/.test(timestamp) || !/^[a-f0-9]{64}$/i.test(bodySha256) || !/^[a-f0-9]{64}$/i.test(signature)) {
+  if (!SUBJECT.test(subject) || !/^\d{10}$/.test(timestamp) || !/^[a-f0-9]{64}$/i.test(bodySha256) || !/^[a-f0-9]{64}$/i.test(signature) || !UUID.test(nonce)) {
     throw new ReviewerAuthenticationError("review_auth_invalid", "The trusted reviewer assertion is malformed.");
   }
 
