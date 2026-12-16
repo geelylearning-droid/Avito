@@ -12,7 +12,7 @@ export class ListingMediaAnalysisService {
       `SELECT id,source_url FROM listing_media
        WHERE source_url IS NOT NULL
          AND analysis_attempts < 3
-         AND (quality_score IS NULL OR brightness_score IS NULL OR clutter_score IS NULL)
+         AND (quality_score IS NULL OR brightness_score IS NULL OR clutter_score IS NULL OR photo_role IS NULL)
          AND ($2::uuid[] IS NULL OR listing_id = ANY($2::uuid[]))
        ORDER BY captured_at DESC LIMIT $1`,
       [limit, listingIds ? [...listingIds] : null],
