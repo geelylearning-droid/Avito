@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { createServer } from "node:net";
 import { createServer as createHttpServer } from "node:http";
 import pg from "pg";
+import { chromium } from "playwright";
 import { createSyntheticPassportDocx } from "./helpers/synthetic-passport-docx.js";
 import { hashEmployeePassword } from "../src/application/auth/employee-auth-crypto.js";
 import { PostgresEmployeeAuthStore } from "../src/infrastructure/db/postgres-employee-auth-store.js";
@@ -46,6 +47,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
   const mediaDir=join(workDir,"media");
   const admin=new Pool({connectionString:baseUrl,max:1});
   let server:ReturnType<typeof spawn>|undefined;
+  let browser:Awaited<ReturnType<typeof chromium.launch>>|undefined;
   let vision:ReturnType<typeof createHttpServer>|undefined;
   let serverOutput="";
    let copywriterRequests=0;
@@ -465,10 +467,159 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       assert.equal(selection.rows[0]?.id,editedBody.versionId);
     }finally{await selectedDb.end();}
 
+
+    // Real-browser acceptance: repeat the employee workflow through the rendered UI,
+    // using only synthetic properties, a local synthetic model endpoint and isolated PostgreSQL.
+    const browserPropertyId=randomUUID();
+    const browserSecondPropertyId=randomUUID();
+    const browserUnassignedPropertyId=randomUUID();
+    const browserSetup=new Pool({connectionString:databaseUrl,max:1});
+    try{
+      await browserSetup.query(
+        "INSERT INTO properties(id,complex_name,address) VALUES ($1,$2,$3),($4,$5,$6),($7,$8,$9)",
+        [
+          browserPropertyId,"Клубный дом «Тестовый»","г. Воронеж, ул. Тестовая, д. 10",
+          browserSecondPropertyId,"Второй синтетический объект","г. Воронеж, ул. Вторая, д. 20",
+          browserUnassignedPropertyId,"Объект без доступа","г. Воронеж, ул. Закрытая, д. 30",
+        ],
+      );
+      const authStore=new PostgresEmployeeAuthStore(browserSetup);
+      const users=await authStore.listUsers();
+      const adminUser=users.find(user=>user.role==="admin");
+      const reviewerUser=users.find(user=>user.login==="passport.http.reviewer");
+      assert.ok(adminUser&&reviewerUser);
+      await authStore.grantProperty({userId:reviewerUser.id,propertyId:browserPropertyId,grantedBy:adminUser.id});
+      await authStore.grantProperty({userId:reviewerUser.id,propertyId:browserSecondPropertyId,grantedBy:adminUser.id});
+    }finally{await browserSetup.end();}
+
+    browser=await chromium.launch({headless:true});
+    const page=await browser.newPage();
+    const browserErrors:string[]=[];
+    page.on("pageerror",error=>browserErrors.push("pageerror: "+error.message));
+    page.on("console",message=>{if(message.type()==="error")browserErrors.push("console: "+message.text());});
+    await page.goto(base,{waitUntil:"domcontentloaded"});
+    await page.locator("#auth-login").fill("passport.http.reviewer");
+    await page.locator("#auth-password").fill("passport-http-reviewer-password-2026");
+    await page.locator("#auth-login-form button[type=submit]").click();
+    await page.locator("#auth-current").waitFor({state:"visible"});
+    await page.locator("#passport-property-select").selectOption(browserPropertyId);
+    await page.waitForFunction((id)=>(
+      (document.querySelector('#property-form [name="propertyId"]') as HTMLInputElement|null)?.value===id
+    ),browserPropertyId);
+
+    const browserDocx=createSyntheticPassportDocx([
+      ["Название проекта","Клубный дом «Тестовый»","Подтверждено"],
+      ["Адрес","г. Воронеж, ул. Тестовая, д. 10","Подтверждено"],
+      ["Район","Центральный","Подтверждено"],
+    ]);
+    await page.locator("#passport-file").setInputFiles({
+      name:"browser-synthetic-passport.docx",
+      mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      buffer:browserDocx,
+    });
+    await page.locator("#import-passport").click();
+    await page.waitForFunction(()=>(
+      document.querySelector("#passport-notice")?.textContent?.includes("Текст извлечён")===true
+    ));
+    await page.locator('#property-form [name="city"]').fill("Воронеж");
+    await page.locator('#property-form [name="rooms"]').fill("1");
+    await page.locator('#property-form [name="area"]').fill("34.8");
+    await page.locator('#property-form [name="price"]').fill("7395000");
+    await page.locator('#property-form [name="floor"]').fill("8");
+    await page.locator('#property-form [name="floorsTotal"]').fill("25");
+    await page.locator('#property-form [name="status"]').selectOption("AVAILABLE");
+    const passportChecks=page.locator("#passport-review-list input[data-passport-key]");
+    const passportCheckCount=await passportChecks.count();
+    assert.ok(passportCheckCount>=2,"browser passport review must render extracted field confirmations");
+    for(let index=0;index<passportCheckCount;index++) await passportChecks.nth(index).check();
+    await page.locator("#generate").click();
+    await page.waitForFunction(()=>(
+      document.querySelectorAll("#pkp-facts-list article").length>0 &&
+      (document.querySelector("#notice")?.textContent||"").includes("подтвердите или отклоните")
+    ),{timeout:60000});
+
+    let pendingFacts=page.locator("#pkp-facts-list article").filter({hasText:"pending_review"});
+    let pendingCount=await pendingFacts.count();
+    assert.ok(pendingCount>0,"passport review must import facts into PKP as pending, not confirmed");
+    while(pendingCount>0){
+      const pendingCard=pendingFacts.first();
+      await pendingCard.locator("textarea").fill("Сверено с синтетическим паспортом в браузерном acceptance.");
+      await pendingCard.getByRole("button",{name:"Подтвердить",exact:true}).click();
+      await pendingCard.waitFor({state:"detached"});
+      pendingFacts=page.locator("#pkp-facts-list article").filter({hasText:"pending_review"});
+      pendingCount=await pendingFacts.count();
+    }
+    await page.locator("#generate").click();
+    await page.locator("#cards .result").nth(2).waitFor({state:"visible",timeout:60000});
+    assert.equal(await page.locator("#cards .result").count(),3,"browser UI must render all three generated approaches");
+
+    const firstResult=page.locator("#cards .result").first();
+    await firstResult.locator('input[aria-label="Заголовок"]').fill("Синтетическая квартира — проверенный заголовок");
+    await firstResult.locator('textarea[aria-label="Описание"]').fill(
+      "Подтверждённые характеристики синтетического объекта. Сотрудник проверил сведения по документу и может уточнить детали перед просмотром.",
+    );
+    await firstResult.locator("button[data-save]").click();
+    await firstResult.locator("button[data-save]").filter({hasText:"Сохранено новой версией"}).waitFor({state:"visible"});
+    await firstResult.locator("button[data-select-primary]").click();
+    await firstResult.locator("button[data-select-primary]").filter({hasText:"Основной вариант выбран"}).waitFor({state:"visible"});
+
+    const tinyPng=Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/r9sAAAAASUVORK5CYII=",
+      "base64",
+    );
+    await page.locator("#photo-files").setInputFiles([
+      {name:"synthetic-room-a.png",mimeType:"image/png",buffer:tinyPng},
+      {name:"synthetic-room-b.png",mimeType:"image/png",buffer:tinyPng},
+    ]);
+    await page.locator("#analyze-photos").click();
+    await page.waitForFunction(()=>(
+      document.querySelectorAll("#photo-library [data-photo-id]").length===2
+    ),{timeout:60000});
+    const secondPhoto=page.locator("#photo-library [data-photo-id]").nth(1);
+    await secondPhoto.locator('button[data-move="up"]').click();
+    await page.locator("#save-photo-order").click();
+    await page.waitForFunction(()=>(
+      (document.querySelector("#photo-library-status")?.textContent||"").includes("Порядок фотографий сохранён")
+    ));
+    await page.locator('#photo-library [data-photo-id]').first().locator("button[data-cover]").click();
+    await page.waitForFunction(()=>(
+      (document.querySelector("#photo-library-status")?.textContent||"").includes("Обложка сохранена")
+    ));
+    page.on("dialog",dialog=>dialog.accept());
+    await page.locator('#photo-library [data-photo-id]').last().locator("button[data-delete]").click();
+    await page.waitForFunction(()=>document.querySelectorAll("#photo-library [data-photo-id]").length===1);
+
+    const deniedPkpStatus=await page.evaluate(async (id)=>{
+      const response=await fetch("/api/pkp/properties/"+id+"/facts");
+      return response.status;
+    },browserUnassignedPropertyId);
+    assert.equal(deniedPkpStatus,404,"browser session must not read an ungranted property's facts");
+    const inaccessibleOption=await page.locator("#passport-property-select option").evaluateAll(
+      (options,id)=>options.some(option=>(option as HTMLOptionElement).value===id),
+      browserUnassignedPropertyId,
+    );
+    assert.equal(inaccessibleOption,false,"property picker must not expose ungranted objects");
+
+    await page.locator("#passport-property-select").selectOption(browserSecondPropertyId);
+    await page.waitForFunction((id)=>(
+      (document.querySelector('#property-form [name="propertyId"]') as HTMLInputElement|null)?.value===id
+    ),browserSecondPropertyId);
+    await page.waitForFunction(()=>(
+      (document.querySelector("#passport-extracted-text") as HTMLTextAreaElement|null)?.value==="" &&
+      (document.querySelector('#property-form [name="passportId"]') as HTMLInputElement|null)?.value==="" &&
+      document.querySelectorAll("#pkp-facts-list article").length===0 &&
+      document.querySelectorAll("#photo-library [data-photo-id]").length===0 &&
+      document.querySelectorAll("#cards .result").length===0
+    ));
+    assert.deepEqual(browserErrors,[],"browser journey must not emit console or uncaught JavaScript errors");
+    await browser.close();
+    browser=undefined;
+
   }catch(error){
     if(server) throw new Error((error instanceof Error?error.message:String(error))+"\nServer output:\n"+serverOutput);
     throw error;
   }finally{
+    if(browser) await browser.close().catch(()=>undefined);
     server?.kill("SIGTERM");
     if(server) await new Promise<void>(resolve=>{if(server!.exitCode!==null)return resolve();server!.once("exit",()=>resolve());setTimeout(()=>{server!.kill("SIGKILL");resolve();},3000);});
     await admin.query('DROP DATABASE IF EXISTS "'+database+'"').catch((error: unknown) => {
