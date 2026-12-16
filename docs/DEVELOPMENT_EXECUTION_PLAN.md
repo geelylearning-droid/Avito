@@ -195,9 +195,10 @@ Implementation/evidence:
 - [x] Reused the existing property-scoped read-only daily trend endpoint; no new API, ingestion, database schema, or analytics engine.
 - [x] Added a per-listing economic panel in PR #203 showing attributed deal margin, Avito spend, margin less Avito spend, qualified-lead count and gated CPQL.
 - [x] The panel identifies the seven-day period and source roles; the existing listing summary shows the latest Avito Stats capture time.
+- [x] Tightened the period gate to require the seven latest complete UTC days ending yesterday; stale but internally consecutive historical rows cannot masquerade as the latest week.
 - [x] The panel explicitly states that margin less Avito spend is not agency net profit and does not prove causal advertising impact.
 - [x] No budget increase/cut recommendation, publication, listing mutation, or live integration is added.
-- [ ] Automatic CI for implementation SHA `7d0dd5b1a5fb5d456da72bef2a7dea7385044d9e` is running in PR workflow #49915798501; do not mark CI-verified until both jobs pass.
+- [ ] Automatic CI for latest implementation SHA `9fda9e8b5b9be5e6d3316b16dad8197c5886bfe5` is awaiting its automatic PR CI run; do not mark CI-verified until both jobs pass.
 - [ ] One employee walkthrough when a PC is available.
 - [ ] Owner-approved merge into integration after evidence.
 
@@ -284,10 +285,10 @@ Rules:
 
 ## 5. Immediate next actions (ordered)
 
-1. Confirm automatic CI passes on economic panel SHA `7d0dd5b1a5fb5d456da72bef2a7dea7385044d9e`.
+1. Confirm automatic CI passes on economic panel SHA `9fda9e8b5b9be5e6d3316b16dad8197c5886bfe5`.
 2. If CI passes, perform one bounded review of economic completeness/maturity gates and then stop expanding P1/P2 until employee acceptance is possible.
 3. Keep PR #203 Draft until the one employee walkthrough is possible; do not merge without a separate owner decision.
 4. Keep P0 frozen at IMPLEMENTED / CI VERIFIED with employee acceptance open; return only for a concrete blocker or the one planned walkthrough.
 5. Keep Avito/CRM integrations, live listing mutations and budget execution deferred without separate authorization.
 
-**Current overall position:** P0 implementation candidate has successful exact-SHA CI; employee acceptance remains open. P1 Listing Intelligence and its 7-day evidence-gated diagnostics are implemented on PR #203; exact-SHA CI run #49915046190 passed on `5ecb952bbec811f398292b8f0d501f69c4961e72`. P2 historical economics panel is implemented on the same read-only feature branch; exact-SHA CI run #49915798501 is in progress on `7d0dd5b1a5fb5d456da72bef2a7dea7385044d9e`. Property-scoped authorization/data-contract review is complete; manual employee acceptance remains open. No Avito/CRM integration, live listing mutation, publication, budget execution, or merge to `main` is authorized.
+**Current overall position:** P0 implementation candidate has successful exact-SHA CI; employee acceptance remains open. P1 Listing Intelligence and its 7-day evidence-gated diagnostics are implemented on PR #203; exact-SHA CI run #49915046190 passed on `5ecb952bbec811f398292b8f0d501f69c4961e72`. P2 historical economics panel is implemented on the same read-only feature branch; exact-SHA CI is pending for final freshness-guard SHA `9fda9e8b5b9be5e6d3316b16dad8197c5886bfe5`. Property-scoped authorization/data-contract review is complete; manual employee acceptance remains open. No Avito/CRM integration, live listing mutation, publication, budget execution, or merge to `main` is authorized.
