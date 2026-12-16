@@ -154,6 +154,26 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     const reviewerPkpFacts=await fetch(base+"/api/pkp/properties/"+ungrantedPropertyId+"/facts",{headers:{Cookie:reviewerCookie}});
     assert.equal(reviewerPkpFacts.status,404,"reviewer PKP access must require an explicit property grant");
 
+    const factDb=new Pool({connectionString:databaseUrl,max:1});
+    let ungrantedFactId:string;
+    try{
+      const inserted=await factDb.query(
+        "INSERT INTO property_facts(property_id,scope,field_key,value,normalized_value,status) VALUES($1,'unit','adminAccessProbe','\\"probe\\"'::jsonb,'probe','pending_review') RETURNING id::text",
+        [ungrantedPropertyId],
+      );
+      ungrantedFactId=inserted.rows[0].id;
+    }finally{await factDb.end();}
+    const adminFactReview=await fetch(base+"/api/pkp/facts/"+ungrantedFactId+"/review",{
+      method:"POST",headers:authHeaders("application/json"),
+      body:JSON.stringify({decision:"reject",note:"Integration test: administrator can review without a property grant."}),
+    });
+    assert.equal(adminFactReview.status,200,await adminFactReview.clone().text());
+    const reviewerFactReview=await fetch(base+"/api/pkp/facts/"+ungrantedFactId+"/review",{
+      method:"POST",headers:reviewerHeaders("application/json"),
+      body:JSON.stringify({decision:"reject",note:"Integration test: reviewer must not cross property grants."}),
+    });
+    assert.equal(reviewerFactReview.status,404,"reviewer PKP mutations must require an explicit property grant");
+
     const reviewerUpload=await fetch(base+"/api/passport/import",{
       method:"POST",
       headers:{...reviewerHeaders("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),"X-File-Name":"reviewer-passport.docx","X-Property-Id":propertyId},
