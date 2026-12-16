@@ -65,6 +65,20 @@ Property access must be checked independently of role. Until property membership
 
 Responses must distinguish unauthenticated (401), unauthorized (403), not found/out-of-scope (404 where appropriate to avoid enumeration), invalid input (400), and domain conflict (409). Do not return stack traces.
 
+
+### Legacy API protection — interim lockdown
+
+The current branch now applies a central guard to every remaining `/api/*` route after the explicit auth and property-scoped PKP handlers:
+- Missing/invalid session: `401`.
+- Any authenticated non-admin role: `403`. Reviewer and reader accounts cannot use legacy APIs that have not yet been made property-scoped.
+- Admin read requests are permitted.
+- Admin state-changing requests require same-origin validation and the session-bound CSRF cookie/header pair.
+- The guard intentionally fails closed instead of trusting a property UUID or request body that legacy handlers were not designed to authorize.
+
+This is a containment measure, not the final authorization design. It protects the existing API surface while route-by-route property ownership and role semantics are implemented. Keep the loopback-only startup restriction in place.
+
+Integration coverage now asserts anonymous legacy API rejection, reviewer denial for legacy reads and writes, and CSRF rejection for admin legacy writes. The PKP endpoints continue to use explicit property grants and reviewer/admin role checks.
+
 ## UI contract
 
 - Add a dedicated PKP review section, separate from passport extraction review.
@@ -138,7 +152,7 @@ Implemented in the current stacked branch:
 - Loopback-only startup guard until the remaining application routes are protected.
 
 Still pending before any network/LAN deployment:
-- Apply authentication/authorization to every remaining Content Studio API route, not only PKP/auth routes.
+- Replace the temporary admin-only legacy API gate with route-level role checks and explicit property grants for every object/listing/media resource.
 - HTTPS termination and `Secure` cookie enforcement for a supported trusted deployment boundary.
 - Admin-only source-access review UI/API and broader user/property administration UX.
 - Session expiry cleanup and operational security monitoring.
