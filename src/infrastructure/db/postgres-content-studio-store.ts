@@ -10,7 +10,18 @@ interface DbClient {
 export class PostgresContentStudioStore {
   constructor(private readonly db: DbClient) {}
 
-  async saveDraft(property: Property, versions: readonly ContentVersion[], context: { city?: string; district?: string; searchIntent?: string } = {}): Promise<boolean> {
+  async saveDraft(
+    property: Property,
+    versions: readonly ContentVersion[],
+    context: { city?: string; district?: string; searchIntent?: string } = {},
+    audit?: {
+      generatedByUserId: string;
+      passportId?: string;
+      model: string;
+      inputSha256: string;
+      generatedVersionIds: readonly string[];
+    },
+  ): Promise<boolean> {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
@@ -32,6 +43,19 @@ export class PostgresContentStudioStore {
           [v.id,v.propertyId,v.listingId ?? null,v.title,v.description,v.audience ?? null,
            JSON.stringify(v.sellingPoints),JSON.stringify(v.claims),JSON.stringify(v.generator ?? {}),
            v.complianceStatus,v.createdAt],
+        );
+      }
+      if (audit) {
+        if (!/^[0-9a-f]{64}$/.test(audit.inputSha256) || audit.generatedVersionIds.length !== versions.length ||
+            audit.generatedVersionIds.some((id, index) => id !== versions[index]?.id)) {
+          throw new Error("Content generation audit must match the saved version set and input hash.");
+        }
+        await client.query(
+          `INSERT INTO content_generation_audit
+            (property_id, generated_by_user_id, passport_id, model, input_sha256, generated_version_ids)
+           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::jsonb)`,
+          [property.id, audit.generatedByUserId, audit.passportId ?? null, audit.model,
+           audit.inputSha256, JSON.stringify(audit.generatedVersionIds)],
         );
       }
       await client.query("COMMIT");
