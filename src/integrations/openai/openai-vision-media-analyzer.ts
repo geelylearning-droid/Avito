@@ -8,7 +8,8 @@ interface ResponsesClient {
 const INSTRUCTIONS = `Analyze this real-estate listing photo for use as the first image in an Avito apartment listing.
 Return only a JSON object with:
 qualityScore, brightnessScore, clutterScore, attractivenessScore, informationScore (each 0..1),
-scene (INTERIOR, EXTERIOR, FLOORPLAN, OTHER),\nphotoRole (COVER_CANDIDATE, FLOORPLAN, LIVING_ROOM, KITCHEN, BEDROOM, BATHROOM, VIEW, BUILDING, YARD, ENTRANCE, PARKING, INFRASTRUCTURE, MAP, OTHER),
+scene (INTERIOR, EXTERIOR, FLOORPLAN, OTHER),
+photoRole (COVER_CANDIDATE, FLOORPLAN, LIVING_ROOM, KITCHEN, BEDROOM, BATHROOM, VIEW, BUILDING, YARD, ENTRANCE, PARKING, INFRASTRUCTURE, MAP, OTHER),
 hasTextOverlay, hasWatermark, width, height, visualFeedback.
 Scores: quality = sharpness/composition/technical quality; brightness = 1 for balanced readable exposure, 0 for too dark/washed out;
 clutter = 1 for visually cluttered, 0 for clean; attractiveness = appeal to a home buyer without inventing property quality;
@@ -23,7 +24,10 @@ function parseAssessment(raw: string): MediaQualityAssessment {
     if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("Invalid vision response field: " + key);
     return value;
   };
-  const scene = parsed.scene;\n  const photoRole = parsed.photoRole;\n  const allowedRoles = ["COVER_CANDIDATE","FLOORPLAN","LIVING_ROOM","KITCHEN","BEDROOM","BATHROOM","VIEW","BUILDING","YARD","ENTRANCE","PARKING","INFRASTRUCTURE","MAP","OTHER"];\n  if (typeof photoRole !== "string" || !allowedRoles.includes(photoRole)) throw new Error("Invalid vision response photoRole");
+  const scene = parsed.scene;
+  const photoRole = parsed.photoRole;
+  const allowedRoles = ["COVER_CANDIDATE","FLOORPLAN","LIVING_ROOM","KITCHEN","BEDROOM","BATHROOM","VIEW","BUILDING","YARD","ENTRANCE","PARKING","INFRASTRUCTURE","MAP","OTHER"];
+  if (typeof photoRole !== "string" || !allowedRoles.includes(photoRole)) throw new Error("Invalid vision response photoRole");
   if (scene !== "INTERIOR" && scene !== "EXTERIOR" && scene !== "FLOORPLAN" && scene !== "OTHER") {
     throw new Error("Invalid vision response scene");
   }
