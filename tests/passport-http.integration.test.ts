@@ -589,6 +589,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     await firstResult.locator("button[data-select-primary]").click();
     await firstResult.locator("button[data-select-primary]").filter({hasText:"Основной вариант выбран"}).waitFor({state:"visible"});
 
+    await page.locator("#saved-history > summary").click();
     await page.locator("#saved-objects").selectOption(browserPropertyId);
     await page.locator("#load-history").click();
     await page.locator("#compare-panel").waitFor({state:"visible"});
