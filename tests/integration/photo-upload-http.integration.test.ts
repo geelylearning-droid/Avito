@@ -254,6 +254,7 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     assert.equal(readerPhoto.status, 200, await readerPhoto.text() + " | granted reader may view property media");
     assert.equal(storedPhoto.status, 200, await storedPhoto.clone().text() + " | granted reviewer may read property media");
     assert.equal(storedPhoto.headers.get("content-type"), "image/jpeg");
+    assert.match(storedPhoto.headers.get("cache-control") ?? "", /no-store/, "authorized media must not be retained in browser caches");
     assert.deepEqual(Buffer.from(await storedPhoto.arrayBuffer()), photoBytes);
 
     const reorderWithoutCsrf = await fetch(base + "/api/photo-reorder", {
@@ -261,6 +262,19 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
       body: JSON.stringify({ propertyId, photoIds: [secondId, firstId] }),
     });
     assert.equal(reorderWithoutCsrf.status, 403, await reorderWithoutCsrf.text());
+    const partialReorder = await fetch(base + "/api/photo-reorder", {
+      method: "POST", headers: adminAuth.headers("application/json"),
+      body: JSON.stringify({ propertyId, photoIds: [secondId] }),
+    });
+    assert.equal(partialReorder.status, 400, await partialReorder.text() + " | partial gallery reorder must be rejected");
+    const emptyReorder = await fetch(base + "/api/photo-reorder", {
+      method: "POST", headers: adminAuth.headers("application/json"),
+      body: JSON.stringify({ propertyId, photoIds: [] }),
+    });
+    assert.equal(emptyReorder.status, 400, await emptyReorder.text() + " | empty gallery reorder must be rejected");
+    const positionsAfterRejectedReorders = await fetch(galleryUrl, { headers: { Cookie: reviewerAuth.cookie } });
+    const unchangedGallery = await positionsAfterRejectedReorders.json() as { photos: Array<{ id: string; position: number }> };
+    assert.deepEqual(unchangedGallery.photos.map(item => [item.id, item.position]), [[firstId, 1], [secondId, 2]]);
     const reorder = await fetch(base + "/api/photo-reorder", {
       method: "POST", headers: adminAuth.headers("application/json"),
       body: JSON.stringify({ propertyId, photoIds: [secondId, firstId] }),

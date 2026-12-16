@@ -2116,7 +2116,7 @@ const server = createServer(async (req, res) => {
       const path = resolve(root,photo.storageKey);
       if (!path.startsWith(root + sep)) { sendJson(res,400,{error:"Некорректный путь хранения"}); return; }
       const bytes = await readFile(path);
-      res.writeHead(200,{"Content-Type":photo.mimeType,"Content-Length":bytes.length,"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff"});
+      res.writeHead(200,{"Content-Type":photo.mimeType,"Content-Length":bytes.length,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"});
       res.end(bytes);
       return;
     }
@@ -2345,7 +2345,7 @@ const server = createServer(async (req, res) => {
       if (!result.rows.length) { sendJson(res,404,{error:"Фото не найдено"}); return; }
       if (!await requirePhotoPropertyAccess(res, photoSession, String(result.rows[0].property_id))) return;
       const bytes = await mediaStorage.read(String(result.rows[0].storage_key));
-      res.writeHead(200,{"Content-Type":String(result.rows[0].mime_type ?? "application/octet-stream"),"Content-Length":bytes.length,"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff"});
+      res.writeHead(200,{"Content-Type":String(result.rows[0].mime_type ?? "application/octet-stream"),"Content-Length":bytes.length,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"});
       res.end(bytes);
       return;
     }
@@ -2410,8 +2410,17 @@ const server = createServer(async (req, res) => {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
-        const found = await client.query("SELECT id FROM listing_media WHERE property_id=$1 AND id=ANY($2::uuid[]) FOR UPDATE",[raw.propertyId,raw.photoIds]);
-        if (found.rows.length !== raw.photoIds.length) { await client.query("ROLLBACK"); sendJson(res,400,{error:"Список содержит фото другого объекта или неизвестные фото"}); return; }
+        // Serialize reorders with uploads for this property, then lock the complete
+        // gallery so the request must describe every currently stored photo.
+        const property = await client.query("SELECT id FROM properties WHERE id=$1::uuid FOR UPDATE",[raw.propertyId]);
+        if (!property.rows.length) { await client.query("ROLLBACK"); sendJson(res,404,{error:"Объект не найден"}); return; }
+        const found = await client.query("SELECT id FROM listing_media WHERE property_id=$1 FOR UPDATE",[raw.propertyId]);
+        const existingIds = new Set(found.rows.map(row => String(row.id)));
+        if (found.rows.length !== raw.photoIds.length || raw.photoIds.some(id => !existingIds.has(id))) {
+          await client.query("ROLLBACK");
+          sendJson(res,400,{error:"Передайте полный список фотографий объекта без пропусков и повторов"});
+          return;
+        }
         for (let i=0;i<raw.photoIds.length;i++) await client.query("UPDATE listing_media SET position=$2 WHERE id=$1 AND property_id=$3",[raw.photoIds[i],i+1,raw.propertyId]);
         await client.query("COMMIT");
         sendJson(res,200,{saved:true,count:raw.photoIds.length});
