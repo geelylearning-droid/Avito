@@ -30,7 +30,7 @@ class FakePassportDb {
       this.propertyId = propertyId;
       this.status = "REVIEWED";
       this.reviewedFields = JSON.parse(fields);
-      this.reviews.push({ reviewerUserId, propertyId, fields: this.reviewedFields });
+      this.reviews.push({ reviewerUserId, propertyId, fields: this.reviewedFields! });
       return { rows: [{ passport_id: passportId }] };
     }
     if (text.startsWith("SELECT id,reviewed_fields")) {
