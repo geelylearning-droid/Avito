@@ -163,7 +163,7 @@ Implemented in the current stacked branch:
 - Loopback-only startup guard until the remaining application routes are protected.
 
 Still pending before any network/LAN deployment:
-- Extend property-scoped access to remaining routes: passport upload/review, draft generation, competitor research, promotion intelligence, experiment data, and write operations currently remain admin-only.
+- Extend property-scoped access to remaining routes: draft generation, competitor research, promotion intelligence, experiment data, and write operations currently remain admin-only.
 - Add a dedicated employee workflow for selecting an authorized property and filtered object lists; the unscoped `/api/objects` collection remains admin-only.
 - HTTPS termination and `Secure` cookie enforcement for a supported trusted deployment boundary.
 - Admin-only source-access review UI/API and broader user/property administration UX.
