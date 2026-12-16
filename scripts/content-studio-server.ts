@@ -884,7 +884,7 @@ wireGeneratedPrimarySelection(data.propertyId||"");
 readinessState.text=null;renderReadiness();
 await refreshObjects();
 if(result.variants.length<3){notice.textContent="Модель вернула меньше трёх вариантов. Проверьте данные и повторите запрос при необходимости.";notice.style.display="block"}
-}catch(err){notice.textContent=err.message;notice.style.display="block";empty.style.display="block";empty.innerHTML="<strong>Не удалось подготовить варианты</strong>Исправьте данные или проверьте подключение API." ;meta.textContent="Ошибка"}
+}catch(err){if(isCurrentPropertyContext(requestPropertyId,requestContextSequence)){notice.textContent=err.message;notice.style.display="block";empty.style.display="block";empty.innerHTML="<strong>Не удалось подготовить варианты</strong>Исправьте данные или проверьте подключение API." ;meta.textContent="Ошибка"}}
 finally{button.disabled=false;button.textContent="Создать 3 варианта объявления"}});
 </script>
 <script>
