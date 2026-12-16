@@ -501,13 +501,19 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     browser=await chromium.launch({headless:true});
     const page=await browser.newPage();
     const browserErrors:string[]=[];
+    let browserAuthenticated=false;
     page.on("pageerror",error=>browserErrors.push("pageerror: "+error.message));
-    page.on("console",message=>{if(message.type()==="error")browserErrors.push("console: "+message.text());});
+    // The unauthenticated landing page intentionally probes protected endpoints and receives 401.
+    // Start collecting console errors after successful reviewer login; keep uncaught JS errors visible throughout.
+    page.on("console",message=>{
+      if(browserAuthenticated&&message.type()==="error")browserErrors.push("console: "+message.text());
+    });
     await page.goto(base,{waitUntil:"domcontentloaded"});
     await page.locator("#auth-login").fill("passport.http.reviewer");
     await page.locator("#auth-password").fill("passport-http-reviewer-password-2026");
     await page.locator("#auth-login-form button[type=submit]").click();
     await page.locator("#auth-current").waitFor({state:"visible"});
+    browserAuthenticated=true;
     await page.waitForFunction((id)=>(
       Array.from((document.querySelector("#passport-property-select") as HTMLSelectElement|null)?.options??[])
         .some(option=>option.value===id)
