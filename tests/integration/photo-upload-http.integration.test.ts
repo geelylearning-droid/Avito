@@ -220,6 +220,16 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     assert.equal(otherGalleryResponse.status, 200);
     const otherGallery = await otherGalleryResponse.json() as { photos: Array<{ id: string }> };
     assert.deepEqual(otherGallery.photos, [], "gallery reads must not expose another property's photos");
+    const otherPropertyUpload = await fetch(base + "/api/photo-assess", {
+      method: "POST", headers: adminAuth.headers("application/json"),
+      body: JSON.stringify({ propertyId: otherPropertyId, photos: [photo] }),
+    });
+    assert.equal(otherPropertyUpload.status, 200, await otherPropertyUpload.clone().text());
+    const otherPropertyUploadBody = await otherPropertyUpload.json() as { assessments: Array<{ mediaId: string }> };
+    const reviewerOtherFile = await fetch(base + "/api/photo-file/" + otherPropertyUploadBody.assessments[0]!.mediaId, {
+      headers: { Cookie: reviewerAuth.cookie },
+    });
+    assert.equal(reviewerOtherFile.status, 404, await reviewerOtherFile.text());
     const anonymousFile = await fetch(base + gallery.photos[0]!.url);
     assert.equal(anonymousFile.status, 401, await anonymousFile.text());
     const storedPhoto = await fetch(base + gallery.photos[0]!.url, { headers: { Cookie: reviewerAuth.cookie } });
