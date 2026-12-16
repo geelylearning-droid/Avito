@@ -60,6 +60,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       await setup.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
       await setup.query("CREATE TABLE properties (id uuid PRIMARY KEY, property_type text, status text, address text, complex_name text, rooms integer, area_m2 numeric, floor integer, floors_total integer, price_kopecks bigint, available boolean, source_payload jsonb NOT NULL DEFAULT '{}'::jsonb, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now())");
       await setup.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
+      await setup.query("CREATE TABLE listings (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), property_id uuid NOT NULL REFERENCES properties(id), platform text NOT NULL CHECK (platform = 'avito'), external_item_id text, state text NOT NULL, autonomy_level text NOT NULL CHECK (autonomy_level IN ('L0','L1','L2','L3')), moderation_reason text, published_at timestamptz, activated_at timestamptz, expires_at timestamptz, archived_at timestamptz, last_platform_sync_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE (platform, external_item_id))");
       for (const migration of ["0009_content_versions.sql","0011_listing_media.sql","0012_media_semantics.sql","0013_media_analysis_state.sql","0014_media_visual_feedback.sql","0038_content_studio_version_selection.sql","0055_listing_media_storage.sql","0056_listing_media_cover.sql","0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql","0063_content_studio_employee_auth.sql","0064_passport_property_binding.sql","0065_passport_document_review_audit.sql","0067_content_generation_audit.sql"]) {
         const sql = await readFile(join(process.cwd(),"migrations",migration),"utf8");
         await setup.query(sql);
@@ -505,7 +506,9 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     const browserHttpFailures:Array<{status:number;method:string;url:string}>=[];
     let browserAuthenticated=false;
     page.on("response",response=>{
-      if(browserAuthenticated&&response.status()>=400){
+      const expectedAccessDenial = response.status() === 404 &&
+        new URL(response.url()).pathname === "/api/pkp/properties/" + browserUnassignedPropertyId + "/facts";
+      if(browserAuthenticated&&response.status()>=400&&!expectedAccessDenial){
         browserHttpFailures.push({
           status:response.status(),
           method:response.request().method(),
