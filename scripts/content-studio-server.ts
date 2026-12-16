@@ -285,7 +285,7 @@ function renderReadiness(){
  if(!readinessState.facts)add("Факты объекта",false,"Загрузите профиль фактов и проверьте статусы каждого значения.");
  else {const f=readinessState.facts;add("Факты объекта",f.total>0&&f.confirmed===f.total,f.total+" всего · подтверждено "+f.confirmed+" · ожидают проверки "+f.pending+" · отклонено "+f.rejected+" · конфликт/устарело "+f.other);}
  const selected=readinessState.text;
- add("Текст объявления",!!(selected&&selected.selected&&selected.status==="PASSED"),selected?("Основной вариант: "+(selected.selected?"выбран":"не выбран")+" · проверка: "+(statusLabels[selected.status]||selected.status)):"Сгенерируйте варианты и выберите основной.");
+ add("Текст объявления",!!(selected&&selected.selected&&selected.status==="PASSED"),selected?("Основной вариант: "+(selected.selected?"выбран":"не выбран")+" · проверка: "+(({PASSED:"ПРОВЕРКУ ПРОШЁЛ",REVIEW:"НУЖНА ПРОВЕРКА",PENDING:"ОЖИДАЕТ ПРОВЕРКИ",BLOCKED:"ЗАБЛОКИРОВАН"})[selected.status]||selected.status)):"Сгенерируйте варианты и выберите основной.");
  const photos=readinessState.photos;
  add("Фотографии и обложка",!!(photos&&photos.count>0&&photos.cover),photos?("В галерее "+photos.count+" · обложка "+(photos.cover?"назначена":"не назначена")):"Откройте сохранённую галерею, чтобы проверить фотографии и обложку.");
  const propertyAvailable=form.elements.namedItem("status")?.value==="AVAILABLE";
