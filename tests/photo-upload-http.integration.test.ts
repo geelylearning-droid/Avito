@@ -76,7 +76,7 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
         width integer, height integer, quality_score double precision, brightness_score double precision,
         clutter_score double precision, source_url text, captured_at timestamptz NOT NULL
       )`);
-      for (const migration of ["0055_listing_media_storage.sql", "0056_listing_media_cover.sql"]) {
+      for (const migration of ["0012_media_semantics.sql", "0013_media_analysis_state.sql", "0014_media_visual_feedback.sql", "0055_listing_media_storage.sql", "0056_listing_media_cover.sql"]) {
         await setup.query(await readFile(join(process.cwd(), "migrations", migration), "utf8"));
       }
     } finally { await setup.end(); }
