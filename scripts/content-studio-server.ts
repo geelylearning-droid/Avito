@@ -61,6 +61,7 @@ assertLoopbackBindHost(host);
 const port = Number(process.env.CONTENT_STUDIO_PORT ?? 4173);
 const apiKey = process.env.OPENAI_API_KEY;
 const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
+const openAiApiBaseUrl = (process.env.OPENAI_API_BASE_URL ?? "https://api.openai.com").replace(/\/+$/, "");
 const databaseUrl = process.env.DATABASE_URL?.trim();
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
 const mediaStorage = new LocalMediaStorage(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
@@ -1065,6 +1066,44 @@ function hasValidCsrf(req: import("node:http").IncomingMessage, csrfHash: string
   return typeof header === "string" && !!cookie && header === cookie &&
     verifyTokenAgainstHash(header, csrfHash);
 }
+
+async function requirePhotoEmployee(
+  req: import("node:http").IncomingMessage,
+  res: import("node:http").ServerResponse,
+  write = false,
+) {
+  const session = await resolveEmployeeSession(req);
+  if (!session) {
+    sendJson(res, 401, { error: "Требуется авторизация сотрудника с доступом к фотографиям" });
+    return undefined;
+  }
+  if (write && session.user.role !== "admin") {
+    sendJson(res, 403, { error: "Изменять фотографии может только администратор" });
+    return undefined;
+  }
+  if (write && !hasValidCsrf(req, session.csrfTokenHash)) {
+    sendJson(res, 403, { error: "CSRF validation failed." });
+    return undefined;
+  }
+  return session;
+}
+
+async function requirePhotoPropertyAccess(
+  res: import("node:http").ServerResponse,
+  session: NonNullable<Awaited<ReturnType<typeof resolveEmployeeSession>>>,
+  propertyId: string,
+): Promise<boolean> {
+  const property = await pool!.query("SELECT id FROM properties WHERE id=$1::uuid", [propertyId]);
+  if (!property.rows.length) {
+    sendJson(res, 404, { error: "Объект не найден" });
+    return false;
+  }
+  if (session.user.role !== "admin" && !await employeeAuthStore!.hasPropertyGrant(session.user.id, propertyId)) {
+    sendJson(res, 404, { error: "Объект не найден или доступ не выдан" });
+    return false;
+  }
+  return true;
+}
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -1472,17 +1511,20 @@ const server = createServer(async (req, res) => {
     // persisted records and enforce the employee's explicit property grant.
     const passportScopedMutation = req.method === "POST" &&
       (req.url === "/api/passport/import" || req.url === "/api/passport/review");
+    const photoScopedMutation = req.method === "POST" &&
+      ["/api/photo-assess", "/api/photo-cover", "/api/photo-delete", "/api/photo-reorder"].includes(req.url ?? "");
+    const propertyScopedMutation = passportScopedMutation || photoScopedMutation;
 
     // Legacy Content Studio APIs require a session. Non-admin access is limited
-    // to read-only routes that resolve to a property with an explicit grant,
-    // plus the two narrowly-scoped passport operations above.
+    // to read-only routes with an explicit property grant, plus narrowly-scoped
+    // passport and photo mutations whose handlers enforce property-level grants.
     if (req.url?.startsWith("/api/")) {
       const session = await resolveEmployeeSession(req);
       if (!session) {
         sendJson(res, 401, { error: "Authentication required." });
         return;
       }
-      if (passportScopedMutation) {
+      if (propertyScopedMutation) {
         if (session.user.role !== "admin" && session.user.role !== "reviewer") {
           sendJson(res, 403, { error: "Reviewer or administrator role required." });
           return;
@@ -1492,7 +1534,7 @@ const server = createServer(async (req, res) => {
           return;
         }
       }
-      if (session.user.role !== "admin" && !passportScopedMutation) {
+      if (session.user.role !== "admin" && !propertyScopedMutation) {
         // Only allow legacy GET handlers whose resource can be resolved to one
         // property before the handler runs. Everything else stays denied.
         let scopedPropertyId: string | null = null;
@@ -1521,7 +1563,7 @@ const server = createServer(async (req, res) => {
           return;
         }
       }
-      if (req.method !== "GET" && !passportScopedMutation) {
+      if (req.method !== "GET" && !propertyScopedMutation) {
         if (!hasValidCsrf(req, session.csrfTokenHash)) {
           sendJson(res, 403, { error: "CSRF validation failed." });
           return;
@@ -2013,7 +2055,7 @@ const server = createServer(async (req, res) => {
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), 35_000);
           try {
-            const response = await fetch("https://api.openai.com/v1/responses", {
+            const response = await fetch(openAiApiBaseUrl + "/v1/responses", {
               method:"POST", signal:controller.signal,
               headers:{"Authorization":"Bearer "+apiKey,"Content-Type":"application/json"},
               body:JSON.stringify(input),
@@ -2281,7 +2323,10 @@ const server = createServer(async (req, res) => {
       if (!pool) { sendJson(res,503,{error:"DATABASE_URL не настроен"}); return; }
       const url = new URL(req.url,"http://localhost");
       const propertyId = url.searchParams.get("propertyId") ?? "";
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(propertyId)) { sendJson(res,400,{error:"Некорректный ID объекта"}); return; }
+      const propertyIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!propertyIdPattern.test(propertyId)) { sendJson(res,400,{error:"Некорректный ID объекта"}); return; }
+      const photoSession = await requirePhotoEmployee(req, res);
+      if (!photoSession || !await requirePhotoPropertyAccess(res, photoSession, propertyId)) return;
       const result = await pool.query(
         "SELECT id,position,original_name,mime_type,byte_size,quality_score,brightness_score,clutter_score,attractiveness_score,information_score,scene,has_text_overlay,has_watermark,visual_feedback,is_cover FROM listing_media WHERE property_id=$1 ORDER BY position ASC,captured_at ASC",
         [propertyId],
@@ -2292,10 +2337,13 @@ const server = createServer(async (req, res) => {
 
     if (req.method === "GET" && req.url?.startsWith("/api/photo-file/")) {
       if (!pool) { sendJson(res,503,{error:"DATABASE_URL не настроен"}); return; }
+      const photoSession = await requirePhotoEmployee(req, res);
+      if (!photoSession) return;
       const id = req.url.slice("/api/photo-file/".length).split("?")[0] ?? "";
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) { sendJson(res,400,{error:"Некорректный ID фото"}); return; }
-      const result = await pool.query("SELECT storage_key,mime_type FROM listing_media WHERE id=$1 AND storage_key IS NOT NULL",[id]);
+      const result = await pool.query("SELECT storage_key,mime_type,property_id FROM listing_media WHERE id=$1 AND storage_key IS NOT NULL",[id]);
       if (!result.rows.length) { sendJson(res,404,{error:"Фото не найдено"}); return; }
+      if (!await requirePhotoPropertyAccess(res, photoSession, String(result.rows[0].property_id))) return;
       const bytes = await mediaStorage.read(String(result.rows[0].storage_key));
       res.writeHead(200,{"Content-Type":String(result.rows[0].mime_type ?? "application/octet-stream"),"Content-Length":bytes.length,"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff"});
       res.end(bytes);
@@ -2304,9 +2352,12 @@ const server = createServer(async (req, res) => {
 
     if (req.method === "POST" && req.url === "/api/photo-cover") {
       if (!pool) { sendJson(res,503,{error:"DATABASE_URL не настроен"}); return; }
+      const photoSession = await requirePhotoEmployee(req, res, true);
+      if (!photoSession) return;
       const raw = await readBody(req,16_000);
       const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
       if (!isObject(raw) || typeof raw.propertyId !== "string" || !uuid.test(raw.propertyId) || typeof raw.photoId !== "string" || !uuid.test(raw.photoId)) { sendJson(res,400,{error:"Некорректные ID объекта или фотографии"}); return; }
+      if (!await requirePhotoPropertyAccess(res, photoSession, raw.propertyId)) return;
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
@@ -2323,9 +2374,12 @@ const server = createServer(async (req, res) => {
 
     if (req.method === "POST" && req.url === "/api/photo-delete") {
       if (!pool) { sendJson(res,503,{error:"DATABASE_URL не настроен"}); return; }
+      const photoSession = await requirePhotoEmployee(req, res, true);
+      if (!photoSession) return;
       const raw = await readBody(req,16_000);
       const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
       if (!isObject(raw) || typeof raw.propertyId !== "string" || !uuid.test(raw.propertyId) || typeof raw.photoId !== "string" || !uuid.test(raw.photoId)) { sendJson(res,400,{error:"Некорректные ID объекта или фотографии"}); return; }
+      if (!await requirePhotoPropertyAccess(res, photoSession, raw.propertyId)) return;
       const client = await pool.connect();
       let storageKey = null;
       try {
@@ -2348,8 +2402,11 @@ const server = createServer(async (req, res) => {
 
     if (req.method === "POST" && req.url === "/api/photo-reorder") {
       if (!pool) { sendJson(res,503,{error:"DATABASE_URL не настроен"}); return; }
+      const photoSession = await requirePhotoEmployee(req, res, true);
+      if (!photoSession) return;
       const raw = await readBody(req,128_000);
       if (!isObject(raw) || typeof raw.propertyId !== "string" || !Array.isArray(raw.photoIds) || raw.photoIds.length > 100 || !raw.photoIds.every(id=>typeof id==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) || new Set(raw.photoIds).size!==raw.photoIds.length) { sendJson(res,400,{error:"Некорректный порядок фотографий"}); return; }
+      if (!await requirePhotoPropertyAccess(res, photoSession, raw.propertyId)) return;
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
@@ -2364,24 +2421,27 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && req.url === "/api/photo-assess") {
-      if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
       if (!pool) { sendJson(res, 503, { error: "Для постоянного хранения фотографий настройте DATABASE_URL" }); return; }
+      const photoSession = await requirePhotoEmployee(req, res, true);
+      if (!photoSession) return;
       const raw = await readBody(req, 48_000_000);
       if (!isObject(raw) || !Array.isArray(raw.photos) || raw.photos.length < 1 || raw.photos.length > 8) {
         sendJson(res, 400, { error: "Передайте от 1 до 8 фотографий" }); return;
       }
       const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-      if (raw.propertyId !== undefined && raw.propertyId !== null && (typeof raw.propertyId !== "string" || !uuidPattern.test(raw.propertyId))) {
-        sendJson(res, 400, { error: "Некорректный ID объекта" }); return;
+      if (typeof raw.propertyId !== "string" || !uuidPattern.test(raw.propertyId)) {
+        sendJson(res, 400, { error: "Укажите корректный ID существующего объекта" }); return;
       }
-      const propertyId = typeof raw.propertyId === "string" ? raw.propertyId : randomUUID();
+      const propertyId = raw.propertyId;
+      if (!await requirePhotoPropertyAccess(res, photoSession, propertyId)) return;
+      if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
 
       const analyzer = new OpenAIVisionMediaAnalyzer({
         responses: { create: async (input: Record<string, unknown>) => {
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), 45_000);
           try {
-            const response = await fetch("https://api.openai.com/v1/responses", {
+            const response = await fetch(openAiApiBaseUrl + "/v1/responses", {
               method: "POST", signal: controller.signal,
               headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
               body: JSON.stringify(input),
@@ -2391,45 +2451,78 @@ const server = createServer(async (req, res) => {
           } finally { clearTimeout(timer); }
         } },
       }, modelName);
-      const assessments = [];
-      const writtenStorageKeys: string[] = [];
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-        for (let i = 0; i < raw.photos.length; i++) {
-          const item = raw.photos[i];
-          if (!isObject(item) || typeof item.name !== "string" || typeof item.dataUrl !== "string") {
-            throw new Error("Некорректный формат фотографии №" + (i + 1));
-          }
-          const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(item.dataUrl);
-          if (!match) throw new Error("Поддерживаются только JPEG, PNG и WEBP");
-          const bytes = Buffer.from(match[2] ?? "", "base64");
-          if (bytes.length === 0 || bytes.length > 4 * 1024 * 1024) throw new Error("Каждая фотография должна быть не более 4 МБ");
-          const mime = "image/" + match[1];
-          const signatureOk = (match[1] === "jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
-            || (match[1] === "png" && bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))
-            || (match[1] === "webp" && bytes.toString("ascii",0,4) === "RIFF" && bytes.toString("ascii",8,12) === "WEBP");
-          if (!signatureOk) throw new Error("Содержимое файла не соответствует заявленному формату изображения");
-          const mediaId = randomUUID();
-          const extension = match[1] === "jpeg" ? "jpg" : match[1];
-          const storageKey = propertyId + "/" + mediaId + "." + extension;
-          await mediaStorage.write(storageKey, bytes);
-          writtenStorageKeys.push(storageKey);
-          const assessment = await analyzer.analyze({ mediaId, sourceUrl: item.dataUrl });
-          await client.query(
-            "INSERT INTO listing_media (id,property_id,position,kind,source_url,captured_at,original_name,mime_type,byte_size,sha256,storage_key,width,height,quality_score,brightness_score,clutter_score,scene,has_text_overlay,has_watermark,attractiveness_score,information_score,visual_feedback,analysis_attempts,last_analysis_at) VALUES ($1,$2,$3,$4,NULL,NOW(),$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,1,NOW())",
-            [mediaId, propertyId, i + 1, "OTHER", item.name.slice(0,160), mime, bytes.length, createHash("sha256").update(bytes).digest("hex"), storageKey, assessment.width ?? null, assessment.height ?? null, assessment.qualityScore, assessment.brightnessScore, assessment.clutterScore, assessment.scene ?? null, assessment.hasTextOverlay ?? null, assessment.hasWatermark ?? null, assessment.attractivenessScore ?? null, assessment.informationScore ?? null, assessment.visualFeedback ?? null],
-          );
-          assessments.push({ mediaId, name: item.name.slice(0,160), preview: item.dataUrl, assessment });
+
+      // Validate and analyze before opening a database transaction. A slow external
+      // model call must never hold a PostgreSQL connection or transaction open.
+      const prepared: Array<{
+        mediaId: string; name: string; mime: string; bytes: Buffer; storageKey: string;
+        assessment: Awaited<ReturnType<typeof analyzer.analyze>>;
+      }> = [];
+      for (let i = 0; i < raw.photos.length; i++) {
+        const item = raw.photos[i];
+        if (!isObject(item) || typeof item.name !== "string" || typeof item.dataUrl !== "string") {
+          throw new Error("Некорректный формат фотографии №" + (i + 1));
         }
-        await client.query("COMMIT");
+        const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(item.dataUrl);
+        if (!match) throw new Error("Поддерживаются только JPEG, PNG и WEBP");
+        const bytes = Buffer.from(match[2] ?? "", "base64");
+        if (bytes.length === 0 || bytes.length > 4 * 1024 * 1024) throw new Error("Каждая фотография должна быть не более 4 МБ");
+        const mime = "image/" + match[1];
+        const signatureOk = (match[1] === "jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
+          || (match[1] === "png" && bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))
+          || (match[1] === "webp" && bytes.toString("ascii",0,4) === "RIFF" && bytes.toString("ascii",8,12) === "WEBP");
+        if (!signatureOk) throw new Error("Содержимое файла не соответствует заявленному формату изображения");
+        const mediaId = randomUUID();
+        const extension = match[1] === "jpeg" ? "jpg" : match[1];
+        const storageKey = propertyId + "/" + mediaId + "." + extension;
+        const assessment = await analyzer.analyze({ mediaId, sourceUrl: item.dataUrl });
+        prepared.push({ mediaId, name: item.name.slice(0,160), mime, bytes, storageKey, assessment });
+      }
+
+      const writtenStorageKeys: string[] = [];
+      try {
+        for (const photo of prepared) {
+          await mediaStorage.write(photo.storageKey, photo.bytes);
+          writtenStorageKeys.push(photo.storageKey);
+        }
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          // Recheck inside the short write transaction; the FK below protects the
+          // relationship against a concurrent property deletion after this check.
+          // Serialize uploads for the same property and append after the existing gallery.
+          // FOR UPDATE prevents concurrent upload requests from allocating overlapping positions.
+          const currentProperty = await client.query("SELECT id FROM properties WHERE id=$1::uuid FOR UPDATE", [propertyId]);
+          if (!currentProperty.rows.length) throw new Error("Объект был удалён до сохранения фотографий");
+          const currentPosition = await client.query(
+            "SELECT COALESCE(MAX(position),0)::int AS max_position FROM listing_media WHERE property_id=$1",
+            [propertyId],
+          );
+          const firstPosition = Number(currentPosition.rows[0]?.max_position ?? 0) + 1;
+          for (let i = 0; i < prepared.length; i++) {
+            const photo = prepared[i]!;
+            const assessment = photo.assessment;
+            await client.query(
+              "INSERT INTO listing_media (id,property_id,position,kind,source_url,captured_at,original_name,mime_type,byte_size,sha256,storage_key,width,height,quality_score,brightness_score,clutter_score,scene,has_text_overlay,has_watermark,attractiveness_score,information_score,visual_feedback,analysis_attempts,last_analysis_at) VALUES ($1,$2,$3,$4,NULL,NOW(),$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,1,NOW())",
+              [photo.mediaId, propertyId, firstPosition + i, "OTHER", photo.name, photo.mime, photo.bytes.length, createHash("sha256").update(photo.bytes).digest("hex"), photo.storageKey, assessment.width ?? null, assessment.height ?? null, assessment.qualityScore, assessment.brightnessScore, assessment.clutterScore, assessment.scene ?? null, assessment.hasTextOverlay ?? null, assessment.hasWatermark ?? null, assessment.attractivenessScore ?? null, assessment.informationScore ?? null, assessment.visualFeedback ?? null],
+            );
+          }
+          await client.query("COMMIT");
+        } catch (error) {
+          await client.query("ROLLBACK").catch(() => undefined);
+          throw error;
+        } finally {
+          client.release();
+        }
       } catch (error) {
-        await client.query("ROLLBACK").catch(() => undefined);
         await Promise.all(writtenStorageKeys.map(storageKey => mediaStorage.remove(storageKey).catch(() => undefined)));
         throw error;
-      } finally {
-        client.release();
       }
+      const assessments = prepared.map(photo => ({
+        mediaId: photo.mediaId, name: photo.name,
+        preview: "data:" + photo.mime + ";base64," + photo.bytes.toString("base64"),
+        assessment: photo.assessment,
+      }));
       sendJson(res, 200, { model: modelName, propertyId, assessments });
       return;
     }
