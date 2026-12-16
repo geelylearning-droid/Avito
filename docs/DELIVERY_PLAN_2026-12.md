@@ -331,13 +331,15 @@ Competitive research can be developed alongside the publication workflow after t
 
 ## 8. Immediate next actions
 
-1. **Review PR #176** end-to-end: diff, storage durability, migration order, media restore and current acceptance criteria.
-2. **Review PR #177** against PKP/fact verification contract, especially conflict, provenance, freshness and property-scoped claim checks.
-3. **Review PR #179** security boundary and employee routes; keep reviewer draft generation disabled.
-4. **Implement reviewer property-scoped draft generation plus immutable generation audit** as the next narrow feature branch, with negative integration tests.
-5. **Run an end-to-end synthetic acceptance scenario**: passport upload → extraction review → PKP fact review → authorized draft generation → audit/history.
-6. **Only after the above review and explicit owner decision**, integrate the stacked PRs sequentially and update this plan with the resulting base SHA and status.
-7. In parallel with the code path, complete the exact repository inventory. Do not create or split repositories until their roles are known.
+1. **Resolve stacked branch ancestry first.** PR #177 must be synchronized/rebased onto the latest PR #176 head `ed6674f32d96400ec84e80f776cc3cd4192f3e5f`; inspect conflicts in `.github/workflows/ci.yml` and `scripts/content-studio-server.ts` rather than force-pushing.
+2. **Carry dependent work forward.** Rebase/synchronize PR #179 on the updated PR #177 branch and PR #181 on the latest PR #176 branch. Preserve the existing review/audit and HTTP lifecycle changes.
+3. **Run automatic CI on the exact updated heads.** Require repository sanity, typecheck, complete test discovery, integration suites and media backup/restore where applicable. Do not manually rerun workflows.
+4. **Perform one combined synthetic acceptance run:** passport upload → extraction review → PKP fact import → per-fact review → authorized draft generation → immutable audit/history → own-photo upload/gallery lifecycle. Validate property isolation, CSRF, reviewer identity and failure compensation.
+5. **Complete security review before widening capabilities.** Keep non-admin draft generation disabled until property-scoped authorization and immutable generation audit are verified on the synchronized chain. Keep loopback-only deployment until HTTPS/Secure-cookie hardening is complete.
+6. **Only after the combined chain is green and reviewed**, prepare sequential integration PRs. Merging remains an explicit owner decision; do not merge automatically.
+7. In parallel, complete the exact repository inventory. Do not create or split repositories until their roles are known.
+
+Current tooling limitation: the connected GitHub operations available in this workflow do not expose a safe branch-rebase/update-branch action. No branch rewrite has been attempted. If that operation remains unavailable, perform the rebase in a trusted local Git environment with repository write access, preserve the current heads as recovery refs, and push with lease protection; then return to automatic CI validation.
 
 ## 9. Definition of done for each stage
 
