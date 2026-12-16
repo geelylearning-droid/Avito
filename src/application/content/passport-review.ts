@@ -17,7 +17,11 @@ export async function reviewPassportDocument(
   passportId: string,
   propertyId: string,
   submittedFields: unknown,
+  reviewerUserId: string,
 ): Promise<Record<string, string>> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reviewerUserId)) {
+    throw new PassportReviewError("Не удалось определить подтверждённого сотрудника", 400);
+  }
   const existing = await db.query(
     "SELECT extracted_fields FROM passport_documents WHERE id=$1 AND property_id=$2 AND (status='EXTRACTED' OR status='REVIEWED')",
     [passportId, propertyId],
@@ -40,8 +44,17 @@ export async function reviewPassportDocument(
   }
 
   const updated = await db.query(
-    "UPDATE passport_documents SET status='REVIEWED',reviewed_fields=$3::jsonb,reviewed_at=NOW() WHERE id=$1 AND property_id=$2 AND (status='EXTRACTED' OR status='REVIEWED') RETURNING id",
-    [passportId, propertyId, JSON.stringify(confirmedFields)],
+    `WITH updated AS (
+       UPDATE passport_documents
+       SET status='REVIEWED',reviewed_fields=$3::jsonb,reviewed_at=NOW()
+       WHERE id=$1 AND property_id=$2 AND (status='EXTRACTED' OR status='REVIEWED')
+       RETURNING id,property_id,reviewed_fields
+     )
+     INSERT INTO passport_document_reviews(passport_id,property_id,reviewer_user_id,decision,reviewed_fields)
+     SELECT id,property_id,$4::uuid,'CONFIRM_EXTRACTED_FIELDS',reviewed_fields
+     FROM updated
+     RETURNING passport_id`,
+    [passportId, propertyId, JSON.stringify(confirmedFields), reviewerUserId],
   );
   if (!updated.rows.length) {
     throw new PassportReviewError("Не удалось сохранить подтверждение паспорта", 409);
