@@ -540,7 +540,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     await page.waitForFunction(()=>(
       document.querySelectorAll("#pkp-facts-list article").length>0 &&
       (document.querySelector("#notice")?.textContent||"").includes("подтвердите или отклоните")
-    ),{timeout:60000});
+    ),undefined,{timeout:60000});
 
     let pendingFacts=page.locator("#pkp-facts-list article").filter({hasText:"pending_review"});
     let pendingCount=await pendingFacts.count();
@@ -588,7 +588,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     await page.locator("#analyze-photos").click();
     await page.waitForFunction(()=>(
       document.querySelectorAll("#photo-library [data-photo-id]").length===2
-    ),{timeout:60000});
+    ),undefined,{timeout:60000});
     const secondPhoto=page.locator("#photo-library [data-photo-id]").nth(1);
     await secondPhoto.locator('button[data-move="up"]').click();
     await page.locator("#save-photo-order").click();
