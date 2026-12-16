@@ -177,6 +177,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       ["Цена",fixtureValue("unit.priceRub"),"Публичный источник в тестовом snapshot"],
       ["Этаж",fixtureValue("unit.floor"),"Публичный источник в тестовом snapshot"],
       ["Этажность",fixtureValue("complex.floorsTotal"),"Публичный источник в тестовом snapshot"],
+      ["Особенности","Квартира №"+metropolFlat179Fixture.property.flatNumber+", секция "+fixtureValue("unit.section"),"Публичный источник в тестовом snapshot"],
     ]);
     const imported=await fetch(base+"/api/passport/import",{method:"POST",headers:{...authHeaders("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),"X-File-Name":"synthetic-test.docx","X-Property-Id":propertyId},body:new Uint8Array(docx)});
     assert.equal(imported.status,201,await imported.clone().text());
