@@ -1385,9 +1385,9 @@ const server = createServer(async (req, res) => {
           const objectRoute = /^\/api\/objects\/([0-9a-f-]{36})(?:\/(?:listings|versions))?$/.exec(req.url ?? "");
           const photoLibraryUrl = req.url?.startsWith("/api/photo-library?")
             ? new URL(req.url, "http://localhost") : null;
-          const photoId = /^\/api\/photo-file\/([0-9a-f-]{36})(?:\\?.*)?$/.exec(req.url ?? "");
+          const photoId = /^\/api\/photo-file\/([0-9a-f-]{36})(?:\?.*)?$/.exec(req.url ?? "");
           const listingId = /^\/api\/listings\/([0-9a-f-]{36})\/content-performance$/.exec(req.url ?? "");
-          const trendId = /^\/api\/financial-center\/trends\/([0-9a-f-]{36})(?:\\?.*)?$/.exec(req.url ?? "");
+          const trendId = /^\/api\/financial-center\/trends\/([0-9a-f-]{36})(?:\?.*)?$/.exec(req.url ?? "");
           if (objectRoute) {
             scopedPropertyId = objectRoute[1]!;
           } else if (photoLibraryUrl) {
