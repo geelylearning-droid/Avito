@@ -121,7 +121,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     const blocked=await fetch(base+"/api/draft",{method:"POST",headers:authHeaders("application/json"),body:JSON.stringify(draftPayload)});
     assert.equal(blocked.status,409,"draft generation must be blocked before employee review");
 
-    const reviewed=await fetch(base+"/api/passport/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passportId:importedBody.passportId,propertyId,confirmedFields:importedBody.suggestedFields})});
+    const reviewed=await fetch(base+"/api/passport/review",{method:"POST",headers:authHeaders("application/json"),body:JSON.stringify({passportId:importedBody.passportId,propertyId,confirmedFields:importedBody.suggestedFields})});
     assert.equal(reviewed.status,200,await reviewed.clone().text());
     const reviewBody=await reviewed.json() as {reviewed:boolean};
     assert.equal(reviewBody.reviewed,true);
@@ -142,7 +142,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
         "each imported passport fact must retain evidence");
     } finally { await knowledgeDb.end(); }
 
-    const allowedToProvider=await fetch(base+"/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(draftPayload)});
+    const allowedToProvider=await fetch(base+"/api/draft",{method:"POST",headers:authHeaders("application/json"),body:JSON.stringify(draftPayload)});
     assert.equal(allowedToProvider.status,409,"passport review alone must not bypass the separate PKP fact verification gate");
     const verificationBody=await allowedToProvider.json() as {factVerification?:{eligible:boolean;blockedClaims:Array<{key:string;reasons:string[]}>}};
     assert.equal(verificationBody.factVerification?.eligible,false);
@@ -150,13 +150,13 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     assert.ok(verificationBody.factVerification?.blockedClaims.every(claim=>claim.reasons.includes("not_confirmed")),
       "passport-imported facts must remain blocked until individually confirmed in PKP");
 
-    const changed=await fetch(base+"/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...draftPayload,address:"г. Воронеж, другой адрес"})});
+    const changed=await fetch(base+"/api/draft",{method:"POST",headers:authHeaders("application/json"),body:JSON.stringify({...draftPayload,address:"г. Воронеж, другой адрес"})});
     assert.equal(changed.status,409,"changed reviewed facts must invalidate generation");
 
     const otherProperty=randomUUID();
-    const crossObject=await fetch(base+"/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...draftPayload,propertyId:otherProperty})});
+    const crossObject=await fetch(base+"/api/draft",{method:"POST",headers:authHeaders("application/json"),body:JSON.stringify({...draftPayload,propertyId:otherProperty})});
     assert.equal(crossObject.status,409,"a reviewed passport must not be reusable for another property");
-    const secondReview=await fetch(base+"/api/passport/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passportId:importedBody.passportId,propertyId:otherProperty,confirmedFields:importedBody.suggestedFields})});
+    const secondReview=await fetch(base+"/api/passport/review",{method:"POST",headers:authHeaders("application/json"),body:JSON.stringify({passportId:importedBody.passportId,propertyId:otherProperty,confirmedFields:importedBody.suggestedFields})});
     assert.equal(secondReview.status,409,"passport review must remain bound to its first property");
   }catch(error){
     if(server) throw new Error((error instanceof Error?error.message:String(error))+"\nServer output:\n"+serverOutput);
