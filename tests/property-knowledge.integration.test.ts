@@ -85,9 +85,16 @@ test("PKP migration and passport fact import are idempotent and property-scoped"
     assert.equal(evidence.rows.length, 2);
     assert.ok(evidence.rows.every(row => row.source_url.includes(propertyId)));
 
+    const reviewerUserId = randomUUID();
+    await client.query(
+      "INSERT INTO content_studio_users(id,login_normalized,display_name,password_hash,role) VALUES($1,'reviewer.test','Test Reviewer',$2,'reviewer')",
+      [reviewerUserId, "x".repeat(80)],
+    );
+
     const conflictReview = await store.reviewFact({
       factId: first,
       reviewerId: "employee-test",
+      reviewerUserId,
       decision: "confirm",
       note: "Checking conflict behavior.",
     });
