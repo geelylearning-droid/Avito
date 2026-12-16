@@ -2554,7 +2554,20 @@ const server = createServer(async (req, res) => {
       const variants = await createReviewedVariants(model, verifiedInput);
       if (!contentStore) { sendJson(res, 503, { error: "Для сохранения вариантов настройте Content Studio storage." }); return; }
       const generatedVersions = variants.map(({ angle, content }) => ({
-        ...content, generator: { ...content.generator, provider: "openai", model: modelName, angle },
+        ...content,
+        generator: {
+          ...content.generator,
+          provider: "openai",
+          model: modelName,
+          angle,
+          ...(syntheticFixture ? {
+            testData: {
+              mode: "SYNTHETIC_ACCEPTANCE",
+              fixtureId: String(sourcePayload.fixtureId ?? "unknown"),
+              publicationEligible: false,
+            },
+          } : {}),
+        },
       }));
       const inputHash = createHash("sha256").update(JSON.stringify({
         propertyId: verifiedInput.property.id,
