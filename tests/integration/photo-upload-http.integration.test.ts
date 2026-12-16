@@ -289,6 +289,11 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
       body: JSON.stringify({ propertyId: otherPropertyId, photoIds: [secondId, firstId] }),
     });
     assert.equal(crossPropertyReorder.status, 400, await crossPropertyReorder.text() + " | photo IDs from another property are rejected as an invalid reorder payload");
+    const emptyGalleryReorder = await fetch(base + "/api/photo-reorder", {
+      method: "POST", headers: adminAuth.headers("application/json"),
+      body: JSON.stringify({ propertyId: otherPropertyId, photoIds: [] }),
+    });
+    assert.equal(emptyGalleryReorder.status, 400, await emptyGalleryReorder.text() + " | empty reorder is rejected even for an empty gallery");
 
     const coverWithoutCsrf = await fetch(base + "/api/photo-cover", {
       method: "POST", headers: adminAuth.headersWithoutCsrf("application/json"),
