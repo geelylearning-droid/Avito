@@ -549,7 +549,10 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       const pendingCard=pendingFacts.first();
       await pendingCard.locator("textarea").fill("Сверено с синтетическим паспортом в браузерном acceptance.");
       await pendingCard.getByRole("button",{name:"Подтвердить",exact:true}).click();
-      await pendingCard.waitFor({state:"detached"});
+      await page.waitForFunction((previousCount)=>(
+        Array.from(document.querySelectorAll("#pkp-facts-list article"))
+          .filter(card=>card.textContent?.includes("pending_review")).length < previousCount
+      ),pendingCount);
       pendingFacts=page.locator("#pkp-facts-list article").filter({hasText:"pending_review"});
       pendingCount=await pendingFacts.count();
     }
