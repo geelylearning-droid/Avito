@@ -254,6 +254,7 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     assert.equal(readerPhoto.status, 200, await readerPhoto.text() + " | granted reader may view property media");
     assert.equal(storedPhoto.status, 200, await storedPhoto.clone().text() + " | granted reviewer may read property media");
     assert.equal(storedPhoto.headers.get("content-type"), "image/jpeg");
+    assert.match(storedPhoto.headers.get("cache-control") ?? "", /(?:^|,)\\s*no-store(?:,|$)/i, "authorized media must not be retained in browser caches");
     assert.deepEqual(Buffer.from(await storedPhoto.arrayBuffer()), photoBytes);
 
     const reorderWithoutCsrf = await fetch(base + "/api/photo-reorder", {
@@ -261,6 +262,23 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
       body: JSON.stringify({ propertyId, photoIds: [secondId, firstId] }),
     });
     assert.equal(reorderWithoutCsrf.status, 403, await reorderWithoutCsrf.text());
+    const partialReorder = await fetch(base + "/api/photo-reorder", {
+      method: "POST", headers: adminAuth.headers("application/json"),
+      body: JSON.stringify({ propertyId, photoIds: [firstId] }),
+    });
+    assert.equal(partialReorder.status, 400, await partialReorder.text() + " | partial gallery reorder must be rejected");
+    const emptyReorder = await fetch(base + "/api/photo-reorder", {
+      method: "POST", headers: adminAuth.headers("application/json"),
+      body: JSON.stringify({ propertyId, photoIds: [] }),
+    });
+    assert.equal(emptyReorder.status, 400, await emptyReorder.text() + " | empty gallery reorder must be rejected");
+    const unchangedDb = new pg.Pool({ connectionString: databaseUrl, max: 1 });
+    try {
+      const unchanged = await unchangedDb.query("SELECT id,position FROM listing_media WHERE property_id=$1 ORDER BY position", [propertyId]);
+      assert.deepEqual(unchanged.rows.map(row => ({ id: row.id, position: row.position })), [
+        { id: firstId, position: 1 }, { id: secondId, position: 2 },
+      ], "rejected reorder requests must leave all gallery positions unchanged");
+    } finally { await unchangedDb.end(); }
     const reorder = await fetch(base + "/api/photo-reorder", {
       method: "POST", headers: adminAuth.headers("application/json"),
       body: JSON.stringify({ propertyId, photoIds: [secondId, firstId] }),
