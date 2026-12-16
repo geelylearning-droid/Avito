@@ -123,6 +123,15 @@ export class PostgresEmployeeAuthStore {
     };
   }
 
+  async rotateCsrfToken(sessionId: string, csrfTokenHash: string): Promise<void> {
+    if (!/^[0-9a-f]{64}$/.test(csrfTokenHash)) throw new Error("CSRF token must be a SHA-256 hash.");
+    await this.db.query(
+      `UPDATE content_studio_sessions SET csrf_token_hash=$2, last_seen_at=now()
+       WHERE id=$1::uuid AND revoked_at IS NULL AND expires_at>now()`,
+      [sessionId, csrfTokenHash],
+    );
+  }
+
   async revokeSession(tokenHash: string): Promise<boolean> {
     if (!/^[0-9a-f]{64}$/.test(tokenHash)) return false;
     const result = await this.db.query(
