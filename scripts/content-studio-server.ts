@@ -2366,7 +2366,7 @@ const server = createServer(async (req, res) => {
         return { ...fact, provenance: check.provenance };
       });
       const verifiedInput = { ...input, facts: verifiedFacts };
-      const model = new OpenAICopywriterModel(apiKey, modelName);
+      const model = new OpenAICopywriterModel(apiKey, modelName, 30000, openAiApiBaseUrl);
       const variants = await createReviewedVariants(model, verifiedInput);
       if (!contentStore) { sendJson(res, 503, { error: "Для сохранения вариантов настройте Content Studio storage." }); return; }
       const generatedVersions = variants.map(({ angle, content }) => ({
