@@ -214,6 +214,8 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     assert.deepEqual(gallery.photos.map(item => item.id), [firstId, secondId]);
     assert.deepEqual(gallery.photos.map(item => item.position), [1, 2]);
 
+    const reviewerOtherGallery = await fetch(base + "/api/photo-library?propertyId=" + otherPropertyId, { headers: { Cookie: reviewerAuth.cookie } });
+    assert.equal(reviewerOtherGallery.status, 404, await reviewerOtherGallery.text());
     const otherGalleryResponse = await fetch(base + "/api/photo-library?propertyId=" + otherPropertyId, { headers: { Cookie: adminAuth.cookie } });
     assert.equal(otherGalleryResponse.status, 200);
     const otherGallery = await otherGalleryResponse.json() as { photos: Array<{ id: string }> };
@@ -225,6 +227,11 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     assert.equal(storedPhoto.headers.get("content-type"), "image/jpeg");
     assert.deepEqual(Buffer.from(await storedPhoto.arrayBuffer()), photoBytes);
 
+    const reorderWithoutCsrf = await fetch(base + "/api/photo-reorder", {
+      method: "POST", headers: reviewerAuth.headersWithoutCsrf("application/json"),
+      body: JSON.stringify({ propertyId, photoIds: [secondId, firstId] }),
+    });
+    assert.equal(reorderWithoutCsrf.status, 403, await reorderWithoutCsrf.text());
     const reorder = await fetch(base + "/api/photo-reorder", {
       method: "POST", headers: reviewerAuth.headers("application/json"),
       body: JSON.stringify({ propertyId, photoIds: [secondId, firstId] }),
@@ -236,6 +243,11 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     });
     assert.equal(crossPropertyReorder.status, 404, await crossPropertyReorder.text());
 
+    const coverWithoutCsrf = await fetch(base + "/api/photo-cover", {
+      method: "POST", headers: reviewerAuth.headersWithoutCsrf("application/json"),
+      body: JSON.stringify({ propertyId, photoId: secondId }),
+    });
+    assert.equal(coverWithoutCsrf.status, 403, await coverWithoutCsrf.text());
     const cover = await fetch(base + "/api/photo-cover", {
       method: "POST", headers: reviewerAuth.headers("application/json"),
       body: JSON.stringify({ propertyId, photoId: secondId }),
@@ -249,6 +261,11 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
       assert.equal(rows.rows.find(row => row.is_cover)?.id, secondId);
     } finally { await dbCheck.end(); }
 
+    const deleteWithoutCsrf = await fetch(base + "/api/photo-delete", {
+      method: "POST", headers: reviewerAuth.headersWithoutCsrf("application/json"),
+      body: JSON.stringify({ propertyId, photoId: secondId }),
+    });
+    assert.equal(deleteWithoutCsrf.status, 403, await deleteWithoutCsrf.text());
     const deleteResponse = await fetch(base + "/api/photo-delete", {
       method: "POST", headers: reviewerAuth.headers("application/json"),
       body: JSON.stringify({ propertyId, photoId: secondId }),
