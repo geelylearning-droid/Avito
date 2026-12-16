@@ -259,7 +259,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <p class="hint">Используются только введённые сведения. Неизвестные характеристики не додумываются. Результаты требуют проверки сотрудником перед публикацией.</p>
 </form></section>
 <section><div class="results-head"><h2>Варианты объявления</h2><span class="muted" id="meta">Пока нет результатов</span></div>
-<div class="notice" id="notice"></div><div class="empty" id="empty"><strong>Здесь появятся три варианта</strong>Заполните карточку объекта и нажмите «Создать».</div><div class="cards" id="cards"></div></section></div>
+<section class="photo-panel" id="publication-readiness" style="margin:0 0 16px"><h3>Готовность комплекта объявления</h3><p class="photo-feedback">Контрольный список показывает только то, что подтверждено в текущей рабочей сессии. Он не означает, что объявление опубликовано.</p><div id="readiness-items" class="photo-grid" aria-live="polite"></div><p id="readiness-summary" class="muted"></p></section><div class="notice" id="notice"></div><div class="empty" id="empty"><strong>Здесь появятся три варианта</strong>Заполните карточку объекта и нажмите «Создать».</div><div class="cards" id="cards"></div></section></div>
 <section class="photo-panel" id="photo-intelligence-panel" style="margin:0 0 20px">
 <h2>Photo Intelligence · фотографии объекта</h2>
 <p>Загрузите фотографии с компьютера. Изображения сохраняются в файловом хранилище, а метаданные и порядок — в PostgreSQL. До 8 файлов за одну загрузку, не более 4 МБ каждый. Поддерживаются JPEG, PNG и WEBP.</p>
@@ -272,7 +272,36 @@ let authCsrf = "";
 const form=document.getElementById("property-form"),button=document.getElementById("generate"),cards=document.getElementById("cards"),empty=document.getElementById("empty"),notice=document.getElementById("notice"),meta=document.getElementById("meta");
 const passportFile=document.getElementById("passport-file"),passportButton=document.getElementById("import-passport"),passportNotice=document.getElementById("passport-notice"),passportText=document.getElementById("passport-extracted-text");
 const passportReviewFields=document.getElementById("passport-review-fields"),passportReviewList=document.getElementById("passport-review-list"),passportReviewSummary=document.getElementById("passport-review-summary");
+const readinessItems=document.getElementById("readiness-items"),readinessSummary=document.getElementById("readiness-summary");
+const readinessState={passport:"NOT_USED",facts:null,text:null,photos:null};
+function renderReadiness(){
+ if(!readinessItems||!readinessSummary)return;
+ const checks=[];
+ const add=(label,ok,detail,neutral=false)=>checks.push({label,ok,detail,neutral});
+ const passportId=form.elements.namedItem("passportId")?.value||"";
+ if(!passportId)add("Паспорт объекта",true,"Паспорт не использовался; характеристики заполняются вручную.",true);
+ else if(readinessState.passport==="REVIEWED")add("Проверка паспорта",true,"Решение сотрудника сохранено. Факты профиля проверяются отдельно.");
+ else add("Проверка паспорта",false,"Паспорт загружен, но проверка ещё не завершена.");
+ if(!readinessState.facts)add("Факты объекта",false,"Загрузите профиль фактов и проверьте статусы каждого значения.");
+ else {const f=readinessState.facts;add("Факты объекта",f.total>0&&f.confirmed===f.total,f.total+" всего · подтверждено "+f.confirmed+" · ожидают проверки "+f.pending+" · отклонено "+f.rejected+" · конфликт/устарело "+f.other);}
+ const selected=readinessState.text;
+ add("Текст объявления",!!(selected&&selected.selected&&selected.status==="PASSED"),selected?("Основной вариант: "+(selected.selected?"выбран":"не выбран")+" · проверка: "+(statusLabels[selected.status]||selected.status)):"Сгенерируйте варианты и выберите основной.");
+ const photos=readinessState.photos;
+ add("Фотографии и обложка",!!(photos&&photos.count>0&&photos.cover),photos?("В галерее "+photos.count+" · обложка "+(photos.cover?"назначена":"не назначена")):"Откройте сохранённую галерею, чтобы проверить фотографии и обложку.");
+ const propertyAvailable=form.elements.namedItem("status")?.value==="AVAILABLE";
+ const price=Number(form.elements.namedItem("price")?.value||0)>0;
+ add("Основные данные",propertyAvailable&&price,"Доступность: "+(propertyAvailable?"подтверждена":"не подтверждена")+" · цена: "+(price?"указана":"не указана"));
+ readinessItems.replaceChildren();
+ checks.forEach(item=>{const card=document.createElement("article");card.className="photo-card";const title=document.createElement("strong");title.textContent=(item.ok?"✓ ":"○ ")+item.label;title.style.color=item.ok?"#28734a":"#a15b27";const detail=document.createElement("p");detail.className="photo-feedback";detail.textContent=item.detail;card.append(title,detail);readinessItems.append(card);});
+ const completed=checks.filter(x=>x.ok).length;readinessSummary.textContent=completed+" из "+checks.length+" пунктов выполнено. "+(completed===checks.length?"Комплект собран для финальной проверки сотрудником.":"Комплект ещё требует внимания. Публикация через Content Studio не выполняется.");
+}
+form.addEventListener("input",renderReadiness);form.addEventListener("change",renderReadiness);
+document.addEventListener("content-studio:passport-reviewed",()=>{readinessState.passport="REVIEWED";renderReadiness();});
+document.addEventListener("content-studio:pkp-facts-loaded",event=>{readinessState.facts=event.detail;renderReadiness();});
+document.addEventListener("content-studio:photos-loaded",event=>{readinessState.photos=event.detail;renderReadiness();});
+document.addEventListener("content-studio:primary-selected",event=>{readinessState.text=event.detail;renderReadiness();});
 let passportSuggestedKeys=[];
+renderReadiness();
 function passportValueMatches(field,suggestion){
  const current=String(field.value||"").trim().replace(/\\s+/g," ");
  const expected=String(suggestion||"").trim().replace(/\\s+/g," ");
@@ -338,6 +367,7 @@ if(passportFile&&passportButton&&passportNotice&&passportText){
    const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось обработать паспорт");
    form.elements.namedItem("passportId").value=result.passportId;
    if(!form.elements.namedItem("propertyId").value)form.elements.namedItem("propertyId").value=result.propertyId;
+   readinessState.passport="IMPORTED";renderReadiness();
    passportText.value=result.extractedText;
    for(const [key,value] of Object.entries(result.suggestedFields||{})){
     const field=form.elements.namedItem(key);
@@ -382,6 +412,7 @@ if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
    const response=await fetch("/api/photo-library?propertyId="+encodeURIComponent(propertyId));
    const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить галерею");
    photoLibraryIds=data.photos.map(p=>p.id);
+   document.dispatchEvent(new CustomEvent("content-studio:photos-loaded",{detail:{count:data.photos.length,cover:data.photos.some(p=>p.is_cover)}}));
    photoLibrary.innerHTML=data.photos.map((p,i)=>'<article class="photo-card" data-photo-id="'+esc(p.id)+'"><img src="'+esc(p.url)+'" alt="'+esc(p.original_name||"Фото объекта")+'"><strong>'+esc(p.original_name||"Фотография")+(p.is_cover?' · ОБЛОЖКА':'')+'</strong><p class="photo-feedback">Позиция: '+(i+1)+' · Качество: '+(p.quality_score==null?"—":Math.round(p.quality_score*100)+"%")+' · Сцена: '+esc(p.scene||"не определена")+'</p><div class="photo-upload"><button class="copy" type="button" data-cover="true" '+(p.is_cover?"disabled":"")+'>★ Обложка</button><button class="copy" type="button" data-move="up" '+(i===0?"disabled":"")+'>↑ Выше</button><button class="copy" type="button" data-move="down" '+(i===data.photos.length-1?"disabled":"")+'>↓ Ниже</button><button class="copy" type="button" data-delete="true">Удалить</button></div></article>').join("");
    savePhotoOrder.disabled=data.photos.length<2;
    photoLibraryStatus.textContent="В галерее сохранено фотографий: "+data.photos.length+". Измените порядок стрелками и сохраните его.";
@@ -631,6 +662,8 @@ function wireGeneratedPrimarySelection(propertyId){
    const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось выбрать основной вариант");
    cards.querySelectorAll("[data-select-primary]").forEach(other=>{other.disabled=false;other.textContent="Выбрать основным";});
    btn.textContent="Основной вариант выбран";btn.disabled=true;
+   const selectedStatus=card.querySelector(".verdict")?.textContent||"";
+   document.dispatchEvent(new CustomEvent("content-studio:primary-selected",{detail:{selected:true,status:statusLabels.PASSED===selectedStatus?"PASSED":statusLabels.REVIEW===selectedStatus?"REVIEW":statusLabels.BLOCKED===selectedStatus?"BLOCKED":statusLabels.PENDING===selectedStatus?"PENDING":selectedStatus}}));
    cards.querySelectorAll(".primary-choice").forEach(node=>node.remove());
    const mark=document.createElement("p");mark.className="photo-feedback primary-choice";mark.textContent="Этот вариант выбран основным для объекта.";card.append(mark);
    notice.textContent="Основной вариант сохранён в истории объекта. Публикация не выполнялась.";notice.style.display="block";
@@ -839,6 +872,7 @@ const blockerLabels={property_availability_not_confirmed:"не подтверж�
 meta.textContent=result.variants.length+" варианта · модель "+result.model+(result.saved?" · история сохранена":" · без БД")+(checklist?" · комплект: "+(checklist.readyForEmployeeReview?"готов к финальной проверке":checklist.blockers.map(code=>blockerLabels[code]||code).join("; ")):"");
 wireCardActions();
 wireGeneratedPrimarySelection(data.propertyId||"");
+readinessState.text=null;renderReadiness();
 await refreshObjects();
 if(result.variants.length<3){notice.textContent="Модель вернула меньше трёх вариантов. Проверьте данные и повторите запрос при необходимости.";notice.style.display="block"}
 }catch(err){notice.textContent=err.message;notice.style.display="block";empty.style.display="block";empty.innerHTML="<strong>Не удалось подготовить варианты</strong>Исправьте данные или проверьте подключение API." ;meta.textContent="Ошибка"}
@@ -931,6 +965,8 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       const result = await request("/api/pkp/properties/" + propertyId + "/facts");
       const list = byId("pkp-facts-list"); list.replaceChildren();
       setText("pkp-facts-status", "Фактов: " + result.facts.length);
+      const factCounts={total:result.facts.length,confirmed:result.facts.filter(f=>f.status==="confirmed").length,pending:result.facts.filter(f=>f.status==="pending_review").length,rejected:result.facts.filter(f=>f.status==="rejected").length,other:result.facts.filter(f=>["conflict","stale","unknown"].includes(f.status)).length};
+      document.dispatchEvent(new CustomEvent("content-studio:pkp-facts-loaded",{detail:factCounts}));
       result.facts.forEach(function(fact){
         const card = document.createElement("article"); card.className = "photo-card";
         const title = document.createElement("strong");
