@@ -136,7 +136,7 @@ Evidence/progress:
 Release gate: no claim of P0 employee acceptance or production readiness before the manual walkthrough and owner-approved integration.
 
 ### Stage 2 — Deliver Listing Intelligence first vertical slice (P1)
-**Status: IMPLEMENTED; PRIOR SHA CI VERIFIED; LATEST COPY-ONLY UPDATE CI IN PROGRESS**
+**Status: FIRST SLICE IMPLEMENTED; PRIOR SHA CI VERIFIED; DESCRIPTIVE SIGNAL ADDED; LATEST SHA CI QUEUED**
 
 Employee outcome:
 An employee selects an accessible property and listing, sees available listing observations for a defined period, understands metric provenance/completeness, and can inspect the performance history of assigned content versions. This first slice is read-only. It must not invent recommendations unsupported by evidence.
@@ -161,10 +161,13 @@ Evidence/progress:
 - [x] Bounded source review confirmed all P1 data requests are GET-only and property-scoped: object listing routes are checked against the selected property grant; listing trend/content-performance routes resolve the listing's property and check the same grant.
 - [x] Reviewed PostgreSQL metric units and ordering: money is stored in kopecks and rendered in rubles; daily history is ordered by UTC observation day; missing values remain unavailable.
 - [x] Clarified version-period CRM figures as observed CRM events, not verified unique leads; explicitly disclose that CRM completeness is unverified.
-- [ ] Automatic CI for latest PR #203 SHA `2a85608f5bf9d0a2079084e6bf27af8160c00719` (run #49913570031) is in progress; do not mark latest SHA verified until completion.
+- [x] Automatic CI run [#49913570031](https://github.com/geelylearning-droid/Avito/actions/runs/49913570031) passed on SHA `2a85608f5bf9d0a2079084e6bf27af8160c00719`.
+- [x] Added a descriptive contact-to-view ratio for the latest UTC-day observation; it is displayed only when views are positive and both source values exist. The UI explicitly says this is not a benchmark or an effectiveness verdict.
+- [x] Verified the daily history API returns observations in ascending UTC-day order and numeric database values as strings; the UI converts them safely before deriving the ratio.
+- [ ] Automatic CI for latest PR #203 SHA `6f5bce03bd349977ff097265bff6e3896222ddb2` is queued in run #49914289610; do not mark latest SHA verified until completion.
 - [x] PR #203 is based on current integration SHA `46ee12e5c056a0ccca64b94169d37d2048189a6f`; no force-push/rebase or unrelated file overwrite.
 - [ ] Review remaining empty-state and data-freshness behavior during the employee walkthrough; no PC is currently available.
-- [ ] Add evidence-backed diagnostics as a small follow-on only after review identifies a clear employee decision.
+- [x] First descriptive diagnostic added without unsupported benchmark or causal claim.
 - [ ] Manual employee walkthrough when a PC is available.
 - [ ] Owner-approved merge into integration after evidence.
 
@@ -271,4 +274,4 @@ Rules:
 4. Keep P0 frozen at IMPLEMENTED / CI VERIFIED with employee acceptance open; return only for a concrete blocker or the one planned walkthrough.
 5. Continue the legacy PR inventory/governance reconciliation without letting it block the P1 vertical slice.
 
-**Current overall position:** P0 implementation candidate has successful exact-SHA CI; employee acceptance remains open. P1 Listing Intelligence first slice is implemented; prior SHA CI passed, bounded authorization/data-contract review is complete, latest copy clarification SHA is awaiting CI, and employee acceptance remains open. No Avito/CRM integration, live listing mutation, publication, or merge to `main` is authorized.
+**Current overall position:** P0 implementation candidate has successful exact-SHA CI; employee acceptance remains open. P1 Listing Intelligence first slice and one descriptive contact/view signal are implemented; bounded authorization/data-contract review is complete. Prior feature SHA and CRM-label clarification SHA passed CI; latest diagnostic SHA is queued for CI. Employee acceptance remains open. No Avito/CRM integration, live listing mutation, publication, or merge to `main` is authorized.
