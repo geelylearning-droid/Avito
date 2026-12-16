@@ -197,6 +197,24 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     });
     assert.equal(adminLegacyWriteWithoutCsrf.status, 403, "legacy writes must require CSRF validation");
 
+    // Every photo mutation is behind the same legacy CSRF guard. A valid token
+    // must pass the guard and reach route-level payload validation.
+    for (const route of ["/api/photo-assess", "/api/photo-cover", "/api/photo-delete", "/api/photo-reorder"]) {
+      const denied = await fetch(origin + route, {
+        method: "POST",
+        headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" },
+        body: "{}",
+      });
+      assert.equal(denied.status, 403, route + " must reject missing CSRF");
+
+      const acceptedByGuard = await fetch(origin + route, {
+        method: "POST",
+        headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken, "Content-Type": "application/json" },
+        body: "{}",
+      });
+      assert.equal(acceptedByGuard.status, 400, route + " must pass CSRF and reach route validation");
+    }
+
     const reviewerGrantedPhotoLibrary = await fetch(origin + "/api/photo-library?propertyId=" + propertyId, {
       headers: { Cookie: reviewerCookie },
     });
