@@ -57,6 +57,7 @@ GitHub is the canonical home for source, architecture, decisions, migrations, te
 | [#176](https://github.com/geelylearning-droid/Avito/pull/176) | `feat/photo-upload-storage-p0` | `main` | Photo storage/ordering and passport import foundation | Open, non-draft |
 | [#177](https://github.com/geelylearning-droid/Avito/pull/177) | `feat/property-knowledge-profile-p0` | PR #176 branch | PKP, evidence/provenance, fact review and verification gate | Open, Draft |
 | [#179](https://github.com/geelylearning-droid/Avito/pull/179) | `feat/pkp-employee-review-auth-p0` | PR #177 branch | Employee auth, property grants, PKP review UI/routes, passport-property binding and append-only passport review audit | Open, Draft |
+| [#181](https://github.com/geelylearning-droid/Avito/pull/181) | `test/photo-upload-http-lifecycle-p0` | PR #176 branch | Own-photo HTTP lifecycle integration suite and local Vision stub | Open, Draft; CI passed |
 | [#181](https://github.com/geelylearning-droid/Avito/pull/181) | `test/photo-upload-http-lifecycle-p0` | PR #176 branch | Full own-photo HTTP lifecycle integration coverage with local Vision stub | Open, Draft; CI not triggered by current branch filter |
 
 Automated CI for the current PR heads was checked on 2026-12-16:
