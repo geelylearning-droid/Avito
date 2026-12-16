@@ -55,6 +55,7 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
       "0061_property_knowledge_profile.sql", "0062_property_fact_reviews.sql",
       "0063_content_studio_employee_auth.sql", "0064_passport_property_binding.sql",
       "0065_passport_document_review_audit.sql", "0066_financial_revision_append_only.sql",
+      "0067_content_generation_audit.sql",
     ]) assert.ok(expectedFiles.includes(filename), "missing required migration " + filename);
 
     const first = await runMigrations(url);
@@ -77,6 +78,7 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
         "passport_documents", "property_knowledge_profiles", "knowledge_sources", "property_facts",
         "property_fact_evidence", "property_fact_reviews", "content_studio_users",
         "content_studio_sessions", "content_studio_property_grants", "passport_document_reviews",
+        "content_generation_audit",
       ];
       const tables = await pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'",
@@ -98,6 +100,10 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
         "SELECT DISTINCT trigger_name FROM information_schema.triggers WHERE trigger_schema='public' AND event_object_table='deal_financial_outcome_revisions' AND trigger_name='deal_financial_outcome_revisions_immutable'",
       );
       assert.equal(auditTrigger.rowCount, 1, "migration 0066 must install the append-only financial revision trigger");
+      const generationAuditTrigger = await pool.query<{ trigger_name: string }>(
+        "SELECT DISTINCT trigger_name FROM information_schema.triggers WHERE trigger_schema='public' AND event_object_table='content_generation_audit' AND trigger_name='content_generation_audit_append_only'",
+      );
+      assert.equal(generationAuditTrigger.rowCount, 1, "migration 0067 must install the append-only content generation audit trigger");
     } finally {
       await pool.end();
     }
