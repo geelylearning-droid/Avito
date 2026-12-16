@@ -604,14 +604,31 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/r9sAAAAASUVORK5CYII=",
       "base64",
     );
+    const initialGalleryStatus=await page.locator("#photo-library-status").textContent();
     await page.locator("#photo-files").setInputFiles([
       {name:"synthetic-room-a.png",mimeType:"image/png",buffer:tinyPng},
       {name:"synthetic-room-b.png",mimeType:"image/png",buffer:tinyPng},
     ]);
+    const photoResponsePromise=page.waitForResponse(response=>(
+      new URL(response.url()).pathname==="/api/photo-assess"
+    ));
     await page.locator("#analyze-photos").click();
+    const photoResponse=await photoResponsePromise;
+    const photoResponseBody=await photoResponse.json();
+    assert.equal(photoResponse.status(),200,"photo assessment API failed: "+JSON.stringify(photoResponseBody));
     await page.waitForFunction(()=>(
-      document.querySelectorAll("#photo-library [data-photo-id]").length===2
-    ),undefined,{timeout:60000});
+      (document.querySelector("#photo-notice") as HTMLElement|null)?.style.display!=="none" &&
+      !!document.querySelector("#photo-notice")?.textContent?.trim()
+    ),undefined,{timeout:30000});
+    const photoNoticeText=await page.locator("#photo-notice").textContent();
+    assert.match(photoNoticeText??"",/Сохранено фотографий: 2/,"photo upload was not confirmed by the UI: "+(photoNoticeText??""));
+    await page.waitForFunction((initial)=>(
+      (document.querySelector("#photo-library-status")?.textContent??"")!==initial &&
+      (document.querySelector("#photo-library-status")?.textContent??"")!=="Загружаем сохранённую галерею…"
+    ),initialGalleryStatus, {timeout:30000});
+    const galleryStatus=await page.locator("#photo-library-status").textContent();
+    assert.equal(await page.locator("#photo-library [data-photo-id]").count(),2,
+      "photo gallery did not load two saved images: "+(galleryStatus??""));
     const secondPhoto=page.locator("#photo-library [data-photo-id]").nth(1);
     await secondPhoto.locator('button[data-move="up"]').click();
     await page.locator("#save-photo-order").click();
