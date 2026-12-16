@@ -43,7 +43,8 @@ test("publication readiness renders before later card status labels are initiali
   const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
   const start = source.indexOf("function renderReadiness(){");
   const end = source.indexOf('form.addEventListener("input",renderReadiness)', start);
-  const initialRender = source.indexOf("\\nrenderReadiness();\\nfunction passportValueMatches", end);
+  const passportMatcher = source.indexOf("function passportValueMatches", end);
+  const initialRender = source.lastIndexOf("renderReadiness();", passportMatcher);
   const statusLabels = source.indexOf("const statusLabels=");
 
   assert.ok(start >= 0 && end > start, "readiness renderer must exist");
