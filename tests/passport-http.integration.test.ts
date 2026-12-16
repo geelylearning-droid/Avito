@@ -563,6 +563,16 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     await firstResult.locator("button[data-select-primary]").click();
     await firstResult.locator("button[data-select-primary]").filter({hasText:"Основной вариант выбран"}).waitFor({state:"visible"});
 
+    await page.locator("#saved-objects").selectOption(browserPropertyId);
+    await page.locator("#load-history").click();
+    await page.locator("#compare-panel").waitFor({state:"visible"});
+    await page.locator("#compare-a").selectOption({index:0});
+    await page.locator("#compare-b").selectOption({index:1});
+    await page.locator("#compare-now").click();
+    await page.locator("#compare-output article").nth(1).waitFor({state:"visible"});
+    assert.equal(await page.locator("#compare-output article").count(),2,
+      "employee must be able to compare saved titles and descriptions in the browser");
+
     const tinyPng=Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/r9sAAAAASUVORK5CYII=",
       "base64",
