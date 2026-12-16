@@ -557,8 +557,14 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       pendingCount=await pendingFacts.count();
     }
     await page.locator("#generate").click();
-    await page.locator("#cards .result").nth(2).waitFor({state:"visible",timeout:60000});
-    assert.equal(await page.locator("#cards .result").count(),3,"browser UI must render all three generated approaches");
+    await page.waitForFunction(()=>(
+      document.querySelectorAll("#cards .result").length===3 ||
+      ((document.querySelector("#notice") as HTMLElement|null)?.style.display!=="none" &&
+        !!document.querySelector("#notice")?.textContent?.trim())
+    ),undefined,{timeout:60000});
+    const browserGeneratedCount=await page.locator("#cards .result").count();
+    assert.equal(browserGeneratedCount,3,
+      "browser UI must render all three generated approaches; notice: "+(await page.locator("#notice").textContent()??""));
 
     const firstResult=page.locator("#cards .result").first();
     await firstResult.locator('input[aria-label="Заголовок"]').fill("Синтетическая квартира — проверенный заголовок");
