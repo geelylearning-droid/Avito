@@ -158,7 +158,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     let ungrantedFactId:string;
     try{
       const inserted=await factDb.query(
-        "INSERT INTO property_facts(property_id,scope,field_key,value,normalized_value,status) VALUES($1,'unit','adminAccessProbe','\\"probe\\"'::jsonb,'probe','pending_review') RETURNING id::text",
+        "INSERT INTO property_facts(property_id,scope,field_key,value,normalized_value,status) VALUES($1,'unit','adminAccessProbe',to_jsonb('probe'::text),'probe','pending_review') RETURNING id::text",
         [ungrantedPropertyId],
       );
       ungrantedFactId=inserted.rows[0].id;
