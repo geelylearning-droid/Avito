@@ -121,6 +121,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </div>
 <div class="photo-upload"><button class="copy" id="listing-intelligence-refresh" type="button" disabled>Обновить показатели</button><span id="listing-intelligence-status" class="muted" aria-live="polite">Выберите объект и объявление.</span></div>
 <div id="listing-intelligence-summary" class="photo-grid"></div>
+<div id="listing-intelligence-diagnostics" style="margin-top:16px"></div>
 <div id="listing-intelligence-history" style="margin-top:16px"></div>
 <div id="listing-intelligence-content" style="margin-top:16px"></div>
 </section>
@@ -684,7 +685,7 @@ descriptionExperimentCreate.addEventListener("click",async()=>{
  }catch(e){descriptionExperimentStatus.textContent=e.message;}finally{descriptionExperimentCreate.disabled=false;}
 });
 async function refreshObjects(){try{const r=await fetch("/api/objects");const d=await r.json();savedObjects.innerHTML='<option value="">Выберите сохранённый объект</option>'+(d.objects||[]).map(o=>'<option value="'+esc(o.id)+'">'+esc(o.label)+' · '+o.versionsCount+' верс.</option>').join("");historyStatus.textContent=d.enabled?"История сохраняется автоматически. Выберите объект, чтобы открыть все версии.":"История отключена: настройте DATABASE_URL и примените миграции.";}catch{historyStatus.textContent="Не удалось загрузить историю объектов.";}}
-const liProperty=document.getElementById("listing-intelligence-property"),liListing=document.getElementById("listing-intelligence-listing"),liRefresh=document.getElementById("listing-intelligence-refresh"),liStatus=document.getElementById("listing-intelligence-status"),liSummary=document.getElementById("listing-intelligence-summary"),liHistory=document.getElementById("listing-intelligence-history"),liContent=document.getElementById("listing-intelligence-content");
+const liProperty=document.getElementById("listing-intelligence-property"),liListing=document.getElementById("listing-intelligence-listing"),liRefresh=document.getElementById("listing-intelligence-refresh"),liStatus=document.getElementById("listing-intelligence-status"),liSummary=document.getElementById("listing-intelligence-summary"),liDiagnostics=document.getElementById("listing-intelligence-diagnostics"),liHistory=document.getElementById("listing-intelligence-history"),liContent=document.getElementById("listing-intelligence-content");
 async function refreshListingIntelligenceProperties(){
 
  try{
@@ -697,7 +698,7 @@ async function refreshListingIntelligenceProperties(){
 }
 async function loadListingIntelligenceListings(){
  const propertyId=liProperty.value;
- liListing.disabled=true;liRefresh.disabled=true;liListing.innerHTML='<option value="">Загрузка…</option>';liSummary.replaceChildren();liHistory.replaceChildren();liContent.replaceChildren();
+ liListing.disabled=true;liRefresh.disabled=true;liListing.innerHTML='<option value="">Загрузка…</option>';liSummary.replaceChildren();liDiagnostics.replaceChildren();liHistory.replaceChildren();liContent.replaceChildren();
  if(!propertyId){liListing.innerHTML='<option value="">Сначала выберите объект</option>';liStatus.textContent="Выберите объект.";return;}
  try{
   const response=await fetch("/api/objects/"+encodeURIComponent(propertyId)+"/listings",{cache:"no-store"}),data=await response.json();
@@ -716,7 +717,7 @@ function liMetric(value,kind){
 function liDate(value){if(!value)return "неизвестно";const date=new Date(value);return Number.isNaN(date.getTime())?"неизвестно":date.toLocaleString("ru-RU");}
 async function refreshListingIntelligence(){
  const listingId=liListing.value;if(!listingId)return;
- liRefresh.disabled=true;liStatus.textContent="Загружаем сохранённые наблюдения…";liSummary.replaceChildren();liHistory.replaceChildren();liContent.replaceChildren();
+ liRefresh.disabled=true;liStatus.textContent="Загружаем сохранённые наблюдения…";liSummary.replaceChildren();liDiagnostics.replaceChildren();liHistory.replaceChildren();liContent.replaceChildren();
  try{
   const [trendResponse,contentResponse]=await Promise.all([
    fetch("/api/financial-center/trends/"+encodeURIComponent(listingId)+"?days=30",{cache:"no-store"}),
@@ -735,6 +736,45 @@ async function refreshListingIntelligence(){
     ? (latestContacts/latestViews*100).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+"%"
     : "Недостаточно данных";
   const latestCapture=observations.reduce((max,row)=>!max||Date.parse(row.statsCapturedAt)>Date.parse(max)?row.statsCapturedAt:max,null);
+  const recentSeven=observations.slice(-7);
+  const sevenDaysComplete=recentSeven.length===7&&recentSeven.every((row,index)=>index===0||Date.parse(row.day)-Date.parse(recentSeven[index-1].day)===86400000);
+  const funnelComplete=sevenDaysComplete&&recentSeven.every(row=>row.views!==null&&row.views!==undefined&&row.contacts!==null&&row.contacts!==undefined);
+  const spendComplete=sevenDaysComplete&&recentSeven.every(row=>row.spendKopecks!==null&&row.spendKopecks!==undefined);
+  const diagnostics=[];
+  if(!sevenDaysComplete){
+   diagnostics.push(["Недостаточно данных для 7-дневной диагностики","Нужны семь последовательных дневных наблюдений по UTC. Пропуски не трактуются как нулевые значения."]);
+  }else{
+   if(!funnelComplete){
+    diagnostics.push(["Воронка просмотры → контакты не полностью измерена","В одном или нескольких днях отсутствуют просмотры или контакты."]);
+   }else{
+    const views7=recentSeven.reduce((sum,row)=>sum+Number(row.views),0);
+    const contacts7=recentSeven.reduce((sum,row)=>sum+Number(row.contacts),0);
+    if(views7<100){
+     diagnostics.push(["Малая выборка просмотров","За 7 дней зафиксировано "+liMetric(views7)+" просмотров — ниже внутреннего минимума 100 для оценки отношения просмотров к контактам. Это не рыночный бенчмарк и не оценка качества объявления."]);
+    }else if(contacts7===0){
+     diagnostics.push(["Просмотры есть, контакты не зафиксированы","За 7 последовательных UTC-дней: "+liMetric(views7)+" просмотров и 0 контактов. Это наблюдение, а не доказательство причины."]);
+    }else{
+     diagnostics.push(["Контакты / просмотры за 7 дней",(contacts7/views7*100).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+"% · "+liMetric(contacts7)+" контактов на "+liMetric(views7)+" просмотров. Без сопоставимого периода это не оценка улучшения или ухудшения."]);
+    }
+   }
+   if(!spendComplete){
+    diagnostics.push(["Расходы за 7 дней не подтверждены","Есть пропуски в дневных данных о расходах; нельзя надёжно оценить затраты за период."]);
+   }else{
+    const spend7=recentSeven.reduce((sum,row)=>sum+Number(row.spendKopecks),0);
+    const leadsComplete7=recentSeven.every(row=>row.qualifiedLeadCoverage==="COMPLETE"&&row.qualifiedLeads!==null&&row.qualifiedLeads!==undefined);
+    const financeMatured7=recentSeven.every(row=>row.financialEvidence==="MATURED"&&row.marginKopecks!==null&&row.marginKopecks!==undefined);
+    if(spend7>0&&(!leadsComplete7||!financeMatured7)){
+     const gaps=[];
+     if(!leadsComplete7)gaps.push("полнота квалифицированных лидов не подтверждена");
+     if(!financeMatured7)gaps.push("финансовая когорта не созрела или неполна");
+     diagnostics.push(["Расходы есть, экономический результат не подтверждён","Расходы за 7 дней: "+liMetric(spend7,"rub")+". Пока нельзя делать вывод об окупаемости: "+gaps.join("; ")+"."]);
+    }else if(spend7>0&&leadsComplete7&&financeMatured7){
+     const margin7=recentSeven.reduce((sum,row)=>sum+Number(row.marginKopecks),0);
+     diagnostics.push(["Подтверждённая финансовая когорта","Маржа минус расходы за 7 дней: "+liMetric(margin7-spend7,"rub")+". Результат относится к созревшей когорте и не доказывает причинный эффект продвижения."]);
+    }
+   }
+  }
+  liDiagnostics.innerHTML='<h3 style="font-size:14px;margin:0 0 8px">Диагностика · наблюдения, не готовые рекомендации</h3><div class="photo-grid">'+(diagnostics.length?diagnostics.map(([title,detail])=>'<article class="photo-card"><strong>'+esc(title)+'</strong><p class="photo-feedback">'+esc(detail)+'</p></article>').join(""):'<article class="photo-card"><strong>Пока нет диагностических сигналов</strong><p class="photo-feedback">Данных достаточно для расчёта только описательных показателей; выводы об эффективности не делаются.</p></article>')+'</div>';
   liSummary.innerHTML=[
    metricCard("Дневных наблюдений за 30 дней",String(observations.length),"Сохранённые снимки, не live-запрос к Avito"),
    metricCard("Последнее обновление",liDate(latestCapture),"Время фиксации статистики"),
@@ -754,11 +794,11 @@ async function refreshListingIntelligence(){
   const assignments=Array.isArray(contentData.assignments)?contentData.assignments:[];
   liContent.innerHTML='<h3 style="font-size:14px;margin:0 0 8px">История зафиксированных версий</h3>'+(assignments.length?assignments.map(a=>'<article class="photo-card"><strong>'+esc(a.title)+'</strong><p class="photo-feedback">Период: '+esc(liDate(a.startsAt))+' — '+esc(a.endsAt?liDate(a.endsAt):"текущая версия")+'</p><p class="photo-feedback">Полные окна статистики: '+esc(liMetric(a.eligibleMetricWindows))+' · исключено пограничных: '+esc(liMetric(a.excludedBoundaryWindows))+'</p><p class="photo-feedback">Просмотры: '+esc(liMetric(a.views))+' · контакты: '+esc(liMetric(a.contacts))+' · конверсия: '+(a.viewToContactRate===undefined?"недостаточно данных":(a.viewToContactRate*100).toFixed(2).replace(".",",")+"%")+'</p><p class="photo-feedback">Показы: '+esc(liMetric(a.impressions))+' · расходы: '+esc(liMetric(a.spendKopecks,"rub"))+'</p><p class="photo-feedback">CRM: '+(a.crmEvents===undefined?"CRM-события не найдены; подключённость и полнота источника не подтверждены":("наблюдаемые события: "+liMetric(a.crmEvents)+" · CONTACT-события: "+liMetric(a.crmContacts)+" · QUALIFIED-события: "+liMetric(a.qualifiedLeads)+"; это не подтверждённое число уникальных лидов, полнота CRM не проверена"))+'</p></article>').join(""):'<article class="photo-card"><p class="photo-feedback">Нет зафиксированных периодов использования версий. Показатели по объявлению и дневная динамика отображаются отдельно, если они накоплены.</p></article>');
   liStatus.textContent="Отчёт обновлён. Только чтение; период дневной динамики — последние "+(trendData.days||30)+" дней.";
- }catch(error){liStatus.textContent=error.message;liSummary.replaceChildren();liHistory.replaceChildren();liContent.replaceChildren();}
+ }catch(error){liStatus.textContent=error.message;liSummary.replaceChildren();liDiagnostics.replaceChildren();liHistory.replaceChildren();liContent.replaceChildren();}
  finally{liRefresh.disabled=false;}
 }
 liProperty.addEventListener("change",loadListingIntelligenceListings);
-liListing.addEventListener("change",()=>{liRefresh.disabled=!liListing.value;if(liListing.value)refreshListingIntelligence();else{liSummary.replaceChildren();liHistory.replaceChildren();liContent.replaceChildren();liStatus.textContent="Выберите объявление."; }});
+liListing.addEventListener("change",()=>{liRefresh.disabled=!liListing.value;if(liListing.value)refreshListingIntelligence();else{liSummary.replaceChildren();liDiagnostics.replaceChildren();liHistory.replaceChildren();liContent.replaceChildren();liStatus.textContent="Выберите объявление."; }});
 liRefresh.addEventListener("click",refreshListingIntelligence);
 function wireCardActions(){cards.querySelectorAll("[data-copy]").forEach(btn=>btn.addEventListener("click",()=>{const card=btn.closest(".result");navigator.clipboard.writeText(card.querySelector("input").value+"\n\n"+card.querySelector("textarea").value).then(()=>btn.textContent="Скопировано").catch(()=>btn.textContent="Не удалось скопировать");}));cards.querySelectorAll("[data-save]").forEach(btn=>btn.addEventListener("click",async()=>{const card=btn.closest(".result");btn.disabled=true;try{const r=await fetch("/api/versions/"+encodeURIComponent(card.dataset.versionId),{method:"PUT",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({title:card.querySelector("input").value,description:card.querySelector("textarea").value})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось сохранить");card.dataset.versionId=d.versionId;btn.textContent="Сохранено новой версией";card.querySelector(".verdict").textContent="REVIEW";}catch(e){btn.textContent=e.message;}finally{btn.disabled=false;}}));}
 function wireGeneratedPrimarySelection(propertyId){
