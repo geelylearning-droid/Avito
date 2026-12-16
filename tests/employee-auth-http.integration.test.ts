@@ -94,7 +94,6 @@ test("employee login creates opaque session, exposes CSRF token and supports log
       excerpt: "Synthetic evidence: apartment area 47.15 m²",
       observedAt: new Date().toISOString(),
     });
-    await employeeStore.grantProperty({ userId: adminUser.id, propertyId, grantedBy: adminUser.id });
 
     const port = await freePort();
     child = spawn(process.execPath, ["--import", "tsx", "scripts/content-studio-server.ts"], {
