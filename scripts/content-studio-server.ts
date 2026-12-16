@@ -2515,6 +2515,17 @@ const server = createServer(async (req, res) => {
         }
       }
       const input = makeInput(raw);
+      const propertyRecord = await pool.query(
+        "SELECT source_payload FROM properties WHERE id=$1::uuid",
+        [input.property.id],
+      );
+      if (!propertyRecord.rows.length) {
+        sendJson(res, 404, { error: "Объект не найден в реестре Content Studio." });
+        return;
+      }
+      const sourcePayload = propertyRecord.rows[0]?.source_payload;
+      const syntheticFixture = isObject(sourcePayload) &&
+        sourcePayload.contentStudioFixtureMode === "SYNTHETIC_ACCEPTANCE";
       const factChecks = await verifyDraftClaims(pool, input.property.id, input.facts);
       const rejectedClaims = factChecks.filter((check) => !check.eligible);
       if (rejectedClaims.length) {
@@ -2575,12 +2586,27 @@ const server = createServer(async (req, res) => {
         preparationChecklist: await (async () => {
           const mediaRows = pool ? (await pool.query("SELECT id FROM listing_media WHERE property_id=$1",[input.property.id])).rows : [];
           const blockers = [
+            syntheticFixture ? "synthetic_test_data" : null,
             input.property.status !== "AVAILABLE" ? "property_availability_not_confirmed" : null,
             input.property.priceKopecks === undefined || input.property.priceKopecks <= 0 ? "price_missing" : null,
             !variants.some(v => v.content.complianceStatus === "PASSED") ? "text_not_passed" : null,
             mediaRows.length === 0 ? "photos_missing" : null,
           ].filter((value): value is string => value !== null);
-          return { readyForEmployeeReview: blockers.length === 0, blockers, checks: { propertyStatus: input.property.status, pricePresent: input.property.priceKopecks !== undefined, textPassed: variants.some(v => v.content.complianceStatus === "PASSED"), photoCount: mediaRows.length }, note: "Это базовая проверка комплектности, а не подтверждение публикации или прохождения всех правил Avito. Финальная проверка сотрудником обязательна." };
+          return {
+            readyForEmployeeReview: blockers.length === 0,
+            publicationReadiness: syntheticFixture ? "BLOCKED_TEST_DATA" : blockers.length === 0 ? "READY_FOR_EMPLOYEE_REVIEW" : "NOT_READY",
+            blockers,
+            checks: {
+              propertyStatus: input.property.status,
+              pricePresent: input.property.priceKopecks !== undefined,
+              textPassed: variants.some(v => v.content.complianceStatus === "PASSED"),
+              photoCount: mediaRows.length,
+              syntheticFixture,
+            },
+            note: syntheticFixture
+              ? "Это синтетический тестовый объект. Генерация черновиков разрешена, но данные нельзя использовать для реального объявления."
+              : "Это базовая проверка комплектности, а не подтверждение публикации или прохождения всех правил Avito. Финальная проверка сотрудником обязательна.",
+          };
         })(),
         note: "Черновики не публикуются. Перед публикацией обязательна проверка сотрудником.",
       });
