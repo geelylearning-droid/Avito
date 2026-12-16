@@ -832,21 +832,7 @@ refreshObjects();
 refreshFinancialCenter();
 loadHistory.addEventListener("click",async()=>{if(!savedObjects.value)return;loadHistory.disabled=true;try{const id=savedObjects.value;const objectResponse=await fetch("/api/objects/"+encodeURIComponent(id));const objectData=await objectResponse.json();if(!objectResponse.ok)throw new Error(objectData.error||"Ошибка загрузки объекта");for(const [key,value] of Object.entries(objectData.object||{})){const field=form.elements.namedItem(key);if(field&&value!=null)field.value=Array.isArray(value)?value.join("\n"):String(value);}form.elements.namedItem("propertyId").value=id;await loadListingsForObject(id);const r=await fetch("/api/objects/"+encodeURIComponent(id)+"/versions");const d=await r.json();if(!r.ok)throw new Error(d.error||"Ошибка загрузки");renderVersions(d.versions||[]);empty.style.display="none";meta.textContent=(d.versions||[]).length+" сохранённых версий · карточка загружена";}catch(e){notice.textContent=e.message;notice.style.display="block";}finally{loadHistory.disabled=false;}});
 
-photoButton.addEventListener("click",async()=>{
- const files=Array.from(photoFiles.files||[]);
- photoNotice.style.display="none";photoResults.innerHTML="";
- if(!files.length){photoNotice.textContent="Сначала выберите фотографии.";photoNotice.style.display="block";return}
- if(files.length>8){photoNotice.textContent="За один запрос можно оценить не более 8 фотографий.";photoNotice.style.display="block";return}
- if(files.some(f=>f.size>4*1024*1024)){photoNotice.textContent="Размер каждого изображения не должен превышать 4 МБ.";photoNotice.style.display="block";return}
- photoButton.disabled=true;photoButton.textContent="Анализируем…";
- try{
-  const photos=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({name:file.name,dataUrl:reader.result});reader.onerror=()=>reject(new Error("Не удалось прочитать файл "+file.name));reader.readAsDataURL(file)})));
-  const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({propertyId:form.elements.namedItem("propertyId")?.value||"",photos})});
-  const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка анализа фотографий");
-  photoResults.innerHTML=result.assessments.map(item=>{const a=item.assessment;const pct=n=>Math.round(n*100)+"%";return '<article class="photo-card"><img src="'+esc(item.preview)+'" alt="'+esc(item.name)+'"><strong>'+esc(item.name)+'</strong><div class="photo-score">Общее качество: '+pct(a.qualityScore)+' · Привлекательность: '+pct(a.attractivenessScore??0)+'</div><p class="photo-feedback">'+esc(a.visualFeedback||"Нет дополнительных рекомендаций")+'</p><p class="photo-feedback">Свет: '+pct(a.brightnessScore)+' · Информативность: '+pct(a.informationScore??0)+' · Загруженность кадра: '+pct(a.clutterScore)+'</p><p class="photo-feedback">Сцена: '+esc(a.scene||"не определена")+' · Текст: '+(a.hasTextOverlay?"есть":"нет")+' · Водяной знак: '+(a.hasWatermark?"есть":"нет")+'</p></article>'}).join("");
- }catch(err){photoNotice.textContent=err.message;photoNotice.style.display="block"}
- finally{photoButton.disabled=false;photoButton.textContent="Оценить фотографии"}
-});
+
 
 form.addEventListener("submit",async e=>{e.preventDefault();button.disabled=true;button.textContent="Готовим варианты…";notice.style.display="none";cards.innerHTML="";empty.style.display="none";meta.textContent="AI анализирует объект";
 const data=Object.fromEntries(new FormData(form).entries());
