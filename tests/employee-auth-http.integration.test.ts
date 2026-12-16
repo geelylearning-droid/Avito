@@ -174,7 +174,7 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     assert.equal(anonymousLegacyRead.status, 401, "legacy Content Studio APIs must reject anonymous requests");
 
     const reviewerLegacyRead = await fetch(origin + "/api/objects", { headers: { Cookie: reviewerCookie } });
-    assert.equal(reviewerLegacyRead.status, 403, "reviewers must not access unscoped legacy object APIs");
+    assert.equal(reviewerLegacyRead.status, 404, "unscoped legacy object APIs must be hidden from non-admin users");
 
     const reviewerLegacyWrite = await fetch(origin + "/api/competitor-gallery/reorder", {
       method: "POST",
