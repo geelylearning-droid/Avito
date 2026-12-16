@@ -1513,7 +1513,12 @@ const server = createServer(async (req, res) => {
       (req.url === "/api/passport/import" || req.url === "/api/passport/review");
     const photoScopedMutation = req.method === "POST" &&
       ["/api/photo-assess", "/api/photo-cover", "/api/photo-delete", "/api/photo-reorder"].includes(req.url ?? "");
-    const propertyScopedMutation = passportScopedMutation || photoScopedMutation;
+    const draftScopedMutation = req.method === "POST" && req.url === "/api/draft";
+    const versionUpdateMatch = req.method === "PUT" ? /^\\/api\\/versions\\/([0-9a-f-]{36})$/i.exec(req.url ?? "") : null;
+    const versionSelectMatch = req.method === "POST" ? /^\\/api\\/objects\\/([0-9a-f-]{36})\\/versions\\/([0-9a-f-]{36})\\/select$/i.exec(req.url ?? "") : null;
+    const assignmentScopedMatch = req.method === "POST" ? /^\\/api\\/objects\\/([0-9a-f-]{36})\\/listings\\/([0-9a-f-]{36})\\/versions\\/([0-9a-f-]{36})\\/assign$/i.exec(req.url ?? "") : null;
+    const contentScopedMutation = draftScopedMutation || !!versionUpdateMatch || !!versionSelectMatch || !!assignmentScopedMatch;
+    const propertyScopedMutation = passportScopedMutation || photoScopedMutation || contentScopedMutation;
 
     // Legacy Content Studio APIs require a session. Non-admin access is limited
     // to read-only routes with an explicit property grant, plus narrowly-scoped
@@ -1533,8 +1538,31 @@ const server = createServer(async (req, res) => {
           sendJson(res, 403, { error: "CSRF validation failed." });
           return;
         }
+        if (contentScopedMutation && session.user.role !== "admin") {
+          let propertyId: string | null = null;
+          if (draftScopedMutation) {
+            const header = req.headers["x-property-id"];
+            propertyId = typeof header === "string" ? header : null;
+          } else if (versionUpdateMatch && pool) {
+            const version = await pool.query(
+              "SELECT property_id::text FROM content_versions WHERE id=$1::uuid",
+              [versionUpdateMatch[1]],
+            );
+            propertyId = version.rows[0]?.property_id ? String(version.rows[0].property_id) : null;
+          } else if (versionSelectMatch) {
+            propertyId = versionSelectMatch[1]!;
+          } else if (assignmentScopedMatch) {
+            propertyId = assignmentScopedMatch[1]!;
+          }
+          if (!propertyId || !/^[0-9a-f-]{36}$/i.test(propertyId) ||
+              !await employeeAuthStore!.hasPropertyGrant(session.user.id, propertyId)) {
+            sendJson(res, 404, { error: "Resource not found or property access is not granted." });
+            return;
+          }
+        }
       }
-      if (session.user.role !== "admin" && !propertyScopedMutation) {
+      if (session.user.role !== "admin" && !propertyScopedMutation &&
+          !(req.method === "GET" && req.url === "/api/objects")) {
         // Only allow legacy GET handlers whose resource can be resolved to one
         // property before the handler runs. Everything else stays denied.
         let scopedPropertyId: string | null = null;
@@ -1798,7 +1826,28 @@ const server = createServer(async (req, res) => {
 
     if (req.method === "GET" && req.url === "/api/objects") {
       if (!contentStore) { sendJson(res, 200, { enabled: false, objects: [] }); return; }
-      sendJson(res, 200, { enabled: true, objects: await contentStore.listObjects() }); return;
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      if (session.user.role === "admin") {
+        sendJson(res, 200, { enabled: true, objects: await contentStore.listObjects() }); return;
+      }
+      const result = await pool!.query(
+        `SELECT p.id,p.complex_name,p.address,p.rooms,p.area_m2,
+                COUNT(cv.id)::int AS versions_count, MAX(cv.created_at) AS updated_at
+         FROM properties p
+         JOIN content_versions cv ON cv.property_id=p.id
+         JOIN content_studio_property_grants g ON g.property_id=p.id
+         WHERE g.user_id=$1::uuid
+         GROUP BY p.id ORDER BY MAX(cv.created_at) DESC LIMIT 100`,
+        [session.user.id],
+      );
+      const objects = result.rows.map(row => ({
+        id: String(row.id),
+        label: [row.complex_name,row.address,[row.rooms == null ? null : row.rooms + " комн.",row.area_m2 == null ? null : row.area_m2 + " м²"].filter(Boolean).join(", ")].filter(Boolean).join(" · ") || "Объект",
+        versionsCount: Number(row.versions_count ?? 0),
+        updatedAt: new Date(String(row.updated_at)).toISOString(),
+      }));
+      sendJson(res, 200, { enabled: true, objects }); return;
     }
     const objectMatch = req.method === "GET" ? /^\/api\/objects\/([0-9a-f-]+)$/.exec(req.url ?? "") : null;
     if (objectMatch) {
@@ -2251,12 +2300,23 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method === "POST" && req.url === "/api/draft") {
+      const session = await resolveEmployeeSession(req);
+      if (!session || (session.user.role !== "admin" && session.user.role !== "reviewer")) {
+        sendJson(res, 403, { error: "Reviewer or administrator role required." }); return;
+      }
       const raw = await readBody(req);
       const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
       if (!pool) { sendJson(res,503,{error:"Для генерации с проверенными фактами настройте DATABASE_URL"}); return; }
       if (!isObject(raw) || typeof raw.propertyId !== "string" || !uuid.test(raw.propertyId)) {
         sendJson(res,409,{error:"Генерация требует существующий объект с профилем проверенных знаний"});
         return;
+      }
+      if (session.user.role !== "admin") {
+        const requestedPropertyId = req.headers["x-property-id"];
+        if (requestedPropertyId !== raw.propertyId ||
+            !await employeeAuthStore!.hasPropertyGrant(session.user.id, raw.propertyId)) {
+          sendJson(res, 404, { error: "Property not found or property access is not granted." }); return;
+        }
       }
       if (typeof raw.passportId === "string") {
         try {
@@ -2294,7 +2354,22 @@ const server = createServer(async (req, res) => {
       const verifiedInput = { ...input, facts: verifiedFacts };
       const model = new OpenAICopywriterModel(apiKey, modelName);
       const variants = await createReviewedVariants(model, verifiedInput);
-      const saved = contentStore ? await contentStore.saveDraft(verifiedInput.property, variants.map(({ angle, content }) => ({ ...content, generator: { ...content.generator, provider: "openai", model: modelName, angle } })), { city: verifiedInput.city, district: verifiedInput.district, searchIntent: verifiedInput.searchIntent }) : false;
+      if (!contentStore) { sendJson(res, 503, { error: "Для сохранения вариантов настройте Content Studio storage." }); return; }
+      const saved = await contentStore.saveDraft(verifiedInput.property, variants.map(({ angle, content }) => ({ ...content, generator: { ...content.generator, provider: "openai", model: modelName, angle } })), { city: verifiedInput.city, district: verifiedInput.district, searchIntent: verifiedInput.searchIntent });
+      const inputHash = createHash("sha256").update(JSON.stringify({
+        propertyId: verifiedInput.property.id,
+        facts: verifiedFacts,
+        audience: verifiedInput.audience,
+        searchIntent: verifiedInput.searchIntent ?? null,
+      })).digest("hex");
+      await pool.query(
+        `INSERT INTO content_generation_audit
+          (property_id, generated_by_user_id, passport_id, model, input_sha256, generated_version_ids)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::jsonb)`,
+        [verifiedInput.property.id, session.user.id,
+          typeof raw.passportId === "string" ? raw.passportId : null,
+          modelName, inputHash, JSON.stringify(variants.map(({ content }) => content.id))],
+      );
       sendJson(res, 200, {
         model: modelName,
         generatedAt: new Date().toISOString(), propertyId: input.property.id, saved,
