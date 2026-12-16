@@ -438,7 +438,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       const audit=await savedDb.query("SELECT property_id::text,generated_by_user_id::text,passport_id::text,model,input_sha256,generated_version_ids FROM content_generation_audit WHERE property_id=$1",[propertyId]);
       assert.equal(audit.rows.length,1,"generation must append exactly one audit event");
       assert.equal(audit.rows[0]?.property_id,propertyId);
-      const reviewerUser=await savedDb.query("SELECT id::text FROM content_studio_users WHERE login='passport.http.reviewer'");
+      const reviewerUser=await savedDb.query("SELECT id::text FROM content_studio_users WHERE login_normalized='passport.http.reviewer'");
       assert.equal(audit.rows[0]?.generated_by_user_id,reviewerUser.rows[0]?.id,"audit actor must be the authenticated reviewer");
       assert.equal(audit.rows[0]?.passport_id,importedBody.passportId);
       assert.match(String(audit.rows[0]?.input_sha256),/^[0-9a-f]{64}$/);
