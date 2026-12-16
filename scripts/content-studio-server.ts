@@ -294,7 +294,7 @@ if(passportFile&&passportButton&&passportNotice&&passportText){
   if(file.size>10*1024*1024){passportNotice.textContent="Размер паспорта не должен превышать 10 МБ.";return}
   passportButton.disabled=true;passportButton.textContent="Извлекаем текст…";
   try{
-   const response=await fetch("/api/passport/import",{method:"POST",headers:{"Content-Type":file.type||"application/octet-stream","X-File-Name":encodeURIComponent(file.name),"X-Property-Id":form.elements.namedItem("propertyId").value||""},body:file});
+   const response=await fetch("/api/passport/import",{method:"POST",headers:{"Content-Type":file.type||"application/octet-stream","X-File-Name":encodeURIComponent(file.name),"X-Property-Id":form.elements.namedItem("propertyId").value||"","X-CSRF-Token":authCsrf},body:file});
    const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось обработать паспорт");
    form.elements.namedItem("passportId").value=result.passportId;
    if(!form.elements.namedItem("propertyId").value)form.elements.namedItem("propertyId").value=result.propertyId;
@@ -761,7 +761,7 @@ const data=Object.fromEntries(new FormData(form).entries());
 try{
 if(data.passportId){
  const confirmedFields=collectConfirmedPassportFields();
- const reviewResponse=await fetch("/api/passport/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passportId:data.passportId,propertyId:data.propertyId,confirmedFields})});
+ const reviewResponse=await fetch("/api/passport/review",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({passportId:data.passportId,confirmedFields})});
  const reviewResult=await reviewResponse.json();if(!reviewResponse.ok)throw new Error(reviewResult.error||"Не удалось зафиксировать проверку паспорта");
 }
 const response=await fetch("/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось создать варианты");
@@ -1369,15 +1369,32 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    // Passport upload/review are explicitly scoped mutations. They may be
+    // performed by reviewers, but each handler must resolve the property from
+    // persisted records and enforce the employee's explicit property grant.
+    const passportScopedMutation = req.method === "POST" &&
+      (req.url === "/api/passport/import" || req.url === "/api/passport/review");
+
     // Legacy Content Studio APIs require a session. Non-admin access is limited
-    // to read-only routes that resolve to a property with an explicit grant.
+    // to read-only routes that resolve to a property with an explicit grant,
+    // plus the two narrowly-scoped passport operations above.
     if (req.url?.startsWith("/api/")) {
       const session = await resolveEmployeeSession(req);
       if (!session) {
         sendJson(res, 401, { error: "Authentication required." });
         return;
       }
-      if (session.user.role !== "admin") {
+      if (passportScopedMutation) {
+        if (session.user.role !== "admin" && session.user.role !== "reviewer") {
+          sendJson(res, 403, { error: "Reviewer or administrator role required." });
+          return;
+        }
+        if (!hasValidCsrf(req, session.csrfTokenHash)) {
+          sendJson(res, 403, { error: "CSRF validation failed." });
+          return;
+        }
+      }
+      if (session.user.role !== "admin" && !passportScopedMutation) {
         // Only allow legacy GET handlers whose resource can be resolved to one
         // property before the handler runs. Everything else stays denied.
         let scopedPropertyId: string | null = null;
@@ -1406,7 +1423,7 @@ const server = createServer(async (req, res) => {
           return;
         }
       }
-      if (req.method !== "GET") {
+      if (req.method !== "GET" && !passportScopedMutation) {
         if (!hasValidCsrf(req, session.csrfTokenHash)) {
           sendJson(res, 403, { error: "CSRF validation failed." });
           return;
@@ -2027,6 +2044,18 @@ const server = createServer(async (req, res) => {
 
     if (req.method === "POST" && req.url === "/api/passport/import") {
       if (!pool) { sendJson(res,503,{error:"Для сохранения паспорта настройте DATABASE_URL"}); return; }
+      const session=await resolveEmployeeSession(req);
+      if(!session||(session.user.role!=="admin"&&session.user.role!=="reviewer")){sendJson(res,401,{error:"Требуется авторизация сотрудника с ролью reviewer или admin"});return;}
+      if(!hasValidCsrf(req,session.csrfTokenHash)){sendJson(res,403,{error:"CSRF validation failed."});return;}
+      const requestedPropertyId=req.headers["x-property-id"];
+      const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if(typeof requestedPropertyId!=="string"||!uuidPattern.test(requestedPropertyId)){sendJson(res,400,{error:"Выберите существующий объект для паспорта"});return;}
+      const property=await pool.query("SELECT id FROM properties WHERE id=$1::uuid",[requestedPropertyId]);
+      if(!property.rows.length){sendJson(res,404,{error:"Объект не найден"});return;}
+      if(session.user.role!=="admin"&&!await employeeAuthStore!.hasPropertyGrant(session.user.id,requestedPropertyId)){
+        sendJson(res,404,{error:"Объект не найден или доступ не выдан"});return;
+      }
+      const propertyId=requestedPropertyId;
       const rawName=req.headers["x-file-name"];
       if(typeof rawName!=="string"){sendJson(res,400,{error:"Не передано имя файла паспорта"});return;}
       let fileName:string;try{fileName=decodeURIComponent(rawName);}catch{fileName=rawName;}
@@ -2039,9 +2068,6 @@ const server = createServer(async (req, res) => {
       const fieldCandidates=extractPassportFieldCandidates(extractedText);
       for(const [key,values] of Object.entries(fieldCandidates)){if(values.length>1)delete suggestedFields[key];}
       const passportId=randomUUID();
-      const requestedPropertyId=req.headers["x-property-id"];
-      const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-      const propertyId=typeof requestedPropertyId==="string"&&uuidPattern.test(requestedPropertyId)?requestedPropertyId:randomUUID();
       const {mkdir,writeFile,unlink}=await import("node:fs/promises");
       const {join}=await import("node:path");
       const {createHash}=await import("node:crypto");
@@ -2052,8 +2078,8 @@ const server = createServer(async (req, res) => {
       await writeFile(filePath,bytes,{flag:"wx"});
       try{
         await pool.query(
-          "INSERT INTO passport_documents(id,original_name,mime_type,byte_size,sha256,storage_key,extracted_text,extracted_fields,parser_version,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,'EXTRACTED')",
-          [passportId,fileName.slice(0,255),mimeType,bytes.length,createHash("sha256").update(bytes).digest("hex"),storageKey,extractedText,JSON.stringify(suggestedFields),PASSPORT_PARSER_VERSION],
+          "INSERT INTO passport_documents(id,property_id,original_name,mime_type,byte_size,sha256,storage_key,extracted_text,extracted_fields,parser_version,status) VALUES($1,$2::uuid,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,'EXTRACTED')",
+          [passportId,propertyId,fileName.slice(0,255),mimeType,bytes.length,createHash("sha256").update(bytes).digest("hex"),storageKey,extractedText,JSON.stringify(suggestedFields),PASSPORT_PARSER_VERSION],
         );
       }catch(error){await unlink(filePath).catch(()=>undefined);throw error;}
       sendJson(res,201,{passportId,propertyId,status:"EXTRACTED",extractedText,suggestedFields,fieldCandidates,verified:false,note:"Извлечённые значения требуют проверки сотрудником."});
@@ -2063,10 +2089,21 @@ const server = createServer(async (req, res) => {
       if (!pool) { sendJson(res,503,{error:"Для проверки паспорта настройте DATABASE_URL"}); return; }
       const raw=await readBody(req,16_000);
       const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-      if(!isObject(raw)||typeof raw.passportId!=="string"||!uuid.test(raw.passportId)||typeof raw.propertyId!=="string"||!uuid.test(raw.propertyId)){sendJson(res,400,{error:"Некорректные ID паспорта или объекта"});return;}
+      if(!isObject(raw)||typeof raw.passportId!=="string"||!uuid.test(raw.passportId)){sendJson(res,400,{error:"Некорректный ID паспорта"});return;}
+      const session=await resolveEmployeeSession(req);
+      if(!session||(session.user.role!=="admin"&&session.user.role!=="reviewer")){sendJson(res,401,{error:"Требуется авторизация сотрудника с ролью reviewer или admin"});return;}
+      if(!hasValidCsrf(req,session.csrfTokenHash)){sendJson(res,403,{error:"CSRF validation failed."});return;}
+      const passport=await pool.query("SELECT property_id::text FROM passport_documents WHERE id=$1::uuid",[raw.passportId]);
+      const propertyId=passport.rows[0]?.property_id as string|undefined;
+      if(!propertyId){sendJson(res,404,{error:"Паспорт или его привязка к объекту не найдены"});return;}
+      const property=await pool.query("SELECT id FROM properties WHERE id=$1::uuid",[propertyId]);
+      if(!property.rows.length){sendJson(res,404,{error:"Объект паспорта не найден"});return;}
+      if(session.user.role!=="admin"&&!await employeeAuthStore!.hasPropertyGrant(session.user.id,propertyId)){
+        sendJson(res,404,{error:"Паспорт не найден или доступ к объекту не выдан"});return;
+      }
       try {
-        const result = await reviewAndImportPassportDocument(pool, new PostgresPropertyKnowledgeStore(pool), raw.passportId, raw.propertyId, raw.confirmedFields);
-        sendJson(res,200,{reviewed:true,passportId:raw.passportId,propertyId:raw.propertyId,confirmedFields:result.reviewedFields,knowledgeProfile:{status:result.status,importedFacts:result.importedFactIds.length}});
+        const result = await reviewAndImportPassportDocument(pool, new PostgresPropertyKnowledgeStore(pool), raw.passportId, propertyId, raw.confirmedFields);
+        sendJson(res,200,{reviewed:true,passportId:raw.passportId,propertyId,confirmedFields:result.reviewedFields,knowledgeProfile:{status:result.status,importedFacts:result.importedFactIds.length}});
       } catch(error) {
         const status = error instanceof PassportReviewError ? error.statusCode : 500;
         sendJson(res,status,{error:error instanceof Error?error.message:"Не удалось сохранить подтверждение паспорта"});
