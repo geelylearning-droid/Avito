@@ -215,7 +215,7 @@ test("employee login creates opaque session, exposes CSRF token and supports log
         headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken, "Content-Type": "application/json" },
         body: JSON.stringify(routePayload),
       });
-      const expectedStatus = 400;
+      const expectedStatus = route === "/api/photo-assess" ? 503 : 400;
       assert.equal(acceptedByGuard.status, expectedStatus, route + " must pass CSRF and reach route handling");
     }
 
