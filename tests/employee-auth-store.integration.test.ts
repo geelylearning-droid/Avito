@@ -107,7 +107,12 @@ test("employee auth schema supports safe bootstrap, opaque sessions and explicit
     assert.equal(auditColumn.rowCount, 1);
   } finally {
     await pool?.end();
-    await admin.query('DROP DATABASE IF EXISTS "' + database + '" WITH (FORCE)').catch(() => undefined);
+    // Do not forcibly terminate sessions during test cleanup: that can surface as
+    // an uncaught pg Pool error and hide the original test result. A plain DROP
+    // also makes any leaked connection visible instead of masking it.
+    await admin.query('DROP DATABASE IF EXISTS "' + database + '"').catch((error: unknown) => {
+      console.error("Could not clean up employee auth test database", database, error);
+    });
     await admin.end();
   }
 });
