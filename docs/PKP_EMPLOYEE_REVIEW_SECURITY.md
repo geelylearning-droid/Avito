@@ -170,3 +170,15 @@ Still pending before any network/LAN deployment:
 - Session expiry cleanup and operational security monitoring.
 
 The current server is intentionally restricted to `127.0.0.1`, `localhost`, or `::1`. The current HTTP cookie omits `Secure` only because the supported deployment is loopback HTTP; this must not be changed into a public/network deployment without the remaining controls.
+
+### Passport-to-property binding — implemented follow-up
+
+The passport workflow is now a narrow exception to the legacy admin-only mutation policy:
+- GET /api/properties/accessible requires a session; admins see existing properties and non-admin employees see only properties explicitly granted to them.
+- Passport upload requires admin or reviewer, CSRF, a selected existing property, and an explicit property grant for reviewers. The server persists that property ID during the upload insert.
+- Passport review resolves the property ID from the stored passport row. Client-supplied property IDs are ignored; reviewers must hold a grant for the stored property.
+- GET /api/properties/:propertyId/passports and GET /api/passports/:passportId require a session and property authorization. Unknown and ungranted resources return 404.
+- Migration 0064 adds NOT VALID check/FK constraints so new passport rows cannot be unbound or reference a nonexistent property while legacy rows remain preserved for controlled reconciliation.
+- The publication form uses the authenticated accessible-property list rather than asking employees to type UUIDs.
+- Draft generation remains admin-only for non-admin users. Reviewer draft generation is deferred until the server can authorize the passport/property binding and persist an immutable generation audit record.
+
