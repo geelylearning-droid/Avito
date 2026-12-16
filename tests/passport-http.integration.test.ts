@@ -149,8 +149,8 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     assert.deepEqual(new Set(adminAccessibleBody.properties.map(item=>item.propertyId)),new Set([propertyId,ungrantedPropertyId]),
       "administrator property picker must expose all existing properties without requiring grants");
     const adminPkpFacts=await fetch(base+"/api/pkp/properties/"+ungrantedPropertyId+"/facts",{headers:{Cookie:cookie}});
-    assert.equal(adminPkpFacts.status,200,await adminPkpFacts.clone().text(),
-      "administrator PKP access must not depend on an explicit property grant");
+    assert.equal(adminPkpFacts.status,200,
+      "administrator PKP access must not depend on an explicit property grant: "+await adminPkpFacts.clone().text());
     const reviewerPkpFacts=await fetch(base+"/api/pkp/properties/"+ungrantedPropertyId+"/facts",{headers:{Cookie:reviewerCookie}});
     assert.equal(reviewerPkpFacts.status,404,"reviewer PKP access must require an explicit property grant");
 
