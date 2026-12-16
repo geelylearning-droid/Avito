@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import pg from "pg";
+import { hashEmployeePassword } from "../src/application/auth/employee-auth-crypto.js";
+import { PostgresEmployeeAuthStore } from "../src/infrastructure/db/postgres-employee-auth-store.js";
 import {
   PassportReviewError,
   requireReviewedPassportDocument,
@@ -12,8 +14,9 @@ import {
 
 const connectionString = process.env.TEST_DATABASE_URL;
 
-test("passport review persists an exact snapshot and blocks changed values before draft generation", {
+test("passport review audit is append-only, records the authenticated employee and preserves every reviewed snapshot", {
   skip: !connectionString ? "TEST_DATABASE_URL is not configured" : false,
+  timeout: 60000,
 }, async () => {
   const pool = new pg.Pool({ connectionString });
   const client = await pool.connect();
@@ -25,10 +28,27 @@ test("passport review persists an exact snapshot and blocks changed values befor
   try {
     await client.query(`CREATE SCHEMA "${schema}"`);
     await client.query(`SET search_path TO "${schema}"`);
-    for (const migration of ["0059_passport_documents.sql", "0060_passport_reviewed_fields.sql"]) {
+    await client.query("CREATE TABLE properties (id uuid PRIMARY KEY)");
+    await client.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
+    for (const migration of [
+      "0059_passport_documents.sql",
+      "0060_passport_reviewed_fields.sql",
+      "0061_property_knowledge_profile.sql",
+      "0062_property_fact_reviews.sql",
+      "0063_content_studio_employee_auth.sql",
+      "0064_passport_property_binding.sql",
+      "0065_passport_document_review_audit.sql",
+    ]) {
       const sql = await readFile(join(process.cwd(), "migrations", migration), "utf8");
       await client.query(sql);
     }
+    await client.query("INSERT INTO properties(id) VALUES ($1)", [propertyId]);
+    const authStore = new PostgresEmployeeAuthStore(client);
+    const employee = await authStore.createInitialAdmin({
+      login: "passport.audit.admin",
+      displayName: "Passport Audit Admin",
+      passwordHash: await hashEmployeePassword("passport-audit-admin-password-2026"),
+    });
     await client.query(
       "INSERT INTO passport_documents (id,property_id,original_name,mime_type,byte_size,sha256,storage_key,extracted_text,extracted_fields,parser_version,status) VALUES ($1,$2,'passport.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document',10,$3,$4,'Город: Воронеж', $5::jsonb,'test','EXTRACTED')",
       [passportId, propertyId, "a".repeat(64), passportId + ".docx", JSON.stringify(extractedFields)],
@@ -40,7 +60,10 @@ test("passport review persists an exact snapshot and blocks changed values befor
     );
 
     const confirmed = { city: "Воронеж", area: "47.15", price: "6700000" };
-    assert.deepEqual(await reviewPassportDocument(client, passportId, propertyId, confirmed), confirmed);
+    assert.deepEqual(
+      await reviewPassportDocument(client, passportId, propertyId, confirmed, employee.id),
+      confirmed,
+    );
     assert.deepEqual(
       await requireReviewedPassportDocument(client, passportId, propertyId, confirmed),
       confirmed,
@@ -52,7 +75,10 @@ test("passport review persists an exact snapshot and blocks changed values befor
     );
 
     const corrected = { ...confirmed, price: "6600000" };
-    assert.deepEqual(await reviewPassportDocument(client, passportId, propertyId, corrected), corrected);
+    assert.deepEqual(
+      await reviewPassportDocument(client, passportId, propertyId, corrected, employee.id),
+      corrected,
+    );
     assert.deepEqual(
       await requireReviewedPassportDocument(client, passportId, propertyId, corrected),
       corrected,
@@ -66,6 +92,31 @@ test("passport review persists an exact snapshot and blocks changed values befor
     const row = await client.query("SELECT status,reviewed_fields FROM passport_documents WHERE id=$1", [passportId]);
     assert.equal(row.rows[0]?.status, "REVIEWED");
     assert.deepEqual(row.rows[0]?.reviewed_fields, corrected);
+
+    const audit = await client.query(
+      "SELECT reviewer_user_id::text,property_id::text,decision,reviewed_fields FROM passport_document_reviews WHERE passport_id=$1 ORDER BY created_at,id",
+      [passportId],
+    );
+    assert.equal(audit.rows.length, 2, "each successful review must append a new audit event");
+    assert.ok(audit.rows.every(entry => entry.reviewer_user_id === employee.id));
+    assert.ok(audit.rows.every(entry => entry.property_id === propertyId));
+    assert.ok(audit.rows.every(entry => entry.decision === "CONFIRM_EXTRACTED_FIELDS"));
+    assert.deepEqual(audit.rows[0]?.reviewed_fields, confirmed);
+    assert.deepEqual(audit.rows[1]?.reviewed_fields, corrected);
+
+    await assert.rejects(
+      client.query("UPDATE passport_document_reviews SET decision='CONFIRM_EXTRACTED_FIELDS' WHERE passport_id=$1", [passportId]),
+      /append-only/,
+    );
+    await assert.rejects(
+      client.query("DELETE FROM passport_document_reviews WHERE passport_id=$1", [passportId]),
+      /append-only/,
+    );
+    const afterMutationAttempts = await client.query(
+      "SELECT count(*)::int AS count FROM passport_document_reviews WHERE passport_id=$1",
+      [passportId],
+    );
+    assert.equal(afterMutationAttempts.rows[0]?.count, 2, "failed mutations must not alter audit history");
   } finally {
     await client.query("SET search_path TO public");
     await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
