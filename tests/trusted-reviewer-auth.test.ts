@@ -15,6 +15,7 @@ const now = 1_800_000_000_000;
 
 function signedHeaders(overrides: Record<string, string> = {}) {
   const values = {
+    nonce: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     subject: "employee-42",
     roles: "pkp:read,pkp:review",
     properties: propertyId,
@@ -29,6 +30,7 @@ function signedHeaders(overrides: Record<string, string> = {}) {
     properties: values.properties,
     timestamp: values.timestamp,
     bodySha256: values.bodySha256,
+    nonce: values.nonce,
   });
   const signature = createHmac("sha256", secret).update(payload).digest("hex");
   return {
@@ -38,6 +40,7 @@ function signedHeaders(overrides: Record<string, string> = {}) {
     "x-cs-timestamp": values.timestamp,
     "x-cs-body-sha256": values.bodySha256,
     "x-cs-signature": signature,
+    "x-cs-nonce": values.nonce,
     ...overrides,
   };
 }
