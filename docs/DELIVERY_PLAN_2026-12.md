@@ -58,7 +58,6 @@ GitHub is the canonical home for source, architecture, decisions, migrations, te
 | [#177](https://github.com/geelylearning-droid/Avito/pull/177) | `feat/property-knowledge-profile-p0` | PR #176 branch | PKP, evidence/provenance, fact review and verification gate | Open, Draft |
 | [#179](https://github.com/geelylearning-droid/Avito/pull/179) | `feat/pkp-employee-review-auth-p0` | PR #177 branch | Employee auth, property grants, PKP review UI/routes, passport-property binding and append-only passport review audit | Open, Draft |
 | [#181](https://github.com/geelylearning-droid/Avito/pull/181) | `test/photo-upload-http-lifecycle-p0` | PR #176 branch | Own-photo HTTP lifecycle integration suite and local Vision stub | Open, Draft; CI passed |
-| [#181](https://github.com/geelylearning-droid/Avito/pull/181) | `test/photo-upload-http-lifecycle-p0` | PR #176 branch | Full own-photo HTTP lifecycle integration coverage with local Vision stub | Open, Draft; CI not triggered by current branch filter |
 
 Automated CI for the current PR heads was checked on 2026-12-16:
 
@@ -68,12 +67,12 @@ Automated CI for the current PR heads was checked on 2026-12-16:
 
 
 **Follow-up after the PR #176 audit (2026-12-16):**
-- PR #176 remediation head: `3151a741b7c723bd45a42e9f583f991f8cfa62a8`; run `49783989656` succeeded (typecheck, 824 tests, isolated restore drill).
-- PR #179 adds migration `0065_passport_document_review_audit.sql` and atomic append-only employee review history. Latest head: `8f4dbe03ce032f9e54bacfc98277cf97dbae5353`.
-- First CI on an intermediate PR #179 head `1ad28b78fdc8472a667dd5ddb66b6990d1bfe0ed` failed typecheck and two fixture tests. Root causes were identified and corrected in later commits. Current CI run `49785274741` on latest head `8f4dbe03ce032f9e54bacfc98277cf97dbae5353` has passed repository-sanity and TypeScript and is still running tests.
-- PR #179 remains Draft and unmerged. CI run `49785274741` on exact HEAD `8f4dbe03ce032f9e54bacfc98277cf97dbae5353` completed successfully: repository-sanity, typecheck, tests and isolated backup/restore drill all passed.
-- PR #181 adds successful upload/persistence, gallery/file reads, reorder, cover, delete, analyzer failure and DB rollback/cleanup HTTP coverage. Its head is `27d204403217be8fd7846036195d0007d5e6c084`; it is stacked on PR #176. CI has not run because `.github/workflows/ci.yml` restricts `pull_request` triggers to target branch `main`. No manual rerun or retargeting was performed; test results remain unverified.
-
+- PR #176 remediation baseline `3151a741b7c723bd45a42e9f583f991f8cfa62a8`; CI run `49783989656` passed (typecheck, 824 tests, isolated restore drill). Latest PR #176 branch HEAD after the gallery-position fix: `ed6674f32d96400ec84e80f776cc3cd4192f3e5f`.
+- PR #176 CI now accepts pull requests targeting `main`, `feat/**` and `test/**`; push CI remains restricted to `main`.
+- PR #179 adds migration `0065_passport_document_review_audit.sql` and atomic append-only employee review history. Latest HEAD `74ce499381c9b8ee419f13ea021ed333c9618ae7`; automatic CI run `49787779338` passed repository-sanity, TypeScript, 859 tests (0 failed/skipped) and isolated media backup/restore.
+- PR #181 adds the full own-photo HTTP lifecycle suite, local Vision stub, gallery property-isolation and upload-limit checks. Exact HEAD `06443f62e54aa83aebbd3c61ebcb02fafbb96cda`; automatic CI run `49788295529` passed typecheck, 824 tests (0 failed/skipped), the photo lifecycle integration test and isolated media backup/restore.
+- The first PR #181 CI run found that a second upload batch reused position 1. The upload transaction now locks the property row and appends after the current maximum position. The test glob was also quoted so Node discovers both root and nested test files.
+- PR #176, #177, #179 and #181 remain open and unmerged. No manual workflow reruns.
 A green CI run validates the tested code paths; it does not prove production deployment, external account connectivity, live data quality or business impact. No PR is merged by this document. Merge/rebase decisions remain explicit owner decisions. PR #176 must not be modified as part of work on PR #177/#179 without a separate reason and approval.
 
 ### Known boundaries that remain
