@@ -1209,6 +1209,25 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    const employeeDeactivateMatch = req.method === "POST"
+      ? /^\/api\/auth\/users\/([0-9a-f-]{36})\/deactivate$/i.exec(req.url ?? "")
+      : null;
+    if (employeeDeactivateMatch) {
+      if (!employeeAuthStore) { sendJson(res, 503, { error: "Employee authentication requires DATABASE_URL and migration 0063." }); return; }
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      if (session.user.role !== "admin") { sendJson(res, 403, { error: "Administrator role required." }); return; }
+      if (!hasValidCsrf(req, session.csrfTokenHash)) { sendJson(res, 403, { error: "CSRF validation failed." }); return; }
+      const targetUserId = employeeDeactivateMatch[1]!;
+      if (targetUserId === session.user.id) { sendJson(res, 409, { error: "An administrator cannot deactivate their own active session account." }); return; }
+      const deactivated = await employeeAuthStore.deactivateUser(targetUserId);
+      sendJson(res, deactivated ? 200 : 409, {
+        deactivated,
+        error: deactivated ? undefined : "User not found or this is the last active administrator.",
+      });
+      return;
+    }
+
     const propertyGrantMatch = req.method === "POST"
       ? /^\/api\/pkp\/properties\/([0-9a-f-]{36})\/grants$/i.exec(req.url ?? "")
       : null;
