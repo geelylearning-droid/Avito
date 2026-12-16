@@ -105,7 +105,10 @@ test("PKP fact review HTTP API requires trusted identity and enforces property s
     assert.equal(unauthorized.status,401,"fact listing must require trusted identity");
 
     const listBody=Buffer.alloc(0);
-    const listed=await fetch(base+listTarget,{headers:assertion("GET",listTarget,listBody,[propertyId])});
+    // Reuse the exact signed assertion for the replay attempt. Creating a fresh
+    // assertion would generate a new nonce and would not exercise replay defense.
+    const listAssertion=assertion("GET",listTarget,listBody,[propertyId]);
+    const listed=await fetch(base+listTarget,{headers:listAssertion});
     assert.equal(listed.status,200,await listed.clone().text());
     const listJson=await listed.json() as {facts:Array<{id:string;fieldKey:string;evidence:Array<{excerpt:string}>}>};
     assert.equal(listJson.facts.length,1);
@@ -115,7 +118,7 @@ test("PKP fact review HTTP API requires trusted identity and enforces property s
     const firstEvidence=firstFact.evidence[0];
     assert.ok(firstEvidence);
     assert.equal(firstEvidence.excerpt,"Area shown in signed passport");
-    const replayedList=await fetch(base+listTarget,{headers:assertion("GET",listTarget,listBody,[propertyId])});
+    const replayedList=await fetch(base+listTarget,{headers:listAssertion});
     assert.equal(replayedList.status,409,"a signed assertion nonce must be single-use");
 
     const deniedListTarget="/api/pkp/facts?propertyId="+otherPropertyId;
