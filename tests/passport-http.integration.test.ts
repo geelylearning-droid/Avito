@@ -48,6 +48,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
   let server:ReturnType<typeof spawn>|undefined;
   let vision:ReturnType<typeof createHttpServer>|undefined;
   let serverOutput="";
+   let copywriterRequests=0;
   const visionPort=await freePort();
   try{
     await admin.query('CREATE DATABASE "'+database+'"');
@@ -55,9 +56,9 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     const setup = new Pool({connectionString:databaseUrl,max:1});
     try {
       await setup.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
-      await setup.query("CREATE TABLE properties (id uuid PRIMARY KEY, address text, complex_name text, rooms integer, area_m2 numeric, price_kopecks bigint, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now())");
+      await setup.query("CREATE TABLE properties (id uuid PRIMARY KEY, property_type text, status text, address text, complex_name text, rooms integer, area_m2 numeric, floor integer, floors_total integer, price_kopecks bigint, available boolean, source_payload jsonb NOT NULL DEFAULT '{}'::jsonb, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now())");
       await setup.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
-      for (const migration of ["0011_listing_media.sql","0012_media_semantics.sql","0013_media_analysis_state.sql","0014_media_visual_feedback.sql","0055_listing_media_storage.sql","0056_listing_media_cover.sql","0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql","0063_content_studio_employee_auth.sql","0064_passport_property_binding.sql","0065_passport_document_review_audit.sql"]) {
+      for (const migration of ["0009_content_versions.sql","0011_listing_media.sql","0012_media_semantics.sql","0013_media_analysis_state.sql","0014_media_visual_feedback.sql","0038_content_studio_version_selection.sql","0055_listing_media_storage.sql","0056_listing_media_cover.sql","0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql","0063_content_studio_employee_auth.sql","0064_passport_property_binding.sql","0065_passport_document_review_audit.sql","0067_content_generation_audit.sql"]) {
         const sql = await readFile(join(process.cwd(),"migrations",migration),"utf8");
         await setup.query(sql);
       }
@@ -75,16 +76,36 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       });
     } finally { await setup.end(); }
     vision=createHttpServer((req,res)=>{
-      if(req.method!=="POST"||req.url!=="/v1/responses"){res.writeHead(404).end();return;}
-      res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify({
-        output_text:JSON.stringify({
-          qualityScore:0.8,brightnessScore:0.7,clutterScore:0.2,attractivenessScore:0.75,
-          informationScore:0.9,scene:"INTERIOR",hasTextOverlay:false,hasWatermark:false,
-          width:640,height:480,visualFeedback:"Synthetic passport-to-photo acceptance",
-        }),
-      }));
-    });
-    await new Promise<void>((resolve,reject)=>vision!.listen(visionPort,"127.0.0.1",()=>resolve()).once("error",reject));
+       if(req.method!=="POST"||req.url!=="/v1/responses"){res.writeHead(404).end();return;}
+       const chunks:Buffer[]=[];
+       req.on("data",chunk=>chunks.push(Buffer.from(chunk)));
+       req.on("end",()=>{
+         const request=JSON.parse(Buffer.concat(chunks).toString("utf8")) as {input?:unknown};
+         if(typeof request.input==="string"){
+           copywriterRequests++;
+           const input=JSON.parse(request.input) as {allowedFacts?:Record<string,string|number>};
+           const allowedFacts=input.allowedFacts??{};
+           const factKey=Object.keys(allowedFacts)[0];
+           const factValue=factKey?String(allowedFacts[factKey]):"";
+           const description="Подтверждённая характеристика объекта: "+factValue+". Эти сведения сверены сотрудником с паспортом объекта. Чтобы уточнить дополнительные параметры и согласовать удобное время, напишите нам и договоритесь о просмотре.";
+           const variants=[
+             {angle:"FACT_FIRST",title:"Объект недвижимости",description,usedFactKeys:factKey?[factKey]:[]},
+             {angle:"LIFESTYLE",title:"Объект с проверенными данными",description:description.replace("напишите нам","свяжитесь с нами"),usedFactKeys:factKey?[factKey]:[]},
+             {angle:"INVESTMENT",title:"Объект — основные характеристики",description:description.replace("договоритесь о просмотре","обсудите условия просмотра"),usedFactKeys:factKey?[factKey]:[]},
+           ];
+           res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify({output_text:JSON.stringify({variants})}));
+           return;
+         }
+         res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify({
+           output_text:JSON.stringify({
+             qualityScore:0.8,brightnessScore:0.7,clutterScore:0.2,attractivenessScore:0.75,
+             informationScore:0.9,scene:"INTERIOR",hasTextOverlay:false,hasWatermark:false,
+             width:640,height:480,visualFeedback:"Synthetic passport-to-photo acceptance",
+           }),
+         }));
+       });
+     });
+     await new Promise<void>((resolve,reject)=>vision!.listen(visionPort,"127.0.0.1",()=>resolve()).once("error",reject));
     const port=await freePort();
     server=spawn(process.execPath,["--import","tsx","scripts/content-studio-server.ts"],{env:{...env,CONTENT_STUDIO_PORT:String(port)},stdio:["ignore","pipe","pipe"]});
     server.stdout?.setEncoding("utf8").on("data",(s:string)=>{serverOutput+=s;});
@@ -385,6 +406,65 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     assert.equal(secondReview.status,200,"client-supplied property IDs are ignored; review uses the persisted passport binding");
     const secondReviewBody=await secondReview.json() as {propertyId:string};
     assert.equal(secondReviewBody.propertyId,propertyId,"review response must expose the server-resolved property binding");
+    
+    const reviewerFactsResponse=await fetch(base+"/api/pkp/properties/"+propertyId+"/facts",{headers:{Cookie:reviewerCookie}});
+    assert.equal(reviewerFactsResponse.status,200,await reviewerFactsResponse.clone().text());
+    const reviewerFacts=await reviewerFactsResponse.json() as {facts:Array<{id:string;fieldKey:string;status:string}>};
+    assert.ok(reviewerFacts.facts.length>0,"the reviewed passport must populate the employee's PKP panel");
+    for(const fact of reviewerFacts.facts.filter(item=>item.status==="pending_review")){
+      const confirmation=await fetch(base+"/api/pkp/facts/"+fact.id+"/review",{
+        method:"POST",headers:reviewerHeaders("application/json"),
+        body:JSON.stringify({decision:"confirm",note:"Сверено с синтетическим паспортом объекта."}),
+      });
+      assert.equal(confirmation.status,200,await confirmation.clone().text());
+    }
+    const reviewerDraft=await fetch(base+"/api/draft",{
+      method:"POST",
+      headers:{...reviewerHeaders("application/json"),"X-Property-ID":propertyId},
+      body:JSON.stringify(draftPayload),
+    });
+    const reviewerDraftBody=await reviewerDraft.json() as {saved?:boolean;variants?:Array<{id:string;angle:string;title:string;description:string;usedFacts:string[]}>;preparationChecklist?:{readyForEmployeeReview:boolean}};
+    assert.equal(reviewerDraft.status,200,JSON.stringify(reviewerDraftBody));
+    assert.equal(reviewerDraftBody.saved,true);
+    assert.equal(reviewerDraftBody.variants?.length,3,"the employee must receive three distinct content angles");
+    assert.equal(copywriterRequests,1,"draft generation must use the synthetic copywriter endpoint, not the public API");
+    assert.ok(reviewerDraftBody.variants?.every(item=>item.title.trim()&&item.description.length>=80));
+    assert.ok(reviewerDraftBody.variants?.every(item=>item.usedFacts.length>0),"generated variants must retain references to verified PKP facts");
+
+    const savedDb=new Pool({connectionString:databaseUrl,max:1});
+    try{
+      const versions=await savedDb.query("SELECT id::text,title,description,is_selected FROM content_versions WHERE property_id=$1 ORDER BY created_at,id",[propertyId]);
+      assert.equal(versions.rows.length,3,"all three generated variants must be persisted");
+      const audit=await savedDb.query("SELECT property_id::text,generated_by_user_id::text,passport_id::text,model,input_sha256,generated_version_ids FROM content_generation_audit WHERE property_id=$1",[propertyId]);
+      assert.equal(audit.rows.length,1,"generation must append exactly one audit event");
+      assert.equal(audit.rows[0]?.property_id,propertyId);
+      const reviewerUser=await savedDb.query("SELECT id::text FROM content_studio_users WHERE login='passport.http.reviewer'");
+      assert.equal(audit.rows[0]?.generated_by_user_id,reviewerUser.rows[0]?.id,"audit actor must be the authenticated reviewer");
+      assert.equal(audit.rows[0]?.passport_id,importedBody.passportId);
+      assert.match(String(audit.rows[0]?.input_sha256),/^[0-9a-f]{64}$/);
+      assert.deepEqual(audit.rows[0]?.generated_version_ids,reviewerDraftBody.variants?.map(item=>item.id));
+    }finally{await savedDb.end();}
+
+    const firstGenerated=reviewerDraftBody.variants![0]!;
+    const edited=await fetch(base+"/api/versions/"+firstGenerated.id,{
+      method:"PUT",headers:reviewerHeaders("application/json"),
+      body:JSON.stringify({title:"Проверенный заголовок объекта",description:firstGenerated.description+" Дополнительная редактура сотрудника."}),
+    });
+    assert.equal(edited.status,200,await edited.clone().text());
+    const editedBody=await edited.json() as {saved:boolean;versionId:string;historyPreserved:boolean};
+    assert.equal(editedBody.saved,true);
+    assert.equal(editedBody.historyPreserved,true);
+    const selected=await fetch(base+"/api/objects/"+propertyId+"/versions/"+editedBody.versionId+"/select",{
+      method:"POST",headers:reviewerHeaders(),
+    });
+    assert.equal(selected.status,200,await selected.clone().text());
+    const selectedDb=new Pool({connectionString:databaseUrl,max:1});
+    try{
+      const selection=await selectedDb.query("SELECT id::text,is_selected FROM content_versions WHERE property_id=$1 AND is_selected=true",[propertyId]);
+      assert.equal(selection.rows.length,1,"exactly one edited version must become the primary version");
+      assert.equal(selection.rows[0]?.id,editedBody.versionId);
+    }finally{await selectedDb.end();}
+
   }catch(error){
     if(server) throw new Error((error instanceof Error?error.message:String(error))+"\nServer output:\n"+serverOutput);
     throw error;
