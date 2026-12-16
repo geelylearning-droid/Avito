@@ -2648,7 +2648,7 @@ const server = createServer(async (req, res) => {
       const photoSession = await requirePhotoEmployee(req, res);
       if (!photoSession || !await requirePhotoPropertyAccess(res, photoSession, propertyId)) return;
       const result = await pool.query(
-        "SELECT id,position,original_name,mime_type,byte_size,quality_score,brightness_score,clutter_score,attractiveness_score,information_score,scene,has_text_overlay,has_watermark,visual_feedback,photo_role,is_cover FROM listing_media WHERE property_id=$1 ORDER BY position ASC,captured_at ASC",
+        "SELECT id,position,kind,width,height,original_name,mime_type,byte_size,quality_score,brightness_score,clutter_score,attractiveness_score,information_score,scene,has_text_overlay,has_watermark,visual_feedback,photo_role,is_cover FROM listing_media WHERE property_id=$1 ORDER BY position ASC,captured_at ASC",
         [propertyId],
       );
       const photos = result.rows.map(row=>({...row,url:"/api/photo-file/"+row.id}));
