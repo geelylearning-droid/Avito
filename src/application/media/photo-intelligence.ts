@@ -114,9 +114,14 @@ export function assessPhotoTechnicalQuality(
     issues.push("invalid_image_dimensions");
   } else {
     pixelCount = photo.width * photo.height;
-    megapixels = pixelCount / 1_000_000;
-    aspectRatio = photo.width / photo.height;
-    if (pixelCount < minimumPixelCount) issues.push("low_resolution_for_editorial_use");
+    if (!Number.isSafeInteger(pixelCount)) {
+      pixelCount = undefined;
+      issues.push("invalid_image_dimensions");
+    } else {
+      megapixels = pixelCount / 1_000_000;
+      aspectRatio = photo.width / photo.height;
+      if (pixelCount < minimumPixelCount) issues.push("low_resolution_for_editorial_use");
+    }
   }
 
   if (photo.bytes === undefined) {
