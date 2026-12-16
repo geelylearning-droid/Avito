@@ -9,6 +9,7 @@ import { createServer } from "node:net";
 import { createServer as createHttpServer } from "node:http";
 import pg from "pg";
 import { createSyntheticPassportDocx } from "./helpers/synthetic-passport-docx.js";
+import { metropolFlat179Fixture } from "./fixtures/metropol-flat-179.synthetic.js";
 import { hashEmployeePassword } from "../src/application/auth/employee-auth-crypto.js";
 import { PostgresEmployeeAuthStore } from "../src/infrastructure/db/postgres-employee-auth-store.js";
 
@@ -152,6 +153,10 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     const propertyDb=new Pool({connectionString:databaseUrl,max:1});
     try {
       await propertyDb.query("INSERT INTO properties(id) VALUES ($1),($2)",[propertyId,ungrantedPropertyId]);
+      await propertyDb.query(
+        "UPDATE properties SET source_payload=jsonb_build_object('syntheticAcceptance',jsonb_build_object('mode',$2,'fixtureId',$3)) WHERE id=$1",
+        [propertyId,metropolFlat179Fixture.mode,metropolFlat179Fixture.fixtureId],
+      );
       const authStore=new PostgresEmployeeAuthStore(propertyDb);
       const users=await authStore.listUsers();
       const adminUser=users.find(user=>user.role==="admin");
@@ -159,10 +164,19 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       assert.ok(adminUser&&reviewerUser);
       await authStore.grantProperty({userId:reviewerUser.id,propertyId,grantedBy:adminUser.id});
     } finally { await propertyDb.end(); }
+    const fixtureValue = (key:string):string => {
+      const fact=metropolFlat179Fixture.facts.find(item=>item.key===key);
+      if(!fact) throw new Error("Missing Metropol fixture fact: "+key);
+      return String(fact.value);
+    };
     const docx=createSyntheticPassportDocx([
-      ["Название проекта","Клубный дом «Тестовый»","Подтверждено"],
-      ["Адрес","г. Воронеж, ул. Тестовая, д. 10","Подтверждено"],
-      ["Район","Центральный","Подтверждено"],
+      ["Название проекта",metropolFlat179Fixture.property.complexName,"Тестовый паспорт"],
+      ["Адрес","г. "+metropolFlat179Fixture.property.city+", "+metropolFlat179Fixture.property.address,"Тестовый паспорт"],
+      ["Район",metropolFlat179Fixture.property.district,"Тестовый паспорт"],
+      ["Площадь",fixtureValue("unit.areaM2"),"Публичный источник в тестовом snapshot"],
+      ["Цена",fixtureValue("unit.priceRub"),"Публичный источник в тестовом snapshot"],
+      ["Этаж",fixtureValue("unit.floor"),"Публичный источник в тестовом snapshot"],
+      ["Этажность",fixtureValue("complex.floorsTotal"),"Публичный источник в тестовом snapshot"],
     ]);
     const imported=await fetch(base+"/api/passport/import",{method:"POST",headers:{...authHeaders("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),"X-File-Name":"synthetic-test.docx","X-Property-Id":propertyId},body:new Uint8Array(docx)});
     assert.equal(imported.status,201,await imported.clone().text());
@@ -423,10 +437,15 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       headers:{...reviewerHeaders("application/json"),"X-Property-ID":propertyId},
       body:JSON.stringify(draftPayload),
     });
-    const reviewerDraftBody=await reviewerDraft.json() as {saved?:boolean;variants?:Array<{id:string;angle:string;title:string;description:string;usedFacts:string[]}>;preparationChecklist?:{readyForEmployeeReview:boolean}};
+    const reviewerDraftBody=await reviewerDraft.json() as {saved?:boolean;variants?:Array<{id:string;angle:string;title:string;description:string;usedFacts:string[]}>;preparationChecklist?:{readyForEmployeeReview:boolean;blockers:string[];checks:{syntheticTestData:boolean}}};
     assert.equal(reviewerDraft.status,200,JSON.stringify(reviewerDraftBody));
     assert.equal(reviewerDraftBody.saved,true);
     assert.equal(reviewerDraftBody.variants?.length,3,"the employee must receive three distinct content angles");
+    assert.equal(reviewerDraftBody.preparationChecklist?.readyForEmployeeReview,false,
+      "the Metropol synthetic fixture must never become publication-ready");
+    assert.ok(reviewerDraftBody.preparationChecklist?.blockers.includes("synthetic_test_data"),
+      "the checklist must explain that this object is test data");
+    assert.equal(reviewerDraftBody.preparationChecklist?.checks.syntheticTestData,true);
     assert.equal(copywriterRequests,1,"draft generation must use the synthetic copywriter endpoint, not the public API");
     assert.ok(reviewerDraftBody.variants?.every(item=>item.title.trim()&&item.description.length>=80));
     assert.ok(reviewerDraftBody.variants?.every(item=>item.usedFacts.length>0),"generated variants must retain references to verified PKP facts");
