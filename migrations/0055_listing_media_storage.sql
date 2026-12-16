@@ -13,6 +13,19 @@ ALTER TABLE listing_media
   ADD COLUMN IF NOT EXISTS sha256 text,
   ADD COLUMN IF NOT EXISTS storage_key text;
 
+DO $migration$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'listing_media_property_id_fk'
+      AND conrelid = 'listing_media'::regclass
+  ) THEN
+    ALTER TABLE listing_media
+      ADD CONSTRAINT listing_media_property_id_fk
+      FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE RESTRICT NOT VALID;
+  END IF;
+END
+$migration$;
+
 CREATE INDEX IF NOT EXISTS listing_media_sha256_idx
   ON listing_media(sha256) WHERE sha256 IS NOT NULL;
 CREATE INDEX IF NOT EXISTS listing_media_property_capture_idx
