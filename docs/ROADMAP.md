@@ -229,3 +229,25 @@ PR #187 now connects the existing passport, PKP and content-version capabilities
 - Reviewer HTTP acceptance covers CSRF rejection, denied cross-property draft/version access, permitted access within a grant and the fact-verification block. The test schema includes a synthetic content-version table for this route coverage.
 
 **Synthetic acceptance update — 2026-12-16:** the continuous reviewer HTTP scenario now exercises one property-bound journey in a single isolated PostgreSQL database and one local Content Studio server: passport upload/import → employee review → PKP fact confirmation → draft generation through a local synthetic OpenAI-compatible endpoint → persistence of three content variants and one generation-audit event → reviewer edit/save → primary-version selection → upload of two object photos → reviewer gallery access and protected file read → reorder → cover selection → delete → final gallery verification. It verifies that the passport, PKP facts, selected text and photo gallery remain bound to the same property; the generation audit records the authenticated actor, property, passport reference, SHA-256 input hash and generated version IDs. The test does not call the public OpenAI API. The separate CI media backup/restore drill remains a separate acceptance step, not part of this same HTTP journey; browser-level visual validation and real employee usability are also still open. The earlier branch HEAD `a8c06a68ca6460ec79ab4213c71412aa1bfdbce7` passed automatic CI run [#49821099038](https://github.com/geelylearning-droid/Avito/actions/runs/49821099038): repository sanity, TypeScript, all 864 tests, and isolated media backup/restore drill. The later exact HEAD `376eb777f26576e14774a6bc1f2e03bf18807415` also passed automatic CI run [#49823624810](https://github.com/geelylearning-droid/Avito/actions/runs/49823624810), including TypeScript, full tests and media backup/restore. PR #187 remains open Draft and unmerged. The UI remains local only: no Avito/CRM integration, no publishing, and no external mutation.
+
+
+---
+
+## Operational delivery plan and live progress ledger — 2026-12-17
+
+The detailed execution sequence, PR inventory, evidence-backed stage statuses, acceptance gates, and next actions are maintained in [DEVELOPMENT_EXECUTION_PLAN.md](DEVELOPMENT_EXECUTION_PLAN.md).
+
+**Execution authority:** the development execution plan is the operational source of truth for current stage status and PR disposition. This section supersedes earlier priority lists in this roadmap where their ordering conflicts with the active sequence below.
+
+### Active delivery order
+1. **Stage 0 — Governance and PR consolidation:** one primary P0 candidate (#187), one active P1 feature (#200), audit legacy PRs before closing anything.
+2. **Stage 1 — Publication Studio P0:** candidate CI is verified on exact SHA `46ee12e5c056a0ccca64b94169d37d2048189a6f`; manual employee walkthrough and final bounded review remain open; no merge to `main` without separate approval.
+3. **Stage 2 — Listing Intelligence P1:** implementation exists in #200; current SHA has no PR CI run/status. Safely synchronize with integration and obtain CI on the resulting exact SHA.
+4. **Stage 3 — Economic decision usefulness:** deferred until the first P1 slice is validated; reuse existing evidence-aware data.
+5. **Stage 4 — Official Avito data access:** separately authorized only; read-only first.
+6. **Stage 5 — Competitive Intelligence:** segment-based and sample-aware.
+7. **Stage 6 — Experiment & Learning:** measured own-listing experiments with verified exposure and outcomes.
+8. **Stage 7 — Live pilot/bounded execution:** not authorized.
+
+### Progress recording rule
+Update the execution plan after each meaningful stage transition. Code present, PR opened, tests added, or an empty CI result do not count as completion. Record the exact SHA and CI run for CI verification; record a real employee walkthrough for acceptance; record owner-approved merge and post-merge evidence for release.
