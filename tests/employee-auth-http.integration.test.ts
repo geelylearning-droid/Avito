@@ -170,6 +170,26 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     assert.ok(reviewerCsrfToken);
     const reviewerCookie = "cs_session=" + reviewerSessionToken + "; cs_csrf=" + reviewerCsrfToken;
 
+    const anonymousLegacyRead = await fetch(origin + "/api/objects");
+    assert.equal(anonymousLegacyRead.status, 401, "legacy Content Studio APIs must reject anonymous requests");
+
+    const reviewerLegacyRead = await fetch(origin + "/api/objects", { headers: { Cookie: reviewerCookie } });
+    assert.equal(reviewerLegacyRead.status, 403, "reviewers must not access unscoped legacy object APIs");
+
+    const reviewerLegacyWrite = await fetch(origin + "/api/competitor-gallery/reorder", {
+      method: "POST",
+      headers: { Cookie: reviewerCookie, Origin: origin, "X-CSRF-Token": reviewerCsrfToken, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    assert.equal(reviewerLegacyWrite.status, 403, "reviewers must not mutate unscoped legacy resources");
+
+    const adminLegacyWriteWithoutCsrf = await fetch(origin + "/api/competitor-gallery/reorder", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    assert.equal(adminLegacyWriteWithoutCsrf.status, 403, "legacy writes must require CSRF validation");
+
     const reviewerPropertyAccess = await fetch(origin + "/api/pkp/properties/" + propertyId + "/facts", {
       headers: { Cookie: reviewerCookie },
     });
