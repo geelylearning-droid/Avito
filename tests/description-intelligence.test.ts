@@ -135,6 +135,27 @@ test("verified numeric area and room count can support a factual hook", () => {
 });
 
 
+test("Metropol synthetic-only finish, window view and courtyard claims require verification", () => {
+  const metropolFacts = [
+    { key: "propertyType", value: "Студия", provenance: { source: "property_system" as const, observedAt: at, verifiedAt: at } },
+    { key: "areaM2", value: 34.8, provenance: { source: "property_system" as const, observedAt: at, verifiedAt: at } },
+    { key: "floor", value: 8, provenance: { source: "property_system" as const, observedAt: at, verifiedAt: at } },
+    { key: "complex", value: "Метрополь", provenance: { source: "property_system" as const, observedAt: at, verifiedAt: at } },
+  ];
+  const result = analyzeDescriptionIntelligence({
+    content: {
+      ...content("Студия 34,8 м², 8 этаж"),
+      description: "Чистовая отделка. Вид во двор. Закрытый двор без машин. Напишите для просмотра.",
+    },
+    facts: metropolFacts,
+  });
+  assert.equal(result.verdict, "REVIEW");
+  assert.ok(result.factIntegrity.unverifiedDescriptorClaims.some((claim) => /чистов/i.test(claim)));
+  assert.ok(result.factIntegrity.unverifiedDescriptorClaims.some((claim) => /вид во двор/i.test(claim)));
+  assert.ok(result.factIntegrity.unverifiedDescriptorClaims.some((claim) => /закрытый двор/i.test(claim)));
+  assert.equal(result.factIntegrity.suspiciousNumericClaims.length, 0);
+});
+
 test("buyer-segment diagnostics show only verified arguments and missing facts", () => {
   const result = analyzeDescriptionIntelligence({
     content: {
