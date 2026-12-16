@@ -6,6 +6,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
+import { createServer as createHttpServer } from "node:http";
 import pg from "pg";
 import { createSyntheticPassportDocx } from "./helpers/synthetic-passport-docx.js";
 import { hashEmployeePassword } from "../src/application/auth/employee-auth-crypto.js";
@@ -45,16 +46,18 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
   const mediaDir=join(workDir,"media");
   const admin=new Pool({connectionString:baseUrl,max:1});
   let server:ReturnType<typeof spawn>|undefined;
+  let vision:ReturnType<typeof createHttpServer>|undefined;
   let serverOutput="";
+  const visionPort=await freePort();
   try{
     await admin.query('CREATE DATABASE "'+database+'"');
-    const env={...process.env,DATABASE_URL:databaseUrl,CONTENT_STUDIO_MEDIA_DIR:mediaDir,CONTENT_STUDIO_HOST:"127.0.0.1",OPENAI_API_KEY:""};
+    const env={...process.env,DATABASE_URL:databaseUrl,CONTENT_STUDIO_MEDIA_DIR:mediaDir,CONTENT_STUDIO_HOST:"127.0.0.1",OPENAI_API_KEY:"synthetic-test-key",OPENAI_API_BASE_URL:"http://127.0.0.1:"+visionPort};
     const setup = new Pool({connectionString:databaseUrl,max:1});
     try {
       await setup.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
       await setup.query("CREATE TABLE properties (id uuid PRIMARY KEY, address text, complex_name text, rooms integer, area_m2 numeric, price_kopecks bigint, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now())");
       await setup.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
-      for (const migration of ["0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql","0063_content_studio_employee_auth.sql","0064_passport_property_binding.sql","0065_passport_document_review_audit.sql"]) {
+      for (const migration of ["0011_listing_media.sql","0012_media_semantics.sql","0013_media_analysis_state.sql","0014_media_visual_feedback.sql","0055_listing_media_storage.sql","0056_listing_media_cover.sql","0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql","0063_content_studio_employee_auth.sql","0064_passport_property_binding.sql","0065_passport_document_review_audit.sql"]) {
         const sql = await readFile(join(process.cwd(),"migrations",migration),"utf8");
         await setup.query(sql);
       }
@@ -71,6 +74,17 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
         role: "reviewer",
       });
     } finally { await setup.end(); }
+    vision=createHttpServer((req,res)=>{
+      if(req.method!=="POST"||req.url!=="/v1/responses"){res.writeHead(404).end();return;}
+      res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify({
+        output_text:JSON.stringify({
+          qualityScore:0.8,brightnessScore:0.7,clutterScore:0.2,attractivenessScore:0.75,
+          informationScore:0.9,scene:"INTERIOR",hasTextOverlay:false,hasWatermark:false,
+          width:640,height:480,visualFeedback:"Synthetic passport-to-photo acceptance",
+        }),
+      }));
+    });
+    await new Promise<void>((resolve,reject)=>vision!.listen(visionPort,"127.0.0.1",()=>resolve()).once("error",reject));
     const port=await freePort();
     server=spawn(process.execPath,["--import","tsx","scripts/content-studio-server.ts"],{env:{...env,CONTENT_STUDIO_PORT:String(port)},stdio:["ignore","pipe","pipe"]});
     server.stdout?.setEncoding("utf8").on("data",(s:string)=>{serverOutput+=s;});
@@ -303,6 +317,56 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
         "each imported passport fact must retain evidence");
     } finally { await knowledgeDb.end(); }
 
+    const photoBytesA=Buffer.from([0xff,0xd8,0xff,0x00,0x01,0x02]);
+    const photoBytesB=Buffer.from([0xff,0xd8,0xff,0x03,0x04,0x05]);
+    const photos=await fetch(base+"/api/photo-assess",{
+      method:"POST",headers:authHeaders("application/json"),
+      body:JSON.stringify({propertyId,photos:[
+        {name:"synthetic-room-a.jpg",dataUrl:"data:image/jpeg;base64,"+photoBytesA.toString("base64")},
+        {name:"synthetic-room-b.jpg",dataUrl:"data:image/jpeg;base64,"+photoBytesB.toString("base64")},
+      ]}),
+    });
+    const photosBody=await photos.json() as {assessments?:Array<{mediaId:string}>;error?:string};
+    assert.equal(photos.status,200,photosBody.error);
+    assert.equal(photosBody.assessments?.length,2,"the same property can receive its own photo gallery after passport import");
+    const firstPhotoId=photosBody.assessments![0]!.mediaId;
+    const secondPhotoId=photosBody.assessments![1]!.mediaId;
+    const gallery=await fetch(base+"/api/photo-library?propertyId="+propertyId,{headers:{Cookie:reviewerCookie}});
+    assert.equal(gallery.status,200,await gallery.clone().text());
+    const galleryBody=await gallery.json() as {photos:Array<{id:string;url:string;position:number}>};
+    assert.deepEqual(galleryBody.photos.map(photo=>photo.id),[firstPhotoId,secondPhotoId]);
+    assert.deepEqual(galleryBody.photos.map(photo=>photo.position),[1,2]);
+    const storedPhoto=await fetch(base+galleryBody.photos[0]!.url,{headers:{Cookie:reviewerCookie}});
+    assert.equal(storedPhoto.status,200,await storedPhoto.clone().text());
+    assert.match(storedPhoto.headers.get("cache-control")??"",/(?:^|,)\\s*no-store(?:,|$)/i);
+    assert.deepEqual(Buffer.from(await storedPhoto.arrayBuffer()),photoBytesA);
+    const reordered=await fetch(base+"/api/photo-reorder",{
+      method:"POST",headers:authHeaders("application/json"),
+      body:JSON.stringify({propertyId,photoIds:[secondPhotoId,firstPhotoId]}),
+    });
+    assert.equal(reordered.status,200,await reordered.text());
+    const covered=await fetch(base+"/api/photo-cover",{
+      method:"POST",headers:authHeaders("application/json"),
+      body:JSON.stringify({propertyId,photoId:secondPhotoId}),
+    });
+    assert.equal(covered.status,200,await covered.text());
+    const mediaDb=new Pool({connectionString:databaseUrl,max:1});
+    try{
+      const media=await mediaDb.query("SELECT id,position,is_cover FROM listing_media WHERE property_id=$1 ORDER BY position",[propertyId]);
+      assert.deepEqual(media.rows.map(row=>({id:row.id,position:row.position,is_cover:row.is_cover})),[
+        {id:secondPhotoId,position:1,is_cover:true},{id:firstPhotoId,position:2,is_cover:false},
+      ]);
+    }finally{await mediaDb.end();}
+    const removed=await fetch(base+"/api/photo-delete",{
+      method:"POST",headers:authHeaders("application/json"),
+      body:JSON.stringify({propertyId,photoId:firstPhotoId}),
+    });
+    assert.equal(removed.status,200,await removed.text());
+    const finalGallery=await fetch(base+"/api/photo-library?propertyId="+propertyId,{headers:{Cookie:reviewerCookie}});
+    const finalGalleryBody=await finalGallery.json() as {photos:Array<{id:string}>};
+    assert.deepEqual(finalGalleryBody.photos.map(photo=>photo.id),[secondPhotoId],
+      "passport, PKP and the object's reviewed photo gallery must remain bound to the same property");
+
     const allowedToProvider=await fetch(base+"/api/draft",{method:"POST",headers:authHeaders("application/json"),body:JSON.stringify(draftPayload)});
     assert.equal(allowedToProvider.status,409,"passport review alone must not bypass the separate PKP fact verification gate");
     const verificationBody=await allowedToProvider.json() as {factVerification?:{eligible:boolean;blockedClaims:Array<{key:string;reasons:string[]}>}};
@@ -330,6 +394,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     await admin.query('DROP DATABASE IF EXISTS "'+database+'"').catch((error: unknown) => {
       console.error("Could not clean up passport HTTP integration database", database, error);
     });
+    if(vision) await new Promise<void>(resolve=>vision!.close(()=>resolve()));
     await admin.end();
     await rm(workDir,{recursive:true,force:true});
   }
