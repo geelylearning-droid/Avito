@@ -3,10 +3,7 @@ import { normalizeEmployeeLogin } from "../../application/auth/employee-auth-cry
 export type EmployeeRole = "admin" | "reviewer" | "reader";
 
 export interface EmployeeAuthDb {
-  query<T = Record<string, unknown>>(
-    sql: string,
-    params?: unknown[],
-  ): Promise<{ rows: T[]; rowCount?: number | null }>;
+  query(sql: string, params?: unknown[]): Promise<{ rows: any[]; rowCount?: number | null }>;
 }
 
 export interface EmployeeAccount {
@@ -46,7 +43,7 @@ export class PostgresEmployeeAuthStore {
     if (!/^scrypt\$16384\$8\$1\$[A-Za-z0-9_-]{20,30}\$[A-Za-z0-9_-]{80,100}$/.test(input.passwordHash)) {
       throw new Error("passwordHash must use the supported scrypt password format.");
     }
-    const result = await this.db.query<AuthenticatedEmployee>(
+    const result = await this.db.query(
       `WITH bootstrap_lock AS MATERIALIZED (
          SELECT pg_advisory_xact_lock(761829342)
        ), inserted AS (
@@ -86,7 +83,7 @@ export class PostgresEmployeeAuthStore {
     if (!/^[0-9a-f]{64}$/.test(input.tokenHash) || !/^[0-9a-f]{64}$/.test(input.csrfTokenHash)) {
       throw new Error("Session and CSRF tokens must be SHA-256 hashes.");
     }
-    const result = await this.db.query<{ id: string }>(
+    const result = await this.db.query(
       `INSERT INTO content_studio_sessions(user_id, token_hash, csrf_token_hash, expires_at)
        SELECT id, $2, $3, $4::timestamptz
        FROM content_studio_users
