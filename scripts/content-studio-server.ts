@@ -1514,9 +1514,9 @@ const server = createServer(async (req, res) => {
     const photoScopedMutation = req.method === "POST" &&
       ["/api/photo-assess", "/api/photo-cover", "/api/photo-delete", "/api/photo-reorder"].includes(req.url ?? "");
     const draftScopedMutation = req.method === "POST" && req.url === "/api/draft";
-    const versionUpdateMatch = req.method === "PUT" ? /^\\/api\\/versions\\/([0-9a-f-]{36})$/i.exec(req.url ?? "") : null;
-    const versionSelectMatch = req.method === "POST" ? /^\\/api\\/objects\\/([0-9a-f-]{36})\\/versions\\/([0-9a-f-]{36})\\/select$/i.exec(req.url ?? "") : null;
-    const assignmentScopedMatch = req.method === "POST" ? /^\\/api\\/objects\\/([0-9a-f-]{36})\\/listings\\/([0-9a-f-]{36})\\/versions\\/([0-9a-f-]{36})\\/assign$/i.exec(req.url ?? "") : null;
+    const versionUpdateMatch = req.method === "PUT" ? /^\/api\/versions\/([0-9a-f-]{36})$/i.exec(req.url ?? "") : null;
+    const versionSelectMatch = req.method === "POST" ? /^\/api\/objects\/([0-9a-f-]{36})\/versions\/([0-9a-f-]{36})\/select$/i.exec(req.url ?? "") : null;
+    const assignmentScopedMatch = req.method === "POST" ? /^\/api\/objects\/([0-9a-f-]{36})\/listings\/([0-9a-f-]{36})\/versions\/([0-9a-f-]{36})\/assign$/i.exec(req.url ?? "") : null;
     const contentScopedMutation = draftScopedMutation || !!versionUpdateMatch || !!versionSelectMatch || !!assignmentScopedMatch;
     const propertyScopedMutation = passportScopedMutation || photoScopedMutation || contentScopedMutation;
 
