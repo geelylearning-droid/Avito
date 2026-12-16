@@ -1325,8 +1325,9 @@ const server = createServer(async (req, res) => {
       const session = await resolveEmployeeSession(req);
       if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
       const propertyId = pkpFactsMatch[1]!;
-      const allowed = session.user.role === "admin" ||
-        await employeeAuthStore!.hasPropertyGrant(session.user.id, propertyId);
+      const property = await pool.query("SELECT id FROM properties WHERE id=$1::uuid", [propertyId]);
+      const allowed = property.rows.length > 0 && (session.user.role === "admin" ||
+        await employeeAuthStore!.hasPropertyGrant(session.user.id, propertyId));
       if (!allowed) { sendJson(res, 404, { error: "Property not found." }); return; }
       const facts = await new PostgresPropertyKnowledgeStore(pool).listFactsWithEvidence(propertyId);
       sendJson(res, 200, { propertyId, facts });
@@ -1383,7 +1384,8 @@ const server = createServer(async (req, res) => {
       if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
       const factId = pkpHistoryMatch[1]!;
       const propertyId = await new PostgresPropertyKnowledgeStore(pool).getFactPropertyId(factId);
-      if (!propertyId || !await employeeAuthStore!.hasPropertyGrant(session.user.id, propertyId)) {
+      if (!propertyId || (session.user.role !== "admin" &&
+          !await employeeAuthStore!.hasPropertyGrant(session.user.id, propertyId))) {
         sendJson(res, 404, { error: "Fact not found." }); return;
       }
       const history = await pool.query(
