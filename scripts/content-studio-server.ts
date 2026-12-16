@@ -2345,7 +2345,7 @@ const server = createServer(async (req, res) => {
       if (!result.rows.length) { sendJson(res,404,{error:"Фото не найдено"}); return; }
       if (!await requirePhotoPropertyAccess(res, photoSession, String(result.rows[0].property_id))) return;
       const bytes = await mediaStorage.read(String(result.rows[0].storage_key));
-      res.writeHead(200,{"Content-Type":String(result.rows[0].mime_type ?? "application/octet-stream"),"Content-Length":bytes.length,"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff"});
+      res.writeHead(200,{"Content-Type":String(result.rows[0].mime_type ?? "application/octet-stream"),"Content-Length":bytes.length,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"});
       res.end(bytes);
       return;
     }
