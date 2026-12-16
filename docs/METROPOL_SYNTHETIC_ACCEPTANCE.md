@@ -69,6 +69,7 @@ These are intentionally invented for exercising extraction, fact review, copy ge
 - `tests/metropol-synthetic-acceptance.test.ts` checks the fixture's test-only boundary, provenance invariants, synthetic fact list, and arithmetic consistency.
 - `tests/passport-http.integration.test.ts` builds a DOCX passport from this exact Metropol fixture and runs it through the HTTP import/review flow, PKP review, draft generation through a local synthetic endpoint, version persistence/selection, and photo lifecycle.
 - The HTTP test marks the persisted property's `source_payload.contentStudioFixtureMode` as `SYNTHETIC_ACCEPTANCE`; the server allows internal draft generation but returns `publicationReadiness: BLOCKED_TEST_DATA` and the `synthetic_test_data` blocker.
+- Every saved version's `generator.testData` stores the fixture mode, fixture ID, and `publicationEligible: false`; the HTTP acceptance test verifies all three persisted versions carry this provenance.
 
 **Remaining limitation:** this is object-specific HTTP acceptance, not browser-level UI/usability validation. The test does not call public OpenAI, Avito, CRM, or the developer. It does not measure CTR, conversion, or ranking effects.
 
