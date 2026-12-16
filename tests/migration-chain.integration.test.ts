@@ -54,7 +54,7 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
       "0059_passport_documents.sql", "0060_passport_reviewed_fields.sql",
       "0061_property_knowledge_profile.sql", "0062_property_fact_reviews.sql",
       "0063_content_studio_employee_auth.sql", "0064_passport_property_binding.sql",
-      "0065_passport_document_review_audit.sql",
+      "0065_passport_document_review_audit.sql", "0066_financial_revision_append_only.sql",
     ]) assert.ok(expectedFiles.includes(filename), "missing required migration " + filename);
 
     const first = await runMigrations(url);
@@ -94,6 +94,10 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
         "competitor_listing_media.analysis_status", "competitor_listing_media.visual_quality_score",
         "passport_documents.reviewed_fields", "passport_documents.property_id",
       ]) assert.ok(columnKeys.has(key), "missing migrated column " + key);
+      const auditTrigger = await pool.query<{ trigger_name: string }>(
+        "SELECT trigger_name FROM information_schema.triggers WHERE trigger_schema='public' AND trigger_name='deal_financial_outcome_revisions_immutable'",
+      );
+      assert.equal(auditTrigger.rowCount, 1, "migration 0066 must install the append-only financial revision trigger");
     } finally {
       await pool.end();
     }
