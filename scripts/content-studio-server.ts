@@ -6,6 +6,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { TLSSocket } from "node:tls";
 import {
   createOpaqueSessionToken,
+  hashEmployeePassword,
   normalizeEmployeeLogin,
   sha256Hex,
   verifyEmployeePassword,
@@ -987,7 +988,8 @@ const server = createServer(async (req, res) => {
       if (!employeeAuthStore) { sendJson(res, 503, { error: "Employee authentication requires DATABASE_URL and migration 0063." }); return; }
       if (!isSameOrigin(req)) { sendJson(res, 403, { error: "Origin check failed." }); return; }
       const rawSession = readCookie(req, "cs_session");
-      const session = rawSession ? await employeeAuthStore.resolveSession(sha256Hex(rawSession)) : undefined;
+      if (!rawSession) { sendJson(res, 401, { error: "Authentication required." }, clearAuthCookieHeaders(req)); return; }
+      const session = await employeeAuthStore.resolveSession(sha256Hex(rawSession));
       if (!session) { sendJson(res, 401, { error: "Authentication required." }, clearAuthCookieHeaders(req)); return; }
       const csrfHeader = req.headers["x-csrf-token"];
       const csrfCookie = readCookie(req, "cs_csrf");
