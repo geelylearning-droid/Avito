@@ -739,10 +739,14 @@ async function refreshListingIntelligence(){
   const latestCapture=observations.reduce((max,row)=>!max||Date.parse(row.statsCapturedAt)>Date.parse(max)?row.statsCapturedAt:max,null);
   const recentSeven=observations.slice(-7);
   const nowUtc=new Date();
-  const expectedLastCompleteDay=Date.UTC(nowUtc.getUTCFullYear(),nowUtc.getUTCMonth(),nowUtc.getUTCDate())-86400000;
+  const todayUtcStart=Date.UTC(nowUtc.getUTCFullYear(),nowUtc.getUTCMonth(),nowUtc.getUTCDate());
+  const expectedLastCompleteDay=todayUtcStart-86400000;
   const sevenDaysComplete=recentSeven.length===7
     &&recentSeven.every((row,index)=>index===0||Date.parse(row.day)-Date.parse(recentSeven[index-1].day)===86400000)
     &&Date.parse(recentSeven[6].day)===expectedLastCompleteDay;
+  const cohortMaturationDays=90;
+  const maturedCohortCutoff=todayUtcStart-cohortMaturationDays*86400000;
+  const economicSeven=observations.filter(row=>Date.parse(row.day)>=maturedCohortCutoff-7*86400000&&Date.parse(row.day)<maturedCohortCutoff);
   const funnelComplete=sevenDaysComplete&&recentSeven.every(row=>row.views!==null&&row.views!==undefined&&row.contacts!==null&&row.contacts!==undefined);
   const spendComplete=sevenDaysComplete&&recentSeven.every(row=>row.spendKopecks!==null&&row.spendKopecks!==undefined);
   const diagnostics=[];
@@ -780,14 +784,14 @@ async function refreshListingIntelligence(){
    }
   }
   liDiagnostics.innerHTML='<h3 style="font-size:14px;margin:0 0 8px">Диагностика · наблюдения, не готовые рекомендации</h3><div class="photo-grid">'+(diagnostics.length?diagnostics.map(([title,detail])=>'<article class="photo-card"><strong>'+esc(title)+'</strong><p class="photo-feedback">'+esc(detail)+'</p></article>').join(""):'<article class="photo-card"><strong>Пока нет диагностических сигналов</strong><p class="photo-feedback">Данных достаточно для расчёта только описательных показателей; выводы об эффективности не делаются.</p></article>')+'</div>';
-  const economicCoverageComplete=sevenDaysComplete&&recentSeven.every(row=>
+  const economicCoverageComplete=economicSeven.length===7&&economicSeven.every(row=>
     row.spendKopecks!==null&&row.spendKopecks!==undefined
     &&row.qualifiedLeadCoverage==="COMPLETE"&&row.qualifiedLeads!==null&&row.qualifiedLeads!==undefined
     &&row.financialEvidence==="MATURED"&&row.marginKopecks!==null&&row.marginKopecks!==undefined);
   if(economicCoverageComplete){
-   const economicSpend=recentSeven.reduce((sum,row)=>sum+Number(row.spendKopecks),0);
-   const economicLeads=recentSeven.reduce((sum,row)=>sum+Number(row.qualifiedLeads),0);
-   const economicMargin=recentSeven.reduce((sum,row)=>sum+Number(row.marginKopecks),0);
+   const economicSpend=economicSeven.reduce((sum,row)=>sum+Number(row.spendKopecks),0);
+   const economicLeads=economicSeven.reduce((sum,row)=>sum+Number(row.qualifiedLeads),0);
+   const economicMargin=economicSeven.reduce((sum,row)=>sum+Number(row.marginKopecks),0);
    const netAfterAvitoSpend=economicMargin-economicSpend;
    const netLabel=netAfterAvitoSpend>0?"Маржа превышает расходы Avito":netAfterAvitoSpend<0?"Расходы Avito превышают маржу":"Маржа равна расходам Avito";
    const cpqlLabel=economicLeads<3?"Недостаточно данных · менее 3 квалифицированных лидов"
@@ -795,14 +799,14 @@ async function refreshListingIntelligence(){
     :liMetric(economicSpend/economicLeads,"rub");
    liEconomics.innerHTML='<h3 style="font-size:14px;margin:0 0 8px">Экономика · семь созревших дневных когорт</h3><div class="photo-grid">'
     +metricCard("Маржа атрибутированных сделок",liMetric(economicMargin,"rub"),"Только прямые CRM CONTACT → сделка связи; все семь когорт прошли 90-дневное созревание")
-    +metricCard("Расходы Avito",liMetric(economicSpend,"rub"),"Сумма точных дневных окон за тот же период")
+    +metricCard("Расходы Avito",liMetric(economicSpend,"rub"),"Сумма расходов за те же дни привлечения контактов")
     +metricCard("Маржа минус расходы Avito",liMetric(netAfterAvitoSpend,"rub"),netLabel)
     +metricCard("Квалифицированные лиды",liMetric(economicLeads),"Полнота CRM подтверждена для всех семи дней")
     +metricCard("Расход на квалифицированный лид",cpqlLabel,"Показывается только при наличии не менее 3 квалифицированных лидов и положительных расходах")
-    +'</div><p class="photo-feedback">Период: '+esc(recentSeven[0].day.slice(0,10))+' — '+esc(recentSeven[6].day.slice(0,10))+'. Это историческая маржа атрибутированных сделок минус расходы Avito, а не чистая прибыль агентства и не доказательство причинного эффекта рекламы. Не использовать отдельно для автоматического увеличения или сокращения бюджета.</p>';
+    +'</div><p class="photo-feedback">Созревшая когорта контактов: '+esc(economicSeven[0].day.slice(0,10))+' — '+esc(economicSeven[6].day.slice(0,10))+'. Период относится к дням привлечения контактов примерно 90 дней назад. Это историческая маржа атрибутированных сделок минус расходы Avito за те же дни, а не чистая прибыль агентства и не доказательство причинного эффекта рекламы. Не использовать отдельно для автоматического увеличения или сокращения бюджета.</p>';
   }else{
    const economicGaps=[];
-   if(!sevenDaysComplete)economicGaps.push("нет семи последовательных UTC-дней");
+   if(economicSeven.length!==7)economicGaps.push("нет семи последних последовательных дневных когорт, завершивших 90-дневное созревание");
    else{
     if(recentSeven.some(row=>row.spendKopecks===null||row.spendKopecks===undefined))economicGaps.push("неполные данные о расходах Avito");
     if(recentSeven.some(row=>row.qualifiedLeadCoverage!=="COMPLETE"||row.qualifiedLeads===null||row.qualifiedLeads===undefined))economicGaps.push("не подтверждена полнота CRM по квалифицированным лидам");
