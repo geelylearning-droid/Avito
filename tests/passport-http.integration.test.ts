@@ -502,7 +502,17 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     browser=await chromium.launch({headless:true});
     const page=await browser.newPage();
     const browserErrors:string[]=[];
+    const browserHttpFailures:Array<{status:number;method:string;url:string}>=[];
     let browserAuthenticated=false;
+    page.on("response",response=>{
+      if(browserAuthenticated&&response.status()>=400){
+        browserHttpFailures.push({
+          status:response.status(),
+          method:response.request().method(),
+          url:response.url(),
+        });
+      }
+    });
     page.on("pageerror",error=>browserErrors.push("pageerror: "+error.message));
     // The unauthenticated landing page intentionally probes protected endpoints and receives 401.
     // Start collecting console errors after successful reviewer login; keep uncaught JS errors visible throughout.
@@ -710,7 +720,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       0,
       "the local Content Studio workflow must not expose a publication action",
     );
-    assert.deepEqual(browserErrors,[],"browser journey must not emit console or uncaught JavaScript errors");
+    assert.deepEqual(browserErrors,[],"browser journey must not emit console or uncaught JavaScript errors; HTTP responses >=400: "+JSON.stringify(browserHttpFailures));
     await browser.close();
     browser=undefined;
 
