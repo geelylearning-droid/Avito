@@ -1153,6 +1153,8 @@ const server = createServer(async (req, res) => {
         return;
       }
       loginAttempts.delete(remoteKey);
+      const previousSessionToken = readCookie(req, "cs_session");
+      if (previousSessionToken) await employeeAuthStore.revokeSession(sha256Hex(previousSessionToken));
       const sessionToken = createOpaqueSessionToken();
       const csrfToken = createOpaqueSessionToken();
       await employeeAuthStore.createSession({
