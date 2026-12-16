@@ -235,6 +235,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <section class="photo-panel" id="passport-import-panel" style="margin:0 0 20px">
 <h2>Паспорт объекта · DOCX / PDF</h2>
 <p>Загрузите текстовый паспорт объекта. Система извлечёт текст и предложит заполнить поля. Извлечённые значения не считаются подтверждёнными, пока сотрудник не проверит их и не отметит подтверждение в карточке. Сканированные PDF без текстового слоя не поддерживаются.</p>
+<div class="field"><label for="passport-property-select">Объект, к которому привязывается паспорт</label><select id="passport-property-select" required><option value="">Войдите и выберите доступный объект</option></select></div>
 <div class="photo-upload"><input id="passport-file" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><button class="copy" id="import-passport" type="button">Загрузить и извлечь данные</button></div>
 <p id="passport-notice" class="muted" aria-live="polite"></p><textarea id="passport-extracted-text" readonly aria-label="Извлечённый текст паспорта" style="width:100%;min-height:120px;border:1px solid #dfe3da;border-radius:9px;padding:11px;font:inherit;font-size:12px"></textarea>
 </section><h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
@@ -788,6 +789,33 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
     if (!response.ok) throw new Error(body.error || ("HTTP " + response.status));
     return body;
   }
+  async function loadAccessibleProperties(){
+    const select=byId("passport-property-select");
+    if(!select)return;
+    const previous=byId("property-form").elements.namedItem("propertyId").value;
+    select.innerHTML='<option value="">Выберите объект…</option>';
+    if(!authUser)return;
+    try{
+      const response=await fetch("/api/properties/accessible");
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||"Не удалось загрузить доступные объекты");
+      for(const property of result.properties||[]){
+        const option=document.createElement("option");
+        option.value=property.propertyId;
+        const details=[property.label,property.rooms!==null&&property.rooms!==undefined?property.rooms+" комн.":null,property.area_m2?property.area_m2+" м²":null].filter(Boolean);
+        option.textContent=details.join(" · ");
+        select.append(option);
+      }
+      if(previous&&Array.from(select.options).some(option=>option.value===previous))select.value=previous;
+      byId("property-form").elements.namedItem("propertyId").value=select.value;
+      if(!(result.properties||[]).length)select.innerHTML='<option value="">Нет доступных объектов — обратитесь к администратору</option>';
+    }catch(error){select.innerHTML='<option value="">Ошибка загрузки объектов</option>';setText("auth-message",error.message);}
+  }
+  byId("passport-property-select")?.addEventListener("change",function(){
+    byId("property-form").elements.namedItem("propertyId").value=this.value;
+    byId("property-form").elements.namedItem("passportId").value="";
+    setText("passport-notice",this.value?"Паспорт будет привязан к выбранному объекту.":"Сначала выберите объект.");
+  });
   async function refreshAuth(){
     try {
       const state = await request("/api/auth/session");
@@ -800,6 +828,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       setText("auth-message", authUser ? "Вход выполнен. Роль: " + authUser.role : "Войдите, чтобы проверять факты объектов и работать с доступами.");
       setText("auth-user-label", authUser ? authUser.displayName + " · " + authUser.login : "");
       if (authUser && authUser.role === "admin") await loadUsers();
+      await loadAccessibleProperties();
     } catch (error) {
       setText("auth-message", "Авторизация недоступна: " + error.message + ". Проверьте DATABASE_URL и миграции.");
     }
@@ -1366,6 +1395,71 @@ const server = createServer(async (req, res) => {
         [factId],
       );
       sendJson(res, 200, { factId, reviews: history.rows });
+      return;
+    }
+
+    if (req.method === "GET" && req.url === "/api/properties/accessible") {
+      if (!pool || !employeeAuthStore) { sendJson(res,503,{error:"Employee authentication and database are required."}); return; }
+      const session=await resolveEmployeeSession(req);
+      if(!session){sendJson(res,401,{error:"Authentication required."});return;}
+      const result=await pool.query(
+        session.user.role==="admin"
+          ? `SELECT p.id::text AS "propertyId",
+                    COALESCE(NULLIF(trim(p.address),''),NULLIF(trim(p.complex_name),''),'Объект '||left(p.id::text,8)) AS label,
+                    p.address,p.complex_name,p.rooms,p.area_m2,p.price_kopecks
+             FROM properties p ORDER BY p.updated_at DESC,p.created_at DESC LIMIT 500`
+          : `SELECT p.id::text AS "propertyId",
+                    COALESCE(NULLIF(trim(p.address),''),NULLIF(trim(p.complex_name),''),'Объект '||left(p.id::text,8)) AS label,
+                    p.address,p.complex_name,p.rooms,p.area_m2,p.price_kopecks
+             FROM properties p JOIN content_studio_property_grants g ON g.property_id=p.id
+             WHERE g.user_id=$1::uuid ORDER BY p.updated_at DESC,p.created_at DESC LIMIT 500`,
+        session.user.role==="admin"?[]:[session.user.id],
+      );
+      sendJson(res,200,{properties:result.rows});
+      return;
+    }
+
+    const propertyPassportsMatch=req.method==="GET"
+      ? /^\/api\/properties\/([0-9a-f-]{36})\/passports$/i.exec(req.url??"")
+      : null;
+    if(propertyPassportsMatch){
+      if(!pool||!employeeAuthStore){sendJson(res,503,{error:"Passport storage is unavailable."});return;}
+      const session=await resolveEmployeeSession(req);
+      if(!session){sendJson(res,401,{error:"Authentication required."});return;}
+      const propertyId=propertyPassportsMatch[1]!;
+      const property=await pool.query("SELECT id FROM properties WHERE id=$1::uuid",[propertyId]);
+      if(!property.rows.length||(session.user.role!=="admin"&&!await employeeAuthStore.hasPropertyGrant(session.user.id,propertyId))){
+        sendJson(res,404,{error:"Property not found."});return;
+      }
+      const documents=await pool.query(
+        `SELECT id::text AS "passportId",original_name AS "originalName",mime_type AS "mimeType",
+                byte_size AS "byteSize",status,created_at AS "createdAt",reviewed_at AS "reviewedAt"
+         FROM passport_documents WHERE property_id=$1::uuid ORDER BY created_at DESC`,
+        [propertyId],
+      );
+      sendJson(res,200,{propertyId,passports:documents.rows});
+      return;
+    }
+
+    const passportDetailMatch=req.method==="GET"
+      ? /^\/api\/passports\/([0-9a-f-]{36})$/i.exec(req.url??"")
+      : null;
+    if(passportDetailMatch){
+      if(!pool||!employeeAuthStore){sendJson(res,503,{error:"Passport storage is unavailable."});return;}
+      const session=await resolveEmployeeSession(req);
+      if(!session){sendJson(res,401,{error:"Authentication required."});return;}
+      const document=await pool.query(
+        `SELECT id::text AS "passportId",property_id::text AS "propertyId",original_name AS "originalName",
+                mime_type AS "mimeType",byte_size AS "byteSize",status,created_at AS "createdAt",
+                reviewed_at AS "reviewedAt",extracted_fields AS "extractedFields",reviewed_fields AS "reviewedFields"
+         FROM passport_documents WHERE id=$1::uuid`,
+        [passportDetailMatch[1]],
+      );
+      const row=document.rows[0];
+      if(!row||!row.propertyId||(session.user.role!=="admin"&&!await employeeAuthStore.hasPropertyGrant(session.user.id,row.propertyId))){
+        sendJson(res,404,{error:"Passport not found."});return;
+      }
+      sendJson(res,200,{passport:row});
       return;
     }
 
