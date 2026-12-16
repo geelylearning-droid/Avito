@@ -19,7 +19,7 @@ export async function reviewPassportDocument(
   submittedFields: unknown,
 ): Promise<Record<string, string>> {
   const existing = await db.query(
-    "SELECT extracted_fields FROM passport_documents WHERE id=$1 AND (status='EXTRACTED' OR (status='REVIEWED' AND property_id=$2))",
+    "SELECT extracted_fields FROM passport_documents WHERE id=$1 AND property_id=$2 AND (status='EXTRACTED' OR status='REVIEWED')",
     [passportId, propertyId],
   );
   if (!existing.rows.length) {
@@ -40,7 +40,7 @@ export async function reviewPassportDocument(
   }
 
   const updated = await db.query(
-    "UPDATE passport_documents SET property_id=$2,status='REVIEWED',reviewed_fields=$3::jsonb,reviewed_at=NOW() WHERE id=$1 AND (status='EXTRACTED' OR (status='REVIEWED' AND property_id=$2)) RETURNING id",
+    "UPDATE passport_documents SET status='REVIEWED',reviewed_fields=$3::jsonb,reviewed_at=NOW() WHERE id=$1 AND property_id=$2 AND (status='EXTRACTED' OR status='REVIEWED') RETURNING id",
     [passportId, propertyId, JSON.stringify(confirmedFields)],
   );
   if (!updated.rows.length) {
