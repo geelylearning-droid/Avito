@@ -181,7 +181,9 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     assert.equal(anonymousLegacyRead.status, 401, "legacy Content Studio APIs must reject anonymous requests");
 
     const reviewerLegacyRead = await fetch(origin + "/api/objects", { headers: { Cookie: reviewerCookie } });
-    assert.equal(reviewerLegacyRead.status, 404, "unscoped legacy object APIs must be hidden from non-admin users");
+    assert.equal(reviewerLegacyRead.status, 200, "reviewers may list only their granted objects");
+    assert.deepEqual((await reviewerLegacyRead.json() as { objects: unknown[] }).objects, [],
+      "reviewer object listing must not expose properties without saved content versions");
 
     const reviewerLegacyWrite = await fetch(origin + "/api/competitor-gallery/reorder", {
       method: "POST",
@@ -232,6 +234,31 @@ test("employee login creates opaque session, exposes CSRF token and supports log
       headers: { Cookie: reviewerCookie },
     });
     assert.equal(reviewerPropertyAccess.status, 200, "explicit property grant should permit reviewer access");
+
+    const missingCsrfDraft = await fetch(origin + "/api/draft", {
+      method: "POST",
+      headers: { Cookie: reviewerCookie, "X-Property-ID": propertyId, "Content-Type": "application/json" },
+      body: JSON.stringify({ propertyId, area: "47.15" }),
+    });
+    assert.equal(missingCsrfDraft.status, 403, "reviewer draft generation must require CSRF");
+
+    const ungrantedPropertyId = randomUUID();
+    await pool.query("INSERT INTO properties(id) VALUES ($1::uuid)", [ungrantedPropertyId]);
+    const ungrantedDraft = await fetch(origin + "/api/draft", {
+      method: "POST",
+      headers: { Cookie: reviewerCookie, Origin: origin, "X-CSRF-Token": reviewerCsrfToken, "X-Property-ID": ungrantedPropertyId, "Content-Type": "application/json" },
+      body: JSON.stringify({ propertyId: ungrantedPropertyId, area: "47.15" }),
+    });
+    assert.equal(ungrantedDraft.status, 404, "reviewer draft generation must not cross property grants");
+
+    const grantedDraft = await fetch(origin + "/api/draft", {
+      method: "POST",
+      headers: { Cookie: reviewerCookie, Origin: origin, "X-CSRF-Token": reviewerCsrfToken, "X-Property-ID": propertyId, "Content-Type": "application/json" },
+      body: JSON.stringify({ propertyId, area: "47.15", city: "Synthetic City" }),
+    });
+    assert.equal(grantedDraft.status, 409, "granted reviewer request must pass access control but remain blocked by unconfirmed PKP facts");
+    const grantedDraftBody = await grantedDraft.json() as { factVerification?: { eligible: boolean } };
+    assert.equal(grantedDraftBody.factVerification?.eligible, false);
 
     const deniedProperty = await fetch(origin + "/api/pkp/properties/" + randomUUID() + "/facts", { headers: { Cookie: cookie } });
     assert.equal(deniedProperty.status, 404, "property UUID alone must not grant access");
