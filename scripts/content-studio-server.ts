@@ -99,7 +99,33 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 .result input,.result textarea{width:100%;border:1px solid #e5e8e1;border-radius:9px;padding:11px 12px;font:inherit;font-size:14px;margin-bottom:9px}.result input{font-weight:750;font-size:16px}.result textarea{min-height:155px;line-height:1.55;resize:vertical}.issues{font-size:12px;color:#866326;margin:2px 0 12px;padding-left:17px}.result-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}.copy{background:#edf1e9;color:#344a35}.facts{font-size:11px;color:#899087;margin-top:12px}.notice{display:none;padding:12px 14px;background:#fff1dc;border-radius:10px;color:#805b1b;font-size:13px;margin-bottom:14px}.photo-panel{margin-top:18px;background:#fff;border:1px solid #e7e9e3;border-radius:18px;padding:20px}.photo-panel h2{font-size:17px;margin:0 0 8px}.photo-panel p{font-size:12px;color:#737b70;line-height:1.5}.photo-upload{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}.photo-upload input{max-width:100%;font-size:13px}.photo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}.photo-card{border:1px solid #e5e8e1;border-radius:12px;padding:12px;min-width:0}.photo-card img{width:100%;height:150px;object-fit:cover;border-radius:8px;background:#f1f2ef}.photo-card strong{display:block;font-size:13px;margin:10px 0 6px;overflow-wrap:anywhere}.photo-score{font-size:12px;color:#52694e;font-weight:700}.photo-feedback{font-size:12px;line-height:1.5;color:#5f665d}
 @media(max-width:850px){.layout{grid-template-columns:1fr}.panel{position:static}.shell{padding:22px 14px 50px}h1{font-size:28px}header{margin-bottom:24px}}
 </style></head><body><main class="shell">
-<header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header><section class="photo-panel" style="margin:0 0 20px"><h2>Сохранённые объекты и история</h2><p id="history-status">История версий сохраняется в PostgreSQL при настроенном DATABASE_URL.</p><div class="photo-upload"><select id="saved-objects" style="min-width:240px;max-width:100%;padding:11px;border:1px solid #dfe3da;border-radius:9px"><option value="">Выберите сохранённый объект</option></select><button class="copy" id="load-history" type="button">Открыть историю</button></div><div id="compare-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 10px">Сравнение вариантов</h3><div class="photo-upload"><label>Вариант A <select id="compare-a"></select></label><label>Вариант B <select id="compare-b"></select></label><button class="copy" id="compare-now" type="button">Сравнить</button></div><div id="compare-output" class="photo-grid"></div></div><div id="assignment-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 6px">Связь версии с объявлением и результатами</h3><p>Фиксируйте версию только после того, как сотрудник подтвердил её фактическое размещение. Эта операция записывает историю в нашей системе, но не меняет объявление на Avito.</p><div class="photo-upload"><label>Объявление Avito <select id="assignment-listing"><option value="">Сначала выберите объект</option></select></label></div><p id="assignment-status" class="muted">Выберите объект и объявление, чтобы посмотреть периоды и метрики.</p><div id="assignment-performance" class="photo-grid"></div></div></section>
+<header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header><section class="photo-panel" id="auth-panel" style="margin:0 0 20px">
+<h2>Доступ сотрудника</h2>
+<p id="auth-message" aria-live="polite">Войдите, чтобы проверять факты объектов и работать с доступами.</p>
+<form id="auth-login-form" class="photo-upload">
+<input id="auth-login" class="field" autocomplete="username" placeholder="Логин" required maxlength="80" style="padding:11px;border:1px solid #dfe3da;border-radius:9px">
+<input id="auth-password" type="password" autocomplete="current-password" placeholder="Пароль" required maxlength="1024" style="padding:11px;border:1px solid #dfe3da;border-radius:9px">
+<button class="primary" type="submit" style="width:auto">Войти</button>
+</form>
+<div id="auth-current" class="photo-upload" hidden><strong id="auth-user-label"></strong><button class="copy" id="auth-logout" type="button">Выйти</button></div>
+</section>
+<section class="photo-panel" id="pkp-review-panel" style="margin:0 0 20px" hidden>
+<h2>Проверка фактов объекта</h2>
+<p>Здесь проверяются атомарные факты и доказательства из профиля знаний. Решение сохраняется в неизменяемом аудите с учётной записью сотрудника.</p>
+<div class="photo-upload"><input id="pkp-property-id" placeholder="UUID объекта" maxlength="36" style="padding:11px;border:1px solid #dfe3da;border-radius:9px;min-width:280px"><button class="copy" id="pkp-load-facts" type="button">Загрузить факты</button></div>
+<div id="pkp-facts-status" class="muted" style="margin-top:12px" aria-live="polite"></div>
+<div id="pkp-facts-list" class="photo-grid"></div>
+</section>
+<section class="photo-panel" id="admin-users-panel" style="margin:0 0 20px" hidden>
+<h2>Управление сотрудниками и доступом</h2>
+<p>Создавайте учётные записи и выдавайте доступ только к нужным объектам. Администратор не получает доступ к объекту автоматически.</p>
+<div class="field"><label>Логин</label><input id="admin-new-login" maxlength="80" placeholder="employee.login"></div>
+<div class="field"><label>Имя сотрудника</label><input id="admin-new-name" maxlength="120" placeholder="Имя Фамилия"></div>
+<div class="field"><label>Временный пароль (не менее 12 символов)</label><input id="admin-new-password" type="password" maxlength="1024" autocomplete="new-password"></div>
+<div class="photo-upload"><select id="admin-new-role" style="padding:11px;border:1px solid #dfe3da;border-radius:9px"><option value="reviewer">Проверяющий</option><option value="reader">Только просмотр</option><option value="admin">Администратор</option></select><button class="copy" id="admin-create-user" type="button">Создать сотрудника</button><span id="admin-users-status" class="muted"></span></div>
+<div class="photo-upload" style="margin-top:18px"><select id="admin-grant-user" style="min-width:260px;padding:11px;border:1px solid #dfe3da;border-radius:9px"><option value="">Выберите сотрудника</option></select><button class="copy" id="admin-grant-property" type="button">Выдать доступ к UUID объекта выше</button></div>
+<div id="admin-user-list" class="photo-grid" style="margin-top:14px"></div>
+</section><section class="photo-panel" style="margin:0 0 20px"><h2>Сохранённые объекты и история</h2><p id="history-status">История версий сохраняется в PostgreSQL при настроенном DATABASE_URL.</p><div class="photo-upload"><select id="saved-objects" style="min-width:240px;max-width:100%;padding:11px;border:1px solid #dfe3da;border-radius:9px"><option value="">Выберите сохранённый объект</option></select><button class="copy" id="load-history" type="button">Открыть историю</button></div><div id="compare-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 10px">Сравнение вариантов</h3><div class="photo-upload"><label>Вариант A <select id="compare-a"></select></label><label>Вариант B <select id="compare-b"></select></label><button class="copy" id="compare-now" type="button">Сравнить</button></div><div id="compare-output" class="photo-grid"></div></div><div id="assignment-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 6px">Связь версии с объявлением и результатами</h3><p>Фиксируйте версию только после того, как сотрудник подтвердил её фактическое размещение. Эта операция записывает историю в нашей системе, но не меняет объявление на Avito.</p><div class="photo-upload"><label>Объявление Avito <select id="assignment-listing"><option value="">Сначала выберите объект</option></select></label></div><p id="assignment-status" class="muted">Выберите объект и объявление, чтобы посмотреть периоды и метрики.</p><div id="assignment-performance" class="photo-grid"></div></div></section>
 <section class="photo-panel" id="title-experiment-panel" style="margin:0 0 20px">
 <h2>Центр экспериментов с заголовками</h2>
 <p>Создайте план на сопоставимых объявлениях. Сначала вручную примените нужные версии на Avito и зафиксируйте каждую в блоке «Связь версии с объявлением». Запуск сверит все активные назначения. Публикация и изменения на Avito отсюда не выполняются.</p>
@@ -748,6 +774,150 @@ await refreshObjects();
 if(result.variants.length<3){notice.textContent="Модель вернула меньше трёх вариантов. Проверьте данные и повторите запрос при необходимости.";notice.style.display="block"}
 }catch(err){notice.textContent=err.message;notice.style.display="block";empty.style.display="block";empty.innerHTML="<strong>Не удалось подготовить варианты</strong>Исправьте данные или проверьте подключение API." ;meta.textContent="Ошибка"}
 finally{button.disabled=false;button.textContent="Создать 3 варианта объявления"}});
+</script>
+<script>
+(function(){
+  let authCsrf = "";
+  let authUser = null;
+  const byId = function(id){ return document.getElementById(id); };
+  const setText = function(id, value){ byId(id).textContent = value; };
+  async function request(url, options){
+    const response = await fetch(url, Object.assign({credentials:"same-origin"}, options || {}));
+    let body = {};
+    try { body = await response.json(); } catch {}
+    if (!response.ok) throw new Error(body.error || ("HTTP " + response.status));
+    return body;
+  }
+  async function refreshAuth(){
+    try {
+      const state = await request("/api/auth/session");
+      authUser = state.authenticated ? state.user : null;
+      authCsrf = state.csrfToken || "";
+      byId("auth-login-form").hidden = !!authUser;
+      byId("auth-current").hidden = !authUser;
+      byId("pkp-review-panel").hidden = !authUser;
+      byId("admin-users-panel").hidden = !authUser || authUser.role !== "admin";
+      setText("auth-message", authUser ? "Вход выполнен. Роль: " + authUser.role : "Войдите, чтобы проверять факты объектов и работать с доступами.");
+      setText("auth-user-label", authUser ? authUser.displayName + " · " + authUser.login : "");
+      if (authUser && authUser.role === "admin") await loadUsers();
+    } catch (error) {
+      setText("auth-message", "Авторизация недоступна: " + error.message + ". Проверьте DATABASE_URL и миграции.");
+    }
+  }
+  byId("auth-login-form").addEventListener("submit", async function(event){
+    event.preventDefault();
+    try {
+      const result = await request("/api/auth/login", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({login:byId("auth-login").value,password:byId("auth-password").value})
+      });
+      authCsrf = result.csrfToken || "";
+      byId("auth-password").value = "";
+      await refreshAuth();
+    } catch(error) { setText("auth-message", error.message); }
+  });
+  byId("auth-logout").addEventListener("click", async function(){
+    try {
+      await request("/api/auth/logout", {method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:"{}"});
+      authCsrf = ""; authUser = null; byId("pkp-facts-list").replaceChildren(); await refreshAuth();
+    } catch(error) { setText("auth-message", error.message); }
+  });
+  async function loadFacts(){
+    const propertyId = byId("pkp-property-id").value.trim();
+    if (!/^[0-9a-f-]{36}$/i.test(propertyId)) { setText("pkp-facts-status","Введите корректный UUID объекта."); return; }
+    try {
+      const result = await request("/api/pkp/properties/" + propertyId + "/facts");
+      const list = byId("pkp-facts-list"); list.replaceChildren();
+      setText("pkp-facts-status", "Фактов: " + result.facts.length);
+      result.facts.forEach(function(fact){
+        const card = document.createElement("article"); card.className = "photo-card";
+        const title = document.createElement("strong");
+        title.textContent = fact.fieldKey + " · " + fact.scope + " · " + fact.status;
+        card.appendChild(title);
+        const value = document.createElement("p"); value.textContent = typeof fact.value === "string" ? fact.value : JSON.stringify(fact.value); card.appendChild(value);
+        const evidenceTitle = document.createElement("p"); evidenceTitle.className = "muted"; evidenceTitle.textContent = "Доказательства: " + fact.evidence.length; card.appendChild(evidenceTitle);
+        fact.evidence.forEach(function(evidence){
+          const excerpt = document.createElement("p"); excerpt.className = "photo-feedback";
+          excerpt.textContent = (evidence.sourceName || evidence.sourceUrl || "Источник") + " · " + evidence.evidenceRole + " · " + evidence.observedAt + (evidence.excerpt ? " — " + evidence.excerpt : "");
+          card.appendChild(excerpt);
+        });
+        if (authUser && (authUser.role === "admin" || authUser.role === "reviewer") && ["pending_review","conflict","stale"].includes(fact.status)) {
+          const note = document.createElement("textarea"); note.placeholder = "Причина решения (обязательно)"; note.rows = 2; note.style.width = "100%"; note.style.marginTop = "8px"; card.appendChild(note);
+          const actions = document.createElement("div"); actions.className = "photo-upload";
+          ["confirm","reject"].forEach(function(decision){
+            const button = document.createElement("button"); button.type = "button"; button.className = decision === "confirm" ? "primary" : "copy";
+            button.textContent = decision === "confirm" ? "Подтвердить" : "Отклонить";
+            button.addEventListener("click", async function(){
+              if (!note.value.trim()) { setText("pkp-facts-status","Укажите причину решения."); return; }
+              button.disabled = true;
+              try {
+                await request("/api/pkp/facts/" + fact.id + "/review", {
+                  method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},
+                  body:JSON.stringify({decision:decision,note:note.value.trim()})
+                });
+                await loadFacts();
+              } catch(error) { setText("pkp-facts-status",error.message); button.disabled = false; }
+            });
+            actions.appendChild(button);
+          });
+          card.appendChild(actions);
+        }
+        const historyButton = document.createElement("button"); historyButton.type = "button"; historyButton.className = "copy"; historyButton.style.marginTop = "8px"; historyButton.textContent = "История решений";
+        historyButton.addEventListener("click", async function(){
+          try {
+            const history = await request("/api/pkp/facts/" + fact.id + "/reviews");
+            const block = document.createElement("div"); block.className = "photo-feedback";
+            block.textContent = history.reviews.length ? history.reviews.map(function(item){return item.createdAt + " · " + item.reviewerName + " · " + item.decision + " · " + item.note;}).join("\n") : "Решений пока нет.";
+            card.appendChild(block);
+          } catch(error) { setText("pkp-facts-status",error.message); }
+        });
+        card.appendChild(historyButton);
+        list.appendChild(card);
+      });
+    } catch(error) { setText("pkp-facts-status",error.message); }
+  }
+  byId("pkp-load-facts").addEventListener("click",loadFacts);
+  async function loadUsers(){
+    try {
+      const result = await request("/api/auth/users");
+      const select = byId("admin-grant-user"); select.replaceChildren();
+      const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "Выберите сотрудника"; select.appendChild(placeholder);
+      const list = byId("admin-user-list"); list.replaceChildren();
+      result.users.forEach(function(user){
+        const option = document.createElement("option"); option.value = user.id; option.textContent = user.displayName + " · " + user.role; select.appendChild(option);
+        const item = document.createElement("article"); item.className = "photo-card";
+        const label = document.createElement("strong"); label.textContent = user.displayName + " · " + user.role; item.appendChild(label);
+        const id = document.createElement("p"); id.className = "muted"; id.textContent = user.login + " · " + user.id; item.appendChild(id);
+        list.appendChild(item);
+      });
+    } catch(error) { setText("admin-users-status",error.message); }
+  }
+  byId("admin-create-user").addEventListener("click",async function(){
+    try {
+      const result = await request("/api/auth/users",{
+        method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},
+        body:JSON.stringify({login:byId("admin-new-login").value,displayName:byId("admin-new-name").value,password:byId("admin-new-password").value,role:byId("admin-new-role").value})
+      });
+      byId("admin-new-password").value = "";
+      setText("admin-users-status","Создан сотрудник " + result.user.login);
+      await loadUsers();
+    } catch(error) { setText("admin-users-status",error.message); }
+  });
+  byId("admin-grant-property").addEventListener("click",async function(){
+    const propertyId = byId("pkp-property-id").value.trim();
+    const userId = byId("admin-grant-user").value;
+    if (!/^[0-9a-f-]{36}$/i.test(propertyId) || !userId) { setText("admin-users-status","Укажите UUID объекта и сотрудника."); return; }
+    try {
+      await request("/api/pkp/properties/" + propertyId + "/grants",{
+        method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},
+        body:JSON.stringify({userId:userId})
+      });
+      setText("admin-users-status","Доступ к объекту выдан.");
+    } catch(error) { setText("admin-users-status",error.message); }
+  });
+  refreshAuth();
+})();
 </script></body></html>`;
 
 function sendJson(
