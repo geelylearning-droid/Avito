@@ -255,7 +255,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="field"><label>Поисковая фраза покупателя (если известна)</label><input name="searchIntent" maxlength="200" placeholder="Например: 2-комнатная квартира 55 м² в ЖК ..."></div>
 <div class="field"><label>Целевая аудитория</label><select name="audience"><option value="Покупатели квартир, которым важны планировка и практичность">Практичный покупатель</option><option value="Семьи, которым важны комфорт и инфраструктура">Семья</option><option value="Покупатели первого жилья">Первое жильё</option><option value="Покупатели, рассматривающие недвижимость для инвестиций">Инвестиционная аудитория</option></select></div>
 <div class="field"><label>Лимит заголовка</label><select name="maxTitleLength"><option>50</option><option>45</option><option>40</option><option>60</option></select></div>
-<div id="passport-review-fields" style="display:none;margin:12px 0;padding:12px;border:1px solid #e5e8e1;border-radius:10px"><strong style="font-size:13px">Подтверждение полей паспорта</strong><p class="hint">Поставьте отдельную отметку у каждого распознанного поля после сверки с документом. Изменение значения после отметки автоматически снимет подтверждение.</p><div id="passport-review-list"></div></div><button class="primary" id="generate" type="submit">Создать 3 варианта объявления</button>
+<div id="passport-review-fields" style="display:none;margin:12px 0;padding:12px;border:1px solid #e5e8e1;border-radius:10px"><strong style="font-size:13px">Подтверждение полей паспорта</strong><p class="hint">Поставьте отдельную отметку у каждого распознанного поля после сверки с документом. Изменение значения после отметки автоматически снимет подтверждение.</p><div id="passport-review-summary" class="photo-feedback" aria-live="polite"></div><div id="passport-review-list"></div></div><button class="primary" id="generate" type="submit">Создать 3 варианта объявления</button>
 <p class="hint">Используются только введённые сведения. Неизвестные характеристики не додумываются. Результаты требуют проверки сотрудником перед публикацией.</p>
 </form></section>
 <section><div class="results-head"><h2>Варианты объявления</h2><span class="muted" id="meta">Пока нет результатов</span></div>
@@ -271,7 +271,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 let authCsrf = "";
 const form=document.getElementById("property-form"),button=document.getElementById("generate"),cards=document.getElementById("cards"),empty=document.getElementById("empty"),notice=document.getElementById("notice"),meta=document.getElementById("meta");
 const passportFile=document.getElementById("passport-file"),passportButton=document.getElementById("import-passport"),passportNotice=document.getElementById("passport-notice"),passportText=document.getElementById("passport-extracted-text");
-const passportReviewFields=document.getElementById("passport-review-fields"),passportReviewList=document.getElementById("passport-review-list");
+const passportReviewFields=document.getElementById("passport-review-fields"),passportReviewList=document.getElementById("passport-review-list"),passportReviewSummary=document.getElementById("passport-review-summary");
 let passportSuggestedKeys=[];
 function passportValueMatches(field,suggestion){
  const current=String(field.value||"").trim().replace(/\\s+/g," ");
@@ -279,11 +279,24 @@ function passportValueMatches(field,suggestion){
  if(field.type==="number")return current!==""&&Number(current)===Number(expected);
  return current.toLocaleLowerCase("ru")===expected.toLocaleLowerCase("ru");
 }
-function renderPassportReviewFields(fields){
+const passportFieldLabels={city:"Город",district:"Район",complex:"Жилой комплекс",address:"Адрес",rooms:"Количество комнат",area:"Общая площадь",kitchenArea:"Площадь кухни",price:"Цена",floor:"Этаж",floorsTotal:"Этажность дома",features:"Особенности",transport:"Транспорт и инфраструктура",windowOrientation:"Ориентация окон"};
+const passportImportantFields=["city","address","rooms","area","price","floor","floorsTotal"];
+function renderPassportReviewFields(fields,candidates={}){
  passportSuggestedKeys=Object.keys(fields||{});
  if(!passportReviewFields||!passportReviewList)return;
  passportReviewList.replaceChildren();
- if(!passportSuggestedKeys.length){passportReviewFields.style.display="none";return;}
+ const missing=passportImportantFields.filter(key=>!Object.prototype.hasOwnProperty.call(fields||{},key));
+ const conflicts=Object.entries(candidates||{}).filter(([,values])=>Array.isArray(values)&&values.length>1);
+ const matched=passportSuggestedKeys.length;
+ if(passportReviewSummary){
+  passportReviewSummary.replaceChildren();
+  const status=document.createElement("p");
+  status.textContent="Распознано однозначных полей: "+matched+". Расхождений в документе: "+conflicts.length+". Не найдено важных полей: "+missing.length+".";
+  passportReviewSummary.append(status);
+  if(missing.length){const p=document.createElement("p");p.textContent="Не найдено в паспорте (можно заполнить вручную): "+missing.map(k=>passportFieldLabels[k]).join(", ")+". Это не означает, что объект не обладает этими характеристиками.";passportReviewSummary.append(p);}
+  if(conflicts.length){const p=document.createElement("p");p.style.color="#a15b27";p.textContent="В документе обнаружены разные значения — они не подставлены автоматически: "+conflicts.map(([k,v])=>(passportFieldLabels[k]||k)+": "+v.join(" / ")).join("; ")+". Сверьте документ и внесите подтверждённое значение вручную.";passportReviewSummary.append(p);}
+ }
+ if(!matched){passportReviewFields.style.display="block";passportReviewList.textContent="Однозначных значений для автоматического подтверждения нет. Заполните карточку вручную; неподтверждённые поля паспорта не будут считаться источником проверенных фактов.";return;}
  passportReviewFields.style.display="block";
  for(const key of passportSuggestedKeys){
   const field=form.elements.namedItem(key);if(!field)continue;
@@ -294,7 +307,7 @@ function renderPassportReviewFields(fields){
   const state=document.createElement("span");state.style.display="block";state.style.marginTop="3px";
   const update=()=>{
    const matches=passportValueMatches(field,fields[key]);
-   label.textContent=key+": "+String(field.value||"").trim();
+   label.textContent=(passportFieldLabels[key]||key)+": "+String(field.value||"не заполнено").trim();
    state.textContent=matches?"Совпадает со значением в паспорте: "+fields[key]:"Нужно сверить: в карточке «"+String(field.value||"не заполнено")+"», в паспорте «"+fields[key]+"». Подтверждение заблокировано до согласования.";
    state.style.color=matches?"#52694e":"#a15b27";
    check.disabled=!matches;
@@ -330,7 +343,7 @@ if(passportFile&&passportButton&&passportNotice&&passportText){
     const field=form.elements.namedItem(key);
     if(field&&typeof value==="string"&&value.trim()&&!String(field.value||"").trim())field.value=value;
    }
-   renderPassportReviewFields(result.suggestedFields||{});
+   renderPassportReviewFields(result.suggestedFields||{},result.fieldCandidates||{});
    const conflicts=Object.entries(result.fieldCandidates||{}).filter(([,values])=>Array.isArray(values)&&values.length>1).map(([key,values])=>key+": "+values.join(" / "));
    passportNotice.textContent="Текст извлечён. Найдено однозначных полей: "+Object.keys(result.suggestedFields||{}).length+". Проверьте значения в карточке и подтвердите каждое распознанное поле отдельно."+(conflicts.length?" Конфликты (не перенесены в профиль): "+conflicts.join("; ")+". Уточните по документу вручную.":"");
    passportFile.value="";
@@ -786,7 +799,7 @@ photoButton.addEventListener("click",async()=>{
 form.addEventListener("submit",async e=>{e.preventDefault();button.disabled=true;button.textContent="Готовим варианты…";notice.style.display="none";cards.innerHTML="";empty.style.display="none";meta.textContent="AI анализирует объект";
 const data=Object.fromEntries(new FormData(form).entries());
 try{
-if(data.passportId){
+if(data.passportId && passportSuggestedKeys.length){
  const passportResponse=await fetch("/api/passports/"+encodeURIComponent(data.passportId));
  const passportState=await passportResponse.json();
  if(!passportResponse.ok)throw new Error(passportState.error||"Не удалось проверить статус паспорта");
@@ -799,6 +812,7 @@ if(data.passportId){
   throw new Error("Поля паспорта сохранены. Теперь подтвердите или отклоните импортированные факты в блоке «Проверка фактов объекта», затем снова нажмите «Создать 3 варианта объявления».");
  }
 }
+if(data.passportId&&!passportSuggestedKeys.length)delete data.passportId;
 const response=await fetch("/api/draft",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf,"X-Property-ID":data.propertyId||""},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось создать варианты");
 cards.innerHTML=result.variants.map((v,i)=>{const status=v.complianceStatus;const cls=status==="BLOCKED"?"block":status==="REVIEW"||status==="PENDING"?"review":"";const issues=(v.critique?.issues||[]).map(x=>"<li>"+esc(x.message)+"</li>").join("");const facts=(v.usedFacts||[]).join(" · ");const intel=v.critique?.intelligence;const semantic=intel?.semantic;const quality=intel?.quality;const buyerFit=intel?.buyerFit;const intelHtml=intel?'<div class="photo-card" style="margin-top:12px"><strong>Анализ описания · диагностическая оценка '+esc(quality?.score??"н/д")+'/100</strong><p class="photo-feedback">Hook: '+esc(quality?.hook?.type??"н/д")+' · CTA: '+(quality?.cta?.present?"есть":"нет")+' · достоверность: '+esc(intel.factIntegrity?.status??"н/д")+' · неподтверждённые характеристики: '+esc((intel.factIntegrity?.unverifiedDescriptorClaims||[]).join(", ")||"нет")+'</p><p class="photo-feedback">Аудитория: '+esc(buyerFit?.segment??"н/д")+' · аргументы в тексте: '+esc((buyerFit?.expressedFactKeys||[]).join(", ")||"не обнаружены")+' · подтверждённые, но не раскрытые: '+esc((buyerFit?.notExpressedFactKeys||[]).join(", ")||"нет")+'</p><p class="photo-feedback">'+esc(buyerFit?.limitation??"")+'</p>'+((buyerFit?.argumentHypotheses||[]).length?'<ul class="issues">'+buyerFit.argumentHypotheses.map(x=>'<li><strong>'+esc(x.factKey)+'</strong> · '+esc(String(x.factValue))+'<br>Потребность: '+esc(x.buyerNeed)+'<br>Практическая ценность: '+esc(x.practicalValue)+'<br>Аргумент: '+esc(x.argument)+'<br>Черновик формулировки: «'+esc(x.suggestedCopy)+'»<br>Редакционное направление: '+esc(x.editorialDirection)+' · '+(x.status==="EXPRESSED"?"уже раскрыто":"не раскрыто")+' · эффект: не измерен</li>').join("")+'</ul>':"")+((buyerFit?.verificationQuestions||[]).length?'<p class="photo-feedback">Проверить исходные данные:</p><ul class="issues">'+buyerFit.verificationQuestions.map(x=>'<li><strong>'+esc(x.factKey)+'</strong> · приоритет: '+esc(x.priority==="CRITICAL"?"критичный":x.priority==="HIGH"?"высокий":"обычный")+' · '+esc(x.requirement==="HARD_REQUIREMENT"?"обязательный критерий":x.requirement==="PREFERENCE"?"предпочтение":"дополнительный сигнал")+' · '+esc(x.status==="MISSING"?"факт не передан":"факт не подтверждён")+'<br>'+esc(x.priorityReason)+'<br>'+esc(x.question)+'</li>').join("")+'</ul>':"")+'<p class="photo-feedback">Семантика: покрыто '+(semantic?.coveredTerms?.length??0)+' подтверждённых терминов · не раскрыто: '+esc((semantic?.missingGroundedTerms||[]).join(", ")||"нет")+'</p>'+((semantic?.clusterSummary||[]).length?'<p class="photo-feedback">Кластеры: '+semantic.clusterSummary.map(x=>esc(x.cluster)+': '+x.coveredGroundedTerms+'/'+x.groundedTerms+' раскрыто'+(x.termsNeedingVerification?' · '+x.termsNeedingVerification+' требуют проверки':"")).join(" · ")+'</p>':"")+((semantic?.unsupportedTerms||[]).length?'<p class="photo-feedback">Нужна проверка неподтверждённых слов: '+esc(semantic.unsupportedTerms.join(", "))+'</p>':"")+((semantic?.competitorObservations||[]).length?'<p class="photo-feedback">Конкурентные формулировки (только частота, не эффективность): '+semantic.competitorObservations.map(x=>esc(x.phrase)+" — "+Math.round(x.prevalence*100)+"% выборки").join(" · ")+'</p>':"")+(quality?.leadMagnet?.issues?.length?'<p class="photo-feedback">Лид-магнит: '+esc(quality.leadMagnet.issues.join(" "))+'</p>':"")+(intel.scoreDisclaimer?'<p class="photo-feedback">'+esc(intel.scoreDisclaimer)+'</p>':"")+'</div>':"";return '<article class="result" data-version-id="'+esc(v.id||"") +'"><div class="result-top"><span class="angle">'+esc(labels[v.angle]||v.angle)+'</span><span class="verdict '+cls+'">'+esc(status)+'</span></div><input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea>'+(issues?'<ul class="issues">'+issues+'</ul>':'')+intelHtml+'<div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button></div><div class="facts">Факты: '+esc(facts||"не указаны")+'</div></article>'}).join("");
 const checklist=result.preparationChecklist;
