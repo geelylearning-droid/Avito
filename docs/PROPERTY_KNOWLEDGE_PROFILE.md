@@ -51,7 +51,7 @@ The persistence layer now supports explicit `confirm` and `reject` decisions for
 
 A confirmation requires at least one evidence record. Before confirming, the store checks for competing active values for the same property/scope/field. If another value exists, the attempted confirmation and the competing facts are marked `conflict`; the reviewer must reject or otherwise resolve the competing value and explicitly review the retained fact again. A rejection is never silently reversed.
 
-This review operation is currently a backend persistence capability only. It is intentionally not exposed as a public HTTP action until the application has a trusted authenticated reviewer identity and authorization checks. Passing a reviewer ID supplied directly by an unauthenticated client would not be an acceptable audit trail.
+The review operation is exposed through a dedicated employee workflow on the stacked follow-up branch `feat/pkp-secure-review-workflow-p0`. Its API requires a short-lived HMAC assertion from a trusted reverse proxy; the assertion binds method, request target, body digest, reviewer subject, permissions and property scope. The server rejects client-supplied reviewer identity and writes the verified subject into the audit record. Without `CONTENT_STUDIO_TRUSTED_REVIEWER_SECRET`, the review API fails closed with 503. The UI displays individual facts, evidence and review history and requires a reason for confirm/reject. This does not yet authenticate every other Content Studio route; global API authentication remains a separate deployment requirement.
 
 ## Fact Verification Engine
 
@@ -86,10 +86,11 @@ The `property_fact_reviews` audit table is protected by a database trigger again
 
 ## Next implementation steps
 
-1. Add an authenticated employee review interface for individual PKP facts; do not accept reviewer identity from an unauthenticated request body.
-2. Add trusted source-record mapping and source-specific freshness policies.
-3. Add transactional group-level conflict resolution and explicit supersedes links.
-4. Add full migration-chain integration coverage against a clean PostgreSQL database.
+1. Complete CI validation and review of the secure employee fact-review slice in the stacked follow-up PR.
+2. Configure a trusted reverse proxy to strip client identity headers and issue the signed assertion; until then the review API remains unavailable.
+3. Add trusted source-record mapping and source-specific freshness policies.
+4. Add transactional group-level conflict resolution and explicit supersedes links.
+5. Add full migration-chain integration coverage against a clean PostgreSQL database.
 
 ## Explicit non-goals
 
