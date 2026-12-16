@@ -1,0 +1,162 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import { createServer } from "node:net";
+import pg from "pg";
+import { hashEmployeePassword } from "../src/application/auth/employee-auth-crypto.js";
+import { PostgresEmployeeAuthStore } from "../src/infrastructure/db/postgres-employee-auth-store.js";
+
+const baseUrl = process.env.TEST_DATABASE_URL?.trim();
+function databaseUrl(base: string, database: string): string {
+  const url = new URL(base); url.pathname = "/" + database; return url.toString();
+}
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve, reject) => server.listen(0, "127.0.0.1", resolve).once("error", reject));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Could not allocate a test port");
+  const port = address.port;
+  await new Promise<void>(resolve => server.close(() => resolve()));
+  return port;
+}
+async function waitForServer(url: string, child: ReturnType<typeof spawn>): Promise<void> {
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) throw new Error("Content Studio server exited before becoming ready");
+    try { if ((await fetch(url + "/health")).ok) return; } catch {}
+    await new Promise(resolve => setTimeout(resolve, 150));
+  }
+  throw new Error("Content Studio server did not become ready");
+}
+
+test("employee login creates opaque session, exposes CSRF token and supports logout", {
+  skip: !baseUrl,
+  timeout: 120_000,
+}, async () => {
+  const parsed = new URL(baseUrl!);
+  const baseDatabase = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
+  assert.match(baseDatabase, /test/i, "TEST_DATABASE_URL must point to a test database");
+  assert.ok(["localhost", "127.0.0.1"].includes(parsed.hostname), "integration test is restricted to localhost PostgreSQL");
+
+  const database = "employee_auth_http_" + randomUUID().replace(/-/g, "");
+  const url = databaseUrl(baseUrl!, database);
+  const admin = new pg.Pool({ connectionString: baseUrl!, max: 1 });
+  let pool: pg.Pool | undefined;
+  let child: ReturnType<typeof spawn> | undefined;
+  let output = "";
+  try {
+    await admin.query('CREATE DATABASE "' + database + '"');
+    pool = new pg.Pool({ connectionString: url, max: 2 });
+    await pool.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
+    await pool.query("CREATE TABLE properties (id uuid PRIMARY KEY)");
+    await pool.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
+    for (const filename of [
+      "0061_property_knowledge_profile.sql",
+      "0062_property_fact_reviews.sql",
+      "0063_content_studio_employee_auth.sql",
+    ]) {
+      await pool.query(await readFile(join(process.cwd(), "migrations", filename), "utf8"));
+    }
+    const password = "integration-admin-password-2026";
+    const passwordHash = await hashEmployeePassword(password);
+    await new PostgresEmployeeAuthStore(pool).createInitialAdmin({
+      login: "http.admin",
+      displayName: "HTTP Admin",
+      passwordHash,
+    });
+
+    const port = await freePort();
+    child = spawn(process.execPath, ["--import", "tsx", "scripts/content-studio-server.ts"], {
+      env: {
+        ...process.env,
+        DATABASE_URL: url,
+        CONTENT_STUDIO_HOST: "127.0.0.1",
+        CONTENT_STUDIO_PORT: String(port),
+        OPENAI_API_KEY: "",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    child.stdout?.setEncoding("utf8").on("data", (chunk: string) => { output += chunk; });
+    child.stderr?.setEncoding("utf8").on("data", (chunk: string) => { output += chunk; });
+    const origin = "http://127.0.0.1:" + port;
+    await waitForServer(origin, child);
+
+    const anonymous = await fetch(origin + "/api/auth/session");
+    assert.equal(anonymous.status, 200);
+    assert.equal((await anonymous.json() as { authenticated: boolean }).authenticated, false);
+
+    const noOrigin = await fetch(origin + "/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ login: "http.admin", password }),
+    });
+    assert.equal(noOrigin.status, 403, "login must reject requests without a same-origin Origin header");
+
+    const invalid = await fetch(origin + "/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: origin },
+      body: JSON.stringify({ login: "unknown.user", password }),
+    });
+    assert.equal(invalid.status, 401);
+    const invalidBody = await invalid.json() as { error: string };
+
+    const login = await fetch(origin + "/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: origin },
+      body: JSON.stringify({ login: "HTTP.ADMIN", password }),
+    });
+    assert.equal(login.status, 200, await login.clone().text());
+    const loginBody = await login.json() as { authenticated: boolean; csrfToken: string; user: { role: string } };
+    assert.equal(loginBody.authenticated, true);
+    assert.equal(loginBody.user.role, "admin");
+    assert.match(loginBody.csrfToken, /^[A-Za-z0-9_-]{43}$/);
+
+    const setCookie = login.headers.get("set-cookie") ?? "";
+    const sessionToken = /cs_session=([^;,]+)/.exec(setCookie)?.[1];
+    const csrfCookie = /cs_csrf=([^;,]+)/.exec(setCookie)?.[1];
+    assert.ok(sessionToken, "login must set HttpOnly session cookie");
+    assert.ok(csrfCookie, "login must set readable CSRF cookie");
+    assert.equal(csrfCookie, loginBody.csrfToken);
+    assert.match(setCookie, /cs_session=[^;,]+; Path=\/api; HttpOnly; SameSite=Strict/);
+    const cookie = "cs_session=" + sessionToken + "; cs_csrf=" + csrfCookie;
+
+    const authenticated = await fetch(origin + "/api/auth/session", { headers: { Cookie: cookie } });
+    const sessionBody = await authenticated.json() as { authenticated: boolean; user: { login: string }; csrfToken: string };
+    assert.equal(sessionBody.authenticated, true);
+    assert.equal(sessionBody.user.login, "http.admin");
+    assert.equal(sessionBody.csrfToken, loginBody.csrfToken);
+
+    const badCsrf = await fetch(origin + "/api/auth/logout", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    assert.equal(badCsrf.status, 403);
+
+    const logout = await fetch(origin + "/api/auth/logout", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    assert.equal(logout.status, 200, await logout.clone().text());
+
+    const afterLogout = await fetch(origin + "/api/auth/session", { headers: { Cookie: cookie } });
+    assert.equal((await afterLogout.json() as { authenticated: boolean }).authenticated, false);
+    assert.equal(invalidBody.error, "Invalid login or password.");
+  } catch (error) {
+    throw new Error((error instanceof Error ? error.message : String(error)) + "\nServer output:\n" + output);
+  } finally {
+    child?.kill("SIGTERM");
+    if (child) await new Promise<void>(resolve => {
+      if (child!.exitCode !== null) return resolve();
+      child!.once("exit", () => resolve());
+      setTimeout(() => { child!.kill("SIGKILL"); resolve(); }, 3000);
+    });
+    await pool?.end();
+    await admin.query('DROP DATABASE IF EXISTS "' + database + '" WITH (FORCE)').catch(() => undefined);
+    await admin.end();
+  }
+});
