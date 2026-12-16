@@ -68,7 +68,7 @@ Automated CI for the current PR heads was checked on 2026-12-16:
 **Follow-up after the PR #176 audit (2026-12-16):**
 - PR #176 remediation head: `3151a741b7c723bd45a42e9f583f991f8cfa62a8`; run `49783989656` succeeded (typecheck, 824 tests, isolated restore drill).
 - PR #179 adds migration `0065_passport_document_review_audit.sql` and atomic append-only employee review history. Latest head: `8f4dbe03ce032f9e54bacfc98277cf97dbae5353`.
-- First CI on an intermediate PR #179 head `1ad28b78fdc8472a667dd5ddb66b6990d1bfe0ed` failed typecheck and two fixture tests. Root causes were identified and corrected in later commits; no successful CI for the latest PR #179 head has yet been observed.
+- First CI on an intermediate PR #179 head `1ad28b78fdc8472a667dd5ddb66b6990d1bfe0ed` failed typecheck and two fixture tests. Root causes were identified and corrected in later commits. Current CI run `49785274741` on latest head `8f4dbe03ce032f9e54bacfc98277cf97dbae5353` has passed repository-sanity and TypeScript and is still running tests.
 - PR #179 remains Draft and unmerged. Do not manually rerun workflows; wait for automatic CI on the latest head.
 - PR #176 photo HTTP coverage is partial: property validation and invalid signature are covered; full successful upload/analyzer failure/DB rollback/gallery lifecycle coverage remains open.
 
