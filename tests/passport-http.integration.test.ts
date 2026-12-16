@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { createServer } from "node:net";
 import { createServer as createHttpServer } from "node:http";
 import pg from "pg";
+import { chromium } from "playwright";
 import { createSyntheticPassportDocx } from "./helpers/synthetic-passport-docx.js";
 import { hashEmployeePassword } from "../src/application/auth/employee-auth-crypto.js";
 import { PostgresEmployeeAuthStore } from "../src/infrastructure/db/postgres-employee-auth-store.js";
@@ -46,9 +47,11 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
   const mediaDir=join(workDir,"media");
   const admin=new Pool({connectionString:baseUrl,max:1});
   let server:ReturnType<typeof spawn>|undefined;
+  let browser:Awaited<ReturnType<typeof chromium.launch>>|undefined;
   let vision:ReturnType<typeof createHttpServer>|undefined;
   let serverOutput="";
    let copywriterRequests=0;
+  let visionPhotoRequests=0;
   const visionPort=await freePort();
   try{
     await admin.query('CREATE DATABASE "'+database+'"');
@@ -57,6 +60,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     try {
       await setup.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
       await setup.query("CREATE TABLE properties (id uuid PRIMARY KEY, property_type text, status text, address text, complex_name text, rooms integer, area_m2 numeric, floor integer, floors_total integer, price_kopecks bigint, available boolean, source_payload jsonb NOT NULL DEFAULT '{}'::jsonb, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now())");
+      await setup.query("CREATE TABLE listings (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), property_id uuid NOT NULL REFERENCES properties(id), platform text NOT NULL CHECK (platform = 'avito'), external_item_id text, state text NOT NULL, autonomy_level text NOT NULL CHECK (autonomy_level IN ('L0','L1','L2','L3')), moderation_reason text, published_at timestamptz, activated_at timestamptz, expires_at timestamptz, archived_at timestamptz, last_platform_sync_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE (platform, external_item_id))");
       await setup.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
       for (const migration of ["0009_content_versions.sql","0011_listing_media.sql","0012_media_semantics.sql","0013_media_analysis_state.sql","0014_media_visual_feedback.sql","0038_content_studio_version_selection.sql","0055_listing_media_storage.sql","0056_listing_media_cover.sql","0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql","0063_content_studio_employee_auth.sql","0064_passport_property_binding.sql","0065_passport_document_review_audit.sql","0067_content_generation_audit.sql","0068_listing_media_photo_roles.sql"]) {
         const sql = await readFile(join(process.cwd(),"migrations",migration),"utf8");
@@ -100,6 +104,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
            output_text:JSON.stringify({
              qualityScore:0.8,brightnessScore:0.7,clutterScore:0.2,attractivenessScore:0.75,
              informationScore:0.9,scene:"INTERIOR",hasTextOverlay:false,hasWatermark:false,
+             photoRole:visionPhotoRequests++%2===0?"LIVING_ROOM":"COVER_CANDIDATE",
              width:640,height:480,visualFeedback:"Synthetic passport-to-photo acceptance",
            }),
          }));
@@ -465,10 +470,272 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       assert.equal(selection.rows[0]?.id,editedBody.versionId);
     }finally{await selectedDb.end();}
 
+    if(process.env.RUN_BROWSER_ACCEPTANCE === "1") {
+      // Real-browser acceptance: repeat the employee workflow through the rendered UI,
+      // using only synthetic properties, a local synthetic model endpoint and isolated PostgreSQL.
+      const browserPropertyId=randomUUID();
+      const browserSecondPropertyId=randomUUID();
+      const browserUnassignedPropertyId=randomUUID();
+      const browserSetup=new Pool({connectionString:databaseUrl,max:1});
+      try{
+        await browserSetup.query(
+          "INSERT INTO properties(id,complex_name,address) VALUES ($1,$2,$3),($4,$5,$6),($7,$8,$9)",
+          [
+            browserPropertyId,"Клубный дом «Тестовый»","г. Воронеж, ул. Тестовая, д. 10",
+            browserSecondPropertyId,"Второй синтетический объект","г. Воронеж, ул. Вторая, д. 20",
+            browserUnassignedPropertyId,"Объект без доступа","г. Воронеж, ул. Закрытая, д. 30",
+          ],
+        );
+        const authStore=new PostgresEmployeeAuthStore(browserSetup);
+        const users=await authStore.listUsers();
+        const adminUser=users.find(user=>user.role==="admin");
+        const reviewerUser=users.find(user=>user.login==="passport.http.reviewer");
+        assert.ok(adminUser&&reviewerUser);
+        await authStore.grantProperty({userId:reviewerUser.id,propertyId:browserPropertyId,grantedBy:adminUser.id});
+        await authStore.grantProperty({userId:reviewerUser.id,propertyId:browserSecondPropertyId,grantedBy:adminUser.id});
+      }finally{await browserSetup.end();}
+  
+      browser=await chromium.launch({headless:true});
+      const page=await browser.newPage();
+      const browserErrors:string[]=[];
+      const browserHttpFailures:Array<{status:number;method:string;url:string}>=[];
+      let browserAuthenticated=false;
+      page.on("response",response=>{
+        if(browserAuthenticated&&response.status()>=400){
+          browserHttpFailures.push({
+            status:response.status(),
+            method:response.request().method(),
+            url:response.url(),
+          });
+        }
+      });
+      page.on("pageerror",error=>browserErrors.push("pageerror: "+error.message));
+      // The unauthenticated landing page intentionally probes protected endpoints and receives 401.
+      // Start collecting console errors after successful reviewer login; keep uncaught JS errors visible throughout.
+      page.on("console",message=>{
+        if(browserAuthenticated&&message.type()==="error")browserErrors.push("console: "+message.text());
+      });
+      await page.goto(base,{waitUntil:"domcontentloaded"});
+      await page.locator("#auth-login").fill("passport.http.reviewer");
+      await page.locator("#auth-password").fill("passport-http-reviewer-password-2026");
+      await page.locator("#auth-login-form button[type=submit]").click();
+      await page.locator("#auth-current").waitFor({state:"visible"});
+      browserAuthenticated=true;
+      await page.waitForFunction((id)=>(
+        Array.from((document.querySelector("#passport-property-select") as HTMLSelectElement|null)?.options??[])
+          .some(option=>option.value===id)
+      ),browserPropertyId);
+      await page.locator("#passport-property-select").selectOption(browserPropertyId);
+      await page.waitForFunction((id)=>(
+        (document.querySelector('#property-form [name="propertyId"]') as HTMLInputElement|null)?.value===id
+      ),browserPropertyId);
+  
+      const browserDocx=createSyntheticPassportDocx([
+        ["Название проекта","Клубный дом «Тестовый»","Подтверждено"],
+        ["Адрес","г. Воронеж, ул. Тестовая, д. 10","Подтверждено"],
+        ["Город","Воронеж","Подтверждено"],
+        ["Район","Центральный","Подтверждено"],
+        ["Комнатность","1","Подтверждено"],
+        ["Общая площадь","34.8","Подтверждено"],
+        ["Цена","7395000","Подтверждено"],
+        ["Этаж","8","Подтверждено"],
+        ["Этажность","25","Подтверждено"],
+      ]);
+      await page.locator("#passport-file").setInputFiles({
+        name:"browser-synthetic-passport.docx",
+        mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        buffer:browserDocx,
+      });
+      await page.locator("#import-passport").click();
+      await page.waitForFunction(()=>(
+        document.querySelector("#passport-notice")?.textContent?.includes("Текст извлечён")===true
+      ));
+      await page.locator('#property-form [name="city"]').fill("Воронеж");
+      await page.locator('#property-form [name="rooms"]').fill("1");
+      await page.locator('#property-form [name="area"]').fill("34.8");
+      await page.locator('#property-form [name="price"]').fill("7395000");
+      await page.locator('#property-form [name="floor"]').fill("8");
+      await page.locator('#property-form [name="floorsTotal"]').fill("25");
+      await page.locator('#property-form [name="status"]').selectOption("AVAILABLE");
+      const passportChecks=page.locator("#passport-review-list input[data-passport-key]");
+      const passportCheckCount=await passportChecks.count();
+      assert.equal(passportCheckCount,9,"browser passport parser must extract every fact later used in the draft");
+      for(let index=0;index<passportCheckCount;index++) await passportChecks.nth(index).check();
+      await page.locator("#generate").click();
+      await page.waitForFunction(()=>(
+        document.querySelectorAll("#pkp-facts-list article").length>0 &&
+        (document.querySelector("#notice")?.textContent||"").includes("подтвердите или отклоните")
+      ),undefined,{timeout:60000});
+  
+      let pendingFacts=page.locator("#pkp-facts-list article").filter({hasText:"pending_review"});
+      let pendingCount=await pendingFacts.count();
+      assert.ok(pendingCount>0,"passport review must import facts into PKP as pending, not confirmed");
+      while(pendingCount>0){
+        const pendingCard=pendingFacts.first();
+        await pendingCard.locator("textarea").fill("Сверено с синтетическим паспортом в браузерном acceptance.");
+        await pendingCard.getByRole("button",{name:"Подтвердить",exact:true}).click();
+        await page.waitForFunction((previousCount)=>(
+          Array.from(document.querySelectorAll("#pkp-facts-list article"))
+            .filter(card=>card.textContent?.includes("pending_review")).length < previousCount
+        ),pendingCount);
+        pendingFacts=page.locator("#pkp-facts-list article").filter({hasText:"pending_review"});
+        pendingCount=await pendingFacts.count();
+      }
+      const draftResponsePromise=page.waitForResponse(response=>(
+        new URL(response.url()).pathname==="/api/draft"
+      ));
+      await page.locator("#generate").click();
+      const draftResponse=await draftResponsePromise;
+      const draftResponseBody=await draftResponse.json();
+      assert.equal(draftResponse.status(),200,
+        "browser draft endpoint must accept only reviewed facts: "+JSON.stringify(draftResponseBody));
+      await page.locator("#cards .result").nth(2).waitFor({state:"visible",timeout:30000});
+      assert.equal(await page.locator("#cards .result").count(),3,"browser UI must render all three generated approaches");
+  
+      const firstResult=page.locator("#cards .result").first();
+      await firstResult.locator('input[aria-label="Заголовок"]').fill("Синтетическая квартира — проверенный заголовок");
+      await firstResult.locator('textarea[aria-label="Описание"]').fill(
+        "Подтверждённые характеристики синтетического объекта. Сотрудник проверил сведения по документу и может уточнить детали перед просмотром.",
+      );
+      await firstResult.locator("button[data-save]").click();
+      await firstResult.locator("button[data-save]").filter({hasText:"Сохранено новой версией"}).waitFor({state:"visible"});
+      await firstResult.locator("button[data-select-primary]").click();
+      await firstResult.locator("button[data-select-primary]").filter({hasText:"Основной вариант выбран"}).waitFor({state:"visible"});
+  
+      await page.locator("#saved-history > summary").click();
+      await page.locator("#saved-objects").selectOption(browserPropertyId);
+      await page.locator("#load-history").click();
+      await page.locator("#compare-panel").waitFor({state:"visible"});
+      await page.locator("#compare-a").selectOption({index:0});
+      await page.locator("#compare-b").selectOption({index:1});
+      await page.locator("#compare-now").click();
+      await page.locator("#compare-output article").nth(1).waitFor({state:"visible"});
+      assert.equal(await page.locator("#compare-output article").count(),2,
+        "employee must be able to compare saved titles and descriptions in the browser");
+  
+      // Photo mutations are intentionally admin-only. Keep the reviewer workflow
+      // above unchanged and exercise upload/reorder/cover/delete in a separate admin session.
+      const adminPage=await browser.newPage();
+      const adminBrowserErrors:string[]=[];
+      let adminBrowserAuthenticated=false;
+      adminPage.on("pageerror",error=>adminBrowserErrors.push("pageerror: "+error.message));
+      // The unauthenticated landing page intentionally probes protected endpoints and receives 401.
+      // Start collecting console errors after successful admin login; keep uncaught JS errors visible throughout.
+      adminPage.on("console",message=>{
+        if(adminBrowserAuthenticated&&message.type()==="error")adminBrowserErrors.push("console: "+message.text());
+      });
+      await adminPage.goto(base,{waitUntil:"domcontentloaded"});
+      await adminPage.locator("#auth-login").fill("passport.http.admin");
+      await adminPage.locator("#auth-password").fill("passport-http-admin-password-2026");
+      await adminPage.locator("#auth-login-form button[type=submit]").click();
+      await adminPage.locator("#auth-current").waitFor({state:"visible"});
+      adminBrowserAuthenticated=true;
+      await adminPage.waitForFunction((id)=>(
+        Array.from((document.querySelector("#passport-property-select") as HTMLSelectElement|null)?.options??[])
+          .some(option=>option.value===id)
+      ),browserPropertyId);
+      await adminPage.locator("#passport-property-select").selectOption(browserPropertyId);
+      await adminPage.waitForFunction((id)=>(
+        (document.querySelector('#property-form [name="propertyId"]') as HTMLInputElement|null)?.value===id
+      ),browserPropertyId);
+  
+      const tinyPng=Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/r9sAAAAASUVORK5CYII=",
+        "base64",
+      );
+      const initialGalleryStatus=await adminPage.locator("#photo-library-status").textContent();
+      await adminPage.locator("#photo-files").setInputFiles([
+        {name:"synthetic-room-a.png",mimeType:"image/png",buffer:tinyPng},
+        {name:"synthetic-room-b.png",mimeType:"image/png",buffer:tinyPng},
+      ]);
+      const photoResponsePromise=adminPage.waitForResponse(response=>(
+        new URL(response.url()).pathname==="/api/photo-assess"
+      ));
+      await adminPage.locator("#analyze-photos").click();
+      const photoResponse=await photoResponsePromise;
+      const photoResponseBody=await photoResponse.json();
+      assert.equal(photoResponse.status(),200,"admin photo assessment API failed: "+JSON.stringify(photoResponseBody));
+      await adminPage.waitForFunction(()=>(
+        (document.querySelector("#photo-notice") as HTMLElement|null)?.style.display!=="none" &&
+        !!document.querySelector("#photo-notice")?.textContent?.trim()
+      ),undefined,{timeout:30000});
+      const photoNoticeText=await adminPage.locator("#photo-notice").textContent();
+      assert.match(photoNoticeText??"",/Сохранено фотографий: 2/,"admin photo upload was not confirmed by the UI: "+(photoNoticeText??""));
+      await adminPage.waitForFunction((initial)=>(
+        (document.querySelector("#photo-library-status")?.textContent??"")!==initial &&
+        (document.querySelector("#photo-library-status")?.textContent??"")!=="Загружаем сохранённую галерею…"
+      ),initialGalleryStatus,{timeout:30000});
+      const galleryStatus=await adminPage.locator("#photo-library-status").textContent();
+      assert.equal(await adminPage.locator("#photo-library [data-photo-id]").count(),2,
+        "admin photo gallery did not load two saved images: "+(galleryStatus??""));
+      const roleTexts=await adminPage.locator("#photo-library [data-photo-id]").allTextContents();
+      assert.ok(roleTexts.some(value=>value.includes("Тип: LIVING_ROOM")),"gallery must show the recognized living-room role: "+roleTexts.join(" | "));
+      assert.ok(roleTexts.some(value=>value.includes("Тип: COVER_CANDIDATE")),"gallery must show the recognized cover-candidate role: "+roleTexts.join(" | "));
+      const galleryRecommendation=adminPage.locator("#photo-gallery-recommendation");
+      await galleryRecommendation.waitFor({state:"visible"});
+      assert.match(await galleryRecommendation.textContent()??"",/Рекомендуемый порядок фотографий/,
+        "two recognized photo roles must produce an explained gallery-order recommendation");
+      const beforeRecommendation=await adminPage.locator("#photo-library [data-photo-id]").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-photo-id")));
+      await galleryRecommendation.locator('button[data-apply-gallery-order]').click();
+      await adminPage.waitForFunction(()=>(
+        (document.querySelector("#photo-library-status")?.textContent||"").includes("Рекомендуемый порядок сохранён")
+      ));
+      const afterRecommendation=await adminPage.locator("#photo-library [data-photo-id]").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-photo-id")));
+      assert.equal(afterRecommendation[0],beforeRecommendation[1],
+        "role-based recommendation must move the cover candidate ahead of the living-room photo");
+      const secondPhoto=adminPage.locator("#photo-library [data-photo-id]").nth(1);
+      await secondPhoto.locator('button[data-move="up"]').click();
+      await adminPage.locator("#save-photo-order").click();
+      await adminPage.waitForFunction(()=>(
+        (document.querySelector("#photo-library-status")?.textContent||"").includes("Порядок фотографий сохранён")
+      ));
+      await adminPage.locator('#photo-library [data-photo-id]').first().locator("button[data-cover]").click();
+      await adminPage.waitForFunction(()=>(
+        (document.querySelector("#photo-library-status")?.textContent||"").includes("Обложка сохранена")
+      ));
+      adminPage.on("dialog",dialog=>dialog.accept());
+      await adminPage.locator('#photo-library [data-photo-id]').last().locator("button[data-delete]").click();
+      await adminPage.waitForFunction(()=>document.querySelectorAll("#photo-library [data-photo-id]").length===1);
+      assert.deepEqual(adminBrowserErrors,[],"admin photo workflow must not emit console or uncaught JavaScript errors");
+      await adminPage.close();
+  
+      const inaccessibleOption=await page.locator("#passport-property-select option").evaluateAll(
+        (options,id)=>options.some(option=>(option as HTMLOptionElement).value===id),
+        browserUnassignedPropertyId,
+      );
+      assert.equal(inaccessibleOption,false,"property picker must not expose ungranted objects");
+  
+      await page.locator("#passport-property-select").selectOption(browserSecondPropertyId);
+      await page.waitForFunction((id)=>(
+        (document.querySelector('#property-form [name="propertyId"]') as HTMLInputElement|null)?.value===id
+      ),browserSecondPropertyId);
+      await page.waitForFunction(()=>(
+        (document.querySelector("#passport-extracted-text") as HTMLTextAreaElement|null)?.value==="" &&
+        (document.querySelector('#property-form [name="passportId"]') as HTMLInputElement|null)?.value==="" &&
+        document.querySelectorAll("#pkp-facts-list article").length===0 &&
+        document.querySelectorAll("#photo-library [data-photo-id]").length===0 &&
+        document.querySelectorAll("#cards .result").length===0
+      ));
+      assert.match(
+        await page.locator("#readiness-summary").textContent()??"",
+        /Публикация через Content Studio не выполняется|Комплект собран для финальной проверки сотрудником/,
+        "readiness must explain that this workflow prepares a draft for employee review and does not publish it",
+      );
+      assert.equal(
+        await page.getByRole("button",{name:/опубликовать/i}).count(),
+        0,
+        "the local Content Studio workflow must not expose a publication action",
+      );
+      assert.deepEqual(browserErrors,[],"browser journey must not emit console or uncaught JavaScript errors; HTTP responses >=400: "+JSON.stringify(browserHttpFailures));
+      await browser.close();
+      browser=undefined;
+    }
+
   }catch(error){
     if(server) throw new Error((error instanceof Error?error.message:String(error))+"\nServer output:\n"+serverOutput);
     throw error;
   }finally{
+    if(browser) await browser.close().catch(()=>undefined);
     server?.kill("SIGTERM");
     if(server) await new Promise<void>(resolve=>{if(server!.exitCode!==null)return resolve();server!.once("exit",()=>resolve());setTimeout(()=>{server!.kill("SIGKILL");resolve();},3000);});
     await admin.query('DROP DATABASE IF EXISTS "'+database+'"').catch((error: unknown) => {
