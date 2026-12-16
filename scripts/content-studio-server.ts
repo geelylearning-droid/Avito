@@ -396,7 +396,7 @@ photoButton.addEventListener("click",async()=>{
   const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({photos,propertyId})});
   const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка сохранения фотографий");
   photoResults.innerHTML=result.assessments.map(item=>{const a=item.assessment;const pct=n=>Math.round(n*100)+"%";return '<article class="photo-card"><img src="'+esc(item.preview)+'" alt="'+esc(item.name)+'"><strong>'+esc(item.name)+'</strong><div class="photo-score">Общее качество: '+pct(a.qualityScore)+' · Привлекательность: '+pct(a.attractivenessScore??0)+'</div><p class="photo-feedback">'+esc(a.visualFeedback||"Нет дополнительных рекомендаций")+'</p><p class="photo-feedback">Свет: '+pct(a.brightnessScore)+' · Информативность: '+pct(a.informationScore??0)+' · Загруженность кадра: '+pct(a.clutterScore)+'</p><p class="photo-feedback">Сцена: '+esc(a.scene||"не определена")+' · Текст: '+(a.hasTextOverlay?"есть":"нет")+' · Водяной знак: '+(a.hasWatermark?"есть":"нет")+'</p><p class="photo-feedback">Сохранено: '+esc(item.mediaId)+'</p></article>'}).join("");
-  form.elements.namedItem("propertyId").value=result.propertyId;photoNotice.textContent="Сохранено фотографий: "+result.assessments.length+" · объект: "+result.propertyId;photoNotice.style.display="block";photoFiles.value="";
+  form.elements.namedItem("propertyId").value=result.propertyId;photoNotice.textContent="Сохранено фотографий: "+result.assessments.length+" · объект: "+result.propertyId;photoNotice.style.display="block";photoFiles.value="";document.getElementById("load-photo-library")?.click();
  }catch(err){photoNotice.textContent=err.message;photoNotice.style.display="block"}
  finally{photoButton.disabled=false;photoButton.textContent="Сохранить и оценить фотографии"}
 });
@@ -432,7 +432,7 @@ if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
   if(action.dataset.delete){
    if(!confirm("Удалить эту фотографию из галереи?"))return;
    action.disabled=true;
-   try{const response=await fetch("/api/photo-delete",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({propertyId,photoId:card.dataset.photoId})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось удалить фотографию");card.remove();photoLibraryIds=Array.from(photoLibrary.querySelectorAll("[data-photo-id]")).map(el=>el.dataset.photoId);savePhotoOrder.disabled=photoLibraryIds.length<2;photoLibraryStatus.textContent="Фотография удалена.";}catch(error){photoLibraryStatus.textContent=error.message;action.disabled=false}
+   try{const response=await fetch("/api/photo-delete",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({propertyId,photoId:card.dataset.photoId})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось удалить фотографию");card.remove();await loadPhotoLibrary();photoLibraryStatus.textContent="Фотография удалена.";}catch(error){photoLibraryStatus.textContent=error.message;action.disabled=false}
    return;
   }
   const sibling=button.dataset.move==="up"?card.previousElementSibling:card.nextElementSibling;
