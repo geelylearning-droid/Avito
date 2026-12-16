@@ -27,7 +27,7 @@ function parseAssessment(raw: string): MediaQualityAssessment {
   const scene = parsed.scene;
   const photoRole = parsed.photoRole;
   const allowedRoles = ["COVER_CANDIDATE","FLOORPLAN","LIVING_ROOM","KITCHEN","BEDROOM","BATHROOM","VIEW","BUILDING","YARD","ENTRANCE","PARKING","INFRASTRUCTURE","MAP","OTHER"];
-  if (typeof photoRole !== "string" || !allowedRoles.includes(photoRole)) throw new Error("Invalid vision response photoRole");
+  const normalizedPhotoRole = typeof photoRole === "string" && allowedRoles.includes(photoRole) ? photoRole : "OTHER";
   if (scene !== "INTERIOR" && scene !== "EXTERIOR" && scene !== "FLOORPLAN" && scene !== "OTHER") {
     throw new Error("Invalid vision response scene");
   }
@@ -37,7 +37,7 @@ function parseAssessment(raw: string): MediaQualityAssessment {
   return normalizeAssessment({
     qualityScore:numeric("qualityScore"), brightnessScore:numeric("brightnessScore"),
     clutterScore:numeric("clutterScore"), attractivenessScore:numeric("attractivenessScore"),
-    informationScore:numeric("informationScore"), scene, photoRole:photoRole as import("../../application/media/photo-intelligence.js").PhotoRole, hasTextOverlay:parsed.hasTextOverlay,
+    informationScore:numeric("informationScore"), scene, photoRole:normalizedPhotoRole as import("../../application/media/photo-intelligence.js").PhotoRole, hasTextOverlay:parsed.hasTextOverlay,
     hasWatermark:parsed.hasWatermark,
     ...(typeof parsed.visualFeedback === "string" ? { visualFeedback:parsed.visualFeedback } : {}),
     ...(typeof parsed.width === "number" ? { width:parsed.width } : {}),
