@@ -144,8 +144,8 @@ test("Metropol synthetic-only finish, window view and courtyard claims require v
   ];
   const result = analyzeDescriptionIntelligence({
     content: {
-      ...content("Студия 34,8 м², 8 этаж"),
-      description: "Чистовая отделка. Вид во двор. Закрытый двор без машин. Напишите для просмотра.",
+      ...content("Чистовая отделка. Вид во двор. Закрытый двор без машин. Напишите для просмотра."),
+      title: "Студия 34,8 м², 8 этаж",
     },
     facts: metropolFacts,
   });
