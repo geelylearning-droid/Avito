@@ -104,7 +104,7 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     server.stderr?.setEncoding("utf8").on("data", (chunk: string) => { output += chunk; });
     const base = "http://127.0.0.1:" + port;
     await waitForServer(base, server);
-    const login = await authFetch(base + "/api/auth/login", {
+    const login = await fetch(base + "/api/auth/login", {
       method: "POST", headers: { "Content-Type": "application/json", Origin: base },
       body: JSON.stringify({ login: "photo.http.admin", password: "photo-http-admin-password-2026" }),
     });
