@@ -2,7 +2,7 @@
 
 **Audit snapshot:** 2026-12-16  
 **Reviewed branch:** `integration/content-studio-stack-2026-12`  
-**Reviewed HEAD before this audit document:** `067c6f0308bae1bd6fdd64533d21cfd91a68c904`  
+**Reviewed HEAD:** `41809acadeb185c1ca6f559cb8dd842a818585af`  
 **Product boundary:** local employee workflow only. No Avito/CRM connection, no live listing mutation, no automatic publication, no public deployment.
 
 This document is the working acceptance checklist for the first useful Content Studio release. It deliberately separates implemented code, automated evidence, browser usability and commercial proof.
@@ -29,13 +29,14 @@ This document is the working acceptance checklist for the first useful Content S
 - URL: https://github.com/geelylearning-droid/Avito/pull/187
 - Branch: `integration/content-studio-stack-2026-12`; base: `main`.
 - Status: open Draft, not merged.
-- At the audit snapshot, GitHub compare reported the branch as diverged from `main`, 363 commits ahead and 3 behind; the PR contained 71 changed files and approximately 9.3k additions. A mergeable flag is not a substitute for reviewing this unusually broad integration diff.
+- At the audit snapshot, GitHub compare reported the branch as diverged from `main`, 363 commits ahead and 3 behind; the PR contained 71 changed files and approximately 9.3k additions. GitHub currently reports the PR as mergeable, but that flag is not a substitute for reviewing this unusually broad integration diff.
 - The branch must remain Draft until scope, migration compatibility, security and browser acceptance are reviewed. Do not merge automatically when CI turns green.
 
 ### CI evidence
 
 - Run #2546 on `ae909f142b61d8cad2e528af100a1f32f003bfeb` failed: TypeScript passed; 864 of 865 tests passed. The one failure was the new Metropol descriptor test: the shared test helper retained its unrelated default title “2-комнатная квартира, 56 м²”, which correctly triggered two unsupported numeric claims. The test fixture was corrected to use the Metropol title in commit `067c6f0308bae1bd6fdd64533d21cfd91a68c904`. This was a fixture mismatch; do not weaken numeric fact validation to make it pass.
-- Automatic CI run #2547 is associated with the corrected commit. Its final result must be recorded before this acceptance gate is considered passed.
+- Automatic CI run [#2547](https://github.com/geelylearning-droid/Avito/actions/runs/49876483961) passed on the corrected code SHA: TypeScript, all 865 tests, repository sanity and isolated media backup/restore drill.
+- Automatic CI run [#2548](https://github.com/geelylearning-droid/Avito/actions/runs/49876842028) passed on the exact audit HEAD `41809acadeb185c1ca6f559cb8dd842a818585af`, including documentation changes. The CI gate is green for this snapshot.
 - A successful CI run proves only the checked code and synthetic tests; it does not prove browser usability, live source collection, Avito ranking or conversion lift.
 
 ### PR #190 — separate Metropol HTTP acceptance branch
@@ -60,6 +61,11 @@ The release is not “ready” because individual endpoints or modules exist. It
 10. See an accurate preparation checklist. A synthetic/test object is always blocked from publication; “ready” means ready for employee final review only, never published.
 
 The browser test must run against an isolated database and a local synthetic model endpoint. It must not call public OpenAI, Avito or CRM services.
+
+## Tracked implementation work
+
+- [Issue #191](https://github.com/geelylearning-droid/Avito/issues/191): P0 browser-level employee acceptance.
+- [Issue #192](https://github.com/geelylearning-droid/Avito/issues/192): P1 explainable Description Intelligence quality rubric.
 
 ## Prioritized gaps
 
