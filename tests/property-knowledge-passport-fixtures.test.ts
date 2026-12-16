@@ -158,7 +158,13 @@ test("passport feature and transport lines become individually verifiable PKP fa
     fakeKnowledge,
     "passport-1",
     "property-1",
-    { features: "Балкон\nКладовая", transport: "Остановка рядом\nМетро в перспективе" },
+    {
+      city: "Воронеж",
+      area: "47.15",
+      floorsTotal: "17",
+      features: "Балкон\nКладовая",
+      transport: "Остановка рядом\nМетро в перспективе",
+    },
     "2026-12-16T00:00:00.000Z",
   );
   assert.equal(result.importedFactIds.length, 4);
