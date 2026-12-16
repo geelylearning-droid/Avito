@@ -4,6 +4,7 @@ import type { PhotoRole } from "./photo-intelligence.js";
 export interface PhotoObservation {
   id: UUID;
   role?: PhotoRole;
+  isCover?: boolean;
 }
 
 const rolePriority: Record<PhotoRole, number> = {
@@ -21,9 +22,19 @@ export interface GalleryVersion {
 }
 
 export function orderGallery(photos: readonly PhotoObservation[]): UUID[] {
-  return [...photos]
-    .sort((a, b) => rolePriority[a.role ?? "OTHER"] - rolePriority[b.role ?? "OTHER"])
-    .map((photo) => photo.id);
+  const hasCoverCandidate = photos.some((photo) => photo.role === "COVER_CANDIDATE");
+  const priority = (photo: PhotoObservation): number => {
+    if (hasCoverCandidate && photo.role === "COVER_CANDIDATE") return -2;
+    if (!hasCoverCandidate && photo.isCover) return -2;
+    if (!hasCoverCandidate) {
+      // Without a recognized cover candidate, never push a floor plan into the first position.
+      if (photo.role === "FLOORPLAN") return 1.5;
+      if (photo.role === "LIVING_ROOM") return 0;
+      return rolePriority[photo.role ?? "OTHER"] - 1;
+    }
+    return rolePriority[photo.role ?? "OTHER"];
+  };
+  return [...photos].sort((a, b) => priority(a) - priority(b)).map((photo) => photo.id);
 }
 
 export function createGalleryVersion(
