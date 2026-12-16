@@ -1073,8 +1073,10 @@ async function requirePhotoEmployee(
   write = false,
 ) {
   const session = await resolveEmployeeSession(req);
-  if (!session || (session.user.role !== "admin" && session.user.role !== "reviewer")) {
-    sendJson(res, 401, { error: "Требуется авторизация сотрудника с ролью reviewer или admin" });
+  if (!session || (write
+    ? session.user.role !== "admin" && session.user.role !== "reviewer"
+    : session.user.role !== "admin" && session.user.role !== "reviewer" && session.user.role !== "reader")) {
+    sendJson(res, 401, { error: "Требуется авторизация сотрудника с доступом к фотографиям" });
     return undefined;
   }
   if (write && !hasValidCsrf(req, session.csrfTokenHash)) {
@@ -1507,17 +1509,20 @@ const server = createServer(async (req, res) => {
     // persisted records and enforce the employee's explicit property grant.
     const passportScopedMutation = req.method === "POST" &&
       (req.url === "/api/passport/import" || req.url === "/api/passport/review");
+    const photoScopedMutation = req.method === "POST" &&
+      ["/api/photo-assess", "/api/photo-cover", "/api/photo-delete", "/api/photo-reorder"].includes(req.url ?? "");
+    const propertyScopedMutation = passportScopedMutation || photoScopedMutation;
 
     // Legacy Content Studio APIs require a session. Non-admin access is limited
-    // to read-only routes that resolve to a property with an explicit grant,
-    // plus the two narrowly-scoped passport operations above.
+    // to read-only routes with an explicit property grant, plus narrowly-scoped
+    // passport and photo mutations whose handlers enforce property-level grants.
     if (req.url?.startsWith("/api/")) {
       const session = await resolveEmployeeSession(req);
       if (!session) {
         sendJson(res, 401, { error: "Authentication required." });
         return;
       }
-      if (passportScopedMutation) {
+      if (propertyScopedMutation) {
         if (session.user.role !== "admin" && session.user.role !== "reviewer") {
           sendJson(res, 403, { error: "Reviewer or administrator role required." });
           return;
@@ -1527,7 +1532,7 @@ const server = createServer(async (req, res) => {
           return;
         }
       }
-      if (session.user.role !== "admin" && !passportScopedMutation) {
+      if (session.user.role !== "admin" && !propertyScopedMutation) {
         // Only allow legacy GET handlers whose resource can be resolved to one
         // property before the handler runs. Everything else stays denied.
         let scopedPropertyId: string | null = null;
@@ -1556,7 +1561,7 @@ const server = createServer(async (req, res) => {
           return;
         }
       }
-      if (req.method !== "GET" && !passportScopedMutation) {
+      if (req.method !== "GET" && !propertyScopedMutation) {
         if (!hasValidCsrf(req, session.csrfTokenHash)) {
           sendJson(res, 403, { error: "CSRF validation failed." });
           return;
