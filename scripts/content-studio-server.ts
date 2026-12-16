@@ -729,8 +729,10 @@ async function refreshListingIntelligence(){
   const latest=observations.length?observations[observations.length-1]:null;
   const completeLeads=latest&&latest.qualifiedLeadCoverage==="COMPLETE"&&latest.qualifiedLeads!==null;
   const maturedMargin=latest&&latest.financialEvidence==="MATURED"&&latest.marginKopecks!==null;
-  const contactViewRate=latest&&typeof latest.views==="number"&&latest.views>0&&typeof latest.contacts==="number"
-    ? (latest.contacts/latest.views*100).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+"%"
+  const latestViews=latest?.views===null||latest?.views===undefined?Number.NaN:Number(latest.views);
+  const latestContacts=latest?.contacts===null||latest?.contacts===undefined?Number.NaN:Number(latest.contacts);
+  const contactViewRate=Number.isFinite(latestViews)&&latestViews>0&&Number.isFinite(latestContacts)
+    ? (latestContacts/latestViews*100).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+"%"
     : "Недостаточно данных";
   const latestCapture=observations.reduce((max,row)=>!max||Date.parse(row.statsCapturedAt)>Date.parse(max)?row.statsCapturedAt:max,null);
   liSummary.innerHTML=[
