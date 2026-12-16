@@ -744,9 +744,15 @@ async function refreshListingIntelligence(){
   const sevenDaysComplete=recentSeven.length===7
     &&recentSeven.every((row,index)=>index===0||Date.parse(row.day)-Date.parse(recentSeven[index-1].day)===86400000)
     &&Date.parse(recentSeven[6].day)===expectedLastCompleteDay;
-  const cohortMaturationDays=90;
-  const maturedCohortCutoff=todayUtcStart-cohortMaturationDays*86400000;
-  const economicSeven=observations.filter(row=>Date.parse(row.day)>=maturedCohortCutoff-7*86400000&&Date.parse(row.day)<maturedCohortCutoff);
+  const cohortMaturationDays=Number(trendData.cohortMaturationDays);
+  const maturedCohortCutoff=Number.isSafeInteger(cohortMaturationDays)&&cohortMaturationDays>0
+    ?todayUtcStart-cohortMaturationDays*86400000:Number.NaN;
+  const economicSeven=Number.isFinite(maturedCohortCutoff)
+    ?observations.filter(row=>Date.parse(row.day)>=maturedCohortCutoff-7*86400000&&Date.parse(row.day)<maturedCohortCutoff)
+      .sort((a,b)=>Date.parse(a.day)-Date.parse(b.day)):[];
+  const economicSevenComplete=economicSeven.length===7
+    &&economicSeven.every((row,index)=>index===0||Date.parse(row.day)-Date.parse(economicSeven[index-1].day)===86400000)
+    &&Date.parse(economicSeven[6].day)===maturedCohortCutoff-86400000;
   const funnelComplete=sevenDaysComplete&&recentSeven.every(row=>row.views!==null&&row.views!==undefined&&row.contacts!==null&&row.contacts!==undefined);
   const spendComplete=sevenDaysComplete&&recentSeven.every(row=>row.spendKopecks!==null&&row.spendKopecks!==undefined);
   const diagnostics=[];
@@ -784,7 +790,7 @@ async function refreshListingIntelligence(){
    }
   }
   liDiagnostics.innerHTML='<h3 style="font-size:14px;margin:0 0 8px">Диагностика · наблюдения, не готовые рекомендации</h3><div class="photo-grid">'+(diagnostics.length?diagnostics.map(([title,detail])=>'<article class="photo-card"><strong>'+esc(title)+'</strong><p class="photo-feedback">'+esc(detail)+'</p></article>').join(""):'<article class="photo-card"><strong>Пока нет диагностических сигналов</strong><p class="photo-feedback">Данных достаточно для расчёта только описательных показателей; выводы об эффективности не делаются.</p></article>')+'</div>';
-  const economicCoverageComplete=economicSeven.length===7&&economicSeven.every(row=>
+  const economicCoverageComplete=economicSevenComplete&&economicSeven.every(row=>
     row.spendKopecks!==null&&row.spendKopecks!==undefined
     &&row.qualifiedLeadCoverage==="COMPLETE"&&row.qualifiedLeads!==null&&row.qualifiedLeads!==undefined
     &&row.financialEvidence==="MATURED"&&row.marginKopecks!==null&&row.marginKopecks!==undefined);
@@ -806,11 +812,11 @@ async function refreshListingIntelligence(){
     +'</div><p class="photo-feedback">Созревшая когорта контактов: '+esc(economicSeven[0].day.slice(0,10))+' — '+esc(economicSeven[6].day.slice(0,10))+'. Период относится к дням привлечения контактов примерно 90 дней назад. Это историческая маржа атрибутированных сделок минус расходы Avito за те же дни, а не чистая прибыль агентства и не доказательство причинного эффекта рекламы. Не использовать отдельно для автоматического увеличения или сокращения бюджета.</p>';
   }else{
    const economicGaps=[];
-   if(economicSeven.length!==7)economicGaps.push("нет семи последних последовательных дневных когорт, завершивших 90-дневное созревание");
+   if(!economicSevenComplete)economicGaps.push("нет семи последних последовательных дневных когорт, завершивших установленный срок созревания");
    else{
-    if(recentSeven.some(row=>row.spendKopecks===null||row.spendKopecks===undefined))economicGaps.push("неполные данные о расходах Avito");
-    if(recentSeven.some(row=>row.qualifiedLeadCoverage!=="COMPLETE"||row.qualifiedLeads===null||row.qualifiedLeads===undefined))economicGaps.push("не подтверждена полнота CRM по квалифицированным лидам");
-    if(recentSeven.some(row=>row.financialEvidence!=="MATURED"||row.marginKopecks===null||row.marginKopecks===undefined))economicGaps.push("не все финансовые когорты прошли созревание и проверку атрибуции");
+    if(economicSeven.some(row=>row.spendKopecks===null||row.spendKopecks===undefined))economicGaps.push("неполные данные о расходах Avito");
+    if(economicSeven.some(row=>row.qualifiedLeadCoverage!=="COMPLETE"||row.qualifiedLeads===null||row.qualifiedLeads===undefined))economicGaps.push("не подтверждена полнота CRM по квалифицированным лидам");
+    if(economicSeven.some(row=>row.financialEvidence!=="MATURED"||row.marginKopecks===null||row.marginKopecks===undefined))economicGaps.push("не все финансовые когорты прошли созревание и проверку атрибуции");
    }
    liEconomics.innerHTML='<h3 style="font-size:14px;margin:0 0 8px">Экономика · результат пока не подтверждён</h3><article class="photo-card"><strong>Недостаточно данных для расчёта</strong><p class="photo-feedback">'+esc(economicGaps.join("; ")||"Отсутствуют необходимые финансовые подтверждения.")+'. Не заменяем неизвестные значения нулями и не делаем вывод об окупаемости.</p></article>';
   }
