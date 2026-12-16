@@ -188,7 +188,7 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     assert.equal(invalidImage.status, 400, await invalidImage.text());
 
     const tooManyPhotos = await fetch(base + "/api/photo-assess", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: adminAuth.headers("application/json"),
       body: JSON.stringify({ propertyId, photos: Array.from({ length: 9 }, () => photo) }),
     });
     assert.equal(tooManyPhotos.status, 400, "upload must reject more than eight photos");
@@ -214,7 +214,7 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     assert.deepEqual(gallery.photos.map(item => item.id), [firstId, secondId]);
     assert.deepEqual(gallery.photos.map(item => item.position), [1, 2]);
 
-    const otherGalleryResponse = await fetch(base + "/api/photo-library?propertyId=" + otherPropertyId);
+    const otherGalleryResponse = await fetch(base + "/api/photo-library?propertyId=" + otherPropertyId, { headers: { Cookie: adminAuth.cookie } });
     assert.equal(otherGalleryResponse.status, 200);
     const otherGallery = await otherGalleryResponse.json() as { photos: Array<{ id: string }> };
     assert.deepEqual(otherGallery.photos, [], "gallery reads must not expose another property's photos");
@@ -250,14 +250,14 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     } finally { await dbCheck.end(); }
 
     const deleteResponse = await fetch(base + "/api/photo-delete", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: reviewerAuth.headers("application/json"),
       body: JSON.stringify({ propertyId, photoId: secondId }),
     });
     assert.equal(deleteResponse.status, 200, await deleteResponse.text());
-    const afterDelete = await fetch(base + "/api/photo-library?propertyId=" + propertyId);
+    const afterDelete = await fetch(base + "/api/photo-library?propertyId=" + propertyId, { headers: { Cookie: reviewerAuth.cookie } });
     const afterDeleteBody = await afterDelete.json() as { photos: Array<{ id: string }> };
     assert.deepEqual(afterDeleteBody.photos.map(item => item.id), [firstId]);
-    const deletedFile = await fetch(base + "/api/photo-file/" + secondId);
+    const deletedFile = await fetch(base + "/api/photo-file/" + secondId, { headers: { Cookie: reviewerAuth.cookie } });
     assert.equal(deletedFile.status, 404);
 
     const beforeAnalyzerFailure = await readdir(join(mediaDir, propertyId));
@@ -277,7 +277,7 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     } finally { await rollbackDb.end(); }
     const beforeRollback = await readdir(join(mediaDir, propertyId));
     const rollbackResponse = await fetch(base + "/api/photo-assess", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: reviewerAuth.headers("application/json"),
       body: JSON.stringify({ propertyId, photos: [photo] }),
     });
     assert.equal(rollbackResponse.status, 400);
