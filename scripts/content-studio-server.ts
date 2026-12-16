@@ -684,9 +684,9 @@ descriptionExperimentCreate.addEventListener("click",async()=>{
  }catch(e){descriptionExperimentStatus.textContent=e.message;}finally{descriptionExperimentCreate.disabled=false;}
 });
 async function refreshObjects(){try{const r=await fetch("/api/objects");const d=await r.json();savedObjects.innerHTML='<option value="">Выберите сохранённый объект</option>'+(d.objects||[]).map(o=>'<option value="'+esc(o.id)+'">'+esc(o.label)+' · '+o.versionsCount+' верс.</option>').join("");historyStatus.textContent=d.enabled?"История сохраняется автоматически. Выберите объект, чтобы открыть все версии.":"История отключена: настройте DATABASE_URL и примените миграции.";}catch{historyStatus.textContent="Не удалось загрузить историю объектов.";}}
-const liProperty=byId("listing-intelligence-property"),liListing=byId("listing-intelligence-listing"),liRefresh=byId("listing-intelligence-refresh"),liStatus=byId("listing-intelligence-status"),liSummary=byId("listing-intelligence-summary"),liHistory=byId("listing-intelligence-history"),liContent=byId("listing-intelligence-content");
+const liProperty=document.getElementById("listing-intelligence-property"),liListing=document.getElementById("listing-intelligence-listing"),liRefresh=document.getElementById("listing-intelligence-refresh"),liStatus=document.getElementById("listing-intelligence-status"),liSummary=document.getElementById("listing-intelligence-summary"),liHistory=document.getElementById("listing-intelligence-history"),liContent=document.getElementById("listing-intelligence-content");
 async function refreshListingIntelligenceProperties(){
- if(!authUser){liProperty.innerHTML='<option value="">Войдите в систему</option>';return;}
+
  try{
   const response=await fetch("/api/objects",{cache:"no-store"}),data=await response.json();
   if(!response.ok)throw new Error(data.error||"Не удалось загрузить объекты");
