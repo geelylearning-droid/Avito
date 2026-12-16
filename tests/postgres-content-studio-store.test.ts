@@ -115,3 +115,39 @@ test("content studio refuses selecting a version belonging to another property",
   assert.equal(await store.selectVersion("property-a","version-from-b"),false);
   assert.deepEqual(calls,["BEGIN","SELECT id FROM content_versions WHERE id=$1 AND property_id=$2 FOR UPDATE","ROLLBACK"]);
 });
+
+
+test("content generation audit is committed atomically with its generated versions", async () => {
+  const calls: Array<{ sql: string; params?: unknown[] }> = [];
+  const client = {
+    async query(sql: string, params?: unknown[]) { calls.push({ sql, params }); return { rows: [], rowCount: 1 }; },
+    release() {},
+  };
+  const db = {
+    async query(sql: string, params?: unknown[]) { calls.push({ sql, params }); return { rows: [], rowCount: 0 }; },
+    async connect() { return client; },
+  };
+  const store = new PostgresContentStudioStore(db);
+  const property = {
+    id: "11111111-1111-4111-8111-111111111111", propertyType: "apartment", status: "UNKNOWN" as const,
+    features: [], advantages: [], disadvantages: [], infrastructureFacts: [], transportFacts: [],
+    targetAudiences: [], provenance: {}, createdAt: "2026-12-16T10:00:00.000Z", updatedAt: "2026-12-16T10:00:00.000Z",
+  };
+  const version = {
+    id: "22222222-2222-4222-8222-222222222222", propertyId: property.id,
+    title: "Заголовок", description: "Описание", sellingPoints: [], claims: [],
+    complianceStatus: "REVIEW" as const, createdAt: "2026-12-16T10:01:00.000Z",
+  };
+  await store.saveDraft(property, [version], {}, {
+    generatedByUserId: "33333333-3333-4333-8333-333333333333",
+    model: "test-model",
+    inputSha256: "a".repeat(64),
+    generatedVersionIds: [version.id],
+  });
+  assert.equal(calls[0]?.sql, "BEGIN");
+  assert.match(calls[2]?.sql ?? "", /INSERT INTO content_versions/);
+  assert.match(calls[3]?.sql ?? "", /INSERT INTO content_generation_audit/);
+  assert.equal(calls[3]?.params?.[0], property.id);
+  assert.equal(calls[3]?.params?.[1], "33333333-3333-4333-8333-333333333333");
+  assert.equal(calls[4]?.sql, "COMMIT");
+});
