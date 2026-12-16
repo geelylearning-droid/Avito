@@ -1059,14 +1059,17 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
             button.textContent = decision === "confirm" ? "Подтвердить" : "Отклонить";
             button.addEventListener("click", async function(){
               if (!note.value.trim()) { setText("pkp-facts-status","Укажите причину решения."); return; }
+              const requestPropertyId=String(form.elements.namedItem("propertyId")?.value||"");
+              const requestContextSequence=propertyContextSequence;
               button.disabled = true;
               try {
                 await request("/api/pkp/facts/" + fact.id + "/review", {
                   method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},
                   body:JSON.stringify({decision:decision,note:note.value.trim()})
                 });
+                if(!isCurrentPropertyContext(requestPropertyId,requestContextSequence))return;
                 await loadFacts();
-              } catch(error) { setText("pkp-facts-status",error.message); button.disabled = false; }
+              } catch(error) { if(isCurrentPropertyContext(requestPropertyId,requestContextSequence)){setText("pkp-facts-status",error.message);button.disabled=false;} }
             });
             actions.appendChild(button);
           });
