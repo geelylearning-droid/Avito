@@ -434,7 +434,7 @@ if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
    const recommendation=data.coverRecommendation;
    const galleryRecommendation=data.galleryRecommendation;
    if(photoGalleryRecommendation){
-    photoGalleryRecommendation.hidden=!galleryRecommendation;
+    photoGalleryRecommendation.hidden=!data.photos.length;
     photoGalleryRecommendation.innerHTML=galleryRecommendation
      ? '<strong>Рекомендуемый порядок фотографий · гипотеза</strong><p class="photo-feedback">Система распознала типы снимков и предлагает последовательность: обложка, планировка, жилые помещения, кухня, спальня, санузел, вид и окружение.</p><button class="copy" type="button" data-apply-gallery-order="true">Применить порядок</button><p class="muted">Порядок основан на распознанных сюжетах, а не на измеренном CTR. Его можно изменить вручную.</p>'
      : '<strong>Пока недостаточно данных для рекомендации порядка.</strong><p class="muted">Нужно распознать типы хотя бы двух фотографий. Ручная сортировка доступна.</p>';
@@ -443,7 +443,7 @@ if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
     photoCoverRecommendation.hidden=!recommendation||!data.photos.length;
     photoCoverRecommendation.innerHTML=recommendation?'<strong>Рекомендация обложки · эвристика</strong><p class="photo-feedback">'+esc(recommendation.reason)+'</p>'+(recommendation.improvementAdvice?'<p class="photo-feedback">'+esc(recommendation.improvementAdvice)+'</p>':'')+(recommendation.shouldChange&&recommendation.recommendedCoverId?'<button class="copy" type="button" data-apply-cover="'+esc(recommendation.recommendedCoverId)+'">Назначить рекомендуемую обложку</button>':'<p class="photo-feedback">Менять обложку сейчас не рекомендуется.</p>')+'<p class="muted">Это редакционная подсказка по качеству кадра, а не прогноз просмотров или контактов.</p>':'';
    }
-   photoLibrary.innerHTML=data.photos.map((p,i)=>'<article class="photo-card" data-photo-id="'+esc(p.id)+'"><img src="'+esc(p.url)+'" alt="'+esc(p.original_name||"Фото объекта")+'"><strong>'+esc(p.original_name||"Фотография")+(p.is_cover?' · ОБЛОЖКА':'')+'</strong><p class="photo-feedback">Позиция: '+(i+1)+' · Качество: '+(p.quality_score==null?"—":Math.round(p.quality_score*100)+"%")+' · Сцена: '+esc(p.scene||"не определена")+'</p><div class="photo-upload"><button class="copy" type="button" data-cover="true" '+(p.is_cover?"disabled":"")+'>★ Обложка</button><button class="copy" type="button" data-move="up" '+(i===0?"disabled":"")+'>↑ Выше</button><button class="copy" type="button" data-move="down" '+(i===data.photos.length-1?"disabled":"")+'>↓ Ниже</button><button class="copy" type="button" data-delete="true">Удалить</button></div></article>').join("");
+   photoLibrary.innerHTML=data.photos.map((p,i)=>'<article class="photo-card" data-photo-id="'+esc(p.id)+'"><img src="'+esc(p.url)+'" alt="'+esc(p.original_name||"Фото объекта")+'"><strong>'+esc(p.original_name||"Фотография")+(p.is_cover?' · ОБЛОЖКА':'')+'</strong><p class="photo-feedback">Позиция: '+(i+1)+' · Качество: '+(p.quality_score==null?"—":Math.round(p.quality_score*100)+"%")+' · Сцена: '+esc(p.photo_role||"тип не распознан")+" · Сцена: "+esc(p.scene||"не определена")+'</p><div class="photo-upload"><button class="copy" type="button" data-cover="true" '+(p.is_cover?"disabled":"")+'>★ Обложка</button><button class="copy" type="button" data-move="up" '+(i===0?"disabled":"")+'>↑ Выше</button><button class="copy" type="button" data-move="down" '+(i===data.photos.length-1?"disabled":"")+'>↓ Ниже</button><button class="copy" type="button" data-delete="true">Удалить</button></div></article>').join("");
    savePhotoOrder.disabled=data.photos.length<2;
    photoLibraryStatus.textContent="В галерее сохранено фотографий: "+data.photos.length+". Измените порядок стрелками и сохраните его.";
   }catch(error){
@@ -465,6 +465,24 @@ if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
    if(!isCurrentPropertyContext(propertyId,requestContextSequence))return;
    await loadPhotoLibrary();
    if(isCurrentPropertyContext(propertyId,requestContextSequence))photoLibraryStatus.textContent="Рекомендованная обложка назначена. Решение можно изменить вручную.";
+  }catch(error){if(isCurrentPropertyContext(propertyId,requestContextSequence)){photoLibraryStatus.textContent=error.message;action.disabled=false;}}
+ });
+ photoGalleryRecommendation?.addEventListener("click",async event=>{
+  const action=event.target.closest("button[data-apply-gallery-order]");
+  if(!action)return;
+  const propertyId=form.elements.namedItem("propertyId")?.value||"";
+  const requestContextSequence=propertyContextSequence;
+  if(!propertyId)return;
+  action.disabled=true;
+  try{
+   const current=await fetch("/api/photo-library?propertyId="+encodeURIComponent(propertyId));
+   const gallery=await current.json();if(!current.ok)throw new Error(gallery.error||"Не удалось обновить галерею");
+   if(!gallery.galleryRecommendation)throw new Error("Недостаточно распознанных фотографий для рекомендации");
+   const response=await fetch("/api/photo-reorder",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({propertyId,photoIds:gallery.galleryRecommendation})});
+   const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось применить рекомендуемый порядок");
+   if(!isCurrentPropertyContext(propertyId,requestContextSequence))return;
+   await loadPhotoLibrary();
+   if(isCurrentPropertyContext(propertyId,requestContextSequence))photoLibraryStatus.textContent="Рекомендуемый порядок сохранён. Его можно изменить вручную.";
   }catch(error){if(isCurrentPropertyContext(propertyId,requestContextSequence)){photoLibraryStatus.textContent=error.message;action.disabled=false;}}
  });
  photoLibrary.addEventListener("click",async event=>{
