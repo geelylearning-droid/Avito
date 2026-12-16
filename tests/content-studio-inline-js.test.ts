@@ -37,3 +37,16 @@ test("promotion report exposes unified VAS, CPX, Avito Stats, CRM and finance ev
   assert.ok(source.includes("CRM: нет событий в окне / источник не подтверждён"));
   assert.ok(source.includes("Avito Stats: нет точного окна"));
 });
+
+
+test("publication readiness renders before later card status labels are initialized", () => {
+  const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+  const start = source.indexOf("function renderReadiness(){");
+  const end = source.indexOf('form.addEventListener("input",renderReadiness)', start);
+  const initialRender = source.indexOf("\\nrenderReadiness();\\nfunction passportValueMatches", end);
+  const statusLabels = source.indexOf("const statusLabels=");
+
+  assert.ok(start >= 0 && end > start, "readiness renderer must exist");
+  assert.ok(initialRender > end && initialRender < statusLabels, "readiness is initially rendered before card labels");
+  assert.doesNotMatch(source.slice(start, end), /statusLabels/, "readiness renderer must not read a later const during initialization");
+});
