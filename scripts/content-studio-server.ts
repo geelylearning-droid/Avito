@@ -1369,6 +1369,25 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    // Legacy Content Studio APIs are not yet property-scoped. Until each route
+    // enforces explicit grants, keep them admin-only rather than exposing all
+    // objects to reviewer/reader accounts. Every API still requires a session.
+    if (req.url?.startsWith("/api/")) {
+      const session = await resolveEmployeeSession(req);
+      if (!session) {
+        sendJson(res, 401, { error: "Authentication required." });
+        return;
+      }
+      if (session.user.role !== "admin") {
+        sendJson(res, 403, { error: "Administrator role required for this legacy API. Use the property-scoped PKP endpoints." });
+        return;
+      }
+      if (req.method !== "GET" && !hasValidCsrf(req, session.csrfTokenHash)) {
+        sendJson(res, 403, { error: "CSRF validation failed." });
+        return;
+      }
+    }
+
     if (req.method === "GET" && req.url === "/api/financial-center/latest") {
       if (!pool) { sendJson(res, 503, { error: "Для финансового центра настройте DATABASE_URL" }); return; }
       const latest = await pool.query<{
