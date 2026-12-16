@@ -170,7 +170,7 @@ test("passport feature and transport lines become individually verifiable PKP fa
   assert.equal(result.importedFactIds.length, 7);
   assert.deepEqual(
     calls
-      .filter(call => /^(?:feature|transport)\\d+$/.test(call.fieldKey))
+      .filter(call => /^(?:feature|transport)\d+$/.test(call.fieldKey))
       .map(call => [call.fieldKey, call.scope, call.value]),
     [
       ["feature1", "unit", "Балкон"],
