@@ -1369,9 +1369,8 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    // Legacy Content Studio APIs are not yet property-scoped. Until each route
-    // enforces explicit grants, keep them admin-only rather than exposing all
-    // objects to reviewer/reader accounts. Every API still requires a session.
+    // Legacy Content Studio APIs require a session. Non-admin access is limited
+    // to read-only routes that resolve to a property with an explicit grant.
     if (req.url?.startsWith("/api/")) {
       const session = await resolveEmployeeSession(req);
       if (!session) {
@@ -1383,12 +1382,12 @@ const server = createServer(async (req, res) => {
         // property before the handler runs. Everything else stays denied.
         let scopedPropertyId: string | null = null;
         if (req.method === "GET" && pool) {
-          const objectRoute = /^\\/api\\/objects\\/([0-9a-f-]{36})(?:\\/(?:listings|versions))?$/.exec(req.url ?? "");
+          const objectRoute = /^\/api\/objects\/([0-9a-f-]{36})(?:\/(?:listings|versions))?$/.exec(req.url ?? "");
           const photoLibraryUrl = req.url?.startsWith("/api/photo-library?")
             ? new URL(req.url, "http://localhost") : null;
-          const photoId = /^\\/api\\/photo-file\\/([0-9a-f-]{36})(?:\\?.*)?$/.exec(req.url ?? "");
-          const listingId = /^\\/api\\/listings\\/([0-9a-f-]{36})\\/content-performance$/.exec(req.url ?? "");
-          const trendId = /^\\/api\\/financial-center\\/trends\\/([0-9a-f-]{36})(?:\\?.*)?$/.exec(req.url ?? "");
+          const photoId = /^\/api\/photo-file\/([0-9a-f-]{36})(?:\\?.*)?$/.exec(req.url ?? "");
+          const listingId = /^\/api\/listings\/([0-9a-f-]{36})\/content-performance$/.exec(req.url ?? "");
+          const trendId = /^\/api\/financial-center\/trends\/([0-9a-f-]{36})(?:\\?.*)?$/.exec(req.url ?? "");
           if (objectRoute) {
             scopedPropertyId = objectRoute[1]!;
           } else if (photoLibraryUrl) {
