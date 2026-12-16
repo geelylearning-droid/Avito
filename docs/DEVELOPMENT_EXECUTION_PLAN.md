@@ -175,7 +175,7 @@ Evidence/progress:
 
 
 ### Stage 3 — Economic decision usefulness
-**Status: IMPLEMENTED IN PR #203; FINAL COHORT-WINDOW CORRECTION COMMITTED; EXACT-SHA CI PENDING; EMPLOYEE ACCEPTANCE OPEN**
+**Status: IMPLEMENTED; EXACT-SHA CI VERIFIED; EMPLOYEE ACCEPTANCE OPEN**
 
 Purpose: show historical financial outcomes only for acquisition cohorts that have completed the configured maturation horizon. Keep recent operational signals separate from matured financial results.
 
@@ -201,7 +201,7 @@ Implementation/evidence:
 - [x] The panel identifies the cohort period and explicitly states that margin less Avito spend is not agency net profit and does not prove causal advertising impact.
 - [x] No budget increase/cut recommendation, publication, listing mutation, or live integration is added.
 - [x] Prior freshness-guard SHA `9fda9e8b5b9be5e6d3316b16dad8197c5886bfe5` passed exact-SHA CI run [#49916065202](https://github.com/geelylearning-droid/Avito/actions/runs/49916065202), but the subsequent cohort-window correction supersedes that SHA.
-- [ ] Automatic CI for final cohort-window correction SHA `6a2cad05192509ff0a96090eb9322bd2983f40b5` is not yet visible; no CI run or status is currently returned for that exact SHA. Do not mark CI-verified until its automatic run completes.
+- [x] Final cohort-window correction SHA `6a2cad05192509ff0a96090eb9322bd2983f40b5` passed automatic CI run [#49916633719](https://github.com/geelylearning-droid/Avito/actions/runs/49916633719); both `repository-sanity` and `typecheck-and-tests` completed successfully on that exact SHA.
 - [ ] One employee walkthrough when a PC is available.
 - [ ] Owner-approved merge into integration after evidence.
 
