@@ -357,18 +357,18 @@ A stage is done only when all applicable conditions are met:
 
 ## 10. Branch integration update — 2026-12-16 (latest)
 
-The current photo lifecycle branch has passed CI on exact head `ea1aaf6a8d8e1fd9d272448a87839e9703708f4e` (run `49797306650`): repository-sanity, TypeScript, full tests and isolated media backup/restore drill all passed. This is branch-level validation only; the stacked integration is not yet validated.
+PR #183's photo lifecycle work passed a preliminary exact-head CI run, but log inspection found that the unquoted test glob discovered only one nested integration test (`# tests 1`). Do not treat run `49797306650` as full-suite validation. The test command was corrected on PR #183 in commit `fca833793a1246067c6c9ac0beec29c229e01abe` to quote `tests/**/*.test.ts`; automatic run `49798148101` is now the required full-suite gate and must be checked for test count and final status.
 
-Current integration gates:
-- **PR #176** is the photo-storage baseline on `ed6674f32d96400ec84e80f776cc3cd4192f3e5f`.
-- **PR #177** remains diverged from #176 (71 ahead / 10 behind), mergeable=false, with four critical overlapping files. Reconcile this before considering the PKP stack integrated.
-- **PR #179** remains the selected employee-auth/passport-audit implementation.
-- **PR #183** passes its latest exact-head CI, but is 17 commits ahead / 2 behind #179. The two missing #179 commits add CSRF test coverage; incorporate them and rerun CI after the base is synchronized.
-- **PR #181** is an independent photo HTTP lifecycle test branch, 12 ahead / 2 behind #176. Compare its unique coverage with #183 before deciding what to carry forward; do not duplicate server fixes.
+Other integration gates remain:
+- **PR #176** is the photo-storage baseline on `ed6674f32d96400ec84e80f776cc3cd4192f3e5f`; exact-head CI passed.
+- **PR #177** is diverged from #176 (71 ahead / 10 behind), mergeable=false, with four critical overlapping files. Its exact-head isolated CI passed, but the branches are not integrated.
+- **PR #179** remains the selected employee-auth/passport-audit implementation; exact-head CI passed.
+- **PR #183** has property-scoped photo security and lifecycle fixes; corrected full test discovery is pending.
+- **PR #181** contains the quoted test-glob fix and an independent photo HTTP lifecycle suite (12 ahead / 2 behind #176). Compare unique coverage with #183 before deciding what to carry forward.
 - **PR #178** remains an alternative trusted-proxy HMAC design and is not additive to #179.
 
-Next order of work: reconcile #177 → validate #179 on the reconciled PKP base → compare/carry unique #181 tests → synchronize #183 with #179 → run the combined synthetic acceptance flow (passport → PKP review → auth/grants → draft fact gate → photo lifecycle → reconciliation → backup/restore).
+Next order: reconcile #177 against #176 → validate #179 on the reconciled PKP base → compare/carry unique #181 tests → synchronize #183 with #179 and validate its complete test suite → run the combined synthetic acceptance flow (passport → PKP review → auth/grants → draft fact gate → photo lifecycle → reconciliation → backup/restore).
 
-See `docs/audits/PR176_REVIEW_2026-12-16.md` §11 for exact commit IDs and CI evidence.
+See `docs/audits/PR176_REVIEW_2026-12-16.md` §§11–13 for exact commit IDs, branch ancestry and the test-discovery correction.
 
 No merge, force-push, manual CI rerun, Avito integration or CRM integration is authorized by this update.
