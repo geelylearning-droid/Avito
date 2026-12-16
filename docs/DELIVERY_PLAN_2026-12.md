@@ -357,19 +357,17 @@ A stage is done only when all applicable conditions are met:
 
 ## 10. Branch integration update — 2026-12-16 (latest)
 
-**Photo lifecycle full-suite status:** PR #183 test discovery is now fixed and the full runner found 860 tests. Run `49798148101` had 859 pass / 1 fail. The sole failure was a CSRF route test using an empty payload and expecting 503; the run used old base SHA `74ce499...`. PR #179 has since advanced to `765b9e1...`, where the photo-assess CSRF test supplies a valid property-bound payload; #179 exact-head CI `49798948188` passed. This is a stale-base test fixture mismatch, not evidence of a server auth bypass. **PR #183 still has no CI run against the current #179 base.**
+**PR #183 full-suite status: green on synchronized base.** The stale-base test fixture was corrected by synchronizing the employee-auth HTTP test from current #179. A non-force two-parent commit `dca83c9...` now makes #183 21 commits ahead / 0 behind #179. Automatic run `49799789403` validated the synchronized tree: **860 tests passed, 0 failed**, TypeScript passed, repository-sanity passed. PR #183 remains Draft and unmerged.
 
 Current branch gates:
 - **PR #176** — photo-storage baseline, exact-head CI passed.
 - **PR #177** — PKP branch remains diverged from #176 (71 ahead / 10 behind), mergeable=false; four overlapping paths need deliberate reconciliation.
 - **PR #179** — selected employee-auth/passport-audit branch; current HEAD `765b9e1...`, exact-head CI `49798948188` passed.
-- **PR #181** — standalone photo HTTP lifecycle tests; exact-head CI previously passed, but branch remains 12 ahead / 2 behind #176. Compare unique coverage with #183.
-- **PR #183** — photo auth/lifecycle work; HEAD `fca8337...`, 18 ahead / 4 behind current #179, mergeable=true but unsynchronized. It needs a reviewed synchronization with #179's four base-only commits and then automatic CI on the exact combined tree. Do not interpret stale-base run `49798148101` as current validation.
+- **PR #181** — standalone photo HTTP lifecycle tests; exact-head CI previously passed, branch remains 12 ahead / 2 behind #176. Compare unique coverage with #183; avoid duplicating server fixes.
+- **PR #183** — photo auth/lifecycle work, synchronized with current #179 via non-force merge commit `dca83c9...`; 21 ahead / 0 behind. Full CI run `49799789403`: 860/860 tests pass.
 - **PR #178** — alternative trusted-proxy HMAC design; do not combine with #179.
-- **PR #180** — roadmap/audit documentation; latest docs CI `49798277259` passed.
+- **PR #180** — roadmap/audit documentation; latest documentation changes are being checked by automatic CI.
 
-Next order: reconcile #177 against #176 → validate #179 on the reconciled PKP base → compare/carry unique #181 tests → synchronize #183 with current #179 and rerun full automatic CI → run combined synthetic acceptance (passport → PKP review → auth/grants → draft fact gate → photo lifecycle → reconciliation → backup/restore).
+Next order: reconcile #177 against #176 → validate #179 on the reconciled PKP base → compare/carry unique #181 tests → review #183's final diff against #176/#179 → run combined synthetic acceptance (passport → PKP review → auth/grants → draft fact gate → photo lifecycle → reconciliation → backup/restore). No PR merge, force-push, manual workflow rerun, Avito integration or CRM integration has been performed.
 
-See `docs/audits/PR176_REVIEW_2026-12-16.md` §§11–14 for exact commit IDs and CI evidence.
-
-No PR merge, force-push, manual workflow rerun, Avito integration or CRM integration has been performed.
+See `docs/audits/PR176_REVIEW_2026-12-16.md` §§11–15 for commit IDs and CI evidence.
