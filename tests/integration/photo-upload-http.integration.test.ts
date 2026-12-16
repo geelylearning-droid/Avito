@@ -185,11 +185,11 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
       body: JSON.stringify({ propertyId: randomUUID(), photos: [photo] }),
     });
     assert.equal(unknown.status, 404, await unknown.text());
-    const reviewerUnassigned = await fetch(base + "/api/photo-assess", {
-      method: "POST", headers: adminAuth.headers("application/json"),
-      body: JSON.stringify({ propertyId: otherPropertyId, photos: [photo] }),
+    const reviewerWriteDenied = await fetch(base + "/api/photo-assess", {
+      method: "POST", headers: reviewerAuth.headers("application/json"),
+      body: JSON.stringify({ propertyId, photos: [photo] }),
     });
-    assert.equal(reviewerUnassigned.status, 404, await reviewerUnassigned.text());
+    assert.equal(reviewerWriteDenied.status, 403, await reviewerWriteDenied.text(), "reviewers may read granted galleries but cannot upload photos");
 
     const invalidImage = await fetch(base + "/api/photo-assess", {
       method: "POST", headers: adminAuth.headers("application/json"),
@@ -222,7 +222,7 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     assert.equal(galleryResponse.status, 200);
     const gallery = await galleryResponse.json() as { photos: Array<{ id: string; position: number; is_cover: boolean; url: string }> };
     const readerGallery = await fetch(base + "/api/photo-library?propertyId=" + propertyId, { headers: { Cookie: readerAuth.cookie } });
-    assert.equal(readerGallery.status, 200, await readerGallery.text(), "granted reader may view the property gallery");
+    assert.equal(readerGallery.status, 200, await readerGallery.text() + " | granted reader may view the property gallery");
     assert.deepEqual(gallery.photos.map(item => item.id), [firstId, secondId]);
     assert.deepEqual(gallery.photos.map(item => item.position), [1, 2]);
 
@@ -246,7 +246,7 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     assert.equal(anonymousFile.status, 401, await anonymousFile.text());
     const storedPhoto = await fetch(base + gallery.photos[0]!.url, { headers: { Cookie: reviewerAuth.cookie } });
     const readerPhoto = await fetch(base + gallery.photos[0]!.url, { headers: { Cookie: readerAuth.cookie } });
-    assert.equal(readerPhoto.status, 200, await readerPhoto.text(), "granted reader may view property media");
+    assert.equal(readerPhoto.status, 200, await readerPhoto.text() + " | granted reader may view property media");
     assert.equal(storedPhoto.status, 200);
     assert.equal(storedPhoto.headers.get("content-type"), "image/jpeg");
     assert.deepEqual(Buffer.from(await storedPhoto.arrayBuffer()), photoBytes);
@@ -276,7 +276,7 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
       method: "POST", headers: readerAuth.headers("application/json"),
       body: JSON.stringify({ propertyId, photoId: secondId }),
     });
-    assert.equal(readerMutation.status, 403, await readerMutation.text(), "reader role must remain read-only");
+    assert.equal(readerMutation.status, 403, await readerMutation.text() + " | reader role must remain read-only");
     const cover = await fetch(base + "/api/photo-cover", {
       method: "POST", headers: adminAuth.headers("application/json"),
       body: JSON.stringify({ propertyId, photoId: secondId }),
