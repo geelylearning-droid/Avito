@@ -30,8 +30,8 @@ test("passport review persists an exact snapshot and blocks changed values befor
       await client.query(sql);
     }
     await client.query(
-      "INSERT INTO passport_documents (id,property_id,original_name,mime_type,byte_size,sha256,storage_key,extracted_text,extracted_fields,parser_version,status) VALUES ($1,NULL,'passport.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document',10,$2,$3,'Город: Воронеж', $4::jsonb,'test','EXTRACTED')",
-      [passportId, "a".repeat(64), passportId + ".docx", JSON.stringify(extractedFields)],
+      "INSERT INTO passport_documents (id,property_id,original_name,mime_type,byte_size,sha256,storage_key,extracted_text,extracted_fields,parser_version,status) VALUES ($1,$2,'passport.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document',10,$3,$4,'Город: Воронеж', $5::jsonb,'test','EXTRACTED')",
+      [passportId, propertyId, "a".repeat(64), passportId + ".docx", JSON.stringify(extractedFields)],
     );
 
     await assert.rejects(
