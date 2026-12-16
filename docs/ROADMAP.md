@@ -193,3 +193,16 @@ Once the shared foundation passes the synthetic acceptance gate, continue the ow
 - Analytics & Optimization remains focused on our own listing performance and unit economics, without duplicating Avito's native analytics.
 
 **Explicitly out of scope until separately authorized:** Avito integration, CRM integration, live listing mutations, automatic publication and public/network deployment.
+
+
+## Migration-chain acceptance addendum — 2026-12-16
+
+The first clean-database run of the real migration runner exposed a pre-existing SQL defect in `0033_financial_outcome_revision_audit.sql`: the `prevent_financial_revision_mutation()` function used an invalid dollar-quote delimiter (`AS $` / `$;`). The migration runner stopped after `0032_crm_lead_sync_state.sql`. This was a real schema-installation defect, not a test harness failure.
+
+Compatibility-preserving remediation in the PR #187 integration branch:
+- Restored migration `0033` byte-for-byte to its original valid version from its parent commit, preserving its previously recorded checksum for existing databases.
+- Moved the append-only financial revision trigger into new forward migration `0066_financial_revision_append_only.sql`, with valid dollar quoting. This makes the behavior available to clean installations and to existing databases that have already recorded `0033`.
+- Added `tests/migration-chain.integration.test.ts`: create an isolated clean database, run the production `scripts/migrate.ts` runner over every numbered migration in deterministic filename order, verify all expected files/checksums and required schema objects, run the migrator a second time, and assert that the migration ledger remains unchanged.
+- The migration test explicitly includes migrations `0055–0066`, including competitor gallery/photo intelligence and passport/PKP/employee-review changes.
+
+**Validation status:** CI run #2479 failed at the newly added clean-database migration test on the malformed original `0033`. The compatibility-preserving fix above is now committed; the next automatic CI run on the new HEAD must pass before the migration chain is marked verified. The full combined product acceptance remains open: passport/PKP and own-photo lifecycle are currently exercised by separate synthetic integration suites, not yet one continuous scenario.
