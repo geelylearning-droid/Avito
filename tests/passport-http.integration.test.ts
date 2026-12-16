@@ -454,8 +454,14 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
 
     const savedDb=new Pool({connectionString:databaseUrl,max:1});
     try{
-      const versions=await savedDb.query("SELECT id::text,title,description,is_selected FROM content_versions WHERE property_id=$1 ORDER BY created_at,id",[propertyId]);
+      const versions=await savedDb.query("SELECT id::text,title,description,is_selected,generator FROM content_versions WHERE property_id=$1 ORDER BY created_at,id",[propertyId]);
       assert.equal(versions.rows.length,3,"all three generated variants must be persisted");
+      for (const version of versions.rows) {
+        const generator = version.generator as {testData?:{mode?:string;fixtureId?:string;publicationEligible?:boolean}};
+        assert.equal(generator.testData?.mode,"SYNTHETIC_ACCEPTANCE","every saved variant must carry synthetic test provenance");
+        assert.equal(generator.testData?.fixtureId,metropolFlat179Fixture.fixtureId);
+        assert.equal(generator.testData?.publicationEligible,false,"synthetic variants must remain ineligible for publication");
+      }
       const audit=await savedDb.query("SELECT property_id::text,generated_by_user_id::text,passport_id::text,model,input_sha256,generated_version_ids FROM content_generation_audit WHERE property_id=$1",[propertyId]);
       assert.equal(audit.rows.length,1,"generation must append exactly one audit event");
       assert.equal(audit.rows[0]?.property_id,propertyId);
