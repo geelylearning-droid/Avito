@@ -43,6 +43,6 @@ test("flat 179 test values are internally consistent", () => {
   assert.equal(value("unit.areaM2"), 34.8);
   assert.equal(value("unit.priceRub"), 7_395_000);
   assert.equal(value("unit.pricePerM2Rub"), 212_500);
-  assert.equal(Number(value("unit.areaM2")) * Number(value("unit.pricePerM2Rub")), value("unit.priceRub"));
+  assert.equal(Math.round(Number(value("unit.areaM2")) * Number(value("unit.pricePerM2Rub"))), value("unit.priceRub"));
   assert.equal(value("building.handoverDate"), "2027-06-30");
 });
