@@ -1,4 +1,4 @@
-import { createInterface } from "node:readline";
+import { createInterface } from "node:readline/promises";
 import pg from "pg";
 import { hashEmployeePassword, normalizeEmployeeLogin } from "../src/application/auth/employee-auth-crypto.js";
 import { PostgresEmployeeAuthStore } from "../src/infrastructure/db/postgres-employee-auth-store.js";
