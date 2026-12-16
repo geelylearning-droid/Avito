@@ -100,11 +100,11 @@ class ReviewDb {
         ? { rows: [{ extracted_fields: values[0] === "passport-1" ? { city: "Воронеж", area: "47.15", floorsTotal: "17", ...(this.includeFeatureFields ? { features: "Балкон\nКладовая", transport: "Остановка рядом\nМетро в перспективе" } : {}) } : {} }] }
         : { rows: [] };
     }
-    if (sql.startsWith("UPDATE passport_documents")) {
+    if (sql.includes("INSERT INTO passport_document_reviews")) {
       this.status = "REVIEWED";
       this.propertyId = values[1];
       this.reviewedFields = JSON.parse(values[2]);
-      return { rows: [{ id: values[0] }] };
+      return { rows: [{ passport_id: values[0] }] };
     }
     throw new Error("Unexpected review SQL: " + sql);
   }
