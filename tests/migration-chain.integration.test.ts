@@ -95,7 +95,7 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
         "passport_documents.reviewed_fields", "passport_documents.property_id",
       ]) assert.ok(columnKeys.has(key), "missing migrated column " + key);
       const auditTrigger = await pool.query<{ trigger_name: string }>(
-        "SELECT trigger_name FROM information_schema.triggers WHERE trigger_schema='public' AND trigger_name='deal_financial_outcome_revisions_immutable'",
+        "SELECT DISTINCT trigger_name FROM information_schema.triggers WHERE trigger_schema='public' AND trigger_name='deal_financial_outcome_revisions_immutable'",
       );
       assert.equal(auditTrigger.rowCount, 1, "migration 0066 must install the append-only financial revision trigger");
     } finally {
