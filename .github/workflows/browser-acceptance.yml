@@ -61,12 +61,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-1.56.1-chromium
+          key: playwright-${{ runner.os }}-1.56.1-chromium-headless-v2
       - name: Install Chromium system dependencies
         run: npx playwright install-deps chromium
-      - name: Install Playwright Chromium
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install chromium
+      - name: Ensure Playwright Chromium headless shell is installed
+        run: |
+          if [ ! -x "$HOME/.cache/ms-playwright/chromium_headless_shell-1194/chrome-linux/headless_shell" ]; then
+            npx playwright install chromium
+          fi
       - name: Typecheck
         run: npm run typecheck
       - name: Full browser acceptance and test suite
