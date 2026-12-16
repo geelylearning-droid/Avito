@@ -2324,10 +2324,7 @@ const server = createServer(async (req, res) => {
       const url = new URL(req.url,"http://localhost");
       const propertyId = url.searchParams.get("propertyId") ?? "";
       const propertyIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-      if (!propertyIdPattern.test(propertyId)) {
-        console.error("[photo-library] invalid propertyId", JSON.stringify({ requestUrl: req.url, propertyId, length: propertyId.length, codePoints: Array.from(propertyId, char => char.codePointAt(0)), pattern: propertyIdPattern.source }));
-        sendJson(res,400,{error:"Некорректный ID объекта"}); return;
-      }
+      if (!propertyIdPattern.test(propertyId)) { sendJson(res,400,{error:"Некорректный ID объекта"}); return; }
       const photoSession = await requirePhotoEmployee(req, res);
       if (!photoSession || !await requirePhotoPropertyAccess(res, photoSession, propertyId)) return;
       const result = await pool.query(
@@ -2493,14 +2490,21 @@ const server = createServer(async (req, res) => {
           await client.query("BEGIN");
           // Recheck inside the short write transaction; the FK below protects the
           // relationship against a concurrent property deletion after this check.
-          const currentProperty = await client.query("SELECT id FROM properties WHERE id=$1::uuid FOR KEY SHARE", [propertyId]);
+          // Serialize uploads for the same property and append after the existing gallery.
+          // FOR UPDATE prevents concurrent upload requests from allocating overlapping positions.
+          const currentProperty = await client.query("SELECT id FROM properties WHERE id=$1::uuid FOR UPDATE", [propertyId]);
           if (!currentProperty.rows.length) throw new Error("Объект был удалён до сохранения фотографий");
+          const currentPosition = await client.query(
+            "SELECT COALESCE(MAX(position),0)::int AS max_position FROM listing_media WHERE property_id=$1",
+            [propertyId],
+          );
+          const firstPosition = Number(currentPosition.rows[0]?.max_position ?? 0) + 1;
           for (let i = 0; i < prepared.length; i++) {
             const photo = prepared[i]!;
             const assessment = photo.assessment;
             await client.query(
               "INSERT INTO listing_media (id,property_id,position,kind,source_url,captured_at,original_name,mime_type,byte_size,sha256,storage_key,width,height,quality_score,brightness_score,clutter_score,scene,has_text_overlay,has_watermark,attractiveness_score,information_score,visual_feedback,analysis_attempts,last_analysis_at) VALUES ($1,$2,$3,$4,NULL,NOW(),$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,1,NOW())",
-              [photo.mediaId, propertyId, i + 1, "OTHER", photo.name, photo.mime, photo.bytes.length, createHash("sha256").update(photo.bytes).digest("hex"), photo.storageKey, assessment.width ?? null, assessment.height ?? null, assessment.qualityScore, assessment.brightnessScore, assessment.clutterScore, assessment.scene ?? null, assessment.hasTextOverlay ?? null, assessment.hasWatermark ?? null, assessment.attractivenessScore ?? null, assessment.informationScore ?? null, assessment.visualFeedback ?? null],
+              [photo.mediaId, propertyId, firstPosition + i, "OTHER", photo.name, photo.mime, photo.bytes.length, createHash("sha256").update(photo.bytes).digest("hex"), photo.storageKey, assessment.width ?? null, assessment.height ?? null, assessment.qualityScore, assessment.brightnessScore, assessment.clutterScore, assessment.scene ?? null, assessment.hasTextOverlay ?? null, assessment.hasWatermark ?? null, assessment.attractivenessScore ?? null, assessment.informationScore ?? null, assessment.visualFeedback ?? null],
             );
           }
           await client.query("COMMIT");
