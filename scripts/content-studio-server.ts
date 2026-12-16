@@ -729,13 +729,17 @@ async function refreshListingIntelligence(){
   const latest=observations.length?observations[observations.length-1]:null;
   const completeLeads=latest&&latest.qualifiedLeadCoverage==="COMPLETE"&&latest.qualifiedLeads!==null;
   const maturedMargin=latest&&latest.financialEvidence==="MATURED"&&latest.marginKopecks!==null;
+  const contactViewRate=latest&&typeof latest.views==="number"&&latest.views>0&&typeof latest.contacts==="number"
+    ? (latest.contacts/latest.views*100).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+"%"
+    : "Недостаточно данных";
   const latestCapture=observations.reduce((max,row)=>!max||Date.parse(row.statsCapturedAt)>Date.parse(max)?row.statsCapturedAt:max,null);
   liSummary.innerHTML=[
    metricCard("Дневных наблюдений за 30 дней",String(observations.length),"Сохранённые снимки, не live-запрос к Avito"),
    metricCard("Последнее обновление",liDate(latestCapture),"Время фиксации статистики"),
-   metricCard("Просмотры · последний день",liMetric(latest?.views),"Источник: Avito Stats"),
-   metricCard("Контакты Avito · последний день",liMetric(latest?.contacts),"Источник: Avito Stats"),
-   metricCard("Расходы · последний день",liMetric(latest?.spendKopecks,"rub"),"Источник: Avito Stats"),
+   metricCard("Просмотры · последнее наблюдение",liMetric(latest?.views),"Источник: Avito Stats"),
+   metricCard("Контакты Avito · последнее наблюдение",liMetric(latest?.contacts),"Источник: Avito Stats"),
+   metricCard("Контакты / просмотры",contactViewRate,"Описательное отношение за последний UTC-день; без бенчмарка не оценивает эффективность"),
+   metricCard("Расходы · последнее наблюдение",liMetric(latest?.spendKopecks,"rub"),"Источник: Avito Stats"),
    metricCard("Квалифицированные лиды",completeLeads?liMetric(latest.qualifiedLeads):"Недостаточно данных","Источник: CRM · покрытие: "+(latest?.qualifiedLeadCoverage||"неизвестно")),
    metricCard("Маржа",maturedMargin?liMetric(latest.marginKopecks,"rub"):"Недостаточно данных","Источник: финансовые записи · evidence: "+(latest?.financialEvidence||"неизвестно"))
   ].join("");
