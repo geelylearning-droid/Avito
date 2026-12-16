@@ -150,3 +150,46 @@ A new feature is in scope only if it:
 - creates durable proprietary learning.
 
 Do not recreate Avito's native descriptive analytics or add vanity metrics. Do not increase statistical complexity until the data and economic estimators are validated.
+
+
+## Content Studio engineering delivery track (2026-12-16)
+
+This track stabilizes the shared Publication foundation without changing the product priorities above. It is an engineering prerequisite for reliable passport, fact-review and media workflows; it does not authorize live Avito/CRM integrations or automatic publication.
+
+### Product and architecture boundaries
+
+- Keep **Publication**, **Analytics & Optimization**, and **Competitive Intelligence Lab** as separate product directions with distinct workflows and operator surfaces.
+- Reuse the canonical property/fact/provenance and media layers; do not make competitor research a mandatory step for each listing.
+- Keep the current implementation as a modular monolith in the existing repository. Create another repository only when a concrete deployment, ownership or scaling boundary requires it.
+- Treat extracted passport suggestions as unverified until individually reviewed; PKP fact approval remains a separate decision with attributable, append-only audit.
+- Use synthetic fixtures for engineering acceptance and label them as synthetic. A green CI run is not evidence of live source access, ranking improvement or business lift.
+
+### Integration candidate — PR #187
+
+**Status at 2026-12-16: open Draft; not merged.** The branch `integration/content-studio-stack-2026-12` is based on `main` and assembles the current media storage, passport import, PKP and employee access layers. Its initial CI run passed, but any subsequent changes require their own automatic CI result before the branch can be called verified.
+
+The photo lifecycle fixes from PR #185 must be present in this candidate, regardless of the fact that PR #185 was merged into the separate PR #184 integration branch:
+- protected object-photo and competitor-photo file responses use `Cache-Control: private, no-store`;
+- photo reorder locks the parent property row before locking the gallery, serializing it with uploads;
+- reorder accepts only a complete permutation of the current gallery; empty, partial, unknown and cross-property lists fail without changing positions;
+- HTTP integration tests assert the no-store response and verify rejected reorder requests leave gallery positions unchanged.
+
+### Delivery sequence and exit gates
+
+1. **Stabilize the integration candidate.** Carry forward the PR #185 media fixes into #187; keep #187 Draft and unmerged.
+2. **Verify the migration chain.** Apply migrations 0055–0065 in order to a clean isolated PostgreSQL database; test both fresh installation and the documented upgrade path. Do not touch production data.
+3. **Run combined synthetic acceptance.** Exercise passport upload and extraction → extraction review → passport/property binding → PKP fact import → employee login and property grants → fact confirm/reject and audit → draft fact gate → photo upload/gallery/file access/reorder/cover/delete → storage reconciliation → backup/restore.
+4. **Review security and deployment boundaries.** Verify role and property isolation, CSRF, session revocation, append-only audit, failure-closed behavior and loopback-only startup. Network/LAN exposure remains blocked until HTTPS and the trusted deployment boundary are implemented and tested.
+5. **Enable reviewer draft generation only after its authorization and immutable generation audit are implemented.** The current admin-only restriction remains in force until that gate passes.
+6. **Update architecture and operational docs from observed implementation.** Record exact commit, CI run, migration/test evidence, known limitations and outstanding risks. Only then consider marking the integration PR ready; merging requires a separate explicit decision.
+
+### Product work after the foundation gate
+
+Once the shared foundation passes the synthetic acceptance gate, continue the owner-prioritized Content Intelligence workstream:
+- Publication: passport → verified facts → title/description variants → employee review → separately uploaded photos → preparation package; no automatic publication.
+- Description Intelligence: semantic coverage, fact-grounded arguments, editorial quality, hook/CTA and optional deliverable lead magnet, with uncertainty made explicit.
+- Photo Intelligence: hero-image and gallery-order assessment, technical quality and controlled experiments; never present synthetic scores as marketplace CTR evidence.
+- Competitive Intelligence remains a separate research workflow; frequency is not proof of effectiveness.
+- Analytics & Optimization remains focused on our own listing performance and unit economics, without duplicating Avito's native analytics.
+
+**Explicitly out of scope until separately authorized:** Avito integration, CRM integration, live listing mutations, automatic publication and public/network deployment.
