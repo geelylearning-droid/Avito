@@ -1073,10 +1073,12 @@ async function requirePhotoEmployee(
   write = false,
 ) {
   const session = await resolveEmployeeSession(req);
-  if (!session || (write
-    ? session.user.role !== "admin" && session.user.role !== "reviewer"
-    : session.user.role !== "admin" && session.user.role !== "reviewer" && session.user.role !== "reader")) {
+  if (!session) {
     sendJson(res, 401, { error: "Требуется авторизация сотрудника с доступом к фотографиям" });
+    return undefined;
+  }
+  if (write && session.user.role !== "admin") {
+    sendJson(res, 403, { error: "Изменять фотографии может только администратор" });
     return undefined;
   }
   if (write && !hasValidCsrf(req, session.csrfTokenHash)) {
