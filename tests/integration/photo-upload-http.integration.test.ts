@@ -216,19 +216,24 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
     const firstId = await upload("first.jpg");
     const secondId = await upload("second.jpg");
 
-    const anonymousGallery = await fetch(base + "/api/photo-library?propertyId=" + propertyId);
+    const galleryUrl = new URL("/api/photo-library", base);
+    galleryUrl.searchParams.set("propertyId", propertyId);
+    assert.match(propertyId, /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    const anonymousGallery = await fetch(galleryUrl);
     assert.equal(anonymousGallery.status, 401, await anonymousGallery.text());
-    const galleryResponse = await fetch(base + "/api/photo-library?propertyId=" + propertyId, { headers: { Cookie: reviewerAuth.cookie } });
-    assert.equal(galleryResponse.status, 200, await galleryResponse.clone().text() + " | granted reviewer may view the property gallery");
+    const galleryResponse = await fetch(galleryUrl, { headers: { Cookie: reviewerAuth.cookie } });
+    assert.equal(galleryResponse.status, 200, JSON.stringify({ body: await galleryResponse.clone().text(), propertyId, url: galleryUrl.toString() }) + " | granted reviewer may view the property gallery");
     const gallery = await galleryResponse.json() as { photos: Array<{ id: string; position: number; is_cover: boolean; url: string }> };
-    const readerGallery = await fetch(base + "/api/photo-library?propertyId=" + propertyId, { headers: { Cookie: readerAuth.cookie } });
+    const readerGallery = await fetch(galleryUrl, { headers: { Cookie: readerAuth.cookie } });
     assert.equal(readerGallery.status, 200, await readerGallery.text() + " | granted reader may view the property gallery");
     assert.deepEqual(gallery.photos.map(item => item.id), [firstId, secondId]);
     assert.deepEqual(gallery.photos.map(item => item.position), [1, 2]);
 
-    const reviewerOtherGallery = await fetch(base + "/api/photo-library?propertyId=" + otherPropertyId, { headers: { Cookie: reviewerAuth.cookie } });
+    const otherGalleryUrl = new URL("/api/photo-library", base);
+    otherGalleryUrl.searchParams.set("propertyId", otherPropertyId);
+    const reviewerOtherGallery = await fetch(otherGalleryUrl, { headers: { Cookie: reviewerAuth.cookie } });
     assert.equal(reviewerOtherGallery.status, 404, await reviewerOtherGallery.text());
-    const otherGalleryResponse = await fetch(base + "/api/photo-library?propertyId=" + otherPropertyId, { headers: { Cookie: adminAuth.cookie } });
+    const otherGalleryResponse = await fetch(otherGalleryUrl, { headers: { Cookie: adminAuth.cookie } });
     assert.equal(otherGalleryResponse.status, 200, await otherGalleryResponse.clone().text() + " | admin may inspect the empty gallery");
     const otherGallery = await otherGalleryResponse.json() as { photos: Array<{ id: string }> };
     assert.deepEqual(otherGallery.photos, [], "gallery reads must not expose another property's photos");
