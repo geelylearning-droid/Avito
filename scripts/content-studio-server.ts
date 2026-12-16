@@ -273,20 +273,35 @@ const form=document.getElementById("property-form"),button=document.getElementBy
 const passportFile=document.getElementById("passport-file"),passportButton=document.getElementById("import-passport"),passportNotice=document.getElementById("passport-notice"),passportText=document.getElementById("passport-extracted-text");
 const passportReviewFields=document.getElementById("passport-review-fields"),passportReviewList=document.getElementById("passport-review-list");
 let passportSuggestedKeys=[];
+function passportValueMatches(field,suggestion){
+ const current=String(field.value||"").trim().replace(/\\s+/g," ");
+ const expected=String(suggestion||"").trim().replace(/\\s+/g," ");
+ if(field.type==="number")return current!==""&&Number(current)===Number(expected);
+ return current.toLocaleLowerCase("ru")===expected.toLocaleLowerCase("ru");
+}
 function renderPassportReviewFields(fields){
  passportSuggestedKeys=Object.keys(fields||{});
  if(!passportReviewFields||!passportReviewList)return;
- passportReviewList.innerHTML="";
+ passportReviewList.replaceChildren();
  if(!passportSuggestedKeys.length){passportReviewFields.style.display="none";return;}
  passportReviewFields.style.display="block";
  for(const key of passportSuggestedKeys){
   const field=form.elements.namedItem(key);if(!field)continue;
-  const row=document.createElement("label");row.style.cssText="display:flex;gap:9px;align-items:flex-start;font-size:12px;margin:9px 0;color:#465044";
+  const row=document.createElement("div");row.style.cssText="display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;align-items:start;font-size:12px;margin:12px 0;color:#465044";
   const check=document.createElement("input");check.type="checkbox";check.dataset.passportKey=key;check.style.marginTop="2px";
-  const label=document.createElement("span");
-  const update=()=>{label.textContent=key+": "+String(field.value||"").trim();};
-  update();field.addEventListener("input",()=>{check.checked=false;update();});field.addEventListener("change",()=>{check.checked=false;update();});
-  row.append(check,label);passportReviewList.append(row);
+  const details=document.createElement("div");
+  const label=document.createElement("strong");label.style.display="block";
+  const state=document.createElement("span");state.style.display="block";state.style.marginTop="3px";
+  const update=()=>{
+   const matches=passportValueMatches(field,fields[key]);
+   label.textContent=key+": "+String(field.value||"").trim();
+   state.textContent=matches?"Совпадает со значением в паспорте: "+fields[key]:"Нужно сверить: в карточке «"+String(field.value||"не заполнено")+"», в паспорте «"+fields[key]+"». Подтверждение заблокировано до согласования.";
+   state.style.color=matches?"#52694e":"#a15b27";
+   check.disabled=!matches;
+   if(!matches)check.checked=false;
+  };
+  update();field.oninput=update;field.onchange=update;
+  details.append(label,state);row.append(check,details);passportReviewList.append(row);
  }
 }
 function collectConfirmedPassportFields(){
