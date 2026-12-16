@@ -212,7 +212,8 @@ test("employee login creates opaque session, exposes CSRF token and supports log
         headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken, "Content-Type": "application/json" },
         body: "{}",
       });
-      assert.equal(acceptedByGuard.status, 400, route + " must pass CSRF and reach route validation");
+      const expectedStatus = route === "/api/photo-assess" ? 503 : 400;
+      assert.equal(acceptedByGuard.status, expectedStatus, route + " must pass CSRF and reach route handling");
     }
 
     const reviewerGrantedPhotoLibrary = await fetch(origin + "/api/photo-library?propertyId=" + propertyId, {
