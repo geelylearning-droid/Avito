@@ -56,13 +56,21 @@ GitHub is the canonical home for source, architecture, decisions, migrations, te
 |---|---|---|---|---|
 | [#176](https://github.com/geelylearning-droid/Avito/pull/176) | `feat/photo-upload-storage-p0` | `main` | Photo storage/ordering and passport import foundation | Open, non-draft |
 | [#177](https://github.com/geelylearning-droid/Avito/pull/177) | `feat/property-knowledge-profile-p0` | PR #176 branch | PKP, evidence/provenance, fact review and verification gate | Open, Draft |
-| [#179](https://github.com/geelylearning-droid/Avito/pull/179) | `feat/pkp-employee-review-auth-p0` | PR #177 branch | Employee auth, property grants, PKP review UI/routes, passport-property binding | Open, Draft |
+| [#179](https://github.com/geelylearning-droid/Avito/pull/179) | `feat/pkp-employee-review-auth-p0` | PR #177 branch | Employee auth, property grants, PKP review UI/routes, passport-property binding and append-only passport review audit | Open, Draft |
 
 Automated CI for the current PR heads was checked on 2026-12-16:
 
 - PR #176 head `9f52a04929a011fb4cf74c72af5a64972725a91a`: run `49652420254` — success.
 - PR #177 head `984cfefa70427e2aaf60e565f165d0efb0a8c5d7`: run `49763115443` — success.
 - PR #179 head `b1435a263b0500dbfafb8bccb3496cf064f246f8`: run `49778308701` — success, including typecheck, tests and isolated media backup/restore drill.
+
+
+**Follow-up after the PR #176 audit (2026-12-16):**
+- PR #176 remediation head: `3151a741b7c723bd45a42e9f583f991f8cfa62a8`; run `49783989656` succeeded (typecheck, 824 tests, isolated restore drill).
+- PR #179 adds migration `0065_passport_document_review_audit.sql` and atomic append-only employee review history. Latest head: `8f4dbe03ce032f9e54bacfc98277cf97dbae5353`.
+- First CI on an intermediate PR #179 head `1ad28b78fdc8472a667dd5ddb66b6990d1bfe0ed` failed typecheck and two fixture tests. Root causes were identified and corrected in later commits; no successful CI for the latest PR #179 head has yet been observed.
+- PR #179 remains Draft and unmerged. Do not manually rerun workflows; wait for automatic CI on the latest head.
+- PR #176 photo HTTP coverage is partial: property validation and invalid signature are covered; full successful upload/analyzer failure/DB rollback/gallery lifecycle coverage remains open.
 
 A green CI run validates the tested code paths; it does not prove production deployment, external account connectivity, live data quality or business impact. No PR is merged by this document. Merge/rebase decisions remain explicit owner decisions. PR #176 must not be modified as part of work on PR #177/#179 without a separate reason and approval.
 
