@@ -8,6 +8,8 @@ import { join } from "node:path";
 import { createServer } from "node:net";
 import pg from "pg";
 import { createSyntheticPassportDocx } from "./helpers/synthetic-passport-docx.js";
+import { hashEmployeePassword } from "../src/application/auth/employee-auth-crypto.js";
+import { PostgresEmployeeAuthStore } from "../src/infrastructure/db/postgres-employee-auth-store.js";
 
 const { Pool } = pg;
 const baseUrl = process.env.TEST_DATABASE_URL?.trim();
@@ -52,10 +54,16 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       await setup.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
       await setup.query("CREATE TABLE properties (id uuid PRIMARY KEY)");
       await setup.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
-      for (const migration of ["0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql"]) {
+      for (const migration of ["0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql","0063_content_studio_employee_auth.sql"]) {
         const sql = await readFile(join(process.cwd(),"migrations",migration),"utf8");
         await setup.query(sql);
       }
+      const authStore = new PostgresEmployeeAuthStore(setup);
+      await authStore.createInitialAdmin({
+        login: "passport.http.admin",
+        displayName: "Passport HTTP Admin",
+        passwordHash: await hashEmployeePassword("passport-http-admin-password-2026"),
+      });
     } finally { await setup.end(); }
     const port=await freePort();
     server=spawn(process.execPath,["--import","tsx","scripts/content-studio-server.ts"],{env:{...env,CONTENT_STUDIO_PORT:String(port)},stdio:["ignore","pipe","pipe"]});
@@ -63,6 +71,25 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     server.stderr?.setEncoding("utf8").on("data",(s:string)=>{serverOutput+=s;});
     const base="http://127.0.0.1:"+port;
     await waitForServer(base,server);
+    const login = await fetch(base+"/api/auth/login",{
+      method:"POST",
+      headers:{"Content-Type":"application/json",Origin:base},
+      body:JSON.stringify({login:"passport.http.admin",password:"passport-http-admin-password-2026"}),
+    });
+    assert.equal(login.status,200,await login.clone().text());
+    const loginBody=await login.json() as {csrfToken:string};
+    const setCookie=login.headers.get("set-cookie")??"";
+    const sessionToken=/cs_session=([^;,]+)/.exec(setCookie)?.[1];
+    const csrfCookie=/cs_csrf=([^;,]+)/.exec(setCookie)?.[1];
+    assert.ok(sessionToken);
+    assert.ok(csrfCookie);
+    const cookie="cs_session="+sessionToken+"; cs_csrf="+csrfCookie;
+    const authHeaders=(contentType?:string)=>({
+      Origin:base,
+      Cookie:cookie,
+      "X-CSRF-Token":loginBody.csrfToken,
+      ...(contentType?{"Content-Type":contentType}:{}),
+    });
     const propertyId=randomUUID();
     const propertyDb=new Pool({connectionString:databaseUrl,max:1});
     try { await propertyDb.query("INSERT INTO properties(id) VALUES ($1)",[propertyId]); } finally { await propertyDb.end(); }
@@ -71,7 +98,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       ["Адрес","г. Воронеж, ул. Тестовая, д. 10","Подтверждено"],
       ["Район","Центральный","Подтверждено"],
     ]);
-    const imported=await fetch(base+"/api/passport/import",{method:"POST",headers:{"Content-Type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","X-File-Name":"synthetic-test.docx","X-Property-Id":propertyId},body:new Uint8Array(docx)});
+    const imported=await fetch(base+"/api/passport/import",{method:"POST",headers:{...authHeaders("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),"X-File-Name":"synthetic-test.docx","X-Property-Id":propertyId},body:new Uint8Array(docx)});
     assert.equal(imported.status,201,await imported.clone().text());
     const importedBody=await imported.json() as {passportId:string;propertyId:string;status:string;suggestedFields:Record<string,string>;verified:boolean};
     assert.equal(importedBody.propertyId,propertyId);
@@ -91,7 +118,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     }finally{await db.end();}
 
     const draftPayload={passportId:importedBody.passportId,propertyId,...importedBody.suggestedFields};
-    const blocked=await fetch(base+"/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(draftPayload)});
+    const blocked=await fetch(base+"/api/draft",{method:"POST",headers:authHeaders("application/json"),body:JSON.stringify(draftPayload)});
     assert.equal(blocked.status,409,"draft generation must be blocked before employee review");
 
     const reviewed=await fetch(base+"/api/passport/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passportId:importedBody.passportId,propertyId,confirmedFields:importedBody.suggestedFields})});
