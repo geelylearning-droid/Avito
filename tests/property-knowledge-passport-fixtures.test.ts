@@ -128,7 +128,7 @@ test("employee-reviewed passport fields flow into PKP as pending review facts", 
     "passport-1",
     "property-1",
     submitted,
-    "2026-12-16T00:00:00.000Z",
+    "11111111-1111-4111-8111-111111111111", "2026-12-16T00:00:00.000Z",
   );
 
   assert.equal(result.status, "pending_review");
@@ -165,7 +165,7 @@ test("passport feature and transport lines become individually verifiable PKP fa
       features: "Балкон\nКладовая",
       transport: "Остановка рядом\nМетро в перспективе",
     },
-    "2026-12-16T00:00:00.000Z",
+    "11111111-1111-4111-8111-111111111111", "2026-12-16T00:00:00.000Z",
   );
   assert.equal(result.importedFactIds.length, 7);
   assert.deepEqual(
