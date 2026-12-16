@@ -2200,7 +2200,7 @@ const server = createServer(async (req, res) => {
         sendJson(res,404,{error:"Паспорт не найден или доступ к объекту не выдан"});return;
       }
       try {
-        const result = await reviewAndImportPassportDocument(pool, new PostgresPropertyKnowledgeStore(pool), raw.passportId, propertyId, raw.confirmedFields);
+        const result = await reviewAndImportPassportDocument(pool, new PostgresPropertyKnowledgeStore(pool), raw.passportId, propertyId, raw.confirmedFields, session.user.id);
         sendJson(res,200,{reviewed:true,passportId:raw.passportId,propertyId,confirmedFields:result.reviewedFields,knowledgeProfile:{status:result.status,importedFacts:result.importedFactIds.length}});
       } catch(error) {
         const status = error instanceof PassportReviewError ? error.statusCode : 500;
