@@ -8,6 +8,7 @@ import { createServer } from "node:net";
 import pg from "pg";
 import { hashEmployeePassword } from "../src/application/auth/employee-auth-crypto.js";
 import { PostgresEmployeeAuthStore } from "../src/infrastructure/db/postgres-employee-auth-store.js";
+import { PostgresPropertyKnowledgeStore } from "../src/infrastructure/db/postgres-property-knowledge-store.js";
 
 const baseUrl = process.env.TEST_DATABASE_URL?.trim();
 function databaseUrl(base: string, database: string): string {
@@ -62,11 +63,30 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     }
     const password = "integration-admin-password-2026";
     const passwordHash = await hashEmployeePassword(password);
-    await new PostgresEmployeeAuthStore(pool).createInitialAdmin({
+    const employeeStore = new PostgresEmployeeAuthStore(pool);
+    const adminUser = await employeeStore.createInitialAdmin({
       login: "http.admin",
       displayName: "HTTP Admin",
       passwordHash,
     });
+    const propertyId = randomUUID();
+    await pool.query("INSERT INTO properties(id) VALUES ($1::uuid)", [propertyId]);
+    const knowledge = new PostgresPropertyKnowledgeStore(pool);
+    await knowledge.ensureProfile(propertyId);
+    const factId = await knowledge.createFact({
+      propertyId,
+      scope: "unit",
+      fieldKey: "area",
+      value: "47.15",
+      normalizedValue: "47.15",
+    });
+    await knowledge.addEvidence({
+      factId,
+      sourceUrl: "https://evidence.example.test/property/area",
+      excerpt: "Synthetic evidence: apartment area 47.15 m²",
+      observedAt: new Date().toISOString(),
+    });
+    await employeeStore.grantProperty({ userId: adminUser.id, propertyId, grantedBy: adminUser.id });
 
     const port = await freePort();
     child = spawn(process.execPath, ["--import", "tsx", "scripts/content-studio-server.ts"], {
@@ -122,6 +142,50 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     assert.equal(csrfCookie, loginBody.csrfToken);
     assert.match(setCookie, /cs_session=[^;,]+; Path=\/api; HttpOnly; SameSite=Strict/);
     const cookie = "cs_session=" + sessionToken + "; cs_csrf=" + csrfCookie;
+
+    const deniedProperty = await fetch(origin + "/api/pkp/properties/" + randomUUID() + "/facts", { headers: { Cookie: cookie } });
+    assert.equal(deniedProperty.status, 404, "property UUID alone must not grant access");
+
+    const listedFacts = await fetch(origin + "/api/pkp/properties/" + propertyId + "/facts", { headers: { Cookie: cookie } });
+    assert.equal(listedFacts.status, 200, await listedFacts.clone().text());
+    const factsBody = await listedFacts.json() as { facts: Array<{ id: string; evidence: Array<{ excerpt: string }> }> };
+    assert.equal(factsBody.facts.length, 1);
+    assert.equal(factsBody.facts[0]?.evidence.length, 1);
+
+    const spoofedReviewer = await fetch(origin + "/api/pkp/facts/" + factId + "/review", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ decision: "confirm", note: "Reviewed evidence", reviewerId: "forged" }),
+    });
+    assert.equal(spoofedReviewer.status, 400, "client-supplied reviewer identity must not be accepted");
+
+    const invalidReviewCsrf = await fetch(origin + "/api/pkp/facts/" + factId + "/review", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": "invalid", "Content-Type": "application/json" },
+      body: JSON.stringify({ decision: "confirm", note: "Reviewed evidence" }),
+    });
+    assert.equal(invalidReviewCsrf.status, 403);
+
+    const factReview = await fetch(origin + "/api/pkp/facts/" + factId + "/review", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ decision: "confirm", note: "Evidence checked by authenticated employee" }),
+    });
+    assert.equal(factReview.status, 200, await factReview.clone().text());
+    assert.equal((await factReview.json() as { status: string }).status, "confirmed");
+
+    const history = await fetch(origin + "/api/pkp/facts/" + factId + "/reviews", { headers: { Cookie: cookie } });
+    assert.equal(history.status, 200);
+    const historyBody = await history.json() as { reviews: Array<{ reviewerName: string; note: string }> };
+    assert.equal(historyBody.reviews.length, 1);
+    assert.equal(historyBody.reviews[0]?.reviewerName, "HTTP Admin");
+    assert.equal(historyBody.reviews[0]?.note, "Evidence checked by authenticated employee");
+
+    const auditIdentity = await pool.query(
+      "SELECT reviewer_user_id::text FROM property_fact_reviews WHERE fact_id=$1::uuid",
+      [factId],
+    );
+    assert.equal(auditIdentity.rows[0]?.reviewer_user_id, adminUser.id);
 
     const authenticated = await fetch(origin + "/api/auth/session", { headers: { Cookie: cookie } });
     const sessionBody = await authenticated.json() as { authenticated: boolean; user: { login: string }; csrfToken: string };
