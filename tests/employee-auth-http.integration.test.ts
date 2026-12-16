@@ -54,7 +54,15 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     await pool.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
     await pool.query("CREATE TABLE properties (id uuid PRIMARY KEY)");
     await pool.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
+    // The reviewer authorization test exercises the property-scoped photo-library
+    // read route, so its isolated schema must include the same media tables/columns.
     for (const filename of [
+      "0011_listing_media.sql",
+      "0012_media_semantics.sql",
+      "0013_media_analysis_state.sql",
+      "0014_media_visual_feedback.sql",
+      "0055_listing_media_storage.sql",
+      "0056_listing_media_cover.sql",
       "0061_property_knowledge_profile.sql",
       "0062_property_fact_reviews.sql",
       "0063_content_studio_employee_auth.sql",
