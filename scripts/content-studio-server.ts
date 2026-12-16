@@ -301,6 +301,9 @@ document.addEventListener("content-studio:pkp-facts-loaded",event=>{readinessSta
 document.addEventListener("content-studio:photos-loaded",event=>{readinessState.photos=event.detail;renderReadiness();});
 document.addEventListener("content-studio:primary-selected",event=>{readinessState.text=event.detail;renderReadiness();});
 let passportSuggestedKeys=[];
+let propertyContextSequence=0;
+document.addEventListener("content-studio:property-changing",()=>{propertyContextSequence++;});
+function isCurrentPropertyContext(propertyId,sequence){return sequence===propertyContextSequence&&String(form.elements.namedItem("propertyId")?.value||"")===propertyId;}
 renderReadiness();
 function passportValueMatches(field,suggestion){
  const current=String(field.value||"").trim().replace(/\\s+/g," ");
@@ -361,10 +364,14 @@ if(passportFile&&passportButton&&passportNotice&&passportText){
   const file=passportFile.files?.[0];passportNotice.textContent="";
   if(!file){passportNotice.textContent="Выберите DOCX или PDF-файл.";return}
   if(file.size>10*1024*1024){passportNotice.textContent="Размер паспорта не должен превышать 10 МБ.";return}
+  const requestPropertyId=String(form.elements.namedItem("propertyId")?.value||"");
+  const requestContextSequence=propertyContextSequence;
+  if(!requestPropertyId){passportNotice.textContent="Сначала выберите объект.";return;}
   passportButton.disabled=true;passportButton.textContent="Извлекаем текст…";
   try{
-   const response=await fetch("/api/passport/import",{method:"POST",headers:{"Content-Type":file.type||"application/octet-stream","X-File-Name":encodeURIComponent(file.name),"X-Property-Id":form.elements.namedItem("propertyId").value||"","X-CSRF-Token":authCsrf},body:file});
+   const response=await fetch("/api/passport/import",{method:"POST",headers:{"Content-Type":file.type||"application/octet-stream","X-File-Name":encodeURIComponent(file.name),"X-Property-Id":requestPropertyId,"X-CSRF-Token":authCsrf},body:file});
    const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось обработать паспорт");
+   if(!isCurrentPropertyContext(requestPropertyId,requestContextSequence)){passportNotice.textContent="Паспорт сохранён для прежнего объекта ("+requestPropertyId+"), но выбранный объект уже изменился. Данные не перенесены в текущую карточку.";return;}
    form.elements.namedItem("passportId").value=result.passportId;
    if(!form.elements.namedItem("propertyId").value)form.elements.namedItem("propertyId").value=result.propertyId;
    readinessState.passport="IMPORTED";renderReadiness();
@@ -377,7 +384,7 @@ if(passportFile&&passportButton&&passportNotice&&passportText){
    const conflicts=Object.entries(result.fieldCandidates||{}).filter(([,values])=>Array.isArray(values)&&values.length>1).map(([key,values])=>key+": "+values.join(" / "));
    passportNotice.textContent="Текст извлечён. Найдено однозначных полей: "+Object.keys(result.suggestedFields||{}).length+". Проверьте значения в карточке и подтвердите каждое распознанное поле отдельно."+(conflicts.length?" Конфликты (не перенесены в профиль): "+conflicts.join("; ")+". Уточните по документу вручную.":"");
    passportFile.value="";
-  }catch(error){passportNotice.textContent=error instanceof Error?error.message:"Ошибка импорта паспорта"}
+  }catch(error){if(isCurrentPropertyContext(requestPropertyId,requestContextSequence))passportNotice.textContent=error instanceof Error?error.message:"Ошибка импорта паспорта"}
   finally{passportButton.disabled=false;passportButton.textContent="Загрузить и извлечь данные"}
  });
 }
@@ -385,19 +392,23 @@ const photoFiles=document.getElementById("photo-files"),photoButton=document.get
 if(photoFiles&&photoButton&&photoResults&&photoNotice){
 photoButton.addEventListener("click",async()=>{
  const files=Array.from(photoFiles.files||[]);
+ const requestPropertyId=String(form.elements.namedItem("propertyId")?.value||"");
+ const requestContextSequence=propertyContextSequence;
  photoNotice.style.display="none";photoResults.innerHTML="";
+ if(!requestPropertyId){photoNotice.textContent="Сначала выберите объект.";photoNotice.style.display="block";return}
  if(!files.length){photoNotice.textContent="Сначала выберите фотографии.";photoNotice.style.display="block";return}
  if(files.length>8){photoNotice.textContent="За один запрос можно загрузить не более 8 фотографий.";photoNotice.style.display="block";return}
  if(files.some(f=>f.size>4*1024*1024)){photoNotice.textContent="Размер каждого изображения не должен превышать 4 МБ.";photoNotice.style.display="block";return}
  photoButton.disabled=true;photoButton.textContent="Сохраняем и анализируем…";
  try{
   const photos=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({name:file.name,type:file.type,dataUrl:reader.result});reader.onerror=()=>reject(new Error("Не удалось прочитать файл "+file.name));reader.readAsDataURL(file)})));
-  const propertyId=form.elements.namedItem("propertyId")?.value||"";
-  const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({photos,propertyId})});
+  if(!isCurrentPropertyContext(requestPropertyId,requestContextSequence))return;
+  const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({photos,propertyId:requestPropertyId})});
   const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка сохранения фотографий");
+  if(!isCurrentPropertyContext(requestPropertyId,requestContextSequence)){photoNotice.textContent="Фотографии сохранены для прежнего объекта ("+requestPropertyId+"), но выбранный объект уже изменился. Галерея текущего объекта не затронута.";photoNotice.style.display="block";return;}
   photoResults.innerHTML=result.assessments.map(item=>{const a=item.assessment;const pct=n=>Math.round(n*100)+"%";return '<article class="photo-card"><img src="'+esc(item.preview)+'" alt="'+esc(item.name)+'"><strong>'+esc(item.name)+'</strong><div class="photo-score">Общее качество: '+pct(a.qualityScore)+' · Привлекательность: '+pct(a.attractivenessScore??0)+'</div><p class="photo-feedback">'+esc(a.visualFeedback||"Нет дополнительных рекомендаций")+'</p><p class="photo-feedback">Свет: '+pct(a.brightnessScore)+' · Информативность: '+pct(a.informationScore??0)+' · Загруженность кадра: '+pct(a.clutterScore)+'</p><p class="photo-feedback">Сцена: '+esc(a.scene||"не определена")+' · Текст: '+(a.hasTextOverlay?"есть":"нет")+' · Водяной знак: '+(a.hasWatermark?"есть":"нет")+'</p><p class="photo-feedback">Сохранено: '+esc(item.mediaId)+'</p></article>'}).join("");
-  form.elements.namedItem("propertyId").value=result.propertyId;photoNotice.textContent="Сохранено фотографий: "+result.assessments.length+" · объект: "+result.propertyId;photoNotice.style.display="block";photoFiles.value="";document.getElementById("load-photo-library")?.click();
- }catch(err){photoNotice.textContent=err.message;photoNotice.style.display="block"}
+  photoNotice.textContent="Сохранено фотографий: "+result.assessments.length+" · объект: "+requestPropertyId;photoNotice.style.display="block";photoFiles.value="";document.getElementById("load-photo-library")?.click();
+ }catch(err){if(isCurrentPropertyContext(requestPropertyId,requestContextSequence)){photoNotice.textContent=err.message;photoNotice.style.display="block"}}
  finally{photoButton.disabled=false;photoButton.textContent="Сохранить и оценить фотографии"}
 });
 }
@@ -841,22 +852,29 @@ loadHistory.addEventListener("click",async()=>{if(!savedObjects.value)return;loa
 
 form.addEventListener("submit",async e=>{e.preventDefault();button.disabled=true;button.textContent="Готовим варианты…";notice.style.display="none";cards.innerHTML="";empty.style.display="none";meta.textContent="AI анализирует объект";
 const data=Object.fromEntries(new FormData(form).entries());
+const requestPropertyId=String(data.propertyId||"");
+const requestContextSequence=propertyContextSequence;
 try{
 if(data.passportId && passportSuggestedKeys.length){
  const passportResponse=await fetch("/api/passports/"+encodeURIComponent(data.passportId));
  const passportState=await passportResponse.json();
+ if(!isCurrentPropertyContext(requestPropertyId,requestContextSequence))return;
  if(!passportResponse.ok)throw new Error(passportState.error||"Не удалось проверить статус паспорта");
  if(passportState.passport?.status!=="REVIEWED"){
   const confirmedFields=collectConfirmedPassportFields();
   const reviewResponse=await fetch("/api/passport/review",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({passportId:data.passportId,confirmedFields})});
-  const reviewResult=await reviewResponse.json();if(!reviewResponse.ok)throw new Error(reviewResult.error||"Не удалось зафиксировать проверку паспорта");
+  const reviewResult=await reviewResponse.json();
+   if(!isCurrentPropertyContext(requestPropertyId,requestContextSequence))return;
+   if(!reviewResponse.ok)throw new Error(reviewResult.error||"Не удалось зафиксировать проверку паспорта");
   document.getElementById("pkp-property-id").value=data.propertyId||"";
   document.dispatchEvent(new CustomEvent("content-studio:passport-reviewed"));
   throw new Error("Поля паспорта сохранены. Теперь подтвердите или отклоните импортированные факты в блоке «Проверка фактов объекта», затем снова нажмите «Создать 3 варианта объявления».");
  }
 }
 if(data.passportId&&!passportSuggestedKeys.length)delete data.passportId;
-const response=await fetch("/api/draft",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf,"X-Property-ID":data.propertyId||""},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось создать варианты");
+const response=await fetch("/api/draft",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf,"X-Property-ID":data.propertyId||""},body:JSON.stringify(data)});const result=await response.json();
+if(!isCurrentPropertyContext(requestPropertyId,requestContextSequence))return;
+if(!response.ok)throw new Error(result.error||"Не удалось создать варианты");
 cards.innerHTML=result.variants.map((v,i)=>{const status=v.complianceStatus;const cls=status==="BLOCKED"?"block":status==="REVIEW"||status==="PENDING"?"review":"";const issues=(v.critique?.issues||[]).map(x=>"<li><strong>"+esc(severityLabels[x.severity]||"ПРОВЕРИТЬ")+"</strong> · "+esc(x.message)+"</li>").join("");const facts=(v.usedFacts||[]).join(" · ");const intel=v.critique?.intelligence;const semantic=intel?.semantic;const quality=intel?.quality;const buyerFit=intel?.buyerFit;const intelHtml=intel?'<div class="photo-card" style="margin-top:12px"><strong>Анализ описания · диагностическая оценка '+esc(quality?.score??"н/д")+'/100</strong><p class="photo-feedback">Hook: '+esc(quality?.hook?.type??"н/д")+' · CTA: '+(quality?.cta?.present?"есть":"нет")+' · достоверность: '+esc(intel.factIntegrity?.status??"н/д")+' · неподтверждённые характеристики: '+esc((intel.factIntegrity?.unverifiedDescriptorClaims||[]).join(", ")||"нет")+'</p><p class="photo-feedback">Аудитория: '+esc(buyerFit?.segment??"н/д")+' · аргументы в тексте: '+esc((buyerFit?.expressedFactKeys||[]).join(", ")||"не обнаружены")+' · подтверждённые, но не раскрытые: '+esc((buyerFit?.notExpressedFactKeys||[]).join(", ")||"нет")+'</p><p class="photo-feedback">'+esc(buyerFit?.limitation??"")+'</p>'+((buyerFit?.argumentHypotheses||[]).length?'<ul class="issues">'+buyerFit.argumentHypotheses.map(x=>'<li><strong>'+esc(x.factKey)+'</strong> · '+esc(String(x.factValue))+'<br>Потребность: '+esc(x.buyerNeed)+'<br>Практическая ценность: '+esc(x.practicalValue)+'<br>Аргумент: '+esc(x.argument)+'<br>Черновик формулировки: «'+esc(x.suggestedCopy)+'»<br>Редакционное направление: '+esc(x.editorialDirection)+' · '+(x.status==="EXPRESSED"?"уже раскрыто":"не раскрыто")+' · эффект: не измерен</li>').join("")+'</ul>':"")+((buyerFit?.verificationQuestions||[]).length?'<p class="photo-feedback">Проверить исходные данные:</p><ul class="issues">'+buyerFit.verificationQuestions.map(x=>'<li><strong>'+esc(x.factKey)+'</strong> · приоритет: '+esc(x.priority==="CRITICAL"?"критичный":x.priority==="HIGH"?"высокий":"обычный")+' · '+esc(x.requirement==="HARD_REQUIREMENT"?"обязательный критерий":x.requirement==="PREFERENCE"?"предпочтение":"дополнительный сигнал")+' · '+esc(x.status==="MISSING"?"факт не передан":"факт не подтверждён")+'<br>'+esc(x.priorityReason)+'<br>'+esc(x.question)+'</li>').join("")+'</ul>':"")+'<p class="photo-feedback">Семантика: покрыто '+(semantic?.coveredTerms?.length??0)+' подтверждённых терминов · не раскрыто: '+esc((semantic?.missingGroundedTerms||[]).join(", ")||"нет")+'</p>'+((semantic?.clusterSummary||[]).length?'<p class="photo-feedback">Кластеры: '+semantic.clusterSummary.map(x=>esc(x.cluster)+': '+x.coveredGroundedTerms+'/'+x.groundedTerms+' раскрыто'+(x.termsNeedingVerification?' · '+x.termsNeedingVerification+' требуют проверки':"")).join(" · ")+'</p>':"")+((semantic?.unsupportedTerms||[]).length?'<p class="photo-feedback">Нужна проверка неподтверждённых слов: '+esc(semantic.unsupportedTerms.join(", "))+'</p>':"")+((semantic?.competitorObservations||[]).length?'<p class="photo-feedback">Конкурентные формулировки (только частота, не эффективность): '+semantic.competitorObservations.map(x=>esc(x.phrase)+" — "+Math.round(x.prevalence*100)+"% выборки").join(" · ")+'</p>':"")+(quality?.leadMagnet?.issues?.length?'<p class="photo-feedback">Лид-магнит: '+esc(quality.leadMagnet.issues.join(" "))+'</p>':"")+(intel.scoreDisclaimer?'<p class="photo-feedback">'+esc(intel.scoreDisclaimer)+'</p>':"")+'</div>':"";return '<article class="result" data-version-id="'+esc(v.id||"") +'"><div class="result-top"><span class="angle">'+esc(labels[v.angle]||v.angle)+'</span><span class="verdict '+cls+'">'+esc(statusLabels[status]||status)+'</span></div><p class="photo-feedback"><strong>Для кого:</strong> '+esc(v.audience||"Аудитория не указана")+'.</p><p class="photo-feedback">'+esc(statusExplanations[status]||"Статус проверки требует внимания сотрудника.")+'</p><input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea>'+(issues?'<ul class="issues">'+issues+'</ul>':'')+intelHtml+'<div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button>'+(result.saved&&v.id&&data.propertyId?'<button class="copy" type="button" data-select-primary>Выбрать основным</button>':"")+'</div><div class="facts">Факты: '+esc(facts||"не указаны")+'</div></article>'}).join("");
 const checklist=result.preparationChecklist;
 const blockerLabels={property_availability_not_confirmed:"не подтверждена доступность",price_missing:"не указана цена",text_not_passed:"текст не прошёл проверку",photos_missing:"не загружены фотографии"};
@@ -928,6 +946,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
     }catch(error){select.innerHTML='<option value="">Ошибка загрузки объектов</option>';setText("auth-message",error.message);}
   }
   byId("passport-property-select")?.addEventListener("change",function(){
+    document.dispatchEvent(new CustomEvent("content-studio:property-changing"));
     readinessState.passport="NOT_USED";readinessState.facts=null;readinessState.text=null;readinessState.photos=null;renderReadiness();
     byId("property-form").elements.namedItem("propertyId").value=this.value;
     byId("property-form").elements.namedItem("passportId").value="";
