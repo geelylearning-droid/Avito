@@ -96,6 +96,22 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       "X-CSRF-Token":loginBody.csrfToken,
       ...(contentType?{"Content-Type":contentType}:{}),
     });
+    const reviewerLogin=await fetch(base+"/api/auth/login",{
+      method:"POST",
+      headers:{"Content-Type":"application/json",Origin:base},
+      body:JSON.stringify({login:"passport.http.reviewer",password:"passport-http-reviewer-password-2026"}),
+    });
+    assert.equal(reviewerLogin.status,200,await reviewerLogin.clone().text());
+    const reviewerLoginBody=await reviewerLogin.json() as {csrfToken:string};
+    const reviewerCookieHeader=reviewerLogin.headers.get("set-cookie")??"";
+    const reviewerSession=/cs_session=([^;,]+)/.exec(reviewerCookieHeader)?.[1];
+    const reviewerCsrfCookie=/cs_csrf=([^;,]+)/.exec(reviewerCookieHeader)?.[1];
+    assert.ok(reviewerSession&&reviewerCsrfCookie);
+    const reviewerCookie="cs_session="+reviewerSession+"; cs_csrf="+reviewerCsrfCookie;
+    const reviewerHeaders=(contentType?:string)=>({
+      Origin:base,Cookie:reviewerCookie,"X-CSRF-Token":reviewerLoginBody.csrfToken,
+      ...(contentType?{"Content-Type":contentType}:{}),
+    });
     const propertyId=randomUUID();
     const ungrantedPropertyId=randomUUID();
     const propertyDb=new Pool({connectionString:databaseUrl,max:1});
@@ -120,6 +136,62 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     assert.equal(importedBody.status,"EXTRACTED");
     assert.equal(importedBody.verified,false);
     assert.ok(importedBody.suggestedFields.address);
+
+    const accessible=await fetch(base+"/api/properties/accessible",{headers:{Cookie:reviewerCookie}});
+    assert.equal(accessible.status,200,await accessible.clone().text());
+    const accessibleBody=await accessible.json() as {properties:Array<{propertyId:string}>};
+    assert.deepEqual(accessibleBody.properties.map(item=>item.propertyId),[propertyId],
+      "reviewer property picker must expose only explicitly granted properties");
+
+    const reviewerUpload=await fetch(base+"/api/passport/import",{
+      method:"POST",
+      headers:{...reviewerHeaders("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),"X-File-Name":"reviewer-passport.docx","X-Property-Id":propertyId},
+      body:new Uint8Array(docx),
+    });
+    assert.equal(reviewerUpload.status,201,await reviewerUpload.clone().text());
+    const reviewerPassport=await reviewerUpload.json() as {passportId:string;propertyId:string;suggestedFields:Record<string,string>};
+    assert.equal(reviewerPassport.propertyId,propertyId);
+    const reviewerReview=await fetch(base+"/api/passport/review",{
+      method:"POST",headers:reviewerHeaders("application/json"),
+      body:JSON.stringify({passportId:reviewerPassport.passportId,propertyId:ungrantedPropertyId,confirmedFields:reviewerPassport.suggestedFields}),
+    });
+    assert.equal(reviewerReview.status,200,await reviewerReview.clone().text());
+    const reviewerReviewBody=await reviewerReview.json() as {propertyId:string};
+    assert.equal(reviewerReviewBody.propertyId,propertyId,
+      "review must use the persisted passport property, not the client-supplied property ID");
+
+    const deniedUpload=await fetch(base+"/api/passport/import",{
+      method:"POST",
+      headers:{...reviewerHeaders("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),"X-File-Name":"ungranted.docx","X-Property-Id":ungrantedPropertyId},
+      body:new Uint8Array(docx),
+    });
+    assert.equal(deniedUpload.status,404,"reviewer upload to an ungranted property must be hidden");
+    const unknownUpload=await fetch(base+"/api/passport/import",{
+      method:"POST",
+      headers:{...authHeaders("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),"X-File-Name":"unknown.docx","X-Property-Id":randomUUID()},
+      body:new Uint8Array(docx),
+    });
+    assert.equal(unknownUpload.status,404,"passport upload must reject unknown properties");
+    const anonymousUpload=await fetch(base+"/api/passport/import",{
+      method:"POST",
+      headers:{Origin:base,"Content-Type":"application/octet-stream","X-File-Name":"anonymous.docx","X-Property-Id":propertyId},
+      body:new Uint8Array(docx),
+    });
+    assert.equal(anonymousUpload.status,401,"anonymous passport upload must be rejected");
+    const csrfDeniedUpload=await fetch(base+"/api/passport/import",{
+      method:"POST",
+      headers:{Origin:base,Cookie:reviewerCookie,"Content-Type":"application/octet-stream","X-File-Name":"csrf.docx","X-Property-Id":propertyId},
+      body:new Uint8Array(docx),
+    });
+    assert.equal(csrfDeniedUpload.status,403,"passport upload must require CSRF validation");
+    const scopedPassports=await fetch(base+"/api/properties/"+propertyId+"/passports",{headers:{Cookie:reviewerCookie}});
+    assert.equal(scopedPassports.status,200,await scopedPassports.clone().text());
+    const ungrantedPassports=await fetch(base+"/api/properties/"+ungrantedPropertyId+"/passports",{headers:{Cookie:reviewerCookie}});
+    assert.equal(ungrantedPassports.status,404,"reviewer passport list must be property-scoped");
+    const passportDetail=await fetch(base+"/api/passports/"+reviewerPassport.passportId,{headers:{Cookie:reviewerCookie}});
+    assert.equal(passportDetail.status,200,await passportDetail.clone().text());
+    const passportDetailDenied=await fetch(base+"/api/passports/"+reviewerPassport.passportId,{headers:{Cookie:"cs_session=invalid"}});
+    assert.equal(passportDetailDenied.status,401,"passport detail must require a valid session");
     const db=new Pool({connectionString:databaseUrl,max:1});
     try{
       const saved=await db.query("SELECT id,property_id,status,storage_key,byte_size,sha256,extracted_fields FROM passport_documents WHERE id=$1",[importedBody.passportId]);
