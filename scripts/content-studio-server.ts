@@ -440,27 +440,31 @@ if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
   if(!action)return;
   const card=action.closest("[data-photo-id]");if(!card)return;
   const propertyId=form.elements.namedItem("propertyId")?.value||"";
+  const requestContextSequence=propertyContextSequence;
+  if(!propertyId)return;
   if(action.dataset.cover){
    action.disabled=true;
-   try{const response=await fetch("/api/photo-cover",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({propertyId,photoId:card.dataset.photoId})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось назначить обложку");await loadPhotoLibrary();photoLibraryStatus.textContent="Обложка сохранена.";}catch(error){photoLibraryStatus.textContent=error.message;action.disabled=false}
+   try{const response=await fetch("/api/photo-cover",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({propertyId,photoId:card.dataset.photoId})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось назначить обложку");if(!isCurrentPropertyContext(propertyId,requestContextSequence))return;await loadPhotoLibrary();if(isCurrentPropertyContext(propertyId,requestContextSequence))photoLibraryStatus.textContent="Обложка сохранена.";}catch(error){if(isCurrentPropertyContext(propertyId,requestContextSequence)){photoLibraryStatus.textContent=error.message;action.disabled=false;}}
    return;
   }
   if(action.dataset.delete){
    if(!confirm("Удалить эту фотографию из галереи?"))return;
    action.disabled=true;
-   try{const response=await fetch("/api/photo-delete",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({propertyId,photoId:card.dataset.photoId})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось удалить фотографию");card.remove();await loadPhotoLibrary();photoLibraryStatus.textContent="Фотография удалена.";}catch(error){photoLibraryStatus.textContent=error.message;action.disabled=false}
+   try{const response=await fetch("/api/photo-delete",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({propertyId,photoId:card.dataset.photoId})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось удалить фотографию");if(!isCurrentPropertyContext(propertyId,requestContextSequence))return;card.remove();await loadPhotoLibrary();if(isCurrentPropertyContext(propertyId,requestContextSequence))photoLibraryStatus.textContent="Фотография удалена.";}catch(error){if(isCurrentPropertyContext(propertyId,requestContextSequence)){photoLibraryStatus.textContent=error.message;action.disabled=false;}}
    return;
   }
-  const sibling=button.dataset.move==="up"?card.previousElementSibling:card.nextElementSibling;
+  const sibling=action.dataset.move==="up"?card.previousElementSibling:card.nextElementSibling;
   if(!sibling)return;
-  if(button.dataset.move==="up")photoLibrary.insertBefore(card,sibling);else photoLibrary.insertBefore(sibling,card);
+  if(action.dataset.move==="up")photoLibrary.insertBefore(card,sibling);else photoLibrary.insertBefore(sibling,card);
   savePhotoOrder.disabled=false;
   Array.from(photoLibrary.children).forEach((el,i)=>{const p=el.querySelector(".photo-feedback");if(p)p.textContent=p.textContent.replace(/Позиция: \\d+/,"Позиция: "+(i+1));});
  });
  savePhotoOrder.addEventListener("click",async()=>{
   const propertyId=form.elements.namedItem("propertyId")?.value||"";
+  const requestContextSequence=propertyContextSequence;
   const photoIds=Array.from(photoLibrary.querySelectorAll("[data-photo-id]")).map(el=>el.dataset.photoId);
-  try{const response=await fetch("/api/photo-reorder",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({propertyId,photoIds})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить порядок");photoLibraryIds=photoIds;photoLibraryStatus.textContent="Порядок фотографий сохранён.";savePhotoOrder.disabled=true;}catch(error){photoLibraryStatus.textContent=error.message}
+  if(!propertyId)return;
+  try{const response=await fetch("/api/photo-reorder",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({propertyId,photoIds})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить порядок");if(!isCurrentPropertyContext(propertyId,requestContextSequence))return;photoLibraryIds=photoIds;photoLibraryStatus.textContent="Порядок фотографий сохранён.";savePhotoOrder.disabled=true;}catch(error){if(isCurrentPropertyContext(propertyId,requestContextSequence))photoLibraryStatus.textContent=error.message;}
  });
 }
 const savedObjects=document.getElementById("saved-objects"),loadHistory=document.getElementById("load-history"),historyStatus=document.getElementById("history-status");
