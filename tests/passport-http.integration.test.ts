@@ -154,7 +154,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     try {
       await propertyDb.query("INSERT INTO properties(id) VALUES ($1),($2)",[propertyId,ungrantedPropertyId]);
       await propertyDb.query(
-        "UPDATE properties SET source_payload=jsonb_build_object('syntheticAcceptance',jsonb_build_object('mode',$2,'fixtureId',$3)) WHERE id=$1",
+        "UPDATE properties SET source_payload=jsonb_build_object('contentStudioFixtureMode',$2,'fixtureId',$3) WHERE id=$1",
         [propertyId,metropolFlat179Fixture.mode,metropolFlat179Fixture.fixtureId],
       );
       const authStore=new PostgresEmployeeAuthStore(propertyDb);
