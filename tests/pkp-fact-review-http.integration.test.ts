@@ -35,15 +35,16 @@ function assertion(method:string,target:string,body:Buffer,propertyIds:string[],
   const timestamp=String(Math.floor(Date.now()/1000));
   const bodySha256=createHash("sha256").update(body).digest("hex");
   const subject="trusted-employee-17";
+  const nonce=randomUUID();
   const roleHeader=roles.slice().sort().join(",");
   const propertyHeader=propertyIds.slice().sort().join(",");
   const payload=trustedReviewerSigningPayload({
-    method,target,subject,roles:roleHeader,properties:propertyHeader,timestamp,bodySha256,
+    method,target,subject,roles:roleHeader,properties:propertyHeader,timestamp,bodySha256,nonce,
   });
   const signature=createHmac("sha256",secret).update(payload).digest("hex");
   return {
     "x-cs-reviewer":subject,"x-cs-roles":roleHeader,"x-cs-properties":propertyHeader,
-    "x-cs-timestamp":timestamp,"x-cs-body-sha256":bodySha256,"x-cs-signature":signature,
+    "x-cs-timestamp":timestamp,"x-cs-body-sha256":bodySha256,"x-cs-signature":signature,"x-cs-nonce":nonce,
   };
 }
 
@@ -65,7 +66,7 @@ test("PKP fact review HTTP API requires trusted identity and enforces property s
       await setup.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
       await setup.query("CREATE TABLE properties(id uuid PRIMARY KEY)");
       await setup.query("CREATE TABLE source_records(id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
-      for(const migration of ["0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql"]){
+      for(const migration of ["0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql","0063_property_fact_review_nonces.sql"]){
         await setup.query(await readFile(join(process.cwd(),"migrations",migration),"utf8"));
       }
     }finally{await setup.end();}
@@ -110,6 +111,8 @@ test("PKP fact review HTTP API requires trusted identity and enforces property s
     assert.equal(listJson.facts.length,1);
     assert.equal(listJson.facts[0].id,factId);
     assert.equal(listJson.facts[0].evidence[0]?.excerpt,"Area shown in signed passport");
+    const replayedList=await fetch(base+listTarget,{headers:assertion("GET",listTarget,listBody,[propertyId])});
+    assert.equal(replayedList.status,409,"a signed assertion nonce must be single-use");
 
     const deniedListTarget="/api/pkp/facts?propertyId="+otherPropertyId;
     const deniedList=await fetch(base+deniedListTarget,{headers:assertion("GET",deniedListTarget,listBody,[propertyId])});
