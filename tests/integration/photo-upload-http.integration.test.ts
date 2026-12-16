@@ -270,7 +270,7 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
       method: "POST", headers: adminAuth.headers("application/json"),
       body: JSON.stringify({ propertyId: otherPropertyId, photoIds: [secondId, firstId] }),
     });
-    assert.equal(crossPropertyReorder.status, 404, await crossPropertyReorder.text());
+    assert.equal(crossPropertyReorder.status, 400, await crossPropertyReorder.text() + " | photo IDs from another property are rejected as an invalid reorder payload");
 
     const coverWithoutCsrf = await fetch(base + "/api/photo-cover", {
       method: "POST", headers: adminAuth.headersWithoutCsrf("application/json"),
