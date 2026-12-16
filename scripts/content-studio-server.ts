@@ -23,6 +23,7 @@ import { verifyDraftClaims } from "../src/application/content/fact-verification.
 import { PostgresPropertyKnowledgeStore } from "../src/infrastructure/db/postgres-property-knowledge-store.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
+import { recommendCover } from "../src/application/content/cover-intelligence.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
 import { LocalMediaStorage } from "../src/infrastructure/storage/local-media-storage.js";
 import { PostgresListingContentAssignmentStore } from "../src/infrastructure/db/postgres-listing-content-assignment-store.js";
@@ -264,7 +265,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <h2>Photo Intelligence · фотографии объекта</h2>
 <p>Загрузите фотографии с компьютера. Изображения сохраняются в файловом хранилище, а метаданные и порядок — в PostgreSQL. До 8 файлов за одну загрузку, не более 4 МБ каждый. Поддерживаются JPEG, PNG и WEBP.</p>
 <div class="photo-upload"><input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple><button class="primary" id="analyze-photos" type="button">Сохранить и оценить фотографии</button></div>
-<p id="photo-notice" class="notice" role="status"></p><div id="photo-results" class="photo-grid"></div><div class="photo-upload" style="margin-top:14px"><button class="copy" id="load-photo-library" type="button">Открыть сохранённую галерею</button><button class="copy" id="save-photo-order" type="button" disabled>Сохранить порядок</button></div><p id="photo-library-status" class="muted" aria-live="polite"></p><div id="photo-library" class="photo-grid"></div>
+<p id="photo-notice" class="notice" role="status"></p><div id="photo-results" class="photo-grid"></div><div class="photo-upload" style="margin-top:14px"><button class="copy" id="load-photo-library" type="button">Открыть сохранённую галерею</button><button class="copy" id="save-photo-order" type="button" disabled>Сохранить порядок</button></div><p id="photo-library-status" class="muted" aria-live="polite"></p><div id="photo-cover-recommendation" class="photo-card" aria-live="polite" hidden></div><div id="photo-library" class="photo-grid"></div>
 </section>
 </main>
 <script>
@@ -413,6 +414,7 @@ photoButton.addEventListener("click",async()=>{
 });
 }
 const photoLibraryButton=document.getElementById("load-photo-library"),savePhotoOrder=document.getElementById("save-photo-order"),photoLibrary=document.getElementById("photo-library"),photoLibraryStatus=document.getElementById("photo-library-status");
+const photoCoverRecommendation=document.getElementById("photo-cover-recommendation");
 let photoLibraryIds=[];
 let photoLibraryLoadSequence=0;
 if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
@@ -427,6 +429,11 @@ if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
    if(requestSequence!==photoLibraryLoadSequence||form.elements.namedItem("propertyId")?.value!==propertyId)return;
    photoLibraryIds=data.photos.map(p=>p.id);
    document.dispatchEvent(new CustomEvent("content-studio:photos-loaded",{detail:{count:data.photos.length,cover:data.photos.some(p=>p.is_cover)}}));
+   const recommendation=data.coverRecommendation;
+   if(photoCoverRecommendation){
+    photoCoverRecommendation.hidden=!recommendation||!data.photos.length;
+    photoCoverRecommendation.innerHTML=recommendation?'<strong>Рекомендация обложки · эвристика</strong><p class="photo-feedback">'+esc(recommendation.reason)+'</p>'+(recommendation.improvementAdvice?'<p class="photo-feedback">'+esc(recommendation.improvementAdvice)+'</p>':'')+(recommendation.shouldChange&&recommendation.recommendedCoverId?'<button class="copy" type="button" data-apply-cover="'+esc(recommendation.recommendedCoverId)+'">Назначить рекомендуемую обложку</button>':'<p class="photo-feedback">Менять обложку сейчас не рекомендуется.</p>')+'<p class="muted">Это редакционная подсказка по качеству кадра, а не прогноз просмотров или контактов.</p>':'';
+   }
    photoLibrary.innerHTML=data.photos.map((p,i)=>'<article class="photo-card" data-photo-id="'+esc(p.id)+'"><img src="'+esc(p.url)+'" alt="'+esc(p.original_name||"Фото объекта")+'"><strong>'+esc(p.original_name||"Фотография")+(p.is_cover?' · ОБЛОЖКА':'')+'</strong><p class="photo-feedback">Позиция: '+(i+1)+' · Качество: '+(p.quality_score==null?"—":Math.round(p.quality_score*100)+"%")+' · Сцена: '+esc(p.scene||"не определена")+'</p><div class="photo-upload"><button class="copy" type="button" data-cover="true" '+(p.is_cover?"disabled":"")+'>★ Обложка</button><button class="copy" type="button" data-move="up" '+(i===0?"disabled":"")+'>↑ Выше</button><button class="copy" type="button" data-move="down" '+(i===data.photos.length-1?"disabled":"")+'>↓ Ниже</button><button class="copy" type="button" data-delete="true">Удалить</button></div></article>').join("");
    savePhotoOrder.disabled=data.photos.length<2;
    photoLibraryStatus.textContent="В галерее сохранено фотографий: "+data.photos.length+". Измените порядок стрелками и сохраните его.";
@@ -435,6 +442,22 @@ if(photoLibraryButton&&savePhotoOrder&&photoLibrary&&photoLibraryStatus){
   }
  };
  photoLibraryButton.addEventListener("click",loadPhotoLibrary);
+ photoCoverRecommendation?.addEventListener("click",async event=>{
+  const action=event.target.closest("button[data-apply-cover]");
+  if(!action)return;
+  const propertyId=form.elements.namedItem("propertyId")?.value||"";
+  const photoId=action.dataset.applyCover;
+  const requestContextSequence=propertyContextSequence;
+  if(!propertyId||!photoId)return;
+  action.disabled=true;
+  try{
+   const response=await fetch("/api/photo-cover",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({propertyId,photoId})});
+   const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось назначить рекомендуемую обложку");
+   if(!isCurrentPropertyContext(propertyId,requestContextSequence))return;
+   await loadPhotoLibrary();
+   if(isCurrentPropertyContext(propertyId,requestContextSequence))photoLibraryStatus.textContent="Рекомендованная обложка назначена. Решение можно изменить вручную.";
+  }catch(error){if(isCurrentPropertyContext(propertyId,requestContextSequence)){photoLibraryStatus.textContent=error.message;action.disabled=false;}}
+ });
  photoLibrary.addEventListener("click",async event=>{
   const action=event.target.closest("button[data-move],button[data-cover],button[data-delete]");
   if(!action)return;
@@ -2599,7 +2622,24 @@ const server = createServer(async (req, res) => {
         "SELECT id,position,original_name,mime_type,byte_size,quality_score,brightness_score,clutter_score,attractiveness_score,information_score,scene,has_text_overlay,has_watermark,visual_feedback,is_cover FROM listing_media WHERE property_id=$1 ORDER BY position ASC,captured_at ASC",
         [propertyId],
       );
-      sendJson(res,200,{propertyId,photos:result.rows.map(row=>({...row,url:"/api/photo-file/"+row.id}))});
+      const photos = result.rows.map(row=>({...row,url:"/api/photo-file/"+row.id}));
+      const coverRecommendation = recommendCover(photos.map(row => ({
+        id:String(row.id), position:Number(row.position),
+        kind:row.scene === "FLOORPLAN" ? "FLOORPLAN" : row.kind === "RENDER" ? "RENDER" : "PHOTO",
+        ...(row.width == null ? {} : {width:Number(row.width)}),
+        ...(row.height == null ? {} : {height:Number(row.height)}),
+        ...(row.quality_score == null ? {} : {qualityScore:Number(row.quality_score)}),
+        ...(row.brightness_score == null ? {} : {brightnessScore:Number(row.brightness_score)}),
+        ...(row.clutter_score == null ? {} : {clutterScore:Number(row.clutter_score)}),
+        ...(row.attractiveness_score == null ? {} : {attractivenessScore:Number(row.attractiveness_score)}),
+        ...(row.information_score == null ? {} : {informationScore:Number(row.information_score)}),
+        ...(row.scene == null ? {} : {scene:row.scene === "FLOORPLAN" ? "FLOORPLAN" : row.scene}),
+        ...(row.has_text_overlay == null ? {} : {hasTextOverlay:Boolean(row.has_text_overlay)}),
+        ...(row.has_watermark == null ? {} : {hasWatermark:Boolean(row.has_watermark)}),
+        ...(row.visual_feedback == null ? {} : {visualFeedback:String(row.visual_feedback)}),
+        isCover:Boolean(row.is_cover),
+      })));
+      sendJson(res,200,{propertyId,photos,coverRecommendation,coverRecommendationType:"HEURISTIC_NOT_PERFORMANCE_EVIDENCE"});
       return;
     }
 
