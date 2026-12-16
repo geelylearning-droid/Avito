@@ -86,10 +86,8 @@ test("photo upload requires an existing property before image analysis", { skip:
     assert.equal(unknown.status, 404, await unknown.text());
 
     const propertyId = randomUUID();
-    await admin.query("INSERT INTO \"" + database + "\".public.properties(id) VALUES ($1)", [propertyId]).catch(async () => {
-      const db = new pg.Pool({ connectionString: databaseUrl, max: 1 });
-      try { await db.query("INSERT INTO properties(id) VALUES ($1)", [propertyId]); } finally { await db.end(); }
-    });
+    const db = new pg.Pool({ connectionString: databaseUrl, max: 1 });
+    try { await db.query("INSERT INTO properties(id) VALUES ($1)", [propertyId]); } finally { await db.end(); }
     const invalidImage = await fetch(base + "/api/photo-assess", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ propertyId, photos: [photo] }),
