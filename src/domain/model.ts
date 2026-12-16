@@ -109,7 +109,17 @@ export interface ContentVersion {
   audience?: string;
   sellingPoints: string[];
   claims: ClaimEvidence[];
-  generator?: { provider?: string; model?: string; promptVersion?: string };
+  generator?: {
+    provider?: string;
+    model?: string;
+    promptVersion?: string;
+    angle?: string;
+    testData?: {
+      mode: "SYNTHETIC_ACCEPTANCE";
+      fixtureId: string;
+      publicationEligible: false;
+    };
+  };
   complianceStatus: "PENDING" | "PASSED" | "REVIEW" | "BLOCKED";
   createdAt: ISODateTime;
 }
