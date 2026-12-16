@@ -2323,7 +2323,11 @@ const server = createServer(async (req, res) => {
       if (!pool) { sendJson(res,503,{error:"DATABASE_URL не настроен"}); return; }
       const url = new URL(req.url,"http://localhost");
       const propertyId = url.searchParams.get("propertyId") ?? "";
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(propertyId)) { sendJson(res,400,{error:"Некорректный ID объекта"}); return; }
+      const propertyIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!propertyIdPattern.test(propertyId)) {
+        console.error("[photo-library] invalid propertyId", JSON.stringify({ requestUrl: req.url, propertyId, length: propertyId.length, codePoints: Array.from(propertyId, char => char.codePointAt(0)), pattern: propertyIdPattern.source }));
+        sendJson(res,400,{error:"Некорректный ID объекта"}); return;
+      }
       const photoSession = await requirePhotoEmployee(req, res);
       if (!photoSession || !await requirePhotoPropertyAccess(res, photoSession, propertyId)) return;
       const result = await pool.query(
