@@ -166,6 +166,18 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       body:new Uint8Array(docx),
     });
     assert.equal(deniedUpload.status,404,"reviewer upload to an ungranted property must be hidden");
+    const adminUnassignedUpload=await fetch(base+"/api/passport/import",{
+      method:"POST",
+      headers:{...authHeaders("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),"X-File-Name":"admin-unassigned.docx","X-Property-Id":ungrantedPropertyId},
+      body:new Uint8Array(docx),
+    });
+    assert.equal(adminUnassignedUpload.status,201,await adminUnassignedUpload.clone().text());
+    const ungrantedPassport=await adminUnassignedUpload.json() as {passportId:string;suggestedFields:Record<string,string>};
+    const deniedReview=await fetch(base+"/api/passport/review",{
+      method:"POST",headers:reviewerHeaders("application/json"),
+      body:JSON.stringify({passportId:ungrantedPassport.passportId,confirmedFields:ungrantedPassport.suggestedFields}),
+    });
+    assert.equal(deniedReview.status,404,"reviewer cannot review a passport belonging to an ungranted property");
     const unknownUpload=await fetch(base+"/api/passport/import",{
       method:"POST",
       headers:{...authHeaders("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),"X-File-Name":"unknown.docx","X-Property-Id":randomUUID()},
