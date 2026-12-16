@@ -2369,20 +2369,26 @@ const server = createServer(async (req, res) => {
       const model = new OpenAICopywriterModel(apiKey, modelName);
       const variants = await createReviewedVariants(model, verifiedInput);
       if (!contentStore) { sendJson(res, 503, { error: "Для сохранения вариантов настройте Content Studio storage." }); return; }
-      const saved = await contentStore.saveDraft(verifiedInput.property, variants.map(({ angle, content }) => ({ ...content, generator: { ...content.generator, provider: "openai", model: modelName, angle } })), { city: verifiedInput.city, district: verifiedInput.district, searchIntent: verifiedInput.searchIntent });
+      const generatedVersions = variants.map(({ angle, content }) => ({
+        ...content, generator: { ...content.generator, provider: "openai", model: modelName, angle },
+      }));
       const inputHash = createHash("sha256").update(JSON.stringify({
         propertyId: verifiedInput.property.id,
         facts: verifiedFacts,
         audience: verifiedInput.audience,
         searchIntent: verifiedInput.searchIntent ?? null,
       })).digest("hex");
-      await pool.query(
-        `INSERT INTO content_generation_audit
-          (property_id, generated_by_user_id, passport_id, model, input_sha256, generated_version_ids)
-         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::jsonb)`,
-        [verifiedInput.property.id, session.user.id,
-          typeof raw.passportId === "string" ? raw.passportId : null,
-          modelName, inputHash, JSON.stringify(variants.map(({ content }) => content.id))],
+      const saved = await contentStore.saveDraft(
+        verifiedInput.property,
+        generatedVersions,
+        { city: verifiedInput.city, district: verifiedInput.district, searchIntent: verifiedInput.searchIntent },
+        {
+          generatedByUserId: session.user.id,
+          ...(typeof raw.passportId === "string" ? { passportId: raw.passportId } : {}),
+          model: modelName,
+          inputSha256: inputHash,
+          generatedVersionIds: generatedVersions.map(version => version.id),
+        },
       );
       sendJson(res, 200, {
         model: modelName,
