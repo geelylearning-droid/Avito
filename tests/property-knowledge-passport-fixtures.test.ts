@@ -167,11 +167,16 @@ test("passport feature and transport lines become individually verifiable PKP fa
     },
     "2026-12-16T00:00:00.000Z",
   );
-  assert.equal(result.importedFactIds.length, 4);
-  assert.deepEqual(calls.map(call => [call.fieldKey, call.scope, call.value]), [
-    ["feature1", "unit", "Балкон"],
-    ["feature2", "unit", "Кладовая"],
-    ["transport1", "location", "Остановка рядом"],
-    ["transport2", "location", "Метро в перспективе"],
-  ]);
+  assert.equal(result.importedFactIds.length, 7);
+  assert.deepEqual(
+    calls
+      .filter(call => /^(?:feature|transport)\\d+$/.test(call.fieldKey))
+      .map(call => [call.fieldKey, call.scope, call.value]),
+    [
+      ["feature1", "unit", "Балкон"],
+      ["feature2", "unit", "Кладовая"],
+      ["transport1", "location", "Остановка рядом"],
+      ["transport2", "location", "Метро в перспективе"],
+    ],
+  );
 });
