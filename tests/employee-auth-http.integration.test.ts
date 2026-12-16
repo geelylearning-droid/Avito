@@ -52,7 +52,7 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     await admin.query('CREATE DATABASE "' + database + '"');
     pool = new pg.Pool({ connectionString: url, max: 2 });
     await pool.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
-    await pool.query("CREATE TABLE properties (id uuid PRIMARY KEY)");
+    await pool.query("CREATE TABLE properties (id uuid PRIMARY KEY, complex_name text, address text, rooms numeric, area_m2 numeric)");
     await pool.query(`CREATE TABLE content_versions (
       id uuid PRIMARY KEY, property_id uuid NOT NULL, listing_id uuid, title text NOT NULL,
       description text NOT NULL, audience text, selling_points jsonb NOT NULL DEFAULT '[]',
