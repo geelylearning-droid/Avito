@@ -1,0 +1,267 @@
+# Development execution plan and progress ledger
+
+**Last updated:** 2026-12-17  
+**Status:** Active; this document is the operational source of truth for delivery order and stage progress.  
+**Repository:** `geelylearning-droid/Avito`  
+**Working integration line:** `integration/content-studio-stack-2026-12`
+
+> Progress is recorded only from repository state, exact commit SHA, CI evidence, completed acceptance, or an explicitly recorded owner decision. A PR being open, code being present, or tests existing does not mean a stage is complete.
+
+## 1. Product outcome and delivery principles
+
+Content Studio must deliver useful employee workflows and measurable business value, not accumulate modules, branches, tests, or documentation.
+
+The product remains separated into:
+1. **Publication Studio** — property passport, reviewed facts, grounded title/description, photo preparation, readiness for manual publication.
+2. **Listing Intelligence** — read-only understanding of an individual listing's performance and data quality.
+3. **Competitive Intelligence** — separate, segment-based research of comparable competitor listings.
+4. **Experiment & Learning** — controlled tests on our own listings, with measured outcomes and explicit evidence gates.
+
+### Non-negotiable constraints
+- No Avito or CRM connection until separately and explicitly authorized.
+- No live listing publication, editing, promotion changes, or other remote mutations.
+- No scraping, CAPTCHA bypass, private endpoint use, or claims unsupported by authorized data.
+- Do not duplicate Avito's native descriptive analytics; reuse official data only after authorization.
+- Unknown or incomplete data stays unknown; never turn missing values into zero.
+- Competitor frequency is not proof of CTR, conversion, rank, or sales impact.
+- Small samples must produce "данных недостаточно", not confident conclusions.
+- No direct changes to `main`; no PR merge without a separate explicit owner authorization.
+- No manual workflow runs or reruns without authorization. Normal automatic CI on PR/push is allowed.
+- No empty/no-op commits merely to trigger CI.
+- No unsafe rebase, force-push, or branch-history rewrite.
+- Do not declare visual/user acceptance complete until a real employee walkthrough has occurred.
+- Synthetic fixtures are clearly labeled and cannot be reported as business evidence.
+
+## 2. Current portfolio status (2026-12-17)
+
+### Primary delivery candidates
+
+| Work item | Current evidence | Status | Next action |
+|---|---|---|---|
+| PR #187 — Publication Studio integration candidate | Open Draft; base `main`; head `46ee12e5c056a0ccca64b94169d37d2048189a6f`; 72 files; 369 ahead / 3 behind; CI run #49910161321 completed successfully on that exact SHA | **Implementation candidate; not released** | Bounded final diff/security/migration review; employee visual walkthrough when PC is available; then present merge decision separately |
+| PR #200 — per-listing Listing Intelligence | Open Draft; base integration; head `25bec3876fd9c13185a888b86fe5fe79582fa308`; one file, 86 additions / 1 deletion; current SHA has no PR workflow run and no status | **Implemented slice; validation pending** | Bring base branch changes into the branch through a normal safe update; obtain automatic CI on the resulting exact SHA; one employee walkthrough when possible |
+| PR #198 — delivery governance | Open, non-Draft; base integration; docs only (3 files); head `0fe19f721a8ea1b136d30f5dfc53840334e32874`; no PR workflow run found on that SHA | **Governance content drafted; not integrated** | Reconcile its docs with this operational plan; avoid duplicate competing roadmaps; validate CI before proposing integration |
+
+### Confirmed recent event
+- PR #201 (CI trigger fix) was squash-merged into `integration/content-studio-stack-2026-12`, merge commit `46ee12e5c056a0ccca64b94169d37d2048189a6f`.
+- Its purpose was to include `integration/**` as a valid target in the pull-request CI branch filter.
+- The integration branch CI run #49910161321 completed successfully on exact SHA `46ee12e5c056a0ccca64b94169d37d2048189a6f`.
+- This verifies the integration-branch CI trigger/foundation on that SHA. It does **not** validate PR #200, because PR #200's current head SHA is different and has no associated PR run.
+
+### Deferred feature PRs
+
+| PR | Scope | Portfolio decision |
+|---|---|---|
+| #194 | Explainable Description Intelligence rubric | Preserve as deferred; resume after the P1 employee analytics slice is validated or when Publication Studio needs a concrete fix |
+| #196 | Photo cover recommendation | Preserve as deferred P2 |
+| #197 | Photo roles and gallery ordering | Preserve as deferred P2; depends on the photo workflow stack |
+| #174 | Metric CSV parsing/mapping | Reserve; use only if a real import workflow requires it |
+| #148, #150 | Promotion reconciliation/orchestration | Future guarded-execution work; not part of current employee MVP |
+
+### Legacy / overlapping PRs — audit before closing
+These are not current delivery lanes. Do not merge them into the current branch merely because they are open.
+
+| PR | Scope | Current disposition |
+|---|---|---|
+| #191 | Browser acceptance for Publication Studio | Compare against the browser-acceptance work in #193 and current #187 before deciding to retain/close |
+| #193 | Split browser acceptance from fast CI | Review unique workflow changes and whether they are already represented in the current integration branch |
+| #190 | Metropol HTTP fixture | Archive/defer unless this exact fixture is required for a current acceptance gap |
+| #184 | Photo upload + employee auth integration | Legacy integration candidate; compare unique diff before closing |
+| #183 | Photo route authorization/lifecycle | Legacy dependency branch; compare unique diff before closing |
+| #179 | Employee access and PKP review | Its history is an ancestor of the current integration stack; do not re-integrate |
+| #178 | Alternative secure PKP review workflow | Compare unique security behavior; do not integrate a second auth approach blindly |
+| #181 | Photo upload HTTP lifecycle tests | Compare unique test coverage with current integrated tests before closing |
+| #177 | Property Knowledge Profile integration | Its history is an ancestor of the current integration stack; do not re-integrate |
+| #176 | Older photo storage/passport integration | Older parallel implementation; do not merge without schema/data-model reconciliation |
+| #175 | Older passport upload/review implementation | Older parallel implementation; do not merge without comparing current passport workflow |
+| #180 | Earlier roadmap | Superseded by current roadmap/governance; archive after checking for unique requirements |
+| #156 | Master readiness plan | Historical planning artifact; archive after checking for unique requirements |
+
+**Important:** "candidate for closure" is not the same as "safe to close". First compare the exact branch diff against the chosen integration baseline, identify unique commits/files/behavior, and preserve any unique useful work in the canonical branch or an explicitly retained archive branch. No PRs in this table are being closed by this document.
+
+## 3. Stage plan and completion gates
+
+### Stage 0 — Delivery governance and PR consolidation
+**Status: IN PROGRESS**
+
+Purpose: establish one clear product route and stop parallel branches from becoming the default development method.
+
+Tasks:
+1. Keep this plan and `docs/ROADMAP.md` aligned; this plan is the detailed progress ledger.
+2. Maintain one primary integration candidate for Publication Studio (#187) and one active P1 feature PR (#200).
+3. Keep deferred features visible but out of the active lane.
+4. Audit legacy PRs by exact diff and ancestry; close only after unique work is preserved or explicitly discarded.
+5. Keep PR descriptions accurate: current base, head SHA, test evidence, open risks, and acceptance gaps.
+6. Avoid duplicate documentation and duplicate implementations.
+
+Exit criteria:
+- PR inventory has a recorded disposition for every open PR.
+- Only #187 and #200 remain primary active delivery lanes (plus a narrowly scoped governance/CI fix when necessary).
+- Legacy unique changes are either preserved deliberately or explicitly retired.
+- No unreviewed branch is silently merged.
+
+Evidence/progress:
+- [x] Open PR inventory retrieved on 2026-12-17.
+- [x] PR #201 merged into integration to fix CI target filtering.
+- [x] Integration CI passed on exact SHA `46ee12e5c056a0ccca64b94169d37d2048189a6f`.
+- [ ] Exact diff/ancestry audit for every legacy PR.
+- [ ] Record final keep/close/archive decision for every legacy PR.
+- [ ] Reconcile PR #198 with this plan and integrate governance documentation.
+
+### Stage 1 — Stabilize Publication Studio (P0)
+**Status: IMPLEMENTATION CANDIDATE; EMPLOYEE ACCEPTANCE OPEN**
+
+Employee outcome:
+An employee can select an authorized property, upload its passport, review extracted suggestions, separately verify PKP facts, generate/edit title and description variants, select a primary version, upload and organize property photos, and see preparation readiness — without publishing to Avito.
+
+Tasks:
+1. Review the current #187 candidate against the employee journey and property-scope/security boundaries.
+2. Complete bounded migration, storage lifecycle, auth/role/grant and data-provenance review.
+3. Confirm no unintended competitor-photo/advanced analytics scope is required for P0.
+4. Confirm automatic CI on the exact candidate SHA.
+5. Conduct one end-to-end employee browser walkthrough when a PC is available.
+6. Fix only concrete blockers found by review or walkthrough.
+7. Present the exact candidate and evidence for a separate owner merge decision.
+
+Evidence/progress:
+- [x] Continuous synthetic HTTP employee journey exists in the candidate.
+- [x] Migration clean-install/idempotent acceptance was previously recorded for the candidate lineage.
+- [x] Targeted auth, property-scope, PKP fact verification and own-photo lifecycle source review completed; this was not a penetration test or exhaustive line-by-line audit.
+- [x] CI run #49910161321 passed on exact candidate SHA `46ee12e5c056a0ccca64b94169d37d2048189a6f`.
+- [ ] Final bounded review of all changed files and exact branch divergence.
+- [ ] Manual visual/usability walkthrough with an employee.
+- [ ] Owner's separate decision to merge PR #187 into `main`.
+- [ ] Post-merge smoke check on the resulting `main` SHA, if merge is authorized.
+
+Release gate: no claim of P0 employee acceptance or production readiness before the manual walkthrough and owner-approved integration.
+
+### Stage 2 — Deliver Listing Intelligence first vertical slice (P1)
+**Status: CODE PRESENT; AUTOMATIC CI AND EMPLOYEE ACCEPTANCE PENDING**
+
+Employee outcome:
+An employee selects an accessible property and listing, sees available listing observations for a defined period, understands metric provenance/completeness, and can inspect the performance history of assigned content versions. This first slice is read-only and does not invent recommendations unsupported by evidence.
+
+Tasks:
+1. Safely synchronize PR #200 with its integration base; do not create an empty commit.
+2. Confirm CI triggers on the new exact head SHA and inspect the resulting run.
+3. Verify that only authorized GET endpoints are used and property scoping is enforced.
+4. Verify source labels and completeness gates: Avito Stats values, CRM qualified leads only when coverage is complete, margin only when financial evidence is matured.
+5. Verify missing values display as unavailable/insufficient data, not zero.
+6. Perform one employee walkthrough when a PC is available.
+7. Fix only concrete defects; keep PR #200 Draft until CI and acceptance evidence are available.
+8. Present a separate integration decision after evidence is complete.
+
+Evidence/progress:
+- [x] Property/listing selectors and read-only listing analytics panel implemented in PR #200.
+- [x] Existing data endpoints reused; no new ingestion engine.
+- [x] No Avito/CRM integration, scraping, publication, or listing mutation added.
+- [x] Issue #199 records the P1 scope and constraints.
+- [ ] Synchronize branch safely with updated integration base.
+- [ ] Automatic CI passes on exact resulting PR #200 head SHA.
+- [ ] Review any failing run and fix only confirmed defects.
+- [ ] Manual employee walkthrough.
+- [ ] Owner-approved merge into integration after evidence.
+
+### Stage 3 — Economic decision usefulness (after P1)
+**Status: NOT STARTED AS ACTIVE DELIVERY**
+
+Purpose: add only the next employee-facing view or decision that materially improves economic decisions using already available, provenance-aware data.
+
+Candidate tasks:
+1. Inventory existing spend, contact, qualified-lead, margin and daily trend data.
+2. Identify one operator decision that can be supported without live integrations.
+3. Define completeness, maturity, attribution and uncertainty gates before showing a derived metric.
+4. Build a thin read-only view over existing data; do not duplicate Avito's native analytics.
+5. Validate with synthetic data for software behavior and clearly label it as synthetic.
+6. Do not claim real business impact until authoritative live data is separately authorized and reconciled.
+
+Exit criteria:
+- One clear operator decision is supported.
+- Every metric shows source, period, freshness and completeness.
+- Unknowns remain unknown.
+- No new duplicate analytics engine.
+
+### Stage 4 — Official Avito data access (deferred; separate authorization)
+**Status: BLOCKED BY OWNER AUTHORIZATION AND ACCOUNT ACCESS**
+
+Tasks after authorization only:
+1. Review current official API catalog and account eligibility/scopes.
+2. Map each desired field to an official endpoint and existing internal field.
+3. Request the minimum read-only scopes.
+4. Implement a read-only connector with audit, rate-limit and failure handling.
+5. Reconcile imported totals with Avito's own interface/exports.
+6. Keep CRM separate until separately authorized.
+
+No API connection or account access is to be attempted before explicit authorization.
+
+### Stage 5 — Competitive Intelligence
+**Status: DEFERRED**
+
+Tasks:
+1. Define comparable property segments before collecting observations.
+2. Set minimum sample size and observation period for each analysis.
+3. Separate frequency observations from performance evidence.
+4. Compare title/description/photo structures without blindly copying competitor language.
+5. Tie any proposed change to verified facts of the user's property.
+6. Report "данных недостаточно" when sample or comparability is weak.
+
+### Stage 6 — Experiment & Learning
+**Status: DEFERRED**
+
+Tasks:
+1. Define experiment unit, hypothesis, variant, period and success metric.
+2. Preserve content versions and exact exposure periods.
+3. Control or record price, promotion, listing age, seasonality and other material confounders.
+4. Require verified exposure/delivery and complete outcome windows.
+5. Distinguish upper-funnel changes from qualified-lead, deal and contribution-margin outcomes.
+6. Never present observational difference as causal lift.
+
+### Stage 7 — Live pilot and bounded execution
+**Status: OUT OF SCOPE / NOT AUTHORIZED**
+
+Any live promotion changes, listing mutations, automatic publication, CRM/Avito write access or autonomous action requires a separate explicit owner decision, account-level safety design, financial limits, rollback/reconciliation evidence and a controlled pilot.
+
+## 4. Development operating cadence
+
+For every stage, maintain this small status record:
+
+| Field | Required content |
+|---|---|
+| Stage | Stage ID and name |
+| Status | NOT STARTED / IN PROGRESS / BLOCKED / IMPLEMENTED / CI VERIFIED / ACCEPTED / RELEASED |
+| Product outcome | What an employee/business user can now do |
+| Evidence | PR, exact SHA, CI run, review result, walkthrough result |
+| Open gaps | Only confirmed outstanding work |
+| Next action | One concrete next action |
+| Updated | Date of the evidence/status change |
+
+Status definitions:
+- **NOT STARTED:** no implementation work started.
+- **IN PROGRESS:** work is underway; no completion claim.
+- **BLOCKED:** a named dependency prevents progress.
+- **IMPLEMENTED:** code exists, but required CI/acceptance may remain.
+- **CI VERIFIED:** required automatic checks passed on the exact current SHA.
+- **ACCEPTED:** required employee/user walkthrough passed and evidence is recorded.
+- **RELEASED:** owner-approved integration completed and post-merge check passed on exact target SHA.
+
+Rules:
+1. Update this ledger after each meaningful stage transition, not after every trivial commit.
+2. Never promote status based on an earlier SHA after the branch has changed.
+3. If CI has no runs/statuses, record "not run / no evidence", never "passed".
+4. If user hardware or access prevents visual acceptance, keep that gate open and continue only bounded work that does not depend on it.
+5. One bounded test pass and one end-to-end walkthrough per meaningful feature; repeat only after code changes, a defect, or a specific risk.
+6. Prefer a finished vertical slice over broad unfinished module work.
+7. Every new PR must name the employee outcome, exact scope, acceptance evidence and explicit out-of-scope items.
+8. Before creating another PR, check whether the work belongs in the current active PR.
+9. Do not create a documentation-only PR to restate a plan already recorded here.
+10. Report progress in terms of user-visible capability and business value, not commit/test counts alone.
+
+## 5. Immediate next actions (ordered)
+
+1. Complete the bounded PR inventory audit and decide the fate of legacy PRs without merging them.
+2. Safely synchronize PR #200 with the current integration branch; get CI on the resulting exact SHA.
+3. Keep #187 as the P0 candidate; finish bounded review and wait for the one employee visual walkthrough.
+4. Reconcile and integrate the governance documents without maintaining competing roadmaps.
+5. After #200 CI evidence, continue only with concrete defects and one employee walkthrough; then request the next owner decision.
+
+**Current overall position:** governance consolidation is in progress; Publication Studio is an automated-check-passing candidate with manual acceptance open; Listing Intelligence has an implemented first slice but no CI evidence on its current SHA; later analytics, competitive research, experiments and live integrations remain deferred.
