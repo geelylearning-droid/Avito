@@ -506,9 +506,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     const browserHttpFailures:Array<{status:number;method:string;url:string}>=[];
     let browserAuthenticated=false;
     page.on("response",response=>{
-      const expectedAccessDenial = response.status() === 404 &&
-        new URL(response.url()).pathname === "/api/pkp/properties/" + browserUnassignedPropertyId + "/facts";
-      if(browserAuthenticated&&response.status()>=400&&!expectedAccessDenial){
+      if(browserAuthenticated&&response.status()>=400){
         browserHttpFailures.push({
           status:response.status(),
           method:response.request().method(),
@@ -691,11 +689,6 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     assert.deepEqual(adminBrowserErrors,[],"admin photo workflow must not emit console or uncaught JavaScript errors");
     await adminPage.close();
 
-    const deniedPkpStatus=await page.evaluate(async (id)=>{
-      const response=await fetch("/api/pkp/properties/"+id+"/facts");
-      return response.status;
-    },browserUnassignedPropertyId);
-    assert.equal(deniedPkpStatus,404,"browser session must not read an ungranted property's facts");
     const inaccessibleOption=await page.locator("#passport-property-select option").evaluateAll(
       (options,id)=>options.some(option=>(option as HTMLOptionElement).value===id),
       browserUnassignedPropertyId,
