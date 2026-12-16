@@ -837,6 +837,19 @@ function allowLoginAttempt(key: string): boolean {
   current.count += 1;
   return true;
 }
+
+async function resolveEmployeeSession(req: import("node:http").IncomingMessage) {
+  if (!employeeAuthStore) return undefined;
+  const token = readCookie(req, "cs_session");
+  return token ? employeeAuthStore.resolveSession(sha256Hex(token)) : undefined;
+}
+function hasValidCsrf(req: import("node:http").IncomingMessage, csrfHash: string): boolean {
+  if (!isSameOrigin(req)) return false;
+  const header = req.headers["x-csrf-token"];
+  const cookie = readCookie(req, "cs_csrf");
+  return typeof header === "string" && !!cookie && header === cookie &&
+    verifyTokenAgainstHash(header, csrfHash);
+}
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -984,6 +997,87 @@ const server = createServer(async (req, res) => {
       }
       await employeeAuthStore.revokeSession(sha256Hex(rawSession));
       sendJson(res, 200, { authenticated: false }, clearAuthCookieHeaders(req));
+      return;
+    }
+
+    const pkpFactsMatch = req.method === "GET"
+      ? /^\/api\/pkp\/properties\/([0-9a-f-]{36})\/facts$/i.exec(req.url ?? "")
+      : null;
+    if (pkpFactsMatch) {
+      if (!pool) { sendJson(res, 503, { error: "PKP requires DATABASE_URL." }); return; }
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      const propertyId = pkpFactsMatch[1]!;
+      const allowed = await employeeAuthStore!.hasPropertyGrant(session.user.id, propertyId);
+      if (!allowed) { sendJson(res, 404, { error: "Property not found." }); return; }
+      const facts = await new PostgresPropertyKnowledgeStore(pool).listFactsWithEvidence(propertyId);
+      sendJson(res, 200, { propertyId, facts });
+      return;
+    }
+
+    const pkpReviewMatch = req.method === "POST"
+      ? /^\/api\/pkp\/facts\/([0-9a-f-]{36})\/review$/i.exec(req.url ?? "")
+      : null;
+    if (pkpReviewMatch) {
+      if (!pool) { sendJson(res, 503, { error: "PKP requires DATABASE_URL." }); return; }
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      if (session.user.role !== "admin" && session.user.role !== "reviewer") {
+        sendJson(res, 403, { error: "Reviewer role required." }); return;
+      }
+      if (!hasValidCsrf(req, session.csrfTokenHash)) {
+        sendJson(res, 403, { error: "CSRF validation failed." }); return;
+      }
+      const raw = await readBody(req, 4096);
+      if (!isObject(raw) || Object.keys(raw).some(key => key !== "decision" && key !== "note") ||
+          (raw.decision !== "confirm" && raw.decision !== "reject") ||
+          typeof raw.note !== "string" || !raw.note.trim() || raw.note.length > 2000) {
+        sendJson(res, 400, { error: "Body must contain only a valid decision and review note." }); return;
+      }
+      const factId = pkpReviewMatch[1]!;
+      const knowledge = new PostgresPropertyKnowledgeStore(pool);
+      const propertyId = await knowledge.getFactPropertyId(factId);
+      if (!propertyId || !await employeeAuthStore!.hasPropertyGrant(session.user.id, propertyId)) {
+        sendJson(res, 404, { error: "Fact not found." }); return;
+      }
+      try {
+        const result = await knowledge.reviewFact({
+          factId,
+          reviewerId: session.user.id,
+          reviewerUserId: session.user.id,
+          decision: raw.decision,
+          note: raw.note,
+        });
+        sendJson(res, 200, result);
+      } catch (error) {
+        sendJson(res, 409, { error: error instanceof Error ? error.message : "Fact review failed." });
+      }
+      return;
+    }
+
+    const pkpHistoryMatch = req.method === "GET"
+      ? /^\/api\/pkp\/facts\/([0-9a-f-]{36})\/reviews$/i.exec(req.url ?? "")
+      : null;
+    if (pkpHistoryMatch) {
+      if (!pool) { sendJson(res, 503, { error: "PKP requires DATABASE_URL." }); return; }
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      const factId = pkpHistoryMatch[1]!;
+      const propertyId = await new PostgresPropertyKnowledgeStore(pool).getFactPropertyId(factId);
+      if (!propertyId || !await employeeAuthStore!.hasPropertyGrant(session.user.id, propertyId)) {
+        sendJson(res, 404, { error: "Fact not found." }); return;
+      }
+      const history = await pool.query(
+        `SELECT r.id::text, r.decision, r.resulting_status AS "resultingStatus",
+                r.review_note AS note, r.created_at AS "createdAt",
+                COALESCE(u.display_name, r.reviewer_id) AS "reviewerName"
+         FROM property_fact_reviews r
+         LEFT JOIN content_studio_users u ON u.id=r.reviewer_user_id
+         WHERE r.fact_id=$1::uuid
+         ORDER BY r.created_at DESC`,
+        [factId],
+      );
+      sendJson(res, 200, { factId, reviews: history.rows });
       return;
     }
 
