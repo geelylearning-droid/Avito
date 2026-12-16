@@ -33,7 +33,7 @@ async function waitForServer(url: string, child: ReturnType<typeof spawn>): Prom
   throw new Error("Content Studio server did not become ready");
 }
 
-test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compensates failures", { skip: !baseUrl, timeout: 90000 }, async () => {
+test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compensates failures", { skip: !baseUrl ? "TEST_DATABASE_URL is not configured" : false, timeout: 90000 }, async () => {
   const parsed = new URL(baseUrl!);
   const baseDb = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
   assert.match(baseDb, /test/i, "TEST_DATABASE_URL must point to a test database");
