@@ -29,7 +29,7 @@ test("employee auth schema supports safe bootstrap, opaque sessions and explicit
 
   const database = "employee_auth_test_" + randomUUID().replace(/-/g, "");
   const url = databaseUrl(baseUrl!, database);
-  const admin = new pg.Pool({ connectionString: baseUrl, max: 1 });
+  const admin = new pg.Pool({ connectionString: baseUrl!, max: 1 });
   let pool: pg.Pool | undefined;
   try {
     await admin.query('CREATE DATABASE "' + database + '"');
