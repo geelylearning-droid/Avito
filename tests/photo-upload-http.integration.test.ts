@@ -35,7 +35,7 @@ async function waitForServer(url: string, child: ReturnType<typeof spawn>): Prom
 
 test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compensates failures", { skip: !baseUrl, timeout: 90000 }, async () => {
   const parsed = new URL(baseUrl!);
-  const baseDb = decodeURIComponent(parsed.pathname.replace(/^\\//, ""));
+  const baseDb = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
   assert.match(baseDb, /test/i, "TEST_DATABASE_URL must point to a test database");
   assert.ok(["localhost", "127.0.0.1"].includes(parsed.hostname), "Integration test is restricted to localhost PostgreSQL");
   const database = "photo_upload_test_" + randomUUID().replace(/-/g, "");
@@ -77,7 +77,6 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
         clutter_score double precision, source_url text, captured_at timestamptz NOT NULL
       )`);
       for (const migration of ["0055_listing_media_storage.sql", "0056_listing_media_cover.sql"]) {
-        const { readFile } = await import("node:fs/promises");
         await setup.query(await readFile(join(process.cwd(), "migrations", migration), "utf8"));
       }
     } finally { await setup.end(); }
