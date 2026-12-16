@@ -2669,7 +2669,7 @@ const server = createServer(async (req, res) => {
         isCover:Boolean(row.is_cover),
       })));
       const classifiedPhotoCount = photos.filter(row => row.photo_role && row.photo_role !== "OTHER").length;
-      const orderedPhotoIds = orderGallery(photos.map(row => ({ id:String(row.id), role:row.photo_role as PhotoRole | undefined })));
+      const orderedPhotoIds = orderGallery(photos.map(row => ({ id:String(row.id), role:row.photo_role as PhotoRole | undefined, isCover:Boolean(row.is_cover) })));
       const galleryRecommendation = classifiedPhotoCount >= 2 && photos.length >= 2 ? orderedPhotoIds : null;
       const galleryRecommendationSummary = galleryRecommendation
         ? orderedPhotoIds.map(id => { const photo=photos.find(row=>String(row.id)===id); return {id,role:photo?.photo_role ?? "OTHER"}; })
