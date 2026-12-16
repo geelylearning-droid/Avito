@@ -61,7 +61,7 @@ assertLoopbackBindHost(host);
 const port = Number(process.env.CONTENT_STUDIO_PORT ?? 4173);
 const apiKey = process.env.OPENAI_API_KEY;
 const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
-const openAiApiBaseUrl = (process.env.OPENAI_API_BASE_URL ?? "https://api.openai.com").replace(/\\/+$/, "");
+const openAiApiBaseUrl = (process.env.OPENAI_API_BASE_URL ?? "https://api.openai.com").replace(/\/+$/, "");
 const databaseUrl = process.env.DATABASE_URL?.trim();
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
 const mediaStorage = new LocalMediaStorage(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
@@ -2048,7 +2048,7 @@ const server = createServer(async (req, res) => {
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), 35_000);
           try {
-            const response = await fetch("https://api.openai.com/v1/responses", {
+            const response = await fetch(openAiApiBaseUrl + "/v1/responses", {
               method:"POST", signal:controller.signal,
               headers:{"Authorization":"Bearer "+apiKey,"Content-Type":"application/json"},
               body:JSON.stringify(input),
@@ -2426,8 +2426,6 @@ const server = createServer(async (req, res) => {
       }
       const propertyId = raw.propertyId;
       if (!await requirePhotoPropertyAccess(res, photoSession, propertyId)) return;
-      const property = await pool.query("SELECT id FROM properties WHERE id=$1::uuid", [propertyId]);
-      if (!property.rows.length) { sendJson(res, 404, { error: "Объект не найден" }); return; }
       if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
 
       const analyzer = new OpenAIVisionMediaAnalyzer({
