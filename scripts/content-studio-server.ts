@@ -2405,7 +2405,7 @@ const server = createServer(async (req, res) => {
       const photoSession = await requirePhotoEmployee(req, res, true);
       if (!photoSession) return;
       const raw = await readBody(req,128_000);
-      if (!isObject(raw) || typeof raw.propertyId !== "string" || !Array.isArray(raw.photoIds) || raw.photoIds.length > 100 || !raw.photoIds.every(id=>typeof id==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) || new Set(raw.photoIds).size!==raw.photoIds.length) { sendJson(res,400,{error:"Некорректный порядок фотографий"}); return; }
+      if (!isObject(raw) || typeof raw.propertyId !== "string" || !Array.isArray(raw.photoIds) || raw.photoIds.length < 1 || raw.photoIds.length > 100 || !raw.photoIds.every(id=>typeof id==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) || new Set(raw.photoIds).size!==raw.photoIds.length) { sendJson(res,400,{error:"Некорректный порядок фотографий"}); return; }
       if (!await requirePhotoPropertyAccess(res, photoSession, raw.propertyId)) return;
       const client = await pool.connect();
       try {
