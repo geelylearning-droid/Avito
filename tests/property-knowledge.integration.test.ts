@@ -109,6 +109,7 @@ test("PKP migration and passport fact import are idempotent and property-scoped"
     const rejected = await store.reviewFact({
       factId: corrected,
       reviewerId: "employee-test",
+      reviewerUserId,
       decision: "reject",
       note: "The passport note is superseded by the verified table.",
     });
@@ -117,6 +118,7 @@ test("PKP migration and passport fact import are idempotent and property-scoped"
     const confirmed = await store.reviewFact({
       factId: first,
       reviewerId: "employee-test",
+      reviewerUserId,
       decision: "confirm",
       note: "The conflicting value was rejected after document review.",
     });
