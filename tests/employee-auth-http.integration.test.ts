@@ -299,7 +299,9 @@ test("employee login creates opaque session, exposes CSRF token and supports log
       setTimeout(() => { child!.kill("SIGKILL"); resolve(); }, 3000);
     });
     await pool?.end();
-    await admin.query('DROP DATABASE IF EXISTS "' + database + '" WITH (FORCE)').catch(() => undefined);
+    await admin.query('DROP DATABASE IF EXISTS "' + database + '"').catch((error: unknown) => {
+      console.error("Could not clean up isolated integration-test database", database, error);
+    });
     await admin.end();
   }
 });
