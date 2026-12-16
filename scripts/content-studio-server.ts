@@ -1,5 +1,6 @@
 import { buildProfitabilityRanking } from "../src/application/analytics/profitability-ranking.js";
 import { createServer } from "node:http";
+import { assertLoopbackBindHost } from "../src/application/auth/deployment-security.js";
 import pg from "pg";
 import { createHash, randomUUID } from "node:crypto";
 import type { Property, Provenance } from "../src/domain/model.js";
@@ -46,6 +47,7 @@ import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
+assertLoopbackBindHost(host);
 const port = Number(process.env.CONTENT_STUDIO_PORT ?? 4173);
 const apiKey = process.env.OPENAI_API_KEY;
 const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
