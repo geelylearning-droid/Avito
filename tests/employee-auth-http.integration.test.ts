@@ -53,6 +53,12 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     pool = new pg.Pool({ connectionString: url, max: 2 });
     await pool.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
     await pool.query("CREATE TABLE properties (id uuid PRIMARY KEY)");
+    await pool.query(`CREATE TABLE content_versions (
+      id uuid PRIMARY KEY, property_id uuid NOT NULL, listing_id uuid, title text NOT NULL,
+      description text NOT NULL, audience text, selling_points jsonb NOT NULL DEFAULT '[]',
+      claims jsonb NOT NULL DEFAULT '[]', generator jsonb, compliance_status text NOT NULL,
+      created_at timestamptz NOT NULL, is_selected boolean NOT NULL DEFAULT false
+    )`);
     await pool.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
     // The reviewer authorization test exercises the property-scoped photo-library
     // read route, so its isolated schema must include the same media tables/columns.
@@ -79,6 +85,11 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     });
     const propertyId = randomUUID();
     await pool.query("INSERT INTO properties(id) VALUES ($1::uuid)", [propertyId]);
+    const versionId = randomUUID();
+    await pool.query(
+      "INSERT INTO content_versions(id,property_id,title,description,compliance_status,created_at) VALUES($1::uuid,$2::uuid,'Исходный заголовок','Исходное описание','REVIEW',now())",
+      [versionId, propertyId],
+    );
     const knowledge = new PostgresPropertyKnowledgeStore(pool);
     await knowledge.ensureProfile(propertyId);
     const factId = await knowledge.createFact({
@@ -182,8 +193,9 @@ test("employee login creates opaque session, exposes CSRF token and supports log
 
     const reviewerLegacyRead = await fetch(origin + "/api/objects", { headers: { Cookie: reviewerCookie } });
     assert.equal(reviewerLegacyRead.status, 200, "reviewers may list only their granted objects");
-    assert.deepEqual((await reviewerLegacyRead.json() as { objects: unknown[] }).objects, [],
-      "reviewer object listing must not expose properties without saved content versions");
+    const reviewerObjects = (await reviewerLegacyRead.json() as { objects: Array<{ id: string }> }).objects;
+    assert.deepEqual(reviewerObjects.map(object => object.id), [propertyId],
+      "reviewer object listing must include only properties with an explicit grant");
 
     const reviewerLegacyWrite = await fetch(origin + "/api/competitor-gallery/reorder", {
       method: "POST",
@@ -244,6 +256,24 @@ test("employee login creates opaque session, exposes CSRF token and supports log
 
     const ungrantedPropertyId = randomUUID();
     await pool.query("INSERT INTO properties(id) VALUES ($1::uuid)", [ungrantedPropertyId]);
+    const ungrantedVersionId = randomUUID();
+    await pool.query(
+      "INSERT INTO content_versions(id,property_id,title,description,compliance_status,created_at) VALUES($1::uuid,$2::uuid,'Чужой заголовок','Чужое описание','REVIEW',now())",
+      [ungrantedVersionId, ungrantedPropertyId],
+    );
+    const ungrantedVersionUpdate = await fetch(origin + "/api/versions/" + ungrantedVersionId, {
+      method: "PUT",
+      headers: { Cookie: reviewerCookie, Origin: origin, "X-CSRF-Token": reviewerCsrfToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Новый заголовок", description: "Новая версия." }),
+    });
+    assert.equal(ungrantedVersionUpdate.status, 404, "reviewer version edits must not cross property grants");
+    const grantedVersionUpdate = await fetch(origin + "/api/versions/" + versionId, {
+      method: "PUT",
+      headers: { Cookie: reviewerCookie, Origin: origin, "X-CSRF-Token": reviewerCsrfToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Проверенный заголовок", description: "Сохранённая новая версия." }),
+    });
+    assert.equal(grantedVersionUpdate.status, 200, await grantedVersionUpdate.clone().text());
+
     const ungrantedDraft = await fetch(origin + "/api/draft", {
       method: "POST",
       headers: { Cookie: reviewerCookie, Origin: origin, "X-CSRF-Token": reviewerCsrfToken, "X-Property-ID": ungrantedPropertyId, "Content-Type": "application/json" },
