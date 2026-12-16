@@ -212,7 +212,39 @@ Exit criteria:
 - Incomplete/missing evidence is visible as a gap, never as zero.
 - No causal or budget action is inferred from observational economics.
 
-### Stage 4 — Official Avito data access (deferred; separate authorization)
+### Stage 4 — Photo Intelligence foundation and integration
+**Status: METADATA FOUNDATION IMPLEMENTED; EXACT-SHA CI VERIFIED; EXISTING VISUAL PIPELINE AUDITED; UNIFICATION/UI ACCEPTANCE OPEN**
+
+Employee outcome:
+An employee can understand whether uploaded property photos are technically usable, what each image visibly depicts, which frame is a defensible cover candidate, and what remains uncertain. Recommendations must be explainable and must not imply CTR/ranking/conversion lift without controlled listing-level evidence.
+
+Existing capability audit:
+- The integration branch already has an employee photo upload flow using `OpenAIVisionMediaAnalyzer`, persisting visual quality, brightness, clutter, scene, text/watermark flags, attractiveness/information scores and visual feedback.
+- Competitor galleries have a separate vision analyzer and persisted visual-analysis state.
+- Cover-intelligence, gallery ordering and cover/gallery experiment primitives already exist.
+- Therefore Photo Intelligence must unify and connect these capabilities; do not build a parallel vision pipeline or duplicate competitor analysis.
+- Model attractiveness is a heuristic visual assessment, not measured click-through or conversion performance.
+
+P4 foundation:
+- [x] Added `assessPhotoTechnicalQuality` over `PhotoAsset` metadata in PR #204.
+- [x] Reports PASS / REVIEW / BLOCK, pixel count, megapixels, aspect ratio, bytes, issue codes and limitations.
+- [x] Missing dimensions remain unknown/REVIEW; unsafe or invalid numeric metadata is rejected.
+- [x] Default 1 MP threshold is an internal editorial heuristic, not an Avito requirement.
+- [x] Automatic CI run [#49918047612](https://github.com/geelylearning-droid/Avito/actions/runs/49918047612) passed on exact PR #204 SHA `cb8d17449d7b0ca73e61cd05300560de6a310ec8`; both `repository-sanity` and `typecheck-and-tests` succeeded, including the isolated media backup/restore drill.
+- [ ] Reconcile the new metadata contract with the existing upload/vision pipeline; do not duplicate image decoding or AI analysis.
+- [ ] Verify image-role classification and explainable cover recommendation are connected to the employee's own-photo gallery.
+- [ ] Ensure the recommended cover is a candidate only; require employee confirmation and never mutate a live Avito listing.
+- [ ] Validate that cover tests change only the cover and use verified impression-to-view denominators; do not claim CTR impact from heuristic scores.
+- [ ] Employee walkthrough when a PC is available.
+- [ ] Owner-approved integration decision; PR #204 remains Draft and unmerged.
+
+Exit criteria:
+- One coherent own-photo pipeline uses a shared, validated assessment contract.
+- Technical metadata checks, AI visual observations and measured listing outcomes are separately labelled.
+- Cover recommendations explain their reasons and uncertainty; they do not automatically change published listings.
+- A cover-performance claim is made only after a controlled, sufficiently powered experiment with complete source metrics.
+
+### Stage 5 — Official Avito data access (deferred; separate authorization)
 **Status: BLOCKED BY OWNER AUTHORIZATION AND ACCOUNT ACCESS**
 
 Tasks after authorization only:
@@ -225,7 +257,7 @@ Tasks after authorization only:
 
 No API connection or account access is to be attempted before explicit authorization.
 
-### Stage 5 — Competitive Intelligence
+### Stage 6 — Competitive Intelligence
 **Status: DEFERRED**
 
 Tasks:
@@ -236,7 +268,7 @@ Tasks:
 5. Tie any proposed change to verified facts of the user's property.
 6. Report "данных недостаточно" when sample or comparability is weak.
 
-### Stage 6 — Experiment & Learning
+### Stage 7 — Experiment & Learning
 **Status: DEFERRED**
 
 Tasks:
