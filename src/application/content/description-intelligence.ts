@@ -542,6 +542,7 @@ function analyzeQuality(
   const deductions = issues.reduce((sum, issue) => sum + (issue.severity === "BLOCK" ? 35 : issue.severity === "REVIEW" ? 8 : 0), 0);
   return {
     score: Math.max(0, 100 - deductions),
+    dimensions: [],
     issues,
     hook: { present: hookType !== "MISSING", type: hookType, opening },
     cta: { present: ctaPresent, count: Math.max(ctaSentences.length, ctaActions.length), isFinal: ctaIsFinal, examples: ctaExamples },
