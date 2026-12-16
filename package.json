@@ -16,7 +16,8 @@
     "content:draft": "tsx scripts/draft-listing-content.ts",
     "content:studio": "tsx scripts/content-studio-server.ts",
     "media:reconcile": "tsx scripts/reconcile-media-storage.ts",
-    "media:restore-drill": "tsx scripts/media-restore-drill.ts"
+    "media:restore-drill": "tsx scripts/media-restore-drill.ts",
+    "auth:bootstrap-admin": "tsx scripts/bootstrap-content-studio-admin.ts"
   },
   "engines": {
     "node": ">=22.13.0"
