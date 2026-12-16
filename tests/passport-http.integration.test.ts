@@ -143,6 +143,17 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     assert.deepEqual(accessibleBody.properties.map(item=>item.propertyId),[propertyId],
       "reviewer property picker must expose only explicitly granted properties");
 
+    const adminAccessible=await fetch(base+"/api/properties/accessible",{headers:{Cookie:cookie}});
+    assert.equal(adminAccessible.status,200,await adminAccessible.clone().text());
+    const adminAccessibleBody=await adminAccessible.json() as {properties:Array<{propertyId:string}>};
+    assert.deepEqual(new Set(adminAccessibleBody.properties.map(item=>item.propertyId)),new Set([propertyId,ungrantedPropertyId]),
+      "administrator property picker must expose all existing properties without requiring grants");
+    const adminPkpFacts=await fetch(base+"/api/pkp/properties/"+ungrantedPropertyId+"/facts",{headers:{Cookie:cookie}});
+    assert.equal(adminPkpFacts.status,200,await adminPkpFacts.clone().text(),
+      "administrator PKP access must not depend on an explicit property grant");
+    const reviewerPkpFacts=await fetch(base+"/api/pkp/properties/"+ungrantedPropertyId+"/facts",{headers:{Cookie:reviewerCookie}});
+    assert.equal(reviewerPkpFacts.status,404,"reviewer PKP access must require an explicit property grant");
+
     const reviewerUpload=await fetch(base+"/api/passport/import",{
       method:"POST",
       headers:{...reviewerHeaders("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),"X-File-Name":"reviewer-passport.docx","X-Property-Id":propertyId},
