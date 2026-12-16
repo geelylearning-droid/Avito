@@ -502,6 +502,10 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     await page.locator("#auth-password").fill("passport-http-reviewer-password-2026");
     await page.locator("#auth-login-form button[type=submit]").click();
     await page.locator("#auth-current").waitFor({state:"visible"});
+    await page.waitForFunction((id)=>(
+      Array.from((document.querySelector("#passport-property-select") as HTMLSelectElement|null)?.options??[])
+        .some(option=>option.value===id)
+    ),browserPropertyId);
     await page.locator("#passport-property-select").selectOption(browserPropertyId);
     await page.waitForFunction((id)=>(
       (document.querySelector('#property-form [name="propertyId"]') as HTMLInputElement|null)?.value===id
