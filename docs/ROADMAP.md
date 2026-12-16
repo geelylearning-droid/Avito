@@ -206,3 +206,8 @@ Compatibility-preserving remediation in the PR #187 integration branch:
 - The migration test explicitly includes migrations `0055–0066`, including competitor gallery/photo intelligence and passport/PKP/employee-review changes.
 
 **Validation status:** CI run #2479 failed at the newly added clean-database migration test on the malformed original `0033`. The compatibility-preserving fix above is now committed; the next automatic CI run on the new HEAD must pass before the migration chain is marked verified. The full combined product acceptance remains open: passport/PKP and own-photo lifecycle are currently exercised by separate synthetic integration suites, not yet one continuous scenario.
+
+
+### Follow-up: migration assertion precision
+
+The first forward-fix validation exposed two distinct stages: run #2479 was against the earlier merge candidate and stopped at the malformed historical `0033`; after the forward migration was present, runs #2481 and #2482 reached the schema assertions but failed because the trigger-presence query was not scoped to the target table. The latest correction scopes the assertion to `event_object_table='deal_financial_outcome_revisions'` as well as the trigger name. This is a test-query correction, not a change to migration semantics. The next automatic CI run on the resulting branch HEAD is authoritative; migration acceptance remains unverified until it passes.
