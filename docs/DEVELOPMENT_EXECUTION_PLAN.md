@@ -136,7 +136,7 @@ Evidence/progress:
 Release gate: no claim of P0 employee acceptance or production readiness before the manual walkthrough and owner-approved integration.
 
 ### Stage 2 — Deliver Listing Intelligence first vertical slice (P1)
-**Status: FIRST SLICE IMPLEMENTED; PRIOR SHA CI VERIFIED; DESCRIPTIVE SIGNAL ADDED; LATEST SHA CI QUEUED**
+**Status: FIRST SLICE IMPLEMENTED; EXACT-SHA CI VERIFIED; 7-DAY EVIDENCE-GATED DIAGNOSTICS IMPLEMENTED; LATEST DIAGNOSTIC CI IN PROGRESS**
 
 Employee outcome:
 An employee selects an accessible property and listing, sees available listing observations for a defined period, understands metric provenance/completeness, and can inspect the performance history of assigned content versions. This first slice is read-only. It must not invent recommendations unsupported by evidence.
@@ -164,10 +164,12 @@ Evidence/progress:
 - [x] Automatic CI run [#49913570031](https://github.com/geelylearning-droid/Avito/actions/runs/49913570031) passed on SHA `2a85608f5bf9d0a2079084e6bf27af8160c00719`.
 - [x] Added a descriptive contact-to-view ratio for the latest UTC-day observation; it is displayed only when views are positive and both source values exist. The UI explicitly says this is not a benchmark or an effectiveness verdict.
 - [x] Verified the daily history API returns observations in ascending UTC-day order and numeric database values as strings; the UI converts them safely before deriving the ratio.
-- [ ] Automatic CI for latest PR #203 SHA `6f5bce03bd349977ff097265bff6e3896222ddb2` is queued in run #49914289610; do not mark latest SHA verified until completion.
+- [x] Automatic CI run [#49914289610](https://github.com/geelylearning-droid/Avito/actions/runs/49914289610) passed on exact PR #203 SHA `6f5bce03bd349977ff097265bff6e3896222ddb2`; both `repository-sanity` and `typecheck-and-tests` completed successfully.
 - [x] PR #203 is based on current integration SHA `46ee12e5c056a0ccca64b94169d37d2048189a6f`; no force-push/rebase or unrelated file overwrite.
 - [ ] Review remaining empty-state and data-freshness behavior during the employee walkthrough; no PC is currently available.
-- [x] First descriptive diagnostic added without unsupported benchmark or causal claim.
+- [x] Added a 7-day evidence-gated diagnostic panel on the latest feature branch: it requires seven consecutive UTC-day observations, flags samples below the existing 100-view minimum without calling this a market benchmark, reports views with no contacts as an observation, and withholds economic conclusions when qualified-lead coverage or financial maturity is incomplete.
+- [x] The diagnostic panel distinguishes missing daily coverage from zero values and labels all outputs as observations rather than recommendations or causal conclusions.
+- [ ] Automatic CI for diagnostic implementation SHA `5ecb952bbec811f398292b8f0d501f69c4961e72` is running in PR workflow #49915046190; do not mark this change CI-verified until both jobs pass.
 - [ ] Manual employee walkthrough when a PC is available.
 - [ ] Owner-approved merge into integration after evidence.
 
@@ -268,10 +270,10 @@ Rules:
 
 ## 5. Immediate next actions (ordered)
 
-1. Complete the bounded review of P1 PR #203: property-scoped GET authorization, metric provenance/units, ordering, freshness and missing-data behavior.
-2. If review finds no blocker, define one small employee-facing diagnostic that the existing data can support; do not add live integrations or a new ingestion engine.
-3. Keep PR #203 Draft until the bounded review and (when a PC is available) one employee walkthrough are complete; do not merge without a separate owner decision.
+1. Confirm automatic CI passes on diagnostic implementation SHA `5ecb952bbec811f398292b8f0d501f69c4961e72`.
+2. If CI passes, stop adding diagnostic rules; perform only a final bounded review of the new calculations and the already-reviewed property-scoped GET flow.
+3. Keep PR #203 Draft until the one employee walkthrough is possible; do not merge without a separate owner decision.
 4. Keep P0 frozen at IMPLEMENTED / CI VERIFIED with employee acceptance open; return only for a concrete blocker or the one planned walkthrough.
-5. Continue the legacy PR inventory/governance reconciliation without letting it block the P1 vertical slice.
+5. Continue legacy PR inventory/governance reconciliation without letting it block the P1 vertical slice.
 
-**Current overall position:** P0 implementation candidate has successful exact-SHA CI; employee acceptance remains open. P1 Listing Intelligence first slice and one descriptive contact/view signal are implemented; bounded authorization/data-contract review is complete. Prior feature SHA and CRM-label clarification SHA passed CI; latest diagnostic SHA is queued for CI. Employee acceptance remains open. No Avito/CRM integration, live listing mutation, publication, or merge to `main` is authorized.
+**Current overall position:** P0 implementation candidate has successful exact-SHA CI; employee acceptance remains open. P1 Listing Intelligence first slice, descriptive contact/view signal and 7-day evidence-gated diagnostic panel are implemented on PR #203. The prior P1 SHA `6f5bce03bd349977ff097265bff6e3896222ddb2` passed exact-SHA CI (run #49914289610); diagnostic SHA `5ecb952bbec811f398292b8f0d501f69c4961e72` is in automatic CI run #49915046190. Property-scoped authorization/data-contract review is complete; manual employee acceptance remains open. No Avito/CRM integration, live listing mutation, publication, or merge to `main` is authorized.
