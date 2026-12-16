@@ -180,7 +180,7 @@ The photo lifecycle fixes from PR #185 must be present in this candidate, regard
 2. **Verify the migration chain.** Apply migrations 0055–0065 in order to a clean isolated PostgreSQL database; test both fresh installation and the documented upgrade path. Do not touch production data.
 3. **Run combined synthetic acceptance.** Exercise passport upload and extraction → extraction review → passport/property binding → PKP fact import → employee login and property grants → fact confirm/reject and audit → draft fact gate → photo upload/gallery/file access/reorder/cover/delete → storage reconciliation → backup/restore.
 4. **Review security and deployment boundaries.** Verify role and property isolation, CSRF, session revocation, append-only audit, failure-closed behavior and loopback-only startup. Network/LAN exposure remains blocked until HTTPS and the trusted deployment boundary are implemented and tested.
-5. **Enable reviewer draft generation only after its authorization and immutable generation audit are implemented.** The current admin-only restriction remains in force until that gate passes.
+5. **Reviewer content workflow authorization.** Reviewer draft generation, version edits and primary-version selection are permitted only for explicitly granted properties, with CSRF validation and an append-only generation audit. The latest implementation is in PR #187 and remains subject to its automatic CI and synthetic HTTP acceptance; this does not enable publication or external mutations.
 6. **Update architecture and operational docs from observed implementation.** Record exact commit, CI run, migration/test evidence, known limitations and outstanding risks. Only then consider marking the integration PR ready; merging requires a separate explicit decision.
 
 ### Product work after the foundation gate
@@ -211,3 +211,17 @@ Compatibility-preserving remediation in the PR #187 integration branch:
 ### Follow-up: migration assertion precision
 
 The first forward-fix validation exposed two distinct stages: run #2479 stopped at malformed historical `0033`; after that migration was restored and forward migration `0066` added, runs #2481 and #2482 exposed a test-query issue because `information_schema.triggers` returns separate rows for the UPDATE and DELETE events. The assertion was corrected to select a distinct trigger name and scope it to `event_object_table='deal_financial_outcome_revisions'`. This was a test-query correction, not a change to migration semantics. Run #2485 then passed on the exact current branch HEAD.
+
+### Publication vertical slice — reviewer workflow (2026-12-16)
+
+PR #187 now connects the existing passport, PKP and content-version capabilities into a property-scoped reviewer workflow:
+
+- Reviewer object history is filtered to explicitly granted properties; unscoped object listing no longer exposes the global set.
+- Draft generation requires reviewer/admin role, CSRF, a property ID bound to the request and an explicit reviewer grant. The existing PKP verification gate remains authoritative; pending, conflicting, stale, unsupported or unevidenced facts still block claims.
+- Version edits resolve the property's ID from the stored version before checking the reviewer grant. Version selection and listing-version assignment are scoped by the property in the route and validated again by their stores.
+- The UI links the selected property to the PKP review panel. Passport extraction review imports facts as pending; the employee must separately confirm or reject those facts before the next generation attempt.
+- Saving a draft no longer overwrites an existing property row. Generated versions and an immutable `content_generation_audit` record (actor, property, optional passport, model, input hash and generated version IDs) are committed in one database transaction.
+- New forward migration `0067_content_generation_audit.sql` creates the append-only audit table and trigger. Historical migrations remain unchanged.
+- Reviewer HTTP acceptance covers CSRF rejection, denied cross-property draft/version access, permitted access within a grant and the fact-verification block. The test schema includes a synthetic content-version table for this route coverage.
+
+**Status at documentation time:** implementation committed to the open Draft PR #187; latest automatic CI is still running. Do not call the workflow accepted until the exact latest HEAD passes TypeScript, full tests, clean migration chain and media restore drill. The UI remains a local Content Studio workflow only: no Avito/CRM integration, no publishing, and no external mutation.
