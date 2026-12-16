@@ -2516,7 +2516,7 @@ const server = createServer(async (req, res) => {
       }
       const input = makeInput(raw);
       const propertyRecord = await pool.query(
-        "SELECT source_payload FROM properties WHERE id=$1::uuid",
+        "SELECT to_jsonb(properties)->'source_payload' AS source_payload FROM properties WHERE id=$1::uuid",
         [input.property.id],
       );
       if (!propertyRecord.rows.length) {
