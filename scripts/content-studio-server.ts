@@ -101,7 +101,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 .toolbox{margin:0 0 20px;background:#fff;border:1px solid #e7e9e3;border-radius:16px;padding:0 18px}.toolbox>summary{cursor:pointer;list-style:none;padding:17px 2px;font-size:14px;font-weight:750;color:#42513f}.toolbox>summary::-webkit-details-marker{display:none}.toolbox[open]{padding-bottom:18px}.toolbox[open]>summary{border-bottom:1px solid #e7e9e3;margin-bottom:18px}.workflow-nav{display:flex;gap:8px;flex-wrap:wrap;margin:-14px 0 22px}.workflow-nav a{font-size:12px;font-weight:650;color:#42513f;text-decoration:none;background:#e9eee5;padding:9px 12px;border-radius:999px}.workflow-nav a:hover{background:#dfe8d9}@media(max-width:850px){.layout{grid-template-columns:1fr}.panel{position:static}.shell{padding:22px 14px 50px}h1{font-size:28px}header{margin-bottom:24px}}
 </style></head><body><main class="shell">
 <header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header>
-<nav class="workflow-nav" aria-label="Основной процесс"><a href="#passport-import-panel">1 · Паспорт</a><a href="#pkp-review-panel">2 · Проверка фактов</a><a href="#property-form">3 · Характеристики и текст</a><a href="#cards">4 · Варианты объявления</a><a href="#photo-intelligence-panel">5 · Фотографии</a></nav><section class="photo-panel" id="auth-panel" style="margin:0 0 20px">
+<nav class="workflow-nav" aria-label="Основной процесс"><a href="#listing-intelligence-panel">Аналитика объявлений</a><a href="#passport-import-panel">1 · Паспорт</a><a href="#pkp-review-panel">2 · Проверка фактов</a><a href="#property-form">3 · Характеристики и текст</a><a href="#cards">4 · Варианты объявления</a><a href="#photo-intelligence-panel">5 · Фотографии</a></nav><section class="photo-panel" id="auth-panel" style="margin:0 0 20px">
 <h2>Доступ сотрудника</h2>
 <p id="auth-message" aria-live="polite">Войдите, чтобы проверять факты объектов и работать с доступами.</p>
 <form id="auth-login-form" class="photo-upload">
@@ -110,6 +110,19 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <button class="primary" type="submit" style="width:auto">Войти</button>
 </form>
 <div id="auth-current" class="photo-upload" hidden><strong id="auth-user-label"></strong><button class="copy" id="auth-logout" type="button">Выйти</button></div>
+</section>
+
+<section class="photo-panel" id="listing-intelligence-panel" style="margin:0 0 20px" hidden>
+<h2>Аналитика объявления</h2>
+<p>Read-only обзор сохранённых наблюдений по одному объявлению. Здесь нет синхронизации, публикации или изменения объявления. Отсутствующие данные не считаются нулём.</p>
+<div class="twocol">
+<div class="field"><label for="listing-intelligence-property">Объект</label><select id="listing-intelligence-property"><option value="">Выберите доступный объект</option></select></div>
+<div class="field"><label for="listing-intelligence-listing">Объявление</label><select id="listing-intelligence-listing" disabled><option value="">Сначала выберите объект</option></select></div>
+</div>
+<div class="photo-upload"><button class="copy" id="listing-intelligence-refresh" type="button" disabled>Обновить показатели</button><span id="listing-intelligence-status" class="muted" aria-live="polite">Выберите объект и объявление.</span></div>
+<div id="listing-intelligence-summary" class="photo-grid"></div>
+<div id="listing-intelligence-history" style="margin-top:16px"></div>
+<div id="listing-intelligence-content" style="margin-top:16px"></div>
 </section>
 
 <section class="photo-panel" id="admin-users-panel" style="margin:0 0 20px" hidden>
@@ -671,6 +684,76 @@ descriptionExperimentCreate.addEventListener("click",async()=>{
  }catch(e){descriptionExperimentStatus.textContent=e.message;}finally{descriptionExperimentCreate.disabled=false;}
 });
 async function refreshObjects(){try{const r=await fetch("/api/objects");const d=await r.json();savedObjects.innerHTML='<option value="">Выберите сохранённый объект</option>'+(d.objects||[]).map(o=>'<option value="'+esc(o.id)+'">'+esc(o.label)+' · '+o.versionsCount+' верс.</option>').join("");historyStatus.textContent=d.enabled?"История сохраняется автоматически. Выберите объект, чтобы открыть все версии.":"История отключена: настройте DATABASE_URL и примените миграции.";}catch{historyStatus.textContent="Не удалось загрузить историю объектов.";}}
+const liProperty=byId("listing-intelligence-property"),liListing=byId("listing-intelligence-listing"),liRefresh=byId("listing-intelligence-refresh"),liStatus=byId("listing-intelligence-status"),liSummary=byId("listing-intelligence-summary"),liHistory=byId("listing-intelligence-history"),liContent=byId("listing-intelligence-content");
+async function refreshListingIntelligenceProperties(){
+ if(!authUser){liProperty.innerHTML='<option value="">Войдите в систему</option>';return;}
+ try{
+  const response=await fetch("/api/objects",{cache:"no-store"}),data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Не удалось загрузить объекты");
+  liProperty.innerHTML='<option value="">Выберите доступный объект</option>'+(data.objects||[]).map(o=>'<option value="'+esc(o.id)+'">'+esc(o.label)+'</option>').join("");
+  liListing.innerHTML='<option value="">Сначала выберите объект</option>';liListing.disabled=true;liRefresh.disabled=true;
+  liStatus.textContent=(data.objects||[]).length?"Выберите объект, затем объявление.":"Нет объектов с доступными объявлениями.";
+ }catch(error){liStatus.textContent=error.message;}
+}
+async function loadListingIntelligenceListings(){
+ const propertyId=liProperty.value;
+ liListing.disabled=true;liRefresh.disabled=true;liListing.innerHTML='<option value="">Загрузка…</option>';liSummary.replaceChildren();liHistory.replaceChildren();liContent.replaceChildren();
+ if(!propertyId){liListing.innerHTML='<option value="">Сначала выберите объект</option>';liStatus.textContent="Выберите объект.";return;}
+ try{
+  const response=await fetch("/api/objects/"+encodeURIComponent(propertyId)+"/listings",{cache:"no-store"}),data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Не удалось загрузить объявления");
+  const listings=data.listings||[];
+  liListing.innerHTML='<option value="">Выберите объявление</option>'+listings.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.externalItemId?"ID "+item.externalItemId:"Объявление без внешнего ID")+" · "+esc(item.state)+'</option>').join("");
+  liListing.disabled=!listings.length;liStatus.textContent=listings.length?"Выберите объявление для просмотра сохранённых показателей.":"У объекта пока нет связанных объявлений Avito.";
+ }catch(error){liListing.innerHTML='<option value="">Ошибка загрузки</option>';liStatus.textContent=error.message;}
+}
+function liMetric(value,kind){
+ if(value===null||value===undefined)return "нет данных";
+ const numeric=Number(value);if(!Number.isFinite(numeric))return "нет данных";
+ if(kind==="rub")return (numeric/100).toLocaleString("ru-RU",{maximumFractionDigits:2})+" ₽";
+ return numeric.toLocaleString("ru-RU");
+}
+function liDate(value){if(!value)return "неизвестно";const date=new Date(value);return Number.isNaN(date.getTime())?"неизвестно":date.toLocaleString("ru-RU");}
+async function refreshListingIntelligence(){
+ const listingId=liListing.value;if(!listingId)return;
+ liRefresh.disabled=true;liStatus.textContent="Загружаем сохранённые наблюдения…";liSummary.replaceChildren();liHistory.replaceChildren();liContent.replaceChildren();
+ try{
+  const [trendResponse,contentResponse]=await Promise.all([
+   fetch("/api/financial-center/trends/"+encodeURIComponent(listingId)+"?days=30",{cache:"no-store"}),
+   fetch("/api/listings/"+encodeURIComponent(listingId)+"/content-performance",{cache:"no-store"})
+  ]);
+  const [trendData,contentData]=await Promise.all([trendResponse.json(),contentResponse.json()]);
+  if(!trendResponse.ok)throw new Error(trendData.error||"Не удалось загрузить дневную динамику");
+  if(!contentResponse.ok)throw new Error(contentData.error||"Не удалось загрузить периоды версий");
+  const observations=Array.isArray(trendData.observations)?trendData.observations:[];
+  const latest=observations.length?observations[observations.length-1]:null;
+  const completeLeads=latest&&latest.qualifiedLeadCoverage==="COMPLETE"&&latest.qualifiedLeads!==null;
+  const maturedMargin=latest&&latest.financialEvidence==="MATURED"&&latest.marginKopecks!==null;
+  const latestCapture=observations.reduce((max,row)=>!max||Date.parse(row.statsCapturedAt)>Date.parse(max)?row.statsCapturedAt:max,null);
+  liSummary.innerHTML=[
+   metricCard("Дневных наблюдений за 30 дней",String(observations.length),"Сохранённые снимки, не live-запрос к Avito"),
+   metricCard("Последнее обновление",liDate(latestCapture),"Время фиксации статистики"),
+   metricCard("Просмотры · последний день",liMetric(latest?.views),"Значение за последнюю дату наблюдения"),
+   metricCard("Контакты Avito · последний день",liMetric(latest?.contacts),"Значение за последнюю дату наблюдения"),
+   metricCard("Расходы · последний день",liMetric(latest?.spendKopecks,"rub"),"По сохранённому снимку статистики"),
+   metricCard("Квалифицированные лиды",completeLeads?liMetric(latest.qualifiedLeads):"Недостаточно данных","Покрытие: "+(latest?.qualifiedLeadCoverage||"неизвестно")),
+   metricCard("Маржа",maturedMargin?liMetric(latest.marginKopecks,"rub"):"Недостаточно данных","Финансовое evidence: "+(latest?.financialEvidence||"неизвестно"))
+  ].join("");
+  if(!observations.length){
+   liHistory.innerHTML='<article class="photo-card"><strong>Дневная динамика пока не накоплена</strong><p class="photo-feedback">Нет сохранённых наблюдений за выбранные 30 дней. Это не означает нулевые просмотры, контакты или расходы.</p></article>';
+  }else{
+   const rows=observations.slice(-14).reverse().map(row=>'<tr><td>'+esc(row.day)+'</td><td>'+esc(liMetric(row.views))+'</td><td>'+esc(liMetric(row.contacts))+'</td><td>'+esc(liMetric(row.spendKopecks,"rub"))+'</td><td>'+esc(row.qualifiedLeadCoverage==="COMPLETE"?liMetric(row.qualifiedLeads):"н/д")+'</td><td>'+esc(row.financialEvidence==="MATURED"&&row.marginKopecks!==null?liMetric(row.marginKopecks,"rub"):"н/д")+'</td></tr>').join("");
+   liHistory.innerHTML='<h3 style="font-size:14px;margin:0 0 8px">Дневная динамика · последние 14 наблюдений</h3><div style="overflow-x:auto"><table><thead><tr><th>Дата</th><th>Просмотры</th><th>Контакты</th><th>Расходы</th><th>Квалиф. лиды*</th><th>Маржа*</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="photo-feedback">Источник: сохранённые дневные снимки. *Квалифицированные лиды показаны только при полном покрытии; маржа — только для созревших финансовых данных. Обновлено: '+esc(liDate(latestCapture))+'.</p>';
+  }
+  const assignments=Array.isArray(contentData.assignments)?contentData.assignments:[];
+  liContent.innerHTML='<h3 style="font-size:14px;margin:0 0 8px">История зафиксированных версий</h3>'+(assignments.length?assignments.map(a=>'<article class="photo-card"><strong>'+esc(a.title)+'</strong><p class="photo-feedback">Период: '+esc(liDate(a.startsAt))+' — '+esc(a.endsAt?liDate(a.endsAt):"текущая версия")+'</p><p class="photo-feedback">Полные окна статистики: '+esc(liMetric(a.eligibleMetricWindows))+' · исключено пограничных: '+esc(liMetric(a.excludedBoundaryWindows))+'</p><p class="photo-feedback">Просмотры: '+esc(liMetric(a.views))+' · контакты: '+esc(liMetric(a.contacts))+' · конверсия: '+(a.viewToContactRate===undefined?"недостаточно данных":(a.viewToContactRate*100).toFixed(2).replace(".",",")+"%")+'</p><p class="photo-feedback">Показы: '+esc(liMetric(a.impressions))+' · расходы: '+esc(liMetric(a.spendKopecks,"rub"))+'</p><p class="photo-feedback">CRM: '+(a.crmEvents===undefined?"данные не подключены":("контакты "+liMetric(a.crmContacts)+" · квалифицированные "+liMetric(a.qualifiedLeads)))+'</p></article>').join(""):'<article class="photo-card"><p class="photo-feedback">Нет зафиксированных периодов использования версий. Показатели по объявлению и дневная динамика отображаются отдельно, если они накоплены.</p></article>');
+  liStatus.textContent="Отчёт обновлён. Только чтение; период дневной динамики — последние "+(trendData.days||30)+" дней.";
+ }catch(error){liStatus.textContent=error.message;liSummary.replaceChildren();liHistory.replaceChildren();liContent.replaceChildren();}
+ finally{liRefresh.disabled=false;}
+}
+liProperty.addEventListener("change",loadListingIntelligenceListings);
+liListing.addEventListener("change",()=>{liRefresh.disabled=!liListing.value;if(liListing.value)refreshListingIntelligence();else{liSummary.replaceChildren();liHistory.replaceChildren();liContent.replaceChildren();liStatus.textContent="Выберите объявление."; }});
+liRefresh.addEventListener("click",refreshListingIntelligence);
 function wireCardActions(){cards.querySelectorAll("[data-copy]").forEach(btn=>btn.addEventListener("click",()=>{const card=btn.closest(".result");navigator.clipboard.writeText(card.querySelector("input").value+"\n\n"+card.querySelector("textarea").value).then(()=>btn.textContent="Скопировано").catch(()=>btn.textContent="Не удалось скопировать");}));cards.querySelectorAll("[data-save]").forEach(btn=>btn.addEventListener("click",async()=>{const card=btn.closest(".result");btn.disabled=true;try{const r=await fetch("/api/versions/"+encodeURIComponent(card.dataset.versionId),{method:"PUT",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({title:card.querySelector("input").value,description:card.querySelector("textarea").value})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось сохранить");card.dataset.versionId=d.versionId;btn.textContent="Сохранено новой версией";card.querySelector(".verdict").textContent="REVIEW";}catch(e){btn.textContent=e.message;}finally{btn.disabled=false;}}));}
 function wireGeneratedPrimarySelection(propertyId){
  cards.querySelectorAll("[data-select-primary]").forEach(btn=>btn.addEventListener("click",async()=>{
@@ -999,11 +1082,13 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       byId("auth-current").hidden = !authUser;
       byId("pkp-review-panel").hidden = !authUser;
       byId("admin-users-panel").hidden = !authUser || authUser.role !== "admin";
+      byId("listing-intelligence-panel").hidden = !authUser;
       setText("auth-message", authUser ? "Вход выполнен. Роль: " + authUser.role : "Войдите, чтобы проверять факты объектов и работать с доступами.");
       setText("auth-user-label", authUser ? authUser.displayName + " · " + authUser.login : "");
       if (authUser && authUser.role === "admin") await loadUsers();
       await loadAccessibleProperties();
       if (typeof refreshObjects === "function") await refreshObjects();
+      if (typeof refreshListingIntelligenceProperties === "function") await refreshListingIntelligenceProperties();
     } catch (error) {
       setText("auth-message", "Авторизация недоступна: " + error.message + ". Проверьте DATABASE_URL и миграции.");
     }
