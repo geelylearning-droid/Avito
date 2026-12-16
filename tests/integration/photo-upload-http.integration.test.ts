@@ -75,7 +75,7 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
       await setup.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
       await setup.query("CREATE TABLE properties (id uuid PRIMARY KEY, address text, complex_name text, rooms integer, area_m2 numeric, price_kopecks bigint, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now())");
       await setup.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
-      for (const migration of ["0011_listing_media.sql", "0012_media_semantics.sql", "0013_media_analysis_state.sql", "0014_media_visual_feedback.sql", "0055_listing_media_storage.sql", "0056_listing_media_cover.sql", "0059_passport_documents.sql", "0060_passport_reviewed_fields.sql", "0061_property_knowledge_profile.sql", "0062_property_fact_reviews.sql", "0063_content_studio_employee_auth.sql", "0064_passport_property_binding.sql", "0065_passport_document_review_audit.sql"]) {
+      for (const migration of ["0011_listing_media.sql", "0012_media_semantics.sql", "0013_media_analysis_state.sql", "0014_media_visual_feedback.sql", "0055_listing_media_storage.sql", "0056_listing_media_cover.sql", "0059_passport_documents.sql", "0060_passport_reviewed_fields.sql", "0061_property_knowledge_profile.sql", "0062_property_fact_reviews.sql", "0063_content_studio_employee_auth.sql", "0064_passport_property_binding.sql", "0065_passport_document_review_audit.sql", "0068_listing_media_photo_roles.sql"]) {
         await setup.query(await readFile(join(process.cwd(), "migrations", migration), "utf8"));
       }
       const authStore = new PostgresEmployeeAuthStore(setup);
