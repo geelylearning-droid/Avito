@@ -109,8 +109,12 @@ test("PKP fact review HTTP API requires trusted identity and enforces property s
     assert.equal(listed.status,200,await listed.clone().text());
     const listJson=await listed.json() as {facts:Array<{id:string;fieldKey:string;evidence:Array<{excerpt:string}>}>};
     assert.equal(listJson.facts.length,1);
-    assert.equal(listJson.facts[0].id,factId);
-    assert.equal(listJson.facts[0].evidence[0]?.excerpt,"Area shown in signed passport");
+    const firstFact=listJson.facts[0];
+    assert.ok(firstFact);
+    assert.equal(firstFact.id,factId);
+    const firstEvidence=firstFact.evidence[0];
+    assert.ok(firstEvidence);
+    assert.equal(firstEvidence.excerpt,"Area shown in signed passport");
     const replayedList=await fetch(base+listTarget,{headers:assertion("GET",listTarget,listBody,[propertyId])});
     assert.equal(replayedList.status,409,"a signed assertion nonce must be single-use");
 
