@@ -13,6 +13,7 @@ export interface ListingMediaCandidate {
   attractivenessScore?: number;
   informationScore?: number;
   visualFeedback?: string;
+  isCover?: boolean;
 }
 
 export interface CoverRecommendation {
@@ -39,7 +40,7 @@ function score(media: ListingMediaCandidate): number {
 
 export function recommendCover(media: readonly ListingMediaCandidate[]): CoverRecommendation {
   if (!media.length) return { shouldChange:false, reason:"Нет медиаматериалов для анализа обложки.", improvementAdvice:"Добавьте качественные фотографии объекта; первым кадром используйте самый информативный реальный снимок." };
-  const current = [...media].sort((a,b) => a.position - b.position)[0];
+  const current = media.find(item => item.isCover) ?? [...media].sort((a,b) => a.position - b.position)[0];
   const ranked = [...media].sort((a,b) => score(b) - score(a));
   const best = ranked[0]!;
   const gain = score(best) - score(current!);
