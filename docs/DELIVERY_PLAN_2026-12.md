@@ -357,23 +357,21 @@ A stage is done only when all applicable conditions are met:
 
 ## 10. Branch integration update — 2026-12-16 (latest)
 
-**PR #183 — synchronized and full-suite green.** Current head `dca83c909e18a9ad0271497cf245bf9525aa5cec`, based on current #179 `765b9e1...`; 21 commits ahead / 0 behind. Automatic run `49799789403` validated the same tree: 860 tests passed, 0 failed; typecheck and repository-sanity passed. PR remains Draft and unmerged.
+**Unified integration candidate created:** Draft PR #187 — https://github.com/geelylearning-droid/Avito/pull/187. Branch `integration/content-studio-stack-2026-12` starts from synchronized #183 and ports #176's latest media storage migration 0055, namespace-aware reconciliation, LocalMediaStorage and tests. It preserves PKP, employee auth, passport audit and secure photo routes, and restores CI triggers for both `feat/**` and `test/**`.
 
-**Photo test decision:** PR #183 already includes the meaningful #181 lifecycle coverage plus authentication, CSRF, role and property-grant checks. Do not copy #181's older unauthenticated route test or duplicate server fixes.
+Automatic CI run `49802024548` is in progress on head `c780ca4...`: repository-sanity passed; typecheck-and-tests was installing dependencies at last check. Do not call the combined stack green until full CI, test count, migration chain 0055–0065 and acceptance flow are verified. PR #187 is Draft and unmerged.
 
-**Remaining integration gate:** PR #177 remains diverged from #176 (71 ahead / 10 behind), mergeable=false. Four shared paths need manual reconciliation. PR #179 builds PKP and employee auth on #177; PR #183 adds secure photo lifecycle on #179. None of these yet contains all ten latest #176 media-storage/reconciliation commits in one validated branch. A dedicated unified integration branch is still required.
+Component status:
+- **#176** — photo-storage baseline, exact-head CI passed.
+- **#177** — PKP branch, isolated CI passed, but its original branch remains diverged from #176.
+- **#179** — employee-auth/passport-audit branch, exact-head CI passed.
+- **#181** — older photo lifecycle suite; no unique coverage requiring port identified.
+- **#183** — secure photo routes and lifecycle; synchronized with #179, 860/860 tests passed.
+- **#187** — unified integration candidate; awaiting full CI and end-to-end review.
+- **#178** — alternative trusted-proxy HMAC design; do not combine with #179.
 
-Current branch gates:
-- **PR #176** — photo-storage baseline, exact-head CI passed.
-- **PR #177** — PKP branch, isolated CI passed, but branch conflict/integration unresolved.
-- **PR #179** — selected employee-auth/passport-audit branch; current HEAD `765b9e1...`, exact-head CI passed.
-- **PR #181** — older standalone photo lifecycle suite; retain as reference, no unique coverage requiring port identified.
-- **PR #183** — secure photo routes and lifecycle; synchronized with #179 and full suite green (860/860).
-- **PR #178** — alternative trusted-proxy HMAC design; do not combine with #179.
-- **PR #180** — roadmap/audit documentation; latest documentation CI is being checked.
+Next order: finish #187 full CI → validate clean migration chain 0055–0065 → inspect reconciliation of own/passport/competitor media namespaces → run combined synthetic acceptance (passport → PKP review → auth/grants → draft fact gate → photo lifecycle → reconciliation → backup/restore) → review full 60-file diff. Do not merge any PR before these gates pass.
 
-Next order: create/review a unified integration branch that combines current #176 media storage + reconciliation, #177 PKP fact/evidence core, #179 employee auth/audit and #183 secure photo routes → validate migrations 0055–0065 → run the combined synthetic acceptance flow (passport → PKP review → auth/grants → draft fact gate → photo lifecycle → reconciliation → backup/restore). Do not merge any PR before that evidence exists.
-
-See `docs/audits/PR176_REVIEW_2026-12-16.md` §§11–16 for commit IDs, CI evidence and the coverage comparison.
+See `docs/audits/PR176_REVIEW_2026-12-16.md` §§11–17 for exact commits, integration details and evidence.
 
 No PR merge, force-push, manual workflow rerun, Avito integration or CRM integration has been performed.
