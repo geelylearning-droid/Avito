@@ -1,4 +1,4 @@
-import { BulkPreparationAuthorizationError } from "../src/application/bulk-publication/preparation-contract.js";
+import { BulkPreparationAuthorizationError, BulkPreparationLeaseLostError } from "../src/application/bulk-publication/preparation-contract.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -72,6 +72,11 @@ class MemoryPreparationStore implements BulkPreparationWorkerStore {
     const leaseToken=randomUUID();
     for(const item of pending)item.preparationStatus="PROCESSING";
     return {batchId:input.batchId,userId:input.userId,leaseToken,leaseExpiresAt:new Date(Date.now()+300000).toISOString(),items:pending};
+  }
+
+  async renewLease(input:{batchId:string;userId:string;leaseToken:string;itemIds:readonly string[];leaseSeconds:number}):Promise<void> {
+    const claimed=this.items.filter(item=>item.preparationStatus==="PROCESSING" && input.itemIds.includes(item.id));
+    if(claimed.length!==input.itemIds.length) throw new BulkPreparationLeaseLostError("memory store no longer owns every claimed item");
   }
 
   async completeChunk(input:{batchId:string;userId:string;leaseToken:string;results:readonly {itemId:string;status:"GENERATED_NEEDS_REVIEW"|"BLOCKED"|"FAILED";result?:Record<string,unknown>;issues?:readonly {code:string;message:string}[]}[]}):Promise<{completedItems:number;nextSequence:number;status:string}> {
