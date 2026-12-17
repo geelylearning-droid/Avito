@@ -1,3 +1,4 @@
+import { BulkPreparationLeaseLostError } from "../../application/bulk-publication/preparation-contract.js";
 import type { BulkPreparationPersistenceContext } from "../../application/bulk-publication/preparation-contract.js";
 import { randomUUID } from "node:crypto";
 import type { ContentVersion, Property } from "../../domain/model.js";
@@ -42,6 +43,13 @@ export class PostgresContentStudioStore {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
+      if (audit?.bulkPreparation) {
+        if (audit.bulkPreparation.userId !== audit.generatedByUserId ||
+            audit.bulkPreparation.itemId.length === 0 || !audit.idempotencyKey || !audit.resultPayload) {
+          throw authorizationDenied("Bulk preparation persistence context does not match the generation actor or idempotency contract.");
+        }
+        await this.requireBulkPreparationLease(client, audit.bulkPreparation);
+      }
       if (audit?.strictExistingProperty || audit?.idempotencyKey) {
         await this.requireAuthorizedBulkPersistence(client, property.id, audit);
       }
@@ -175,6 +183,33 @@ export class PostgresContentStudioStore {
       await client.query("ROLLBACK");
       throw error;
     } finally { client.release(); }
+  }
+
+  private async requireBulkPreparationLease(
+    client: { query(sql: string, params?: unknown[]): Promise<QueryResult> },
+    context: BulkPreparationPersistenceContext,
+  ): Promise<void> {
+    const batch = await client.query(
+      `SELECT id FROM bulk_publication_batches
+       WHERE id=$1::uuid AND created_by_user_id=$2::uuid
+         AND status='COMPLETED' AND mapping_status='COMPLETED'
+         AND preparation_status='RUNNING'
+         AND preparation_lease_token=$3::uuid
+         AND preparation_lease_expires_at>now()
+       FOR UPDATE`,
+      [context.batchId,context.userId,context.batchLeaseToken],
+    );
+    if (!batch.rows.length) throw new BulkPreparationLeaseLostError();
+    const item = await client.query(
+      `SELECT id FROM bulk_publication_batch_items
+       WHERE id=$1::uuid AND batch_id=$2::uuid
+         AND preparation_status='PROCESSING'
+         AND preparation_claim_token=$3::uuid
+         AND preparation_lease_expires_at>now()
+       FOR UPDATE`,
+      [context.itemId,context.batchId,context.itemClaimToken],
+    );
+    if (!item.rows.length) throw new BulkPreparationLeaseLostError();
   }
 
   private async requireAuthorizedBulkPersistence(
