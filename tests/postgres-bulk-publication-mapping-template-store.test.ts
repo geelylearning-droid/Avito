@@ -89,3 +89,63 @@ test("rejects invalid owner, template version and oversized list limits",async()
  await assert.rejects(()=>store.listLatest(owner,101),/between 1 and 100/);
  await assert.rejects(()=>store.getVersion(owner,templateKey,0),/between 1 and 10000/);
 });
+
+test("applies a template only to its owner's unqueued batch and stores an immutable snapshot",async()=>{
+ const headers=templateRow.source_headers;
+ const mapped=definition(headers);
+ const db=new FakeDb(sql=>{
+  if(sql.includes("FROM bulk_publication_batches WHERE id="))return {rows:[{
+   id:"55555555-5555-4555-8555-555555555555",created_by_user_id:owner,status:"IMPORTED",
+   source_headers:headers,source_header_fingerprint:fingerprintBulkHeaders(headers),
+  }]};
+  if(sql.includes("FROM bulk_publication_mapping_templates"))return {rows:[{
+   id:templateRow.id,template_key:templateKey,template_version:1,
+   header_fingerprint:fingerprintBulkHeaders(headers),source_headers:headers,
+   mapping_definition:mapped,definition_sha256:"b".repeat(64),
+  }]};
+  if(sql.includes("INSERT INTO bulk_publication_batch_mapping_snapshots"))return {rows:[{
+   batch_id:"55555555-5555-4555-8555-555555555555",template_id:templateRow.id,template_version:1,
+   source_header_fingerprint:fingerprintBulkHeaders(headers),source_headers:headers,
+   mapping_definition:mapped,template_definition_sha256:"b".repeat(64),
+   snapshot_sha256:"c".repeat(64),created_at:"2026-12-17T10:00:00.000Z",
+  }]};
+  return {rows:[]};
+ });
+ const result=await new PostgresBulkPublicationMappingTemplateStore(db).applyToBatch({
+  ownerUserId:owner,createdByUserId:creator,batchId:"55555555-5555-4555-8555-555555555555",templateKey,version:1,
+ });
+ assert.equal(result.templateVersion,1);
+ assert.equal(result.sourceHeaderFingerprint,fingerprintBulkHeaders(headers));
+ assert.equal(result.definition.templateId,templateKey);
+ assert.ok(db.client.calls.some(x=>x.sql.includes("FOR UPDATE")));
+ assert.ok(db.client.calls.some(x=>x.sql.includes("owner_user_id=$1::uuid AND template_key=$2")));
+ assert.equal(db.client.calls.at(-1)?.sql,"COMMIT");
+});
+test("rejects applying templates to another employee's batch or a queued batch",async()=>{
+ const batchId="55555555-5555-4555-8555-555555555555";
+ const otherOwner="66666666-6666-4666-8666-666666666666";
+ const makeDb=(status:string,createdBy=owner)=>new FakeDb(sql=>sql.includes("FROM bulk_publication_batches WHERE id=")
+  ?{rows:[{id:batchId,created_by_user_id:createdBy,status,source_headers:templateRow.source_headers,
+    source_header_fingerprint:fingerprintBulkHeaders(templateRow.source_headers)}]}:{rows:[]});
+ await assert.rejects(()=>new PostgresBulkPublicationMappingTemplateStore(makeDb("IMPORTED",otherOwner)).applyToBatch({
+  ownerUserId:owner,createdByUserId:creator,batchId,templateKey,version:1,
+ }),/not found in the requested owner scope/);
+ await assert.rejects(()=>new PostgresBulkPublicationMappingTemplateStore(makeDb("QUEUED")).applyToBatch({
+  ownerUserId:owner,createdByUserId:creator,batchId,templateKey,version:1,
+ }),/only be applied to an imported batch/);
+});
+test("rejects a mapping whose header fingerprint differs from the original imported file",async()=>{
+ const batchId="55555555-5555-4555-8555-555555555555";
+ const db=new FakeDb(sql=>sql.includes("FROM bulk_publication_batches WHERE id=")
+  ?{rows:[{id:batchId,created_by_user_id:owner,status:"IMPORTED",source_headers:templateRow.source_headers,
+    source_header_fingerprint:fingerprintBulkHeaders(templateRow.source_headers)}]}
+  :sql.includes("FROM bulk_publication_mapping_templates")
+   ?{rows:[{id:templateRow.id,template_key:templateKey,template_version:1,
+     header_fingerprint:"f".repeat(64),source_headers:templateRow.source_headers,
+     mapping_definition:definition(templateRow.source_headers),definition_sha256:"b".repeat(64)}]}
+   :{rows:[]});
+ await assert.rejects(()=>new PostgresBulkPublicationMappingTemplateStore(db).applyToBatch({
+  ownerUserId:owner,createdByUserId:creator,batchId,templateKey,version:1,
+ }),/headers do not match/);
+ assert.equal(db.client.calls.at(-1)?.sql,"ROLLBACK");
+});
