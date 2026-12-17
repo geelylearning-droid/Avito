@@ -179,3 +179,26 @@ test("transient heartbeat errors stop the worker without misclassifying the item
   );
   assert.equal(completeCalls,0);
 });
+
+
+test("heartbeat refuses to renew a chunk if even one item claim has expired or been reclaimed",async()=>{
+  const statements:string[]=[];
+  const itemIds=[ITEM_ID,"88888888-8888-4888-8888-888888888888"];
+  const client={
+    async query(sql:string){
+      statements.push(sql);
+      if(sql.includes("SELECT id FROM bulk_publication_batches"))return {rows:[{id:BATCH_ID}]};
+      if(sql.includes("SELECT id::text FROM bulk_publication_batch_items"))return {rows:[{id:ITEM_ID}]};
+      return {rows:[],rowCount:0};
+    },
+    release(){},
+  };
+  const db={async query(){return {rows:[]};},async connect(){return client;}};
+  const store=new PostgresBulkPublicationPreparationStore(db as any);
+  await assert.rejects(
+    store.heartbeatLease({batchId:BATCH_ID,userId:USER_ID,leaseToken:TOKEN,itemIds,leaseSeconds:300}),
+    error=>error instanceof BulkPreparationLeaseLostError,
+  );
+  assert.ok(statements.includes("ROLLBACK"));
+  assert.equal(statements.some(sql=>sql.includes("UPDATE bulk_publication_batches")),false);
+});
