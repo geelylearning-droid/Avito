@@ -21,6 +21,16 @@ ALTER TABLE bulk_publication_batch_items
     CHECK (mapping_snapshot_sha256 IS NULL OR mapping_snapshot_sha256 ~ '^[0-9a-f]{64}$'),
   ADD COLUMN mapping_processed_at timestamptz;
 
+-- Batches that already had an immutable mapping snapshot before this migration
+-- must enter the new mapping stage too. Imported batches wait until intake completes.
+UPDATE bulk_publication_batches batch
+SET mapping_status='QUEUED', mapping_next_sequence=1
+WHERE batch.mapping_status='NOT_QUEUED'
+  AND EXISTS (
+    SELECT 1 FROM bulk_publication_batch_mapping_snapshots snapshot
+    WHERE snapshot.batch_id=batch.id AND snapshot.owner_user_id=batch.created_by_user_id
+  );
+
 CREATE INDEX bulk_publication_mapping_batches_work_idx
   ON bulk_publication_batches(mapping_status, updated_at, id)
   WHERE status = 'COMPLETED' AND mapping_status IN ('QUEUED','RUNNING');
