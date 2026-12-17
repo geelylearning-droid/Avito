@@ -418,6 +418,7 @@ export class PostgresBulkPublicationPreparationStore {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
+      // Lock authorization and canonical identity rows before the batch/item lease.
       const batch = await client.query(
         `SELECT id FROM bulk_publication_batches
          WHERE id=$1::uuid AND created_by_user_id=$2::uuid
