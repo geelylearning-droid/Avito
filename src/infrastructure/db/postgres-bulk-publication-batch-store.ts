@@ -635,7 +635,7 @@ export class PostgresBulkPublicationBatchStore {
       }
 
       const cursor = await client.query(
-        `SELECT MIN(sequence_no)::int AS next_sequence,
+        `SELECT MIN(sequence_no) FILTER (WHERE status IN ('PENDING','PROCESSING'))::int AS next_sequence,
                 COUNT(*) FILTER (WHERE status IN ('PENDING','PROCESSING'))::int AS remaining
          FROM bulk_publication_batch_items WHERE batch_id=$1::uuid`,
         [input.batchId],
