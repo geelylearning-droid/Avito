@@ -483,34 +483,6 @@ export class PostgresBulkPublicationPreparationStore {
           String(item.mapping_snapshot_sha256 ?? "") !== String(item.snapshot_sha256 ?? "")) {
         throw new BulkPreparationIdentityConflictError("The immutable source snapshot or stable source ID no longer matches the claimed item.");
       }
-      const employee = await client.query(
-        `SELECT role FROM content_studio_users
-         WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
-         FOR SHARE`,
-        [context.userId],
-      );
-      const role = employee.rows[0]?.role;
-      if (!role) throw new BulkPreparationAuthorizationError();
-      if (String(role) === "reviewer") {
-        const grant = await client.query(
-          `SELECT user_id FROM content_studio_property_grants
-           WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE`,
-          [context.userId,identity.propertyId],
-        );
-        if (!grant.rows.length) throw new BulkPreparationAuthorizationError("The current employee property grant is missing or was revoked.");
-      }
-      const property = await client.query(
-        "SELECT id FROM properties WHERE id=$1::uuid FOR KEY SHARE",
-        [identity.propertyId],
-      );
-      if (!property.rows.length) throw new BulkPreparationIdentityConflictError("Resolved canonical property does not exist.");
-      const passport = await client.query(
-        `SELECT id FROM passport_documents
-         WHERE id=$1::uuid AND property_id=$2::uuid AND status='REVIEWED'
-         FOR SHARE`,
-        [identity.passportId,identity.propertyId],
-      );
-      if (!passport.rows.length) throw new BulkPreparationIdentityConflictError("Resolved passport is not REVIEWED for the exact canonical property.");
       if (item.preparation_property_id || item.preparation_passport_id) {
         if (String(item.preparation_property_id) !== identity.propertyId ||
             String(item.preparation_passport_id) !== identity.passportId) {
