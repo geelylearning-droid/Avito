@@ -79,7 +79,7 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
         "property_fact_evidence", "property_fact_reviews", "content_studio_users",
         "content_studio_sessions", "content_studio_property_grants", "passport_document_reviews",
         "content_generation_audit", "bulk_publication_batches", "bulk_publication_batch_items",
-        "bulk_publication_batch_events",
+        "bulk_publication_batch_events", "bulk_publication_mapping_templates",
       ];
       const tables = await pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'",
@@ -105,6 +105,29 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
         "SELECT DISTINCT trigger_name FROM information_schema.triggers WHERE trigger_schema='public' AND event_object_table='bulk_publication_batch_events' AND trigger_name='bulk_publication_batch_events_append_only'",
       );
       assert.equal(bulkEventTrigger.rowCount, 1, "migration 0068 must install the append-only batch event trigger");
+      const mappingTemplateTrigger = await pool.query<{ trigger_name: string }>(
+        "SELECT DISTINCT trigger_name FROM information_schema.triggers WHERE trigger_schema='public' AND event_object_table='bulk_publication_mapping_templates' AND trigger_name='bulk_publication_mapping_templates_immutable'",
+      );
+      assert.equal(mappingTemplateTrigger.rowCount, 1, "migration 0069 must install the immutable mapping template trigger");
+      const testUserId = "11111111-1111-4111-8111-111111111111";
+      await pool.query(
+        "INSERT INTO content_studio_users (id,login_normalized,display_name,password_hash,role) VALUES ($1,'migration-test-user','Migration Test User',$2,'admin')",
+        [testUserId,"x".repeat(80)],
+      );
+      await pool.query(
+        "INSERT INTO bulk_publication_mapping_templates (owner_user_id,template_key,template_version,name,source_namespace,header_fingerprint,source_headers,mapping_definition,definition_sha256,created_by_user_id) VALUES ($1,$2,1,'Migration Test','migration-test',$3,$4::jsonb,$5::jsonb,$6,$1)",
+        [testUserId,"test-template","a".repeat(64),JSON.stringify(["external_id"]),JSON.stringify({templateId:"test"}),"b".repeat(64)],
+      );
+      await assert.rejects(
+        () => pool.query("UPDATE bulk_publication_mapping_templates SET name='tampered' WHERE template_key='test-template'"),
+        /immutable|new version/i,
+        "mapping template versions must reject UPDATE",
+      );
+      await assert.rejects(
+        () => pool.query("DELETE FROM bulk_publication_mapping_templates WHERE template_key='test-template'"),
+        /immutable|new version/i,
+        "mapping template versions must reject DELETE",
+      );
       const generationAuditTrigger = await pool.query<{ trigger_name: string }>(
         "SELECT DISTINCT trigger_name FROM information_schema.triggers WHERE trigger_schema='public' AND event_object_table='content_generation_audit' AND trigger_name='content_generation_audit_append_only'",
       );
