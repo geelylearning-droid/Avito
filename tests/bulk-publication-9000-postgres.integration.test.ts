@@ -465,17 +465,43 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     assert.equal(await preparationStore.queuePreparation(
       preparationBatch.batchId,"11111111-1111-4111-8111-111111111111",
     ),true);
+    const prePauseClaim = await preparationStore.claimNextChunk({
+      batchId:preparationBatch.batchId,userId:"11111111-1111-4111-8111-111111111111",
+      chunkSize:25,leaseSeconds:30,
+    });
+    assert.equal(prePauseClaim?.items.length,25);
+    assert.ok(prePauseClaim);
+    const activePreparationClaim = await preparationStore.claimNextChunk({
+      batchId:preparationBatch.batchId,userId:"11111111-1111-4111-8111-111111111111",
+      chunkSize:25,leaseSeconds:30,
+    });
+    assert.equal(activePreparationClaim,undefined,"a second worker must not steal a live preparation lease");
+    assert.equal(await preparationStore.pausePreparation(
+      preparationBatch.batchId,"11111111-1111-4111-8111-111111111111",
+    ),true,"employee pause must invalidate the active preparation lease");
+    await assert.rejects(
+      preparationStore.renewLease({
+        batchId:preparationBatch.batchId,userId:"11111111-1111-4111-8111-111111111111",
+        leaseToken:prePauseClaim.leaseToken,itemIds:prePauseClaim.items.map(item=>item.id),leaseSeconds:30,
+      }),
+      /lease/i,
+      "a paused worker cannot renew its invalidated lease",
+    );
+    const pausedState=await pool.query(
+      "SELECT preparation_status,preparation_lease_token FROM bulk_publication_batches WHERE id=$1::uuid",
+      [preparationBatch.batchId],
+    );
+    assert.equal(pausedState.rows[0]?.preparation_status,"PAUSED");
+    assert.equal(pausedState.rows[0]?.preparation_lease_token,null);
+    assert.equal(await preparationStore.queuePreparation(
+      preparationBatch.batchId,"11111111-1111-4111-8111-111111111111",
+    ),true,"paused preparation can resume from pending rows");
     const abandonedPreparationClaim = await preparationStore.claimNextChunk({
       batchId:preparationBatch.batchId,userId:"11111111-1111-4111-8111-111111111111",
       chunkSize:25,leaseSeconds:30,
     });
     assert.equal(abandonedPreparationClaim?.items.length,25);
     assert.ok(abandonedPreparationClaim);
-    const activePreparationClaim = await preparationStore.claimNextChunk({
-      batchId:preparationBatch.batchId,userId:"11111111-1111-4111-8111-111111111111",
-      chunkSize:25,leaseSeconds:30,
-    });
-    assert.equal(activePreparationClaim,undefined,"a second worker must not steal a live preparation lease");
     await pool.query(
       `UPDATE bulk_publication_batches
        SET preparation_lease_expires_at=now()-interval '1 second'
