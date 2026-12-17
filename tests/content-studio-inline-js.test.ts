@@ -52,7 +52,6 @@ test("demo preview browser JavaScript is syntactically valid and served from an 
 
   const server = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
   assert.ok(server.includes('req.url === "/demo"') || server.includes('req.url === "/api/demo/catalog"'));
-  assert.ok(server.includes('req.url === "/demo"') || server.includes('req.url === "/api/demo/catalog"'));
   assert.ok(server.includes("demoCatalog.publication_allowed !== false"));
   assert.ok(server.includes("demoCatalog.properties.length !== 20"));
 });
