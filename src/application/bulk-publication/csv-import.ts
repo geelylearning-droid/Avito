@@ -130,6 +130,9 @@ export function parseBulkCsv(
   input: string,
   limits: CsvImportLimits = DEFAULT_CSV_IMPORT_LIMITS,
 ): ParsedCsv {
+  if (!Number.isInteger(limits.maxBytes) || limits.maxBytes < 1) {
+    throw new Error("CSV byte limit must be a positive integer");
+  }
   if (Buffer.byteLength(input, "utf8") > limits.maxBytes) {
     throw new Error(`CSV exceeds the configured byte limit of ${limits.maxBytes}`);
   }
@@ -229,11 +232,12 @@ export function buildBulkImportPlan(
 
   const existingById = new Map<string, string>();
   for (const record of existing) {
-    if (!record.sourceId.trim()) throw new Error("Existing source ID cannot be empty");
-    if (existingById.has(record.sourceId)) {
-      throw new Error(`Existing inventory contains duplicate source ID: ${record.sourceId}`);
+    const sourceId = record.sourceId.trim();
+    if (!sourceId) throw new Error("Existing source ID cannot be empty");
+    if (existingById.has(sourceId)) {
+      throw new Error(`Existing inventory contains duplicate source ID: ${sourceId}`);
     }
-    existingById.set(record.sourceId, record.contentHash);
+    existingById.set(sourceId, record.contentHash);
   }
 
   const sourceIds = parsed.rows.map((row) => row.values[sourceIdColumn]?.trim() ?? "");
@@ -244,20 +248,19 @@ export function buildBulkImportPlan(
 
   const items = parsed.rows.map((row): BulkImportPlanItem => {
     const sourceId = row.values[sourceIdColumn]?.trim() ?? "";
+    const contentHash = hashBulkImportValues(row.values);
     const issues = [...row.issues];
     if (!sourceId) {
       issues.push({ code: "source_id_missing", message: `Column "${sourceIdColumn}" is required` });
-      return { rowNumber: row.rowNumber, action: "CONFLICT", issues, values: row.values };
+      return { rowNumber: row.rowNumber, contentHash, action: "CONFLICT", issues, values: row.values };
     }
     if ((occurrences.get(sourceId) ?? 0) > 1) {
       issues.push({ code: "duplicate_source_id", message: `Source ID "${sourceId}" appears more than once in this file` });
-      return { rowNumber: row.rowNumber, sourceId, action: "CONFLICT", issues, values: row.values };
+      return { rowNumber: row.rowNumber, sourceId, contentHash, action: "CONFLICT", issues, values: row.values };
     }
     if (issues.length > 0) {
-      return { rowNumber: row.rowNumber, sourceId, action: "CONFLICT", issues, values: row.values };
+      return { rowNumber: row.rowNumber, sourceId, contentHash, action: "CONFLICT", issues, values: row.values };
     }
-
-    const contentHash = hashBulkImportValues(row.values);
     const previousHash = existingById.get(sourceId);
     const action: BulkImportAction = previousHash === undefined
       ? "CREATE"
