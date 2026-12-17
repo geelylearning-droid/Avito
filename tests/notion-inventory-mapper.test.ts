@@ -245,3 +245,25 @@ test("mapper quarantines select values not present in the discovered schema", ()
   assert.equal(result.properties[0]?.readiness, "QUARANTINED");
   assert.ok(result.properties[0]?.issues.some(issue => issue.code === "UNKNOWN_SELECT_OPTION"));
 });
+
+test("mapper quarantines source identity conflicts without trusting a positive Notion status", () => {
+  const input = fixtures();
+  const propertyPage = input.propertySnapshot.pages[0]!;
+  const identityProperty = input.propertySchema.find(entry => entry.name === "identity_status")!;
+  const properties = {
+    ...propertyPage.properties,
+    identity_status: {
+      id: identityProperty.id,
+      type: "select",
+      select: { name: "Дубликат" },
+    },
+  };
+  const propertySnapshot = { ...input.propertySnapshot, pages: [{ ...propertyPage, properties }] };
+  const result = mapNotionInventorySnapshots({
+    propertySnapshot,
+    complexSnapshot: input.complexSnapshot,
+    observedAt: OBSERVED_AT,
+  });
+  assert.equal(result.properties[0]?.readiness, "QUARANTINED");
+  assert.ok(result.properties[0]?.issues.some(issue => issue.code === "SOURCE_IDENTITY_REQUIRES_REVIEW"));
+});
