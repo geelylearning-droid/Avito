@@ -16,7 +16,7 @@ The audit also found reusable generic components for PostgreSQL job orchestratio
 | B1 batch import/state/recovery | Web-A1/avito | PATTERN ONLY | Keep our B1; no direct replacement |
 | Real-estate Avito feed mapping | nick4man/victory | PATTERN ONLY | Study adapter boundaries and category-specific mapping; do not copy code |
 | Construction-material Avito XML pipeline | Web-A1/avito | PATTERN ONLY | Not a real-estate implementation; no license |
-| Generic Postgres worker orchestration | timgit/pg-boss | EVALUATE VIA SPIKE | Compare with our current one-shot worker before building scheduler/continuous orchestration |
+| Generic Postgres worker orchestration | timgit/pg-boss | DEFER FOR CURRENT B1 | Current batch tables already provide durable queue state, batch leases and recovery; pg-boss would add a second job ledger and does not by itself enable parallel chunks inside one batch |
 | Generic Postgres worker orchestration | graphile/worker | DEFER | Node engine requires >=22.18, while this project currently declares >=22.13 |
 | XML serialization | NaturalIntelligence/fast-xml-builder | PREFERRED B3 CANDIDATE | Use only after official category schema is verified and a small contract fixture proves behavior |
 | XML syntax/business-rule validation | NaturalIntelligence/fast-xml-validator | EVALUATE AS LOCAL VALIDATION LAYER | Its rules are custom business rules, not W3C XSD or proof of Avito acceptance |
@@ -26,7 +26,7 @@ The audit also found reusable generic components for PostgreSQL job orchestratio
 | Legacy Autoload XML examples | Aleksey-Voko/Avito_autoload | PATTERN ONLY / DEFER | Old non-real-estate category and no verified license |
 | Apparel Autoload MVP | souljaion/Avito-Autoload | REJECT FOR DIRECT REUSE | Apparel/footwear schema, no verified license |
 
-**Bottom line:** Do not rewrite B1. The next concrete reuse experiment should be a bounded pg-boss-vs-current-worker comparison. For B3, prefer a maintained serializer over hand-written XML string concatenation, but do not implement category tags or field rules until the official current Avito real-estate contract is obtained.
+**Bottom line:** Do not rewrite B1 and do not add pg-boss to the current B1 scope. The source-level comparison found no current need for a second queue; revisit only if measured B2/B3 orchestration needs exceed the existing durable batch ledger. For B3, prefer a maintained serializer over hand-written XML string concatenation, but do not implement category tags or field rules until the official current Avito real-estate contract is obtained.
 
 ## 2. Most relevant discovery: residential real-estate Avito feed
 
@@ -235,7 +235,8 @@ Important limitation: its business-rule schema is a custom rules format, not a W
 | Compare Web-A1 batch/feed pipeline with our B1 | IMPLEMENTED — bounded source review | Plan/Excel/photo/XML pipeline contrasted with our durable DB batch |
 | Compare PostgreSQL job queue candidates | IMPLEMENTED — initial source/package review | pg-boss and graphile-worker fit/gaps recorded |
 | Select XML serializer candidate | PREFERRED CANDIDATE — not adopted | fast-xml-builder chosen for a later bounded proof |
-| Run pg-boss vs current worker spike | NOT STARTED | PostgreSQL fault-injection comparison and decision |
+| pg-boss vs current worker source-level comparison | IMPLEMENTED — architecture decision | Current batch ledger already provides durable queue/lease/recovery; pg-boss deferred unless measured orchestration needs justify a second layer |
+| Runtime pg-boss spike/benchmark | DEFERRED | Only required if B2/B3 demonstrates needs for scheduled orchestration, DLQ, multi-queue priority or worker-fleet management |
 | Obtain official current Avito residential category contract | BLOCKED | Official docs/template/schema with retrieval date and account-independent provenance |
 | Build category XML fixture proof | BLOCKED on official contract | Deterministic output and local validation against verified contract |
 | Avito API/MCP integration | DEFERRED / NOT AUTHORIZED | Separate owner authorization and account-scope verification |
