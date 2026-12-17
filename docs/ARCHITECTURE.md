@@ -74,13 +74,15 @@ The detailed source-level comparison is [BULK_PUBLICATION_REUSE_AUDIT_2026-12-17
 
 ### Current Bulk Publication architecture decision
 
-- Preserve B1's implemented import, persistence, idempotency, bounded claims and recovery while its behavior remains verified.
-- Before B2/B3, compare B1 against credible bulk-processing projects and compare feed/XML generation separately from Autoload API/MCP tooling.
-- `elchin92/avito-mcp` is a potential later API-adapter candidate, not a replacement for passport processing or XML authoring.
-- `souljaion/Avito-Autoload` is not a direct code-reuse candidate under current evidence: inspected generator fields target apparel/footwear and no verified root license was found.
-- `Web-A1/avito` remains a candidate for deeper batch/feed pattern comparison; its real-estate schema fit and license require verification.
-- Official current Avito real-estate XML schema remains the controlling contract. No third-party XML shape may be treated as valid without official verification.
-- No third-party dependency is adopted, no code is copied, and no Avito/CRM account or live operation is authorized by this architecture decision.
+- Preserve B1a–B1f: CSV/XLSX/manifest ZIP intake, owner-scoped persistent batch/item/event state, idempotency, bounded claims, leases/fencing, queue/pause controls, one-shot intake validation worker and PostgreSQL 9,000-row crash/recovery acceptance.
+- B1 is CI-verified for the implemented backend and intake-validation scope; employee acceptance remains open. Do not misrepresent the one-shot intake worker as a full preparation/enrichment worker.
+- The current preview does not reconcile imported rows against the authoritative property inventory. Rows remain NEEDS_REVIEW until versioned mapping, reviewed passport linkage and inventory reconciliation are implemented; no row is promoted to READY by assumption.
+- The comparative audit is complete: Web-A1/avito is a local construction-materials pipeline and pattern-only; nick4man/victory has a residential Avito feed mapper but is pattern-only because no verified license and inadequate feed-controller tests were found. Neither replaces B1 or supplies an authoritative current Avito schema.
+- Before expanding worker orchestration, run the focused pg-boss-vs-current-worker spike. If pg-boss is adopted, it may orchestrate batch-level jobs only; our batch/item tables remain the canonical business ledger and per-row state machine.
+- Use fast-xml-builder as the preferred candidate for a bounded B3 serialization proof only after the current official residential category contract is verified. fast-xml-validator is an optional custom business-rule layer, not W3C XSD and not proof of Avito acceptance.
+- `elchin92/avito-mcp` and `ilyautov/avito-mcp-ru` are possible future API-adapter candidates, not feed generators. The MissiaL OpenAPI snapshot is a research index; its MIT license does not extend to Avito-owned bundled documentation.
+- Official current Avito real-estate XML schema remains the controlling contract. No third-party XML shape, field enum, limit or acceptance claim is authoritative without official verification.
+- No third-party code or runtime dependency is adopted, no code is copied, and no Avito/CRM account or live operation is authorized by this architecture decision.
 
 ## 3. Верхнеуровневая схема
 
