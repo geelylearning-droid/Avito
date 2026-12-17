@@ -29,6 +29,9 @@ export type BulkBatchItemStatus =
   | "PENDING" | "PROCESSING" | "READY" | "NEEDS_REVIEW"
   | "BLOCKED" | "NOOP" | "FAILED";
 
+export type BulkBatchMappingStatus = "NOT_QUEUED" | "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
+export type BulkBatchItemMappingStatus = "PENDING" | "APPLIED" | "BLOCKED" | "SKIPPED";
+
 export interface CreateBulkBatchInput {
   createdByUserId: string;
   idempotencyKey: string;
@@ -60,6 +63,11 @@ export interface BulkBatchItemRecord {
   values: Record<string, string>;
   issues: BulkImportIssue[];
   attempts: number;
+  mappingStatus?: BulkBatchItemMappingStatus;
+  mappedFields?: Record<string, unknown>;
+  fieldProvenance?: Record<string, unknown>;
+  mappingIssues?: Array<{ code: string; message: string; targetField?: string }>;
+  mappingSnapshotSha256?: string;
 }
 
 export interface BulkBatchSummary {
@@ -72,6 +80,9 @@ export interface BulkBatchSummary {
   chunkSize: number;
   actionCounts: Record<BulkImportAction, number>;
   statusCounts: Partial<Record<BulkBatchItemStatus, number>>;
+  mappingStatus?: BulkBatchMappingStatus;
+  mappingNextSequence?: number;
+  mappingCounts?: Partial<Record<BulkBatchItemMappingStatus, number>>;
   createdAt: string;
   updatedAt: string;
   completedAt?: string;
@@ -133,6 +144,11 @@ function mapItem(row: Record<string, unknown>): BulkBatchItemRecord {
     values: (row.value_payload ?? {}) as Record<string, string>,
     issues: Array.isArray(row.issues) ? row.issues as BulkImportIssue[] : [],
     attempts: Number(row.attempts ?? 0),
+    ...(row.mapping_status == null ? {} : { mappingStatus: String(row.mapping_status) as BulkBatchItemMappingStatus }),
+    ...(row.mapped_payload == null ? {} : { mappedFields: row.mapped_payload as Record<string, unknown> }),
+    ...(row.field_provenance == null ? {} : { fieldProvenance: row.field_provenance as Record<string, unknown> }),
+    ...(row.mapping_issues == null ? {} : { mappingIssues: Array.isArray(row.mapping_issues) ? row.mapping_issues as Array<{ code: string; message: string; targetField?: string }> : [] }),
+    ...(row.mapping_snapshot_sha256 == null ? {} : { mappingSnapshotSha256: String(row.mapping_snapshot_sha256).trim() }),
   };
 }
 
@@ -147,6 +163,8 @@ function mapBatch(row: Record<string, unknown>, statusCounts: Partial<Record<Bul
     chunkSize: Number(row.chunk_size),
     actionCounts: row.action_counts as Record<BulkImportAction, number>,
     statusCounts,
+    ...(row.mapping_status == null ? {} : { mappingStatus: String(row.mapping_status) as BulkBatchMappingStatus }),
+    ...(row.mapping_next_sequence == null ? {} : { mappingNextSequence: Number(row.mapping_next_sequence) }),
     createdAt: new Date(String(row.created_at)).toISOString(),
     updatedAt: new Date(String(row.updated_at)).toISOString(),
     ...(row.completed_at == null ? {} : { completedAt: new Date(String(row.completed_at)).toISOString() }),
@@ -340,7 +358,18 @@ export class PostgresBulkPublicationBatchStore {
     );
     const statusCounts: Partial<Record<BulkBatchItemStatus, number>> = {};
     for (const item of counts.rows) statusCounts[String(item.status) as BulkBatchItemStatus] = Number(item.count);
-    return mapBatch(row, statusCounts);
+    const mappingCountsResult = await this.db.query(
+      `SELECT mapping_status, COUNT(*)::int AS count
+       FROM bulk_publication_batch_items
+       WHERE batch_id=$1::uuid
+       GROUP BY mapping_status`,
+      [batchId],
+    );
+    const mappingCounts: Partial<Record<BulkBatchItemMappingStatus, number>> = {};
+    for (const item of mappingCountsResult.rows) {
+      mappingCounts[String(item.mapping_status) as BulkBatchItemMappingStatus] = Number(item.count);
+    }
+    return { ...mapBatch(row, statusCounts), mappingCounts };
   }
 
   async listBatches(userId: string, limit = 50): Promise<BulkBatchSummary[]> {
