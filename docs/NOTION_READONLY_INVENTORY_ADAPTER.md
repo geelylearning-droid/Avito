@@ -89,3 +89,18 @@ Snapshot reader now has a 180-second default wall-clock budget (configurable wit
 Rich-text mapping now prefers Notion `plain_text` (including mentions) and rejects unrenderable segments rather than silently dropping their content.
 
 **Verification state:** tests are authored, including wall-clock budget, schema drift, duplicate schema IDs and rich-text behavior. They have not been executed. Typecheck/CI not run. No production token or live API request has been used.
+
+
+## Exact identity reference and bulk-preparation gate (17.12.2026)
+
+The mapper can expose a four-part reference for a non-quarantined property row:
+- `sourceKey` = `notion_property_inventory_v1` (technical adapter namespace);
+- `sourceRecordId` = Notion page ID;
+- `sourceNamespace` = business namespace from the source record;
+- `externalPropertyKey` = raw stable business `source_record_id` within that namespace.
+
+The raw business key is no longer flattened into a composite string. Duplicate detection uses the pair `(sourceNamespace, externalPropertyKey)`, so the same key in separate source namespaces does not create a false collision.
+
+Bulk preparation now refuses to call the identity resolver unless all four fields are present. A lone `sourceId` cannot resolve a canonical object. The pure resolver contract accepts exactly one APPROVED, audited mapping and blocks conflicts, pending/revoked mappings, incomplete approval audit and invalid UUID targets. No fuzzy matching or automatic property creation.
+
+This is **not a live identity registry**. There is no persistence table, approval UI or production resolver. The authoritative agency inventory source and ownership semantics remain unconfigured, so queueing stays disabled. The exact passport UUID is subsequently rechecked by the reviewed-draft service and authorized persistence path.
