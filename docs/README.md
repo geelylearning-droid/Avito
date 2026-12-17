@@ -8,6 +8,11 @@ Project documentation lives here.
 - `MASTER_PROMPT.md` — persistent instructions for AI coding agents.
 - `ROADMAP.md` — implementation priorities and evidence gates.
 
+## Audits and implementation contracts
+- `OPEN_SOURCE_REUSE_AUDIT_2026-12-17.md` — open-source reuse decisions and the controlled Dedoc vs Mammoth/PDF.js passport-parser benchmark plan.
+- `PASSPORT_IMPORT.md` — DOCX/PDF passport extraction, employee fact review, provenance, limits and parser evaluation gate.
+- `BULK_PUBLICATION_STUDIO.md` — offline-first bulk import, batch processing, official-schema gate and XML export plan.
+
 ## Other references
 - `architecture/` — detailed architecture and data-flow decisions
 - `api/` — external/internal API notes
@@ -15,6 +20,5 @@ Project documentation lives here.
 - `adr/` — Architecture Decision Records
 - `runbooks/` — operational procedures
 - `PROPERTY_INVENTORY_SOURCE_CONTRACT.md` — requirements for an authoritative agency property inventory source
-- `PASSPORT_IMPORT.md` — DOCX/PDF passport extraction, employee fact review, provenance, limits and operational requirements.
 
 Do not store secrets or credentials in documentation.
