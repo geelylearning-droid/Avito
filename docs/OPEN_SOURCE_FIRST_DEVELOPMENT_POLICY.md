@@ -130,6 +130,7 @@ Additional candidates to revisit by capability:
 | https://github.com/timgit/pg-boss | PostgreSQL-backed Node job queue | EVALUATE VIA SPIKE: MIT, Node >=22.12, potential batch-level orchestration; not a replacement for our item ledger |
 | https://github.com/graphile/worker | PostgreSQL-backed Node job queue | DEFER: MIT but current package engine >=22.18 exceeds our current >=22.13 floor |
 | https://github.com/NaturalIntelligence/fast-xml-builder | Structured XML serialization | PREFERRED B3 CANDIDATE: MIT; serializer only, not Avito schema logic |
+| https://github.com/manticorp/csv-mapper | CSV column mapping UI and auto-mapping | ADAPT CANDIDATE for UI only; MIT verified, safe-renderer proof required, backend mapping persistence/validation remains ours |
 | https://github.com/NaturalIntelligence/fast-xml-validator | XML syntax and custom business-rule validation | EVALUATE: MIT; custom rules are not W3C XSD and do not prove Avito acceptance |
 | https://github.com/NaturalIntelligence/fast-xml-parser | XML parsing/building and syntax checks | OPTIONAL: MIT; avoid redundant dependencies if builder/validator packages suffice |
 | https://github.com/MissiaL/avito-api | Official Avito Business API OpenAPI snapshot and lookup skill | REFERENCE ONLY: original scripts/skill MIT; bundled official Avito docs/spec are identified as Avito-owned and are not MIT |
