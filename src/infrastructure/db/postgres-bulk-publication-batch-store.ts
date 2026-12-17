@@ -237,7 +237,7 @@ export class PostgresBulkPublicationBatchStore {
 
       if (!inserted.rows[0]) {
         const existing = await client.query(
-          `SELECT id::text, status, total_items, batch_fingerprint, source_sha256
+          `SELECT id::text, status, total_items, source_format, batch_fingerprint, source_sha256
            FROM bulk_publication_batches
            WHERE created_by_user_id=$1::uuid AND idempotency_key=$2
            FOR UPDATE`,
