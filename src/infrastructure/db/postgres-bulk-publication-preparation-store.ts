@@ -1,3 +1,4 @@
+import { BulkPreparationLeaseLostError } from "../../application/bulk-publication/preparation-contract.js";
 import { randomUUID } from "node:crypto";
 import type { BulkBatchDb } from "./postgres-bulk-publication-batch-store.js";
 
@@ -372,16 +373,16 @@ export class PostgresBulkPublicationPreparationStore {
         [input.batchId,input.userId,input.leaseToken],
       );
       const batch = locked.rows[0];
-      if (!batch) throw new Error("Preparation lease is stale, expired or not owned by this employee.");
+      if (!batch) throw new BulkPreparationLeaseLostError();
       const claimed = await client.query(
         `SELECT id::text FROM bulk_publication_batch_items
          WHERE batch_id=$1::uuid AND preparation_claim_token=$2::uuid
-           AND preparation_status='PROCESSING' FOR UPDATE`,
+           AND preparation_status='PROCESSING' AND preparation_lease_expires_at>now() FOR UPDATE`,
         [input.batchId,input.leaseToken],
       );
       const claimedIds = new Set(claimed.rows.map(row => String(row.id)));
       if (claimedIds.size !== ids.size || [...ids].some(id => !claimedIds.has(id))) {
-        throw new Error("Preparation completion must include every and only item claimed by this lease.");
+        throw new BulkPreparationLeaseLostError("Preparation completion no longer owns every claimed item.");
       }
       for (const result of input.results) {
         await client.query(
