@@ -210,6 +210,10 @@ export class PostgresContentStudioStore {
     );
     if (!passport.rows.length) throw new Error("Bulk preparation passport is not reviewed for this property.");
     await requireReviewedPassportDocument(client, audit.passportId, propertyId, audit.reviewedPassportFields);
+    // Serialize the final PKP check/save against all PKP mutations for this property.
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["pkp:" + propertyId]);
+    // Source approval is global rather than property-scoped; prevent it changing mid-check.
+    await client.query("LOCK TABLE knowledge_sources IN SHARE MODE");
     const checks = await verifyDraftClaims(client, propertyId, [...audit.verifiedFacts]);
     if (checks.some(check => !check.eligible)) {
       throw new Error("Bulk preparation facts changed or are no longer verified.");
