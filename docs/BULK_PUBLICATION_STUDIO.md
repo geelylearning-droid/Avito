@@ -155,23 +155,17 @@ The canonical property model currently has a limited set of fields; mapping must
 - A mapping cannot promote a row to READY until the required passport facts are reviewed, identity is resolved, ownership/status evidence is sufficient, conflicts are resolved and the applicable publication preflight passes.
 - No row creates/updates a canonical property or listing merely because the source mapping says CREATE/UPDATE_CANDIDATE.
 
-### Bounded reuse proof for the mapping UI
+### Mapping UI reuse decision (2026-12-17)
 
-The current candidate is `manticorp/csv-mapper@1.1.6` (MIT verified). The proof should:
-- feed the component only a small server-provided preview, not the full original file;
-- capture only mapping JSON and submit it back to the server;
-- test malicious/odd source headers and dynamic schema labels against a safe renderer;
-- verify exact get/set mapping round-trip and required-field behavior;
-- preserve our server-side parser and validation as authoritative;
-- avoid adding the dependency if the renderer/security review or integration cost outweighs a small native mapping UI.
-
-No dependency or application code is adopted by this design note.
+Decision: **PATTERN ONLY / BUILD NATIVE**. Although `manticorp/csv-mapper@1.1.6` has a verified MIT license and a useful column-mapping UX, the inspected renderer uses unsafe HTML insertion patterns and its browser-side whole-file model does not fit our server-authoritative, bounded import flow. Do not add it as a runtime dependency. Reuse only the UX concept. The existing Content Studio inline UI already renders bulk values using DOM nodes and `textContent`; extend that surface with a small mapping editor. The original file remains server-side and only a bounded, sanitized sample may reach the browser.
 
 ### B2 — Bulk preparation and review
-- Run a bounded proof of the `manticorp/csv-mapper` UI candidate using a small server-provided CSV preview; persist the returned mapping as a versioned backend template and revalidate the original source file server-side. Do not rely on browser fuzzy mapping or client-side validation as an approval gate.
-- Переиспользовать паспорт, PKP, title/description generation, photo checks.
-- Очередь с прогрессом и per-item READY/NEEDS_REVIEW/BLOCKED.
-- Приёмка: 9 000 synthetic listings обработаны без ручного запуска каждого; ни один неподтверждённый факт не повышен автоматически; пакет можно остановить/возобновить.
+- **B2a — canonical field-mapping engine:** Draft PR #214 adds an allowlisted server-side mapper for the current internal Property fields, explicit locale/enum/boolean/date conversions, source-header fingerprint checks, duplicate stable-ID checks and field-level provenance. Invalid rows are BLOCKED; clean mapped rows remain NEEDS_REVIEW. Exact feature head `fab955375c73933a4870040e398a71595e1190fe`; CI status is pending/not yet returned, so this is not CI-verified.
+- **B2b — immutable mapping templates + native employee UI:** persist owner-scoped template versions and the exact mapping snapshot per batch; expose a small preview and explicit column/transform selection in the existing Content Studio UI. The browser submits mapping JSON only; the server reapplies it to original bytes and validates the header fingerprint. Fuzzy suggestions, if later added, remain suggestions only.
+- **B2c — passport linking + inventory reconciliation:** link each source ID to reviewed passport evidence and reconcile against a selected authoritative inventory source. The inventory contract exists, but no agency source is configured; do not infer ownership or completeness.
+- Reuse existing passport, PKP, title/description generation and photo checks; do not create a second generator.
+- Per-item readiness is READY / NEEDS_REVIEW / BLOCKED only after the required gates are genuinely implemented. No mapped row may become READY solely because parsing/conversion succeeded.
+- Acceptance: 9,000 synthetic listings pass through mapping without manually opening every row; all source facts retain provenance; no unverified fact is auto-approved; batch can pause/resume and row-level failures are isolated.
 
 ### B3 — XML feed generation and validation
 - Category-specific official XML serializer, schema/contract validation, XML escaping/encoding, media refs, stable listing IDs, immutable feed snapshots.
