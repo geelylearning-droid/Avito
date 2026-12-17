@@ -103,18 +103,27 @@ const bulkPreparationProcessor = pool && contentStore && apiKey
     })
   : undefined;
 let bulkPreparationWorkerPromise:Promise<void>|undefined;
+let bulkPreparationWorkerRequested=false;
 function ensureBulkPreparationWorker():void {
-  if(!bulkPreparationStore||!bulkPreparationProcessor||bulkPreparationWorkerPromise)return;
+  if(!bulkPreparationStore||!bulkPreparationProcessor)return;
+  if(bulkPreparationWorkerPromise){bulkPreparationWorkerRequested=true;return;}
+  bulkPreparationWorkerRequested=false;
   bulkPreparationWorkerPromise=(async()=>{
     for(let cycle=0;cycle<50;cycle++){
       const result=await runBulkPreparationWorkerOnce(bulkPreparationStore,bulkPreparationProcessor,{
         batchLimit:10,maxChunks:10,chunkSize:5,leaseSeconds:300,
       });
-      if(!result.remainingWork)break;
+      if(result.remainingWork)continue;
+      if(bulkPreparationWorkerRequested){bulkPreparationWorkerRequested=false;continue;}
+      if((await bulkPreparationStore.listRunnableBatches(10)).length>0)continue;
+      break;
     }
   })().catch(error=>{
     process.stderr.write("Bulk preparation worker stopped: "+(error instanceof Error?error.message:"unknown error")+"\n");
-  }).finally(()=>{bulkPreparationWorkerPromise=undefined;});
+  }).finally(()=>{
+    bulkPreparationWorkerPromise=undefined;
+    if(bulkPreparationWorkerRequested){bulkPreparationWorkerRequested=false;ensureBulkPreparationWorker();}
+  });
 }
 let avitoReadOnlyApi: AvitoReadOnlyApi | undefined;
 try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Optional until Avito credentials are configured. */ }
