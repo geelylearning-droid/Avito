@@ -95,6 +95,7 @@ The first-pass comparative audit is recorded in [BULK_PUBLICATION_REUSE_AUDIT_20
 **Decision:** preserve B1; no third-party code or runtime dependency is adopted. B2's field mapping/passport linking/inventory reconciliation can proceed once the authoritative internal inventory source contract is explicit. Worker scheduling/continuous orchestration is gated on the pg-boss spike. B3 remains blocked on the current official Avito real-estate category contract. No API connection or live upload is authorized.
 
 ### B2 — Bulk preparation and review
+- Run a bounded proof of the `manticorp/csv-mapper` UI candidate using a small server-provided CSV preview; persist the returned mapping as a versioned backend template and revalidate the original source file server-side. Do not rely on browser fuzzy mapping or client-side validation as an approval gate.
 - Переиспользовать паспорт, PKP, title/description generation, photo checks.
 - Очередь с прогрессом и per-item READY/NEEDS_REVIEW/BLOCKED.
 - Приёмка: 9 000 synthetic listings обработаны без ручного запуска каждого; ни один неподтверждённый факт не повышен автоматически; пакет можно остановить/возобновить.
