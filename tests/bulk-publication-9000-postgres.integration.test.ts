@@ -291,6 +291,14 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       completedItems: 0,
       completedBatches: 0,
     }, "completed batches must not be reprocessed");
+    const intakeCounts = await pool.query(
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE status='NEEDS_REVIEW')::int AS needs_review,
+              COUNT(*) FILTER (WHERE status='PROCESSING')::int AS processing
+       FROM bulk_publication_batch_items WHERE batch_id=$1::uuid`,
+      [created.batchId],
+    );
+    assert.deepEqual(intakeCounts.rows[0], { total: 9_000, needs_review: 9_000, processing: 0 });
 
     // Simulate two distinct imported source IDs collapsing to the same canonical ID after trimming/mapping.
     // The duplicate spans two 250-row chunks and must be reconciled across the complete batch.
@@ -365,11 +373,14 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     const finalCounts = await pool.query(
       `SELECT COUNT(*)::int AS total,
               COUNT(*) FILTER (WHERE status='NEEDS_REVIEW')::int AS needs_review,
+              COUNT(*) FILTER (WHERE status='BLOCKED')::int AS blocked,
               COUNT(*) FILTER (WHERE status='PROCESSING')::int AS processing
        FROM bulk_publication_batch_items WHERE batch_id=$1::uuid`,
       [created.batchId],
     );
-    assert.deepEqual(finalCounts.rows[0], { total: 9_000, needs_review: 9_000, processing: 0 });
+    assert.deepEqual(finalCounts.rows[0], {
+      total: 9_000, needs_review: 8_998, blocked: 2, processing: 0,
+    });
   } finally {
     await pool?.end();
     if (databaseCreated) {
