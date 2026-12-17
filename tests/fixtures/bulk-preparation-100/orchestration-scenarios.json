@@ -10,10 +10,10 @@
       ],
       "steps": [
         {
-          "action": "REMOVE_MAPPING_SNAPSHOT_BEFORE_CLAIM"
+          "action": "CREATE_BATCH_WITHOUT_MAPPING_SNAPSHOT"
         },
         {
-          "action": "RUN_PREPARATION_WORKER"
+          "action": "ATTEMPT_PREPARATION_CLAIM"
         }
       ],
       "expectedAttemptSequence": [
@@ -34,10 +34,10 @@
       ],
       "steps": [
         {
-          "action": "ALTER_IMMUTABLE_SNAPSHOT_DEFINITION"
+          "action": "INSERT_ALTERED_MAPPING_DEFINITION_WITH_OLD_HASH"
         },
         {
-          "action": "RUN_PREPARATION_WORKER"
+          "action": "ATTEMPT_PREPARATION_CLAIM"
         }
       ],
       "expectedAttemptSequence": [
@@ -58,10 +58,10 @@
       ],
       "steps": [
         {
-          "action": "ALTER_SNAPSHOT_HASH"
+          "action": "INSERT_MAPPING_SNAPSHOT_WITH_INVALID_HASH"
         },
         {
-          "action": "RUN_PREPARATION_WORKER"
+          "action": "ATTEMPT_PREPARATION_CLAIM"
         }
       ],
       "expectedAttemptSequence": [
@@ -210,7 +210,13 @@
       ],
       "steps": [
         {
-          "action": "SET_NON_APARTMENT_OR_NON_CREATE_ACTIONS"
+          "action": "CASE_083_NON_APARTMENT_TYPE_IS_MAPPED_AS_UNSUPPORTED_AND_BLOCKED_BEFORE_BINDING"
+        },
+        {
+          "action": "CASE_084_SEED_EXISTING_SOURCE_ID_WITH_DIFFERENT_HASH_TO_CREATE_UPDATE_CANDIDATE"
+        },
+        {
+          "action": "CASE_085_SEED_EXISTING_SOURCE_ID_WITH_IDENTICAL_HASH_TO_CREATE_NOOP"
         },
         {
           "action": "RUN_PREPARATION_WORKER"
