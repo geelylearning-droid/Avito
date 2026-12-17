@@ -76,7 +76,7 @@ test("CSV byte and row limits are enforced as application safety limits", () => 
 
 
 test("CSV headers such as __proto__ are retained as ordinary own data properties", () => {
-  const parsed = parseBulkCsv("source_id,__proto__,constructor\\nA-1,plain text,another value");
+  const parsed = parseBulkCsv("source_id,__proto__,constructor\nA-1,plain text,another value");
   const values = parsed.rows[0]!.values;
   assert.equal(Object.hasOwn(values, "__proto__"), true);
   assert.equal(values["__proto__"], "plain text");
