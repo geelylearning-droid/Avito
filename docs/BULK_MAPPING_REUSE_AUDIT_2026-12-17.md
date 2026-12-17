@@ -45,7 +45,7 @@ The missing capability is durable application of the selected snapshot to stored
 - Inspected files: package.json, src/index.ts, src/core/job.ts, src/transformers/field-transformers.ts.
 - Relevant capability: streaming reader/writer pipelines, progress metrics, transform stages, retrying writers, SQL and file transports.
 - Gaps/risks: broad ETL framework introduces a second pipeline abstraction and a wide IO/dependency surface; it does not provide our owner-scoped immutable snapshot, PostgreSQL lease/cursor model or real-estate fact provenance. Inspected generic transformers include permissive parseFloat/parseInt and a new Function expression transformer explicitly marked dangerous.
-- Releases/open issues: release 2.1.8 exists; open issue #3 concerns CSV writer custom delimiter and was closed by a release shortly after.
+- Releases/open issues: release 2.1.8 exists; open issue #3 still requests a custom CSV writer delimiter; release 2.1.8 includes custom delimiter support, but the issue remained open at inspection.
 - Decision: PATTERN ONLY / DEFER. Reuse bounded pipeline/progress concepts, not runtime code or arbitrary transformation helpers.
 
 ### 3. k61b/elekcsv
