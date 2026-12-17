@@ -23,6 +23,9 @@ export interface ReviewedDraftContentStore {
       generatedVersionIds: readonly string[];
       idempotencyKey?: string;
       resultPayload?: ReviewedDraftResponse;
+      reviewedPassportFields?: Record<string, unknown>;
+      verifiedFacts?: readonly VerifiedPropertyFact[];
+      strictExistingProperty?: boolean;
     },
   ): Promise<boolean>;
   findIdempotentDraft?(input: {
