@@ -55,7 +55,7 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
       "0061_property_knowledge_profile.sql", "0062_property_fact_reviews.sql",
       "0063_content_studio_employee_auth.sql", "0064_passport_property_binding.sql",
       "0065_passport_document_review_audit.sql", "0066_financial_revision_append_only.sql",
-      "0067_content_generation_audit.sql", "0068_bulk_publication_batches.sql", "0069_bulk_publication_mapping_templates.sql",
+      "0067_content_generation_audit.sql", "0068_bulk_publication_batches.sql", "0069_bulk_publication_mapping_templates.sql", "0070_bulk_publication_mapping_application.sql",
     ]) assert.ok(expectedFiles.includes(filename), "missing required migration " + filename);
 
     const first = await runMigrations(url);
