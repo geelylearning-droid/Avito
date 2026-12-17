@@ -93,7 +93,7 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
       id:randomUUID(),sequenceNo:index+1,rowNumber:index+2,sourceId,action:"CREATE",
       sourceStatus:duplicate||mappingError?"BLOCKED":"NEEDS_REVIEW",
       mappingStatus:duplicate||mappingError?"BLOCKED":"APPLIED",
-      mappedFields:{sourceId,areaM2:42},
+      mappedFields:{sourceId,propertyType:"apartment",areaM2:42},
       fieldProvenance:{areaM2:{sourceColumn:"area",rawValue:"42",reviewStatus:"UNVERIFIED_SOURCE_VALUE"}},
       mappingIssues:mappingError?[{code:"mapping_invalid_value",message:"Area could not be converted."}]:[],
       mappingSnapshotSha256:"a".repeat(64),attempts:0,
