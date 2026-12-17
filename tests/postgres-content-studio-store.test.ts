@@ -151,3 +151,17 @@ test("content generation audit is committed atomically with its generated versio
   assert.equal(calls[3]?.params?.[1], "33333333-3333-4333-8333-333333333333");
   assert.equal(calls[4]?.sql, "COMMIT");
 });
+
+
+test("content studio rejects a generated version bound to a different property before opening a transaction",async()=>{
+  let connectCalls=0;
+  const db={
+    async query(){return {rows:[],rowCount:0};},
+    async connect(){connectCalls++;throw new Error("transaction must not start");},
+  };
+  const store=new PostgresContentStudioStore(db);
+  const property={id:"11111111-1111-4111-8111-111111111111",propertyType:"apartment"} as any;
+  const version={id:"22222222-2222-4222-8222-222222222222",propertyId:"33333333-3333-4333-8333-333333333333"} as any;
+  await assert.rejects(store.saveDraft(property,[version]),/must have unique IDs and belong to the exact target property/);
+  assert.equal(connectCalls,0);
+});
