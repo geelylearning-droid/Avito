@@ -47,7 +47,7 @@ The page-property display names previously observed in the workspace are not har
 7. Transactional, idempotent intake into the existing batch ledger.
 8. A consistency strategy that can justify a stable snapshot boundary (or keep all reads preview-only), plus employee acceptance and security review.
 
-## Typed mapper scaffold
+## Typed mapper and preview use-case scaffold
 
 `src/infrastructure/notion/notion-inventory-mapper.ts` now maps declared Notion REST property types (`title`, `rich_text`, `number`, `select`, `date`, `relation`, `url`) into a typed preview. It checks the current schema against expected property names/types, preserves raw property values and property IDs in field provenance, resolves the object→complex relation by exactly one Notion page ID, and quarantines missing/duplicate business IDs, broken/multiple relations and schema/type mismatches.
 
