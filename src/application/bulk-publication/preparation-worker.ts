@@ -65,6 +65,16 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
         issues: [issue("mapping_not_reviewable", "Для подготовки требуется успешно применённое сопоставление; исходные значения не считаются подтверждёнными фактами.")],
       };
     }
+    // UPDATE_CANDIDATE requires a separately reviewed inventory reconciliation.
+    // Until that gate exists, only genuinely new CREATE rows may enter preparation.
+    if (item.action !== "CREATE") {
+      return {
+        itemId: item.id,
+        status: "BLOCKED",
+        errorCode: "INVENTORY_RECONCILIATION_REQUIRED",
+        issues: [issue("inventory_reconciliation_required", "Обновление существующего объекта или повторная запись требует отдельной сверки с подтверждённым реестром агентства.")],
+      };
+    }
     const sourceId = textValue(item.mappedFields.sourceId);
     if (!sourceId) {
       return {
@@ -95,7 +105,9 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
       city: identity.city ?? "",
       district: identity.district ?? "",
       maxTitleLength: 50,
-      status: textValue(mapped.status) ?? "UNKNOWN",
+      // Availability from an imported mapping is not independently reviewed.
+      // Keep it UNKNOWN until the inventory/status evidence gate is implemented.
+      status: "UNKNOWN",
     };
     const assign = (source: string, target: string): void => {
       const value = textValue(mapped[source]);
