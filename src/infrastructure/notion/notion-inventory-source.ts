@@ -30,7 +30,10 @@ export interface NotionDataSourceSnapshot {
   dataSourceId: string;
   schemaFingerprint: string;
   schema: readonly NotionPropertySchemaEntry[];
-  status: "COMPLETE" | "INCOMPLETE";
+  /** All pages were read within the Notion query depth; not a stable snapshot guarantee. */
+  readStatus: "COMPLETE" | "INCOMPLETE";
+  /** Notion data-source pagination does not provide snapshot isolation. */
+  consistencyStatus: "UNVERIFIED";
   startedAt: string;
   completedAt: string;
   pagesRead: number;
@@ -99,7 +102,7 @@ export async function readNotionDataSourceSnapshot(
   const startedAt = new Date().toISOString();
   const pageSize = Math.max(1, Math.min(100, config.pageSize ?? 100));
   const maxPages = Math.max(1, Math.min(500, config.maxPages ?? 100));
-  const maxRecords = Math.max(1, Math.min(50_000, config.maxRecords ?? 10_000));
+  const maxRecords = Math.max(1, Math.min(10_000, config.maxRecords ?? 10_000));
 
   const source = await client.retrieveDataSource(config.dataSourceId);
   if (source.object !== "data_source") throw new Error("notion_data_source_id_not_a_data_source");
@@ -148,7 +151,8 @@ export async function readNotionDataSourceSnapshot(
     dataSourceId: config.dataSourceId,
     schemaFingerprint: stableFingerprint(schema),
     schema,
-    status: hasMore || apiReportedIncomplete ? "INCOMPLETE" : "COMPLETE",
+    readStatus: hasMore || apiReportedIncomplete ? "INCOMPLETE" : "COMPLETE",
+    consistencyStatus: "UNVERIFIED",
     startedAt,
     completedAt,
     pagesRead,
