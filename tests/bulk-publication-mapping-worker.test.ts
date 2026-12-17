@@ -6,6 +6,7 @@ import {
   type ClaimedBulkMappingChunk,
 } from "../src/application/bulk-publication/mapping-worker.js";
 import type { BulkBatchItemRecord } from "../src/infrastructure/db/postgres-bulk-publication-batch-store.js";
+import { fingerprintBulkHeaders } from "../src/application/bulk-publication/field-mapping.js";
 
 const item:BulkBatchItemRecord={
   id:"33333333-3333-4333-8333-333333333333",sequenceNo:1,rowNumber:2,
@@ -14,7 +15,7 @@ const item:BulkBatchItemRecord={
 };
 const definition={
   templateId:"template-001",templateVersion:1,sourceNamespace:"agency-export",
-  headerFingerprint:"b".repeat(64),
+  headerFingerprint:fingerprintBulkHeaders(["external_id","location"]),
   rules:[
     {targetField:"sourceId" as const,sourceColumn:"external_id",transformation:{type:"trim" as const}},
     {targetField:"address" as const,sourceColumn:"location",transformation:{type:"normalize_whitespace" as const}},
