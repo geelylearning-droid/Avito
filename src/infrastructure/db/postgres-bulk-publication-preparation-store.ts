@@ -583,11 +583,11 @@ export class PostgresBulkPublicationPreparationStore {
          AND item.sequence_no>$3
          AND (
            employee.role='admin'
-           OR NULLIF(item.preparation_result->>'propertyId','') IS NULL
+           OR NULLIF(COALESCE(item.preparation_result->>'propertyId',item.preparation_property_id::text),'') IS NULL
            OR EXISTS (
              SELECT 1 FROM content_studio_property_grants grant_row
              WHERE grant_row.user_id=employee.id
-               AND grant_row.property_id::text=item.preparation_result->>'propertyId'
+               AND grant_row.property_id::text=COALESCE(item.preparation_result->>'propertyId',item.preparation_property_id::text)
            )
          )
        ORDER BY item.sequence_no LIMIT $4`,
@@ -629,11 +629,11 @@ export class PostgresBulkPublicationPreparationStore {
        WHERE item.batch_id=$1::uuid AND batch.created_by_user_id=$2::uuid
          AND (
            employee.role='admin'
-           OR NULLIF(item.preparation_result->>'propertyId','') IS NULL
+           OR NULLIF(COALESCE(item.preparation_result->>'propertyId',item.preparation_property_id::text),'') IS NULL
            OR EXISTS (
              SELECT 1 FROM content_studio_property_grants grant_row
              WHERE grant_row.user_id=employee.id
-               AND grant_row.property_id::text=item.preparation_result->>'propertyId'
+               AND grant_row.property_id::text=COALESCE(item.preparation_result->>'propertyId',item.preparation_property_id::text)
            )
          )
        GROUP BY item.preparation_status`,
