@@ -115,6 +115,7 @@ export async function readNotionDataSourceSnapshot(
   let cursor: string | undefined;
   let pagesRead = 0;
   let hasMore = true;
+  let apiReportedIncomplete = false;
 
   while (hasMore && pagesRead < maxPages && pages.length < maxRecords) {
     const response = await client.queryDataSource(config.dataSourceId, {
@@ -123,6 +124,8 @@ export async function readNotionDataSourceSnapshot(
       ...(cursor ? { start_cursor: cursor } : {}),
     });
     if (!Array.isArray(response.results)) throw new Error("notion_query_results_invalid");
+    const requestStatus = isRecord(response.request_status) ? response.request_status : undefined;
+    if (requestStatus?.type === "incomplete") apiReportedIncomplete = true;
     for (const rawPage of response.results) pages.push(parsePage(rawPage));
     pagesRead += 1;
     hasMore = response.has_more === true;
@@ -137,6 +140,7 @@ export async function readNotionDataSourceSnapshot(
   }
 
   if (hasMore) warnings.push(pages.length >= maxRecords ? "record_limit_reached" : "page_limit_reached");
+  if (apiReportedIncomplete) warnings.push("notion_request_incomplete");
   const completedAt = new Date().toISOString();
   return {
     sourceKey: config.sourceKey,
@@ -144,7 +148,7 @@ export async function readNotionDataSourceSnapshot(
     dataSourceId: config.dataSourceId,
     schemaFingerprint: stableFingerprint(schema),
     schema,
-    status: hasMore ? "INCOMPLETE" : "COMPLETE",
+    status: hasMore || apiReportedIncomplete ? "INCOMPLETE" : "COMPLETE",
     startedAt,
     completedAt,
     pagesRead,
