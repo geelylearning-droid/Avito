@@ -61,6 +61,17 @@ For every substantial feature, document:
 
 A README or demo is a discovery lead, not proof of correctness. A repository that supports generic Avito Autoload is not automatically suitable for residential real estate. An API/MCP tool that triggers a configured feed is not an XML generator. A feed generator is not automatically a durable 9,000-row batch manager.
 
+### Current Bulk Publication reuse decisions (2026-12-17)
+
+The detailed source-level comparison is [BULK_PUBLICATION_REUSE_AUDIT_2026-12-17.md](BULK_PUBLICATION_REUSE_AUDIT_2026-12-17.md).
+
+- A residential-real-estate Avito mapper/XML endpoint exists in nick4man/victory. Treat it as pattern-only: no verified license was found and its own testing notes report no feed-controller specs. Its 5,000-property cap and static category map do not meet our batch/schema requirements.
+- Web-A1/avito is a local construction-materials Excel/plan/photo/XML pipeline. It has no verified license and does not replace our durable owner-scoped B1 batch lifecycle.
+- Keep B1. Evaluate pg-boss (MIT, compatible Node engine floor, PostgreSQL-backed retries/backpressure/dead-letter/concurrency) against our current one-shot worker before building a continuous worker/scheduler. Our batch/item tables remain the canonical business ledger.
+- fast-xml-builder (MIT) is the preferred B3 serializer candidate. fast-xml-validator can provide custom local business-rule checks but is not W3C XSD and cannot prove Avito acceptance.
+- Avito MCP/API projects and the MissiaL Avito API snapshot are future integration/contract references only. The API snapshot contains Avito-owned documentation outside the author's MIT code license; no API integration is authorized.
+- No third-party code or runtime dependency is adopted by this decision. Official current Avito real-estate category contract remains the mandatory B3 gate.
+
 ### Current Bulk Publication architecture decision
 
 - Preserve B1's implemented import, persistence, idempotency, bounded claims and recovery while its behavior remains verified.
