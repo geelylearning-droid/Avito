@@ -440,11 +440,53 @@ export class PostgresContentStudioStore {
     } finally { client.release(); }
   }
 
-  async updateVersion(id: string,title: string,description: string): Promise<string | undefined> {
+  async updateVersion(id: string,title: string,description: string,actorUserId: string): Promise<string | undefined> {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
-      const result = await client.query("SELECT * FROM content_versions WHERE id=$1 FOR UPDATE",[id]);
+      // Read the immutable version's property identity without taking a lock;
+      // all authorization and mutation locks then follow employee -> grant ->
+      // property -> version, matching the shared Content Studio lock order.
+      const identity = await client.query(
+        "SELECT property_id::text AS property_id FROM content_versions WHERE id=$1",
+        [id],
+      );
+      const propertyId = identity.rows[0]?.property_id ? String(identity.rows[0].property_id) : undefined;
+      if (!propertyId) {
+        await client.query("ROLLBACK");
+        return undefined;
+      }
+      const actor = await client.query(
+        "SELECT id::text,role FROM content_studio_users WHERE id=$1::uuid AND is_active=true FOR SHARE",
+        [actorUserId],
+      );
+      const role = actor.rows[0]?.role;
+      if (role !== "admin" && role !== "reviewer") {
+        await client.query("ROLLBACK");
+        return undefined;
+      }
+      if (role !== "admin") {
+        const grant = await client.query(
+          "SELECT user_id FROM content_studio_property_grants WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE",
+          [actorUserId,propertyId],
+        );
+        if (!grant.rows[0]) {
+          await client.query("ROLLBACK");
+          return undefined;
+        }
+      }
+      const property = await client.query(
+        "SELECT id FROM properties WHERE id=$1::uuid FOR SHARE",
+        [propertyId],
+      );
+      if (!property.rows[0]) {
+        await client.query("ROLLBACK");
+        return undefined;
+      }
+      const result = await client.query(
+        "SELECT * FROM content_versions WHERE id=$1 AND property_id=$2::uuid FOR UPDATE",
+        [id,propertyId],
+      );
       const previous = result.rows[0];
       if (!previous) {
         await client.query("ROLLBACK");
