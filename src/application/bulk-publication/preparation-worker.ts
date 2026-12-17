@@ -30,7 +30,7 @@ export interface BulkPreparationIdentity {
  * authoritative agency inventory contract; tests may inject deterministic fixtures.
  */
 export interface BulkPreparationIdentityResolver {
-  resolve(sourceId: string, item: BulkPreparationItem): Promise<BulkPreparationIdentity | undefined>;
+  resolve(sourceNamespace: string, sourceId: string, item: BulkPreparationItem): Promise<BulkPreparationIdentity | undefined>;
 }
 
 export interface ReviewedDraftBatchProcessorOptions {
@@ -75,14 +75,27 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
         issues: [issue("inventory_reconciliation_required", "Обновление существующего объекта или повторная запись требует отдельной сверки с подтверждённым реестром агентства.")],
       };
     }
-    const sourceId = textValue(item.mappedFields.sourceId);
-    if (!sourceId) {
+    if (item.mappingSnapshotVerified !== true || !item.sourceNamespace?.trim()) {
       return {
-        itemId: item.id,status:"BLOCKED",errorCode:"SOURCE_ID_MISSING",
-        issues:[issue("source_id_missing","Не найден стабильный идентификатор исходного объекта.")],
+        itemId:item.id,status:"BLOCKED",errorCode:"MAPPING_SNAPSHOT_INVALID",
+        issues:[issue("mapping_snapshot_invalid","Не удалось подтвердить неизменяемый снимок сопоставления и его source namespace.")],
       };
     }
-    const identity = await options.identityResolver.resolve(sourceId, item);
+    const sourceId = textValue(item.sourceId);
+    const mappedSourceId = textValue(item.mappedFields.sourceId);
+    if (!sourceId || !mappedSourceId) {
+      return {
+        itemId: item.id,status:"BLOCKED",errorCode:"SOURCE_ID_MISSING",
+        issues:[issue("source_id_missing","Не найден стабильный идентификатор исходного объекта в исходной и сопоставленной записи.")],
+      };
+    }
+    if (sourceId !== mappedSourceId) {
+      return {
+        itemId: item.id,status:"BLOCKED",errorCode:"SOURCE_ID_MISMATCH",
+        issues:[issue("source_id_mismatch","Исходный source ID не совпадает с source ID в применённом сопоставлении.")],
+      };
+    }
+    const identity = await options.identityResolver.resolve(item.sourceNamespace, sourceId, item);
     if (!identity || !UUID.test(identity.propertyId) || !UUID.test(identity.passportId)) {
       return {
         itemId:item.id,status:"BLOCKED",errorCode:"PROPERTY_IDENTITY_UNRESOLVED",
