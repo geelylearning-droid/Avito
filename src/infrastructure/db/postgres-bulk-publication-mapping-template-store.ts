@@ -3,7 +3,7 @@ import {
   validateBulkFieldMapping,
   type BulkFieldMappingDefinition,
 } from "../../application/bulk-publication/field-mapping.js";
-import type { BulkBatchDb, BulkBatchClient, BulkBatchQueryResult } from "./postgres-bulk-publication-batch-store.js";
+import type { BulkBatchDb } from "./postgres-bulk-publication-batch-store.js";
 
 export interface CreateBulkMappingTemplateVersionInput {
   ownerUserId: string;
