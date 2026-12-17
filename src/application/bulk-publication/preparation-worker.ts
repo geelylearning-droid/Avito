@@ -102,6 +102,26 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
         issues:[issue("property_identity_unresolved","Стабильный source ID не сопоставлен ровно с одним объектом и проверенным паспортом.")],
       };
     }
+    const authorization = await options.db.query(
+      `SELECT employee.role
+       FROM content_studio_users employee
+       WHERE employee.id=$1::uuid AND employee.is_active=true
+         AND employee.role IN ('admin','reviewer')
+         AND (
+           employee.role='admin'
+           OR EXISTS (
+             SELECT 1 FROM content_studio_property_grants grant_row
+             WHERE grant_row.user_id=employee.id AND grant_row.property_id=$2::uuid
+           )
+         )`,
+      [userId, identity.propertyId],
+    );
+    if (!authorization.rows.length) {
+      return {
+        itemId:item.id,status:"BLOCKED",errorCode:"EMPLOYEE_AUTHORIZATION_REVOKED",
+        issues:[issue("employee_authorization_revoked","У сотрудника нет действующего доступа к найденному объекту; генерация остановлена до обращения к модели.")],
+      };
+    }
 
     const mapped = item.mappedFields;
     if (textValue(mapped.propertyType) !== "apartment") {
