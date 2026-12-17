@@ -10,6 +10,13 @@ import type { BulkPreparationItem, ClaimedBulkPreparationChunk, BulkPreparationI
 export interface BulkPreparationWorkerStore {
   listRunnableBatches(limit?: number): Promise<Array<{ batchId: string; userId: string }>>;
   claimNextChunk(input: { batchId: string; userId: string; chunkSize?: number; leaseSeconds?: number }): Promise<ClaimedBulkPreparationChunk | undefined>;
+  renewLease(input: {
+    batchId: string;
+    userId: string;
+    leaseToken: string;
+    itemIds: readonly string[];
+    leaseSeconds: number;
+  }): Promise<void>;
   completeChunk(input: {
     batchId: string;
     userId: string;
@@ -239,6 +246,7 @@ export async function runBulkPreparationWorkerOnce(
   const batchLimit = options.batchLimit ?? 10;
   const maxChunks = options.maxChunks ?? 10;
   const chunkSize = options.chunkSize ?? 25;
+  const leaseSeconds = options.leaseSeconds ?? 300;
   if (!Number.isInteger(batchLimit) || batchLimit < 1 || batchLimit > 50) throw new Error("batchLimit must be between 1 and 50.");
   if (!Number.isInteger(maxChunks) || maxChunks < 1 || maxChunks > 500) throw new Error("maxChunks must be between 1 and 500.");
   if (!Number.isInteger(chunkSize) || chunkSize < 1 || chunkSize > 100) throw new Error("chunkSize must be between 1 and 100.");
@@ -249,12 +257,33 @@ export async function runBulkPreparationWorkerOnce(
   for (const batch of batches) {
     while (result.processedChunks < maxChunks) {
       const chunk = await store.claimNextChunk({
-        batchId:batch.batchId,userId:batch.userId,chunkSize,leaseSeconds:options.leaseSeconds,
+        batchId:batch.batchId,userId:batch.userId,chunkSize,leaseSeconds,
       });
       if (!chunk) break;
       const outcomes: BulkPreparationItemCompletion[] = [];
       let authorizationRevoked = false;
+      let heartbeatFailure: unknown;
+      let heartbeatInFlight: Promise<void> | undefined;
+      const heartbeatIntervalMs=Math.max(1000,Math.floor(leaseSeconds*1000/3));
+      const heartbeatTimer=setInterval(()=>{
+        if (heartbeatFailure || heartbeatInFlight) return;
+        heartbeatInFlight=store.renewLease({
+          batchId:batch.batchId,userId:batch.userId,leaseToken:chunk.leaseToken,
+          itemIds:chunk.items.map(item=>item.id),leaseSeconds,
+        }).catch(error=>{
+          heartbeatFailure=error instanceof BulkPreparationLeaseLostError
+            ? error
+            : new BulkPreparationLeaseLostError("Lease heartbeat failed: "+(error instanceof Error?error.message:"unknown error"));
+        }).finally(()=>{heartbeatInFlight=undefined;});
+      },heartbeatIntervalMs);
+      heartbeatTimer.unref?.();
+      const assertLeaseHealthy=async()=>{
+        if (heartbeatInFlight) await heartbeatInFlight;
+        if (heartbeatFailure) throw heartbeatFailure;
+      };
+      try {
       for (const item of chunk.items) {
+        await assertLeaseHealthy();
         let outcome: BulkPreparationItemCompletion;
         if (authorizationRevoked) {
           outcome = {
@@ -281,7 +310,13 @@ export async function runBulkPreparationWorkerOnce(
         if (outcome.status === "GENERATED_NEEDS_REVIEW") result.generatedItems += 1;
         else if (outcome.status === "BLOCKED") result.blockedItems += 1;
         else result.failedItems += 1;
+        await assertLeaseHealthy();
       }
+      } finally {
+        clearInterval(heartbeatTimer);
+        if (heartbeatInFlight) await heartbeatInFlight;
+      }
+      await assertLeaseHealthy();
       const completed = await store.completeChunk({
         batchId:batch.batchId,userId:batch.userId,leaseToken:chunk.leaseToken,results:outcomes,
       });
