@@ -69,7 +69,7 @@ function transform(raw:string,t:BulkFieldTransformation):string|number|boolean|u
 }
 function validValue(field:BulkCanonicalField,v:string|number|boolean):boolean {
   switch(field){
-    case "sourceId":case "address":case "complex":case "propertyType":case "city":case "district":
+    case "sourceId":case "sourceNamespaceCheck":case "address":case "complex":case "propertyType":case "city":case "district":
     case "operatorReviewStatus":case "identityStatus":case "sourceRevision":case "reviewedSourceRevision":
     case "operatorReviewedAt":case "operatorReviewer":case "agencyRelationship":
       return typeof v==="string"&&!!v.trim();
