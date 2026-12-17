@@ -183,6 +183,7 @@ export class PostgresContentStudioStore {
       passportId?: string;
       reviewedPassportFields?: Record<string, unknown>;
       verifiedFacts?: readonly VerifiedPropertyFact[];
+      strictExistingProperty?: boolean;
     },
   ): Promise<void> {
     const user = await client.query(
