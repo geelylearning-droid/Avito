@@ -203,7 +203,7 @@ export class PostgresBulkPublicationPreparationStore {
        FROM bulk_publication_batches
        WHERE status='COMPLETED' AND mapping_status='COMPLETED'
          AND preparation_status IN ('QUEUED','RUNNING')
-         AND (preparation_lease_token IS NULL OR preparation_lease_expires_at <= now())
+         AND (preparation_lease_token IS NULL OR preparation_lease_expires_at <= clock_timestamp())
        ORDER BY updated_at ASC,id ASC LIMIT $1`,
       [limit],
     );
@@ -227,7 +227,7 @@ export class PostgresBulkPublicationPreparationStore {
       const locked = await client.query(
         `SELECT id::text,status,mapping_status,total_items,preparation_status,
                 preparation_next_sequence,preparation_lease_token::text,
-                preparation_lease_expires_at,(preparation_lease_expires_at>now()) AS lease_active
+                preparation_lease_expires_at,(preparation_lease_expires_at>clock_timestamp()) AS lease_active
          FROM bulk_publication_batches
          WHERE id=$1::uuid AND created_by_user_id=$2::uuid
          FOR UPDATE`,
@@ -353,7 +353,7 @@ export class PostgresBulkPublicationPreparationStore {
          WHERE id=$1::uuid AND created_by_user_id=$2::uuid
            AND status='COMPLETED' AND mapping_status='COMPLETED'
            AND preparation_status='RUNNING' AND preparation_lease_token=$3::uuid
-           AND preparation_lease_expires_at>now()
+           AND preparation_lease_expires_at>clock_timestamp()
          FOR UPDATE`,
         [context.batchId,context.userId,context.batchLeaseToken],
       );
@@ -371,7 +371,7 @@ export class PostgresBulkPublicationPreparationStore {
          WHERE item.id=$1::uuid AND item.batch_id=$2::uuid
            AND item.preparation_status='PROCESSING'
            AND item.preparation_claim_token=$3::uuid
-           AND item.preparation_lease_expires_at>now()
+           AND item.preparation_lease_expires_at>clock_timestamp()
          FOR UPDATE OF item`,
         [context.itemId,context.batchId,context.itemClaimToken],
       );
@@ -468,7 +468,7 @@ export class PostgresBulkPublicationPreparationStore {
          WHERE id=$1::uuid AND created_by_user_id=$2::uuid
            AND status='COMPLETED' AND mapping_status='COMPLETED'
            AND preparation_status='RUNNING' AND preparation_lease_token=$3::uuid
-           AND preparation_lease_expires_at>now()
+           AND preparation_lease_expires_at>clock_timestamp()
          FOR UPDATE`,
         [input.batchId,input.userId,input.leaseToken],
       );
@@ -477,7 +477,7 @@ export class PostgresBulkPublicationPreparationStore {
       const claimed = await client.query(
         `SELECT id::text FROM bulk_publication_batch_items
          WHERE batch_id=$1::uuid AND preparation_claim_token=$2::uuid
-           AND preparation_status='PROCESSING' AND preparation_lease_expires_at>now() FOR UPDATE`,
+           AND preparation_status='PROCESSING' AND preparation_lease_expires_at>clock_timestamp() FOR UPDATE`,
         [input.batchId,input.leaseToken],
       );
       const claimedIds = new Set(claimed.rows.map(row => String(row.id)));
