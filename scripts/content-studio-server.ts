@@ -1023,6 +1023,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       if (authUser && authUser.role === "admin") await loadUsers();
       await loadAccessibleProperties();
       if (typeof refreshObjects === "function") await refreshObjects();
+      await refreshBulkBatches();
     } catch (error) {
       setText("auth-message", "Авторизация недоступна: " + error.message + ". Проверьте DATABASE_URL и миграции.");
     }
