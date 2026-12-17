@@ -246,9 +246,11 @@ export async function runBulkPreparationWorkerOnce(
   const batchLimit = options.batchLimit ?? 10;
   const maxChunks = options.maxChunks ?? 10;
   const chunkSize = options.chunkSize ?? 25;
+  const leaseSeconds = options.leaseSeconds ?? 300;
   if (!Number.isInteger(batchLimit) || batchLimit < 1 || batchLimit > 50) throw new Error("batchLimit must be between 1 and 50.");
   if (!Number.isInteger(maxChunks) || maxChunks < 1 || maxChunks > 500) throw new Error("maxChunks must be between 1 and 500.");
   if (!Number.isInteger(chunkSize) || chunkSize < 1 || chunkSize > 100) throw new Error("chunkSize must be between 1 and 100.");
+  if (!Number.isInteger(leaseSeconds) || leaseSeconds < 30 || leaseSeconds > 900) throw new Error("leaseSeconds must be between 30 and 900.");
   const batches = await store.listRunnableBatches(batchLimit);
   const result: BulkPreparationWorkerResult = {
     processedChunks:0,processedItems:0,generatedItems:0,blockedItems:0,failedItems:0,completedBatches:0,remainingWork:false,
@@ -256,7 +258,7 @@ export async function runBulkPreparationWorkerOnce(
   for (const batch of batches) {
     while (result.processedChunks < maxChunks) {
       const chunk = await store.claimNextChunk({
-        batchId:batch.batchId,userId:batch.userId,chunkSize,leaseSeconds:options.leaseSeconds,
+        batchId:batch.batchId,userId:batch.userId,chunkSize,leaseSeconds,
       });
       if (!chunk) break;
       const outcomes: BulkPreparationItemCompletion[] = [];
