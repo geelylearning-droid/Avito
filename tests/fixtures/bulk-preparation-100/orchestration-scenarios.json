@@ -1,0 +1,117 @@
+{
+  "fixtureId": "bulk-preparation-100-v1",
+  "scenarios": [
+    {
+      "scenario_id": "ORCH-GRANT-REVOCATION",
+      "type": "authorization_revocation",
+      "test_case_ids": [
+        "AUTHORIZATION-003"
+      ],
+      "steps": [
+        "claim_and_resolve",
+        "begin_model_call",
+        "revoke_property_grant",
+        "attempt_final_save"
+      ],
+      "expected_attempt_sequence": [
+        "CLAIMED",
+        "MODEL_STARTED",
+        "GRANT_REVOKED",
+        "BLOCKED"
+      ],
+      "expected_persisted_versions": 0,
+      "expected_audit_outcome": "NONE"
+    },
+    {
+      "scenario_id": "ORCH-LEASE-RECLAIM",
+      "type": "lease_expiry_and_reclaim",
+      "test_case_ids": [
+        "LEASE_WORKER-001",
+        "LEASE_WORKER-003",
+        "LEASE_WORKER-004"
+      ],
+      "steps": [
+        "claim_old_worker",
+        "hold_model_result",
+        "expire_lease",
+        "claim_new_worker",
+        "release_old_result",
+        "attempt_old_save"
+      ],
+      "expected_attempt_sequence": [
+        "OLD_CLAIMED",
+        "LEASE_EXPIRED",
+        "NEW_CLAIMED",
+        "OLD_SAVE_REJECTED"
+      ],
+      "expected_stale_worker_writes": 0
+    },
+    {
+      "scenario_id": "ORCH-IDEMPOTENCY",
+      "type": "idempotency_replay_and_conflict",
+      "test_case_ids": [
+        "IDEMPOTENCY-001",
+        "IDEMPOTENCY-002",
+        "IDEMPOTENCY-003"
+      ],
+      "steps": [
+        "persist_initial_result",
+        "replay_same_tuple",
+        "retry_changed_actor",
+        "retry_changed_payload_order"
+      ],
+      "expected_attempt_sequence": [
+        "PERSISTED",
+        "CANONICAL_REPLAY",
+        "CONFLICT",
+        "CONFLICT"
+      ],
+      "expected_duplicate_versions": 0
+    },
+    {
+      "scenario_id": "ORCH-WORKER-RESTART",
+      "type": "worker_restart",
+      "test_case_ids": [
+        "RECOVERY-001"
+      ],
+      "steps": [
+        "claim_chunk",
+        "persist_some_results",
+        "terminate_worker",
+        "restart_worker",
+        "resume_remaining_items"
+      ],
+      "expected_attempt_sequence": [
+        "CLAIMED",
+        "PARTIAL_PROGRESS",
+        "WORKER_STOPPED",
+        "RESUMED"
+      ],
+      "expected_duplicate_versions": 0
+    },
+    {
+      "scenario_id": "ORCH-PAUSE-RESUME",
+      "type": "pause_resume",
+      "test_case_ids": [
+        "RECOVERY-002"
+      ],
+      "steps": [
+        "queue_batch",
+        "claim_item",
+        "pause_batch",
+        "verify_lease_invalidated",
+        "resume_batch",
+        "complete_item"
+      ],
+      "expected_attempt_sequence": [
+        "QUEUED",
+        "CLAIMED",
+        "PAUSED",
+        "LEASE_INVALIDATED",
+        "RESUMED",
+        "GENERATED_NEEDS_REVIEW"
+      ],
+      "expected_duplicate_versions": 0
+    }
+  ]
+}
