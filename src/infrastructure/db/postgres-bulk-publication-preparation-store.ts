@@ -424,6 +424,54 @@ export class PostgresBulkPublicationPreparationStore {
     }
   }
 
+  async listPreparationItems(input: {
+    batchId: string;
+    userId: string;
+    afterSequence?: number;
+    limit?: number;
+  }): Promise<Array<{
+    id: string;
+    sequenceNo: number;
+    rowNumber: number;
+    sourceId?: string;
+    status: BulkPreparationItemStatus;
+    result: Record<string, unknown>;
+    issues: Array<{ code: string; message: string }>;
+    processedAt?: string;
+  }>> {
+    const afterSequence = input.afterSequence ?? 0;
+    const limit = input.limit ?? 100;
+    if (!Number.isInteger(afterSequence) || afterSequence < 0 || afterSequence > 9000) {
+      throw new Error("afterSequence must be between 0 and 9000.");
+    }
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new Error("limit must be between 1 and 100.");
+    }
+    const result = await this.db.query(
+      `SELECT item.id::text, item.sequence_no, item.row_number, item.source_id,
+              item.preparation_status, item.preparation_result, item.preparation_issues,
+              item.preparation_processed_at
+       FROM bulk_publication_batch_items item
+       INNER JOIN bulk_publication_batches batch ON batch.id=item.batch_id
+       WHERE item.batch_id=$1::uuid AND batch.created_by_user_id=$2::uuid
+         AND item.sequence_no>$3
+       ORDER BY item.sequence_no LIMIT $4`,
+      [input.batchId,input.userId,afterSequence,limit],
+    );
+    return result.rows.map(row => ({
+      id:String(row.id),
+      sequenceNo:Number(row.sequence_no),
+      rowNumber:Number(row.row_number),
+      ...(row.source_id == null ? {} : { sourceId:String(row.source_id) }),
+      status:String(row.preparation_status) as BulkPreparationItemStatus,
+      result:row.preparation_result && typeof row.preparation_result === "object" && !Array.isArray(row.preparation_result)
+        ? row.preparation_result as Record<string,unknown> : {},
+      issues:Array.isArray(row.preparation_issues)
+        ? row.preparation_issues as Array<{code:string;message:string}> : [],
+      ...(row.preparation_processed_at == null ? {} : { processedAt:new Date(String(row.preparation_processed_at)).toISOString() }),
+    }));
+  }
+
   async getProgress(batchId: string, userId: string): Promise<BulkPreparationProgress | undefined> {
     const batch = await this.db.query(
       `SELECT id::text,preparation_status,total_items,preparation_next_sequence
