@@ -1,0 +1,946 @@
+{
+  "schema": "content-studio.bulk-preparation-expected-outcomes.v1",
+  "fixtureId": "bulk-preparation-100-2026-12-18",
+  "inputRows": 100,
+  "baselineValidRows": 60,
+  "edgeFaultRows": 40,
+  "sourceIdColumn": "source_record_id",
+  "rows": [
+    {
+      "testCaseId": "CASE-001",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-002",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-003",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-004",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-005",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-006",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-007",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-008",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-009",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-010",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-011",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-012",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-013",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-014",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-015",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-016",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-017",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-018",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-019",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-020",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-021",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-022",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-023",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-024",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-025",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-026",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-027",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-028",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-029",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-030",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-031",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-032",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-033",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-034",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-035",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-036",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-037",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-038",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-039",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-040",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-041",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-042",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-043",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-044",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-045",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-046",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-047",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-048",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-049",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-050",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-051",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-052",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-053",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-054",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-055",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-056",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-057",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-058",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-059",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-060",
+      "group": "baseline_valid",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1
+    },
+    {
+      "testCaseId": "CASE-061",
+      "group": "missing_source_id",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "SOURCE_ID_MISSING",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-062",
+      "group": "missing_source_id",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "SOURCE_ID_MISSING",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-063",
+      "group": "missing_source_id",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "SOURCE_ID_MISSING",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-064",
+      "group": "missing_source_id",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "SOURCE_ID_MISSING",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-065",
+      "group": "duplicate_source_id",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "DUPLICATE_SOURCE_ID",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-066",
+      "group": "duplicate_source_id",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "DUPLICATE_SOURCE_ID",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-067",
+      "group": "duplicate_source_id",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "DUPLICATE_SOURCE_ID",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-068",
+      "group": "duplicate_source_id",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "DUPLICATE_SOURCE_ID",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-069",
+      "group": "source_id_mismatch",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "SOURCE_ID_MISMATCH",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-070",
+      "group": "source_id_mismatch",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "SOURCE_ID_MISMATCH",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-071",
+      "group": "source_id_mismatch",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "SOURCE_ID_MISMATCH",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-072",
+      "group": "snapshot_integrity",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "MAPPING_SNAPSHOT_INVALID",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-073",
+      "group": "snapshot_integrity",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "MAPPING_SNAPSHOT_INVALID",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-074",
+      "group": "snapshot_integrity",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "MAPPING_SNAPSHOT_INVALID",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-075",
+      "group": "property_not_found",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "PROPERTY_NOT_FOUND",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-076",
+      "group": "property_not_found",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "PROPERTY_NOT_FOUND",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-077",
+      "group": "invalid_canonical_identity",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "INVALID_PROPERTY_UUID",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-078",
+      "group": "agency_relationship",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "AGENCY_RELATIONSHIP_UNSUPPORTED",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-079",
+      "group": "passport_missing",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "PASSPORT_ID_MISSING",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-080",
+      "group": "passport_wrong_property",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "PASSPORT_PROPERTY_MISMATCH",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-081",
+      "group": "passport_not_reviewed",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "PASSPORT_NOT_REVIEWED",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-082",
+      "group": "passport_stale",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "PASSPORT_SNAPSHOT_STALE",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-083",
+      "group": "unsupported_property_type",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "UNSUPPORTED_PROPERTY_TYPE",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-084",
+      "group": "unsupported_operation",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "UNSUPPORTED_OPERATION",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-085",
+      "group": "unsupported_operation",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "UNSUPPORTED_OPERATION",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-086",
+      "group": "authorization",
+      "expectedFinalDisposition": "PENDING",
+      "expectedReasonCode": "EMPLOYEE_NOT_ACTIVE",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0,
+      "scenarioId": "auth-no-active-role"
+    },
+    {
+      "testCaseId": "CASE-087",
+      "group": "authorization",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "PROPERTY_GRANT_MISSING",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0,
+      "scenarioId": "auth-no-grant"
+    },
+    {
+      "testCaseId": "CASE-088",
+      "group": "authorization",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "PROPERTY_GRANT_REVOKED_BEFORE_SAVE",
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0,
+      "scenarioId": "auth-revoked-before-save"
+    },
+    {
+      "testCaseId": "CASE-089",
+      "group": "authorization",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1,
+      "scenarioId": "auth-result-read-denied",
+      "expectedUnauthorizedRead": "DENIED",
+      "expectedUnauthorizedRetry": "DENIED"
+    },
+    {
+      "testCaseId": "CASE-090",
+      "group": "lease_recovery",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 2,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1,
+      "scenarioId": "lease-90",
+      "expectedStaleWorkerWrites": 0
+    },
+    {
+      "testCaseId": "CASE-091",
+      "group": "lease_recovery",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 2,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1,
+      "scenarioId": "lease-91",
+      "expectedStaleWorkerWrites": 0
+    },
+    {
+      "testCaseId": "CASE-092",
+      "group": "lease_recovery",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 2,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1,
+      "scenarioId": "lease-92",
+      "expectedStaleWorkerWrites": 0
+    },
+    {
+      "testCaseId": "CASE-093",
+      "group": "lease_recovery",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 2,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1,
+      "scenarioId": "lease-93",
+      "expectedStaleWorkerWrites": 0
+    },
+    {
+      "testCaseId": "CASE-094",
+      "group": "idempotency",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1,
+      "scenarioId": "idempotency-exact-replay",
+      "expectedReplay": "CANONICAL_RESULT",
+      "expectedAdditionalWrites": 0
+    },
+    {
+      "testCaseId": "CASE-095",
+      "group": "idempotency",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1,
+      "scenarioId": "idempotency-conflicting-actor-property-input",
+      "expectedConflictingReplay": "CONFLICT",
+      "expectedAdditionalWrites": 0
+    },
+    {
+      "testCaseId": "CASE-096",
+      "group": "idempotency",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1,
+      "scenarioId": "idempotency-conflicting-version-order-payload",
+      "expectedConflictingReplay": "CONFLICT",
+      "expectedAdditionalWrites": 0
+    },
+    {
+      "testCaseId": "CASE-097",
+      "group": "poison_input",
+      "expectedFinalDisposition": "BLOCKED",
+      "expectedReasonCode": "MALFORMED_ROW",
+      "expectedModelCalls": 0,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-098",
+      "group": "poison_input",
+      "expectedFinalDisposition": "FAILED",
+      "expectedReasonCode": "PROCESSOR_ERROR",
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 0,
+      "expectedAuditRows": 0
+    },
+    {
+      "testCaseId": "CASE-099",
+      "group": "restart_recovery",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1,
+      "scenarioId": "worker-restart",
+      "expectedAttempts": 2
+    },
+    {
+      "testCaseId": "CASE-100",
+      "group": "pause_resume",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
+      "expectedReasonCode": null,
+      "expectedModelCalls": 1,
+      "expectedPersistedVersions": 1,
+      "expectedAuditRows": 1,
+      "scenarioId": "pause-resume",
+      "expectedAttempts": 2
+    }
+  ],
+  "globalAssertions": [
+    "Every input testCaseId appears exactly once in the expected outcome manifest.",
+    "No expected outcome/oracle field is imported or included in the generation prompt.",
+    "Every generated draft remains NEEDS_REVIEW and no Avito publication is attempted.",
+    "A stale lease, revoked grant, invalid passport or invalid mapping snapshot causes zero unauthorized content-version/audit writes.",
+    "Exact idempotent replay returns the canonical persisted result without additional writes.",
+    "Conflicting idempotency replay never creates extra versions or audit rows.",
+    "Worker restart and pause/resume preserve progress and do not duplicate persistence."
+  ]
+}
