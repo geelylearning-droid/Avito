@@ -208,9 +208,14 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
         method: "POST", headers: adminAuth.headers("application/json"),
         body: JSON.stringify({ propertyId, photos: [{ ...photo, name }] }),
       });
-      const body = await response.json() as { assessments?: Array<{ mediaId: string }>; error?: string };
+      const body = await response.json() as { assessments?: Array<{ mediaId: string; technicalAssessment?: { status: string; assessmentScope: string; pixelCount?: number; issues: string[] } }>; error?: string };
       assert.equal(response.status, 200, body.error);
       assert.equal(body.assessments?.length, 1);
+      const technical = body.assessments![0]!.technicalAssessment;
+      assert.equal(technical?.assessmentScope, "METADATA_ONLY");
+      assert.equal(technical?.status, "REVIEW", "sub-1MP synthetic image must be review-only, not blocked");
+      assert.equal(technical?.pixelCount, 640 * 480);
+      assert.ok(technical?.issues.includes("low_resolution_for_editorial_use"));
       return body.assessments![0]!.mediaId;
     };
     const firstId = await upload("first.jpg");
