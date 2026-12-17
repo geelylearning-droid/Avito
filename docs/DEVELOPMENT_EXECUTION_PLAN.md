@@ -508,7 +508,7 @@ A task is closed when its written acceptance criteria pass on the exact candidat
 1. PR #224 shared reviewed-draft service: exact SHA `909b0eae5bea7ed3da272e98f884d4000c64847f`; automatic CI run #50054117943 completed SUCCESS. PR remains Draft/unmerged.
 2. Build the 100-object synthetic Publication Studio vertical slice against the shared service and existing batch ledger, only after the recorded 100-object reuse/acceptance contract is reviewed. Do not create a second generator or queue.
 3. Run mixed-failure, idempotency, interruption/restart, provenance and employee-review acceptance.
-4. Complete the combined isolated PostgreSQL + shared-generator acceptance for PR #225, including persisted idempotency/audit, mixed failures and interruption/restart. The current two complementary tests are not yet a single end-to-end database journey.
+4. Combined isolated PostgreSQL + shared-generator acceptance for PR #225 is now authored in `tests/passport-http.integration.test.ts`: 100 fixture properties/passports/PKP facts, real PostgreSQL batch ledger and worker, shared generator, Content Studio persistence, 4 × 25 chunks, 300 versions, 100 idempotency audit rows and retry without extra model calls. Execution is deferred to January 2027 by owner decision.
 5. Add the employee batch-progress and per-object review surface after the identity boundary is defined; browser walkthrough remains open because desktop hardware is unavailable.
 6. Only then select/configure an authoritative production inventory source for real passport/object association. Until selected, production identity remains NOT_CONFIGURED and no READY status may be inferred.
 7. Keep B3 XML blocked until the current official Avito residential category contract and media rules are verified. No live Autoload or listing mutation.
@@ -538,6 +538,20 @@ A candidate's popularity or README is not proof. A failed hard gate means reject
 This is an explicit exception to research freeze: verified superiority is a valid trigger to reopen a decision. Research still ends once the comparative decision is supported.
 
 
-**Progress update — 2026-12-17, PR #225:** the bounded preparation-stage store and worker now reuse the PR #224 reviewed-draft service and existing batch ledger. The candidate adds migration 0071, database-clock leases, bounded claims, per-item outcomes, stale-worker fencing, durable generation idempotency and stored retry responses. A synthetic processor test covers 100 rows with mixed outcomes and a retry; a separate real PostgreSQL test covers a 100-row preparation batch, lease expiry/reclaim, stale-worker rejection and final status/event reconciliation. Latest candidate SHA `e98524c5166a8b72c25dda17364f866d39010a88`; CI is NOT VERIFIED. Run #50059348225 exposed and isolated a literal backslash-n delimiter defect in the synthetic CSV fixture, fixed in `77fb70f58656067fbc810353d5c207b73a5c343f`. Runs #50060038039 and #50060243128 failed without job-step details or downloadable logs. Do not mark the candidate CI VERIFIED until a complete automatic run reports both required jobs successful. PR #225 is Draft/open/unmerged and stacked on PR #224.
+**Progress update — 2026-12-17, PR #225:** the bounded preparation-stage store and worker now reuse the PR #224 reviewed-draft service and existing batch ledger. The candidate adds migration 0071, database-clock leases, bounded claims, per-item outcomes, stale-worker fencing, durable generation idempotency and stored retry responses. A synthetic processor test covers 100 rows with mixed outcomes and a retry; a separate real PostgreSQL test covers a 100-row preparation batch, lease expiry/reclaim, stale-worker rejection and final status/event reconciliation. Latest candidate SHA `3a76cb1cc0b4e5955b38e1d22934bc49a9951078`; CI is NOT VERIFIED and test/CI execution is PAUSED until 2027-01-01 by owner decision. Run #50059348225 exposed and isolated a literal backslash-n delimiter defect in the synthetic CSV fixture, fixed in `77fb70f58656067fbc810353d5c207b73a5c343f`. Runs #50060038039 and #50060243128 failed without job-step details or downloadable logs. Do not mark the candidate CI VERIFIED until a complete automatic run reports both required jobs successful. PR #225 is Draft/open/unmerged and stacked on PR #224.
 
-**Acceptance boundary:** do not call the 100-object vertical slice complete yet. The real PostgreSQL store test and synthetic processor test are separate; a combined PostgreSQL test through the shared generator and Content Studio persistence remains. Employee progress/review UI and browser acceptance remain open. Production identity/passport association remains NOT_CONFIGURED until an authoritative agency inventory contract is selected.
+**Acceptance boundary:** do not call the 100-object vertical slice complete yet. The combined PostgreSQL + shared-generator acceptance is authored but unexecuted pending January 2027 quota recovery. Employee progress/review UI and browser acceptance remain open. Production identity/passport association remains NOT_CONFIGURED until an authoritative agency inventory contract is selected.
+
+
+## Owner-directed test and CI pause — 2026-12-17
+
+The owner has confirmed that the repository's available GitHub quota is exhausted and there is no value in launching test workflows until January 2027. Therefore, until **2027-01-01**:
+
+- Do not start or rerun GitHub Actions workflows.
+- Do not run the test suite or typecheck as a substitute for CI.
+- Do not attempt to bypass quota limits or use alternate accounts/runners.
+- Continue implementation, code reading, SQL/migration review, diff review and documentation updates without claiming automated verification.
+- Label validation status **PENDING — QUOTA PAUSE**; distinguish this from a code failure and from a successful run.
+- Do not merge or release any candidate on the basis of static review alone.
+
+In January 2027, run the combined PostgreSQL 100-object acceptance and full CI against the exact then-current PR #225 head. Any later commit requires fresh exact-SHA evidence. The latest PR #225 head when this pause was recorded is `3a76cb1cc0b4e5955b38e1d22934bc49a9951078`; its combined PostgreSQL worker/generator acceptance has been authored but not executed.
