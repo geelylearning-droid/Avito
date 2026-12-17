@@ -47,10 +47,14 @@ export class PostgresBulkPublicationMappingApplicationStore {
       const batchResult = await client.query(
         `SELECT b.id::text, b.created_by_user_id::text, b.source_file_name,
                 b.source_format, b.source_sha256, b.total_items, b.mapping_next_sequence,
-                s.source_headers, s.mapping_definition, s.snapshot_sha256
+                s.source_headers, s.source_header_fingerprint, s.mapping_definition,
+                s.snapshot_sha256, s.template_version AS snapshot_template_version,
+                s.template_definition_sha256, t.template_key, t.template_version AS stored_template_version
          FROM bulk_publication_batches b
          INNER JOIN bulk_publication_batch_mapping_snapshots s
            ON s.batch_id=b.id AND s.owner_user_id=b.created_by_user_id
+         INNER JOIN bulk_publication_mapping_templates t
+           ON t.id=s.template_id AND t.owner_user_id=s.owner_user_id
          WHERE b.status='COMPLETED' AND b.mapping_status IN ('QUEUED','RUNNING')
          ORDER BY b.created_at, b.id
          LIMIT 1 FOR UPDATE OF b SKIP LOCKED`,
@@ -66,8 +70,19 @@ export class PostgresBulkPublicationMappingApplicationStore {
       const headers = batch.source_headers;
       const definition = batch.mapping_definition;
       const snapshotSha256 = String(batch.snapshot_sha256).trim();
+      const sourceHeaderFingerprint = String(batch.source_header_fingerprint).trim();
+      const snapshotTemplateVersion = Number(batch.snapshot_template_version);
+      const storedTemplateVersion = Number(batch.stored_template_version);
+      const templateKey = String(batch.template_key);
+      const templateDefinitionSha256 = String(batch.template_definition_sha256).trim();
       if (!Array.isArray(headers) || headers.length < 1 || headers.some((h) => typeof h !== "string")
-        || !validDefinition(definition) || fingerprintBulkHeaders(headers as string[]) !== definition.headerFingerprint
+        || !validDefinition(definition)
+        || fingerprintBulkHeaders(headers as string[]) !== sourceHeaderFingerprint
+        || sourceHeaderFingerprint !== definition.headerFingerprint
+        || definition.templateId !== templateKey
+        || definition.templateVersion !== snapshotTemplateVersion
+        || snapshotTemplateVersion !== storedTemplateVersion
+        || !/^[0-9a-f]{64}$/.test(templateDefinitionSha256)
         || !/^[0-9a-f]{64}$/.test(snapshotSha256)) {
         await client.query(
           `UPDATE bulk_publication_batches SET mapping_status='FAILED', updated_at=now()
