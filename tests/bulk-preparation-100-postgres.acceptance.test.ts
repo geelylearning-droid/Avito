@@ -173,7 +173,10 @@ async function runBaselinePass(pass: number): Promise<void> {
       const propertyId = row.values.verified_property_id;
       const passportId = row.values.verified_passport_id;
       const area = row.values.area_total_m2;
-      const reviewedFields = JSON.stringify({ area });
+      const canonicalArea = String(Number(area));
+      assert.ok(Number.isFinite(Number(area)), "Fixture area must be a valid number.");
+      // Passport review stores normalized values, matching the decimal mapping output.
+      const reviewedFields = JSON.stringify({ area: canonicalArea });
       const factId = randomUUID();
       await pool.query("INSERT INTO properties(id) VALUES ($1::uuid)", [propertyId]);
       await pool.query(
@@ -191,7 +194,7 @@ async function runBaselinePass(pass: number): Promise<void> {
       await pool.query(
         `INSERT INTO property_facts(id,property_id,scope,field_key,value,normalized_value,status,verified_at)
          VALUES ($1::uuid,$2::uuid,'unit','area',$3::jsonb,$4,'confirmed',$5::timestamptz)`,
-        [factId, propertyId, JSON.stringify(area), area, now.toISOString()],
+        [factId, propertyId, JSON.stringify(canonicalArea), canonicalArea, now.toISOString()],
       );
       await pool.query(
         `INSERT INTO property_fact_evidence(id,fact_id,source_url,excerpt,observed_at,evidence_role)
