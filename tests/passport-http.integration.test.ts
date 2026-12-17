@@ -12,8 +12,8 @@ import { createSyntheticPassportDocx } from "./helpers/synthetic-passport-docx.j
 import { hashEmployeePassword } from "../src/application/auth/employee-auth-crypto.js";
 import { PostgresEmployeeAuthStore } from "../src/infrastructure/db/postgres-employee-auth-store.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
-import { createReviewedDraftBatchItemProcessor } from "../src/application/bulk-publication/preparation-worker.js";
-import type { BulkPreparationItem } from "../src/infrastructure/db/postgres-bulk-publication-preparation-store.js";
+import { createReviewedDraftBatchItemProcessor, runBulkPreparationWorkerOnce } from "../src/application/bulk-publication/preparation-worker.js";
+import { PostgresBulkPublicationPreparationStore, type BulkPreparationItem } from "../src/infrastructure/db/postgres-bulk-publication-preparation-store.js";
 
 const { Pool } = pg;
 const baseUrl = process.env.TEST_DATABASE_URL?.trim();
@@ -526,7 +526,30 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
           mappingIssues:[],mappingSnapshotSha256:"b".repeat(64),attempts:0,
         });
       }
+      const batchId=randomUUID();
+      await batchDb.query(
+        `INSERT INTO bulk_publication_batches
+          (id,created_by_user_id,idempotency_key,source_file_name,source_format,source_sha256,batch_fingerprint,
+           status,total_items,action_counts,chunk_size,next_sequence,mapping_status,mapping_next_sequence)
+         VALUES($1,$2,'synthetic-postgres-preparation-100','synthetic-100.csv','CSV',$3,$4,
+                'COMPLETED',100,$5::jsonb,25,101,'COMPLETED',101)`,
+        [batchId,reviewerId,"c".repeat(64),"d".repeat(64),JSON.stringify({CREATE:100,UPDATE_CANDIDATE:0,NOOP:0,CONFLICT:0})],
+      );
+      for(const item of items){
+        await batchDb.query(
+          `INSERT INTO bulk_publication_batch_items
+            (id,batch_id,sequence_no,row_number,source_id,content_hash,action,status,value_payload,
+             mapping_status,mapped_payload,field_provenance,mapping_issues,mapping_snapshot_sha256)
+           VALUES($1,$2,$3,$4,$5,$6,'CREATE','NEEDS_REVIEW',$7::jsonb,
+                  'APPLIED',$8::jsonb,$9::jsonb,'[]'::jsonb,$10)`,
+          [item.id,batchId,item.sequenceNo,item.rowNumber,item.sourceId,"e".repeat(64),
+           JSON.stringify({sourceId:item.sourceId}),JSON.stringify(item.mappedFields),
+           JSON.stringify(item.fieldProvenance),"b".repeat(64)],
+        );
+      }
       const contentStore=new PostgresContentStudioStore(batchDb);
+      const preparationStore=new PostgresBulkPublicationPreparationStore(batchDb);
+      assert.equal(await preparationStore.queuePreparation(batchId,reviewerId),true);
       let batchModelCalls=0;
       const processor=createReviewedDraftBatchItemProcessor({
         db:batchDb,
@@ -548,28 +571,40 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
           resolve:async(sourceId)=>identities.get(sourceId),
         },
       });
-      const firstPass=await Promise.all(items.map(item=>processor("synthetic-postgres-batch",reviewerId,item)));
-      assert.equal(firstPass.length,100);
-      assert.ok(firstPass.every(result=>result.status==="GENERATED_NEEDS_REVIEW"),
-        "all 100 synthetic objects must pass the real passport and PKP gates into employee review");
+      const workerResult=await runBulkPreparationWorkerOnce(
+        preparationStore,processor,{batchLimit:1,maxChunks:4,chunkSize:25},
+      );
+      assert.equal(workerResult.processedChunks,4);
+      assert.equal(workerResult.processedItems,100);
+      assert.equal(workerResult.generatedItems,100);
+      assert.equal(workerResult.completedBatches,1);
+      assert.equal(workerResult.remainingWork,false);
+      const progress=await preparationStore.getProgress(batchId,reviewerId);
+      assert.equal(progress?.status,"COMPLETED");
+      assert.equal(progress?.totalItems,100);
+      assert.deepEqual(progress?.counts,{GENERATED_NEEDS_REVIEW:100});
       assert.equal(batchModelCalls,100,"the shared generator must be called once for each object");
+      const idempotencyPrefix="bulk-preparation:"+batchId+":";
       const audit=await batchDb.query(
-        "SELECT COUNT(*)::int AS count,COUNT(DISTINCT idempotency_key)::int AS unique_keys FROM content_generation_audit WHERE idempotency_key LIKE 'bulk-preparation:synthetic-postgres-batch:%'",
+        "SELECT COUNT(*)::int AS count,COUNT(DISTINCT idempotency_key)::int AS unique_keys FROM content_generation_audit WHERE idempotency_key LIKE $1",
+        [idempotencyPrefix+"%"],
       );
       assert.equal(audit.rows[0]?.count,100,"each object must persist one idempotent generation audit");
       assert.equal(audit.rows[0]?.unique_keys,100);
       // Count generated variants by the idempotency audit's property set.
       const generatedVersions=await batchDb.query(
-        "SELECT COUNT(*)::int AS count,COUNT(DISTINCT property_id)::int AS properties FROM content_versions WHERE property_id IN (SELECT property_id FROM content_generation_audit WHERE idempotency_key LIKE 'bulk-preparation:synthetic-postgres-batch:%')",
+        "SELECT COUNT(*)::int AS count,COUNT(DISTINCT property_id)::int AS properties FROM content_versions WHERE property_id IN (SELECT property_id FROM content_generation_audit WHERE idempotency_key LIKE $1)",
+        [idempotencyPrefix+"%"],
       );
       assert.equal(generatedVersions.rows[0]?.count,300,"three content variants must be persisted for each object");
       assert.equal(generatedVersions.rows[0]?.properties,100);
-      const retry=await Promise.all(items.map(item=>processor("synthetic-postgres-batch",reviewerId,item)));
+      const retry=await Promise.all(items.map(item=>processor(batchId,reviewerId,item)));
       assert.equal(retry.length,100);
       assert.ok(retry.every(result=>result.status==="GENERATED_NEEDS_REVIEW"));
       assert.equal(batchModelCalls,100,"retry must reuse persisted results without another model call");
       const afterRetry=await batchDb.query(
-        "SELECT COUNT(*)::int AS audits FROM content_generation_audit WHERE idempotency_key LIKE 'bulk-preparation:synthetic-postgres-batch:%'",
+        "SELECT COUNT(*)::int AS audits FROM content_generation_audit WHERE idempotency_key LIKE $1",
+        [idempotencyPrefix+"%"],
       );
       assert.equal(afterRetry.rows[0]?.audits,100,"retry must not duplicate generation audit rows");
     }finally{await batchDb.end();}
