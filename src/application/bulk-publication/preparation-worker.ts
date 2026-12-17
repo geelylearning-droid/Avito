@@ -98,6 +98,13 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
         issues:[issue("mapping_snapshot_invalid","Не удалось подтвердить неизменяемый снимок сопоставления и его source namespace.")],
       };
     }
+    const mapped = item.mappedFields;
+    if (textValue(mapped.propertyType) !== "apartment") {
+      return {
+        itemId:item.id,status:"BLOCKED",errorCode:"UNSUPPORTED_PROPERTY_TYPE",
+        issues:[issue("unsupported_property_type","Текущий общий генератор этого сценария поддерживает только явно сопоставленный тип apartment.")],
+      };
+    }
     const sourceId = textValue(item.sourceId);
     const mappedSourceId = textValue(item.mappedFields.sourceId);
     if (!sourceId || !mappedSourceId) {
@@ -146,13 +153,6 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
       throw error;
     }
 
-    const mapped = item.mappedFields;
-    if (textValue(mapped.propertyType) !== "apartment") {
-      return {
-        itemId:item.id,status:"BLOCKED",errorCode:"UNSUPPORTED_PROPERTY_TYPE",
-        issues:[issue("unsupported_property_type","Текущий общий генератор этого сценария поддерживает только явно сопоставленный тип apartment.")],
-      };
-    }
     const priceKopecks = Number(mapped.priceKopecks);
     const raw: Record<string, unknown> = {
       propertyId: identity.propertyId,
