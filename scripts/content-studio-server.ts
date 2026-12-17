@@ -2039,6 +2039,118 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && req.url === "/api/bulk-publication/batches") {
+      if (!bulkPublicationStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migration 0068." }); return; }
+      const session = await requireBulkPublicationEmployee(req, res);
+      if (!session) return;
+      sendJson(res, 200, { batches: await bulkPublicationStore.listBatches(session.user.id, 50) });
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/bulk-publication/batches") {
+      if (!bulkPublicationStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migration 0068." }); return; }
+      const session = await requireBulkPublicationEmployee(req, res, true);
+      if (!session) return;
+      const sourceFormat = req.headers["x-source-format"];
+      const idempotencyKey = req.headers["x-idempotency-key"];
+      const sourceIdHeader = req.headers["x-source-id-column"];
+      const fileNameHeader = req.headers["x-file-name"];
+      if ((sourceFormat !== "CSV" && sourceFormat !== "XLSX")
+        || typeof idempotencyKey !== "string"
+        || typeof sourceIdHeader !== "string"
+        || typeof fileNameHeader !== "string") {
+        sendJson(res, 400, { error: "Укажите x-source-format (CSV/XLSX), x-idempotency-key, x-source-id-column и x-file-name." });
+        return;
+      }
+      let sourceFileName: string;
+      let sourceIdColumn: string;
+      try {
+        sourceFileName = basename(decodeURIComponent(fileNameHeader));
+        sourceIdColumn = decodeURIComponent(sourceIdHeader).trim();
+      } catch {
+        sendJson(res, 400, { error: "Имя файла или колонка source ID закодированы некорректно." });
+        return;
+      }
+      if (!sourceFileName || !sourceIdColumn) {
+        sendJson(res, 400, { error: "Имя файла и колонка source ID обязательны." });
+        return;
+      }
+      const bytes = await readRawBody(req, 32 * 1024 * 1024);
+      if (!bytes.length) { sendJson(res, 400, { error: "Файл пуст." }); return; }
+      let parsed;
+      if (sourceFormat === "CSV") {
+        const csvText = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        parsed = parseBulkCsv(csvText);
+      } else {
+        const directory = await mkdtemp(join(tmpdir(), "avito-bulk-xlsx-"));
+        const filePath = join(directory, "source.xlsx");
+        try {
+          await writeFile(filePath, bytes, { flag: "wx" });
+          const sheetHeader = req.headers["x-sheet-name"];
+          const sheetName = typeof sheetHeader === "string" ? decodeURIComponent(sheetHeader) : undefined;
+          parsed = await parseBulkXlsx(filePath, sheetName ? { sheetName } : {});
+        } finally {
+          await rm(directory, { recursive: true, force: true });
+        }
+      }
+      const plan = buildBulkImportPlan(parsed, sourceIdColumn);
+      const sourceSha256 = createHash("sha256").update(bytes).digest("hex");
+      const result = await bulkPublicationStore.createBatch({
+        createdByUserId: session.user.id,
+        idempotencyKey,
+        sourceFileName,
+        sourceFormat,
+        sourceSha256,
+        batchFingerprint: plan.batchFingerprint,
+        items: plan.items,
+      });
+      sendJson(res, result.created ? 201 : 200, {
+        batchId: result.batchId,
+        created: result.created,
+        status: result.status,
+        totalItems: result.totalItems,
+        actionCounts: result.actionCounts,
+        note: "Пакет сохранён как offline preview. Импорт не создаёт объекты и не публикует объявления.",
+      });
+      return;
+    }
+
+    const bulkBatchUrl = new URL(req.url ?? "/", "http://localhost");
+    const bulkBatchMatch = /^\/api\/bulk-publication\/batches\/([0-9a-f-]{36})(?:\/(items|queue|pause))?$/i.exec(bulkBatchUrl.pathname);
+    if (bulkBatchMatch && bulkPublicationStore) {
+      const session = await requireBulkPublicationEmployee(req, res, req.method === "POST");
+      if (!session) return;
+      const batchId = bulkBatchMatch[1]!;
+      const action = bulkBatchMatch[2];
+      if (req.method === "GET" && action === "items") {
+        const afterSequence = bulkBatchUrl.searchParams.has("afterSequence")
+          ? Number(bulkBatchUrl.searchParams.get("afterSequence")) : 0;
+        const limit = bulkBatchUrl.searchParams.has("limit")
+          ? Number(bulkBatchUrl.searchParams.get("limit")) : 250;
+        const items = await bulkPublicationStore.listItems({
+          batchId, userId: session.user.id, afterSequence, limit,
+        });
+        sendJson(res, 200, { items, nextAfterSequence: items.length ? items[items.length - 1]!.sequenceNo : afterSequence });
+        return;
+      }
+      if (req.method === "GET" && !action) {
+        const batch = await bulkPublicationStore.getBatch(batchId, session.user.id);
+        if (!batch) { sendJson(res, 404, { error: "Пакет не найден." }); return; }
+        sendJson(res, 200, { batch });
+        return;
+      }
+      if (req.method === "POST" && (action === "queue" || action === "pause")) {
+        const changed = action === "queue"
+          ? await bulkPublicationStore.queueBatch(batchId, session.user.id)
+          : await bulkPublicationStore.pauseBatch(batchId, session.user.id);
+        if (!changed) { sendJson(res, 409, { error: "Невозможно изменить состояние пакета." }); return; }
+        const batch = await bulkPublicationStore.getBatch(batchId, session.user.id);
+        if (!batch) { sendJson(res, 404, { error: "Пакет не найден." }); return; }
+        sendJson(res, 200, { batch });
+        return;
+      }
+    }
+
     if (req.method === "GET" && req.url === "/api/objects") {
       if (!contentStore) { sendJson(res, 200, { enabled: false, objects: [] }); return; }
       const session = await resolveEmployeeSession(req);
