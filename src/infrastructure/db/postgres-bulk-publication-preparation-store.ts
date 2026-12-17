@@ -340,6 +340,76 @@ export class PostgresBulkPublicationPreparationStore {
     }
   }
 
+  async renewLease(input: {
+    batchId: string;
+    userId: string;
+    leaseToken: string;
+    itemIds: readonly string[];
+    leaseSeconds: number;
+  }): Promise<void> {
+    if (!/^[0-9a-f-]{36}$/i.test(input.leaseToken)) throw new Error("leaseToken must be a UUID.");
+    if (!Number.isInteger(input.leaseSeconds) || input.leaseSeconds < 30 || input.leaseSeconds > 900) {
+      throw new Error("leaseSeconds must be between 30 and 900.");
+    }
+    const itemIds=[...new Set(input.itemIds)];
+    if (itemIds.length < 1 || itemIds.length > 100 || itemIds.some(id=>!/^[0-9a-f-]{36}$/i.test(id))) {
+      throw new Error("renewLease requires 1 to 100 unique item UUIDs.");
+    }
+    const client=await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      const batch=await client.query(
+        `SELECT id FROM bulk_publication_batches
+         WHERE id=$1::uuid AND created_by_user_id=$2::uuid
+           AND status='COMPLETED' AND mapping_status='COMPLETED'
+           AND preparation_status='RUNNING' AND preparation_lease_token=$3::uuid
+           AND preparation_lease_expires_at>clock_timestamp()
+         FOR UPDATE`,
+        [input.batchId,input.userId,input.leaseToken],
+      );
+      if (!batch.rows.length) throw new BulkPreparationLeaseLostError();
+      const claimed=await client.query(
+        `SELECT id::text FROM bulk_publication_batch_items
+         WHERE batch_id=$1::uuid AND preparation_claim_token=$2::uuid
+           AND preparation_status='PROCESSING'
+           AND preparation_lease_expires_at>clock_timestamp()
+         ORDER BY id FOR UPDATE`,
+        [input.batchId,input.leaseToken],
+      );
+      const claimedIds=new Set(claimed.rows.map(row=>String(row.id)));
+      if (claimedIds.size!==itemIds.length || itemIds.some(id=>!claimedIds.has(id))) {
+        throw new BulkPreparationLeaseLostError("Heartbeat no longer owns every claimed item.");
+      }
+      const renewedBatch=await client.query(
+        `UPDATE bulk_publication_batches
+         SET preparation_lease_expires_at=clock_timestamp()+($4::int*interval '1 second'),updated_at=clock_timestamp()
+         WHERE id=$1::uuid AND created_by_user_id=$2::uuid
+           AND preparation_lease_token=$3::uuid
+           AND preparation_lease_expires_at>clock_timestamp()
+         RETURNING id`,
+        [input.batchId,input.userId,input.leaseToken,input.leaseSeconds],
+      );
+      const renewedItems=await client.query(
+        `UPDATE bulk_publication_batch_items
+         SET preparation_lease_expires_at=clock_timestamp()+($4::int*interval '1 second'),updated_at=clock_timestamp()
+         WHERE batch_id=$1::uuid AND preparation_claim_token=$2::uuid
+           AND preparation_status='PROCESSING' AND id=ANY($3::uuid[])
+           AND preparation_lease_expires_at>clock_timestamp()
+         RETURNING id`,
+        [input.batchId,input.leaseToken,itemIds,input.leaseSeconds],
+      );
+      if (renewedBatch.rows.length!==1 || renewedItems.rows.length!==itemIds.length) {
+        throw new BulkPreparationLeaseLostError("Heartbeat could not renew the batch and every item claim atomically.");
+      }
+      await client.query("COMMIT");
+    } catch(error) {
+      await client.query("ROLLBACK").catch(()=>undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async bindResolvedIdentity(
     context: BulkPreparationPersistenceContext,
     identity: { propertyId: string; passportId: string },
