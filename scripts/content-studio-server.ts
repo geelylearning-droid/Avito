@@ -1492,40 +1492,54 @@ const server = createServer(async (req, res) => {
           || sourceBytes.toString("base64") !== raw.sourceContentBase64) {
           sendJson(res, 400, { error: "Source file must be between 1 byte and 32 MB." }); return;
         }
-        try {
         const sourceSha256 = createHash("sha256").update(sourceBytes).digest("hex");
         let parsed;
-        if (raw.sourceFormat === "CSV") {
-          let sourceText: string;
-          try { sourceText = new TextDecoder("utf-8", { fatal: true }).decode(sourceBytes); }
-          catch { sendJson(res, 400, { error: "CSV must be valid UTF-8." }); return; }
-          parsed = parseBulkCsv(sourceText);
-        } else {
-          const tempDir = await mkdtemp(join(tmpdir(), "content-studio-bulk-"));
-          const tempPath = join(tempDir, "source.xlsx");
-          try {
-            await writeFile(tempPath, sourceBytes, { flag: "wx", mode: 0o600 });
-            parsed = await parseBulkXlsx(tempPath);
-          } finally {
-            await rm(tempDir, { recursive: true, force: true });
+        try {
+          if (raw.sourceFormat === "CSV") {
+            const sourceText = new TextDecoder("utf-8", { fatal: true }).decode(sourceBytes);
+            parsed = parseBulkCsv(sourceText);
+          } else {
+            const tempDir = await mkdtemp(join(tmpdir(), "content-studio-bulk-"));
+            const tempPath = join(tempDir, "source.xlsx");
+            try {
+              await writeFile(tempPath, sourceBytes, { flag: "wx", mode: 0o600 });
+              parsed = await parseBulkXlsx(tempPath);
+            } finally {
+              await rm(tempDir, { recursive: true, force: true });
+            }
           }
-        }
-        const plan = buildBulkImportPlan(parsed, raw.sourceIdColumn);
-        const result = await bulkBatchStore.createBatch({
-          createdByUserId: session.user.id,
-          idempotencyKey: raw.idempotencyKey,
-          sourceFileName: raw.sourceFileName,
-          sourceFormat: raw.sourceFormat as "CSV" | "XLSX",
-          sourceSha256,
-          batchFingerprint: plan.batchFingerprint,
-          items: plan.items,
-        });
-        sendJson(res, result.created ? 201 : 200, { ...result, previewCounts: plan.counts }); return;
         } catch (error) {
-          const message = error instanceof Error ? error.message : "Bulk import failed.";
-          const status = message.includes("Idempotency key was already used") ? 409 : 400;
-          sendJson(res, status, { error: message }); return;
+          const message = error instanceof Error ? error.message : "Source file could not be parsed.";
+          sendJson(res, 400, { error: message }); return;
         }
+        let plan;
+        try { plan = buildBulkImportPlan(parsed, raw.sourceIdColumn); }
+        catch (error) {
+          sendJson(res, 400, { error: error instanceof Error ? error.message : "Invalid source ID mapping." }); return;
+        }
+        let result;
+        try {
+          result = await bulkBatchStore.createBatch({
+            createdByUserId: session.user.id,
+            idempotencyKey: raw.idempotencyKey,
+            sourceFileName: raw.sourceFileName,
+            sourceFormat: raw.sourceFormat as "CSV" | "XLSX",
+            sourceSha256,
+            batchFingerprint: plan.batchFingerprint,
+            items: plan.items,
+          });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Bulk batch could not be persisted.";
+          if (message.includes("Idempotency key was already used")) {
+            sendJson(res, 409, { error: message }); return;
+          }
+          throw error;
+        }
+        sendJson(res, result.created ? 201 : 200, {
+          ...result,
+          previewScope: "SOURCE_FILE_ONLY_NO_EXISTING_INVENTORY_COMPARISON",
+          previewCounts: plan.counts,
+        }); return;
       }
 
       const match = batchPath.match(/^\/api\/bulk-publication\/batches\/([0-9a-f-]{36})(?:\/(items|queue|pause))?$/i);
