@@ -63,7 +63,8 @@ function snapshot(
     dataSourceId: `data-source-${sourceKey}`,
     schemaFingerprint: "fixture-fingerprint",
     schema,
-    status: "COMPLETE",
+    readStatus: "COMPLETE",
+    consistencyStatus: "UNVERIFIED",
     startedAt: "2026-12-17T14:59:00.000Z",
     completedAt: OBSERVED_AT,
     pagesRead: 1,
@@ -167,7 +168,10 @@ test("mapper preserves technical page ID, agency business ID and canonical gates
   assert.equal(property.complex?.sourcePageId, COMPLEX_PAGE_ID);
   assert.equal(property.sourceRevisionOrigin, "NOTION_LAST_EDITED_TIME_FALLBACK");
   assert.equal(property.readiness, "NEEDS_REVIEW");
-  assert.equal(result.readiness, "NEEDS_REVIEW");
+  assert.equal(result.readiness, "PREVIEW_ONLY");
+  assert.equal(result.snapshotConsistency, "UNVERIFIED");
+  assert.equal(result.queueEligible, false);
+  assert.ok(result.blockers.includes("CANONICAL_PROPERTY_IDENTITY_NOT_RECONCILED"));
 });
 
 test("mapper quarantines missing agency business ID", () => {
@@ -209,7 +213,7 @@ test("mapper quarantines missing or multiple residential-complex relations", () 
 
 test("mapper rejects incomplete snapshots instead of mapping a partial portfolio", () => {
   const input = fixtures();
-  const propertySnapshot = { ...input.propertySnapshot, status: "INCOMPLETE" as const };
+  const propertySnapshot = { ...input.propertySnapshot, readStatus: "INCOMPLETE" as const };
   assert.throws(() => mapNotionInventorySnapshots({
     propertySnapshot,
     complexSnapshot: input.complexSnapshot,
