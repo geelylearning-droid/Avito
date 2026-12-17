@@ -25,7 +25,15 @@ export interface ReviewedDraftContentStore {
       resultPayload?: ReviewedDraftResponse;
     },
   ): Promise<boolean>;
-  findIdempotentDraft?(idempotencyKey: string, inputSha256: string): Promise<ReviewedDraftResponse | undefined>;
+  findIdempotentDraft?(input: {
+    idempotencyKey: string;
+    inputSha256: string;
+    generatedByUserId: string;
+    propertyId: string;
+    passportId: string;
+    reviewedPassportFields: Record<string, unknown>;
+    verifiedFacts: readonly VerifiedPropertyFact[];
+  }): Promise<ReviewedDraftResponse | undefined>;
 }
 
 export interface ReviewedDraftInput {
@@ -201,7 +209,15 @@ export async function generateReviewedDraft(options: {
     model: options.modelName,
   })).digest("hex");
   if (options.idempotencyKey) {
-    const previous = await options.contentStore.findIdempotentDraft!(options.idempotencyKey, inputHash);
+    const previous = await options.contentStore.findIdempotentDraft!({
+      idempotencyKey: options.idempotencyKey,
+      inputSha256: inputHash,
+      generatedByUserId: options.generatedByUserId,
+      propertyId: verifiedInput.property.id,
+      passportId: passportIdForHash ?? "",
+      reviewedPassportFields: isObject(raw) ? raw : {},
+      verifiedFacts,
+    });
     if (previous) return { status: "GENERATED", response: previous };
   }
   if (!options.apiKeyConfigured) return { status: "UNAVAILABLE", error: "На сервере не задан OPENAI_API_KEY" };
@@ -249,12 +265,26 @@ export async function generateReviewedDraft(options: {
       model: options.modelName,
       inputSha256: inputHash,
       generatedVersionIds: generatedVersions.map(version => version.id),
-      ...(options.idempotencyKey ? { idempotencyKey: options.idempotencyKey, resultPayload: response } : {}),
+      ...(options.idempotencyKey ? {
+        idempotencyKey: options.idempotencyKey,
+        resultPayload: response,
+        reviewedPassportFields: isObject(raw) ? raw : {},
+        verifiedFacts,
+        strictExistingProperty: true,
+      } : {}),
     },
   );
   response.saved = saved;
   if (options.idempotencyKey) {
-    const canonical = await options.contentStore.findIdempotentDraft!(options.idempotencyKey, inputHash);
+    const canonical = await options.contentStore.findIdempotentDraft!({
+      idempotencyKey: options.idempotencyKey,
+      inputSha256: inputHash,
+      generatedByUserId: options.generatedByUserId,
+      propertyId: verifiedInput.property.id,
+      passportId: passportId ?? "",
+      reviewedPassportFields: isObject(raw) ? raw : {},
+      verifiedFacts,
+    });
     if (canonical) return { status: "GENERATED", response: canonical };
   }
   return { status: "GENERATED", response };
