@@ -61,6 +61,7 @@ export interface ReviewedDraftResponse {
 
 export type ReviewedDraftGenerationResult =
   | { status: "BLOCKED"; error: string; factVerification: { eligible: false; blockedClaims: Array<{ key: string; reasons: string[] }>; verifiedClaims: string[] } }
+  | { status: "UNAVAILABLE"; error: string }
   | { status: "GENERATED"; response: ReviewedDraftResponse };
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -136,8 +137,9 @@ export function buildReviewedDraftInput(raw: unknown): ReviewedDraftInput {
  */
 export async function generateReviewedDraft(options: {
   db: ReviewedDraftQueryable;
-  contentStore: ReviewedDraftContentStore;
-  model: CopywriterModel;
+  contentStore?: ReviewedDraftContentStore;
+  modelFactory: () => CopywriterModel;
+  apiKeyConfigured: boolean;
   modelName: string;
   generatedByUserId: string;
   raw: unknown;
@@ -161,13 +163,15 @@ export async function generateReviewedDraft(options: {
       },
     };
   }
+  if (!options.apiKeyConfigured) return { status: "UNAVAILABLE", error: "На сервере не задан OPENAI_API_KEY" };
   const verifiedFacts = input.facts.map(fact => {
     const check = factChecks.find(candidate => candidate.key === fact.key && String(candidate.value) === String(fact.value) && candidate.eligible);
     if (!check?.provenance) throw new Error("Не удалось восстановить проверенное происхождение факта " + fact.key);
     return { ...fact, provenance: check.provenance };
   });
   const verifiedInput = { ...input, facts: verifiedFacts };
-  const variants = await createReviewedVariants(options.model, verifiedInput);
+  const variants = await createReviewedVariants(options.modelFactory(), verifiedInput);
+  if (!options.contentStore) return { status: "UNAVAILABLE", error: "Для сохранения вариантов настройте Content Studio storage." };
   const generatedVersions = variants.map(({ angle, content }) => ({
     ...content, generator: { ...content.generator, provider: "openai", model: options.modelName, angle },
   }));
