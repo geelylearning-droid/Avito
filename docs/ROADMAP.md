@@ -297,3 +297,19 @@ The owner has approved a **vertical-slice-first reset**. This section supersedes
 - Defer further Listing Intelligence, Photo Intelligence, Competitive Intelligence and Experiment & Learning expansion until the Publication Studio vertical slice is accepted or the owner explicitly reprioritizes.
 
 **Delivery rule:** the unit of progress is an employee capability proven end-to-end, not a count of PRs, migrations, tests or backend modules. CI verification is not employee acceptance, live integration verification or business-impact evidence. See [DEVELOPMENT_EXECUTION_PLAN.md](DEVELOPMENT_EXECUTION_PLAN.md) and [the vertical-slice-first ADR](adr/2026-12-17-vertical-slice-first-delivery.md).
+
+
+## Development governance — strategy lock (adopted 2026-12-17)
+
+The approved product direction and delivery sequence are a controlled baseline. We do not repeatedly restart discovery or rewrite architecture during implementation.
+
+- Follow the current active delivery order in [DEVELOPMENT_EXECUTION_PLAN.md](DEVELOPMENT_EXECUTION_PLAN.md).
+- Read existing ADRs, reuse audits and PR evidence before starting a task. Previously completed research is not repeated without a named new question or new evidence.
+- Every task must have a business outcome, bounded scope, chosen approach, dependencies and explicit acceptance/exit criteria.
+- After the decision gate, implement the chosen approach. New ideas go to the backlog unless they reveal a critical defect, disprove an assumption, materially improve cost/risk against the same criteria, or reflect an owner-approved requirement change.
+- A proposed strategy change requires an evidence-based change note with stay-vs-switch cost, affected work, risks and migration/rollback plan. Material changes require owner approval.
+- Preserve completed work. Do not rewrite functioning modules simply because an alternative is available.
+- Close a stage when its acceptance criteria are met; optional polish is a separate backlog item.
+- CI, employee acceptance and release are distinct statuses. Do not claim one from evidence of another.
+
+The enforceable procedure is recorded in [ARCHITECTURE.md](ARCHITECTURE.md) section 2B and [ADR: Strategy lock and development change control](adr/2026-12-17-strategy-lock-and-change-control.md).
