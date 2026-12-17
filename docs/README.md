@@ -7,6 +7,7 @@ Project documentation lives here.
 - `ARCHITECTURE.md` — system-level architecture, domain boundaries and integration constraints.
 - `MASTER_PROMPT.md` — persistent instructions for AI coding agents.
 - `ROADMAP.md` — implementation priorities and evidence gates.
+- `OPEN_SOURCE_FIRST_DEVELOPMENT_POLICY.md` — mandatory open-source-first discovery, reuse/build decision gate, repository watchlist and audit requirements before substantial implementation.
 
 ## Audits and implementation contracts
 - `OPEN_SOURCE_REUSE_AUDIT_2026-12-17.md` — open-source reuse decisions and the controlled Dedoc vs Mammoth/PDF.js passport-parser benchmark plan.
