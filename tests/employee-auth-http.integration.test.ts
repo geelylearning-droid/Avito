@@ -72,6 +72,7 @@ test("employee login creates opaque session, exposes CSRF token and supports log
       "0061_property_knowledge_profile.sql",
       "0062_property_fact_reviews.sql",
       "0063_content_studio_employee_auth.sql",
+      "0068_bulk_publication_batches.sql",
     ]) {
       await pool.query(await readFile(join(process.cwd(), "migrations", filename), "utf8"));
     }
@@ -160,6 +161,70 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     assert.equal(csrfCookie, loginBody.csrfToken);
     assert.match(setCookie, /cs_session=[^;,]+; Path=\/api; HttpOnly; SameSite=Strict/);
     const cookie = "cs_session=" + sessionToken + "; cs_csrf=" + csrfCookie;
+
+    const bulkPayload = {
+      sourceFileName: "inventory.csv",
+      sourceFormat: "CSV",
+      sourceContentBase64: Buffer.from("source_id,address,price\nflat-001,Main Street 1,12000000\nflat-002,Main Street 2,13500000", "utf8").toString("base64"),
+      sourceIdColumn: "source_id",
+      idempotencyKey: "http-bulk-import-0001",
+    };
+    const bulkWithoutCsrf = await fetch(origin + "/api/bulk-publication/batches", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify(bulkPayload),
+    });
+    assert.equal(bulkWithoutCsrf.status, 403, "bulk batch creation must require CSRF");
+
+    const bulkCreate = await fetch(origin + "/api/bulk-publication/batches", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken, "Content-Type": "application/json" },
+      body: JSON.stringify(bulkPayload),
+    });
+    assert.equal(bulkCreate.status, 201, await bulkCreate.clone().text());
+    const bulkCreated = await bulkCreate.json() as { batchId: string; created: boolean; totalItems: number; previewCounts: { CREATE: number } };
+    assert.equal(bulkCreated.created, true);
+    assert.equal(bulkCreated.totalItems, 2);
+    assert.equal(bulkCreated.previewCounts.CREATE, 2);
+
+    const bulkRetry = await fetch(origin + "/api/bulk-publication/batches", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken, "Content-Type": "application/json" },
+      body: JSON.stringify(bulkPayload),
+    });
+    assert.equal(bulkRetry.status, 200, await bulkRetry.clone().text());
+    const bulkRetried = await bulkRetry.json() as { batchId: string; created: boolean };
+    assert.equal(bulkRetried.batchId, bulkCreated.batchId);
+    assert.equal(bulkRetried.created, false, "same idempotency key and content must return the original batch");
+
+    const bulkList = await fetch(origin + "/api/bulk-publication/batches", { headers: { Cookie: cookie } });
+    assert.equal(bulkList.status, 200);
+    assert.equal((await bulkList.json() as { batches: Array<{ id: string }> }).batches[0]?.id, bulkCreated.batchId);
+
+    const bulkItems = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "/items", {
+      headers: { Cookie: cookie },
+    });
+    assert.equal(bulkItems.status, 200);
+    const bulkItemsBody = await bulkItems.json() as { items: Array<{ sourceId: string; status: string }> };
+    assert.deepEqual(bulkItemsBody.items.map(item => item.sourceId), ["flat-001", "flat-002"]);
+    assert.deepEqual(bulkItemsBody.items.map(item => item.status), ["PENDING", "PENDING"]);
+
+    const bulkQueue = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "/queue", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    assert.equal(bulkQueue.status, 200, await bulkQueue.clone().text());
+    assert.equal((await bulkQueue.json() as { batch: { status: string } }).batch.status, "QUEUED");
+
+    const bulkPause = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "/pause", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    assert.equal(bulkPause.status, 200, await bulkPause.clone().text());
+    assert.equal((await bulkPause.json() as { batch: { status: string } }).batch.status, "PAUSED");
+
 
     const createReviewer = await fetch(origin + "/api/auth/users", {
       method: "POST",
