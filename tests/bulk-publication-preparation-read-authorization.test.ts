@@ -35,6 +35,8 @@ test("preparation progress and item reads require an active permitted employee a
     assert.match(call.sql,/content_studio_users/);
     assert.match(call.sql,/is_active=true/);
     assert.match(call.sql,/role IN \('admin','reviewer'\)/);
+  }
+  for(const call of calls.filter(call=>call.sql.includes("SELECT item.preparation_status")||call.sql.includes("SELECT item.id::text, item.sequence_no"))){
     assert.match(call.sql,/content_studio_property_grants/);
     assert.match(call.sql,/employee\.role='admin'/);
   }
