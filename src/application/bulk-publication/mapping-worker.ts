@@ -43,6 +43,14 @@ export interface BulkMappingWorkerSummary {
   status: string;
 }
 
+// These are preparation gates, not evidence that the source row is malformed.
+// Keep them on the intake record; they must not turn a successfully mapped row into BLOCKED.
+const INTAKE_REVIEW_GATE_CODES = new Set([
+  "property_mapping_required",
+  "passport_link_required",
+  "inventory_reconciliation_required",
+]);
+
 /**
  * Applies the immutable mapping snapshot to persisted source rows.
  * Output is provenance-bearing and unverified; this worker never creates or updates listings.
@@ -70,7 +78,9 @@ export async function runBulkMappingWorkerOnce(
       const row = {
         rowNumber: item.rowNumber,
         values: item.values,
-        issues: item.issues.map((issue) => ({ code: issue.code, message: issue.message })),
+        issues: item.issues
+          .filter((issue) => !INTAKE_REVIEW_GATE_CODES.has(issue.code))
+          .map((issue) => ({ code: issue.code, message: issue.message })),
       };
       const [mapped] = mapBulkRows([row], claim.headers, claim.definition);
       if (!mapped) throw new Error("Mapping engine returned no row result.");

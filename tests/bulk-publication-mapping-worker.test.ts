@@ -58,6 +58,26 @@ test("mapping worker persists normalized values with raw-value provenance and re
   assert.equal(row.snapshotSha256,"c".repeat(64));
 });
 
+test("mapping worker does not treat pending intake gates as malformed source data",async()=>{
+  const gatedItem:BulkBatchItemRecord={
+    ...item,
+    status:"NEEDS_REVIEW",
+    issues:[
+      {code:"property_mapping_required",message:"A versioned property-field mapping must be selected before preparation."},
+      {code:"passport_link_required",message:"The row is not yet linked to a reviewed property passport."},
+      {code:"inventory_reconciliation_required",message:"The internal property inventory has not been reconciled."},
+    ],
+  };
+  const gated=claim({items:[gatedItem]});
+  const {store,completed}=fakeStore(gated);
+  const result=await runBulkMappingWorkerOnce(store,{batchId:gated.batchId,userId:"11111111-1111-4111-8111-111111111111"});
+  assert.equal(result.processedItems,1);
+  assert.equal(result.blockedItems,0);
+  const rows=completed[0] as Array<Record<string,unknown>>;
+  assert.equal(rows[0]?.readiness,"NEEDS_REVIEW");
+  assert.deepEqual(rows[0]?.issues,[]);
+});
+
 test("mapping worker blocks a template that remaps the imported stable ID",async()=>{
   const wrong=claim({items:[{...item,values:{external_id:"different-id",location:"Main Street 1"}}]});
   const {store,completed}=fakeStore(wrong);
