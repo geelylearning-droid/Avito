@@ -27,3 +27,10 @@ export class BulkPreparationIdentityConflictError extends Error {
     this.name = "BulkPreparationIdentityConflictError";
   }
 }
+
+export class BulkPreparationHeartbeatError extends Error {
+  constructor(message = "Bulk preparation heartbeat failed; worker must stop without completing the chunk.", options?: ErrorOptions) {
+    super(message, options);
+    this.name = "BulkPreparationHeartbeatError";
+  }
+}
