@@ -127,7 +127,7 @@ test("batch detail returns mapping stage state and row-level mapping counts",asy
   assert.equal(result.mappingNextSequence,2501);
   assert.deepEqual(result.mappingCounts,{APPLIED:2500,PENDING:6500});
   assert.equal(db.client.calls.length,3);
-  assert.match(db.client.calls[2]?.sql??"",/created_by_user_id/);
+  assert.match(db.client.calls[2]?.sql??"",/WHERE batch_id=\$1::uuid/);
 });
 
 test("claim uses the persisted cursor, bounded chunk size and database-clock lease",async()=>{
