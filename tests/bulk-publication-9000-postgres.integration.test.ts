@@ -347,6 +347,16 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       [created.batchId],
     );
     assert.deepEqual(mappedCounts.rows[0], { total: 9_000, needs_review: 9_000, blocked: 0, distinct_source_ids: 9_000 });
+    const mappingRun = await pool.query(
+      "SELECT status,processed_items,blocked_items,next_sequence FROM bulk_publication_mapping_runs WHERE batch_id=$1::uuid",
+      [created.batchId],
+    );
+    assert.deepEqual(mappingRun.rows[0], {
+      status: "COMPLETED",
+      processed_items: 9_000,
+      blocked_items: 0,
+      next_sequence: 9_001,
+    }, "the durable mapping-run cursor and counters must reconcile to all 9,000 mapped rows");
     const provenance = await pool.query(
       `SELECT mapped_fields->>'sourceId' AS source_id,
               mapped_fields->>'address' AS address,
