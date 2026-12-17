@@ -231,8 +231,12 @@ function typedValue(raw: Record<string, unknown>, expectedType: string, allowedO
   const value = raw[expectedType];
   if (expectedType === "title" || expectedType === "rich_text") {
     if (!Array.isArray(value)) throw new Error("text_value_invalid");
-    const text = value.map(part => isRecord(part) && isRecord(part.text) && typeof part.text.content === "string" ? part.text.content : "")
-      .join("");
+    const text = value.map(part => {
+      if (!isRecord(part)) throw new Error("text_segment_invalid");
+      if (typeof part.plain_text === "string") return part.plain_text;
+      if (isRecord(part.text) && typeof part.text.content === "string") return part.text.content;
+      throw new Error("text_segment_unsupported");
+    }).join("");
     return text || undefined;
   }
   if (expectedType === "number") {
