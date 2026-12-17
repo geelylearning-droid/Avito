@@ -421,3 +421,33 @@ CI success is not employee acceptance. Conversely, employee acceptance must not 
 ### Authority and approval
 
 The roadmap defines product priority; the execution plan defines current operational sequence/status; ADRs define accepted technical decisions; feature contracts define acceptance. In case of conflict, stop and resolve the conflict explicitly rather than improvising. No direct `main` changes, PR merges, external account connections, live publication or listing mutations are authorized by this governance section.
+
+
+## 2C. Mandatory best-system selection — no sunk-cost protection (2026-12-17)
+
+**We optimize for the best safe product, not for preserving our own code.** Existing implementation receives no preference merely because we have already invested time or money in it.
+
+Whenever a credible external/open-source system, repository, library or architecture is identified for a capability we own or plan to build, we must compare it against our implementation at the same capability boundary. If the alternative is demonstrably superior and legally/security/operationally usable, the default decision is to **adopt or migrate to the superior solution**, not to keep building ours.
+
+### Mandatory comparison dimensions
+- functional coverage against the actual acceptance contract;
+- architectural clarity, separation of concerns and extensibility;
+- production readiness, stability, test depth and CI/release maturity;
+- security, privacy, licensing and platform-policy compliance;
+- scale, performance, memory behavior, retries, idempotency and recovery where relevant;
+- maintenance activity, dependency health and upstream support;
+- integration fit with our canonical property/fact/provenance model and employee workflow;
+- total cost, time-to-working-product and operational burden.
+
+### Decision rule
+1. Compare equivalent capability boundaries; do not compare a narrow API adapter with the whole Content Studio.
+2. If a candidate clearly wins on the required dimensions and meets all hard gates, record **ADOPT / INTEGRATE / MIGRATE** as the preferred decision. Do not retain our implementation merely because it is already written.
+3. Treat past engineering effort as a sunk cost. Count only forward-looking migration, integration, training, operational, security and regression costs.
+4. Preserve only the parts that remain superior or are required as agency-specific orchestration, canonical data, provenance, approvals, audit or business logic.
+5. If the candidate is better but not a drop-in replacement, prefer a staged migration behind a narrow adapter, with parity tests and a rollback path. Do not continue expanding the weaker implementation while the migration decision is unresolved.
+6. If it is not superior or cannot pass license/security/platform/acceptance gates, record why and continue the existing path. “We already built it” is never a valid reason.
+7. For material replacement, document evidence, capability boundary, parity/gap matrix, total forward cost, migration sequence, data compatibility, rollback and explicit owner approval before destructive or release actions.
+
+This rule applies both before starting a new component and when a superior candidate appears mid-development. It overrides any informal presumption to preserve in-house code, but does not authorize PR merges, production cutovers, external account access or live mutations without their separate approvals.
+
+**Example — Avito MCP:** if a verified Avito MCP implementation proves more complete, better maintained and safer for the specific official API adapter capability, we should use/adapt it rather than build a competing adapter. It does not automatically replace our property passport, batch manager, content generation or provenance domains if it does not provide those capabilities. The decision must follow a source-level, license and account-scope comparison, not repository popularity or README claims.
