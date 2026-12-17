@@ -1,4 +1,4 @@
-import { BulkPreparationAuthorizationError, BulkPreparationIdentityConflictError, BulkPreparationLeaseLostError, type BulkPreparationPersistenceContext } from "./preparation-contract.js";
+import { BulkPreparationAuthorizationError, BulkPreparationHeartbeatError, BulkPreparationIdentityConflictError, BulkPreparationLeaseLostError, type BulkPreparationPersistenceContext } from "./preparation-contract.js";
 import {
   generateReviewedDraft,
   type ReviewedDraftContentStore,
@@ -10,6 +10,13 @@ import type { BulkPreparationItem, ClaimedBulkPreparationChunk, BulkPreparationI
 export interface BulkPreparationWorkerStore {
   listRunnableBatches(limit?: number): Promise<Array<{ batchId: string; userId: string }>>;
   claimNextChunk(input: { batchId: string; userId: string; chunkSize?: number; leaseSeconds?: number }): Promise<ClaimedBulkPreparationChunk | undefined>;
+  heartbeatLease(input: {
+    batchId: string;
+    userId: string;
+    leaseToken: string;
+    itemIds: readonly string[];
+    leaseSeconds?: number;
+  }): Promise<{ leaseExpiresAt: string; renewedItems: number }>;
   completeChunk(input: {
     batchId: string;
     userId: string;
@@ -230,18 +237,59 @@ export interface BulkPreparationWorkerResult {
   remainingWork: boolean;
 }
 
+function startChunkLeaseHeartbeat(
+  store: BulkPreparationWorkerStore,
+  input: { batchId: string; userId: string; leaseToken: string; itemIds: readonly string[]; leaseSeconds: number; intervalMs: number },
+): { race<T>(work: Promise<T>): Promise<T>; stop(): Promise<void> } {
+  let stopped = false;
+  let failure: unknown;
+  let pending: Promise<void> | undefined;
+  let rejectFailure: ((error: unknown) => void) | undefined;
+  const failed = new Promise<never>((_resolve,reject) => { rejectFailure = reject; });
+  void failed.catch(() => undefined);
+  const timer = setInterval(() => {
+    if (stopped || pending) return;
+    pending = store.heartbeatLease({
+      batchId:input.batchId,userId:input.userId,leaseToken:input.leaseToken,
+      itemIds:input.itemIds,leaseSeconds:input.leaseSeconds,
+    }).then(() => undefined).catch(error => {
+      failure = error instanceof BulkPreparationLeaseLostError || error instanceof BulkPreparationHeartbeatError
+        ? error
+        : new BulkPreparationHeartbeatError("Bulk preparation heartbeat failed; chunk completion is fenced.",{cause:error});
+      stopped = true;
+      clearInterval(timer);
+      rejectFailure?.(failure);
+    }).finally(() => { pending = undefined; });
+  },input.intervalMs);
+  return {
+    race<T>(work: Promise<T>): Promise<T> {
+      return Promise.race([work,failed]);
+    },
+    async stop(): Promise<void> {
+      stopped = true;
+      clearInterval(timer);
+      if (pending) await pending;
+      if (failure) throw failure;
+    },
+  };
+}
+
 /** One-shot bounded worker. It processes no more than the configured item/chunk limits. */
 export async function runBulkPreparationWorkerOnce(
   store: BulkPreparationWorkerStore,
   processItem: (batchId: string, userId: string, item: BulkPreparationItem, leaseContext: BulkPreparationPersistenceContext) => Promise<BulkPreparationItemCompletion>,
-  options: { batchLimit?: number; maxChunks?: number; chunkSize?: number; leaseSeconds?: number } = {},
+  options: { batchLimit?: number; maxChunks?: number; chunkSize?: number; leaseSeconds?: number; heartbeatIntervalMs?: number } = {},
 ): Promise<BulkPreparationWorkerResult> {
   const batchLimit = options.batchLimit ?? 10;
   const maxChunks = options.maxChunks ?? 10;
-  const chunkSize = options.chunkSize ?? 25;
+  const chunkSize = options.chunkSize ?? 10;
+  const leaseSeconds = options.leaseSeconds ?? 300;
+  const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 30_000;
   if (!Number.isInteger(batchLimit) || batchLimit < 1 || batchLimit > 50) throw new Error("batchLimit must be between 1 and 50.");
   if (!Number.isInteger(maxChunks) || maxChunks < 1 || maxChunks > 500) throw new Error("maxChunks must be between 1 and 500.");
   if (!Number.isInteger(chunkSize) || chunkSize < 1 || chunkSize > 100) throw new Error("chunkSize must be between 1 and 100.");
+  if (!Number.isInteger(leaseSeconds) || leaseSeconds < 30 || leaseSeconds > 900) throw new Error("leaseSeconds must be between 30 and 900.");
+  if (!Number.isInteger(heartbeatIntervalMs) || heartbeatIntervalMs < 1 || heartbeatIntervalMs >= leaseSeconds*1000) throw new Error("heartbeatIntervalMs must be positive and shorter than the lease.");
   const batches = await store.listRunnableBatches(batchLimit);
   const result: BulkPreparationWorkerResult = {
     processedChunks:0,processedItems:0,generatedItems:0,blockedItems:0,failedItems:0,completedBatches:0,remainingWork:false,
@@ -249,38 +297,48 @@ export async function runBulkPreparationWorkerOnce(
   for (const batch of batches) {
     while (result.processedChunks < maxChunks) {
       const chunk = await store.claimNextChunk({
-        batchId:batch.batchId,userId:batch.userId,chunkSize,leaseSeconds:options.leaseSeconds,
+        batchId:batch.batchId,userId:batch.userId,chunkSize,leaseSeconds,
       });
       if (!chunk) break;
       const outcomes: BulkPreparationItemCompletion[] = [];
-      let authorizationRevoked = false;
-      for (const item of chunk.items) {
-        let outcome: BulkPreparationItemCompletion;
-        if (authorizationRevoked) {
-          outcome = {
-            itemId:item.id,status:"BLOCKED",errorCode:"EMPLOYEE_AUTHORIZATION_REVOKED",
-            issues:[issue("employee_authorization_revoked","Подготовка остановлена: актуальные права сотрудника не подтверждены.")],
-          };
-        } else {
-          try {
-            outcome = await processItem(batch.batchId,batch.userId,item,{
-              batchId:batch.batchId,itemId:item.id,userId:batch.userId,
-              batchLeaseToken:chunk.leaseToken,itemClaimToken:item.claimToken ?? chunk.leaseToken,
-            });
-          } catch (error) {
-            if (error instanceof BulkPreparationLeaseLostError) throw error;
+      const heartbeat = startChunkLeaseHeartbeat(store,{
+        batchId:batch.batchId,userId:batch.userId,leaseToken:chunk.leaseToken,
+        itemIds:chunk.items.map(item=>item.id),leaseSeconds,intervalMs:heartbeatIntervalMs,
+      });
+      try {
+        let authorizationRevoked = false;
+        for (const item of chunk.items) {
+          let outcome: BulkPreparationItemCompletion;
+          if (authorizationRevoked) {
             outcome = {
-              itemId:item.id,status:"FAILED",errorCode:"UNHANDLED_PREPARATION_ERROR",
-              issues:[issue("unhandled_preparation_error",error instanceof Error ? error.message.slice(0,500) : "Unknown preparation error.")],
+              itemId:item.id,status:"BLOCKED",errorCode:"EMPLOYEE_AUTHORIZATION_REVOKED",
+              issues:[issue("employee_authorization_revoked","Подготовка остановлена: актуальные права сотрудника не подтверждены.")],
             };
+          } else {
+            try {
+              outcome = await heartbeat.race(processItem(batch.batchId,batch.userId,item,{
+                batchId:batch.batchId,itemId:item.id,userId:batch.userId,
+                batchLeaseToken:chunk.leaseToken,itemClaimToken:item.claimToken ?? chunk.leaseToken,
+              }));
+            } catch (error) {
+              if (error instanceof BulkPreparationLeaseLostError || error instanceof BulkPreparationHeartbeatError) throw error;
+              outcome = {
+                itemId:item.id,status:"FAILED",errorCode:"UNHANDLED_PREPARATION_ERROR",
+                issues:[issue("unhandled_preparation_error",error instanceof Error ? error.message.slice(0,500) : "Unknown preparation error.")],
+              };
+            }
           }
+          if (outcome.errorCode === "EMPLOYEE_AUTHORIZATION_REVOKED") authorizationRevoked = true;
+          outcomes.push(outcome);
+          result.processedItems += 1;
+          if (outcome.status === "GENERATED_NEEDS_REVIEW") result.generatedItems += 1;
+          else if (outcome.status === "BLOCKED") result.blockedItems += 1;
+          else result.failedItems += 1;
         }
-        if (outcome.errorCode === "EMPLOYEE_AUTHORIZATION_REVOKED") authorizationRevoked = true;
-        outcomes.push(outcome);
-        result.processedItems += 1;
-        if (outcome.status === "GENERATED_NEEDS_REVIEW") result.generatedItems += 1;
-        else if (outcome.status === "BLOCKED") result.blockedItems += 1;
-        else result.failedItems += 1;
+        await heartbeat.stop();
+      } catch (error) {
+        await heartbeat.stop().catch(() => undefined);
+        throw error;
       }
       const completed = await store.completeChunk({
         batchId:batch.batchId,userId:batch.userId,leaseToken:chunk.leaseToken,results:outcomes,
