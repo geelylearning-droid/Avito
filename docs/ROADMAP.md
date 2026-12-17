@@ -324,3 +324,8 @@ Historical engineering effort is a sunk cost. It is not a reason to keep an infe
 When a credible superior candidate appears, pause expansion of the overlapping internal component while completing a bounded comparison. Require source-level evidence, a parity/gap matrix, exact capability boundary, license and maintenance verification, forward-cost comparison, migration/rollback plan and owner approval before a material cutover. Popularity, a polished README or a larger feature list alone is not proof.
 
 This rule is complementary to strategy lock: strategy lock prevents speculative churn; verified superiority is a valid evidence-based reason to change course. Research must still end with a recorded decision. See [ARCHITECTURE.md](ARCHITECTURE.md) section 2B, [OPEN_SOURCE_FIRST_DEVELOPMENT_POLICY.md](OPEN_SOURCE_FIRST_DEVELOPMENT_POLICY.md), and [ADR: Strategy lock and development change control](adr/2026-12-17-strategy-lock-and-change-control.md).
+
+
+## Automated validation pause — owner decision 2026-12-17
+
+GitHub test/CI quota is exhausted. By owner instruction, do not start tests, typecheck, GitHub Actions workflows or reruns until **2027-01-01**. Continue bounded implementation and static review only. Mark CI and test acceptance **PENDING — QUOTA PAUSE**, not passed and not failed. In January, validate the exact current candidate SHA before any merge/release. PR #225 latest candidate at the pause: `3a76cb1cc0b4e5955b38e1d22934bc49a9951078`; the combined 100-object PostgreSQL + shared-generator acceptance has been authored but not run.
