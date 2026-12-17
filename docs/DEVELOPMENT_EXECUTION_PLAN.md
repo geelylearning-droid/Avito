@@ -42,7 +42,8 @@ The product remains separated into:
 | #203 | Listing Intelligence P1 + matured economics P2; base integration | `6a2cad05192509ff0a96090eb9322bd2983f40b5`; CI #49916633719 passed on exact SHA | Draft/open, not merged. P1/P2 implementation and CI verified; employee walkthrough remains open. Freeze feature expansion pending acceptance. |
 | #204 | Photo Intelligence technical metadata foundation; base integration | `e667dfd9d83e65512b665028a25eadeac43a14b3`; CI #50006339573 passed on exact SHA | Draft/open, not merged. Metadata-only technical assessment integrated with upload response; no pixel-level or CTR claims. |
 | #205 | Evidence-gated cover recommendation; base integration | `2b2fa555d9096752b896bd54be746b4fadfd7556`; CI #50006822619 passed on exact SHA | Draft/open, not merged. Recommendations return RECOMMEND / NO_CHANGE / INSUFFICIENT_DATA; employee acceptance and pipeline unification remain open. |
-| #202 | Roadmap and execution ledger; base integration | `5b94538441f24c78ea40d9b558e89e05fd4b5c0c`; CI #50008282046 passed on exact SHA | Draft/open, not merged. Contains updated P3 Bulk Publication B0 evidence ledger; employee walkthrough remains open. |
+| #202 | Roadmap and execution ledger; base integration | `c1294bead31cf0105ee7754c8661b9647d92ea24`; CI #50008880202 passed on exact SHA | Draft/open, not merged. Contains B0 findings and execution ledger; latest subsequent docs update will require new exact-SHA CI. |
+| #206 | Bulk Publication B1a offline CSV import core; base integration | `785c424a5e7c8586e3498320cc9e64a9f75ec4b6`; CI #50009151511 in progress at last check | Draft/open, not merged. CSV parser, idempotent preview plan and 9,000-row chunking fixture; XLSX, persistence, queue/UI and XML remain out of scope. |
 
 ### Confirmed integration event
 - PR #201 was explicitly approved and squash-merged into `integration/content-studio-stack-2026-12`, merge commit `46ee12e5c056a0ccca64b94169d37d2048189a6f`.
@@ -191,7 +192,7 @@ Exit criteria:
 - No causal or budget action is inferred from observational economics.
 
 ### Stage 4 — Bulk Publication Studio (P3)
-**Status: ROADMAP APPROVED; B0 DISCOVERY IN PROGRESS; IMPLEMENTATION NOT STARTED**
+**Status: ROADMAP APPROVED; B0 PARTIALLY DOCUMENTED WITH OFFICIAL-SCHEMA BLOCKER; B1a CSV CORE IN PROGRESS**
 
 Business outcome:
 An employee prepares and exports a batch of up to 9,000 real-estate listings as one managed workflow instead of opening, preparing and publishing each listing individually. The 9,000 figure is an internal acceptance target for batch processing, not a claim about Avito's per-request limit or guaranteed acceptance.
@@ -231,7 +232,12 @@ Evidence / progress:
 - [ ] B0 — verify official media rules, feed bytes/item/URL limits, fetch behavior, auth/account binding, upload trigger semantics/rate limit and complete v4 status/item schemas.
 - [ ] B0 — compare verified category fields with the current property passport and produce a source/date/confidence contract matrix.
 - [ ] B0 — decide whether category schema can be sourced from public documentation or requires a separately authorized account-scoped metadata read. Do not connect Avito as part of this discovery step.
-- [ ] B1 — implement 9,000-record offline import/batch manager.
+- [x] Opened Draft PR #206 for B1a offline CSV import core: RFC-style parsing, per-row diagnostics, stable source IDs, duplicate conflicts, deterministic SHA-256 row/batch fingerprints, CREATE / UPDATE_CANDIDATE / NOOP / CONFLICT preview, and bounded chunk iteration.
+- [x] Added a 9,000-row synthetic fixture asserting deterministic planning and 36 bounded chunks of 250 records. This is a focused code test, not yet a full load/performance or memory benchmark.
+- [ ] Complete exact-head CI for PR #206 and review parser/identity invariants.
+- [ ] B1b — XLSX and passport ZIP/manifest ingestion, after confirming parser/dependency strategy and archive safety.
+- [ ] B1c — persistent batch/job records, idempotent resume cursor, row-level state and employee progress UI.
+- [ ] B1 — complete 9,000-record offline import/batch manager acceptance (bounded memory, idempotent retry, isolated errors, resume after interruption).
 - [ ] B2 — bulk preparation/readiness and resumable processing.
 - [ ] B3 — official XML generation and schema validation.
 - [ ] B4 — export UX and employee acceptance.
@@ -356,10 +362,10 @@ Rules:
 
 ## 5. Immediate next actions (ordered)
 
-1. B0: obtain a usable official real-estate Autoload template/field definition and inspect the XML checker; if inaccessible without account connection, document the blocker and request a user-supplied official template before schema-specific XML work.
-2. B0: complete a field-by-field passport-to-category contract matrix with source, retrieval date, required/conditional status, enum values, dependencies and confidence. Keep unknown fields explicitly UNKNOWN.
-3. B0: verify feed/media limits, upload trigger/profile semantics, authorization/account prerequisites and v4 status/item response details; no Avito connection or mutation in this step.
-4. Once the official category contract is grounded, start B1 offline batch import for the 9,000-record acceptance target. Do not wait for live Autoload authorization to implement import, batch control and safe local preparation.
+1. Complete exact-head CI and bounded review for PR #206 B1a; keep it Draft and unmerged.
+2. Continue B1b/B1c only after B1a passes, prioritizing XLSX/manifest import and persisted resumable batch state over a premature UI.
+3. B0: obtain a usable official real-estate Autoload template/field definition and inspect the XML checker; if inaccessible without account connection, document the blocker and request a user-supplied official template before schema-specific XML work.
+4. B0: complete a field-by-field passport-to-category contract matrix with source, retrieval date, required/conditional status, enum values, dependencies and confidence. Keep unknown fields explicitly UNKNOWN.
 5. Keep PR #187, #203, #204 and #205 Draft until employee acceptance or a concrete bounded review gate is met; no merge without separate owner approval.
 6. Keep live Autoload submission (B5), all other Avito/CRM integrations, live listing mutations and budget execution deferred without separate authorization.
 
