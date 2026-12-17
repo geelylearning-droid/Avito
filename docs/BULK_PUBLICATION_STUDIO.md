@@ -1,6 +1,6 @@
 # Bulk Publication Studio — пакетная подготовка и публикация объявлений
 
-**Статус:** ROADMAP APPROVED / B1a CSV CORE CI VERIFIED / B1b XLSX + PASSPORT ZIP IMPLEMENTED, CI PENDING  
+**Статус:** ROADMAP APPROVED / B1a CSV + B1b XLSX/PASSPORT ZIP CI VERIFIED / B1c NOT STARTED  
 **Дата включения в дорожную карту:** 2026-12-17  
 **Целевой масштаб:** до 9 000 объявлений в одном управляемом пакетном процессе. Это целевой сценарий приёмки, а не утверждение о лимите или гарантированной пропускной способности Avito Autoload.
 
@@ -68,9 +68,9 @@
 
 ### B1 — Bulk import and batch control (offline)
 - CSV: реализован RFC-style parser, per-row diagnostics, stable source ID, duplicate conflict handling, deterministic SHA-256 row/batch fingerprints, preview actions CREATE / UPDATE_CANDIDATE / NOOP / CONFLICT and bounded chunk iterator. PR #206 exact SHA `860c93672e48108e5a0bd23404873612b191331e` passed CI #50009392642; a 9,000-row fixture verifies 36 chunks of 250. This is not yet a full load/memory benchmark.
-- XLSX: implemented in stacked Draft PR #207 using ExcelJS; selects the only non-empty worksheet or requires an explicit sheet name, rejects formulas/error cells, merged cells and invalid headers, and applies row/column/cell/byte limits. Exact-head CI is pending.
-- Passport ZIP: implemented in stacked Draft PR #207 using a root `manifest.csv` (`source_id,file_path,document_type`) and one PDF/DOCX per source ID. ZIP entries are inspected without filesystem extraction; traversal, absolute/backslash paths, symlinks/special files, encrypted entries, duplicate paths, unreferenced files, and excessive compressed/expanded sizes are rejected. Documents are streamed one at a time through the existing passport text extractor; per-file failures become NEEDS_REVIEW and extracted facts are not auto-approved.
-- Current B1 gaps: field mapping templates, persisted batch/job records, idempotent resume cursor, queue/backpressure, aggregate progress UI and full 9,000-record end-to-end acceptance.
+- XLSX: implemented in stacked Draft PR #207 using ExcelJS; selects the only non-empty worksheet or requires an explicit sheet name, rejects formulas/error cells, merged cells and invalid headers, and applies row/column/cell/byte limits. Exact head `3903df94f6b68647d577d747a21a30756c86215f` passed CI run #50010859224; both required jobs succeeded.
+- Passport ZIP: implemented in stacked Draft PR #207 using a root `manifest.csv` (`source_id,file_path,document_type`) and one PDF/DOCX per source ID. ZIP entries are inspected without filesystem extraction; traversal, absolute/backslash paths, symlinks/special files, encrypted entries, duplicate paths, unreferenced files, and excessive compressed/expanded sizes are rejected. Documents are streamed one at a time through the existing passport text extractor; per-file failures become NEEDS_REVIEW and extracted facts are not auto-approved. Exact-head CI passed in run #50010859224.
+- Current B1 gaps: field mapping templates, persisted batch/job records, idempotent resume cursor, queue/backpressure, aggregate progress UI and full 9,000-record end-to-end acceptance. CSV/XLSX/ZIP parsing alone is not a complete managed batch workflow.
 - Internal import limits are safety defaults only, not Avito feed or account limits.
 
 ### B2 — Bulk preparation and review
@@ -148,7 +148,8 @@ Source: APIs.io Avito Autoload API catalog, crawled 2026-12-17; underlying OpenA
 
 ### 9.4 B1 implementation evidence (2026-12-17)
 - PR #206 (B1a) is Draft/open, based on the integration branch. Exact head `860c93672e48108e5a0bd23404873612b191331e` passed CI run [#50009392642](https://github.com/geelylearning-droid/Avito/actions/runs/50009392642); both required jobs succeeded. It implements CSV parsing and preview-only deterministic import planning, not persistence or publication.
-- PR #207 (B1b) is Draft/open and stacked on PR #206's feature branch. Current head `f9934e732c90dc00e932f6aaba58884d6a1c4e43`; CI run #50010355548 is in progress. It adds XLSX parsing, guarded ZIP inspection, manifest mapping and streamed PDF/DOCX passport text extraction. Do not mark B1b CI VERIFIED until both required jobs pass on the exact current head.
+- PR #207 (B1b) is Draft/open and stacked on PR #206's feature branch. Initial head `f9934e732c90dc00e932f6aaba58884d6a1c4e43` exposed an ExcelJS CommonJS/ESM interop issue in the test harness; the runtime import was corrected through `createRequire(import.meta.url)`. Exact current head `3903df94f6b68647d577d747a21a30756c86215f` passed CI run [#50010859224](https://github.com/geelylearning-droid/Avito/actions/runs/50010859224); both required jobs succeeded. It adds XLSX parsing, guarded ZIP inspection, manifest mapping and streamed PDF/DOCX passport text extraction.
+- B1c (persistent batch/job state, idempotent resume cursor, row-level progress and employee control surface) has not started.
 - PR #207 adds `exceljs`, `yauzl` and `@types/yauzl`; the repository currently has no committed package lockfile and CI installs with `npm install`.
 - Synthetic 9,000-row CSV coverage is not a production-scale throughput or memory benchmark. XLSX/ZIP limits are internal safety defaults only.
 - Neither PR connects Avito/CRM, writes to the database, publishes listings, approves extracted facts, or builds XML.
