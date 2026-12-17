@@ -57,3 +57,36 @@ test("rejects unknown transformation payloads",()=>{
  const issues=validateBulkFieldMapping({...d,rules:[{targetField:"sourceId",sourceColumn:"external_id",transformation:{type:"eval",code:"process.env"} as never}]},h);
  assert.ok(issues.some(x=>x.code==="mapping_invalid_definition"));
 });
+
+
+test("maps the exact Notion operator review and canonical identity fields",()=>{
+ const h=["source_record_id","verified_property_id","verified_passport_id","operator_review_status","identity_status","source_revision","reviewed_source_revision","operator_reviewed_at","operator_reviewer","agency_relationship"];
+ const d:BulkFieldMappingDefinition={
+  templateId:"notion-inventory",templateVersion:1,sourceNamespace:"agency-notion-inventory-v1",
+  headerFingerprint:fingerprintBulkHeaders(h),
+  rules:[
+   {targetField:"sourceId",sourceColumn:"source_record_id",transformation:{type:"trim"}},
+   {targetField:"verifiedPropertyId",sourceColumn:"verified_property_id",transformation:{type:"trim"}},
+   {targetField:"verifiedPassportId",sourceColumn:"verified_passport_id",transformation:{type:"trim"}},
+   {targetField:"operatorReviewStatus",sourceColumn:"operator_review_status",transformation:{type:"trim"}},
+   {targetField:"identityStatus",sourceColumn:"identity_status",transformation:{type:"trim"}},
+   {targetField:"sourceRevision",sourceColumn:"source_revision",transformation:{type:"trim"}},
+   {targetField:"reviewedSourceRevision",sourceColumn:"reviewed_source_revision",transformation:{type:"trim"}},
+   {targetField:"operatorReviewedAt",sourceColumn:"operator_reviewed_at",transformation:{type:"trim"}},
+   {targetField:"operatorReviewer",sourceColumn:"operator_reviewer",transformation:{type:"trim"}},
+   {targetField:"agencyRelationship",sourceColumn:"agency_relationship",transformation:{type:"trim"}},
+  ],
+  requiredFields:["sourceId","verifiedPropertyId","verifiedPassportId","operatorReviewStatus","identityStatus","sourceRevision","reviewedSourceRevision","operatorReviewedAt","operatorReviewer","agencyRelationship"],
+ };
+ const row=mapBulkRows([{rowNumber:2,values:{
+  source_record_id:"NOTION-OBJ-001",verified_property_id:"55555555-5555-4555-8555-555555555555",
+  verified_passport_id:"77777777-7777-4777-8777-777777777777",operator_review_status:"Подтверждён",
+  identity_status:"Сопоставлен",source_revision:"rev-1",reviewed_source_revision:"rev-1",
+  operator_reviewed_at:"2026-12-17T10:30:00+03:00",operator_reviewer:"operator-user",
+  agency_relationship:"Собственный",
+ }}],h,d)[0]!;
+ assert.equal(row.readiness,"NEEDS_REVIEW");
+ assert.equal(row.fields.verifiedPropertyId,"55555555-5555-4555-8555-555555555555");
+ assert.equal(row.fields.verifiedPassportId,"77777777-7777-4777-8777-777777777777");
+ assert.equal(row.fields.operatorReviewStatus,"Подтверждён");
+});
