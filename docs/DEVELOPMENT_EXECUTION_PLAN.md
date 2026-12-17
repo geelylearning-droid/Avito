@@ -433,3 +433,31 @@ Rules:
 **Bulk Publication decision (2026-12-17):** approved for roadmap as the next Publication Studio priority after the active P1/P2 slice. B1a–B1f have substantial code and exact-SHA CI evidence, including PostgreSQL 9,000-row crash/recovery acceptance; employee acceptance remains open. The first-pass side-by-side reuse audit is complete and recorded. Preserve B1; defer pg-boss unless measured B2/B3 orchestration needs justify a second queue layer; use fast-xml-builder as a later B3 serializer candidate only after official schema verification. The initial scope remains offline-first preparation and XML export for up to 9,000 listings, with live Autoload submission separately gated.
 
 **Current overall position (2026-12-17):** P0 is implemented/CI verified but employee acceptance remains open. P1/P2 are implemented in PR #203 and exact-SHA CI passed on final feature SHA `6a2cad05192509ff0a96090eb9322bd2983f40b5` (run #49916633719); employee acceptance remains open and feature expansion is frozen. Photo Intelligence PR #204 and evidence-gated cover PR #205 passed exact-head CI on their recorded SHAs. Bulk Publication B1a–B1f are CI verified for their implemented scope, including 9,000-row PostgreSQL crash/recovery acceptance; employee acceptance remains open. B2a (#214), B2b (#215) and B2c (#216) passed exact-SHA CI. B2d (#222) passed exact-head CI on `a0de38fb6570152c7c789e7c980fdf64941e1981` (run #50048326792), including all 914 tests, the 9,000-row PostgreSQL mapping/resume acceptance and media backup/restore. B2a–B2d are CI verified for their implemented scope; employee acceptance remains open. B3 remains blocked because the official current Avito real-estate XML/category schema and media rules are not verified. No Avito/CRM integration, live listing mutation, publication, budget execution, or merge to `main` is authorized.
+
+
+## Owner-approved delivery reset — vertical-slice-first (2026-12-17)
+
+**Decision:** keep the existing architecture and completed work, but change the immediate execution order. The goal is a working employee workflow, not further infrastructure accumulation.
+
+### Current priority
+1. Freeze expansion of B2 infrastructure after B2e. Do not start B2f/B2g or another queue/orchestration layer unless the end-to-end workflow exposes a concrete blocker.
+2. Reconcile the current PR chain and documentation. PR #223 (B2e) passed both required CI jobs on exact head `0c9d1221ffc07d7f2bb46e9fa19093db12560382`, run #50050267027. This is CI evidence, not employee acceptance or release.
+3. Build and verify one complete single-property Publication Studio workflow: passport/source facts → fact review and provenance → grounded title/description → readiness result and employee-visible output.
+4. Extend the same workflow to a 100-object synthetic batch. Verify per-row status, errors, safe retry/resume, generated content and downloadable/reviewable results. Do not create a second content-generation pipeline.
+5. Add reviewed passport association and authoritative internal inventory reconciliation only after the inventory source and identity contract are defined. Until then, preserve NEEDS_REVIEW and do not claim readiness.
+6. Continue Bulk Publication B0 discovery in parallel only as a bounded documentation/research task. B3 XML remains blocked until the current official Avito residential-real-estate template/schema, required fields, enums, dependencies and media rules are obtained and recorded.
+7. Complete offline XML generation/validation/export only after the official contract is verified. Live Autoload submission, Avito/CRM connections and listing mutations remain separately gated and unauthorized.
+8. Once the employee workflow is accepted, run a 100-object end-to-end batch; then perform the 9,000-row scale/recovery acceptance against the completed workflow, not merely the intake/mapping subsystem.
+9. Return to Listing Intelligence expansion, Photo Intelligence expansion, Competitive Intelligence and Experiment & Learning only after the Publication Studio vertical slice is accepted or a documented business priority supersedes it.
+
+### Stop/go rules
+- One primary product direction at a time.
+- Every implementation task must name the employee outcome and acceptance evidence before coding.
+- Prefer completing an existing PR/vertical slice over opening another PR. Keep PRs Draft until their defined acceptance is met; no merge without separate owner approval.
+- CI, unit tests and synthetic load tests prove only the behavior they exercise. They do not prove employee usability, live source correctness, Avito acceptance or business impact.
+- No feature is ACCEPTED until the complete relevant employee workflow has been walked through and its evidence recorded. If hardware/access prevents walkthrough, mark acceptance OPEN and continue only bounded work that does not depend on it.
+- Do not add a dependency, queue, parser, adapter or parallel subsystem without a task-specific reuse audit and demonstrated need.
+- Do not widen scope because a technical subtask is convenient. Re-check the roadmap before every new substantial PR.
+- Preserve all existing security, provenance, fail-closed, open-source-first, no-live-mutation and no-`main`-direct-change constraints.
+
+**Immediate next action:** finish the documentation/PR-state reconciliation, then define and implement the single-property vertical slice using the existing passport, content and readiness capabilities. Do not begin another bulk infrastructure substage first.
