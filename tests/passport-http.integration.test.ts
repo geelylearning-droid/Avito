@@ -11,6 +11,9 @@ import pg from "pg";
 import { createSyntheticPassportDocx } from "./helpers/synthetic-passport-docx.js";
 import { hashEmployeePassword } from "../src/application/auth/employee-auth-crypto.js";
 import { PostgresEmployeeAuthStore } from "../src/infrastructure/db/postgres-employee-auth-store.js";
+import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
+import { createReviewedDraftBatchItemProcessor } from "../src/application/bulk-publication/preparation-worker.js";
+import type { BulkPreparationItem } from "../src/infrastructure/db/postgres-bulk-publication-preparation-store.js";
 
 const { Pool } = pg;
 const baseUrl = process.env.TEST_DATABASE_URL?.trim();
@@ -469,7 +472,111 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       const selection=await selectedDb.query("SELECT id::text,is_selected FROM content_versions WHERE property_id=$1 AND is_selected=true",[propertyId]);
       assert.equal(selection.rows.length,1,"exactly one edited version must become the primary version");
       assert.equal(selection.rows[0]?.id,editedBody.versionId);
+
     }finally{await selectedDb.end();}
+
+    // Combined PostgreSQL + shared-generator acceptance for 100 synthetic objects.
+    // The test fixtures are pre-reviewed only to exercise the downstream worker;
+    // production facts still require the normal passport and PKP review workflow.
+    const batchDb=new Pool({connectionString:databaseUrl,max:5});
+    try{
+      const reviewer=await batchDb.query(
+        "SELECT id::text FROM content_studio_users WHERE login_normalized='passport.http.reviewer'",
+      );
+      const reviewerId=String(reviewer.rows[0]?.id??"");
+      assert.match(reviewerId,/^[0-9a-f-]{36}$/i);
+      const identities=new Map<string,{propertyId:string;passportId:string}>();
+      const items:BulkPreparationItem[]=[];
+      for(let index=0;index<100;index++){
+        const sourceId="pg-preparation-"+String(index+1).padStart(3,"0");
+        const fixturePropertyId=randomUUID();
+        const fixturePassportId=randomUUID();
+        const itemId=randomUUID();
+        const reviewedFields={area:"42"};
+        await batchDb.query(
+          "INSERT INTO properties(id,property_type,status) VALUES($1,'apartment','AVAILABLE')",
+          [fixturePropertyId],
+        );
+        await batchDb.query(
+          "INSERT INTO passport_documents(id,property_id,original_name,mime_type,byte_size,sha256,storage_key,extracted_text,extracted_fields,parser_version,status,reviewed_at,reviewed_fields) VALUES($1,$2,$3,'application/vnd.openxmlformats-officedocument.wordprocessingml.document',128,$4,$5,'Площадь: 42 м²',$6::jsonb,'synthetic-acceptance','REVIEWED',now(),$6::jsonb)",
+          [fixturePassportId,fixturePropertyId,sourceId+".docx","a".repeat(64),"synthetic/"+fixturePassportId+".docx",JSON.stringify(reviewedFields)],
+        );
+        const fact=await batchDb.query(
+          "INSERT INTO property_facts(property_id,scope,field_key,value,normalized_value,status,verified_at) VALUES($1,'unit','area',to_jsonb('42'::text),'42','confirmed',now()) RETURNING id::text",
+          [fixturePropertyId],
+        );
+        await batchDb.query(
+          "INSERT INTO property_fact_evidence(fact_id,source_url,excerpt,observed_at,evidence_role) VALUES($1,$2,'Синтетический проверенный паспорт',now(),'supports')",
+          [fact.rows[0]!.id,"passport-document:"+fixturePassportId],
+        );
+        await batchDb.query(
+          "INSERT INTO property_fact_reviews(fact_id,reviewer_id,decision,resulting_status,review_note,reviewer_user_id) VALUES($1,$2,'confirm','confirmed','Synthetic pre-reviewed fixture',$2::uuid)",
+          [fact.rows[0]!.id,reviewerId],
+        );
+        await batchDb.query(
+          "INSERT INTO passport_document_reviews(passport_id,property_id,reviewer_user_id,decision,reviewed_fields) VALUES($1,$2,$3,'CONFIRM_EXTRACTED_FIELDS',$4::jsonb)",
+          [fixturePassportId,fixturePropertyId,reviewerId,JSON.stringify(reviewedFields)],
+        );
+        identities.set(sourceId,{propertyId:fixturePropertyId,passportId:fixturePassportId});
+        items.push({
+          id:itemId,sequenceNo:index+1,rowNumber:index+2,sourceId,action:"CREATE",
+          sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
+          mappedFields:{sourceId,propertyType:"apartment",areaM2:42,status:"AVAILABLE"},
+          fieldProvenance:{areaM2:{sourceColumn:"area",rawValue:"42",reviewStatus:"UNVERIFIED_SOURCE_VALUE"}},
+          mappingIssues:[],mappingSnapshotSha256:"b".repeat(64),attempts:0,
+        });
+      }
+      const contentStore=new PostgresContentStudioStore(batchDb);
+      let batchModelCalls=0;
+      const processor=createReviewedDraftBatchItemProcessor({
+        db:batchDb,
+        contentStore,
+        modelFactory:()=>({
+          generate:async({requiredAngles})=>{
+            batchModelCalls++;
+            const description="Площадь квартиры составляет 42 м². Характеристика подтверждена документами объекта. Чтобы получить подробную информацию и согласовать просмотр, свяжитесь с нашим специалистом.";
+            return requiredAngles.map((angle,index)=>({
+              angle,title:["Квартира с подтверждённой площадью","Проверенная квартира для просмотра","Квартира — основные характеристики"][index]!,
+              description:description+(index===1?" Ответим на вопросы по объекту.":index===2?" Расскажем об условиях просмотра.":""),
+              usedFactKeys:["areaM2"],
+            }));
+          },
+        }),
+        apiKeyConfigured:true,
+        modelName:"synthetic-bulk-acceptance",
+        identityResolver:{
+          resolve:async(sourceId)=>identities.get(sourceId),
+        },
+      });
+      const firstPass=await Promise.all(items.map(item=>processor("synthetic-postgres-batch",reviewerId,item)));
+      assert.equal(firstPass.length,100);
+      assert.ok(firstPass.every(result=>result.status==="GENERATED_NEEDS_REVIEW"),
+        "all 100 synthetic objects must pass the real passport and PKP gates into employee review");
+      assert.equal(batchModelCalls,100,"the shared generator must be called once for each object");
+      const audit=await batchDb.query(
+        "SELECT COUNT(*)::int AS count,COUNT(DISTINCT idempotency_key)::int AS unique_keys FROM content_generation_audit WHERE idempotency_key LIKE 'bulk-preparation:synthetic-postgres-batch:%'",
+      );
+      assert.equal(audit.rows[0]?.count,100,"each object must persist one idempotent generation audit");
+      assert.equal(audit.rows[0]?.unique_keys,100);
+      const versions=await batchDb.query(
+        "SELECT COUNT(*)::int AS count,COUNT(DISTINCT property_id)::int AS properties FROM content_versions WHERE property_id IN (SELECT id FROM properties WHERE source_payload->>'syntheticBatch'='true')",
+      );
+      // The service intentionally stores existing property rows without replacing their source payload.
+      // Count generated variants by the idempotency audit's property set instead.
+      const generatedVersions=await batchDb.query(
+        "SELECT COUNT(*)::int AS count,COUNT(DISTINCT property_id)::int AS properties FROM content_versions WHERE property_id IN (SELECT property_id FROM content_generation_audit WHERE idempotency_key LIKE 'bulk-preparation:synthetic-postgres-batch:%')",
+      );
+      assert.equal(generatedVersions.rows[0]?.count,300,"three content variants must be persisted for each object");
+      assert.equal(generatedVersions.rows[0]?.properties,100);
+      const retry=await Promise.all(items.map(item=>processor("synthetic-postgres-batch",reviewerId,item)));
+      assert.equal(retry.length,100);
+      assert.ok(retry.every(result=>result.status==="GENERATED_NEEDS_REVIEW"));
+      assert.equal(batchModelCalls,100,"retry must reuse persisted results without another model call");
+      const afterRetry=await batchDb.query(
+        "SELECT COUNT(*)::int AS audits FROM content_generation_audit WHERE idempotency_key LIKE 'bulk-preparation:synthetic-postgres-batch:%'",
+      );
+      assert.equal(afterRetry.rows[0]?.audits,100,"retry must not duplicate generation audit rows");
+    }finally{await batchDb.end();}
 
   }catch(error){
     if(server) throw new Error((error instanceof Error?error.message:String(error))+"\nServer output:\n"+serverOutput);
