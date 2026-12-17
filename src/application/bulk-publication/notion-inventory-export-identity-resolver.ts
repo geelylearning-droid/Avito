@@ -33,6 +33,9 @@ export class NotionInventoryExportIdentityResolver implements BulkPreparationIde
     if(!sourceNamespace.trim()||sourceNamespace.length>160||item.sourceNamespace!==sourceNamespace) {
       throw new BulkPreparationIdentityConflictError("The immutable mapping snapshot has no valid or matching Notion source namespace.");
     }
+    if(text(fields,"sourceNamespaceCheck")!==sourceNamespace) {
+      throw new BulkPreparationIdentityConflictError("The exported Notion source_namespace does not match the immutable mapping snapshot namespace.");
+    }
     if(!item.sourceId||item.sourceId!==sourceId||text(fields,"sourceId")!==sourceId) {
       throw new BulkPreparationIdentityConflictError("The persisted source ID and mapped Notion source_record_id do not match exactly.");
     }
