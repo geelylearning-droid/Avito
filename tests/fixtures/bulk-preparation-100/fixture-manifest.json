@@ -42,8 +42,8 @@
     },
     {
       "path": "orchestration-scenarios.json",
-      "sizeBytes": 13520,
-      "sha256": "074f6a6d94f62b9b092937326f9a93370c62b0e80f15ebc8b528b20391b9e6f2"
+      "sizeBytes": 13838,
+      "sha256": "46c90d7ad208c8f4fcfa14b39374f7838b6d27c0d4356c1811614a9ef95c6d25"
     },
     {
       "path": "README.md",
