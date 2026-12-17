@@ -206,6 +206,31 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     assert.deepEqual(bulkDetailBody.items.map(item => item.sourceId), ["flat-001", "flat-002"]);
     assert.deepEqual(bulkDetailBody.items.map(item => item.status), ["PENDING", "PENDING"]);
 
+    const queueWithoutCsrf = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "/queue", {
+      method: "POST", headers: { Cookie: cookie, Origin: origin },
+    });
+    assert.equal(queueWithoutCsrf.status, 403, "queue action must require CSRF");
+
+    const bulkQueue = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "/queue", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken },
+    });
+    assert.equal(bulkQueue.status, 200, await bulkQueue.clone().text());
+    assert.equal((await bulkQueue.json() as { batch: { status: string } }).batch.status, "QUEUED");
+
+    const foreignBulkQueue = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "/queue", {
+      method: "POST",
+      headers: { Cookie: reviewerCookie, Origin: origin, "X-CSRF-Token": reviewerCsrfToken },
+    });
+    assert.equal(foreignBulkQueue.status, 409, "queue action must not operate on another employee's batch");
+
+    const bulkPause = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "/pause", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken },
+    });
+    assert.equal(bulkPause.status, 200, await bulkPause.clone().text());
+    assert.equal((await bulkPause.json() as { batch: { status: string } }).batch.status, "PAUSED");
+
     const invalidUtf8 = await fetch(origin + "/api/bulk-publication/batches/import", {
       method: "POST",
       headers: { ...bulkHeaders, "X-File-Name": "invalid.csv", "Idempotency-Key": "http-bulk-import-0002" },
