@@ -1788,9 +1788,22 @@ const server = createServer(async (req, res) => {
       const session = await resolveEmployeeSession(req);
       if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
       const batchId = bulkPreparationProgressMatch[1]!;
-      const progress = await bulkPreparationStore.getProgress(batchId, session.user.id);
-      if (!progress) { sendJson(res, 404, { error: "Batch not found." }); return; }
-      sendJson(res, 200, { progress });
+      const url = new URL(req.url ?? "/", "http://localhost");
+      const afterSequence = Number(url.searchParams.get("afterSequence") ?? "0");
+      const limit = Number(url.searchParams.get("limit") ?? "100");
+      try {
+        const progress = await bulkPreparationStore.getProgress(batchId, session.user.id);
+        if (!progress) { sendJson(res, 404, { error: "Batch not found." }); return; }
+        const items = await bulkPreparationStore.listPreparationItems({
+          batchId,userId:session.user.id,afterSequence,limit,
+        });
+        sendJson(res, 200, {
+          progress,items,
+          nextAfterSequence:items.length ? items[items.length - 1]!.sequenceNo : afterSequence,
+        });
+      } catch (error) {
+        sendJson(res, 400, { error:error instanceof Error ? error.message : "Invalid preparation pagination." });
+      }
       return;
     }
 
