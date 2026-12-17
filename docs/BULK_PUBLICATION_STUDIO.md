@@ -1,6 +1,6 @@
 # Bulk Publication Studio — пакетная подготовка и публикация объявлений
 
-**Статус:** ROADMAP APPROVED / NOT IMPLEMENTED  
+**Статус:** ROADMAP APPROVED / B1a CSV CORE CI VERIFIED / B1b XLSX + PASSPORT ZIP IMPLEMENTED, CI PENDING  
 **Дата включения в дорожную карту:** 2026-12-17  
 **Целевой масштаб:** до 9 000 объявлений в одном управляемом пакетном процессе. Это целевой сценарий приёмки, а не утверждение о лимите или гарантированной пропускной способности Avito Autoload.
 
@@ -67,9 +67,11 @@
 - Результат: документированный contract matrix с источником/датой/уверенностью; никаких выдуманных тегов или лимитов.
 
 ### B1 — Bulk import and batch control (offline)
-- Импорт CSV/XLSX + ZIP паспортов с manifest и mapping.
-- Пакет до 9 000 записей, дедупликация, безопасный preview, перезапуск/продолжение.
-- Приёмка: synthetic fixture на 9 000 записей; стабильные ID; повторный импорт идемпотентен; ошибки отдельных строк изолированы; memory bounded.
+- CSV: реализован RFC-style parser, per-row diagnostics, stable source ID, duplicate conflict handling, deterministic SHA-256 row/batch fingerprints, preview actions CREATE / UPDATE_CANDIDATE / NOOP / CONFLICT and bounded chunk iterator. PR #206 exact SHA `860c93672e48108e5a0bd23404873612b191331e` passed CI #50009392642; a 9,000-row fixture verifies 36 chunks of 250. This is not yet a full load/memory benchmark.
+- XLSX: implemented in stacked Draft PR #207 using ExcelJS; selects the only non-empty worksheet or requires an explicit sheet name, rejects formulas/error cells, merged cells and invalid headers, and applies row/column/cell/byte limits. Exact-head CI is pending.
+- Passport ZIP: implemented in stacked Draft PR #207 using a root `manifest.csv` (`source_id,file_path,document_type`) and one PDF/DOCX per source ID. ZIP entries are inspected without filesystem extraction; traversal, absolute/backslash paths, symlinks/special files, encrypted entries, duplicate paths, unreferenced files, and excessive compressed/expanded sizes are rejected. Documents are streamed one at a time through the existing passport text extractor; per-file failures become NEEDS_REVIEW and extracted facts are not auto-approved.
+- Current B1 gaps: field mapping templates, persisted batch/job records, idempotent resume cursor, queue/backpressure, aggregate progress UI and full 9,000-record end-to-end acceptance.
+- Internal import limits are safety defaults only, not Avito feed or account limits.
 
 ### B2 — Bulk preparation and review
 - Переиспользовать паспорт, PKP, title/description generation, photo checks.
@@ -117,7 +119,7 @@
 ### 9.1 Что подтверждено в текущем репозитории
 - `skills/avito-api/references/VERIFIED_CONTRACTS.md` содержит OpenAPI snapshot с `POST /autoload/v1/upload` и read endpoints Autoload v4 (`/autoload/v4/uploads`, `/current`, `/current/items`, `/last_successful`, `/last_successful/items`). Snapshot датирован 2026-10-03 и не доказывает доступность операций на конкретном аккаунте.
 - `src/integrations/avito/operation-registry.ts`: `autoloadUpload.executable === false`; `autoloadCurrent` — read-only.
-- XML generator, bulk import and batch UI are not implemented.
+- No category-specific XML generator or batch UI is implemented. Offline CSV import is CI verified in PR #206; XLSX and manifest-driven passport ZIP import are implemented in stacked PR #207 with exact-head CI pending.
 - Avito's public developer catalog links an Autoload documentation page, but the official page, category template page and XML checker were not readable by the current research client. No category-specific XML schema has therefore been accepted into implementation.
 
 ### 9.2 B0 findings from the published API catalog mirror — discovery evidence, not official certification
@@ -144,7 +146,14 @@ Source: APIs.io Avito Autoload API catalog, crawled 2026-12-17; underlying OpenA
 - Complete v4 response schemas, pagination ceilings, retention, item status taxonomy and whether every rejected item includes a stable reason code.
 - Whether the XML checker can be automated or is only an interactive manual validator.
 
-### 9.4 Consequence for architecture
+### 9.4 B1 implementation evidence (2026-12-17)
+- PR #206 (B1a) is Draft/open, based on the integration branch. Exact head `860c93672e48108e5a0bd23404873612b191331e` passed CI run [#50009392642](https://github.com/geelylearning-droid/Avito/actions/runs/50009392642); both required jobs succeeded. It implements CSV parsing and preview-only deterministic import planning, not persistence or publication.
+- PR #207 (B1b) is Draft/open and stacked on PR #206's feature branch. Current head `f9934e732c90dc00e932f6aaba58884d6a1c4e43`; CI run #50010355548 is in progress. It adds XLSX parsing, guarded ZIP inspection, manifest mapping and streamed PDF/DOCX passport text extraction. Do not mark B1b CI VERIFIED until both required jobs pass on the exact current head.
+- PR #207 adds `exceljs`, `yauzl` and `@types/yauzl`; the repository currently has no committed package lockfile and CI installs with `npm install`.
+- Synthetic 9,000-row CSV coverage is not a production-scale throughput or memory benchmark. XLSX/ZIP limits are internal safety defaults only.
+- Neither PR connects Avito/CRM, writes to the database, publishes listings, approves extracted facts, or builds XML.
+
+### 9.5 Consequence for architecture
 - Keep B1-B4 offline-first. Do not make any Avito request or require an Avito credential to import, prepare, validate local data or export an XML candidate.
 - Implement Category Schema Registry as versioned, source-attributed data. Do not seed it with guessed realty fields.
 - Keep feed generation and remote trigger separate: B3 builds a deterministic file; B4 exports it; B5 (not authorized) would host/serve the feed URL, trigger the configured profile feed, and reconcile v4 status.
