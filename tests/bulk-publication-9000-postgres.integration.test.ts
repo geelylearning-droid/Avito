@@ -79,6 +79,19 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     await pool.query("CREATE TABLE content_studio_property_grants (user_id uuid NOT NULL, property_id uuid NOT NULL, PRIMARY KEY(user_id,property_id))");
     await pool.query("CREATE TABLE properties (id uuid PRIMARY KEY)");
     await pool.query("CREATE TABLE passport_documents (id uuid PRIMARY KEY)");
+    await pool.query(`CREATE TABLE content_versions (
+      id uuid PRIMARY KEY,
+      property_id uuid NOT NULL REFERENCES properties(id),
+      listing_id uuid,
+      title text NOT NULL,
+      description text NOT NULL,
+      audience text,
+      selling_points jsonb NOT NULL DEFAULT '[]'::jsonb,
+      claims jsonb NOT NULL DEFAULT '[]'::jsonb,
+      generator jsonb NOT NULL DEFAULT '{}'::jsonb,
+      compliance_status text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`);
     await pool.query("INSERT INTO content_studio_users(id) VALUES ($1::uuid)", [
       "11111111-1111-4111-8111-111111111111",
     ]);
