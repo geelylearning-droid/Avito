@@ -141,8 +141,8 @@ test("rejects a mapping whose header fingerprint differs from the original impor
     source_header_fingerprint:fingerprintBulkHeaders(templateRow.source_headers)}]}
   :sql.includes("FROM bulk_publication_mapping_templates")
    ?{rows:[{id:templateRow.id,template_key:templateKey,template_version:1,
-     header_fingerprint:"f".repeat(64),source_headers:templateRow.source_headers,
-     mapping_definition:definition(templateRow.source_headers),definition_sha256:"b".repeat(64)}]}
+     header_fingerprint:fingerprintBulkHeaders(["different_column"]),source_headers:["different_column"],
+     mapping_definition:definition(["different_column"]),definition_sha256:"b".repeat(64)}]}
    :{rows:[]});
  await assert.rejects(()=>new PostgresBulkPublicationMappingTemplateStore(db).applyToBatch({
   ownerUserId:owner,createdByUserId:creator,batchId,templateKey,version:1,
