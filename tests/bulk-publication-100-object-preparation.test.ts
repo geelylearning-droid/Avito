@@ -265,6 +265,7 @@ test("preparation blocks mismatched persisted and mapped source IDs before ident
     modelFactory:()=>({async generate(){throw new Error("model must not be called");}}),
     apiKeyConfigured:true,modelName:"synthetic-test-model",
     identityResolver:{async resolve(){resolverCalls+=1;return undefined;}},
+    identityBinder:{async bind(){}},
   });
   const item:BulkPreparationItem={
     id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"stable-001",
