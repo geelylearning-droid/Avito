@@ -55,7 +55,10 @@ CREATE TABLE bulk_publication_batch_items (
   processed_at timestamptz,
   UNIQUE (batch_id, sequence_no),
   UNIQUE (batch_id, row_number),
-  CHECK ((status = 'PROCESSING') = (claim_token IS NOT NULL AND lease_expires_at IS NOT NULL))
+  CHECK (
+    (status = 'PROCESSING' AND claim_token IS NOT NULL AND lease_expires_at IS NOT NULL)
+    OR (status <> 'PROCESSING' AND claim_token IS NULL AND lease_expires_at IS NULL)
+  )
 );
 
 CREATE INDEX bulk_publication_batch_items_work_idx
