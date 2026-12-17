@@ -332,7 +332,9 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       maxChunks: 100,
       chunkSize: 250,
     });
-    assert.equal(resumedMapping.processedItems, 6_750, "the abandoned 250-row claim is recovered without losing rows");
+    // 2,500 rows were completed before the crash, so the 6,500 remaining rows include the abandoned 250-row claim.
+    assert.equal(resumedMapping.processedItems, 6_500, "the abandoned 250-row claim is recovered without losing rows");
+    assert.equal(resumedMapping.claimedChunks, 26, "all 6,500 remaining rows are resumed in bounded 250-row chunks");
     assert.equal(resumedMapping.blockedItems, 0);
     assert.equal(resumedMapping.status, "COMPLETED");
 
