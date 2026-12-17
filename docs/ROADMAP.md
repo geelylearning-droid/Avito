@@ -277,3 +277,20 @@ The detailed execution sequence, PR inventory, evidence-backed stage statuses, a
 
 ### Progress recording rule
 Update the execution plan after each meaningful stage transition. Before any substantial implementation, complete the mandatory open-source-first reuse audit described above. Code present, PR opened, tests added, or an empty CI result do not count as completion. Record the exact SHA and CI run for CI verification; record a real employee walkthrough for acceptance; record owner-approved merge and post-merge evidence for release.
+
+
+## Owner-approved immediate delivery order (2026-12-17)
+
+The owner has approved a **vertical-slice-first reset**. This section supersedes earlier wording that implied continuing B2 sub-stages as the immediate next work.
+
+- Freeze B2 expansion after B2e. PR #223 is CI VERIFIED on exact head `0c9d1221ffc07d7f2bb46e9fa19093db12560382` (run #50050267027, both required jobs successful); employee acceptance remains OPEN.
+- Reconcile PR dependencies and the progress ledger. Keep all relevant PRs Draft/unmerged pending their acceptance gates and separate owner authorization.
+- Next build a complete single-property Publication Studio workflow: passport and source facts, human fact review, grounded title/description, readiness and employee-visible output.
+- Extend that exact workflow to a 100-object synthetic batch with per-item outcomes, diagnostics and safe retry/resume.
+- Reviewed passport association and internal inventory reconciliation follow only when an authoritative inventory source/identity contract is available. Until then, no READY status may be inferred.
+- Continue official Avito schema discovery as a bounded parallel task. B3 XML remains BLOCKED until current official residential-real-estate schema and media rules are verified.
+- After the official contract is obtained, implement offline XML generation, validation and export. Live Autoload, Avito/CRM connections and remote listing mutations remain separately unauthorized.
+- Validate the finished workflow at 100 objects before repeating scale/recovery acceptance at 9,000 objects.
+- Defer further Listing Intelligence, Photo Intelligence, Competitive Intelligence and Experiment & Learning expansion until the Publication Studio vertical slice is accepted or the owner explicitly reprioritizes.
+
+**Delivery rule:** the unit of progress is an employee capability proven end-to-end, not a count of PRs, migrations, tests or backend modules. CI verification is not employee acceptance, live integration verification or business-impact evidence. See [DEVELOPMENT_EXECUTION_PLAN.md](DEVELOPMENT_EXECUTION_PLAN.md) and [the vertical-slice-first ADR](adr/2026-12-17-vertical-slice-first-delivery.md).
