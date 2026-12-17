@@ -26,11 +26,14 @@
     "@types/node": "^22.0.0",
     "tsx": "^4.0.0",
     "typescript": "^5.0.0",
-    "@types/pg": "^8.11.0"
+    "@types/pg": "^8.11.0",
+    "@types/yauzl": "^2.10.3"
   },
   "dependencies": {
     "pg": "^8.13.0",
     "mammoth": "^1.13.1",
-    "pdfjs-dist": "^6.5.438"
+    "pdfjs-dist": "^6.5.438",
+    "exceljs": "^4.4.0",
+    "yauzl": "^3.2.0"
   }
 }
