@@ -126,7 +126,12 @@ export async function previewNotionInventory(input: {
     };
   }
 
-  const mapped = mapNotionInventorySnapshots({ propertySnapshot, complexSnapshot, observedAt });
+  let mapped: NotionMappedInventory;
+  try {
+    mapped = mapNotionInventorySnapshots({ propertySnapshot, complexSnapshot, observedAt });
+  } catch (error) {
+    return failedPreview(observedAt, error);
+  }
   const quarantinedProperties = mapped.properties.filter(property => property.readiness === "QUARANTINED").length;
   const quarantinedComplexes = mapped.complexes.filter(complex => complex.readiness === "QUARANTINED").length;
   const status = mapped.readiness === "QUARANTINED" ? "QUARANTINED" : "PREVIEW_ONLY";
