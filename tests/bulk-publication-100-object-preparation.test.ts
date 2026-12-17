@@ -102,7 +102,7 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
     const duplicate=index===49||index===50;
     const mappingError=index===98;
     return {
-      id:randomUUID(),sequenceNo:index+1,rowNumber:index+2,sourceId,action:"CREATE",
+      id:randomUUID(),sequenceNo:index+1,rowNumber:index+2,sourceId,sourceNamespace:"agency-fixture",mappingSnapshotVerified:true,action:"CREATE",
       sourceStatus:duplicate||mappingError?"BLOCKED":"NEEDS_REVIEW",
       mappingStatus:duplicate||mappingError?"BLOCKED":"APPLIED",
       mappedFields:{sourceId,propertyType:"apartment",areaM2:42},
@@ -113,7 +113,7 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
   });
   const invalidPassportSource=sourceIds[3]!;
   const resolver:BulkPreparationIdentityResolver={
-    async resolve(sourceId){
+    async resolve(_sourceNamespace,sourceId){
       const propertyId=propertyBySource.get(sourceId);
       const passportId=passportBySource.get(sourceId);
       if(!propertyId||!passportId)return undefined;
@@ -193,7 +193,7 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
 
 test("worker reports no remaining work when the final batch completes at the chunk limit",async()=>{
   const item:BulkPreparationItem={
-    id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"single-fixture",action:"CREATE",
+    id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"single-fixture",sourceNamespace:"agency-fixture",mappingSnapshotVerified:true,action:"CREATE",
     sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
     mappedFields:{sourceId:"single-fixture",propertyType:"apartment"},
     fieldProvenance:{},mappingIssues:[],attempts:0,
@@ -228,4 +228,49 @@ test("worker stops the rest of a claimed chunk when current employee authorizati
   assert.equal(generatedCalls,1);
   assert.equal(result.blockedItems,3);
   assert.ok(store.items.every(item=>item.preparationStatus==="BLOCKED"));
+});
+
+
+test("preparation blocks rows without a verified immutable mapping snapshot before identity resolution",async()=>{
+  let resolverCalls=0;
+  const processor=createReviewedDraftBatchItemProcessor({
+    db:{async query(){throw new Error("database must not be queried");}},
+    contentStore:new MemoryContentStore(),
+    modelFactory:()=>({async generate(){throw new Error("model must not be called");}}),
+    apiKeyConfigured:true,modelName:"synthetic-test-model",
+    identityResolver:{async resolve(){resolverCalls+=1;return undefined;}},
+  });
+  const item:BulkPreparationItem={
+    id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"stable-001",
+    sourceNamespace:"agency-fixture",mappingSnapshotVerified:false,action:"CREATE",
+    sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
+    mappedFields:{sourceId:"stable-001",propertyType:"apartment"},
+    fieldProvenance:{},mappingIssues:[],attempts:0,
+  };
+  const result=await processor(BATCH_ID,USER_ID,item);
+  assert.equal(result.status,"BLOCKED");
+  assert.equal(result.errorCode,"MAPPING_SNAPSHOT_INVALID");
+  assert.equal(resolverCalls,0);
+});
+
+test("preparation blocks mismatched persisted and mapped source IDs before identity resolution",async()=>{
+  let resolverCalls=0;
+  const processor=createReviewedDraftBatchItemProcessor({
+    db:{async query(){throw new Error("database must not be queried");}},
+    contentStore:new MemoryContentStore(),
+    modelFactory:()=>({async generate(){throw new Error("model must not be called");}}),
+    apiKeyConfigured:true,modelName:"synthetic-test-model",
+    identityResolver:{async resolve(){resolverCalls+=1;return undefined;}},
+  });
+  const item:BulkPreparationItem={
+    id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"stable-001",
+    sourceNamespace:"agency-fixture",mappingSnapshotVerified:true,action:"CREATE",
+    sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
+    mappedFields:{sourceId:"different-002",propertyType:"apartment"},
+    fieldProvenance:{},mappingIssues:[],attempts:0,
+  };
+  const result=await processor(BATCH_ID,USER_ID,item);
+  assert.equal(result.status,"BLOCKED");
+  assert.equal(result.errorCode,"SOURCE_ID_MISMATCH");
+  assert.equal(resolverCalls,0);
 });
