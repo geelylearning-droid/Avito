@@ -597,7 +597,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     const passportId=randomUUID();
     const leaseToken=randomUUID();
     await pool.query("UPDATE content_studio_users SET role='reviewer' WHERE id=$1::uuid",[reviewerId]);
-    await pool.query("INSERT INTO properties(id,property_type,status,source_payload,created_at,updated_at) VALUES($1::uuid,'apartment','UNKNOWN','{}'::jsonb,now(),now())",[propertyId]);
+    await pool.query("INSERT INTO properties(id) VALUES ($1::uuid)",[propertyId]);
     await pool.query(
       "INSERT INTO passport_documents(id,property_id,status,reviewed_fields) VALUES ($1::uuid,$2::uuid,'REVIEWED','{}'::jsonb)",
       [passportId,propertyId],
@@ -606,7 +606,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       "UPDATE passport_documents SET reviewed_fields=$2::jsonb WHERE id=$1::uuid",
       [passportId,JSON.stringify({rooms:"2"})],
     );
-    await pool.query("INSERT INTO content_studio_property_grants(user_id,property_id,granted_by) VALUES ($1::uuid,$2::uuid,$3::uuid)",[reviewerId,propertyId,reviewerId]);
+    await pool.query("INSERT INTO content_studio_property_grants(user_id,property_id) VALUES ($1::uuid,$2::uuid)",[reviewerId,propertyId]);
     const snapshotRow=await pool.query(
       "SELECT snapshot_sha256 FROM bulk_publication_batch_mapping_snapshots WHERE batch_id=$1::uuid",
       [preparationBatch.batchId],
@@ -760,8 +760,8 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
 
     // If final save locks the grant first, a concurrent revoke waits until the save commits.
     await pool.query(
-      "INSERT INTO content_studio_property_grants(user_id,property_id,granted_by) VALUES($1::uuid,$2::uuid,$3::uuid) ON CONFLICT DO NOTHING",
-      [reviewerId,propertyId,reviewerId],
+      "INSERT INTO content_studio_property_grants(user_id,property_id) VALUES($1::uuid,$2::uuid) ON CONFLICT DO NOTHING",
+      [reviewerId,propertyId],
     );
     const savedVersionId=randomUUID();
     const savedInput=makeSaveInput(savedVersionId);
@@ -808,8 +808,8 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
 
     // A worker that returns after another worker reclaims its expired lease must not persist.
     await pool.query(
-      "INSERT INTO content_studio_property_grants(user_id,property_id,granted_by) VALUES($1::uuid,$2::uuid,$3::uuid) ON CONFLICT DO NOTHING",
-      [reviewerId,propertyId,reviewerId],
+      "INSERT INTO content_studio_property_grants(user_id,property_id) VALUES($1::uuid,$2::uuid) ON CONFLICT DO NOTHING",
+      [reviewerId,propertyId],
     );
     const secondItemResult=await pool.query(
       "SELECT id::text FROM bulk_publication_batch_items WHERE batch_id=$1::uuid AND sequence_no=2",
