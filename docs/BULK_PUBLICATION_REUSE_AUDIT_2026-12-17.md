@@ -14,7 +14,7 @@ The audit also found reusable generic components for PostgreSQL job orchestratio
 | Capability | Candidate | Decision | What we do |
 |---|---|---|---|
 | B1 batch import/state/recovery | Web-A1/avito | PATTERN ONLY | Keep our B1; no direct replacement |
-| B2 CSV mapping UI | manticorp/csv-mapper | ADAPT CANDIDATE / PROOF REQUIRED | Potentially reuse the vanilla-JS mapping UI and mapping API only; keep server parser, schema, versioned templates and validation authoritative |
+| B2 CSV mapping UI | manticorp/csv-mapper | PATTERN ONLY / BUILD NATIVE | MIT is verified, but the inspected renderer uses unsafe HTML insertion patterns and the browser-side whole-file model does not fit our server-authoritative bounded import flow. Reuse the column-mapping UX concept only; build with the existing inline UI and safe DOM text rendering. No dependency added |
 | B2 CSV mapping UI | beamworks/react-csv-importer | REJECT FOR DIRECT REUSE | Archived; package metadata declares MIT but no root LICENSE file found in inspected tree; React-only and older stack |
 | Real-estate Avito feed mapping | nick4man/victory | PATTERN ONLY | Study adapter boundaries and category-specific mapping; do not copy code |
 | Construction-material Avito XML pipeline | Web-A1/avito | PATTERN ONLY | Not a real-estate implementation; no license |
