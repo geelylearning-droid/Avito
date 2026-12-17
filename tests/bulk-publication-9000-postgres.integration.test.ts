@@ -573,12 +573,35 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
        WHERE id=$1::uuid`,
       [concurrencyItemId,leaseToken,String(snapshotRow.rows[0].snapshot_sha256)],
     );
-    const bindPromise=preparationStore.bindResolvedIdentity(
+    const baseConcurrencyDb=createStoreDb(pool,metrics);
+    let begunTransactions=0;
+    let releaseBothTransactions!:()=>void;
+    const bothTransactionsBegun=new Promise<void>(resolve=>{releaseBothTransactions=resolve;});
+    const synchronizedDb:BulkBatchDb={
+      query:(sql,params=[])=>baseConcurrencyDb.query(sql,params),
+      async connect(){
+        const client=await baseConcurrencyDb.connect();
+        return {
+          async query(sql:string,params:unknown[]=[]):Promise<BulkBatchQueryResult>{
+            const result=await client.query(sql,params);
+            if(sql==="BEGIN"){
+              begunTransactions+=1;
+              if(begunTransactions===2)releaseBothTransactions();
+              await bothTransactionsBegun;
+            }
+            return result;
+          },
+          release(){client.release();},
+        };
+      },
+    };
+    const concurrentPreparationStore=new PostgresBulkPublicationPreparationStore(synchronizedDb);
+    const bindPromise=concurrentPreparationStore.bindResolvedIdentity(
       {batchId:preparationBatch.batchId,itemId:concurrencyItemId,userId:reviewerId,batchLeaseToken:leaseToken,itemClaimToken:leaseToken},
       {propertyId,passportId},
       {sourceNamespace:"acceptance-9000",sourceId:concurrencySourceId},
     );
-    const heartbeatPromise=preparationStore.renewLease({
+    const heartbeatPromise=concurrentPreparationStore.renewLease({
       batchId:preparationBatch.batchId,userId:reviewerId,leaseToken,itemIds:[concurrencyItemId],leaseSeconds:60,
     });
     let concurrencyTimeout:ReturnType<typeof setTimeout>|undefined;
