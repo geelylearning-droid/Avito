@@ -1,6 +1,6 @@
 # Property inventory source contract
 
-**Status:** contract defined; no authoritative agency inventory connector is configured yet.
+**Status:** Notion is approved as the controlled operator register for phase one. It is not, by itself, legal proof of agency ownership or a complete authoritative portfolio source.
 
 ## Purpose
 
@@ -138,4 +138,20 @@ The Notion mapper exposes this four-part reference only for non-quarantined reco
 
 The bulk preparation worker now requires all four identity dimensions before calling its injected resolver. A lone `sourceId` is insufficient and blocks the row.
 
-**This is an application contract and test fixture boundary, not a live registry.** No persistence table, approval UI or production resolver is created yet: the authoritative agency source and ownership semantics are still not selected. Once selected, the storage adapter must enforce unique exact keys, exact-key candidate lookup, active authorized approver checks and append-only approval/revocation audit. Every resolved property and passport is still rechecked against current employee grants, existing canonical property, passport binding, `REVIEWED` snapshot and PKP/evidence inside the authorized persistence transaction.
+**This is an application contract and test-fixture boundary, not a live backend registry.** For phase one, Notion is the controlled operator register. The employee responsible for preparing/publishing the listing must explicitly confirm that the source record identifies the intended canonical property and the exact passport to be used. The confirmation must capture the employee identity, timestamp, decision and reason/evidence; a generic Notion select or the source's own `review_status` is not sufficient. The application must validate that the confirming employee is active, has the required role and current property grant. This confirmation establishes the object↔passport match only; it does not prove legal agency ownership or grant publication rights. Do not create a separate backend identity registry yet. When operational evidence justifies migration, move the same reviewed mapping and audit semantics into a backend registry. Every resolved property and passport is still rechecked against current employee grants, existing canonical property, passport binding, `REVIEWED` snapshot and PKP/evidence inside the authorized persistence transaction.
+
+
+## Phase-one Notion operator verification workflow (approved 17.12.2026)
+
+Notion is the controlled operator register for the first release. It is the operational source for intake and human review, not a legal ownership registry and not proof that the agency has the right to publish.
+
+Before an object can enter generation/preparation, the employee responsible for that publication must confirm:
+1. the source record refers to the intended canonical property (exact source identity; no fuzzy address/title matching);
+2. the exact passport/document ID belongs to that canonical property and is the version to be used;
+3. the available facts/evidence are sufficient for the intended listing workflow.
+
+The review record must retain the authenticated employee identity, timestamp, decision (confirmed/rejected/needs clarification), exact passport reference and reason/evidence. The source's pre-existing `identity_status`, `review_status` or agency-relationship select is not an approval by itself. A Notion Person field may be displayed as supporting evidence but must not be trusted as the authenticated actor unless matched to an active Content Studio employee account and current role/property grant.
+
+This is an object↔passport identity check, separate from legal agency ownership and separate from publication authorization. Failed, missing, stale or conflicting review blocks preparation. Changes to source identity or passport invalidate the prior confirmation and require re-review.
+
+Phase one stores the operator workflow in Notion; no new backend identity-registry table or approval UI is required now. Backend remains responsible for authorization, exact canonical target checks, passport binding/status, PKP/evidence revalidation and safe persistence. A later backend registry migration is conditional on real operational evidence and must preserve reviewer, timestamp, decision, passport reference and audit history.
