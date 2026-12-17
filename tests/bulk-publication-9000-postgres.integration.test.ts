@@ -582,7 +582,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     const preparationEventCounts=Object.fromEntries(
       preparationEvents.rows.map(row=>[String(row.event_type),Number(row.count)]),
     );
-    assert.equal(preparationEventCounts.BATCH_PREPARATION_QUEUED,1);
+    assert.equal(preparationEventCounts.BATCH_PREPARATION_QUEUED,2,"initial queue and explicit resume are both audited");
     assert.equal(preparationEventCounts.BATCH_PREPARATION_CHUNK_CLAIMED,6);
     assert.equal(preparationEventCounts.BATCH_PREPARATION_COMPLETED,1);
     assert.equal(preparationEventCounts.BULK_OBJECT_PREPARATION_COMPLETED,100);
