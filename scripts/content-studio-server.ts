@@ -1781,7 +1781,7 @@ const server = createServer(async (req, res) => {
     }
 
     const bulkPreparationProgressMatch = req.method === "GET"
-      ? /^\\/api\\/bulk-publication\\/batches\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/preparation$/i.exec(req.url ?? "")
+      ? /^\/api\/bulk-publication\/batches\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/preparation$/i.exec(req.url ?? "")
       : null;
     if (bulkPreparationProgressMatch) {
       if (!bulkPreparationStore) { sendJson(res, 503, { error: "Bulk preparation requires DATABASE_URL and migration 0071." }); return; }
