@@ -9,6 +9,7 @@ import {
 import { fingerprintBulkHeaders, type BulkFieldMappingDefinition } from "../src/application/bulk-publication/field-mapping.js";
 import { runBulkMappingApplicationWorkerOnce } from "../src/application/bulk-publication/mapping-application-worker.js";
 import { PostgresBulkPublicationMappingApplicationStore } from "../src/infrastructure/db/postgres-bulk-publication-mapping-application-store.js";
+import { PostgresBulkPublicationPreparationStore } from "../src/infrastructure/db/postgres-bulk-publication-preparation-store.js";
 import { PostgresBulkPublicationMappingTemplateStore } from "../src/infrastructure/db/postgres-bulk-publication-mapping-template-store.js";
 import { runBulkIntakeWorkerOnce } from "../src/application/bulk-publication/intake-worker.js";
 import {
@@ -81,6 +82,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     await pool.query(await readFile("migrations/0068_bulk_publication_batches.sql", "utf8"));
     await pool.query(await readFile("migrations/0069_bulk_publication_mapping_templates.sql", "utf8"));
     await pool.query(await readFile("migrations/0070_bulk_publication_mapping_application.sql", "utf8"));
+    await pool.query(await readFile("migrations/0071_bulk_publication_preparation.sql", "utf8"));
 
     const csv = [
       "source_id,address,price",
@@ -378,9 +380,148 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
        FROM bulk_publication_batch_items WHERE batch_id=$1::uuid`,
       [created.batchId],
     );
+
     assert.deepEqual(finalCounts.rows[0], {
       total: 9_000, needs_review: 8_998, blocked: 2, processing: 0,
     });
+
+    // B2f: real PostgreSQL persistence, leases, stale-worker fencing and resume
+    // for a separate 100-object synthetic preparation batch.
+    const preparationCsv = [
+      "source_id,property_type,area",
+      ...Array.from({ length: 100 }, (_, index) =>
+        `prep-property-${String(index + 1).padStart(3, "0")},apartment,42`),
+    ].join("\\n");
+    const preparationParsed = parseBulkCsv(preparationCsv);
+    const preparationPlan = buildBulkImportPlan(preparationParsed, "source_id");
+    const preparationBatch = await store.createBatch({
+      createdByUserId: "11111111-1111-4111-8111-111111111111",
+      idempotencyKey: "b2f-acceptance-100-object-preparation",
+      sourceFileName: "preparation-100.csv",
+      sourceFormat: "CSV",
+      sourceSha256: createHash("sha256").update(preparationCsv, "utf8").digest("hex"),
+      batchFingerprint: preparationPlan.batchFingerprint,
+      sourceHeaders: preparationParsed.headers,
+      items: preparationPlan.items,
+      chunkSize: 25,
+    });
+    assert.equal(preparationBatch.totalItems, 100);
+    await pool.query(
+      `UPDATE bulk_publication_batches
+       SET status='COMPLETED',mapping_status='COMPLETED'
+       WHERE id=$1::uuid`,
+      [preparationBatch.batchId],
+    );
+    await pool.query(
+      `UPDATE bulk_publication_batch_items
+       SET status='NEEDS_REVIEW',mapping_status='APPLIED',
+           mapped_payload=jsonb_build_object('sourceId',source_id,'propertyType','apartment','areaM2',42),
+           field_provenance=jsonb_build_object('areaM2',jsonb_build_object(
+             'sourceColumn','area','rawValue','42','reviewStatus','UNVERIFIED_SOURCE_VALUE')),
+           mapping_snapshot_sha256=$2
+       WHERE batch_id=$1::uuid`,
+      [preparationBatch.batchId,"f".repeat(64)],
+    );
+    const preparationStore = new PostgresBulkPublicationPreparationStore(createStoreDb(pool, metrics));
+    assert.equal(await preparationStore.queuePreparation(
+      preparationBatch.batchId,"11111111-1111-4111-8111-111111111111",
+    ),true);
+    const abandonedPreparationClaim = await preparationStore.claimNextChunk({
+      batchId:preparationBatch.batchId,userId:"11111111-1111-4111-8111-111111111111",
+      chunkSize:25,leaseSeconds:30,
+    });
+    assert.equal(abandonedPreparationClaim?.items.length,25);
+    assert.ok(abandonedPreparationClaim);
+    const activePreparationClaim = await preparationStore.claimNextChunk({
+      batchId:preparationBatch.batchId,userId:"11111111-1111-4111-8111-111111111111",
+      chunkSize:25,leaseSeconds:30,
+    });
+    assert.equal(activePreparationClaim,undefined,"a second worker must not steal a live preparation lease");
+    await pool.query(
+      `UPDATE bulk_publication_batches
+       SET preparation_lease_expires_at=now()-interval '1 second'
+       WHERE id=$1::uuid`,
+      [preparationBatch.batchId],
+    );
+    await pool.query(
+      `UPDATE bulk_publication_batch_items
+       SET preparation_lease_expires_at=now()-interval '1 second'
+       WHERE batch_id=$1::uuid AND preparation_claim_token=$2::uuid
+         AND preparation_status='PROCESSING'`,
+      [preparationBatch.batchId,abandonedPreparationClaim.leaseToken],
+    );
+    const resumedPreparationClaim = await preparationStore.claimNextChunk({
+      batchId:preparationBatch.batchId,userId:"11111111-1111-4111-8111-111111111111",
+      chunkSize:25,leaseSeconds:30,
+    });
+    assert.ok(resumedPreparationClaim);
+    assert.equal(resumedPreparationClaim.items.length,25);
+    assert.equal(resumedPreparationClaim.items[0]?.attempts,2,"only the abandoned chunk is retried");
+    const staleResults = resumedPreparationClaim.items.map((item,index)=>({
+      itemId:item.id,status:index===0?"BLOCKED" as const:"GENERATED_NEEDS_REVIEW" as const,
+    }));
+    await assert.rejects(
+      () => preparationStore.completeChunk({
+        batchId:preparationBatch.batchId,userId:"11111111-1111-4111-8111-111111111111",
+        leaseToken:abandonedPreparationClaim.leaseToken,results:staleResults,
+      }),
+      /stale|expired|not owned/i,
+      "a stale worker cannot complete a chunk after lease recovery",
+    );
+    const firstPreparationResults = resumedPreparationClaim.items.map((item,index)=>({
+      itemId:item.id,
+      status:index===0?"BLOCKED" as const:index===1?"FAILED" as const:"GENERATED_NEEDS_REVIEW" as const,
+      errorCode:index===0?"PASSPORT_REVIEW_REQUIRED":index===1?"DRAFT_GENERATION_FAILED":undefined,
+      issues:index<2?[{code:index===0?"passport_review_required":"draft_generation_failed",message:"Synthetic acceptance failure."}]:[],
+      result:index<2?{}:{reviewRequired:true,unverified:true},
+    }));
+    const firstPreparationCompletion = await preparationStore.completeChunk({
+      batchId:preparationBatch.batchId,userId:"11111111-1111-4111-8111-111111111111",
+      leaseToken:resumedPreparationClaim.leaseToken,results:firstPreparationResults,
+    });
+    assert.equal(firstPreparationCompletion.status,"QUEUED");
+    assert.equal(firstPreparationCompletion.nextSequence,26);
+    for(let chunkIndex=0;chunkIndex<3;chunkIndex+=1){
+      const claim=await preparationStore.claimNextChunk({
+        batchId:preparationBatch.batchId,userId:"11111111-1111-4111-8111-111111111111",
+        chunkSize:25,leaseSeconds:30,
+      });
+      assert.ok(claim);
+      assert.equal(claim.items.length,25);
+      const completion=await preparationStore.completeChunk({
+        batchId:preparationBatch.batchId,userId:"11111111-1111-4111-8111-111111111111",
+        leaseToken:claim.leaseToken,
+        results:claim.items.map(item=>({
+          itemId:item.id,status:"GENERATED_NEEDS_REVIEW" as const,
+          result:{reviewRequired:true,unverified:true},
+        })),
+      });
+      if(chunkIndex===2)assert.equal(completion.status,"COMPLETED");
+    }
+    const preparationProgress=await preparationStore.getProgress(
+      preparationBatch.batchId,"11111111-1111-4111-8111-111111111111",
+    );
+    assert.equal(preparationProgress?.status,"COMPLETED");
+    assert.equal(preparationProgress?.totalItems,100);
+    assert.equal(preparationProgress?.nextSequence,101);
+    assert.deepEqual(preparationProgress?.counts,{
+      GENERATED_NEEDS_REVIEW:98,BLOCKED:1,FAILED:1,
+    });
+    const preparationEvents=await pool.query(
+      `SELECT event_type,COUNT(*)::int AS count
+       FROM bulk_publication_batch_events WHERE batch_id=$1::uuid
+       GROUP BY event_type`,
+      [preparationBatch.batchId],
+    );
+    const preparationEventCounts=Object.fromEntries(
+      preparationEvents.rows.map(row=>[String(row.event_type),Number(row.count)]),
+    );
+    assert.equal(preparationEventCounts.BATCH_PREPARATION_QUEUED,1);
+    assert.equal(preparationEventCounts.BATCH_PREPARATION_CHUNK_CLAIMED,5);
+    assert.equal(preparationEventCounts.BULK_OBJECT_PREPARATION_COMPLETED,100);
+    assert.equal(preparationEventCounts.BULK_OBJECT_PREPARATION_CHUNK_COMPLETED,4);
+    assert.equal((await preparationStore.listRunnableBatches()).length,0,
+      "a completed preparation batch must not be reprocessed");
   } finally {
     await pool?.end();
     if (databaseCreated) {
