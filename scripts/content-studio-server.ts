@@ -1355,6 +1355,25 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
           });
           target.append(details);
         }
+        if(authUser&&(authUser.role==="admin"||authUser.role==="reviewer")){
+          const prepStatus=String(progress.status||"NOT_QUEUED");
+          const prepAction=prepStatus==="NOT_QUEUED"||prepStatus==="PAUSED"?"queue":(prepStatus==="QUEUED"||prepStatus==="RUNNING")?"pause":null;
+          if(prepAction){
+            const prepButton=document.createElement("button");prepButton.type="button";prepButton.className="copy";prepButton.style.marginTop="10px";
+            prepButton.textContent=prepAction==="queue"?"Запустить подготовку черновиков":"Приостановить подготовку черновиков";
+            prepButton.addEventListener("click",async function(){
+              prepButton.disabled=true;
+              try{
+                const response=await fetch("/api/bulk-publication/batches/"+encodeURIComponent(batchId)+"/preparation/"+prepAction,{method:"POST",credentials:"same-origin",headers:{"X-CSRF-Token":authCsrf}});
+                let result={};try{result=await response.json();}catch{}
+                if(!response.ok)throw new Error(result.error||("HTTP "+response.status));
+                await refreshBulkBatches();await loadBulkBatchDetail(batchId,afterSequence);
+              }catch(error){prepButton.disabled=false;const message=document.createElement("p");message.className="muted";message.textContent=error.message;target.append(message);}
+            });
+            target.append(prepButton);
+            const prepNote=document.createElement("p");prepNote.className="muted";prepNote.textContent="Генерация создаёт только черновики для проверки сотрудником. Публикация на Avito не выполняется.";target.append(prepNote);
+          }
+        }
       } catch(error) {
         const preparation=document.createElement("p");preparation.className="muted";
         preparation.textContent="Статус подготовки пока недоступен: "+error.message;
@@ -2318,25 +2337,6 @@ const server = createServer(async (req, res) => {
           days,
         });
         sendJson(res,200,{listingId:dailyTrendHistoryMatch[1],days,observations});
-        if(authUser&&(authUser.role==="admin"||authUser.role==="reviewer")){
-          const prepStatus=String(progress.status||"NOT_QUEUED");
-          const prepAction=prepStatus==="NOT_QUEUED"||prepStatus==="PAUSED"?"queue":(prepStatus==="QUEUED"||prepStatus==="RUNNING")?"pause":null;
-          if(prepAction){
-            const prepButton=document.createElement("button");prepButton.type="button";prepButton.className="copy";prepButton.style.marginTop="10px";
-            prepButton.textContent=prepAction==="queue"?"Запустить подготовку черновиков":"Приостановить подготовку черновиков";
-            prepButton.addEventListener("click",async function(){
-              prepButton.disabled=true;
-              try{
-                const response=await fetch("/api/bulk-publication/batches/"+encodeURIComponent(batchId)+"/preparation/"+prepAction,{method:"POST",credentials:"same-origin",headers:{"X-CSRF-Token":authCsrf}});
-                let result={};try{result=await response.json();}catch{}
-                if(!response.ok)throw new Error(result.error||("HTTP "+response.status));
-                await refreshBulkBatches();await loadBulkBatchDetail(batchId,afterSequence);
-              }catch(error){prepButton.disabled=false;const message=document.createElement("p");message.className="muted";message.textContent=error.message;target.append(message);}
-            });
-            target.append(prepButton);
-            const prepNote=document.createElement("p");prepNote.className="muted";prepNote.textContent="Генерация создаёт только черновики для проверки сотрудником. Публикация на Avito не выполняется.";target.append(prepNote);
-          }
-        }
       } catch(error) {
         sendJson(res,400,{error:error instanceof Error?error.message:"Некорректный запрос истории"});
       }
