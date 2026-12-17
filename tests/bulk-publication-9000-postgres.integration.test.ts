@@ -6,6 +6,7 @@ import {
   buildBulkImportPlan,
   parseBulkCsv,
 } from "../src/application/bulk-publication/csv-import.js";
+import { fingerprintBulkHeaders } from "../src/application/bulk-publication/field-mapping.js";
 import { runBulkIntakeWorkerOnce } from "../src/application/bulk-publication/intake-worker.js";
 import {
   PostgresBulkPublicationBatchStore,
@@ -101,6 +102,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       sourceFormat: "CSV",
       sourceSha256,
       batchFingerprint: plan.batchFingerprint,
+      sourceHeaders: parsed.headers,
       items: plan.items,
       chunkSize: 250,
     });
@@ -117,6 +119,12 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
        FROM bulk_publication_batch_items WHERE batch_id=$1::uuid`,
       [created.batchId],
     );
+    const persistedHeaders = await pool.query(
+      "SELECT source_headers,source_header_fingerprint FROM bulk_publication_batches WHERE id=$1::uuid",
+      [created.batchId],
+    );
+    assert.deepEqual(persistedHeaders.rows[0]?.source_headers,parsed.headers);
+    assert.equal(String(persistedHeaders.rows[0]?.source_header_fingerprint).trim(),fingerprintBulkHeaders(parsed.headers));
     assert.deepEqual(persisted.rows[0], { total: 9_000, pending: 9_000, distinct_source_ids: 9_000 });
 
     const retry = await store.createBatch({
