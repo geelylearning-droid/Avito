@@ -23,6 +23,7 @@ import { verifyDraftClaims } from "../src/application/content/fact-verification.
 import { PostgresPropertyKnowledgeStore } from "../src/infrastructure/db/postgres-property-knowledge-store.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
+import { assessPhotoTechnicalQuality } from "../src/application/media/photo-intelligence.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
 import { LocalMediaStorage } from "../src/infrastructure/storage/local-media-storage.js";
 import { PostgresListingContentAssignmentStore } from "../src/infrastructure/db/postgres-listing-content-assignment-store.js";
@@ -406,7 +407,7 @@ photoButton.addEventListener("click",async()=>{
   const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},body:JSON.stringify({photos,propertyId:requestPropertyId})});
   const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка сохранения фотографий");
   if(!isCurrentPropertyContext(requestPropertyId,requestContextSequence)){photoNotice.textContent="Фотографии сохранены для прежнего объекта ("+requestPropertyId+"), но выбранный объект уже изменился. Галерея текущего объекта не затронута.";photoNotice.style.display="block";return;}
-  photoResults.innerHTML=result.assessments.map(item=>{const a=item.assessment;const pct=n=>Math.round(n*100)+"%";return '<article class="photo-card"><img src="'+esc(item.preview)+'" alt="'+esc(item.name)+'"><strong>'+esc(item.name)+'</strong><div class="photo-score">Общее качество: '+pct(a.qualityScore)+' · Привлекательность: '+pct(a.attractivenessScore??0)+'</div><p class="photo-feedback">'+esc(a.visualFeedback||"Нет дополнительных рекомендаций")+'</p><p class="photo-feedback">Свет: '+pct(a.brightnessScore)+' · Информативность: '+pct(a.informationScore??0)+' · Загруженность кадра: '+pct(a.clutterScore)+'</p><p class="photo-feedback">Сцена: '+esc(a.scene||"не определена")+' · Текст: '+(a.hasTextOverlay?"есть":"нет")+' · Водяной знак: '+(a.hasWatermark?"есть":"нет")+'</p><p class="photo-feedback">Сохранено: '+esc(item.mediaId)+'</p></article>'}).join("");
+  photoResults.innerHTML=result.assessments.map(item=>{const a=item.assessment;const pct=n=>Math.round(n*100)+"%";const t=item.technicalAssessment||{};const technicalStatus={PASS:"пройдена",REVIEW:"нужна проверка",BLOCK:"ошибка метаданных"}[t.status]||"нет данных";return '<article class="photo-card"><img src="'+esc(item.preview)+'" alt="'+esc(item.name)+'"><strong>'+esc(item.name)+'</strong><div class="photo-score">Общее качество: '+pct(a.qualityScore)+' · Привлекательность: '+pct(a.attractivenessScore??0)+'</div><p class="photo-feedback">Техническая проверка (только метаданные): '+technicalStatus+(t.megapixels?' · '+t.megapixels.toFixed(2)+' Мп':' · разрешение неизвестно')+(t.issues?.length?' · '+t.issues.map(esc).join(", "):'')+'</p><p class="photo-feedback">'+esc(a.visualFeedback||"Нет дополнительных рекомендаций")+'</p><p class="photo-feedback">Свет: '+pct(a.brightnessScore)+' · Информативность: '+pct(a.informationScore??0)+' · Загруженность кадра: '+pct(a.clutterScore)+'</p><p class="photo-feedback">Сцена: '+esc(a.scene||"не определена")+' · Текст: '+(a.hasTextOverlay?"есть":"нет")+' · Водяной знак: '+(a.hasWatermark?"есть":"нет")+'</p><p class="photo-feedback">Сохранено: '+esc(item.mediaId)+'</p></article>'}).join("");
   photoNotice.textContent="Сохранено фотографий: "+result.assessments.length+" · объект: "+requestPropertyId;photoNotice.style.display="block";photoFiles.value="";document.getElementById("load-photo-library")?.click();
  }catch(err){if(isCurrentPropertyContext(requestPropertyId,requestContextSequence)){photoNotice.textContent=err.message;photoNotice.style.display="block"}}
  finally{photoButton.disabled=false;photoButton.textContent="Сохранить и оценить фотографии"}
@@ -2734,6 +2735,7 @@ const server = createServer(async (req, res) => {
       const prepared: Array<{
         mediaId: string; name: string; mime: string; bytes: Buffer; storageKey: string;
         assessment: Awaited<ReturnType<typeof analyzer.analyze>>;
+        technicalAssessment: ReturnType<typeof assessPhotoTechnicalQuality>;
       }> = [];
       for (let i = 0; i < raw.photos.length; i++) {
         const item = raw.photos[i];
@@ -2753,7 +2755,10 @@ const server = createServer(async (req, res) => {
         const extension = match[1] === "jpeg" ? "jpg" : match[1];
         const storageKey = propertyId + "/" + mediaId + "." + extension;
         const assessment = await analyzer.analyze({ mediaId, sourceUrl: item.dataUrl });
-        prepared.push({ mediaId, name: item.name.slice(0,160), mime, bytes, storageKey, assessment });
+        const technicalAssessment = assessPhotoTechnicalQuality({
+          id: mediaId, propertyId, sourceUri: "upload", width: assessment.width, height: assessment.height, bytes: bytes.length,
+        });
+        prepared.push({ mediaId, name: item.name.slice(0,160), mime, bytes, storageKey, assessment, technicalAssessment });
       }
 
       const writtenStorageKeys: string[] = [];
@@ -2799,6 +2804,7 @@ const server = createServer(async (req, res) => {
         mediaId: photo.mediaId, name: photo.name,
         preview: "data:" + photo.mime + ";base64," + photo.bytes.toString("base64"),
         assessment: photo.assessment,
+        technicalAssessment: photo.technicalAssessment,
       }));
       sendJson(res, 200, { model: modelName, propertyId, assessments });
       return;
