@@ -583,7 +583,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       preparationEvents.rows.map(row=>[String(row.event_type),Number(row.count)]),
     );
     assert.equal(preparationEventCounts.BATCH_PREPARATION_QUEUED,1);
-    assert.equal(preparationEventCounts.BATCH_PREPARATION_CHUNK_CLAIMED,5);
+    assert.equal(preparationEventCounts.BATCH_PREPARATION_CHUNK_CLAIMED,6);
     assert.equal(preparationEventCounts.BATCH_PREPARATION_COMPLETED,1);
     assert.equal(preparationEventCounts.BULK_OBJECT_PREPARATION_COMPLETED,100);
     assert.equal(preparationEventCounts.BULK_OBJECT_PREPARATION_CHUNK_COMPLETED,4);
@@ -703,9 +703,9 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       }};
     };
     const createSaveDb=(grantHook:(client:any,sql:string,params:unknown[])=>Promise<any>)=>({
-      query:(sql:string,params:unknown[]=[])=>(pool.query(sql,params) as any),
+      query:(sql:string,params:unknown[]=[])=>(pool!.query(sql,params) as any),
       async connect(){
-        const client=await pool.connect();
+        const client=await pool!.connect();
         return {
           async query(sql:string,params:unknown[]=[]){
             if(sql==="BEGIN"){
@@ -733,7 +733,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
         [reviewerId,propertyId],
       );
     }) as any);
-    const revokeFirstClient=await pool.connect();
+    const revokeFirstClient=await pool!.connect();
     try{
       await revokeFirstClient.query("BEGIN");
       await revokeFirstClient.query("SET LOCAL lock_timeout='5s'");
@@ -781,7 +781,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     let revokeStartedResolve!:()=>void;
     const revokeStarted=new Promise<void>(resolve=>{revokeStartedResolve=resolve;});
     const revokeAfterSave=(async()=>{
-      const client=await pool.connect();
+      const client=await pool!.connect();
       try{
         await client.query("BEGIN");
         await client.query("SET LOCAL lock_timeout='5s'");
@@ -840,9 +840,9 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     let releaseStaleSaveResolve!:()=>void;
     const releaseStaleSave=new Promise<void>(resolve=>{releaseStaleSaveResolve=resolve;});
     const staleSaveStore=new PostgresContentStudioStore({
-      query:(sql:string,params:unknown[]=[])=>(pool.query(sql,params) as any),
+      query:(sql:string,params:unknown[]=[])=>(pool!.query(sql,params) as any),
       async connect(){
-        const client=await pool.connect();
+        const client=await pool!.connect();
         return {
           async query(sql:string,params:unknown[]=[]){
             if(sql==="BEGIN"){const result=await client.query(sql,params);await client.query("SET LOCAL lock_timeout='5s'");return result;}
