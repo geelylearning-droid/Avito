@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, "feat/**", "test/**", "integration/**"]
+    branches: [main, "feat/**", "fix/**", "test/**", "integration/**"]
 
 permissions:
   contents: read
