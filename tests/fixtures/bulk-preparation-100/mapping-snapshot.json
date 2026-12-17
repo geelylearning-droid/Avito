@@ -1,0 +1,276 @@
+{
+  "schema": "content-studio.bulk-mapping-snapshot-fixture.v1",
+  "synthetic": true,
+  "batchId": "30000000-0000-4000-8000-000000000001",
+  "ownerUserId": "11111111-1111-4111-8111-111111111111",
+  "templateId": "40000000-0000-4000-8000-000000000001",
+  "templateKey": "notion-inventory-100-fixture",
+  "templateVersion": 1,
+  "sourceNamespace": "synthetic_acceptance_fixture_v1",
+  "sourceHeaderFingerprint": "1d8404e9efd172b82bc7669d277a2500b852fe864084baecc731acf2fd1b7658",
+  "sourceHeaders": [
+    "test_case_id",
+    "source_record_id",
+    "object_type",
+    "area_total_m2",
+    "verified_property_id",
+    "verified_passport_id",
+    "operator_review_status",
+    "identity_status",
+    "source_revision",
+    "reviewed_source_revision",
+    "operator_reviewed_at",
+    "operator_reviewer",
+    "agency_relationship",
+    "fault_injection_key"
+  ],
+  "definition": {
+    "templateId": "notion-inventory-100-fixture",
+    "templateVersion": 1,
+    "sourceNamespace": "synthetic_acceptance_fixture_v1",
+    "headerFingerprint": "1d8404e9efd172b82bc7669d277a2500b852fe864084baecc731acf2fd1b7658",
+    "rules": [
+      {
+        "targetField": "sourceId",
+        "sourceColumn": "source_record_id",
+        "transformation": {
+          "type": "trim"
+        }
+      },
+      {
+        "targetField": "propertyType",
+        "sourceColumn": "object_type",
+        "transformation": {
+          "type": "enum_map",
+          "values": {
+            "Квартира": "apartment"
+          }
+        }
+      },
+      {
+        "targetField": "areaM2",
+        "sourceColumn": "area_total_m2",
+        "transformation": {
+          "type": "decimal",
+          "decimalSeparator": ".",
+          "scale": 2
+        }
+      },
+      {
+        "targetField": "verifiedPropertyId",
+        "sourceColumn": "verified_property_id",
+        "transformation": {
+          "type": "trim"
+        }
+      },
+      {
+        "targetField": "verifiedPassportId",
+        "sourceColumn": "verified_passport_id",
+        "transformation": {
+          "type": "trim"
+        }
+      },
+      {
+        "targetField": "operatorReviewStatus",
+        "sourceColumn": "operator_review_status",
+        "transformation": {
+          "type": "trim"
+        }
+      },
+      {
+        "targetField": "identityStatus",
+        "sourceColumn": "identity_status",
+        "transformation": {
+          "type": "trim"
+        }
+      },
+      {
+        "targetField": "sourceRevision",
+        "sourceColumn": "source_revision",
+        "transformation": {
+          "type": "trim"
+        }
+      },
+      {
+        "targetField": "reviewedSourceRevision",
+        "sourceColumn": "reviewed_source_revision",
+        "transformation": {
+          "type": "trim"
+        }
+      },
+      {
+        "targetField": "operatorReviewedAt",
+        "sourceColumn": "operator_reviewed_at",
+        "transformation": {
+          "type": "trim"
+        }
+      },
+      {
+        "targetField": "operatorReviewer",
+        "sourceColumn": "operator_reviewer",
+        "transformation": {
+          "type": "trim"
+        }
+      },
+      {
+        "targetField": "agencyRelationship",
+        "sourceColumn": "agency_relationship",
+        "transformation": {
+          "type": "trim"
+        }
+      }
+    ],
+    "requiredFields": [
+      "sourceId",
+      "propertyType",
+      "areaM2",
+      "verifiedPropertyId",
+      "verifiedPassportId",
+      "operatorReviewStatus",
+      "identityStatus",
+      "sourceRevision",
+      "reviewedSourceRevision",
+      "operatorReviewedAt",
+      "operatorReviewer",
+      "agencyRelationship"
+    ]
+  },
+  "templateDefinitionSha256": "392c5be5373ee73b3a41d626241469f8320918267f477d113a512f6d00dbb958",
+  "snapshotMaterial": {
+    "batchId": "30000000-0000-4000-8000-000000000001",
+    "ownerUserId": "11111111-1111-4111-8111-111111111111",
+    "templateId": "40000000-0000-4000-8000-000000000001",
+    "templateKey": "notion-inventory-100-fixture",
+    "templateVersion": 1,
+    "sourceHeaderFingerprint": "1d8404e9efd172b82bc7669d277a2500b852fe864084baecc731acf2fd1b7658",
+    "sourceHeaders": [
+      "test_case_id",
+      "source_record_id",
+      "object_type",
+      "area_total_m2",
+      "verified_property_id",
+      "verified_passport_id",
+      "operator_review_status",
+      "identity_status",
+      "source_revision",
+      "reviewed_source_revision",
+      "operator_reviewed_at",
+      "operator_reviewer",
+      "agency_relationship",
+      "fault_injection_key"
+    ],
+    "definition": {
+      "templateId": "notion-inventory-100-fixture",
+      "templateVersion": 1,
+      "sourceNamespace": "synthetic_acceptance_fixture_v1",
+      "headerFingerprint": "1d8404e9efd172b82bc7669d277a2500b852fe864084baecc731acf2fd1b7658",
+      "rules": [
+        {
+          "targetField": "sourceId",
+          "sourceColumn": "source_record_id",
+          "transformation": {
+            "type": "trim"
+          }
+        },
+        {
+          "targetField": "propertyType",
+          "sourceColumn": "object_type",
+          "transformation": {
+            "type": "enum_map",
+            "values": {
+              "Квартира": "apartment"
+            }
+          }
+        },
+        {
+          "targetField": "areaM2",
+          "sourceColumn": "area_total_m2",
+          "transformation": {
+            "type": "decimal",
+            "decimalSeparator": ".",
+            "scale": 2
+          }
+        },
+        {
+          "targetField": "verifiedPropertyId",
+          "sourceColumn": "verified_property_id",
+          "transformation": {
+            "type": "trim"
+          }
+        },
+        {
+          "targetField": "verifiedPassportId",
+          "sourceColumn": "verified_passport_id",
+          "transformation": {
+            "type": "trim"
+          }
+        },
+        {
+          "targetField": "operatorReviewStatus",
+          "sourceColumn": "operator_review_status",
+          "transformation": {
+            "type": "trim"
+          }
+        },
+        {
+          "targetField": "identityStatus",
+          "sourceColumn": "identity_status",
+          "transformation": {
+            "type": "trim"
+          }
+        },
+        {
+          "targetField": "sourceRevision",
+          "sourceColumn": "source_revision",
+          "transformation": {
+            "type": "trim"
+          }
+        },
+        {
+          "targetField": "reviewedSourceRevision",
+          "sourceColumn": "reviewed_source_revision",
+          "transformation": {
+            "type": "trim"
+          }
+        },
+        {
+          "targetField": "operatorReviewedAt",
+          "sourceColumn": "operator_reviewed_at",
+          "transformation": {
+            "type": "trim"
+          }
+        },
+        {
+          "targetField": "operatorReviewer",
+          "sourceColumn": "operator_reviewer",
+          "transformation": {
+            "type": "trim"
+          }
+        },
+        {
+          "targetField": "agencyRelationship",
+          "sourceColumn": "agency_relationship",
+          "transformation": {
+            "type": "trim"
+          }
+        }
+      ],
+      "requiredFields": [
+        "sourceId",
+        "propertyType",
+        "areaM2",
+        "verifiedPropertyId",
+        "verifiedPassportId",
+        "operatorReviewStatus",
+        "identityStatus",
+        "sourceRevision",
+        "reviewedSourceRevision",
+        "operatorReviewedAt",
+        "operatorReviewer",
+        "agencyRelationship"
+      ]
+    },
+    "templateDefinitionSha256": "392c5be5373ee73b3a41d626241469f8320918267f477d113a512f6d00dbb958"
+  },
+  "snapshotSha256": "b67869d950588ba2ee8fff5320a7c0b222b026de05e75ea380a8d5f66c31d89f"
+}
