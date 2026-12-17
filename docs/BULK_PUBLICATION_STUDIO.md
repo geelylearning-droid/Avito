@@ -1,6 +1,6 @@
 # Bulk Publication Studio — пакетная подготовка и публикация объявлений
 
-**Статус:** ROADMAP APPROVED / B1a CSV + B1b XLSX/PASSPORT ZIP CI VERIFIED / B1c NOT STARTED  
+**Статус:** ROADMAP APPROVED / B1a CSV + B1b XLSX/PASSPORT ZIP CI VERIFIED / B1c BACKEND IMPLEMENTED, EXACT-HEAD CI PENDING  
 **Дата включения в дорожную карту:** 2026-12-17  
 **Целевой масштаб:** до 9 000 объявлений в одном управляемом пакетном процессе. Это целевой сценарий приёмки, а не утверждение о лимите или гарантированной пропускной способности Avito Autoload.
 
@@ -70,7 +70,8 @@
 - CSV: реализован RFC-style parser, per-row diagnostics, stable source ID, duplicate conflict handling, deterministic SHA-256 row/batch fingerprints, preview actions CREATE / UPDATE_CANDIDATE / NOOP / CONFLICT and bounded chunk iterator. PR #206 exact SHA `860c93672e48108e5a0bd23404873612b191331e` passed CI #50009392642; a 9,000-row fixture verifies 36 chunks of 250. This is not yet a full load/memory benchmark.
 - XLSX: implemented in stacked Draft PR #207 using ExcelJS; selects the only non-empty worksheet or requires an explicit sheet name, rejects formulas/error cells, merged cells and invalid headers, and applies row/column/cell/byte limits. Exact head `3903df94f6b68647d577d747a21a30756c86215f` passed CI run #50010859224; both required jobs succeeded.
 - Passport ZIP: implemented in stacked Draft PR #207 using a root `manifest.csv` (`source_id,file_path,document_type`) and one PDF/DOCX per source ID. ZIP entries are inspected without filesystem extraction; traversal, absolute/backslash paths, symlinks/special files, encrypted entries, duplicate paths, unreferenced files, and excessive compressed/expanded sizes are rejected. Documents are streamed one at a time through the existing passport text extractor; per-file failures become NEEDS_REVIEW and extracted facts are not auto-approved. Exact-head CI passed in run #50010859224.
-- Current B1 gaps: field mapping templates, persisted batch/job records, idempotent resume cursor, queue/backpressure, aggregate progress UI and full 9,000-record end-to-end acceptance. CSV/XLSX/ZIP parsing alone is not a complete managed batch workflow.
+- B1c backend in stacked Draft PR #208: persistent owner-scoped batch, row-item and append-only event records; idempotent create keyed by employee + request key; explicit queue/pause; paginated item progress; DB-clock lease and bounded chunk claims; stale worker fencing; expired lease recovery; exact-claim completion; crash-safe resume cursor. Exact-head CI is pending.
+- Remaining B1 gaps: authenticated upload/queue/status routes, employee batch progress UI, field mapping templates, queue/backpressure worker orchestration, and full 9,000-record persisted end-to-end acceptance. CSV/XLSX/ZIP parsing plus persistence alone is not a complete employee-useful managed batch workflow.
 - Internal import limits are safety defaults only, not Avito feed or account limits.
 
 ### B2 — Bulk preparation and review
@@ -119,7 +120,7 @@
 ### 9.1 Что подтверждено в текущем репозитории
 - `skills/avito-api/references/VERIFIED_CONTRACTS.md` содержит OpenAPI snapshot с `POST /autoload/v1/upload` и read endpoints Autoload v4 (`/autoload/v4/uploads`, `/current`, `/current/items`, `/last_successful`, `/last_successful/items`). Snapshot датирован 2026-10-03 и не доказывает доступность операций на конкретном аккаунте.
 - `src/integrations/avito/operation-registry.ts`: `autoloadUpload.executable === false`; `autoloadCurrent` — read-only.
-- No category-specific XML generator or batch UI is implemented. Offline CSV import is CI verified in PR #206; XLSX and manifest-driven passport ZIP import are implemented in stacked PR #207 with exact-head CI pending.
+- No category-specific XML generator or batch UI is implemented. Offline CSV import is CI verified in PR #206; XLSX and manifest-driven passport ZIP import are CI verified in stacked PR #207. B1c persistent batch backend is in Draft PR #208 with exact-head CI pending.
 - Avito's public developer catalog links an Autoload documentation page, but the official page, category template page and XML checker were not readable by the current research client. No category-specific XML schema has therefore been accepted into implementation.
 
 ### 9.2 B0 findings from the published API catalog mirror — discovery evidence, not official certification
@@ -149,7 +150,8 @@ Source: APIs.io Avito Autoload API catalog, crawled 2026-12-17; underlying OpenA
 ### 9.4 B1 implementation evidence (2026-12-17)
 - PR #206 (B1a) is Draft/open, based on the integration branch. Exact head `860c93672e48108e5a0bd23404873612b191331e` passed CI run [#50009392642](https://github.com/geelylearning-droid/Avito/actions/runs/50009392642); both required jobs succeeded. It implements CSV parsing and preview-only deterministic import planning, not persistence or publication.
 - PR #207 (B1b) is Draft/open and stacked on PR #206's feature branch. Initial head `f9934e732c90dc00e932f6aaba58884d6a1c4e43` exposed an ExcelJS CommonJS/ESM interop issue in the test harness; the runtime import was corrected through `createRequire(import.meta.url)`. Exact current head `3903df94f6b68647d577d747a21a30756c86215f` passed CI run [#50010859224](https://github.com/geelylearning-droid/Avito/actions/runs/50010859224); both required jobs succeeded. It adds XLSX parsing, guarded ZIP inspection, manifest mapping and streamed PDF/DOCX passport text extraction.
-- B1c (persistent batch/job state, idempotent resume cursor, row-level progress and employee control surface) has not started.
+- PR #208 (B1c) adds the persistent batch backend. Current feature head `9dc92c052c8235954e262148e5bfe110c3b0d736`; exact-head CI run #50012694765 was queued at last check. Initial head run #50012247558 had repository-sanity success and all 885 tests passing, but TypeScript failed with TS7053 on validated action indexing; this was fixed by narrowing the action before indexing. Do not mark B1c CI VERIFIED until latest exact-head CI passes.
+- PR #208 currently provides persistence and worker claim primitives only; no authenticated HTTP routes, background worker, employee progress UI or end-to-end persisted 9,000-row acceptance yet.
 - PR #207 adds `exceljs`, `yauzl` and `@types/yauzl`; the repository currently has no committed package lockfile and CI installs with `npm install`.
 - Synthetic 9,000-row CSV coverage is not a production-scale throughput or memory benchmark. XLSX/ZIP limits are internal safety defaults only.
 - Neither PR connects Avito/CRM, writes to the database, publishes listings, approves extracted facts, or builds XML.
