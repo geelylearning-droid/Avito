@@ -35,7 +35,11 @@ export interface BulkPreparationIdentityResolver {
 }
 
 export interface BulkPreparationIdentityBinder {
-  bind(context: BulkPreparationPersistenceContext, identity: BulkPreparationIdentity): Promise<void>;
+  bind(
+    context: BulkPreparationPersistenceContext,
+    identity: BulkPreparationIdentity,
+    sourceIdentity: { sourceNamespace: string; sourceId: string },
+  ): Promise<void>;
 }
 
 export interface ReviewedDraftBatchProcessorOptions {
@@ -115,7 +119,9 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
       };
     }
     try {
-      await options.identityBinder.bind(leaseContext,identity);
+      await options.identityBinder.bind(leaseContext,identity,{
+        sourceNamespace:item.sourceNamespace,sourceId,
+      });
     } catch (error) {
       if (error instanceof BulkPreparationLeaseLostError) throw error;
       if (error instanceof BulkPreparationAuthorizationError) {
