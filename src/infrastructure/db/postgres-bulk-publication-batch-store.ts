@@ -190,7 +190,8 @@ export class PostgresBulkPublicationBatchStore {
       if (!Number.isInteger(item.rowNumber) || item.rowNumber < 2) {
         throw new Error(`Invalid source row number at sequence ${index + 1}.`);
       }
-      if (!ACTIONS.includes(item.action)) throw new Error(`Invalid import action at sequence ${index + 1}.`);
+      const action = item.action as BulkImportAction;
+      if (!ACTIONS.includes(action)) throw new Error(`Invalid import action at sequence ${index + 1}.`);
       const contentHash = sha256(item.contentHash ?? "", `item ${index + 1} contentHash`);
       const valuesJson = serializeJson(item.values, `item ${index + 1} values`);
       const issuesJson = serializeJson(item.issues, `item ${index + 1} issues`);
@@ -207,14 +208,14 @@ export class PostgresBulkPublicationBatchStore {
       }
       const sourceId = item.sourceId?.trim() || null;
       if (sourceId && sourceId.length > 240) throw new Error(`item ${index + 1} sourceId is too long.`);
-      actionCounts[item.action] += 1;
+      actionCounts[action] += 1;
       return {
         sequenceNo: index + 1,
         rowNumber: item.rowNumber,
         sourceId,
         contentHash,
-        action: item.action,
-        status: initialItemStatus(item.action),
+        action,
+        status: initialItemStatus(action),
         valuesJson,
         issuesJson,
       };
