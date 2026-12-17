@@ -212,7 +212,50 @@ Exit criteria:
 - Incomplete/missing evidence is visible as a gap, never as zero.
 - No causal or budget action is inferred from observational economics.
 
-### Stage 4 — Photo Intelligence foundation and integration
+### Stage 4 — Bulk Publication Studio (P3)
+**Status: ROADMAP APPROVED; NOT STARTED**
+
+Business outcome:
+An employee prepares and exports a batch of up to 9,000 real-estate listings as one managed workflow instead of opening, preparing and publishing each listing individually. The 9,000 figure is an internal acceptance target for batch processing, not a claim about Avito's per-request limit or guaranteed acceptance.
+
+Architecture:
+- Reuse the existing property passport, PKP fact statuses, Description Intelligence, media/photo pipeline and property-scoped authorization.
+- Import CSV/XLSX inventory plus passport archives and media manifest; support versioned field mappings.
+- Use stable source IDs, idempotent imports, duplicate/conflict preview and explicit create/update/no-op decisions.
+- Process records in resumable bounded chunks with queue/backpressure, bounded memory, per-item trace and isolated row errors.
+- Generate title/description from confirmed facts only; preserve provenance and uncertainty.
+- Show READY / NEEDS_REVIEW / BLOCKED per listing and aggregate batch progress.
+- Build category-specific Avito XML only from verified current official Autoload schemas; validate required fields, encoding, escaping, category and media references.
+- Export immutable XML feed snapshot plus item-level error report; later reconcile platform upload/item statuses.
+- Do not create a second text-generation pipeline or duplicate Avito analytics.
+
+Delivery stages:
+1. B0 — current Autoload contract/category discovery; verify official XML schema, realty fields, media rules, upload/auth/status workflow, deprecations and actual limits. No guessed tags or limits.
+2. B1 — offline bulk import and batch control; acceptance fixture of 9,000 records, stable IDs, idempotent retry, row-level isolation and bounded memory.
+3. B2 — bulk enrichment and employee review; process 9,000 synthetic listings without manually starting each one; resume after interruption; never promote unverified facts.
+4. B3 — deterministic XML feed generation and validation with realty category fixtures, immutable feed hash and localized errors.
+5. B4 — operator batch screen, dry-run, progress, filters, item preview, downloadable XML/report and employee walkthrough.
+6. B5 — Autoload live submission and item-level reconciliation only after separate explicit owner authorization, current official/account verification, preflight, safe retry/uncertain-result handling, audit and stop switch.
+
+Evidence / progress:
+- [x] Existing project reference records POST /autoload/v1/upload and Autoload v4 upload-status read operations.
+- [x] Existing operation registry keeps autoloadUpload disabled (executable: false); autoloadCurrent is read-only.
+- [x] Confirmed XML generator, bulk import and batch UI are not implemented in the current code baseline.
+- [x] Added detailed design and acceptance plan in docs/BULK_PUBLICATION_STUDIO.md.
+- [ ] B0 — verify current official Autoload contract and real-estate category schema.
+- [ ] B1 — implement 9,000-record offline import/batch manager.
+- [ ] B2 — bulk preparation/readiness and resumable processing.
+- [ ] B3 — official XML generation and schema validation.
+- [ ] B4 — export UX and employee acceptance.
+- [ ] B5 — live Autoload submission; separately gated and not authorized.
+
+Hard boundary:
+Current approval covers roadmap/design only. No Avito or CRM connection, no real feed submission, no live publication or listing mutation. The initial deliverable is offline batch preparation + downloadable validated XML.
+
+Exit criteria:
+A user can import, prepare, review and export a batch of up to 9,000 listings in one managed job; row-level errors do not force manual processing of all other listings; repeat imports are safe; output is validated against the current official real-estate feed contract; no real listing is sent or changed without a separate authorization.
+
+### Stage 5 — Photo Intelligence foundation and integration
 **Status: METADATA FOUNDATION IMPLEMENTED; EXACT-SHA CI VERIFIED; EXISTING VISUAL PIPELINE AUDITED; UNIFICATION/UI ACCEPTANCE OPEN**
 
 Employee outcome:
@@ -244,7 +287,7 @@ Exit criteria:
 - Cover recommendations explain their reasons and uncertainty; they do not automatically change published listings.
 - A cover-performance claim is made only after a controlled, sufficiently powered experiment with complete source metrics.
 
-### Stage 5 — Official Avito data access (deferred; separate authorization)
+### Stage 6 — Official Avito data access (deferred; separate authorization)
 **Status: BLOCKED BY OWNER AUTHORIZATION AND ACCOUNT ACCESS**
 
 Tasks after authorization only:
@@ -257,7 +300,7 @@ Tasks after authorization only:
 
 No API connection or account access is to be attempted before explicit authorization.
 
-### Stage 6 — Competitive Intelligence
+### Stage 7 — Competitive Intelligence
 **Status: DEFERRED**
 
 Tasks:
@@ -268,7 +311,7 @@ Tasks:
 5. Tie any proposed change to verified facts of the user's property.
 6. Report "данных недостаточно" when sample or comparability is weak.
 
-### Stage 7 — Experiment & Learning
+### Stage 8 — Experiment & Learning
 **Status: DEFERRED**
 
 Tasks:
@@ -279,7 +322,7 @@ Tasks:
 5. Distinguish upper-funnel changes from qualified-lead, deal and contribution-margin outcomes.
 6. Never present observational difference as causal lift.
 
-### Stage 7 — Live pilot and bounded execution
+### Stage 9 — Live pilot and bounded execution
 **Status: OUT OF SCOPE / NOT AUTHORIZED**
 
 Any live promotion changes, listing mutations, automatic publication, CRM/Avito write access or autonomous action requires a separate explicit owner decision, account-level safety design, financial limits, rollback/reconciliation evidence and a controlled pilot.
@@ -325,6 +368,9 @@ Rules:
 2. If CI passes, perform one bounded review of economic completeness/maturity gates and then stop expanding P1/P2 until employee acceptance is possible.
 3. Keep PR #203 Draft until the one employee walkthrough is possible; do not merge without a separate owner decision.
 4. Keep P0 frozen at IMPLEMENTED / CI VERIFIED with employee acceptance open; return only for a concrete blocker or the one planned walkthrough.
-5. Keep Avito/CRM integrations, live listing mutations and budget execution deferred without separate authorization.
+5. Add Bulk Publication Studio as the next Publication product priority after the current P1/P2 slice is frozen/accepted; begin with B0 contract discovery, then B1-B4 offline batch import, preparation and XML export. The 9,000-record acceptance target is internal, not an Avito API limit.
+6. Keep live Autoload submission (B5), all other Avito/CRM integrations, live listing mutations and budget execution deferred without separate authorization.
+
+**Bulk Publication decision (2026-12-17):** approved for roadmap as the next Publication Studio priority after the active P1/P2 slice. Design is documented; no bulk-import/XML implementation exists yet. The initial scope is offline-first batch processing and XML export for up to 9,000 listings, with live Autoload submission separately gated.
 
 **Current overall position:** P0 implementation candidate has successful exact-SHA CI; employee acceptance remains open. P1 Listing Intelligence and its 7-day evidence-gated diagnostics are implemented on PR #203; exact-SHA CI run #49915046190 passed on `5ecb952bbec811f398292b8f0d501f69c4961e72`. P2 historical economics panel is implemented on the same read-only feature branch; exact-SHA CI is pending for final freshness-guard SHA `9fda9e8b5b9be5e6d3316b16dad8197c5886bfe5`. Property-scoped authorization/data-contract review is complete; manual employee acceptance remains open. No Avito/CRM integration, live listing mutation, publication, budget execution, or merge to `main` is authorized.
