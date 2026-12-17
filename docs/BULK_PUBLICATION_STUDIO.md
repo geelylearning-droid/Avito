@@ -268,3 +268,17 @@ Bulk Publication — часть Publication Studio, не Listing Intelligence. �
 - **B2e — employee mapping progress and preview:** Draft PR #223, exact head `0c9d1221ffc07d7f2bb46e9fa19093db12560382`, CI #50050267027 in progress after correcting the isolated auth-test migration list and mapping-count assertion. Adds mapping status/counts/cursor to batch detail and displays original values separately from mapped canonical values, mapping errors and per-field provenance. The preview labels mapped values as unverified and uses text-only DOM rendering. Exact-head CI and employee acceptance remain open.
 - The open-source comparison is recorded in [BULK_MAPPING_REUSE_AUDIT_2026-12-17.md](BULK_MAPPING_REUSE_AUDIT_2026-12-17.md). The decision is to reuse the existing allowlisted mapping engine and PostgreSQL batch ledger; no additional runtime dependency or second job queue is justified.
 - **Next:** finish B2e exact-head CI and employee review when hardware is available. Then proceed to reviewed passport association and authoritative internal inventory reconciliation. B3 XML remains blocked on the official current Avito real-estate category schema.
+
+
+## 11. Updated execution priority — vertical-slice-first (2026-12-17)
+
+The owner-approved immediate priority is no longer another B2 infrastructure substage. Freeze B2 expansion after B2e and first prove the Publication Studio employee workflow end to end.
+
+1. Complete one property: passport/source facts → reviewed facts → grounded title/description → readiness and visible result.
+2. Extend the same flow to a 100-object synthetic batch with row-level diagnostics, retries and resumable processing.
+3. Add reviewed passport-to-row association and inventory reconciliation only after an authoritative agency inventory source and stable identity contract are configured.
+4. Keep B0 official Avito schema discovery bounded and parallel. B3 remains blocked until the current official residential-real-estate contract and media rules are verified.
+5. After schema verification, build offline XML generation, validation and export. Live Autoload remains separately unauthorized.
+6. Only after employee acceptance at the workflow level, repeat scale/recovery validation at the 9,000-object target.
+
+The existing 9,000-row B1/B2 tests remain valid evidence for import/mapping persistence and recovery. They are not acceptance evidence for the complete listing-generation or Avito-publication workflow.
