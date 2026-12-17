@@ -125,7 +125,22 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="photo-upload"><select id="admin-new-role" style="padding:11px;border:1px solid #dfe3da;border-radius:9px"><option value="reviewer">Проверяющий</option><option value="reader">Только просмотр</option><option value="admin">Администратор</option></select><button class="copy" id="admin-create-user" type="button">Создать сотрудника</button><span id="admin-users-status" class="muted"></span></div>
 <div class="photo-upload" style="margin-top:18px"><select id="admin-grant-user" style="min-width:260px;padding:11px;border:1px solid #dfe3da;border-radius:9px"><option value="">Выберите сотрудника</option></select><button class="copy" id="admin-grant-property" type="button">Выдать доступ к UUID объекта выше</button></div>
 <div id="admin-user-list" class="photo-grid" style="margin-top:14px"></div>
-</section><details class="toolbox" id="saved-history"><summary>История сохранённых объектов и версий</summary>
+</section><section class="photo-panel" id="bulk-publication-panel" style="margin:0 0 20px" hidden>
+<h2>Массовая подготовка объявлений</h2>
+<p>Загрузите CSV или XLSX до 9&nbsp;000 строк. Система сохранит пакет и построчный предварительный разбор. На этом этапе существующие объявления ещё не сверяются, а публикация и изменения на Avito не выполняются.</p>
+<form id="bulk-import-form">
+<div class="field"><label for="bulk-import-file">Файл инвентаризации</label><input id="bulk-import-file" type="file" accept=".csv,.xlsx" required></div>
+<div class="field"><label for="bulk-source-id-column">Столбец с вашим стабильным ID объекта</label><input id="bulk-source-id-column" maxlength="128" placeholder="Например: object_id" required></div>
+<button class="primary" id="bulk-import-submit" type="submit">Загрузить и проверить файл</button>
+</form>
+<p id="bulk-import-status" class="muted" aria-live="polite">Импорт доступен сотрудникам с ролью reviewer или admin.</p>
+<div style="border-top:1px solid #e7e9e3;margin-top:18px;padding-top:16px">
+<div class="results-head"><h3 style="font-size:14px;margin:0">Мои пакеты</h3><button class="copy" id="bulk-refresh" type="button">Обновить</button></div>
+<div id="bulk-batch-list" class="photo-grid"></div>
+<div id="bulk-batch-detail" style="margin-top:16px"></div>
+</div>
+</section>
+<details class="toolbox" id="saved-history"><summary>История сохранённых объектов и версий</summary>
 <section class="photo-panel" style="margin:0 0 20px"><h2>Сохранённые объекты и история</h2><p id="history-status">История версий сохраняется в PostgreSQL при настроенном DATABASE_URL.</p><div class="photo-upload"><select id="saved-objects" style="min-width:240px;max-width:100%;padding:11px;border:1px solid #dfe3da;border-radius:9px"><option value="">Выберите сохранённый объект</option></select><button class="copy" id="load-history" type="button">Открыть историю</button></div><div id="compare-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 10px">Сравнение вариантов</h3><div class="photo-upload"><label>Вариант A <select id="compare-a"></select></label><label>Вариант B <select id="compare-b"></select></label><button class="copy" id="compare-now" type="button">Сравнить</button></div><div id="compare-output" class="photo-grid"></div></div><div id="assignment-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 6px">Связь версии с объявлением и результатами</h3><p>Фиксируйте версию только после того, как сотрудник подтвердил её фактическое размещение. Эта операция записывает историю в нашей системе, но не меняет объявление на Avito.</p><div class="photo-upload"><label>Объявление Avito <select id="assignment-listing"><option value="">Сначала выберите объект</option></select></label></div><p id="assignment-status" class="muted">Выберите объект и объявление, чтобы посмотреть периоды и метрики.</p><div id="assignment-performance" class="photo-grid"></div></div></section>
 </details>
 <details class="toolbox" id="advanced-workspaces"><summary>Дополнительные инструменты · эксперименты, аналитика и конкуренты</summary>
@@ -1151,6 +1166,78 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       });
       setText("admin-users-status","Доступ к объекту выдан.");
     } catch(error) { setText("admin-users-status",error.message); }
+  });
+  async function refreshBulkBatches(){
+    const panel=byId("bulk-publication-panel");
+    if(!panel)return;
+    panel.hidden=!authUser;
+    if(!authUser)return;
+    const list=byId("bulk-batch-list");
+    list.replaceChildren();
+    byId("bulk-batch-detail").replaceChildren();
+    try{
+      const data=await request("/api/bulk-publication/batches");
+      if(!data.batches.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="Пакетов пока нет.";list.append(empty);return;}
+      data.batches.forEach(function(batch){
+        const card=document.createElement("article");card.className="photo-card";
+        const title=document.createElement("strong");title.textContent=batch.sourceFileName+" · "+batch.sourceFormat;card.append(title);
+        const meta=document.createElement("p");meta.className="muted";meta.textContent=batch.status+" · "+batch.totalItems+" строк · "+new Date(batch.createdAt).toLocaleString();card.append(meta);
+        const open=document.createElement("button");open.type="button";open.className="copy";open.textContent="Открыть строки";
+        open.addEventListener("click",function(){loadBulkBatchDetail(batch.id,0);});card.append(open);
+        list.append(card);
+      });
+    }catch(error){const message=document.createElement("p");message.className="muted";message.textContent=error.message;list.append(message);}
+  }
+  async function loadBulkBatchDetail(batchId,afterSequence){
+    const target=byId("bulk-batch-detail");target.replaceChildren();
+    const loading=document.createElement("p");loading.className="muted";loading.textContent="Загружаем строки…";target.append(loading);
+    try{
+      const data=await request("/api/bulk-publication/batches/"+encodeURIComponent(batchId)+"?afterSequence="+afterSequence+"&limit=100");
+      target.replaceChildren();
+      const heading=document.createElement("h3");heading.style.fontSize="14px";heading.textContent=data.batch.sourceFileName+" · "+data.batch.status;target.append(heading);
+      const summary=document.createElement("p");summary.className="muted";
+      summary.textContent="Всего строк: "+data.batch.totalItems+" · CREATE-кандидаты: "+(data.batch.actionCounts.CREATE||0)+" · UPDATE-кандидаты: "+(data.batch.actionCounts.UPDATE_CANDIDATE||0)+" · NOOP: "+(data.batch.actionCounts.NOOP||0)+" · конфликты: "+(data.batch.actionCounts.CONFLICT||0);
+      target.append(summary);
+      const warning=document.createElement("p");warning.className="muted";warning.textContent="Важно: сравнение с существующим каталогом не выполнено. CREATE/UPDATE — предварительные действия, не команды на изменение данных.";target.append(warning);
+      const table=document.createElement("div");table.className="photo-grid";
+      data.items.forEach(function(item){
+        const row=document.createElement("article");row.className="photo-card";
+        const label=document.createElement("strong");label.textContent="#"+item.rowNumber+" · "+(item.sourceId||"без ID")+" · "+item.action;row.append(label);
+        const state=document.createElement("p");state.className="muted";state.textContent="Статус: "+item.status;row.append(state);
+        const fields=Object.entries(item.values||{}).slice(0,8).map(([key,value])=>key+": "+value).join(" · ");
+        const values=document.createElement("p");values.className="photo-feedback";values.textContent=fields;row.append(values);
+        (item.issues||[]).forEach(function(issue){const problem=document.createElement("p");problem.className="photo-feedback";problem.textContent=issue.code+": "+issue.message;row.append(problem);});
+        table.append(row);
+      });
+      target.append(table);
+      if(data.items.length===100){
+        const more=document.createElement("button");more.type="button";more.className="copy";more.textContent="Следующие 100 строк";
+        more.addEventListener("click",function(){loadBulkBatchDetail(batchId,data.nextAfterSequence);});target.append(more);
+      }
+    }catch(error){target.replaceChildren();const message=document.createElement("p");message.className="muted";message.textContent=error.message;target.append(message);}
+  }
+  byId("bulk-refresh")?.addEventListener("click",refreshBulkBatches);
+  byId("bulk-import-form")?.addEventListener("submit",async function(event){
+    event.preventDefault();
+    const file=byId("bulk-import-file").files[0];
+    const sourceIdColumn=byId("bulk-source-id-column").value.trim();
+    if(!file||!sourceIdColumn){setText("bulk-import-status","Выберите файл и укажите столбец ID.");return;}
+    if(authUser.role!=="admin"&&authUser.role!=="reviewer"){setText("bulk-import-status","Для загрузки требуется роль reviewer или admin.");return;}
+    const button=byId("bulk-import-submit");button.disabled=true;setText("bulk-import-status","Читаем файл и сохраняем пакет…");
+    try{
+      const response=await fetch("/api/bulk-publication/batches/import",{method:"POST",credentials:"same-origin",headers:{
+        "Content-Type":file.type||"application/octet-stream","X-CSRF-Token":authCsrf,
+        "X-File-Name":encodeURIComponent(file.name),"X-Source-ID-Column":sourceIdColumn,
+        "Idempotency-Key":crypto.randomUUID()
+      },body:file});
+      let result={};try{result=await response.json();}catch{}
+      if(!response.ok)throw new Error(result.error||("HTTP "+response.status));
+      setText("bulk-import-status","Пакет сохранён: "+result.totalItems+" строк. Существующий каталог не сверялся; публикации не было.");
+      byId("bulk-import-file").value="";
+      await refreshBulkBatches();
+      await loadBulkBatchDetail(result.batchId,0);
+    }catch(error){setText("bulk-import-status",error.message);}
+    finally{button.disabled=false;}
   });
   refreshAuth();
 })();
