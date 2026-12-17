@@ -7,12 +7,12 @@
   "sourceNamespace": "synthetic-acceptance:agency-notion-inventory-v1",
   "headerFingerprint": "8801f44e24b2416513472f20273ac11d5f14424afea13c5188985dcf4bec87ef",
   "sha256": {
-    "fixture.csv": "ae84cf8956067815ac4ff60b856aab4cdf4dbd31372873d68ab2a60a8088bbac",
-    "mapping-template.json": "0f20b2c4967547fec5a15a64f02efa857aaec3c6f229dfd43c1a6089b5c15b06",
-    "mapping-snapshot.json": "c5465e394eb3daeb05c8dde1d8f50add27ade4ec996fc67d6b081b95e60e8958",
-    "expected-outcomes.json": "87569197ea86f91320bdfe35f65dbd117d7cdf4a06a72d9cffff4b81a67655c6",
-    "orchestration-scenarios.json": "ceada05699be8cb118b1e48dc9baccd61771f7ea677e9327a8552e17e49e451c",
-    "README.md": "ea5e20e399edc1d0c1113726f58e0e17d647af52bb2358d81380b0fef10aa865"
+    "fixture.csv": "3fcdef3efdb41e1e3f1ceda1071a8a894bc03cb398699ec59472dd46fb1c0ff0",
+    "mapping-template.json": "5a0b2f717089b8fd33cf44a80c879f0e9740e7bbfa54fcbdb9ca86819d5e89de",
+    "mapping-snapshot.json": "df1ad7307934579a420daf027372670c9ab2ab69e5cb614e810bce531f11dab4",
+    "expected-outcomes.json": "1bf76a46de0a227df433bb55cacc8fa196c93fb1dcb9f03a7191cd2e4eff6c84",
+    "orchestration-scenarios.json": "9d21040b98180f332eec1eeecb54d40c2d30dc5ca67f1103e980123c6fe9f782",
+    "README.md": "49f4c4761b535e8c79326c187e596b194499712ab61841acff88da944bfe6951"
   },
   "globalAssertions": [
     "exactly_100_input_rows",
