@@ -89,6 +89,11 @@ function parseSchema(payload: Record<string, unknown>): NotionPropertySchemaEntr
     });
   }
   if (entries.length === 0) throw new Error("notion_schema_empty");
+  const ids = new Set<string>();
+  for (const entry of entries) {
+    if (ids.has(entry.id)) throw new Error("notion_schema_duplicate_property_id");
+    ids.add(entry.id);
+  }
   return entries;
 }
 
@@ -138,6 +143,7 @@ export async function readNotionDataSourceSnapshot(
   let apiReportedIncomplete = false;
   let snapshotBytes = 0;
   let timeLimitReached = false;
+  let schemaChangedDuringRead = false;
 
   while (hasMore && pagesRead < maxPages && pages.length < maxRecords) {
     if (Date.now() >= deadlineAt) { timeLimitReached = true; break; }
@@ -173,11 +179,18 @@ export async function readNotionDataSourceSnapshot(
     }
   }
 
+  if (!timeLimitReached && Date.now() < deadlineAt) {
+    const finalSource = await client.retrieveDataSource(config.dataSourceId);
+    if (finalSource.object !== "data_source") throw new Error("notion_data_source_changed_during_read");
+    const finalFingerprint = stableFingerprint(parseSchema(finalSource));
+    if (finalFingerprint !== stableFingerprint(schema)) schemaChangedDuringRead = true;
+  }
   const recordLimitReached = pages.length >= maxRecords;
   if (hasMore) warnings.push(recordLimitReached ? "record_limit_reached" : "page_limit_reached");
   else if (recordLimitReached) warnings.push("record_limit_boundary_reached");
   if (apiReportedIncomplete) warnings.push("notion_request_incomplete");
   if (timeLimitReached) warnings.push("snapshot_time_limit_reached");
+  if (schemaChangedDuringRead) warnings.push("schema_changed_during_read");
   const completedAt = new Date().toISOString();
   return {
     sourceKey: config.sourceKey,
@@ -185,7 +198,7 @@ export async function readNotionDataSourceSnapshot(
     dataSourceId: config.dataSourceId,
     schemaFingerprint: stableFingerprint(schema),
     schema,
-    readStatus: hasMore || recordLimitReached || apiReportedIncomplete || timeLimitReached ? "INCOMPLETE" : "COMPLETE",
+    readStatus: hasMore || recordLimitReached || apiReportedIncomplete || timeLimitReached || schemaChangedDuringRead ? "INCOMPLETE" : "COMPLETE",
     consistencyStatus: "UNVERIFIED",
     startedAt,
     completedAt,
