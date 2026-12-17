@@ -11,13 +11,23 @@ const COMPLEX_ID = "22222222-2222-4222-8222-222222222222";
 const PROPERTY_ID = "11111111-1111-4111-8111-111111111111";
 const OBSERVED_AT = "2026-12-17T17:00:00.000Z";
 
+const SELECT_OPTIONS: Record<string, string[]> = {
+  review_status: ["Не проверен", "На проверке", "Подтверждён", "Есть конфликт", "Отклонён"],
+  identity_status: ["Не сопоставлен", "Сопоставлен", "Дубликат", "Требует решения"],
+  property_status: ["Доступен", "Бронь", "Продан", "Недоступен", "Неизвестно"],
+  agency_relationship: ["Собственный", "В работе по договору", "Партнёрский", "Другое", "Неизвестно"],
+  deal_type: ["Продажа", "Аренда"],
+  object_type: ["Квартира", "Апартаменты", "Дом", "Таунхаус", "Комната", "Участок", "Коммерческое помещение", "Другое"],
+  building_class: ["Эконом", "Комфорт", "Бизнес", "Премиум", "Неизвестно"],
+};
+
 function schema(definition: Record<string, string>) {
   return Object.fromEntries(Object.entries(definition).map(([name, type], index) => [
     name,
     {
       id: `property-${index + 1}`,
       type,
-      ...(type === "select" ? { select: { options: ["Не проверен", "Подтверждён", "Сопоставлен", "Доступен", "Собственный", "Бизнес"] .map(name => ({ name })) } } : {}),
+      ...(type === "select" ? { select: { options: (SELECT_OPTIONS[name] ?? []).map(option => ({ name: option })) } } : {}),
     },
   ]));
 }
