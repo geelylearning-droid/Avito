@@ -4,14 +4,15 @@
   "generatedAt": "2026-12-18",
   "seed": "fixed-seed-v1",
   "rowCount": 100,
-  "sourceNamespace": "agency-notion-inventory-v1",
-  "headerFingerprint": "0e85cb0a7feaccd889a35bba9a5400aaa93ab5b3bf485626c5f19511ac725b40",
+  "sourceNamespace": "synthetic-acceptance:agency-notion-inventory-v1",
+  "headerFingerprint": "8801f44e24b2416513472f20273ac1",
   "sha256": {
-    "fixture.csv": "a2aa15f3525ca6bc9e7fca37ce0c469e0f8c606ea2ec2d6e79e54e9eaed5b449",
-    "mapping-template.json": "e3492b4302099e488bb5ba48aa71531e798421647e698a6db45a5a4cda439316",
-    "mapping-snapshot.json": "a2b18aa0f24a9949c24525231ee4f8116ec5488545527b41031b68f33853a08c",
-    "expected-outcomes.json": "b50f5d5a629aa706266998c8868bf045ef54eb7b8ba1d30d4a54ecd121879841",
-    "orchestration-scenarios.json": "66eb4551b1d1d28c30d4d733d84e58a6ace69a2906cc648a74ce083d6d63bb4f"
+    "fixture.csv": "ae84cf8956067815ac4ff60b856aab4cdf4dbd31372873d68ab2a60a8088bbac",
+    "mapping-template.json": "0f20b2c4967547fec5a15a64f02efa857aaec3c6f229dfd43c1a6089b5c15b06",
+    "mapping-snapshot.json": "c5465e394eb3daeb05c8dde1d8f50add27ade4ec996fc67d6b081b95e60e8958",
+    "expected-outcomes.json": "87569197ea86f91320bdfe35f65dbd117d7cdf4a06a72d9cffff4b81a67655c6",
+    "orchestration-scenarios.json": "ceada05699be8cb118b1e48dc9baccd61771f7ea677e9327a8552e17e49e451c",
+    "README.md": "ea5e20e399edc1d0c1113726f58e0e17d647af52bb2358d81380b0fef10aa865"
   },
   "globalAssertions": [
     "exactly_100_input_rows",
@@ -23,5 +24,6 @@
     "exact_idempotency_replay_creates_no_new_versions",
     "row_level_failure_isolation",
     "worker_restart_and_pause_resume_preserve_progress"
-  ]
+  ],
+  "snapshotSha256": "cfd6c591e78ee562ab3cb34910089a84c13888469d28d9e9678ee0c2d865e672"
 }
