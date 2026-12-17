@@ -363,6 +363,14 @@ export class PostgresBulkPublicationStore {
         if (updated.rows.length) accepted+=1;
         else throw new Error("One or more outcomes do not belong to the active chunk lease.");
       }
+      // Any rows in this chunk that did not receive an outcome return to PENDING.
+      // This prevents a partial response from stranding PROCESSING rows after the lease is released.
+      await client.query(
+        `UPDATE bulk_publication_batch_items
+         SET status='PENDING',claim_token=NULL,lease_expires_at=NULL,updated_at=now()
+         WHERE batch_id=$1::uuid AND status='PROCESSING' AND claim_token=$2::uuid`,
+        [batchId,leaseToken],
+      );
       const state=await client.query(
         `SELECT
           COUNT(*) FILTER (WHERE status IN ('PENDING','PROCESSING'))::int AS remaining,
