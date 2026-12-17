@@ -4,6 +4,8 @@ import { parseBulkXlsx } from "../src/application/bulk-publication/xlsx-import.j
 import { PostgresBulkPublicationBatchStore } from "../src/infrastructure/db/postgres-bulk-publication-batch-store.js";
 import { PostgresBulkPublicationMappingTemplateStore } from "../src/infrastructure/db/postgres-bulk-publication-mapping-template-store.js";
 import { PostgresBulkPublicationPreparationStore } from "../src/infrastructure/db/postgres-bulk-publication-preparation-store.js";
+import { createReviewedDraftBatchItemProcessor, runBulkPreparationWorkerOnce } from "../src/application/bulk-publication/preparation-worker.js";
+import { NotionInventoryExportIdentityResolver } from "../src/application/bulk-publication/notion-inventory-export-identity-resolver.js";
 import { fingerprintBulkHeaders, BULK_CANONICAL_FIELDS, type BulkFieldMappingRule, type BulkCanonicalField } from "../src/application/bulk-publication/field-mapping.js";
 import { createServer } from "node:http";
 import { assertLoopbackBindHost } from "../src/application/auth/deployment-security.js";
@@ -87,6 +89,33 @@ const learningStore = pool ? new PostgresLearningStore(pool) : undefined;
 const bulkBatchStore = pool ? new PostgresBulkPublicationBatchStore(pool) : undefined;
 const bulkMappingTemplateStore = pool ? new PostgresBulkPublicationMappingTemplateStore(pool) : undefined;
 const bulkPreparationStore = pool ? new PostgresBulkPublicationPreparationStore(pool) : undefined;
+const bulkPreparationProcessor = pool && contentStore && apiKey
+  ? createReviewedDraftBatchItemProcessor({
+      db:pool,
+      contentStore,
+      modelFactory:()=>new OpenAICopywriterModel(apiKey,modelName,30_000,openAiApiBaseUrl),
+      apiKeyConfigured:true,
+      modelName,
+      identityResolver:new NotionInventoryExportIdentityResolver(),
+      identityBinder:{
+        bind:(context,identity,sourceIdentity)=>bulkPreparationStore!.bindResolvedIdentity(context,identity,sourceIdentity),
+      },
+    })
+  : undefined;
+let bulkPreparationWorkerPromise:Promise<void>|undefined;
+function ensureBulkPreparationWorker():void {
+  if(!bulkPreparationStore||!bulkPreparationProcessor||bulkPreparationWorkerPromise)return;
+  bulkPreparationWorkerPromise=(async()=>{
+    for(let cycle=0;cycle<50;cycle++){
+      const result=await runBulkPreparationWorkerOnce(bulkPreparationStore,bulkPreparationProcessor,{
+        batchLimit:10,maxChunks:10,chunkSize:5,leaseSeconds:300,
+      });
+      if(!result.remainingWork)break;
+    }
+  })().catch(error=>{
+    process.stderr.write("Bulk preparation worker stopped: "+(error instanceof Error?error.message:"unknown error")+"\n");
+  }).finally(()=>{bulkPreparationWorkerPromise=undefined;});
+}
 let avitoReadOnlyApi: AvitoReadOnlyApi | undefined;
 try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Optional until Avito credentials are configured. */ }
 
@@ -1803,6 +1832,33 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    const bulkPreparationActionMatch = req.method === "POST"
+      ? /^\\/api\\/bulk-publication\\/batches\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/preparation\\/(queue|pause)$/i.exec(req.url ?? "")
+      : null;
+    if(bulkPreparationActionMatch){
+      if(!bulkPreparationStore||!bulkPreparationProcessor){
+        sendJson(res,503,{error:"Bulk preparation requires DATABASE_URL, migration 0071, and OPENAI_API_KEY."});return;
+      }
+      const session=await resolveEmployeeSession(req);
+      if(!session){sendJson(res,401,{error:"Authentication required."});return;}
+      if(session.user.role!=="admin"&&session.user.role!=="reviewer"){
+        sendJson(res,403,{error:"Reviewer or administrator role required."});return;
+      }
+      if(!hasValidCsrf(req,session.csrfTokenHash)){
+        sendJson(res,403,{error:"CSRF validation failed."});return;
+      }
+      const batchId=bulkPreparationActionMatch[1]!;
+      const action=bulkPreparationActionMatch[2]!;
+      const changed=action==="queue"
+        ? await bulkPreparationStore.queuePreparation(batchId,session.user.id)
+        : await bulkPreparationStore.pausePreparation(batchId,session.user.id);
+      if(!changed){sendJson(res,409,{error:"Preparation cannot perform this action in its current state."});return;}
+      if(action==="queue")ensureBulkPreparationWorker();
+      const progress=await bulkPreparationStore.getProgress(batchId,session.user.id);
+      sendJson(res,200,{action,progress});
+      return;
+    }
+
     const bulkPreparationProgressMatch = req.method === "GET"
       ? /^\/api\/bulk-publication\/batches\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/preparation$/i.exec(req.url ?? "")
       : null;
@@ -3161,6 +3217,7 @@ const server = createServer(async (req, res) => {
   }
 });
 server.listen(port, host, () => {
+  ensureBulkPreparationWorker();
   process.stdout.write("Content Studio: http://" + host + ":" + port + "\n");
   if (!apiKey) process.stdout.write("Set OPENAI_API_KEY to enable generation.\n");
 });
