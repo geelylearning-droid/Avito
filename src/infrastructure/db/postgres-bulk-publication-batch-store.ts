@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { fingerprintBulkHeaders } from "../../application/bulk-publication/field-mapping.js";
 import type {
   BulkImportAction,
   BulkImportPlanItem,
@@ -35,6 +36,7 @@ export interface CreateBulkBatchInput {
   sourceFormat: "CSV" | "XLSX";
   sourceSha256: string;
   batchFingerprint: string;
+  sourceHeaders?: readonly string[];
   items: readonly BulkImportPlanItem[];
   chunkSize?: number;
 }
@@ -175,6 +177,20 @@ export class PostgresBulkPublicationBatchStore {
     }
     const sourceSha256 = sha256(input.sourceSha256, "sourceSha256");
     const batchFingerprint = sha256(input.batchFingerprint, "batchFingerprint");
+    let sourceHeadersJson: string | null = null;
+    let sourceHeaderFingerprint: string | null = null;
+    if (input.sourceHeaders !== undefined) {
+      if (!Array.isArray(input.sourceHeaders) || input.sourceHeaders.length < 1 || input.sourceHeaders.length > 128
+        || input.sourceHeaders.some((header) => typeof header !== "string" || !header.trim() || header.length > 200)) {
+        throw new Error("sourceHeaders must contain between 1 and 128 non-empty headers of at most 200 characters.");
+      }
+      const normalizedHeaders = input.sourceHeaders.map((header) => header.trim().normalize("NFKC").toLocaleLowerCase("en-US"));
+      if (new Set(normalizedHeaders).size !== normalizedHeaders.length) {
+        throw new Error("sourceHeaders contain duplicate normalized names.");
+      }
+      sourceHeadersJson = serializeJson(input.sourceHeaders, "sourceHeaders");
+      sourceHeaderFingerprint = fingerprintBulkHeaders(input.sourceHeaders);
+    }
     const chunkSize = input.chunkSize ?? 250;
     if (!Number.isInteger(chunkSize) || chunkSize < 1 || chunkSize > 250) {
       throw new Error("chunkSize must be an integer between 1 and 250.");
@@ -227,17 +243,19 @@ export class PostgresBulkPublicationBatchStore {
       const inserted = await client.query(
         `INSERT INTO bulk_publication_batches
           (created_by_user_id, idempotency_key, source_file_name, source_format,
-           source_sha256, batch_fingerprint, status, total_items, action_counts, chunk_size)
-         VALUES ($1::uuid, $2, $3, $4, $5, $6, 'IMPORTED', $7, $8::jsonb, $9)
+           source_sha256, batch_fingerprint, status, total_items, action_counts, chunk_size,
+           source_headers, source_header_fingerprint)
+         VALUES ($1::uuid, $2, $3, $4, $5, $6, 'IMPORTED', $7, $8::jsonb, $9, $10::jsonb, $11)
          ON CONFLICT (created_by_user_id, idempotency_key) DO NOTHING
          RETURNING id::text, status, total_items`,
         [input.createdByUserId, idempotencyKey, sourceFileName, input.sourceFormat,
-         sourceSha256, batchFingerprint, normalizedItems.length, JSON.stringify(actionCounts), chunkSize],
+         sourceSha256, batchFingerprint, normalizedItems.length, JSON.stringify(actionCounts), chunkSize,
+         sourceHeadersJson, sourceHeaderFingerprint],
       );
 
       if (!inserted.rows[0]) {
         const existing = await client.query(
-          `SELECT id::text, status, total_items, source_format, batch_fingerprint, source_sha256
+          `SELECT id::text, status, total_items, source_format, batch_fingerprint, source_sha256, source_header_fingerprint
            FROM bulk_publication_batches
            WHERE created_by_user_id=$1::uuid AND idempotency_key=$2
            FOR UPDATE`,
@@ -246,7 +264,8 @@ export class PostgresBulkPublicationBatchStore {
         const row = existing.rows[0];
         if (!row) throw new Error("Idempotent batch record could not be resolved.");
         if (String(row.batch_fingerprint) !== batchFingerprint || String(row.source_sha256) !== sourceSha256
-          || String(row.source_format) !== input.sourceFormat || Number(row.total_items) !== normalizedItems.length) {
+          || String(row.source_format) !== input.sourceFormat || Number(row.total_items) !== normalizedItems.length
+          || (row.source_header_fingerprint == null ? null : String(row.source_header_fingerprint).trim()) !== sourceHeaderFingerprint) {
           throw new Error("Idempotency key was already used for a different source batch.");
         }
         await client.query("COMMIT");
