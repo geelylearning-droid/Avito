@@ -118,7 +118,7 @@ export async function readNotionDataSourceSnapshot(
   const maxPages = Math.max(1, Math.min(500, config.maxPages ?? 100));
   const maxRecords = Math.max(1, Math.min(10_000, config.maxRecords ?? 10_000));
   const maxSnapshotBytes = Math.max(1_048_576, Math.min(128 * 1024 * 1024, config.maxSnapshotBytes ?? 64 * 1024 * 1024));
-  const maxElapsedMs = Math.max(5_000, Math.min(15 * 60_000, config.maxElapsedMs ?? 180_000));
+  const maxElapsedMs = Math.max(1, Math.min(15 * 60_000, config.maxElapsedMs ?? 180_000));
   const deadlineAt = Date.now() + maxElapsedMs;
 
   const source = await client.retrieveDataSource(config.dataSourceId);
