@@ -105,7 +105,7 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
       id:randomUUID(),sequenceNo:index+1,rowNumber:index+2,sourceId,action:"CREATE",
       sourceStatus:duplicate||mappingError?"BLOCKED":"NEEDS_REVIEW",
       mappingStatus:duplicate||mappingError?"BLOCKED":"APPLIED",
-      mappedFields:{sourceId,propertyType:"apartment",areaM2:42},
+      mappedFields:{sourceId,sourceKey:"agency-notion-properties-v1",sourceRecordId:"notion-page-"+String(index+1),sourceNamespace:"agency-main",externalPropertyKey:sourceId,propertyType:"apartment",areaM2:42},
       fieldProvenance:{areaM2:{sourceColumn:"area",rawValue:"42",reviewStatus:"UNVERIFIED_SOURCE_VALUE"}},
       mappingIssues:mappingError?[{code:"mapping_invalid_value",message:"Area could not be converted."}]:[],
       mappingSnapshotSha256:"a".repeat(64),attempts:0,
@@ -113,9 +113,9 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
   });
   const invalidPassportSource=sourceIds[3]!;
   const resolver:BulkPreparationIdentityResolver={
-    async resolve(sourceId){
-      const propertyId=propertyBySource.get(sourceId);
-      const passportId=passportBySource.get(sourceId);
+    async resolve(reference){
+      const propertyId=propertyBySource.get(reference.externalPropertyKey);
+      const passportId=passportBySource.get(reference.externalPropertyKey);
       if(!propertyId||!passportId)return undefined;
       return {propertyId,passportId,city:"Тестовый город",audience:"Покупатели квартир"};
     },
@@ -195,7 +195,7 @@ test("worker reports no remaining work when the final batch completes at the chu
   const item:BulkPreparationItem={
     id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"single-fixture",action:"CREATE",
     sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
-    mappedFields:{sourceId:"single-fixture",propertyType:"apartment"},
+    mappedFields:{sourceId:"single-fixture",sourceKey:"agency-notion-properties-v1",sourceRecordId:"notion-page-single",sourceNamespace:"agency-main",externalPropertyKey:"single-fixture",propertyType:"apartment"},
     fieldProvenance:{},mappingIssues:[],attempts:0,
   };
   const store=new MemoryPreparationStore([item]);
@@ -228,4 +228,26 @@ test("worker stops the rest of a claimed chunk when current employee authorizati
   assert.equal(generatedCalls,1);
   assert.equal(result.blockedItems,3);
   assert.ok(store.items.every(item=>item.preparationStatus==="BLOCKED"));
+});
+
+
+test("preparation blocks a source ID without a complete namespaced identity reference", async () => {
+  const item:BulkPreparationItem={
+    id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"ambiguous-source-id",action:"CREATE",
+    sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
+    mappedFields:{sourceId:"ambiguous-source-id",propertyType:"apartment"},
+    fieldProvenance:{},mappingIssues:[],attempts:0,
+  };
+  let resolverCalls=0;
+  const processor=createReviewedDraftBatchItemProcessor({
+    db:{async query(){throw new Error("must not query DB");}},
+    contentStore:new MemoryContentStore(),
+    modelFactory:()=>({async generate(){throw new Error("must not call model");}}),
+    apiKeyConfigured:true,modelName:"synthetic-test-model",
+    identityResolver:{async resolve(){resolverCalls+=1;return undefined;}},
+  });
+  const result=await processor(BATCH_ID,USER_ID,item);
+  assert.equal(result.status,"BLOCKED");
+  assert.equal(result.errorCode,"SOURCE_IDENTITY_REFERENCE_INCOMPLETE");
+  assert.equal(resolverCalls,0);
 });
