@@ -300,7 +300,9 @@ function readField(
 function readComplexRelation(
   page: NotionInventoryPage,
   schema: Map<string, NotionPropertySchemaEntry>,
+  observedAt: string,
   issues: NotionMappingIssue[],
+  provenance: Record<string, NotionFieldProvenance>,
 ): string | undefined {
   const entry = schema.get("complex");
   if (!entry || entry.type !== "relation") {
@@ -318,6 +320,16 @@ function readComplexRelation(
   }
   try {
     const ids = relationIds(found.raw);
+    provenance.complex = {
+      sourcePageId: page.pageId,
+      ...(page.url ? { sourcePageUrl: page.url } : {}),
+      propertyId: entry.id,
+      propertyName: "complex",
+      propertyType: "relation",
+      rawValue: found.raw.relation,
+      sourceLastEditedTime: page.lastEditedTime,
+      observedAt,
+    };
     if (ids.length === 0) issues.push({ code: "COMPLEX_RELATION_MISSING", property: "complex", message: "Object has no linked residential complex." });
     else if (ids.length > 1) issues.push({ code: "COMPLEX_RELATION_AMBIGUOUS", property: "complex", message: "Object links to more than one residential complex." });
     return ids.length === 1 ? ids[0] : undefined;
@@ -339,8 +351,8 @@ function mapComplexPage(
   for (const [name, type] of Object.entries(NOTION_COMPLEX_REQUIRED_TYPES)) {
     values[name] = readField(page, schema, name, type, observedAt, issues, provenance);
   }
-  const sourceNamespace = values.source_namespace as string | undefined;
-  const externalSourceId = values.complex_source_id as string | undefined;
+  const sourceNamespace = (values.source_namespace as string | undefined)?.trim() || undefined;
+  const externalSourceId = (values.complex_source_id as string | undefined)?.trim() || undefined;
   if (!sourceNamespace) issues.push({ code: "SOURCE_NAMESPACE_MISSING", property: "source_namespace", message: "Complex source namespace is required." });
   if (!externalSourceId) issues.push({ code: "AGENCY_SOURCE_ID_MISSING", property: "complex_source_id", message: "Stable external complex ID is required." });
   return {
@@ -400,7 +412,7 @@ export function mapNotionInventorySnapshots(input: {
     if (!externalSourceId) issues.push({ code: "AGENCY_SOURCE_ID_MISSING", property: "source_record_id", message: "Stable agency source_record_id is required." });
 
     const relationSchema = schema.get("complex");
-    const complexPageId = relationSchema ? readComplexRelation(page, schema, issues) : undefined;
+    const complexPageId = relationSchema ? readComplexRelation(page, schema, input.observedAt, issues, provenance) : undefined;
     const complex = complexPageId ? complexByPageId.get(complexPageId) : undefined;
     if (complexPageId && !complex) {
       issues.push({ code: "COMPLEX_RELATION_UNRESOLVED", property: "complex", message: "Linked complex page is not present in the complete complex snapshot." });
