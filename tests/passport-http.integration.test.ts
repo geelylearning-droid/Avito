@@ -485,6 +485,9 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       );
       const reviewerId=String(reviewer.rows[0]?.id??"");
       assert.match(reviewerId,/^[0-9a-f-]{36}$/i);
+      const admin=await batchDb.query("SELECT id::text FROM content_studio_users WHERE role='admin' AND is_active=true");
+      const adminId=String(admin.rows[0]?.id??"");
+      assert.match(adminId,/^[0-9a-f-]{36}$/i);
       const identities=new Map<string,{propertyId:string;passportId:string}>();
       const items:BulkPreparationItem[]=[];
       for(let index=0;index<100;index++){
@@ -496,6 +499,10 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
         await batchDb.query(
           "INSERT INTO properties(id,property_type,status) VALUES($1,'apartment','AVAILABLE')",
           [fixturePropertyId],
+        );
+        await batchDb.query(
+          "INSERT INTO content_studio_property_grants(user_id,property_id,granted_by) VALUES($1,$2,$3)",
+          [reviewerId,fixturePropertyId,adminId],
         );
         await batchDb.query(
           "INSERT INTO passport_documents(id,property_id,original_name,mime_type,byte_size,sha256,storage_key,extracted_text,extracted_fields,parser_version,status,reviewed_at,reviewed_fields) VALUES($1,$2,$3,'application/vnd.openxmlformats-officedocument.wordprocessingml.document',128,$4,$5,'Площадь: 42 м²',$6::jsonb,'synthetic-acceptance','REVIEWED',now(),$6::jsonb)",
@@ -519,7 +526,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
         );
         identities.set(sourceId,{propertyId:fixturePropertyId,passportId:fixturePassportId});
         items.push({
-          id:itemId,sequenceNo:index+1,rowNumber:index+2,sourceId,action:"CREATE",
+          id:itemId,sequenceNo:index+1,rowNumber:index+2,sourceId,sourceNamespace:"agency-export",mappingSnapshotVerified:true,action:"CREATE",
           sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
           mappedFields:{sourceId,propertyType:"apartment",areaM2:42,status:"AVAILABLE"},
           fieldProvenance:{areaM2:{sourceColumn:"area",rawValue:"42",reviewStatus:"UNVERIFIED_SOURCE_VALUE"}},
@@ -527,6 +534,24 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
         });
       }
       const batchId=randomUUID();
+      const mappingTemplateId=randomUUID();
+      const mappingHeaders=["source_id","property_type","area"];
+      const mappingHeaderFingerprint="a".repeat(64);
+      const mappingSnapshotSha256="b".repeat(64);
+      const mappingTemplateSha256="c".repeat(64);
+      const mappingDefinition={
+        templateId:"synthetic-preparation",templateVersion:1,sourceNamespace:"agency-export",
+        headerFingerprint:mappingHeaderFingerprint,rules:[],requiredFields:["sourceId"],
+      };
+      await batchDb.query(
+        `INSERT INTO bulk_publication_mapping_templates
+          (id,owner_user_id,template_key,template_version,name,source_namespace,header_fingerprint,
+           source_headers,mapping_definition,definition_sha256,created_by_user_id)
+         VALUES($1::uuid,$2::uuid,'synthetic-preparation',1,'Synthetic preparation','agency-export',$3,
+                $4::jsonb,$5::jsonb,$6,$2::uuid)`,
+        [mappingTemplateId,reviewerId,mappingHeaderFingerprint,JSON.stringify(mappingHeaders),
+         JSON.stringify(mappingDefinition),mappingTemplateSha256],
+      );
       await batchDb.query(
         `INSERT INTO bulk_publication_batches
           (id,created_by_user_id,idempotency_key,source_file_name,source_format,source_sha256,batch_fingerprint,
@@ -534,6 +559,14 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
          VALUES($1,$2,'synthetic-postgres-preparation-100','synthetic-100.csv','CSV',$3,$4,
                 'COMPLETED',100,$5::jsonb,25,101,'COMPLETED',101)`,
         [batchId,reviewerId,"c".repeat(64),"d".repeat(64),JSON.stringify({CREATE:100,UPDATE_CANDIDATE:0,NOOP:0,CONFLICT:0})],
+      );
+      await batchDb.query(
+        `INSERT INTO bulk_publication_batch_mapping_snapshots
+          (batch_id,owner_user_id,template_id,template_version,source_header_fingerprint,source_headers,
+           mapping_definition,template_definition_sha256,snapshot_sha256,created_by_user_id)
+         VALUES($1::uuid,$2::uuid,$3::uuid,1,$4,$5::jsonb,$6::jsonb,$7,$8,$2::uuid)`,
+        [batchId,reviewerId,mappingTemplateId,mappingHeaderFingerprint,JSON.stringify(mappingHeaders),
+         JSON.stringify(mappingDefinition),mappingTemplateSha256,mappingSnapshotSha256],
       );
       for(const item of items){
         await batchDb.query(
@@ -544,7 +577,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
                   'APPLIED',$8::jsonb,$9::jsonb,'[]'::jsonb,$10)`,
           [item.id,batchId,item.sequenceNo,item.rowNumber,item.sourceId,"e".repeat(64),
            JSON.stringify({sourceId:item.sourceId}),JSON.stringify(item.mappedFields),
-           JSON.stringify(item.fieldProvenance),"b".repeat(64)],
+           JSON.stringify(item.fieldProvenance),mappingSnapshotSha256],
         );
       }
       const contentStore=new PostgresContentStudioStore(batchDb);
@@ -568,7 +601,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
         apiKeyConfigured:true,
         modelName:"synthetic-bulk-acceptance",
         identityResolver:{
-          resolve:async(sourceId)=>identities.get(sourceId),
+          resolve:async(_sourceNamespace,sourceId)=>identities.get(sourceId),
         },
       });
       const workerResult=await runBulkPreparationWorkerOnce(
