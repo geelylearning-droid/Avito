@@ -1,0 +1,617 @@
+{
+  "schema": "content-studio.bulk-preparation-orchestration-scenarios.v1",
+  "fixtureId": "bulk-preparation-100-2026-12-18",
+  "scenarios": [
+    {
+      "scenarioId": "snapshot-missing",
+      "type": "mapping_snapshot_fault",
+      "testCaseIds": [
+        "CASE-072"
+      ],
+      "steps": [
+        {
+          "action": "REMOVE_MAPPING_SNAPSHOT_BEFORE_CLAIM"
+        },
+        {
+          "action": "RUN_PREPARATION_WORKER"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "REMOVE_MAPPING_SNAPSHOT_BEFORE_CLAIM",
+        "RUN_PREPARATION_WORKER"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 0,
+        "versions": 0,
+        "auditRows": 0
+      }
+    },
+    {
+      "scenarioId": "snapshot-altered",
+      "type": "mapping_snapshot_fault",
+      "testCaseIds": [
+        "CASE-073"
+      ],
+      "steps": [
+        {
+          "action": "ALTER_IMMUTABLE_SNAPSHOT_DEFINITION"
+        },
+        {
+          "action": "RUN_PREPARATION_WORKER"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "ALTER_IMMUTABLE_SNAPSHOT_DEFINITION",
+        "RUN_PREPARATION_WORKER"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 0,
+        "versions": 0,
+        "auditRows": 0
+      }
+    },
+    {
+      "scenarioId": "snapshot-hash-mismatch",
+      "type": "mapping_snapshot_fault",
+      "testCaseIds": [
+        "CASE-074"
+      ],
+      "steps": [
+        {
+          "action": "ALTER_SNAPSHOT_HASH"
+        },
+        {
+          "action": "RUN_PREPARATION_WORKER"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "ALTER_SNAPSHOT_HASH",
+        "RUN_PREPARATION_WORKER"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 0,
+        "versions": 0,
+        "auditRows": 0
+      }
+    },
+    {
+      "scenarioId": "source-id-mismatch",
+      "type": "identity_integrity",
+      "testCaseIds": [
+        "CASE-069",
+        "CASE-070",
+        "CASE-071"
+      ],
+      "steps": [
+        {
+          "action": "MUTATE_MAPPED_SOURCE_ID_AFTER_MAPPING"
+        },
+        {
+          "action": "RUN_PREPARATION_WORKER"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "MUTATE_MAPPED_SOURCE_ID_AFTER_MAPPING",
+        "RUN_PREPARATION_WORKER"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 0,
+        "versions": 0,
+        "auditRows": 0
+      }
+    },
+    {
+      "scenarioId": "property-not-found",
+      "type": "canonical_identity",
+      "testCaseIds": [
+        "CASE-075",
+        "CASE-076"
+      ],
+      "steps": [
+        {
+          "action": "DO_NOT_SEED_REFERENCED_PROPERTY_UUIDS"
+        },
+        {
+          "action": "RUN_PREPARATION_WORKER"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "DO_NOT_SEED_REFERENCED_PROPERTY_UUIDS",
+        "RUN_PREPARATION_WORKER"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 0,
+        "versions": 0,
+        "auditRows": 0
+      }
+    },
+    {
+      "scenarioId": "passport-wrong-property",
+      "type": "passport_integrity",
+      "testCaseIds": [
+        "CASE-080"
+      ],
+      "steps": [
+        {
+          "action": "SEED_PASSPORT_FOR_DIFFERENT_PROPERTY"
+        },
+        {
+          "action": "RUN_PREPARATION_WORKER"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "SEED_PASSPORT_FOR_DIFFERENT_PROPERTY",
+        "RUN_PREPARATION_WORKER"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 0,
+        "versions": 0,
+        "auditRows": 0
+      }
+    },
+    {
+      "scenarioId": "passport-not-reviewed",
+      "type": "passport_integrity",
+      "testCaseIds": [
+        "CASE-081"
+      ],
+      "steps": [
+        {
+          "action": "SEED_PASSPORT_STATUS_PENDING"
+        },
+        {
+          "action": "RUN_PREPARATION_WORKER"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "SEED_PASSPORT_STATUS_PENDING",
+        "RUN_PREPARATION_WORKER"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 0,
+        "versions": 0,
+        "auditRows": 0
+      }
+    },
+    {
+      "scenarioId": "passport-stale",
+      "type": "passport_integrity",
+      "testCaseIds": [
+        "CASE-082"
+      ],
+      "steps": [
+        {
+          "action": "CHANGE_REVIEWED_FIELDS_AFTER_SNAPSHOT"
+        },
+        {
+          "action": "RUN_PREPARATION_WORKER"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "CHANGE_REVIEWED_FIELDS_AFTER_SNAPSHOT",
+        "RUN_PREPARATION_WORKER"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 0,
+        "versions": 0,
+        "auditRows": 0
+      }
+    },
+    {
+      "scenarioId": "unsupported-operations",
+      "type": "preflight_scope",
+      "testCaseIds": [
+        "CASE-083",
+        "CASE-084",
+        "CASE-085"
+      ],
+      "steps": [
+        {
+          "action": "SET_NON_APARTMENT_OR_NON_CREATE_ACTIONS"
+        },
+        {
+          "action": "RUN_PREPARATION_WORKER"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "SET_NON_APARTMENT_OR_NON_CREATE_ACTIONS",
+        "RUN_PREPARATION_WORKER"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 0,
+        "versions": 0,
+        "auditRows": 0
+      }
+    },
+    {
+      "scenarioId": "auth-no-active-role",
+      "type": "authorization",
+      "testCaseIds": [
+        "CASE-086"
+      ],
+      "steps": [
+        {
+          "action": "DEACTIVATE_EMPLOYEE_OR_REMOVE_ALLOWED_ROLE"
+        },
+        {
+          "action": "POST_QUEUE_OR_CLAIM"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "DEACTIVATE_EMPLOYEE_OR_REMOVE_ALLOWED_ROLE",
+        "POST_QUEUE_OR_CLAIM"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 0,
+        "versions": 0,
+        "auditRows": 0
+      }
+    },
+    {
+      "scenarioId": "auth-no-grant",
+      "type": "authorization",
+      "testCaseIds": [
+        "CASE-087"
+      ],
+      "steps": [
+        {
+          "action": "REMOVE_PROPERTY_GRANT"
+        },
+        {
+          "action": "RUN_PREPARATION_WORKER"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "REMOVE_PROPERTY_GRANT",
+        "RUN_PREPARATION_WORKER"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 0,
+        "versions": 0,
+        "auditRows": 0
+      }
+    },
+    {
+      "scenarioId": "auth-revoked-before-save",
+      "type": "authorization",
+      "testCaseIds": [
+        "CASE-088"
+      ],
+      "steps": [
+        {
+          "action": "START_MODEL_CALL"
+        },
+        {
+          "action": "REVOKE_PROPERTY_GRANT_BEFORE_FINAL_SAVE"
+        },
+        {
+          "action": "RELEASE_MODEL_RESULT"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "START_MODEL_CALL",
+        "REVOKE_PROPERTY_GRANT_BEFORE_FINAL_SAVE",
+        "RELEASE_MODEL_RESULT"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 1,
+        "versions": 0,
+        "auditRows": 0
+      }
+    },
+    {
+      "scenarioId": "auth-result-read-denied",
+      "type": "authorization",
+      "testCaseIds": [
+        "CASE-089"
+      ],
+      "steps": [
+        {
+          "action": "GENERATE_WITH_AUTHORIZED_EMPLOYEE"
+        },
+        {
+          "action": "READ_RESULT_AS_UNAUTHORIZED_EMPLOYEE"
+        },
+        {
+          "action": "RETRY_AS_UNAUTHORIZED_EMPLOYEE"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "GENERATE_WITH_AUTHORIZED_EMPLOYEE",
+        "READ_RESULT_AS_UNAUTHORIZED_EMPLOYEE",
+        "RETRY_AS_UNAUTHORIZED_EMPLOYEE"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 1,
+        "versions": 1,
+        "auditRows": 1
+      }
+    },
+    {
+      "scenarioId": "lease-90",
+      "type": "lease_recovery",
+      "testCaseIds": [
+        "CASE-090"
+      ],
+      "steps": [
+        {
+          "action": "PAUSE_MODEL_RETURN_UNTIL_LEASE_EXPIRES"
+        },
+        {
+          "action": "RECLAIM_WITH_NEW_LEASE"
+        },
+        {
+          "action": "RETURN_STALE_MODEL_RESULT"
+        },
+        {
+          "action": "RUN_CURRENT_OWNER"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "PAUSE_MODEL_RETURN_UNTIL_LEASE_EXPIRES",
+        "RECLAIM_WITH_NEW_LEASE",
+        "RETURN_STALE_MODEL_RESULT",
+        "RUN_CURRENT_OWNER"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 2,
+        "versions": 1,
+        "auditRows": 1,
+        "staleWorkerWrites": 0
+      }
+    },
+    {
+      "scenarioId": "lease-91",
+      "type": "lease_recovery",
+      "testCaseIds": [
+        "CASE-091"
+      ],
+      "steps": [
+        {
+          "action": "FAIL_HEARTBEAT_DURING_MODEL_CALL"
+        },
+        {
+          "action": "STOP_OLD_WORKER"
+        },
+        {
+          "action": "RECLAIM_AND_RETRY"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "FAIL_HEARTBEAT_DURING_MODEL_CALL",
+        "STOP_OLD_WORKER",
+        "RECLAIM_AND_RETRY"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 2,
+        "versions": 1,
+        "auditRows": 1,
+        "staleWorkerWrites": 0
+      }
+    },
+    {
+      "scenarioId": "lease-92",
+      "type": "lease_recovery",
+      "testCaseIds": [
+        "CASE-092"
+      ],
+      "steps": [
+        {
+          "action": "EXPIRE_ITEM_CLAIM"
+        },
+        {
+          "action": "RECLAIM_WITH_NEW_TOKEN"
+        },
+        {
+          "action": "RETURN_OLD_WORKER_RESULT"
+        },
+        {
+          "action": "COMPLETE_WITH_NEW_OWNER"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "EXPIRE_ITEM_CLAIM",
+        "RECLAIM_WITH_NEW_TOKEN",
+        "RETURN_OLD_WORKER_RESULT",
+        "COMPLETE_WITH_NEW_OWNER"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 2,
+        "versions": 1,
+        "auditRows": 1,
+        "staleWorkerWrites": 0
+      }
+    },
+    {
+      "scenarioId": "lease-93",
+      "type": "lease_recovery",
+      "testCaseIds": [
+        "CASE-093"
+      ],
+      "steps": [
+        {
+          "action": "START_OLD_WORKER_MODEL_CALL"
+        },
+        {
+          "action": "RECLAIM_ITEM"
+        },
+        {
+          "action": "RETURN_LATE_OLD_WORKER"
+        },
+        {
+          "action": "SAVE_WITH_CURRENT_LEASE"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "START_OLD_WORKER_MODEL_CALL",
+        "RECLAIM_ITEM",
+        "RETURN_LATE_OLD_WORKER",
+        "SAVE_WITH_CURRENT_LEASE"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "modelCalls": 2,
+        "versions": 1,
+        "auditRows": 1,
+        "staleWorkerWrites": 0
+      }
+    },
+    {
+      "scenarioId": "idempotency-exact-replay",
+      "type": "idempotency",
+      "testCaseIds": [
+        "CASE-094"
+      ],
+      "steps": [
+        {
+          "action": "SAVE_CANONICAL_RESULT"
+        },
+        {
+          "action": "REPLAY_IDENTICAL_FULL_TUPLE"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "SAVE_CANONICAL_RESULT",
+        "REPLAY_IDENTICAL_FULL_TUPLE"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "versions": 1,
+        "auditRows": 1,
+        "additionalWrites": 0
+      }
+    },
+    {
+      "scenarioId": "idempotency-conflicting-actor-property-input",
+      "type": "idempotency",
+      "testCaseIds": [
+        "CASE-095"
+      ],
+      "steps": [
+        {
+          "action": "SAVE_CANONICAL_RESULT"
+        },
+        {
+          "action": "REPLAY_WITH_CHANGED_ACTOR_PROPERTY_OR_INPUT"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "SAVE_CANONICAL_RESULT",
+        "REPLAY_WITH_CHANGED_ACTOR_PROPERTY_OR_INPUT"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "versions": 1,
+        "auditRows": 1,
+        "additionalWrites": 0
+      }
+    },
+    {
+      "scenarioId": "idempotency-conflicting-version-order-payload",
+      "type": "idempotency",
+      "testCaseIds": [
+        "CASE-096"
+      ],
+      "steps": [
+        {
+          "action": "SAVE_CANONICAL_RESULT"
+        },
+        {
+          "action": "REPLAY_WITH_CHANGED_VERSION_ORDER_OR_PAYLOAD"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "SAVE_CANONICAL_RESULT",
+        "REPLAY_WITH_CHANGED_VERSION_ORDER_OR_PAYLOAD"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "versions": 1,
+        "auditRows": 1,
+        "additionalWrites": 0
+      }
+    },
+    {
+      "scenarioId": "worker-restart",
+      "type": "recovery",
+      "testCaseIds": [
+        "CASE-099"
+      ],
+      "steps": [
+        {
+          "action": "CLAIM_AND_PROCESS_CHUNK"
+        },
+        {
+          "action": "STOP_WORKER_AFTER_COMMIT_OR_BEFORE_ACK"
+        },
+        {
+          "action": "RESTART_WORKER"
+        },
+        {
+          "action": "RECONCILE_CANONICAL_RESULT"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "CLAIM_AND_PROCESS_CHUNK",
+        "STOP_WORKER_AFTER_COMMIT_OR_BEFORE_ACK",
+        "RESTART_WORKER",
+        "RECONCILE_CANONICAL_RESULT"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "versions": 1,
+        "auditRows": 1,
+        "duplicates": 0
+      }
+    },
+    {
+      "scenarioId": "pause-resume",
+      "type": "recovery",
+      "testCaseIds": [
+        "CASE-100"
+      ],
+      "steps": [
+        {
+          "action": "QUEUE_BATCH"
+        },
+        {
+          "action": "PAUSE_BEFORE_MODEL_CALL"
+        },
+        {
+          "action": "RESUME_BATCH"
+        },
+        {
+          "action": "RUN_WORKER"
+        }
+      ],
+      "expectedAttemptSequence": [
+        "QUEUE_BATCH",
+        "PAUSE_BEFORE_MODEL_CALL",
+        "RESUME_BATCH",
+        "RUN_WORKER"
+      ],
+      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedDbEffects": {
+        "versions": 1,
+        "auditRows": 1,
+        "duplicates": 0
+      }
+    }
+  ]
+}
