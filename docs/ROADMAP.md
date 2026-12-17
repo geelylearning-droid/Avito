@@ -107,6 +107,29 @@ Still required:
 - forecast calibration and stress testing;
 - continuous measurement of contribution-margin lift.
 
+## Mandatory open-source-first development gate
+
+**Adopted: 2026-12-17. Applies to every substantial feature, module, integration, parser, feed generator, worker, analytics capability and infrastructure component.**
+
+We will not automatically build a capability from scratch. Before implementation, we must search GitHub and relevant ecosystems for existing solutions, inspect actual source/tests/maintenance, verify licenses, compare compatibility and operational cost, and record an explicit decision: **ADOPT / INTEGRATE / ADAPT / PATTERN ONLY / BUILD / DEFER / REJECT**.
+
+Required rules:
+- Search by capability and implementation terms, not only by our product name. Search across public owners, organizations, forks and relevant ecosystems; include known repositories and their upstream/dependency relationships.
+- Maintain a watchlist of relevant GitHub owners and repositories. Review it before substantial work and check for meaningful new projects/updates. The watchlist is a starting point, never the search boundary.
+- Inspect implementation, data model, tests, CI, releases, recent activity, open issues, dependencies, security and performance. README claims alone are not evidence.
+- Verify the actual license before copying/adapting code or adding a dependency. No license or ambiguous rights means no code reuse; architecture-only learning may still be recorded.
+- Compare candidates with existing internal code. Prefer a proven reusable component or narrow adapter where it fits; do not replace working code without a measured compatibility and migration case.
+- For work expected to exceed 2–3 engineering days, complete and record the targeted reuse audit before implementation. Re-check if scope changes or new sub-capabilities emerge.
+- If discovery is incomplete, mark the task **BLOCKED — REUSE AUDIT REQUIRED**. A documented search with no suitable candidate supports a BUILD decision.
+- Never adopt scraping, private endpoints, CAPTCHA/anti-bot bypass, unauthorized account access, or tools that violate platform/privacy constraints.
+- API wrappers and MCP servers are not assumed to implement feed generation, schema validation, or a full business workflow. Evaluate each capability separately.
+
+The controlling procedure, audit template and initial repository watchlist are in [OPEN_SOURCE_FIRST_DEVELOPMENT_POLICY.md](OPEN_SOURCE_FIRST_DEVELOPMENT_POLICY.md). The initial audit of Avito MCP, Autoload and batch candidates is recorded there and in [OPEN_SOURCE_REUSE_AUDIT_2026-12-17.md](OPEN_SOURCE_REUSE_AUDIT_2026-12-17.md).
+
+**Immediate consequence:** Bulk Publication B2/B3 may not begin as bespoke implementation until a side-by-side reuse audit compares our B1 import/batch lifecycle and candidate XML/feed builders/API adapters. This is a discovery and decision gate, not a reason to discard our tested B1 work. Official current Avito real-estate schema remains the controlling XML contract. No third-party code/dependency is adopted by this rule.
+
+---
+
 ## Current development priority
 
 **Owner-approved direction (2026-12-17):** freeze P0 feature expansion; P1/P2 Listing Intelligence is now implemented and exact-SHA CI verified, with employee acceptance still open. Do not keep expanding P1/P2 while waiting for the employee walkthrough. The next Publication product priority is P3 Bulk Publication Studio: start with B0 official contract/category discovery, then build B1-B4 as offline batch import, preparation, validation and XML export. Photo Intelligence has a CI-verified technical foundation and evidence-gated cover recommendation slice, but further expansion is sequenced after the bulk-publication vertical slice. Avito/CRM integrations, live listing mutations, automatic publication and public/network deployment remain separately gated.
@@ -247,10 +270,10 @@ The detailed execution sequence, PR inventory, evidence-backed stage statuses, a
 1. **Stage 0 — Governance and PR consolidation:** PR #201 is merged into the integration branch; PRs #187, #202, #203, #204 and #205 remain Draft/open. Keep one evidence ledger and audit legacy PRs before closing anything.
 2. **Stage 1 — Publication Studio P0:** implementation and exact-SHA CI are verified on `46ee12e5c056a0ccca64b94169d37d2048189a6f`; employee walkthrough and final bounded review remain open; no merge to `main` without separate approval.
 3. **Stages 2–3 — Listing Intelligence P1 and economic usefulness P2:** implemented in PR #203; final SHA `6a2cad05192509ff0a96090eb9322bd2983f40b5` passed exact-SHA CI run #49916633719. Freeze expansion pending employee acceptance; no causal/budget claims from observational data.
-4. **Stage 4 — Bulk Publication Studio P3:** B0 discovery has confirmed the Autoload category-tree/field-discovery and v4 upload-status operation surface from a third-party mirror, plus an important distinction: the mirrored `POST /autoload/v1/upload` triggers a configured feed URL rather than carrying the XML body. The v4 migration notes also point away from deprecated v2/v3 reports. Official real-estate XML schema, category fields, media rules and operational limits remain unverified. Next B1-B4 are offline import, preparation, XML validation and export for a managed batch up to 9,000 records. B5 live Autoload submission is separately gated and unauthorized.
+4. **Stage 4 — Bulk Publication Studio P3:** B1a–B1f have substantial implementation and exact-SHA CI evidence, including PostgreSQL processing/resume acceptance for 9,000 rows; employee acceptance remains open. Before B2/B3 implementation, complete the mandatory reuse audit: compare our import/batch lifecycle with Web-A1/avito and other credible batch tools; compare XML/feed builders separately from Autoload API/MCP adapters; verify licenses, category fit, tests, maintenance, security, bounded memory, idempotency and recovery. The initial code review found no drop-in replacement: `elchin92/avito-mcp` is a potential later API adapter, while `souljaion/Avito-Autoload` is apparel-specific and has no verified license. Do not discard B1 without evidence. Official real-estate XML schema, category fields, media rules and operational limits remain unverified and control any exporter. B5 live Autoload submission is separately gated and unauthorized.
 5. **Stage 5 — Photo Intelligence:** PR #204 technical metadata foundation and PR #205 evidence-gated cover recommendation have passed exact-head CI; resume unification after the P3 vertical slice and only for concrete employee workflow gaps.
 6. **Later — Description Intelligence, Competitive Intelligence and Experiment & Learning:** resume in the documented order with factual provenance, segment comparability and controlled evidence gates.
 7. **Official Avito/CRM data access and live pilot:** separately authorized only; no connection, scraping, live publication, listing mutation or promotion changes in the current phase.
 
 ### Progress recording rule
-Update the execution plan after each meaningful stage transition. Code present, PR opened, tests added, or an empty CI result do not count as completion. Record the exact SHA and CI run for CI verification; record a real employee walkthrough for acceptance; record owner-approved merge and post-merge evidence for release.
+Update the execution plan after each meaningful stage transition. Before any substantial implementation, complete the mandatory open-source-first reuse audit described above. Code present, PR opened, tests added, or an empty CI result do not count as completion. Record the exact SHA and CI run for CI verification; record a real employee walkthrough for acceptance; record owner-approved merge and post-merge evidence for release.
