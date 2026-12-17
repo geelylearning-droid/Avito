@@ -470,3 +470,45 @@ The single-property workflow is already implemented in PR #187 and covered by `t
 **Progress update — 2026-12-17:** the 100-object orchestration contract and targeted reuse audit are recorded in `VERTICAL_SLICE_100_OBJECT_ACCEPTANCE.md` and `100_OBJECT_ORCHESTRATION_REUSE_AUDIT_2026-12-17.md`. PR #224 now extracts the existing `/api/draft` orchestration into a reusable application service so the future batch worker can call the same gates and generator. The passport ZIP importer still returns extracted text/status without persisting/linking passport documents to properties. Production property identity remains blocked without a configured authoritative agency source.
 
 **Immediate next action:** finish exact-SHA CI and review for PR #224. If it passes, build the bounded 100-object worker against the shared service using only a deterministic test fixture resolver, with explicit per-item idempotency and resume. Do not rebuild the single-property workflow, add a second queue/generator, or infer production inventory identity.
+
+
+## 7. Mandatory operating protocol — strategy lock and anti-loop control (2026-12-17)
+
+This section governs how work is started, continued, changed and closed. It prevents repeated research → implementation → retrospective reversal cycles.
+
+### Before starting a task
+- Read this execution ledger, the active roadmap section, relevant ADRs, feature acceptance contract, existing reuse audits and current PR/CI state.
+- Reuse existing evidence; do not ask the owner to repeat decisions already recorded.
+- State the business outcome, scope, exclusions, chosen implementation path, reuse disposition, dependencies and pass/fail acceptance criteria.
+- If a required decision is already recorded and no trigger for reopening it exists, proceed without another broad research cycle.
+
+### During implementation
+- Stay within the approved scope and architecture.
+- Do not introduce parallel services, queues, generators, schemas or duplicated domain logic without an explicit decision.
+- Do not broaden the task because of optional improvements. Add them to a backlog or separate follow-up.
+- Do not repeat broad GitHub discovery unless a named new question or trigger exists.
+- If new evidence suggests a change, pause only the affected work and prepare a concise change proposal. Preserve unaffected work.
+
+### Allowed change triggers
+1. Critical correctness/security/privacy/legal/platform-policy issue.
+2. Owner-approved business requirement or priority change.
+3. Reproducible failure of an agreed acceptance criterion.
+4. Verified incompatibility or unsupported assumption in the selected technology.
+5. A credible new solution materially lowers total cost/risk for the same scope, after comparison with migration and regression cost.
+
+Aesthetic preference, speculative future scale, generic “best practice”, or the mere discovery of another repository is not a trigger.
+
+### Required change proposal
+Record: new evidence; previous decision affected; stay-vs-switch options and cost; completed work at risk; regression/security implications; migration and rollback plan; schedule impact; and the smallest decision needed from the owner. Material strategy changes require owner approval. Until then, continue the approved safe path or mark only the blocked item as BLOCKED.
+
+### Task closure
+A task is closed when its written acceptance criteria pass on the exact candidate revision and required employee/product acceptance is recorded. Record exact SHA, CI run/conclusion, acceptance evidence, remaining limitations and next approved task. Do not reopen a closed task for optional polish; create a separately prioritized backlog item instead.
+
+### Current immediate sequence (unchanged)
+1. PR #224 shared reviewed-draft service: exact SHA `909b0eae5bea7ed3da272e98f884d4000c64847f`; automatic CI run #50054117943 completed SUCCESS. PR remains Draft/unmerged.
+2. Build the 100-object synthetic Publication Studio vertical slice against the shared service and existing batch ledger, only after the recorded 100-object reuse/acceptance contract is reviewed. Do not create a second generator or queue.
+3. Run mixed-failure, idempotency, interruption/restart, provenance and employee-review acceptance.
+4. Only then select/configure an authoritative production inventory source for real passport/object association.
+5. Keep B3 XML blocked until the current official Avito residential category contract and media rules are verified. No live Autoload or listing mutation.
+
+The documentation baseline PR #202 head `82f4dd3aba24cfa4ef00cf85436565028595e988` passed automatic CI run #50054393540. This records CI for that exact prior documentation revision; subsequent governance-document edits require their own automatic CI evidence.
