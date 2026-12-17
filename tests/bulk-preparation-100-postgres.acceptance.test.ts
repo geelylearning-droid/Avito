@@ -100,6 +100,9 @@ async function runBaselinePass(pass: number): Promise<void> {
     await pool.query("INSERT INTO content_studio_users(id,role,is_active) VALUES ($1::uuid,'admin',true)", [USER_ID]);
 
     for (const migration of [
+      "0011_listing_media.sql",
+      "0055_listing_media_storage.sql",
+      "0056_listing_media_cover.sql",
       "0067_content_generation_audit.sql",
       "0068_bulk_publication_batches.sql",
       "0069_bulk_publication_mapping_templates.sql",
