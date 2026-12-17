@@ -1543,7 +1543,7 @@ const server = createServer(async (req, res) => {
           const afterSequence = Number(url.searchParams.get("afterSequence") ?? "0");
           const limit = Number(url.searchParams.get("limit") ?? "250");
           const items = await bulkBatchStore.listItems({ batchId, userId: session.user.id, afterSequence, limit });
-          sendJson(res, 200, { items, nextAfterSequence: items.at(-1)?.sequenceNo ?? afterSequence }); return;
+          sendJson(res, 200, { items, nextAfterSequence: items.length ? items[items.length - 1]!.sequenceNo : afterSequence }); return;
         }
         if (req.method === "POST" && action === "queue") {
           const queued = await bulkBatchStore.queueBatch(batchId, session.user.id);
