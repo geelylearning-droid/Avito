@@ -122,6 +122,7 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
   };
   const db={
     async query(sql:string,params:unknown[]=[]):Promise<{rows:any[]}>{
+      if(sql.includes("FROM content_studio_users employee"))return {rows:[{role:"reviewer"}]};
       if(sql.includes("SELECT id,reviewed_fields FROM passport_documents")){
         const passportId=String(params[0]);
         const propertyId=String(params[1]);
@@ -273,4 +274,31 @@ test("preparation blocks mismatched persisted and mapped source IDs before ident
   assert.equal(result.status,"BLOCKED");
   assert.equal(result.errorCode,"SOURCE_ID_MISMATCH");
   assert.equal(resolverCalls,0);
+});
+
+
+test("preparation blocks a revoked property grant before any model call",async()=>{
+  let modelCalls=0;
+  const propertyId=randomUUID(),passportId=randomUUID();
+  const processor=createReviewedDraftBatchItemProcessor({
+    db:{async query(sql:string){
+      if(sql.includes("FROM content_studio_users employee"))return {rows:[]};
+      throw new Error("database must not be queried after authorization denial");
+    }},
+    contentStore:new MemoryContentStore(),
+    modelFactory:()=>({async generate(){modelCalls+=1;throw new Error("model must not be called");}}),
+    apiKeyConfigured:true,modelName:"synthetic-test-model",
+    identityResolver:{async resolve(){return {propertyId,passportId};}},
+  });
+  const item:BulkPreparationItem={
+    id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"stable-001",
+    sourceNamespace:"agency-fixture",mappingSnapshotVerified:true,action:"CREATE",
+    sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
+    mappedFields:{sourceId:"stable-001",propertyType:"apartment"},
+    fieldProvenance:{},mappingIssues:[],attempts:0,
+  };
+  const result=await processor(BATCH_ID,USER_ID,item);
+  assert.equal(result.status,"BLOCKED");
+  assert.equal(result.errorCode,"EMPLOYEE_AUTHORIZATION_REVOKED");
+  assert.equal(modelCalls,0);
 });
