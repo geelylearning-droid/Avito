@@ -66,3 +66,22 @@ test("bulk mapping progress and previews are rendered from text-only server data
   assert.match(detail, /line\.textContent=/);
   assert.doesNotMatch(detail, /innerHTML/);
 });
+
+test("demo preview browser JavaScript is syntactically valid and served from an isolated route", () => {
+  const page = readFileSync(new URL("../docs/demo/index.html", import.meta.url), "utf8");
+  const scripts = [...page.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+  assert.ok(scripts.length > 0, "demo page must contain its browser script");
+  for (const [index, match] of scripts.entries()) {
+    assert.ok(match[1]);
+    assert.doesNotThrow(
+      () => new Script(match[1]!, { filename: `demo-preview-${index}.js` }),
+      `demo browser script ${index} must parse`,
+    );
+  }
+
+  const server = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+  assert.ok(server.includes('req.url === "/demo"'));
+  assert.ok(server.includes('req.url === "/api/demo/catalog"'));
+  assert.ok(server.includes("demoCatalog.publication_allowed !== false"));
+  assert.ok(server.includes("demoCatalog.properties.length !== 20"));
+});
