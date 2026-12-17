@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Content Studio — демонстрационный режим</title>
+<style>
+:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#20251f;background:#f3f5f1}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:1120px;margin:auto;padding:28px 20px 60px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}.brand{font-weight:800;font-size:19px;letter-spacing:-.03em}.pill{background:#fff0d6;color:#80520d;border:1px solid #f1d8a8;border-radius:99px;padding:8px 12px;font-size:12px;font-weight:750}
+h1{font-size:30px;letter-spacing:-.04em;margin:0 0 8px}.lead{color:#626b60;line-height:1.55;margin:0 0 20px}
+.warning{background:#fff6e8;border:1px solid #efd6ac;border-radius:14px;padding:14px 16px;color:#684a1d;font-size:13px;line-height:1.5;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:320px 1fr;gap:18px;align-items:start}.panel{background:#fff;border:1px solid #e3e8df;border-radius:16px;padding:18px;box-shadow:0 5px 20px #1f2c1608}
+label{display:block;font-size:12px;font-weight:700;color:#5e685b;margin-bottom:7px}select,input{width:100%;padding:11px 12px;border:1px solid #dce2d8;border-radius:9px;background:#fff;font:inherit;color:#20251f;margin-bottom:14px}
+h2{font-size:16px;margin:0 0 14px}.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fact{background:#f7f9f5;border:1px solid #e9eee6;border-radius:10px;padding:11px}.fact small{display:block;color:#788174;font-size:11px;margin-bottom:5px}.fact strong{font-size:14px;overflow-wrap:anywhere}
+.subpanel{margin-top:14px;padding-top:14px;border-top:1px solid #edf0ea}.list{margin:0;padding-left:18px;color:#667060;font-size:12px;line-height:1.6}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.btn{border:0;border-radius:9px;padding:11px 14px;font-weight:750;cursor:pointer;background:#293f30;color:#fff}.btn.secondary{background:#edf1e9;color:#344a35}
+.variant{border:1px solid #e4e9e1;border-radius:13px;padding:15px;margin-top:12px}.variant-top{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px}.variant-name{font-size:11px;font-weight:800;letter-spacing:.06em;color:#53694d}.status{font-size:10px;background:#fff0d6;color:#80520d;padding:5px 8px;border-radius:99px;font-weight:800}
+.title{font-size:16px;font-weight:800;width:100%;border:1px solid #e3e8df;border-radius:8px;padding:10px;margin-bottom:8px}.description{width:100%;min-height:145px;border:1px solid #e3e8df;border-radius:8px;padding:11px;font:inherit;font-size:13px;line-height:1.55;resize:vertical}
+.muted{font-size:12px;color:#7a8375;line-height:1.5}.hidden{display:none}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.wrap{padding:20px 14px 40px}h1{font-size:25px}.facts{grid-template-columns:1fr 1fr}header{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="brand">Content Studio <span style="color:#71836b">/ DEMO</span></div><div class="pill">Только вымышленные данные</div></header>
+<h1>Демонстрация подготовки объявления</h1>
+<p class="lead">Выберите квартиру из учебного каталога. Посмотрите паспорт объекта и ЖК, затем получите три шаблонных варианта черновика.</p>
+<div class="warning"><strong>Важно: это не рабочий объект недвижимости.</strong> Все названия, адреса, цены и характеристики придуманы. Факты не проверены, права на продажу неизвестны. Данные не сохраняются в production, не проходят проверку реального объекта и не могут быть опубликованы на Avito.</div>
+<div class="grid">
+<aside class="panel">
+<h2>Каталог демонстрационных объектов</h2>
+<label for="object">Квартира</label><select id="object"><option>Загружаем каталог…</option></select>
+<div id="objectFacts" class="facts"></div>
+<div class="subpanel"><h2>Паспорт ЖК</h2><div id="complexFacts" class="muted">Выберите объект.</div></div>
+<div class="subpanel"><h2>Что ещё нужно проверить</h2><ul id="unknowns" class="list"></ul></div>
+</aside>
+<main class="panel">
+<h2>Черновики объявления</h2>
+<p class="muted">Генератор здесь намеренно работает в изолированном демонстрационном режиме. Он использует только поля выбранной синтетической карточки и не вызывает production API генерации.</p>
+<div class="actions"><button class="btn" id="generate" disabled>Сформировать 3 черновика</button><button class="btn secondary" id="clear" type="button">Очистить</button></div>
+<div id="variants"><p class="muted">Сначала выберите объект, затем сформируйте черновики.</p></div>
+</main>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let catalog=null,selected=null;
+const money=v=>new Intl.NumberFormat("ru-RU").format(v)+" ₽";
+function fact(label,value){const d=document.createElement("div");d.className="fact";const s=document.createElement("small");s.textContent=label;const b=document.createElement("strong");b.textContent=value??"Не указано";d.append(s,b);return d;}
+function render(){
+ const p=selected;if(!p)return;
+ const c=catalog.complexes.find(x=>x.id===p.complex_source_id);
+ $("objectFacts").replaceChildren(
+  fact("Тип",p.layout_type),fact("Площадь",p.area_total_m2+" м²"),fact("Этаж",p.floor+" из "+p.floors_total),fact("Цена (демо)",money(p.price_rub_amount)),fact("Отделка",p.finish_type),fact("Планировка",p.layout_description)
+ );
+ $("complexFacts").textContent=[c.name,c.city+", "+c.district+" район","Застройщик: "+c.developer,"Стадия: "+c.stage,"Дом: "+c.building,"Двор: "+c.courtyard,"Паркинг: "+c.parking].join(" · ");
+ $("unknowns").replaceChildren(...p.unknowns.map(x=>{const li=document.createElement("li");li.textContent=x;return li;}));
+ $("generate").disabled=false;$("variants").innerHTML='<p class="muted">Паспорт загружен. Черновики ещё не сформированы.</p>';
+}
+function buildVariants(p){
+ const c=catalog.complexes.find(x=>x.id===p.complex_source_id);
+ const facts=[
+  "Площадь — "+p.area_total_m2+" м².",
+  "Этаж — "+p.floor+" из "+p.floors_total+".",
+  "Отделка — "+p.finish_type+".",
+  "Планировка: "+p.layout_description+".",
+  "ЖК «"+c.name.replace(/^ЖК «|»$/g,"")+"», "+c.city+", "+c.district+" район."
+ ];
+ const first=[
+  {name:"ФАКТЫ СНАЧАЛА",title:p.layout_type+" "+p.area_total_m2+" м² · "+c.name,description:facts.join("\n")+"\n\nЦена в демонстрационной карточке: "+money(p.price_rub_amount)+".\n\nЭто учебный пример текста. Перед реальным размещением нужно подтвердить каждое поле по документам и актуальному источнику."},
+  {name:"ПЛАНИРОВКА",title:p.layout_type+" с планировкой "+p.area_total_m2+" м²",description:"Главная особенность планировки в этом учебном сценарии: "+p.layout_description.toLowerCase()+".\n\n"+facts.slice(0,3).join("\n")+"\n\nВсе параметры вымышлены. В реальном объявлении этот блок можно использовать только после проверки планировки и характеристик."},
+  {name:"ПРАКТИЧНЫЙ ВЫБОР",title:p.layout_type+" · "+p.area_total_m2+" м² · "+c.name,description:"В карточке указаны основные параметры, которые покупатель может сравнить: площадь "+p.area_total_m2+" м², этаж "+p.floor+" из "+p.floors_total+", отделка — "+p.finish_type+".\n\n"+p.layout_description+".\n\nЭто демонстрационный текст, а не предложение о продаже. Цена, наличие, адрес и условия сделки требуют подтверждения."}
+ ];
+ return first;
+}
+function renderVariants(){
+ const variants=buildVariants(selected),root=$("variants");root.replaceChildren();
+ variants.forEach((v,i)=>{
+  const box=document.createElement("article");box.className="variant";
+  const top=document.createElement("div");top.className="variant-top";
+  const name=document.createElement("span");name.className="variant-name";name.textContent=v.name;
+  const status=document.createElement("span");status.className="status";status.textContent="DEMO · НЕ ПУБЛИКОВАТЬ";top.append(name,status);
+  const title=document.createElement("input");title.className="title";title.value=v.title;title.setAttribute("aria-label","Заголовок "+v.name);
+  const desc=document.createElement("textarea");desc.className="description";desc.value=v.description;desc.setAttribute("aria-label","Описание "+v.name);
+  const actions=document.createElement("div");actions.className="actions";
+  const copy=document.createElement("button");copy.className="btn secondary";copy.type="button";copy.textContent="Скопировать вариант";
+  copy.addEventListener("click",async()=>{await navigator.clipboard.writeText(title.value+"\n\n"+desc.value);copy.textContent="Скопировано";});
+  actions.append(copy);box.append(top,title,desc,actions);root.append(box);
+ });
+}
+async function init(){
+ try{
+  const response=await fetch("/api/demo/catalog",{cache:"no-store"});
+  if(!response.ok)throw new Error("Не удалось загрузить демонстрационный каталог");
+  catalog=await response.json();
+  if(catalog.demo_only!==true||catalog.publication_allowed!==false||!Array.isArray(catalog.properties)||!Array.isArray(catalog.complexes))throw new Error("Каталог не прошёл проверку режима DEMO");
+  $("object").replaceChildren(...catalog.properties.map((p,i)=>{const o=document.createElement("option");o.value=p.source_record_id;o.textContent=(i+1)+". "+p.layout_type+" · "+p.area_total_m2+" м² · "+p.complex_name;o;return o;}));
+  $("object").addEventListener("change",()=>{selected=catalog.properties.find(p=>p.source_record_id===$("object").value);render();});
+  selected=catalog.properties[0];$("object").value=selected.source_record_id;render();
+ }catch(error){$("object").replaceChildren();$("variants").textContent=error.message;$("generate").disabled=true;}
+}
+$("generate").addEventListener("click",renderVariants);
+$("clear").addEventListener("click",()=>{$("variants").innerHTML='<p class="muted">Черновики очищены. Данные каталога не изменены.</p>';});
+init();
+</script>
+</body>
+</html>
