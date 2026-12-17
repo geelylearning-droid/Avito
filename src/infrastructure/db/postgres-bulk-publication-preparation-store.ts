@@ -309,14 +309,14 @@ export class PostgresBulkPublicationPreparationStore {
         `UPDATE bulk_publication_batch_items
          SET preparation_status='PROCESSING',preparation_attempts=preparation_attempts+1,
              preparation_claim_token=$2::uuid,
-             preparation_lease_expires_at=now()+($3::int*interval '1 second'),updated_at=now()
+             preparation_lease_expires_at=clock_timestamp()+($3::int*interval '1 second'),updated_at=now()
          WHERE batch_id=$1::uuid AND id=ANY($4::uuid[])`,
         [input.batchId,leaseToken,leaseSeconds,itemIds],
       );
       const lease = await client.query(
         `UPDATE bulk_publication_batches
          SET preparation_status='RUNNING',preparation_lease_token=$2::uuid,
-             preparation_lease_expires_at=now()+($3::int*interval '1 second'),
+             preparation_lease_expires_at=clock_timestamp()+($3::int*interval '1 second'),
              preparation_started_at=COALESCE(preparation_started_at,now()),updated_at=now()
          WHERE id=$1::uuid RETURNING preparation_lease_expires_at::text`,
         [input.batchId,leaseToken,leaseSeconds],
@@ -387,6 +387,7 @@ export class PostgresBulkPublicationPreparationStore {
          SET preparation_lease_expires_at=clock_timestamp()+make_interval(secs=>$4::int),updated_at=now()
          WHERE id=$1::uuid AND created_by_user_id=$2::uuid
            AND preparation_lease_token=$3::uuid
+           AND preparation_lease_expires_at>clock_timestamp()
          RETURNING preparation_lease_expires_at::text AS lease_expires_at`,
         [input.batchId,input.userId,input.leaseToken,leaseSeconds],
       );
@@ -396,6 +397,7 @@ export class PostgresBulkPublicationPreparationStore {
          SET preparation_lease_expires_at=clock_timestamp()+make_interval(secs=>$4::int),updated_at=now()
          WHERE batch_id=$1::uuid AND id=ANY($2::uuid[])
            AND preparation_status='PROCESSING' AND preparation_claim_token=$3::uuid
+           AND preparation_lease_expires_at>clock_timestamp()
          RETURNING id`,
         [input.batchId,itemIds,input.leaseToken,leaseSeconds],
       );
@@ -497,15 +499,32 @@ export class PostgresBulkPublicationPreparationStore {
           `UPDATE bulk_publication_batch_items
            SET preparation_property_id=$3::uuid,preparation_passport_id=$4::uuid,updated_at=now()
            WHERE id=$1::uuid AND batch_id=$2::uuid
-             AND preparation_status='PROCESSING' AND preparation_claim_token=$5::uuid`,
+             AND preparation_status='PROCESSING' AND preparation_claim_token=$5::uuid
+             AND preparation_lease_expires_at>clock_timestamp()`,
           [context.itemId,context.batchId,identity.propertyId,identity.passportId,context.itemClaimToken],
         );
+        const bound = await client.query(
+          `SELECT id FROM bulk_publication_batch_items
+           WHERE id=$1::uuid AND batch_id=$2::uuid
+             AND preparation_status='PROCESSING' AND preparation_claim_token=$3::uuid
+             AND preparation_lease_expires_at>clock_timestamp()
+             AND preparation_property_id=$4::uuid AND preparation_passport_id=$5::uuid`,
+          [context.itemId,context.batchId,context.itemClaimToken,identity.propertyId,identity.passportId],
+        );
+        if (!bound.rows.length) throw new BulkPreparationLeaseLostError();
         await client.query(
           `INSERT INTO bulk_publication_batch_events(batch_id,item_id,actor_user_id,event_type,payload)
            VALUES ($1::uuid,$2::uuid,$3::uuid,'BULK_OBJECT_PREPARATION_IDENTITY_BOUND',$4::jsonb)`,
           [context.batchId,context.itemId,context.userId,json({ propertyId:identity.propertyId,passportId:identity.passportId,sourceNamespace:String(item.source_namespace) })],
         );
       }
+      const liveBatch = await client.query(
+        `SELECT id FROM bulk_publication_batches
+         WHERE id=$1::uuid AND created_by_user_id=$2::uuid
+           AND preparation_lease_token=$3::uuid AND preparation_lease_expires_at>clock_timestamp()`,
+        [context.batchId,context.userId,context.batchLeaseToken],
+      );
+      if (!liveBatch.rows.length) throw new BulkPreparationLeaseLostError();
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
@@ -565,9 +584,17 @@ export class PostgresBulkPublicationPreparationStore {
            SET preparation_status=$3,preparation_result=$4::jsonb,preparation_issues=$5::jsonb,
                preparation_claim_token=NULL,preparation_lease_expires_at=NULL,
                preparation_processed_at=now(),updated_at=now()
-           WHERE id=$1::uuid AND batch_id=$2::uuid AND preparation_claim_token=$6::uuid`,
+           WHERE id=$1::uuid AND batch_id=$2::uuid AND preparation_claim_token=$6::uuid
+             AND preparation_lease_expires_at>clock_timestamp()`,
           [result.itemId,input.batchId,result.status,json(result.result ?? {}),json(result.issues ?? []),input.leaseToken],
         );
+        const completedItem = await client.query(
+          `SELECT id FROM bulk_publication_batch_items
+           WHERE id=$1::uuid AND batch_id=$2::uuid AND preparation_status=$3
+             AND preparation_processed_at IS NOT NULL AND preparation_claim_token IS NULL`,
+          [result.itemId,input.batchId,result.status],
+        );
+        if (!completedItem.rows.length) throw new BulkPreparationLeaseLostError();
         await client.query(
           `INSERT INTO bulk_publication_batch_events(batch_id,item_id,actor_user_id,event_type,payload)
            VALUES ($1::uuid,$2::uuid,$3::uuid,'BULK_OBJECT_PREPARATION_COMPLETED',$4::jsonb)`,
@@ -590,9 +617,17 @@ export class PostgresBulkPublicationPreparationStore {
              preparation_lease_token=NULL,preparation_lease_expires_at=NULL,
              preparation_completed_at=CASE WHEN $2='COMPLETED' THEN COALESCE(preparation_completed_at,now()) ELSE NULL END,
              updated_at=now()
-         WHERE id=$1::uuid`,
-        [input.batchId,status,nextSequence],
+         WHERE id=$1::uuid AND preparation_lease_token=$4::uuid
+           AND preparation_lease_expires_at>clock_timestamp()`,
+        [input.batchId,status,nextSequence,input.leaseToken],
       );
+      const completedBatch = await client.query(
+        `SELECT id FROM bulk_publication_batches
+         WHERE id=$1::uuid AND preparation_status=$2
+           AND preparation_lease_token IS NULL`,
+        [input.batchId,status],
+      );
+      if (!completedBatch.rows.length) throw new BulkPreparationLeaseLostError();
       await client.query(
         `INSERT INTO bulk_publication_batch_events(batch_id,actor_user_id,event_type,payload)
          VALUES ($1::uuid,$2::uuid,'BULK_OBJECT_PREPARATION_CHUNK_COMPLETED',$3::jsonb)`,
