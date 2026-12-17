@@ -79,7 +79,7 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
         "property_fact_evidence", "property_fact_reviews", "content_studio_users",
         "content_studio_sessions", "content_studio_property_grants", "passport_document_reviews",
         "content_generation_audit", "bulk_publication_batches", "bulk_publication_batch_items",
-        "bulk_publication_batch_events", "bulk_publication_mapping_templates",
+        "bulk_publication_batch_events", "bulk_publication_mapping_templates", "bulk_publication_batch_mapping_snapshots",
       ];
       const tables = await pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'",
@@ -92,6 +92,12 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
         "SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public' AND ((table_name='listing_media' AND column_name IN ('property_id','storage_key','is_cover')) OR (table_name='competitor_listing_media' AND column_name IN ('analysis_status','visual_quality_score')) OR (table_name='passport_documents' AND column_name IN ('reviewed_fields','property_id')))",
       );
       const columnKeys = new Set(columns.rows.map(row => row.table_name + "." + row.column_name));
+      const bulkMappingColumns = await pool.query<{ column_name: string }>(
+        "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='bulk_publication_batches' AND column_name IN ('source_headers','source_header_fingerprint')",
+      );
+      const bulkMappingColumnNames = new Set(bulkMappingColumns.rows.map(row => row.column_name));
+      assert.ok(bulkMappingColumnNames.has("source_headers") && bulkMappingColumnNames.has("source_header_fingerprint"),
+        "migration 0069 must persist original source headers and their fingerprint on each batch");
       for (const key of [
         "listing_media.property_id", "listing_media.storage_key", "listing_media.is_cover",
         "competitor_listing_media.analysis_status", "competitor_listing_media.visual_quality_score",
@@ -109,6 +115,10 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
         "SELECT DISTINCT trigger_name FROM information_schema.triggers WHERE trigger_schema='public' AND event_object_table='bulk_publication_mapping_templates' AND trigger_name='bulk_publication_mapping_templates_immutable'",
       );
       assert.equal(mappingTemplateTrigger.rowCount, 1, "migration 0069 must install the immutable mapping template trigger");
+      const mappingSnapshotTrigger = await pool.query<{ trigger_name: string }>(
+        "SELECT DISTINCT trigger_name FROM information_schema.triggers WHERE trigger_schema='public' AND event_object_table='bulk_publication_batch_mapping_snapshots' AND trigger_name='bulk_publication_batch_mapping_snapshots_immutable'",
+      );
+      assert.equal(mappingSnapshotTrigger.rowCount, 1, "migration 0069 must install the immutable batch mapping snapshot trigger");
       const testUserId = "11111111-1111-4111-8111-111111111111";
       await pool.query(
         "INSERT INTO content_studio_users (id,login_normalized,display_name,password_hash,role) VALUES ($1,'migration-test-user','Migration Test User',$2,'admin')",
@@ -127,6 +137,26 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
         () => pool.query("DELETE FROM bulk_publication_mapping_templates WHERE template_key='test-template'"),
         /immutable|new version/i,
         "mapping template versions must reject DELETE",
+      );
+      const testBatchId = "55555555-5555-4555-8555-555555555555";
+      await pool.query(
+        "INSERT INTO bulk_publication_batches (id,created_by_user_id,idempotency_key,source_file_name,source_format,source_sha256,batch_fingerprint,total_items,action_counts,source_headers,source_header_fingerprint) VALUES ($1,$2,'migration-test-batch','inventory.csv','CSV',$3,$4,1,'{}'::jsonb,'[\\"external_id\\"]'::jsonb,$5)",
+        [testBatchId,testUserId,"c".repeat(64),"d".repeat(64),"a".repeat(64)],
+      );
+      await pool.query(
+        "INSERT INTO bulk_publication_batch_mapping_snapshots (batch_id,owner_user_id,template_id,template_version,source_header_fingerprint,source_headers,mapping_definition,template_definition_sha256,snapshot_sha256,created_by_user_id) SELECT $1,$2,id,1,$3,'[\\"external_id\\"]'::jsonb,'{}'::jsonb,$4,$5,$2 FROM bulk_publication_mapping_templates WHERE template_key='test-template'",
+        [testBatchId,testUserId,"a".repeat(64),"b".repeat(64),"c".repeat(64)],
+      );
+      await assert.rejects(
+        () => pool.query("UPDATE bulk_publication_batch_mapping_snapshots SET snapshot_sha256=$2 WHERE batch_id=$1",
+          [testBatchId,"e".repeat(64)]),
+        /immutable/i,
+        "batch mapping snapshots must reject UPDATE",
+      );
+      await assert.rejects(
+        () => pool.query("DELETE FROM bulk_publication_batch_mapping_snapshots WHERE batch_id=$1",[testBatchId]),
+        /immutable/i,
+        "batch mapping snapshots must reject DELETE",
       );
       const generationAuditTrigger = await pool.query<{ trigger_name: string }>(
         "SELECT DISTINCT trigger_name FROM information_schema.triggers WHERE trigger_schema='public' AND event_object_table='content_generation_audit' AND trigger_name='content_generation_audit_append_only'",
