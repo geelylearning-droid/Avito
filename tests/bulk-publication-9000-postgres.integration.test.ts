@@ -683,11 +683,11 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     assert.deepEqual(bound.rows[0],{preparation_property_id:propertyId,preparation_passport_id:passportId});
 
     // Revocation wins if it deletes the grant before final save acquires FOR SHARE.
-    const saveContext={
-      batchId:preparationBatch.batchId,itemId:concurrencyItemId,userId:reviewerId,
-      batchLeaseToken:leaseToken,itemClaimToken:leaseToken,
-    };
-    const makeSaveInput=(versionId:string)=>{
+    const makeSaveInput=(versionId:string,itemId=concurrencyItemId,contextLeaseToken=leaseToken)=>{
+      const saveContext={
+        batchId:preparationBatch.batchId,itemId,userId:reviewerId,
+        batchLeaseToken:contextLeaseToken,itemClaimToken:contextLeaseToken,
+      };
       const now=new Date().toISOString();
       const property={id:propertyId,propertyType:"apartment",status:"UNKNOWN",features:[],advantages:[],
         disadvantages:[],infrastructureFacts:[],transportFacts:[],targetAudiences:[],provenance:{},
@@ -697,7 +697,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       const resultPayload={model:"test",generatedAt:now,propertyId,saved:true,variants:[{id:versionId}]} as any;
       return {property,version,audit:{
         generatedByUserId:reviewerId,passportId,model:"test",inputSha256:"b".repeat(64),
-        generatedVersionIds:[versionId],idempotencyKey:"bulk-preparation:"+preparationBatch.batchId+":"+concurrencyItemId,
+        generatedVersionIds:[versionId],idempotencyKey:"bulk-preparation:"+preparationBatch.batchId+":"+itemId,
         resultPayload,reviewedPassportFields:{rooms:"2"},verifiedFacts:[],strictExistingProperty:true,
         bulkPreparation:saveContext,
       }};
