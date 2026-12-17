@@ -252,7 +252,9 @@ Evidence / progress:
 - [x] Verified PR #209 exact head `6235a1a2ab90df191585931cf0363434dc564e8d` on automatic CI #50015590386: repository-sanity, TypeScript, all tests and isolated media backup/restore passed.
 - [x] Opened PR #212 (B1e): one-shot bounded offline intake worker, CSRF-protected queue/pause, employee status counts and conservative row states.
 - [ ] Verify PR #212 exact head `3f0a51e8604f5505ab7bc0adbe129bd27b31e512` on automatic CI #50016760406; repository-sanity passed, typecheck/tests running.
-- [ ] Remaining: versioned field mapping, reviewed passport-to-row linking, internal inventory reconciliation, worker progress refresh, persisted 9,000-row acceptance and employee walkthrough.
+- [x] Opened PR #213 (B1f): real PostgreSQL acceptance for 9,000 rows, 36 bounded insert chunks, idempotency, 2,500-row checkpoint, active-lease exclusion, forced lease expiry/recovery, exact attempt/event counts and no reprocessing after completion.
+- [ ] Verify PR #213 exact head `550d0f7f29c42dbaa19be87583860f34aad072e0` on automatic CI #50017678724.
+- [ ] Remaining: versioned field mapping, reviewed passport-to-row linking, internal inventory reconciliation, worker progress refresh, persisted 9,000-row acceptance after CI, and employee walkthrough.
 - [ ] B1 — complete 9,000-record offline import/batch manager acceptance (bounded memory, idempotent retry, isolated errors, resume after interruption).
 - [ ] B2 — bulk preparation/readiness and resumable processing.
 - [ ] B3 — official XML generation and schema validation.
