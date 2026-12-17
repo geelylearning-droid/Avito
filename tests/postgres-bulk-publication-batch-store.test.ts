@@ -169,3 +169,17 @@ test("invalid identity, hash and chunk limits fail before opening a transaction"
   await assert.rejects(()=>store.createBatch(createInput({chunkSize:999})),/between 1 and 250/);
   assert.equal(db.client.calls.length,0);
 });
+
+
+test("runnable batch scan is bounded and returns only queued or expired-lease jobs",async()=>{
+  const db=new FakeDb((sql)=>sql.includes("SELECT id::text AS batch_id")
+    ?{rows:[{batch_id:batchId,user_id:userId}]}
+    :{rows:[]});
+  const store=new PostgresBulkPublicationBatchStore(db);
+  const result=await store.listRunnableBatches(7);
+  assert.deepEqual(result,[{batchId,userId}]);
+  assert.match(db.client.calls[0]?.sql ?? "",/status IN \('QUEUED','RUNNING'\)/);
+  assert.match(db.client.calls[0]?.sql ?? "",/lease_expires_at <= now\(\)/);
+  assert.equal(db.client.calls[0]?.params[0],7);
+  await assert.rejects(()=>store.listRunnableBatches(51),/between 1 and 50/);
+});
