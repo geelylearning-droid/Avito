@@ -166,7 +166,7 @@ The deeper comparison is complete and recorded in [BULK_PUBLICATION_REUSE_AUDIT_
 - Preserve B1a–B1f: the implemented CSV/XLSX/ZIP intake, persistent owner-scoped batch state, lease-protected recovery, one-shot intake worker and PostgreSQL 9,000-row crash/recovery acceptance are not replaced by a discovered candidate. Employee acceptance remains open.
 - `Web-A1/avito` has been inspected at source level: its Rust plan/Excel/photo/XML pipeline targets construction materials, not residential real estate; no verified license was found. Pattern-only, not a drop-in replacement.
 - `nick4man/victory` contains a residential-real-estate Avito mapper/XML endpoint, but no verified license was found and repository testing notes report no feed-controller specs. Pattern-only, not a safe code-reuse candidate.
-- `pg-boss` is the strongest generic PostgreSQL/Node worker-orchestration candidate. Run a focused comparison against our current one-shot worker before building a scheduler or continuous worker. Do not duplicate the canonical batch/item ledger.
+- `pg-boss` is the strongest generic PostgreSQL/Node worker-orchestration candidate, but source-level comparison shows no current B1 need: our batch/item ledger already provides durable queue state, DB-clock leases and crash recovery. Defer the dependency; revisit only if measured B2/B3 needs require scheduling, DLQ, priorities or worker-fleet management beyond the existing ledger.
 - `fast-xml-builder` is the preferred licensed B3 serializer candidate, but implementation is blocked until the official current Avito real-estate category contract is verified.
 - MCP/API candidates are future adapters only; no connection, upload or live listing operation is authorized.
 
