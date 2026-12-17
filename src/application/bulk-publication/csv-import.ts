@@ -176,7 +176,7 @@ export function parseBulkCsv(
         message: `Expected ${headers.length} columns, received ${record.cells.length}`,
       });
     }
-    const values: Record<string, string> = {};
+    const values = Object.create(null) as Record<string, string>;
     for (let index = 0; index < headers.length; index += 1) {
       const value = record.cells[index] ?? "";
       if (value.length > limits.maxCellCharacters) {
