@@ -1833,7 +1833,7 @@ const server = createServer(async (req, res) => {
     }
 
     const bulkPreparationActionMatch = req.method === "POST"
-      ? /^\\/api\\/bulk-publication\\/batches\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/preparation\\/(queue|pause)$/i.exec(req.url ?? "")
+      ? /^\/api\/bulk-publication\/batches\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/preparation\/(queue|pause)$/i.exec(req.url ?? "")
       : null;
     if(bulkPreparationActionMatch){
       if(!bulkPreparationStore||!bulkPreparationProcessor){
