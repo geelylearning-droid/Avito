@@ -184,6 +184,7 @@ export async function readNotionDataSourceSnapshot(
     if (finalSource.object !== "data_source") throw new Error("notion_data_source_changed_during_read");
     const finalFingerprint = stableFingerprint(parseSchema(finalSource));
     if (finalFingerprint !== stableFingerprint(schema)) schemaChangedDuringRead = true;
+    if (Date.now() >= deadlineAt) timeLimitReached = true;
   }
   const recordLimitReached = pages.length >= maxRecords;
   if (hasMore) warnings.push(recordLimitReached ? "record_limit_reached" : "page_limit_reached");
