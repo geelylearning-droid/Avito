@@ -37,3 +37,22 @@ test("promotion report exposes unified VAS, CPX, Avito Stats, CRM and finance ev
   assert.ok(source.includes("CRM: нет событий в окне / источник не подтверждён"));
   assert.ok(source.includes("Avito Stats: нет точного окна"));
 });
+
+test("demo preview browser JavaScript is syntactically valid and served from an isolated route", () => {
+  const page = readFileSync(new URL("../docs/demo/index.html", import.meta.url), "utf8");
+  const scripts = [...page.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+  assert.ok(scripts.length > 0, "demo page must contain its browser script");
+  for (const [index, match] of scripts.entries()) {
+    assert.ok(match[1]);
+    assert.doesNotThrow(
+      () => new Script(match[1]!, { filename: `demo-preview-${index}.js` }),
+      `demo browser script ${index} must parse`,
+    );
+  }
+
+  const server = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+  assert.match(server, /req\\.url === "\\/demo"/);
+  assert.match(server, /req\\.url === "\\/api\\/demo\\/catalog"/);
+  assert.match(server, /demoCatalog\\.publication_allowed !== false/);
+  assert.match(server, /demoCatalog\\.properties\\.length !== 20/);
+});
