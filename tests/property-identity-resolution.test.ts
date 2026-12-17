@@ -73,3 +73,11 @@ test("rejects incomplete source references before lookup", () => {
     reason: "REFERENCE_INCOMPLETE",
   });
 });
+
+
+test("fails closed when the registry contains an incomplete record", () => {
+  assert.deepEqual(resolveApprovedPropertyIdentity(reference, [{ ...mapping, sourceRecordId: "" }]), {
+    status: "BLOCKED",
+    reason: "MAPPING_AUDIT_INCOMPLETE",
+  });
+});
