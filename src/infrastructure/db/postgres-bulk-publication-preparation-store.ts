@@ -9,6 +9,8 @@ export interface BulkPreparationItem {
   sequenceNo: number;
   rowNumber: number;
   sourceId?: string;
+  sourceNamespace?: string;
+  mappingSnapshotVerified?: boolean;
   action: string;
   sourceStatus: string;
   mappingStatus: string;
