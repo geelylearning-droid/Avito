@@ -1470,6 +1470,9 @@ const server = createServer(async (req, res) => {
 
       if (req.method === "GET" && batchPath === "/api/bulk-publication/batches") {
         const limit = Number(url.searchParams.get("limit") ?? "50");
+        if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+          sendJson(res, 400, { error: "limit must be between 1 and 100." }); return;
+        }
         sendJson(res, 200, { batches: await bulkBatchStore.listBatches(session.user.id, limit) }); return;
       }
 
@@ -1493,7 +1496,7 @@ const server = createServer(async (req, res) => {
           sendJson(res, 400, { error: "Source file must be between 1 byte and 32 MB." }); return;
         }
         const sourceSha256 = createHash("sha256").update(sourceBytes).digest("hex");
-        let parsed;
+        let parsed: ReturnType<typeof parseBulkCsv>;
         try {
           if (raw.sourceFormat === "CSV") {
             const sourceText = new TextDecoder("utf-8", { fatal: true }).decode(sourceBytes);
@@ -1512,12 +1515,12 @@ const server = createServer(async (req, res) => {
           const message = error instanceof Error ? error.message : "Source file could not be parsed.";
           sendJson(res, 400, { error: message }); return;
         }
-        let plan;
+        let plan: ReturnType<typeof buildBulkImportPlan>;
         try { plan = buildBulkImportPlan(parsed, raw.sourceIdColumn); }
         catch (error) {
           sendJson(res, 400, { error: error instanceof Error ? error.message : "Invalid source ID mapping." }); return;
         }
-        let result;
+        let result: Awaited<ReturnType<PostgresBulkPublicationBatchStore["createBatch"]>>;
         try {
           result = await bulkBatchStore.createBatch({
             createdByUserId: session.user.id,
@@ -1542,7 +1545,7 @@ const server = createServer(async (req, res) => {
         }); return;
       }
 
-      const match = batchPath.match(/^\/api\/bulk-publication\/batches\/([0-9a-f-]{36})(?:\/(items|queue|pause))?$/i);
+      const match = batchPath.match(/^\/api\/bulk-publication\/batches\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(?:\/(items|queue|pause))?$/i);
       if (match) {
         const batchId = match[1]!;
         const action = match[2];
@@ -1556,6 +1559,10 @@ const server = createServer(async (req, res) => {
           if (!batch) { sendJson(res, 404, { error: "Batch not found." }); return; }
           const afterSequence = Number(url.searchParams.get("afterSequence") ?? "0");
           const limit = Number(url.searchParams.get("limit") ?? "250");
+          if (!Number.isInteger(afterSequence) || afterSequence < 0 || afterSequence > 9000
+            || !Number.isInteger(limit) || limit < 1 || limit > 500) {
+            sendJson(res, 400, { error: "Invalid item pagination; afterSequence must be 0..9000 and limit 1..500." }); return;
+          }
           const items = await bulkBatchStore.listItems({ batchId, userId: session.user.id, afterSequence, limit });
           sendJson(res, 200, { items, nextAfterSequence: items.length ? items[items.length - 1]!.sequenceNo : afterSequence }); return;
         }
