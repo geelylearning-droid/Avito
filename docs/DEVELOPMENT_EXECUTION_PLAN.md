@@ -43,7 +43,7 @@ Search is not limited to repositories already known to us. Maintain and expand t
 
 Prefer a narrow adapter or reusable component over rewriting a whole subsystem. Keep our property/fact/provenance model, employee workflow, audit trail and business rules independent. Do not replace existing tested code merely because a candidate exists; compare correctness, coverage, security, scale, operational fit and migration cost first.
 
-**Current application:** B2/B3 Bulk Publication are gated on a recorded side-by-side audit of (a) our B1 batch/import lifecycle versus candidate bulk pipelines and (b) XML/feed generation versus Autoload API/MCP tools. This audit must not be confused with the official Avito schema gate. No Avito/CRM connection, live upload, publication or listing mutation is authorized.
+**Current application:** The first-pass side-by-side reuse audit for Bulk Publication is complete and recorded in [BULK_PUBLICATION_REUSE_AUDIT_2026-12-17.md](BULK_PUBLICATION_REUSE_AUDIT_2026-12-17.md). Preserve B1; run a pg-boss-vs-current-worker spike before building continuous worker orchestration; B2 field mapping/reconciliation may proceed once the internal inventory source contract is explicit; B3 remains blocked on the official current Avito real-estate category contract. No Avito/CRM connection, live upload, publication or listing mutation is authorized.
 
 
 ## 2. Current portfolio status (2026-12-17)
@@ -211,7 +211,7 @@ Exit criteria:
 - No causal or budget action is inferred from observational economics.
 
 ### Stage 4 — Bulk Publication Studio (P3)
-**Status: ROADMAP APPROVED; B0 OFFICIAL-SCHEMA BLOCKER; B1a/B1b/B1c/B1d CI VERIFIED; B1e CI IN PROGRESS; EMPLOYEE ACCEPTANCE AND 9,000-ROW E2E OPEN**
+**Status: ROADMAP APPROVED; B1a–B1f CI VERIFIED; 9,000-ROW POSTGRESQL RECOVERY TEST PASSED; EMPLOYEE ACCEPTANCE OPEN; B2 INVENTORY CONTRACT / WORKER SPIKE NEXT; B3 OFFICIAL-SCHEMA BLOCKED**
 
 Business outcome:
 An employee prepares and exports a batch of up to 9,000 real-estate listings as one managed workflow instead of opening, preparing and publishing each listing individually. The 9,000 figure is an internal acceptance target for batch processing, not a claim about Avito's per-request limit or guaranteed acceptance.
@@ -407,14 +407,15 @@ Rules:
 
 ## 5. Immediate next actions (ordered)
 
-1. Complete the B1/B2/B3 reuse audit first: compare batch lifecycle and feed/XML components with credible GitHub candidates, verify licenses and record decisions. Do not begin bespoke B2/B3 implementation until this gate is complete.
-2. Verify the current B1f exact-SHA CI and 9,000-row PostgreSQL recovery evidence. Then, only after the reuse audit, implement versioned field mapping, reviewed passport linking and internal inventory reconciliation before any row can become READY. Keep XML blocked until the official category schema is verified.
-3. Keep PRs #206–#213 Draft and unmerged until a separate owner acceptance/integration decision.
-4. B0: obtain a usable official real-estate Autoload template/field definition and inspect the XML checker; if inaccessible without account connection, document the blocker and request a user-supplied official template before schema-specific XML work.
-5. B0: complete a field-by-field passport-to-category contract matrix with source, retrieval date, required/conditional status, enum values, dependencies and confidence. Keep unknown fields explicitly UNKNOWN.
-6. Keep PR #187, #203, #204 and #205 Draft until employee acceptance or a concrete bounded review gate is met; no merge without separate owner approval.
-7. Keep live Autoload submission (B5), all other Avito/CRM integrations, live listing mutations and budget execution deferred without separate authorization.
+1. Run a focused PostgreSQL comparison spike: current one-shot bulk worker and lease lifecycle versus pg-boss batch-level orchestration. Measure restart/recovery, duplicate protection, bounded concurrency, failure retry, operational complexity and migration cost. Do not replace our batch/item ledger.
+2. Complete/verify the authoritative internal property-inventory source contract, then implement versioned field mapping, reviewed passport linking and inventory reconciliation before any row can become READY. Preserve per-item provenance and fail-closed review.
+3. B0: obtain a usable official current residential-real-estate Autoload category tree/field definition and inspect the XML checker; if inaccessible without account connection, document the blocker and request an official template from the owner before schema-specific XML work.
+4. B0: complete a field-by-field passport-to-category contract matrix with source, retrieval date, required/conditional status, enum values, dependencies and confidence. Keep unknown fields explicitly UNKNOWN.
+5. After official schema verification, run a small fast-xml-builder proof using approved fixtures; evaluate fast-xml-validator only for local business-rule diagnostics, not as XSD or Avito acceptance.
+6. Keep PRs #206–#213 Draft and unmerged until a separate owner acceptance/integration decision.
+7. Keep PR #187, #203, #204 and #205 Draft until employee acceptance or a concrete bounded review gate is met; no merge without separate owner approval.
+8. Keep live Autoload submission (B5), all other Avito/CRM integrations, live listing mutations and budget execution deferred without separate authorization.
 
-**Bulk Publication decision (2026-12-17):** approved for roadmap as the next Publication Studio priority after the active P1/P2 slice. B1a–B1f now have substantial code and exact-SHA CI evidence, including PostgreSQL 9,000-row crash/recovery acceptance; employee acceptance remains open. Before B2/B3, a mandatory side-by-side open-source reuse audit must compare our batch lifecycle and feed/XML candidates. The initial scope remains offline-first preparation and XML export for up to 9,000 listings, with live Autoload submission separately gated.
+**Bulk Publication decision (2026-12-17):** approved for roadmap as the next Publication Studio priority after the active P1/P2 slice. B1a–B1f have substantial code and exact-SHA CI evidence, including PostgreSQL 9,000-row crash/recovery acceptance; employee acceptance remains open. The first-pass side-by-side reuse audit is complete and recorded. Preserve B1; compare pg-boss before expanding worker orchestration; use fast-xml-builder as a later B3 serializer candidate only after official schema verification. The initial scope remains offline-first preparation and XML export for up to 9,000 listings, with live Autoload submission separately gated.
 
 **Current overall position (2026-12-17):** P0 is implemented/CI verified but employee acceptance remains open. P1/P2 are implemented in PR #203 and exact-SHA CI passed on final feature SHA `6a2cad05192509ff0a96090eb9322bd2983f40b5` (run #49916633719); employee acceptance remains open and feature expansion is frozen. Photo Intelligence PR #204 and evidence-gated cover PR #205 both passed exact-head CI on `e667dfd9d83e65512b665028a25eadeac43a14b3` (run #50006339573) and `2b2fa555d9096752b896bd54be746b4fadfd7556` (run #50006822619), respectively. This docs branch PR #202 passed exact-head CI on `5b94538441f24c78ea40d9b558e89e05fd4b5c0c` (run #50008282046). Bulk Publication B0 has confirmed the Autoload API discovery/status surface from a third-party mirror, including the distinction between feed generation and upload trigger plus the v4 migration direction; official real-estate XML/category schema, media rules and operational limits remain unverified. No XML generator/importer is implemented. No Avito/CRM integration, live listing mutation, publication, budget execution, or merge to `main` is authorized.
