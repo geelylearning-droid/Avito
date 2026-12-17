@@ -38,7 +38,7 @@ The page-property display names previously observed in the workspace are not har
 
 ## Not implemented yet
 
-1. Server runtime composition that reads `NOTION_API_TOKEN` from secret storage.
+1. Configure server runtime secret `NOTION_API_TOKEN` and actual API data-source IDs `NOTION_PROPERTY_DATA_SOURCE_ID` / `NOTION_COMPLEX_DATA_SOURCE_ID`; the code reads these only from process environment and never from request data. The endpoint returns 503 until all three are configured.
 2. Actual API data-source ID verification and live schema capture.
 3. Approved property-name/type contract for both sources, including relation and title properties.
 4. Typed mapping from Notion pages into `PropertyInventorySourceRecord` and ЖК records.
@@ -57,4 +57,4 @@ The mapper deliberately keeps `agencyRelationship=UNVERIFIED` and canonical prop
 
 The source configs require actual Notion API data-source IDs supplied by server-side configuration. The workspace connector `collection://` identifiers are not assumed to be REST API data-source IDs.
 
-No data is written to Notion or the canonical property database by this adapter. No token, account, live source, or production worker is configured by these changes. Test files are authored but have not been executed; no typecheck or CI run was performed.
+No data is written to Notion or the canonical property database by this adapter. No token, account, live source, or production worker is configured by these changes. The HTTP route/UI is authored but NOT LIVE VERIFIED because no backend integration token or actual REST data-source IDs are configured. Test files are authored but have not been executed; no typecheck or CI run was performed.
