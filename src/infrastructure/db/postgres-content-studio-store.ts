@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ContentVersion, Property } from "../../domain/model.js";
+import type { ReviewedDraftResponse } from "../../application/content/reviewed-draft-service.js";
 
 interface QueryResult { rows: Record<string, unknown>[]; rowCount?: number | null }
 interface DbClient {
@@ -20,11 +21,30 @@ export class PostgresContentStudioStore {
       model: string;
       inputSha256: string;
       generatedVersionIds: readonly string[];
+      idempotencyKey?: string;
+      resultPayload?: ReviewedDraftResponse;
     },
   ): Promise<boolean> {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
+      if (audit?.idempotencyKey) {
+        if (audit.idempotencyKey.trim().length < 8 || audit.idempotencyKey.length > 200 || !audit.resultPayload) {
+          throw new Error("Idempotent content generation requires a valid key and result payload.");
+        }
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [audit.idempotencyKey]);
+        const existing = await client.query(
+          "SELECT input_sha256 FROM content_generation_audit WHERE idempotency_key=$1 FOR UPDATE",
+          [audit.idempotencyKey],
+        );
+        if (existing.rows[0]) {
+          if (String(existing.rows[0].input_sha256) !== audit.inputSha256) {
+            throw new Error("Content generation idempotency key was already used for different verified input.");
+          }
+          await client.query("COMMIT");
+          return true;
+        }
+      }
       await client.query(
         `INSERT INTO properties(id,property_type,status,complex_name,address,rooms,area_m2,floor,floors_total,price_kopecks,source_payload,created_at,updated_at)
          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$12)
@@ -50,13 +70,33 @@ export class PostgresContentStudioStore {
             audit.generatedVersionIds.some((id, index) => id !== versions[index]?.id)) {
           throw new Error("Content generation audit must match the saved version set and input hash.");
         }
-        await client.query(
-          `INSERT INTO content_generation_audit
-            (property_id, generated_by_user_id, passport_id, model, input_sha256, generated_version_ids)
-           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::jsonb)`,
-          [property.id, audit.generatedByUserId, audit.passportId ?? null, audit.model,
-           audit.inputSha256, JSON.stringify(audit.generatedVersionIds)],
-        );
+        if (audit.idempotencyKey) {
+          await client.query(
+            `INSERT INTO content_generation_audit
+              (property_id, generated_by_user_id, passport_id, model, input_sha256, generated_version_ids,
+               idempotency_key, result_payload)
+             VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::jsonb, $7, $8::jsonb)
+             ON CONFLICT (idempotency_key) DO NOTHING`,
+            [property.id, audit.generatedByUserId, audit.passportId ?? null, audit.model,
+             audit.inputSha256, JSON.stringify(audit.generatedVersionIds), audit.idempotencyKey,
+             JSON.stringify(audit.resultPayload)],
+          );
+          const persisted = await client.query(
+            "SELECT input_sha256 FROM content_generation_audit WHERE idempotency_key=$1",
+            [audit.idempotencyKey],
+          );
+          if (!persisted.rows[0] || String(persisted.rows[0].input_sha256) !== audit.inputSha256) {
+            throw new Error("Idempotent content generation audit could not be reconciled.");
+          }
+        } else {
+          await client.query(
+            `INSERT INTO content_generation_audit
+              (property_id, generated_by_user_id, passport_id, model, input_sha256, generated_version_ids)
+             VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::jsonb)`,
+            [property.id, audit.generatedByUserId, audit.passportId ?? null, audit.model,
+             audit.inputSha256, JSON.stringify(audit.generatedVersionIds)],
+          );
+        }
       }
       await client.query("COMMIT");
       return true;
@@ -64,6 +104,26 @@ export class PostgresContentStudioStore {
       await client.query("ROLLBACK");
       throw error;
     } finally { client.release(); }
+  }
+
+  async findIdempotentDraft(idempotencyKey: string, inputSha256: string): Promise<ReviewedDraftResponse | undefined> {
+    if (idempotencyKey.trim().length < 8 || idempotencyKey.length > 200 ||
+        !/^[0-9a-f]{64}$/.test(inputSha256)) {
+      throw new Error("Invalid content generation idempotency lookup.");
+    }
+    const result = await this.db.query(
+      "SELECT input_sha256,result_payload FROM content_generation_audit WHERE idempotency_key=$1",
+      [idempotencyKey],
+    );
+    const row = result.rows[0];
+    if (!row) return undefined;
+    if (String(row.input_sha256) !== inputSha256) {
+      throw new Error("Content generation idempotency key was already used for different verified input.");
+    }
+    if (!row.result_payload || typeof row.result_payload !== "object" || Array.isArray(row.result_payload)) {
+      throw new Error("Persisted idempotent generation result is missing or invalid.");
+    }
+    return row.result_payload as ReviewedDraftResponse;
   }
 
   async getObject(id: string): Promise<Record<string, unknown> | undefined> {
