@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
+  fingerprintBulkHeaders,
   validateBulkFieldMapping,
   type BulkFieldMappingDefinition,
 } from "../../application/bulk-publication/field-mapping.js";
