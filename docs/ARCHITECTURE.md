@@ -28,6 +28,48 @@ Observe → Analyze → Decide → Act → Measure → Learn → Report → Repe
 12. **Agency intelligence layer.** The product sits above Avito: Avito owns platform delivery and platform-native measurements; the agency layer joins those signals with CRM outcomes, margin, experiments and portfolio constraints to optimize ROMI.
 13. **Build-value gate.** A proposed feature is implemented only when at least one is true: it adds information unavailable from Avito, joins Avito data with agency-owned outcomes, improves causal/economic decision quality, enables safe execution, or creates durable proprietary learning. UI duplication and vanity analytics are rejected by default.
 14. **No premature integration.** A connector being technically present in the repository does not mean an external account is connected or data is available. Do not start or imply live Avito/CRM integration before the owner explicitly starts that phase and supplies access/data. Until then, work on isolated content and domain capabilities using provenance-labelled manual inputs or synthetic fixtures.
+15. **Open-source-first, not build-first.** Before substantial implementation, search GitHub and relevant ecosystems for existing solutions, inspect source/tests/maintenance, verify licenses, compare compatibility and record an explicit reuse/build decision. Do not recreate a capability until the audit explains why reuse is unsuitable.
+16. **Reuse at component boundaries.** Prefer maintained libraries or narrow adapters for commodity capabilities (parsing, queues, XML construction/validation, API clients, image classification) while keeping our canonical property/fact/provenance model, employee workflow, business rules, audit trail and decision logic under our control.
+17. **Repository discovery is continuous.** Maintain and expand a watchlist of relevant GitHub owners, repositories, forks and upstream dependencies. Re-run discovery when scope changes or a new sub-capability appears; known repositories are a starting point, not the search boundary.
+
+## 2A. Open-source reuse and build-versus-buy boundary
+
+The detailed mandatory procedure, audit template, current watchlist and candidate decisions are maintained in [OPEN_SOURCE_FIRST_DEVELOPMENT_POLICY.md](OPEN_SOURCE_FIRST_DEVELOPMENT_POLICY.md). This section defines the architectural consequence.
+
+### Component-level reuse strategy
+
+| Capability boundary | Preferred approach | What remains owned by Content Studio |
+|---|---|---|
+| DOCX/PDF/XLSX parsing | Reuse maintained parser libraries after corpus/quality and license checks | Passport field mapping, provenance, confidence, fact review and property identity |
+| Bulk queue / job execution | Reuse a suitable queue or worker component where it satisfies durability and operational requirements | Batch state machine, row-level readiness, idempotency contract, authorization and audit semantics |
+| XML serialization / validation | Reuse a licensed serializer/validator or proven feed component if it supports the verified real-estate schema | Canonical property data, Avito category mapping contract, schema versioning, readiness and export manifest |
+| Avito API / MCP | Prefer a maintained official-API adapter where account scopes and operation semantics are verified | Authorization gates, action policy, approval, idempotency, reconciliation and business workflow |
+| Image/document intelligence | Benchmark maintained models/libraries against representative evidence before adoption | Property-specific evaluation, employee review, experiment evidence and measured business outcomes |
+| Analytics / metrics | Use permitted official platform data and authoritative agency sources | Cross-source reconciliation, unit economics, provenance, causal evaluation and decision quality |
+
+### Mandatory decision process
+
+For every substantial feature, document:
+1. Capability requirements and acceptance criteria.
+2. GitHub/ecosystem search coverage, including multiple owners, organizations, forks and known watchlist entries.
+3. Candidate source files, exact revision, tests, CI, releases, maintenance and dependencies.
+4. Actual license evidence and compatibility; no license or unclear rights means no code copying/adaptation.
+5. Security, privacy, platform-policy, account-access, scale, memory, retry, idempotency and recovery review.
+6. Fit/gap analysis against current internal code and the cost/risk of integration versus replacement.
+7. Explicit decision: **ADOPT / INTEGRATE / ADAPT / PATTERN ONLY / BUILD / DEFER / REJECT**.
+8. Recorded rationale and follow-up owner/action.
+
+A README or demo is a discovery lead, not proof of correctness. A repository that supports generic Avito Autoload is not automatically suitable for residential real estate. An API/MCP tool that triggers a configured feed is not an XML generator. A feed generator is not automatically a durable 9,000-row batch manager.
+
+### Current Bulk Publication architecture decision
+
+- Preserve B1's implemented import, persistence, idempotency, bounded claims and recovery while its behavior remains verified.
+- Before B2/B3, compare B1 against credible bulk-processing projects and compare feed/XML generation separately from Autoload API/MCP tooling.
+- `elchin92/avito-mcp` is a potential later API-adapter candidate, not a replacement for passport processing or XML authoring.
+- `souljaion/Avito-Autoload` is not a direct code-reuse candidate under current evidence: inspected generator fields target apparel/footwear and no verified root license was found.
+- `Web-A1/avito` remains a candidate for deeper batch/feed pattern comparison; its real-estate schema fit and license require verification.
+- Official current Avito real-estate XML schema remains the controlling contract. No third-party XML shape may be treated as valid without official verification.
+- No third-party dependency is adopted, no code is copied, and no Avito/CRM account or live operation is authorized by this architecture decision.
 
 ## 3. Верхнеуровневая схема
 
