@@ -61,6 +61,7 @@ test("final content save rejects an expired batch lease before any version or au
   );
   assert.ok(statements.includes("BEGIN"));
   assert.ok(statements.includes("ROLLBACK"));
+  assert.ok(statements.some(sql=>sql.includes("preparation_lease_expires_at>clock_timestamp()")), "final lease check must use wall clock after transaction start");
   assert.equal(statements.some(sql=>sql.includes("INSERT INTO content_versions")),false);
   assert.equal(statements.some(sql=>sql.includes("INSERT INTO content_generation_audit")),false);
 });
