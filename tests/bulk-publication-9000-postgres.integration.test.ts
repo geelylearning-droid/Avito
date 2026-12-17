@@ -74,7 +74,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     await admin.query('CREATE DATABASE "' + database + '"');
     databaseCreated = true;
     pool = new pg.Pool({ connectionString: url, max: 4 });
-    await pool.query("CREATE TABLE content_studio_users (id uuid PRIMARY KEY)");
+    await pool.query("CREATE TABLE content_studio_users (id uuid PRIMARY KEY, role text NOT NULL DEFAULT 'admin', is_active boolean NOT NULL DEFAULT true)");
     await pool.query("CREATE TABLE properties (id uuid PRIMARY KEY)");
     await pool.query("CREATE TABLE passport_documents (id uuid PRIMARY KEY)");
     await pool.query("INSERT INTO content_studio_users(id) VALUES ($1::uuid)", [
