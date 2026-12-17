@@ -65,7 +65,7 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
         issues: [issue("mapping_not_reviewable", "Для подготовки требуется успешно применённое сопоставление; исходные значения не считаются подтверждёнными фактами.")],
       };
     }
-    const sourceId = item.sourceId ?? textValue(item.mappedFields.sourceId);
+    const sourceId = textValue(item.mappedFields.sourceId);
     if (!sourceId) {
       return {
         itemId: item.id,status:"BLOCKED",errorCode:"SOURCE_ID_MISSING",
@@ -81,6 +81,12 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
     }
 
     const mapped = item.mappedFields;
+    if (textValue(mapped.propertyType) !== "apartment") {
+      return {
+        itemId:item.id,status:"BLOCKED",errorCode:"UNSUPPORTED_PROPERTY_TYPE",
+        issues:[issue("unsupported_property_type","Текущий общий генератор этого сценария поддерживает только явно сопоставленный тип apartment.")],
+      };
+    }
     const priceKopecks = Number(mapped.priceKopecks);
     const raw: Record<string, unknown> = {
       propertyId: identity.propertyId,
