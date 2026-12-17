@@ -1008,28 +1008,28 @@
     {
       "test_case_id": "CANONICAL_RESOLUTION-003",
       "expected_case_group": "canonical_resolution",
-      "expected_mapping_readiness": "NEEDS_REVIEW",
+      "expected_mapping_readiness": "BLOCKED",
       "expected_final_disposition": "BLOCKED",
-      "expected_reason_code": "canonical_property_ambiguous",
+      "expected_reason_code": "invalid_property_uuid",
       "expected_model_call": false,
       "expected_persisted_versions": 0,
       "expected_audit_outcome": "NONE",
-      "expected_property_key": "property-canonical_resolution-3",
+      "expected_property_key": "invalid-property-uuid",
       "expected_passport_key": "passport-canonical_resolution-3",
-      "fault_injection_key": "AMBIGUOUS_CANONICAL_MATCH"
+      "fault_injection_key": "INVALID_PROPERTY_UUID"
     },
     {
       "test_case_id": "CANONICAL_RESOLUTION-004",
       "expected_case_group": "canonical_resolution",
-      "expected_mapping_readiness": "NEEDS_REVIEW",
+      "expected_mapping_readiness": "BLOCKED",
       "expected_final_disposition": "BLOCKED",
-      "expected_reason_code": "canonical_property_ambiguous",
+      "expected_reason_code": "invalid_property_uuid",
       "expected_model_call": false,
       "expected_persisted_versions": 0,
       "expected_audit_outcome": "NONE",
-      "expected_property_key": "property-canonical_resolution-4",
+      "expected_property_key": "invalid-property-uuid",
       "expected_passport_key": "passport-canonical_resolution-4",
-      "fault_injection_key": "AMBIGUOUS_CANONICAL_MATCH"
+      "fault_injection_key": "INVALID_PROPERTY_UUID"
     },
     {
       "test_case_id": "PASSPORT-001",
