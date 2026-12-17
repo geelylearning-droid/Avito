@@ -85,6 +85,16 @@ export class PostgresBulkPublicationPreparationStore {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
+      const employee = await client.query(
+        `SELECT id FROM content_studio_users
+         WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
+         FOR SHARE`,
+        [userId],
+      );
+      if (!employee.rows.length) {
+        await client.query("COMMIT");
+        return false;
+      }
       const locked = await client.query(
         `SELECT status, mapping_status, preparation_status
          FROM bulk_publication_batches
@@ -94,16 +104,6 @@ export class PostgresBulkPublicationPreparationStore {
       );
       const batch = locked.rows[0];
       if (!batch) {
-        await client.query("COMMIT");
-        return false;
-      }
-      const employee = await client.query(
-        `SELECT id FROM content_studio_users
-         WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
-         FOR SHARE`,
-        [userId],
-      );
-      if (!employee.rows.length) {
         await client.query("COMMIT");
         return false;
       }
@@ -224,6 +224,16 @@ export class PostgresBulkPublicationPreparationStore {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
+      const employee = await client.query(
+        `SELECT id FROM content_studio_users
+         WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
+         FOR SHARE`,
+        [input.userId],
+      );
+      if (!employee.rows.length) {
+        await client.query("COMMIT");
+        return undefined;
+      }
       const locked = await client.query(
         `SELECT id::text,status,mapping_status,total_items,preparation_status,
                 preparation_next_sequence,preparation_lease_token::text,
@@ -235,16 +245,6 @@ export class PostgresBulkPublicationPreparationStore {
       );
       const batch = locked.rows[0];
       if (!batch) {
-        await client.query("COMMIT");
-        return undefined;
-      }
-      const employee = await client.query(
-        `SELECT id FROM content_studio_users
-         WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
-         FOR SHARE`,
-        [input.userId],
-      );
-      if (!employee.rows.length) {
         await client.query("COMMIT");
         return undefined;
       }
