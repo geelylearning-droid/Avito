@@ -415,6 +415,8 @@ Rules:
 11. Before every substantial new feature or expansion, satisfy the open-source-first reuse gate; repeat discovery when scope changes. A candidate found mid-development triggers a build-versus-reuse comparison before more bespoke code is added.
 
 ## 5. Immediate next actions (ordered)
+> **Historical action list — superseded by the owner-approved delivery reset at the end of this document.** Do not follow the older B2f/passport-linking-first sequence. B2 expansion is frozen after B2e; the next product milestone is the 100-object synthetic Publication Studio vertical slice defined in `VERTICAL_SLICE_100_OBJECT_ACCEPTANCE.md`.
+
 
 1. Source-level pg-boss comparison completed. Defer the runtime spike and dependency: current batch/item tables already provide durable queue state, leases, stale-worker fencing and crash recovery; pg-boss would add a second job ledger and would not by itself enable parallel chunks inside one batch. Revisit only if measured B2/B3 work requires delayed retries/DLQ, multi-queue priority, scheduled orchestration or worker-fleet management beyond the current ledger and deployment scheduler.
 2. Select/configure the authoritative internal inventory source (or obtain explicit owner approval for a controlled operator-managed registry as the initial source). The structural source contract is already documented, but no authoritative source is configured.
@@ -460,4 +462,8 @@ Rules:
 - Do not widen scope because a technical subtask is convenient. Re-check the roadmap before every new substantial PR.
 - Preserve all existing security, provenance, fail-closed, open-source-first, no-live-mutation and no-`main`-direct-change constraints.
 
-**Immediate next action:** finish the documentation/PR-state reconciliation, then define and implement the single-property vertical slice using the existing passport, content and readiness capabilities. Do not begin another bulk infrastructure substage first.
+**Progress update — 2026-12-17:** PR #223 B2e passed both required CI jobs on exact head `0c9d1221ffc07d7f2bb46e9fa19093db12560382` (run #50050267027). PR #202 documentation head `507d75a715d495d92a3b3564bafa23a0f6dbf2d8` also passed all required CI jobs (run #50052162731); subsequent documentation commits add the 100-object acceptance contract and clarify superseded priority snapshots, so their new exact head must complete automatic CI before it is marked CI VERIFIED.
+
+The single-property workflow is already implemented in PR #187 and covered by `tests/passport-http.integration.test.ts`: synthetic passport import/review, separate PKP confirmation, three variants via a local synthetic model endpoint, generation audit, photo lifecycle, content edit and primary-version selection. This is HTTP integration evidence, not browser-level employee acceptance. Browser/usability acceptance remains OPEN because no desktop walkthrough has occurred.
+
+**Immediate next action:** review the current batch/passport/property identity contracts and complete the targeted reuse audit for the 100-object orchestration. Then implement the smallest resumable adapter that reuses the existing passport, PKP, description generator and batch ledger. Do not rebuild the single-property workflow or create a second queue/generator. Production inventory reconciliation remains BLOCKED until an authoritative agency source is configured.
