@@ -42,4 +42,4 @@ Adopt vertical-slice-first delivery. Preserve the existing architecture and comp
 
 ## Immediate next action
 
-Finish the documentation/PR-state reconciliation, then specify the single-property workflow's employee-visible acceptance criteria and implement it by reusing existing passport, content and readiness capabilities.
+The single-property backend workflow is already implemented in PR #187 and covered by the synthetic HTTP journey in `tests/passport-http.integration.test.ts`; exact-SHA CI is recorded in the execution ledger. Browser-level employee acceptance remains OPEN. Do not rebuild this path. The next implementation target is the 100-object synthetic Publication Studio vertical slice defined in `docs/VERTICAL_SLICE_100_OBJECT_ACCEPTANCE.md`, reusing the existing batch ledger, passport review, PKP and content generator.
