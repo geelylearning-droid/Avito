@@ -3,7 +3,7 @@ import type { ContentVersion, Property, Provenance } from "../../domain/model.js
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import type { CopywriterModel } from "./ai-copywriter.js";
 import { createReviewedVariants } from "./content-pipeline.js";
-import { PassportReviewError, requireReviewedPassportDocument } from "./passport-review.js";
+import { requireReviewedPassportDocument } from "./passport-review.js";
 import { verifyDraftClaims, type FactVerificationDb } from "./fact-verification.js";
 
 interface ReviewedDraftQueryable extends FactVerificationDb {
