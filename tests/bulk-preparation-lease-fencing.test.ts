@@ -275,3 +275,26 @@ test("final save checks authorization before locking the batch and item lease",a
   assert.ok(employee>0&&grant>employee&&propertyLock>grant&&passport>propertyLock&&batch>passport&&item>batch);
   assert.equal(statements.some(sql=>sql.includes("INSERT INTO content_versions")),false);
 });
+
+
+test("pause preparation invalidates the batch lease before releasing processing item claims",async()=>{
+  const statements:string[]=[];
+  const client={
+    async query(sql:string){
+      statements.push(sql);
+      if(sql.includes("FROM content_studio_users"))return {rows:[{id:USER_ID}]};
+      if(sql.includes("FROM bulk_publication_batches"))return {rows:[{preparation_status:"RUNNING",lease_token:TOKEN}]};
+      return {rows:[]};
+    },
+    release(){},
+  };
+  const store=new PostgresBulkPublicationPreparationStore({async connect(){return client;},async query(){return {rows:[]};}} as any);
+  assert.equal(await store.pausePreparation(BATCH_ID,USER_ID),true);
+  const employee=statements.findIndex(sql=>sql.includes("FROM content_studio_users"));
+  const batchLock=statements.findIndex(sql=>sql.includes("FROM bulk_publication_batches"));
+  const batchPause=statements.findIndex(sql=>sql.includes("SET preparation_status='PAUSED'"));
+  const itemRelease=statements.findIndex(sql=>sql.includes("SET preparation_status='PENDING'"));
+  assert.ok(employee>0&&batchLock>employee&&batchPause>batchLock&&itemRelease>batchPause);
+  assert.ok(statements.some(sql=>sql.includes("BATCH_PREPARATION_PAUSED")));
+  assert.equal(statements.at(-1),"COMMIT");
+});
