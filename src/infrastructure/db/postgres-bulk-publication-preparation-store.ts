@@ -364,7 +364,7 @@ export class PostgresBulkPublicationPreparationStore {
            AND status='COMPLETED' AND mapping_status='COMPLETED'
            AND preparation_status='RUNNING'
            AND preparation_lease_token=$3::uuid
-           AND preparation_lease_expires_at>now()
+           AND preparation_lease_expires_at>clock_timestamp()
          FOR UPDATE`,
         [input.batchId,input.userId,input.leaseToken],
       );
@@ -374,7 +374,7 @@ export class PostgresBulkPublicationPreparationStore {
          WHERE batch_id=$1::uuid AND id=ANY($2::uuid[])
            AND preparation_status='PROCESSING'
            AND preparation_claim_token=$3::uuid
-           AND preparation_lease_expires_at>now()
+           AND preparation_lease_expires_at>clock_timestamp()
          ORDER BY sequence_no FOR UPDATE`,
         [input.batchId,itemIds,input.leaseToken],
       );
@@ -384,7 +384,7 @@ export class PostgresBulkPublicationPreparationStore {
       }
       const renewedBatch = await client.query(
         `UPDATE bulk_publication_batches
-         SET preparation_lease_expires_at=now()+make_interval(secs=>$4::int),updated_at=now()
+         SET preparation_lease_expires_at=clock_timestamp()+make_interval(secs=>$4::int),updated_at=now()
          WHERE id=$1::uuid AND created_by_user_id=$2::uuid
            AND preparation_lease_token=$3::uuid
          RETURNING preparation_lease_expires_at::text AS lease_expires_at`,
@@ -393,7 +393,7 @@ export class PostgresBulkPublicationPreparationStore {
       if (!renewedBatch.rows[0]) throw new BulkPreparationLeaseLostError();
       const renewedItems = await client.query(
         `UPDATE bulk_publication_batch_items
-         SET preparation_lease_expires_at=now()+make_interval(secs=>$4::int),updated_at=now()
+         SET preparation_lease_expires_at=clock_timestamp()+make_interval(secs=>$4::int),updated_at=now()
          WHERE batch_id=$1::uuid AND id=ANY($2::uuid[])
            AND preparation_status='PROCESSING' AND preparation_claim_token=$3::uuid
          RETURNING id`,
