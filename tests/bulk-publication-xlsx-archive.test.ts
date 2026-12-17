@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import * as ExcelJS from "exceljs";
+import { createRequire } from "node:module";
+import type * as ExcelJSTypes from "exceljs";
+
+const ExcelJS = createRequire(import.meta.url)("exceljs") as typeof import("exceljs");
 import test from "node:test";
 import {
   inspectPassportArchive,
