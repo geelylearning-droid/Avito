@@ -119,6 +119,9 @@ test("applies a template only to its owner's unqueued batch and stores an immuta
  assert.equal(result.definition.templateId,templateKey);
  assert.ok(db.client.calls.some(x=>x.sql.includes("FOR UPDATE")));
  assert.ok(db.client.calls.some(x=>x.sql.includes("owner_user_id=$1::uuid AND template_key=$2")));
+ const queueUpdate=db.client.calls.find(x=>x.sql.includes("SET mapping_status='QUEUED'"));
+ assert.ok(queueUpdate,"attaching the immutable snapshot queues mapping application");
+ assert.match(queueUpdate?.sql??"",/mapping_status='NOT_QUEUED'/);
  assert.equal(db.client.calls.at(-1)?.sql,"COMMIT");
 });
 test("rejects applying templates to another employee's batch or a queued batch",async()=>{
