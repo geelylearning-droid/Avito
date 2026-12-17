@@ -11,6 +11,7 @@ CREATE TABLE bulk_publication_mapping_runs (
   chunk_size integer NOT NULL DEFAULT 250 CHECK (chunk_size BETWEEN 1 AND 250),
   lease_token uuid,
   lease_expires_at timestamptz,
+  claimed_item_ids uuid[] NOT NULL DEFAULT '{}'::uuid[],
   processed_items integer NOT NULL DEFAULT 0 CHECK (processed_items BETWEEN 0 AND 9000),
   blocked_items integer NOT NULL DEFAULT 0 CHECK (blocked_items BETWEEN 0 AND 9000),
   created_at timestamptz NOT NULL DEFAULT now(),
