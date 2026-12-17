@@ -1,3 +1,4 @@
+import { BulkPreparationLeaseLostError, type BulkPreparationPersistenceContext } from "./preparation-contract.js";
 import {
   generateReviewedDraft,
   type ReviewedDraftContentStore,
@@ -56,7 +57,7 @@ function issue(code: string, message: string): { code: string; message: string }
 
 /** Reuses the exact reviewed-draft service and its passport/PKP gates for each item. */
 export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatchProcessorOptions) {
-  return async function processItem(batchId: string, userId: string, item: BulkPreparationItem): Promise<BulkPreparationItemCompletion> {
+  return async function processItem(batchId: string, userId: string, item: BulkPreparationItem, leaseContext?: BulkPreparationPersistenceContext): Promise<BulkPreparationItemCompletion> {
     if (item.mappingStatus !== "APPLIED" || item.sourceStatus !== "NEEDS_REVIEW") {
       return {
         itemId: item.id,
@@ -166,8 +167,10 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
         generatedByUserId: userId,
         raw,
         idempotencyKey: "bulk-preparation:" + batchId + ":" + item.id,
+        ...(leaseContext ? { bulkPreparation: leaseContext } : {}),
       });
     } catch (error) {
+      if (error instanceof BulkPreparationLeaseLostError) throw error;
       const message = error instanceof Error ? error.message : "Ошибка подготовки объекта.";
       const passportGate = error instanceof Error && error.name === "PassportReviewError";
       const authorizationRevoked = error instanceof Error && error.name === "BulkPreparationAuthorizationError";
@@ -215,7 +218,7 @@ export interface BulkPreparationWorkerResult {
 /** One-shot bounded worker. It processes no more than the configured item/chunk limits. */
 export async function runBulkPreparationWorkerOnce(
   store: BulkPreparationWorkerStore,
-  processItem: (batchId: string, userId: string, item: BulkPreparationItem) => Promise<BulkPreparationItemCompletion>,
+  processItem: (batchId: string, userId: string, item: BulkPreparationItem, leaseContext: BulkPreparationPersistenceContext) => Promise<BulkPreparationItemCompletion>,
   options: { batchLimit?: number; maxChunks?: number; chunkSize?: number; leaseSeconds?: number } = {},
 ): Promise<BulkPreparationWorkerResult> {
   const batchLimit = options.batchLimit ?? 10;
@@ -245,8 +248,12 @@ export async function runBulkPreparationWorkerOnce(
           };
         } else {
           try {
-            outcome = await processItem(batch.batchId,batch.userId,item);
+            outcome = await processItem(batch.batchId,batch.userId,item,{
+              batchId:batch.batchId,itemId:item.id,userId:batch.userId,
+              batchLeaseToken:chunk.leaseToken,itemClaimToken:item.claimToken ?? chunk.leaseToken,
+            });
           } catch (error) {
+            if (error instanceof BulkPreparationLeaseLostError) throw error;
             outcome = {
               itemId:item.id,status:"FAILED",errorCode:"UNHANDLED_PREPARATION_ERROR",
               issues:[issue("unhandled_preparation_error",error instanceof Error ? error.message.slice(0,500) : "Unknown preparation error.")],
