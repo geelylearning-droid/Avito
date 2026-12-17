@@ -25,6 +25,7 @@ test("worker stops and does not complete a chunk after lease loss",async()=>{
       batchId:BATCH_ID,userId:USER_ID,leaseToken:TOKEN,
       leaseExpiresAt:"2026-12-17T20:45:00.000Z",items:[item],
     };},
+    async heartbeatLease(){return {leaseExpiresAt:"2026-12-17T20:50:00.000Z",renewedItems:1};},
     async completeChunk(){completeCalls++;return {completedItems:1,nextSequence:2,status:"QUEUED"};},
   };
   await assert.rejects(
