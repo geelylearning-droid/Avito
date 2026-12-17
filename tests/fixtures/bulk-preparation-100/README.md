@@ -1,12 +1,10 @@
-# Bulk preparation acceptance fixture v1
+# Bulk preparation 100-row fixture
 
-Synthetic, deterministic 100-row fixture for the Content Studio bulk-preparation acceptance contract.
+Synthetic acceptance data only. No real agency, buyer, property, employee or passport records are included.
 
-- 60 baseline-valid rows and 40 fault/edge rows.
-- `source_namespace` is intentionally absent from CSV; the authoritative value is in `mapping-snapshot.json`.
-- `expected_*`, `fault_injection_key`, and `test_case_id` columns are test-oracle metadata only. They must never be passed to the production model prompt or treated as property facts.
-- The CSV mapping template maps only the reviewed identity and factual input fields.
-- Multi-step concurrency/recovery scenarios live in `orchestration-scenarios.json`; they do not add input rows.
-- All names, UUIDs, addresses and review assertions are synthetic. Do not treat this fixture as production inventory.
-
-Verify SHA-256 values in `fixture-manifest.json` before using the bundle.
+- 100 rows: 60 baseline + 40 edge/fault.
+- `source_namespace` is absent from CSV; it is supplied by the immutable mapping snapshot.
+- CSV includes only source data plus unmapped test identifiers (`test_case_id`, `payload_variant`, `fault_injection_key`). All expected outcomes, reason codes, expected version counts and audit outcomes live in `expected-outcomes.json`.
+- Test-only oracle data must never be passed to the production importer or generation model.
+- Current export-first resolver accepts exact verified UUIDs; it does not perform ambiguous source-to-canonical matching. Two canonical cases cover missing property records; two cover invalid property UUIDs. True multi-match lookup belongs to a future Notion REST resolver.
+- Successful outcomes are review drafts only. No Avito publication is attempted.
