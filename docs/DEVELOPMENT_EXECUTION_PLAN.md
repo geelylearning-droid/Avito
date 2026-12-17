@@ -372,7 +372,7 @@ Rules:
 
 ## 5. Immediate next actions (ordered)
 
-1. Finish B1c backend verification on exact head, then connect authenticated upload/queue/status routes and employee progress UI; do not broaden into XML until official category schema is available.
+1. Connect the CI-verified B1c store to authenticated upload/queue/status routes and employee progress UI; then run a persisted 9,000-row acceptance. Do not broaden into XML until official category schema is available.
 2. Keep PR #206 and #207 Draft and unmerged until a separate owner acceptance/integration decision.
 3. B0: obtain a usable official real-estate Autoload template/field definition and inspect the XML checker; if inaccessible without account connection, document the blocker and request a user-supplied official template before schema-specific XML work.
 4. B0: complete a field-by-field passport-to-category contract matrix with source, retrieval date, required/conditional status, enum values, dependencies and confidence. Keep unknown fields explicitly UNKNOWN.
