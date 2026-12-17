@@ -183,3 +183,21 @@ test("runnable batch scan is bounded and returns only queued or expired-lease jo
   assert.equal(db.client.calls[0]?.params[0],7);
   await assert.rejects(()=>store.listRunnableBatches(51),/between 1 and 50/);
 });
+
+test("persists original source headers and rejects duplicate normalized headers",async()=>{
+  const db=new FakeDb((sql)=>sql.includes("INSERT INTO bulk_publication_batches")
+    ?{rows:[{id:batchId,status:"IMPORTED",total_items:1}]}
+    :{rows:[],rowCount:1});
+  const store=new PostgresBulkPublicationBatchStore(db);
+  await store.createBatch(createInput({sourceHeaders:["external_id","Адрес","Цена"]}));
+  const insert=db.client.calls.find(x=>x.sql.includes("INSERT INTO bulk_publication_batches"));
+  assert.ok(insert);
+  assert.match(insert.sql,/source_headers, source_header_fingerprint/);
+  assert.deepEqual(JSON.parse(String(insert.params[9])),["external_id","Адрес","Цена"]);
+  assert.match(String(insert.params[10]),/^[0-9a-f]{64}$/);
+  const duplicateDb=new FakeDb();
+  await assert.rejects(()=>new PostgresBulkPublicationBatchStore(duplicateDb).createBatch(
+    createInput({sourceHeaders:["Адрес"," адрес "]}),
+  ),/duplicate normalized/);
+  assert.equal(duplicateDb.client.calls.length,0);
+});
