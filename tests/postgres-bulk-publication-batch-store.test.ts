@@ -143,6 +143,7 @@ test("chunk completion requires every and only item from the active lease",async
   assert.deepEqual(result,{completedItems:1,nextSequence:2,batchStatus:"COMPLETED"});
   assert.match(db.client.calls.find(x=>x.sql.includes("lease_expires_at>now()"))?.sql ?? "",/status='RUNNING'/);
   assert.ok(db.client.calls.some(x=>x.sql.includes("ITEM_COMPLETED")));
+  assert.ok(db.client.calls.some(x=>x.sql.includes("BATCH_COMPLETED")));
   assert.equal(db.client.calls.at(-1)?.sql,"COMMIT");
 });
 
