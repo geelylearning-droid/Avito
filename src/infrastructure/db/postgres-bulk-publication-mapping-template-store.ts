@@ -238,6 +238,12 @@ export class PostgresBulkPublicationMappingTemplateStore {
         if(!row||String(row.snapshot_sha256).trim()!==snapshotSha256)
           throw new Error("A different immutable mapping snapshot is already attached to this batch.");
       }
+      await client.query(
+        `UPDATE bulk_publication_batches SET mapping_status='QUEUED', mapping_next_sequence=1,
+           mapping_started_at=NULL, mapping_completed_at=NULL, updated_at=now()
+         WHERE id=$1::uuid AND created_by_user_id=$2::uuid AND mapping_status='NOT_QUEUED'`,
+        [input.batchId,input.ownerUserId],
+      );
       await client.query("COMMIT");
       return {
         batchId:String(row.batch_id),templateId:String(row.template_id),templateKey:key,
