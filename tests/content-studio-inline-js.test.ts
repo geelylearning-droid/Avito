@@ -40,7 +40,7 @@ test("promotion report exposes unified VAS, CPX, Avito Stats, CRM and finance ev
 
 test("demo preview browser JavaScript is syntactically valid and served from an isolated route", () => {
   const page = readFileSync(new URL("../docs/demo/index.html", import.meta.url), "utf8");
-  const scripts = [...page.matchAll(/<script>([\s\\S]*?)<\/script>/g)];
+  const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert.ok(scripts.length > 0, "demo page must contain its browser script");
   for (const [index, match] of scripts.entries()) {
     assert.ok(match[1]);
@@ -53,6 +53,6 @@ test("demo preview browser JavaScript is syntactically valid and served from an 
   const server = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
   assert.match(server, /req\\.url === "\/demo"/);
   assert.match(server, /req\\.url === "\/api\/demo\/catalog"/);
-  assert.match(server, /demoCatalog\\.publication_allowed !== false/);
-  assert.match(server, /demoCatalog\\.properties\\.length !== 20/);
+  assert.ok(server.includes("demoCatalog.publication_allowed !== false"));
+  assert.ok(server.includes("demoCatalog.properties.length !== 20"));
 });
