@@ -55,6 +55,12 @@ import { buildPromotionDoseLearningReport } from "../src/application/experiments
 import { loadAvitoConfig } from "../src/integrations/avito/config.js";
 import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
+import { parseBulkCsv, buildBulkImportPlan } from "../src/application/bulk-publication/csv-import.js";
+import { parseBulkXlsx } from "../src/application/bulk-publication/xlsx-import.js";
+import { PostgresBulkPublicationBatchStore } from "../src/infrastructure/db/postgres-bulk-publication-batch-store.js";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
 assertLoopbackBindHost(host);
@@ -67,6 +73,7 @@ const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }
 const mediaStorage = new LocalMediaStorage(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
 const employeeAuthStore = pool ? new PostgresEmployeeAuthStore(pool) : undefined;
+const bulkBatchStore = pool ? new PostgresBulkPublicationBatchStore(pool) : undefined;
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 const dummyPasswordHashPromise = hashEmployeePassword("content-studio-dummy-auth-check-" + randomUUID());
 const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) : undefined;
@@ -1442,6 +1449,108 @@ const server = createServer(async (req, res) => {
       await employeeAuthStore.revokeSession(sha256Hex(rawSession));
       sendJson(res, 200, { authenticated: false }, clearAuthCookieHeaders(req));
       return;
+    }
+
+    // Offline bulk-publication API. This persists preparation jobs only; it never contacts Avito.
+    if (req.url?.startsWith("/api/bulk-publication/batches")) {
+      if (!bulkBatchStore || !employeeAuthStore) {
+        sendJson(res, 503, { error: "Bulk batch storage requires DATABASE_URL and the bulk-publication migrations." }); return;
+      }
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      const url = new URL(req.url, "http://localhost");
+      const batchPath = url.pathname;
+      const write = req.method === "POST";
+      if (write && session.user.role === "reader") {
+        sendJson(res, 403, { error: "Reviewer or administrator role required." }); return;
+      }
+      if (write && !hasValidCsrf(req, session.csrfTokenHash)) {
+        sendJson(res, 403, { error: "CSRF validation failed." }); return;
+      }
+
+      if (req.method === "GET" && batchPath === "/api/bulk-publication/batches") {
+        const limit = Number(url.searchParams.get("limit") ?? "50");
+        sendJson(res, 200, { batches: await bulkBatchStore.listBatches(session.user.id, limit) }); return;
+      }
+
+      if (req.method === "POST" && batchPath === "/api/bulk-publication/batches") {
+        const raw = await readBody(req, 45 * 1024 * 1024);
+        const allowed = ["sourceFileName", "sourceFormat", "sourceContentBase64", "sourceIdColumn", "idempotencyKey"];
+        if (!isObject(raw) || Object.keys(raw).some((key) => !allowed.includes(key))
+          || typeof raw.sourceFileName !== "string" || typeof raw.sourceFormat !== "string"
+          || !["CSV", "XLSX"].includes(raw.sourceFormat)
+          || typeof raw.sourceContentBase64 !== "string" || typeof raw.sourceIdColumn !== "string"
+          || typeof raw.idempotencyKey !== "string") {
+          sendJson(res, 400, { error: "Invalid bulk import request." }); return;
+        }
+        if (raw.sourceContentBase64.length > 44 * 1024 * 1024
+          || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.sourceContentBase64)) {
+          sendJson(res, 400, { error: "Source file must be valid base64 within the configured upload limit." }); return;
+        }
+        const sourceBytes = Buffer.from(raw.sourceContentBase64, "base64");
+        if (sourceBytes.length < 1 || sourceBytes.length > 32 * 1024 * 1024
+          || sourceBytes.toString("base64") !== raw.sourceContentBase64) {
+          sendJson(res, 400, { error: "Source file must be between 1 byte and 32 MB." }); return;
+        }
+        const sourceSha256 = createHash("sha256").update(sourceBytes).digest("hex");
+        let parsed;
+        if (raw.sourceFormat === "CSV") {
+          let sourceText: string;
+          try { sourceText = new TextDecoder("utf-8", { fatal: true }).decode(sourceBytes); }
+          catch { sendJson(res, 400, { error: "CSV must be valid UTF-8." }); return; }
+          parsed = parseBulkCsv(sourceText);
+        } else {
+          const tempDir = await mkdtemp(join(tmpdir(), "content-studio-bulk-"));
+          const tempPath = join(tempDir, "source.xlsx");
+          try {
+            await writeFile(tempPath, sourceBytes, { flag: "wx", mode: 0o600 });
+            parsed = await parseBulkXlsx(tempPath);
+          } finally {
+            await rm(tempDir, { recursive: true, force: true });
+          }
+        }
+        const plan = buildBulkImportPlan(parsed, raw.sourceIdColumn);
+        const result = await bulkBatchStore.createBatch({
+          createdByUserId: session.user.id,
+          idempotencyKey: raw.idempotencyKey,
+          sourceFileName: raw.sourceFileName,
+          sourceFormat: raw.sourceFormat as "CSV" | "XLSX",
+          sourceSha256,
+          batchFingerprint: plan.batchFingerprint,
+          items: plan.items,
+        });
+        sendJson(res, result.created ? 201 : 200, { ...result, previewCounts: plan.counts }); return;
+      }
+
+      const match = batchPath.match(/^\/api\/bulk-publication\/batches\/([0-9a-f-]{36})(?:\/(items|queue|pause))?$/i);
+      if (match) {
+        const batchId = match[1]!;
+        const action = match[2];
+        if (req.method === "GET" && !action) {
+          const batch = await bulkBatchStore.getBatch(batchId, session.user.id);
+          if (!batch) { sendJson(res, 404, { error: "Batch not found." }); return; }
+          sendJson(res, 200, { batch }); return;
+        }
+        if (req.method === "GET" && action === "items") {
+          const batch = await bulkBatchStore.getBatch(batchId, session.user.id);
+          if (!batch) { sendJson(res, 404, { error: "Batch not found." }); return; }
+          const afterSequence = Number(url.searchParams.get("afterSequence") ?? "0");
+          const limit = Number(url.searchParams.get("limit") ?? "250");
+          const items = await bulkBatchStore.listItems({ batchId, userId: session.user.id, afterSequence, limit });
+          sendJson(res, 200, { items, nextAfterSequence: items.at(-1)?.sequenceNo ?? afterSequence }); return;
+        }
+        if (req.method === "POST" && action === "queue") {
+          const queued = await bulkBatchStore.queueBatch(batchId, session.user.id);
+          if (!queued) { sendJson(res, 409, { error: "Batch cannot be queued in its current state." }); return; }
+          sendJson(res, 200, { queued: true, batch: await bulkBatchStore.getBatch(batchId, session.user.id) }); return;
+        }
+        if (req.method === "POST" && action === "pause") {
+          const paused = await bulkBatchStore.pauseBatch(batchId, session.user.id);
+          if (!paused) { sendJson(res, 409, { error: "Batch cannot be paused in its current state." }); return; }
+          sendJson(res, 200, { paused: true, batch: await bulkBatchStore.getBatch(batchId, session.user.id) }); return;
+        }
+      }
+      sendJson(res, 404, { error: "Bulk publication route not found." }); return;
     }
 
     if (req.method === "GET" && req.url === "/api/auth/users") {
