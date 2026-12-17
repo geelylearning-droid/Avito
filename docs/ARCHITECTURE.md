@@ -375,3 +375,49 @@ The system is delivered in complete employee workflows, not by maximizing the nu
 8. **Scope discipline:** every substantial task states employee outcome, acceptance criteria, dependencies and out-of-scope actions before implementation. Re-check existing repositories and internal capabilities before adding another subsystem.
 
 The owner-approved sequence and stop/go gates are maintained in [ROADMAP.md](ROADMAP.md), [DEVELOPMENT_EXECUTION_PLAN.md](DEVELOPMENT_EXECUTION_PLAN.md), and ADR [2026-12-17-vertical-slice-first-delivery.md](adr/2026-12-17-vertical-slice-first-delivery.md).
+
+
+## 2B. Development governance: strategy lock and change control (adopted 2026-12-17)
+
+The product strategy, approved delivery sequence, architecture decisions and acceptance contracts are controlled baselines. They are not reopened merely because a new idea, library, refactor opportunity or alternative implementation appears during execution.
+
+### Operating cycle
+
+1. **Plan:** read the current roadmap, execution ledger, relevant ADRs, reuse audits and open PR state before starting work.
+2. **Decide once:** define the business outcome, scope, implementation boundary, reuse disposition and measurable acceptance criteria. Record material choices in an ADR or feature audit.
+3. **Implement:** follow the approved decision. Do not silently change the architecture, add parallel implementations, expand scope or restart broad research.
+4. **Verify:** use proportionate automated evidence on the exact commit, then complete the defined employee/product acceptance.
+5. **Close:** record the exact commit, CI evidence, acceptance status, limitations and next dependency. Move to the next approved stage.
+
+### Strategy-change gate
+
+A strategy or architecture change is permitted only when there is concrete new evidence of at least one of the following:
+- a critical correctness, security, privacy, legal or platform-policy defect;
+- an approved business requirement change;
+- a chosen technology or upstream project cannot satisfy an agreed acceptance criterion;
+- a newly verified solution materially reduces total cost/risk while meeting the same requirements, with a credible migration path;
+- an implementation assumption has been disproved by reproducible evidence.
+
+A preference, speculative improvement, attractive new repository, stylistic refactor, or desire to make the architecture more elegant is not sufficient.
+
+Before changing course, write a short change proposal containing: evidence, affected decisions/PRs, options, cost of switching, cost of staying, risks, migration/rollback plan, and impact on delivery dates. Preserve completed work unless evidence proves it unusable or unsafe. The owner approves material changes; until approval, continue the current safe plan or mark only the affected task BLOCKED.
+
+### Research freeze and anti-loop rule
+
+- Reuse audits already recorded are the default source of truth. Do not repeat the same broad GitHub search during implementation.
+- Reopen research only for a named new capability, changed requirements, a material new technical unknown, security/maintenance alert, or a credible candidate with evidence not covered by the existing audit.
+- Before any repeat search, state what new question must be answered and which previous audit sections do not answer it.
+- A search must end with a decision and a recorded stopping point. Do not keep searching for an abstract “best” solution after the acceptance criteria are met.
+- If a credible candidate appears mid-build, compare it with the current implementation and migration cost; do not automatically restart or replace working code.
+
+### Scope and completion discipline
+
+Every implementation task must state: business outcome, in-scope behavior, out-of-scope behavior, chosen approach, reuse references, dependencies, acceptance criteria, and explicit completion condition. “Improve”, “polish”, or “make robust” is not a sufficient task definition.
+
+Once acceptance criteria pass, close the task. Further enhancements become separate backlog items and do not reopen the completed stage unless a critical defect or approved requirement change is found.
+
+CI success is not employee acceptance. Conversely, employee acceptance must not be held hostage by unrelated optional refactors. Use the smallest test surface that proves the contract; avoid heavyweight browser installation or manual local setup when API/database/integration tests provide sufficient evidence.
+
+### Authority and approval
+
+The roadmap defines product priority; the execution plan defines current operational sequence/status; ADRs define accepted technical decisions; feature contracts define acceptance. In case of conflict, stop and resolve the conflict explicitly rather than improvising. No direct `main` changes, PR merges, external account connections, live publication or listing mutations are authorized by this governance section.
