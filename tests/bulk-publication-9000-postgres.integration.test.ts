@@ -820,6 +820,13 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       [savedVersionId,savedInput.audit.idempotencyKey],
     );
     assert.deepEqual(allowedWrites.rows[0],{versions:1,audits:1});
+    await pool.query(
+      `UPDATE bulk_publication_batch_items
+       SET preparation_status='GENERATED_NEEDS_REVIEW',preparation_claim_token=NULL,
+           preparation_lease_expires_at=NULL
+       WHERE id=$1::uuid`,
+      [concurrencyItemId],
+    );
 
     // A worker that returns after another worker reclaims its expired lease must not persist.
     await pool.query(
