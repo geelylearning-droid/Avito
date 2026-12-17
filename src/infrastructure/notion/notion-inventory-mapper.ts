@@ -115,6 +115,8 @@ export interface NotionMappingIssue {
   code:
     | "SCHEMA_PROPERTY_MISSING"
     | "SCHEMA_PROPERTY_TYPE_MISMATCH"
+    | "SCHEMA_SELECT_OPTIONS_MISSING"
+    | "UNKNOWN_SELECT_OPTION"
     | "PAGE_PROPERTY_MISSING"
     | "PAGE_PROPERTY_ID_MISMATCH"
     | "INVALID_TYPED_VALUE"
@@ -221,7 +223,7 @@ function readRawProperty(
   return { raw: candidate };
 }
 
-function typedValue(raw: Record<string, unknown>, expectedType: string): string | number | undefined {
+function typedValue(raw: Record<string, unknown>, expectedType: string, allowedOptions?: readonly string[]): string | number | undefined {
   const actualType = typeof raw.type === "string" ? raw.type : expectedType;
   if (actualType !== expectedType) throw new Error("property_type_mismatch");
   const value = raw[expectedType];
@@ -239,6 +241,7 @@ function typedValue(raw: Record<string, unknown>, expectedType: string): string 
   if (expectedType === "select") {
     if (value === null || value === undefined) return undefined;
     if (!isRecord(value) || typeof value.name !== "string") throw new Error("select_value_invalid");
+    if (!allowedOptions || !allowedOptions.includes(value.name)) throw new Error("select_option_unknown");
     return value.name;
   }
   if (expectedType === "url") {
@@ -285,6 +288,10 @@ function readField(
     issues.push({ code: "SCHEMA_PROPERTY_TYPE_MISMATCH", property: name, message: `Expected ${name} type ${expectedType}; received ${schemaEntry.type}.` });
     return undefined;
   }
+  if (expectedType === "select" && !schemaEntry.options) {
+    issues.push({ code: "SCHEMA_SELECT_OPTIONS_MISSING", property: name, message: `Select options for ${name} are unavailable; refusing to interpret source values.` });
+    return undefined;
+  }
   const found = readRawProperty(page, schemaEntry, name);
   if (!found) {
     issues.push({ code: "PAGE_PROPERTY_MISSING", property: name, message: `Page payload does not contain property ${name}.` });
@@ -295,7 +302,7 @@ function readField(
     return undefined;
   }
   try {
-    const value = typedValue(found.raw, expectedType);
+    const value = typedValue(found.raw, expectedType, schemaEntry.options);
     provenance[name] = {
       sourcePageId: page.pageId,
       ...(page.url ? { sourcePageUrl: page.url } : {}),
@@ -307,8 +314,9 @@ function readField(
       observedAt,
     };
     return value;
-  } catch {
-    issues.push({ code: "INVALID_TYPED_VALUE", property: name, message: `Notion value for ${name} does not match its declared ${expectedType} type.` });
+  } catch (error) {
+    const unknownOption = error instanceof Error && error.message === "select_option_unknown";
+    issues.push({ code: unknownOption ? "UNKNOWN_SELECT_OPTION" : "INVALID_TYPED_VALUE", property: name, message: unknownOption ? `Notion select value for ${name} is not present in the discovered schema options.` : `Notion value for ${name} does not match its declared ${expectedType} type.` });
     return undefined;
   }
 }
