@@ -518,6 +518,15 @@ export class PostgresBulkPublicationPreparationStore {
           [context.batchId,context.itemId,context.userId,json({ propertyId:identity.propertyId,passportId:identity.passportId,sourceNamespace:String(item.source_namespace) })],
         );
       }
+      const liveItem = await client.query(
+        `SELECT id FROM bulk_publication_batch_items
+         WHERE id=$1::uuid AND batch_id=$2::uuid
+           AND preparation_status='PROCESSING' AND preparation_claim_token=$3::uuid
+           AND preparation_lease_expires_at>clock_timestamp()
+           AND preparation_property_id=$4::uuid AND preparation_passport_id=$5::uuid`,
+        [context.itemId,context.batchId,context.itemClaimToken,identity.propertyId,identity.passportId],
+      );
+      if (!liveItem.rows.length) throw new BulkPreparationLeaseLostError();
       const liveBatch = await client.query(
         `SELECT id FROM bulk_publication_batches
          WHERE id=$1::uuid AND created_by_user_id=$2::uuid
