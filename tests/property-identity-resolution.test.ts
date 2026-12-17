@@ -81,3 +81,11 @@ test("fails closed when the registry contains an incomplete record", () => {
     reason: "MAPPING_AUDIT_INCOMPLETE",
   });
 });
+
+
+test("rejects malformed null registry entries without throwing", () => {
+  assert.deepEqual(resolveApprovedPropertyIdentity(reference, [null as unknown as ApprovedPropertyIdentityMapping]), {
+    status: "BLOCKED",
+    reason: "MAPPING_AUDIT_INCOMPLETE",
+  });
+});
