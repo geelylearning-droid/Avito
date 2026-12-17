@@ -240,7 +240,6 @@ async function runBaselinePass(pass: number): Promise<void> {
       leaseSeconds: 300,
     });
     assert.equal(workerResult.remainingWork, false);
-    assert.equal(modelCalls, 60);
 
     const itemCounts = await pool.query(
       `SELECT preparation_status,COUNT(*)::int AS count
@@ -248,6 +247,19 @@ async function runBaselinePass(pass: number): Promise<void> {
        GROUP BY preparation_status ORDER BY preparation_status`,
       [created.batchId],
     );
+    const issueCounts = await pool.query(
+      `SELECT issue->>'code' AS code,COUNT(*)::int AS count
+       FROM bulk_publication_batch_items item
+       CROSS JOIN LATERAL jsonb_array_elements(item.preparation_issues) issue
+       WHERE item.batch_id=$1::uuid
+       GROUP BY issue->>'code' ORDER BY issue->>'code'`,
+      [created.batchId],
+    );
+    assert.equal(modelCalls, 60, JSON.stringify({
+      workerResult,
+      itemCounts: itemCounts.rows,
+      issueCounts: issueCounts.rows,
+    }));
     assert.deepEqual(itemCounts.rows, [{ preparation_status: "GENERATED_NEEDS_REVIEW", count: 60 }]);
     const versionCount = await pool.query("SELECT COUNT(*)::int AS count FROM content_versions");
     const auditCount = await pool.query("SELECT COUNT(*)::int AS count FROM content_generation_audit");
