@@ -18,7 +18,8 @@
     "media:reconcile": "tsx scripts/reconcile-media-storage.ts",
     "media:restore-drill": "tsx scripts/media-restore-drill.ts",
     "auth:bootstrap-admin": "tsx scripts/bootstrap-content-studio-admin.ts",
-    "bulk:worker": "tsx scripts/run-bulk-publication-worker.ts"
+    "bulk:worker": "tsx scripts/run-bulk-publication-worker.ts",
+    "bulk:mapping-worker": "tsx scripts/run-bulk-publication-mapping-worker.ts"
   },
   "engines": {
     "node": ">=22.13.0"
