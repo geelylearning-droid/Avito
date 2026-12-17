@@ -75,7 +75,7 @@ export async function parseBulkXlsx(
     if (nonEmptyWorksheets.length !== 1) {
       throw new Error("XLSX must contain exactly one non-empty worksheet or a sheetName must be selected");
     }
-    worksheet = nonEmptyWorksheets[0];
+    worksheet = nonEmptyWorksheets[0]!;
   }
 
   if (worksheet.rowCount > limits.maxRows + 1) {
