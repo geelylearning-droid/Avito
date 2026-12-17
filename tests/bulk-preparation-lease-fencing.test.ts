@@ -40,6 +40,9 @@ test("final content save rejects an expired batch lease before any version or au
   const client={
     async query(sql:string){
       statements.push(sql);
+      if(sql.includes("FROM content_studio_users"))return {rows:[{id:USER_ID,role:"admin"}]};
+      if(sql.includes("FROM properties"))return {rows:[{id:"55555555-5555-4555-8555-555555555555"}]};
+      if(sql.includes("FROM passport_documents"))return {rows:[{id:"77777777-7777-4777-8777-777777777777",reviewed_fields:{rooms:"2"}}]};
       if(sql.includes("SELECT id FROM bulk_publication_batches"))return {rows:[]};
       return {rows:[]};
     },
@@ -55,7 +58,7 @@ test("final content save rejects an expired batch lease before any version or au
       generatedByUserId:USER_ID,passportId:"77777777-7777-4777-8777-777777777777",
       model:"test",inputSha256:"a".repeat(64),generatedVersionIds:[versions[0].id],
       idempotencyKey:"bulk-preparation:"+BATCH_ID+":"+ITEM_ID,resultPayload,
-      reviewedPassportFields:{},verifiedFacts:[],strictExistingProperty:true,
+      reviewedPassportFields:{rooms:"2"},verifiedFacts:[],strictExistingProperty:true,
       bulkPreparation:{batchId:BATCH_ID,itemId:ITEM_ID,userId:USER_ID,batchLeaseToken:TOKEN,itemClaimToken:TOKEN},
     }),
     error=>error instanceof BulkPreparationLeaseLostError,
@@ -73,6 +76,9 @@ test("final content save rejects a lease whose item is bound to another property
   const client={
     async query(sql:string){
       statements.push(sql);
+      if(sql.includes("FROM content_studio_users"))return {rows:[{id:USER_ID,role:"admin"}]};
+      if(sql.includes("FROM properties"))return {rows:[{id:"55555555-5555-4555-8555-555555555555"}]};
+      if(sql.includes("FROM passport_documents"))return {rows:[{id:"77777777-7777-4777-8777-777777777777",reviewed_fields:{rooms:"2"}}]};
       if(sql.includes("SELECT id FROM bulk_publication_batches"))return {rows:[{id:BATCH_ID}]};
       if(sql.includes("SELECT id FROM bulk_publication_batch_items"))return {rows:[]};
       return {rows:[]};
