@@ -313,3 +313,14 @@ The approved product direction and delivery sequence are a controlled baseline. 
 - CI, employee acceptance and release are distinct statuses. Do not claim one from evidence of another.
 
 The enforceable procedure is recorded in [ARCHITECTURE.md](ARCHITECTURE.md) section 2B and [ADR: Strategy lock and development change control](adr/2026-12-17-strategy-lock-and-change-control.md).
+
+
+## Mandatory best-system rule — no sunk-cost protection
+
+The project must select the best verified solution for each capability boundary, not the solution we happen to have written ourselves. If an external architecture/system is demonstrably better against the same acceptance criteria and passes license, security, privacy, platform-policy and operational gates, the default decision is **ADOPT / INTEGRATE / MIGRATE**.
+
+Historical engineering effort is a sunk cost. It is not a reason to keep an inferior implementation. Compare only forward-looking migration, integration, regression, operational, training and security costs. If the candidate replaces only one component, adopt that component and retain only the agency-specific domains it does not cover.
+
+When a credible superior candidate appears, pause expansion of the overlapping internal component while completing a bounded comparison. Require source-level evidence, a parity/gap matrix, exact capability boundary, license and maintenance verification, forward-cost comparison, migration/rollback plan and owner approval before a material cutover. Popularity, a polished README or a larger feature list alone is not proof.
+
+This rule is complementary to strategy lock: strategy lock prevents speculative churn; verified superiority is a valid evidence-based reason to change course. Research must still end with a recorded decision. See [ARCHITECTURE.md](ARCHITECTURE.md) section 2B, [OPEN_SOURCE_FIRST_DEVELOPMENT_POLICY.md](OPEN_SOURCE_FIRST_DEVELOPMENT_POLICY.md), and [ADR: Strategy lock and development change control](adr/2026-12-17-strategy-lock-and-change-control.md).
