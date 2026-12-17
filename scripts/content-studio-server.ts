@@ -1308,7 +1308,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
         const mappedEntries=Object.entries(item.mappedFields||{});
         if(mappedEntries.length){
           const mapped=document.createElement("p");mapped.className="photo-feedback";
-          mapped.textContent="После сопоставления: "+mappedEntries.slice(0,10).map(([key,value])=>key+": "+(value==null?"—":String(value))).join(" · ");
+          mapped.textContent="После сопоставления (значения ещё не проверены): "+mappedEntries.slice(0,10).map(([key,value])=>key+": "+(value==null?"—":String(value))).join(" · ");
           row.append(mapped);
         }
         (item.mappingIssues||[]).forEach(function(issue){
