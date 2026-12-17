@@ -1,4 +1,4 @@
-import { BulkPreparationLeaseLostError } from "../../application/bulk-publication/preparation-contract.js";
+import { BulkPreparationAuthorizationError, BulkPreparationIdentityConflictError, BulkPreparationLeaseLostError, type BulkPreparationPersistenceContext } from "../../application/bulk-publication/preparation-contract.js";
 import { randomUUID } from "node:crypto";
 import type { BulkBatchDb } from "./postgres-bulk-publication-batch-store.js";
 
@@ -332,6 +332,103 @@ export class PostgresBulkPublicationPreparationStore {
         batchId: input.batchId,userId: input.userId,leaseToken,leaseExpiresAt,
         items: pending.rows.map(row => ({ ...mapItem(row), claimToken:leaseToken, attempts: Number(row.preparation_attempts ?? 0)+1 })),
       };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async bindResolvedIdentity(
+    context: BulkPreparationPersistenceContext,
+    identity: { propertyId: string; passportId: string },
+  ): Promise<void> {
+    const client = await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      const batch = await client.query(
+        `SELECT id FROM bulk_publication_batches
+         WHERE id=$1::uuid AND created_by_user_id=$2::uuid
+           AND status='COMPLETED' AND mapping_status='COMPLETED'
+           AND preparation_status='RUNNING' AND preparation_lease_token=$3::uuid
+           AND preparation_lease_expires_at>now()
+         FOR UPDATE`,
+        [context.batchId,context.userId,context.batchLeaseToken],
+      );
+      if (!batch.rows.length) throw new BulkPreparationLeaseLostError();
+      const itemResult = await client.query(
+        `SELECT item.source_id,item.mapped_payload->>'sourceId' AS mapped_source_id,
+                item.mapping_snapshot_sha256,snapshot.snapshot_sha256,
+                snapshot.mapping_definition->>'sourceNamespace' AS source_namespace,
+                item.preparation_property_id::text AS preparation_property_id,
+                item.preparation_passport_id::text AS preparation_passport_id
+         FROM bulk_publication_batch_items item
+         INNER JOIN bulk_publication_batches batch ON batch.id=item.batch_id
+         LEFT JOIN bulk_publication_batch_mapping_snapshots snapshot
+           ON snapshot.batch_id=item.batch_id AND snapshot.owner_user_id=batch.created_by_user_id
+         WHERE item.id=$1::uuid AND item.batch_id=$2::uuid
+           AND item.preparation_status='PROCESSING'
+           AND item.preparation_claim_token=$3::uuid
+           AND item.preparation_lease_expires_at>now()
+         FOR UPDATE OF item`,
+        [context.itemId,context.batchId,context.itemClaimToken],
+      );
+      const item = itemResult.rows[0];
+      if (!item) throw new BulkPreparationLeaseLostError();
+      if (!item.source_namespace || String(item.source_namespace).trim().length < 1 ||
+          String(item.source_id ?? "") !== String(item.mapped_source_id ?? "") ||
+          String(item.mapping_snapshot_sha256 ?? "") !== String(item.snapshot_sha256 ?? "")) {
+        throw new BulkPreparationIdentityConflictError("The immutable source snapshot or stable source ID no longer matches the claimed item.");
+      }
+      const employee = await client.query(
+        `SELECT role FROM content_studio_users
+         WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
+         FOR SHARE`,
+        [context.userId],
+      );
+      const role = employee.rows[0]?.role;
+      if (!role) throw new BulkPreparationAuthorizationError();
+      const property = await client.query(
+        "SELECT id FROM properties WHERE id=$1::uuid FOR KEY SHARE",
+        [identity.propertyId],
+      );
+      if (!property.rows.length) throw new BulkPreparationIdentityConflictError("Resolved canonical property does not exist.");
+      const passport = await client.query(
+        `SELECT id FROM passport_documents
+         WHERE id=$1::uuid AND property_id=$2::uuid AND status='REVIEWED'
+         FOR SHARE`,
+        [identity.passportId,identity.propertyId],
+      );
+      if (!passport.rows.length) throw new BulkPreparationIdentityConflictError("Resolved passport is not REVIEWED for the exact canonical property.");
+      if (String(role) === "reviewer") {
+        const grant = await client.query(
+          `SELECT user_id FROM content_studio_property_grants
+           WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE`,
+          [context.userId,identity.propertyId],
+        );
+        if (!grant.rows.length) throw new BulkPreparationAuthorizationError("The current employee property grant is missing or was revoked.");
+      }
+      if (item.preparation_property_id || item.preparation_passport_id) {
+        if (String(item.preparation_property_id) !== identity.propertyId ||
+            String(item.preparation_passport_id) !== identity.passportId) {
+          throw new BulkPreparationIdentityConflictError();
+        }
+      } else {
+        await client.query(
+          `UPDATE bulk_publication_batch_items
+           SET preparation_property_id=$3::uuid,preparation_passport_id=$4::uuid,updated_at=now()
+           WHERE id=$1::uuid AND batch_id=$2::uuid
+             AND preparation_status='PROCESSING' AND preparation_claim_token=$5::uuid`,
+          [context.itemId,context.batchId,identity.propertyId,identity.passportId,context.itemClaimToken],
+        );
+        await client.query(
+          `INSERT INTO bulk_publication_batch_events(batch_id,item_id,actor_user_id,event_type,payload)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,'BULK_OBJECT_PREPARATION_IDENTITY_BOUND',$4::jsonb)`,
+          [context.batchId,context.itemId,context.userId,json({ propertyId:identity.propertyId,passportId:identity.passportId,sourceNamespace:String(item.source_namespace) })],
+        );
+      }
+      await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
       throw error;
