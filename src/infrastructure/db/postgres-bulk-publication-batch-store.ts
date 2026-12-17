@@ -634,6 +634,13 @@ export class PostgresBulkPublicationBatchStore {
          WHERE id=$1::uuid`,
         [input.batchId, batchStatus, nextSequence],
       );
+      if (batchStatus === "COMPLETED") {
+        await client.query(
+          `INSERT INTO bulk_publication_batch_events(batch_id, actor_user_id, event_type, payload)
+           VALUES ($1::uuid, $2::uuid, 'BATCH_COMPLETED', $3::jsonb)`,
+          [input.batchId, input.userId, JSON.stringify({ totalItems: Number(batch.total_items) })],
+        );
+      }
       await client.query(
         `INSERT INTO bulk_publication_batch_events(batch_id, actor_user_id, event_type, payload)
          VALUES ($1::uuid, $2::uuid, 'CHUNK_COMPLETED', $3::jsonb)`,
