@@ -3,6 +3,7 @@ import { parseBulkCsv, buildBulkImportPlan } from "../src/application/bulk-publi
 import { parseBulkXlsx } from "../src/application/bulk-publication/xlsx-import.js";
 import { PostgresBulkPublicationBatchStore } from "../src/infrastructure/db/postgres-bulk-publication-batch-store.js";
 import { PostgresBulkPublicationMappingTemplateStore } from "../src/infrastructure/db/postgres-bulk-publication-mapping-template-store.js";
+import { PostgresBulkPublicationPreparationStore } from "../src/infrastructure/db/postgres-bulk-publication-preparation-store.js";
 import { fingerprintBulkHeaders, BULK_CANONICAL_FIELDS, type BulkFieldMappingRule, type BulkCanonicalField } from "../src/application/bulk-publication/field-mapping.js";
 import { createServer } from "node:http";
 import { assertLoopbackBindHost } from "../src/application/auth/deployment-security.js";
@@ -85,6 +86,7 @@ const economicSnapshotStore = pool ? new PostgresEconomicSnapshotStore(pool) : u
 const learningStore = pool ? new PostgresLearningStore(pool) : undefined;
 const bulkBatchStore = pool ? new PostgresBulkPublicationBatchStore(pool) : undefined;
 const bulkMappingTemplateStore = pool ? new PostgresBulkPublicationMappingTemplateStore(pool) : undefined;
+const bulkPreparationStore = pool ? new PostgresBulkPublicationPreparationStore(pool) : undefined;
 let avitoReadOnlyApi: AvitoReadOnlyApi | undefined;
 try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Optional until Avito credentials are configured. */ }
 
@@ -1276,6 +1278,24 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
         ?"Сопоставление: ещё не настроено."
         :"Сопоставление: "+bulkMappingStatusLabel(mappingStatus)+" · применено: "+(mappingCounts.APPLIED||0)+" · заблокировано: "+(mappingCounts.BLOCKED||0)+" · ожидают: "+(mappingCounts.PENDING||0)+" · пропущено: "+(mappingCounts.SKIPPED||0)+" · позиция: "+(data.batch.mappingNextSequence||1)+"/"+(data.batch.totalItems+1);
       target.append(mappingSummary);
+      try {
+        const preparationData=await request("/api/bulk-publication/batches/"+encodeURIComponent(batchId)+"/preparation");
+        const progress=preparationData.progress||{};
+        const counts=progress.counts||{};
+        const preparation=document.createElement("p");preparation.className="muted";
+        preparation.textContent="Подготовка черновиков: "+(progress.status||"NOT_QUEUED")
+          +" · создано на проверку: "+(counts.GENERATED_NEEDS_REVIEW||0)
+          +" · заблокировано: "+(counts.BLOCKED||0)
+          +" · ошибок: "+(counts.FAILED||0)
+          +" · ожидают: "+(counts.PENDING||0)
+          +" · обработка: "+(counts.PROCESSING||0)
+          +" · позиция: "+(progress.nextSequence||1)+"/"+(progress.totalItems+1);
+        target.append(preparation);
+      } catch(error) {
+        const preparation=document.createElement("p");preparation.className="muted";
+        preparation.textContent="Статус подготовки пока недоступен: "+error.message;
+        target.append(preparation);
+      }
       await loadBulkMappingEditor(batchId);
       const warning=document.createElement("p");warning.className="muted";warning.textContent="Важно: сравнение с существующим каталогом не выполнено. CREATE/UPDATE — предварительные действия. Фоновая проверка не создаёт объявления и не подтверждает факты: без сопоставления полей, проверенного паспорта и сверки каталога запись останется на ручной проверке.";target.append(warning);
       if(authUser&&(authUser.role==="admin"||authUser.role==="reviewer")){
@@ -1757,6 +1777,20 @@ const server = createServer(async (req, res) => {
       } catch (error) {
         sendJson(res, 400, { error: error instanceof Error ? error.message : "Invalid pagination." });
       }
+      return;
+    }
+
+    const bulkPreparationProgressMatch = req.method === "GET"
+      ? /^\\/api\\/bulk-publication\\/batches\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/preparation$/i.exec(req.url ?? "")
+      : null;
+    if (bulkPreparationProgressMatch) {
+      if (!bulkPreparationStore) { sendJson(res, 503, { error: "Bulk preparation requires DATABASE_URL and migration 0071." }); return; }
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      const batchId = bulkPreparationProgressMatch[1]!;
+      const progress = await bulkPreparationStore.getProgress(batchId, session.user.id);
+      if (!progress) { sendJson(res, 404, { error: "Batch not found." }); return; }
+      sendJson(res, 200, { progress });
       return;
     }
 
