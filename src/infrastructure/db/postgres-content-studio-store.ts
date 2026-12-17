@@ -1,6 +1,6 @@
 import { BulkPreparationLeaseLostError } from "../../application/bulk-publication/preparation-contract.js";
 import type { BulkPreparationPersistenceContext } from "../../application/bulk-publication/preparation-contract.js";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { ContentVersion, Property } from "../../domain/model.js";
 import type { ReviewedDraftResponse } from "../../application/content/reviewed-draft-service.js";
 import type { VerifiedPropertyFact } from "../../application/content/content-engine.js";
@@ -8,6 +8,43 @@ import { requireReviewedPassportDocument } from "../../application/content/passp
 import { verifyDraftClaims } from "../../application/content/fact-verification.js";
 
 interface QueryResult { rows: Record<string, unknown>[]; rowCount?: number | null }
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    const encoded = JSON.stringify(value);
+    if (encoded === undefined) throw new Error("Idempotency payload contains a non-JSON value.");
+    return encoded;
+  }
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  const record = value as Record<string, unknown>;
+  return "{" + Object.keys(record).sort().map(key => JSON.stringify(key) + ":" + canonicalJson(record[key])).join(",") + "}";
+}
+
+function canonicalPayloadSha256(value: unknown): string {
+  return createHash("sha256").update(canonicalJson(value), "utf8").digest("hex");
+}
+
+function stringArray(value: unknown): string[] | undefined {
+  let parsed = value;
+  if (typeof parsed === "string") {
+    try { parsed = JSON.parse(parsed) as unknown; } catch { return undefined; }
+  }
+  if (!Array.isArray(parsed) || !parsed.every(item => typeof item === "string")) return undefined;
+  return parsed as string[];
+}
+
+function payloadVersionIds(value: unknown): string[] | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const variants = (value as Record<string, unknown>).variants;
+  if (!Array.isArray(variants)) return undefined;
+  const ids = variants.map(variant =>
+    variant && typeof variant === "object" && !Array.isArray(variant)
+      ? (variant as Record<string, unknown>).id
+      : undefined,
+  );
+  if (!ids.every(id => typeof id === "string")) return undefined;
+  return ids as string[];
+}
+
 function authorizationDenied(message: string): Error {
   const error = new Error(message);
   error.name = "BulkPreparationAuthorizationError";
@@ -40,6 +77,22 @@ export class PostgresContentStudioStore {
       bulkPreparation?: BulkPreparationPersistenceContext;
     },
   ): Promise<boolean> {
+    if (versions.some(version => version.propertyId !== property.id) ||
+        new Set(versions.map(version => version.id)).size !== versions.length) {
+      throw new Error("Generated versions must have unique IDs and belong to the exact target property.");
+    }
+    if (audit && (!/^[0-9a-f]{64}$/.test(audit.inputSha256) ||
+        audit.generatedVersionIds.length !== versions.length ||
+        audit.generatedVersionIds.some((id, index) => id !== versions[index]?.id))) {
+      throw new Error("Content generation audit must match the saved version set and input hash.");
+    }
+    if (audit?.idempotencyKey) {
+      if (!audit.passportId || !audit.resultPayload ||
+          audit.resultPayload.propertyId !== property.id ||
+          JSON.stringify(payloadVersionIds(audit.resultPayload)) !== JSON.stringify([...audit.generatedVersionIds])) {
+        throw new Error("Idempotent content generation requires an exact property, passport and ordered result version set.");
+      }
+    }
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
@@ -58,13 +111,29 @@ export class PostgresContentStudioStore {
           throw new Error("Idempotent content generation requires a valid key and result payload.");
         }
         await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [audit.idempotencyKey]);
+        const expectedPayloadSha256 = canonicalPayloadSha256(audit.resultPayload);
         const existing = await client.query(
-          "SELECT input_sha256 FROM content_generation_audit WHERE idempotency_key=$1 FOR UPDATE",
+          `SELECT input_sha256,generated_by_user_id::text AS generated_by_user_id,
+                  property_id::text AS property_id,passport_id::text AS passport_id,
+                  generated_version_ids,result_payload,result_payload_sha256
+           FROM content_generation_audit WHERE idempotency_key=$1 FOR UPDATE`,
           [audit.idempotencyKey],
         );
         if (existing.rows[0]) {
-          if (String(existing.rows[0].input_sha256) !== audit.inputSha256) {
-            throw new Error("Content generation idempotency key was already used for different verified input.");
+          const row = existing.rows[0];
+          const storedVersionIds = stringArray(row.generated_version_ids);
+          const storedPayloadVersionIds = payloadVersionIds(row.result_payload);
+          const exact = String(row.input_sha256) === audit.inputSha256 &&
+            String(row.generated_by_user_id) === audit.generatedByUserId &&
+            String(row.property_id) === property.id &&
+            String(row.passport_id) === audit.passportId &&
+            JSON.stringify(storedVersionIds) === JSON.stringify([...audit.generatedVersionIds]) &&
+            JSON.stringify(storedPayloadVersionIds) === JSON.stringify([...audit.generatedVersionIds]) &&
+            String(row.result_payload_sha256 ?? "").trim() === expectedPayloadSha256 &&
+            row.result_payload && typeof row.result_payload === "object" && !Array.isArray(row.result_payload) &&
+            canonicalPayloadSha256(row.result_payload) === expectedPayloadSha256;
+          if (!exact) {
+            throw new Error("Content generation idempotency key conflicts with actor, property, passport, ordered versions or canonical result payload.");
           }
           await client.query("COMMIT");
           return true;
@@ -86,34 +155,43 @@ export class PostgresContentStudioStore {
       for (const v of versions) {
         await client.query(
           `INSERT INTO content_versions(id,property_id,listing_id,title,description,audience,selling_points,claims,generator,compliance_status,created_at)
-           VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11) ON CONFLICT(id) DO NOTHING`,
+           VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11)`,
           [v.id,v.propertyId,v.listingId ?? null,v.title,v.description,v.audience ?? null,
            JSON.stringify(v.sellingPoints),JSON.stringify(v.claims),JSON.stringify(v.generator ?? {}),
            v.complianceStatus,v.createdAt],
         );
       }
       if (audit) {
-        if (!/^[0-9a-f]{64}$/.test(audit.inputSha256) || audit.generatedVersionIds.length !== versions.length ||
-            audit.generatedVersionIds.some((id, index) => id !== versions[index]?.id)) {
-          throw new Error("Content generation audit must match the saved version set and input hash.");
-        }
         if (audit.idempotencyKey) {
           await client.query(
             `INSERT INTO content_generation_audit
               (property_id, generated_by_user_id, passport_id, model, input_sha256, generated_version_ids,
-               idempotency_key, result_payload)
-             VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::jsonb, $7, $8::jsonb)
+               idempotency_key, result_payload, result_payload_sha256)
+             VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::jsonb, $7, $8::jsonb, $9)
              ON CONFLICT (idempotency_key) DO NOTHING`,
             [property.id, audit.generatedByUserId, audit.passportId ?? null, audit.model,
              audit.inputSha256, JSON.stringify(audit.generatedVersionIds), audit.idempotencyKey,
-             JSON.stringify(audit.resultPayload)],
+             JSON.stringify(audit.resultPayload), canonicalPayloadSha256(audit.resultPayload)],
           );
           const persisted = await client.query(
-            "SELECT input_sha256 FROM content_generation_audit WHERE idempotency_key=$1",
+            `SELECT input_sha256,generated_by_user_id::text AS generated_by_user_id,
+                    property_id::text AS property_id,passport_id::text AS passport_id,
+                    generated_version_ids,result_payload,result_payload_sha256
+             FROM content_generation_audit WHERE idempotency_key=$1 FOR UPDATE`,
             [audit.idempotencyKey],
           );
-          if (!persisted.rows[0] || String(persisted.rows[0].input_sha256) !== audit.inputSha256) {
-            throw new Error("Idempotent content generation audit could not be reconciled.");
+          const row = persisted.rows[0];
+          const payloadSha256 = canonicalPayloadSha256(audit.resultPayload);
+          if (!row || String(row.input_sha256) !== audit.inputSha256 ||
+              String(row.generated_by_user_id) !== audit.generatedByUserId ||
+              String(row.property_id) !== property.id ||
+              String(row.passport_id) !== audit.passportId ||
+              JSON.stringify(stringArray(row.generated_version_ids)) !== JSON.stringify([...audit.generatedVersionIds]) ||
+              JSON.stringify(payloadVersionIds(row.result_payload)) !== JSON.stringify([...audit.generatedVersionIds]) ||
+              String(row.result_payload_sha256 ?? "").trim() !== payloadSha256 ||
+              !row.result_payload || typeof row.result_payload !== "object" || Array.isArray(row.result_payload) ||
+              canonicalPayloadSha256(row.result_payload) !== payloadSha256) {
+            throw new Error("Idempotent content generation audit could not be reconciled to the complete canonical tuple.");
           }
         } else {
           await client.query(
@@ -159,7 +237,8 @@ export class PostgresContentStudioStore {
       });
       const result = await client.query(
         `SELECT input_sha256,result_payload,generated_by_user_id::text AS generated_by_user_id,
-                property_id::text AS property_id,passport_id::text AS passport_id
+                property_id::text AS property_id,passport_id::text AS passport_id,
+                generated_version_ids,result_payload_sha256
          FROM content_generation_audit WHERE idempotency_key=$1 FOR SHARE`,
         [idempotencyKey],
       );
@@ -176,6 +255,14 @@ export class PostgresContentStudioStore {
       }
       if (!row.result_payload || typeof row.result_payload !== "object" || Array.isArray(row.result_payload)) {
         throw new Error("Persisted idempotent generation result is missing or invalid.");
+      }
+      const storedVersionIds = stringArray(row.generated_version_ids);
+      const storedPayloadVersionIds = payloadVersionIds(row.result_payload);
+      const payloadSha256 = canonicalPayloadSha256(row.result_payload);
+      if (!storedVersionIds || !storedPayloadVersionIds ||
+          JSON.stringify(storedVersionIds) !== JSON.stringify(storedPayloadVersionIds) ||
+          String(row.result_payload_sha256 ?? "").trim() !== payloadSha256) {
+        throw new Error("Persisted idempotent generation result failed canonical payload/version integrity verification.");
       }
       await client.query("COMMIT");
       return row.result_payload as ReviewedDraftResponse;
