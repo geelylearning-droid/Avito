@@ -457,7 +457,7 @@ export class PostgresBulkPublicationBatchStore {
       await client.query("BEGIN");
       const locked = await client.query(
         `SELECT id::text, status, total_items, next_sequence, lease_token::text,
-                lease_expires_at, chunk_size
+                lease_expires_at, chunk_size, (lease_expires_at > now()) AS lease_active
          FROM bulk_publication_batches
          WHERE id=$1::uuid AND created_by_user_id=$2::uuid
          FOR UPDATE`,
