@@ -173,7 +173,7 @@ test("Postgres lease renewal locks batch then every claimed item and renews them
   const batchRenew=statements.findIndex(sql=>sql.includes("UPDATE bulk_publication_batches"));
   const itemRenew=statements.findIndex(sql=>sql.includes("UPDATE bulk_publication_batch_items"));
   assert.ok(batchLock>0&&itemLock>batchLock&&batchRenew>itemLock&&itemRenew>batchRenew);
-  assert.ok(statements[batchRenew].includes("clock_timestamp()"));
-  assert.ok(statements[itemRenew].includes("clock_timestamp()"));
+  assert.ok((statements[batchRenew] ?? "").includes("clock_timestamp()"));
+  assert.ok((statements[itemRenew] ?? "").includes("clock_timestamp()"));
   assert.equal(statements.at(-1),"COMMIT");
 });
