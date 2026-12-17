@@ -177,3 +177,24 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
   assert.equal(modelCalls,96,"retry must not call the model again");
   assert.equal(contentStore.saveCalls,96,"retry must not duplicate content/audit persistence");
 });
+
+
+test("worker reports no remaining work when the final batch completes at the chunk limit",async()=>{
+  const item:BulkPreparationItem={
+    id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"single-fixture",action:"CREATE",
+    sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
+    mappedFields:{sourceId:"single-fixture",propertyType:"apartment"},
+    fieldProvenance:{},mappingIssues:[],attempts:0,
+  };
+  const store=new MemoryPreparationStore([item]);
+  const result=await runBulkPreparationWorkerOnce(
+    store,
+    async(_batchId,_userId,claimed)=>({
+      itemId:claimed.id,status:"GENERATED_NEEDS_REVIEW",result:{reviewRequired:true},
+    }),
+    {batchLimit:1,maxChunks:1,chunkSize:1},
+  );
+  assert.equal(result.processedChunks,1);
+  assert.equal(result.completedBatches,1);
+  assert.equal(result.remainingWork,false);
+});
