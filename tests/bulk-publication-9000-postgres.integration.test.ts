@@ -521,7 +521,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     });
     assert.ok(resumedPreparationClaim);
     assert.equal(resumedPreparationClaim.items.length,25);
-    assert.equal(resumedPreparationClaim.items[0]?.attempts,2,"only the abandoned chunk is retried");
+    assert.equal(resumedPreparationClaim.items[0]?.attempts,3,"initial claim, pause/resume claim and expired-lease recovery are each recorded");
     const staleResults = resumedPreparationClaim.items.map((item,index)=>({
       itemId:item.id,status:index===0?"BLOCKED" as const:"GENERATED_NEEDS_REVIEW" as const,
     }));
