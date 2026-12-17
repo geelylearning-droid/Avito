@@ -37,6 +37,13 @@ export class PostgresContentStudioStore {
       strictExistingProperty?: boolean;
     },
   ): Promise<boolean> {
+    if (versions.some(version => version.propertyId !== property.id)) {
+      throw new Error("Every generated content version must belong to the exact property being saved.");
+    }
+    if (audit && (audit.generatedVersionIds.length !== versions.length ||
+        audit.generatedVersionIds.some((id, index) => id !== versions[index]?.id))) {
+      throw new Error("Content generation audit must match the saved version set and input hash.");
+    }
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
