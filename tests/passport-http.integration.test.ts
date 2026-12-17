@@ -510,8 +510,8 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
           [fact.rows[0]!.id,"passport-document:"+fixturePassportId],
         );
         await batchDb.query(
-          "INSERT INTO property_fact_reviews(fact_id,reviewer_id,decision,resulting_status,review_note,reviewer_user_id) VALUES($1,$2,'confirm','confirmed','Synthetic pre-reviewed fixture',$2::uuid)",
-          [fact.rows[0]!.id,reviewerId],
+          "INSERT INTO property_fact_reviews(fact_id,reviewer_id,decision,resulting_status,review_note,reviewer_user_id) VALUES($1,$2,'confirm','confirmed','Synthetic pre-reviewed fixture',$3::uuid)",
+          [fact.rows[0]!.id,reviewerId,reviewerId],
         );
         await batchDb.query(
           "INSERT INTO passport_document_reviews(passport_id,property_id,reviewer_user_id,decision,reviewed_fields) VALUES($1,$2,$3,'CONFIRM_EXTRACTED_FIELDS',$4::jsonb)",
