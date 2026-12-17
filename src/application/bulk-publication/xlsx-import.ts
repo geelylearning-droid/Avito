@@ -1,5 +1,8 @@
 import { open, stat } from "node:fs/promises";
-import * as ExcelJS from "exceljs";
+import { createRequire } from "node:module";
+import type * as ExcelJSTypes from "exceljs";
+
+const ExcelJS = createRequire(import.meta.url)("exceljs") as typeof import("exceljs");
 import type { CsvImportLimits, ParsedCsv, ParsedCsvRow } from "./csv-import.js";
 import { DEFAULT_CSV_IMPORT_LIMITS } from "./csv-import.js";
 import { inspectSafeZipFile, XLSX_ZIP_LIMITS } from "./zip-safety.js";
@@ -15,7 +18,7 @@ function isFormulaOrError(value: unknown): boolean {
   return "formula" in record || "sharedFormula" in record || "error" in record;
 }
 
-function cellText(cell: ExcelJS.Cell): string {
+function cellText(cell: ExcelJSTypes.Cell): string {
   if (isFormulaOrError(cell.value)) {
     throw new Error(`XLSX formulas and error cells are not accepted (${cell.address})`);
   }
@@ -66,7 +69,7 @@ export async function parseBulkXlsx(
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.readFile(filePath);
   const nonEmptyWorksheets = workbook.worksheets.filter((sheet) => sheet.rowCount > 0);
-  let worksheet: ExcelJS.Worksheet | undefined;
+  let worksheet: ExcelJSTypes.Worksheet | undefined;
   if (options.sheetName) {
     worksheet = workbook.getWorksheet(options.sheetName);
     if (!worksheet) throw new Error(`XLSX worksheet not found: ${options.sheetName}`);
