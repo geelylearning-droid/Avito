@@ -6,7 +6,10 @@ import {
   buildBulkImportPlan,
   parseBulkCsv,
 } from "../src/application/bulk-publication/csv-import.js";
-import { fingerprintBulkHeaders } from "../src/application/bulk-publication/field-mapping.js";
+import { fingerprintBulkHeaders, type BulkFieldMappingDefinition } from "../src/application/bulk-publication/field-mapping.js";
+import { runBulkMappingApplicationWorkerOnce } from "../src/application/bulk-publication/mapping-application-worker.js";
+import { PostgresBulkPublicationMappingApplicationStore } from "../src/infrastructure/db/postgres-bulk-publication-mapping-application-store.js";
+import { PostgresBulkPublicationMappingTemplateStore } from "../src/infrastructure/db/postgres-bulk-publication-mapping-template-store.js";
 import { runBulkIntakeWorkerOnce } from "../src/application/bulk-publication/intake-worker.js";
 import {
   PostgresBulkPublicationBatchStore,
@@ -77,6 +80,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     const readFile = (await import("node:fs/promises")).readFile;
     await pool.query(await readFile("migrations/0068_bulk_publication_batches.sql", "utf8"));
     await pool.query(await readFile("migrations/0069_bulk_publication_mapping_templates.sql", "utf8"));
+    await pool.query(await readFile("migrations/0070_bulk_publication_mapping_application.sql", "utf8"));
 
     const csv = [
       "source_id,address,price",
@@ -138,6 +142,43 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     });
     assert.equal(retry.created, false);
     assert.equal(retry.batchId, created.batchId);
+
+    const templateKey = randomUUID();
+    const mappingDefinition: BulkFieldMappingDefinition = {
+      templateId: templateKey,
+      templateVersion: 1,
+      sourceNamespace: "acceptance-9000",
+      headerFingerprint: fingerprintBulkHeaders(parsed.headers),
+      rules: [
+        { targetField: "sourceId", sourceColumn: "source_id", transformation: { type: "trim" } },
+        { targetField: "address", sourceColumn: "address", transformation: { type: "normalize_whitespace" } },
+        { targetField: "priceKopecks", sourceColumn: "price", transformation: { type: "integer" } },
+      ],
+      requiredFields: ["sourceId", "address", "priceKopecks"],
+    };
+    const templateStore = new PostgresBulkPublicationMappingTemplateStore(createStoreDb(pool, metrics));
+    await templateStore.createVersion({
+      ownerUserId: "11111111-1111-4111-8111-111111111111",
+      createdByUserId: "11111111-1111-4111-8111-111111111111",
+      templateKey,
+      expectedLatestVersion: 0,
+      name: "9,000-row acceptance mapping",
+      sourceHeaders: parsed.headers,
+      definition: mappingDefinition,
+    });
+    const snapshot = await templateStore.applyToBatch({
+      ownerUserId: "11111111-1111-4111-8111-111111111111",
+      createdByUserId: "11111111-1111-4111-8111-111111111111",
+      batchId: created.batchId,
+      templateKey,
+      version: 1,
+    });
+    assert.match(snapshot.snapshotSha256, /^[0-9a-f]{64}$/);
+    const queuedMapping = await pool.query(
+      "SELECT mapping_status,mapping_next_sequence FROM bulk_publication_batches WHERE id=$1::uuid",
+      [created.batchId],
+    );
+    assert.deepEqual(queuedMapping.rows[0], { mapping_status: "QUEUED", mapping_next_sequence: 1 });
     assert.equal(
       (await pool.query("SELECT COUNT(*)::int AS count FROM bulk_publication_batches")).rows[0]?.count,
       1,
@@ -250,6 +291,56 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       completedItems: 0,
       completedBatches: 0,
     }, "completed batches must not be reprocessed");
+
+    const mappingApplicationStore = new PostgresBulkPublicationMappingApplicationStore(createStoreDb(pool, metrics));
+    const firstMappingRun = await runBulkMappingApplicationWorkerOnce(mappingApplicationStore, {
+      maxChunks: 10,
+      chunkSize: 250,
+    });
+    assert.deepEqual(firstMappingRun, {
+      processedChunks: 10, processedItems: 2_500, completedBatches: 0, remainingWork: true,
+    });
+    const mappingProgress = await pool.query(
+      "SELECT mapping_status,mapping_next_sequence FROM bulk_publication_batches WHERE id=$1::uuid",
+      [created.batchId],
+    );
+    assert.deepEqual(mappingProgress.rows[0], { mapping_status: "RUNNING", mapping_next_sequence: 2_501 });
+
+    // A new worker process resumes from the committed cursor; already mapped rows are not duplicated.
+    const resumedMappingRun = await runBulkMappingApplicationWorkerOnce(
+      new PostgresBulkPublicationMappingApplicationStore(createStoreDb(pool, metrics)),
+      { maxChunks: 100, chunkSize: 250 },
+    );
+    assert.deepEqual(resumedMappingRun, {
+      processedChunks: 26, processedItems: 6_500, completedBatches: 1, remainingWork: false,
+    });
+    const mappedCounts = await pool.query(
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE mapping_status='APPLIED')::int AS applied,
+              COUNT(*) FILTER (WHERE status='NEEDS_REVIEW')::int AS needs_review,
+              COUNT(*) FILTER (WHERE mapped_payload ? 'sourceId' AND mapped_payload ? 'address'
+                AND mapped_payload ? 'priceKopecks')::int AS canonical_complete
+       FROM bulk_publication_batch_items WHERE batch_id=$1::uuid`,
+      [created.batchId],
+    );
+    assert.deepEqual(mappedCounts.rows[0], {
+      total: 9_000, applied: 9_000, needs_review: 9_000, canonical_complete: 9_000,
+    });
+    const oneMappedRow = await pool.query(
+      `SELECT mapped_payload,field_provenance,mapping_snapshot_sha256,mapping_issues
+       FROM bulk_publication_batch_items WHERE batch_id=$1::uuid ORDER BY sequence_no LIMIT 1`,
+      [created.batchId],
+    );
+    assert.equal(oneMappedRow.rows[0]?.mapped_payload.sourceId, "property-00001");
+    assert.equal(oneMappedRow.rows[0]?.field_provenance.sourceId.reviewStatus, "UNVERIFIED_SOURCE_VALUE");
+    assert.equal(String(oneMappedRow.rows[0]?.mapping_snapshot_sha256).trim(), snapshot.snapshotSha256);
+    assert.deepEqual(oneMappedRow.rows[0]?.mapping_issues, []);
+    const mappingFinal = await pool.query(
+      "SELECT mapping_status,mapping_next_sequence FROM bulk_publication_batches WHERE id=$1::uuid",
+      [created.batchId],
+    );
+    assert.deepEqual(mappingFinal.rows[0], { mapping_status: "COMPLETED", mapping_next_sequence: 9_001 });
+
     const finalCounts = await pool.query(
       `SELECT COUNT(*)::int AS total,
               COUNT(*) FILTER (WHERE status='NEEDS_REVIEW')::int AS needs_review,
