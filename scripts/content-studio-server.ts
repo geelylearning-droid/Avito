@@ -1367,9 +1367,38 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
             });
             const variants=item.result&&Array.isArray(item.result.variants)?item.result.variants:[];
             variants.slice(0,3).forEach(function(variant,index){
-              const draft=document.createElement("p");draft.className="photo-feedback";
-              draft.textContent="Вариант "+(index+1)+": "+(variant.title||"без заголовка")+" · "+(variant.complianceStatus||"требует проверки");
-              row.append(draft);
+              const editor=document.createElement("div");editor.className="photo-card";editor.style.marginTop="8px";
+              const draftHeading=document.createElement("strong");
+              draftHeading.textContent="Вариант "+(index+1)+" · "+(variant.complianceStatus||"требует проверки");
+              editor.append(draftHeading);
+              const titleLabel=document.createElement("label");titleLabel.textContent="Заголовок";titleLabel.style.display="block";titleLabel.style.marginTop="8px";
+              const titleInput=document.createElement("input");titleInput.type="text";titleInput.maxLength=200;titleInput.value=String(variant.title||"");titleInput.style.cssText="width:100%;padding:10px;border:1px solid #dfe3da;border-radius:9px;margin-top:4px";
+              titleLabel.append(titleInput);editor.append(titleLabel);
+              const descriptionLabel=document.createElement("label");descriptionLabel.textContent="Описание";descriptionLabel.style.display="block";descriptionLabel.style.marginTop="8px";
+              const descriptionInput=document.createElement("textarea");descriptionInput.maxLength=20000;descriptionInput.rows=8;descriptionInput.value=String(variant.description||"");descriptionInput.style.cssText="width:100%;padding:10px;border:1px solid #dfe3da;border-radius:9px;margin-top:4px";
+              descriptionLabel.append(descriptionInput);editor.append(descriptionLabel);
+              const actions=document.createElement("div");actions.className="photo-upload";actions.style.marginTop="8px";
+              const save=document.createElement("button");save.type="button";save.className="copy";save.textContent="Сохранить правки новой версией";save.disabled=typeof variant.id!=="string"||!variant.id;
+              const status=document.createElement("span");status.className="muted";status.setAttribute("aria-live","polite");
+              save.addEventListener("click",async function(){
+                const title=titleInput.value.trim(),description=descriptionInput.value.trim();
+                if(!title||!description){status.textContent="Заполните заголовок и описание.";return;}
+                save.disabled=true;status.textContent="Сохраняем новую версию…";
+                try{
+                  const response=await fetch("/api/versions/"+encodeURIComponent(variant.id),{
+                    method:"PUT",credentials:"same-origin",
+                    headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},
+                    body:JSON.stringify({title,description})
+                  });
+                  let result={};try{result=await response.json();}catch{}
+                  if(!response.ok)throw new Error(result.error||("HTTP "+response.status));
+                  variant.id=result.versionId;variant.title=title;variant.description=description;variant.complianceStatus=result.complianceStatus||"REVIEW";
+                  draftHeading.textContent="Вариант "+(index+1)+" · "+variant.complianceStatus;
+                  status.textContent="Сохранено отдельной версией. Требуется повторная проверка.";
+                }catch(error){status.textContent=error.message;}
+                finally{save.disabled=typeof variant.id!=="string"||!variant.id;}
+              });
+              actions.append(save,status);editor.append(actions);row.append(editor);
             });
             details.append(row);
           });
