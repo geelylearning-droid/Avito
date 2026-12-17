@@ -9,6 +9,7 @@ import { verifyDraftClaims } from "../../application/content/fact-verification.j
 
 interface QueryResult { rows: Record<string, unknown>[]; rowCount?: number | null }
 function canonicalJson(value: unknown): string {
+  if (value === undefined) return "null";
   if (value === null || typeof value !== "object") {
     const encoded = JSON.stringify(value);
     if (encoded === undefined) throw new Error("Idempotency payload contains a non-JSON value.");
@@ -16,7 +17,8 @@ function canonicalJson(value: unknown): string {
   }
   if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
   const record = value as Record<string, unknown>;
-  return "{" + Object.keys(record).sort().map(key => JSON.stringify(key) + ":" + canonicalJson(record[key])).join(",") + "}";
+  return "{" + Object.keys(record).filter(key => record[key] !== undefined).sort()
+    .map(key => JSON.stringify(key) + ":" + canonicalJson(record[key])).join(",") + "}";
 }
 
 function canonicalPayloadSha256(value: unknown): string {
