@@ -39,7 +39,7 @@ export class PostgresBulkPublicationMappingWorkerStore implements BulkMappingWor
         [input.batchId,input.userId],
       );
       if(!batch.rows[0])throw new Error("Batch not found in the requested employee scope.");
-      if(String(batch.rows[0].status)!=="IMPORTED")throw new Error("Field mapping can only run on an imported batch before it is queued.");
+      if(!["IMPORTED","COMPLETED"].includes(String(batch.rows[0].status)))throw new Error("Field mapping requires an imported or intake-completed batch; queued/running batches cannot be mapped.");
       const snapshot=await client.query(
         "SELECT id::text,snapshot_sha256 FROM bulk_publication_batch_mapping_snapshots WHERE batch_id=$1::uuid AND owner_user_id=$2::uuid",
         [input.batchId,input.userId],
@@ -88,7 +88,7 @@ export class PostgresBulkPublicationMappingWorkerStore implements BulkMappingWor
       );
       const run=locked.rows[0];
       if(!run)throw new Error("Mapping run not found.");
-      if(String(run.batch_status)!=="IMPORTED")throw new Error("The batch must remain imported until field mapping completes.");
+      if(!["IMPORTED","COMPLETED"].includes(String(run.batch_status)))throw new Error("The batch must remain outside queued/running states until field mapping completes.");
       if(String(run.status)==="COMPLETED"){await client.query("COMMIT");return undefined;}
       if(run.lease_token&&run.lease_active===true){await client.query("COMMIT");return undefined;}
       const requested=input.chunkSize??Number(run.chunk_size);
@@ -165,7 +165,7 @@ export class PostgresBulkPublicationMappingWorkerStore implements BulkMappingWor
       );
       const run=locked.rows[0];
       if(!run)throw new Error("Mapping lease is stale, expired or not owned by this employee.");
-      if(String(run.batch_status)!=="IMPORTED")throw new Error("The batch must remain imported until field mapping completes.");
+      if(!["IMPORTED","COMPLETED"].includes(String(run.batch_status)))throw new Error("The batch must remain outside queued/running states until field mapping completes.");
       if(String(run.snapshot_sha256).trim()!==input.results[0]?.snapshotSha256
         ||input.results.some(result=>result.snapshotSha256!==String(run.snapshot_sha256).trim()))
         throw new Error("Mapping results do not match the pinned immutable snapshot.");
