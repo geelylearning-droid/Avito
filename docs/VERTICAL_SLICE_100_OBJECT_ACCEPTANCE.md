@@ -95,7 +95,7 @@ A disposable isolated PostgreSQL test environment and local synthetic model endp
 
 ## 8. Implementation evidence update — 2026-12-17
 
-PR [#225](https://github.com/geelylearning-droid/Avito/pull/225) adds the first bounded preparation-orchestration sub-slice on top of PR #224's shared reviewed-draft service. Current latest candidate SHA: `e98524c5166a8b72c25dda17364f866d39010a88`. CI is NOT VERIFIED. Run #50059348225 failed the test suite because the synthetic CSV fixture used a literal backslash-n delimiter; this was corrected in commit `77fb70f58656067fbc810353d5c207b73a5c343f`. Subsequent automatic runs #50060038039 and #50060243128 report failed jobs without step details or downloadable logs, so they do not establish whether tests ran. The latest candidate includes the CSV correction and an explicit batch-completion audit event; do not mark it green until a complete exact-SHA CI run is available.
+PR [#225](https://github.com/geelylearning-droid/Avito/pull/225) adds the first bounded preparation-orchestration sub-slice on top of PR #224's shared reviewed-draft service. Current latest candidate SHA: `3a76cb1cc0b4e5955b38e1d22934bc49a9951078`. CI is NOT VERIFIED. Per owner decision, all test and CI execution is paused until 2027-01-01 because the available GitHub quota is exhausted. Do not trigger or rerun workflows before January 2027. Run #50059348225 failed the test suite because the synthetic CSV fixture used a literal backslash-n delimiter; this was corrected in commit `77fb70f58656067fbc810353d5c207b73a5c343f`. Subsequent automatic runs #50060038039 and #50060243128 report failed jobs without step details or downloadable logs, so they do not establish whether tests ran. The latest candidate includes the CSV correction and an explicit batch-completion audit event; do not mark it green until a complete exact-SHA CI run is available.
 
 Implemented in the candidate:
 - New forward migration `0071_bulk_publication_preparation.sql` adds preparation state to the existing batch/item ledger and stable idempotency/result fields to the append-only generation audit. No second queue.
@@ -105,16 +105,22 @@ Implemented in the candidate:
 - The identity resolver is injected and deliberately has no production fallback. The test resolver is deterministic and synthetic only.
 - Rows are limited to explicitly mapped apartment records in this first slice. Generated rows remain `GENERATED_NEEDS_REVIEW`; invalid mapping, passport or fact evidence remains blocked/failed. No READY promotion or publication.
 
-Two complementary tests are included:
+Three acceptance layers are now authored (not executed during the quota pause):
 1. A 100-item worker/processor test uses a synthetic model, deterministic fixture identity, fake database/content store, two bounded runs and a retry after persistence. It expects 96 generated-for-review items and 4 blocked items (invalid passport, two duplicate IDs, one mapping error); the retry must not call the model or save again.
 2. A real PostgreSQL store test uses a separate 100-item synthetic batch with 25-row chunks. It simulates an abandoned lease, expiry/reclaim, rejects stale-worker completion, and verifies 98 `GENERATED_NEEDS_REVIEW`, 1 `BLOCKED`, 1 `FAILED`, 100 item events and a completed batch.
+3. The existing PostgreSQL-backed passport integration journey now also creates 100 synthetic properties, reviewed passport snapshots and confirmed PKP facts, inserts a real batch/item ledger, runs the actual `PostgresBulkPublicationPreparationStore` worker with the shared `generateReviewedDraft` processor and `PostgresContentStudioStore`, verifies 4 × 25 bounded chunks, 100 generated-for-review outcomes, 300 persisted content versions and 100 idempotency audit rows, then retries all 100 items and asserts no extra model calls or audit rows. This acceptance is authored but deliberately unexecuted until January 2027.
 
-**Important acceptance boundary:** these are complementary backend tests, not yet one end-to-end PostgreSQL scenario that runs the real shared generator and real Content Studio persistence for all 100 objects in the same database. Employee UI/progress/review surface, browser walkthrough and production inventory/passport association are also still open. Production identity remains NOT_CONFIGURED; no CSV value, address or fuzzy match may substitute for it.
+**Important acceptance boundary:** the combined PostgreSQL + worker + shared-generator + Content Studio persistence scenario is now authored, but it has not been run because of the owner-directed quota pause. Employee UI/progress/review surface, browser walkthrough and production inventory/passport association are still open. Production identity remains NOT_CONFIGURED; no CSV value, address or fuzzy match may substitute for it.
 
 Next:
-1. Complete exact-SHA CI for PR #225.
-2. Add the combined isolated PostgreSQL + shared-generator acceptance, including persisted idempotency/audit verification.
+1. Do not run tests, typecheck or CI before 2027-01-01; continue static source review only.
+2. In January 2027, run the combined PostgreSQL acceptance and full CI on the exact latest PR #225 SHA; fix any reproducible defects.
 3. Expose a safe employee progress and per-object review path only after the identity boundary is defined; browser acceptance remains separate.
 4. Keep production identity blocked until an authoritative agency inventory contract is selected.
 
 PR #224 and PR #225 remain Draft/open/unmerged. No `main` changes, Avito/CRM access, live listing mutations, XML generation or Autoload submission are authorized.
+
+
+## 9. Owner-directed test/CI quota pause
+
+Effective 2026-12-17, the owner has instructed that no automated tests, typecheck, GitHub Actions workflow runs or manual reruns are to be started until 2027-01-01 because the available GitHub quota is exhausted. This is a scheduling constraint, not evidence that the latest code passed or failed. Continue bounded implementation and static source review only. Mark all affected acceptance/CI gates **PENDING — QUOTA PAUSE**. In January, resume with the exact current candidate SHA and record fresh results; never transfer old CI results to a newer SHA.
