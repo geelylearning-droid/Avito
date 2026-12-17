@@ -466,8 +466,20 @@ export class PostgresBulkPublicationPreparationStore {
               item.preparation_processed_at
        FROM bulk_publication_batch_items item
        INNER JOIN bulk_publication_batches batch ON batch.id=item.batch_id
+       INNER JOIN content_studio_users employee
+         ON employee.id=$2::uuid AND employee.is_active=true
+        AND employee.role IN ('admin','reviewer')
        WHERE item.batch_id=$1::uuid AND batch.created_by_user_id=$2::uuid
          AND item.sequence_no>$3
+         AND (
+           employee.role='admin'
+           OR NULLIF(item.preparation_result->>'propertyId','') IS NULL
+           OR EXISTS (
+             SELECT 1 FROM content_studio_property_grants grant_row
+             WHERE grant_row.user_id=employee.id
+               AND grant_row.property_id::text=item.preparation_result->>'propertyId'
+           )
+         )
        ORDER BY item.sequence_no LIMIT $4`,
       [input.batchId,input.userId,afterSequence,limit],
     );
@@ -487,17 +499,34 @@ export class PostgresBulkPublicationPreparationStore {
 
   async getProgress(batchId: string, userId: string): Promise<BulkPreparationProgress | undefined> {
     const batch = await this.db.query(
-      `SELECT id::text,preparation_status,total_items,preparation_next_sequence
-       FROM bulk_publication_batches
-       WHERE id=$1::uuid AND created_by_user_id=$2::uuid`,
+      `SELECT batch.id::text,batch.preparation_status,batch.total_items,batch.preparation_next_sequence
+       FROM bulk_publication_batches batch
+       INNER JOIN content_studio_users employee
+         ON employee.id=$2::uuid AND employee.is_active=true
+        AND employee.role IN ('admin','reviewer')
+       WHERE batch.id=$1::uuid AND batch.created_by_user_id=$2::uuid`,
       [batchId,userId],
     );
     const row = batch.rows[0];
     if (!row) return undefined;
     const counts = await this.db.query(
-      `SELECT preparation_status,COUNT(*)::int AS count
-       FROM bulk_publication_batch_items WHERE batch_id=$1::uuid
-       GROUP BY preparation_status`,
+      `SELECT item.preparation_status,COUNT(*)::int AS count
+       FROM bulk_publication_batch_items item
+       INNER JOIN bulk_publication_batches batch ON batch.id=item.batch_id
+       INNER JOIN content_studio_users employee
+         ON employee.id=$2::uuid AND employee.is_active=true
+        AND employee.role IN ('admin','reviewer')
+       WHERE item.batch_id=$1::uuid AND batch.created_by_user_id=$2::uuid
+         AND (
+           employee.role='admin'
+           OR NULLIF(item.preparation_result->>'propertyId','') IS NULL
+           OR EXISTS (
+             SELECT 1 FROM content_studio_property_grants grant_row
+             WHERE grant_row.user_id=employee.id
+               AND grant_row.property_id::text=item.preparation_result->>'propertyId'
+           )
+         )
+       GROUP BY item.preparation_status`,
       [batchId],
     );
     const byStatus: Partial<Record<BulkPreparationItemStatus, number>> = {};
