@@ -1492,6 +1492,7 @@ const server = createServer(async (req, res) => {
           || sourceBytes.toString("base64") !== raw.sourceContentBase64) {
           sendJson(res, 400, { error: "Source file must be between 1 byte and 32 MB." }); return;
         }
+        try {
         const sourceSha256 = createHash("sha256").update(sourceBytes).digest("hex");
         let parsed;
         if (raw.sourceFormat === "CSV") {
@@ -1520,6 +1521,11 @@ const server = createServer(async (req, res) => {
           items: plan.items,
         });
         sendJson(res, result.created ? 201 : 200, { ...result, previewCounts: plan.counts }); return;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Bulk import failed.";
+          const status = message.includes("Idempotency key was already used") ? 409 : 400;
+          sendJson(res, status, { error: message }); return;
+        }
       }
 
       const match = batchPath.match(/^\/api\/bulk-publication\/batches\/([0-9a-f-]{36})(?:\/(items|queue|pause))?$/i);
