@@ -39,20 +39,20 @@ interface ZipEntryHandle {
 
 class AsyncQueue<T> {
   private values: T[] = [];
-  private waiters: Array<(result: IteratorResult<T>) => void> = [];
+  private waiters: Array<{ resolve: (result: IteratorResult<T>) => void; reject: (error: Error) => void }> = [];
   private ended = false;
   private failure?: Error;
 
   push(value: T): void {
     const waiter = this.waiters.shift();
-    if (waiter) waiter({ value, done: false });
+    if (waiter) waiter.resolve({ value, done: false });
     else this.values.push(value);
   }
 
   finish(): void {
     this.ended = true;
     while (this.waiters.length > 0 && this.values.length === 0) {
-      this.waiters.shift()!({ value: undefined, done: true });
+      this.waiters.shift()!.resolve({ value: undefined, done: true });
     }
   }
 
@@ -60,7 +60,7 @@ class AsyncQueue<T> {
     this.failure = error;
     this.ended = true;
     while (this.waiters.length > 0 && this.values.length === 0) {
-      this.waiters.shift()!(Promise.reject(error) as unknown as IteratorResult<T>);
+      this.waiters.shift()!.reject(error);
     }
   }
 
@@ -68,7 +68,7 @@ class AsyncQueue<T> {
     if (this.values.length > 0) return Promise.resolve({ value: this.values.shift()!, done: false });
     if (this.failure) return Promise.reject(this.failure);
     if (this.ended) return Promise.resolve({ value: undefined, done: true });
-    return new Promise((resolve) => this.waiters.push(resolve));
+    return new Promise((resolve, reject) => this.waiters.push({ resolve, reject }));
   }
 }
 
