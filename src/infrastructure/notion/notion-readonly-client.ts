@@ -61,6 +61,7 @@ export class NotionReadOnlyClient {
   private readonly maxRetries: number;
   private readonly minRequestIntervalMs: number;
   private nextRequestAt = 0;
+  private requestSlot: Promise<void> = Promise.resolve();
 
   constructor(private readonly options: NotionApiClientOptions) {
     if (!options.token.trim()) throw new Error("NOTION_API_TOKEN is required");
@@ -82,15 +83,27 @@ export class NotionReadOnlyClient {
     return this.request("POST", `/v1/data_sources/${encodeURIComponent(dataSourceId)}/query`, body);
   }
 
+  private async acquireRequestSlot(): Promise<void> {
+    let release!: () => void;
+    const previous = this.requestSlot;
+    this.requestSlot = new Promise<void>(resolve => { release = resolve; });
+    await previous;
+    try {
+      const waitMs = Math.max(0, this.nextRequestAt - Date.now());
+      if (waitMs) await new Promise(resolve => setTimeout(resolve, waitMs));
+      this.nextRequestAt = Date.now() + this.minRequestIntervalMs;
+    } finally {
+      release();
+    }
+  }
+
   private async request(
     method: "GET" | "POST",
     path: string,
     body?: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     for (let attempt = 0; ; attempt += 1) {
-      const waitMs = Math.max(0, this.nextRequestAt - Date.now());
-      if (waitMs) await new Promise(resolve => setTimeout(resolve, waitMs));
-      this.nextRequestAt = Date.now() + this.minRequestIntervalMs;
+      await this.acquireRequestSlot();
 
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
