@@ -1,4 +1,4 @@
-import { BulkPreparationLeaseLostError, type BulkPreparationPersistenceContext } from "./preparation-contract.js";
+import { BulkPreparationAuthorizationError, BulkPreparationIdentityConflictError, BulkPreparationLeaseLostError, type BulkPreparationPersistenceContext } from "./preparation-contract.js";
 import {
   generateReviewedDraft,
   type ReviewedDraftContentStore,
@@ -34,6 +34,10 @@ export interface BulkPreparationIdentityResolver {
   resolve(sourceNamespace: string, sourceId: string, item: BulkPreparationItem): Promise<BulkPreparationIdentity | undefined>;
 }
 
+export interface BulkPreparationIdentityBinder {
+  bind(context: BulkPreparationPersistenceContext, identity: BulkPreparationIdentity): Promise<void>;
+}
+
 export interface ReviewedDraftBatchProcessorOptions {
   db: { query(sql: string, params?: unknown[]): Promise<{ rows: any[] }> };
   contentStore: ReviewedDraftContentStore;
@@ -41,6 +45,7 @@ export interface ReviewedDraftBatchProcessorOptions {
   apiKeyConfigured: boolean;
   modelName: string;
   identityResolver: BulkPreparationIdentityResolver;
+  identityBinder: BulkPreparationIdentityBinder;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -103,25 +108,29 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
         issues:[issue("property_identity_unresolved","Стабильный source ID не сопоставлен ровно с одним объектом и проверенным паспортом.")],
       };
     }
-    const authorization = await options.db.query(
-      `SELECT employee.role
-       FROM content_studio_users employee
-       WHERE employee.id=$1::uuid AND employee.is_active=true
-         AND employee.role IN ('admin','reviewer')
-         AND (
-           employee.role='admin'
-           OR EXISTS (
-             SELECT 1 FROM content_studio_property_grants grant_row
-             WHERE grant_row.user_id=employee.id AND grant_row.property_id=$2::uuid
-           )
-         )`,
-      [userId, identity.propertyId],
-    );
-    if (!authorization.rows.length) {
+    if (!leaseContext) {
       return {
-        itemId:item.id,status:"BLOCKED",errorCode:"EMPLOYEE_AUTHORIZATION_REVOKED",
-        issues:[issue("employee_authorization_revoked","У сотрудника нет действующего доступа к найденному объекту; генерация остановлена до обращения к модели.")],
+        itemId:item.id,status:"BLOCKED",errorCode:"PREPARATION_LEASE_REQUIRED",
+        issues:[issue("preparation_lease_required","Для подготовки требуется действующий batch lease и item claim.")],
       };
+    }
+    try {
+      await options.identityBinder.bind(leaseContext,identity);
+    } catch (error) {
+      if (error instanceof BulkPreparationLeaseLostError) throw error;
+      if (error instanceof BulkPreparationAuthorizationError) {
+        return {
+          itemId:item.id,status:"BLOCKED",errorCode:"EMPLOYEE_AUTHORIZATION_REVOKED",
+          issues:[issue("employee_authorization_revoked",error.message.slice(0,500))],
+        };
+      }
+      if (error instanceof BulkPreparationIdentityConflictError) {
+        return {
+          itemId:item.id,status:"BLOCKED",errorCode:"PROPERTY_IDENTITY_CONFLICT",
+          issues:[issue("property_identity_conflict",error.message.slice(0,500))],
+        };
+      }
+      throw error;
     }
 
     const mapped = item.mappedFields;
@@ -167,7 +176,7 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
         generatedByUserId: userId,
         raw,
         idempotencyKey: "bulk-preparation:" + batchId + ":" + item.id,
-        ...(leaseContext ? { bulkPreparation: leaseContext } : {}),
+        bulkPreparation: leaseContext,
       });
     } catch (error) {
       if (error instanceof BulkPreparationLeaseLostError) throw error;
