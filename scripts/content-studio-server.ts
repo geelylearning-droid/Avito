@@ -1357,7 +1357,8 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
         }
         if(authUser&&(authUser.role==="admin"||authUser.role==="reviewer")){
           const prepStatus=String(progress.status||"NOT_QUEUED");
-          const prepAction=prepStatus==="NOT_QUEUED"||prepStatus==="PAUSED"?"queue":(prepStatus==="QUEUED"||prepStatus==="RUNNING")?"pause":null;
+          const preparationEligible=data.batch.status==="COMPLETED"&&mappingStatus==="COMPLETED";
+          const prepAction=preparationEligible?(prepStatus==="NOT_QUEUED"||prepStatus==="PAUSED"?"queue":(prepStatus==="QUEUED"||prepStatus==="RUNNING")?"pause":null):null;
           if(prepAction){
             const prepButton=document.createElement("button");prepButton.type="button";prepButton.className="copy";prepButton.style.marginTop="10px";
             prepButton.textContent=prepAction==="queue"?"Запустить подготовку черновиков":"Приостановить подготовку черновиков";
