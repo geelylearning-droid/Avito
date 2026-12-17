@@ -271,3 +271,42 @@ Important limitation: its business-rule schema is a custom rules format, not a W
 | Avito API/MCP integration | DEFERRED / NOT AUTHORIZED | Separate owner authorization and account-scope verification |
 
 **Audit boundary:** This is a first-pass comparative audit, not a full security audit, production benchmark, account test or legal opinion. No candidate has been adopted solely on README claims. All unverified limits, feed acceptance claims and account permissions remain unverified.
+
+
+## 11. Follow-up source inspection — mapper and API reference (17:49 UTC+3)
+
+This section records a deeper source-level follow-up; it does not change the decisions above.
+
+### 11.1 nick4man/victory — exact mapper behavior
+
+- Rechecked repository HEAD at `12c3c0f41c24bcf49fe1a04ad94c0f983ed4760e` (2026-11-30). Repository metadata reports `license: null`; no root LICENSE was found in the inspected tree.
+- Read `app/services/avito_feed_mapper.rb`, `app/views/feeds/avito.xml.builder` and `app/services/property_feed_mapper.rb` directly.
+- The Avito mapper is a per-property transformation and supports six static property-type mappings (flat, room, house, land, commerce, garage), three operation types (sale, rent, daily), a subset of common real-estate attributes, image URL generation and a 100-character title truncation.
+- The XML builder emits `Ads formatVersion="3" target="Avito.ru"`, uses CDATA for description and attribute-style image URLs, and conditionally emits apartment/building fields. The view skips records missing title/address/price.
+- The mapper contains hard-coded operational/business values (e.g. listing fee, ad status, property-rights and agency contact fallback) and static category/enum mappings. These are repository implementation choices, not verified current Avito requirements. Its own comment references a published 40-image cap while emitting up to 30; neither number is accepted as our contract.
+- The repository tree contains no dedicated Avito mapper or feed-controller spec. The previously inspected internal testing note reports no feed-controller specs. No independent live acceptance evidence was established.
+- The separate YRL mapper documents an offer-by-offer serialization design intended to avoid loading the full catalog into memory. This is a useful streaming pattern only; it does not establish that the Avito feed endpoint itself streams safely for 9,000 rows.
+
+**Decision remains PATTERN ONLY.** The deeper source confirms useful mapping boundaries and concrete XML serialization examples, but license, schema freshness, coverage and test evidence are insufficient for code reuse. Do not copy its category labels, enums, field limits, listing-fee values, or root attributes into our implementation.
+
+### 11.2 MissiaL/avito-api — API contract reference boundary
+
+- Rechecked repository HEAD at `9dac805f6887c2a21fba7a7c71e4ca6ece8d0bbc` (2026-10-18). The README explicitly says the OpenAPI snapshot was fetched 2026-10-03 and a refresh attempt on 2026-10-18 received HTTP 429; current freshness is not established.
+- Read the root README, LICENSE, `references/sources.md`, `references/sections/autoload.md` and the offline lookup tests.
+- The repository contains useful offline endpoint lookup tooling and tests for OpenAPI security inheritance, OAuth host selection and resolution of security requirements. These tests validate the local snapshot/tooling; they do not prove current Avito endpoints or real account access.
+- The Autoload section documents v4 upload history/current/last-successful upload and item endpoints, and says v2/v3 report methods are deprecated with a stated removal date of 2027-03-08. Treat this as a dated third-party mirror of Avito documentation and verify against the official catalog before implementation.
+- License scope is explicitly split: MIT covers the author's scripts and skill, while the bundled OpenAPI snapshot and official Avito documentation are identified as Avito-owned material subject to Avito API terms. Do not treat the whole repository as MIT-licensed or copy/redistribute its reference corpus on that assumption.
+
+**Decision remains REFERENCE ONLY.** It is useful for endpoint discovery and preparing an API adapter design, but not a source of current truth without official re-verification. No credentials, account access or API calls were used.
+
+### 11.3 Our documentation CI evidence
+
+The open-source architecture/policy documentation update on PR #202 head `86b38c525287b906f4ceff9699540834c8175bfc` completed CI run `50022451133` with conclusion `success`. This is evidence for that exact documentation commit only; it does not validate any subsequent changes or employee acceptance.
+
+### 11.4 Updated decisions
+
+- No change to B1: keep the current durable batch manager and 9,000-row recovery behavior.
+- No change to B2: define the authoritative internal inventory source and mapping contract before implementation; do not copy a third-party property model.
+- No change to B3: official category-specific Avito contract remains a hard prerequisite. Use an independently licensed serializer only after fixtures exist.
+- No change to API integration: deferred and unauthorized.
+- No external code or dependency adopted; no Avito/CRM access or live publication performed.
