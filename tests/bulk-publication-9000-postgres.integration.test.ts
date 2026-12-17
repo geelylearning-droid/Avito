@@ -424,7 +424,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       rules:[
         {targetField:"sourceId",sourceColumn:"source_id",transformation:{type:"trim"}},
         {targetField:"propertyType",sourceColumn:"property_type",transformation:{type:"trim"}},
-        {targetField:"areaM2",sourceColumn:"area",transformation:{type:"number"}},
+        {targetField:"areaM2",sourceColumn:"area",transformation:{type:"integer"}},
       ],
       requiredFields:["sourceId","propertyType"],
     };
