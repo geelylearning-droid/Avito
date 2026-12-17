@@ -1192,6 +1192,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
     const list=byId("bulk-batch-list");
     list.replaceChildren();
     byId("bulk-batch-detail").replaceChildren();
+    byId("bulk-mapping-editor").replaceChildren();
     try{
       const data=await request("/api/bulk-publication/batches");
       if(!data.batches.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="Пакетов пока нет.";list.append(empty);return;}
