@@ -32,6 +32,20 @@ The product remains separated into:
 - Do not declare visual/user acceptance complete until a real employee walkthrough has occurred.
 - Synthetic fixtures are clearly labeled and cannot be reported as business evidence.
 
+
+### Mandatory open-source-first reuse gate (adopted 2026-12-17)
+
+This is a required step in the development lifecycle, not optional research. Before any substantial new implementation (especially work expected to take more than 2–3 engineering days), translate the task into capabilities and acceptance criteria, search public GitHub repositories/code across owners and ecosystems, inspect real implementation/tests/CI/maintenance, verify the actual license, compare against our existing code, and record a decision: **ADOPT / INTEGRATE / ADAPT / PATTERN ONLY / BUILD / DEFER / REJECT**.
+
+Required evidence includes search coverage and date, candidate repository/owner/commit, license proof, relevant source and tests, maintenance/security/dependency status, requirements met/unmet, integration and migration cost, risks, and the rationale. README claims alone are not proof. If no suitable project is found, record the search and why BUILD is justified. If discovery is incomplete, mark **BLOCKED — REUSE AUDIT REQUIRED**.
+
+Search is not limited to repositories already known to us. Maintain and expand the owner/repository watchlist in [OPEN_SOURCE_FIRST_DEVELOPMENT_POLICY.md](OPEN_SOURCE_FIRST_DEVELOPMENT_POLICY.md); inspect upstreams, forks and dependencies. Re-run a focused search when scope changes or new sub-capabilities appear. Never reuse code without a compatible verified license. Do not adopt tools that rely on scraping, private endpoints, anti-bot/CAPTCHA bypass or unauthorized access.
+
+Prefer a narrow adapter or reusable component over rewriting a whole subsystem. Keep our property/fact/provenance model, employee workflow, audit trail and business rules independent. Do not replace existing tested code merely because a candidate exists; compare correctness, coverage, security, scale, operational fit and migration cost first.
+
+**Current application:** B2/B3 Bulk Publication are gated on a recorded side-by-side audit of (a) our B1 batch/import lifecycle versus candidate bulk pipelines and (b) XML/feed generation versus Autoload API/MCP tools. This audit must not be confused with the official Avito schema gate. No Avito/CRM connection, live upload, publication or listing mutation is authorized.
+
+
 ## 2. Current portfolio status (2026-12-17)
 
 ### Active and verified PRs
@@ -68,7 +82,7 @@ The product remains separated into:
 ### Stage 0 — Delivery governance and PR consolidation
 **Status: IN PROGRESS**
 
-Purpose: establish one clear product route and stop parallel branches from becoming the default development method.
+Purpose: establish one clear product route, stop parallel branches from becoming the default development method, and prevent avoidable bespoke implementation when a suitable existing solution can be reused.
 
 Tasks:
 1. Keep this plan and `docs/ROADMAP.md` aligned; this plan is the detailed progress ledger.
@@ -220,6 +234,16 @@ Delivery stages:
 4. B3 — deterministic XML feed generation and validation with realty category fixtures, immutable feed hash and localized errors.
 5. B4 — operator batch screen, dry-run, progress, filters, item preview, downloadable XML/report and employee walkthrough.
 6. B5 — Autoload live submission and item-level reconciliation only after separate explicit owner authorization, current official/account verification, preflight, safe retry/uncertain-result handling, audit and stop switch.
+
+**Mandatory reuse audit before B2/B3:**
+- [ ] Compare B1 CSV/XLSX/ZIP intake, batch persistence, leases, bounded chunking, idempotency and crash recovery against credible public bulk-publication/batch projects, including `Web-A1/avito`; inspect source and tests, not README alone.
+- [ ] Compare XML/feed builders separately from API upload/MCP adapters. Inspect `elchin92/avito-mcp`, `ilyautov/avito-mcp-ru`, `souljaion/Avito-Autoload`, real-estate feed projects and any newly discovered candidates.
+- [ ] Verify actual license files and commit revisions. No code reuse from repositories without compatible verified licensing.
+- [ ] Assess real-estate category compatibility, official schema/version fit, XML correctness, media handling, bounded memory, 9,000-item scale, deterministic output, validation, error reporting and maintenance/security.
+- [ ] Record explicit decision per capability (ADOPT / INTEGRATE / ADAPT / PATTERN ONLY / BUILD / DEFER / REJECT) and migration cost before implementation.
+- [ ] Preserve our B1 implementation unless evidence shows a candidate is materially better and migration is safe; do not duplicate or discard tested work by assumption.
+- [ ] Keep official Avito real-estate schema verification as a separate hard gate. A third-party generator or MCP tool does not establish current official schema validity.
+
 
 Evidence / progress:
 - [x] Existing project reference records POST /autoload/v1/upload and Autoload v4 upload-status read operations.
@@ -379,16 +403,18 @@ Rules:
 8. Before creating another PR, check whether the work belongs in the current active PR.
 9. Do not create a documentation-only PR to restate a plan already recorded here.
 10. Report progress in terms of user-visible capability and business value, not commit/test counts alone.
+11. Before every substantial new feature or expansion, satisfy the open-source-first reuse gate; repeat discovery when scope changes. A candidate found mid-development triggers a build-versus-reuse comparison before more bespoke code is added.
 
 ## 5. Immediate next actions (ordered)
 
-1. Verify B1e exact-SHA CI and bounded worker behavior. Then implement versioned field mapping, reviewed passport linking and internal inventory reconciliation before any row can become READY. Keep XML blocked until the official category schema is verified.
-2. Keep PR #206 and #207 Draft and unmerged until a separate owner acceptance/integration decision.
-3. B0: obtain a usable official real-estate Autoload template/field definition and inspect the XML checker; if inaccessible without account connection, document the blocker and request a user-supplied official template before schema-specific XML work.
-4. B0: complete a field-by-field passport-to-category contract matrix with source, retrieval date, required/conditional status, enum values, dependencies and confidence. Keep unknown fields explicitly UNKNOWN.
-5. Keep PR #187, #203, #204 and #205 Draft until employee acceptance or a concrete bounded review gate is met; no merge without separate owner approval.
-6. Keep live Autoload submission (B5), all other Avito/CRM integrations, live listing mutations and budget execution deferred without separate authorization.
+1. Complete the B1/B2/B3 reuse audit first: compare batch lifecycle and feed/XML components with credible GitHub candidates, verify licenses and record decisions. Do not begin bespoke B2/B3 implementation until this gate is complete.
+2. Verify the current B1f exact-SHA CI and 9,000-row PostgreSQL recovery evidence. Then, only after the reuse audit, implement versioned field mapping, reviewed passport linking and internal inventory reconciliation before any row can become READY. Keep XML blocked until the official category schema is verified.
+3. Keep PRs #206–#213 Draft and unmerged until a separate owner acceptance/integration decision.
+4. B0: obtain a usable official real-estate Autoload template/field definition and inspect the XML checker; if inaccessible without account connection, document the blocker and request a user-supplied official template before schema-specific XML work.
+5. B0: complete a field-by-field passport-to-category contract matrix with source, retrieval date, required/conditional status, enum values, dependencies and confidence. Keep unknown fields explicitly UNKNOWN.
+6. Keep PR #187, #203, #204 and #205 Draft until employee acceptance or a concrete bounded review gate is met; no merge without separate owner approval.
+7. Keep live Autoload submission (B5), all other Avito/CRM integrations, live listing mutations and budget execution deferred without separate authorization.
 
-**Bulk Publication decision (2026-12-17):** approved for roadmap as the next Publication Studio priority after the active P1/P2 slice. Design is documented; no bulk-import/XML implementation exists yet. The initial scope is offline-first batch processing and XML export for up to 9,000 listings, with live Autoload submission separately gated.
+**Bulk Publication decision (2026-12-17):** approved for roadmap as the next Publication Studio priority after the active P1/P2 slice. B1a–B1f now have substantial code and exact-SHA CI evidence, including PostgreSQL 9,000-row crash/recovery acceptance; employee acceptance remains open. Before B2/B3, a mandatory side-by-side open-source reuse audit must compare our batch lifecycle and feed/XML candidates. The initial scope remains offline-first preparation and XML export for up to 9,000 listings, with live Autoload submission separately gated.
 
 **Current overall position (2026-12-17):** P0 is implemented/CI verified but employee acceptance remains open. P1/P2 are implemented in PR #203 and exact-SHA CI passed on final feature SHA `6a2cad05192509ff0a96090eb9322bd2983f40b5` (run #49916633719); employee acceptance remains open and feature expansion is frozen. Photo Intelligence PR #204 and evidence-gated cover PR #205 both passed exact-head CI on `e667dfd9d83e65512b665028a25eadeac43a14b3` (run #50006339573) and `2b2fa555d9096752b896bd54be746b4fadfd7556` (run #50006822619), respectively. This docs branch PR #202 passed exact-head CI on `5b94538441f24c78ea40d9b558e89e05fd4b5c0c` (run #50008282046). Bulk Publication B0 has confirmed the Autoload API discovery/status surface from a third-party mirror, including the distinction between feed generation and upload trigger plus the v4 migration direction; official real-estate XML/category schema, media rules and operational limits remain unverified. No XML generator/importer is implemented. No Avito/CRM integration, live listing mutation, publication, budget execution, or merge to `main` is authorized.
