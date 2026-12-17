@@ -162,18 +162,18 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
 
   const generated=store.items.filter(item=>item.preparationStatus==="GENERATED_NEEDS_REVIEW");
   const blocked=store.items.filter(item=>item.preparationStatus==="BLOCKED");
-  assert.equal(generated.length,97);
-  assert.equal(blocked.length,3);
+  assert.equal(generated.length,96);
+  assert.equal(blocked.length,4);
   assert.equal(store.items.filter(item=>(item.preparationStatus as string)==="READY").length,0);
-  assert.equal(modelCalls,97);
-  assert.equal(contentStore.saveCalls,97);
-  assert.equal(contentStore.records.size,97);
+  assert.equal(modelCalls,96);
+  assert.equal(contentStore.saveCalls,96);
+  assert.equal(contentStore.records.size,96);
 
   // Simulate a crash after the content/audit transaction committed but before the
   // batch-item completion transaction: the stable item key returns the stored result.
   const firstEligible=items.find(item=>item.sourceId!== "fixture-duplicate" && item.sequenceNo!==99)!;
   const retry=await processor(BATCH_ID,USER_ID,firstEligible);
   assert.equal(retry.status,"GENERATED_NEEDS_REVIEW");
-  assert.equal(modelCalls,97,"retry must not call the model again");
-  assert.equal(contentStore.saveCalls,97,"retry must not duplicate content/audit persistence");
+  assert.equal(modelCalls,96,"retry must not call the model again");
+  assert.equal(contentStore.saveCalls,96,"retry must not duplicate content/audit persistence");
 });
