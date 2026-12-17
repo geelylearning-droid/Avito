@@ -681,6 +681,129 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       [concurrencyItemId],
     );
     assert.deepEqual(bound.rows[0],{preparation_property_id:propertyId,preparation_passport_id:passportId});
+
+    // Revocation wins if it deletes the grant before final save acquires FOR SHARE.
+    const saveContext={
+      batchId:preparationBatch.batchId,itemId:concurrencyItemId,userId:reviewerId,
+      batchLeaseToken:leaseToken,itemClaimToken:leaseToken,
+    };
+    const makeSaveInput=(versionId:string)=>{
+      const now=new Date().toISOString();
+      const property={id:propertyId,propertyType:"apartment",status:"UNKNOWN",features:[],advantages:[],
+        disadvantages:[],infrastructureFacts:[],transportFacts:[],targetAudiences:[],provenance:{},
+        createdAt:now,updatedAt:now} as any;
+      const version={id:versionId,propertyId,title:"Проверенный заголовок",description:"Описание для теста",
+        sellingPoints:[],claims:[],generator:{},complianceStatus:"PENDING",createdAt:now} as any;
+      const resultPayload={model:"test",generatedAt:now,propertyId,saved:true,variants:[{id:versionId}]} as any;
+      return {property,version,audit:{
+        generatedByUserId:reviewerId,passportId,model:"test",inputSha256:"b".repeat(64),
+        generatedVersionIds:[versionId],idempotencyKey:"bulk-preparation:"+preparationBatch.batchId+":"+concurrencyItemId,
+        resultPayload,reviewedPassportFields:{rooms:"2"},verifiedFacts:[],strictExistingProperty:true,
+        bulkPreparation:saveContext,
+      }};
+    };
+    const createSaveDb=(grantHook:(client:any,sql:string,params:unknown[])=>Promise<any>)=>({
+      query:(sql:string,params:unknown[]=[])=>(pool.query(sql,params) as any),
+      async connect(){
+        const client=await pool.connect();
+        return {
+          async query(sql:string,params:unknown[]=[]){
+            if(sql==="BEGIN"){
+              const result=await client.query(sql,params);
+              await client.query("SET LOCAL lock_timeout='5s'");
+              return result;
+            }
+            if(sql.includes("FROM content_studio_property_grants")&&sql.includes("FOR SHARE")){
+              return grantHook(client,sql,params);
+            }
+            return client.query(sql,params);
+          },
+          release(){client.release();},
+        };
+      },
+    });
+    const revokedVersionId=randomUUID();
+    const revokedInput=makeSaveInput(revokedVersionId);
+    let grantQueryStartedResolve!:()=>void;
+    const grantQueryStarted=new Promise<void>(resolve=>{grantQueryStartedResolve=resolve;});
+    const revokeFirstStore=new PostgresContentStudioStore(createSaveDb(async(client)=>{
+      grantQueryStartedResolve();
+      return client.query(
+        "SELECT user_id FROM content_studio_property_grants WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE",
+        [reviewerId,propertyId],
+      );
+    }) as any);
+    const revokeFirstClient=await pool.connect();
+    try{
+      await revokeFirstClient.query("BEGIN");
+      await revokeFirstClient.query("SET LOCAL lock_timeout='5s'");
+      await revokeFirstClient.query(
+        "DELETE FROM content_studio_property_grants WHERE user_id=$1::uuid AND property_id=$2::uuid",
+        [reviewerId,propertyId],
+      );
+      const deniedSave=revokeFirstStore.saveDraft(
+        revokedInput.property,[revokedInput.version],{},revokedInput.audit,
+      );
+      await grantQueryStarted;
+      await revokeFirstClient.query("COMMIT");
+      await assert.rejects(deniedSave,error=>(error as Error).name==="BulkPreparationAuthorizationError");
+    }finally{
+      await revokeFirstClient.query("ROLLBACK").catch(()=>undefined);
+      revokeFirstClient.release();
+    }
+    const deniedWrites=await pool.query(
+      "SELECT (SELECT COUNT(*)::int FROM content_versions WHERE id=$1::uuid) AS versions,(SELECT COUNT(*)::int FROM content_generation_audit WHERE idempotency_key=$2) AS audits",
+      [revokedVersionId,revokedInput.audit.idempotencyKey],
+    );
+    assert.deepEqual(deniedWrites.rows[0],{versions:0,audits:0});
+
+    // If final save locks the grant first, a concurrent revoke waits until the save commits.
+    await pool.query(
+      "INSERT INTO content_studio_property_grants(user_id,property_id) VALUES($1::uuid,$2::uuid) ON CONFLICT DO NOTHING",
+      [reviewerId,propertyId],
+    );
+    const savedVersionId=randomUUID();
+    const savedInput=makeSaveInput(savedVersionId);
+    let grantLockedResolve!:()=>void;
+    const grantLocked=new Promise<void>(resolve=>{grantLockedResolve=resolve;});
+    let releaseSaveResolve!:()=>void;
+    const releaseSave=new Promise<void>(resolve=>{releaseSaveResolve=resolve;});
+    const saveFirstStore=new PostgresContentStudioStore(createSaveDb(async(client,sql,params)=>{
+      const result=await client.query(sql,params);
+      grantLockedResolve();
+      await releaseSave;
+      return result;
+    }) as any);
+    const authorizedSave=saveFirstStore.saveDraft(
+      savedInput.property,[savedInput.version],{},savedInput.audit,
+    );
+    await grantLocked;
+    let revokeStartedResolve!:()=>void;
+    const revokeStarted=new Promise<void>(resolve=>{revokeStartedResolve=resolve;});
+    const revokeAfterSave=(async()=>{
+      const client=await pool.connect();
+      try{
+        await client.query("BEGIN");
+        await client.query("SET LOCAL lock_timeout='5s'");
+        revokeStartedResolve();
+        const deleted=await client.query(
+          "DELETE FROM content_studio_property_grants WHERE user_id=$1::uuid AND property_id=$2::uuid RETURNING user_id",
+          [reviewerId,propertyId],
+        );
+        await client.query("COMMIT");
+        return deleted.rowCount??deleted.rows.length;
+      }catch(error){await client.query("ROLLBACK").catch(()=>undefined);throw error;}
+      finally{client.release();}
+    })();
+    await revokeStarted;
+    releaseSaveResolve();
+    assert.equal(await authorizedSave,true);
+    assert.equal(await revokeAfterSave,1);
+    const allowedWrites=await pool.query(
+      "SELECT (SELECT COUNT(*)::int FROM content_versions WHERE id=$1::uuid) AS versions,(SELECT COUNT(*)::int FROM content_generation_audit WHERE idempotency_key=$2) AS audits",
+      [savedVersionId,savedInput.audit.idempotencyKey],
+    );
+    assert.deepEqual(allowedWrites.rows[0],{versions:1,audits:1});
   } finally {
     await pool?.end();
     if (databaseCreated) {
