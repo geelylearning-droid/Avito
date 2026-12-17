@@ -7,6 +7,7 @@ import { assertLoopbackBindHost } from "../src/application/auth/deployment-secur
 import pg from "pg";
 import { createHash, randomUUID } from "node:crypto";
 import { TLSSocket } from "node:tls";
+import { TextDecoder } from "node:util";
 import {
   createOpaqueSessionToken,
   hashEmployeePassword,
