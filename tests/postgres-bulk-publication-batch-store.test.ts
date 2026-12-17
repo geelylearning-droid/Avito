@@ -91,7 +91,8 @@ test("item pagination joins through an owner-scoped batch",async()=>{
   assert.equal(result.length,1);
   assert.equal(result[0]?.mappingStatus,"APPLIED");
   assert.deepEqual(result[0]?.mappedFields,{sourceId:"object-001",address:"Main 1"});
-  assert.equal(result[0]?.fieldProvenance.sourceId.sourceColumn,"external_id");
+  const sourceIdProvenance=result[0]?.fieldProvenance?.sourceId as Record<string,unknown>|undefined;
+  assert.equal(sourceIdProvenance?.sourceColumn,"external_id");
   assert.equal(result[0]?.mappingSnapshotSha256,"d".repeat(64));
   const query=db.client.calls[0];
   assert.match(query?.sql ?? "",/INNER JOIN bulk_publication_batches/);
