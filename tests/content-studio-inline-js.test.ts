@@ -51,3 +51,18 @@ test("publication readiness renders before later card status labels are initiali
   assert.ok(initialRender > end && initialRender < statusLabels, "readiness is initially rendered before card labels");
   assert.doesNotMatch(source.slice(start, end), /statusLabels/, "readiness renderer must not read a later const during initialization");
 });
+
+test("bulk mapping progress and previews are rendered from text-only server data", () => {
+  const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+  const start = source.indexOf("async function loadBulkBatchDetail");
+  const end = source.indexOf("let bulkImportIdempotencyKey", start);
+  const detail = source.slice(start, end);
+  assert.ok(start >= 0 && end > start, "bulk batch detail renderer must exist");
+  assert.ok(detail.includes("mappingCounts.APPLIED"));
+  assert.ok(detail.includes("item.mappedFields"));
+  assert.ok(detail.includes("item.fieldProvenance"));
+  assert.ok(detail.includes("item.mappingIssues"));
+  assert.match(detail, /mapped\.textContent=/);
+  assert.match(detail, /line\.textContent=/);
+  assert.doesNotMatch(detail, /innerHTML/);
+});
