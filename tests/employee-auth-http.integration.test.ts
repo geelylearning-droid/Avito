@@ -74,6 +74,7 @@ test("employee login creates opaque session, exposes CSRF token and supports log
       "0063_content_studio_employee_auth.sql",
       "0068_bulk_publication_batches.sql",
       "0069_bulk_publication_mapping_templates.sql",
+      "0070_bulk_publication_mapping_application.sql",
     ]) {
       await pool.query(await readFile(join(process.cwd(), "migrations", filename), "utf8"));
     }
