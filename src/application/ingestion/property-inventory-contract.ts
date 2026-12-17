@@ -9,8 +9,10 @@ export type AgencyPropertyRelationship =
 export type PropertyInventorySnapshotStatus = "COMPLETE" | "INCOMPLETE" | "FAILED";
 
 export interface PropertyInventorySourceRecord {
-  /** Stable ID of this property record in the named source system. */
+  /** Stable ID of this property record in the named technical source. */
   sourceRecordId: string;
+  /** Business namespace for external IDs; distinct agencies/systems may reuse the same key. */
+  sourceNamespace: string;
   /** Stable property identity in the source; never use a mutable address/title here. */
   externalPropertyKey: string;
   /** Internal property UUID, only after deterministic identity resolution. */
@@ -105,9 +107,13 @@ export function validatePropertyInventorySnapshot(
     else if (sourceRecordIds.has(record.sourceRecordId)) errors.push(`${prefix}_duplicate_source_record_id`);
     else sourceRecordIds.add(record.sourceRecordId);
 
+    if (!nonEmpty(record.sourceNamespace)) errors.push(`${prefix}_source_namespace_missing`);
     if (!nonEmpty(record.externalPropertyKey)) errors.push(`${prefix}_external_property_key_missing`);
-    else if (externalPropertyKeys.has(record.externalPropertyKey)) errors.push(`${prefix}_duplicate_external_property_key`);
-    else externalPropertyKeys.add(record.externalPropertyKey);
+    else if (nonEmpty(record.sourceNamespace)) {
+      const identityKey = JSON.stringify([record.sourceNamespace.trim(), record.externalPropertyKey.trim()]);
+      if (externalPropertyKeys.has(identityKey)) errors.push(`${prefix}_duplicate_external_property_key`);
+      else externalPropertyKeys.add(identityKey);
+    }
 
     if (!nonEmpty(record.sourceStatus)) errors.push(`${prefix}_source_status_missing`);
     if (!validTimestamp(record.observedAt)) errors.push(`${prefix}_observed_at_invalid`);
