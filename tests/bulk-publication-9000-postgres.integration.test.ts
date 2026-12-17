@@ -6,7 +6,10 @@ import {
   buildBulkImportPlan,
   parseBulkCsv,
 } from "../src/application/bulk-publication/csv-import.js";
-import { fingerprintBulkHeaders } from "../src/application/bulk-publication/field-mapping.js";
+import { fingerprintBulkHeaders, type BulkFieldMappingDefinition } from "../src/application/bulk-publication/field-mapping.js";
+import { runBulkMappingWorkerOnce } from "../src/application/bulk-publication/mapping-worker.js";
+import { PostgresBulkPublicationMappingTemplateStore } from "../src/infrastructure/db/postgres-bulk-publication-mapping-template-store.js";
+import { PostgresBulkPublicationMappingWorkerStore } from "../src/infrastructure/db/postgres-bulk-publication-mapping-worker-store.js";
 import { runBulkIntakeWorkerOnce } from "../src/application/bulk-publication/intake-worker.js";
 import {
   PostgresBulkPublicationBatchStore,
@@ -109,6 +112,38 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     assert.equal(created.totalItems, 9_000);
     assert.equal(metrics.insertChunks, 36, "9,000 rows must be inserted in 36 bounded DB chunks");
     assert.equal(metrics.maxRowsPerInsert, 250, "no DB insert chunk may exceed 250 rows");
+
+    const templateKey = randomUUID();
+    const definition: BulkFieldMappingDefinition = {
+      templateId: templateKey,
+      templateVersion: 1,
+      sourceNamespace: "b1f-9000-acceptance",
+      headerFingerprint: fingerprintBulkHeaders(parsed.headers),
+      rules: [
+        { targetField: "sourceId", sourceColumn: "source_id", transformation: { type: "trim" } },
+        { targetField: "address", sourceColumn: "address", transformation: { type: "normalize_whitespace" } },
+        { targetField: "priceKopecks", sourceColumn: "price", transformation: { type: "money_kopecks", decimalSeparator: "." } },
+      ],
+      requiredFields: ["sourceId"],
+    };
+    const templateStore = new PostgresBulkPublicationMappingTemplateStore(pool);
+    const template = await templateStore.createVersion({
+      ownerUserId: "11111111-1111-4111-8111-111111111111",
+      createdByUserId: "11111111-1111-4111-8111-111111111111",
+      templateKey,
+      expectedLatestVersion: 0,
+      name: "9,000-row mapping acceptance",
+      sourceHeaders: parsed.headers,
+      definition,
+    });
+    const snapshot = await templateStore.applyToBatch({
+      ownerUserId: "11111111-1111-4111-8111-111111111111",
+      createdByUserId: "11111111-1111-4111-8111-111111111111",
+      batchId: created.batchId,
+      templateKey: template.templateKey,
+      version: template.version,
+    });
+    assert.equal(snapshot.templateVersion, 1);
 
     const persisted = await pool.query(
       `SELECT COUNT(*)::int AS total,
@@ -258,6 +293,87 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       [created.batchId],
     );
     assert.deepEqual(finalCounts.rows[0], { total: 9_000, needs_review: 9_000, processing: 0 });
+
+    const mappingStore = new PostgresBulkPublicationMappingWorkerStore(pool);
+    const firstMapping = await runBulkMappingWorkerOnce(mappingStore, {
+      batchId: created.batchId,
+      userId: "11111111-1111-4111-8111-111111111111",
+      maxChunks: 10,
+      chunkSize: 250,
+    });
+    assert.equal(firstMapping.processedItems, 2_500);
+    assert.equal(firstMapping.blockedItems, 0);
+    assert.equal(firstMapping.status, "PENDING");
+
+    const abandonedMappingClaim = await mappingStore.claimNextMappingChunk({
+      batchId: created.batchId,
+      userId: "11111111-1111-4111-8111-111111111111",
+      chunkSize: 250,
+      leaseSeconds: 30,
+    });
+    assert.equal(abandonedMappingClaim?.items.length, 250);
+    assert.ok(abandonedMappingClaim);
+    const activeMappingLease = await runBulkMappingWorkerOnce(mappingStore, {
+      batchId: created.batchId,
+      userId: "11111111-1111-4111-8111-111111111111",
+      maxChunks: 10,
+      chunkSize: 250,
+    });
+    assert.equal(activeMappingLease.processedItems, 0, "a second mapping worker must not steal an active lease");
+
+    await pool.query(
+      "UPDATE bulk_publication_mapping_runs SET lease_expires_at=now()-interval '1 second' WHERE batch_id=$1::uuid",
+      [created.batchId],
+    );
+    const resumedMapping = await runBulkMappingWorkerOnce(mappingStore, {
+      batchId: created.batchId,
+      userId: "11111111-1111-4111-8111-111111111111",
+      maxChunks: 100,
+      chunkSize: 250,
+    });
+    assert.equal(resumedMapping.processedItems, 6_750, "the abandoned 250-row claim is recovered without losing rows");
+    assert.equal(resumedMapping.blockedItems, 0);
+    assert.equal(resumedMapping.status, "COMPLETED");
+
+    const mappedCounts = await pool.query(
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE readiness='NEEDS_REVIEW')::int AS needs_review,
+              COUNT(*) FILTER (WHERE readiness='BLOCKED')::int AS blocked,
+              COUNT(DISTINCT source_id)::int AS distinct_source_ids
+       FROM bulk_publication_batch_item_mappings WHERE batch_id=$1::uuid`,
+      [created.batchId],
+    );
+    assert.deepEqual(mappedCounts.rows[0], { total: 9_000, needs_review: 9_000, blocked: 0, distinct_source_ids: 9_000 });
+    const provenance = await pool.query(
+      `SELECT mapped_fields->>'sourceId' AS source_id,
+              mapped_fields->>'address' AS address,
+              mapped_fields->>'priceKopecks' AS price_kopecks,
+              provenance->'address'->>'rawValue' AS raw_address,
+              provenance->'address'->>'reviewStatus' AS review_status,
+              snapshot_sha256
+       FROM bulk_publication_batch_item_mappings
+       WHERE batch_id=$1::uuid AND sequence_no=1`,
+      [created.batchId],
+    );
+    assert.equal(provenance.rows[0]?.source_id, "property-00001");
+    assert.equal(provenance.rows[0]?.address, "Street 1");
+    assert.equal(provenance.rows[0]?.price_kopecks, "1000000000");
+    assert.equal(provenance.rows[0]?.raw_address, "Street 1");
+    assert.equal(provenance.rows[0]?.review_status, "UNVERIFIED_SOURCE_VALUE");
+    assert.equal(String(provenance.rows[0]?.snapshot_sha256).trim(), snapshot.snapshotSha256);
+
+    const repeatedMapping = await runBulkMappingWorkerOnce(mappingStore, {
+      batchId: created.batchId,
+      userId: "11111111-1111-4111-8111-111111111111",
+      maxChunks: 100,
+      chunkSize: 250,
+    });
+    assert.equal(repeatedMapping.processedItems, 0, "completed mapping runs must be idempotent");
+    assert.equal(
+      Number((await pool.query("SELECT COUNT(*)::int AS total FROM bulk_publication_batch_item_mappings WHERE batch_id=$1::uuid", [created.batchId])).rows[0]?.total),
+      9_000,
+      "mapping retries must not duplicate mapped rows",
+    );
   } finally {
     await pool?.end();
     if (databaseCreated) {
