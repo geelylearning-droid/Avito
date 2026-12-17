@@ -118,6 +118,24 @@ These findings are discovery-level, not a completed security or compatibility au
 A substantial implementation task may start only after its reuse audit is recorded and its decision is explicit. If discovery is incomplete, mark the task **BLOCKED — REUSE AUDIT REQUIRED** rather than silently beginning a bespoke implementation.
 
 
+## Expanded watchlist and reusable infrastructure candidates — 2026-12-17
+
+The dedicated comparative decision record is [BULK_PUBLICATION_REUSE_AUDIT_2026-12-17.md](BULK_PUBLICATION_REUSE_AUDIT_2026-12-17.md).
+
+Additional candidates to revisit by capability:
+
+| Repository | Capability | Current disposition |
+|---|---|---|
+| https://github.com/nick4man/victory | Residential real-estate Avito feed mapper and XML endpoint | PATTERN ONLY: no verified license; project testing notes report no feed controller specs; not a 9,000-row batch engine |
+| https://github.com/timgit/pg-boss | PostgreSQL-backed Node job queue | EVALUATE VIA SPIKE: MIT, Node >=22.12, potential batch-level orchestration; not a replacement for our item ledger |
+| https://github.com/graphile/worker | PostgreSQL-backed Node job queue | DEFER: MIT but current package engine >=22.18 exceeds our current >=22.13 floor |
+| https://github.com/NaturalIntelligence/fast-xml-builder | Structured XML serialization | PREFERRED B3 CANDIDATE: MIT; serializer only, not Avito schema logic |
+| https://github.com/NaturalIntelligence/fast-xml-validator | XML syntax and custom business-rule validation | EVALUATE: MIT; custom rules are not W3C XSD and do not prove Avito acceptance |
+| https://github.com/NaturalIntelligence/fast-xml-parser | XML parsing/building and syntax checks | OPTIONAL: MIT; avoid redundant dependencies if builder/validator packages suffice |
+| https://github.com/MissiaL/avito-api | Official Avito Business API OpenAPI snapshot and lookup skill | REFERENCE ONLY: original scripts/skill MIT; bundled official Avito docs/spec are identified as Avito-owned and are not MIT |
+
+The watchlist is expanded, not closed. Continue searching other owners, organizations, forks and ecosystems before future substantial work.
+
 ## Code-level follow-up: Avito Autoload candidates — 2026-12-17
 
 A focused source review was performed after the initial README scan. This is still a bounded inspection, not a complete security audit or live-account test.
