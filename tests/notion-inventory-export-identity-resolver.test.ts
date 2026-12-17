@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BulkPreparationIdentityConflictError } from "../src/application/bulk-publication/preparation-contract.js";\nimport { createReviewedDraftBatchItemProcessor } from "../src/application/bulk-publication/preparation-worker.js";
+import { BulkPreparationIdentityConflictError } from "../src/application/bulk-publication/preparation-contract.js";
+import { createReviewedDraftBatchItemProcessor } from "../src/application/bulk-publication/preparation-worker.js";
 import { NotionInventoryExportIdentityResolver } from "../src/application/bulk-publication/notion-inventory-export-identity-resolver.js";
 import type { BulkPreparationItem } from "../src/infrastructure/db/postgres-bulk-publication-preparation-store.js";
 
@@ -96,7 +97,8 @@ test("rejects an item namespace that differs from the immutable mapping snapshot
   );
 });
 
-\ntest("converts resolver identity conflicts into BLOCKED rows without invoking the model",async()=>{
+
+test("converts resolver identity conflicts into BLOCKED rows without invoking the model",async()=>{
   let modelCalls=0;
   const processor=createReviewedDraftBatchItemProcessor({
     db:{} as never,
