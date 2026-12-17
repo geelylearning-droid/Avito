@@ -359,3 +359,19 @@ Production-ready does **not** mean “code compiles”. At minimum:
 - incident/rollback procedures;
 - acceptance tests for unknown-data semantics;
 - explicit evidence that no prohibited automation path exists.
+
+
+## 2A. Product delivery governance — vertical-slice-first
+
+The system is delivered in complete employee workflows, not by maximizing the number of independent technical modules.
+
+1. **One primary product direction:** work on one primary product outcome at a time. Supporting discovery may run in parallel only when bounded and non-blocking.
+2. **Vertical-slice completion:** prioritize an end-to-end employee capability over further infrastructure expansion. For Publication Studio, the first slice is passport/source facts → human fact review → grounded title/description → readiness → employee-visible result.
+3. **Batch after single-item proof:** extend a working single-property flow to 100 objects before treating the same workflow as ready for the 9,000-object scale gate.
+4. **Infrastructure freeze:** once an infrastructure substage is sufficient to support the next product slice, freeze its expansion. Add more only when a demonstrated end-to-end blocker requires it.
+5. **Evidence separation:** CI VERIFIED, employee ACCEPTED, live integration VERIFIED, and business impact MEASURED are distinct states. Never substitute one for another.
+6. **No silent readiness:** imported or mapped facts remain unverified until reviewed. A missing authoritative inventory source blocks reconciliation/readiness; it does not justify inferred property identity.
+7. **Official contract before serializer:** Avito XML/category-specific generation remains blocked until the current official real-estate schema, fields, enums, dependencies and media rules are verified.
+8. **Scope discipline:** every substantial task states employee outcome, acceptance criteria, dependencies and out-of-scope actions before implementation. Re-check existing repositories and internal capabilities before adding another subsystem.
+
+The owner-approved sequence and stop/go gates are maintained in [ROADMAP.md](ROADMAP.md), [DEVELOPMENT_EXECUTION_PLAN.md](DEVELOPMENT_EXECUTION_PLAN.md), and ADR [2026-12-17-vertical-slice-first-delivery.md](adr/2026-12-17-vertical-slice-first-delivery.md).
