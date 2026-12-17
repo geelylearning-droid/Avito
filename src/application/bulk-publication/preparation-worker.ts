@@ -241,7 +241,7 @@ export interface BulkPreparationWorkerResult {
 export async function runBulkPreparationWorkerOnce(
   store: BulkPreparationWorkerStore,
   processItem: (batchId: string, userId: string, item: BulkPreparationItem, leaseContext: BulkPreparationPersistenceContext) => Promise<BulkPreparationItemCompletion>,
-  options: { batchLimit?: number; maxChunks?: number; chunkSize?: number; leaseSeconds?: number } = {},
+  options: { batchLimit?: number; maxChunks?: number; chunkSize?: number; leaseSeconds?: number; heartbeatIntervalMs?: number } = {},
 ): Promise<BulkPreparationWorkerResult> {
   const batchLimit = options.batchLimit ?? 10;
   const maxChunks = options.maxChunks ?? 10;
@@ -264,7 +264,10 @@ export async function runBulkPreparationWorkerOnce(
       let authorizationRevoked = false;
       let heartbeatFailure: unknown;
       let heartbeatInFlight: Promise<void> | undefined;
-      const heartbeatIntervalMs=Math.max(1000,Math.floor(leaseSeconds*1000/3));
+      const heartbeatIntervalMs=options.heartbeatIntervalMs ?? Math.max(1000,Math.floor(leaseSeconds*1000/3));
+      if (!Number.isInteger(heartbeatIntervalMs) || heartbeatIntervalMs < 10 || heartbeatIntervalMs > leaseSeconds*1000/3) {
+        throw new Error("heartbeatIntervalMs must be at least 10ms and no more than one third of the lease duration.");
+      }
       const heartbeatTimer=setInterval(()=>{
         if (heartbeatFailure || heartbeatInFlight) return;
         heartbeatInFlight=store.renewLease({
