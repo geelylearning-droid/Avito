@@ -80,15 +80,53 @@ test("idempotent retry returns existing batch and rejects a different source fin
 test("item pagination joins through an owner-scoped batch",async()=>{
   const db=new FakeDb((sql)=>sql.includes("INNER JOIN bulk_publication_batches")
     ?{rows:[{id:itemId,sequence_no:1,row_number:2,source_id:"object-001",
-      content_hash:"b".repeat(64),action:"CREATE",status:"PENDING",
-      value_payload:{source_id:"object-001"},issues:[],attempts:0}]}
+      content_hash:"b".repeat(64),action:"CREATE",status:"NEEDS_REVIEW",
+      value_payload:{source_id:"object-001"},issues:[],attempts:1,
+      mapping_status:"APPLIED",mapped_payload:{sourceId:"object-001",address:"Main 1"},
+      field_provenance:{sourceId:{sourceColumn:"external_id",rawValue:"object-001",transformation:"trim",templateVersion:1}},
+      mapping_issues:[],mapping_snapshot_sha256:"d".repeat(64)}]}
     :{rows:[]});
   const store=new PostgresBulkPublicationBatchStore(db);
   const result=await store.listItems({batchId,userId,afterSequence:0,limit:10});
   assert.equal(result.length,1);
+  assert.equal(result[0]?.mappingStatus,"APPLIED");
+  assert.deepEqual(result[0]?.mappedFields,{sourceId:"object-001",address:"Main 1"});
+  assert.equal(result[0]?.fieldProvenance.sourceId.sourceColumn,"external_id");
+  assert.equal(result[0]?.mappingSnapshotSha256,"d".repeat(64));
   const query=db.client.calls[0];
   assert.match(query?.sql ?? "",/INNER JOIN bulk_publication_batches/);
   assert.match(query?.sql ?? "",/batch.created_by_user_id=\$2::uuid/);
+});
+
+
+test("batch detail returns mapping stage state and row-level mapping counts",async()=>{
+  const db=new FakeDb((sql)=>{
+    if(sql.includes("SELECT * FROM bulk_publication_batches")){
+      return {rows:[{
+        id:batchId,status:"COMPLETED",source_file_name:"inventory.csv",source_format:"CSV",
+        total_items:9000,next_sequence:9001,chunk_size:250,
+        action_counts:{CREATE:9000,UPDATE_CANDIDATE:0,NOOP:0,CONFLICT:0},
+        mapping_status:"RUNNING",mapping_next_sequence:2501,
+        created_at:"2026-12-17T10:00:00.000Z",updated_at:"2026-12-17T10:10:00.000Z",
+      }]};
+    }
+    if(sql.includes("GROUP BY status"))return {rows:[
+      {status:"NEEDS_REVIEW",count:9000},
+    ]};
+    if(sql.includes("GROUP BY mapping_status"))return {rows:[
+      {mapping_status:"APPLIED",count:2500},
+      {mapping_status:"PENDING",count:6500},
+    ]};
+    return {rows:[]};
+  });
+  const store=new PostgresBulkPublicationBatchStore(db);
+  const result=await store.getBatch(batchId,userId);
+  assert.ok(result);
+  assert.equal(result.mappingStatus,"RUNNING");
+  assert.equal(result.mappingNextSequence,2501);
+  assert.deepEqual(result.mappingCounts,{APPLIED:2500,PENDING:6500});
+  assert.equal(db.client.calls.length,3);
+  assert.match(db.client.calls[2]?.sql??"",/created_by_user_id/);
 });
 
 test("claim uses the persisted cursor, bounded chunk size and database-clock lease",async()=>{
