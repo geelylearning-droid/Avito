@@ -1,5 +1,8 @@
 import { buildProfitabilityRanking } from "../src/application/analytics/profitability-ranking.js";
 import { createServer } from "node:http";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, basename } from "node:path";
 import { assertLoopbackBindHost } from "../src/application/auth/deployment-security.js";
 import pg from "pg";
 import { createHash, randomUUID } from "node:crypto";
@@ -24,6 +27,9 @@ import { PostgresPropertyKnowledgeStore } from "../src/infrastructure/db/postgre
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
+import { PostgresBulkPublicationBatchStore } from "../src/infrastructure/db/postgres-bulk-publication-batch-store.js";
+import { parseBulkCsv, buildBulkImportPlan } from "../src/application/bulk-publication/csv-import.js";
+import { parseBulkXlsx } from "../src/application/bulk-publication/xlsx-import.js";
 import { LocalMediaStorage } from "../src/infrastructure/storage/local-media-storage.js";
 import { PostgresListingContentAssignmentStore } from "../src/infrastructure/db/postgres-listing-content-assignment-store.js";
 import { buildCompetitorSnapshot } from "../src/application/competitive-intelligence/competitor-url.js";
@@ -66,6 +72,7 @@ const databaseUrl = process.env.DATABASE_URL?.trim();
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
 const mediaStorage = new LocalMediaStorage(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
+const bulkPublicationStore = pool ? new PostgresBulkPublicationBatchStore(pool) : undefined;
 const employeeAuthStore = pool ? new PostgresEmployeeAuthStore(pool) : undefined;
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 const dummyPasswordHashPromise = hashEmployeePassword("content-studio-dummy-auth-check-" + randomUUID());
