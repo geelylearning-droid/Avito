@@ -63,8 +63,11 @@ export function resolveApprovedPropertyIdentity(
   mappings: readonly ApprovedPropertyIdentityMapping[],
 ): PropertyIdentityResolution {
   if (!validReference(reference)) return { status: "UNRESOLVED", reason: "REFERENCE_INCOMPLETE" };
+  if (!Array.isArray(mappings) || mappings.some(mapping => !validReference(mapping))) {
+    return { status: "BLOCKED", reason: "MAPPING_AUDIT_INCOMPLETE" };
+  }
   const key = exactKey(reference);
-  const candidates = mappings.filter(mapping => validReference(mapping) && exactKey(mapping) === key);
+  const candidates = mappings.filter(mapping => exactKey(mapping) === key);
   if (candidates.length === 0) return { status: "UNRESOLVED", reason: "NO_APPROVED_MAPPING" };
   if (candidates.length !== 1) return { status: "BLOCKED", reason: "MAPPING_CONFLICT" };
 
