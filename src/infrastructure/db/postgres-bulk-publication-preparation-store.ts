@@ -64,6 +64,8 @@ function mapItem(row: Record<string, unknown>): BulkPreparationItem {
       ? row.mapping_issues as Array<{ code: string; message: string; targetField?: string }>
       : [],
     ...(row.mapping_snapshot_sha256 == null ? {} : { mappingSnapshotSha256: String(row.mapping_snapshot_sha256).trim() }),
+    ...(row.source_namespace == null ? {} : { sourceNamespace: String(row.source_namespace).trim() }),
+    mappingSnapshotVerified: row.snapshot_valid === true,
     attempts: Number(row.preparation_attempts ?? 0),
   };
 }
@@ -254,12 +256,21 @@ export class PostgresBulkPublicationPreparationStore {
         );
       }
       const pending = await client.query(
-        `SELECT id::text,sequence_no,row_number,source_id,action,status,mapping_status,
-                mapped_payload,field_provenance,mapping_issues,mapping_snapshot_sha256,preparation_attempts
-         FROM bulk_publication_batch_items
-         WHERE batch_id=$1::uuid AND preparation_status='PENDING'
-           AND sequence_no >= $2
-         ORDER BY sequence_no LIMIT $3 FOR UPDATE`,
+        `SELECT item.id::text,item.sequence_no,item.row_number,item.source_id,item.action,item.status,item.mapping_status,
+                item.mapped_payload,item.field_provenance,item.mapping_issues,item.mapping_snapshot_sha256,item.preparation_attempts,
+                snapshot.mapping_definition->>'sourceNamespace' AS source_namespace,
+                (snapshot.batch_id IS NOT NULL
+                  AND snapshot.owner_user_id=batch.created_by_user_id
+                  AND snapshot.snapshot_sha256=item.mapping_snapshot_sha256
+                  AND length(trim(COALESCE(snapshot.mapping_definition->>'sourceNamespace',''))) BETWEEN 1 AND 160
+                  AND jsonb_typeof(snapshot.mapping_definition)='object') AS snapshot_valid
+         FROM bulk_publication_batch_items item
+         INNER JOIN bulk_publication_batches batch ON batch.id=item.batch_id
+         LEFT JOIN bulk_publication_batch_mapping_snapshots snapshot
+           ON snapshot.batch_id=item.batch_id AND snapshot.owner_user_id=batch.created_by_user_id
+         WHERE item.batch_id=$1::uuid AND item.preparation_status='PENDING'
+           AND item.sequence_no >= $2
+         ORDER BY item.sequence_no LIMIT $3 FOR UPDATE OF item`,
         [input.batchId, Number(batch.preparation_next_sequence), chunkSize],
       );
       if (!pending.rows.length) {
