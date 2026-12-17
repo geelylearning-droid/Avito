@@ -1647,6 +1647,31 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    const bulkBatchActionMatch = req.method === "POST"
+      ? /^\/api\/bulk-publication\/batches\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/(queue|pause)$/i.exec(req.url ?? "")
+      : null;
+    if (bulkBatchActionMatch) {
+      if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migration 0068." }); return; }
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      if (session.user.role !== "admin" && session.user.role !== "reviewer") {
+        sendJson(res, 403, { error: "Reviewer or administrator role required." }); return;
+      }
+      if (!hasValidCsrf(req, session.csrfTokenHash)) {
+        sendJson(res, 403, { error: "CSRF validation failed." }); return;
+      }
+      const batchId = bulkBatchActionMatch[1]!;
+      const action = bulkBatchActionMatch[2]!;
+      const changed = action === "queue"
+        ? await bulkBatchStore.queueBatch(batchId, session.user.id)
+        : await bulkBatchStore.pauseBatch(batchId, session.user.id);
+      if (!changed) { sendJson(res, 409, { error: "Batch cannot perform this action in its current state." }); return; }
+      const batch = await bulkBatchStore.getBatch(batchId, session.user.id);
+      if (!batch) { sendJson(res, 404, { error: "Batch not found." }); return; }
+      sendJson(res, 200, { batch, action });
+      return;
+    }
+
     if (req.method === "GET" && req.url === "/api/auth/users") {
       if (!employeeAuthStore) { sendJson(res, 503, { error: "Employee authentication requires DATABASE_URL and migration 0063." }); return; }
       const session = await resolveEmployeeSession(req);
