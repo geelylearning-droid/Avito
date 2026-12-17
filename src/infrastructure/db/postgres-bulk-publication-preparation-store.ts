@@ -418,7 +418,35 @@ export class PostgresBulkPublicationPreparationStore {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
-      // Lock authorization and canonical identity rows before the batch/item lease.
+      // Canonical lock order: employee → grant → property → passport → batch → item.
+      const employee = await client.query(
+        `SELECT role FROM content_studio_users
+         WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
+         FOR SHARE`,
+        [context.userId],
+      );
+      const role = employee.rows[0]?.role;
+      if (!role) throw new BulkPreparationAuthorizationError();
+      if (String(role) === "reviewer") {
+        const grant = await client.query(
+          `SELECT user_id FROM content_studio_property_grants
+           WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE`,
+          [context.userId,identity.propertyId],
+        );
+        if (!grant.rows.length) throw new BulkPreparationAuthorizationError("The current employee property grant is missing or was revoked.");
+      }
+      const property = await client.query(
+        "SELECT id FROM properties WHERE id=$1::uuid FOR KEY SHARE",
+        [identity.propertyId],
+      );
+      if (!property.rows.length) throw new BulkPreparationIdentityConflictError("Resolved canonical property does not exist.");
+      const passport = await client.query(
+        `SELECT id FROM passport_documents
+         WHERE id=$1::uuid AND property_id=$2::uuid AND status='REVIEWED'
+         FOR SHARE`,
+        [identity.passportId,identity.propertyId],
+      );
+      if (!passport.rows.length) throw new BulkPreparationIdentityConflictError("Resolved passport is not REVIEWED for the exact canonical property.");
       const batch = await client.query(
         `SELECT id FROM bulk_publication_batches
          WHERE id=$1::uuid AND created_by_user_id=$2::uuid
