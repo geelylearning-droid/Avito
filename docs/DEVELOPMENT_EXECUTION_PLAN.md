@@ -508,8 +508,10 @@ A task is closed when its written acceptance criteria pass on the exact candidat
 1. PR #224 shared reviewed-draft service: exact SHA `909b0eae5bea7ed3da272e98f884d4000c64847f`; automatic CI run #50054117943 completed SUCCESS. PR remains Draft/unmerged.
 2. Build the 100-object synthetic Publication Studio vertical slice against the shared service and existing batch ledger, only after the recorded 100-object reuse/acceptance contract is reviewed. Do not create a second generator or queue.
 3. Run mixed-failure, idempotency, interruption/restart, provenance and employee-review acceptance.
-4. Only then select/configure an authoritative production inventory source for real passport/object association.
-5. Keep B3 XML blocked until the current official Avito residential category contract and media rules are verified. No live Autoload or listing mutation.
+4. Complete the combined isolated PostgreSQL + shared-generator acceptance for PR #225, including persisted idempotency/audit, mixed failures and interruption/restart. The current two complementary tests are not yet a single end-to-end database journey.
+5. Add the employee batch-progress and per-object review surface after the identity boundary is defined; browser walkthrough remains open because desktop hardware is unavailable.
+6. Only then select/configure an authoritative production inventory source for real passport/object association. Until selected, production identity remains NOT_CONFIGURED and no READY status may be inferred.
+7. Keep B3 XML blocked until the current official Avito residential category contract and media rules are verified. No live Autoload or listing mutation.
 
 The documentation baseline PR #202 head `82f4dd3aba24cfa4ef00cf85436565028595e988` passed automatic CI run #50054393540. This records CI for that exact prior documentation revision; subsequent governance-document edits require their own automatic CI evidence.
 
@@ -534,3 +536,8 @@ If a candidate looks materially better during implementation:
 A candidate's popularity or README is not proof. A failed hard gate means reject/defer and document evidence. A completed in-house implementation is not protected from replacement if the candidate is better. Conversely, do not replace a whole system when the candidate only covers one component.
 
 This is an explicit exception to research freeze: verified superiority is a valid trigger to reopen a decision. Research still ends once the comparative decision is supported.
+
+
+**Progress update — 2026-12-17, PR #225:** the bounded preparation-stage store and worker now reuse the PR #224 reviewed-draft service and existing batch ledger. The candidate adds migration 0071, database-clock leases, bounded claims, per-item outcomes, stale-worker fencing, durable generation idempotency and stored retry responses. A synthetic processor test covers 100 rows with mixed outcomes and a retry; a separate real PostgreSQL test covers a 100-row preparation batch, lease expiry/reclaim, stale-worker rejection and final status/event reconciliation. Exact candidate SHA `0eb31a0152828509e09bf64dc62abd4d7252407a`; automatic CI run #50059348225 is in progress, so this is not yet marked CI VERIFIED. PR #225 is Draft/open/unmerged and stacked on PR #224.
+
+**Acceptance boundary:** do not call the 100-object vertical slice complete yet. The real PostgreSQL store test and synthetic processor test are separate; a combined PostgreSQL test through the shared generator and Content Studio persistence remains. Employee progress/review UI and browser acceptance remain open. Production identity/passport association remains NOT_CONFIGURED until an authoritative agency inventory contract is selected.
