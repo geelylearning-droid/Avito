@@ -9,6 +9,7 @@ Project documentation lives here.
 - `ROADMAP.md` — implementation priorities and evidence gates.
 - `adr/2026-12-17-vertical-slice-first-delivery.md` — owner-approved vertical-slice-first delivery decision.
 - `VERTICAL_SLICE_100_OBJECT_ACCEPTANCE.md` — next 100-object synthetic Publication Studio end-to-end acceptance contract; confirms the existing single-property path and defines the next measurable employee outcome.
+- `100_OBJECT_ORCHESTRATION_REUSE_AUDIT_2026-12-17.md` — targeted reuse/build decision for the 100-object workflow, including identity constraints and the required reusable draft-generation service.
 - `OPEN_SOURCE_FIRST_DEVELOPMENT_POLICY.md` — mandatory open-source-first discovery, reuse/build decision gate, repository watchlist and audit requirements before substantial implementation.
 
 ## Audits and implementation contracts
