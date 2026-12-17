@@ -197,6 +197,9 @@ export class PostgresBulkPublicationMappingTemplateStore {
       const template=templateResult.rows[0];
       if(!template)throw new Error("Mapping template version not found in the requested owner scope.");
       const templateHeaderFingerprint=String(template.header_fingerprint).trim();
+      const templateSourceHeaders=template.source_headers as string[];
+      if(!Array.isArray(templateSourceHeaders)||fingerprintBulkHeaders(templateSourceHeaders)!==templateHeaderFingerprint)
+        throw new Error("Stored mapping template source-header fingerprint is invalid.");
       if(templateHeaderFingerprint!==sourceHeaderFingerprint)
         throw new Error("Mapping template headers do not match the imported batch; create or select a matching template.");
       const definition=template.mapping_definition as BulkFieldMappingDefinition;
