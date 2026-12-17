@@ -140,9 +140,9 @@ async function runBaselinePass(pass: number): Promise<void> {
     });
     assert.equal(created.created, true);
     assert.equal(created.totalItems, 60);
-    assert.equal(await batchStore.queueBatch(created.batchId, USER_ID), true);
-    await runBulkIntakeWorkerOnce(batchStore, { batchLimit: 10, maxChunks: 10, chunkSize: 25 });
 
+    // Attach the immutable mapping snapshot while the batch is still IMPORTED.
+    // Queueing intake changes the batch status, after which snapshot application is forbidden.
     const definition = JSON.parse(await fixtureFile("mapping-template.json"));
     const templateStore = new PostgresBulkPublicationMappingTemplateStore(db);
     await templateStore.createVersion({
@@ -161,6 +161,9 @@ async function runBaselinePass(pass: number): Promise<void> {
       templateKey: definition.templateId,
       version: 1,
     });
+
+    assert.equal(await batchStore.queueBatch(created.batchId, USER_ID), true);
+    await runBulkIntakeWorkerOnce(batchStore, { batchLimit: 10, maxChunks: 10, chunkSize: 25 });
     const mappingStore = new PostgresBulkPublicationMappingApplicationStore(db);
     const mappingResult = await runBulkMappingApplicationWorkerOnce(mappingStore, { maxChunks: 10, chunkSize: 25 });
     assert.equal(mappingResult.remainingWork, false);
