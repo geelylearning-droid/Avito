@@ -2,6 +2,8 @@ import { buildProfitabilityRanking } from "../src/application/analytics/profitab
 import { parseBulkCsv, buildBulkImportPlan } from "../src/application/bulk-publication/csv-import.js";
 import { parseBulkXlsx } from "../src/application/bulk-publication/xlsx-import.js";
 import { PostgresBulkPublicationBatchStore } from "../src/infrastructure/db/postgres-bulk-publication-batch-store.js";
+import { PostgresBulkPublicationMappingTemplateStore } from "../src/infrastructure/db/postgres-bulk-publication-mapping-template-store.js";
+import { fingerprintBulkHeaders, BULK_CANONICAL_FIELDS, type BulkFieldMappingRule, type BulkCanonicalField } from "../src/application/bulk-publication/field-mapping.js";
 import { createServer } from "node:http";
 import { assertLoopbackBindHost } from "../src/application/auth/deployment-security.js";
 import pg from "pg";
@@ -85,6 +87,7 @@ const cpxSnapshotStore = pool ? new PostgresCpxSnapshotStore(pool) : undefined;
 const economicSnapshotStore = pool ? new PostgresEconomicSnapshotStore(pool) : undefined;
 const learningStore = pool ? new PostgresLearningStore(pool) : undefined;
 const bulkBatchStore = pool ? new PostgresBulkPublicationBatchStore(pool) : undefined;
+const bulkMappingTemplateStore = pool ? new PostgresBulkPublicationMappingTemplateStore(pool) : undefined;
 let avitoReadOnlyApi: AvitoReadOnlyApi | undefined;
 try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Optional until Avito credentials are configured. */ }
 
@@ -139,6 +142,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="results-head"><h3 style="font-size:14px;margin:0">Мои пакеты</h3><button class="copy" id="bulk-refresh" type="button">Обновить</button></div>
 <div id="bulk-batch-list" class="photo-grid"></div>
 <div id="bulk-batch-detail" style="margin-top:16px"></div>
+<div id="bulk-mapping-editor" style="margin-top:16px"></div>
 </div>
 </section>
 <details class="toolbox" id="saved-history"><summary>История сохранённых объектов и версий</summary>
@@ -1191,6 +1195,60 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       });
     }catch(error){const message=document.createElement("p");message.className="muted";message.textContent=error.message;list.append(message);}
   }
+  async function loadBulkMappingEditor(batchId){
+    const target=byId("bulk-mapping-editor");
+    if(!target)return;
+    target.replaceChildren();
+    if(!authUser||!(authUser.role==="admin"||authUser.role==="reviewer"))return;
+    try{
+      const context=await request("/api/bulk-publication/batches/"+encodeURIComponent(batchId)+"/mapping-context");
+      const heading=document.createElement("h3");heading.style.fontSize="14px";heading.textContent="Сопоставление колонок";target.append(heading);
+      const note=document.createElement("p");note.className="muted";note.textContent="Выберите соответствие исходных колонок полям системы. Значения останутся непроверенными и не создадут объявления.";target.append(note);
+      if(context.snapshot){
+        const saved=document.createElement("p");saved.className="muted";saved.textContent="К пакету уже прикреплён неизменяемый снимок сопоставления: "+context.snapshot.templateKey+" · версия "+context.snapshot.templateVersion+". Для изменения создайте новую версию в отдельной операции.";target.append(saved);
+        return;
+      }
+      if(context.batchStatus!=="IMPORTED"){
+        const blocked=document.createElement("p");blocked.className="muted";blocked.textContent="Сопоставление можно прикрепить только к импортированному пакету до постановки в очередь.";target.append(blocked);return;
+      }
+      const name=document.createElement("input");name.placeholder="Название шаблона, например Экспорт агентства";name.maxLength=120;name.style.cssText="width:100%;padding:10px;border:1px solid #dfe3da;border-radius:9px;margin:6px 0";target.append(name);
+      const namespace=document.createElement("input");namespace.placeholder="Источник данных, например agency-export";namespace.maxLength=160;namespace.value="agency-export";namespace.style.cssText=name.style.cssText;target.append(namespace);
+      const rows=document.createElement("div");rows.className="photo-grid";rows.style.marginTop="10px";target.append(rows);
+      const fields=[["sourceId","Стабильный ID"],["address","Адрес"],["complex","ЖК"],["propertyType","Тип объекта"],["rooms","Комнатность"],["areaM2","Площадь, м²"],["kitchenAreaM2","Площадь кухни, м²"],["floor","Этаж"],["floorsTotal","Этажность"],["priceKopecks","Цена (копейки)"]];
+      const selects=[];
+      context.headers.forEach(function(header){
+        const row=document.createElement("div");row.className="photo-card";
+        const label=document.createElement("label");label.textContent=header;label.style.cssText="display:block;font-weight:650;margin-bottom:7px;overflow-wrap:anywhere";row.append(label);
+        const select=document.createElement("select");select.style.cssText="width:100%;padding:10px;border:1px solid #dfe3da;border-radius:9px";
+        const empty=document.createElement("option");empty.value="";empty.textContent="Не сопоставлять";select.append(empty);
+        fields.forEach(function(field){const option=document.createElement("option");option.value=field[0];option.textContent=field[1];select.append(option);});
+        select.dataset.sourceColumn=header;row.append(select);rows.append(row);selects.push(select);
+      });
+      const save=document.createElement("button");save.type="button";save.className="copy";save.textContent="Сохранить сопоставление и прикрепить к пакету";save.style.marginTop="12px";target.append(save);
+      const status=document.createElement("p");status.className="muted";status.setAttribute("aria-live","polite");target.append(status);
+      save.addEventListener("click",async function(){
+        const rules=selects.filter(function(select){return !!select.value;}).map(function(select){
+          const field=select.value;
+          let transformation={type:"trim"};
+          if(["rooms","floor","floorsTotal"].includes(field))transformation={type:"integer"};
+          if(["areaM2","kitchenAreaM2"].includes(field))transformation={type:"decimal",decimalSeparator:",",scale:2};
+          if(field==="priceKopecks")transformation={type:"money_kopecks",decimalSeparator:",",groupSeparator:" "};
+          return {targetField:field,sourceColumn:select.dataset.sourceColumn,transformation:transformation};
+        });
+        if(!name.value.trim()||!namespace.value.trim()){status.textContent="Укажите название шаблона и источник.";return;}
+        if(!rules.some(function(rule){return rule.targetField==="sourceId";})){status.textContent="Обязательно сопоставьте стабильный ID объекта.";return;}
+        save.disabled=true;status.textContent="Проверяем сопоставление и сохраняем неизменяемую версию…";
+        try{
+          const result=await request("/api/bulk-publication/batches/"+encodeURIComponent(batchId)+"/mapping-template",{
+            method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},
+            body:JSON.stringify({name:name.value,sourceNamespace:namespace.value,rules:rules,requiredFields:["sourceId"]})
+          });
+          status.textContent="Сохранено и прикреплено: версия "+result.template.version+". Значения по-прежнему требуют проверки.";
+          await loadBulkMappingEditor(batchId);
+        }catch(error){status.textContent=error.message;save.disabled=false;}
+      });
+    }catch(error){const message=document.createElement("p");message.className="muted";message.textContent=error.message;target.append(message);}
+  }
   async function loadBulkBatchDetail(batchId,afterSequence){
     const target=byId("bulk-batch-detail");target.replaceChildren();
     const loading=document.createElement("p");loading.className="muted";loading.textContent="Загружаем строки…";target.append(loading);
@@ -1202,6 +1260,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       const statuses=data.batch.statusCounts||{};
       summary.textContent="Всего строк: "+data.batch.totalItems+" · CREATE-кандидаты: "+(data.batch.actionCounts.CREATE||0)+" · UPDATE-кандидаты: "+(data.batch.actionCounts.UPDATE_CANDIDATE||0)+" · NOOP: "+(data.batch.actionCounts.NOOP||0)+" · конфликты: "+(data.batch.actionCounts.CONFLICT||0)+" · на проверке: "+(statuses.NEEDS_REVIEW||0)+" · заблокировано: "+(statuses.BLOCKED||0)+" · ожидают: "+(statuses.PENDING||0);
       target.append(summary);
+      await loadBulkMappingEditor(batchId);
       const warning=document.createElement("p");warning.className="muted";warning.textContent="Важно: сравнение с существующим каталогом не выполнено. CREATE/UPDATE — предварительные действия. Фоновая проверка не создаёт объявления и не подтверждает факты: без сопоставления полей, проверенного паспорта и сверки каталога запись останется на ручной проверке.";target.append(warning);
       if(authUser&&(authUser.role==="admin"||authUser.role==="reviewer")){
         const action=document.createElement("button");action.type="button";action.className="copy";
@@ -1557,6 +1616,60 @@ const server = createServer(async (req, res) => {
       }
       await employeeAuthStore.revokeSession(sha256Hex(rawSession));
       sendJson(res, 200, { authenticated: false }, clearAuthCookieHeaders(req));
+      return;
+    }
+
+    const bulkMappingContextMatch = req.method === "GET"
+      ? /^\\/api\\/bulk-publication\\/batches\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/mapping-context$/i.exec(req.url ?? "")
+      : null;
+    if (bulkMappingContextMatch) {
+      if (!pool || !bulkBatchStore || !bulkMappingTemplateStore) { sendJson(res,503,{error:"Bulk mapping requires DATABASE_URL and migrations 0068–0069."}); return; }
+      const session=await resolveEmployeeSession(req);
+      if(!session){sendJson(res,401,{error:"Authentication required."});return;}
+      const batchId=bulkMappingContextMatch[1]!;
+      const batch=await bulkBatchStore.getBatch(batchId,session.user.id);
+      if(!batch){sendJson(res,404,{error:"Batch not found."});return;}
+      const source=await pool.query("SELECT source_headers FROM bulk_publication_batches WHERE id=$1::uuid AND created_by_user_id=$2::uuid",[batchId,session.user.id]);
+      const headers=source.rows[0]?.source_headers;
+      if(!Array.isArray(headers)){sendJson(res,409,{error:"This batch has no saved source headers; re-import it before mapping."});return;}
+      const snapshot=await pool.query("SELECT template_key,template_version,snapshot_sha256 FROM bulk_publication_batch_mapping_snapshots WHERE batch_id=$1::uuid AND owner_user_id=$2::uuid",[batchId,session.user.id]);
+      sendJson(res,200,{batchStatus:batch.status,headers,templates:await bulkMappingTemplateStore.listLatest(session.user.id,50),
+        snapshot:snapshot.rows[0]?{templateKey:String(snapshot.rows[0].template_key??""),templateVersion:Number(snapshot.rows[0].template_version),snapshotSha256:String(snapshot.rows[0].snapshot_sha256)}:null});
+      return;
+    }
+
+    const bulkMappingCreateMatch = req.method === "POST"
+      ? /^\\/api\\/bulk-publication\\/batches\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/mapping-template$/i.exec(req.url ?? "")
+      : null;
+    if (bulkMappingCreateMatch) {
+      if(!pool||!bulkBatchStore||!bulkMappingTemplateStore){sendJson(res,503,{error:"Bulk mapping requires DATABASE_URL and migrations 0068–0069."});return;}
+      const session=await resolveEmployeeSession(req);
+      if(!session){sendJson(res,401,{error:"Authentication required."});return;}
+      if(session.user.role!=="admin"&&session.user.role!=="reviewer"){sendJson(res,403,{error:"Reviewer or administrator role required."});return;}
+      if(!hasValidCsrf(req,session.csrfTokenHash)){sendJson(res,403,{error:"CSRF validation failed."});return;}
+      const batchId=bulkMappingCreateMatch[1]!;
+      const batch=await bulkBatchStore.getBatch(batchId,session.user.id);
+      if(!batch){sendJson(res,404,{error:"Batch not found."});return;}
+      if(batch.status!=="IMPORTED"){sendJson(res,409,{error:"A mapping can only be attached to an imported batch."});return;}
+      const source=await pool.query("SELECT source_headers FROM bulk_publication_batches WHERE id=$1::uuid AND created_by_user_id=$2::uuid",[batchId,session.user.id]);
+      const headers=source.rows[0]?.source_headers;
+      if(!Array.isArray(headers)){sendJson(res,409,{error:"This batch has no saved source headers; re-import it before mapping."});return;}
+      const raw=await readBody(req,128_000);
+      if(!isObject(raw)||typeof raw.name!=="string"||typeof raw.sourceNamespace!=="string"||!Array.isArray(raw.rules)||raw.rules.length<1||raw.rules.length>128
+        ||!Array.isArray(raw.requiredFields)||!raw.requiredFields.every(x=>typeof x==="string"&&BULK_CANONICAL_FIELDS.includes(x as BulkCanonicalField))){
+        sendJson(res,400,{error:"Invalid mapping template payload."});return;
+      }
+      const rules=raw.rules as BulkFieldMappingRule[];
+      const templateKey=randomUUID();
+      const definition={templateId:templateKey,templateVersion:1,sourceNamespace:raw.sourceNamespace.trim(),
+        headerFingerprint:fingerprintBulkHeaders(headers as string[]),rules,requiredFields:raw.requiredFields as BulkCanonicalField[]};
+      try{
+        const template=await bulkMappingTemplateStore.createVersion({ownerUserId:session.user.id,createdByUserId:session.user.id,
+          templateKey,expectedLatestVersion:0,name:raw.name,sourceHeaders:headers as string[],definition});
+        const snapshot=await bulkMappingTemplateStore.applyToBatch({ownerUserId:session.user.id,createdByUserId:session.user.id,
+          batchId,templateKey,version:template.version});
+        sendJson(res,201,{template:{templateKey:template.templateKey,version:template.version,name:template.name},snapshotSha256:snapshot.snapshotSha256});
+      }catch(error){sendJson(res,409,{error:error instanceof Error?error.message:"Mapping could not be saved."});}
       return;
     }
 
