@@ -1,4 +1,5 @@
 import type { NotionDataSourceSnapshot, NotionInventoryPage, NotionPropertySchemaEntry } from "./notion-inventory-source.js";
+import type { PropertyIdentityReference } from "../../application/ingestion/property-identity-resolution.js";
 
 export const NOTION_PROPERTY_TECHNICAL_NAMESPACE = "notion_property_inventory_v1";
 export const NOTION_COMPLEX_TECHNICAL_NAMESPACE = "notion_complex_registry_v1";
@@ -471,7 +472,7 @@ export function mapNotionInventorySnapshots(input: {
     const sourceLastEditedTime = page.lastEditedTime;
     const sourceRevision = explicitRevision || sourceLastEditedTime;
     const sourceRevisionOrigin = explicitRevision ? "EXPLICIT_SOURCE_REVISION" : "NOTION_LAST_EDITED_TIME_FALLBACK";
-    const externalKey = sourceNamespace && externalSourceId ? JSON.stringify([sourceNamespace, externalSourceId]) : undefined;
+    const externalKey = externalSourceId;
 
     return {
       sourcePageId: page.pageId,
@@ -514,10 +515,15 @@ export function mapNotionInventorySnapshots(input: {
 
   const externalCounts = new Map<string, number>();
   for (const property of properties) {
-    if (property.externalPropertyKey) externalCounts.set(property.externalPropertyKey, (externalCounts.get(property.externalPropertyKey) ?? 0) + 1);
+    if (property.externalPropertyKey && property.sourceNamespace) {
+      const key = JSON.stringify([property.sourceNamespace, property.externalPropertyKey]);
+      externalCounts.set(key, (externalCounts.get(key) ?? 0) + 1);
+    }
   }
   for (const property of properties) {
-    if (property.externalPropertyKey && (externalCounts.get(property.externalPropertyKey) ?? 0) > 1) {
+    const key = property.externalPropertyKey && property.sourceNamespace
+      ? JSON.stringify([property.sourceNamespace, property.externalPropertyKey]) : undefined;
+    if (key && (externalCounts.get(key) ?? 0) > 1) {
       property.issues.push({ code: "DUPLICATE_AGENCY_SOURCE_ID", property: "source_record_id", message: "Duplicate agency source_record_id inside the same source namespace." });
       property.readiness = "QUARANTINED";
     }
@@ -537,5 +543,26 @@ export function mapNotionInventorySnapshots(input: {
       "BACKEND_REVIEWED_PASSPORT_AND_PKP_NOT_CHECKED",
     ],
     readiness: issues.length ? "QUARANTINED" : "PREVIEW_ONLY",
+  };
+}
+
+
+/**
+ * Converts a mapped Notion property into the exact four-part lookup key used by
+ * the approved identity registry. Quarantined rows cannot even be submitted as
+ * mapping candidates. This does not approve the mapping or verify agency rights.
+ */
+export function toNotionPropertyIdentityReference(
+  property: NotionMappedProperty,
+): PropertyIdentityReference | undefined {
+  if (property.readiness === "QUARANTINED"
+      || !property.sourceRecordId.trim()
+      || !property.sourceNamespace?.trim()
+      || !property.externalPropertyKey?.trim()) return undefined;
+  return {
+    sourceKey: property.technicalNamespace,
+    sourceRecordId: property.sourceRecordId,
+    sourceNamespace: property.sourceNamespace,
+    externalPropertyKey: property.externalPropertyKey,
   };
 }
