@@ -44,7 +44,7 @@ The product remains separated into:
 | #205 | Evidence-gated cover recommendation; base integration | `2b2fa555d9096752b896bd54be746b4fadfd7556`; CI #50006822619 passed on exact SHA | Draft/open, not merged. Recommendations return RECOMMEND / NO_CHANGE / INSUFFICIENT_DATA; employee acceptance and pipeline unification remain open. |
 | #202 | Roadmap and execution ledger; base integration | `2a52453294b413a5116641d60685072cb2005bfa`; CI #50009309715 passed on exact SHA | Draft/open, not merged. Contains B0 findings and B1 progress; latest docs update will require new exact-SHA CI. |
 | #206 | Bulk Publication B1a offline CSV import core; base integration | `860c93672e48108e5a0bd23404873612b191331e`; CI #50009392642 passed on exact SHA | Draft/open, not merged. CSV parser, idempotent preview plan and 9,000-row chunking fixture. B1a code/CI verified; batch persistence and UI remain open. |
-| #207 | Bulk Publication B1b XLSX + passport ZIP; stacked on #206 feature branch | `f9934e732c90dc00e932f6aaba58884d6a1c4e43`; CI #50010355548 in progress at last check | Draft/open, not merged. XLSX parsing, guarded ZIP inspection, manifest-driven PDF/DOCX passport extraction; exact-head CI/review pending. |
+| #207 | Bulk Publication B1b XLSX + passport ZIP; stacked on #206 feature branch | `3903df94f6b68647d577d747a21a30756c86215f`; CI #50010859224 passed on exact SHA | Draft/open, not merged. XLSX parsing, guarded ZIP inspection and manifest-driven PDF/DOCX passport extraction; B1b code/CI verified, employee acceptance open. |
 
 ### Confirmed integration event
 - PR #201 was explicitly approved and squash-merged into `integration/content-studio-stack-2026-12`, merge commit `46ee12e5c056a0ccca64b94169d37d2048189a6f`.
@@ -193,7 +193,7 @@ Exit criteria:
 - No causal or budget action is inferred from observational economics.
 
 ### Stage 4 — Bulk Publication Studio (P3)
-**Status: ROADMAP APPROVED; B0 PARTIALLY DOCUMENTED WITH OFFICIAL-SCHEMA BLOCKER; B1a CSV CI VERIFIED; B1b XLSX/ZIP IN PROGRESS**
+**Status: ROADMAP APPROVED; B0 PARTIALLY DOCUMENTED WITH OFFICIAL-SCHEMA BLOCKER; B1a CSV AND B1b XLSX/ZIP CI VERIFIED; B1c NOT STARTED**
 
 Business outcome:
 An employee prepares and exports a batch of up to 9,000 real-estate listings as one managed workflow instead of opening, preparing and publishing each listing individually. The 9,000 figure is an internal acceptance target for batch processing, not a claim about Avito's per-request limit or guaranteed acceptance.
@@ -238,7 +238,8 @@ Evidence / progress:
 - [x] PR #206 exact head `860c93672e48108e5a0bd23404873612b191331e` passed CI run [#50009392642](https://github.com/geelylearning-droid/Avito/actions/runs/50009392642); both `repository-sanity` and `typecheck-and-tests` succeeded, including the 9,000-row fixture.
 - [x] Opened stacked Draft PR #207 for B1b: ExcelJS XLSX parser, selected-sheet handling, formula/error rejection, ZIP path/symlink/encryption/duplicate/size/ratio guards, root `manifest.csv` mapping, and streamed PDF/DOCX extraction through the existing passport parser.
 - [x] Added internal ZIP limits (XLSX 32 MiB compressed / 256 MiB expanded; passport ZIP 128 MiB compressed / 512 MiB expanded; 10 MiB per passport) and isolated NEEDS_REVIEW outcomes for per-document extraction failures. These are application safety settings, not Avito limits.
-- [ ] Complete exact-head CI and bounded security/type review for PR #207 (`f9934e732c90dc00e932f6aaba58884d6a1c4e43`; run #50010355548).
+- [x] PR #207 initial head exposed an ExcelJS CommonJS/ESM runtime interop issue; fixed by loading ExcelJS through `createRequire(import.meta.url)` in the importer and test harness.
+- [x] PR #207 exact head `3903df94f6b68647d577d747a21a30756c86215f` passed CI run [#50010859224](https://github.com/geelylearning-droid/Avito/actions/runs/50010859224); both `repository-sanity` and `typecheck-and-tests` succeeded, including the full test suite and isolated media restore drill.
 - [ ] B1c — persistent batch/job records, idempotent resume cursor, row-level state and employee progress UI.
 - [ ] B1c — persistent batch/job records, idempotent resume cursor, row-level state and employee progress UI.
 - [ ] B1 — complete 9,000-record offline import/batch manager acceptance (bounded memory, idempotent retry, isolated errors, resume after interruption).
@@ -366,8 +367,8 @@ Rules:
 
 ## 5. Immediate next actions (ordered)
 
-1. Complete exact-head CI and bounded security/type review for PR #207 B1b; keep PR #206 and #207 Draft and unmerged.
-2. After B1b passes, implement B1c persistent batch/job state, idempotent chunk cursor and row-level resume before building a broad UI.
+1. Start B1c: design and implement persistent batch/job records, idempotent chunk cursor, row-level states and crash-safe resume; keep the scope backend-first and avoid premature UI expansion.
+2. Keep PR #206 and #207 Draft and unmerged until a separate owner acceptance/integration decision.
 3. B0: obtain a usable official real-estate Autoload template/field definition and inspect the XML checker; if inaccessible without account connection, document the blocker and request a user-supplied official template before schema-specific XML work.
 4. B0: complete a field-by-field passport-to-category contract matrix with source, retrieval date, required/conditional status, enum values, dependencies and confidence. Keep unknown fields explicitly UNKNOWN.
 5. Keep PR #187, #203, #204 and #205 Draft until employee acceptance or a concrete bounded review gate is met; no merge without separate owner approval.
