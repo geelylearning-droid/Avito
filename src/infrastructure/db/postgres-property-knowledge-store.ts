@@ -132,9 +132,13 @@ export class PostgresPropertyKnowledgeStore {
       throw new Error("confidence must be between 0 and 1.");
     }
     const result = await this.db.query(
-      `INSERT INTO property_facts
-        (property_id, scope, field_key, value, normalized_value, status, confidence, valid_until)
-       VALUES ($1::uuid, $2, $3, $4::jsonb, $5, 'pending_review', $6, $7::timestamptz)
+      `WITH property_lock AS MATERIALIZED (
+         SELECT pg_advisory_xact_lock(hashtextextended('pkp:' || $1::text, 0))
+       )
+       INSERT INTO property_facts
+         (property_id, scope, field_key, value, normalized_value, status, confidence, valid_until)
+       SELECT $1::uuid, $2, $3, $4::jsonb, $5, 'pending_review', $6, $7::timestamptz
+       FROM property_lock
        RETURNING id`,
       [
         input.propertyId,
@@ -154,9 +158,16 @@ export class PostgresPropertyKnowledgeStore {
       throw new Error("Evidence must reference a registered source, source record or URL.");
     }
     const result = await this.db.query(
-      `INSERT INTO property_fact_evidence
-        (fact_id, source_id, source_record_id, source_url, excerpt, observed_at, evidence_role)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::timestamptz, $7)
+      `WITH target AS MATERIALIZED (
+         SELECT property_id FROM property_facts WHERE id=$1::uuid
+       ), property_lock AS MATERIALIZED (
+         SELECT pg_advisory_xact_lock(hashtextextended('pkp:' || property_id::text, 0))
+         FROM target
+       )
+       INSERT INTO property_fact_evidence
+         (fact_id, source_id, source_record_id, source_url, excerpt, observed_at, evidence_role)
+       SELECT $1::uuid, $2::uuid, $3::uuid, $4, $5, $6::timestamptz, $7
+       FROM property_lock
        RETURNING id`,
       [
         input.factId,
@@ -184,10 +195,13 @@ export class PostgresPropertyKnowledgeStore {
     const originKey = ["passport", input.propertyId, input.passportId, fieldKey, value].join(":");
     const sourceUrl = "passport-document:" + input.propertyId + ":" + input.passportId + "#field=" + encodeURIComponent(fieldKey) + "&value=" + encodeURIComponent(value);
     const result = await this.db.query(
-      `WITH fact AS (
+      `WITH property_lock AS MATERIALIZED (
+         SELECT pg_advisory_xact_lock(hashtextextended('pkp:' || $1::text, 0))
+       ), fact AS (
          INSERT INTO property_facts
            (property_id, scope, field_key, origin_key, value, normalized_value, status)
-         VALUES ($1::uuid, $2, $3, $4, to_jsonb($5::text), $5, 'pending_review')
+         SELECT $1::uuid, $2, $3, $4, to_jsonb($5::text), $5, 'pending_review'
+         FROM property_lock
          ON CONFLICT (origin_key) DO UPDATE SET updated_at = property_facts.updated_at
          RETURNING id
        ), evidence AS (
@@ -223,9 +237,13 @@ export class PostgresPropertyKnowledgeStore {
       throw new Error("reviewerUserId must be an authenticated employee UUID.");
     }
     const note = requiredText(input.note, "note", 2000);
-    const result = await this.db.query(`WITH target AS MATERIALIZED (
-      SELECT id, property_id, scope, field_key, normalized_value
-      FROM property_facts WHERE id = $1::uuid FOR UPDATE
+    const result = await this.db.query(`WITH property_lock AS MATERIALIZED (
+      SELECT pg_advisory_xact_lock(hashtextextended('pkp:' || property_id::text, 0))
+      FROM property_facts WHERE id = $1::uuid
+    ), target AS MATERIALIZED (
+      SELECT f.id, f.property_id, f.scope, f.field_key, f.normalized_value
+      FROM property_facts f CROSS JOIN property_lock
+      WHERE f.id = $1::uuid FOR UPDATE OF f
     ), competing AS MATERIALIZED (
       SELECT EXISTS (
         SELECT 1 FROM property_facts other JOIN target t
