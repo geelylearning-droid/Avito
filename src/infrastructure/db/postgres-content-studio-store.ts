@@ -205,7 +205,7 @@ export class PostgresContentStudioStore {
     const passport = await client.query(
       `SELECT id FROM passport_documents
        WHERE id=$1::uuid AND property_id=$2::uuid AND status='REVIEWED'
-       FOR KEY SHARE`,
+       FOR SHARE`,
       [audit.passportId, propertyId],
     );
     if (!passport.rows.length) throw new Error("Bulk preparation passport is not reviewed for this property.");
