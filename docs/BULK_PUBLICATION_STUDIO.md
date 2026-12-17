@@ -112,9 +112,46 @@
 - Обещание, что все 9 000 объявлений будут приняты Avito без ошибок.
 - Любая отправка на реальный аккаунт до B5 authorization gate.
 
-## 9. Известная исходная точка
+## 9. Известная исходная точка и B0 evidence ledger (2026-12-17)
 
-В skills/avito-api/references/VERIFIED_CONTRACTS.md в имеющемся OpenAPI snapshot зафиксированы POST /autoload/v1/upload и read endpoints Autoload v4 (/autoload/v4/uploads, /current, /current/items, /last_successful, /last_successful/items). Snapshot не доказывает актуальную доступность операции на конкретном аккаунте. В src/integrations/avito/operation-registry.ts autoloadUpload имеет executable: false, autoloadCurrent — read-only. XML generator, bulk import and batch UI are not implemented. Актуальный контракт, категория realty, auth workflow and limits остаются B0.
+### 9.1 Что подтверждено в текущем репозитории
+- `skills/avito-api/references/VERIFIED_CONTRACTS.md` содержит OpenAPI snapshot с `POST /autoload/v1/upload` и read endpoints Autoload v4 (`/autoload/v4/uploads`, `/current`, `/current/items`, `/last_successful`, `/last_successful/items`). Snapshot датирован 2026-10-03 и не доказывает доступность операций на конкретном аккаунте.
+- `src/integrations/avito/operation-registry.ts`: `autoloadUpload.executable === false`; `autoloadCurrent` — read-only.
+- XML generator, bulk import and batch UI are not implemented.
+- Avito's public developer catalog links an Autoload documentation page, but the official page, category template page and XML checker were not readable by the current research client. No category-specific XML schema has therefore been accepted into implementation.
+
+### 9.2 B0 findings from the published API catalog mirror — discovery evidence, not official certification
+Source: APIs.io Avito Autoload API catalog, crawled 2026-12-17; underlying OpenAPI artifact is a third-party mirror of Avito's published API contract. Cross-reference: public Avito Autoload developer-catalog link. Treat the following as medium-confidence contract leads until checked against accessible official docs and, later, a separately authorized account.
+
+- The catalog lists 22 Autoload operations, including:
+  - `GET /autoload/v1/user-docs/tree` — category tree discovery.
+  - `GET /autoload/v1/user-docs/node/{node_slug}/fields` — category field discovery.
+  - `POST /autoload/v1/upload` — trigger an Autoload run.
+  - `GET /autoload/v4/uploads`, `/current`, `/current/items`, `/last_successful`, `/last_successful/items` — upload history and item-level status reads.
+- The mirrored documentation says the category tree is nested and field lookup is performed for terminal category nodes with a `slug`. This suggests a runtime Category Schema Registry is preferable to hard-coded category field lists; exact real-estate slugs, fields, dependencies and allowed values are still unknown.
+- The mirrored description for `POST /autoload/v1/upload` says it starts processing the feed URL already configured in the Autoload profile; it is not described as accepting the 9,000-record XML body in the POST request. It also documents a one-run-per-hour trigger interval. This is a material architectural distinction: a future B5 adapter would trigger a configured hosted feed and then reconcile status; it would not POST the XML payload itself. Both details require official/account-level confirmation before B5.
+- The mirrored migration note says v4 upload endpoints were introduced 2026-06-08; v2/v3 report endpoints became deprecated, older-than-7-day report history became incomplete from 2026-09-08, and the old report endpoints are scheduled for removal/410 on 2027-03-08. As of this plan date, the partial-history degradation date has passed and the removal date is upcoming. Prefer v4 for future status reconciliation; do not build new functionality on deprecated report endpoints.
+- v4 semantics in the mirrored documentation: `current` is the latest upload that has processed at least one feed item and is useful for live progress; `last_successful` is the latest fully processed upload and is the stable completed result. Separate item endpoints expose items for those two states. History and item pagination/filter naming includes `perPage`, `dateFrom`, `dateTo`; old `per_page`, `date_from`, `date_to` names are mapped to these new names.
+- The public catalog identifies category discovery and upload/status operations, but does not establish the user's account eligibility, OAuth scopes granted, Autoload profile state, exact rate limits for all endpoints, or whether multiple feed URLs are enabled for the user's account.
+
+### 9.3 Not yet verified — do not encode as implementation assumptions
+- Official XML format/version and exact root/item/tag names for each real-estate category.
+- Real estate category slugs, required/conditional fields, dependencies, enum values and catalog references.
+- XML encoding, description markup/CDATA rules, image URL/access/ordering rules, media limits and validation behavior.
+- Maximum feed bytes, maximum item count, maximum number of feed URLs, fetch timeout and processing concurrency.
+- Exact OAuth scopes, seller/account binding, profile setup prerequisites and account-level Autoload availability.
+- Exact upload trigger request/response semantics, rate-limit headers, error codes and safe behavior after an uncertain trigger response.
+- Complete v4 response schemas, pagination ceilings, retention, item status taxonomy and whether every rejected item includes a stable reason code.
+- Whether the XML checker can be automated or is only an interactive manual validator.
+
+### 9.4 Consequence for architecture
+- Keep B1-B4 offline-first. Do not make any Avito request or require an Avito credential to import, prepare, validate local data or export an XML candidate.
+- Implement Category Schema Registry as versioned, source-attributed data. Do not seed it with guessed realty fields.
+- Keep feed generation and remote trigger separate: B3 builds a deterministic file; B4 exports it; B5 (not authorized) would host/serve the feed URL, trigger the configured profile feed, and reconcile v4 status.
+- The 9,000-record goal remains an internal batch-processing acceptance target only. No current evidence proves Avito's maximum feed size/item count or guarantees acceptance of 9,000 items.
+- Before B3 implementation, B0 must obtain the actual official real-estate XML template/field metadata or a user-supplied official template. If that cannot be obtained without connecting an account, stop before schema-specific XML generation and implement only generic XML infrastructure with no Avito category serializer.
+
+
 
 ## 10. Связанные архитектурные ограничения
 
