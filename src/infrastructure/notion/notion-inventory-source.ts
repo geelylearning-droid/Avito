@@ -142,7 +142,9 @@ export async function readNotionDataSourceSnapshot(
     }
   }
 
-  if (hasMore) warnings.push(pages.length >= maxRecords ? "record_limit_reached" : "page_limit_reached");
+  const recordLimitReached = pages.length >= maxRecords;
+  if (hasMore) warnings.push(recordLimitReached ? "record_limit_reached" : "page_limit_reached");
+  else if (recordLimitReached) warnings.push("record_limit_boundary_reached");
   if (apiReportedIncomplete) warnings.push("notion_request_incomplete");
   const completedAt = new Date().toISOString();
   return {
@@ -151,7 +153,7 @@ export async function readNotionDataSourceSnapshot(
     dataSourceId: config.dataSourceId,
     schemaFingerprint: stableFingerprint(schema),
     schema,
-    readStatus: hasMore || apiReportedIncomplete ? "INCOMPLETE" : "COMPLETE",
+    readStatus: hasMore || recordLimitReached || apiReportedIncomplete ? "INCOMPLETE" : "COMPLETE",
     consistencyStatus: "UNVERIFIED",
     startedAt,
     completedAt,
