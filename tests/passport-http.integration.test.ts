@@ -61,7 +61,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       await setup.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
       await setup.query("CREATE TABLE properties (id uuid PRIMARY KEY, property_type text, status text, address text, complex_name text, rooms integer, area_m2 numeric, floor integer, floors_total integer, price_kopecks bigint, available boolean, source_payload jsonb NOT NULL DEFAULT '{}'::jsonb, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now())");
       await setup.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
-      for (const migration of ["0009_content_versions.sql","0011_listing_media.sql","0012_media_semantics.sql","0013_media_analysis_state.sql","0014_media_visual_feedback.sql","0038_content_studio_version_selection.sql","0055_listing_media_storage.sql","0056_listing_media_cover.sql","0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql","0063_content_studio_employee_auth.sql","0064_passport_property_binding.sql","0065_passport_document_review_audit.sql","0067_content_generation_audit.sql"]) {
+      for (const migration of ["0009_content_versions.sql","0011_listing_media.sql","0012_media_semantics.sql","0013_media_analysis_state.sql","0014_media_visual_feedback.sql","0038_content_studio_version_selection.sql","0055_listing_media_storage.sql","0056_listing_media_cover.sql","0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql","0063_content_studio_employee_auth.sql","0064_passport_property_binding.sql","0065_passport_document_review_audit.sql","0067_content_generation_audit.sql","0068_bulk_publication_batches.sql","0069_bulk_publication_mapping_templates.sql","0070_bulk_publication_mapping_application.sql","0071_bulk_publication_preparation.sql"]) {
         const sql = await readFile(join(process.cwd(),"migrations",migration),"utf8");
         await setup.query(sql);
       }
@@ -558,11 +558,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       );
       assert.equal(audit.rows[0]?.count,100,"each object must persist one idempotent generation audit");
       assert.equal(audit.rows[0]?.unique_keys,100);
-      const versions=await batchDb.query(
-        "SELECT COUNT(*)::int AS count,COUNT(DISTINCT property_id)::int AS properties FROM content_versions WHERE property_id IN (SELECT id FROM properties WHERE source_payload->>'syntheticBatch'='true')",
-      );
-      // The service intentionally stores existing property rows without replacing their source payload.
-      // Count generated variants by the idempotency audit's property set instead.
+      // Count generated variants by the idempotency audit's property set.
       const generatedVersions=await batchDb.query(
         "SELECT COUNT(*)::int AS count,COUNT(DISTINCT property_id)::int AS properties FROM content_versions WHERE property_id IN (SELECT property_id FROM content_generation_audit WHERE idempotency_key LIKE 'bulk-preparation:synthetic-postgres-batch:%')",
       );
