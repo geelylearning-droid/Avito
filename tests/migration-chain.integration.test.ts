@@ -55,7 +55,7 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
       "0061_property_knowledge_profile.sql", "0062_property_fact_reviews.sql",
       "0063_content_studio_employee_auth.sql", "0064_passport_property_binding.sql",
       "0065_passport_document_review_audit.sql", "0066_financial_revision_append_only.sql",
-      "0067_content_generation_audit.sql", "0068_bulk_publication_batches.sql", "0069_bulk_publication_mapping_templates.sql", "0070_bulk_publication_mapping_application.sql",
+      "0067_content_generation_audit.sql", "0068_bulk_publication_batches.sql", "0069_bulk_publication_mapping_templates.sql", "0070_bulk_publication_mapping_application.sql", "0071_bulk_publication_preparation.sql",
     ]) assert.ok(expectedFiles.includes(filename), "missing required migration " + filename);
 
     const first = await runMigrations(url);
@@ -162,6 +162,20 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
         "SELECT DISTINCT trigger_name FROM information_schema.triggers WHERE trigger_schema='public' AND event_object_table='content_generation_audit' AND trigger_name='content_generation_audit_append_only'",
       );
       assert.equal(generationAuditTrigger.rowCount, 1, "migration 0067 must install the append-only content generation audit trigger");
+      const preparationColumns = await pool.query<{ table_name:string; column_name:string }>(
+        "SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public' AND ((table_name='content_generation_audit' AND column_name IN ('idempotency_key','result_payload')) OR (table_name='bulk_publication_batches' AND column_name IN ('preparation_status','preparation_next_sequence','preparation_lease_token')) OR (table_name='bulk_publication_batch_items' AND column_name IN ('preparation_status','preparation_result','preparation_attempts')))",
+      );
+      const preparationColumnKeys = new Set(preparationColumns.rows.map(row => row.table_name + "." + row.column_name));
+      for (const key of [
+        "content_generation_audit.idempotency_key","content_generation_audit.result_payload",
+        "bulk_publication_batches.preparation_status","bulk_publication_batches.preparation_next_sequence",
+        "bulk_publication_batches.preparation_lease_token","bulk_publication_batch_items.preparation_status",
+        "bulk_publication_batch_items.preparation_result","bulk_publication_batch_items.preparation_attempts",
+      ]) assert.ok(preparationColumnKeys.has(key), "migration 0071 must create " + key);
+      const idempotencyIndex = await pool.query<{ indexname:string }>(
+        "SELECT indexname FROM pg_indexes WHERE schemaname='public' AND tablename='content_generation_audit' AND indexname='content_generation_audit_idempotency_key_uidx'",
+      );
+      assert.equal(idempotencyIndex.rowCount,1,"migration 0071 must enforce unique generation idempotency keys");
     } finally {
       await pool.end();
     }
