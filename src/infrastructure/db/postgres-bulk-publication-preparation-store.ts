@@ -95,7 +95,7 @@ export class PostgresBulkPublicationPreparationStore {
         await client.query("COMMIT");
         return true;
       }
-      if (batch.preparation_status !== "NOT_QUEUED" && batch.preparation_status !== "PAUSED") {
+      if (batch.preparation_status !== "NOT_QUEUED") {
         await client.query("COMMIT");
         return false;
       }
