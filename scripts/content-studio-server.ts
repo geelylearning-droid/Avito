@@ -105,7 +105,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 .toolbox{margin:0 0 20px;background:#fff;border:1px solid #e7e9e3;border-radius:16px;padding:0 18px}.toolbox>summary{cursor:pointer;list-style:none;padding:17px 2px;font-size:14px;font-weight:750;color:#42513f}.toolbox>summary::-webkit-details-marker{display:none}.toolbox[open]{padding-bottom:18px}.toolbox[open]>summary{border-bottom:1px solid #e7e9e3;margin-bottom:18px}.workflow-nav{display:flex;gap:8px;flex-wrap:wrap;margin:-14px 0 22px}.workflow-nav a{font-size:12px;font-weight:650;color:#42513f;text-decoration:none;background:#e9eee5;padding:9px 12px;border-radius:999px}.workflow-nav a:hover{background:#dfe8d9}@media(max-width:850px){.layout{grid-template-columns:1fr}.panel{position:static}.shell{padding:22px 14px 50px}h1{font-size:28px}header{margin-bottom:24px}}
 </style></head><body><main class="shell">
 <header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header>
-<nav class="workflow-nav" aria-label="Основной процесс"><a href="#passport-import-panel">1 · Паспорт</a><a href="#pkp-review-panel">2 · Проверка фактов</a><a href="#property-form">3 · Характеристики и текст</a><a href="#cards">4 · Варианты объявления</a><a href="#photo-intelligence-panel">5 · Фотографии</a></nav><section class="photo-panel" id="auth-panel" style="margin:0 0 20px">
+<nav class="workflow-nav" aria-label="Основной процесс"><a href="#passport-import-panel">1 · Паспорт</a><a href="#pkp-review-panel">2 · Проверка фактов</a><a href="#property-form">3 · Характеристики и текст</a><a href="#cards">4 · Варианты объявления</a><a href="#photo-intelligence-panel">5 · Фотографии</a><a href="#bulk-publication-panel">6 · Массовый импорт</a></nav><section class="photo-panel" id="auth-panel" style="margin:0 0 20px">
 <h2>Доступ сотрудника</h2>
 <p id="auth-message" aria-live="polite">Войдите, чтобы проверять факты объектов и работать с доступами.</p>
 <form id="auth-login-form" class="photo-upload">
@@ -1217,6 +1217,8 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       }
     }catch(error){target.replaceChildren();const message=document.createElement("p");message.className="muted";message.textContent=error.message;target.append(message);}
   }
+  let bulkImportIdempotencyKey=null;
+  byId("bulk-import-file")?.addEventListener("change",function(){bulkImportIdempotencyKey=null;});
   byId("bulk-refresh")?.addEventListener("click",refreshBulkBatches);
   byId("bulk-import-form")?.addEventListener("submit",async function(event){
     event.preventDefault();
@@ -1226,15 +1228,17 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
     if(authUser.role!=="admin"&&authUser.role!=="reviewer"){setText("bulk-import-status","Для загрузки требуется роль reviewer или admin.");return;}
     const button=byId("bulk-import-submit");button.disabled=true;setText("bulk-import-status","Читаем файл и сохраняем пакет…");
     try{
+      if(!bulkImportIdempotencyKey)bulkImportIdempotencyKey=crypto.randomUUID();
       const response=await fetch("/api/bulk-publication/batches/import",{method:"POST",credentials:"same-origin",headers:{
         "Content-Type":file.type||"application/octet-stream","X-CSRF-Token":authCsrf,
         "X-File-Name":encodeURIComponent(file.name),"X-Source-ID-Column":sourceIdColumn,
-        "Idempotency-Key":crypto.randomUUID()
+        "Idempotency-Key":bulkImportIdempotencyKey
       },body:file});
       let result={};try{result=await response.json();}catch{}
       if(!response.ok)throw new Error(result.error||("HTTP "+response.status));
       setText("bulk-import-status","Пакет сохранён: "+result.totalItems+" строк. Существующий каталог не сверялся; публикации не было.");
       byId("bulk-import-file").value="";
+      bulkImportIdempotencyKey=null;
       await refreshBulkBatches();
       await loadBulkBatchDetail(result.batchId,0);
     }catch(error){setText("bulk-import-status",error.message);}
@@ -1257,7 +1261,7 @@ function readRawBody(req: import("node:http").IncomingMessage, maxBytes = 10 * 1
   return new Promise((resolve, reject) => {
     const chunks:Buffer[]=[];let total=0,tooLarge=false;
     req.on("data",(chunk:Buffer)=>{total+=chunk.length;if(total>maxBytes){tooLarge=true;chunks.length=0;return;}if(!tooLarge)chunks.push(chunk);});
-    req.on("end",()=>tooLarge?reject(new Error("Файл превышает допустимый размер 10 МБ")):resolve(Buffer.concat(chunks,total)));
+    req.on("end",()=>tooLarge?reject(new Error("Request body exceeds the configured byte limit")):resolve(Buffer.concat(chunks,total)));
     req.on("error",reject);
   });
 }
