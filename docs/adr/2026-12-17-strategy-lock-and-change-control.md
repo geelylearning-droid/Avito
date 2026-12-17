@@ -43,3 +43,17 @@ A reuse audit closes the research gate for its defined scope. Reopen it only for
 ## Current application
 
 The active next delivery remains the 100-object synthetic Publication Studio vertical slice using the extracted shared reviewed-draft service and existing batch ledger. The service extraction PR #224 passed exact-SHA CI on `909b0eae5bea7ed3da272e98f884d4000c64847f` (run #50054117943) and remains Draft/unmerged. The docs PR #202's previous head `82f4dd3aba24cfa4ef00cf85436565028595e988` passed CI run #50054393540; the governance additions in this ADR and related docs require fresh automatic CI on the resulting head.
+
+
+## Mandatory best-system selection and sunk-cost rule (owner-approved clarification)
+
+The strategy lock must never become protectionism for our own implementation. It freezes decisions against speculative churn, not against strong new evidence.
+
+- Compare credible alternatives with the in-house implementation at the same capability boundary.
+- When a candidate is demonstrably superior against the acceptance contract and passes license, security, privacy, platform-policy and operational gates, default to **ADOPT / INTEGRATE / MIGRATE**.
+- Historical development effort is a sunk cost and is not a reason to retain an inferior system. Evaluate only forward migration, integration, operational, training, regression and security costs.
+- If the candidate covers only a component (for example, Avito MCP as an API adapter), replace/adopt that component without pretending it replaces unrelated product domains.
+- Pause expansion of the overlapping in-house component while a credible superior candidate is evaluated. Use a staged migration with parity tests and rollback for material cutovers.
+- Record evidence, parity/gap matrix, total forward cost, migration plan and approval gates. Do not cut over or destroy data without separate owner authorization.
+
+This superiority rule is a valid trigger to reopen a previously closed reuse/architecture decision. It does not permit endless research: compare against explicit acceptance criteria, decide, record and proceed.
