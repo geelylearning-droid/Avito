@@ -1340,7 +1340,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
         :"Сопоставление: "+bulkMappingStatusLabel(mappingStatus)+" · применено: "+(mappingCounts.APPLIED||0)+" · заблокировано: "+(mappingCounts.BLOCKED||0)+" · ожидают: "+(mappingCounts.PENDING||0)+" · пропущено: "+(mappingCounts.SKIPPED||0)+" · позиция: "+(data.batch.mappingNextSequence||1)+"/"+(data.batch.totalItems+1);
       target.append(mappingSummary);
       try {
-        const preparationData=await request("/api/bulk-publication/batches/"+encodeURIComponent(batchId)+"/preparation");
+        const preparationData=await request("/api/bulk-publication/batches/"+encodeURIComponent(batchId)+"/preparation?afterSequence="+afterSequence+"&limit=100");
         const progress=preparationData.progress||{};
         const counts=progress.counts||{};
         const preparation=document.createElement("p");preparation.className="muted";
