@@ -119,7 +119,18 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
         issues:[issue("source_id_mismatch","Исходный source ID не совпадает с source ID в применённом сопоставлении.")],
       };
     }
-    const identity = await options.identityResolver.resolve(item.sourceNamespace, sourceId, item);
+    let identity: ResolvedBulkPropertyIdentity | undefined;
+    try {
+      identity = await options.identityResolver.resolve(item.sourceNamespace, sourceId, item);
+    } catch (error) {
+      if (error instanceof BulkPreparationIdentityConflictError) {
+        return {
+          itemId:item.id,status:"BLOCKED",errorCode:"PROPERTY_IDENTITY_CONFLICT",
+          issues:[issue("property_identity_conflict",error.message.slice(0,500))],
+        };
+      }
+      throw error;
+    }
     if (!identity || !UUID.test(identity.propertyId) || !UUID.test(identity.passportId)) {
       return {
         itemId:item.id,status:"BLOCKED",errorCode:"PROPERTY_IDENTITY_UNRESOLVED",
