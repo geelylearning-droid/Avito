@@ -10,6 +10,7 @@ import { fingerprintBulkHeaders, type BulkFieldMappingDefinition } from "../src/
 import { runBulkMappingApplicationWorkerOnce } from "../src/application/bulk-publication/mapping-application-worker.js";
 import { PostgresBulkPublicationMappingApplicationStore } from "../src/infrastructure/db/postgres-bulk-publication-mapping-application-store.js";
 import { PostgresBulkPublicationPreparationStore } from "../src/infrastructure/db/postgres-bulk-publication-preparation-store.js";
+import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
 import { PostgresBulkPublicationMappingTemplateStore } from "../src/infrastructure/db/postgres-bulk-publication-mapping-template-store.js";
 import { runBulkIntakeWorkerOnce } from "../src/application/bulk-publication/intake-worker.js";
 import {
@@ -599,6 +600,10 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     await pool.query(
       "INSERT INTO passport_documents(id,property_id,status,reviewed_fields) VALUES ($1::uuid,$2::uuid,'REVIEWED','{}'::jsonb)",
       [passportId,propertyId],
+    );
+    await pool.query(
+      "UPDATE passport_documents SET reviewed_fields=$2::jsonb WHERE id=$1::uuid",
+      [passportId,JSON.stringify({rooms:"2"})],
     );
     await pool.query("INSERT INTO content_studio_property_grants(user_id,property_id) VALUES ($1::uuid,$2::uuid)",[reviewerId,propertyId]);
     const snapshotRow=await pool.query(
