@@ -292,6 +292,15 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       completedBatches: 0,
     }, "completed batches must not be reprocessed");
 
+    // Simulate two distinct imported source IDs collapsing to the same canonical ID after trimming/mapping.
+    // The duplicate spans two 250-row chunks and must be reconciled across the complete batch.
+    await pool.query(
+      `UPDATE bulk_publication_batch_items
+       SET value_payload=jsonb_set(value_payload,'{source_id}','"property-00001"'::jsonb)
+       WHERE batch_id=$1::uuid AND sequence_no=251`,
+      [created.batchId],
+    );
+
     const mappingApplicationStore = new PostgresBulkPublicationMappingApplicationStore(createStoreDb(pool, metrics));
     const firstMappingRun = await runBulkMappingApplicationWorkerOnce(mappingApplicationStore, {
       maxChunks: 10,
@@ -324,8 +333,16 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       [created.batchId],
     );
     assert.deepEqual(mappedCounts.rows[0], {
-      total: 9_000, applied: 9_000, needs_review: 9_000, canonical_complete: 9_000,
+      total: 9_000, applied: 8_998, needs_review: 8_998, canonical_complete: 9_000,
     });
+    const duplicateMappedIds = await pool.query(
+      `SELECT COUNT(*)::int AS count
+       FROM bulk_publication_batch_items
+       WHERE batch_id=$1::uuid AND mapping_status='BLOCKED'
+         AND mapping_issues @> '[{"code":"mapping_duplicate_source_id"}]'::jsonb`,
+      [created.batchId],
+    );
+    assert.equal(duplicateMappedIds.rows[0]?.count, 2, "cross-chunk duplicate canonical IDs must block both rows");
     const oneMappedRow = await pool.query(
       `SELECT mapped_payload,field_provenance,mapping_snapshot_sha256,mapping_issues
        FROM bulk_publication_batch_items WHERE batch_id=$1::uuid ORDER BY sequence_no LIMIT 1`,
