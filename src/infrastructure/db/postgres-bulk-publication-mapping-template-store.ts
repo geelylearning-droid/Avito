@@ -48,7 +48,7 @@ function normalizedHeader(value:string):string {
 function canonicalize(value:unknown):unknown {
   if(Array.isArray(value))return value.map(canonicalize);
   if(value&&typeof value==="object"){
-    const input=value as Record<string,unknown>,output:Record<string,unknown>={};
+    const input=value as Record<string,unknown>,output=Object.create(null) as Record<string,unknown>;
     for(const key of Object.keys(input).sort())output[key]=canonicalize(input[key]);
     return output;
   }
@@ -78,8 +78,8 @@ export class PostgresBulkPublicationMappingTemplateStore {
     const name=requiredText(input.name,"name",120);
     if(!Number.isInteger(input.expectedLatestVersion)||input.expectedLatestVersion<0||input.expectedLatestVersion>=10000)
       throw new Error("expectedLatestVersion must be an integer between 0 and 9999.");
-    if(input.definition.templateId!==templateKey)throw new Error("Mapping definition templateId must match templateKey.");
-    if(input.definition.sourceNamespace.trim().length<1||input.definition.sourceNamespace.length>160)
+    if(!input.definition||typeof input.definition!=="object"||input.definition.templateId!==templateKey)throw new Error("Mapping definition templateId must match templateKey.");
+    if(typeof input.definition.sourceNamespace!=="string"||input.definition.sourceNamespace.trim().length<1||input.definition.sourceNamespace.length>160)
       throw new Error("Mapping sourceNamespace is invalid.");
     if(!Array.isArray(input.sourceHeaders)||input.sourceHeaders.length<1||input.sourceHeaders.length>128)
       throw new Error("A mapping template requires between 1 and 128 source headers.");
