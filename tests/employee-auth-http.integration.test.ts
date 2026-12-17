@@ -72,6 +72,7 @@ test("employee login creates opaque session, exposes CSRF token and supports log
       "0061_property_knowledge_profile.sql",
       "0062_property_fact_reviews.sql",
       "0063_content_studio_employee_auth.sql",
+      "0068_bulk_publication_batches.sql",
     ]) {
       await pool.query(await readFile(join(process.cwd(), "migrations", filename), "utf8"));
     }
@@ -161,6 +162,58 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     assert.match(setCookie, /cs_session=[^;,]+; Path=\/api; HttpOnly; SameSite=Strict/);
     const cookie = "cs_session=" + sessionToken + "; cs_csrf=" + csrfCookie;
 
+    const bulkCsv = Buffer.from("source_id,address,price\nflat-001,Main Street 1,12000000\nflat-002,Main Street 2,13500000", "utf8");
+    const bulkHeaders = {
+      Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken,
+      "X-File-Name": "inventory.csv", "X-Source-ID-Column": "source_id",
+      "Idempotency-Key": "http-bulk-import-0001", "Content-Type": "text/csv",
+    };
+    const bulkWithoutCsrf = await fetch(origin + "/api/bulk-publication/batches/import", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "X-File-Name": "inventory.csv", "X-Source-ID-Column": "source_id", "Idempotency-Key": "http-bulk-import-0001", "Content-Type": "text/csv" },
+      body: bulkCsv,
+    });
+    assert.equal(bulkWithoutCsrf.status, 403, "bulk upload must require CSRF");
+
+    const bulkCreate = await fetch(origin + "/api/bulk-publication/batches/import", {
+      method: "POST", headers: bulkHeaders, body: bulkCsv,
+    });
+    assert.equal(bulkCreate.status, 201, await bulkCreate.clone().text());
+    const bulkCreated = await bulkCreate.json() as { batchId: string; created: boolean; totalItems: number; counts: { CREATE: number }; comparison: string };
+    assert.equal(bulkCreated.created, true);
+    assert.equal(bulkCreated.totalItems, 2);
+    assert.equal(bulkCreated.counts.CREATE, 2);
+    assert.equal(bulkCreated.comparison, "NOT_PERFORMED");
+
+    const bulkRetry = await fetch(origin + "/api/bulk-publication/batches/import", {
+      method: "POST", headers: bulkHeaders, body: bulkCsv,
+    });
+    assert.equal(bulkRetry.status, 200, await bulkRetry.clone().text());
+    const bulkRetried = await bulkRetry.json() as { batchId: string; created: boolean };
+    assert.equal(bulkRetried.batchId, bulkCreated.batchId);
+    assert.equal(bulkRetried.created, false);
+
+    const bulkList = await fetch(origin + "/api/bulk-publication/batches", { headers: { Cookie: cookie } });
+    assert.equal(bulkList.status, 200);
+    assert.equal((await bulkList.json() as { batches: Array<{ id: string }> }).batches[0]?.id, bulkCreated.batchId);
+
+    const bulkDetail = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "?afterSequence=0&limit=100", {
+      headers: { Cookie: cookie },
+    });
+    assert.equal(bulkDetail.status, 200, await bulkDetail.clone().text());
+    const bulkDetailBody = await bulkDetail.json() as { batch: { status: string }; items: Array<{ sourceId: string; status: string }> };
+    assert.equal(bulkDetailBody.batch.status, "IMPORTED");
+    assert.deepEqual(bulkDetailBody.items.map(item => item.sourceId), ["flat-001", "flat-002"]);
+    assert.deepEqual(bulkDetailBody.items.map(item => item.status), ["PENDING", "PENDING"]);
+
+    const invalidUtf8 = await fetch(origin + "/api/bulk-publication/batches/import", {
+      method: "POST",
+      headers: { ...bulkHeaders, "X-File-Name": "invalid.csv", "Idempotency-Key": "http-bulk-import-0002" },
+      body: Buffer.from([0xff, 0xfe, 0xfd]),
+    });
+    assert.equal(invalidUtf8.status, 400, "CSV import must reject invalid UTF-8 rather than replacing bytes");
+
+
     const createReviewer = await fetch(origin + "/api/auth/users", {
       method: "POST",
       headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken, "Content-Type": "application/json" },
@@ -187,6 +240,11 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     assert.ok(reviewerSessionToken);
     assert.ok(reviewerCsrfToken);
     const reviewerCookie = "cs_session=" + reviewerSessionToken + "; cs_csrf=" + reviewerCsrfToken;
+
+    const foreignBulkDetail = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId, {
+      headers: { Cookie: reviewerCookie },
+    });
+    assert.equal(foreignBulkDetail.status, 404, "batch detail must be owner-scoped");
 
     const anonymousLegacyRead = await fetch(origin + "/api/objects");
     assert.equal(anonymousLegacyRead.status, 401, "legacy Content Studio APIs must reject anonymous requests");
