@@ -61,7 +61,7 @@ test("100-row bulk-preparation fixture is deterministic, integrity-checked and e
     outcomes.groupCounts,
   );
 
-  const oracleById = new Map(outcomes.rows.map(row => [row.test_case_id, row]));
+  const oracleById = new Map(outcomes.rows.map(row => [row.test_case_id, row] as const));
   const allowedCanonicalFields = new Set(["sourceId", "propertyType", "areaM2", "verifiedPropertyId", "verifiedPassportId", "operatorReviewStatus", "identityStatus", "sourceRevision", "reviewedSourceRevision", "operatorReviewedAt", "operatorReviewer", "agencyRelationship"]);
   for (let index = 0; index < parsed.rows.length; index += 1) {
     const source = parsed.rows[index]!;
@@ -74,7 +74,7 @@ test("100-row bulk-preparation fixture is deterministic, integrity-checked and e
     }
   }
 
-  assert.equal(outcomes.groupCounts.baseline, 60);
+  assert.equal(outcomes.groupCounts["baseline"], 60);
   assert.equal(Object.values(outcomes.groupCounts).reduce((sum, count) => sum + count, 0), 100);
   assert.equal(orchestration.scenarios.length, 5);
   const knownIds = new Set(outcomes.rows.map(row => row.test_case_id));
