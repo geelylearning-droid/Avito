@@ -215,10 +215,9 @@ export async function runBulkPreparationWorkerOnce(
       }
     }
     if (result.processedChunks >= maxChunks) {
-      result.remainingWork = true;
+      result.remainingWork = (await store.listRunnableBatches(batchLimit)).length > 0;
       break;
     }
   }
-  if (result.processedChunks === maxChunks) result.remainingWork = true;
   return result;
 }
