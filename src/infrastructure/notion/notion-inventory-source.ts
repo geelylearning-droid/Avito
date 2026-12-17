@@ -142,6 +142,8 @@ export async function readNotionDataSourceSnapshot(
       ...(cursor ? { start_cursor: cursor } : {}),
     });
     if (!Array.isArray(response.results)) throw new Error("notion_query_results_invalid");
+    if (response.results.length > Math.min(pageSize, maxRecords - pages.length)) throw new Error("notion_query_page_size_exceeded");
+    if (typeof response.has_more !== "boolean") throw new Error("notion_query_has_more_invalid");
     const requestStatus = isRecord(response.request_status) ? response.request_status : undefined;
     if (requestStatus?.type === "incomplete") apiReportedIncomplete = true;
     for (const rawPage of response.results) pages.push(parsePage(rawPage));
