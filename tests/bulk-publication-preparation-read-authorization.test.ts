@@ -39,6 +39,7 @@ test("preparation progress and item reads require an active permitted employee a
   for(const call of calls.filter(call=>call.sql.includes("SELECT item.preparation_status")||call.sql.includes("SELECT item.id::text, item.sequence_no"))){
     assert.match(call.sql,/content_studio_property_grants/);
     assert.match(call.sql,/employee\.role='admin'/);
+    assert.match(call.sql,/preparation_property_id::text/);
   }
 });
 
