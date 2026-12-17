@@ -45,7 +45,8 @@ The product remains separated into:
 | #202 | Roadmap and execution ledger; base integration | `2a52453294b413a5116641d60685072cb2005bfa`; CI #50009309715 passed on exact SHA | Draft/open, not merged. Contains B0 findings and B1 progress; latest docs update will require new exact-SHA CI. |
 | #206 | Bulk Publication B1a offline CSV import core; base integration | `860c93672e48108e5a0bd23404873612b191331e`; CI #50009392642 passed on exact SHA | Draft/open, not merged. CSV parser, idempotent preview plan and 9,000-row chunking fixture. B1a code/CI verified; batch persistence and UI remain open. |
 | #207 | Bulk Publication B1b XLSX + passport ZIP; stacked on #206 feature branch | `3903df94f6b68647d577d747a21a30756c86215f`; CI #50010859224 passed on exact SHA | Draft/open, not merged. XLSX parsing, guarded ZIP inspection and manifest-driven PDF/DOCX passport extraction; B1b code/CI verified, employee acceptance open. |
-| #208 | Bulk Publication B1c persistent batch state; stacked on #207 feature branch | `e3083b7fc229381fa508fb7d95bd1e14a568d486`; CI #50013616763 passed | Draft/open, not merged. Persistent owner-scoped batch/items/events, idempotency, queue/pause, DB-clock leases, resumable chunk claims and row pagination; exact-SHA CI verified. |\n| #209 | Bulk Publication B1d authenticated upload + batch monitor; stacked on #208 | `6235a1a2ab90df191585931cf0363434dc564e8d`; CI #50015590386 passed | Draft/open, not merged. CSV/XLSX upload, stable-ID-column selection, strict UTF-8/ZIP validation, persisted idempotent batch creation, owner-scoped batch list/detail, row-level issues and paginated employee UI. HTTP integration tests cover CSRF, retry, invalid UTF-8 and owner isolation. Exact-SHA CI #50015590386 passed repository-sanity, TypeScript, all tests and isolated media backup/restore. Existing inventory reconciliation and queue worker intentionally not included. |
+| #208 | Bulk Publication B1c persistent batch state; stacked on #207 feature branch | `e3083b7fc229381fa508fb7d95bd1e14a568d486`; CI #50013616763 passed | Draft/open, not merged. Persistent owner-scoped batch/items/events, idempotency, queue/pause, DB-clock leases, resumable chunk claims and row pagination; exact-SHA CI verified. |\n| #209 | Bulk Publication B1d authenticated upload + batch monitor; stacked on #208 | `6235a1a2ab90df191585931cf0363434dc564e8d`; CI #50015590386 passed | Draft/open, not merged. CSV/XLSX upload, stable-ID-column selection, strict UTF-8/ZIP validation, persisted idempotent batch creation, owner-scoped batch list/detail, row-level issues and paginated employee UI. HTTP integration tests cover CSRF, retry, invalid UTF-8 and owner isolation. Exact-SHA CI #50015590386 passed repository-sanity, TypeScript, all tests and isolated media backup/restore. Employee acceptance remains open. |
+| #212 | Bulk Publication B1e offline intake worker + queue controls; stacked on #209 | `3f0a51e8604f5505ab7bc0adbe129bd27b31e512`; CI #50016760406 running | Draft/open, not merged. One-shot `npm run bulk:worker` scans bounded queued/expired-lease batches, claims bounded chunks with DB leases, and persists conservative intake outcomes. Invalid rows become BLOCKED; valid imported rows become NEEDS_REVIEW until mapping, reviewed passport linkage and inventory reconciliation exist. Queue/pause API and employee controls require CSRF and owner authorization. No property/listing generation, XML or external effects. |
 
 ### Confirmed integration event
 - PR #201 was explicitly approved and squash-merged into `integration/content-studio-stack-2026-12`, merge commit `46ee12e5c056a0ccca64b94169d37d2048189a6f`.
@@ -56,7 +57,7 @@ The product remains separated into:
 - P0 Publication Studio is implementation/CI verified but not employee-accepted or released.
 - P1/P2 Listing Intelligence is implemented and exact-SHA CI verified in PR #203; stop expanding this slice until employee acceptance or a concrete defect.
 - P4 Photo Intelligence has a CI-verified technical metadata foundation (#204) and evidence-gated cover recommendation slice (#205). The next product work should unify the existing assessment contracts and employee gallery flow only where it closes a concrete workflow gap; do not build a second vision pipeline.
-- P3 Bulk Publication Studio is the active Publication delivery priority. B0 remains blocked on verified official XML/category schema. B1a CSV, B1b XLSX/ZIP and B1c persistence/leases are exact-SHA CI verified in PRs #206/#207/#208. B1d authenticated CSV/XLSX upload and batch monitor are implemented in Draft PR #209; exact-head CI is running. Existing inventory reconciliation, background preparation worker, B2, B3 XML and B4 export remain incomplete. B5 live submission remains unauthorized.
+- P3 Bulk Publication Studio is the active Publication delivery priority. B0 remains blocked on verified official XML/category schema. B1a CSV, B1b XLSX/ZIP and B1c persistence/leases are exact-SHA CI verified in PRs #206/#207/#208. B1d authenticated CSV/XLSX upload and batch monitor passed exact-head CI in Draft PR #209. B1e offline intake worker and queue/pause controls are implemented in Draft PR #212; exact head `3f0a51e8604f5505ab7bc0adbe129bd27b31e512` is under automatic CI #50016760406 (repository-sanity passed; typecheck/tests running). Mapping, reviewed passport association, internal inventory reconciliation, full B2, B3 XML and B4 export remain incomplete. B5 live submission remains unauthorized.
 - Employee walkthroughs remain open because a PC is currently unavailable. Continue bounded work that does not depend on visual acceptance; do not label it accepted.
 - No PR other than #201 has been merged in this delivery sequence. Keep all current feature/docs PRs Draft until their acceptance gates are met and obtain separate owner approval before any merge.
 
@@ -194,7 +195,7 @@ Exit criteria:
 - No causal or budget action is inferred from observational economics.
 
 ### Stage 4 — Bulk Publication Studio (P3)
-**Status: ROADMAP APPROVED; B0 OFFICIAL-SCHEMA BLOCKER; B1a/B1b/B1c/B1d CI VERIFIED; EMPLOYEE ACCEPTANCE AND 9,000-ROW E2E OPEN**
+**Status: ROADMAP APPROVED; B0 OFFICIAL-SCHEMA BLOCKER; B1a/B1b/B1c/B1d CI VERIFIED; B1e CI IN PROGRESS; EMPLOYEE ACCEPTANCE AND 9,000-ROW E2E OPEN**
 
 Business outcome:
 An employee prepares and exports a batch of up to 9,000 real-estate listings as one managed workflow instead of opening, preparing and publishing each listing individually. The 9,000 figure is an internal acceptance target for batch processing, not a claim about Avito's per-request limit or guaranteed acceptance.
@@ -249,7 +250,9 @@ Evidence / progress:
 - [x] Opened PR #209 (B1d): authenticated reviewer/admin CSV/XLSX upload, owner-scoped batch monitor, row-level issue display and pagination. Reader cannot upload; all writes require CSRF/same-origin.
 - [x] Added HTTP integration coverage for missing CSRF, import, idempotent retry, list/detail, pending row states, invalid UTF-8 rejection and cross-employee ownership isolation.
 - [x] Verified PR #209 exact head `6235a1a2ab90df191585931cf0363434dc564e8d` on automatic CI #50015590386: repository-sanity, TypeScript, all tests and isolated media backup/restore passed.
-- [ ] B1d remaining: background preparation worker, progress refresh during execution, 9,000-row persisted acceptance and employee walkthrough.
+- [x] Opened PR #212 (B1e): one-shot bounded offline intake worker, CSRF-protected queue/pause, employee status counts and conservative row states.
+- [ ] Verify PR #212 exact head `3f0a51e8604f5505ab7bc0adbe129bd27b31e512` on automatic CI #50016760406; repository-sanity passed, typecheck/tests running.
+- [ ] Remaining: versioned field mapping, reviewed passport-to-row linking, internal inventory reconciliation, worker progress refresh, persisted 9,000-row acceptance and employee walkthrough.
 - [ ] B1 — complete 9,000-record offline import/batch manager acceptance (bounded memory, idempotent retry, isolated errors, resume after interruption).
 - [ ] B2 — bulk preparation/readiness and resumable processing.
 - [ ] B3 — official XML generation and schema validation.
@@ -375,7 +378,7 @@ Rules:
 
 ## 5. Immediate next actions (ordered)
 
-1. Verify B1d exact-SHA CI and review route/UI security. Then add inventory reconciliation and a real bounded preparation worker before exposing queue execution. Keep XML blocked until the official category schema is verified.
+1. Verify B1e exact-SHA CI and bounded worker behavior. Then implement versioned field mapping, reviewed passport linking and internal inventory reconciliation before any row can become READY. Keep XML blocked until the official category schema is verified.
 2. Keep PR #206 and #207 Draft and unmerged until a separate owner acceptance/integration decision.
 3. B0: obtain a usable official real-estate Autoload template/field definition and inspect the XML checker; if inaccessible without account connection, document the blocker and request a user-supplied official template before schema-specific XML work.
 4. B0: complete a field-by-field passport-to-category contract matrix with source, retrieval date, required/conditional status, enum values, dependencies and confidence. Keep unknown fields explicitly UNKNOWN.
