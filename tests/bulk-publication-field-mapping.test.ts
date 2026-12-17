@@ -66,7 +66,9 @@ test("maps the exact Notion operator review and canonical identity fields",()=>{
   headerFingerprint:fingerprintBulkHeaders(h),
   rules:[
    {targetField:"sourceNamespaceCheck",sourceColumn:"source_namespace",transformation:{type:"trim"}},
-   {targetField:"sourceId",sourceColumn:"source_record_id",transformation:{type:"trim"}},\n   {targetField:"propertyType",sourceColumn:"object_type",transformation:{type:"enum_map",values:{"Квартира":"apartment"}}},\n   {targetField:"areaM2",sourceColumn:"area_total_m2",transformation:{type:"decimal",decimalSeparator:".",scale:2}},
+   {targetField:"sourceId",sourceColumn:"source_record_id",transformation:{type:"trim"}},
+   {targetField:"propertyType",sourceColumn:"object_type",transformation:{type:"enum_map",values:{"Квартира":"apartment"}}},
+   {targetField:"areaM2",sourceColumn:"area_total_m2",transformation:{type:"decimal",decimalSeparator:".",scale:2}},
    {targetField:"verifiedPropertyId",sourceColumn:"verified_property_id",transformation:{type:"trim"}},
    {targetField:"verifiedPassportId",sourceColumn:"verified_passport_id",transformation:{type:"trim"}},
    {targetField:"operatorReviewStatus",sourceColumn:"operator_review_status",transformation:{type:"trim"}},
@@ -87,7 +89,9 @@ test("maps the exact Notion operator review and canonical identity fields",()=>{
   agency_relationship:"Собственный",
  }}],h,d)[0]!;
  assert.equal(row.readiness,"NEEDS_REVIEW");
- assert.equal(row.fields.propertyType,"apartment");\n assert.equal(row.fields.areaM2,54.25);\n assert.equal(row.fields.verifiedPropertyId,"55555555-5555-4555-8555-555555555555");
+ assert.equal(row.fields.propertyType,"apartment");
+ assert.equal(row.fields.areaM2,54.25);
+ assert.equal(row.fields.verifiedPropertyId,"55555555-5555-4555-8555-555555555555");
  assert.equal(row.fields.verifiedPassportId,"77777777-7777-4777-8777-777777777777");
  assert.equal(row.fields.operatorReviewStatus,"Подтверждён");
 });
