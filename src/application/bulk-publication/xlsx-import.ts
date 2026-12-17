@@ -1,4 +1,4 @@
-import { stat } from "node:fs/promises";
+import { open, stat } from "node:fs/promises";
 import * as ExcelJS from "exceljs";
 import type { CsvImportLimits, ParsedCsv, ParsedCsvRow } from "./csv-import.js";
 import { DEFAULT_CSV_IMPORT_LIMITS } from "./csv-import.js";
@@ -46,7 +46,6 @@ export async function parseBulkXlsx(
     throw new Error(`XLSX file must be between 4 and ${limits.maxBytes} bytes`);
   }
   const signature = Buffer.alloc(4);
-  const { open } = await import("node:fs/promises");
   const handle = await open(filePath, "r");
   try {
     await handle.read(signature, 0, 4, 0);
