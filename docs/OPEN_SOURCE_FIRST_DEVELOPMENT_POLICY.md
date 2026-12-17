@@ -116,3 +116,37 @@ These findings are discovery-level, not a completed security or compatibility au
 ## Completion rule
 
 A substantial implementation task may start only after its reuse audit is recorded and its decision is explicit. If discovery is incomplete, mark the task **BLOCKED — REUSE AUDIT REQUIRED** rather than silently beginning a bespoke implementation.
+
+
+## Code-level follow-up: Avito Autoload candidates — 2026-12-17
+
+A focused source review was performed after the initial README scan. This is still a bounded inspection, not a complete security audit or live-account test.
+
+### `elchin92/avito-mcp`
+
+- Inspected `src/domains/autoload.ts` at the GitHub search result revision `047b21e6b787c88313255b86e44279f6eb5d1de0`, plus `LICENSE` and `package.json`.
+- MIT license is present in the repository; package metadata declares MIT.
+- The inspected source defines category tree and category-field discovery, profile read/update, feed upload trigger, reports and feed/Avito ID mapping.
+- Crucial distinction: `autoload_upload` calls `POST /autoload/v1/upload`; the source describes it as launching an upload of the feed URL already configured in the Avito profile. It does not generate or transmit our XML document. The same source explicitly describes the operation as consequential: it can publish/update/activate listings and is limited to one launch per hour.
+- The inspected source includes legacy v1 profile/report methods and v2 profile methods. Current v4 status/item reconciliation support was not confirmed in the inspected Autoload source; do not assume it is present.
+- Decision: **POTENTIAL INTEGRATE LATER** as an API-contract/reference or narrowly scoped adapter only after separate authorization and current official contract/account-scope verification. Never invoke upload or profile-write operations during current development. It does not replace our import, batch lifecycle, passport review, content generation, or XML builder.
+
+### `souljaion/Avito-Autoload`
+
+- Inspected `app/services/feed_generator.py`, `tests/test_feed_generator.py`, and `app/services/avito_client.py`.
+- A `LICENSE` file was not found at the repository root in the checked revision; therefore source-code reuse is **not permitted unless a valid license is added/verified**. Do not copy or adapt its code.
+- The feed generator is materially specific to apparel/footwear: it requires fields such as `GoodsType`, `ApparelType`, `Apparel`, `GoodsSubType`, `Brand`, `Size`, and apparel material, with hard-coded apparel mappings. It is not a residential-real-estate feed implementation.
+- The generator loads all selected products into memory with `scalars().all()` before writing the XML. This does not demonstrate the bounded-memory/chunked processing required by our 9,000-item batch target.
+- Unit tests cover readiness checks and XML element construction; the README describes mocked OAuth/retry/upload tests. These are useful implementation clues, not proof of current Avito real-estate schema acceptance or live account behavior.
+- The client contains live profile update logic and retry behavior. Any future integration would require a separate security/idempotency/retry audit; blindly retrying consequential operations is unacceptable.
+- Decision: **PATTERN ONLY / REJECT FOR DIRECT CODE REUSE** under current evidence. Its separation of product data, feed generation, feed hosting and report UI is a useful architectural reference. Do not adopt its XML tags, category mapping, client or deployment.
+
+### Impact on our current Bulk Publication work
+
+This review confirms that reusable building blocks exist, but no inspected candidate is a drop-in replacement for our current residential-real-estate batch pipeline:
+
+- The MCP projects primarily provide Avito API tooling, not passport-to-real-estate-ad publication preparation.
+- The Autoload MVP has a feed generator but its inspected schema logic is for clothing/footwear, has no verified license, and does not demonstrate our bounded/resumable 9,000-row processing requirements.
+- The Rust mass-posting repository remains a candidate for a separate, code-level feed/plan comparison; its README describes local XML output and manual upload, and its category fit and license still require verification.
+
+Therefore the correct next step is not to throw away B1. It is to complete a side-by-side comparison before B2/B3: compare our import/batch state/recovery against reusable plan/batch patterns, and compare XML construction architecture without borrowing unlicensed or wrong-category code. Official real-estate XML schema remains the controlling contract.
