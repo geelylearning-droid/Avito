@@ -74,3 +74,18 @@ The server now exposes `GET /api/notion/inventory/preview` for authenticated adm
 The route allows only one preview read at a time in this server process and returns 429 while another read is in flight. It remains GET/read-only, queue-disabled, and makes no Notion or database writes. This is a process-local concurrency guard, not a distributed lock or general rate limiter.
 
 **Current preview is an aggregate connectivity/schema/quality diagnostic, not an employee inventory browser.** It is not yet available against live Notion because API credentials and confirmed REST data-source IDs have not been configured or verified.
+
+## Aggregate employee preview route (17.12.2026)
+
+A read-only aggregate preview is wired into the existing Content Studio server:
+- `GET /api/notion/inventory/preview`, administrator-only and authenticated.
+- Requires server-side `NOTION_API_TOKEN`, `NOTION_PROPERTY_DATA_SOURCE_ID`, and `NOTION_COMPLEX_DATA_SOURCE_ID`.
+- Returns only counts, source run metadata, pagination/consistency states, blocker codes, and aggregate issue counts. It does not return addresses, titles, prices, Notion page IDs, raw values, field provenance, or per-row samples.
+- A process-local in-flight guard returns 429 for overlapping previews. Unexpected route errors are sanitized to a generic 502 response; server-side details stay out of the API response.
+- UI text explicitly says that record-level details are hidden and require a separate property-grant check.
+
+Snapshot reader now has a 180-second default wall-clock budget (configurable within a bounded range), a 64 MiB aggregate page-payload budget, per-response byte limits, page/record limits, and rate-limited retries. It re-reads the data-source schema after pagination; duplicate property IDs or schema drift during the read fail closed. These controls improve operational bounds but do not create Notion snapshot isolation. `consistencyStatus` remains `UNVERIFIED`, and the mapper remains `PREVIEW_ONLY`.
+
+Rich-text mapping now prefers Notion `plain_text` (including mentions) and rejects unrenderable segments rather than silently dropping their content.
+
+**Verification state:** tests are authored, including wall-clock budget, schema drift, duplicate schema IDs and rich-text behavior. They have not been executed. Typecheck/CI not run. No production token or live API request has been used.
