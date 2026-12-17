@@ -90,7 +90,7 @@ test("rejects any mismatch between persisted and mapped stable source identity",
 test("rejects an item namespace that differs from the immutable mapping snapshot",async()=>{
   await assert.rejects(
     new NotionInventoryExportIdentityResolver().resolve(
-      "agency-notion-inventory-v1","NOTION-OBJ-001",item({sourceNamespace:"other-agency"}),
+      "agency-notion-inventory-v1","NOTION-OBJ-001",{...item(),sourceNamespace:"other-agency"},
     ),
     error=>error instanceof BulkPreparationIdentityConflictError&&/namespace/.test(error.message),
   );
