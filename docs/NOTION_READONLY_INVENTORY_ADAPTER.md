@@ -1,6 +1,6 @@
 # Notion read-only inventory adapter
 
-**Status:** implementation scaffold authored; not connected to production credentials or canonical inventory persistence.
+**Status:** read-only API client + bounded source reader + typed property/complex mapper authored in feature branch; NOT TESTED / NOT CI VERIFIED / NOT LIVE VERIFIED. No production credential or canonical inventory persistence.
 
 ## API contract
 
@@ -51,10 +51,10 @@ The page-property display names previously observed in the workspace are not har
 
 `src/infrastructure/notion/notion-inventory-mapper.ts` now maps declared Notion REST property types (`title`, `rich_text`, `number`, `select`, `date`, `relation`, `url`) into a typed preview. It checks the current schema against expected property names/types, preserves raw property values and property IDs in field provenance, resolves the object→complex relation by exactly one Notion page ID, and quarantines missing/duplicate business IDs, broken/multiple relations and schema/type mismatches.
 
-The mapper deliberately keeps `agencyRelationship=UNVERIFIED` and canonical property lifecycle `UNKNOWN`, even if Notion selects say otherwise. It reads only `price_rub_amount`; legacy `price_rub` is not mapped.
+The mapper deliberately keeps `agencyRelationship=UNVERIFIED` and canonical property lifecycle `UNKNOWN`, even if Notion selects say otherwise. It reads only `price_rub_amount`; legacy `price_rub` is not mapped. It preserves all configured object/complex fields, validates select values against the discovered option set (included in the schema fingerprint), and quarantines unknown options, source conflict/rejected statuses, unresolved source identity, duplicate Notion page IDs, duplicate agency/complex IDs and broken/multiple complex relations. Relation page IDs are preserved in field-level provenance.
 
 **Queue is hard-disabled:** the result is `PREVIEW_ONLY` (`queueEligible=false`) while snapshot consistency is unverified, canonical property identity is not reconciled, agency relationship evidence is absent, and backend passport/PKP gates have not run. `readStatus=COMPLETE` is transport completion only, not a queue authorization.
 
 The source configs require actual Notion API data-source IDs supplied by server-side configuration. The workspace connector `collection://` identifiers are not assumed to be REST API data-source IDs.
 
-No data is written to Notion or the canonical property database by this adapter. No token, account, live source, or production worker is configured by these changes.
+No data is written to Notion or the canonical property database by this adapter. No token, account, live source, or production worker is configured by these changes. Test files are authored but have not been executed; no typecheck or CI run was performed.
