@@ -439,6 +439,25 @@ export class PostgresBulkPublicationBatchStore {
     } finally { client.release(); }
   }
 
+  async listRunnableBatches(limit = 10): Promise<Array<{ batchId: string; userId: string }>> {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+      throw new Error("limit must be between 1 and 50.");
+    }
+    const result = await this.db.query(
+      `SELECT id::text AS batch_id, created_by_user_id::text AS user_id
+       FROM bulk_publication_batches
+       WHERE status IN ('QUEUED','RUNNING')
+         AND (lease_token IS NULL OR lease_expires_at <= now())
+       ORDER BY updated_at ASC, id ASC
+       LIMIT $1`,
+      [limit],
+    );
+    return result.rows.map((row) => ({
+      batchId: String(row.batch_id),
+      userId: String(row.user_id),
+    }));
+  }
+
   async claimNextChunk(input: {
     batchId: string;
     userId: string;
