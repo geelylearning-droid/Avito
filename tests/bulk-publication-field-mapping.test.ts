@@ -60,12 +60,12 @@ test("rejects unknown transformation payloads",()=>{
 
 
 test("maps the exact Notion operator review and canonical identity fields",()=>{
- const h=["source_record_id","verified_property_id","verified_passport_id","operator_review_status","identity_status","source_revision","reviewed_source_revision","operator_reviewed_at","operator_reviewer","agency_relationship"];
+ const h=["source_namespace","source_record_id","verified_property_id","verified_passport_id","operator_review_status","identity_status","source_revision","reviewed_source_revision","operator_reviewed_at","operator_reviewer","agency_relationship"];
  const d:BulkFieldMappingDefinition={
   templateId:"notion-inventory",templateVersion:1,sourceNamespace:"agency-notion-inventory-v1",
   headerFingerprint:fingerprintBulkHeaders(h),
   rules:[
-   {targetField:"sourceId",sourceColumn:"source_record_id",transformation:{type:"trim"}},
+   {targetField:"sourceNamespaceCheck",sourceColumn:"source_namespace",transformation:{type:"trim"}},\n   {targetField:"sourceId",sourceColumn:"source_record_id",transformation:{type:"trim"}},
    {targetField:"verifiedPropertyId",sourceColumn:"verified_property_id",transformation:{type:"trim"}},
    {targetField:"verifiedPassportId",sourceColumn:"verified_passport_id",transformation:{type:"trim"}},
    {targetField:"operatorReviewStatus",sourceColumn:"operator_review_status",transformation:{type:"trim"}},
@@ -76,10 +76,10 @@ test("maps the exact Notion operator review and canonical identity fields",()=>{
    {targetField:"operatorReviewer",sourceColumn:"operator_reviewer",transformation:{type:"trim"}},
    {targetField:"agencyRelationship",sourceColumn:"agency_relationship",transformation:{type:"trim"}},
   ],
-  requiredFields:["sourceId","verifiedPropertyId","verifiedPassportId","operatorReviewStatus","identityStatus","sourceRevision","reviewedSourceRevision","operatorReviewedAt","operatorReviewer","agencyRelationship"],
+  requiredFields:["sourceId","sourceNamespaceCheck","verifiedPropertyId","verifiedPassportId","operatorReviewStatus","identityStatus","sourceRevision","reviewedSourceRevision","operatorReviewedAt","operatorReviewer","agencyRelationship"],
  };
  const row=mapBulkRows([{rowNumber:2,values:{
-  source_record_id:"NOTION-OBJ-001",verified_property_id:"55555555-5555-4555-8555-555555555555",
+  source_namespace:"agency-notion-inventory-v1",source_record_id:"NOTION-OBJ-001",verified_property_id:"55555555-5555-4555-8555-555555555555",
   verified_passport_id:"77777777-7777-4777-8777-777777777777",operator_review_status:"Подтверждён",
   identity_status:"Сопоставлен",source_revision:"rev-1",reviewed_source_revision:"rev-1",
   operator_reviewed_at:"2026-12-17T10:30:00+03:00",operator_reviewer:"operator-user",
