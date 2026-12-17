@@ -45,7 +45,7 @@ The product remains separated into:
 | #202 | Roadmap and execution ledger; base integration | `2a52453294b413a5116641d60685072cb2005bfa`; CI #50009309715 passed on exact SHA | Draft/open, not merged. Contains B0 findings and B1 progress; latest docs update will require new exact-SHA CI. |
 | #206 | Bulk Publication B1a offline CSV import core; base integration | `860c93672e48108e5a0bd23404873612b191331e`; CI #50009392642 passed on exact SHA | Draft/open, not merged. CSV parser, idempotent preview plan and 9,000-row chunking fixture. B1a code/CI verified; batch persistence and UI remain open. |
 | #207 | Bulk Publication B1b XLSX + passport ZIP; stacked on #206 feature branch | `3903df94f6b68647d577d747a21a30756c86215f`; CI #50010859224 passed on exact SHA | Draft/open, not merged. XLSX parsing, guarded ZIP inspection and manifest-driven PDF/DOCX passport extraction; B1b code/CI verified, employee acceptance open. |
-| #208 | Bulk Publication B1c persistent batch state; stacked on #207 feature branch | `9dc92c052c8235954e262148e5bfe110c3b0d736`; CI #50012694765 queued at last check | Draft/open, not merged. Persistent owner-scoped batch/items/events, idempotency, queue/pause, DB-clock leases, resumable chunk claims, row progress reads; initial exact-head TypeScript error fixed, latest CI pending. |
+| #208 | Bulk Publication B1c persistent batch state; stacked on #207 feature branch | `ff6dcb320e77eb9c08326ad1f98130437d057cc4`; CI #50013065850 in progress | Draft/open, not merged. Persistent owner-scoped batch/items/events, idempotency, queue/pause, DB-clock leases, resumable chunk claims and row pagination. Initial TS7053 fixed; next run found idempotency lookup omitted `source_format` and test expected `SKIP LOCKED`; both corrected, latest exact-SHA CI pending. |
 
 ### Confirmed integration event
 - PR #201 was explicitly approved and squash-merged into `integration/content-studio-stack-2026-12`, merge commit `46ee12e5c056a0ccca64b94169d37d2048189a6f`.
@@ -244,7 +244,8 @@ Evidence / progress:
 - [x] Opened stacked Draft PR #208 for B1c: persistent owner-scoped batch/item/event records, idempotent creation, row-level preview state, bounded 250-row chunk claims, DB-clock lease expiry, stale-worker fencing, pause/resume, paginated owner-scoped item reads and append-only event history.
 - [x] Added focused persistence tests for creation/idempotency, owner-scoped pagination, active-lease exclusion, bounded chunk claims, complete-claim fencing and pause recovery; migration-chain acceptance now checks 0068 tables and append-only event trigger.
 - [x] Initial exact-head CI run #50012247558 found TS7053 at action-count indexing; narrowed the validated action before indexing. All 885 tests passed on that initial head.
-- [ ] Verify latest PR #208 head `9dc92c052c8235954e262148e5bfe110c3b0d736` on automatic CI run #50012694765; then perform bounded SQL/lease review.
+- [x] CI #50012694765 typecheck passed; focused tests exposed an idempotency query that did not select `source_format` before comparing it, plus a missing `SKIP LOCKED` clause. Both were corrected.
+- [ ] Verify latest PR #208 head `ff6dcb320e77eb9c08326ad1f98130437d057cc4` on automatic CI run #50013065850; then perform bounded SQL/lease review.
 - [ ] B1c remaining after backend verification: connect authenticated upload/queue/status routes and employee batch-progress UI; perform full 9,000-row persisted acceptance.
 - [ ] B1 — complete 9,000-record offline import/batch manager acceptance (bounded memory, idempotent retry, isolated errors, resume after interruption).
 - [ ] B2 — bulk preparation/readiness and resumable processing.
