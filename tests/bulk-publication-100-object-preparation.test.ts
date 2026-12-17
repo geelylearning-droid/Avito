@@ -187,7 +187,10 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
   // Simulate a crash after the content/audit transaction committed but before the
   // batch-item completion transaction: the stable item key returns the stored result.
   const firstEligible=items.find(item=>item.sourceId!== "fixture-duplicate" && item.sequenceNo!==99)!;
-  const retry=await processor(BATCH_ID,USER_ID,firstEligible);
+  const retry=await processor(BATCH_ID,USER_ID,firstEligible,{
+    batchId:BATCH_ID,itemId:firstEligible.id,userId:USER_ID,
+    batchLeaseToken:randomUUID(),itemClaimToken:randomUUID(),
+  });
   assert.equal(retry.status,"GENERATED_NEEDS_REVIEW");
   assert.equal(modelCalls,96,"retry must not call the model again");
   assert.equal(contentStore.saveCalls,96,"retry must not duplicate content/audit persistence");
