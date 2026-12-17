@@ -23,6 +23,7 @@ import { verifyDraftClaims } from "../src/application/content/fact-verification.
 import { PostgresPropertyKnowledgeStore } from "../src/infrastructure/db/postgres-property-knowledge-store.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
+import { assessPhotoTechnicalQuality } from "../src/application/media/photo-intelligence.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
 import { LocalMediaStorage } from "../src/infrastructure/storage/local-media-storage.js";
 import { PostgresListingContentAssignmentStore } from "../src/infrastructure/db/postgres-listing-content-assignment-store.js";
@@ -2734,6 +2735,7 @@ const server = createServer(async (req, res) => {
       const prepared: Array<{
         mediaId: string; name: string; mime: string; bytes: Buffer; storageKey: string;
         assessment: Awaited<ReturnType<typeof analyzer.analyze>>;
+        technicalAssessment: ReturnType<typeof assessPhotoTechnicalQuality>;
       }> = [];
       for (let i = 0; i < raw.photos.length; i++) {
         const item = raw.photos[i];
@@ -2753,7 +2755,10 @@ const server = createServer(async (req, res) => {
         const extension = match[1] === "jpeg" ? "jpg" : match[1];
         const storageKey = propertyId + "/" + mediaId + "." + extension;
         const assessment = await analyzer.analyze({ mediaId, sourceUrl: item.dataUrl });
-        prepared.push({ mediaId, name: item.name.slice(0,160), mime, bytes, storageKey, assessment });
+        const technicalAssessment = assessPhotoTechnicalQuality({
+          id: mediaId, propertyId, sourceUri: "upload", width: assessment.width, height: assessment.height, bytes: bytes.length,
+        });
+        prepared.push({ mediaId, name: item.name.slice(0,160), mime, bytes, storageKey, assessment, technicalAssessment });
       }
 
       const writtenStorageKeys: string[] = [];
@@ -2799,6 +2804,7 @@ const server = createServer(async (req, res) => {
         mediaId: photo.mediaId, name: photo.name,
         preview: "data:" + photo.mime + ";base64," + photo.bytes.toString("base64"),
         assessment: photo.assessment,
+        technicalAssessment: photo.technicalAssessment,
       }));
       sendJson(res, 200, { model: modelName, propertyId, assessments });
       return;
