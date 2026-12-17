@@ -1,4 +1,4 @@
-import { BulkPreparationAuthorizationError } from "../src/application/bulk-publication/preparation-contract.js";
+import { BulkPreparationAuthorizationError, BulkPreparationLeaseLostError } from "../src/application/bulk-publication/preparation-contract.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
