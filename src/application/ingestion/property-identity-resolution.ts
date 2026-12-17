@@ -1,10 +1,11 @@
 /**
  * Exact, namespaced property identity contract.
  *
- * This module deliberately has no persistence adapter. The agency's authoritative
- * inventory source and ownership registry are not configured yet, so callers may
- * supply only mappings loaded from a separately approved registry. Notion fields
- * and import row IDs are source evidence, never approved mappings by themselves.
+ * This module deliberately has no persistence adapter. Phase one uses Notion as
+ * the controlled operator register: the responsible employee confirms the exact
+ * object-to-passport match. Source select fields and import row IDs are evidence,
+ * never approval by themselves. This resolver is a pure contract/test seam; it
+ * does not make the Notion review workflow live or prove agency ownership.
  */
 export interface PropertyIdentityReference {
   /** Technical adapter/source key, e.g. a versioned Notion property data source. */
