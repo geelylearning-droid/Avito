@@ -30,8 +30,8 @@ export class NotionInventoryExportIdentityResolver implements BulkPreparationIde
     item:BulkPreparationItem,
   ):Promise<BulkPreparationIdentity|undefined> {
     const fields=item.mappedFields;
-    if(!sourceNamespace.trim()||sourceNamespace.length>160) {
-      throw new BulkPreparationIdentityConflictError("The immutable mapping snapshot has no valid Notion source namespace.");
+    if(!sourceNamespace.trim()||sourceNamespace.length>160||item.sourceNamespace!==sourceNamespace) {
+      throw new BulkPreparationIdentityConflictError("The immutable mapping snapshot has no valid or matching Notion source namespace.");
     }
     if(!item.sourceId||item.sourceId!==sourceId||text(fields,"sourceId")!==sourceId) {
       throw new BulkPreparationIdentityConflictError("The persisted source ID and mapped Notion source_record_id do not match exactly.");
