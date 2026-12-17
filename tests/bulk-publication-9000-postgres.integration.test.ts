@@ -134,6 +134,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       sourceFormat: "CSV",
       sourceSha256,
       batchFingerprint: plan.batchFingerprint,
+      sourceHeaders: parsed.headers,
       items: plan.items,
       chunkSize: 250,
     });
