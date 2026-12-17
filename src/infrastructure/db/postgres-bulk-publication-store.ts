@@ -404,13 +404,33 @@ export class PostgresBulkPublicationStore {
   }
 
   async pauseBatch(ownerUserId:string,batchId:string):Promise<boolean> {
-    const result=await this.db.query(
-      `UPDATE bulk_publication_batches
-       SET status='PAUSED',lease_token=NULL,lease_expires_at=NULL,updated_at=now()
-       WHERE id=$1::uuid AND created_by_user_id=$2::uuid AND status IN ('IMPORTED','QUEUED','RUNNING')`,
-      [batchId,ownerUserId],
-    );
-    return (result.rowCount ?? result.rows.length)>0;
+    const client=await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      const result=await client.query(
+        `UPDATE bulk_publication_batches
+         SET status='PAUSED',lease_token=NULL,lease_expires_at=NULL,updated_at=now()
+         WHERE id=$1::uuid AND created_by_user_id=$2::uuid
+           AND status IN ('IMPORTED','QUEUED','RUNNING')
+         RETURNING id`,
+        [batchId,ownerUserId],
+      );
+      if (!result.rows.length) { await client.query("ROLLBACK"); return false; }
+      await client.query(
+        `UPDATE bulk_publication_batch_items
+         SET status='PENDING',claim_token=NULL,lease_expires_at=NULL,updated_at=now()
+         WHERE batch_id=$1::uuid AND status='PROCESSING'`,
+        [batchId],
+      );
+      await client.query(
+        `INSERT INTO bulk_publication_batch_events(batch_id,actor_user_id,event_type)
+         VALUES($1::uuid,$2::uuid,'BATCH_PAUSED')`,
+        [batchId,ownerUserId],
+      );
+      await client.query("COMMIT");
+      return true;
+    } catch(error) { await client.query("ROLLBACK"); throw error; }
+    finally { client.release(); }
   }
 
   async resumeBatch(ownerUserId:string,batchId:string):Promise<boolean> {
