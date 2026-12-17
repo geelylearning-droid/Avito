@@ -27,7 +27,7 @@ function stableJson(value: unknown): string {
 
 test("100-row fixture files match their immutable SHA-256 manifest", async () => {
   const manifest = JSON.parse(await read("fixture-manifest.json")) as {
-    schema: string; synthetic: boolean; counts: { inputRows: number; baselineValid: number; edgeFault: number };
+    schema: string; synthetic: boolean; counts: { inputRows: number; baselineValid: number; edgeFault: number; orchestrationScenarios: number };
     snapshotSha256: string; files: Array<{ path: string; sizeBytes: number; sha256: string }>;
   };
   assert.equal(manifest.schema, "content-studio.bulk-preparation-fixture-manifest.v1");
