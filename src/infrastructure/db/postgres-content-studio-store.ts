@@ -1,3 +1,4 @@
+import type { BulkPreparationPersistenceContext } from "../../application/bulk-publication/preparation-contract.js";
 import { randomUUID } from "node:crypto";
 import type { ContentVersion, Property } from "../../domain/model.js";
 import type { ReviewedDraftResponse } from "../../application/content/reviewed-draft-service.js";
@@ -35,6 +36,7 @@ export class PostgresContentStudioStore {
       reviewedPassportFields?: Record<string, unknown>;
       verifiedFacts?: readonly VerifiedPropertyFact[];
       strictExistingProperty?: boolean;
+      bulkPreparation?: BulkPreparationPersistenceContext;
     },
   ): Promise<boolean> {
     const client = await this.db.connect();
