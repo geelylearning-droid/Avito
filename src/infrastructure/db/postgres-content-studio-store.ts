@@ -98,16 +98,22 @@ export class PostgresContentStudioStore {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
-      if (audit?.bulkPreparation) {
-        if (audit.bulkPreparation.userId !== audit.generatedByUserId ||
-            audit.bulkPreparation.itemId.length === 0 || !audit.passportId || !audit.idempotencyKey || !audit.resultPayload ||
-            audit.idempotencyKey !== "bulk-preparation:" + audit.bulkPreparation.batchId + ":" + audit.bulkPreparation.itemId) {
-          throw authorizationDenied("Bulk preparation persistence context does not match the generation actor, item or idempotency contract.");
-        }
-        await this.requireBulkPreparationLease(client, audit.bulkPreparation, property.id, audit.passportId);
+      if (audit?.bulkPreparation && (
+          audit.bulkPreparation.userId !== audit.generatedByUserId ||
+          audit.bulkPreparation.itemId.length === 0 || !audit.passportId || !audit.idempotencyKey || !audit.resultPayload ||
+          audit.idempotencyKey !== "bulk-preparation:" + audit.bulkPreparation.batchId + ":" + audit.bulkPreparation.itemId
+      )) {
+        throw authorizationDenied("Bulk preparation persistence context does not match the generation actor, item or idempotency contract.");
       }
+      // Canonical lock order: employee → grant → property → passport → batch → item → PKP/source locks.
       if (audit?.strictExistingProperty || audit?.idempotencyKey) {
         await this.requireAuthorizedBulkPersistence(client, property.id, audit);
+      }
+      if (audit?.bulkPreparation) {
+        await this.requireBulkPreparationLease(client, audit.bulkPreparation, property.id, audit.passportId!);
+      }
+      if (audit?.strictExistingProperty || audit?.idempotencyKey) {
+        await this.requireVerifiedBulkFacts(client, property.id, audit.verifiedFacts ?? []);
       }
       if (audit?.idempotencyKey) {
         if (audit.idempotencyKey.trim().length < 8 || audit.idempotencyKey.length > 200 || !audit.resultPayload) {
@@ -238,6 +244,7 @@ export class PostgresContentStudioStore {
         verifiedFacts: input.verifiedFacts,
         strictExistingProperty: true,
       });
+      await this.requireVerifiedBulkFacts(client, input.propertyId, input.verifiedFacts);
       const result = await client.query(
         `SELECT input_sha256,result_payload,generated_by_user_id::text AS generated_by_user_id,
                 property_id::text AS property_id,passport_id::text AS passport_id,
@@ -348,11 +355,17 @@ export class PostgresContentStudioStore {
     );
     if (!passport.rows.length) throw new Error("Bulk preparation passport is not reviewed for this property.");
     await requireReviewedPassportDocument(client, audit.passportId, propertyId, audit.reviewedPassportFields);
-    // Serialize the final PKP check/save against all PKP mutations for this property.
+  }
+
+  private async requireVerifiedBulkFacts(
+    client: { query(sql: string, params?: unknown[]): Promise<QueryResult> },
+    propertyId: string,
+    verifiedFacts: readonly VerifiedPropertyFact[],
+  ): Promise<void> {
+    // These locks follow the batch/item lease locks in the canonical order.
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["pkp:" + propertyId]);
-    // Source approval is global rather than property-scoped; prevent it changing mid-check.
     await client.query("LOCK TABLE knowledge_sources IN SHARE MODE");
-    const checks = await verifyDraftClaims(client, propertyId, [...audit.verifiedFacts]);
+    const checks = await verifyDraftClaims(client, propertyId, [...verifiedFacts]);
     if (checks.some(check => !check.eligible)) {
       throw new Error("Bulk preparation facts changed or are no longer verified.");
     }
