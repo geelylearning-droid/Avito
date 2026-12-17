@@ -202,3 +202,38 @@ test("heartbeat refuses to renew a chunk if even one item claim has expired or b
   assert.ok(statements.includes("ROLLBACK"));
   assert.equal(statements.some(sql=>sql.includes("UPDATE bulk_publication_batches")),false);
 });
+
+
+test("worker renews the complete claimed chunk while an item is still processing",async()=>{
+  let heartbeatCalls=0;
+  let completeCalls=0;
+  const item:BulkPreparationItem={
+    id:ITEM_ID,sequenceNo:1,rowNumber:2,sourceId:"source-001",
+    sourceNamespace:"agency-export",mappingSnapshotVerified:true,claimToken:TOKEN,
+    action:"CREATE",sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
+    mappedFields:{sourceId:"source-001",propertyType:"apartment"},
+    fieldProvenance:{},mappingIssues:[],attempts:1,
+  };
+  const store={
+    async listRunnableBatches(){return [{batchId:BATCH_ID,userId:USER_ID}];},
+    async claimNextChunk(){return {
+      batchId:BATCH_ID,userId:USER_ID,leaseToken:TOKEN,
+      leaseExpiresAt:"2026-12-17T21:15:00.000Z",items:[item],
+    };},
+    async heartbeatLease(input:{itemIds:readonly string[]}){
+      heartbeatCalls++;
+      return {leaseExpiresAt:"2026-12-17T21:20:00.000Z",renewedItems:input.itemIds.length};
+    },
+    async completeChunk(){completeCalls++;return {completedItems:1,nextSequence:2,status:"QUEUED"};},
+  };
+  const result=await runBulkPreparationWorkerOnce(
+    store as any,
+    async()=>new Promise(resolve=>setTimeout(()=>resolve({
+      itemId:ITEM_ID,status:"GENERATED_NEEDS_REVIEW",issues:[],
+    }),35)),
+    {batchLimit:1,maxChunks:1,chunkSize:1,leaseSeconds:30,heartbeatIntervalMs:5},
+  );
+  assert.equal(result.processedItems,1);
+  assert.ok(heartbeatCalls>=1,"heartbeat must renew while the model work is still pending");
+  assert.equal(completeCalls,1);
+});
