@@ -1,0 +1,73 @@
+{
+  "schema": "content-studio.bulk-preparation-fixture-manifest.v1",
+  "fixtureId": "bulk-preparation-100-2026-12-18",
+  "fixtureVersion": 1,
+  "contractVersion": "100-object-acceptance-2026-12-17",
+  "synthetic": true,
+  "generator": {
+    "name": "content-studio-deterministic-bulk-fixture",
+    "version": "1.0.0",
+    "seed": "bulk-preparation-100-v1"
+  },
+  "sourceNamespace": "synthetic_acceptance_fixture_v1",
+  "sourceIdColumn": "source_record_id",
+  "headerFingerprint": "1d8404e9efd172b82bc7669d277a2500b852fe864084baecc731acf2fd1b7658",
+  "snapshotSha256": "b67869d950588ba2ee8fff5320a7c0b222b026de05e75ea380a8d5f66c31d89f",
+  "counts": {
+    "inputRows": 100,
+    "baselineValid": 60,
+    "edgeFault": 40,
+    "orchestrationScenarios": 22
+  },
+  "files": [
+    {
+      "path": "fixture.csv",
+      "sizeBytes": 126648,
+      "sha256": "ced122c12d0e82bea6c36e37008d0cc38f2945a78c01ccbbd7308a91c246fc97"
+    },
+    {
+      "path": "mapping-template.json",
+      "sizeBytes": 3724,
+      "sha256": "720ffdd6202f652e2c09d91f80d7a719dd0ecd8324f644f7041ef7add6c1ae55"
+    },
+    {
+      "path": "mapping-snapshot.json",
+      "sizeBytes": 7681,
+      "sha256": "80b6f33e9b6dcf7296287b6cc39159f19d7cfcccdd1de76f1f69e15417755d60"
+    },
+    {
+      "path": "expected-outcomes.json",
+      "sizeBytes": 29269,
+      "sha256": "7bc5006949519ccddcb8ee407eeca3792e674b51683c57f03b3e9902deb56813"
+    },
+    {
+      "path": "orchestration-scenarios.json",
+      "sizeBytes": 15088,
+      "sha256": "1b79840d0f01ac811c740aa8d8ed3f437916d609b372f62a56f7caf447186771"
+    },
+    {
+      "path": "README.md",
+      "sizeBytes": 1448,
+      "sha256": "4279c167f270b7207e1541e9ee284c0c30e5240f88386c678ac23ffbb124fb8e"
+    }
+  ],
+  "runControls": {
+    "repeatRuns": 2,
+    "chunkSize": 5,
+    "maxChunksPerCycle": 10,
+    "workerConcurrency": 1,
+    "modelMode": "deterministic-fake",
+    "externalNetwork": false,
+    "liveAvitoPublication": false
+  },
+  "globalAssertions": [
+    "exactly 100 unique test_case_id rows",
+    "60 baseline-valid and 40 edge/fault rows",
+    "no source_namespace column in CSV",
+    "oracle fields are separate from production input",
+    "no stale worker writes",
+    "no unauthorized writes",
+    "no duplicate persistence after exact replay",
+    "no live Avito publication"
+  ]
+}
