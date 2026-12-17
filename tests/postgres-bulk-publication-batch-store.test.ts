@@ -111,7 +111,8 @@ test("claim uses the persisted cursor, bounded chunk size and database-clock lea
   assert.equal(result.items[0]?.status,"PROCESSING");
   const pending=db.client.calls.find(x=>x.sql.includes("sequence_no >= $2"));
   assert.equal(pending?.params[2],100);
-  assert.match(pending?.sql ?? "",/FOR UPDATE SKIP LOCKED/);
+  assert.match(pending?.sql ?? "",/FOR UPDATE$/);
+  assert.match(db.client.calls.find(x=>x.sql.includes("SELECT id::text, status, total_items"))?.sql ?? "",/FOR UPDATE$/);
   assert.match(db.client.calls.find(x=>x.sql.includes("lease_expires_at=now()+"))?.sql ?? "",/interval '1 second'/);
 });
 
