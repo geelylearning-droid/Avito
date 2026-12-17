@@ -16,6 +16,7 @@ function schemaFor(definition: Record<string, string>): NotionPropertySchemaEntr
     id: `prop-${index + 1}`,
     name,
     type,
+    ...(type === "select" ? { options: ["Подтверждён", "Сопоставлен", "Доступен", "Собственный", "Продажа", "Квартира", "Бизнес"] } : {}),
   }));
 }
 
@@ -219,4 +220,28 @@ test("mapper rejects incomplete snapshots instead of mapping a partial portfolio
     complexSnapshot: input.complexSnapshot,
     observedAt: OBSERVED_AT,
   }), /NOTION_SNAPSHOT_INCOMPLETE/);
+});
+
+test("mapper quarantines select values not present in the discovered schema", () => {
+  const input = fixtures();
+  const propertyPage = input.propertySnapshot.pages[0]!;
+  const properties = {
+    ...propertyPage.properties,
+    property_status: {
+      id: input.propertySchema.find(entry => entry.name === "property_status")!.id,
+      type: "select",
+      select: { name: "Неизвестный новый статус" },
+    },
+  };
+  const propertySnapshot = {
+    ...input.propertySnapshot,
+    pages: [{ ...propertyPage, properties }],
+  };
+  const result = mapNotionInventorySnapshots({
+    propertySnapshot,
+    complexSnapshot: input.complexSnapshot,
+    observedAt: OBSERVED_AT,
+  });
+  assert.equal(result.properties[0]?.readiness, "QUARANTINED");
+  assert.ok(result.properties[0]?.issues.some(issue => issue.code === "UNKNOWN_SELECT_OPTION"));
 });
