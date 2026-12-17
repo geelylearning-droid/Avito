@@ -138,6 +138,9 @@ export class PostgresContentStudioStore {
           if (!exact) {
             throw new Error("Content generation idempotency key conflicts with actor, property, passport, ordered versions or canonical result payload.");
           }
+          if (audit.bulkPreparation) {
+            await this.assertBulkPreparationLeaseStillLive(client,audit.bulkPreparation,property.id,audit.passportId!);
+          }
           await client.query("COMMIT");
           return true;
         }
@@ -206,6 +209,9 @@ export class PostgresContentStudioStore {
           );
         }
       }
+      if (audit?.bulkPreparation) {
+        await this.assertBulkPreparationLeaseStillLive(client,audit.bulkPreparation,property.id,audit.passportId!);
+      }
       await client.query("COMMIT");
       return true;
     } catch (error) {
@@ -273,6 +279,30 @@ export class PostgresContentStudioStore {
       await client.query("ROLLBACK");
       throw error;
     } finally { client.release(); }
+  }
+
+  private async assertBulkPreparationLeaseStillLive(
+    client: { query(sql: string, params?: unknown[]): Promise<QueryResult> },
+    context: BulkPreparationPersistenceContext,
+    propertyId: string,
+    passportId: string,
+  ): Promise<void> {
+    const batch = await client.query(
+      `SELECT id FROM bulk_publication_batches
+       WHERE id=$1::uuid AND created_by_user_id=$2::uuid
+         AND preparation_status='RUNNING' AND preparation_lease_token=$3::uuid
+         AND preparation_lease_expires_at>clock_timestamp()`,
+      [context.batchId,context.userId,context.batchLeaseToken],
+    );
+    const item = await client.query(
+      `SELECT id FROM bulk_publication_batch_items
+       WHERE id=$1::uuid AND batch_id=$2::uuid
+         AND preparation_status='PROCESSING' AND preparation_claim_token=$3::uuid
+         AND preparation_lease_expires_at>clock_timestamp()
+         AND preparation_property_id=$4::uuid AND preparation_passport_id=$5::uuid`,
+      [context.itemId,context.batchId,context.itemClaimToken,propertyId,passportId],
+    );
+    if (!batch.rows.length || !item.rows.length) throw new BulkPreparationLeaseLostError();
   }
 
   private async requireBulkPreparationLease(
