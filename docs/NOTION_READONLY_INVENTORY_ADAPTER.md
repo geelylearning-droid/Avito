@@ -40,12 +40,11 @@ The page-property display names previously observed in the workspace are not har
 
 1. Configure server runtime secret `NOTION_API_TOKEN` and actual API data-source IDs `NOTION_PROPERTY_DATA_SOURCE_ID` / `NOTION_COMPLEX_DATA_SOURCE_ID`; the code reads these only from process environment and never from request data. The endpoint returns 503 until all three are configured.
 2. Actual API data-source ID verification and live schema capture.
-3. Approved property-name/type contract for both sources, including relation and title properties.
-4. Typed mapping from Notion pages into `PropertyInventorySourceRecord` and ЖК records.
-5. Exact identity reconciliation from namespaced agency source ID to an existing canonical `propertyId` and exact REVIEWED `passportId`.
-6. Read-only employee preview route/UI.
-7. Transactional, idempotent intake into the existing batch ledger.
-8. A consistency strategy that can justify a stable snapshot boundary (or keep all reads preview-only), plus employee acceptance and security review.
+3. Approved property-name/type contract confirmed against the live API schema.
+4. Exact identity reconciliation from namespaced agency source ID to an existing canonical `propertyId` and exact REVIEWED `passportId`.
+5. Transactional, idempotent intake into the existing batch ledger.
+6. A consistency strategy that can justify a stable snapshot boundary (or keep all reads preview-only), plus employee acceptance and security review.
+7. Property-level preview drilldown with an active session + current property-grant check. The current endpoint is aggregate-only.
 
 ## Typed mapper and preview use-case scaffold
 
@@ -58,3 +57,12 @@ The mapper deliberately keeps `agencyRelationship=UNVERIFIED` and canonical prop
 The source configs require actual Notion API data-source IDs supplied by server-side configuration. The workspace connector `collection://` identifiers are not assumed to be REST API data-source IDs.
 
 No data is written to Notion or the canonical property database by this adapter. No token, account, live source, or production worker is configured by these changes. The HTTP route/UI is authored but NOT LIVE VERIFIED because no backend integration token or actual REST data-source IDs are configured. Test files are authored but have not been executed; no typecheck or CI run was performed.
+
+
+## Aggregate preview route and access boundary
+
+The server now exposes `GET /api/notion/inventory/preview` for authenticated administrators only. The response is deliberately aggregate-only: counts, read/consistency states, blocker codes and issue-code counts. It does not return Notion page IDs, agency IDs, titles, addresses, prices, photos, document links, or individual row values. The UI likewise does not render row samples. This preserves the project rule that an administrator does not automatically receive access to every property. A later per-object detail endpoint must resolve the canonical property first and re-check the active employee role and property grant before returning any row-level data.
+
+The route allows only one preview read at a time in this server process and returns 429 while another read is in flight. It remains GET/read-only, queue-disabled, and makes no Notion or database writes. This is a process-local concurrency guard, not a distributed lock or general rate limiter.
+
+**Current preview is an aggregate connectivity/schema/quality diagnostic, not an employee inventory browser.** It is not yet available against live Notion because API credentials and confirmed REST data-source IDs have not been configured or verified.
