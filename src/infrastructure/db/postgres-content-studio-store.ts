@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { ContentVersion, Property } from "../../domain/model.js";
 import type { ReviewedDraftResponse } from "../../application/content/reviewed-draft-service.js";
+import type { VerifiedPropertyFact } from "../../application/content/content-engine.js";
+import { requireReviewedPassportDocument } from "../../application/content/passport-review.js";
+import { verifyDraftClaims } from "../../application/content/fact-verification.js";
 
 interface QueryResult { rows: Record<string, unknown>[]; rowCount?: number | null }
 interface DbClient {
@@ -23,11 +26,17 @@ export class PostgresContentStudioStore {
       generatedVersionIds: readonly string[];
       idempotencyKey?: string;
       resultPayload?: ReviewedDraftResponse;
+      reviewedPassportFields?: Record<string, unknown>;
+      verifiedFacts?: readonly VerifiedPropertyFact[];
+      strictExistingProperty?: boolean;
     },
   ): Promise<boolean> {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
+      if (audit?.strictExistingProperty || audit?.idempotencyKey) {
+        await this.requireAuthorizedBulkPersistence(client, property.id, audit);
+      }
       if (audit?.idempotencyKey) {
         if (audit.idempotencyKey.trim().length < 8 || audit.idempotencyKey.length > 200 || !audit.resultPayload) {
           throw new Error("Idempotent content generation requires a valid key and result payload.");
@@ -45,17 +54,19 @@ export class PostgresContentStudioStore {
           return true;
         }
       }
-      await client.query(
-        `INSERT INTO properties(id,property_type,status,complex_name,address,rooms,area_m2,floor,floors_total,price_kopecks,source_payload,created_at,updated_at)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$12)
-         ON CONFLICT(id) DO NOTHING`,
-        [property.id,property.propertyType,property.status,property.complex ?? null,property.address ?? null,
-         property.rooms ?? null,property.areaM2 ?? null,property.floor ?? null,property.floorsTotal ?? null,
-         property.priceKopecks ?? null,JSON.stringify({kitchenAreaM2:property.kitchenAreaM2,features:property.features,
-         advantages:property.advantages,disadvantages:property.disadvantages,transportFacts:property.transportFacts,
-         infrastructureFacts:property.infrastructureFacts,targetAudiences:property.targetAudiences,provenance:property.provenance,city:context.city,district:context.district,searchIntent:context.searchIntent}),
-         property.createdAt],
-      );
+      if (!audit?.strictExistingProperty) {
+        await client.query(
+          `INSERT INTO properties(id,property_type,status,complex_name,address,rooms,area_m2,floor,floors_total,price_kopecks,source_payload,created_at,updated_at)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$12)
+           ON CONFLICT(id) DO NOTHING`,
+          [property.id,property.propertyType,property.status,property.complex ?? null,property.address ?? null,
+           property.rooms ?? null,property.areaM2 ?? null,property.floor ?? null,property.floorsTotal ?? null,
+           property.priceKopecks ?? null,JSON.stringify({kitchenAreaM2:property.kitchenAreaM2,features:property.features,
+           advantages:property.advantages,disadvantages:property.disadvantages,transportFacts:property.transportFacts,
+           infrastructureFacts:property.infrastructureFacts,targetAudiences:property.targetAudiences,provenance:property.provenance,city:context.city,district:context.district,searchIntent:context.searchIntent}),
+           property.createdAt],
+        );
+      }
       for (const v of versions) {
         await client.query(
           `INSERT INTO content_versions(id,property_id,listing_id,title,description,audience,selling_points,claims,generator,compliance_status,created_at)
@@ -106,24 +117,103 @@ export class PostgresContentStudioStore {
     } finally { client.release(); }
   }
 
-  async findIdempotentDraft(idempotencyKey: string, inputSha256: string): Promise<ReviewedDraftResponse | undefined> {
+  async findIdempotentDraft(input: {
+    idempotencyKey: string;
+    inputSha256: string;
+    generatedByUserId: string;
+    propertyId: string;
+    passportId: string;
+    reviewedPassportFields: Record<string, unknown>;
+    verifiedFacts: readonly VerifiedPropertyFact[];
+  }): Promise<ReviewedDraftResponse | undefined> {
+    const { idempotencyKey, inputSha256 } = input;
     if (idempotencyKey.trim().length < 8 || idempotencyKey.length > 200 ||
-        !/^[0-9a-f]{64}$/.test(inputSha256)) {
+        !/^[0-9a-f]{64}$/.test(inputSha256) || !input.passportId) {
       throw new Error("Invalid content generation idempotency lookup.");
     }
-    const result = await this.db.query(
-      "SELECT input_sha256,result_payload FROM content_generation_audit WHERE idempotency_key=$1",
-      [idempotencyKey],
+    const client = await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      await this.requireAuthorizedBulkPersistence(client, input.propertyId, {
+        generatedByUserId: input.generatedByUserId,
+        passportId: input.passportId,
+        reviewedPassportFields: input.reviewedPassportFields,
+        verifiedFacts: input.verifiedFacts,
+        strictExistingProperty: true,
+      });
+      const result = await client.query(
+        `SELECT input_sha256,result_payload,generated_by_user_id::text AS generated_by_user_id,
+                property_id::text AS property_id,passport_id::text AS passport_id
+         FROM content_generation_audit WHERE idempotency_key=$1 FOR SHARE`,
+        [idempotencyKey],
+      );
+      const row = result.rows[0];
+      if (!row) {
+        await client.query("COMMIT");
+        return undefined;
+      }
+      if (String(row.input_sha256) !== inputSha256 ||
+          String(row.generated_by_user_id) !== input.generatedByUserId ||
+          String(row.property_id) !== input.propertyId ||
+          String(row.passport_id) !== input.passportId) {
+        throw new Error("Content generation idempotency key is not available for this employee and property.");
+      }
+      if (!row.result_payload || typeof row.result_payload !== "object" || Array.isArray(row.result_payload)) {
+        throw new Error("Persisted idempotent generation result is missing or invalid.");
+      }
+      await client.query("COMMIT");
+      return row.result_payload as ReviewedDraftResponse;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally { client.release(); }
+  }
+
+  private async requireAuthorizedBulkPersistence(
+    client: { query(sql: string, params?: unknown[]): Promise<QueryResult> },
+    propertyId: string,
+    audit: {
+      generatedByUserId: string;
+      passportId?: string;
+      reviewedPassportFields?: Record<string, unknown>;
+      verifiedFacts?: readonly VerifiedPropertyFact[];
+    },
+  ): Promise<void> {
+    const user = await client.query(
+      `SELECT id,role FROM content_studio_users
+       WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
+       FOR SHARE`,
+      [audit.generatedByUserId],
     );
-    const row = result.rows[0];
-    if (!row) return undefined;
-    if (String(row.input_sha256) !== inputSha256) {
-      throw new Error("Content generation idempotency key was already used for different verified input.");
+    if (!user.rows.length) throw new Error("Bulk preparation authorization denied: employee is inactive or role is not permitted.");
+    if (String(user.rows[0]!.role) === "reviewer") {
+      const grant = await client.query(
+        `SELECT user_id FROM content_studio_property_grants
+         WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE`,
+        [audit.generatedByUserId, propertyId],
+      );
+      if (!grant.rows.length) throw new Error("Bulk preparation authorization denied: current property grant is missing.");
     }
-    if (!row.result_payload || typeof row.result_payload !== "object" || Array.isArray(row.result_payload)) {
-      throw new Error("Persisted idempotent generation result is missing or invalid.");
+    const property = await client.query(
+      "SELECT id FROM properties WHERE id=$1::uuid FOR KEY SHARE",
+      [propertyId],
+    );
+    if (!property.rows.length) throw new Error("Bulk preparation requires an existing canonical property.");
+    if (!audit.passportId || !audit.reviewedPassportFields || !audit.verifiedFacts) {
+      throw new Error("Bulk preparation requires a reviewed passport snapshot and verified fact set.");
     }
-    return row.result_payload as ReviewedDraftResponse;
+    const passport = await client.query(
+      `SELECT id FROM passport_documents
+       WHERE id=$1::uuid AND property_id=$2::uuid AND status='REVIEWED'
+       FOR KEY SHARE`,
+      [audit.passportId, propertyId],
+    );
+    if (!passport.rows.length) throw new Error("Bulk preparation passport is not reviewed for this property.");
+    await requireReviewedPassportDocument(client, audit.passportId, propertyId, audit.reviewedPassportFields);
+    const checks = await verifyDraftClaims(client, propertyId, [...audit.verifiedFacts]);
+    if (checks.some(check => !check.eligible)) {
+      throw new Error("Bulk preparation facts changed or are no longer verified.");
+    }
   }
 
   async getObject(id: string): Promise<Record<string, unknown> | undefined> {
