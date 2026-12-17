@@ -1563,7 +1563,7 @@ const server = createServer(async (req, res) => {
     const bulkBatchImport = req.method === "POST" && req.url === "/api/bulk-publication/batches/import";
     if (bulkBatchImport) {
       if (!bulkBatchStore || !employeeAuthStore) {
-        sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migration 0068." }); return;
+        sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migrations 0068–0069." }); return;
       }
       const session = await resolveEmployeeSession(req);
       if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
@@ -1615,6 +1615,7 @@ const server = createServer(async (req, res) => {
           sourceFormat: extension === "csv" ? "CSV" : "XLSX",
           sourceSha256,
           batchFingerprint: plan.batchFingerprint,
+          sourceHeaders: parsed.headers,
           items: plan.items,
         });
         sendJson(res, result.created ? 201 : 200, {
@@ -1636,7 +1637,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && req.url === "/api/bulk-publication/batches") {
-      if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migration 0068." }); return; }
+      if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migrations 0068–0069." }); return; }
       const session = await resolveEmployeeSession(req);
       if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
       sendJson(res, 200, { batches: await bulkBatchStore.listBatches(session.user.id, 50) });
@@ -1647,7 +1648,7 @@ const server = createServer(async (req, res) => {
       ? /^\/api\/bulk-publication\/batches\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(?:\?.*)?$/i.exec(req.url ?? "")
       : null;
     if (bulkBatchDetailMatch) {
-      if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migration 0068." }); return; }
+      if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migrations 0068–0069." }); return; }
       const session = await resolveEmployeeSession(req);
       if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
       const url = new URL(req.url ?? "/", "http://localhost");
@@ -1669,7 +1670,7 @@ const server = createServer(async (req, res) => {
       ? /^\/api\/bulk-publication\/batches\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/(queue|pause)$/i.exec(req.url ?? "")
       : null;
     if (bulkBatchActionMatch) {
-      if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migration 0068." }); return; }
+      if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migrations 0068–0069." }); return; }
       const session = await resolveEmployeeSession(req);
       if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
       if (session.user.role !== "admin" && session.user.role !== "reviewer") {
