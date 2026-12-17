@@ -14,7 +14,7 @@ function item(overrides:Record<string,unknown>={}):BulkPreparationItem {
     mappingSnapshotVerified:true,claimToken:"44444444-4444-4444-8444-444444444444",
     action:"CREATE",sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
     mappedFields:{
-      sourceId:"NOTION-OBJ-001",verifiedPropertyId:PROPERTY_ID,verifiedPassportId:PASSPORT_ID,
+      sourceId:"NOTION-OBJ-001",sourceNamespaceCheck:"agency-notion-inventory-v1",verifiedPropertyId:PROPERTY_ID,verifiedPassportId:PASSPORT_ID,
       operatorReviewStatus:"Подтверждён",identityStatus:"Сопоставлен",
       sourceRevision:"revision-7",reviewedSourceRevision:"revision-7",
       operatorReviewedAt:"2026-12-17T10:30:00+03:00",operatorReviewer:"operator-user",
@@ -83,5 +83,15 @@ test("rejects any mismatch between persisted and mapped stable source identity",
       "agency-notion-inventory-v1","NOTION-OBJ-001",item({sourceId:"OTHER-OBJ"}),
     ),
     error=>error instanceof BulkPreparationIdentityConflictError&&/do not match/.test(error.message),
+  );
+});
+
+
+test("rejects a CSV namespace that differs from the immutable mapping snapshot",async()=>{
+  await assert.rejects(
+    new NotionInventoryExportIdentityResolver().resolve(
+      "agency-notion-inventory-v1","NOTION-OBJ-001",item({sourceNamespaceCheck:"other-agency"}),
+    ),
+    error=>error instanceof BulkPreparationIdentityConflictError&&/does not match/.test(error.message),
   );
 });
