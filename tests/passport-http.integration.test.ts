@@ -604,7 +604,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
           resolve:async(_sourceNamespace,sourceId)=>identities.get(sourceId),
         },
         identityBinder:{
-          bind:async(context,identity)=>preparationStore.bindResolvedIdentity(context,identity),
+          bind:async(context,identity,sourceIdentity)=>preparationStore.bindResolvedIdentity(context,identity,sourceIdentity),
         },
       });
       const workerResult=await runBulkPreparationWorkerOnce(
