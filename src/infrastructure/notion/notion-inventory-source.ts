@@ -83,9 +83,12 @@ function parseSchema(payload: Record<string, unknown>): NotionPropertySchemaEntr
 
 function parsePage(raw: unknown): NotionInventoryPage {
   if (!isRecord(raw) || !isRecord(raw.properties)) throw new Error("notion_page_shape_invalid");
+  const pageId = requiredString(raw.id, "notion_page_id_missing");
+  const lastEditedTime = requiredString(raw.last_edited_time, "notion_page_revision_missing");
+  if (!Number.isFinite(Date.parse(lastEditedTime))) throw new Error("notion_page_revision_invalid");
   return {
-    pageId: requiredString(raw.id, "notion_page_id_missing"),
-    lastEditedTime: requiredString(raw.last_edited_time, "notion_page_revision_missing"),
+    pageId,
+    lastEditedTime,
     ...(typeof raw.url === "string" ? { url: raw.url } : {}),
     properties: raw.properties,
   };
