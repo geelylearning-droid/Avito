@@ -55,10 +55,12 @@ function validReference(reference: unknown): reference is PropertyIdentityRefere
 }
 
 /**
- * Resolves only one exact, audited mapping. No fuzzy matching, latest-wins,
- * address/title matching, or inference from a Notion review/select field.
- * The caller must still revalidate property existence, employee grants and the
- * exact REVIEWED passport in the persistence transaction.
+ * Resolves only one exact mapping candidate returned by an exact-key registry
+ * lookup. No fuzzy matching, latest-wins, address/title matching, or inference
+ * from a Notion review/select field. This pure function checks approval metadata
+ * shape, not whether the approver was authorized; the persistence/approval layer
+ * must enforce that. The caller must still revalidate property existence,
+ * employee grants and the exact REVIEWED passport in the persistence transaction.
  */
 export function resolveApprovedPropertyIdentity(
   reference: PropertyIdentityReference,
