@@ -1,0 +1,179 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import type { ContentVersion, Property } from "../src/domain/model.js";
+import type { ReviewedDraftContentStore, ReviewedDraftResponse } from "../src/application/content/reviewed-draft-service.js";
+import type { BulkPreparationItem } from "../src/infrastructure/db/postgres-bulk-publication-preparation-store.js";
+import {
+  createReviewedDraftBatchItemProcessor,
+  runBulkPreparationWorkerOnce,
+  type BulkPreparationIdentityResolver,
+  type BulkPreparationWorkerStore,
+} from "../src/application/bulk-publication/preparation-worker.js";
+
+const USER_ID = "11111111-1111-4111-8111-111111111111";
+const BATCH_ID = "22222222-2222-4222-8222-222222222222";
+const now = new Date().toISOString();
+
+class MemoryContentStore implements ReviewedDraftContentStore {
+  readonly records = new Map<string,{ inputSha256:string; payload:ReviewedDraftResponse }>();
+  saveCalls = 0;
+
+  async saveDraft(
+    _property:Property,
+    _versions:readonly ContentVersion[],
+    _context:{city?:string;district?:string;searchIntent?:string},
+    audit:{generatedByUserId:string;passportId?:string;model:string;inputSha256:string;generatedVersionIds:readonly string[];idempotencyKey?:string;resultPayload?:ReviewedDraftResponse},
+  ):Promise<boolean> {
+    this.saveCalls += 1;
+    if (audit.idempotencyKey && audit.resultPayload) {
+      const existing = this.records.get(audit.idempotencyKey);
+      if (existing && existing.inputSha256 !== audit.inputSha256) throw new Error("idempotency conflict");
+      if (!existing) this.records.set(audit.idempotencyKey,{inputSha256:audit.inputSha256,payload:audit.resultPayload});
+    }
+    return true;
+  }
+
+  async findIdempotentDraft(key:string,inputSha256:string):Promise<ReviewedDraftResponse|undefined> {
+    const record=this.records.get(key);
+    if(!record)return undefined;
+    if(record.inputSha256!==inputSha256)throw new Error("idempotency conflict");
+    return record.payload;
+  }
+}
+
+class MemoryPreparationStore implements BulkPreparationWorkerStore {
+  readonly items: Array<BulkPreparationItem & { preparationStatus:"PENDING"|"PROCESSING"|"GENERATED_NEEDS_REVIEW"|"BLOCKED"|"FAILED" }>=[];
+  private leaseNumber=0;
+
+  constructor(items:BulkPreparationItem[]){this.items=items.map(item=>({...item,preparationStatus:item.sourceStatus==="BLOCKED"||item.mappingStatus==="BLOCKED"?"BLOCKED":"PENDING"}));}
+
+  async listRunnableBatches():Promise<Array<{batchId:string;userId:string}>> {
+    return this.items.some(item=>item.preparationStatus==="PENDING"||item.preparationStatus==="PROCESSING")
+      ? [{batchId:BATCH_ID,userId:USER_ID}] : [];
+  }
+
+  async claimNextChunk(input:{batchId:string;userId:string;chunkSize?:number}):Promise<any> {
+    const pending=this.items.filter(item=>item.preparationStatus==="PENDING").slice(0,input.chunkSize??25);
+    if(!pending.length)return undefined;
+    const leaseToken=randomUUID();
+    for(const item of pending)item.preparationStatus="PROCESSING";
+    return {batchId:input.batchId,userId:input.userId,leaseToken,leaseExpiresAt:new Date(Date.now()+300000).toISOString(),items:pending};
+  }
+
+  async completeChunk(input:{batchId:string;userId:string;leaseToken:string;results:readonly {itemId:string;status:"GENERATED_NEEDS_REVIEW"|"BLOCKED"|"FAILED";result?:Record<string,unknown>;issues?:readonly {code:string;message:string}[]}[]}):Promise<{completedItems:number;nextSequence:number;status:string}> {
+    for(const result of input.results){
+      const item=this.items.find(candidate=>candidate.id===result.itemId);
+      assert.ok(item);
+      assert.equal(item.preparationStatus,"PROCESSING");
+      item.preparationStatus=result.status;
+    }
+    const remaining=this.items.filter(item=>item.preparationStatus==="PENDING"||item.preparationStatus==="PROCESSING");
+    return {completedItems:input.results.length,nextSequence:remaining[0]?.sequenceNo??this.items.length+1,status:remaining.length?"QUEUED":"COMPLETED"};
+  }
+}
+
+test("100-object preparation reuses reviewed draft service, isolates failures and resumes safely",async()=>{
+  const propertyBySource=new Map<string,string>();
+  const passportBySource=new Map<string,string>();
+  const passportByProperty=new Map<string,string>();
+  const sourceIds=Array.from({length:100},(_,i)=>"fixture-"+String(i+1).padStart(3,"0"));
+  // Two repeated stable IDs are deliberately blocked by the mapping stage.
+  sourceIds[49]="fixture-duplicate";
+  sourceIds[50]="fixture-duplicate";
+  const items:BulkPreparationItem[]=sourceIds.map((sourceId,index)=>{
+    const propertyId=randomUUID();
+    const passportId=randomUUID();
+    propertyBySource.set(sourceId,propertyId);
+    passportBySource.set(sourceId,passportId);
+    passportByProperty.set(propertyId,passportId);
+    const duplicate=index===49||index===50;
+    const mappingError=index===98;
+    return {
+      id:randomUUID(),sequenceNo:index+1,rowNumber:index+2,sourceId,action:"CREATE",
+      sourceStatus:duplicate||mappingError?"BLOCKED":"NEEDS_REVIEW",
+      mappingStatus:duplicate||mappingError?"BLOCKED":"APPLIED",
+      mappedFields:{sourceId,areaM2:42},
+      fieldProvenance:{areaM2:{sourceColumn:"area",rawValue:"42",reviewStatus:"UNVERIFIED_SOURCE_VALUE"}},
+      mappingIssues:mappingError?[{code:"mapping_invalid_value",message:"Area could not be converted."}]:[],
+      mappingSnapshotSha256:"a".repeat(64),attempts:0,
+    };
+  });
+  const invalidPassportSource=sourceIds[3]!;
+  const resolver:BulkPreparationIdentityResolver={
+    async resolve(sourceId){
+      const propertyId=propertyBySource.get(sourceId);
+      const passportId=passportBySource.get(sourceId);
+      if(!propertyId||!passportId)return undefined;
+      return {propertyId,passportId,city:"Тестовый город",audience:"Покупатели квартир"};
+    },
+  };
+  const db={
+    async query(sql:string,params:unknown[]=[]):Promise<{rows:any[]}>{
+      if(sql.includes("SELECT id,reviewed_fields FROM passport_documents")){
+        const passportId=String(params[0]);
+        const propertyId=String(params[1]);
+        if(passportId===passportBySource.get(invalidPassportSource))return {rows:[]};
+        const expected=passportByProperty.get(propertyId);
+        return expected===passportId?{rows:[{id:passportId,reviewed_fields:{area:"42"}}]}:{rows:[]};
+      }
+      if(sql.includes("SELECT id, field_key, normalized_value FROM property_facts")){
+        const propertyId=String(params[0]);
+        return {rows:[{id:propertyId,field_key:"area",normalized_value:"42"}]};
+      }
+      if(sql.includes("SELECT f.id, f.status, f.field_key")){
+        const propertyId=String(params[0]);
+        const passportId=passportByProperty.get(propertyId);
+        return {rows:passportId?[{
+          id:propertyId,status:"confirmed",field_key:"area",valid_until:null,verified_at:now,
+          evidence_id:"evidence-"+propertyId,observed_at:now,evidence_role:"supports",
+          source_url:"passport-document:"+passportId,source_record_id:null,access_review_status:null,
+          latest_review_decision:"confirm",latest_review_status:"confirmed",latest_review_at:now,active_value_count:1,
+        }]:[]};
+      }
+      if(sql.includes("SELECT id FROM listing_media"))return {rows:[]};
+      throw new Error("Unexpected test query: "+sql.slice(0,100));
+    },
+  };
+  const contentStore=new MemoryContentStore();
+  let modelCalls=0;
+  const modelFactory=()=>({
+    async generate(input:{allowedFacts:Readonly<Record<string,string|number>>;requiredAngles:Array<"FACT_FIRST"|"LIFESTYLE"|"INVESTMENT">}){
+      modelCalls+=1;
+      assert.equal(input.allowedFacts.areaM2,42);
+      const description="Общая площадь квартиры составляет 42 м². Планировку и условия покупки можно уточнить у специалиста. Запишитесь на просмотр в удобное время.";
+      return input.requiredAngles.map((angle,index)=>({
+        angle,title:["Квартира 42 м²","Планировка 42 м²","Объект 42 м²"][index]!,
+        description,usedFactKeys:["areaM2"],
+      }));
+    },
+  });
+  const processor=createReviewedDraftBatchItemProcessor({
+    db,contentStore,modelFactory,apiKeyConfigured:true,modelName:"synthetic-test-model",identityResolver:resolver,
+  });
+  const store=new MemoryPreparationStore(items);
+  const first=await runBulkPreparationWorkerOnce(store,processor,{batchLimit:1,maxChunks:2,chunkSize:25});
+  assert.equal(first.processedItems,50);
+  assert.equal(first.remainingWork,true);
+  const second=await runBulkPreparationWorkerOnce(store,processor,{batchLimit:1,maxChunks:10,chunkSize:25});
+  assert.equal(second.processedItems,47);
+  assert.equal(second.remainingWork,false);
+  assert.equal(second.completedBatches,1);
+
+  const generated=store.items.filter(item=>item.preparationStatus==="GENERATED_NEEDS_REVIEW");
+  const blocked=store.items.filter(item=>item.preparationStatus==="BLOCKED");
+  assert.equal(generated.length,97);
+  assert.equal(blocked.length,3);
+  assert.equal(store.items.filter(item=>(item.preparationStatus as string)==="READY").length,0);
+  assert.equal(modelCalls,97);
+  assert.equal(contentStore.saveCalls,97);
+  assert.equal(contentStore.records.size,97);
+
+  // Simulate a crash after the content/audit transaction committed but before the
+  // batch-item completion transaction: the stable item key returns the stored result.
+  const firstEligible=items.find(item=>item.sourceId!== "fixture-duplicate" && item.sequenceNo!==99)!;
+  const retry=await processor(BATCH_ID,USER_ID,firstEligible);
+  assert.equal(retry.status,"GENERATED_NEEDS_REVIEW");
+  assert.equal(modelCalls,97,"retry must not call the model again");
+  assert.equal(contentStore.saveCalls,97,"retry must not duplicate content/audit persistence");
+});
