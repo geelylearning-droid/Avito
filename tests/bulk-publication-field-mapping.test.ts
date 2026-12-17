@@ -65,7 +65,8 @@ test("maps the exact Notion operator review and canonical identity fields",()=>{
   templateId:"notion-inventory",templateVersion:1,sourceNamespace:"agency-notion-inventory-v1",
   headerFingerprint:fingerprintBulkHeaders(h),
   rules:[
-   {targetField:"sourceNamespaceCheck",sourceColumn:"source_namespace",transformation:{type:"trim"}},\n   {targetField:"sourceId",sourceColumn:"source_record_id",transformation:{type:"trim"}},
+   {targetField:"sourceNamespaceCheck",sourceColumn:"source_namespace",transformation:{type:"trim"}},
+   {targetField:"sourceId",sourceColumn:"source_record_id",transformation:{type:"trim"}},
    {targetField:"verifiedPropertyId",sourceColumn:"verified_property_id",transformation:{type:"trim"}},
    {targetField:"verifiedPassportId",sourceColumn:"verified_passport_id",transformation:{type:"trim"}},
    {targetField:"operatorReviewStatus",sourceColumn:"operator_review_status",transformation:{type:"trim"}},
