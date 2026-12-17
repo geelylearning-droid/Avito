@@ -74,6 +74,11 @@ class MemoryPreparationStore implements BulkPreparationWorkerStore {
     return {batchId:input.batchId,userId:input.userId,leaseToken,leaseExpiresAt:new Date(Date.now()+300000).toISOString(),items:pending};
   }
 
+  async renewLease(input:{batchId:string;userId:string;leaseToken:string;itemIds:readonly string[];leaseSeconds:number}):Promise<void> {
+    const claimed=this.items.filter(item=>item.preparationStatus==="PROCESSING" && input.itemIds.includes(item.id));
+    if(claimed.length!==input.itemIds.length) throw new BulkPreparationLeaseLostError("memory store no longer owns every claimed item");
+  }
+
   async completeChunk(input:{batchId:string;userId:string;leaseToken:string;results:readonly {itemId:string;status:"GENERATED_NEEDS_REVIEW"|"BLOCKED"|"FAILED";result?:Record<string,unknown>;issues?:readonly {code:string;message:string}[]}[]}):Promise<{completedItems:number;nextSequence:number;status:string}> {
     for(const result of input.results){
       const item=this.items.find(candidate=>candidate.id===result.itemId);
