@@ -95,7 +95,7 @@ test("final content save rejects a lease whose item is bound to another property
       generatedByUserId:USER_ID,passportId:"77777777-7777-4777-8777-777777777777",
       model:"test",inputSha256:"a".repeat(64),generatedVersionIds:[version.id],
       idempotencyKey:"bulk-preparation:"+BATCH_ID+":"+ITEM_ID,resultPayload,
-      reviewedPassportFields:{},verifiedFacts:[],strictExistingProperty:true,
+      reviewedPassportFields:{rooms:"2"},verifiedFacts:[],strictExistingProperty:true,
       bulkPreparation:{batchId:BATCH_ID,itemId:ITEM_ID,userId:USER_ID,batchLeaseToken:TOKEN,itemClaimToken:TOKEN},
     }),
     error=>error instanceof BulkPreparationLeaseLostError,
