@@ -1282,6 +1282,27 @@ async function requirePhotoEmployee(
   return session;
 }
 
+async function requireBulkPublicationEmployee(
+  req: import("node:http").IncomingMessage,
+  res: import("node:http").ServerResponse,
+  write = false,
+) {
+  const session = await resolveEmployeeSession(req);
+  if (!session) {
+    sendJson(res, 401, { error: "Требуется авторизация сотрудника для работы с пакетами объявлений" });
+    return undefined;
+  }
+  if (write && session.user.role === "reader") {
+    sendJson(res, 403, { error: "Для изменения пакетов требуется роль reviewer или admin" });
+    return undefined;
+  }
+  if (write && !hasValidCsrf(req, session.csrfTokenHash)) {
+    sendJson(res, 403, { error: "CSRF validation failed." });
+    return undefined;
+  }
+  return session;
+}
+
 async function requirePhotoPropertyAccess(
   res: import("node:http").ServerResponse,
   session: NonNullable<Awaited<ReturnType<typeof resolveEmployeeSession>>>,
