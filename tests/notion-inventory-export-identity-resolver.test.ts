@@ -115,6 +115,6 @@ test("converts resolver identity conflicts into BLOCKED rows without invoking th
   const result=await processor("batch-id","user-id",item());
   assert.equal(result.status,"BLOCKED");
   assert.equal(result.errorCode,"PROPERTY_IDENTITY_CONFLICT");
-  assert.equal(result.issues[0]?.code,"property_identity_conflict");
+  assert.equal(result.issues?.[0]?.code,"property_identity_conflict");
   assert.equal(modelCalls,0);
 });
