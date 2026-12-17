@@ -142,10 +142,12 @@ test("complete migration chain installs cleanly and is checksum-idempotent", {
       await pool.query(
         "INSERT INTO bulk_publication_batches (id,created_by_user_id,idempotency_key,source_file_name,source_format,source_sha256,batch_fingerprint,total_items,action_counts,source_headers,source_header_fingerprint) VALUES ($1,$2,'migration-test-batch','inventory.csv','CSV',$3,$4,1,'{}'::jsonb,$5::jsonb,$6)",
         [testBatchId,testUserId,"c".repeat(64),"d".repeat(64),JSON.stringify(["external_id"]),"a".repeat(64)],
-      );      await pool.query(
+      );
+      await pool.query(
         "INSERT INTO bulk_publication_batch_mapping_snapshots (batch_id,owner_user_id,template_id,template_version,source_header_fingerprint,source_headers,mapping_definition,template_definition_sha256,snapshot_sha256,created_by_user_id) SELECT $1,$2,id,1,$3,$4::jsonb,$5::jsonb,$6,$7,$2 FROM bulk_publication_mapping_templates WHERE template_key='test-template'",
         [testBatchId,testUserId,"a".repeat(64),JSON.stringify(["external_id"]),JSON.stringify({}),"b".repeat(64),"c".repeat(64)],
-      );      await assert.rejects(
+      );
+      await assert.rejects(
         () => pool.query("UPDATE bulk_publication_batch_mapping_snapshots SET snapshot_sha256=$2 WHERE batch_id=$1",
           [testBatchId,"e".repeat(64)]),
         /immutable/i,
