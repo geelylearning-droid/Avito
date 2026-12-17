@@ -15,6 +15,7 @@ export interface NotionPropertySchemaEntry {
   id: string;
   name: string;
   type: string;
+  options?: readonly string[];
 }
 
 export interface NotionInventoryPage {
@@ -55,7 +56,7 @@ function stableFingerprint(entries: readonly NotionPropertySchemaEntry[]): strin
   // Stable schema fingerprint for drift detection; not a cryptographic integrity proof.
   const canonical = [...entries]
     .sort((a, b) => a.id.localeCompare(b.id))
-    .map(entry => [entry.id, entry.name, entry.type].join("\u001f"))
+    .map(entry => [entry.id, entry.name, entry.type, ...(entry.options ? [...entry.options].sort() : [])].join("\u001f"))
     .join("\u001e");
   let hash = 2166136261;
   for (let index = 0; index < canonical.length; index += 1) {
@@ -71,10 +72,21 @@ function parseSchema(payload: Record<string, unknown>): NotionPropertySchemaEntr
   const entries: NotionPropertySchemaEntry[] = [];
   for (const [name, raw] of Object.entries(properties)) {
     if (!isRecord(raw)) throw new Error("notion_schema_property_invalid");
+    const type = requiredString(raw.type, "notion_schema_property_type_missing");
+    let options: string[] | undefined;
+    if (type === "select" || type === "multi_select" || type === "status") {
+      const config = raw[type];
+      if (!isRecord(config) || !Array.isArray(config.options)) throw new Error("notion_schema_select_options_missing");
+      options = config.options.map(option => {
+        if (!isRecord(option)) throw new Error("notion_schema_select_option_invalid");
+        return requiredString(option.name, "notion_schema_select_option_name_missing");
+      });
+    }
     entries.push({
       id: requiredString(raw.id, "notion_schema_property_id_missing"),
       name,
-      type: requiredString(raw.type, "notion_schema_property_type_missing"),
+      type,
+      ...(options ? { options } : {}),
     });
   }
   if (entries.length === 0) throw new Error("notion_schema_empty");
