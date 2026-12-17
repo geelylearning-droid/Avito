@@ -71,7 +71,8 @@ test("snapshot reader resolves property IDs from schema and paginates completely
     requiredProperties: ["object_title", "source_namespace", "source_record_id"],
   });
 
-  assert.equal(snapshot.status, "COMPLETE");
+  assert.equal(snapshot.readStatus, "COMPLETE");
+  assert.equal(snapshot.consistencyStatus, "UNVERIFIED");
   assert.equal(snapshot.pagesRead, 2);
   assert.equal(snapshot.recordsSeen, 2);
   assert.equal(snapshot.schema.length, 3);
@@ -120,6 +121,7 @@ test("snapshot reader marks capped pagination INCOMPLETE instead of advancing co
     requiredProperties: ["title"],
     maxPages: 1,
   });
-  assert.equal(snapshot.status, "INCOMPLETE");
+  assert.equal(snapshot.readStatus, "INCOMPLETE");
+  assert.equal(snapshot.consistencyStatus, "UNVERIFIED");
   assert.deepEqual(snapshot.warnings, ["page_limit_reached"]);
 });
