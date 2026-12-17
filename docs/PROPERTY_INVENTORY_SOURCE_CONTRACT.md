@@ -117,3 +117,25 @@ The current schema has a current `properties.status` field and Avito `inventory_
 - `sellableStatusCoverageComplete`: portfolio complete and every property has a mapped non-UNKNOWN lifecycle status.
 
 This validator does not persist data, resolve identities, or prove that a source is authoritative. Those remain adapter and configuration responsibilities. A complete file from an unapproved source is not proof of agency portfolio completeness.
+
+
+## Exact approved identity resolution contract (17.12.2026)
+
+The application now defines a pure, vendor-neutral resolution contract in
+`src/application/ingestion/property-identity-resolution.ts`. A mapping is keyed by
+the full tuple:
+
+`(sourceKey, sourceRecordId, sourceNamespace, externalPropertyKey)`
+
+- `sourceKey`: technical/versioned adapter identity (for Notion, the property data-source namespace);
+- `sourceRecordId`: immutable record ID in that source (for Notion, the page ID);
+- `sourceNamespace`: business namespace declared by the selected company source;
+- `externalPropertyKey`: stable business property key within that namespace.
+
+Resolution requires exactly one `APPROVED` mapping with a valid approver, approval timestamp, canonical property UUID and exact passport UUID. Missing references, no mapping, duplicates, pending/revoked mappings, incomplete approval audit or invalid targets fail closed. No address/title fuzzy matching, cross-namespace ID reuse, first/last-wins or automatic property creation is allowed.
+
+The Notion mapper exposes this four-part reference only for non-quarantined records. Duplicate detection is scoped to `(sourceNamespace, externalPropertyKey)`, not the external ID alone; the same key in two different business namespaces is not a collision.
+
+The bulk preparation worker now requires all four identity dimensions before calling its injected resolver. A lone `sourceId` is insufficient and blocks the row.
+
+**This is an application contract and test fixture boundary, not a live registry.** No persistence table, approval UI or production resolver is created yet: the authoritative agency source and ownership semantics are still not selected. Once selected, the storage adapter must enforce unique exact keys and append-only approval/revocation audit. Every resolved property and passport is still rechecked against current employee grants, existing canonical property, passport binding, `REVIEWED` snapshot and PKP/evidence inside the authorized persistence transaction.
