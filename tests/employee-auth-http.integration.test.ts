@@ -218,12 +218,6 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     assert.equal(bulkQueue.status, 200, await bulkQueue.clone().text());
     assert.equal((await bulkQueue.json() as { batch: { status: string } }).batch.status, "QUEUED");
 
-    const foreignBulkQueue = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "/queue", {
-      method: "POST",
-      headers: { Cookie: reviewerCookie, Origin: origin, "X-CSRF-Token": reviewerCsrfToken },
-    });
-    assert.equal(foreignBulkQueue.status, 409, "queue action must not operate on another employee's batch");
-
     const bulkPause = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "/pause", {
       method: "POST",
       headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken },
@@ -265,6 +259,13 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     assert.ok(reviewerSessionToken);
     assert.ok(reviewerCsrfToken);
     const reviewerCookie = "cs_session=" + reviewerSessionToken + "; cs_csrf=" + reviewerCsrfToken;
+
+    const foreignBulkQueue = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "/queue", {
+      method: "POST",
+      headers: { Cookie: reviewerCookie, Origin: origin, "X-CSRF-Token": reviewerCsrfToken },
+    });
+    assert.equal(foreignBulkQueue.status, 409, "queue action must not operate on another employee's batch");
+
 
     const foreignBulkDetail = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId, {
       headers: { Cookie: reviewerCookie },
