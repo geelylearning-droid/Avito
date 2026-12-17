@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NotionReadOnlyClient } from "./notion-readonly-client.js";
 
 export interface NotionDataSourceConfig {
@@ -53,17 +54,11 @@ function requiredString(value: unknown, code: string): string {
 }
 
 function stableFingerprint(entries: readonly NotionPropertySchemaEntry[]): string {
-  // Stable schema fingerprint for drift detection; not a cryptographic integrity proof.
   const canonical = [...entries]
     .sort((a, b) => a.id.localeCompare(b.id))
     .map(entry => [entry.id, entry.name, entry.type, ...(entry.options ? [...entry.options].sort() : [])].join("\u001f"))
     .join("\u001e");
-  let hash = 2166136261;
-  for (let index = 0; index < canonical.length; index += 1) {
-    hash ^= canonical.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
+  return createHash("sha256").update(canonical, "utf8").digest("hex");
 }
 
 function parseSchema(payload: Record<string, unknown>): NotionPropertySchemaEntry[] {
