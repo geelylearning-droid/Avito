@@ -2,7 +2,6 @@ import type { BulkImportIssue } from "./csv-import.js";
 import type {
   BulkBatchItemCompletion,
   ClaimedBulkBatchChunk,
-  PostgresBulkPublicationBatchStore,
 } from "../../infrastructure/db/postgres-bulk-publication-batch-store.js";
 
 export interface BulkIntakeWorkerStore {
@@ -75,10 +74,7 @@ export async function runBulkIntakeWorkerOnce(
         chunkSize,
         leaseSeconds: 300,
       });
-      if (!claim) {
-        result.completedBatches += 1;
-        break;
-      }
+      if (!claim) break;
       const completions = claim.items.map(assessBulkIntakeItem);
       try {
         const completed = await store.completeChunk({
@@ -101,5 +97,3 @@ export async function runBulkIntakeWorkerOnce(
   return result;
 }
 
-// Keep the concrete store import type-only; this assertion helps catch accidental interface drift.
-type _StoreCompatibility = PostgresBulkPublicationBatchStore extends BulkIntakeWorkerStore ? true : never;
