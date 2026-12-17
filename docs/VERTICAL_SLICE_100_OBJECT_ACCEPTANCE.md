@@ -70,12 +70,13 @@ A disposable isolated PostgreSQL test environment and local synthetic model endp
 
 ## 5. Implementation sequence
 
-1. **Contract review:** inspect current batch, passport, PKP and generation APIs/stores; write the source-ID-to-property/passport identity contract.
-2. **Reuse gate:** compare the exact required orchestration capability with current internal batch/worker and content services. Reuse existing code; do not add a dependency unless the audit demonstrates a concrete gap.
-3. **Association boundary:** implement only the minimal explicit association mechanism needed for the synthetic batch. Production inventory reconciliation remains BLOCKED until an authoritative agency source is selected.
-4. **Preparation worker:** add bounded, resumable per-item orchestration that calls existing services and persists item-level outcomes. Do not create a second job ledger.
-5. **Acceptance:** run the 100-object synthetic test with deliberate row failures and an interruption/restart.
-6. **Employee surface:** expose batch progress and per-object review only where it materially improves the current employee workflow. Browser-level usability remains a separate acceptance gate when hardware is available.
+1. **Contract and reuse review — complete:** batch, mapping, passport, PKP and generation contracts were inspected. Findings and build/reuse decision are in `100_OBJECT_ORCHESTRATION_REUSE_AUDIT_2026-12-17.md`.
+2. **Reusable generation service:** extract the existing `/api/draft` application logic into one service used by both the HTTP route and future batch worker; preserve authentication/CSRF/property grants at the HTTP boundary and preserve all fact-verification gates in the service.
+3. **Parity acceptance:** prove the existing single-property HTTP contract is unchanged: passport review, separate PKP confirmation, three variants, generation audit, photo workflow, edit/selection and preparation checklist.
+4. **Synthetic association boundary:** use a deterministic test-only source-ID resolver for pre-seeded fixture properties/passports. Production inventory reconciliation remains BLOCKED until an authoritative agency source is selected.
+5. **Preparation worker:** add bounded, resumable per-item orchestration that calls the shared service and persists item-level outcomes/idempotency. Do not create a second job ledger.
+6. **Acceptance:** run the 100-object synthetic test with deliberate row failures and an interruption/restart.
+7. **Employee surface:** expose batch progress and per-object review only where it materially improves the current employee workflow. Browser-level usability remains a separate acceptance gate when hardware is available.
 
 ## 6. Stop/go gates
 
