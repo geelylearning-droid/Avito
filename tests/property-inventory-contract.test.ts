@@ -14,6 +14,7 @@ const base = (): PropertyInventorySourceSnapshot => ({
   recordsSeen: 1,
   records: [{
     sourceRecordId: "property-row-1",
+    sourceNamespace: "agency-main",
     externalPropertyKey: "property-key-1",
     propertyId: "00000000-0000-4000-8000-000000000001",
     sourceStatus: "На продаже",
@@ -96,4 +97,25 @@ test("failed snapshot cannot claim completeness even when records are present", 
   const result = validatePropertyInventorySnapshot(snapshot);
   assert.equal(result.valid, true);
   assert.equal(result.portfolioComplete, false);
+});
+
+
+test("same external property key in separate business namespaces is not a duplicate", () => {
+  const snapshot = base();
+  snapshot.records = [
+    snapshot.records[0]!,
+    { ...snapshot.records[0]!, sourceRecordId: "property-row-2", sourceNamespace: "partner-main" },
+  ];
+  snapshot.recordsSeen = 2;
+  const result = validatePropertyInventorySnapshot(snapshot);
+  assert.equal(result.valid, true);
+  assert.equal(result.portfolioComplete, true);
+});
+
+test("source namespace is required for deterministic external identity", () => {
+  const snapshot = base();
+  snapshot.records = [{ ...snapshot.records[0]!, sourceNamespace: "" }];
+  const result = validatePropertyInventorySnapshot(snapshot);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.includes("record_0_source_namespace_missing"));
 });
