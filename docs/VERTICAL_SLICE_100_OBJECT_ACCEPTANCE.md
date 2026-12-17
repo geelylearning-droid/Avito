@@ -95,7 +95,7 @@ A disposable isolated PostgreSQL test environment and local synthetic model endp
 
 ## 8. Implementation evidence update — 2026-12-17
 
-PR [#225](https://github.com/geelylearning-droid/Avito/pull/225) adds the first bounded preparation-orchestration sub-slice on top of PR #224's shared reviewed-draft service. Current candidate SHA: `0eb31a0152828509e09bf64dc62abd4d7252407a`. Automatic CI run #50059348225 is in progress; no CI success is claimed until that exact run completes.
+PR [#225](https://github.com/geelylearning-droid/Avito/pull/225) adds the first bounded preparation-orchestration sub-slice on top of PR #224's shared reviewed-draft service. Current latest candidate SHA: `e98524c5166a8b72c25dda17364f866d39010a88`. CI is NOT VERIFIED. Run #50059348225 failed the test suite because the synthetic CSV fixture used a literal backslash-n delimiter; this was corrected in commit `77fb70f58656067fbc810353d5c207b73a5c343f`. Subsequent automatic runs #50060038039 and #50060243128 report failed jobs without step details or downloadable logs, so they do not establish whether tests ran. The latest candidate includes the CSV correction and an explicit batch-completion audit event; do not mark it green until a complete exact-SHA CI run is available.
 
 Implemented in the candidate:
 - New forward migration `0071_bulk_publication_preparation.sql` adds preparation state to the existing batch/item ledger and stable idempotency/result fields to the append-only generation audit. No second queue.
