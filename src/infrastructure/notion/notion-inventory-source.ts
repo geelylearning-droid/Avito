@@ -12,6 +12,8 @@ export interface NotionDataSourceConfig {
   maxRecords?: number;
   /** Aggregate page-payload budget across the full snapshot, separate from per-response cap. */
   maxSnapshotBytes?: number;
+  /** Wall-clock budget for one data-source snapshot, including rate-limit waits. */
+  maxElapsedMs?: number;
 }
 
 export interface NotionPropertySchemaEntry {
@@ -116,6 +118,8 @@ export async function readNotionDataSourceSnapshot(
   const maxPages = Math.max(1, Math.min(500, config.maxPages ?? 100));
   const maxRecords = Math.max(1, Math.min(10_000, config.maxRecords ?? 10_000));
   const maxSnapshotBytes = Math.max(1_048_576, Math.min(128 * 1024 * 1024, config.maxSnapshotBytes ?? 64 * 1024 * 1024));
+  const maxElapsedMs = Math.max(5_000, Math.min(15 * 60_000, config.maxElapsedMs ?? 180_000));
+  const deadlineAt = Date.now() + maxElapsedMs;
 
   const source = await client.retrieveDataSource(config.dataSourceId);
   if (source.object !== "data_source") throw new Error("notion_data_source_id_not_a_data_source");
@@ -133,8 +137,10 @@ export async function readNotionDataSourceSnapshot(
   let hasMore = true;
   let apiReportedIncomplete = false;
   let snapshotBytes = 0;
+  let timeLimitReached = false;
 
   while (hasMore && pagesRead < maxPages && pages.length < maxRecords) {
+    if (Date.now() >= deadlineAt) { timeLimitReached = true; break; }
     const response = await client.queryDataSource(config.dataSourceId, {
       page_size: Math.min(pageSize, maxRecords - pages.length),
       filter_properties: propertyIds,
@@ -154,7 +160,9 @@ export async function readNotionDataSourceSnapshot(
       pages.push(parsePage(rawPage));
     }
     pagesRead += 1;
+    if (Date.now() >= deadlineAt) timeLimitReached = true;
     hasMore = response.has_more === true;
+    if (timeLimitReached) break;
     if (hasMore) {
       const next = requiredString(response.next_cursor, "notion_next_cursor_missing");
       if (cursors.has(next)) throw new Error("notion_pagination_cursor_loop");
@@ -169,6 +177,7 @@ export async function readNotionDataSourceSnapshot(
   if (hasMore) warnings.push(recordLimitReached ? "record_limit_reached" : "page_limit_reached");
   else if (recordLimitReached) warnings.push("record_limit_boundary_reached");
   if (apiReportedIncomplete) warnings.push("notion_request_incomplete");
+  if (timeLimitReached) warnings.push("snapshot_time_limit_reached");
   const completedAt = new Date().toISOString();
   return {
     sourceKey: config.sourceKey,
@@ -176,7 +185,7 @@ export async function readNotionDataSourceSnapshot(
     dataSourceId: config.dataSourceId,
     schemaFingerprint: stableFingerprint(schema),
     schema,
-    readStatus: hasMore || recordLimitReached || apiReportedIncomplete ? "INCOMPLETE" : "COMPLETE",
+    readStatus: hasMore || recordLimitReached || apiReportedIncomplete || timeLimitReached ? "INCOMPLETE" : "COMPLETE",
     consistencyStatus: "UNVERIFIED",
     startedAt,
     completedAt,
