@@ -1282,8 +1282,9 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
           const field=select.value;
           let transformation={type:"trim"};
           if(["rooms","floor","floorsTotal"].includes(field))transformation={type:"integer"};
-          if(["areaM2","kitchenAreaM2"].includes(field))transformation={type:"decimal",decimalSeparator:",",scale:2};
-          if(field==="priceKopecks")transformation={type:"money_kopecks",decimalSeparator:",",groupSeparator:" "};
+          if(["areaM2","kitchenAreaM2"].includes(field))transformation=notionMode.checked?{type:"decimal",decimalSeparator:".",scale:2}:{type:"decimal",decimalSeparator:",",scale:2};
+          if(field==="priceKopecks")transformation=notionMode.checked?{type:"money_kopecks",decimalSeparator:"."}:{type:"money_kopecks",decimalSeparator:",",groupSeparator:" "};
+          if(field==="propertyType"&&notionMode.checked)transformation={type:"enum_map",values:{"Квартира":"apartment"}};
           return {targetField:field,sourceColumn:select.dataset.sourceColumn,transformation:transformation};
         });
         if(!name.value.trim()||!namespace.value.trim()){status.textContent="Укажите название шаблона и источник.";return;}
