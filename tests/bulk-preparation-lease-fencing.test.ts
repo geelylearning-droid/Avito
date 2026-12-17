@@ -64,3 +64,34 @@ test("final content save rejects an expired batch lease before any version or au
   assert.equal(statements.some(sql=>sql.includes("INSERT INTO content_versions")),false);
   assert.equal(statements.some(sql=>sql.includes("INSERT INTO content_generation_audit")),false);
 });
+
+
+test("final content save rejects a lease whose item is bound to another property or passport",async()=>{
+  const statements:string[]=[];
+  const client={
+    async query(sql:string){
+      statements.push(sql);
+      if(sql.includes("SELECT id FROM bulk_publication_batches"))return {rows:[{id:BATCH_ID}]};
+      if(sql.includes("SELECT id FROM bulk_publication_batch_items"))return {rows:[]};
+      return {rows:[]};
+    },
+    release(){},
+  };
+  const db={async query(){return {rows:[]};},async connect(){return client;}};
+  const store=new PostgresContentStudioStore(db as any);
+  const property={id:"55555555-5555-4555-8555-555555555555",propertyType:"apartment"} as any;
+  const version={id:"66666666-6666-4666-8666-666666666666",propertyId:property.id,title:"title",description:"description"} as any;
+  const resultPayload={propertyId:property.id,variants:[{id:version.id}]} as any;
+  await assert.rejects(
+    store.saveDraft(property,[version],{},{
+      generatedByUserId:USER_ID,passportId:"77777777-7777-4777-8777-777777777777",
+      model:"test",inputSha256:"a".repeat(64),generatedVersionIds:[version.id],
+      idempotencyKey:"bulk-preparation:"+BATCH_ID+":"+ITEM_ID,resultPayload,
+      reviewedPassportFields:{},verifiedFacts:[],strictExistingProperty:true,
+      bulkPreparation:{batchId:BATCH_ID,itemId:ITEM_ID,userId:USER_ID,batchLeaseToken:TOKEN,itemClaimToken:TOKEN},
+    }),
+    error=>error instanceof BulkPreparationLeaseLostError,
+  );
+  assert.ok(statements.some(sql=>sql.includes("preparation_property_id=$4::uuid")));
+  assert.equal(statements.some(sql=>sql.includes("INSERT INTO content_versions")),false);
+});
