@@ -76,3 +76,17 @@ Do not:
 - Single-property HTTP journey: `tests/passport-http.integration.test.ts` on PR #187 candidate; exact SHA `46ee12e5c056a0ccca64b94169d37d2048189a6f`, CI run #49910161321.
 - Bulk mapping progress/preview: PR #223 exact SHA `0c9d1221ffc07d7f2bb46e9fa19093db12560382`, CI run #50050267027 passed both required jobs.
 - This audit authorizes no Avito/CRM connection, live listing mutation, publication, feed submission or production inventory inference.
+
+## 8. Implementation outcome — 2026-12-17
+
+The reuse decision above has been implemented in a staged candidate:
+
+- PR #224 extracts the existing single-property reviewed-draft orchestration into `generateReviewedDraft`; its exact-SHA CI passed on `909b0eae5bea7ed3da272e98f884d4000c64847f` (run #50054117943).
+- PR [#225](https://github.com/geelylearning-droid/Avito/pull/225) adds a bounded preparation stage on the existing batch ledger and calls the shared service. Candidate SHA `0eb31a0152828509e09bf64dc62abd4d7252407a`; automatic CI run #50059348225 is in progress at the time of this update.
+- The preparation store uses the existing batch/item/event tables, database-clock leases, bounded claims, per-item results and stale-worker fencing. No new queue or runtime dependency.
+- Generation persistence adds a stable batch-item idempotency key and a stored response snapshot to the existing append-only audit. Deterministic version IDs and transaction-scoped persistence prevent duplicate stored versions/audit events after a retry.
+- Tests cover 100 synthetic rows through the processor using a deterministic fixture resolver (96 generated for review, 4 blocked) and separately cover real PostgreSQL batch preparation state (98 generated-for-review, 1 blocked, 1 failed, 25-row chunks, lease recovery and stale-worker rejection).
+
+**Not yet proven:** the two test paths are not yet one combined end-to-end PostgreSQL test using the real Content Studio store and shared generator. Employee UI and per-object review surface are not implemented. Production identity/passport association remains blocked pending an authoritative agency inventory contract. No production resolver, Avito/CRM connection or publication action has been added.
+
+The original REUSE + BUILD NARROW ORCHESTRATOR decision remains valid. No broader repository search is warranted; reopen only if a concrete new capability boundary or materially superior candidate appears.
