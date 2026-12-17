@@ -161,10 +161,13 @@ A focused source review was performed after the initial README scan. This is sti
 
 ### Impact on our current Bulk Publication work
 
-This review confirms that reusable building blocks exist, but no inspected candidate is a drop-in replacement for our current residential-real-estate batch pipeline:
+The deeper comparison is complete and recorded in [BULK_PUBLICATION_REUSE_AUDIT_2026-12-17.md](BULK_PUBLICATION_REUSE_AUDIT_2026-12-17.md).
 
-- The MCP projects primarily provide Avito API tooling, not passport-to-real-estate-ad publication preparation.
-- The Autoload MVP has a feed generator but its inspected schema logic is for clothing/footwear, has no verified license, and does not demonstrate our bounded/resumable 9,000-row processing requirements.
-- The Rust mass-posting repository remains a candidate for a separate, code-level feed/plan comparison; its README describes local XML output and manual upload, and its category fit and license still require verification.
+- Preserve B1a–B1f: the implemented CSV/XLSX/ZIP intake, persistent owner-scoped batch state, lease-protected recovery, one-shot intake worker and PostgreSQL 9,000-row crash/recovery acceptance are not replaced by a discovered candidate. Employee acceptance remains open.
+- `Web-A1/avito` has been inspected at source level: its Rust plan/Excel/photo/XML pipeline targets construction materials, not residential real estate; no verified license was found. Pattern-only, not a drop-in replacement.
+- `nick4man/victory` contains a residential-real-estate Avito mapper/XML endpoint, but no verified license was found and repository testing notes report no feed-controller specs. Pattern-only, not a safe code-reuse candidate.
+- `pg-boss` is the strongest generic PostgreSQL/Node worker-orchestration candidate. Run a focused comparison against our current one-shot worker before building a scheduler or continuous worker. Do not duplicate the canonical batch/item ledger.
+- `fast-xml-builder` is the preferred licensed B3 serializer candidate, but implementation is blocked until the official current Avito real-estate category contract is verified.
+- MCP/API candidates are future adapters only; no connection, upload or live listing operation is authorized.
 
-Therefore the correct next step is not to throw away B1. It is to complete a side-by-side comparison before B2/B3: compare our import/batch state/recovery against reusable plan/batch patterns, and compare XML construction architecture without borrowing unlicensed or wrong-category code. Official real-estate XML schema remains the controlling contract.
+No third-party source code or runtime dependency has been adopted.
