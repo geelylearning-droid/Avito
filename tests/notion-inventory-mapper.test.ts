@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   mapNotionInventorySnapshots,
+  toNotionPropertyIdentityReference,
   NOTION_COMPLEX_REQUIRED_TYPES,
   NOTION_PROPERTY_REQUIRED_TYPES,
 } from "../src/infrastructure/notion/notion-inventory-mapper.js";
@@ -160,7 +161,7 @@ test("mapper preserves technical page ID, agency business ID and canonical gates
   const property = result.properties[0]!;
   assert.equal(property.sourceRecordId, PROPERTY_PAGE_ID);
   assert.equal(property.externalSourceId, "AGENCY-OBJ-1001");
-  assert.equal(property.externalPropertyKey, JSON.stringify(["agency_inventory_v1", "AGENCY-OBJ-1001"]));
+  assert.equal(property.externalPropertyKey, "AGENCY-OBJ-1001");
   assert.equal(property.agencyRelationship, "UNVERIFIED");
   assert.equal(property.canonicalPropertyStatus, "UNKNOWN");
   assert.equal(property.values.price_rub_amount, 12_500_000);
@@ -306,4 +307,43 @@ test("mapper uses Notion plain_text for rich-text mentions and quarantines unren
   });
   assert.equal(invalid.properties[0]?.readiness, "QUARANTINED");
   assert.ok(invalid.properties[0]?.issues.some(issue => issue.code === "INVALID_TYPED_VALUE"));
+});
+
+
+test("Notion identity reference preserves all four namespaced identity dimensions", () => {
+  const input = fixtures();
+  const result = mapNotionInventorySnapshots({
+    propertySnapshot: input.propertySnapshot,
+    complexSnapshot: input.complexSnapshot,
+    observedAt: OBSERVED_AT,
+  });
+  assert.deepEqual(toNotionPropertyIdentityReference(result.properties[0]!), {
+    sourceKey: "notion_property_inventory_v1",
+    sourceRecordId: PROPERTY_PAGE_ID,
+    sourceNamespace: "agency_inventory_v1",
+    externalPropertyKey: "AGENCY-OBJ-1001",
+  });
+});
+
+test("same external property key in different business namespaces is not a duplicate", () => {
+  const input = fixtures();
+  const first = input.propertySnapshot.pages[0]!;
+  const sourceNamespaceEntry = input.propertySchema.find(entry => entry.name === "source_namespace")!;
+  const secondProperties = {
+    ...first.properties,
+    source_namespace: {
+      id: sourceNamespaceEntry.id,
+      type: "rich_text",
+      rich_text: [{ type: "text", plain_text: "partner_inventory_v2", text: { content: "partner_inventory_v2" } }],
+    },
+  };
+  const second = { ...first, pageId: "33333333-3333-4333-8333-333333333333", properties: secondProperties };
+  const propertySnapshot = { ...input.propertySnapshot, pages: [first, second], recordsSeen: 2 };
+  const result = mapNotionInventorySnapshots({
+    propertySnapshot,
+    complexSnapshot: input.complexSnapshot,
+    observedAt: OBSERVED_AT,
+  });
+  assert.ok(result.properties.every(property => property.readiness === "NEEDS_REVIEW"));
+  assert.ok(result.properties.every(property => !property.issues.some(issue => issue.code === "DUPLICATE_AGENCY_SOURCE_ID")));
 });
