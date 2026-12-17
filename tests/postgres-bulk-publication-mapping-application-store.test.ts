@@ -56,7 +56,9 @@ test("applies the immutable snapshot, persists canonical values and field-level 
     if (sql.includes("FROM bulk_publication_batches b")) return { rows: [{
       id: batchId, created_by_user_id: userId, source_file_name: "agency.csv", source_format: "CSV",
       source_sha256: "a".repeat(64), total_items: 1, mapping_next_sequence: 1,
-      source_headers: headers, mapping_definition: definition, snapshot_sha256: snapshotSha,
+      source_headers: headers, source_header_fingerprint: fingerprintBulkHeaders(headers),
+      mapping_definition: definition, snapshot_sha256: snapshotSha, snapshot_template_version: 1,
+      template_definition_sha256: "e".repeat(64), template_key: "template-001", stored_template_version: 1,
     }] };
     if (sql.includes("FROM bulk_publication_batch_items") && sql.includes("mapping_status='PENDING'")) return { rows: [{
       id: itemId, sequence_no: 1, row_number: 2, action: "CREATE", status: "NEEDS_REVIEW",
@@ -101,7 +103,9 @@ test("fails closed when the persisted source header fingerprint no longer matche
   const db = new FakeDb((sql) => sql.includes("FROM bulk_publication_batches b")
     ? { rows: [{
         id: batchId, created_by_user_id: userId, total_items: 1, mapping_next_sequence: 1,
-        source_headers: ["different"], mapping_definition: definition, snapshot_sha256: snapshotSha,
+        source_headers: ["different"], source_header_fingerprint: fingerprintBulkHeaders(["different"]),
+        mapping_definition: definition, snapshot_sha256: snapshotSha, snapshot_template_version: 1,
+        template_definition_sha256: "e".repeat(64), template_key: "template-001", stored_template_version: 1,
       }] }
     : { rows: [], rowCount: 1 });
   const store = new PostgresBulkPublicationMappingApplicationStore(db);
