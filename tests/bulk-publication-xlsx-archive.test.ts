@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deflateRawSync } from "node:zlib";
 import * as ExcelJS from "exceljs";
 import test from "node:test";
 import {
   inspectPassportArchive,
   readPassportArchiveDocuments,
+  type PassportArchiveDocumentResult,
 } from "../src/application/bulk-publication/passport-archive-import.js";
 import { parseBulkXlsx } from "../src/application/bulk-publication/xlsx-import.js";
 import { validateSafeZipEntryName } from "../src/application/bulk-publication/zip-safety.js";
@@ -157,7 +157,7 @@ test("passport ZIP uses a manifest and streams one file at a time", async () => 
     const inspection = await inspectPassportArchive(filePath);
     assert.equal(inspection.propertyCount, 1);
     assert.equal(inspection.items[0]?.sourceId, "apt-1");
-    const results = [];
+    const results: PassportArchiveDocumentResult[] = [];
     for await (const result of readPassportArchiveDocuments(filePath)) results.push(result);
     assert.equal(results.length, 1);
     assert.equal(results[0]?.status, "NEEDS_REVIEW");
