@@ -46,6 +46,14 @@ The page-property display names previously observed in the workspace are not har
 6. A consistency strategy that can justify a stable snapshot boundary (or keep all reads preview-only), plus employee acceptance and security review.
 7. Property-level preview drilldown with an active session + current property-grant check. The current endpoint is aggregate-only.
 
+## Workspace schema cross-check (Notion connector, 2026-12-17)
+
+The connected Notion workspace was read-only inspected via its data-source connector for both operational sources. All property names currently declared in `NOTION_PROPERTY_REQUIRED_TYPES` and `NOTION_COMPLEX_REQUIRED_TYPES` were present in the returned workspace schema. The select option sets were also captured and the preview test fixture was aligned to the actual workspace options:
+- Property review, identity, availability, agency relationship, deal type and object type.
+- Complex review and building class.
+
+Important boundary: this validates the *connected workspace connector schema*, not the Notion REST API schema response or backend token access. The connector renders Notion rich text as `text`; the REST adapter correctly expects REST `rich_text`. Actual API `data_source_id` values and REST property IDs still need confirmation from the server integration. The operational source contains both legacy `price_rub` and migration field `price_rub_amount`; the adapter intentionally reads only `price_rub_amount`. The `agency_relationship` select is preserved as source data but does not independently verify legal agency rights.
+
 ## Typed mapper and preview use-case scaffold
 
 `src/infrastructure/notion/notion-inventory-mapper.ts` now maps declared Notion REST property types (`title`, `rich_text`, `number`, `select`, `date`, `relation`, `url`) into a typed preview. It checks the current schema against expected property names/types, preserves raw property values and property IDs in field provenance, resolves the object→complex relation by exactly one Notion page ID, and quarantines missing/duplicate business IDs, duplicate page IDs, unknown select options, source conflicts, broken/multiple relations and schema/type mismatches. Namespaced agency keys use a collision-safe tuple encoding.
