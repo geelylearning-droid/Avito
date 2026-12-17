@@ -1291,6 +1291,29 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
           +" · обработка: "+(counts.PROCESSING||0)
           +" · позиция: "+(progress.nextSequence||1)+"/"+(progress.totalItems+1);
         target.append(preparation);
+        const preparedItems=preparationData.items||[];
+        if(preparedItems.length){
+          const details=document.createElement("details");details.style.marginTop="10px";
+          const summary=document.createElement("summary");summary.textContent="Результаты подготовки · показано "+preparedItems.length+" строк";details.append(summary);
+          preparedItems.forEach(function(item){
+            const row=document.createElement("article");row.className="photo-card";row.style.marginTop="8px";
+            const heading=document.createElement("strong");
+            heading.textContent="#"+item.rowNumber+" · "+(item.sourceId||"без ID")+" · "+item.status;
+            row.append(heading);
+            (item.issues||[]).forEach(function(issue){
+              const message=document.createElement("p");message.className="photo-feedback";
+              message.textContent=issue.code+": "+issue.message;row.append(message);
+            });
+            const variants=item.result&&Array.isArray(item.result.variants)?item.result.variants:[];
+            variants.slice(0,3).forEach(function(variant,index){
+              const draft=document.createElement("p");draft.className="photo-feedback";
+              draft.textContent="Вариант "+(index+1)+": "+(variant.title||"без заголовка")+" · "+(variant.complianceStatus||"требует проверки");
+              row.append(draft);
+            });
+            details.append(row);
+          });
+          target.append(details);
+        }
       } catch(error) {
         const preparation=document.createElement("p");preparation.className="muted";
         preparation.textContent="Статус подготовки пока недоступен: "+error.message;
