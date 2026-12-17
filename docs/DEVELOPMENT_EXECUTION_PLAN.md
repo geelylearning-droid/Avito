@@ -34,50 +34,28 @@ The product remains separated into:
 
 ## 2. Current portfolio status (2026-12-17)
 
-### Primary delivery candidates
+### Active and verified PRs
 
-| Work item | Current evidence | Status | Next action |
+| PR | Scope / branch | Exact head SHA and CI evidence | Status / next action |
 |---|---|---|---|
-| PR #187 — Publication Studio integration candidate | Open Draft; base `main`; head `46ee12e5c056a0ccca64b94169d37d2048189a6f`; 72 files; 369 ahead / 3 behind; CI run #49910161321 completed successfully on that exact SHA | **Implementation candidate; not released** | Bounded final diff/security/migration review; employee visual walkthrough when PC is available; then present merge decision separately |
-| PR #200 — per-listing Listing Intelligence | Open Draft; base integration; head `25bec3876fd9c13185a888b86fe5fe79582fa308`; one file, 86 additions / 1 deletion; current SHA has no PR workflow run and no status | **Implemented slice; validation pending** | Bring base branch changes into the branch through a normal safe update; obtain automatic CI on the resulting exact SHA; one employee walkthrough when possible |
-| PR #198 — delivery governance | Open, non-Draft; base integration; docs only (3 files); head `0fe19f721a8ea1b136d30f5dfc53840334e32874`; no PR workflow run found on that SHA | **Governance content drafted; not integrated** | Reconcile its docs with this operational plan; avoid duplicate competing roadmaps; validate CI before proposing integration |
+| #187 | Publication Studio P0; base `main` | `46ee12e5c056a0ccca64b94169d37d2048189a6f`; CI #49910161321 passed | Draft/open, not merged. Employee walkthrough and final bounded review remain open; no merge without separate owner approval. |
+| #203 | Listing Intelligence P1 + matured economics P2; base integration | `6a2cad05192509ff0a96090eb9322bd2983f40b5`; CI #49916633719 passed on exact SHA | Draft/open, not merged. P1/P2 implementation and CI verified; employee walkthrough remains open. Freeze feature expansion pending acceptance. |
+| #204 | Photo Intelligence technical metadata foundation; base integration | `e667dfd9d83e65512b665028a25eadeac43a14b3`; CI #50006339573 passed on exact SHA | Draft/open, not merged. Metadata-only technical assessment integrated with upload response; no pixel-level or CTR claims. |
+| #205 | Evidence-gated cover recommendation; base integration | `2b2fa555d9096752b896bd54be746b4fadfd7556`; CI #50006822619 passed on exact SHA | Draft/open, not merged. Recommendations return RECOMMEND / NO_CHANGE / INSUFFICIENT_DATA; employee acceptance and pipeline unification remain open. |
+| #202 | Roadmap and execution ledger; base integration | `17611b3ea3c5b0847797ca445fdabea5b3d6c837`; CI #50007790462 passed on exact SHA | Draft/open, not merged. Contains P3 Bulk Publication design and stage ledger; update this same branch after meaningful evidence changes. |
 
-### Confirmed recent event
-- PR #201 (CI trigger fix) was squash-merged into `integration/content-studio-stack-2026-12`, merge commit `46ee12e5c056a0ccca64b94169d37d2048189a6f`.
-- Its purpose was to include `integration/**` as a valid target in the pull-request CI branch filter.
-- The integration branch CI run #49910161321 completed successfully on exact SHA `46ee12e5c056a0ccca64b94169d37d2048189a6f`.
-- This verifies the integration-branch CI trigger/foundation on that SHA. It does **not** validate PR #200, because PR #200's current head SHA is different and has no associated PR run.
+### Confirmed integration event
+- PR #201 was explicitly approved and squash-merged into `integration/content-studio-stack-2026-12`, merge commit `46ee12e5c056a0ccca64b94169d37d2048189a6f`.
+- Its CI-trigger correction includes `integration/**` as a valid pull-request target.
+- `main` has not been changed by the current work.
 
-### Deferred feature PRs
-
-| PR | Scope | Portfolio decision |
-|---|---|---|
-| #194 | Explainable Description Intelligence rubric | Preserve as deferred; resume after the P1 employee analytics slice is validated or when Publication Studio needs a concrete fix |
-| #196 | Photo cover recommendation | Preserve as deferred P2 |
-| #197 | Photo roles and gallery ordering | Preserve as deferred P2; depends on the photo workflow stack |
-| #174 | Metric CSV parsing/mapping | Reserve; use only if a real import workflow requires it |
-| #148, #150 | Promotion reconciliation/orchestration | Future guarded-execution work; not part of current employee MVP |
-
-### Legacy / overlapping PRs — audit before closing
-These are not current delivery lanes. Do not merge them into the current branch merely because they are open.
-
-| PR | Scope | Current disposition |
-|---|---|---|
-| #191 | Browser acceptance for Publication Studio | Compare against the browser-acceptance work in #193 and current #187 before deciding to retain/close |
-| #193 | Split browser acceptance from fast CI | Review unique workflow changes and whether they are already represented in the current integration branch |
-| #190 | Metropol HTTP fixture | Archive/defer unless this exact fixture is required for a current acceptance gap |
-| #184 | Photo upload + employee auth integration | Legacy integration candidate; compare unique diff before closing |
-| #183 | Photo route authorization/lifecycle | Legacy dependency branch; compare unique diff before closing |
-| #179 | Employee access and PKP review | Its history is an ancestor of the current integration stack; do not re-integrate |
-| #178 | Alternative secure PKP review workflow | Compare unique security behavior; do not integrate a second auth approach blindly |
-| #181 | Photo upload HTTP lifecycle tests | Compare unique test coverage with current integrated tests before closing |
-| #177 | Property Knowledge Profile integration | Its history is an ancestor of the current integration stack; do not re-integrate |
-| #176 | Older photo storage/passport integration | Older parallel implementation; do not merge without schema/data-model reconciliation |
-| #175 | Older passport upload/review implementation | Older parallel implementation; do not merge without comparing current passport workflow |
-| #180 | Earlier roadmap | Superseded by current roadmap/governance; archive after checking for unique requirements |
-| #156 | Master readiness plan | Historical planning artifact; archive after checking for unique requirements |
-
-**Important:** "candidate for closure" is not the same as "safe to close". First compare the exact branch diff against the chosen integration baseline, identify unique commits/files/behavior, and preserve any unique useful work in the canonical branch or an explicitly retained archive branch. No PRs in this table are being closed by this document.
+### Product portfolio decisions
+- P0 Publication Studio is implementation/CI verified but not employee-accepted or released.
+- P1/P2 Listing Intelligence is implemented and exact-SHA CI verified in PR #203; stop expanding this slice until employee acceptance or a concrete defect.
+- P4 Photo Intelligence has a CI-verified technical metadata foundation (#204) and evidence-gated cover recommendation slice (#205). The next product work should unify the existing assessment contracts and employee gallery flow only where it closes a concrete workflow gap; do not build a second vision pipeline.
+- P3 Bulk Publication Studio is the next major Publication product priority. Its design is approved; B0 contract discovery may proceed without connecting Avito. B1-B4 remain offline/export-first. B5 live submission remains unauthorized.
+- Employee walkthroughs remain open because a PC is currently unavailable. Continue bounded work that does not depend on visual acceptance; do not label it accepted.
+- No PR other than #201 has been merged in this delivery sequence. Keep all current feature/docs PRs Draft until their acceptance gates are met and obtain separate owner approval before any merge.
 
 ## 3. Stage plan and completion gates
 
@@ -213,7 +191,7 @@ Exit criteria:
 - No causal or budget action is inferred from observational economics.
 
 ### Stage 4 — Bulk Publication Studio (P3)
-**Status: ROADMAP APPROVED; NOT STARTED**
+**Status: ROADMAP APPROVED; B0 DISCOVERY IN PROGRESS; IMPLEMENTATION NOT STARTED**
 
 Business outcome:
 An employee prepares and exports a batch of up to 9,000 real-estate listings as one managed workflow instead of opening, preparing and publishing each listing individually. The 9,000 figure is an internal acceptance target for batch processing, not a claim about Avito's per-request limit or guaranteed acceptance.
@@ -242,7 +220,12 @@ Evidence / progress:
 - [x] Existing operation registry keeps autoloadUpload disabled (executable: false); autoloadCurrent is read-only.
 - [x] Confirmed XML generator, bulk import and batch UI are not implemented in the current code baseline.
 - [x] Added detailed design and acceptance plan in docs/BULK_PUBLICATION_STUDIO.md.
-- [ ] B0 — verify current official Autoload contract and real-estate category schema.
+- [x] Located the current Avito developer-catalog entry for Autoload and its linked official documentation route; the documentation endpoint and official XML template page are not readable through the current public research channel, so their contents are not treated as verified.
+- [x] Confirmed an official Avito for Business instructional video points users to the official category-template page (`https://www.avito.ru/autoload/documentation/templates`) and XML checker (`https://autoload.avito.ru/format/xmlcheck/`). These pages must still be inspected directly before schema rules are accepted.
+- [x] A current third-party OpenAPI catalog mirror lists `POST /autoload/v1/upload`, category tree/field discovery endpoints, and v4 upload-status reads. This is a discovery lead, not authoritative proof of account eligibility, XML rules, or operational limits.
+- [x] The bundled project contract snapshot also records `POST /autoload/v1/upload` and v4 read endpoints; its source snapshot is dated 2026-10-03 and is not sufficient by itself to certify the current contract.
+- [ ] B0 — verify official XML format/version, real-estate category fields and allowed values, media rules, feed size/item limits, upload scheduling/auth/account binding, v4 status semantics and deprecations against accessible official documentation.
+- [ ] B0 — compare verified category fields with the current property passport and produce a source/date/confidence contract matrix.
 - [ ] B1 — implement 9,000-record offline import/batch manager.
 - [ ] B2 — bulk preparation/readiness and resumable processing.
 - [ ] B3 — official XML generation and schema validation.
@@ -273,7 +256,11 @@ P4 foundation:
 - [x] Reports PASS / REVIEW / BLOCK, pixel count, megapixels, aspect ratio, bytes, issue codes and limitations.
 - [x] Missing dimensions remain unknown/REVIEW; unsafe or invalid numeric metadata is rejected.
 - [x] Default 1 MP threshold is an internal editorial heuristic, not an Avito requirement.
-- [x] Automatic CI run [#49918047612](https://github.com/geelylearning-droid/Avito/actions/runs/49918047612) passed on exact PR #204 SHA `cb8d17449d7b0ca73e61cd05300560de6a310ec8`; both `repository-sanity` and `typecheck-and-tests` succeeded, including the isolated media backup/restore drill.
+- [x] Earlier PR #204 foundation CI run [#49918047612](https://github.com/geelylearning-droid/Avito/actions/runs/49918047612) passed on its then-current SHA `cb8d17449d7b0ca73e61cd05300560de6a310ec8`.
+- [x] Latest PR #204 head `e667dfd9d83e65512b665028a25eadeac43a14b3` passed CI run [#50006339573](https://github.com/geelylearning-droid/Avito/actions/runs/50006339573); both `repository-sanity` and `typecheck-and-tests` succeeded, including the isolated media backup/restore drill.
+- [x] PR #205 adds an evidence-gated cover recommendation and returns RECOMMEND / NO_CHANGE / INSUFFICIENT_DATA; it excludes non-photo assets, non-PASS technical assessments and incomplete/low-confidence visual evidence.
+- [x] PR #205 exact head `2b2fa555d9096752b896bd54be746b4fadfd7556` passed CI run [#50006822619](https://github.com/geelylearning-droid/Avito/actions/runs/50006822619); both required jobs succeeded.
+- [x] Internal thresholds (1 MP, 0.70 model confidence, 0.15 score gap) are conservative heuristics only, not Avito rules or validated CTR benchmarks.
 - [ ] Reconcile the new metadata contract with the existing upload/vision pipeline; do not duplicate image decoding or AI analysis.
 - [ ] Verify image-role classification and explainable cover recommendation are connected to the employee's own-photo gallery.
 - [ ] Ensure the recommended cover is a candidate only; require employee confirmation and never mutate a live Avito listing.
@@ -373,4 +360,4 @@ Rules:
 
 **Bulk Publication decision (2026-12-17):** approved for roadmap as the next Publication Studio priority after the active P1/P2 slice. Design is documented; no bulk-import/XML implementation exists yet. The initial scope is offline-first batch processing and XML export for up to 9,000 listings, with live Autoload submission separately gated.
 
-**Current overall position:** P0 implementation candidate has successful exact-SHA CI; employee acceptance remains open. P1 Listing Intelligence and its 7-day evidence-gated diagnostics are implemented on PR #203; exact-SHA CI run #49915046190 passed on `5ecb952bbec811f398292b8f0d501f69c4961e72`. P2 historical economics panel is implemented on the same read-only feature branch; exact-SHA CI is pending for final freshness-guard SHA `9fda9e8b5b9be5e6d3316b16dad8197c5886bfe5`. Property-scoped authorization/data-contract review is complete; manual employee acceptance remains open. No Avito/CRM integration, live listing mutation, publication, budget execution, or merge to `main` is authorized.
+**Current overall position (2026-12-17):** P0 is implemented/CI verified but employee acceptance remains open. P1/P2 are implemented in PR #203 and exact-SHA CI passed on final feature SHA `6a2cad05192509ff0a96090eb9322bd2983f40b5` (run #49916633719); employee acceptance remains open and feature expansion is frozen. Photo Intelligence PR #204 and evidence-gated cover PR #205 both passed exact-head CI on `e667dfd9d83e65512b665028a25eadeac43a14b3` (run #50006339573) and `2b2fa555d9096752b896bd54be746b4fadfd7556` (run #50006822619), respectively. This docs branch PR #202 passed exact-head CI on `17611b3ea3c5b0847797ca445fdabea5b3d6c837` (run #50007790462). Bulk Publication B0 research is underway; no XML generator/importer is implemented. No Avito/CRM integration, live listing mutation, publication, budget execution, or merge to `main` is authorized.
