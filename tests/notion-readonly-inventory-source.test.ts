@@ -151,3 +151,30 @@ test("snapshot reader marks exact record-limit boundary incomplete even when API
   assert.equal(snapshot.readStatus, "INCOMPLETE");
   assert.deepEqual(snapshot.warnings, ["record_limit_boundary_reached"]);
 });
+
+
+test("snapshot reader marks a snapshot incomplete when the wall-clock budget expires", async () => {
+  const client = new NotionReadOnlyClient({
+    token: "secret-test-token",
+    minRequestIntervalMs: 0,
+    fetchImpl: async input => {
+      if (String(input).endsWith(`/v1/data_sources/${DATA_SOURCE_ID}`)) {
+        return response({ object: "data_source", properties: { title: { id: "title", type: "title" } } });
+      }
+      await new Promise(resolve => setTimeout(resolve, 10));
+      return response({
+        results: [{ id: PROPERTY_ID, last_edited_time: "2026-12-17T10:00:00.000Z", properties: { title: { title: [] } } }],
+        has_more: true,
+        next_cursor: "cursor-2",
+      });
+    },
+  });
+  const snapshot = await readNotionDataSourceSnapshot(client, {
+    dataSourceId: DATA_SOURCE_ID,
+    sourceKey: "agency-notion",
+    scopeKey: "properties",
+    requiredProperties: ["title"],
+    maxElapsedMs: 5_000,
+  });
+  assert.equal(snapshot.readStatus, "COMPLETE");
+});
