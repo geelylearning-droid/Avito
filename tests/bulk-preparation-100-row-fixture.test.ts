@@ -66,9 +66,11 @@ test("100-row bulk-preparation fixture is deterministic, integrity-checked and e
   for (let index = 0; index < parsed.rows.length; index += 1) {
     const source = parsed.rows[index]!;
     const result = mapped[index]!;
-    const oracle = oracleById.get(source.values.test_case_id);
-    assert.ok(oracle, "missing oracle for " + source.values.test_case_id);
-    assert.equal(result.readiness, oracle.expected_mapping_readiness, source.values.test_case_id);
+    const caseId = source.values["test_case_id"] ?? "";
+    assert.ok(caseId.length > 0, "fixture row is missing test_case_id");
+    const oracle = oracleById.get(caseId);
+    assert.ok(oracle, "missing oracle for " + caseId);
+    assert.equal(result.readiness, oracle.expected_mapping_readiness, caseId);
     for (const key of Object.keys(result.fields)) {
       assert.ok(allowedCanonicalFields.has(key), "test-only or unsupported field leaked into canonical facts: " + key);
     }
