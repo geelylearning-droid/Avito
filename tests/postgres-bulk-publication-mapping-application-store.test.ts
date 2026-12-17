@@ -94,7 +94,7 @@ test("applies the immutable snapshot, persists canonical values and field-level 
   assert.deepEqual(retainedIssues.map((issue: { code: string }) => issue.code), [
     "passport_link_required", "inventory_reconciliation_required",
   ]);
-  assert.ok(db.client.calls.some((call) => call.sql.includes("BATCH_MAPPING_COMPLETED")));
+  assert.ok(db.client.calls.some((call) => call.params.includes("BATCH_MAPPING_COMPLETED")));
   assert.ok(db.client.calls.some((call) => call.sql.includes("duplicate_ids")));
   assert.equal(db.client.calls.at(-1)?.sql, "COMMIT");
 });
