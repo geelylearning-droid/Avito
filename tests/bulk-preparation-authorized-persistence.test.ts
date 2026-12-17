@@ -85,6 +85,10 @@ function createDb(options: {
         return { rows: settings.idempotentRow ? [settings.idempotentRow] : [] };
       }
       if (sql.includes("INSERT INTO content_generation_audit")) {
+        settings.idempotentRow = {
+          input_sha256: INPUT_HASH, result_payload: { propertyId: PROPERTY_ID, saved: true },
+          generated_by_user_id: USER_ID, property_id: PROPERTY_ID, passport_id: PASSPORT_ID,
+        };
         return { rows: [], rowCount: 1 };
       }
       return { rows: [], rowCount: 1 };
