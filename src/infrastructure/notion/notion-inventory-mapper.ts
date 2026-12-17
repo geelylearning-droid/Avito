@@ -354,15 +354,7 @@ function mapComplexPage(
     values,
     provenance,
     issues,
-    snapshotConsistency: "UNVERIFIED",
-    queueEligible: false,
-    blockers: [
-      "NOTION_SNAPSHOT_CONSISTENCY_UNVERIFIED",
-      "CANONICAL_PROPERTY_IDENTITY_NOT_RECONCILED",
-      "AGENCY_RELATIONSHIP_NOT_VERIFIED",
-      "BACKEND_REVIEWED_PASSPORT_AND_PKP_NOT_CHECKED",
-    ],
-    readiness: issues.length ? "QUARANTINED" : "PREVIEW_ONLY",
+    readiness: issues.length ? "QUARANTINED" : "NEEDS_REVIEW",
   };
 }
 
