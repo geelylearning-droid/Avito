@@ -100,10 +100,11 @@ export class PostgresContentStudioStore {
       await client.query("BEGIN");
       if (audit?.bulkPreparation) {
         if (audit.bulkPreparation.userId !== audit.generatedByUserId ||
-            audit.bulkPreparation.itemId.length === 0 || !audit.idempotencyKey || !audit.resultPayload) {
-          throw authorizationDenied("Bulk preparation persistence context does not match the generation actor or idempotency contract.");
+            audit.bulkPreparation.itemId.length === 0 || !audit.passportId || !audit.idempotencyKey || !audit.resultPayload ||
+            audit.idempotencyKey !== "bulk-preparation:" + audit.bulkPreparation.batchId + ":" + audit.bulkPreparation.itemId) {
+          throw authorizationDenied("Bulk preparation persistence context does not match the generation actor, item or idempotency contract.");
         }
-        await this.requireBulkPreparationLease(client, audit.bulkPreparation);
+        await this.requireBulkPreparationLease(client, audit.bulkPreparation, property.id, audit.passportId);
       }
       if (audit?.strictExistingProperty || audit?.idempotencyKey) {
         await this.requireAuthorizedBulkPersistence(client, property.id, audit);
@@ -277,6 +278,8 @@ export class PostgresContentStudioStore {
   private async requireBulkPreparationLease(
     client: { query(sql: string, params?: unknown[]): Promise<QueryResult> },
     context: BulkPreparationPersistenceContext,
+    propertyId: string,
+    passportId: string,
   ): Promise<void> {
     const batch = await client.query(
       `SELECT id FROM bulk_publication_batches
@@ -295,8 +298,10 @@ export class PostgresContentStudioStore {
          AND preparation_status='PROCESSING'
          AND preparation_claim_token=$3::uuid
          AND preparation_lease_expires_at>now()
+         AND preparation_property_id=$4::uuid
+         AND preparation_passport_id=$5::uuid
        FOR UPDATE`,
-      [context.itemId,context.batchId,context.itemClaimToken],
+      [context.itemId,context.batchId,context.itemClaimToken,propertyId,passportId],
     );
     if (!item.rows.length) throw new BulkPreparationLeaseLostError();
   }
