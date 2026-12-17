@@ -42,8 +42,9 @@ The product remains separated into:
 | #203 | Listing Intelligence P1 + matured economics P2; base integration | `6a2cad05192509ff0a96090eb9322bd2983f40b5`; CI #49916633719 passed on exact SHA | Draft/open, not merged. P1/P2 implementation and CI verified; employee walkthrough remains open. Freeze feature expansion pending acceptance. |
 | #204 | Photo Intelligence technical metadata foundation; base integration | `e667dfd9d83e65512b665028a25eadeac43a14b3`; CI #50006339573 passed on exact SHA | Draft/open, not merged. Metadata-only technical assessment integrated with upload response; no pixel-level or CTR claims. |
 | #205 | Evidence-gated cover recommendation; base integration | `2b2fa555d9096752b896bd54be746b4fadfd7556`; CI #50006822619 passed on exact SHA | Draft/open, not merged. Recommendations return RECOMMEND / NO_CHANGE / INSUFFICIENT_DATA; employee acceptance and pipeline unification remain open. |
-| #202 | Roadmap and execution ledger; base integration | `c1294bead31cf0105ee7754c8661b9647d92ea24`; CI #50008880202 passed on exact SHA | Draft/open, not merged. Contains B0 findings and execution ledger; latest subsequent docs update will require new exact-SHA CI. |
-| #206 | Bulk Publication B1a offline CSV import core; base integration | `785c424a5e7c8586e3498320cc9e64a9f75ec4b6`; CI #50009151511 in progress at last check | Draft/open, not merged. CSV parser, idempotent preview plan and 9,000-row chunking fixture; XLSX, persistence, queue/UI and XML remain out of scope. |
+| #202 | Roadmap and execution ledger; base integration | `2a52453294b413a5116641d60685072cb2005bfa`; CI #50009309715 passed on exact SHA | Draft/open, not merged. Contains B0 findings and B1 progress; latest docs update will require new exact-SHA CI. |
+| #206 | Bulk Publication B1a offline CSV import core; base integration | `860c93672e48108e5a0bd23404873612b191331e`; CI #50009392642 passed on exact SHA | Draft/open, not merged. CSV parser, idempotent preview plan and 9,000-row chunking fixture. B1a code/CI verified; batch persistence and UI remain open. |
+| #207 | Bulk Publication B1b XLSX + passport ZIP; stacked on #206 feature branch | `f9934e732c90dc00e932f6aaba58884d6a1c4e43`; CI #50010355548 in progress at last check | Draft/open, not merged. XLSX parsing, guarded ZIP inspection, manifest-driven PDF/DOCX passport extraction; exact-head CI/review pending. |
 
 ### Confirmed integration event
 - PR #201 was explicitly approved and squash-merged into `integration/content-studio-stack-2026-12`, merge commit `46ee12e5c056a0ccca64b94169d37d2048189a6f`.
@@ -54,7 +55,7 @@ The product remains separated into:
 - P0 Publication Studio is implementation/CI verified but not employee-accepted or released.
 - P1/P2 Listing Intelligence is implemented and exact-SHA CI verified in PR #203; stop expanding this slice until employee acceptance or a concrete defect.
 - P4 Photo Intelligence has a CI-verified technical metadata foundation (#204) and evidence-gated cover recommendation slice (#205). The next product work should unify the existing assessment contracts and employee gallery flow only where it closes a concrete workflow gap; do not build a second vision pipeline.
-- P3 Bulk Publication Studio is the next major Publication product priority. Its design is approved; B0 contract discovery may proceed without connecting Avito. B1-B4 remain offline/export-first. B5 live submission remains unauthorized.
+- P3 Bulk Publication Studio is the active Publication delivery priority. B0 is partially documented with the official XML/category schema still blocked; B1a CSV import is implemented and exact-SHA CI verified in PR #206; B1b XLSX/ZIP passport import is implemented in stacked PR #207 with CI/review pending. All B1-B4 remain offline/export-first. B5 live submission remains unauthorized.
 - Employee walkthroughs remain open because a PC is currently unavailable. Continue bounded work that does not depend on visual acceptance; do not label it accepted.
 - No PR other than #201 has been merged in this delivery sequence. Keep all current feature/docs PRs Draft until their acceptance gates are met and obtain separate owner approval before any merge.
 
@@ -192,7 +193,7 @@ Exit criteria:
 - No causal or budget action is inferred from observational economics.
 
 ### Stage 4 — Bulk Publication Studio (P3)
-**Status: ROADMAP APPROVED; B0 PARTIALLY DOCUMENTED WITH OFFICIAL-SCHEMA BLOCKER; B1a CSV CORE IN PROGRESS**
+**Status: ROADMAP APPROVED; B0 PARTIALLY DOCUMENTED WITH OFFICIAL-SCHEMA BLOCKER; B1a CSV CI VERIFIED; B1b XLSX/ZIP IN PROGRESS**
 
 Business outcome:
 An employee prepares and exports a batch of up to 9,000 real-estate listings as one managed workflow instead of opening, preparing and publishing each listing individually. The 9,000 figure is an internal acceptance target for batch processing, not a claim about Avito's per-request limit or guaranteed acceptance.
@@ -234,8 +235,11 @@ Evidence / progress:
 - [ ] B0 — decide whether category schema can be sourced from public documentation or requires a separately authorized account-scoped metadata read. Do not connect Avito as part of this discovery step.
 - [x] Opened Draft PR #206 for B1a offline CSV import core: RFC-style parsing, per-row diagnostics, stable source IDs, duplicate conflicts, deterministic SHA-256 row/batch fingerprints, CREATE / UPDATE_CANDIDATE / NOOP / CONFLICT preview, and bounded chunk iteration.
 - [x] Added a 9,000-row synthetic fixture asserting deterministic planning and 36 bounded chunks of 250 records. This is a focused code test, not yet a full load/performance or memory benchmark.
-- [ ] Complete exact-head CI for PR #206 and review parser/identity invariants.
-- [ ] B1b — XLSX and passport ZIP/manifest ingestion, after confirming parser/dependency strategy and archive safety.
+- [x] PR #206 exact head `860c93672e48108e5a0bd23404873612b191331e` passed CI run [#50009392642](https://github.com/geelylearning-droid/Avito/actions/runs/50009392642); both `repository-sanity` and `typecheck-and-tests` succeeded, including the 9,000-row fixture.
+- [x] Opened stacked Draft PR #207 for B1b: ExcelJS XLSX parser, selected-sheet handling, formula/error rejection, ZIP path/symlink/encryption/duplicate/size/ratio guards, root `manifest.csv` mapping, and streamed PDF/DOCX extraction through the existing passport parser.
+- [x] Added internal ZIP limits (XLSX 32 MiB compressed / 256 MiB expanded; passport ZIP 128 MiB compressed / 512 MiB expanded; 10 MiB per passport) and isolated NEEDS_REVIEW outcomes for per-document extraction failures. These are application safety settings, not Avito limits.
+- [ ] Complete exact-head CI and bounded security/type review for PR #207 (`f9934e732c90dc00e932f6aaba58884d6a1c4e43`; run #50010355548).
+- [ ] B1c — persistent batch/job records, idempotent resume cursor, row-level state and employee progress UI.
 - [ ] B1c — persistent batch/job records, idempotent resume cursor, row-level state and employee progress UI.
 - [ ] B1 — complete 9,000-record offline import/batch manager acceptance (bounded memory, idempotent retry, isolated errors, resume after interruption).
 - [ ] B2 — bulk preparation/readiness and resumable processing.
@@ -362,8 +366,8 @@ Rules:
 
 ## 5. Immediate next actions (ordered)
 
-1. Complete exact-head CI and bounded review for PR #206 B1a; keep it Draft and unmerged.
-2. Continue B1b/B1c only after B1a passes, prioritizing XLSX/manifest import and persisted resumable batch state over a premature UI.
+1. Complete exact-head CI and bounded security/type review for PR #207 B1b; keep PR #206 and #207 Draft and unmerged.
+2. After B1b passes, implement B1c persistent batch/job state, idempotent chunk cursor and row-level resume before building a broad UI.
 3. B0: obtain a usable official real-estate Autoload template/field definition and inspect the XML checker; if inaccessible without account connection, document the blocker and request a user-supplied official template before schema-specific XML work.
 4. B0: complete a field-by-field passport-to-category contract matrix with source, retrieval date, required/conditional status, enum values, dependencies and confidence. Keep unknown fields explicitly UNKNOWN.
 5. Keep PR #187, #203, #204 and #205 Draft until employee acceptance or a concrete bounded review gate is met; no merge without separate owner approval.
