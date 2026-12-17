@@ -1199,9 +1199,27 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       target.replaceChildren();
       const heading=document.createElement("h3");heading.style.fontSize="14px";heading.textContent=data.batch.sourceFileName+" · "+data.batch.status;target.append(heading);
       const summary=document.createElement("p");summary.className="muted";
-      summary.textContent="Всего строк: "+data.batch.totalItems+" · CREATE-кандидаты: "+(data.batch.actionCounts.CREATE||0)+" · UPDATE-кандидаты: "+(data.batch.actionCounts.UPDATE_CANDIDATE||0)+" · NOOP: "+(data.batch.actionCounts.NOOP||0)+" · конфликты: "+(data.batch.actionCounts.CONFLICT||0);
+      const statuses=data.batch.statusCounts||{};
+      summary.textContent="Всего строк: "+data.batch.totalItems+" · CREATE-кандидаты: "+(data.batch.actionCounts.CREATE||0)+" · UPDATE-кандидаты: "+(data.batch.actionCounts.UPDATE_CANDIDATE||0)+" · NOOP: "+(data.batch.actionCounts.NOOP||0)+" · конфликты: "+(data.batch.actionCounts.CONFLICT||0)+" · на проверке: "+(statuses.NEEDS_REVIEW||0)+" · заблокировано: "+(statuses.BLOCKED||0)+" · ожидают: "+(statuses.PENDING||0);
       target.append(summary);
-      const warning=document.createElement("p");warning.className="muted";warning.textContent="Важно: сравнение с существующим каталогом не выполнено. CREATE/UPDATE — предварительные действия, не команды на изменение данных.";target.append(warning);
+      const warning=document.createElement("p");warning.className="muted";warning.textContent="Важно: сравнение с существующим каталогом не выполнено. CREATE/UPDATE — предварительные действия. Фоновая проверка не создаёт объявления и не подтверждает факты: без сопоставления полей, проверенного паспорта и сверки каталога запись останется на ручной проверке.";target.append(warning);
+      if(authUser&&(authUser.role==="admin"||authUser.role==="reviewer")){
+        const action=document.createElement("button");action.type="button";action.className="copy";
+        const actionName=(data.batch.status==="IMPORTED"||data.batch.status==="PAUSED")?"queue":(data.batch.status==="QUEUED"||data.batch.status==="RUNNING")?"pause":null;
+        if(actionName){
+          action.textContent=actionName==="queue"?"Поставить в очередь офлайн-проверки":"Приостановить пакет";
+          action.addEventListener("click",async function(){
+            action.disabled=true;
+            try{
+              const response=await fetch("/api/bulk-publication/batches/"+encodeURIComponent(batchId)+"/"+actionName,{method:"POST",credentials:"same-origin",headers:{"X-CSRF-Token":authCsrf}});
+              let result={};try{result=await response.json();}catch{}
+              if(!response.ok)throw new Error(result.error||("HTTP "+response.status));
+              await refreshBulkBatches();await loadBulkBatchDetail(batchId,afterSequence);
+            }catch(error){action.disabled=false;const message=document.createElement("p");message.className="muted";message.textContent=error.message;target.append(message);}
+          });
+          target.append(action);
+        }
+      }
       const table=document.createElement("div");table.className="photo-grid";
       data.items.forEach(function(item){
         const row=document.createElement("article");row.className="photo-card";
