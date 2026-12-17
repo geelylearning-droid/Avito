@@ -74,11 +74,9 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     await pool.query("INSERT INTO content_studio_users(id) VALUES ($1::uuid)", [
       "11111111-1111-4111-8111-111111111111",
     ]);
-    await pool.query(await (await import("node:fs/promises")).readFile(
-      "migrations/0068_bulk_publication_batches.sql",
-      "migrations/0069_bulk_publication_mapping_templates.sql",
-      "utf8",
-    ));
+    const readFile = (await import("node:fs/promises")).readFile;
+    await pool.query(await readFile("migrations/0068_bulk_publication_batches.sql", "utf8"));
+    await pool.query(await readFile("migrations/0069_bulk_publication_mapping_templates.sql", "utf8"));
 
     const csv = [
       "source_id,address,price",
