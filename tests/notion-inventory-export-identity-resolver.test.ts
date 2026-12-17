@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BulkPreparationIdentityConflictError } from "../src/application/bulk-publication/preparation-contract.js";
+import { BulkPreparationIdentityConflictError } from "../src/application/bulk-publication/preparation-contract.js";\nimport { createReviewedDraftBatchItemProcessor } from "../src/application/bulk-publication/preparation-worker.js";
 import { NotionInventoryExportIdentityResolver } from "../src/application/bulk-publication/notion-inventory-export-identity-resolver.js";
 import type { BulkPreparationItem } from "../src/infrastructure/db/postgres-bulk-publication-preparation-store.js";
 
@@ -94,4 +94,24 @@ test("rejects an item namespace that differs from the immutable mapping snapshot
     ),
     error=>error instanceof BulkPreparationIdentityConflictError&&/namespace/.test(error.message),
   );
+});
+
+\ntest("converts resolver identity conflicts into BLOCKED rows without invoking the model",async()=>{
+  let modelCalls=0;
+  const processor=createReviewedDraftBatchItemProcessor({
+    db:{} as never,
+    contentStore:{} as never,
+    modelFactory:()=>{modelCalls++;throw new Error("model must not run");},
+    apiKeyConfigured:true,
+    modelName:"fixture-test",
+    identityResolver:{
+      resolve:async()=>{throw new BulkPreparationIdentityConflictError("The exact operator-confirmed identity is invalid.");},
+    },
+    identityBinder:{bind:async()=>undefined},
+  });
+  const result=await processor("batch-id","user-id",item());
+  assert.equal(result.status,"BLOCKED");
+  assert.equal(result.errorCode,"PROPERTY_IDENTITY_CONFLICT");
+  assert.equal(result.issues[0]?.code,"property_identity_conflict");
+  assert.equal(modelCalls,0);
 });
