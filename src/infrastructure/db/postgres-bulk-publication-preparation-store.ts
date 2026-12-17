@@ -79,6 +79,16 @@ export class PostgresBulkPublicationPreparationStore {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
+      const employee = await client.query(
+        `SELECT id FROM content_studio_users
+         WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
+         FOR SHARE`,
+        [userId],
+      );
+      if (!employee.rows.length) {
+        await client.query("COMMIT");
+        return false;
+      }
       const locked = await client.query(
         `SELECT status, mapping_status, preparation_status
          FROM bulk_publication_batches
@@ -163,6 +173,16 @@ export class PostgresBulkPublicationPreparationStore {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
+      const employee = await client.query(
+        `SELECT id FROM content_studio_users
+         WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
+         FOR SHARE`,
+        [input.userId],
+      );
+      if (!employee.rows.length) {
+        await client.query("COMMIT");
+        return undefined;
+      }
       const locked = await client.query(
         `SELECT id::text,status,mapping_status,total_items,preparation_status,
                 preparation_next_sequence,preparation_lease_token::text,
@@ -323,7 +343,8 @@ export class PostgresBulkPublicationPreparationStore {
       );
       const remaining = Number(cursor.rows[0]?.remaining ?? 0);
       const nextSequence = cursor.rows[0]?.next_sequence == null ? Number(batch.total_items)+1 : Number(cursor.rows[0].next_sequence);
-      const status = remaining === 0 ? "COMPLETED" : "QUEUED";
+      const authorizationRevoked = input.results.some(result => result.errorCode === "EMPLOYEE_AUTHORIZATION_REVOKED");
+      const status = authorizationRevoked ? "PAUSED" : remaining === 0 ? "COMPLETED" : "QUEUED";
       await client.query(
         `UPDATE bulk_publication_batches
          SET preparation_status=$2,preparation_next_sequence=$3,
@@ -338,6 +359,13 @@ export class PostgresBulkPublicationPreparationStore {
          VALUES ($1::uuid,$2::uuid,'BULK_OBJECT_PREPARATION_CHUNK_COMPLETED',$3::jsonb)`,
         [input.batchId,input.userId,json({ completedItems: input.results.length,nextSequence,remaining,status })],
       );
+      if (authorizationRevoked) {
+        await client.query(
+          `INSERT INTO bulk_publication_batch_events(batch_id,actor_user_id,event_type,payload)
+           VALUES ($1::uuid,$2::uuid,'BATCH_PREPARATION_PAUSED_AUTHORIZATION_REVOKED',$3::jsonb)`,
+          [input.batchId,input.userId,json({ nextSequence,remaining })],
+        );
+      }
       if (status === "COMPLETED") {
         await client.query(
           `INSERT INTO bulk_publication_batch_events(batch_id,actor_user_id,event_type,payload)
