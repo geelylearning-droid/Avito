@@ -35,11 +35,15 @@ test("content studio saves property and all generated variants in one transactio
   assert.equal(calls[3]?.sql, "COMMIT");
 });
 
-test("content studio saves manual edits as a new REVIEW version and preserves the original", async () => {
+test("content studio saves manual edits as a new REVIEW version after atomic employee and property authorization", async () => {
   const calls: Array<{sql:string;params?:unknown[]}> = [];
   const client = {
     async query(sql:string,params?:unknown[]) {
       calls.push({sql,params});
+      if (sql.includes("SELECT property_id::text AS property_id FROM content_versions")) return {rows:[{property_id:"property-id"}],rowCount:1};
+      if (sql.includes("FROM content_studio_users")) return {rows:[{id:"employee-id",role:"reviewer"}],rowCount:1};
+      if (sql.includes("FROM content_studio_property_grants")) return {rows:[{user_id:"employee-id"}],rowCount:1};
+      if (sql.includes("FROM properties")) return {rows:[{id:"property-id"}],rowCount:1};
       if (sql.includes("SELECT * FROM content_versions")) return {rows:[{
         id:"version-original",property_id:"property-id",listing_id:null,title:"Старый",description:"Старое описание",
         audience:"Семья",selling_points:["светлая"],claims:[],generator:{angle:"FACT_FIRST"},
@@ -50,15 +54,43 @@ test("content studio saves manual edits as a new REVIEW version and preserves th
   };
   const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
   const store = new PostgresContentStudioStore(db);
-  const newId = await store.updateVersion("version-original","Новый заголовок","Новое описание");
+  const newId = await store.updateVersion("version-original","Новый заголовок","Новое описание","employee-id");
   assert.ok(newId);
   assert.equal(calls[0]?.sql,"BEGIN");
-  assert.match(calls[1]?.sql ?? "",/SELECT \* FROM content_versions WHERE id=\$1 FOR UPDATE/);
-  assert.match(calls[2]?.sql ?? "",/INSERT INTO content_versions/);
-  assert.match(calls[2]?.sql ?? "",/'REVIEW'/);
-  assert.equal(calls[3]?.sql,"COMMIT");
-  assert.equal(calls[2]?.params?.[1],"property-id");
-  assert.equal(calls[2]?.params?.[3],"Новый заголовок");
+  assert.match(calls[1]?.sql ?? "",/SELECT property_id::text AS property_id FROM content_versions/);
+  assert.match(calls[2]?.sql ?? "",/content_studio_users.*FOR SHARE/);
+  assert.match(calls[3]?.sql ?? "",/content_studio_property_grants.*FOR SHARE/);
+  assert.match(calls[4]?.sql ?? "",/FROM properties.*FOR SHARE/);
+  assert.match(calls[5]?.sql ?? "",/content_versions WHERE id=\$1 AND property_id=\$2::uuid FOR UPDATE/);
+  assert.match(calls[6]?.sql ?? "",/INSERT INTO content_versions/);
+  assert.match(calls[6]?.sql ?? "",/'REVIEW'/);
+  assert.equal(calls[7]?.sql,"COMMIT");
+  assert.equal(calls[6]?.params?.[1],"property-id");
+  assert.equal(calls[6]?.params?.[3],"Новый заголовок");
+});
+
+test("content studio refuses a version edit when the reviewer property grant is revoked before the final transaction", async () => {
+  const calls: string[] = [];
+  const client = {
+    async query(sql:string) {
+      calls.push(sql);
+      if (sql.includes("SELECT property_id::text AS property_id FROM content_versions")) return {rows:[{property_id:"property-id"}],rowCount:1};
+      if (sql.includes("FROM content_studio_users")) return {rows:[{id:"employee-id",role:"reviewer"}],rowCount:1};
+      if (sql.includes("FROM content_studio_property_grants")) return {rows:[],rowCount:0};
+      return {rows:[],rowCount:1};
+    },
+    release() {},
+  };
+  const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
+  const store = new PostgresContentStudioStore(db);
+  assert.equal(await store.updateVersion("version-original","Новый заголовок","Новое описание","employee-id"),undefined);
+  assert.deepEqual(calls,[
+    "BEGIN",
+    "SELECT property_id::text AS property_id FROM content_versions WHERE id=$1",
+    "SELECT id::text,role FROM content_studio_users WHERE id=$1::uuid AND is_active=true FOR SHARE",
+    "SELECT user_id FROM content_studio_property_grants WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE",
+    "ROLLBACK",
+  ]);
 });
 
 test("content studio returns a saved object's version history", async () => {
