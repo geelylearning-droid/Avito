@@ -389,6 +389,14 @@ export class PostgresBulkPublicationPreparationStore {
       );
       const role = employee.rows[0]?.role;
       if (!role) throw new BulkPreparationAuthorizationError();
+      if (String(role) === "reviewer") {
+        const grant = await client.query(
+          `SELECT user_id FROM content_studio_property_grants
+           WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE`,
+          [context.userId,identity.propertyId],
+        );
+        if (!grant.rows.length) throw new BulkPreparationAuthorizationError("The current employee property grant is missing or was revoked.");
+      }
       const property = await client.query(
         "SELECT id FROM properties WHERE id=$1::uuid FOR KEY SHARE",
         [identity.propertyId],
@@ -401,14 +409,6 @@ export class PostgresBulkPublicationPreparationStore {
         [identity.passportId,identity.propertyId],
       );
       if (!passport.rows.length) throw new BulkPreparationIdentityConflictError("Resolved passport is not REVIEWED for the exact canonical property.");
-      if (String(role) === "reviewer") {
-        const grant = await client.query(
-          `SELECT user_id FROM content_studio_property_grants
-           WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE`,
-          [context.userId,identity.propertyId],
-        );
-        if (!grant.rows.length) throw new BulkPreparationAuthorizationError("The current employee property grant is missing or was revoked.");
-      }
       if (item.preparation_property_id || item.preparation_passport_id) {
         if (String(item.preparation_property_id) !== identity.propertyId ||
             String(item.preparation_passport_id) !== identity.passportId) {
