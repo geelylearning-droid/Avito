@@ -235,14 +235,17 @@ Delivery stages:
 5. B4 — operator batch screen, dry-run, progress, filters, item preview, downloadable XML/report and employee walkthrough.
 6. B5 — Autoload live submission and item-level reconciliation only after separate explicit owner authorization, current official/account verification, preflight, safe retry/uncertain-result handling, audit and stop switch.
 
-**Mandatory reuse audit before B2/B3:**
-- [ ] Compare B1 CSV/XLSX/ZIP intake, batch persistence, leases, bounded chunking, idempotency and crash recovery against credible public bulk-publication/batch projects, including `Web-A1/avito`; inspect source and tests, not README alone.
-- [ ] Compare XML/feed builders separately from API upload/MCP adapters. Inspect `elchin92/avito-mcp`, `ilyautov/avito-mcp-ru`, `souljaion/Avito-Autoload`, real-estate feed projects and any newly discovered candidates.
-- [ ] Verify actual license files and commit revisions. No code reuse from repositories without compatible verified licensing.
-- [ ] Assess real-estate category compatibility, official schema/version fit, XML correctness, media handling, bounded memory, 9,000-item scale, deterministic output, validation, error reporting and maintenance/security.
-- [ ] Record explicit decision per capability (ADOPT / INTEGRATE / ADAPT / PATTERN ONLY / BUILD / DEFER / REJECT) and migration cost before implementation.
-- [ ] Preserve our B1 implementation unless evidence shows a candidate is materially better and migration is safe; do not duplicate or discard tested work by assumption.
-- [ ] Keep official Avito real-estate schema verification as a separate hard gate. A third-party generator or MCP tool does not establish current official schema validity.
+**First-pass open-source reuse audit — COMPLETE (2026-12-17):**
+- [x] Compared B1 import/batch persistence, bounded chunks, idempotency, leases and crash recovery with Web-A1/avito. Decision: PATTERN ONLY; its domain is construction materials, it has no verified license, and it does not demonstrate our durable owner-scoped batch lifecycle.
+- [x] Compared real-estate XML/feed code separately from API/MCP adapters. Found nick4man/victory residential Avito mapper/XML endpoint; decision PATTERN ONLY because no verified license and the repository's own testing notes report no feed-controller specs.
+- [x] Inspected Avito MCP/API candidates: elchin92/avito-mcp, ilyautov/avito-mcp-ru and MissiaL/avito-api. Decision: potential future API/contract references only; no account connection or live operation.
+- [x] Verified candidate license evidence and recorded gaps. No third-party code copied and no runtime dependency added.
+- [x] Compared generic worker/queue and XML components. pg-boss is the worker-orchestration candidate for a focused spike; fast-xml-builder is the preferred B3 serializer candidate; fast-xml-validator is not an XSD/Avito acceptance validator.
+- [x] Preserved B1; no candidate justifies replacing our batch/item ledger.
+- [x] Kept official current Avito real-estate schema verification as a separate hard gate.
+- [ ] Run pg-boss vs current one-shot worker PostgreSQL spike before building continuous worker/scheduler.
+- [ ] Obtain official real-estate category contract before B3 serializer implementation.
+See [BULK_PUBLICATION_REUSE_AUDIT_2026-12-17.md](BULK_PUBLICATION_REUSE_AUDIT_2026-12-17.md) for source revisions, findings and detailed decisions.
 
 
 Evidence / progress:
@@ -277,11 +280,11 @@ Evidence / progress:
 - [x] Added HTTP integration coverage for missing CSRF, import, idempotent retry, list/detail, pending row states, invalid UTF-8 rejection and cross-employee ownership isolation.
 - [x] Verified PR #209 exact head `6235a1a2ab90df191585931cf0363434dc564e8d` on automatic CI #50015590386: repository-sanity, TypeScript, all tests and isolated media backup/restore passed.
 - [x] Opened PR #212 (B1e): one-shot bounded offline intake worker, CSRF-protected queue/pause, employee status counts and conservative row states.
-- [ ] Verify PR #212 exact head `3f0a51e8604f5505ab7bc0adbe129bd27b31e512` on automatic CI #50016760406; repository-sanity passed, typecheck/tests running.
+- [x] Verified PR #212 exact head `3f0a51e8604f5505ab7bc0adbe129bd27b31e512` on automatic CI #50016760406; repository-sanity, TypeScript, all tests and isolated media backup/restore passed.
 - [x] Opened PR #213 (B1f): real PostgreSQL acceptance for 9,000 rows, 36 bounded insert chunks, idempotency, 2,500-row checkpoint, active-lease exclusion, forced lease expiry/recovery, exact attempt/event counts and no reprocessing after completion.
-- [ ] Verify PR #213 corrected exact head `7b898570c6508b558034eced3dc45da5e0716071` on automatic CI #50018229480; initial run #50017678724 failed on the cursor assertion and exposed the underlying cursor defect, now fixed in the PR.
-- [ ] Remaining: versioned field mapping, reviewed passport-to-row linking, internal inventory reconciliation, worker progress refresh, persisted 9,000-row acceptance after CI, and employee walkthrough.
-- [ ] B1 — complete 9,000-record offline import/batch manager acceptance (bounded memory, idempotent retry, isolated errors, resume after interruption).
+- [x] Verified PR #213 corrected exact head `7b898570c6508b558034eced3dc45da5e0716071` on automatic CI #50018229480; repository-sanity, TypeScript, all tests and isolated media restore passed. Initial run #50017678724 exposed a real persisted cursor defect, corrected in this PR.
+- [ ] Remaining: authoritative internal inventory source contract, versioned field mapping, reviewed passport-to-row linking, inventory reconciliation, pg-boss worker-orchestration spike, progress refresh while processing and employee walkthrough. The 9,000-row HTTP/PostgreSQL and crash/recovery acceptance tests are CI verified.
+- [x] B1 — code/CI acceptance for 9,000-record offline import and batch control: bounded chunks, idempotent retry, row-level errors, persisted progress and resume after interruption. Employee walkthrough remains open.
 - [ ] B2 — bulk preparation/readiness and resumable processing.
 - [ ] B3 — official XML generation and schema validation.
 - [ ] B4 — export UX and employee acceptance.
