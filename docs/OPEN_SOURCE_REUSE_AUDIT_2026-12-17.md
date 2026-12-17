@@ -136,7 +136,7 @@ If a later experiment is authorized:
 ## 7. Implementation consequences
 
 1. Keep the current parser in production; do not add Dedoc or doc-parse to runtime dependencies yet.
-2. Keep passport parser comparison paused until representative sanitized documents are available. For B2 worker orchestration, run the pg-boss comparison before building a scheduler/continuous worker; preserve our batch tables as the canonical business ledger.
+2. Keep only the optional passport-parser comparison paused until representative sanitized documents are available. This parser benchmark is not a blanket blocker for Bulk Publication B2. B2 field mapping/reconciliation may proceed once the authoritative internal inventory source contract is explicit. For B2 worker orchestration, run the pg-boss comparison before building a scheduler/continuous worker; preserve our batch tables as the canonical business ledger.
 3. Do not create a second batch manager, property model, feed builder or photo-analysis pipeline.
 4. Add a parser adapter boundary only if the benchmark justifies multiple engines; keep the canonical output format and provenance independent of any parser vendor.
 5. Resume B2 with versioned field mappings, source-level provenance, ambiguity/conflict handling and employee review. Parser output remains a suggestion, never a verified fact.
@@ -156,6 +156,6 @@ If a later experiment is authorized:
 | Compare pg-boss with current bulk worker | NOT STARTED | PostgreSQL fault-injection comparison and decision |
 | Verify official real-estate XML schema | BLOCKED | Official category contract and field matrix |
 | Prove fast-xml-builder against official XML fixtures | BLOCKED | Deterministic generated feed and local contract validation |
-| Resume B2 mapping implementation | PAUSED | Benchmark outcome and mapping contract reviewed |
+| Resume B2 mapping implementation | READY AFTER INTERNAL INVENTORY SOURCE CONTRACT | Versioned mapping contract, source provenance and review rules approved; parser benchmark is not a prerequisite unless changing parser |
 
 **No CI claim is made for this research document until automatic CI completes on the exact PR head. No employee acceptance is claimed.**
