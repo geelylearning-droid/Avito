@@ -378,7 +378,6 @@ export function mapNotionInventorySnapshots(input: {
     const sourceRevision = explicitRevision || sourceLastEditedTime;
     const sourceRevisionOrigin = explicitRevision ? "EXPLICIT_SOURCE_REVISION" : "NOTION_LAST_EDITED_TIME_FALLBACK";
     const externalKey = sourceNamespace && externalSourceId ? `${sourceNamespace}:${externalSourceId}` : undefined;
-    if (externalKey) sourceIds.set(externalKey, 1);
 
     return {
       sourcePageId: page.pageId,
@@ -426,6 +425,14 @@ export function mapNotionInventorySnapshots(input: {
     properties,
     complexes,
     issues,
-    readiness: issues.length ? "QUARANTINED" : "NEEDS_REVIEW",
+    snapshotConsistency: "UNVERIFIED",
+    queueEligible: false,
+    blockers: [
+      "NOTION_SNAPSHOT_CONSISTENCY_UNVERIFIED",
+      "CANONICAL_PROPERTY_IDENTITY_NOT_RECONCILED",
+      "AGENCY_RELATIONSHIP_NOT_VERIFIED",
+      "BACKEND_REVIEWED_PASSPORT_AND_PKP_NOT_CHECKED",
+    ],
+    readiness: issues.length ? "QUARANTINED" : "PREVIEW_ONLY",
   };
 }
