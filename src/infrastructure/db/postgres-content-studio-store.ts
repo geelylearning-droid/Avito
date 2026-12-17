@@ -287,7 +287,7 @@ export class PostgresContentStudioStore {
          AND status='COMPLETED' AND mapping_status='COMPLETED'
          AND preparation_status='RUNNING'
          AND preparation_lease_token=$3::uuid
-         AND preparation_lease_expires_at>now()
+         AND preparation_lease_expires_at>clock_timestamp()
        FOR UPDATE`,
       [context.batchId,context.userId,context.batchLeaseToken],
     );
@@ -297,7 +297,7 @@ export class PostgresContentStudioStore {
        WHERE id=$1::uuid AND batch_id=$2::uuid
          AND preparation_status='PROCESSING'
          AND preparation_claim_token=$3::uuid
-         AND preparation_lease_expires_at>now()
+         AND preparation_lease_expires_at>clock_timestamp()
          AND preparation_property_id=$4::uuid
          AND preparation_passport_id=$5::uuid
        FOR UPDATE`,
