@@ -1,3 +1,4 @@
+import { BulkPreparationAuthorizationError } from "../src/application/bulk-publication/preparation-contract.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -102,7 +103,7 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
     const duplicate=index===49||index===50;
     const mappingError=index===98;
     return {
-      id:randomUUID(),sequenceNo:index+1,rowNumber:index+2,sourceId,action:"CREATE",
+      id:randomUUID(),sequenceNo:index+1,rowNumber:index+2,sourceId,sourceNamespace:"agency-fixture",mappingSnapshotVerified:true,action:"CREATE",
       sourceStatus:duplicate||mappingError?"BLOCKED":"NEEDS_REVIEW",
       mappingStatus:duplicate||mappingError?"BLOCKED":"APPLIED",
       mappedFields:{sourceId,propertyType:"apartment",areaM2:42},
@@ -113,7 +114,7 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
   });
   const invalidPassportSource=sourceIds[3]!;
   const resolver:BulkPreparationIdentityResolver={
-    async resolve(sourceId){
+    async resolve(_sourceNamespace,sourceId){
       const propertyId=propertyBySource.get(sourceId);
       const passportId=passportBySource.get(sourceId);
       if(!propertyId||!passportId)return undefined;
@@ -122,6 +123,7 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
   };
   const db={
     async query(sql:string,params:unknown[]=[]):Promise<{rows:any[]}>{
+      if(sql.includes("FROM content_studio_users employee"))return {rows:[{role:"reviewer"}]};
       if(sql.includes("SELECT id,reviewed_fields FROM passport_documents")){
         const passportId=String(params[0]);
         const propertyId=String(params[1]);
@@ -162,6 +164,7 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
   });
   const processor=createReviewedDraftBatchItemProcessor({
     db,contentStore,modelFactory,apiKeyConfigured:true,modelName:"synthetic-test-model",identityResolver:resolver,
+    identityBinder:{async bind(){}},
   });
   const store=new MemoryPreparationStore(items);
   const first=await runBulkPreparationWorkerOnce(store,processor,{batchLimit:1,maxChunks:2,chunkSize:25});
@@ -184,7 +187,10 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
   // Simulate a crash after the content/audit transaction committed but before the
   // batch-item completion transaction: the stable item key returns the stored result.
   const firstEligible=items.find(item=>item.sourceId!== "fixture-duplicate" && item.sequenceNo!==99)!;
-  const retry=await processor(BATCH_ID,USER_ID,firstEligible);
+  const retry=await processor(BATCH_ID,USER_ID,firstEligible,{
+    batchId:BATCH_ID,itemId:firstEligible.id,userId:USER_ID,
+    batchLeaseToken:randomUUID(),itemClaimToken:randomUUID(),
+  });
   assert.equal(retry.status,"GENERATED_NEEDS_REVIEW");
   assert.equal(modelCalls,96,"retry must not call the model again");
   assert.equal(contentStore.saveCalls,96,"retry must not duplicate content/audit persistence");
@@ -193,7 +199,7 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
 
 test("worker reports no remaining work when the final batch completes at the chunk limit",async()=>{
   const item:BulkPreparationItem={
-    id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"single-fixture",action:"CREATE",
+    id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"single-fixture",sourceNamespace:"agency-fixture",mappingSnapshotVerified:true,action:"CREATE",
     sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
     mappedFields:{sourceId:"single-fixture",propertyType:"apartment"},
     fieldProvenance:{},mappingIssues:[],attempts:0,
@@ -228,4 +234,78 @@ test("worker stops the rest of a claimed chunk when current employee authorizati
   assert.equal(generatedCalls,1);
   assert.equal(result.blockedItems,3);
   assert.ok(store.items.every(item=>item.preparationStatus==="BLOCKED"));
+});
+
+
+test("preparation blocks rows without a verified immutable mapping snapshot before identity resolution",async()=>{
+  let resolverCalls=0;
+  const processor=createReviewedDraftBatchItemProcessor({
+    db:{async query(){throw new Error("database must not be queried");}},
+    contentStore:new MemoryContentStore(),
+    modelFactory:()=>({async generate(){throw new Error("model must not be called");}}),
+    apiKeyConfigured:true,modelName:"synthetic-test-model",
+    identityResolver:{async resolve(){resolverCalls+=1;return undefined;}},
+    identityBinder:{async bind(){}},
+  });
+  const item:BulkPreparationItem={
+    id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"stable-001",
+    sourceNamespace:"agency-fixture",mappingSnapshotVerified:false,action:"CREATE",
+    sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
+    mappedFields:{sourceId:"stable-001",propertyType:"apartment"},
+    fieldProvenance:{},mappingIssues:[],attempts:0,
+  };
+  const result=await processor(BATCH_ID,USER_ID,item);
+  assert.equal(result.status,"BLOCKED");
+  assert.equal(result.errorCode,"MAPPING_SNAPSHOT_INVALID");
+  assert.equal(resolverCalls,0);
+});
+
+test("preparation blocks mismatched persisted and mapped source IDs before identity resolution",async()=>{
+  let resolverCalls=0;
+  const processor=createReviewedDraftBatchItemProcessor({
+    db:{async query(){throw new Error("database must not be queried");}},
+    contentStore:new MemoryContentStore(),
+    modelFactory:()=>({async generate(){throw new Error("model must not be called");}}),
+    apiKeyConfigured:true,modelName:"synthetic-test-model",
+    identityResolver:{async resolve(){resolverCalls+=1;return undefined;}},
+    identityBinder:{async bind(){}},
+  });
+  const item:BulkPreparationItem={
+    id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"stable-001",
+    sourceNamespace:"agency-fixture",mappingSnapshotVerified:true,action:"CREATE",
+    sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
+    mappedFields:{sourceId:"different-002",propertyType:"apartment"},
+    fieldProvenance:{},mappingIssues:[],attempts:0,
+  };
+  const result=await processor(BATCH_ID,USER_ID,item);
+  assert.equal(result.status,"BLOCKED");
+  assert.equal(result.errorCode,"SOURCE_ID_MISMATCH");
+  assert.equal(resolverCalls,0);
+});
+
+
+test("preparation blocks a revoked property grant before any model call",async()=>{
+  let modelCalls=0;
+  const propertyId=randomUUID(),passportId=randomUUID();
+  const processor=createReviewedDraftBatchItemProcessor({
+    db:{async query(){throw new Error("database must not be queried after authorization denial");}},
+    contentStore:new MemoryContentStore(),
+    modelFactory:()=>({async generate(){modelCalls+=1;throw new Error("model must not be called");}}),
+    apiKeyConfigured:true,modelName:"synthetic-test-model",
+    identityResolver:{async resolve(){return {propertyId,passportId};}},
+    identityBinder:{async bind(){throw new BulkPreparationAuthorizationError("grant revoked");}},
+  });
+  const item:BulkPreparationItem={
+    id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"stable-001",
+    sourceNamespace:"agency-fixture",mappingSnapshotVerified:true,action:"CREATE",
+    sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
+    mappedFields:{sourceId:"stable-001",propertyType:"apartment"},
+    fieldProvenance:{},mappingIssues:[],attempts:0,
+  };
+  const result=await processor(BATCH_ID,USER_ID,item,{
+    batchId:BATCH_ID,itemId:item.id,userId:USER_ID,batchLeaseToken:randomUUID(),itemClaimToken:randomUUID(),
+  });
+  assert.equal(result.status,"BLOCKED");
+  assert.equal(result.errorCode,"EMPLOYEE_AUTHORIZATION_REVOKED");
+  assert.equal(modelCalls,0);
 });

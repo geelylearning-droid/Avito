@@ -1,3 +1,4 @@
+import { BulkPreparationAuthorizationError, BulkPreparationIdentityConflictError, BulkPreparationLeaseLostError, type BulkPreparationPersistenceContext } from "./preparation-contract.js";
 import {
   generateReviewedDraft,
   type ReviewedDraftContentStore,
@@ -30,7 +31,15 @@ export interface BulkPreparationIdentity {
  * authoritative agency inventory contract; tests may inject deterministic fixtures.
  */
 export interface BulkPreparationIdentityResolver {
-  resolve(sourceId: string, item: BulkPreparationItem): Promise<BulkPreparationIdentity | undefined>;
+  resolve(sourceNamespace: string, sourceId: string, item: BulkPreparationItem): Promise<BulkPreparationIdentity | undefined>;
+}
+
+export interface BulkPreparationIdentityBinder {
+  bind(
+    context: BulkPreparationPersistenceContext,
+    identity: BulkPreparationIdentity,
+    sourceIdentity: { sourceNamespace: string; sourceId: string },
+  ): Promise<void>;
 }
 
 export interface ReviewedDraftBatchProcessorOptions {
@@ -40,6 +49,7 @@ export interface ReviewedDraftBatchProcessorOptions {
   apiKeyConfigured: boolean;
   modelName: string;
   identityResolver: BulkPreparationIdentityResolver;
+  identityBinder: BulkPreparationIdentityBinder;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -56,7 +66,7 @@ function issue(code: string, message: string): { code: string; message: string }
 
 /** Reuses the exact reviewed-draft service and its passport/PKP gates for each item. */
 export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatchProcessorOptions) {
-  return async function processItem(batchId: string, userId: string, item: BulkPreparationItem): Promise<BulkPreparationItemCompletion> {
+  return async function processItem(batchId: string, userId: string, item: BulkPreparationItem, leaseContext?: BulkPreparationPersistenceContext): Promise<BulkPreparationItemCompletion> {
     if (item.mappingStatus !== "APPLIED" || item.sourceStatus !== "NEEDS_REVIEW") {
       return {
         itemId: item.id,
@@ -75,19 +85,58 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
         issues: [issue("inventory_reconciliation_required", "Обновление существующего объекта или повторная запись требует отдельной сверки с подтверждённым реестром агентства.")],
       };
     }
-    const sourceId = textValue(item.mappedFields.sourceId);
-    if (!sourceId) {
+    if (item.mappingSnapshotVerified !== true || !item.sourceNamespace?.trim()) {
       return {
-        itemId: item.id,status:"BLOCKED",errorCode:"SOURCE_ID_MISSING",
-        issues:[issue("source_id_missing","Не найден стабильный идентификатор исходного объекта.")],
+        itemId:item.id,status:"BLOCKED",errorCode:"MAPPING_SNAPSHOT_INVALID",
+        issues:[issue("mapping_snapshot_invalid","Не удалось подтвердить неизменяемый снимок сопоставления и его source namespace.")],
       };
     }
-    const identity = await options.identityResolver.resolve(sourceId, item);
+    const sourceId = textValue(item.sourceId);
+    const mappedSourceId = textValue(item.mappedFields.sourceId);
+    if (!sourceId || !mappedSourceId) {
+      return {
+        itemId: item.id,status:"BLOCKED",errorCode:"SOURCE_ID_MISSING",
+        issues:[issue("source_id_missing","Не найден стабильный идентификатор исходного объекта в исходной и сопоставленной записи.")],
+      };
+    }
+    if (sourceId !== mappedSourceId) {
+      return {
+        itemId: item.id,status:"BLOCKED",errorCode:"SOURCE_ID_MISMATCH",
+        issues:[issue("source_id_mismatch","Исходный source ID не совпадает с source ID в применённом сопоставлении.")],
+      };
+    }
+    const identity = await options.identityResolver.resolve(item.sourceNamespace, sourceId, item);
     if (!identity || !UUID.test(identity.propertyId) || !UUID.test(identity.passportId)) {
       return {
         itemId:item.id,status:"BLOCKED",errorCode:"PROPERTY_IDENTITY_UNRESOLVED",
         issues:[issue("property_identity_unresolved","Стабильный source ID не сопоставлен ровно с одним объектом и проверенным паспортом.")],
       };
+    }
+    if (!leaseContext) {
+      return {
+        itemId:item.id,status:"BLOCKED",errorCode:"PREPARATION_LEASE_REQUIRED",
+        issues:[issue("preparation_lease_required","Для подготовки требуется действующий batch lease и item claim.")],
+      };
+    }
+    try {
+      await options.identityBinder.bind(leaseContext,identity,{
+        sourceNamespace:item.sourceNamespace,sourceId,
+      });
+    } catch (error) {
+      if (error instanceof BulkPreparationLeaseLostError) throw error;
+      if (error instanceof BulkPreparationAuthorizationError) {
+        return {
+          itemId:item.id,status:"BLOCKED",errorCode:"EMPLOYEE_AUTHORIZATION_REVOKED",
+          issues:[issue("employee_authorization_revoked",error.message.slice(0,500))],
+        };
+      }
+      if (error instanceof BulkPreparationIdentityConflictError) {
+        return {
+          itemId:item.id,status:"BLOCKED",errorCode:"PROPERTY_IDENTITY_CONFLICT",
+          issues:[issue("property_identity_conflict",error.message.slice(0,500))],
+        };
+      }
+      throw error;
     }
 
     const mapped = item.mappedFields;
@@ -133,8 +182,10 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
         generatedByUserId: userId,
         raw,
         idempotencyKey: "bulk-preparation:" + batchId + ":" + item.id,
+        bulkPreparation: leaseContext,
       });
     } catch (error) {
+      if (error instanceof BulkPreparationLeaseLostError) throw error;
       const message = error instanceof Error ? error.message : "Ошибка подготовки объекта.";
       const passportGate = error instanceof Error && error.name === "PassportReviewError";
       const authorizationRevoked = error instanceof Error && error.name === "BulkPreparationAuthorizationError";
@@ -182,7 +233,7 @@ export interface BulkPreparationWorkerResult {
 /** One-shot bounded worker. It processes no more than the configured item/chunk limits. */
 export async function runBulkPreparationWorkerOnce(
   store: BulkPreparationWorkerStore,
-  processItem: (batchId: string, userId: string, item: BulkPreparationItem) => Promise<BulkPreparationItemCompletion>,
+  processItem: (batchId: string, userId: string, item: BulkPreparationItem, leaseContext: BulkPreparationPersistenceContext) => Promise<BulkPreparationItemCompletion>,
   options: { batchLimit?: number; maxChunks?: number; chunkSize?: number; leaseSeconds?: number } = {},
 ): Promise<BulkPreparationWorkerResult> {
   const batchLimit = options.batchLimit ?? 10;
@@ -212,8 +263,12 @@ export async function runBulkPreparationWorkerOnce(
           };
         } else {
           try {
-            outcome = await processItem(batch.batchId,batch.userId,item);
+            outcome = await processItem(batch.batchId,batch.userId,item,{
+              batchId:batch.batchId,itemId:item.id,userId:batch.userId,
+              batchLeaseToken:chunk.leaseToken,itemClaimToken:item.claimToken ?? chunk.leaseToken,
+            });
           } catch (error) {
+            if (error instanceof BulkPreparationLeaseLostError) throw error;
             outcome = {
               itemId:item.id,status:"FAILED",errorCode:"UNHANDLED_PREPARATION_ERROR",
               issues:[issue("unhandled_preparation_error",error instanceof Error ? error.message.slice(0,500) : "Unknown preparation error.")],

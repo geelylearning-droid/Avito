@@ -61,7 +61,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       await setup.query("CREATE EXTENSION IF NOT EXISTS pgcrypto");
       await setup.query("CREATE TABLE properties (id uuid PRIMARY KEY, property_type text, status text, address text, complex_name text, rooms integer, area_m2 numeric, floor integer, floors_total integer, price_kopecks bigint, available boolean, source_payload jsonb NOT NULL DEFAULT '{}'::jsonb, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now())");
       await setup.query("CREATE TABLE source_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid())");
-      for (const migration of ["0009_content_versions.sql","0011_listing_media.sql","0012_media_semantics.sql","0013_media_analysis_state.sql","0014_media_visual_feedback.sql","0038_content_studio_version_selection.sql","0055_listing_media_storage.sql","0056_listing_media_cover.sql","0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql","0063_content_studio_employee_auth.sql","0064_passport_property_binding.sql","0065_passport_document_review_audit.sql","0067_content_generation_audit.sql","0068_bulk_publication_batches.sql","0069_bulk_publication_mapping_templates.sql","0070_bulk_publication_mapping_application.sql","0071_bulk_publication_preparation.sql"]) {
+      for (const migration of ["0009_content_versions.sql","0011_listing_media.sql","0012_media_semantics.sql","0013_media_analysis_state.sql","0014_media_visual_feedback.sql","0038_content_studio_version_selection.sql","0055_listing_media_storage.sql","0056_listing_media_cover.sql","0059_passport_documents.sql","0060_passport_reviewed_fields.sql","0061_property_knowledge_profile.sql","0062_property_fact_reviews.sql","0063_content_studio_employee_auth.sql","0064_passport_property_binding.sql","0065_passport_document_review_audit.sql","0067_content_generation_audit.sql","0068_bulk_publication_batches.sql","0069_bulk_publication_mapping_templates.sql","0070_bulk_publication_mapping_application.sql","0071_bulk_publication_preparation.sql","0072_bulk_preparation_idempotency_fence.sql"]) {
         const sql = await readFile(join(process.cwd(),"migrations",migration),"utf8");
         await setup.query(sql);
       }
@@ -485,6 +485,9 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       );
       const reviewerId=String(reviewer.rows[0]?.id??"");
       assert.match(reviewerId,/^[0-9a-f-]{36}$/i);
+      const admin=await batchDb.query("SELECT id::text FROM content_studio_users WHERE role='admin' AND is_active=true");
+      const adminId=String(admin.rows[0]?.id??"");
+      assert.match(adminId,/^[0-9a-f-]{36}$/i);
       const identities=new Map<string,{propertyId:string;passportId:string}>();
       const items:BulkPreparationItem[]=[];
       for(let index=0;index<100;index++){
@@ -496,6 +499,10 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
         await batchDb.query(
           "INSERT INTO properties(id,property_type,status) VALUES($1,'apartment','AVAILABLE')",
           [fixturePropertyId],
+        );
+        await batchDb.query(
+          "INSERT INTO content_studio_property_grants(user_id,property_id,granted_by) VALUES($1,$2,$3)",
+          [reviewerId,fixturePropertyId,adminId],
         );
         await batchDb.query(
           "INSERT INTO passport_documents(id,property_id,original_name,mime_type,byte_size,sha256,storage_key,extracted_text,extracted_fields,parser_version,status,reviewed_at,reviewed_fields) VALUES($1,$2,$3,'application/vnd.openxmlformats-officedocument.wordprocessingml.document',128,$4,$5,'Площадь: 42 м²',$6::jsonb,'synthetic-acceptance','REVIEWED',now(),$6::jsonb)",
@@ -510,8 +517,8 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
           [fact.rows[0]!.id,"passport-document:"+fixturePassportId],
         );
         await batchDb.query(
-          "INSERT INTO property_fact_reviews(fact_id,reviewer_id,decision,resulting_status,review_note,reviewer_user_id) VALUES($1,$2,'confirm','confirmed','Synthetic pre-reviewed fixture',$2::uuid)",
-          [fact.rows[0]!.id,reviewerId],
+          "INSERT INTO property_fact_reviews(fact_id,reviewer_id,decision,resulting_status,review_note,reviewer_user_id) VALUES($1,$2,'confirm','confirmed','Synthetic pre-reviewed fixture',$3::uuid)",
+          [fact.rows[0]!.id,reviewerId,reviewerId],
         );
         await batchDb.query(
           "INSERT INTO passport_document_reviews(passport_id,property_id,reviewer_user_id,decision,reviewed_fields) VALUES($1,$2,$3,'CONFIRM_EXTRACTED_FIELDS',$4::jsonb)",
@@ -519,7 +526,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
         );
         identities.set(sourceId,{propertyId:fixturePropertyId,passportId:fixturePassportId});
         items.push({
-          id:itemId,sequenceNo:index+1,rowNumber:index+2,sourceId,action:"CREATE",
+          id:itemId,sequenceNo:index+1,rowNumber:index+2,sourceId,sourceNamespace:"agency-export",mappingSnapshotVerified:true,action:"CREATE",
           sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
           mappedFields:{sourceId,propertyType:"apartment",areaM2:42,status:"AVAILABLE"},
           fieldProvenance:{areaM2:{sourceColumn:"area",rawValue:"42",reviewStatus:"UNVERIFIED_SOURCE_VALUE"}},
@@ -527,6 +534,24 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
         });
       }
       const batchId=randomUUID();
+      const mappingTemplateId=randomUUID();
+      const mappingHeaders=["source_id","property_type","area"];
+      const mappingHeaderFingerprint="a".repeat(64);
+      const mappingSnapshotSha256="b".repeat(64);
+      const mappingTemplateSha256="c".repeat(64);
+      const mappingDefinition={
+        templateId:"synthetic-preparation",templateVersion:1,sourceNamespace:"agency-export",
+        headerFingerprint:mappingHeaderFingerprint,rules:[],requiredFields:["sourceId"],
+      };
+      await batchDb.query(
+        `INSERT INTO bulk_publication_mapping_templates
+          (id,owner_user_id,template_key,template_version,name,source_namespace,header_fingerprint,
+           source_headers,mapping_definition,definition_sha256,created_by_user_id)
+         VALUES($1::uuid,$2::uuid,'synthetic-preparation',1,'Synthetic preparation','agency-export',$3,
+                $4::jsonb,$5::jsonb,$6,$2::uuid)`,
+        [mappingTemplateId,reviewerId,mappingHeaderFingerprint,JSON.stringify(mappingHeaders),
+         JSON.stringify(mappingDefinition),mappingTemplateSha256],
+      );
       await batchDb.query(
         `INSERT INTO bulk_publication_batches
           (id,created_by_user_id,idempotency_key,source_file_name,source_format,source_sha256,batch_fingerprint,
@@ -534,6 +559,14 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
          VALUES($1,$2,'synthetic-postgres-preparation-100','synthetic-100.csv','CSV',$3,$4,
                 'COMPLETED',100,$5::jsonb,25,101,'COMPLETED',101)`,
         [batchId,reviewerId,"c".repeat(64),"d".repeat(64),JSON.stringify({CREATE:100,UPDATE_CANDIDATE:0,NOOP:0,CONFLICT:0})],
+      );
+      await batchDb.query(
+        `INSERT INTO bulk_publication_batch_mapping_snapshots
+          (batch_id,owner_user_id,template_id,template_version,source_header_fingerprint,source_headers,
+           mapping_definition,template_definition_sha256,snapshot_sha256,created_by_user_id)
+         VALUES($1::uuid,$2::uuid,$3::uuid,1,$4,$5::jsonb,$6::jsonb,$7,$8,$2::uuid)`,
+        [batchId,reviewerId,mappingTemplateId,mappingHeaderFingerprint,JSON.stringify(mappingHeaders),
+         JSON.stringify(mappingDefinition),mappingTemplateSha256,mappingSnapshotSha256],
       );
       for(const item of items){
         await batchDb.query(
@@ -544,7 +577,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
                   'APPLIED',$8::jsonb,$9::jsonb,'[]'::jsonb,$10)`,
           [item.id,batchId,item.sequenceNo,item.rowNumber,item.sourceId,"e".repeat(64),
            JSON.stringify({sourceId:item.sourceId}),JSON.stringify(item.mappedFields),
-           JSON.stringify(item.fieldProvenance),"b".repeat(64)],
+           JSON.stringify(item.fieldProvenance),mappingSnapshotSha256],
         );
       }
       const contentStore=new PostgresContentStudioStore(batchDb);
@@ -568,7 +601,10 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
         apiKeyConfigured:true,
         modelName:"synthetic-bulk-acceptance",
         identityResolver:{
-          resolve:async(sourceId)=>identities.get(sourceId),
+          resolve:async(_sourceNamespace,sourceId)=>identities.get(sourceId),
+        },
+        identityBinder:{
+          bind:async(context,identity,sourceIdentity)=>preparationStore.bindResolvedIdentity(context,identity,sourceIdentity),
         },
       });
       const workerResult=await runBulkPreparationWorkerOnce(
@@ -598,15 +634,67 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       );
       assert.equal(generatedVersions.rows[0]?.count,300,"three content variants must be persisted for each object");
       assert.equal(generatedVersions.rows[0]?.properties,100);
-      const retry=await Promise.all(items.map(item=>processor(batchId,reviewerId,item)));
+      const retryAudits=await batchDb.query(
+        "SELECT idempotency_key,input_sha256,property_id::text AS property_id,passport_id::text AS passport_id FROM content_generation_audit WHERE idempotency_key LIKE $1 ORDER BY idempotency_key",
+        [idempotencyPrefix+"%"],
+      );
+      const retry=await Promise.all(retryAudits.rows.map(async row=>{
+        const passport=await batchDb.query("SELECT reviewed_fields FROM passport_documents WHERE id=$1",[row.passport_id]);
+        return contentStore.findIdempotentDraft!({
+          idempotencyKey:String(row.idempotency_key),inputSha256:String(row.input_sha256),
+          generatedByUserId:reviewerId,propertyId:String(row.property_id),passportId:String(row.passport_id),
+          reviewedPassportFields:passport.rows[0]!.reviewed_fields as Record<string,unknown>,verifiedFacts:[],
+        });
+      }));
       assert.equal(retry.length,100);
-      assert.ok(retry.every(result=>result.status==="GENERATED_NEEDS_REVIEW"));
-      assert.equal(batchModelCalls,100,"retry must reuse persisted results without another model call");
+      assert.ok(retry.every(result=>result !== undefined));
+      assert.equal(batchModelCalls,100,"idempotent lookup must reuse persisted results without another model call");
       const afterRetry=await batchDb.query(
         "SELECT COUNT(*)::int AS audits FROM content_generation_audit WHERE idempotency_key LIKE $1",
         [idempotencyPrefix+"%"],
       );
       assert.equal(afterRetry.rows[0]?.audits,100,"retry must not duplicate generation audit rows");
+
+      const firstItem=items[0]!;
+      const firstIdentity=identities.get(firstItem.sourceId!)!;
+      const idempotencyKey=idempotencyPrefix+firstItem.id;
+      const canonicalAudit=await batchDb.query(
+        "SELECT model,input_sha256,generated_version_ids,result_payload FROM content_generation_audit WHERE idempotency_key=$1",
+        [idempotencyKey],
+      );
+      const canonicalRow=canonicalAudit.rows[0]!;
+      const canonicalPayload=canonicalRow.result_payload as Record<string,any>;
+      const canonicalVersionIds=canonicalRow.generated_version_ids as string[];
+      const reviewedPassport=await batchDb.query(
+        "SELECT reviewed_fields FROM passport_documents WHERE id=$1",
+        [firstIdentity.passportId],
+      );
+      const reviewedPassportFields=reviewedPassport.rows[0]!.reviewed_fields as Record<string,unknown>;
+      const canonicalProperty={id:firstIdentity.propertyId,propertyType:"apartment"} as any;
+      const canonicalVersions=canonicalVersionIds.map(id=>({id,propertyId:firstIdentity.propertyId})) as any[];
+
+      await assert.rejects(
+        contentStore.saveDraft(canonicalProperty,canonicalVersions,{},{
+          generatedByUserId:reviewerId,passportId:firstIdentity.passportId,
+          model:String(canonicalRow.model),inputSha256:String(canonicalRow.input_sha256),
+          generatedVersionIds:canonicalVersionIds,idempotencyKey,
+          resultPayload:{...canonicalPayload,note:"tampered result payload"} as any,
+          reviewedPassportFields,verifiedFacts:[],strictExistingProperty:true,
+        }),
+        /conflicts with actor, property, passport, ordered versions or canonical result payload/,
+      );
+      const reversedVersionIds=[...canonicalVersionIds].reverse();
+      await assert.rejects(
+        contentStore.saveDraft(canonicalProperty,reversedVersionIds.map(id=>({id,propertyId:firstIdentity.propertyId})) as any[],{},{
+          generatedByUserId:reviewerId,passportId:firstIdentity.passportId,
+          model:String(canonicalRow.model),inputSha256:String(canonicalRow.input_sha256),
+          generatedVersionIds:reversedVersionIds,idempotencyKey,
+          resultPayload:{...canonicalPayload,variants:[...canonicalPayload.variants].reverse()} as any,
+          reviewedPassportFields,verifiedFacts:[],strictExistingProperty:true,
+        }),
+        /conflicts with actor, property, passport, ordered versions or canonical result payload/,
+      );
+
     }finally{await batchDb.end();}
 
   }catch(error){

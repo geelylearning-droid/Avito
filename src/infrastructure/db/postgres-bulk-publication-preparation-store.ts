@@ -1,3 +1,4 @@
+import { BulkPreparationAuthorizationError, BulkPreparationIdentityConflictError, BulkPreparationLeaseLostError, type BulkPreparationPersistenceContext } from "../../application/bulk-publication/preparation-contract.js";
 import { randomUUID } from "node:crypto";
 import type { BulkBatchDb } from "./postgres-bulk-publication-batch-store.js";
 
@@ -9,6 +10,9 @@ export interface BulkPreparationItem {
   sequenceNo: number;
   rowNumber: number;
   sourceId?: string;
+  sourceNamespace?: string;
+  mappingSnapshotVerified?: boolean;
+  claimToken?: string;
   action: string;
   sourceStatus: string;
   mappingStatus: string;
@@ -64,6 +68,8 @@ function mapItem(row: Record<string, unknown>): BulkPreparationItem {
       ? row.mapping_issues as Array<{ code: string; message: string; targetField?: string }>
       : [],
     ...(row.mapping_snapshot_sha256 == null ? {} : { mappingSnapshotSha256: String(row.mapping_snapshot_sha256).trim() }),
+    ...(row.source_namespace == null ? {} : { sourceNamespace: String(row.source_namespace).trim() }),
+    mappingSnapshotVerified: row.snapshot_valid === true,
     attempts: Number(row.preparation_attempts ?? 0),
   };
 }
@@ -79,6 +85,18 @@ export class PostgresBulkPublicationPreparationStore {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
+      const locked = await client.query(
+        `SELECT status, mapping_status, preparation_status
+         FROM bulk_publication_batches
+         WHERE id=$1::uuid AND created_by_user_id=$2::uuid
+         FOR UPDATE`,
+        [batchId, userId],
+      );
+      const batch = locked.rows[0];
+      if (!batch) {
+        await client.query("COMMIT");
+        return false;
+      }
       const employee = await client.query(
         `SELECT id FROM content_studio_users
          WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
@@ -89,14 +107,6 @@ export class PostgresBulkPublicationPreparationStore {
         await client.query("COMMIT");
         return false;
       }
-      const locked = await client.query(
-        `SELECT status, mapping_status, preparation_status
-         FROM bulk_publication_batches
-         WHERE id=$1::uuid AND created_by_user_id=$2::uuid
-         FOR UPDATE`,
-        [batchId, userId],
-      );
-      const batch = locked.rows[0];
       if (!batch || batch.status !== "COMPLETED" || batch.mapping_status !== "COMPLETED") {
         await client.query("COMMIT");
         return false;
@@ -193,7 +203,7 @@ export class PostgresBulkPublicationPreparationStore {
        FROM bulk_publication_batches
        WHERE status='COMPLETED' AND mapping_status='COMPLETED'
          AND preparation_status IN ('QUEUED','RUNNING')
-         AND (preparation_lease_token IS NULL OR preparation_lease_expires_at <= now())
+         AND (preparation_lease_token IS NULL OR preparation_lease_expires_at <= clock_timestamp())
        ORDER BY updated_at ASC,id ASC LIMIT $1`,
       [limit],
     );
@@ -214,6 +224,20 @@ export class PostgresBulkPublicationPreparationStore {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
+      const locked = await client.query(
+        `SELECT id::text,status,mapping_status,total_items,preparation_status,
+                preparation_next_sequence,preparation_lease_token::text,
+                preparation_lease_expires_at,(preparation_lease_expires_at>clock_timestamp()) AS lease_active
+         FROM bulk_publication_batches
+         WHERE id=$1::uuid AND created_by_user_id=$2::uuid
+         FOR UPDATE`,
+        [input.batchId, input.userId],
+      );
+      const batch = locked.rows[0];
+      if (!batch) {
+        await client.query("COMMIT");
+        return undefined;
+      }
       const employee = await client.query(
         `SELECT id FROM content_studio_users
          WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
@@ -224,16 +248,6 @@ export class PostgresBulkPublicationPreparationStore {
         await client.query("COMMIT");
         return undefined;
       }
-      const locked = await client.query(
-        `SELECT id::text,status,mapping_status,total_items,preparation_status,
-                preparation_next_sequence,preparation_lease_token::text,
-                preparation_lease_expires_at,(preparation_lease_expires_at>now()) AS lease_active
-         FROM bulk_publication_batches
-         WHERE id=$1::uuid AND created_by_user_id=$2::uuid
-         FOR UPDATE`,
-        [input.batchId, input.userId],
-      );
-      const batch = locked.rows[0];
       if (!batch || batch.status !== "COMPLETED" || batch.mapping_status !== "COMPLETED" ||
           (batch.preparation_status !== "QUEUED" && batch.preparation_status !== "RUNNING")) {
         await client.query("COMMIT");
@@ -254,12 +268,21 @@ export class PostgresBulkPublicationPreparationStore {
         );
       }
       const pending = await client.query(
-        `SELECT id::text,sequence_no,row_number,source_id,action,status,mapping_status,
-                mapped_payload,field_provenance,mapping_issues,mapping_snapshot_sha256,preparation_attempts
-         FROM bulk_publication_batch_items
-         WHERE batch_id=$1::uuid AND preparation_status='PENDING'
-           AND sequence_no >= $2
-         ORDER BY sequence_no LIMIT $3 FOR UPDATE`,
+        `SELECT item.id::text,item.sequence_no,item.row_number,item.source_id,item.action,item.status,item.mapping_status,
+                item.mapped_payload,item.field_provenance,item.mapping_issues,item.mapping_snapshot_sha256,item.preparation_attempts,
+                snapshot.mapping_definition->>'sourceNamespace' AS source_namespace,
+                (snapshot.batch_id IS NOT NULL
+                  AND snapshot.owner_user_id=batch.created_by_user_id
+                  AND snapshot.snapshot_sha256=item.mapping_snapshot_sha256
+                  AND length(trim(COALESCE(snapshot.mapping_definition->>'sourceNamespace',''))) BETWEEN 1 AND 160
+                  AND jsonb_typeof(snapshot.mapping_definition)='object') AS snapshot_valid
+         FROM bulk_publication_batch_items item
+         INNER JOIN bulk_publication_batches batch ON batch.id=item.batch_id
+         LEFT JOIN bulk_publication_batch_mapping_snapshots snapshot
+           ON snapshot.batch_id=item.batch_id AND snapshot.owner_user_id=batch.created_by_user_id
+         WHERE item.batch_id=$1::uuid AND item.preparation_status='PENDING'
+           AND item.sequence_no >= $2
+         ORDER BY item.sequence_no LIMIT $3 FOR UPDATE OF item`,
         [input.batchId, Number(batch.preparation_next_sequence), chunkSize],
       );
       if (!pending.rows.length) {
@@ -307,8 +330,108 @@ export class PostgresBulkPublicationPreparationStore {
       await client.query("COMMIT");
       return {
         batchId: input.batchId,userId: input.userId,leaseToken,leaseExpiresAt,
-        items: pending.rows.map(row => ({ ...mapItem(row), attempts: Number(row.preparation_attempts ?? 0)+1 })),
+        items: pending.rows.map(row => ({ ...mapItem(row), claimToken:leaseToken, attempts: Number(row.preparation_attempts ?? 0)+1 })),
       };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async bindResolvedIdentity(
+    context: BulkPreparationPersistenceContext,
+    identity: { propertyId: string; passportId: string },
+    sourceIdentity: { sourceNamespace: string; sourceId: string },
+  ): Promise<void> {
+    const client = await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      const batch = await client.query(
+        `SELECT id FROM bulk_publication_batches
+         WHERE id=$1::uuid AND created_by_user_id=$2::uuid
+           AND status='COMPLETED' AND mapping_status='COMPLETED'
+           AND preparation_status='RUNNING' AND preparation_lease_token=$3::uuid
+           AND preparation_lease_expires_at>clock_timestamp()
+         FOR UPDATE`,
+        [context.batchId,context.userId,context.batchLeaseToken],
+      );
+      if (!batch.rows.length) throw new BulkPreparationLeaseLostError();
+      const itemResult = await client.query(
+        `SELECT item.source_id,item.mapped_payload->>'sourceId' AS mapped_source_id,
+                item.mapping_snapshot_sha256,snapshot.snapshot_sha256,
+                snapshot.mapping_definition->>'sourceNamespace' AS source_namespace,
+                item.preparation_property_id::text AS preparation_property_id,
+                item.preparation_passport_id::text AS preparation_passport_id
+         FROM bulk_publication_batch_items item
+         INNER JOIN bulk_publication_batches batch ON batch.id=item.batch_id
+         LEFT JOIN bulk_publication_batch_mapping_snapshots snapshot
+           ON snapshot.batch_id=item.batch_id AND snapshot.owner_user_id=batch.created_by_user_id
+         WHERE item.id=$1::uuid AND item.batch_id=$2::uuid
+           AND item.preparation_status='PROCESSING'
+           AND item.preparation_claim_token=$3::uuid
+           AND item.preparation_lease_expires_at>clock_timestamp()
+         FOR UPDATE OF item`,
+        [context.itemId,context.batchId,context.itemClaimToken],
+      );
+      const item = itemResult.rows[0];
+      if (!item) throw new BulkPreparationLeaseLostError();
+      if (!item.source_namespace || String(item.source_namespace).trim().length < 1 ||
+          String(item.source_namespace) !== sourceIdentity.sourceNamespace ||
+          String(item.source_id ?? "") !== sourceIdentity.sourceId ||
+          String(item.mapped_source_id ?? "") !== sourceIdentity.sourceId ||
+          String(item.mapping_snapshot_sha256 ?? "") !== String(item.snapshot_sha256 ?? "")) {
+        throw new BulkPreparationIdentityConflictError("The immutable source snapshot or stable source ID no longer matches the claimed item.");
+      }
+      const employee = await client.query(
+        `SELECT role FROM content_studio_users
+         WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
+         FOR SHARE`,
+        [context.userId],
+      );
+      const role = employee.rows[0]?.role;
+      if (!role) throw new BulkPreparationAuthorizationError();
+      if (String(role) === "reviewer") {
+        const grant = await client.query(
+          `SELECT user_id FROM content_studio_property_grants
+           WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE`,
+          [context.userId,identity.propertyId],
+        );
+        if (!grant.rows.length) throw new BulkPreparationAuthorizationError("The current employee property grant is missing or was revoked.");
+      }
+      const property = await client.query(
+        "SELECT id FROM properties WHERE id=$1::uuid FOR KEY SHARE",
+        [identity.propertyId],
+      );
+      if (!property.rows.length) throw new BulkPreparationIdentityConflictError("Resolved canonical property does not exist.");
+      const passport = await client.query(
+        `SELECT id FROM passport_documents
+         WHERE id=$1::uuid AND property_id=$2::uuid AND status='REVIEWED'
+         FOR SHARE`,
+        [identity.passportId,identity.propertyId],
+      );
+      if (!passport.rows.length) throw new BulkPreparationIdentityConflictError("Resolved passport is not REVIEWED for the exact canonical property.");
+      if (item.preparation_property_id || item.preparation_passport_id) {
+        if (String(item.preparation_property_id) !== identity.propertyId ||
+            String(item.preparation_passport_id) !== identity.passportId) {
+          throw new BulkPreparationIdentityConflictError();
+        }
+      } else {
+        await client.query(
+          `UPDATE bulk_publication_batch_items
+           SET preparation_property_id=$3::uuid,preparation_passport_id=$4::uuid,updated_at=now()
+           WHERE id=$1::uuid AND batch_id=$2::uuid
+             AND preparation_status='PROCESSING' AND preparation_claim_token=$5::uuid`,
+          [context.itemId,context.batchId,identity.propertyId,identity.passportId,context.itemClaimToken],
+        );
+        await client.query(
+          `INSERT INTO bulk_publication_batch_events(batch_id,item_id,actor_user_id,event_type,payload)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,'BULK_OBJECT_PREPARATION_IDENTITY_BOUND',$4::jsonb)`,
+          [context.batchId,context.itemId,context.userId,json({ propertyId:identity.propertyId,passportId:identity.passportId,sourceNamespace:String(item.source_namespace) })],
+        );
+      }
+      await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
       throw error;
@@ -345,21 +468,21 @@ export class PostgresBulkPublicationPreparationStore {
          WHERE id=$1::uuid AND created_by_user_id=$2::uuid
            AND status='COMPLETED' AND mapping_status='COMPLETED'
            AND preparation_status='RUNNING' AND preparation_lease_token=$3::uuid
-           AND preparation_lease_expires_at>now()
+           AND preparation_lease_expires_at>clock_timestamp()
          FOR UPDATE`,
         [input.batchId,input.userId,input.leaseToken],
       );
       const batch = locked.rows[0];
-      if (!batch) throw new Error("Preparation lease is stale, expired or not owned by this employee.");
+      if (!batch) throw new BulkPreparationLeaseLostError();
       const claimed = await client.query(
         `SELECT id::text FROM bulk_publication_batch_items
          WHERE batch_id=$1::uuid AND preparation_claim_token=$2::uuid
-           AND preparation_status='PROCESSING' FOR UPDATE`,
+           AND preparation_status='PROCESSING' AND preparation_lease_expires_at>clock_timestamp() FOR UPDATE`,
         [input.batchId,input.leaseToken],
       );
       const claimedIds = new Set(claimed.rows.map(row => String(row.id)));
       if (claimedIds.size !== ids.size || [...ids].some(id => !claimedIds.has(id))) {
-        throw new Error("Preparation completion must include every and only item claimed by this lease.");
+        throw new BulkPreparationLeaseLostError("Preparation completion no longer owns every claimed item.");
       }
       for (const result of input.results) {
         await client.query(
@@ -453,8 +576,20 @@ export class PostgresBulkPublicationPreparationStore {
               item.preparation_processed_at
        FROM bulk_publication_batch_items item
        INNER JOIN bulk_publication_batches batch ON batch.id=item.batch_id
+       INNER JOIN content_studio_users employee
+         ON employee.id=$2::uuid AND employee.is_active=true
+        AND employee.role IN ('admin','reviewer')
        WHERE item.batch_id=$1::uuid AND batch.created_by_user_id=$2::uuid
          AND item.sequence_no>$3
+         AND (
+           employee.role='admin'
+           OR NULLIF(COALESCE(item.preparation_result->>'propertyId',item.preparation_property_id::text),'') IS NULL
+           OR EXISTS (
+             SELECT 1 FROM content_studio_property_grants grant_row
+             WHERE grant_row.user_id=employee.id
+               AND grant_row.property_id::text=COALESCE(item.preparation_result->>'propertyId',item.preparation_property_id::text)
+           )
+         )
        ORDER BY item.sequence_no LIMIT $4`,
       [input.batchId,input.userId,afterSequence,limit],
     );
@@ -474,18 +609,35 @@ export class PostgresBulkPublicationPreparationStore {
 
   async getProgress(batchId: string, userId: string): Promise<BulkPreparationProgress | undefined> {
     const batch = await this.db.query(
-      `SELECT id::text,preparation_status,total_items,preparation_next_sequence
-       FROM bulk_publication_batches
-       WHERE id=$1::uuid AND created_by_user_id=$2::uuid`,
+      `SELECT batch.id::text,batch.preparation_status,batch.total_items,batch.preparation_next_sequence
+       FROM bulk_publication_batches batch
+       INNER JOIN content_studio_users employee
+         ON employee.id=$2::uuid AND employee.is_active=true
+        AND employee.role IN ('admin','reviewer')
+       WHERE batch.id=$1::uuid AND batch.created_by_user_id=$2::uuid`,
       [batchId,userId],
     );
     const row = batch.rows[0];
     if (!row) return undefined;
     const counts = await this.db.query(
-      `SELECT preparation_status,COUNT(*)::int AS count
-       FROM bulk_publication_batch_items WHERE batch_id=$1::uuid
-       GROUP BY preparation_status`,
-      [batchId],
+      `SELECT item.preparation_status,COUNT(*)::int AS count
+       FROM bulk_publication_batch_items item
+       INNER JOIN bulk_publication_batches batch ON batch.id=item.batch_id
+       INNER JOIN content_studio_users employee
+         ON employee.id=$2::uuid AND employee.is_active=true
+        AND employee.role IN ('admin','reviewer')
+       WHERE item.batch_id=$1::uuid AND batch.created_by_user_id=$2::uuid
+         AND (
+           employee.role='admin'
+           OR NULLIF(COALESCE(item.preparation_result->>'propertyId',item.preparation_property_id::text),'') IS NULL
+           OR EXISTS (
+             SELECT 1 FROM content_studio_property_grants grant_row
+             WHERE grant_row.user_id=employee.id
+               AND grant_row.property_id::text=COALESCE(item.preparation_result->>'propertyId',item.preparation_property_id::text)
+           )
+         )
+       GROUP BY item.preparation_status`,
+      [batchId,userId],
     );
     const byStatus: Partial<Record<BulkPreparationItemStatus, number>> = {};
     for (const item of counts.rows) byStatus[String(item.preparation_status) as BulkPreparationItemStatus] = Number(item.count);

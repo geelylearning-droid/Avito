@@ -1,3 +1,4 @@
+import type { BulkPreparationPersistenceContext } from "../bulk-publication/preparation-contract.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { ContentVersion, Property, Provenance } from "../../domain/model.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
@@ -26,6 +27,7 @@ export interface ReviewedDraftContentStore {
       reviewedPassportFields?: Record<string, unknown>;
       verifiedFacts?: readonly VerifiedPropertyFact[];
       strictExistingProperty?: boolean;
+      bulkPreparation?: BulkPreparationPersistenceContext;
     },
   ): Promise<boolean>;
   findIdempotentDraft?(input: {
@@ -166,6 +168,7 @@ export async function generateReviewedDraft(options: {
   generatedByUserId: string;
   raw: unknown;
   idempotencyKey?: string;
+  bulkPreparation?: BulkPreparationPersistenceContext;
 }): Promise<ReviewedDraftGenerationResult> {
   const raw = options.raw;
   if (isObject(raw) && typeof raw.passportId === "string") {
@@ -274,6 +277,7 @@ export async function generateReviewedDraft(options: {
         reviewedPassportFields: isObject(raw) ? raw : {},
         verifiedFacts,
         strictExistingProperty: true,
+        ...(options.bulkPreparation ? { bulkPreparation: options.bulkPreparation } : {}),
       } : {}),
     },
   );
