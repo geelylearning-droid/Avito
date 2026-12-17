@@ -1202,7 +1202,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
     panel.hidden=!authUser;
     byId("bulk-import-form").hidden=!authUser||!(authUser.role==="admin"||authUser.role==="reviewer");
     byId("notion-preview-panel").hidden=!authUser||authUser.role!=="admin";
-    if(!authUser){selectedBulkBatchId=null;selectedBulkAfterSequence=0;byId("bulk-batch-list").replaceChildren();byId("bulk-batch-detail").replaceChildren();byId("bulk-mapping-editor").replaceChildren();return;}
+    if(!authUser){selectedBulkBatchId=null;selectedBulkAfterSequence=0;byId("bulk-batch-list").replaceChildren();byId("bulk-batch-detail").replaceChildren();byId("bulk-mapping-editor").replaceChildren();byId("notion-preview-summary").replaceChildren();byId("notion-preview-samples").replaceChildren();setText("notion-preview-status","Ожидает запуска.");return;}
     const list=byId("bulk-batch-list");
     list.replaceChildren();
     byId("bulk-batch-detail").replaceChildren();
