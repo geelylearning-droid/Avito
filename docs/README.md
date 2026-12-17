@@ -12,6 +12,7 @@ Project documentation lives here.
 ## Audits and implementation contracts
 - `OPEN_SOURCE_REUSE_AUDIT_2026-12-17.md` — general open-source reuse decisions and the controlled Dedoc vs Mammoth/PDF.js passport-parser benchmark plan.
 - `BULK_PUBLICATION_REUSE_AUDIT_2026-12-17.md` — source-level comparison of residential Avito feed projects, batch pipelines, PostgreSQL workers, XML serializers/validators and Avito API/MCP adapters.
+- `BULK_MAPPING_REUSE_AUDIT_2026-12-17.md` — source-level comparison of mapping/ETL candidates for B2, license evidence and build-versus-reuse decisions.
 - `PASSPORT_IMPORT.md` — DOCX/PDF passport extraction, employee fact review, provenance, limits and parser evaluation gate.
 - `BULK_PUBLICATION_STUDIO.md` — offline-first bulk import, batch processing, official-schema gate and XML export plan.
 
