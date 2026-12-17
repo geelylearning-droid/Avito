@@ -115,6 +115,18 @@ test("claim uses the persisted cursor, bounded chunk size and database-clock lea
   assert.match(db.client.calls.find(x=>x.sql.includes("lease_expires_at=now()+"))?.sql ?? "",/interval '1 second'/);
 });
 
+test("a live lease prevents a second worker from claiming the same batch",async()=>{
+  const db=new FakeDb((sql)=>sql.includes("SELECT id::text, status, total_items")
+    ?{rows:[{id:batchId,status:"RUNNING",total_items:1,next_sequence:1,lease_token:leaseToken,
+      lease_expires_at:"2026-12-17T10:05:00.000Z",chunk_size:100,lease_active:true}]}
+    :{rows:[]});
+  const store=new PostgresBulkPublicationBatchStore(db);
+  const result=await store.claimNextChunk({batchId,userId});
+  assert.equal(result,undefined);
+  assert.equal(db.client.calls.some(x=>x.sql.includes("sequence_no >= $2")),false);
+  assert.equal(db.client.calls.at(-1)?.sql,"COMMIT");
+});
+
 test("chunk completion requires every and only item from the active lease",async()=>{
   const db=new FakeDb((sql)=> {
     if(sql.includes("SELECT id::text, total_items")) return {rows:[{id:batchId,total_items:1}]};
