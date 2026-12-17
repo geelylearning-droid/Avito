@@ -4,6 +4,8 @@ export interface ListingMediaCandidate {
   kind: "PHOTO" | "FLOORPLAN" | "RENDER";
   width?: number;
   height?: number;
+  technicalStatus?: "PASS" | "REVIEW" | "BLOCK";
+  modelConfidence?: number;
   qualityScore?: number;
   brightnessScore?: number;
   clutterScore?: number;
@@ -15,40 +17,94 @@ export interface ListingMediaCandidate {
   visualFeedback?: string;
 }
 
+export type CoverRecommendationStatus = "RECOMMEND" | "NO_CHANGE" | "INSUFFICIENT_DATA";
+
 export interface CoverRecommendation {
+  status: CoverRecommendationStatus;
   currentCoverId?: string;
   recommendedCoverId?: string;
   shouldChange: boolean;
+  confidence?: number;
   reason: string;
   improvementAdvice?: string;
 }
 
+const MIN_PIXELS = 1_000_000;
+const MIN_MODEL_CONFIDENCE = 0.7;
+const MIN_SCORE_GAIN = 0.15;
+
+function isUnitScore(value: number | undefined): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+function isEligible(media: ListingMediaCandidate): boolean {
+  if (media.kind !== "PHOTO" || media.technicalStatus !== "PASS") return false;
+  if (!Number.isSafeInteger(media.width) || !Number.isSafeInteger(media.height)) return false;
+  if ((media.width ?? 0) <= 0 || (media.height ?? 0) <= 0 || (media.width ?? 0) * (media.height ?? 0) < MIN_PIXELS) return false;
+  if (!isUnitScore(media.modelConfidence) || media.modelConfidence < MIN_MODEL_CONFIDENCE) return false;
+  if (!isUnitScore(media.qualityScore) || !isUnitScore(media.brightnessScore)
+    || !isUnitScore(media.clutterScore) || !isUnitScore(media.attractivenessScore)
+    || !isUnitScore(media.informationScore)) return false;
+  if (media.scene !== "INTERIOR" && media.scene !== "EXTERIOR") return false;
+  if (media.hasTextOverlay === undefined || media.hasWatermark === undefined) return false;
+  return true;
+}
+
 function score(media: ListingMediaCandidate): number {
-  const kind = media.kind === "PHOTO" ? 0.25 : media.kind === "RENDER" ? 0.1 : 0;
-  const quality = media.qualityScore ?? 0.5;
-  const brightness = media.brightnessScore ?? 0.5;
-  const clutter = media.clutterScore ?? 0.5;
-  const landscape = media.width && media.height && media.width >= media.height ? 0.1 : 0;
-  const attractive = media.attractivenessScore ?? 0.5;
-  const informative = media.informationScore ?? 0.5;
-  const scene = media.scene === "INTERIOR" ? 0.12 : media.scene === "EXTERIOR" ? 0.05 : 0;
+  // Scores are used only after all required evidence has been validated.
+  const quality = media.qualityScore!;
+  const brightness = media.brightnessScore!;
+  const clutter = media.clutterScore!;
+  const attractive = media.attractivenessScore!;
+  const informative = media.informationScore!;
+  const landscape = media.width! >= media.height! ? 0.05 : 0;
+  const scene = media.scene === "INTERIOR" ? 0.05 : 0.02;
   const overlayPenalty = media.hasTextOverlay ? 0.12 : 0;
   const watermarkPenalty = media.hasWatermark ? 0.18 : 0;
-  return quality * 0.3 + brightness * 0.1 + (1 - clutter) * 0.12 + attractive * 0.18 + informative * 0.12 + kind + landscape + scene - overlayPenalty - watermarkPenalty;
+  return quality * 0.3 + brightness * 0.1 + (1 - clutter) * 0.12
+    + attractive * 0.18 + informative * 0.12 + landscape + scene
+    - overlayPenalty - watermarkPenalty;
 }
 
 export function recommendCover(media: readonly ListingMediaCandidate[]): CoverRecommendation {
-  if (!media.length) return { shouldChange:false, reason:"Нет медиаматериалов для анализа обложки.", improvementAdvice:"Добавьте качественные фотографии объекта; первым кадром используйте самый информативный реальный снимок." };
-  const current = [...media].sort((a,b) => a.position - b.position)[0];
-  const ranked = [...media].sort((a,b) => score(b) - score(a));
-  const best = ranked[0]!;
-  const gain = score(best) - score(current!);
-  if (best.id === current!.id || gain < 0.15) {
-    return { currentCoverId:current!.id, recommendedCoverId:current!.id, shouldChange:false,
-      reason:"Текущая обложка не уступает альтернативам достаточно сильно для отдельного теста.",
-      improvementAdvice:current!.visualFeedback ?? "Существенно лучшей альтернативы нет. Проверьте, что первый кадр светлый, резкий, без лишнего текста и показывает главное преимущество объекта." };
+  if (!media.length) {
+    return { status:"INSUFFICIENT_DATA", shouldChange:false,
+      reason:"Нет фотографий для анализа обложки.",
+      improvementAdvice:"Добавьте реальные фотографии объекта. Рекомендация появится после технической и визуальной оценки." };
   }
-  return { currentCoverId:current!.id, recommendedCoverId:best.id, shouldChange:true,
-    reason:"Есть заметно более сильный кандидат для первого фото; проверить замену отдельным COVER-экспериментом.",
-    improvementAdvice:best.visualFeedback ?? "Используйте выбранный кадр и проверьте изменение отдельно, не меняя одновременно заголовок или цену." };
+
+  const ordered = [...media].sort((a,b) => a.position - b.position);
+  const current = ordered[0]!;
+  if (new Set(media.map((item) => item.id)).size !== media.length) {
+    return { status:"INSUFFICIENT_DATA", currentCoverId:current.id, shouldChange:false,
+      reason:"В наборе обнаружены повторяющиеся идентификаторы фотографий; сравнение остановлено." };
+  }
+
+  if (!isEligible(current)) {
+    return { status:"INSUFFICIENT_DATA", currentCoverId:current.id, shouldChange:false,
+      reason:"Текущая обложка или её оценка не прошла требования полноты данных. Нельзя надёжно сравнить альтернативы.",
+      improvementAdvice:"Проверьте исходный файл и завершите техническую и визуальную оценку текущей обложки." };
+  }
+
+  const alternatives = ordered.filter((item) => item.id !== current.id && isEligible(item));
+  if (!alternatives.length) {
+    return { status:"INSUFFICIENT_DATA", currentCoverId:current.id, shouldChange:false,
+      reason:"Нет альтернативной фотографии с достаточными техническими и визуальными данными для сравнения." };
+  }
+
+  const currentScore = score(current);
+  const ranked = alternatives.sort((a,b) => score(b) - score(a));
+  const best = ranked[0]!;
+  const gain = score(best) - currentScore;
+  if (gain < MIN_SCORE_GAIN) {
+    return { status:"NO_CHANGE", currentCoverId:current.id, recommendedCoverId:current.id,
+      shouldChange:false, confidence:Math.min(current.modelConfidence!, best.modelConfidence!),
+      reason:"Оценённые альтернативы не превосходят текущую обложку на установленную величину. Данных за замену недостаточно.",
+      improvementAdvice:current.visualFeedback ?? "Сохраните текущую обложку; не меняйте её без результатов отдельного эксперимента." };
+  }
+
+  return { status:"RECOMMEND", currentCoverId:current.id, recommendedCoverId:best.id,
+    shouldChange:true, confidence:Math.min(current.modelConfidence!, best.modelConfidence!),
+    reason:"Есть альтернативный реальный снимок с достаточными техническими и визуальными данными и заметно более высокой модельной оценкой. Это гипотеза для эксперимента, а не доказанный рост CTR.",
+    improvementAdvice:best.visualFeedback ?? "Проверьте альтернативную обложку отдельным экспериментом, не меняя одновременно другие элементы объявления." };
 }
