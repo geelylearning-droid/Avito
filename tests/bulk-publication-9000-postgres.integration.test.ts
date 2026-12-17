@@ -75,6 +75,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     ]);
     await pool.query(await (await import("node:fs/promises")).readFile(
       "migrations/0068_bulk_publication_batches.sql",
+      "migrations/0069_bulk_publication_mapping_templates.sql",
       "utf8",
     ));
 
