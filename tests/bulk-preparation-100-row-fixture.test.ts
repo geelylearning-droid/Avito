@@ -62,6 +62,7 @@ test("100-row bulk-preparation fixture is deterministic, integrity-checked and e
   );
 
   const oracleById = new Map(outcomes.rows.map(row => [row.test_case_id, row]));
+  const allowedCanonicalFields = new Set(["sourceId", "propertyType", "areaM2", "verifiedPropertyId", "verifiedPassportId", "operatorReviewStatus", "identityStatus", "sourceRevision", "reviewedSourceRevision", "operatorReviewedAt", "operatorReviewer", "agencyRelationship"]);
   for (let index = 0; index < parsed.rows.length; index += 1) {
     const source = parsed.rows[index]!;
     const result = mapped[index]!;
@@ -69,8 +70,7 @@ test("100-row bulk-preparation fixture is deterministic, integrity-checked and e
     assert.ok(oracle, "missing oracle for " + source.values.test_case_id);
     assert.equal(result.readiness, oracle.expected_mapping_readiness, source.values.test_case_id);
     for (const key of Object.keys(result.fields)) {
-      assert.equal(key.startsWith("expected"), false, "test oracle field leaked into canonical facts: " + key);
-      assert.equal(key, "sourceId" === key ? key : key);
+      assert.ok(allowedCanonicalFields.has(key), "test-only or unsupported field leaked into canonical facts: " + key);
     }
   }
 
