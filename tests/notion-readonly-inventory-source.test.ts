@@ -174,7 +174,8 @@ test("snapshot reader marks a snapshot incomplete when the wall-clock budget exp
     sourceKey: "agency-notion",
     scopeKey: "properties",
     requiredProperties: ["title"],
-    maxElapsedMs: 5_000,
+    maxElapsedMs: 5,
   });
-  assert.equal(snapshot.readStatus, "COMPLETE");
+  assert.equal(snapshot.readStatus, "INCOMPLETE");
+  assert.ok(snapshot.warnings.includes("snapshot_time_limit_reached"));
 });
