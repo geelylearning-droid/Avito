@@ -1571,9 +1571,10 @@ const server = createServer(async (req, res) => {
       try {
         const bytes = await readRawBody(req, 32 * 1024 * 1024);
         const sourceSha256 = createHash("sha256").update(bytes).digest("hex");
-        let parsed;
+        let parsed: ReturnType<typeof parseBulkCsv>;
         if (extension === "csv") {
-          parsed = parseBulkCsv(bytes.toString("utf8"));
+          const csvText = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+          parsed = parseBulkCsv(csvText);
         } else {
           const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
           const { tmpdir } = await import("node:os");
@@ -1597,7 +1598,7 @@ const server = createServer(async (req, res) => {
           batchFingerprint: plan.batchFingerprint,
           items: plan.items,
         });
-        sendJson(res, 201, {
+        sendJson(res, result.created ? 201 : 200, {
           ...result,
           counts: plan.counts,
           headers: parsed.headers,
@@ -1606,7 +1607,11 @@ const server = createServer(async (req, res) => {
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : "Bulk import failed.";
-        sendJson(res, /exceeds|between|limit|too large/i.test(message) ? 413 : 400, { error: message });
+        const status = /exceeds|between|limit|too large/i.test(message) ? 413
+          : /Idempotency key was already used/i.test(message) ? 409
+          : /CSV syntax|CSV is empty|XLSX|worksheet|source ID column|duplicate column|empty column|UTF-8|row limit|column limit/i.test(message) ? 400
+          : 500;
+        sendJson(res, status, { error: status === 500 ? "Bulk batch could not be persisted." : message });
       }
       return;
     }
@@ -1620,7 +1625,7 @@ const server = createServer(async (req, res) => {
     }
 
     const bulkBatchDetailMatch = req.method === "GET"
-      ? /^\/api\/bulk-publication\/batches\/([0-9a-f-]{36})(?:\?.*)?$/i.exec(req.url ?? "")
+      ? /^\/api\/bulk-publication\/batches\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(?:\?.*)?$/i.exec(req.url ?? "")
       : null;
     if (bulkBatchDetailMatch) {
       if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migration 0068." }); return; }
@@ -1634,7 +1639,7 @@ const server = createServer(async (req, res) => {
       const limit = Number(url.searchParams.get("limit") ?? "100");
       try {
         const items = await bulkBatchStore.listItems({ batchId, userId: session.user.id, afterSequence, limit });
-        sendJson(res, 200, { batch, items, nextAfterSequence: items.at(-1)?.sequenceNo ?? afterSequence });
+        sendJson(res, 200, { batch, items, nextAfterSequence: items.length ? items[items.length - 1]!.sequenceNo : afterSequence });
       } catch (error) {
         sendJson(res, 400, { error: error instanceof Error ? error.message : "Invalid pagination." });
       }
