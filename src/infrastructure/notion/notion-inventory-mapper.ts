@@ -421,13 +421,13 @@ export function mapNotionInventorySnapshots(input: {
   const complexCounts = new Map<string, number>();
   for (const complex of complexes) {
     if (complex.externalSourceId && complex.sourceNamespace) {
-      const key = `${complex.sourceNamespace}:${complex.externalSourceId}`;
+      const key = JSON.stringify([complex.sourceNamespace, complex.externalSourceId]);
       complexCounts.set(key, (complexCounts.get(key) ?? 0) + 1);
     }
   }
   for (const complex of complexes) {
     if (complex.externalSourceId && complex.sourceNamespace &&
-        (complexCounts.get(`${complex.sourceNamespace}:${complex.externalSourceId}`) ?? 0) > 1) {
+        (complexCounts.get(JSON.stringify([complex.sourceNamespace, complex.externalSourceId])) ?? 0) > 1) {
       complex.issues.push({ code: "DUPLICATE_COMPLEX_SOURCE_ID", property: "complex_source_id", message: "Duplicate complex business ID inside the same source namespace." });
       complex.readiness = "QUARANTINED";
     }
@@ -467,7 +467,7 @@ export function mapNotionInventorySnapshots(input: {
     const sourceLastEditedTime = page.lastEditedTime;
     const sourceRevision = explicitRevision || sourceLastEditedTime;
     const sourceRevisionOrigin = explicitRevision ? "EXPLICIT_SOURCE_REVISION" : "NOTION_LAST_EDITED_TIME_FALLBACK";
-    const externalKey = sourceNamespace && externalSourceId ? `${sourceNamespace}:${externalSourceId}` : undefined;
+    const externalKey = sourceNamespace && externalSourceId ? JSON.stringify([sourceNamespace, externalSourceId]) : undefined;
 
     return {
       sourcePageId: page.pageId,
