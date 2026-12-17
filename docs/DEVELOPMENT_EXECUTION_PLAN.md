@@ -512,3 +512,25 @@ A task is closed when its written acceptance criteria pass on the exact candidat
 5. Keep B3 XML blocked until the current official Avito residential category contract and media rules are verified. No live Autoload or listing mutation.
 
 The documentation baseline PR #202 head `82f4dd3aba24cfa4ef00cf85436565028595e988` passed automatic CI run #50054393540. This records CI for that exact prior documentation revision; subsequent governance-document edits require their own automatic CI evidence.
+
+
+## 8. Superior-system replacement gate — mandatory, no sunk-cost bias (2026-12-17)
+
+The team must not defend in-house code merely because it has already been implemented. For every credible external candidate overlapping an existing/planned capability, compare both systems at the same capability boundary.
+
+**Decision:** if a candidate is demonstrably superior against the acceptance contract and passes license, security, privacy, platform-policy and operational gates, the default is to ADOPT / INTEGRATE / MIGRATE. Past engineering effort is a sunk cost and must not be used to justify keeping an inferior solution.
+
+Comparison must include functional fit, architecture, production readiness, test/CI quality, maintenance, security/license, platform compliance, scale/recovery, integration compatibility and total forward cost. Count future migration, integration, operational, regression and training costs—not historical spend.
+
+Do not compare unlike scopes. For example, Avito MCP may be a superior official-API adapter without replacing our property passport, content generation, batch orchestration or provenance model. Adopt the superior boundary and retain only capabilities it does not cover.
+
+If a candidate looks materially better during implementation:
+1. Pause expansion only of the overlapping in-house component; safety fixes may continue.
+2. Produce a source-backed parity/gap matrix and verify license, tests, releases, dependencies and security.
+3. Compare forward cost and migration risk against continuing the current implementation.
+4. Recommend adopt/migrate if it wins; otherwise record why it does not.
+5. For a material cutover, define adapter, parity tests, data compatibility, staged migration, rollback and owner approval before any destructive/release action.
+
+A candidate's popularity or README is not proof. A failed hard gate means reject/defer and document evidence. A completed in-house implementation is not protected from replacement if the candidate is better. Conversely, do not replace a whole system when the candidate only covers one component.
+
+This is an explicit exception to research freeze: verified superiority is a valid trigger to reopen a decision. Research still ends once the comparative decision is supported.
