@@ -1180,7 +1180,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
     if(!panel)return;
     panel.hidden=!authUser;
     byId("bulk-import-form").hidden=!authUser||!(authUser.role==="admin"||authUser.role==="reviewer");
-    if(!authUser){byId("bulk-batch-list").replaceChildren();byId("bulk-batch-detail").replaceChildren();return;}
+    if(!authUser){selectedBulkBatchId=null;selectedBulkAfterSequence=0;byId("bulk-batch-list").replaceChildren();byId("bulk-batch-detail").replaceChildren();byId("bulk-mapping-editor").replaceChildren();return;}
     const list=byId("bulk-batch-list");
     list.replaceChildren();
     byId("bulk-batch-detail").replaceChildren();
@@ -1657,7 +1657,7 @@ const server = createServer(async (req, res) => {
       ? /^\/api\/bulk-publication\/batches\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/mapping-context$/i.exec(req.url ?? "")
       : null;
     if (bulkMappingContextMatch) {
-      if (!pool || !bulkBatchStore || !bulkMappingTemplateStore) { sendJson(res,503,{error:"Bulk mapping requires DATABASE_URL and migrations 0068–0069."}); return; }
+      if (!pool || !bulkBatchStore || !bulkMappingTemplateStore) { sendJson(res,503,{error:"Bulk mapping requires DATABASE_URL and migrations 0068–0070."}); return; }
       const session=await resolveEmployeeSession(req);
       if(!session){sendJson(res,401,{error:"Authentication required."});return;}
       const batchId=bulkMappingContextMatch[1]!;
@@ -1676,7 +1676,7 @@ const server = createServer(async (req, res) => {
       ? /^\/api\/bulk-publication\/batches\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/mapping-template$/i.exec(req.url ?? "")
       : null;
     if (bulkMappingCreateMatch) {
-      if(!pool||!bulkBatchStore||!bulkMappingTemplateStore){sendJson(res,503,{error:"Bulk mapping requires DATABASE_URL and migrations 0068–0069."});return;}
+      if(!pool||!bulkBatchStore||!bulkMappingTemplateStore){sendJson(res,503,{error:"Bulk mapping requires DATABASE_URL and migrations 0068–0070."});return;}
       const session=await resolveEmployeeSession(req);
       if(!session){sendJson(res,401,{error:"Authentication required."});return;}
       if(session.user.role!=="admin"&&session.user.role!=="reviewer"){sendJson(res,403,{error:"Reviewer or administrator role required."});return;}
@@ -1710,7 +1710,7 @@ const server = createServer(async (req, res) => {
     const bulkBatchImport = req.method === "POST" && req.url === "/api/bulk-publication/batches/import";
     if (bulkBatchImport) {
       if (!bulkBatchStore || !employeeAuthStore) {
-        sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migrations 0068–0069." }); return;
+        sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migrations 0068–0070." }); return;
       }
       const session = await resolveEmployeeSession(req);
       if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
@@ -1784,7 +1784,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && req.url === "/api/bulk-publication/batches") {
-      if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migrations 0068–0069." }); return; }
+      if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migrations 0068–0070." }); return; }
       const session = await resolveEmployeeSession(req);
       if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
       sendJson(res, 200, { batches: await bulkBatchStore.listBatches(session.user.id, 50) });
@@ -1795,7 +1795,7 @@ const server = createServer(async (req, res) => {
       ? /^\/api\/bulk-publication\/batches\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(?:\?.*)?$/i.exec(req.url ?? "")
       : null;
     if (bulkBatchDetailMatch) {
-      if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migrations 0068–0069." }); return; }
+      if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migrations 0068–0070." }); return; }
       const session = await resolveEmployeeSession(req);
       if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
       const url = new URL(req.url ?? "/", "http://localhost");
@@ -1817,7 +1817,7 @@ const server = createServer(async (req, res) => {
       ? /^\/api\/bulk-publication\/batches\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/(queue|pause)$/i.exec(req.url ?? "")
       : null;
     if (bulkBatchActionMatch) {
-      if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migrations 0068–0069." }); return; }
+      if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migrations 0068–0070." }); return; }
       const session = await resolveEmployeeSession(req);
       if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
       if (session.user.role !== "admin" && session.user.role !== "reviewer") {
