@@ -8,6 +8,7 @@ import { createReviewedDraftBatchItemProcessor, runBulkPreparationWorkerOnce } f
 import { NotionInventoryExportIdentityResolver } from "../src/application/bulk-publication/notion-inventory-export-identity-resolver.js";
 import { fingerprintBulkHeaders, BULK_CANONICAL_FIELDS, type BulkFieldMappingRule, type BulkCanonicalField } from "../src/application/bulk-publication/field-mapping.js";
 import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
 import { assertLoopbackBindHost } from "../src/application/auth/deployment-security.js";
 import pg from "pg";
 import { createHash, randomUUID } from "node:crypto";
@@ -65,6 +66,34 @@ import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
 assertLoopbackBindHost(host);
 const port = Number(process.env.CONTENT_STUDIO_PORT ?? 4173);
+const demoCatalogPath = new URL("../docs/demo/demo_catalog_20.json", import.meta.url);
+const demoPagePath = new URL("../docs/demo/index.html", import.meta.url);
+const demoCatalog = JSON.parse(await readFile(demoCatalogPath, "utf8")) as {
+  dataset_id: string;
+  source_namespace: string;
+  demo_only: boolean;
+  publication_allowed: boolean;
+  properties: Array<Record<string, unknown>>;
+  complexes: Array<Record<string, unknown>>;
+};
+if (
+  demoCatalog.dataset_id !== "content-studio-demo-catalog-20-v1" ||
+  demoCatalog.source_namespace !== "demo_content_studio_v1" ||
+  demoCatalog.demo_only !== true ||
+  demoCatalog.publication_allowed !== false ||
+  demoCatalog.properties.length !== 20 ||
+  demoCatalog.complexes.length !== 3 ||
+  demoCatalog.properties.some((item) =>
+    item.demo_only !== true || item.publication_allowed !== false ||
+    item.fact_status !== "DEMO_ONLY_NOT_VERIFIED" ||
+    item.verified_property_id != null || item.verified_passport_id != null
+  ) ||
+  demoCatalog.complexes.some((item) =>
+    item.demo_only !== true || item.publication_allowed !== false
+  )
+) {
+  throw new Error("Demo catalog failed closed: expected 20 isolated synthetic properties and 3 synthetic complexes.");
+}
 const apiKey = process.env.OPENAI_API_KEY;
 const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
 const openAiApiBaseUrl = (process.env.OPENAI_API_BASE_URL ?? "https://api.openai.com").replace(/\/+$/, "");
@@ -1664,6 +1693,25 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 const server = createServer(async (req, res) => {
   try {
+    if (req.method === "GET" && req.url === "/demo") {
+      const page = await readFile(demoPagePath, "utf8");
+      res.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+      });
+      res.end(page);
+      return;
+    }
+    if (req.method === "GET" && req.url === "/api/demo/catalog") {
+      res.writeHead(200, {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+      });
+      res.end(JSON.stringify(demoCatalog));
+      return;
+    }
     if (req.method === "GET" && req.url === "/") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
       res.end(html);
