@@ -5,7 +5,7 @@
   "seed": "fixed-seed-v1",
   "rowCount": 100,
   "sourceNamespace": "synthetic-acceptance:agency-notion-inventory-v1",
-  "headerFingerprint": "8801f44e24b2416513472f20273ac1",
+  "headerFingerprint": "8801f44e24b2416513472f20273ac11d5f14424afea13c5188985dcf4bec87ef",
   "sha256": {
     "fixture.csv": "ae84cf8956067815ac4ff60b856aab4cdf4dbd31372873d68ab2a60a8088bbac",
     "mapping-template.json": "0f20b2c4967547fec5a15a64f02efa857aaec3c6f229dfd43c1a6089b5c15b06",
