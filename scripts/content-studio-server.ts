@@ -1175,6 +1175,14 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
   });
   let selectedBulkBatchId=null;
   let selectedBulkAfterSequence=0;
+  function bulkMappingStatusLabel(status){
+    const labels={NOT_QUEUED:"не настроено",QUEUED:"в очереди",RUNNING:"выполняется",COMPLETED:"завершено",FAILED:"ошибка"};
+    return labels[status]||status||"неизвестно";
+  }
+  function bulkMappingItemStatusLabel(status){
+    const labels={PENDING:"ожидает",APPLIED:"сопоставлено",BLOCKED:"заблокировано",SKIPPED:"пропущено"};
+    return labels[status]||status||"—";
+  }
   async function refreshBulkBatches(){
     const panel=byId("bulk-publication-panel");
     if(!panel)return;
@@ -1190,7 +1198,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       data.batches.forEach(function(batch){
         const card=document.createElement("article");card.className="photo-card";
         const title=document.createElement("strong");title.textContent=batch.sourceFileName+" · "+batch.sourceFormat;card.append(title);
-        const meta=document.createElement("p");meta.className="muted";meta.textContent=batch.status+" · "+batch.totalItems+" строк · сопоставление: "+(batch.mappingStatus||"NOT_QUEUED")+" · "+new Date(batch.createdAt).toLocaleString();card.append(meta);
+        const meta=document.createElement("p");meta.className="muted";meta.textContent=batch.status+" · "+batch.totalItems+" строк · сопоставление: "+bulkMappingStatusLabel(batch.mappingStatus||"NOT_QUEUED")+" · "+new Date(batch.createdAt).toLocaleString();card.append(meta);
         const open=document.createElement("button");open.type="button";open.className="copy";open.textContent="Открыть строки";
         open.addEventListener("click",function(){loadBulkBatchDetail(batch.id,0);});card.append(open);
         list.append(card);
@@ -1268,7 +1276,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       const mappingStatus=data.batch.mappingStatus||"NOT_QUEUED";
       mappingSummary.textContent=mappingStatus==="NOT_QUEUED"
         ?"Сопоставление: ещё не настроено."
-        :"Сопоставление: "+mappingStatus+" · применено: "+(mappingCounts.APPLIED||0)+" · заблокировано: "+(mappingCounts.BLOCKED||0)+" · ожидают: "+(mappingCounts.PENDING||0)+" · пропущено: "+(mappingCounts.SKIPPED||0)+" · позиция: "+(data.batch.mappingNextSequence||1)+"/"+(data.batch.totalItems+1);
+        :"Сопоставление: "+bulkMappingStatusLabel(mappingStatus)+" · применено: "+(mappingCounts.APPLIED||0)+" · заблокировано: "+(mappingCounts.BLOCKED||0)+" · ожидают: "+(mappingCounts.PENDING||0)+" · пропущено: "+(mappingCounts.SKIPPED||0)+" · позиция: "+(data.batch.mappingNextSequence||1)+"/"+(data.batch.totalItems+1);
       target.append(mappingSummary);
       await loadBulkMappingEditor(batchId);
       const warning=document.createElement("p");warning.className="muted";warning.textContent="Важно: сравнение с существующим каталогом не выполнено. CREATE/UPDATE — предварительные действия. Фоновая проверка не создаёт объявления и не подтверждает факты: без сопоставления полей, проверенного паспорта и сверки каталога запись останется на ручной проверке.";target.append(warning);
@@ -1293,7 +1301,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       data.items.forEach(function(item){
         const row=document.createElement("article");row.className="photo-card";
         const label=document.createElement("strong");label.textContent="#"+item.rowNumber+" · "+(item.sourceId||"без ID")+" · "+item.action;row.append(label);
-        const state=document.createElement("p");state.className="muted";state.textContent="Статус: "+item.status+" · сопоставление: "+(item.mappingStatus||"PENDING");row.append(state);
+        const state=document.createElement("p");state.className="muted";state.textContent="Статус: "+item.status+" · сопоставление: "+(mappingStatus==="NOT_QUEUED"?"не настроено":bulkMappingItemStatusLabel(item.mappingStatus||"PENDING"));row.append(state);
         const fields=Object.entries(item.values||{}).slice(0,8).map(([key,value])=>key+": "+value).join(" · ");
         const values=document.createElement("p");values.className="photo-feedback";values.textContent="Исходные значения: "+fields;row.append(values);
         const mappedEntries=Object.entries(item.mappedFields||{});
