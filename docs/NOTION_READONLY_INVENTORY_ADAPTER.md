@@ -1,0 +1,60 @@
+# Notion read-only inventory adapter
+
+**Status:** read-only API client + bounded source reader + typed property/complex mapper authored in feature branch; NOT TESTED / NOT CI VERIFIED / NOT LIVE VERIFIED. No production credential or canonical inventory persistence.
+
+## API contract
+
+- API origin is fixed to `https://api.notion.com`; callers cannot supply arbitrary URLs.
+- API version is pinned to `2026-12-01` in `src/infrastructure/notion/notion-readonly-client.ts`.
+- Data-source schema is retrieved from `GET /v1/data_sources/{data_source_id}`.
+- Rows are queried from `POST /v1/data_sources/{data_source_id}/query`.
+- The query includes `filter_properties` resolved from property IDs returned by schema discovery. This is required because the pinned API version returns only title properties by default for data-source queries.
+- The client exposes no create/update/archive methods. The query POST is read-only.
+- See Notion's official changelog and API reference: https://developers.notion.com/docs/changelog and https://developers.notion.com/reference/query-a-data-source.
+
+## Safety and resource bounds
+
+- Token is injected into the client by server-side composition; never pass it from HTTP request data or Notion page properties.
+- Fixed HTTPS origin and redirect rejection.
+- 12-second request timeout.
+- 4 MiB response cap.
+- Bounded retry count for transport errors, 429 and 5xx; honors Retry-After up to the configured cap.
+- Minimum 350 ms between requests by default.
+- Page size max 100, page count max 500, record count max 10,000 for one query scope. Notion query depth is limited to 10,000; larger inventories require separately designed, provably non-overlapping partitions.
+- Cursor repetition is treated as an error.
+- Any pagination cap with `has_more=true` produces `readStatus=INCOMPLETE`, never a complete watermark.
+- `readStatus=COMPLETE` means only that the API pagination was exhausted. It does **not** prove a transactionally consistent point-in-time snapshot: Notion data-source pagination has no snapshot-isolation contract. The reader always returns `consistencyStatus=UNVERIFIED`.
+- Schema fingerprint is SHA-256 over the discovered property ID/name/type and sorted select-option sets. It is used for drift detection and does not prove source snapshot consistency.
+
+## Current configured Notion sources
+
+The operational Notion databases are represented in project context by:
+- Properties source: `4396a1d2-e97c-812d-a082-000bf899d213`
+- Residential complexes source: `4396a1d2-e97c-8187-bdbb-000b63f59ade`
+
+These identifiers must be confirmed as API data-source IDs by the backend integration. Do not assume a ChatGPT connector collection reference is automatically a Notion API data_source_id. Resolve the actual data-source IDs through the authorized integration and validate `object === "data_source"`.
+
+The page-property display names previously observed in the workspace are not hardcoded into this adapter. The caller must pass the approved required-property name list, and the adapter resolves each name to the current immutable property ID. A missing required property fails closed.
+
+## Not implemented yet
+
+1. Server runtime composition that reads `NOTION_API_TOKEN` from secret storage.
+2. Actual API data-source ID verification and live schema capture.
+3. Approved property-name/type contract for both sources, including relation and title properties.
+4. Typed mapping from Notion pages into `PropertyInventorySourceRecord` and ЖК records.
+5. Exact identity reconciliation from namespaced agency source ID to an existing canonical `propertyId` and exact REVIEWED `passportId`.
+6. Read-only employee preview route/UI.
+7. Transactional, idempotent intake into the existing batch ledger.
+8. A consistency strategy that can justify a stable snapshot boundary (or keep all reads preview-only), plus employee acceptance and security review.
+
+## Typed mapper and preview use-case scaffold
+
+`src/infrastructure/notion/notion-inventory-mapper.ts` now maps declared Notion REST property types (`title`, `rich_text`, `number`, `select`, `date`, `relation`, `url`) into a typed preview. It checks the current schema against expected property names/types, preserves raw property values and property IDs in field provenance, resolves the object→complex relation by exactly one Notion page ID, and quarantines missing/duplicate business IDs, duplicate page IDs, unknown select options, source conflicts, broken/multiple relations and schema/type mismatches. Namespaced agency keys use a collision-safe tuple encoding.
+
+The mapper deliberately keeps `agencyRelationship=UNVERIFIED` and canonical property lifecycle `UNKNOWN`, even if Notion selects say otherwise. It reads only `price_rub_amount`; legacy `price_rub` is not mapped. It preserves all configured object/complex fields, validates select values against the discovered option set (included in the schema fingerprint), and quarantines unknown options, source conflict/rejected statuses, unresolved source identity, duplicate Notion page IDs, duplicate agency/complex IDs and broken/multiple complex relations. Relation page IDs are preserved in field-level provenance.
+
+**Queue is hard-disabled:** the result is `PREVIEW_ONLY` (`queueEligible=false`) while snapshot consistency is unverified, canonical property identity is not reconciled, agency relationship evidence is absent, and backend passport/PKP gates have not run. `readStatus=COMPLETE` is transport completion only, not a queue authorization.
+
+The source configs require actual Notion API data-source IDs supplied by server-side configuration. The workspace connector `collection://` identifiers are not assumed to be REST API data-source IDs.
+
+No data is written to Notion or the canonical property database by this adapter. No token, account, live source, or production worker is configured by these changes. Test files are authored but have not been executed; no typecheck or CI run was performed.
