@@ -10,6 +10,8 @@ export interface NotionDataSourceConfig {
   pageSize?: number;
   maxPages?: number;
   maxRecords?: number;
+  /** Aggregate page-payload budget across the full snapshot, separate from per-response cap. */
+  maxSnapshotBytes?: number;
 }
 
 export interface NotionPropertySchemaEntry {
@@ -113,6 +115,7 @@ export async function readNotionDataSourceSnapshot(
   const pageSize = Math.max(1, Math.min(100, config.pageSize ?? 100));
   const maxPages = Math.max(1, Math.min(500, config.maxPages ?? 100));
   const maxRecords = Math.max(1, Math.min(10_000, config.maxRecords ?? 10_000));
+  const maxSnapshotBytes = Math.max(1_048_576, Math.min(128 * 1024 * 1024, config.maxSnapshotBytes ?? 64 * 1024 * 1024));
 
   const source = await client.retrieveDataSource(config.dataSourceId);
   if (source.object !== "data_source") throw new Error("notion_data_source_id_not_a_data_source");
@@ -129,6 +132,7 @@ export async function readNotionDataSourceSnapshot(
   let pagesRead = 0;
   let hasMore = true;
   let apiReportedIncomplete = false;
+  let snapshotBytes = 0;
 
   while (hasMore && pagesRead < maxPages && pages.length < maxRecords) {
     const response = await client.queryDataSource(config.dataSourceId, {
@@ -141,7 +145,14 @@ export async function readNotionDataSourceSnapshot(
     if (typeof response.has_more !== "boolean") throw new Error("notion_query_has_more_invalid");
     const requestStatus = isRecord(response.request_status) ? response.request_status : undefined;
     if (requestStatus?.type === "incomplete") apiReportedIncomplete = true;
-    for (const rawPage of response.results) pages.push(parsePage(rawPage));
+    for (const rawPage of response.results) {
+      const pageBytes = Buffer.byteLength(JSON.stringify(rawPage), "utf8");
+      if (snapshotBytes + pageBytes > maxSnapshotBytes) {
+        throw new Error("notion_snapshot_size_limit_exceeded");
+      }
+      snapshotBytes += pageBytes;
+      pages.push(parsePage(rawPage));
+    }
     pagesRead += 1;
     hasMore = response.has_more === true;
     if (hasMore) {
