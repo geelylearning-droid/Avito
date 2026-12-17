@@ -196,6 +196,56 @@ export class PostgresBulkPublicationPreparationStore {
     }
   }
 
+  async pausePreparation(batchId:string,userId:string):Promise<boolean>{
+    const client=await this.db.connect();
+    try{
+      await client.query("BEGIN");
+      const employee=await client.query(
+        `SELECT id FROM content_studio_users
+         WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
+         FOR SHARE`,
+        [userId],
+      );
+      if(!employee.rows.length){await client.query("COMMIT");return false;}
+      const locked=await client.query(
+        `SELECT preparation_status,preparation_lease_token::text AS lease_token
+         FROM bulk_publication_batches
+         WHERE id=$1::uuid AND created_by_user_id=$2::uuid
+           AND status='COMPLETED' AND mapping_status='COMPLETED'
+         FOR UPDATE`,
+        [batchId,userId],
+      );
+      const batch=locked.rows[0];
+      if(!batch||!["QUEUED","RUNNING"].includes(String(batch.preparation_status))){
+        await client.query("COMMIT");return false;
+      }
+      await client.query(
+        `UPDATE bulk_publication_batches
+         SET preparation_status='PAUSED',preparation_lease_token=NULL,
+             preparation_lease_expires_at=NULL,updated_at=now()
+         WHERE id=$1::uuid AND created_by_user_id=$2::uuid`,
+        [batchId,userId],
+      );
+      await client.query(
+        `UPDATE bulk_publication_batch_items
+         SET preparation_status='PENDING',preparation_claim_token=NULL,
+             preparation_lease_expires_at=NULL,updated_at=now()
+         WHERE batch_id=$1::uuid AND preparation_status='PROCESSING'`,
+        [batchId],
+      );
+      await client.query(
+        `INSERT INTO bulk_publication_batch_events(batch_id,actor_user_id,event_type,payload)
+         VALUES($1::uuid,$2::uuid,'BATCH_PREPARATION_PAUSED',$3::jsonb)`,
+        [batchId,userId,json({invalidatedLeaseToken:batch.lease_token??null,staleWorkerWritesBlocked:true})],
+      );
+      await client.query("COMMIT");
+      return true;
+    }catch(error){
+      await client.query("ROLLBACK").catch(()=>undefined);
+      throw error;
+    }finally{client.release();}
+  }
+
   async listRunnableBatches(limit = 10): Promise<Array<{ batchId: string; userId: string }>> {
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("limit must be between 1 and 50.");
     const result = await this.db.query(
