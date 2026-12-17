@@ -111,7 +111,7 @@ The current schema has a current `properties.status` field and Avito `inventory_
 
 ## Implemented pre-persistence validation
 
-`src/application/ingestion/property-inventory-contract.ts` implements a vendor-neutral structural validator for a source snapshot. It rejects incomplete snapshots that advance a completeness watermark, duplicate source/property identities, inconsistent complete-export counts, invalid timestamps and unknown relationship enum values. It distinguishes:
+`src/application/ingestion/property-inventory-contract.ts` implements a vendor-neutral structural validator for a source snapshot. It rejects incomplete snapshots that advance a completeness watermark, duplicate source record IDs, duplicate `(sourceNamespace, externalPropertyKey)` identities, missing namespaces, inconsistent complete-export counts, invalid timestamps and unknown relationship enum values. It distinguishes:
 - `valid`: structurally coherent source evidence;
 - `portfolioComplete`: complete export with verified agency relationship for every row;
 - `sellableStatusCoverageComplete`: portfolio complete and every property has a mapped non-UNKNOWN lifecycle status.
