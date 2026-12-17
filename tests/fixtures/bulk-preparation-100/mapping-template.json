@@ -1,8 +1,8 @@
 {
   "templateId": "notion-inventory-100-fixture",
   "templateVersion": 1,
-  "sourceNamespace": "agency-notion-inventory-v1",
-  "headerFingerprint": "0e85cb0a7feaccd889a35bba9a5400aaa93ab5b3bf485626c5f19511ac725b40",
+  "sourceNamespace": "synthetic-acceptance:agency-notion-inventory-v1",
+  "headerFingerprint": "8801f44e24b2416513472f20273ac11d5f14424afea13c5188985dcf4bec87ef",
   "rules": [
     {
       "targetField": "sourceId",
