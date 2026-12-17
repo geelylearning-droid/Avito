@@ -256,3 +256,14 @@ Source: APIs.io Avito Autoload API catalog, crawled 2026-12-17; underlying OpenA
 ## 10. Связанные архитектурные ограничения
 
 Bulk Publication — часть Publication Studio, не Listing Intelligence. Он повторно использует единый паспорт, fact provenance, Description Intelligence, media/photo pipeline и property-scoped authorization. Он не должен создавать вторую систему генерации текста или дублировать Avito analytics.
+
+### 9.6 B2 mapping implementation progress (2026-12-17)
+
+- **B2a — canonical field-mapping engine:** Draft PR #214. Exact-SHA CI is recorded in the execution ledger; the engine uses an allowlisted transformation union, canonical Property fields, header fingerprints, stable source ID checks, typed conversion and unverified per-field provenance.
+- **B2b — immutable mapping templates/snapshots:** Draft PR #215. Owner-scoped template versions and immutable per-batch snapshots are persisted; stale header/template versions fail closed.
+- **B2c — employee mapping editor:** Draft PR #216. Exact head `964d8dab265c620d1ce2aa27fcc26a43e4a894ac` passed CI run #50033783281. Reviewer/admin can map imported headers to canonical fields and attach an immutable snapshot. Imported headers are rendered as text, and server-side validation/CSRF/owner checks remain authoritative.
+- **B2d — mapping application worker:** Draft PR #222. Exact current head at this update: `ff73e586bfbcd67575c40dc22934e978ea2154c1`. CI run #50047072211 has repository-sanity and TypeScript passed; full tests are still running, so B2d is not yet CI VERIFIED.
+- B2d stores canonical mapped values separately from the original imported row payload, persists field-level provenance and mapping diagnostics, and processes bounded atomic chunks with a durable cursor. Mapping resumes after a process restart and reconciles duplicate canonical source IDs across chunk boundaries.
+- Successfully mapped rows remain `NEEDS_REVIEW`. The stage removes only the intake placeholder that says property mapping is missing; passport review and internal inventory reconciliation remain outstanding. No row becomes READY, no property/listing is created or updated, and no Avito/CRM call is made.
+- The open-source comparison is recorded in [BULK_MAPPING_REUSE_AUDIT_2026-12-17.md](BULK_MAPPING_REUSE_AUDIT_2026-12-17.md). The decision is to reuse the existing allowlisted mapping engine and PostgreSQL batch ledger; no additional runtime dependency or second job queue is justified.
+- **Next:** finish exact-head CI and 9,000-row mapping acceptance; then expose mapping progress, transformed-row preview and row-level diagnostics in the employee monitor. Reviewed passport association and authoritative inventory reconciliation follow. B3 XML remains blocked on the official current Avito real-estate category schema.
