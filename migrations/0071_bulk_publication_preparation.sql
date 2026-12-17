@@ -9,8 +9,7 @@ ALTER TABLE content_generation_audit
     CHECK (result_payload IS NULL OR jsonb_typeof(result_payload) = 'object');
 
 CREATE UNIQUE INDEX content_generation_audit_idempotency_key_uidx
-  ON content_generation_audit(idempotency_key)
-  WHERE idempotency_key IS NOT NULL;
+  ON content_generation_audit(idempotency_key);
 
 COMMENT ON COLUMN content_generation_audit.idempotency_key IS
   'Stable batch-item generation key. A unique key prevents duplicate generation effects after worker interruption.';
