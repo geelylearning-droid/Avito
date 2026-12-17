@@ -137,11 +137,12 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
     } catch (error) {
       const message = error instanceof Error ? error.message : "Ошибка подготовки объекта.";
       const passportGate = error instanceof Error && error.name === "PassportReviewError";
+      const authorizationRevoked = error instanceof Error && error.name === "BulkPreparationAuthorizationError";
       return {
         itemId:item.id,
-        status:passportGate ? "BLOCKED" : "FAILED",
-        errorCode:passportGate ? "PASSPORT_REVIEW_REQUIRED" : "DRAFT_GENERATION_FAILED",
-        issues:[issue(passportGate ? "passport_review_required" : "draft_generation_failed",message.slice(0,500))],
+        status:passportGate || authorizationRevoked ? "BLOCKED" : "FAILED",
+        errorCode:authorizationRevoked ? "EMPLOYEE_AUTHORIZATION_REVOKED" : passportGate ? "PASSPORT_REVIEW_REQUIRED" : "DRAFT_GENERATION_FAILED",
+        issues:[issue(authorizationRevoked ? "employee_authorization_revoked" : passportGate ? "passport_review_required" : "draft_generation_failed",message.slice(0,500))],
       };
     }
     if (result.status === "BLOCKED") {
@@ -201,16 +202,25 @@ export async function runBulkPreparationWorkerOnce(
       });
       if (!chunk) break;
       const outcomes: BulkPreparationItemCompletion[] = [];
+      let authorizationRevoked = false;
       for (const item of chunk.items) {
         let outcome: BulkPreparationItemCompletion;
-        try {
-          outcome = await processItem(batch.batchId,batch.userId,item);
-        } catch (error) {
+        if (authorizationRevoked) {
           outcome = {
-            itemId:item.id,status:"FAILED",errorCode:"UNHANDLED_PREPARATION_ERROR",
-            issues:[issue("unhandled_preparation_error",error instanceof Error ? error.message.slice(0,500) : "Unknown preparation error.")],
+            itemId:item.id,status:"BLOCKED",errorCode:"EMPLOYEE_AUTHORIZATION_REVOKED",
+            issues:[issue("employee_authorization_revoked","Подготовка остановлена: актуальные права сотрудника не подтверждены.")],
           };
+        } else {
+          try {
+            outcome = await processItem(batch.batchId,batch.userId,item);
+          } catch (error) {
+            outcome = {
+              itemId:item.id,status:"FAILED",errorCode:"UNHANDLED_PREPARATION_ERROR",
+              issues:[issue("unhandled_preparation_error",error instanceof Error ? error.message.slice(0,500) : "Unknown preparation error.")],
+            };
+          }
         }
+        if (outcome.errorCode === "EMPLOYEE_AUTHORIZATION_REVOKED") authorizationRevoked = true;
         outcomes.push(outcome);
         result.processedItems += 1;
         if (outcome.status === "GENERATED_NEEDS_REVIEW") result.generatedItems += 1;
