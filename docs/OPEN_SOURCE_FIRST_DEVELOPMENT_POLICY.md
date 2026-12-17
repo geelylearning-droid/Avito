@@ -172,3 +172,18 @@ The deeper comparison is complete and recorded in [BULK_PUBLICATION_REUSE_AUDIT_
 - MCP/API candidates are future adapters only; no connection, upload or live listing operation is authorized.
 
 No third-party source code or runtime dependency has been adopted.
+
+
+## Research freeze and reuse-audit closure rule — 2026-12-17
+
+The open-source-first policy is not permission to research indefinitely. It is a bounded decision gate.
+
+1. Before implementation, search and compare the capability once at the scope required by its acceptance contract. Record candidate evidence and the disposition.
+2. Once a reuse decision is recorded, treat it as **CLOSED FOR THE CURRENT SCOPE**. Implementation proceeds using that decision.
+3. Do not repeat broad discovery or reopen a rejected/deferred candidate unless there is a specific trigger: scope/requirements change, a newly discovered sub-capability, a material security/maintenance/license change, failed acceptance evidence, or a credible new candidate with material evidence.
+4. A repeat audit must begin with a delta statement: what changed, what prior audit did not cover, and what decision could change as a result. If no meaningful delta exists, do not repeat the search.
+5. New candidates are compared against the working implementation, including switching/migration cost. Their existence alone does not justify replacement.
+6. When the audit finds no suitable candidate, **BUILD** is an affirmative decision for the defined scope, not a temporary invitation to keep searching.
+7. Stop when the required evidence is sufficient to choose. Do not pursue an abstract perfect solution or delay implementation for low-impact optional research.
+
+This closure rule complements, and does not weaken, license, security, platform-policy or quality checks. It is governed by [ADR: Strategy lock and development change control](adr/2026-12-17-strategy-lock-and-change-control.md).
