@@ -53,7 +53,7 @@ async function runBaselinePass(pass: number): Promise<void> {
   assert.ok(["localhost", "127.0.0.1"].includes(parsedBase.hostname), "Acceptance is restricted to localhost PostgreSQL");
 
   const database = "bulk_fixture_" + randomUUID().replace(/-/g, "");
-  const admin = new pg.Pool({ connectionString: baseUrl, max: 1 });
+  const admin = new pg.Pool({ connectionString: databaseUrl(baseUrl, "postgres"), max: 1 });
   let pool: pg.Pool | undefined;
   let databaseCreated = false;
   try {
@@ -287,7 +287,7 @@ async function runBaselinePass(pass: number): Promise<void> {
     assert.equal(outcomes.rows.filter((row) => baselineIds.has(row.test_case_id) && row.expected_final_disposition === "GENERATED_NEEDS_REVIEW" && row.expected_persisted_versions === 3).length, 60);
   } finally {
     if (pool) await pool.end();
-    if (databaseCreated) await admin.query('DROP DATABASE "' + database + '" WITH (FORCE)');
+    if (databaseCreated) await admin.query('DROP DATABASE "' + database + '"');
     await admin.end();
   }
 }
