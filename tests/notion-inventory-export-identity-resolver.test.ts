@@ -15,6 +15,7 @@ function item(overrides:Record<string,unknown>={}):BulkPreparationItem {
     mappingSnapshotVerified:true,claimToken:"44444444-4444-4444-8444-444444444444",
     action:"CREATE",sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",
     mappedFields:{
+      propertyType:"apartment",areaM2:"54.25",
       sourceId:"NOTION-OBJ-001",verifiedPropertyId:PROPERTY_ID,verifiedPassportId:PASSPORT_ID,
       operatorReviewStatus:"Подтверждён",identityStatus:"Сопоставлен",
       sourceRevision:"revision-7",reviewedSourceRevision:"revision-7",
