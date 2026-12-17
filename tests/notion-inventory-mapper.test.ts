@@ -267,3 +267,43 @@ test("mapper quarantines source identity conflicts without trusting a positive N
   assert.equal(result.properties[0]?.readiness, "QUARANTINED");
   assert.ok(result.properties[0]?.issues.some(issue => issue.code === "SOURCE_IDENTITY_REQUIRES_REVIEW"));
 });
+
+
+test("mapper uses Notion plain_text for rich-text mentions and quarantines unrenderable segments", () => {
+  const input = fixtures();
+  const propertyPage = input.propertySnapshot.pages[0]!;
+  const addressEntry = input.propertySchema.find(entry => entry.name === "address")!;
+  const addressValue = {
+    id: addressEntry.id,
+    type: "rich_text",
+    rich_text: [{ type: "mention", plain_text: "Москва, улица Тестовая" }],
+  };
+  const propertySnapshot = {
+    ...input.propertySnapshot,
+    pages: [{ ...propertyPage, properties: { ...propertyPage.properties, address: addressValue } }],
+  };
+  const mapped = mapNotionInventorySnapshots({
+    propertySnapshot,
+    complexSnapshot: input.complexSnapshot,
+    observedAt: OBSERVED_AT,
+  });
+  assert.equal(mapped.properties[0]?.values.address, "Москва, улица Тестовая");
+
+  const invalidSnapshot = {
+    ...propertySnapshot,
+    pages: [{
+      ...propertyPage,
+      properties: {
+        ...propertyPage.properties,
+        address: { id: addressEntry.id, type: "rich_text", rich_text: [{ type: "equation" }] },
+      },
+    }],
+  };
+  const invalid = mapNotionInventorySnapshots({
+    propertySnapshot: invalidSnapshot,
+    complexSnapshot: input.complexSnapshot,
+    observedAt: OBSERVED_AT,
+  });
+  assert.equal(invalid.properties[0]?.readiness, "QUARANTINED");
+  assert.ok(invalid.properties[0]?.issues.some(issue => issue.code === "INVALID_TYPED_VALUE"));
+});
