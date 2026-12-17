@@ -24,7 +24,7 @@
 - Cursor repetition is treated as an error.
 - Any pagination cap with `has_more=true` produces `readStatus=INCOMPLETE`, never a complete watermark.
 - `readStatus=COMPLETE` means only that the API pagination was exhausted. It does **not** prove a transactionally consistent point-in-time snapshot: Notion data-source pagination has no snapshot-isolation contract. The reader always returns `consistencyStatus=UNVERIFIED`.
-- Schema fingerprint is deterministic for the discovered property ID/name/type set. It is a drift detector, not a cryptographic signature.
+- Schema fingerprint is SHA-256 over the discovered property ID/name/type and sorted select-option sets. It is used for drift detection and does not prove source snapshot consistency.
 
 ## Current configured Notion sources
 
@@ -49,7 +49,7 @@ The page-property display names previously observed in the workspace are not har
 
 ## Typed mapper and preview use-case scaffold
 
-`src/infrastructure/notion/notion-inventory-mapper.ts` now maps declared Notion REST property types (`title`, `rich_text`, `number`, `select`, `date`, `relation`, `url`) into a typed preview. It checks the current schema against expected property names/types, preserves raw property values and property IDs in field provenance, resolves the object→complex relation by exactly one Notion page ID, and quarantines missing/duplicate business IDs, broken/multiple relations and schema/type mismatches.
+`src/infrastructure/notion/notion-inventory-mapper.ts` now maps declared Notion REST property types (`title`, `rich_text`, `number`, `select`, `date`, `relation`, `url`) into a typed preview. It checks the current schema against expected property names/types, preserves raw property values and property IDs in field provenance, resolves the object→complex relation by exactly one Notion page ID, and quarantines missing/duplicate business IDs, duplicate page IDs, unknown select options, source conflicts, broken/multiple relations and schema/type mismatches. Namespaced agency keys use a collision-safe tuple encoding.
 
 The mapper deliberately keeps `agencyRelationship=UNVERIFIED` and canonical property lifecycle `UNKNOWN`, even if Notion selects say otherwise. It reads only `price_rub_amount`; legacy `price_rub` is not mapped. It preserves all configured object/complex fields, validates select values against the discovered option set (included in the schema fingerprint), and quarantines unknown options, source conflict/rejected statuses, unresolved source identity, duplicate Notion page IDs, duplicate agency/complex IDs and broken/multiple complex relations. Relation page IDs are preserved in field-level provenance.
 
