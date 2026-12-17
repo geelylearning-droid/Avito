@@ -175,7 +175,6 @@ export async function generateReviewedDraft(options: {
       },
     };
   }
-  if (!options.apiKeyConfigured) return { status: "UNAVAILABLE", error: "На сервере не задан OPENAI_API_KEY" };
   if (!options.contentStore) return { status: "UNAVAILABLE", error: "Для сохранения вариантов настройте Content Studio storage." };
   if (options.idempotencyKey !== undefined &&
       (options.idempotencyKey.trim().length < 8 || options.idempotencyKey.length > 200 ||
@@ -188,16 +187,24 @@ export async function generateReviewedDraft(options: {
     return { ...fact, provenance: check.provenance };
   });
   const verifiedInput = { ...input, facts: verifiedFacts };
+  const passportIdForHash = isObject(raw) && typeof raw.passportId === "string" ? raw.passportId : null;
   const inputHash = createHash("sha256").update(JSON.stringify({
     propertyId: verifiedInput.property.id,
+    passportId: passportIdForHash,
     facts: verifiedFacts,
     audience: verifiedInput.audience,
+    city: verifiedInput.city,
+    district: verifiedInput.district ?? null,
+    maxTitleLength: verifiedInput.maxTitleLength,
     searchIntent: verifiedInput.searchIntent ?? null,
+    propertyStatus: verifiedInput.property.status,
+    model: options.modelName,
   })).digest("hex");
   if (options.idempotencyKey) {
     const previous = await options.contentStore.findIdempotentDraft!(options.idempotencyKey, inputHash);
     if (previous) return { status: "GENERATED", response: previous };
   }
+  if (!options.apiKeyConfigured) return { status: "UNAVAILABLE", error: "На сервере не задан OPENAI_API_KEY" };
   const variants = await createReviewedVariants(options.modelFactory(), verifiedInput);
   const generatedVersions = variants.map(({ angle, content }) => ({
     ...content,
