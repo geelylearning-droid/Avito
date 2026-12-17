@@ -105,6 +105,47 @@ export class PostgresBulkPublicationPreparationStore {
         await client.query("COMMIT");
         return true;
       }
+
+      if (batch.preparation_status === "PAUSED") {
+        // Resume only rows blocked specifically because authorization was revoked.
+        // Completed drafts and unrelated validation failures remain untouched.
+        await client.query(
+          `UPDATE bulk_publication_batch_items
+           SET preparation_status='PENDING', preparation_claim_token=NULL,
+               preparation_lease_expires_at=NULL, preparation_result='{}'::jsonb,
+               preparation_issues='[]'::jsonb, preparation_processed_at=NULL, updated_at=now()
+           WHERE batch_id=$1::uuid AND preparation_status='BLOCKED'
+             AND preparation_issues @> '[{"code":"employee_authorization_revoked"}]'::jsonb`,
+          [batchId],
+        );
+        const cursor = await client.query(
+          `SELECT MIN(sequence_no)::int AS next_sequence
+           FROM bulk_publication_batch_items
+           WHERE batch_id=$1::uuid AND preparation_status='PENDING'`,
+          [batchId],
+        );
+        const nextSequence = cursor.rows[0]?.next_sequence;
+        if (nextSequence == null) {
+          await client.query("COMMIT");
+          return false;
+        }
+        await client.query(
+          `UPDATE bulk_publication_batches
+           SET preparation_status='QUEUED', preparation_next_sequence=$2,
+               preparation_lease_token=NULL, preparation_lease_expires_at=NULL,
+               preparation_completed_at=NULL, updated_at=now()
+           WHERE id=$1::uuid`,
+          [batchId, Number(nextSequence)],
+        );
+        await client.query(
+          `INSERT INTO bulk_publication_batch_events(batch_id,actor_user_id,event_type,payload)
+           VALUES ($1::uuid,$2::uuid,'BATCH_PREPARATION_RESUMED_AFTER_AUTHORIZATION',$3::jsonb)`,
+          [batchId, userId, json({ nextSequence:Number(nextSequence), resumedOnlyAuthorizationBlocked:true })],
+        );
+        await client.query("COMMIT");
+        return true;
+      }
+
       if (batch.preparation_status !== "NOT_QUEUED") {
         await client.query("COMMIT");
         return false;
