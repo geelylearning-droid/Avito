@@ -2292,6 +2292,8 @@ const server = createServer(async (req, res) => {
           issueCounts,
           detailAccess: "PROPERTY_GRANT_REQUIRED",
         });
+      } catch {
+        sendJson(res, 502, { error: "NOTION_PREVIEW_UNAVAILABLE", message: "Не удалось безопасно завершить чтение источников Notion. Проверьте конфигурацию и журнал сервера." });
       } finally {
         notionInventoryPreviewInFlight = false;
       }
