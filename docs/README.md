@@ -8,6 +8,7 @@ Project documentation lives here.
 - `MASTER_PROMPT.md` — persistent instructions for AI coding agents.
 - `ROADMAP.md` — implementation priorities and evidence gates.
 - `adr/2026-12-17-vertical-slice-first-delivery.md` — owner-approved vertical-slice-first delivery decision.
+- `VERTICAL_SLICE_100_OBJECT_ACCEPTANCE.md` — next 100-object synthetic Publication Studio end-to-end acceptance contract; confirms the existing single-property path and defines the next measurable employee outcome.
 - `OPEN_SOURCE_FIRST_DEVELOPMENT_POLICY.md` — mandatory open-source-first discovery, reuse/build decision gate, repository watchlist and audit requirements before substantial implementation.
 
 ## Audits and implementation contracts
