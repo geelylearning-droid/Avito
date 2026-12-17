@@ -640,6 +640,47 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
         [idempotencyPrefix+"%"],
       );
       assert.equal(afterRetry.rows[0]?.audits,100,"retry must not duplicate generation audit rows");
+
+      const firstItem=items[0]!;
+      const firstIdentity=identities.get(firstItem.sourceId!)!;
+      const idempotencyKey=idempotencyPrefix+firstItem.id;
+      const canonicalAudit=await batchDb.query(
+        "SELECT model,input_sha256,generated_version_ids,result_payload FROM content_generation_audit WHERE idempotency_key=$1",
+        [idempotencyKey],
+      );
+      const canonicalRow=canonicalAudit.rows[0]!;
+      const canonicalPayload=canonicalRow.result_payload as Record<string,any>;
+      const canonicalVersionIds=canonicalRow.generated_version_ids as string[];
+      const reviewedPassport=await batchDb.query(
+        "SELECT reviewed_fields FROM passport_documents WHERE id=$1",
+        [firstIdentity.passportId],
+      );
+      const reviewedPassportFields=reviewedPassport.rows[0]!.reviewed_fields as Record<string,unknown>;
+      const canonicalProperty={id:firstIdentity.propertyId,propertyType:"apartment"} as any;
+      const canonicalVersions=canonicalVersionIds.map(id=>({id,propertyId:firstIdentity.propertyId})) as any[];
+
+      await assert.rejects(
+        contentStore.saveDraft(canonicalProperty,canonicalVersions,{},{
+          generatedByUserId:reviewerId,passportId:firstIdentity.passportId,
+          model:String(canonicalRow.model),inputSha256:String(canonicalRow.input_sha256),
+          generatedVersionIds:canonicalVersionIds,idempotencyKey,
+          resultPayload:{...canonicalPayload,note:"tampered result payload"} as any,
+          reviewedPassportFields,verifiedFacts:[],strictExistingProperty:true,
+        }),
+        /conflicts with actor, property, passport, ordered versions or canonical result payload/,
+      );
+      const reversedVersionIds=[...canonicalVersionIds].reverse();
+      await assert.rejects(
+        contentStore.saveDraft(canonicalProperty,reversedVersionIds.map(id=>({id,propertyId:firstIdentity.propertyId})) as any[],{},{
+          generatedByUserId:reviewerId,passportId:firstIdentity.passportId,
+          model:String(canonicalRow.model),inputSha256:String(canonicalRow.input_sha256),
+          generatedVersionIds:reversedVersionIds,idempotencyKey,
+          resultPayload:{...canonicalPayload,variants:[...canonicalPayload.variants].reverse()} as any,
+          reviewedPassportFields,verifiedFacts:[],strictExistingProperty:true,
+        }),
+        /conflicts with actor, property, passport, ordered versions or canonical result payload/,
+      );
+
     }finally{await batchDb.end();}
 
   }catch(error){
