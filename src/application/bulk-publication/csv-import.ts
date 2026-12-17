@@ -44,7 +44,7 @@ interface CsvRecord {
   logicalRowNumber: number;
 }
 
-function parseCsvRecords(input: string): CsvRecord[] {
+function parseCsvRecords(input: string, maxRecords: number): CsvRecord[] {
   const records: CsvRecord[] = [];
   let cells: string[] = [];
   let cell = "";
@@ -61,6 +61,9 @@ function parseCsvRecords(input: string): CsvRecord[] {
   const pushRecord = (): void => {
     pushCell();
     if (cells.some((value) => value.trim().length > 0)) {
+      if (records.length >= maxRecords) {
+        throw new Error(`CSV exceeds the configured row limit of ${maxRecords - 1}`);
+      }
       records.push({ cells, logicalRowNumber });
       logicalRowNumber += 1;
     }
@@ -143,7 +146,7 @@ export function parseBulkCsv(
   }
 
   const normalized = input.replace(/^\uFEFF/, "");
-  const records = parseCsvRecords(normalized);
+  const records = parseCsvRecords(normalized, limits.maxRows + 1);
   if (records.length === 0) throw new Error("CSV is empty");
   const headerRecord = records[0]!;
   const headers = headerRecord.cells.map((header) => header.trim());
@@ -277,8 +280,9 @@ export function buildBulkImportPlan(
     .map((item) => `${item.sourceId ?? "!"}:${item.contentHash ?? "!"}:${item.action}`)
     .sort()
     .join("\n");
+  const headerFingerprint = [...parsed.headers].sort((left, right) => left.localeCompare(right, "en")).join("\\n");
   const batchFingerprint = createHash("sha256")
-    .update(`${sourceIdColumn}\n${fingerprintInput}`, "utf8")
+    .update(`${sourceIdColumn}\n${headerFingerprint}\n${fingerprintInput}`, "utf8")
     .digest("hex");
 
   return { batchFingerprint, items, counts };
