@@ -160,7 +160,7 @@ test("mapper preserves technical page ID, agency business ID and canonical gates
   const property = result.properties[0]!;
   assert.equal(property.sourceRecordId, PROPERTY_PAGE_ID);
   assert.equal(property.externalSourceId, "AGENCY-OBJ-1001");
-  assert.equal(property.externalPropertyKey, "agency_inventory_v1:AGENCY-OBJ-1001");
+  assert.equal(property.externalPropertyKey, JSON.stringify(["agency_inventory_v1", "AGENCY-OBJ-1001"]));
   assert.equal(property.agencyRelationship, "UNVERIFIED");
   assert.equal(property.canonicalPropertyStatus, "UNKNOWN");
   assert.equal(property.values.price_rub_amount, 12_500_000);
