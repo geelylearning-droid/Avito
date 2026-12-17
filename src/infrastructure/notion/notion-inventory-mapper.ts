@@ -255,7 +255,6 @@ function readField(
 function readComplexRelation(
   page: NotionInventoryPage,
   schema: Map<string, NotionPropertySchemaEntry>,
-  observedAt: string,
   issues: NotionMappingIssue[],
 ): string | undefined {
   const entry = schema.get("complex");
@@ -354,7 +353,7 @@ export function mapNotionInventorySnapshots(input: {
     if (!externalSourceId) issues.push({ code: "AGENCY_SOURCE_ID_MISSING", property: "source_record_id", message: "Stable agency source_record_id is required." });
 
     const relationSchema = schema.get("complex");
-    const complexPageId = relationSchema ? readComplexRelation(page, schema, input.observedAt, issues) : undefined;
+    const complexPageId = relationSchema ? readComplexRelation(page, schema, issues) : undefined;
     const complex = complexPageId ? complexByPageId.get(complexPageId) : undefined;
     if (complexPageId && !complex) {
       issues.push({ code: "COMPLEX_RELATION_UNRESOLVED", property: "complex", message: "Linked complex page is not present in the complete complex snapshot." });
@@ -366,7 +365,6 @@ export function mapNotionInventorySnapshots(input: {
     const sourceLastEditedTime = page.lastEditedTime;
     const sourceRevision = explicitRevision || sourceLastEditedTime;
     const sourceRevisionOrigin = explicitRevision ? "EXPLICIT_SOURCE_REVISION" : "NOTION_LAST_EDITED_TIME_FALLBACK";
-    const sourceIds = new Map<string, number>();
     const externalKey = sourceNamespace && externalSourceId ? `${sourceNamespace}:${externalSourceId}` : undefined;
     if (externalKey) sourceIds.set(externalKey, 1);
 
