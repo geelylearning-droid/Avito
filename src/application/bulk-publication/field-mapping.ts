@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { PropertyStatus } from "../../domain/model.js";
 
-export const BULK_CANONICAL_FIELDS = ["sourceId","address","complex","propertyType","rooms","areaM2","kitchenAreaM2","floor","floorsTotal","priceKopecks","status","available","appearedAt"] as const;
+export const BULK_CANONICAL_FIELDS = ["sourceId","address","complex","propertyType","rooms","areaM2","kitchenAreaM2","floor","floorsTotal","priceKopecks","status","available","appearedAt","city","district","verifiedPropertyId","verifiedPassportId","operatorReviewStatus","identityStatus","sourceRevision","reviewedSourceRevision","operatorReviewedAt","operatorReviewer","agencyRelationship"] as const;
 export type BulkCanonicalField = typeof BULK_CANONICAL_FIELDS[number];
 export type BulkFieldTransformation =
   | { type:"trim" } | { type:"normalize_whitespace" } | { type:"integer" }
@@ -69,7 +69,12 @@ function transform(raw:string,t:BulkFieldTransformation):string|number|boolean|u
 }
 function validValue(field:BulkCanonicalField,v:string|number|boolean):boolean {
   switch(field){
-    case "sourceId":case "address":case "complex":case "propertyType":return typeof v==="string"&&!!v.trim();
+    case "sourceId":case "address":case "complex":case "propertyType":case "city":case "district":
+    case "operatorReviewStatus":case "identityStatus":case "sourceRevision":case "reviewedSourceRevision":
+    case "operatorReviewedAt":case "operatorReviewer":case "agencyRelationship":
+      return typeof v==="string"&&!!v.trim();
+    case "verifiedPropertyId":case "verifiedPassportId":
+      return typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v.trim());
     case "rooms":return typeof v==="number"&&Number.isInteger(v)&&v>=0;
     case "areaM2":case "kitchenAreaM2":return typeof v==="number"&&Number.isFinite(v)&&v>0;
     case "floor":case "floorsTotal":return typeof v==="number"&&Number.isInteger(v)&&v>0;
