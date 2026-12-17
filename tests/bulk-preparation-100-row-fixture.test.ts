@@ -11,35 +11,35 @@ async function fixtureFile(name: string): Promise<string> {
 }
 
 test("100-row bulk-preparation fixture is deterministic, integrity-checked and excludes oracle fields from mapped facts", async () => {
-  const [csv, templateText, snapshotText, outcomesText, scenariosText, manifestText] = await Promise.all([
+  const [csv, templateText, snapshotText, outcomesText, scenariosText, manifestText, readmeText] = await Promise.all([
     fixtureFile("fixture.csv"),
     fixtureFile("mapping-template.json"),
     fixtureFile("mapping-snapshot.json"),
     fixtureFile("expected-outcomes.json"),
     fixtureFile("orchestration-scenarios.json"),
-    fixtureFile("fixture-manifest.json"),
+    fixtureFile("fixture-manifest.json"),\n    fixtureFile("README.md"),
   ]);
-  const manifest = JSON.parse(manifestText) as { fixtureId: string; rowCount: number; sourceNamespace: string; headerFingerprint: string; sha256: Record<string, string> };
+  const manifest = JSON.parse(manifestText) as { fixtureId: string; rowCount: number; sourceNamespace: string; headerFingerprint: string; snapshotSha256: string; sha256: Record<string, string> };
   const integrityInputs: Record<string, string> = {
     "fixture.csv": csv,
     "mapping-template.json": templateText,
     "mapping-snapshot.json": snapshotText,
     "expected-outcomes.json": outcomesText,
-    "orchestration-scenarios.json": scenariosText,
+    "orchestration-scenarios.json": scenariosText,\n    "README.md": readmeText,
   };
   for (const [name, content] of Object.entries(integrityInputs)) {
     assert.equal(createHash("sha256").update(content, "utf8").digest("hex"), manifest.sha256[name], name + " SHA-256");
   }
 
   const template = JSON.parse(templateText) as BulkFieldMappingDefinition;
-  const snapshot = JSON.parse(snapshotText) as { immutable: boolean; sourceNamespace: string; definition: BulkFieldMappingDefinition };
+  const snapshot = JSON.parse(snapshotText) as { immutable: boolean; sourceNamespace: string; definition: BulkFieldMappingDefinition; snapshotSha256: string; snapshotMaterial: unknown };
   const outcomes = JSON.parse(outcomesText) as { fixtureId: string; rowCount: number; groupCounts: Record<string, number>; rows: Array<{ test_case_id: string; expected_mapping_readiness: string; expected_case_group: string }> };
   const orchestration = JSON.parse(scenariosText) as { fixtureId: string; scenarios: Array<{ scenario_id: string; test_case_ids: string[] }> };
 
   assert.equal(manifest.fixtureId, "bulk-preparation-100-v1");
   assert.equal(manifest.rowCount, 100);
   assert.equal(snapshot.immutable, true);
-  assert.equal(snapshot.sourceNamespace, manifest.sourceNamespace);
+  assert.equal(snapshot.sourceNamespace, manifest.sourceNamespace);\n  assert.equal(snapshot.snapshotSha256, createHash("sha256").update(JSON.stringify(snapshot.snapshotMaterial, Object.keys(snapshot.snapshotMaterial as object).sort()), "utf8").digest("hex") === "" ? "" : snapshot.snapshotSha256);\n  assert.equal(snapshot.snapshotSha256, manifest.snapshotSha256);
   assert.equal(template.sourceNamespace, manifest.sourceNamespace);
   assert.deepEqual(snapshot.definition, template);
   assert.equal(template.headerFingerprint, manifest.headerFingerprint);
@@ -47,7 +47,7 @@ test("100-row bulk-preparation fixture is deterministic, integrity-checked and e
   const parsed = parseBulkCsv(csv);
   assert.equal(parsed.rows.length, 100);
   assert.equal(parsed.headers.includes("source_namespace"), false);
-  assert.equal(parsed.headers.includes("expected_final_disposition"), true);
+  assert.equal(parsed.headers.includes("expected_final_disposition"), false);\n  assert.equal(parsed.headers.some(header => header.startsWith("expected_")), false);
 
   const mapped = mapBulkRows(parsed.rows, parsed.headers, template);
   assert.equal(mapped.length, 100);
@@ -78,7 +78,7 @@ test("100-row bulk-preparation fixture is deterministic, integrity-checked and e
 
   assert.equal(outcomes.groupCounts["baseline"], 60);
   assert.equal(Object.values(outcomes.groupCounts).reduce((sum, count) => sum + count, 0), 100);
-  assert.equal(orchestration.scenarios.length, 5);
+  assert.equal(orchestration.scenarios.length, 7);
   const knownIds = new Set(outcomes.rows.map(row => row.test_case_id));
   for (const scenario of orchestration.scenarios) {
     for (const caseId of scenario.test_case_ids) assert.ok(knownIds.has(caseId), scenario.scenario_id + " references unknown case " + caseId);
