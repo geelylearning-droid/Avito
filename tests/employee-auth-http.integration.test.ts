@@ -253,6 +253,15 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     assert.ok(reviewerCsrfToken);
     const reviewerCookie = "cs_session=" + reviewerSessionToken + "; cs_csrf=" + reviewerCsrfToken;
 
+    const foreignBulkRead = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId, {
+      headers: { Cookie: reviewerCookie },
+    });
+    assert.equal(foreignBulkRead.status, 404, "batch reads must be scoped to the creating employee");
+    const foreignBulkItems = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "/items", {
+      headers: { Cookie: reviewerCookie },
+    });
+    assert.equal(foreignBulkItems.status, 404, "batch item reads must not reveal another employee's rows");
+
     const anonymousLegacyRead = await fetch(origin + "/api/objects");
     assert.equal(anonymousLegacyRead.status, 401, "legacy Content Studio APIs must reject anonymous requests");
 
