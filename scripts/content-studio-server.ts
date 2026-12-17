@@ -19,13 +19,10 @@ import {
   verifyTokenAgainstHash,
 } from "../src/application/auth/employee-auth-crypto.js";
 import { PostgresEmployeeAuthStore } from "../src/infrastructure/db/postgres-employee-auth-store.js";
-import type { Property, Provenance } from "../src/domain/model.js";
-import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
-import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
+import { generateReviewedDraft } from "../src/application/content/reviewed-draft-service.js";
 import { PASSPORT_PARSER_VERSION, extractPassportText, extractPassportSuggestions, extractPassportFieldCandidates } from "../src/application/content/passport-import.js";
-import { PassportReviewError, requireReviewedPassportDocument } from "../src/application/content/passport-review.js";
+import { PassportReviewError } from "../src/application/content/passport-review.js";
 import { reviewAndImportPassportDocument } from "../src/application/content/passport-knowledge-import.js";
-import { verifyDraftClaims } from "../src/application/content/fact-verification.js";
 import { PostgresPropertyKnowledgeStore } from "../src/infrastructure/db/postgres-property-knowledge-store.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
@@ -1512,65 +1509,6 @@ async function requirePhotoPropertyAccess(
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-function optionalNumber(value: unknown, name: string): number | undefined {
-  if (value === undefined || value === null || value === "") return undefined;
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed <= 0) throw new Error(name + " должен быть положительным числом");
-  return parsed;
-}
-function optionalText(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const result = value.trim();
-  return result || undefined;
-}
-function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyFact[]; audience: string; searchIntent?: string; maxTitleLength: number; city: string; district?: string } {
-  if (!isObject(raw)) throw new Error("Некорректная карточка объекта");
-  const rooms = optionalNumber(raw.rooms, "Комнатность");
-  const area = optionalNumber(raw.area, "Площадь");
-  const floor = optionalNumber(raw.floor, "Этаж");
-  const floorsTotal = optionalNumber(raw.floorsTotal, "Этажность");
-  const price = optionalNumber(raw.price, "Цена");
-  const kitchenArea = optionalNumber(raw.kitchenArea, "Площадь кухни");
-  if (floor && floorsTotal && floor > floorsTotal) throw new Error("Этаж не может быть выше этажности дома");
-  const city = optionalText(raw.city) ?? "";
-  const district = optionalText(raw.district);
-  if (city.length > 120 || (district?.length ?? 0) > 120) throw new Error("Город и район не должны превышать 120 символов");
-  const searchIntent = optionalText(raw.searchIntent);
-  if (searchIntent && searchIntent.length > 200) throw new Error("Поисковая фраза не должна превышать 200 символов");
-  const maxTitleLength = Number(raw.maxTitleLength ?? 50);
-  if (!Number.isInteger(maxTitleLength) || maxTitleLength < 10 || maxTitleLength > 100) throw new Error("Некорректный лимит заголовка");
-  const observedAt = new Date().toISOString();
-  const passportId = typeof raw.passportId === "string" ? raw.passportId : undefined;
-  const provenance: Provenance = { source: "operator", sourceRecordId: passportId ? "passport:" + passportId : "content-studio-form", observedAt, verifiedAt: observedAt };
-  const facts: VerifiedPropertyFact[] = [];
-  const add = (key: string, value: string | number | undefined): void => {
-    if (value !== undefined && String(value).trim()) facts.push({ key, value, provenance });
-  };
-  add("rooms", rooms); add("areaM2", area); add("complex", optionalText(raw.complex)); add("windowOrientation", optionalText(raw.windowOrientation));
-  add("address", optionalText(raw.address)); add("floor", floor); add("floorsTotal", floorsTotal);
-  add("priceRubles", price); add("kitchenAreaM2", kitchenArea);
-  const features = typeof raw.features === "string" ? raw.features.split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 20) : [];
-  const transport = typeof raw.transport === "string" ? raw.transport.split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 20) : [];
-  features.forEach((value, i) => add("feature" + (i + 1), value));
-  transport.forEach((value, i) => add("transport" + (i + 1), value));
-  const id = typeof raw.propertyId === "string" && /^[0-9a-f-]{36}$/i.test(raw.propertyId) ? raw.propertyId : randomUUID();
-  const propertyStatus = raw.status === "AVAILABLE" ? "AVAILABLE" : raw.status === "RESERVED" ? "RESERVED" : raw.status === "SOLD" ? "SOLD" : "UNKNOWN";
-  const property: Property = {
-    id, propertyType: "apartment", status: propertyStatus, available: propertyStatus === "AVAILABLE",
-    ...(rooms !== undefined ? { rooms } : {}), ...(area !== undefined ? { areaM2: area } : {}),
-    ...(kitchenArea !== undefined ? { kitchenAreaM2: kitchenArea } : {}),
-    ...(floor !== undefined ? { floor } : {}), ...(floorsTotal !== undefined ? { floorsTotal } : {}),
-    ...(price !== undefined ? { priceKopecks: Math.round(price * 100) } : {}),
-    ...(optionalText(raw.complex) ? { complex: optionalText(raw.complex) } : {}),
-    ...(optionalText(raw.address) ? { address: optionalText(raw.address) } : {}),
-    features: [...features, ...(optionalText(raw.windowOrientation) ? ["Ориентация окон: " + optionalText(raw.windowOrientation)] : [])], advantages: [], disadvantages: [], infrastructureFacts: [], transportFacts: transport,
-    targetAudiences: [String(raw.audience ?? "Покупатели квартир")], provenance: {},
-    createdAt: observedAt, updatedAt: observedAt,
-  };
-  if (!facts.length) throw new Error("Добавьте хотя бы одну характеристику объекта");
-  return { property, facts, audience: String(raw.audience ?? ""), city, ...(district ? { district } : {}), ...(searchIntent ? { searchIntent } : {}), maxTitleLength };
-}
-
 const server = createServer(async (req, res) => {
   try {
     if (req.method === "GET" && req.url === "/") {
@@ -2908,85 +2846,26 @@ const server = createServer(async (req, res) => {
           sendJson(res, 404, { error: "Property not found or property access is not granted." }); return;
         }
       }
-      if (typeof raw.passportId === "string") {
-        try {
-          await requireReviewedPassportDocument(pool, raw.passportId, raw.propertyId, raw);
-        } catch(error) {
-          const status = error instanceof PassportReviewError ? error.statusCode : 500;
-          sendJson(res,status,{error:error instanceof Error?error.message:"Не удалось проверить подтверждение паспорта"});
+      try {
+        const result = await generateReviewedDraft({
+          db: pool,
+          contentStore,
+          modelFactory: () => new OpenAICopywriterModel(apiKey ?? "", modelName, 30000, openAiApiBaseUrl),
+          apiKeyConfigured: !!apiKey,
+          modelName,
+          generatedByUserId: session.user.id,
+          raw,
+        });
+        if (result.status === "BLOCKED") { sendJson(res,409,{error:result.error,factVerification:result.factVerification}); return; }
+        if (result.status === "UNAVAILABLE") { sendJson(res,503,{error:result.error}); return; }
+        sendJson(res,200,result.response);
+      } catch(error) {
+        if (error instanceof PassportReviewError) {
+          sendJson(res,error.statusCode,{error:error.message});
           return;
         }
+        throw error;
       }
-      const input = makeInput(raw);
-      const factChecks = await verifyDraftClaims(pool, input.property.id, input.facts);
-      const rejectedClaims = factChecks.filter((check) => !check.eligible);
-      if (rejectedClaims.length) {
-        sendJson(res,409,{
-          error:"Нельзя создавать объявление: часть характеристик не подтверждена в профиле знаний объекта.",
-          factVerification:{
-            eligible:false,
-            blockedClaims:rejectedClaims.map((check)=>({key:check.key,reasons:check.reasons})),
-            verifiedClaims:factChecks.filter((check)=>check.eligible).map((check)=>check.key),
-          },
-        });
-        return;
-      }
-      if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
-      // Publication is deliberately isolated from competitor research.
-      // Only property facts and employee-reviewed passport fields may shape this draft.
-      const verifiedFacts = input.facts.map((fact) => {
-        const check = factChecks.find((candidate) =>
-          candidate.key === fact.key && String(candidate.value) === String(fact.value) && candidate.eligible,
-        );
-        if (!check?.provenance) throw new Error("Не удалось восстановить проверенное происхождение факта " + fact.key);
-        return { ...fact, provenance: check.provenance };
-      });
-      const verifiedInput = { ...input, facts: verifiedFacts };
-      const model = new OpenAICopywriterModel(apiKey, modelName, 30000, openAiApiBaseUrl);
-      const variants = await createReviewedVariants(model, verifiedInput);
-      if (!contentStore) { sendJson(res, 503, { error: "Для сохранения вариантов настройте Content Studio storage." }); return; }
-      const generatedVersions = variants.map(({ angle, content }) => ({
-        ...content, generator: { ...content.generator, provider: "openai", model: modelName, angle },
-      }));
-      const inputHash = createHash("sha256").update(JSON.stringify({
-        propertyId: verifiedInput.property.id,
-        facts: verifiedFacts,
-        audience: verifiedInput.audience,
-        searchIntent: verifiedInput.searchIntent ?? null,
-      })).digest("hex");
-      const saved = await contentStore.saveDraft(
-        verifiedInput.property,
-        generatedVersions,
-        { city: verifiedInput.city, district: verifiedInput.district, searchIntent: verifiedInput.searchIntent },
-        {
-          generatedByUserId: session.user.id,
-          ...(typeof raw.passportId === "string" ? { passportId: raw.passportId } : {}),
-          model: modelName,
-          inputSha256: inputHash,
-          generatedVersionIds: generatedVersions.map(version => version.id),
-        },
-      );
-      sendJson(res, 200, {
-        model: modelName,
-        generatedAt: new Date().toISOString(), propertyId: input.property.id, saved,
-        variants: variants.map(({ angle, content, critique }) => ({
-          id: content.id, angle, title: content.title, description: content.description,
-          complianceStatus: content.complianceStatus, critique,
-          usedFacts: content.claims.map(claim => claim.claim),
-        })),
-        textPassed: variants.some(v => v.content.complianceStatus === "PASSED"),
-        preparationChecklist: await (async () => {
-          const mediaRows = pool ? (await pool.query("SELECT id FROM listing_media WHERE property_id=$1",[input.property.id])).rows : [];
-          const blockers = [
-            input.property.status !== "AVAILABLE" ? "property_availability_not_confirmed" : null,
-            input.property.priceKopecks === undefined || input.property.priceKopecks <= 0 ? "price_missing" : null,
-            !variants.some(v => v.content.complianceStatus === "PASSED") ? "text_not_passed" : null,
-            mediaRows.length === 0 ? "photos_missing" : null,
-          ].filter((value): value is string => value !== null);
-          return { readyForEmployeeReview: blockers.length === 0, blockers, checks: { propertyStatus: input.property.status, pricePresent: input.property.priceKopecks !== undefined, textPassed: variants.some(v => v.content.complianceStatus === "PASSED"), photoCount: mediaRows.length }, note: "Это базовая проверка комплектности, а не подтверждение публикации или прохождения всех правил Avito. Финальная проверка сотрудником обязательна." };
-        })(),
-        note: "Черновики не публикуются. Перед публикацией обязательна проверка сотрудником.",
-      });
       return;
     }
 
