@@ -415,6 +415,36 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       chunkSize: 25,
     });
     assert.equal(preparationBatch.totalItems, 100);
+    const preparationTemplateKey=randomUUID();
+    const preparationMappingDefinition:BulkFieldMappingDefinition={
+      templateId:preparationTemplateKey,
+      templateVersion:1,
+      sourceNamespace:"acceptance-9000",
+      headerFingerprint:fingerprintBulkHeaders(preparationParsed.headers),
+      rules:[
+        {targetField:"sourceId",sourceColumn:"source_id",transformation:{type:"trim"}},
+        {targetField:"propertyType",sourceColumn:"property_type",transformation:{type:"trim"}},
+        {targetField:"areaM2",sourceColumn:"area",transformation:{type:"number"}},
+      ],
+      requiredFields:["sourceId","propertyType"],
+    };
+    await templateStore.createVersion({
+      ownerUserId:"11111111-1111-4111-8111-111111111111",
+      createdByUserId:"11111111-1111-4111-8111-111111111111",
+      templateKey:preparationTemplateKey,
+      expectedLatestVersion:0,
+      name:"100-object preparation acceptance mapping",
+      sourceHeaders:preparationParsed.headers,
+      definition:preparationMappingDefinition,
+    });
+    const preparationSnapshot=await templateStore.applyToBatch({
+      ownerUserId:"11111111-1111-4111-8111-111111111111",
+      createdByUserId:"11111111-1111-4111-8111-111111111111",
+      batchId:preparationBatch.batchId,
+      templateKey:preparationTemplateKey,
+      version:1,
+    });
+    assert.match(preparationSnapshot.snapshotSha256,/^[0-9a-f]{64}$/);
     await pool.query(
       `UPDATE bulk_publication_batches
        SET status='COMPLETED',mapping_status='COMPLETED'
@@ -429,7 +459,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
              'sourceColumn','area','rawValue','42','reviewStatus','UNVERIFIED_SOURCE_VALUE')),
            mapping_snapshot_sha256=$2
        WHERE batch_id=$1::uuid`,
-      [preparationBatch.batchId,"f".repeat(64)],
+      [preparationBatch.batchId,preparationSnapshot.snapshotSha256],
     );
     const preparationStore = new PostgresBulkPublicationPreparationStore(createStoreDb(pool, metrics));
     assert.equal(await preparationStore.queuePreparation(
