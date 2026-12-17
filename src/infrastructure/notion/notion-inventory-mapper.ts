@@ -55,6 +55,47 @@ export const NOTION_COMPLEX_REQUIRED_TYPES = {
   last_verified_at: "date",
 } as const;
 
+export function createNotionInventorySourceConfigs(input: {
+  propertyDataSourceId: string;
+  complexDataSourceId: string;
+  scopeKey: string;
+}): {
+  properties: {
+    dataSourceId: string;
+    sourceKey: typeof NOTION_PROPERTY_TECHNICAL_NAMESPACE;
+    scopeKey: string;
+    requiredProperties: readonly string[];
+    maxRecords: 10_000;
+  };
+  complexes: {
+    dataSourceId: string;
+    sourceKey: typeof NOTION_COMPLEX_TECHNICAL_NAMESPACE;
+    scopeKey: string;
+    requiredProperties: readonly string[];
+    maxRecords: 10_000;
+  };
+} {
+  if (!input.propertyDataSourceId.trim() || !input.complexDataSourceId.trim() || !input.scopeKey.trim()) {
+    throw new Error("NOTION_SOURCE_CONFIGURATION_INVALID");
+  }
+  return {
+    properties: {
+      dataSourceId: input.propertyDataSourceId,
+      sourceKey: NOTION_PROPERTY_TECHNICAL_NAMESPACE,
+      scopeKey: input.scopeKey,
+      requiredProperties: Object.keys(NOTION_PROPERTY_REQUIRED_TYPES),
+      maxRecords: 10_000,
+    },
+    complexes: {
+      dataSourceId: input.complexDataSourceId,
+      sourceKey: NOTION_COMPLEX_TECHNICAL_NAMESPACE,
+      scopeKey: input.scopeKey,
+      requiredProperties: Object.keys(NOTION_COMPLEX_REQUIRED_TYPES),
+      maxRecords: 10_000,
+    },
+  };
+}
+
 export interface NotionMappingIssue {
   code:
     | "SCHEMA_PROPERTY_MISSING"
@@ -359,8 +400,10 @@ export function mapNotionInventorySnapshots(input: {
     for (const [name, type] of Object.entries(NOTION_PROPERTY_REQUIRED_TYPES)) {
       values[name] = readField(page, schema, name, type, input.observedAt, issues, provenance);
     }
-    const sourceNamespace = values.source_namespace as string | undefined;
-    const externalSourceId = values.source_record_id as string | undefined;
+    const sourceNamespaceRaw = values.source_namespace as string | undefined;
+    const externalSourceIdRaw = values.source_record_id as string | undefined;
+    const sourceNamespace = sourceNamespaceRaw?.trim() || undefined;
+    const externalSourceId = externalSourceIdRaw?.trim() || undefined;
     if (!sourceNamespace) issues.push({ code: "SOURCE_NAMESPACE_MISSING", property: "source_namespace", message: "Property source namespace is required." });
     if (!externalSourceId) issues.push({ code: "AGENCY_SOURCE_ID_MISSING", property: "source_record_id", message: "Stable agency source_record_id is required." });
 
@@ -373,7 +416,7 @@ export function mapNotionInventorySnapshots(input: {
     if (complex?.readiness === "QUARANTINED") {
       issues.push({ code: "COMPLEX_RELATION_UNRESOLVED", property: "complex", message: "Linked complex record is quarantined and cannot be used." });
     }
-    const explicitRevision = values.source_revision as string | undefined;
+    const explicitRevision = (values.source_revision as string | undefined)?.trim() || undefined;
     const sourceLastEditedTime = page.lastEditedTime;
     const sourceRevision = explicitRevision || sourceLastEditedTime;
     const sourceRevisionOrigin = explicitRevision ? "EXPLICIT_SOURCE_REVISION" : "NOTION_LAST_EDITED_TIME_FALLBACK";
