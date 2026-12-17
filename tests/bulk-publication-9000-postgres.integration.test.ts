@@ -92,6 +92,8 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       compliance_status text NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now()
     )`);
+    await pool.query("CREATE TABLE knowledge_sources (id uuid PRIMARY KEY)");
+    await pool.query("CREATE TABLE property_facts (id uuid PRIMARY KEY, property_id uuid NOT NULL, field_key text NOT NULL, normalized_value text NOT NULL)");
     await pool.query("INSERT INTO content_studio_users(id) VALUES ($1::uuid)", [
       "11111111-1111-4111-8111-111111111111",
     ]);
