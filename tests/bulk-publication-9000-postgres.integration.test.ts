@@ -521,6 +521,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     );
     assert.equal(preparationEventCounts.BATCH_PREPARATION_QUEUED,1);
     assert.equal(preparationEventCounts.BATCH_PREPARATION_CHUNK_CLAIMED,5);
+    assert.equal(preparationEventCounts.BATCH_PREPARATION_COMPLETED,1);
     assert.equal(preparationEventCounts.BULK_OBJECT_PREPARATION_COMPLETED,100);
     assert.equal(preparationEventCounts.BULK_OBJECT_PREPARATION_CHUNK_COMPLETED,4);
     assert.equal((await preparationStore.listRunnableBatches()).length,0,
