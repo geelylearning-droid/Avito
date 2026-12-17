@@ -1620,7 +1620,7 @@ const server = createServer(async (req, res) => {
     }
 
     const bulkMappingContextMatch = req.method === "GET"
-      ? /^\\/api\\/bulk-publication\\/batches\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/mapping-context$/i.exec(req.url ?? "")
+      ? /^\/api\/bulk-publication\/batches\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/mapping-context$/i.exec(req.url ?? "")
       : null;
     if (bulkMappingContextMatch) {
       if (!pool || !bulkBatchStore || !bulkMappingTemplateStore) { sendJson(res,503,{error:"Bulk mapping requires DATABASE_URL and migrations 0068–0069."}); return; }
@@ -1632,14 +1632,14 @@ const server = createServer(async (req, res) => {
       const source=await pool.query("SELECT source_headers FROM bulk_publication_batches WHERE id=$1::uuid AND created_by_user_id=$2::uuid",[batchId,session.user.id]);
       const headers=source.rows[0]?.source_headers;
       if(!Array.isArray(headers)){sendJson(res,409,{error:"This batch has no saved source headers; re-import it before mapping."});return;}
-      const snapshot=await pool.query("SELECT template_key,template_version,snapshot_sha256 FROM bulk_publication_batch_mapping_snapshots WHERE batch_id=$1::uuid AND owner_user_id=$2::uuid",[batchId,session.user.id]);
+      const snapshot=await pool.query("SELECT t.template_key,s.template_version,s.snapshot_sha256 FROM bulk_publication_batch_mapping_snapshots s JOIN bulk_publication_mapping_templates t ON t.id=s.template_id WHERE s.batch_id=$1::uuid AND s.owner_user_id=$2::uuid",[batchId,session.user.id]);
       sendJson(res,200,{batchStatus:batch.status,headers,templates:await bulkMappingTemplateStore.listLatest(session.user.id,50),
         snapshot:snapshot.rows[0]?{templateKey:String(snapshot.rows[0].template_key??""),templateVersion:Number(snapshot.rows[0].template_version),snapshotSha256:String(snapshot.rows[0].snapshot_sha256)}:null});
       return;
     }
 
     const bulkMappingCreateMatch = req.method === "POST"
-      ? /^\\/api\\/bulk-publication\\/batches\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/mapping-template$/i.exec(req.url ?? "")
+      ? /^\/api\/bulk-publication\/batches\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/mapping-template$/i.exec(req.url ?? "")
       : null;
     if (bulkMappingCreateMatch) {
       if(!pool||!bulkBatchStore||!bulkMappingTemplateStore){sendJson(res,503,{error:"Bulk mapping requires DATABASE_URL and migrations 0068–0069."});return;}
