@@ -338,6 +338,13 @@ export class PostgresBulkPublicationPreparationStore {
          VALUES ($1::uuid,$2::uuid,'BULK_OBJECT_PREPARATION_CHUNK_COMPLETED',$3::jsonb)`,
         [input.batchId,input.userId,json({ completedItems: input.results.length,nextSequence,remaining,status })],
       );
+      if (status === "COMPLETED") {
+        await client.query(
+          `INSERT INTO bulk_publication_batch_events(batch_id,actor_user_id,event_type,payload)
+           VALUES ($1::uuid,$2::uuid,'BATCH_PREPARATION_COMPLETED',$3::jsonb)`,
+          [input.batchId,input.userId,json({ totalItems: Number(batch.total_items), nextSequence })],
+        );
+      }
       await client.query("COMMIT");
       return { completedItems: input.results.length,nextSequence,status };
     } catch (error) {
