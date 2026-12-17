@@ -804,6 +804,86 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       [savedVersionId,savedInput.audit.idempotencyKey],
     );
     assert.deepEqual(allowedWrites.rows[0],{versions:1,audits:1});
+
+    // A worker that returns after another worker reclaims its expired lease must not persist.
+    await pool.query(
+      "INSERT INTO content_studio_property_grants(user_id,property_id) VALUES($1::uuid,$2::uuid) ON CONFLICT DO NOTHING",
+      [reviewerId,propertyId],
+    );
+    const secondItemResult=await pool.query(
+      "SELECT id::text FROM bulk_publication_batch_items WHERE batch_id=$1::uuid AND sequence_no=2",
+      [preparationBatch.batchId],
+    );
+    assert.ok(secondItemResult.rows[0]?.id);
+    const staleItemId=String(secondItemResult.rows[0].id);
+    const staleLeaseToken=randomUUID();
+    await pool.query(
+      `UPDATE bulk_publication_batches
+       SET preparation_status='RUNNING',preparation_next_sequence=2,
+           preparation_lease_token=$2::uuid,
+           preparation_lease_expires_at=clock_timestamp()+interval '60 seconds'
+       WHERE id=$1::uuid`,
+      [preparationBatch.batchId,staleLeaseToken],
+    );
+    await pool.query(
+      `UPDATE bulk_publication_batch_items
+       SET preparation_status='PROCESSING',preparation_claim_token=$2::uuid,
+           preparation_lease_expires_at=clock_timestamp()+interval '60 seconds',
+           preparation_property_id=$3::uuid,preparation_passport_id=$4::uuid
+       WHERE id=$1::uuid`,
+      [staleItemId,staleLeaseToken,propertyId,passportId],
+    );
+    const staleVersionId=randomUUID();
+    const staleInput=makeSaveInput(staleVersionId,staleItemId,staleLeaseToken);
+    let staleLeaseCheckStartedResolve!:()=>void;
+    const staleLeaseCheckStarted=new Promise<void>(resolve=>{staleLeaseCheckStartedResolve=resolve;});
+    let releaseStaleSaveResolve!:()=>void;
+    const releaseStaleSave=new Promise<void>(resolve=>{releaseStaleSaveResolve=resolve;});
+    const staleSaveStore=new PostgresContentStudioStore({
+      query:(sql:string,params:unknown[]=[])=>(pool.query(sql,params) as any),
+      async connect(){
+        const client=await pool.connect();
+        return {
+          async query(sql:string,params:unknown[]=[]){
+            if(sql==="BEGIN"){const result=await client.query(sql,params);await client.query("SET LOCAL lock_timeout='5s'");return result;}
+            if(sql.includes("FROM bulk_publication_batches")&&sql.includes("FOR UPDATE")){
+              staleLeaseCheckStartedResolve();
+              await releaseStaleSave;
+            }
+            return client.query(sql,params);
+          },
+          release(){client.release();},
+        };
+      },
+    } as any);
+    const lateSave=staleSaveStore.saveDraft(
+      staleInput.property,[staleInput.version],{},staleInput.audit,
+    );
+    try{
+      await staleLeaseCheckStarted;
+      await pool.query(
+        "UPDATE bulk_publication_batches SET preparation_lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1::uuid",
+        [preparationBatch.batchId],
+      );
+      await pool.query(
+        "UPDATE bulk_publication_batch_items SET preparation_lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1::uuid",
+        [staleItemId],
+      );
+      const reclaimed=await preparationStore.claimNextChunk({
+        batchId:preparationBatch.batchId,userId:reviewerId,chunkSize:1,leaseSeconds:30,
+      });
+      assert.ok(reclaimed);
+      assert.equal(reclaimed.items[0]?.id,staleItemId);
+      assert.notEqual(reclaimed.leaseToken,staleLeaseToken);
+    }finally{
+      releaseStaleSaveResolve();
+    }
+    await assert.rejects(lateSave,error=>(error as Error).name==="BulkPreparationLeaseLostError");
+    const staleWrites=await pool.query(
+      "SELECT (SELECT COUNT(*)::int FROM content_versions WHERE id=$1::uuid) AS versions,(SELECT COUNT(*)::int FROM content_generation_audit WHERE idempotency_key=$2) AS audits",
+      [staleVersionId,staleInput.audit.idempotencyKey],
+    );
+    assert.deepEqual(staleWrites.rows[0],{versions:0,audits:0});
   } finally {
     await pool?.end();
     if (databaseCreated) {
