@@ -1293,7 +1293,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
         try{
           const result=await request("/api/bulk-publication/batches/"+encodeURIComponent(batchId)+"/mapping-template",{
             method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":authCsrf},
-            body:JSON.stringify({name:name.value,sourceNamespace:namespace.value,rules:rules,requiredFields:notionMode.checked?["sourceId","sourceNamespaceCheck","verifiedPropertyId","verifiedPassportId","operatorReviewStatus","identityStatus","sourceRevision","reviewedSourceRevision","operatorReviewedAt","operatorReviewer","agencyRelationship"]:["sourceId"]})
+            body:JSON.stringify({name:name.value,sourceNamespace:namespace.value,rules:rules,requiredFields:notionMode.checked?["sourceId","sourceNamespaceCheck","propertyType","areaM2","verifiedPropertyId","verifiedPassportId","operatorReviewStatus","identityStatus","sourceRevision","reviewedSourceRevision","operatorReviewedAt","operatorReviewer","agencyRelationship"]:["sourceId"]})
           });
           status.textContent="Сохранено и прикреплено: версия "+result.template.version+". Значения по-прежнему требуют проверки.";
           await loadBulkMappingEditor(batchId);
