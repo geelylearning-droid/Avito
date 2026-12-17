@@ -2634,8 +2634,12 @@ const server = createServer(async (req, res) => {
       if (!isObject(raw) || typeof raw.title !== "string" || typeof raw.description !== "string" || !raw.title.trim() || !raw.description.trim() || raw.title.length > 200 || raw.description.length > 20000) {
         sendJson(res, 400, { error: "Проверьте заголовок и описание (не более 200 и 20 000 символов)" }); return;
       }
-      const versionId = await contentStore.updateVersion(updateMatch[1]!, raw.title.trim(), raw.description.trim());
-      if (!versionId) { sendJson(res, 404, { error: "Версия не найдена" }); return; }
+      const actorSession = await resolveEmployeeSession(req);
+      if (!actorSession) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      const versionId = await contentStore.updateVersion(
+        updateMatch[1]!,raw.title.trim(),raw.description.trim(),actorSession.user.id,
+      );
+      if (!versionId) { sendJson(res, 404, { error: "Версия не найдена или доступ к объекту отозван." }); return; }
       sendJson(res, 200, { saved: true, versionId, complianceStatus: "REVIEW", historyPreserved: true }); return;
     }
 
