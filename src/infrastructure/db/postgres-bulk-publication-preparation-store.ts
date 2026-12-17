@@ -527,7 +527,7 @@ export class PostgresBulkPublicationPreparationStore {
            )
          )
        GROUP BY item.preparation_status`,
-      [batchId],
+      [batchId,userId],
     );
     const byStatus: Partial<Record<BulkPreparationItemStatus, number>> = {};
     for (const item of counts.rows) byStatus[String(item.preparation_status) as BulkPreparationItemStatus] = Number(item.count);
