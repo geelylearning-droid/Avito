@@ -11,6 +11,7 @@ export interface BulkPreparationItem {
   sourceId?: string;
   sourceNamespace?: string;
   mappingSnapshotVerified?: boolean;
+  claimToken?: string;
   action: string;
   sourceStatus: string;
   mappingStatus: string;
@@ -320,7 +321,7 @@ export class PostgresBulkPublicationPreparationStore {
       await client.query("COMMIT");
       return {
         batchId: input.batchId,userId: input.userId,leaseToken,leaseExpiresAt,
-        items: pending.rows.map(row => ({ ...mapItem(row), attempts: Number(row.preparation_attempts ?? 0)+1 })),
+        items: pending.rows.map(row => ({ ...mapItem(row), claimToken:leaseToken, attempts: Number(row.preparation_attempts ?? 0)+1 })),
       };
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
