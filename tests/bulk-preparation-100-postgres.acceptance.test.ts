@@ -115,9 +115,9 @@ async function runBaselinePass(pass: number): Promise<void> {
     const outcomes = JSON.parse(await fixtureFile("expected-outcomes.json")) as {
       rows: Array<{ test_case_id: string; expected_case_group: string; expected_final_disposition: string; expected_persisted_versions: number }>;
     };
-    const baselineIds = new Set(outcomes.rows.filter((row) => row.expected_case_group === "baseline_valid").map((row) => row.test_case_id));
+    const baselineIds = new Set(outcomes.rows.filter((row) => row.expected_case_group === "baseline").map((row) => row.test_case_id));
     assert.equal(baselineIds.size, 60);
-    const baselineRows = parsed.rows.filter((row) => baselineIds.has(row.values.test_case_id));
+    const baselineRows = parsed.rows.filter((row) => typeof row.values.test_case_id === "string" && baselineIds.has(row.values.test_case_id));
     assert.equal(baselineRows.length, 60);
     const baselineParsed = { ...parsed, rows: baselineRows };
     const plan = buildBulkImportPlan(baselineParsed, "source_record_id");
