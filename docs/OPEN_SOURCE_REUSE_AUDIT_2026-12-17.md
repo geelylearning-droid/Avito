@@ -153,7 +153,7 @@ If a later experiment is authorized:
 | Create ground-truth field annotations | NOT STARTED | Reviewer-agreed expected values |
 | Run current parser and Dedoc on identical corpus | NOT STARTED | Reproducible per-file/per-field results |
 | Decide whether to adopt Dedoc | NOT STARTED | Evidence-backed decision against the gate in §3.4 |
-| Compare pg-boss with current bulk worker | NOT STARTED | PostgreSQL fault-injection comparison and decision |
+| Compare pg-boss with current bulk worker | IMPLEMENTED — source-level architecture decision | Defer pg-boss for current B1; runtime spike only if measured B2/B3 orchestration needs justify it |
 | Verify official real-estate XML schema | BLOCKED | Official category contract and field matrix |
 | Prove fast-xml-builder against official XML fixtures | BLOCKED | Deterministic generated feed and local contract validation |
 | Resume B2 mapping implementation | READY AFTER INTERNAL INVENTORY SOURCE CONTRACT | Versioned mapping contract, source provenance and review rules approved; parser benchmark is not a prerequisite unless changing parser |
