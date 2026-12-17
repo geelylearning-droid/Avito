@@ -176,3 +176,96 @@ test("Postgres lease renewal locks batch then every claimed item and renews them
   assert.ok((statements[itemRenew] ?? "").includes("clock_timestamp()"));
   assert.equal(statements.at(-1),"COMMIT");
 });
+
+
+test("queue preparation locks active employee before the batch row",async()=>{
+  const statements:string[]=[];
+  const client={
+    async query(sql:string){statements.push(sql);return {rows:[]};},
+    release(){},
+  };
+  const store=new PostgresBulkPublicationPreparationStore({async connect(){return client;},async query(){return {rows:[]};}} as any);
+  assert.equal(await store.queuePreparation(BATCH_ID,USER_ID),false);
+  assert.ok(statements[1]?.includes("FROM content_studio_users"));
+  assert.equal(statements.some(sql=>sql.includes("FROM bulk_publication_batches")),false);
+});
+
+test("claim preparation locks active employee before the batch row",async()=>{
+  const statements:string[]=[];
+  const client={
+    async query(sql:string){statements.push(sql);return {rows:[]};},
+    release(){},
+  };
+  const store=new PostgresBulkPublicationPreparationStore({async connect(){return client;},async query(){return {rows:[]};}} as any);
+  assert.equal(await store.claimNextChunk({batchId:BATCH_ID,userId:USER_ID}),undefined);
+  assert.ok(statements[1]?.includes("FROM content_studio_users"));
+  assert.equal(statements.some(sql=>sql.includes("FROM bulk_publication_batches")),false);
+});
+
+test("identity binding locks employee, grant, property and passport before batch and item",async()=>{
+  const statements:string[]=[];
+  const client={
+    async query(sql:string){
+      statements.push(sql);
+      if(sql.includes("FROM content_studio_users"))return {rows:[{role:"reviewer"}]};
+      if(sql.includes("FROM content_studio_property_grants"))return {rows:[{user_id:USER_ID}]};
+      if(sql.includes("FROM properties"))return {rows:[{id:"55555555-5555-4555-8555-555555555555"}]};
+      if(sql.includes("FROM passport_documents"))return {rows:[{id:"77777777-7777-4777-8777-777777777777"}]};
+      if(sql.includes("FROM bulk_publication_batches"))return {rows:[{id:BATCH_ID}]};
+      if(sql.includes("FROM bulk_publication_batch_items"))return {rows:[]};
+      return {rows:[]};
+    },
+    release(){},
+  };
+  const store=new PostgresBulkPublicationPreparationStore({async connect(){return client;},async query(){return {rows:[]};}} as any);
+  await assert.rejects(store.bindResolvedIdentity(
+    {batchId:BATCH_ID,itemId:ITEM_ID,userId:USER_ID,batchLeaseToken:TOKEN,itemClaimToken:TOKEN},
+    {propertyId:"55555555-5555-4555-8555-555555555555",passportId:"77777777-7777-4777-8777-777777777777"},
+    {sourceNamespace:"agency-export",sourceId:"source-001"},
+  ),error=>error instanceof BulkPreparationLeaseLostError);
+  const employee=statements.findIndex(sql=>sql.includes("FROM content_studio_users"));
+  const grant=statements.findIndex(sql=>sql.includes("FROM content_studio_property_grants"));
+  const property=statements.findIndex(sql=>sql.includes("FROM properties"));
+  const passport=statements.findIndex(sql=>sql.includes("FROM passport_documents"));
+  const batch=statements.findIndex(sql=>sql.includes("FROM bulk_publication_batches"));
+  const item=statements.findIndex(sql=>sql.includes("FROM bulk_publication_batch_items"));
+  assert.ok(employee>0&&grant>employee&&property>grant&&passport>property&&batch>passport&&item>batch);
+});
+
+test("final save checks authorization before locking the batch and item lease",async()=>{
+  const statements:string[]=[];
+  const propertyId="55555555-5555-4555-8555-555555555555";
+  const passportId="77777777-7777-4777-8777-777777777777";
+  const versionId="66666666-6666-4666-8666-666666666666";
+  const client={
+    async query(sql:string){
+      statements.push(sql);
+      if(sql.includes("FROM content_studio_users"))return {rows:[{id:USER_ID,role:"reviewer"}]};
+      if(sql.includes("FROM content_studio_property_grants"))return {rows:[{user_id:USER_ID}]};
+      if(sql.includes("FROM properties"))return {rows:[{id:propertyId}]};
+      if(sql.includes("FROM passport_documents"))return {rows:[{id:passportId,reviewed_fields:{rooms:"2"}}]};
+      if(sql.includes("FROM bulk_publication_batches"))return {rows:[{id:BATCH_ID}]};
+      if(sql.includes("FROM bulk_publication_batch_items"))return {rows:[]};
+      return {rows:[]};
+    },
+    release(){},
+  };
+  const store=new PostgresContentStudioStore({async query(){return {rows:[]};},async connect(){return client;}} as any);
+  const property={id:propertyId,propertyType:"apartment"} as any;
+  const versions=[{id:versionId,propertyId,title:"title",description:"description"}] as any;
+  const resultPayload={propertyId,variants:[{id:versionId}]} as any;
+  await assert.rejects(store.saveDraft(property,versions,{},{
+    generatedByUserId:USER_ID,passportId,model:"test",inputSha256:"a".repeat(64),
+    generatedVersionIds:[versionId],idempotencyKey:"bulk-preparation:"+BATCH_ID+":"+ITEM_ID,
+    resultPayload,reviewedPassportFields:{rooms:"2"},verifiedFacts:[],strictExistingProperty:true,
+    bulkPreparation:{batchId:BATCH_ID,itemId:ITEM_ID,userId:USER_ID,batchLeaseToken:TOKEN,itemClaimToken:TOKEN},
+  }),error=>error instanceof BulkPreparationLeaseLostError);
+  const employee=statements.findIndex(sql=>sql.includes("FROM content_studio_users"));
+  const grant=statements.findIndex(sql=>sql.includes("FROM content_studio_property_grants"));
+  const propertyLock=statements.findIndex(sql=>sql.includes("FROM properties"));
+  const passport=statements.findIndex(sql=>sql.includes("FROM passport_documents"));
+  const batch=statements.findIndex(sql=>sql.includes("FROM bulk_publication_batches"));
+  const item=statements.findIndex(sql=>sql.includes("FROM bulk_publication_batch_items"));
+  assert.ok(employee>0&&grant>employee&&propertyLock>grant&&passport>propertyLock&&batch>passport&&item>batch);
+  assert.equal(statements.some(sql=>sql.includes("INSERT INTO content_versions")),false);
+});
