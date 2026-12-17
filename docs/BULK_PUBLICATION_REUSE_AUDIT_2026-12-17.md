@@ -14,6 +14,8 @@ The audit also found reusable generic components for PostgreSQL job orchestratio
 | Capability | Candidate | Decision | What we do |
 |---|---|---|---|
 | B1 batch import/state/recovery | Web-A1/avito | PATTERN ONLY | Keep our B1; no direct replacement |
+| B2 CSV mapping UI | manticorp/csv-mapper | ADAPT CANDIDATE / PROOF REQUIRED | Potentially reuse the vanilla-JS mapping UI and mapping API only; keep server parser, schema, versioned templates and validation authoritative |
+| B2 CSV mapping UI | beamworks/react-csv-importer | REJECT FOR DIRECT REUSE | Archived; package metadata declares MIT but no root LICENSE file found in inspected tree; React-only and older stack |
 | Real-estate Avito feed mapping | nick4man/victory | PATTERN ONLY | Study adapter boundaries and category-specific mapping; do not copy code |
 | Construction-material Avito XML pipeline | Web-A1/avito | PATTERN ONLY | Not a real-estate implementation; no license |
 | Generic Postgres worker orchestration | timgit/pg-boss | DEFER FOR CURRENT B1 | Current batch tables already provide durable queue state, batch leases and recovery; pg-boss would add a second job ledger and does not by itself enable parallel chunks inside one batch |
@@ -226,7 +228,34 @@ Important limitation: its business-rule schema is a custom rules format, not a W
 4. **API adapter:** defer until separately authorized. Compare elchin92 and ilyautov implementations and current official v4 contract at that time. The MCP upload trigger must never be confused with XML feed generation.
 5. **No third-party code or dependencies have been added.** This audit changes documentation only.
 
-## 9. Remaining evidence gaps and next actions
+## 9. B2 field-mapping UI candidates
+
+### manticorp/csv-mapper
+
+- Repository: https://github.com/manticorp/csv-mapper
+- Inspected release: v1.1.6, release commit `a432e49c62faa4d7cae47abf90e63e654f1b6465`, dated 2026-06-19.
+- Inspected package: `@manticorp/csv-mapper@1.1.6`; MIT declared in package metadata and verified in the root LICENSE file.
+- Inspected source:
+  - `src/csvMapper.ts` (blob `a34f47bbc87e37ec9cec968bcce0f32dcb2ad21e`)
+  - `src/types.ts` (blob `a8cb7a4f0fac97ad285283996f9f66e6c25c43b3`)
+  - `src/ui/renderer/default.ts` (blob `fbe873c18f3dc791a102718761a16d80548a8a7d`)
+  - `tests/integration.test.ts`
+  - `tests/autoMapper.test.ts`
+- Provides an HTML/vanilla-JS mapping interface (not React-only), manual mapping, fuzzy auto-map suggestions, one-to-one/many-to-many mapping options, required-field status, custom transformations/validation, a custom parser interface, and mapping export/import methods (`getMapping` / `setMapping`). The API can load a small CSV sample via `setCsv` and render the mapping UI without requiring the library to own the complete file upload.
+- Package tests include Jest integration/unit suites and a Playwright e2e script. The package does not declare a Node engine floor. Its own package uses PapaParse and the source `setFile` reads the whole browser File with `file.text()`; do not rely on it for our server-side large-file/streaming guarantees.
+- It is CSV-only: no XLSX or ZIP/passport handling. It does not persist versioned mappings, reconcile internal property identity, enforce our property schema/provenance, or determine readiness.
+- The default renderer constructs HTML with `innerHTML`; CSV headers are escaped in the mapping table, but some configuration-derived status/mapping strings are inserted without escaping. Before using it with dynamically configured schemas, require a security review and either a patched renderer or our own safe renderer. This is not a blanket claim that uploaded CSV headers are directly exploitable.
+- The component's fuzzy matching must only propose mappings. Employee confirmation is required; no fuzzy result can silently set a production mapping or convert unknown data into a fact.
+
+**Decision: ADAPT CANDIDATE / PROOF REQUIRED.** This is the best inspected candidate for the employee-facing CSV column-mapping UI. A bounded proof should pass only a small, server-provided preview sample to the UI, capture the user's mapping JSON, persist a versioned mapping template in our backend, and then re-parse/re-validate the original file server-side using our existing parser and canonical property contract. Do not let the browser mapper replace the existing RFC-style parser, idempotent batch import, or authoritative validation. No dependency has been added.
+
+### Other mapping candidates
+
+- `beamworks/react-csv-importer`: archived repository; package metadata says MIT but no root LICENSE file was found. React-based, older dependencies and not a fit for our current server-rendered UI. **Reject for direct reuse**.
+- `MusabShakeel576/react-csv-importer`: fork of the older React CSV importer; no root LICENSE file found in inspected tree. **Reject for direct reuse**.
+- `yandex/yandex-tracker-importer`: Apache-2.0, but its YAML/Yandex Tracker import model is unrelated to real-estate CSV mapping and would introduce unnecessary vendor-specific behavior. **Pattern only**.
+
+## 10. Remaining evidence gaps and next actions
 
 | Action | Status | Exit evidence |
 |---|---|---|
