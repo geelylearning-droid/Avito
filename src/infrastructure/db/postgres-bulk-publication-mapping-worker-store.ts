@@ -78,14 +78,17 @@ export class PostgresBulkPublicationMappingWorkerStore implements BulkMappingWor
     try{
       await client.query("BEGIN");
       const locked=await client.query(
-        `SELECT id::text,status,next_sequence,chunk_size,lease_token::text,
-          (lease_expires_at>now()) AS lease_active,mapping_snapshot_id::text,snapshot_sha256
-         FROM bulk_publication_mapping_runs
-         WHERE batch_id=$1::uuid AND owner_user_id=$2::uuid FOR UPDATE`,
+        `SELECT r.id::text,r.status,r.next_sequence,r.chunk_size,r.lease_token::text,
+          (r.lease_expires_at>now()) AS lease_active,r.mapping_snapshot_id::text,r.snapshot_sha256,
+          b.status AS batch_status
+         FROM bulk_publication_mapping_runs r
+         JOIN bulk_publication_batches b ON b.id=r.batch_id
+         WHERE r.batch_id=$1::uuid AND r.owner_user_id=$2::uuid FOR UPDATE OF r,b`,
         [input.batchId,input.userId],
       );
       const run=locked.rows[0];
       if(!run)throw new Error("Mapping run not found.");
+      if(String(run.batch_status)!=="IMPORTED")throw new Error("The batch must remain imported until field mapping completes.");
       if(String(run.status)==="COMPLETED"){await client.query("COMMIT");return undefined;}
       if(run.lease_token&&run.lease_active===true){await client.query("COMMIT");return undefined;}
       const requested=input.chunkSize??Number(run.chunk_size);
@@ -152,15 +155,17 @@ export class PostgresBulkPublicationMappingWorkerStore implements BulkMappingWor
     try{
       await client.query("BEGIN");
       const locked=await client.query(
-        `SELECT id::text,snapshot_sha256,claimed_item_ids,next_sequence
-         FROM bulk_publication_mapping_runs
-         WHERE id=$1::uuid AND batch_id=$2::uuid AND owner_user_id=$3::uuid
-           AND status='RUNNING' AND lease_token=$4::uuid AND lease_expires_at>now()
-         FOR UPDATE`,
+        `SELECT r.id::text,r.snapshot_sha256,r.claimed_item_ids,r.next_sequence,b.status AS batch_status
+         FROM bulk_publication_mapping_runs r
+         JOIN bulk_publication_batches b ON b.id=r.batch_id
+         WHERE r.id=$1::uuid AND r.batch_id=$2::uuid AND r.owner_user_id=$3::uuid
+           AND r.status='RUNNING' AND r.lease_token=$4::uuid AND r.lease_expires_at>now()
+         FOR UPDATE OF r,b`,
         [input.mappingRunId,input.batchId,input.userId,input.leaseToken],
       );
       const run=locked.rows[0];
       if(!run)throw new Error("Mapping lease is stale, expired or not owned by this employee.");
+      if(String(run.batch_status)!=="IMPORTED")throw new Error("The batch must remain imported until field mapping completes.");
       if(String(run.snapshot_sha256).trim()!==input.results[0]?.snapshotSha256
         ||input.results.some(result=>result.snapshotSha256!==String(run.snapshot_sha256).trim()))
         throw new Error("Mapping results do not match the pinned immutable snapshot.");
