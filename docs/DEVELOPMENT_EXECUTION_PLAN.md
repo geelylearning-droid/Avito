@@ -211,7 +211,7 @@ Exit criteria:
 - No causal or budget action is inferred from observational economics.
 
 ### Stage 4 — Bulk Publication Studio (P3)
-**Status: ROADMAP APPROVED; B1a–B1f CI VERIFIED; 9,000-ROW POSTGRESQL RECOVERY TEST PASSED; EMPLOYEE ACCEPTANCE OPEN; B2 MAPPING / PASSPORT LINKING NEXT; INVENTORY AUTHORITY NOT CONFIGURED; B3 OFFICIAL-SCHEMA BLOCKED**
+**Status: ROADMAP APPROVED; B1a–B1f CI VERIFIED; 9,000-ROW POSTGRESQL RECOVERY TEST PASSED; EMPLOYEE ACCEPTANCE OPEN; B2 MAPPING CONTRACT DEFINED; UI PROOF / SOURCE SELECTION NEXT; INVENTORY AUTHORITY NOT CONFIGURED; B3 OFFICIAL-SCHEMA BLOCKED**
 
 Business outcome:
 An employee prepares and exports a batch of up to 9,000 real-estate listings as one managed workflow instead of opening, preparing and publishing each listing individually. The 9,000 figure is an internal acceptance target for batch processing, not a claim about Avito's per-request limit or guaranteed acceptance.
@@ -411,10 +411,12 @@ Rules:
 ## 5. Immediate next actions (ordered)
 
 1. Source-level pg-boss comparison completed. Defer the runtime spike and dependency: current batch/item tables already provide durable queue state, leases, stale-worker fencing and crash recovery; pg-boss would add a second job ledger and would not by itself enable parallel chunks inside one batch. Revisit only if measured B2/B3 work requires delayed retries/DLQ, multi-queue priority, scheduled orchestration or worker-fleet management beyond the current ledger and deployment scheduler.
-2. Complete/verify the authoritative internal property-inventory source contract, then implement versioned field mapping, reviewed passport linking and inventory reconciliation before any row can become READY. Preserve per-item provenance and fail-closed review.
-3. B0: obtain a usable official current residential-real-estate Autoload category tree/field definition and inspect the XML checker; if inaccessible without account connection, document the blocker and request an official template from the owner before schema-specific XML work.
-4. B0: complete a field-by-field passport-to-category contract matrix with source, retrieval date, required/conditional status, enum values, dependencies and confidence. Keep unknown fields explicitly UNKNOWN.
-5. After official schema verification, run a small fast-xml-builder proof using approved fixtures; evaluate fast-xml-validator only for local business-rule diagnostics, not as XSD or Avito acceptance.
+2. Select/configure the authoritative internal inventory source (or obtain explicit owner approval for a controlled operator-managed registry as the initial source). The structural source contract is already documented, but no authoritative source is configured.
+3. Run a bounded proof of `manticorp/csv-mapper@1.1.6` using a small server-provided preview, safe renderer, required-field behavior and mapping JSON round-trip. Keep the existing server-side CSV/XLSX parser and validation authoritative; add no dependency unless the proof passes.
+4. Implement immutable, versioned server-side field-mapping templates with allowlisted transformations, field-level provenance and row diagnostics; then reviewed passport-to-row linking and inventory reconciliation before any row can become READY.
+5. B0: obtain a usable official current residential-real-estate Autoload category tree/field definition and inspect the XML checker; if inaccessible without account connection, document the blocker and request an official template from the owner before schema-specific XML work.
+6. B0: complete a field-by-field passport-to-category contract matrix with source, retrieval date, required/conditional status, enum values, dependencies and confidence. Keep unknown fields explicitly UNKNOWN.
+7. After official schema verification, run a small fast-xml-builder proof using approved fixtures; evaluate fast-xml-validator only for local business-rule diagnostics, not as XSD or Avito acceptance.
 6. Keep PRs #206–#213 Draft and unmerged until a separate owner acceptance/integration decision.
 7. Keep PR #187, #203, #204 and #205 Draft until employee acceptance or a concrete bounded review gate is met; no merge without separate owner approval.
 8. Keep live Autoload submission (B5), all other Avito/CRM integrations, live listing mutations and budget execution deferred without separate authorization.
