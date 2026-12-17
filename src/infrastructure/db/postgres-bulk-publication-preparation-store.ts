@@ -714,7 +714,7 @@ export class PostgresBulkPublicationPreparationStore {
        ORDER BY item.sequence_no LIMIT $4`,
       [input.batchId,input.userId,afterSequence,limit],
     );
-    return result.rows.map(row => ({
+    const items = result.rows.map(row => ({
       id:String(row.id),
       sequenceNo:Number(row.sequence_no),
       rowNumber:Number(row.row_number),
@@ -726,6 +726,63 @@ export class PostgresBulkPublicationPreparationStore {
         ? row.preparation_issues as Array<{code:string;message:string}> : [],
       ...(row.preparation_processed_at == null ? {} : { processedAt:new Date(String(row.preparation_processed_at)).toISOString() }),
     }));
+    // Batch results are immutable generation snapshots. Resolve any later
+    // employee edits by following the existing content-version lineage, so a
+    // reopened batch displays the newest saved review version without mutating
+    // the original preparation_result JSON.
+    const rootVersionIds = [...new Set(items.flatMap(item => {
+      const variants = item.result.variants;
+      if (!Array.isArray(variants)) return [];
+      return variants.flatMap(variant =>
+        variant && typeof variant === "object" && !Array.isArray(variant) &&
+        typeof (variant as Record<string,unknown>).id === "string"
+          ? [(variant as Record<string,unknown>).id as string] : [],
+      );
+    }))];
+    if (rootVersionIds.length) {
+      const latestVersions = await this.db.query(
+        `WITH RECURSIVE version_chain AS (
+           SELECT cv.id,cv.title,cv.description,cv.compliance_status,cv.generator,
+                  cv.created_at,cv.id AS root_id,0 AS depth
+           FROM content_versions cv WHERE cv.id=ANY($1::uuid[])
+           UNION ALL
+           SELECT child.id,child.title,child.description,child.compliance_status,child.generator,
+                  child.created_at,parent.root_id,parent.depth+1
+           FROM content_versions child
+           INNER JOIN version_chain parent
+             ON child.generator->>'editedFromVersionId'=parent.id::text
+           WHERE parent.depth<20
+         )
+         SELECT DISTINCT ON (root_id) root_id::text AS root_id,id::text,title,description,compliance_status
+         FROM version_chain
+         ORDER BY root_id,depth DESC,created_at DESC,id DESC`,
+        [rootVersionIds],
+      );
+      const latestByRoot = new Map(latestVersions.rows.map(row => [String(row.root_id), {
+        id:String(row.id),title:String(row.title),description:String(row.description),
+        complianceStatus:String(row.compliance_status),
+      }]));
+      for (const item of items) {
+        const variants = item.result.variants;
+        if (!Array.isArray(variants)) continue;
+        item.result = {
+          ...item.result,
+          variants:variants.map(variant => {
+            if (!variant || typeof variant !== "object" || Array.isArray(variant)) return variant;
+            const record = variant as Record<string,unknown>;
+            const rootId = typeof record.sourceVersionId === "string"
+              ? record.sourceVersionId : typeof record.id === "string" ? record.id : undefined;
+            const latest = rootId ? latestByRoot.get(rootId) : undefined;
+            if (!latest || latest.id === record.id) return record;
+            return {
+              ...record,sourceVersionId:rootId,id:latest.id,title:latest.title,
+              description:latest.description,complianceStatus:latest.complianceStatus,
+            };
+          }),
+        };
+      }
+    }
+    return items;
   }
 
   async getProgress(batchId: string, userId: string): Promise<BulkPreparationProgress | undefined> {
