@@ -1868,8 +1868,8 @@ const server = createServer(async (req, res) => {
       ? /^\/api\/bulk-publication\/batches\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/preparation\/(queue|pause)$/i.exec(req.url ?? "")
       : null;
     if(bulkPreparationActionMatch){
-      if(!bulkPreparationStore||!bulkPreparationProcessor){
-        sendJson(res,503,{error:"Bulk preparation requires DATABASE_URL, migration 0071, and OPENAI_API_KEY."});return;
+      if(!bulkPreparationStore){
+        sendJson(res,503,{error:"Bulk preparation requires DATABASE_URL and migration 0071."});return;
       }
       const session=await resolveEmployeeSession(req);
       if(!session){sendJson(res,401,{error:"Authentication required."});return;}
@@ -1881,6 +1881,9 @@ const server = createServer(async (req, res) => {
       }
       const batchId=bulkPreparationActionMatch[1]!;
       const action=bulkPreparationActionMatch[2]!;
+      if(action==="queue"&&!bulkPreparationProcessor){
+        sendJson(res,503,{error:"Starting preparation requires OPENAI_API_KEY."});return;
+      }
       const changed=action==="queue"
         ? await bulkPreparationStore.queuePreparation(batchId,session.user.id)
         : await bulkPreparationStore.pausePreparation(batchId,session.user.id);
