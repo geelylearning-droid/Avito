@@ -187,3 +187,35 @@ The open-source-first policy is not permission to research indefinitely. It is a
 7. Stop when the required evidence is sufficient to choose. Do not pursue an abstract perfect solution or delay implementation for low-impact optional research.
 
 This closure rule complements, and does not weaken, license, security, platform-policy or quality checks. It is governed by [ADR: Strategy lock and development change control](adr/2026-12-17-strategy-lock-and-change-control.md).
+
+
+## Mandatory superiority and replacement rule — no sunk-cost bias (2026-12-17)
+
+Open-source-first is not merely a search-before-build checklist. It is an ongoing obligation to choose the strongest viable implementation, including replacing our own work when evidence supports it.
+
+- For every credible candidate that overlaps an existing or planned capability, compare it against our implementation at the same capability boundary. This applies before coding and when a candidate appears mid-build.
+- Use the actual acceptance contract and compare functional coverage, architecture, tests/CI, production maturity, security, license, platform compliance, maintenance, scale/recovery, integration fit and total forward cost.
+- **If the candidate is demonstrably better and passes all hard gates, the default is ADOPT / INTEGRATE / MIGRATE.** Do not keep our weaker implementation because of sunk engineering effort.
+- Past time and money are sunk costs. Count only future migration, integration, operational, training, regression and security costs.
+- Do not force a whole-system replacement when the candidate covers only one boundary. Adopt the better component and retain only the agency-specific capabilities it does not provide.
+- Where direct replacement is risky, define a staged migration: adapter boundary, contract/parity tests, data migration, shadow or fixture validation where appropriate, rollback and cutover criteria.
+- While a credible, potentially superior candidate is being evaluated, do not expand the overlapping in-house component beyond safety fixes and work needed to complete the comparison.
+- A candidate is not “better” merely because its README is polished, it has more stars, or it exposes more endpoints. Verify source, tests, release history, license, dependencies, security and actual behavior.
+- If the candidate fails a hard gate or loses the comparison, record the evidence and continue our implementation. Close the decision for that scope; do not repeat the search without new evidence.
+
+### Required comparison record
+
+| Area | Evidence required |
+|---|---|
+| Scope | Exact capability boundary and acceptance criteria |
+| Functional fit | Required behaviors covered, missing, or requiring adaptation |
+| Architecture | Modularity, boundaries, extensibility, coupling |
+| Readiness | Real tests, CI, releases, deployment/use evidence |
+| Trust | License, security, privacy, platform-policy compliance |
+| Operations | Scale, reliability, recovery, observability, maintenance |
+| Integration | Compatibility with canonical model and existing workflow |
+| Economics | Forward migration/integration cost versus continuing/building |
+| Decision | ADOPT / INTEGRATE / ADAPT / PATTERN ONLY / BUILD / DEFER / REJECT |
+| Exit | Migration and parity criteria, rollback, owner approval gates |
+
+This rule is consistent with the strategy-lock ADR: research remains bounded, but a material evidence-backed superiority finding is an explicit reason to reopen and change a prior decision. See [ADR: Strategy lock and development change control](adr/2026-12-17-strategy-lock-and-change-control.md).
