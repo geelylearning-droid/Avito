@@ -343,6 +343,7 @@ export class PostgresBulkPublicationPreparationStore {
   async bindResolvedIdentity(
     context: BulkPreparationPersistenceContext,
     identity: { propertyId: string; passportId: string },
+    sourceIdentity: { sourceNamespace: string; sourceId: string },
   ): Promise<void> {
     const client = await this.db.connect();
     try {
@@ -377,7 +378,9 @@ export class PostgresBulkPublicationPreparationStore {
       const item = itemResult.rows[0];
       if (!item) throw new BulkPreparationLeaseLostError();
       if (!item.source_namespace || String(item.source_namespace).trim().length < 1 ||
-          String(item.source_id ?? "") !== String(item.mapped_source_id ?? "") ||
+          String(item.source_namespace) !== sourceIdentity.sourceNamespace ||
+          String(item.source_id ?? "") !== sourceIdentity.sourceId ||
+          String(item.mapped_source_id ?? "") !== sourceIdentity.sourceId ||
           String(item.mapping_snapshot_sha256 ?? "") !== String(item.snapshot_sha256 ?? "")) {
         throw new BulkPreparationIdentityConflictError("The immutable source snapshot or stable source ID no longer matches the claimed item.");
       }
