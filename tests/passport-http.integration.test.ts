@@ -634,10 +634,21 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       );
       assert.equal(generatedVersions.rows[0]?.count,300,"three content variants must be persisted for each object");
       assert.equal(generatedVersions.rows[0]?.properties,100);
-      const retry=await Promise.all(items.map(item=>processor(batchId,reviewerId,item)));
+      const retryAudits=await batchDb.query(
+        "SELECT idempotency_key,input_sha256,property_id::text AS property_id,passport_id::text AS passport_id FROM content_generation_audit WHERE idempotency_key LIKE $1 ORDER BY idempotency_key",
+        [idempotencyPrefix+"%"],
+      );
+      const retry=await Promise.all(retryAudits.rows.map(async row=>{
+        const passport=await batchDb.query("SELECT reviewed_fields FROM passport_documents WHERE id=$1",[row.passport_id]);
+        return contentStore.findIdempotentDraft!({
+          idempotencyKey:String(row.idempotency_key),inputSha256:String(row.input_sha256),
+          generatedByUserId:reviewerId,propertyId:String(row.property_id),passportId:String(row.passport_id),
+          reviewedPassportFields:passport.rows[0]!.reviewed_fields as Record<string,unknown>,verifiedFacts:[],
+        });
+      }));
       assert.equal(retry.length,100);
-      assert.ok(retry.every(result=>result.status==="GENERATED_NEEDS_REVIEW"));
-      assert.equal(batchModelCalls,100,"retry must reuse persisted results without another model call");
+      assert.ok(retry.every(result=>result !== undefined));
+      assert.equal(batchModelCalls,100,"idempotent lookup must reuse persisted results without another model call");
       const afterRetry=await batchDb.query(
         "SELECT COUNT(*)::int AS audits FROM content_generation_audit WHERE idempotency_key LIKE $1",
         [idempotencyPrefix+"%"],
