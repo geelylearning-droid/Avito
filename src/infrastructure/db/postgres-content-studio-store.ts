@@ -6,6 +6,12 @@ import { requireReviewedPassportDocument } from "../../application/content/passp
 import { verifyDraftClaims } from "../../application/content/fact-verification.js";
 
 interface QueryResult { rows: Record<string, unknown>[]; rowCount?: number | null }
+function authorizationDenied(message: string): Error {
+  const error = new Error(message);
+  error.name = "BulkPreparationAuthorizationError";
+  return error;
+}
+
 interface DbClient {
   query(sql: string, params?: unknown[]): Promise<QueryResult>;
   connect(): Promise<{ query(sql: string, params?: unknown[]): Promise<QueryResult>; release(): void }>;
@@ -185,14 +191,14 @@ export class PostgresContentStudioStore {
        FOR SHARE`,
       [audit.generatedByUserId],
     );
-    if (!user.rows.length) throw new Error("Bulk preparation authorization denied: employee is inactive or role is not permitted.");
+    if (!user.rows.length) throw authorizationDenied("Bulk preparation authorization denied: employee is inactive or role is not permitted.");
     if (String(user.rows[0]!.role) === "reviewer") {
       const grant = await client.query(
         `SELECT user_id FROM content_studio_property_grants
          WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE`,
         [audit.generatedByUserId, propertyId],
       );
-      if (!grant.rows.length) throw new Error("Bulk preparation authorization denied: current property grant is missing.");
+      if (!grant.rows.length) throw authorizationDenied("Bulk preparation authorization denied: current property grant is missing.");
     }
     const property = await client.query(
       "SELECT id FROM properties WHERE id=$1::uuid FOR KEY SHARE",
