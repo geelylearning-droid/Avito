@@ -180,3 +180,15 @@ test("bulk persistence checks current active role and locks the employee row", a
   assert.ok(calls.some(call => call.sql.includes("pg_advisory_xact_lock") && call.params[0] === "pkp:" + PROPERTY_ID));
   assert.ok(!calls.some(call => call.sql.includes("INSERT INTO properties")));
 });
+
+
+test("content versions cannot be persisted under a property different from the authorized target", async () => {
+  const { db, calls } = createDb({ role: "admin" });
+  const store = new PostgresContentStudioStore(db as any);
+  const foreignVersion = { ...version(), propertyId: "77777777-7777-4777-8777-777777777777" };
+
+  await assert.rejects(() => store.saveDraft(property() as any, [foreignVersion as any], {}, audit()),
+    /exact property being saved/);
+
+  assert.equal(calls.length, 0, "scope mismatch must fail before opening a database transaction");
+});
