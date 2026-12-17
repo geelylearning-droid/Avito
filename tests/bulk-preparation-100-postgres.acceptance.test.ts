@@ -259,12 +259,12 @@ async function runBaselinePass(pass: number): Promise<void> {
       [created.batchId],
     );
     const blockedSample = await pool.query(
-      `SELECT source_id,mapped_payload->>'areaM2' AS mapped_area,
+      `SELECT preparation_status,source_id,mapped_payload->>'areaM2' AS mapped_area,
               preparation_property_id::text,preparation_passport_id::text,
               preparation_issues
        FROM bulk_publication_batch_items
-       WHERE batch_id=$1::uuid AND preparation_status='BLOCKED'
-       ORDER BY sequence_no LIMIT 2`,
+       WHERE batch_id=$1::uuid AND preparation_status IN ('BLOCKED','FAILED')
+       ORDER BY sequence_no LIMIT 5`,
       [created.batchId],
     );
     assert.equal(modelCalls, 60, JSON.stringify({
@@ -273,7 +273,11 @@ async function runBaselinePass(pass: number): Promise<void> {
       issueCounts: issueCounts.rows,
       blockedSample: blockedSample.rows,
     }));
-    assert.deepEqual(itemCounts.rows, [{ preparation_status: "GENERATED_NEEDS_REVIEW", count: 60 }]);
+    assert.deepEqual(
+      itemCounts.rows,
+      [{ preparation_status: "GENERATED_NEEDS_REVIEW", count: 60 }],
+      JSON.stringify({ workerResult, itemCounts: itemCounts.rows, issueCounts: issueCounts.rows, diagnosticSample: blockedSample.rows }),
+    );
     const versionCount = await pool.query("SELECT COUNT(*)::int AS count FROM content_versions");
     const auditCount = await pool.query("SELECT COUNT(*)::int AS count FROM content_generation_audit");
     assert.equal(versionCount.rows[0]?.count, 180);
