@@ -16,7 +16,7 @@ const BATCH_ID = "22222222-2222-4222-8222-222222222222";
 const now = new Date().toISOString();
 
 class MemoryContentStore implements ReviewedDraftContentStore {
-  readonly records = new Map<string,{ inputSha256:string; payload:ReviewedDraftResponse }>();
+  readonly records = new Map<string,{ inputSha256:string; generatedByUserId:string; propertyId:string; passportId:string; payload:ReviewedDraftResponse }>();
   saveCalls = 0;
 
   async saveDraft(
@@ -28,16 +28,28 @@ class MemoryContentStore implements ReviewedDraftContentStore {
     this.saveCalls += 1;
     if (audit.idempotencyKey && audit.resultPayload) {
       const existing = this.records.get(audit.idempotencyKey);
-      if (existing && existing.inputSha256 !== audit.inputSha256) throw new Error("idempotency conflict");
-      if (!existing) this.records.set(audit.idempotencyKey,{inputSha256:audit.inputSha256,payload:audit.resultPayload});
+      if (existing && (existing.inputSha256 !== audit.inputSha256 ||
+          existing.generatedByUserId !== audit.generatedByUserId ||
+          existing.propertyId !== _property.id ||
+          existing.passportId !== String(audit.passportId ?? ""))) throw new Error("idempotency conflict");
+      if (!existing) this.records.set(audit.idempotencyKey,{
+        inputSha256:audit.inputSha256,generatedByUserId:audit.generatedByUserId,
+        propertyId:_property.id,passportId:String(audit.passportId ?? ""),payload:audit.resultPayload,
+      });
     }
     return true;
   }
 
-  async findIdempotentDraft(key:string,inputSha256:string):Promise<ReviewedDraftResponse|undefined> {
-    const record=this.records.get(key);
+  async findIdempotentDraft(input:{
+    idempotencyKey:string;inputSha256:string;generatedByUserId:string;propertyId:string;passportId:string;
+    reviewedPassportFields:Record<string,unknown>;verifiedFacts:readonly import("../src/application/content/content-engine.js").VerifiedPropertyFact[];
+  }):Promise<ReviewedDraftResponse|undefined> {
+    const record=this.records.get(input.idempotencyKey);
     if(!record)return undefined;
-    if(record.inputSha256!==inputSha256)throw new Error("idempotency conflict");
+    if(record.inputSha256!==input.inputSha256 || record.generatedByUserId!==input.generatedByUserId ||
+       record.propertyId!==input.propertyId || record.passportId!==input.passportId) {
+      throw new Error("idempotency conflict");
+    }
     return record.payload;
   }
 }
@@ -197,4 +209,23 @@ test("worker reports no remaining work when the final batch completes at the chu
   assert.equal(result.processedChunks,1);
   assert.equal(result.completedBatches,1);
   assert.equal(result.remainingWork,false);
+});
+
+
+test("worker stops the rest of a claimed chunk when current employee authorization is revoked",async()=>{
+  const items:BulkPreparationItem[]=[1,2,3].map(index=>({
+    id:randomUUID(),sequenceNo:index,rowNumber:index+1,sourceId:"source-"+index,action:"CREATE",
+    sourceStatus:"NEEDS_REVIEW",mappingStatus:"APPLIED",mappedFields:{sourceId:"source-"+index},
+    fieldProvenance:{},mappingIssues:[],attempts:0,
+  }));
+  const store=new MemoryPreparationStore(items);
+  let generatedCalls=0;
+  const result=await runBulkPreparationWorkerOnce(store,async(_batchId,_userId,item)=>{
+    generatedCalls+=1;
+    return {itemId:item.id,status:"BLOCKED",errorCode:"EMPLOYEE_AUTHORIZATION_REVOKED",
+      issues:[{code:"employee_authorization_revoked",message:"Access revoked"}]};
+  },{chunkSize:3,maxChunks:1});
+  assert.equal(generatedCalls,1);
+  assert.equal(result.blockedItems,3);
+  assert.ok(store.items.every(item=>item.preparationStatus==="BLOCKED"));
 });
