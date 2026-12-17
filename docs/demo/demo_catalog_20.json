@@ -1,0 +1,1481 @@
+{
+  "dataset_id": "content-studio-demo-catalog-20-v1",
+  "source_namespace": "demo_content_studio_v1",
+  "demo_only": true,
+  "publication_allowed": false,
+  "note": "Все названия, адреса, цены и характеристики вымышлены. Никаких реальных источников не существует.",
+  "complexes": [
+    {
+      "id": "DEMO-C-001",
+      "name": "ЖК «Северный парк»",
+      "city": "Тестоград",
+      "district": "Северный",
+      "developer": "ДемоСтрой",
+      "address": "Тестоград, проспект Маячный, 12",
+      "stage": "Сдан (вымышленный факт)",
+      "building": "Монолитно-кирпичный (вымышленный факт)",
+      "floors": "17–22",
+      "ceiling_m": 2.7,
+      "courtyard": "Закрытый двор без машин (вымышленный факт)",
+      "parking": "Подземный паркинг предусмотрен; место конкретной квартире не приписывается",
+      "infrastructure": [
+        "магазин у дома (демосценарий)",
+        "детская площадка (демосценарий)",
+        "зона отдыха (демосценарий)"
+      ],
+      "demo_only": true,
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "sources": [],
+      "publication_allowed": false,
+      "unknowns": [
+        "официальная проектная декларация",
+        "разрешительная документация",
+        "фактическая стадия и сроки",
+        "проверенные планировки",
+        "реальная инфраструктура и расстояния"
+      ]
+    },
+    {
+      "id": "DEMO-C-002",
+      "name": "ЖК «Речной квартал»",
+      "city": "Тестоград",
+      "district": "Набережный",
+      "developer": "Городские проекты — демобренд",
+      "address": "Тестоград, улица Причальная, 8",
+      "stage": "Строительство (вымышленный факт)",
+      "building": "Монолитный (вымышленный факт)",
+      "floors": "12–16",
+      "ceiling_m": 2.75,
+      "courtyard": "Прогулочная зона (вымышленный факт)",
+      "parking": "Наземные гостевые места; закреплённое место не предполагается",
+      "infrastructure": [
+        "набережная (демосценарий)",
+        "остановка (демосценарий)",
+        "коммерческие помещения (демосценарий)"
+      ],
+      "demo_only": true,
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "sources": [],
+      "publication_allowed": false,
+      "unknowns": [
+        "официальная проектная декларация",
+        "разрешительная документация",
+        "фактическая стадия и сроки",
+        "проверенные планировки",
+        "реальная инфраструктура и расстояния"
+      ]
+    },
+    {
+      "id": "DEMO-C-003",
+      "name": "ЖК «Лесная линия»",
+      "city": "Тестоград",
+      "district": "Западный",
+      "developer": "ДемоДом",
+      "address": "Тестоград, улица Сосновая, 21",
+      "stage": "Сдан (вымышленный факт)",
+      "building": "Панельный (вымышленный факт)",
+      "floors": "9–14",
+      "ceiling_m": 2.65,
+      "courtyard": "Открытая озеленённая территория (вымышленный факт)",
+      "parking": "Открытая парковка; место за квартирой не закреплено",
+      "infrastructure": [
+        "сквер (демосценарий)",
+        "школа (демосценарий)",
+        "продуктовый магазин (демосценарий)"
+      ],
+      "demo_only": true,
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "sources": [],
+      "publication_allowed": false,
+      "unknowns": [
+        "официальная проектная декларация",
+        "разрешительная документация",
+        "фактическая стадия и сроки",
+        "проверенные планировки",
+        "реальная инфраструктура и расстояния"
+      ]
+    }
+  ],
+  "properties": [
+    {
+      "source_record_id": "DEMO-OBJ-001",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-001",
+      "complex_name": "ЖК «Северный парк»",
+      "object_type": "Квартира",
+      "layout_type": "Студия",
+      "rooms": 0,
+      "area_total_m2": 26.4,
+      "floor": 4,
+      "floors_total": 17,
+      "price_rub_amount": 5200000,
+      "finish_type": "white_box",
+      "layout_description": "Свободная планировка в пределах проектных ограничений",
+      "buyer_scenario": "Компактный формат для первого самостоятельного жилья",
+      "city": "Тестоград",
+      "district": "Северный",
+      "complex_address": "Тестоград, проспект Маячный, 12",
+      "passport_id": "DEMO-PASSPORT-001",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 26.4,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 4,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 17,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 5200000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "white_box",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-002",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-001",
+      "complex_name": "ЖК «Северный парк»",
+      "object_type": "Квартира",
+      "layout_type": "1-комнатная",
+      "rooms": 1,
+      "area_total_m2": 38.2,
+      "floor": 8,
+      "floors_total": 22,
+      "price_rub_amount": 7350000,
+      "finish_type": "чистовая",
+      "layout_description": "Изолированная комната и отдельная кухня",
+      "buyer_scenario": "Классическое зонирование для одного человека или пары",
+      "city": "Тестоград",
+      "district": "Северный",
+      "complex_address": "Тестоград, проспект Маячный, 12",
+      "passport_id": "DEMO-PASSPORT-002",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 38.2,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 8,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 22,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 7350000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "чистовая",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-003",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-001",
+      "complex_name": "ЖК «Северный парк»",
+      "object_type": "Квартира",
+      "layout_type": "2-комнатная",
+      "rooms": 2,
+      "area_total_m2": 54.7,
+      "floor": 12,
+      "floors_total": 22,
+      "price_rub_amount": 9800000,
+      "finish_type": "предчистовая",
+      "layout_description": "Кухня-гостиная и две отдельные комнаты",
+      "buyer_scenario": "Сценарий для семьи: спальня и отдельная комната",
+      "city": "Тестоград",
+      "district": "Северный",
+      "complex_address": "Тестоград, проспект Маячный, 12",
+      "passport_id": "DEMO-PASSPORT-003",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 54.7,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 12,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 22,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 9800000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "предчистовая",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-004",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-001",
+      "complex_name": "ЖК «Северный парк»",
+      "object_type": "Квартира",
+      "layout_type": "Евро-2",
+      "rooms": 1,
+      "area_total_m2": 45.1,
+      "floor": 5,
+      "floors_total": 17,
+      "price_rub_amount": 8450000,
+      "finish_type": "white_box",
+      "layout_description": "Кухня-гостиная и отдельная спальня",
+      "buyer_scenario": "Общая зона и отдельное приватное пространство",
+      "city": "Тестоград",
+      "district": "Северный",
+      "complex_address": "Тестоград, проспект Маячный, 12",
+      "passport_id": "DEMO-PASSPORT-004",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 45.1,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 5,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 17,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 8450000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "white_box",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-005",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-001",
+      "complex_name": "ЖК «Северный парк»",
+      "object_type": "Квартира",
+      "layout_type": "3-комнатная",
+      "rooms": 3,
+      "area_total_m2": 71.8,
+      "floor": 16,
+      "floors_total": 22,
+      "price_rub_amount": 12900000,
+      "finish_type": "черновая",
+      "layout_description": "Три изолированные комнаты",
+      "buyer_scenario": "Возможность выделить спальни и рабочую зону",
+      "city": "Тестоград",
+      "district": "Северный",
+      "complex_address": "Тестоград, проспект Маячный, 12",
+      "passport_id": "DEMO-PASSPORT-005",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 71.8,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 16,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 22,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 12900000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "черновая",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-006",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-001",
+      "complex_name": "ЖК «Северный парк»",
+      "object_type": "Квартира",
+      "layout_type": "Студия",
+      "rooms": 0,
+      "area_total_m2": 24.8,
+      "floor": 2,
+      "floors_total": 17,
+      "price_rub_amount": 4950000,
+      "finish_type": "чистовая",
+      "layout_description": "Компактная площадь без отдельной спальни",
+      "buyer_scenario": "Небольшой метраж и готовая отделка",
+      "city": "Тестоград",
+      "district": "Северный",
+      "complex_address": "Тестоград, проспект Маячный, 12",
+      "passport_id": "DEMO-PASSPORT-006",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 24.8,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 2,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 17,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 4950000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "чистовая",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-007",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-001",
+      "complex_name": "ЖК «Северный парк»",
+      "object_type": "Квартира",
+      "layout_type": "1-комнатная",
+      "rooms": 1,
+      "area_total_m2": 41.6,
+      "floor": 10,
+      "floors_total": 22,
+      "price_rub_amount": 7900000,
+      "finish_type": "предчистовая",
+      "layout_description": "Ниша под хранение в прихожей (вымышленный факт)",
+      "buyer_scenario": "Дополнительное место под систему хранения",
+      "city": "Тестоград",
+      "district": "Северный",
+      "complex_address": "Тестоград, проспект Маячный, 12",
+      "passport_id": "DEMO-PASSPORT-007",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 41.6,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 10,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 22,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 7900000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "предчистовая",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-008",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-002",
+      "complex_name": "ЖК «Речной квартал»",
+      "object_type": "Квартира",
+      "layout_type": "Евро-2",
+      "rooms": 1,
+      "area_total_m2": 43.9,
+      "floor": 7,
+      "floors_total": 16,
+      "price_rub_amount": 8100000,
+      "finish_type": "white_box",
+      "layout_description": "Кухня-гостиная и отдельная спальня",
+      "buyer_scenario": "Разделение общей и приватной зон",
+      "city": "Тестоград",
+      "district": "Набережный",
+      "complex_address": "Тестоград, улица Причальная, 8",
+      "passport_id": "DEMO-PASSPORT-008",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 43.9,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 7,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 16,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 8100000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "white_box",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-009",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-002",
+      "complex_name": "ЖК «Речной квартал»",
+      "object_type": "Квартира",
+      "layout_type": "2-комнатная",
+      "rooms": 2,
+      "area_total_m2": 58.3,
+      "floor": 11,
+      "floors_total": 16,
+      "price_rub_amount": 10300000,
+      "finish_type": "черновая",
+      "layout_description": "Две изолированные комнаты",
+      "buyer_scenario": "Две самостоятельные комнаты",
+      "city": "Тестоград",
+      "district": "Набережный",
+      "complex_address": "Тестоград, улица Причальная, 8",
+      "passport_id": "DEMO-PASSPORT-009",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 58.3,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 11,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 16,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 10300000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "черновая",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-010",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-002",
+      "complex_name": "ЖК «Речной квартал»",
+      "object_type": "Квартира",
+      "layout_type": "Студия",
+      "rooms": 0,
+      "area_total_m2": 27.2,
+      "floor": 3,
+      "floors_total": 12,
+      "price_rub_amount": 5600000,
+      "finish_type": "предчистовая",
+      "layout_description": "Компактный формат",
+      "buyer_scenario": "Первое жильё; доходность инвестиций не обещается",
+      "city": "Тестоград",
+      "district": "Набережный",
+      "complex_address": "Тестоград, улица Причальная, 8",
+      "passport_id": "DEMO-PASSPORT-010",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 27.2,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 3,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 12,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 5600000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "предчистовая",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-011",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-002",
+      "complex_name": "ЖК «Речной квартал»",
+      "object_type": "Квартира",
+      "layout_type": "3-комнатная",
+      "rooms": 3,
+      "area_total_m2": 76.4,
+      "floor": 14,
+      "floors_total": 16,
+      "price_rub_amount": 13700000,
+      "finish_type": "white_box",
+      "layout_description": "Три комнаты и кухня-гостиная (демопланировка)",
+      "buyer_scenario": "Несколько отдельных зон для семьи",
+      "city": "Тестоград",
+      "district": "Набережный",
+      "complex_address": "Тестоград, улица Причальная, 8",
+      "passport_id": "DEMO-PASSPORT-011",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 76.4,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 14,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 16,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 13700000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "white_box",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-012",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-002",
+      "complex_name": "ЖК «Речной квартал»",
+      "object_type": "Квартира",
+      "layout_type": "1-комнатная",
+      "rooms": 1,
+      "area_total_m2": 36.8,
+      "floor": 5,
+      "floors_total": 12,
+      "price_rub_amount": 6900000,
+      "finish_type": "чистовая",
+      "layout_description": "Отдельная кухня и комната",
+      "buyer_scenario": "Классическое зонирование",
+      "city": "Тестоград",
+      "district": "Набережный",
+      "complex_address": "Тестоград, улица Причальная, 8",
+      "passport_id": "DEMO-PASSPORT-012",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 36.8,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 5,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 12,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 6900000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "чистовая",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-013",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-003",
+      "complex_name": "ЖК «Лесная линия»",
+      "object_type": "Квартира",
+      "layout_type": "Студия",
+      "rooms": 0,
+      "area_total_m2": 25.6,
+      "floor": 6,
+      "floors_total": 14,
+      "price_rub_amount": 4700000,
+      "finish_type": "черновая",
+      "layout_description": "Компактный формат",
+      "buyer_scenario": "Практичный сценарий для одного человека",
+      "city": "Тестоград",
+      "district": "Западный",
+      "complex_address": "Тестоград, улица Сосновая, 21",
+      "passport_id": "DEMO-PASSPORT-013",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 25.6,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 6,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 14,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 4700000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "черновая",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-014",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-003",
+      "complex_name": "ЖК «Лесная линия»",
+      "object_type": "Квартира",
+      "layout_type": "1-комнатная",
+      "rooms": 1,
+      "area_total_m2": 39.4,
+      "floor": 9,
+      "floors_total": 14,
+      "price_rub_amount": 6400000,
+      "finish_type": "чистовая",
+      "layout_description": "Изолированная комната",
+      "buyer_scenario": "Отдельная зона отдыха",
+      "city": "Тестоград",
+      "district": "Западный",
+      "complex_address": "Тестоград, улица Сосновая, 21",
+      "passport_id": "DEMO-PASSPORT-014",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 39.4,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 9,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 14,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 6400000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "чистовая",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-015",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-003",
+      "complex_name": "ЖК «Лесная линия»",
+      "object_type": "Квартира",
+      "layout_type": "2-комнатная",
+      "rooms": 2,
+      "area_total_m2": 52.9,
+      "floor": 4,
+      "floors_total": 9,
+      "price_rub_amount": 8250000,
+      "finish_type": "предчистовая",
+      "layout_description": "Две комнаты",
+      "buyer_scenario": "Гибкое использование второй комнаты",
+      "city": "Тестоград",
+      "district": "Западный",
+      "complex_address": "Тестоград, улица Сосновая, 21",
+      "passport_id": "DEMO-PASSPORT-015",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 52.9,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 4,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 9,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 8250000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "предчистовая",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-016",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-003",
+      "complex_name": "ЖК «Лесная линия»",
+      "object_type": "Квартира",
+      "layout_type": "Евро-2",
+      "rooms": 1,
+      "area_total_m2": 44.3,
+      "floor": 12,
+      "floors_total": 14,
+      "price_rub_amount": 7600000,
+      "finish_type": "white_box",
+      "layout_description": "Кухня-гостиная и спальня",
+      "buyer_scenario": "Объединённая общая зона и отдельная спальня",
+      "city": "Тестоград",
+      "district": "Западный",
+      "complex_address": "Тестоград, улица Сосновая, 21",
+      "passport_id": "DEMO-PASSPORT-016",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 44.3,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 12,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 14,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 7600000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "white_box",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-017",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-003",
+      "complex_name": "ЖК «Лесная линия»",
+      "object_type": "Квартира",
+      "layout_type": "2-комнатная",
+      "rooms": 2,
+      "area_total_m2": 57.1,
+      "floor": 7,
+      "floors_total": 9,
+      "price_rub_amount": 8700000,
+      "finish_type": "черновая",
+      "layout_description": "Раздельные комнаты",
+      "buyer_scenario": "Отдельные пространства для семьи",
+      "city": "Тестоград",
+      "district": "Западный",
+      "complex_address": "Тестоград, улица Сосновая, 21",
+      "passport_id": "DEMO-PASSPORT-017",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 57.1,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 7,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 9,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 8700000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "черновая",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-018",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-003",
+      "complex_name": "ЖК «Лесная линия»",
+      "object_type": "Квартира",
+      "layout_type": "3-комнатная",
+      "rooms": 3,
+      "area_total_m2": 68.5,
+      "floor": 10,
+      "floors_total": 14,
+      "price_rub_amount": 10900000,
+      "finish_type": "предчистовая",
+      "layout_description": "Три комнаты",
+      "buyer_scenario": "Возможность выделить кабинет",
+      "city": "Тестоград",
+      "district": "Западный",
+      "complex_address": "Тестоград, улица Сосновая, 21",
+      "passport_id": "DEMO-PASSPORT-018",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 68.5,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 10,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 14,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 10900000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "предчистовая",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-019",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-001",
+      "complex_name": "ЖК «Северный парк»",
+      "object_type": "Квартира",
+      "layout_type": "Евро-3",
+      "rooms": 2,
+      "area_total_m2": 63.2,
+      "floor": 19,
+      "floors_total": 22,
+      "price_rub_amount": 11600000,
+      "finish_type": "white_box",
+      "layout_description": "Кухня-гостиная и две спальни (демопланировка)",
+      "buyer_scenario": "Общая зона отдельно от спален",
+      "city": "Тестоград",
+      "district": "Северный",
+      "complex_address": "Тестоград, проспект Маячный, 12",
+      "passport_id": "DEMO-PASSPORT-019",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 63.2,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 19,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 22,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 11600000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "white_box",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    },
+    {
+      "source_record_id": "DEMO-OBJ-020",
+      "demo_only": true,
+      "complex_source_id": "DEMO-C-002",
+      "complex_name": "ЖК «Речной квартал»",
+      "object_type": "Квартира",
+      "layout_type": "1-комнатная",
+      "rooms": 1,
+      "area_total_m2": 40.5,
+      "floor": 9,
+      "floors_total": 16,
+      "price_rub_amount": 7550000,
+      "finish_type": "предчистовая",
+      "layout_description": "Отдельная кухня и комната",
+      "buyer_scenario": "Классическая планировка для первого жилья",
+      "city": "Тестоград",
+      "district": "Набережный",
+      "complex_address": "Тестоград, улица Причальная, 8",
+      "passport_id": "DEMO-PASSPORT-020",
+      "fact_status": "DEMO_ONLY_NOT_VERIFIED",
+      "source_type": "SYNTHETIC_GENERATED",
+      "source_reference": null,
+      "operator_review_status": "Не проверен",
+      "identity_status": "Не сопоставлен",
+      "agency_relationship": "Неизвестно",
+      "verified_property_id": null,
+      "verified_passport_id": null,
+      "publication_allowed": false,
+      "unknowns": [
+        "точный адрес корпуса и квартиры",
+        "официальная планировка",
+        "право собственности и полномочия на продажу",
+        "актуальная цена и наличие",
+        "обременения и условия сделки",
+        "фотографии и фактическое состояние"
+      ],
+      "fact_register": [
+        {
+          "field": "area_total_m2",
+          "value": 40.5,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floor",
+          "value": 9,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "floors_total",
+          "value": 16,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "price_rub_amount",
+          "value": 7550000,
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        },
+        {
+          "field": "finish_type",
+          "value": "предчистовая",
+          "status": "DEMO_ONLY_NOT_VERIFIED",
+          "source": "SYNTHETIC_GENERATED"
+        }
+      ]
+    }
+  ]
+}
