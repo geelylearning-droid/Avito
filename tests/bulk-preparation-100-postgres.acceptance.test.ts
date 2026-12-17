@@ -162,7 +162,8 @@ async function runBaselinePass(pass: number): Promise<void> {
       version: 1,
     });
     const mappingStore = new PostgresBulkPublicationMappingApplicationStore(db);
-    await runBulkMappingApplicationWorkerOnce(mappingStore, { batchLimit: 10, maxChunks: 10, chunkSize: 25 });
+    const mappingResult = await runBulkMappingApplicationWorkerOnce(mappingStore, { maxChunks: 10, chunkSize: 25 });
+    assert.equal(mappingResult.remainingWork, false);
 
     const now = new Date();
     for (const row of baselineRows) {
