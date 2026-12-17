@@ -94,6 +94,79 @@ The first-pass comparative audit is recorded in [BULK_PUBLICATION_REUSE_AUDIT_20
 
 **Decision:** preserve B1; no third-party code or runtime dependency is adopted. B2's field mapping/passport linking/inventory reconciliation can proceed once the authoritative internal inventory source contract is explicit. Worker scheduling/continuous orchestration is gated on the pg-boss spike. B3 remains blocked on the current official Avito real-estate category contract. No API connection or live upload is authorized.
 
+## 5B. B2 canonical field-mapping contract
+
+B2 maps imported source columns into our internal canonical property model. It does **not** map directly to Avito XML tags; that is a separate B3 concern blocked on the official current category contract.
+
+### Mapping template identity and versioning
+
+Every saved mapping template must contain:
+- immutable template ID and version;
+- organization/tenant scope and employee creator/reviewer;
+- declared source namespace/system key and accepted file formats;
+- source header fingerprint and canonical internal schema version;
+- creation time, approval state and audit event;
+- per-target-field mapping rules and explicit transformations;
+- optional sample/preview metadata, never the full source file unless separately required by retention policy.
+
+Editing a template creates a new version. A batch stores the exact mapping template version and a snapshot of the applied mapping so a later template edit cannot change the meaning of an already imported batch.
+
+### Mapping rule shape
+
+A mapping rule identifies:
+- one canonical target field;
+- one or more exact source headers;
+- an allowlisted transformation (or no transformation);
+- optional explicit enum/value map;
+- target type and validation constraints;
+- whether the field is required for the selected internal workflow;
+- a human-readable explanation and provenance policy.
+
+Do not execute arbitrary JavaScript, expressions, SQL, shell commands or user-supplied code as a transformation. Initial allowlist may include trim, whitespace normalization, explicit decimal parsing, explicit date parsing with timezone, and explicit enum mapping. Composite fields (for example address from street + building + unit) require an explicit configured composition rule and retain provenance for every component.
+
+### Canonical-field rules
+
+- Stable source ID is mandatory and separate from address, title, phone, owner name or price.
+- Property type and lifecycle status use explicit canonical enums. Unknown values remain UNKNOWN/NEEDS_REVIEW; never coerce them to AVAILABLE or a guessed type.
+- Price is parsed with an explicit locale/decimal convention and stored in integer kopecks. Ambiguous separators, currency or rounding fail closed.
+- Area is a positive numeric value with explicit unit conversion; unknown units are not guessed.
+- Rooms, floor and total floors are typed values; studio/zero-room semantics must be explicit, not inferred from missing data.
+- Address components are descriptive attributes, not identity. Address similarity may create a review candidate but cannot merge properties.
+- Dates/timestamps require an explicit source timezone or offset; do not assume the server timezone.
+- Missing values remain missing. Do not silently fill price, availability, area, room count, phone, images or other factual attributes with defaults.
+
+The canonical property model currently has a limited set of fields; mapping must not fabricate fields absent from the model. Additional category-specific or agency-specific attributes require an explicit schema extension with provenance.
+
+### Employee mapping workflow
+
+1. Server parses the original CSV/XLSX and returns headers plus a bounded, sanitized sample (for example, first 10–25 rows) for preview.
+2. Mapping UI may suggest candidate matches from exact normalized names/synonyms/fuzzy similarity. Suggestions are never approved automatically.
+3. Employee selects/edits target fields and explicit transformations; required unmapped fields and ambiguous matches are visible.
+4. Server validates the submitted mapping against the canonical schema and the uploaded source header fingerprint; client-side validation is advisory only.
+5. Server applies the mapping to the original uploaded file, not to client-returned transformed rows. Original bytes, source SHA-256, parser version, mapping version and normalized output snapshot remain linked.
+6. Each normalized field retains source file/batch ID, row/source ID, source column and mapping rule/version. Row-level errors are isolated; a malformed row does not silently disappear.
+7. Re-import with the same file hash, source ID and mapping version is idempotent. A changed mapping version creates a new preview/revision, never silently mutates a previously reviewed batch.
+
+### Readiness and inventory authority
+
+- Mapping success means only that source values were parsed and normalized into the internal field contract.
+- It does not prove that the agency owns/represents the property, that the property is available, or that the internal catalogue has been reconciled.
+- Without an explicitly selected/configured authoritative inventory source (or an owner-approved controlled operator registry), rows remain NEEDS_REVIEW and portfolio completeness remains UNKNOWN.
+- A mapping cannot promote a row to READY until the required passport facts are reviewed, identity is resolved, ownership/status evidence is sufficient, conflicts are resolved and the applicable publication preflight passes.
+- No row creates/updates a canonical property or listing merely because the source mapping says CREATE/UPDATE_CANDIDATE.
+
+### Bounded reuse proof for the mapping UI
+
+The current candidate is `manticorp/csv-mapper@1.1.6` (MIT verified). The proof should:
+- feed the component only a small server-provided preview, not the full original file;
+- capture only mapping JSON and submit it back to the server;
+- test malicious/odd source headers and dynamic schema labels against a safe renderer;
+- verify exact get/set mapping round-trip and required-field behavior;
+- preserve our server-side parser and validation as authoritative;
+- avoid adding the dependency if the renderer/security review or integration cost outweighs a small native mapping UI.
+
+No dependency or application code is adopted by this design note.
+
 ### B2 — Bulk preparation and review
 - Run a bounded proof of the `manticorp/csv-mapper` UI candidate using a small server-provided CSV preview; persist the returned mapping as a versioned backend template and revalidate the original source file server-side. Do not rely on browser fuzzy mapping or client-side validation as an approval gate.
 - Переиспользовать паспорт, PKP, title/description generation, photo checks.
