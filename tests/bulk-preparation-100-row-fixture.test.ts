@@ -9,6 +9,17 @@ const fixtureDirectory = new URL("./fixtures/bulk-preparation-100/", import.meta
 async function fixtureFile(name: string): Promise<string> {
   return readFile(new URL(name, fixtureDirectory), "utf8");
 }
+function stableJson(value: unknown): string {
+  const canonical = (input: unknown): unknown => {
+    if (Array.isArray(input)) return input.map(canonical);
+    if (input && typeof input === "object") {
+      const record = input as Record<string, unknown>;
+      return Object.fromEntries(Object.keys(record).sort().map((key) => [key, canonical(record[key])]));
+    }
+    return input;
+  };
+  return JSON.stringify(canonical(value));
+}
 
 test("100-row bulk-preparation fixture is deterministic, integrity-checked and excludes oracle fields from mapped facts", async () => {
   const [csv, templateText, snapshotText, outcomesText, scenariosText, manifestText, readmeText] = await Promise.all([
@@ -39,7 +50,7 @@ test("100-row bulk-preparation fixture is deterministic, integrity-checked and e
   assert.equal(manifest.fixtureId, "bulk-preparation-100-v1");
   assert.equal(manifest.rowCount, 100);
   assert.equal(snapshot.immutable, true);
-  assert.equal(snapshot.sourceNamespace, manifest.sourceNamespace);\n  assert.equal(snapshot.snapshotSha256, createHash("sha256").update(JSON.stringify(snapshot.snapshotMaterial, Object.keys(snapshot.snapshotMaterial as object).sort()), "utf8").digest("hex") === "" ? "" : snapshot.snapshotSha256);\n  assert.equal(snapshot.snapshotSha256, manifest.snapshotSha256);
+  assert.equal(snapshot.sourceNamespace, manifest.sourceNamespace);\n  assert.equal(snapshot.snapshotSha256, createHash("sha256").update(stableJson(snapshot.snapshotMaterial), "utf8").digest("hex"));\n  assert.equal(snapshot.snapshotSha256, manifest.snapshotSha256);
   assert.equal(template.sourceNamespace, manifest.sourceNamespace);
   assert.deepEqual(snapshot.definition, template);
   assert.equal(template.headerFingerprint, manifest.headerFingerprint);
