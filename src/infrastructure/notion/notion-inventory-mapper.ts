@@ -127,7 +127,9 @@ export interface NotionMappingIssue {
     | "COMPLEX_RELATION_UNRESOLVED"
     | "DUPLICATE_AGENCY_SOURCE_ID"
     | "DUPLICATE_COMPLEX_SOURCE_ID"
-    | "DUPLICATE_NOTION_PAGE_ID";
+    | "DUPLICATE_NOTION_PAGE_ID"
+    | "SOURCE_REVIEW_BLOCKED"
+    | "SOURCE_IDENTITY_REQUIRES_REVIEW";
   message: string;
   property?: string;
 }
@@ -379,6 +381,9 @@ function mapComplexPage(
   const externalSourceId = (values.complex_source_id as string | undefined)?.trim() || undefined;
   if (!sourceNamespace) issues.push({ code: "SOURCE_NAMESPACE_MISSING", property: "source_namespace", message: "Complex source namespace is required." });
   if (!externalSourceId) issues.push({ code: "AGENCY_SOURCE_ID_MISSING", property: "complex_source_id", message: "Stable external complex ID is required." });
+  if (values.review_status === "Есть конфликт" || values.review_status === "Отклонён") {
+    issues.push({ code: "SOURCE_REVIEW_BLOCKED", property: "review_status", message: "Complex source review status indicates a conflict or rejection." });
+  }
   return {
     sourcePageId: page.pageId,
     ...(page.url ? { sourcePageUrl: page.url } : {}),
@@ -442,6 +447,12 @@ export function mapNotionInventorySnapshots(input: {
     const externalSourceId = externalSourceIdRaw?.trim() || undefined;
     if (!sourceNamespace) issues.push({ code: "SOURCE_NAMESPACE_MISSING", property: "source_namespace", message: "Property source namespace is required." });
     if (!externalSourceId) issues.push({ code: "AGENCY_SOURCE_ID_MISSING", property: "source_record_id", message: "Stable agency source_record_id is required." });
+    if (values.review_status === "Есть конфликт" || values.review_status === "Отклонён") {
+      issues.push({ code: "SOURCE_REVIEW_BLOCKED", property: "review_status", message: "Property source review status indicates a conflict or rejection." });
+    }
+    if (values.identity_status === "Дубликат" || values.identity_status === "Требует решения" || values.identity_status === "Не сопоставлен") {
+      issues.push({ code: "SOURCE_IDENTITY_REQUIRES_REVIEW", property: "identity_status", message: "Source identity status requires manual resolution; no canonical identity is inferred." });
+    }
 
     const relationSchema = schema.get("complex");
     const complexPageId = relationSchema ? readComplexRelation(page, schema, input.observedAt, issues, provenance) : undefined;
