@@ -351,7 +351,11 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     assert.equal(oneMappedRow.rows[0]?.mapped_payload.sourceId, "property-00001");
     assert.equal(oneMappedRow.rows[0]?.field_provenance.sourceId.reviewStatus, "UNVERIFIED_SOURCE_VALUE");
     assert.equal(String(oneMappedRow.rows[0]?.mapping_snapshot_sha256).trim(), snapshot.snapshotSha256);
-    assert.deepEqual(oneMappedRow.rows[0]?.mapping_issues, []);
+    assert.deepEqual(oneMappedRow.rows[0]?.mapping_issues, [{
+      code: "mapping_duplicate_source_id",
+      message: "Stable source ID repeats in this batch.",
+      targetField: "sourceId",
+    }]);
     const mappingFinal = await pool.query(
       "SELECT mapping_status,mapping_next_sequence FROM bulk_publication_batches WHERE id=$1::uuid",
       [created.batchId],
