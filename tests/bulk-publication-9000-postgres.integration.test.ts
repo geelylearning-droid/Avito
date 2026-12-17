@@ -80,6 +80,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     const readFile = (await import("node:fs/promises")).readFile;
     await pool.query(await readFile("migrations/0068_bulk_publication_batches.sql", "utf8"));
     await pool.query(await readFile("migrations/0069_bulk_publication_mapping_templates.sql", "utf8"));
+    await pool.query(await readFile("migrations/0070_bulk_publication_mapping_runs.sql", "utf8"));
 
     const csv = [
       "source_id,address,price",
