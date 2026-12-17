@@ -1,0 +1,373 @@
+import { randomUUID } from "node:crypto";
+import type { BulkBatchDb } from "./postgres-bulk-publication-batch-store.js";
+
+export type BulkPreparationItemStatus =
+  | "PENDING" | "PROCESSING" | "GENERATED_NEEDS_REVIEW" | "BLOCKED" | "FAILED" | "SKIPPED";
+
+export interface BulkPreparationItem {
+  id: string;
+  sequenceNo: number;
+  rowNumber: number;
+  sourceId?: string;
+  action: string;
+  sourceStatus: string;
+  mappingStatus: string;
+  mappedFields: Record<string, unknown>;
+  fieldProvenance: Record<string, unknown>;
+  mappingIssues: Array<{ code: string; message: string; targetField?: string }>;
+  mappingSnapshotSha256?: string;
+  attempts: number;
+}
+
+export interface ClaimedBulkPreparationChunk {
+  batchId: string;
+  userId: string;
+  leaseToken: string;
+  leaseExpiresAt: string;
+  items: readonly BulkPreparationItem[];
+}
+
+export interface BulkPreparationItemCompletion {
+  itemId: string;
+  status: "GENERATED_NEEDS_REVIEW" | "BLOCKED" | "FAILED";
+  result?: Record<string, unknown>;
+  issues?: readonly { code: string; message: string }[];
+  errorCode?: string;
+}
+
+export interface BulkPreparationProgress {
+  batchId: string;
+  status: string;
+  totalItems: number;
+  nextSequence: number;
+  counts: Partial<Record<BulkPreparationItemStatus, number>>;
+}
+
+function json(value: unknown): string {
+  const serialized = JSON.stringify(value);
+  if (serialized === undefined) throw new Error("Preparation payload must be JSON serializable.");
+  return serialized;
+}
+
+function mapItem(row: Record<string, unknown>): BulkPreparationItem {
+  return {
+    id: String(row.id),
+    sequenceNo: Number(row.sequence_no),
+    rowNumber: Number(row.row_number),
+    ...(row.source_id == null ? {} : { sourceId: String(row.source_id) }),
+    action: String(row.action),
+    sourceStatus: String(row.status),
+    mappingStatus: String(row.mapping_status),
+    mappedFields: row.mapped_payload as Record<string, unknown>,
+    fieldProvenance: row.field_provenance as Record<string, unknown>,
+    mappingIssues: Array.isArray(row.mapping_issues)
+      ? row.mapping_issues as Array<{ code: string; message: string; targetField?: string }>
+      : [],
+    ...(row.mapping_snapshot_sha256 == null ? {} : { mappingSnapshotSha256: String(row.mapping_snapshot_sha256).trim() }),
+    attempts: Number(row.preparation_attempts ?? 0),
+  };
+}
+
+/**
+ * Resumable preparation is a separate stage on the existing bulk batch ledger.
+ * It deliberately does not create another queue, mutate Property rows or publish listings.
+ */
+export class PostgresBulkPublicationPreparationStore {
+  constructor(private readonly db: BulkBatchDb) {}
+
+  async queuePreparation(batchId: string, userId: string): Promise<boolean> {
+    const client = await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      const locked = await client.query(
+        `SELECT status, mapping_status, preparation_status
+         FROM bulk_publication_batches
+         WHERE id=$1::uuid AND created_by_user_id=$2::uuid
+         FOR UPDATE`,
+        [batchId, userId],
+      );
+      const batch = locked.rows[0];
+      if (!batch || batch.status !== "COMPLETED" || batch.mapping_status !== "COMPLETED") {
+        await client.query("COMMIT");
+        return false;
+      }
+      if (batch.preparation_status === "QUEUED" || batch.preparation_status === "RUNNING") {
+        await client.query("COMMIT");
+        return true;
+      }
+      if (batch.preparation_status !== "NOT_QUEUED" && batch.preparation_status !== "PAUSED") {
+        await client.query("COMMIT");
+        return false;
+      }
+      await client.query(
+        `UPDATE bulk_publication_batch_items
+         SET preparation_status=CASE
+           WHEN status='NEEDS_REVIEW' AND mapping_status='APPLIED' THEN 'PENDING'
+           WHEN status='BLOCKED' OR mapping_status='BLOCKED' THEN 'BLOCKED'
+           ELSE 'SKIPPED'
+         END,
+         preparation_claim_token=NULL, preparation_lease_expires_at=NULL,
+         preparation_result='{}'::jsonb, preparation_issues='[]'::jsonb,
+         preparation_processed_at=NULL, updated_at=now()
+         WHERE batch_id=$1::uuid`,
+        [batchId],
+      );
+      await client.query(
+        `UPDATE bulk_publication_batches
+         SET preparation_status='QUEUED', preparation_next_sequence=1,
+             preparation_lease_token=NULL, preparation_lease_expires_at=NULL,
+             preparation_started_at=NULL, preparation_completed_at=NULL, updated_at=now()
+         WHERE id=$1::uuid`,
+        [batchId],
+      );
+      await client.query(
+        `INSERT INTO bulk_publication_batch_events(batch_id,actor_user_id,event_type,payload)
+         VALUES ($1::uuid,$2::uuid,'BATCH_PREPARATION_QUEUED',$3::jsonb)`,
+        [batchId, userId, json({ source: "existing_bulk_batch_ledger", noExternalEffects: true })],
+      );
+      await client.query("COMMIT");
+      return true;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async listRunnableBatches(limit = 10): Promise<Array<{ batchId: string; userId: string }>> {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("limit must be between 1 and 50.");
+    const result = await this.db.query(
+      `SELECT id::text AS batch_id, created_by_user_id::text AS user_id
+       FROM bulk_publication_batches
+       WHERE status='COMPLETED' AND mapping_status='COMPLETED'
+         AND preparation_status IN ('QUEUED','RUNNING')
+         AND (preparation_lease_token IS NULL OR preparation_lease_expires_at <= now())
+       ORDER BY updated_at ASC,id ASC LIMIT $1`,
+      [limit],
+    );
+    return result.rows.map(row => ({ batchId: String(row.batch_id), userId: String(row.user_id) }));
+  }
+
+  async claimNextChunk(input: {
+    batchId: string;
+    userId: string;
+    chunkSize?: number;
+    leaseSeconds?: number;
+  }): Promise<ClaimedBulkPreparationChunk | undefined> {
+    const chunkSize = input.chunkSize ?? 25;
+    const leaseSeconds = input.leaseSeconds ?? 300;
+    if (!Number.isInteger(chunkSize) || chunkSize < 1 || chunkSize > 100) throw new Error("chunkSize must be between 1 and 100.");
+    if (!Number.isInteger(leaseSeconds) || leaseSeconds < 30 || leaseSeconds > 900) throw new Error("leaseSeconds must be between 30 and 900.");
+
+    const client = await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      const locked = await client.query(
+        `SELECT id::text,status,mapping_status,total_items,preparation_status,
+                preparation_next_sequence,preparation_lease_token::text,
+                preparation_lease_expires_at,(preparation_lease_expires_at>now()) AS lease_active
+         FROM bulk_publication_batches
+         WHERE id=$1::uuid AND created_by_user_id=$2::uuid
+         FOR UPDATE`,
+        [input.batchId, input.userId],
+      );
+      const batch = locked.rows[0];
+      if (!batch || batch.status !== "COMPLETED" || batch.mapping_status !== "COMPLETED" ||
+          (batch.preparation_status !== "QUEUED" && batch.preparation_status !== "RUNNING")) {
+        await client.query("COMMIT");
+        return undefined;
+      }
+      if (batch.preparation_lease_token && batch.lease_active === true) {
+        await client.query("COMMIT");
+        return undefined;
+      }
+      if (batch.preparation_lease_token) {
+        await client.query(
+          `UPDATE bulk_publication_batch_items
+           SET preparation_status='PENDING',preparation_claim_token=NULL,
+               preparation_lease_expires_at=NULL,updated_at=now()
+           WHERE batch_id=$1::uuid AND preparation_claim_token=$2::uuid
+             AND preparation_status='PROCESSING'`,
+          [input.batchId, batch.preparation_lease_token],
+        );
+      }
+      const pending = await client.query(
+        `SELECT id::text,sequence_no,row_number,source_id,action,status,mapping_status,
+                mapped_payload,field_provenance,mapping_issues,mapping_snapshot_sha256,preparation_attempts
+         FROM bulk_publication_batch_items
+         WHERE batch_id=$1::uuid AND preparation_status='PENDING'
+           AND sequence_no >= $2
+         ORDER BY sequence_no LIMIT $3 FOR UPDATE`,
+        [input.batchId, Number(batch.preparation_next_sequence), chunkSize],
+      );
+      if (!pending.rows.length) {
+        await client.query(
+          `UPDATE bulk_publication_batches
+           SET preparation_status='COMPLETED',preparation_next_sequence=total_items+1,
+               preparation_lease_token=NULL,preparation_lease_expires_at=NULL,
+               preparation_completed_at=COALESCE(preparation_completed_at,now()),updated_at=now()
+           WHERE id=$1::uuid`,
+          [input.batchId],
+        );
+        await client.query(
+          `INSERT INTO bulk_publication_batch_events(batch_id,actor_user_id,event_type,payload)
+           VALUES ($1::uuid,$2::uuid,'BATCH_PREPARATION_COMPLETED',$3::jsonb)`,
+          [input.batchId,input.userId,json({ totalItems: Number(batch.total_items) })],
+        );
+        await client.query("COMMIT");
+        return undefined;
+      }
+
+      const leaseToken = randomUUID();
+      const itemIds = pending.rows.map(row => String(row.id));
+      await client.query(
+        `UPDATE bulk_publication_batch_items
+         SET preparation_status='PROCESSING',preparation_attempts=preparation_attempts+1,
+             preparation_claim_token=$2::uuid,
+             preparation_lease_expires_at=now()+($3::int*interval '1 second'),updated_at=now()
+         WHERE batch_id=$1::uuid AND id=ANY($4::uuid[])`,
+        [input.batchId,leaseToken,leaseSeconds,itemIds],
+      );
+      const lease = await client.query(
+        `UPDATE bulk_publication_batches
+         SET preparation_status='RUNNING',preparation_lease_token=$2::uuid,
+             preparation_lease_expires_at=now()+($3::int*interval '1 second'),
+             preparation_started_at=COALESCE(preparation_started_at,now()),updated_at=now()
+         WHERE id=$1::uuid RETURNING preparation_lease_expires_at::text`,
+        [input.batchId,leaseToken,leaseSeconds],
+      );
+      const leaseExpiresAt = new Date(String(lease.rows[0]?.preparation_lease_expires_at)).toISOString();
+      await client.query(
+        `INSERT INTO bulk_publication_batch_events(batch_id,actor_user_id,event_type,payload)
+         VALUES ($1::uuid,$2::uuid,'BATCH_PREPARATION_CHUNK_CLAIMED',$3::jsonb)`,
+        [input.batchId,input.userId,json({ sequenceNos: pending.rows.map(row => Number(row.sequence_no)),leaseExpiresAt })],
+      );
+      await client.query("COMMIT");
+      return {
+        batchId: input.batchId,userId: input.userId,leaseToken,leaseExpiresAt,
+        items: pending.rows.map(row => ({ ...mapItem(row), attempts: Number(row.preparation_attempts ?? 0)+1 })),
+      };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async completeChunk(input: {
+    batchId: string;
+    userId: string;
+    leaseToken: string;
+    results: readonly BulkPreparationItemCompletion[];
+  }): Promise<{ completedItems: number; nextSequence: number; status: string }> {
+    if (!/^[0-9a-f-]{36}$/i.test(input.leaseToken)) throw new Error("leaseToken must be a UUID.");
+    if (!Array.isArray(input.results) || input.results.length < 1 || input.results.length > 100) {
+      throw new Error("A preparation chunk must contain between 1 and 100 results.");
+    }
+    const ids = new Set<string>();
+    for (const result of input.results) {
+      if (!/^[0-9a-f-]{36}$/i.test(result.itemId) || ids.has(result.itemId)) throw new Error("Preparation results must contain unique item UUIDs.");
+      ids.add(result.itemId);
+      if (!["GENERATED_NEEDS_REVIEW","BLOCKED","FAILED"].includes(result.status)) throw new Error("Invalid preparation result status.");
+      if (result.errorCode && result.errorCode.length > 120) throw new Error("Preparation errorCode is too long.");
+      json(result.result ?? {});
+      json(result.issues ?? []);
+    }
+
+    const client = await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      const locked = await client.query(
+        `SELECT total_items FROM bulk_publication_batches
+         WHERE id=$1::uuid AND created_by_user_id=$2::uuid
+           AND status='COMPLETED' AND mapping_status='COMPLETED'
+           AND preparation_status='RUNNING' AND preparation_lease_token=$3::uuid
+           AND preparation_lease_expires_at>now()
+         FOR UPDATE`,
+        [input.batchId,input.userId,input.leaseToken],
+      );
+      const batch = locked.rows[0];
+      if (!batch) throw new Error("Preparation lease is stale, expired or not owned by this employee.");
+      const claimed = await client.query(
+        `SELECT id::text FROM bulk_publication_batch_items
+         WHERE batch_id=$1::uuid AND preparation_claim_token=$2::uuid
+           AND preparation_status='PROCESSING' FOR UPDATE`,
+        [input.batchId,input.leaseToken],
+      );
+      const claimedIds = new Set(claimed.rows.map(row => String(row.id)));
+      if (claimedIds.size !== ids.size || [...ids].some(id => !claimedIds.has(id))) {
+        throw new Error("Preparation completion must include every and only item claimed by this lease.");
+      }
+      for (const result of input.results) {
+        await client.query(
+          `UPDATE bulk_publication_batch_items
+           SET preparation_status=$3,preparation_result=$4::jsonb,preparation_issues=$5::jsonb,
+               preparation_claim_token=NULL,preparation_lease_expires_at=NULL,
+               preparation_processed_at=now(),updated_at=now()
+           WHERE id=$1::uuid AND batch_id=$2::uuid AND preparation_claim_token=$6::uuid`,
+          [result.itemId,input.batchId,result.status,json(result.result ?? {}),json(result.issues ?? []),input.leaseToken],
+        );
+        await client.query(
+          `INSERT INTO bulk_publication_batch_events(batch_id,item_id,actor_user_id,event_type,payload)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,'BULK_OBJECT_PREPARATION_COMPLETED',$4::jsonb)`,
+          [input.batchId,result.itemId,input.userId,json({ status: result.status,errorCode: result.errorCode ?? null })],
+        );
+      }
+      const cursor = await client.query(
+        `SELECT MIN(sequence_no) FILTER (WHERE preparation_status IN ('PENDING','PROCESSING'))::int AS next_sequence,
+                COUNT(*) FILTER (WHERE preparation_status IN ('PENDING','PROCESSING'))::int AS remaining
+         FROM bulk_publication_batch_items WHERE batch_id=$1::uuid`,
+        [input.batchId],
+      );
+      const remaining = Number(cursor.rows[0]?.remaining ?? 0);
+      const nextSequence = cursor.rows[0]?.next_sequence == null ? Number(batch.total_items)+1 : Number(cursor.rows[0].next_sequence);
+      const status = remaining === 0 ? "COMPLETED" : "QUEUED";
+      await client.query(
+        `UPDATE bulk_publication_batches
+         SET preparation_status=$2,preparation_next_sequence=$3,
+             preparation_lease_token=NULL,preparation_lease_expires_at=NULL,
+             preparation_completed_at=CASE WHEN $2='COMPLETED' THEN COALESCE(preparation_completed_at,now()) ELSE NULL END,
+             updated_at=now()
+         WHERE id=$1::uuid`,
+        [input.batchId,status,nextSequence],
+      );
+      await client.query(
+        `INSERT INTO bulk_publication_batch_events(batch_id,actor_user_id,event_type,payload)
+         VALUES ($1::uuid,$2::uuid,'BULK_OBJECT_PREPARATION_CHUNK_COMPLETED',$3::jsonb)`,
+        [input.batchId,input.userId,json({ completedItems: input.results.length,nextSequence,remaining,status })],
+      );
+      await client.query("COMMIT");
+      return { completedItems: input.results.length,nextSequence,status };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async getProgress(batchId: string, userId: string): Promise<BulkPreparationProgress | undefined> {
+    const batch = await this.db.query(
+      `SELECT id::text,preparation_status,total_items,preparation_next_sequence
+       FROM bulk_publication_batches
+       WHERE id=$1::uuid AND created_by_user_id=$2::uuid`,
+      [batchId,userId],
+    );
+    const row = batch.rows[0];
+    if (!row) return undefined;
+    const counts = await this.db.query(
+      `SELECT preparation_status,COUNT(*)::int AS count
+       FROM bulk_publication_batch_items WHERE batch_id=$1::uuid
+       GROUP BY preparation_status`,
+      [batchId],
+    );
+    const byStatus: Partial<Record<BulkPreparationItemStatus, number>> = {};
+    for (const item of counts.rows) byStatus[String(item.preparation_status) as BulkPreparationItemStatus] = Number(item.count);
+    return {
+      batchId: String(row.id),status: String(row.preparation_status),totalItems: Number(row.total_items),
+      nextSequence: Number(row.preparation_next_sequence),counts: byStatus,
+    };
+  }
+}
