@@ -4,7 +4,10 @@ export type BulkImportIssueCode =
   | "row_column_count_mismatch"
   | "source_id_missing"
   | "duplicate_source_id"
-  | "cell_too_long";
+  | "cell_too_long"
+  | "property_mapping_required"
+  | "passport_link_required"
+  | "inventory_reconciliation_required";
 
 export interface BulkImportIssue {
   code: BulkImportIssueCode;
