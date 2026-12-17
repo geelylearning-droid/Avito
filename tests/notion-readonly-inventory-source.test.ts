@@ -179,3 +179,55 @@ test("snapshot reader marks a snapshot incomplete when the wall-clock budget exp
   assert.equal(snapshot.readStatus, "INCOMPLETE");
   assert.ok(snapshot.warnings.includes("snapshot_time_limit_reached"));
 });
+
+
+test("snapshot reader marks schema changes during pagination incomplete", async () => {
+  let schemaReads = 0;
+  const client = new NotionReadOnlyClient({
+    token: "secret-test-token",
+    minRequestIntervalMs: 0,
+    fetchImpl: async input => {
+      if (String(input).endsWith(`/v1/data_sources/${DATA_SOURCE_ID}`)) {
+        schemaReads += 1;
+        return response({
+          object: "data_source",
+          properties: { title: { id: schemaReads === 1 ? "title-v1" : "title-v2", type: "title" } },
+        });
+      }
+      return response({
+        results: [{ id: PROPERTY_ID, last_edited_time: "2026-12-17T10:00:00.000Z", properties: { title: { title: [] } } }],
+        has_more: false,
+        next_cursor: null,
+      });
+    },
+  });
+  const snapshot = await readNotionDataSourceSnapshot(client, {
+    dataSourceId: DATA_SOURCE_ID,
+    sourceKey: "agency-notion",
+    scopeKey: "properties",
+    requiredProperties: ["title"],
+  });
+  assert.equal(schemaReads, 2);
+  assert.equal(snapshot.readStatus, "INCOMPLETE");
+  assert.ok(snapshot.warnings.includes("schema_changed_during_read"));
+});
+
+test("snapshot reader rejects duplicate property IDs in the discovered schema", async () => {
+  const client = new NotionReadOnlyClient({
+    token: "secret-test-token",
+    minRequestIntervalMs: 0,
+    fetchImpl: async () => response({
+      object: "data_source",
+      properties: {
+        title: { id: "duplicate-id", type: "title" },
+        address: { id: "duplicate-id", type: "rich_text" },
+      },
+    }),
+  });
+  await assert.rejects(() => readNotionDataSourceSnapshot(client, {
+    dataSourceId: DATA_SOURCE_ID,
+    sourceKey: "agency-notion",
+    scopeKey: "properties",
+    requiredProperties: ["title", "address"],
+  }), /notion_schema_duplicate_property_id/);
+});
