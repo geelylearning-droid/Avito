@@ -45,11 +45,13 @@ function exactKey(reference: PropertyIdentityReference): string {
   ]);
 }
 
-function validReference(reference: PropertyIdentityReference): boolean {
-  return nonEmpty(reference.sourceKey)
-    && nonEmpty(reference.sourceRecordId)
-    && nonEmpty(reference.sourceNamespace)
-    && nonEmpty(reference.externalPropertyKey);
+function validReference(reference: unknown): reference is PropertyIdentityReference {
+  if (typeof reference !== "object" || reference === null || Array.isArray(reference)) return false;
+  const candidate = reference as Record<string, unknown>;
+  return nonEmpty(candidate.sourceKey)
+    && nonEmpty(candidate.sourceRecordId)
+    && nonEmpty(candidate.sourceNamespace)
+    && nonEmpty(candidate.externalPropertyKey);
 }
 
 /**
