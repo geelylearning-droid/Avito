@@ -248,17 +248,27 @@ async function runBaselinePass(pass: number): Promise<void> {
       [created.batchId],
     );
     const issueCounts = await pool.query(
-      `SELECT issue->>'code' AS code,COUNT(*)::int AS count
+      `SELECT issue->>'code' AS code,issue->>'message' AS message,COUNT(*)::int AS count
        FROM bulk_publication_batch_items item
        CROSS JOIN LATERAL jsonb_array_elements(item.preparation_issues) issue
        WHERE item.batch_id=$1::uuid
-       GROUP BY issue->>'code' ORDER BY issue->>'code'`,
+       GROUP BY issue->>'code',issue->>'message' ORDER BY issue->>'code'`,
+      [created.batchId],
+    );
+    const blockedSample = await pool.query(
+      `SELECT source_id,mapped_payload->>'areaM2' AS mapped_area,
+              preparation_property_id::text,preparation_passport_id::text,
+              preparation_issues
+       FROM bulk_publication_batch_items
+       WHERE batch_id=$1::uuid AND preparation_status='BLOCKED'
+       ORDER BY sequence_no LIMIT 2`,
       [created.batchId],
     );
     assert.equal(modelCalls, 60, JSON.stringify({
       workerResult,
       itemCounts: itemCounts.rows,
       issueCounts: issueCounts.rows,
+      blockedSample: blockedSample.rows,
     }));
     assert.deepEqual(itemCounts.rows, [{ preparation_status: "GENERATED_NEEDS_REVIEW", count: 60 }]);
     const versionCount = await pool.query("SELECT COUNT(*)::int AS count FROM content_versions");
