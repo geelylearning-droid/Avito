@@ -45,7 +45,7 @@ The product remains separated into:
 | #202 | Roadmap and execution ledger; base integration | `2a52453294b413a5116641d60685072cb2005bfa`; CI #50009309715 passed on exact SHA | Draft/open, not merged. Contains B0 findings and B1 progress; latest docs update will require new exact-SHA CI. |
 | #206 | Bulk Publication B1a offline CSV import core; base integration | `860c93672e48108e5a0bd23404873612b191331e`; CI #50009392642 passed on exact SHA | Draft/open, not merged. CSV parser, idempotent preview plan and 9,000-row chunking fixture. B1a code/CI verified; batch persistence and UI remain open. |
 | #207 | Bulk Publication B1b XLSX + passport ZIP; stacked on #206 feature branch | `3903df94f6b68647d577d747a21a30756c86215f`; CI #50010859224 passed on exact SHA | Draft/open, not merged. XLSX parsing, guarded ZIP inspection and manifest-driven PDF/DOCX passport extraction; B1b code/CI verified, employee acceptance open. |
-| #208 | Bulk Publication B1c persistent batch state; stacked on #207 feature branch | `e3083b7fc229381fa508fb7d95bd1e14a568d486`; CI #50013616763 passed | Draft/open, not merged. Persistent owner-scoped batch/items/events, idempotency, queue/pause, DB-clock leases, resumable chunk claims and row pagination; exact-SHA CI verified. |\n| #209 | Bulk Publication B1d authenticated upload + batch monitor; stacked on #208 | `f7154b0a49f68cf4dba04c641b64d241a9c876cf`; CI #50015484767 running | Draft/open, not merged. CSV/XLSX upload, stable-ID-column selection, strict UTF-8/ZIP validation, persisted idempotent batch creation, owner-scoped batch list/detail, row-level issues and paginated employee UI. HTTP integration tests cover CSRF, retry, invalid UTF-8 and owner isolation. Existing inventory reconciliation and queue worker intentionally not included. |
+| #208 | Bulk Publication B1c persistent batch state; stacked on #207 feature branch | `e3083b7fc229381fa508fb7d95bd1e14a568d486`; CI #50013616763 passed | Draft/open, not merged. Persistent owner-scoped batch/items/events, idempotency, queue/pause, DB-clock leases, resumable chunk claims and row pagination; exact-SHA CI verified. |\n| #209 | Bulk Publication B1d authenticated upload + batch monitor; stacked on #208 | `6235a1a2ab90df191585931cf0363434dc564e8d`; CI #50015590386 passed | Draft/open, not merged. CSV/XLSX upload, stable-ID-column selection, strict UTF-8/ZIP validation, persisted idempotent batch creation, owner-scoped batch list/detail, row-level issues and paginated employee UI. HTTP integration tests cover CSRF, retry, invalid UTF-8 and owner isolation. Exact-SHA CI #50015590386 passed repository-sanity, TypeScript, all tests and isolated media backup/restore. Existing inventory reconciliation and queue worker intentionally not included. |
 
 ### Confirmed integration event
 - PR #201 was explicitly approved and squash-merged into `integration/content-studio-stack-2026-12`, merge commit `46ee12e5c056a0ccca64b94169d37d2048189a6f`.
@@ -194,7 +194,7 @@ Exit criteria:
 - No causal or budget action is inferred from observational economics.
 
 ### Stage 4 — Bulk Publication Studio (P3)
-**Status: ROADMAP APPROVED; B0 OFFICIAL-SCHEMA BLOCKER; B1a/B1b/B1c CI VERIFIED; B1d IMPLEMENTED, CI PENDING**
+**Status: ROADMAP APPROVED; B0 OFFICIAL-SCHEMA BLOCKER; B1a/B1b/B1c/B1d CI VERIFIED; EMPLOYEE ACCEPTANCE AND 9,000-ROW E2E OPEN**
 
 Business outcome:
 An employee prepares and exports a batch of up to 9,000 real-estate listings as one managed workflow instead of opening, preparing and publishing each listing individually. The 9,000 figure is an internal acceptance target for batch processing, not a claim about Avito's per-request limit or guaranteed acceptance.
@@ -248,7 +248,7 @@ Evidence / progress:
 - [x] Verified PR #208 exact head `e3083b7fc229381fa508fb7d95bd1e14a568d486` on CI #50013616763: repository-sanity, TypeScript, all tests and isolated media backup/restore passed.
 - [x] Opened PR #209 (B1d): authenticated reviewer/admin CSV/XLSX upload, owner-scoped batch monitor, row-level issue display and pagination. Reader cannot upload; all writes require CSRF/same-origin.
 - [x] Added HTTP integration coverage for missing CSRF, import, idempotent retry, list/detail, pending row states, invalid UTF-8 rejection and cross-employee ownership isolation.
-- [ ] Verify PR #209 exact head `f7154b0a49f68cf4dba04c641b64d241a9c876cf` on automatic CI #50015484767.
+- [x] Verified PR #209 exact head `6235a1a2ab90df191585931cf0363434dc564e8d` on automatic CI #50015590386: repository-sanity, TypeScript, all tests and isolated media backup/restore passed.
 - [ ] B1d remaining: background preparation worker, progress refresh during execution, 9,000-row persisted acceptance and employee walkthrough.
 - [ ] B1 — complete 9,000-record offline import/batch manager acceptance (bounded memory, idempotent retry, isolated errors, resume after interruption).
 - [ ] B2 — bulk preparation/readiness and resumable processing.
