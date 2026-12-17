@@ -1173,6 +1173,8 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       setText("admin-users-status","Доступ к объекту выдан.");
     } catch(error) { setText("admin-users-status",error.message); }
   });
+  let selectedBulkBatchId=null;
+  let selectedBulkAfterSequence=0;
   async function refreshBulkBatches(){
     const panel=byId("bulk-publication-panel");
     if(!panel)return;
@@ -1188,7 +1190,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       data.batches.forEach(function(batch){
         const card=document.createElement("article");card.className="photo-card";
         const title=document.createElement("strong");title.textContent=batch.sourceFileName+" · "+batch.sourceFormat;card.append(title);
-        const meta=document.createElement("p");meta.className="muted";meta.textContent=batch.status+" · "+batch.totalItems+" строк · "+new Date(batch.createdAt).toLocaleString();card.append(meta);
+        const meta=document.createElement("p");meta.className="muted";meta.textContent=batch.status+" · "+batch.totalItems+" строк · сопоставление: "+(batch.mappingStatus||"NOT_QUEUED")+" · "+new Date(batch.createdAt).toLocaleString();card.append(meta);
         const open=document.createElement("button");open.type="button";open.className="copy";open.textContent="Открыть строки";
         open.addEventListener("click",function(){loadBulkBatchDetail(batch.id,0);});card.append(open);
         list.append(card);
@@ -1250,6 +1252,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
     }catch(error){const message=document.createElement("p");message.className="muted";message.textContent=error.message;target.append(message);}
   }
   async function loadBulkBatchDetail(batchId,afterSequence){
+    selectedBulkBatchId=batchId;selectedBulkAfterSequence=afterSequence;
     const target=byId("bulk-batch-detail");target.replaceChildren();
     const loading=document.createElement("p");loading.className="muted";loading.textContent="Загружаем строки…";target.append(loading);
     try{
@@ -1260,6 +1263,13 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       const statuses=data.batch.statusCounts||{};
       summary.textContent="Всего строк: "+data.batch.totalItems+" · CREATE-кандидаты: "+(data.batch.actionCounts.CREATE||0)+" · UPDATE-кандидаты: "+(data.batch.actionCounts.UPDATE_CANDIDATE||0)+" · NOOP: "+(data.batch.actionCounts.NOOP||0)+" · конфликты: "+(data.batch.actionCounts.CONFLICT||0)+" · на проверке: "+(statuses.NEEDS_REVIEW||0)+" · заблокировано: "+(statuses.BLOCKED||0)+" · ожидают: "+(statuses.PENDING||0);
       target.append(summary);
+      const mappingCounts=data.batch.mappingCounts||{};
+      const mappingSummary=document.createElement("p");mappingSummary.className="muted";
+      const mappingStatus=data.batch.mappingStatus||"NOT_QUEUED";
+      mappingSummary.textContent=mappingStatus==="NOT_QUEUED"
+        ?"Сопоставление: ещё не настроено."
+        :"Сопоставление: "+mappingStatus+" · применено: "+(mappingCounts.APPLIED||0)+" · заблокировано: "+(mappingCounts.BLOCKED||0)+" · ожидают: "+(mappingCounts.PENDING||0)+" · пропущено: "+(mappingCounts.SKIPPED||0)+" · позиция: "+(data.batch.mappingNextSequence||1)+"/"+(data.batch.totalItems+1);
+      target.append(mappingSummary);
       await loadBulkMappingEditor(batchId);
       const warning=document.createElement("p");warning.className="muted";warning.textContent="Важно: сравнение с существующим каталогом не выполнено. CREATE/UPDATE — предварительные действия. Фоновая проверка не создаёт объявления и не подтверждает факты: без сопоставления полей, проверенного паспорта и сверки каталога запись останется на ручной проверке.";target.append(warning);
       if(authUser&&(authUser.role==="admin"||authUser.role==="reviewer")){
@@ -1283,10 +1293,31 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       data.items.forEach(function(item){
         const row=document.createElement("article");row.className="photo-card";
         const label=document.createElement("strong");label.textContent="#"+item.rowNumber+" · "+(item.sourceId||"без ID")+" · "+item.action;row.append(label);
-        const state=document.createElement("p");state.className="muted";state.textContent="Статус: "+item.status;row.append(state);
+        const state=document.createElement("p");state.className="muted";state.textContent="Статус: "+item.status+" · сопоставление: "+(item.mappingStatus||"PENDING");row.append(state);
         const fields=Object.entries(item.values||{}).slice(0,8).map(([key,value])=>key+": "+value).join(" · ");
-        const values=document.createElement("p");values.className="photo-feedback";values.textContent=fields;row.append(values);
+        const values=document.createElement("p");values.className="photo-feedback";values.textContent="Исходные значения: "+fields;row.append(values);
+        const mappedEntries=Object.entries(item.mappedFields||{});
+        if(mappedEntries.length){
+          const mapped=document.createElement("p");mapped.className="photo-feedback";
+          mapped.textContent="После сопоставления: "+mappedEntries.slice(0,10).map(([key,value])=>key+": "+(value==null?"—":String(value))).join(" · ");
+          row.append(mapped);
+        }
+        (item.mappingIssues||[]).forEach(function(issue){
+          const problem=document.createElement("p");problem.className="photo-feedback";problem.textContent="Ошибка сопоставления · "+issue.code+": "+issue.message;row.append(problem);
+        });
         (item.issues||[]).forEach(function(issue){const problem=document.createElement("p");problem.className="photo-feedback";problem.textContent=issue.code+": "+issue.message;row.append(problem);});
+        const provenanceEntries=Object.entries(item.fieldProvenance||{});
+        if(provenanceEntries.length){
+          const details=document.createElement("details");
+          const summary=document.createElement("summary");summary.textContent="Происхождение сопоставленных полей";details.append(summary);
+          provenanceEntries.slice(0,10).forEach(function([field,provenance]){
+            const detail=provenance||{};
+            const line=document.createElement("p");line.className="photo-feedback";
+            line.textContent=field+" · колонка: "+(detail.sourceColumn||"—")+" · исходное значение: "+(detail.rawValue==null?"—":String(detail.rawValue))+" · преобразование: "+(detail.transformation||"—")+" · версия шаблона: "+(detail.templateVersion||"—");
+            details.append(line);
+          });
+          row.append(details);
+        }
         table.append(row);
       });
       target.append(table);
@@ -1298,7 +1329,10 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
   }
   let bulkImportIdempotencyKey=null;
   byId("bulk-import-file")?.addEventListener("change",function(){bulkImportIdempotencyKey=null;});
-  byId("bulk-refresh")?.addEventListener("click",refreshBulkBatches);
+  byId("bulk-refresh")?.addEventListener("click",async function(){
+    await refreshBulkBatches();
+    if(selectedBulkBatchId)await loadBulkBatchDetail(selectedBulkBatchId,selectedBulkAfterSequence);
+  });
   byId("bulk-import-form")?.addEventListener("submit",async function(event){
     event.preventDefault();
     const file=byId("bulk-import-file").files[0];
