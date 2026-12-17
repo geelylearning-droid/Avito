@@ -423,13 +423,19 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       headers:{...reviewerHeaders("application/json"),"X-Property-ID":propertyId},
       body:JSON.stringify(draftPayload),
     });
-    const reviewerDraftBody=await reviewerDraft.json() as {saved?:boolean;variants?:Array<{id:string;angle:string;title:string;description:string;usedFacts:string[]}>;preparationChecklist?:{readyForEmployeeReview:boolean}};
+    const reviewerDraftBody=await reviewerDraft.json() as {saved?:boolean;variants?:Array<{id:string;angle:string;title:string;description:string;usedFacts:string[]}>;preparationChecklist?:{readyForEmployeeReview:boolean;blockers:string[];checks:{propertyStatus:string;pricePresent:boolean;textPassed:boolean;photoCount:number}}};
     assert.equal(reviewerDraft.status,200,JSON.stringify(reviewerDraftBody));
     assert.equal(reviewerDraftBody.saved,true);
     assert.equal(reviewerDraftBody.variants?.length,3,"the employee must receive three distinct content angles");
     assert.equal(copywriterRequests,1,"draft generation must use the synthetic copywriter endpoint, not the public API");
     assert.ok(reviewerDraftBody.variants?.every(item=>item.title.trim()&&item.description.length>=80));
     assert.ok(reviewerDraftBody.variants?.every(item=>item.usedFacts.length>0),"generated variants must retain references to verified PKP facts");
+    assert.ok(reviewerDraftBody.preparationChecklist,"generation must return the preparation checklist");
+    assert.equal(reviewerDraftBody.preparationChecklist?.readyForEmployeeReview,false,"missing price and unconfirmed availability must block employee readiness");
+    assert.ok(reviewerDraftBody.preparationChecklist?.blockers.includes("price_missing"));
+    assert.ok(reviewerDraftBody.preparationChecklist?.blockers.includes("property_availability_not_confirmed"));
+    assert.equal(reviewerDraftBody.preparationChecklist?.checks.photoCount,1,"readiness must use the final property gallery after the photo lifecycle");
+    assert.equal(reviewerDraftBody.preparationChecklist?.blockers.includes("photos_missing"),false,"the retained cover photo must satisfy the photo-presence check");
 
     const savedDb=new Pool({connectionString:databaseUrl,max:1});
     try{
