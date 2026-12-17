@@ -75,10 +75,13 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     databaseCreated = true;
     pool = new pg.Pool({ connectionString: url, max: 4 });
     await pool.query("CREATE TABLE content_studio_users (id uuid PRIMARY KEY)");
+    await pool.query("CREATE TABLE properties (id uuid PRIMARY KEY)");
+    await pool.query("CREATE TABLE passport_documents (id uuid PRIMARY KEY)");
     await pool.query("INSERT INTO content_studio_users(id) VALUES ($1::uuid)", [
       "11111111-1111-4111-8111-111111111111",
     ]);
     const readFile = (await import("node:fs/promises")).readFile;
+    await pool.query(await readFile("migrations/0067_content_generation_audit.sql", "utf8"));
     await pool.query(await readFile("migrations/0068_bulk_publication_batches.sql", "utf8"));
     await pool.query(await readFile("migrations/0069_bulk_publication_mapping_templates.sql", "utf8"));
     await pool.query(await readFile("migrations/0070_bulk_publication_mapping_application.sql", "utf8"));
