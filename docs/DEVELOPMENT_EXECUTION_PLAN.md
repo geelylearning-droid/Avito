@@ -253,7 +253,7 @@ Evidence / progress:
 - [x] Opened PR #212 (B1e): one-shot bounded offline intake worker, CSRF-protected queue/pause, employee status counts and conservative row states.
 - [ ] Verify PR #212 exact head `3f0a51e8604f5505ab7bc0adbe129bd27b31e512` on automatic CI #50016760406; repository-sanity passed, typecheck/tests running.
 - [x] Opened PR #213 (B1f): real PostgreSQL acceptance for 9,000 rows, 36 bounded insert chunks, idempotency, 2,500-row checkpoint, active-lease exclusion, forced lease expiry/recovery, exact attempt/event counts and no reprocessing after completion.
-- [ ] Verify PR #213 exact head `550d0f7f29c42dbaa19be87583860f34aad072e0` on automatic CI #50017678724.
+- [ ] Verify PR #213 corrected exact head `7b898570c6508b558034eced3dc45da5e0716071` on automatic CI #50018229480; initial run #50017678724 failed on the cursor assertion and exposed the underlying cursor defect, now fixed in the PR.
 - [ ] Remaining: versioned field mapping, reviewed passport-to-row linking, internal inventory reconciliation, worker progress refresh, persisted 9,000-row acceptance after CI, and employee walkthrough.
 - [ ] B1 — complete 9,000-record offline import/batch manager acceptance (bounded memory, idempotent retry, isolated errors, resume after interruption).
 - [ ] B2 — bulk preparation/readiness and resumable processing.
