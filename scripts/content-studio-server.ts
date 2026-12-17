@@ -1,4 +1,7 @@
 import { buildProfitabilityRanking } from "../src/application/analytics/profitability-ranking.js";
+import { parseBulkCsv, buildBulkImportPlan } from "../src/application/bulk-publication/csv-import.js";
+import { parseBulkXlsx } from "../src/application/bulk-publication/xlsx-import.js";
+import { PostgresBulkPublicationBatchStore } from "../src/infrastructure/db/postgres-bulk-publication-batch-store.js";
 import { createServer } from "node:http";
 import { assertLoopbackBindHost } from "../src/application/auth/deployment-security.js";
 import pg from "pg";
@@ -80,6 +83,7 @@ const vasPriceStore = pool ? new PostgresVasPriceSnapshotStore(pool) : undefined
 const cpxSnapshotStore = pool ? new PostgresCpxSnapshotStore(pool) : undefined;
 const economicSnapshotStore = pool ? new PostgresEconomicSnapshotStore(pool) : undefined;
 const learningStore = pool ? new PostgresLearningStore(pool) : undefined;
+const bulkBatchStore = pool ? new PostgresBulkPublicationBatchStore(pool) : undefined;
 let avitoReadOnlyApi: AvitoReadOnlyApi | undefined;
 try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Optional until Avito credentials are configured. */ }
 
@@ -1441,6 +1445,106 @@ const server = createServer(async (req, res) => {
       }
       await employeeAuthStore.revokeSession(sha256Hex(rawSession));
       sendJson(res, 200, { authenticated: false }, clearAuthCookieHeaders(req));
+      return;
+    }
+
+    const bulkBatchImport = req.method === "POST" && req.url === "/api/bulk-publication/batches/import";
+    if (bulkBatchImport) {
+      if (!bulkBatchStore || !employeeAuthStore) {
+        sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migration 0068." }); return;
+      }
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      if (session.user.role !== "admin" && session.user.role !== "reviewer") {
+        sendJson(res, 403, { error: "Reviewer or administrator role required." }); return;
+      }
+      if (!hasValidCsrf(req, session.csrfTokenHash)) {
+        sendJson(res, 403, { error: "CSRF validation failed." }); return;
+      }
+      const idempotencyKey = req.headers["idempotency-key"];
+      const sourceIdColumn = req.headers["x-source-id-column"];
+      const rawName = req.headers["x-file-name"];
+      if (typeof idempotencyKey !== "string" || idempotencyKey.trim().length < 8 || idempotencyKey.length > 160 ||
+          typeof sourceIdColumn !== "string" || !sourceIdColumn.trim() || sourceIdColumn.length > 128 ||
+          typeof rawName !== "string") {
+        sendJson(res, 400, { error: "Idempotency-Key, X-Source-ID-Column and X-File-Name headers are required." }); return;
+      }
+      let sourceFileName = rawName;
+      try { sourceFileName = decodeURIComponent(rawName); } catch { /* use the original header value */ }
+      const extension = sourceFileName.toLowerCase().split(".").pop();
+      if (extension !== "csv" && extension !== "xlsx") {
+        sendJson(res, 415, { error: "Поддерживаются только CSV и XLSX." }); return;
+      }
+      try {
+        const bytes = await readRawBody(req, 32 * 1024 * 1024);
+        const sourceSha256 = createHash("sha256").update(bytes).digest("hex");
+        let parsed;
+        if (extension === "csv") {
+          parsed = parseBulkCsv(bytes.toString("utf8"));
+        } else {
+          const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
+          const { tmpdir } = await import("node:os");
+          const { join } = await import("node:path");
+          const temporaryDirectory = await mkdtemp(join(tmpdir(), "avito-bulk-xlsx-"));
+          const temporaryFile = join(temporaryDirectory, "inventory.xlsx");
+          try {
+            await writeFile(temporaryFile, bytes, { flag: "wx" });
+            parsed = await parseBulkXlsx(temporaryFile);
+          } finally {
+            await rm(temporaryDirectory, { recursive: true, force: true });
+          }
+        }
+        const plan = buildBulkImportPlan(parsed, sourceIdColumn.trim());
+        const result = await bulkBatchStore.createBatch({
+          createdByUserId: session.user.id,
+          idempotencyKey: idempotencyKey.trim(),
+          sourceFileName,
+          sourceFormat: extension === "csv" ? "CSV" : "XLSX",
+          sourceSha256,
+          batchFingerprint: plan.batchFingerprint,
+          items: plan.items,
+        });
+        sendJson(res, 201, {
+          ...result,
+          counts: plan.counts,
+          headers: parsed.headers,
+          comparison: "NOT_PERFORMED",
+          note: "Это предварительный импорт. Существующий каталог объектов и объявлений ещё не сверялся; CREATE означает только кандидата на создание. Никакие объекты, объявления или данные Avito не изменены.",
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Bulk import failed.";
+        sendJson(res, /exceeds|between|limit|too large/i.test(message) ? 413 : 400, { error: message });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && req.url === "/api/bulk-publication/batches") {
+      if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migration 0068." }); return; }
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      sendJson(res, 200, { batches: await bulkBatchStore.listBatches(session.user.id, 50) });
+      return;
+    }
+
+    const bulkBatchDetailMatch = req.method === "GET"
+      ? /^\/api\/bulk-publication\/batches\/([0-9a-f-]{36})(?:\?.*)?$/i.exec(req.url ?? "")
+      : null;
+    if (bulkBatchDetailMatch) {
+      if (!bulkBatchStore) { sendJson(res, 503, { error: "Bulk Publication requires DATABASE_URL and migration 0068." }); return; }
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      const url = new URL(req.url ?? "/", "http://localhost");
+      const batchId = bulkBatchDetailMatch[1]!;
+      const batch = await bulkBatchStore.getBatch(batchId, session.user.id);
+      if (!batch) { sendJson(res, 404, { error: "Batch not found." }); return; }
+      const afterSequence = Number(url.searchParams.get("afterSequence") ?? "0");
+      const limit = Number(url.searchParams.get("limit") ?? "100");
+      try {
+        const items = await bulkBatchStore.listItems({ batchId, userId: session.user.id, afterSequence, limit });
+        sendJson(res, 200, { batch, items, nextAfterSequence: items.at(-1)?.sequenceNo ?? afterSequence });
+      } catch (error) {
+        sendJson(res, 400, { error: error instanceof Error ? error.message : "Invalid pagination." });
+      }
       return;
     }
 
