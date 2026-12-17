@@ -40,7 +40,8 @@ function isUnitScore(value: number | undefined): value is number {
 function isEligible(media: ListingMediaCandidate): boolean {
   if (media.kind !== "PHOTO" || media.technicalStatus !== "PASS") return false;
   if (!Number.isSafeInteger(media.width) || !Number.isSafeInteger(media.height)) return false;
-  if ((media.width ?? 0) <= 0 || (media.height ?? 0) <= 0 || (media.width ?? 0) * (media.height ?? 0) < MIN_PIXELS) return false;
+  const pixelCount = (media.width ?? 0) * (media.height ?? 0);
+  if ((media.width ?? 0) <= 0 || (media.height ?? 0) <= 0 || !Number.isSafeInteger(pixelCount) || pixelCount < MIN_PIXELS) return false;
   if (!isUnitScore(media.modelConfidence) || media.modelConfidence < MIN_MODEL_CONFIDENCE) return false;
   if (!isUnitScore(media.qualityScore) || !isUnitScore(media.brightnessScore)
     || !isUnitScore(media.clutterScore) || !isUnitScore(media.attractivenessScore)
