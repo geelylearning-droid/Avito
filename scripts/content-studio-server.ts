@@ -1172,7 +1172,8 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
     const panel=byId("bulk-publication-panel");
     if(!panel)return;
     panel.hidden=!authUser;
-    if(!authUser)return;
+    byId("bulk-import-form").hidden=!authUser||!(authUser.role==="admin"||authUser.role==="reviewer");
+    if(!authUser){byId("bulk-batch-list").replaceChildren();byId("bulk-batch-detail").replaceChildren();return;}
     const list=byId("bulk-batch-list");
     list.replaceChildren();
     byId("bulk-batch-detail").replaceChildren();
