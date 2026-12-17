@@ -7,6 +7,7 @@ Project documentation lives here.
 - `ARCHITECTURE.md` — system-level architecture, domain boundaries and integration constraints.
 - `MASTER_PROMPT.md` — persistent instructions for AI coding agents.
 - `ROADMAP.md` — implementation priorities and evidence gates.
+- `adr/2026-12-17-vertical-slice-first-delivery.md` — owner-approved vertical-slice-first delivery decision.
 - `OPEN_SOURCE_FIRST_DEVELOPMENT_POLICY.md` — mandatory open-source-first discovery, reuse/build decision gate, repository watchlist and audit requirements before substantial implementation.
 
 ## Audits and implementation contracts
