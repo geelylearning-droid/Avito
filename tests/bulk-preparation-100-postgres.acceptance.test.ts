@@ -190,7 +190,7 @@ async function runBaselinePass(pass: number): Promise<void> {
       );
       await pool.query(
         `INSERT INTO property_facts(id,property_id,scope,field_key,value,normalized_value,status,verified_at)
-         VALUES ($1::uuid,$2::uuid,'unit','areaM2',$3::jsonb,$4,'confirmed',$5::timestamptz)`,
+         VALUES ($1::uuid,$2::uuid,'unit','area',$3::jsonb,$4,'confirmed',$5::timestamptz)`,
         [factId, propertyId, JSON.stringify(area), area, now.toISOString()],
       );
       await pool.query(
