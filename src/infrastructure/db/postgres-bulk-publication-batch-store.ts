@@ -165,10 +165,11 @@ export class PostgresBulkPublicationBatchStore {
     const idempotencyKey = requiredText(input.idempotencyKey, "idempotencyKey", 160);
     if (idempotencyKey.length < 8) throw new Error("idempotencyKey must contain at least 8 characters.");
     const sourceFileName = requiredText(
-      input.sourceFileName.replace(/[\\/]/g, "/").split("/").pop() ?? "",
+      (input.sourceFileName.replace(/[\\/]/g, "/").split("/").pop() ?? "")
+        .replace(/[\u0000-\u001f\u007f]/g, ""),
       "sourceFileName",
       180,
-    ).replace(/[\u0000-\u001f\u007f]/g, "");
+    );
     if (input.sourceFormat !== "CSV" && input.sourceFormat !== "XLSX") {
       throw new Error("sourceFormat must be CSV or XLSX.");
     }
@@ -195,15 +196,22 @@ export class PostgresBulkPublicationBatchStore {
       const issuesJson = serializeJson(item.issues, `item ${index + 1} issues`);
       const values = JSON.parse(valuesJson) as Record<string, unknown>;
       const issues = JSON.parse(issuesJson) as unknown;
-      if (!values || typeof values !== "object" || Array.isArray(values)) {
-        throw new Error(`item ${index + 1} values must be a JSON object.`);
+      if (!values || typeof values !== "object" || Array.isArray(values)
+        || Object.values(values).some((value) => typeof value !== "string")) {
+        throw new Error(`item ${index + 1} values must be an object containing only text values.`);
       }
-      if (!Array.isArray(issues)) throw new Error(`item ${index + 1} issues must be an array.`);
+      if (!Array.isArray(issues) || issues.some((issue) => !issue || typeof issue !== "object"
+        || typeof (issue as Record<string, unknown>).code !== "string"
+        || typeof (issue as Record<string, unknown>).message !== "string")) {
+        throw new Error(`item ${index + 1} issues must be an array of code/message objects.`);
+      }
+      const sourceId = item.sourceId?.trim() || null;
+      if (sourceId && sourceId.length > 240) throw new Error(`item ${index + 1} sourceId is too long.`);
       actionCounts[item.action] += 1;
       return {
         sequenceNo: index + 1,
         rowNumber: item.rowNumber,
-        sourceId: item.sourceId?.trim() || null,
+        sourceId,
         contentHash,
         action: item.action,
         status: initialItemStatus(item.action),
@@ -236,7 +244,8 @@ export class PostgresBulkPublicationBatchStore {
         );
         const row = existing.rows[0];
         if (!row) throw new Error("Idempotent batch record could not be resolved.");
-        if (String(row.batch_fingerprint) !== batchFingerprint || String(row.source_sha256) !== sourceSha256) {
+        if (String(row.batch_fingerprint) !== batchFingerprint || String(row.source_sha256) !== sourceSha256
+          || String(row.source_format) !== input.sourceFormat || Number(row.total_items) !== normalizedItems.length) {
           throw new Error("Idempotency key was already used for a different source batch.");
         }
         await client.query("COMMIT");
@@ -435,9 +444,12 @@ export class PostgresBulkPublicationBatchStore {
     chunkSize?: number;
     leaseSeconds?: number;
   }): Promise<ClaimedBulkBatchChunk | undefined> {
-    const chunkSize = input.chunkSize ?? 250;
+    const requestedChunkSize = input.chunkSize;
     const leaseSeconds = input.leaseSeconds ?? 300;
-    if (!Number.isInteger(chunkSize) || chunkSize < 1 || chunkSize > 250) throw new Error("chunkSize must be between 1 and 250.");
+    if (requestedChunkSize !== undefined
+      && (!Number.isInteger(requestedChunkSize) || requestedChunkSize < 1 || requestedChunkSize > 250)) {
+      throw new Error("chunkSize must be between 1 and 250.");
+    }
     if (!Number.isInteger(leaseSeconds) || leaseSeconds < 30 || leaseSeconds > 900) throw new Error("leaseSeconds must be between 30 and 900.");
 
     const client = await this.db.connect();
@@ -456,7 +468,7 @@ export class PostgresBulkPublicationBatchStore {
         await client.query("COMMIT");
         return undefined;
       }
-      if (batch.lease_token && batch.lease_expires_at && new Date(String(batch.lease_expires_at)).getTime() > Date.now()) {
+      if (batch.lease_token && batch.lease_active === true) {
         await client.query("COMMIT");
         return undefined;
       }
@@ -477,7 +489,7 @@ export class PostgresBulkPublicationBatchStore {
          ORDER BY sequence_no
          LIMIT $3
          FOR UPDATE`,
-        [input.batchId, Number(batch.next_sequence), chunkSize],
+        [input.batchId, Number(batch.next_sequence), requestedChunkSize ?? Number(batch.chunk_size)],
       );
       if (pending.rows.length === 0) {
         await client.query(
@@ -498,22 +510,24 @@ export class PostgresBulkPublicationBatchStore {
       }
 
       const leaseToken = randomUUID();
-      const leaseExpiresAt = new Date(Date.now() + leaseSeconds * 1000).toISOString();
       const itemIds = pending.rows.map((row) => String(row.id));
       await client.query(
         `UPDATE bulk_publication_batch_items
          SET status='PROCESSING', attempts=attempts+1, claim_token=$2::uuid,
-             lease_expires_at=$3::timestamptz, updated_at=now()
+             lease_expires_at=now()+($3::int * interval '1 second'), updated_at=now()
          WHERE batch_id=$1::uuid AND id=ANY($4::uuid[])`,
-        [input.batchId, leaseToken, leaseExpiresAt, itemIds],
+        [input.batchId, leaseToken, leaseSeconds, itemIds],
       );
-      await client.query(
+      const batchLease = await client.query(
         `UPDATE bulk_publication_batches
-         SET status='RUNNING', lease_token=$2::uuid, lease_expires_at=$3::timestamptz,
+         SET status='RUNNING', lease_token=$2::uuid,
+             lease_expires_at=now()+($3::int * interval '1 second'),
              started_at=COALESCE(started_at, now()), updated_at=now()
-         WHERE id=$1::uuid`,
-        [input.batchId, leaseToken, leaseExpiresAt],
+         WHERE id=$1::uuid
+         RETURNING lease_expires_at::text`,
+        [input.batchId, leaseToken, leaseSeconds],
       );
+      const leaseExpiresAt = new Date(String(batchLease.rows[0]?.lease_expires_at)).toISOString();
       await client.query(
         `INSERT INTO bulk_publication_batch_events(batch_id, actor_user_id, event_type, payload)
          VALUES ($1::uuid, $2::uuid, 'CHUNK_CLAIMED', $3::jsonb)`,
