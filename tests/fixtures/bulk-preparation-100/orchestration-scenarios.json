@@ -17,10 +17,9 @@
         }
       ],
       "expectedAttemptSequence": [
-        "REMOVE_MAPPING_SNAPSHOT_BEFORE_CLAIM",
-        "RUN_PREPARATION_WORKER"
+        "BLOCKED"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "BLOCKED",
       "expectedDbEffects": {
         "modelCalls": 0,
         "versions": 0,
@@ -42,10 +41,9 @@
         }
       ],
       "expectedAttemptSequence": [
-        "ALTER_IMMUTABLE_SNAPSHOT_DEFINITION",
-        "RUN_PREPARATION_WORKER"
+        "BLOCKED"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "BLOCKED",
       "expectedDbEffects": {
         "modelCalls": 0,
         "versions": 0,
@@ -67,10 +65,9 @@
         }
       ],
       "expectedAttemptSequence": [
-        "ALTER_SNAPSHOT_HASH",
-        "RUN_PREPARATION_WORKER"
+        "BLOCKED"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "BLOCKED",
       "expectedDbEffects": {
         "modelCalls": 0,
         "versions": 0,
@@ -94,10 +91,11 @@
         }
       ],
       "expectedAttemptSequence": [
-        "MUTATE_MAPPED_SOURCE_ID_AFTER_MAPPING",
-        "RUN_PREPARATION_WORKER"
+        "BLOCKED",
+        "BLOCKED",
+        "BLOCKED"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "BLOCKED",
       "expectedDbEffects": {
         "modelCalls": 0,
         "versions": 0,
@@ -120,10 +118,10 @@
         }
       ],
       "expectedAttemptSequence": [
-        "DO_NOT_SEED_REFERENCED_PROPERTY_UUIDS",
-        "RUN_PREPARATION_WORKER"
+        "BLOCKED",
+        "BLOCKED"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "BLOCKED",
       "expectedDbEffects": {
         "modelCalls": 0,
         "versions": 0,
@@ -145,10 +143,9 @@
         }
       ],
       "expectedAttemptSequence": [
-        "SEED_PASSPORT_FOR_DIFFERENT_PROPERTY",
-        "RUN_PREPARATION_WORKER"
+        "BLOCKED"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "BLOCKED",
       "expectedDbEffects": {
         "modelCalls": 0,
         "versions": 0,
@@ -170,10 +167,9 @@
         }
       ],
       "expectedAttemptSequence": [
-        "SEED_PASSPORT_STATUS_PENDING",
-        "RUN_PREPARATION_WORKER"
+        "BLOCKED"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "BLOCKED",
       "expectedDbEffects": {
         "modelCalls": 0,
         "versions": 0,
@@ -195,10 +191,9 @@
         }
       ],
       "expectedAttemptSequence": [
-        "CHANGE_REVIEWED_FIELDS_AFTER_SNAPSHOT",
-        "RUN_PREPARATION_WORKER"
+        "BLOCKED"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "BLOCKED",
       "expectedDbEffects": {
         "modelCalls": 0,
         "versions": 0,
@@ -222,10 +217,11 @@
         }
       ],
       "expectedAttemptSequence": [
-        "SET_NON_APARTMENT_OR_NON_CREATE_ACTIONS",
-        "RUN_PREPARATION_WORKER"
+        "BLOCKED",
+        "BLOCKED",
+        "BLOCKED"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "BLOCKED",
       "expectedDbEffects": {
         "modelCalls": 0,
         "versions": 0,
@@ -247,10 +243,9 @@
         }
       ],
       "expectedAttemptSequence": [
-        "DEACTIVATE_EMPLOYEE_OR_REMOVE_ALLOWED_ROLE",
-        "POST_QUEUE_OR_CLAIM"
+        "DENIED"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "PENDING",
       "expectedDbEffects": {
         "modelCalls": 0,
         "versions": 0,
@@ -272,10 +267,9 @@
         }
       ],
       "expectedAttemptSequence": [
-        "REMOVE_PROPERTY_GRANT",
-        "RUN_PREPARATION_WORKER"
+        "BLOCKED"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "BLOCKED",
       "expectedDbEffects": {
         "modelCalls": 0,
         "versions": 0,
@@ -300,11 +294,10 @@
         }
       ],
       "expectedAttemptSequence": [
-        "START_MODEL_CALL",
-        "REVOKE_PROPERTY_GRANT_BEFORE_FINAL_SAVE",
-        "RELEASE_MODEL_RESULT"
+        "MODEL_STARTED",
+        "BLOCKED"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "BLOCKED",
       "expectedDbEffects": {
         "modelCalls": 1,
         "versions": 0,
@@ -329,11 +322,11 @@
         }
       ],
       "expectedAttemptSequence": [
-        "GENERATE_WITH_AUTHORIZED_EMPLOYEE",
-        "READ_RESULT_AS_UNAUTHORIZED_EMPLOYEE",
-        "RETRY_AS_UNAUTHORIZED_EMPLOYEE"
+        "GENERATED_NEEDS_REVIEW",
+        "READ_DENIED",
+        "RETRY_DENIED"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
       "expectedDbEffects": {
         "modelCalls": 1,
         "versions": 1,
@@ -361,12 +354,11 @@
         }
       ],
       "expectedAttemptSequence": [
-        "PAUSE_MODEL_RETURN_UNTIL_LEASE_EXPIRES",
-        "RECLAIM_WITH_NEW_LEASE",
-        "RETURN_STALE_MODEL_RESULT",
-        "RUN_CURRENT_OWNER"
+        "LEASE_LOST",
+        "RECLAIMED",
+        "GENERATED_NEEDS_REVIEW"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
       "expectedDbEffects": {
         "modelCalls": 2,
         "versions": 1,
@@ -392,11 +384,11 @@
         }
       ],
       "expectedAttemptSequence": [
-        "FAIL_HEARTBEAT_DURING_MODEL_CALL",
-        "STOP_OLD_WORKER",
-        "RECLAIM_AND_RETRY"
+        "HEARTBEAT_LOST",
+        "RECLAIMED",
+        "GENERATED_NEEDS_REVIEW"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
       "expectedDbEffects": {
         "modelCalls": 2,
         "versions": 1,
@@ -425,12 +417,12 @@
         }
       ],
       "expectedAttemptSequence": [
-        "EXPIRE_ITEM_CLAIM",
-        "RECLAIM_WITH_NEW_TOKEN",
-        "RETURN_OLD_WORKER_RESULT",
-        "COMPLETE_WITH_NEW_OWNER"
+        "CLAIM_EXPIRED",
+        "RECLAIMED",
+        "STALE_SAVE_DENIED",
+        "GENERATED_NEEDS_REVIEW"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
       "expectedDbEffects": {
         "modelCalls": 2,
         "versions": 1,
@@ -459,12 +451,11 @@
         }
       ],
       "expectedAttemptSequence": [
-        "START_OLD_WORKER_MODEL_CALL",
-        "RECLAIM_ITEM",
-        "RETURN_LATE_OLD_WORKER",
-        "SAVE_WITH_CURRENT_LEASE"
+        "RECLAIMED",
+        "STALE_SAVE_DENIED",
+        "GENERATED_NEEDS_REVIEW"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
       "expectedDbEffects": {
         "modelCalls": 2,
         "versions": 1,
@@ -487,10 +478,10 @@
         }
       ],
       "expectedAttemptSequence": [
-        "SAVE_CANONICAL_RESULT",
-        "REPLAY_IDENTICAL_FULL_TUPLE"
+        "CREATED",
+        "CANONICAL_RESULT_RETURNED"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
       "expectedDbEffects": {
         "versions": 1,
         "auditRows": 1,
@@ -512,10 +503,10 @@
         }
       ],
       "expectedAttemptSequence": [
-        "SAVE_CANONICAL_RESULT",
-        "REPLAY_WITH_CHANGED_ACTOR_PROPERTY_OR_INPUT"
+        "CREATED",
+        "CONFLICT"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
       "expectedDbEffects": {
         "versions": 1,
         "auditRows": 1,
@@ -537,10 +528,10 @@
         }
       ],
       "expectedAttemptSequence": [
-        "SAVE_CANONICAL_RESULT",
-        "REPLAY_WITH_CHANGED_VERSION_ORDER_OR_PAYLOAD"
+        "CREATED",
+        "CONFLICT"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
       "expectedDbEffects": {
         "versions": 1,
         "auditRows": 1,
@@ -568,12 +559,11 @@
         }
       ],
       "expectedAttemptSequence": [
-        "CLAIM_AND_PROCESS_CHUNK",
-        "STOP_WORKER_AFTER_COMMIT_OR_BEFORE_ACK",
-        "RESTART_WORKER",
-        "RECONCILE_CANONICAL_RESULT"
+        "CLAIMED",
+        "RESTARTED",
+        "GENERATED_NEEDS_REVIEW"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
       "expectedDbEffects": {
         "versions": 1,
         "auditRows": 1,
@@ -601,12 +591,12 @@
         }
       ],
       "expectedAttemptSequence": [
-        "QUEUE_BATCH",
-        "PAUSE_BEFORE_MODEL_CALL",
-        "RESUME_BATCH",
-        "RUN_WORKER"
+        "QUEUED",
+        "PAUSED",
+        "RESUMED",
+        "GENERATED_NEEDS_REVIEW"
       ],
-      "expectedFinalDisposition": "SCENARIO_DEFINED_IN_EXPECTED_OUTCOMES",
+      "expectedFinalDisposition": "GENERATED_NEEDS_REVIEW",
       "expectedDbEffects": {
         "versions": 1,
         "auditRows": 1,
