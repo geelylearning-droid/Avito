@@ -112,6 +112,50 @@
         "GENERATED_NEEDS_REVIEW"
       ],
       "expected_duplicate_versions": 0
+    },
+    {
+      "scenario_id": "ORCH-SOURCE-ID-MISMATCH",
+      "type": "source_id_mismatch",
+      "test_case_ids": [
+        "SOURCE_MISMATCH-001",
+        "SOURCE_MISMATCH-002",
+        "SOURCE_MISMATCH-003"
+      ],
+      "steps": [
+        "persist_source_record_id",
+        "mutate_mapped_source_id_after_mapping",
+        "claim_preparation"
+      ],
+      "expected_attempt_sequence": [
+        "SOURCE_ID_MISMATCH",
+        "BLOCKED"
+      ],
+      "expected_model_calls": 0,
+      "expected_persisted_versions": 0,
+      "expected_audit_outcome": "NONE"
+    },
+    {
+      "scenario_id": "ORCH-SNAPSHOT-INTEGRITY",
+      "type": "snapshot_integrity",
+      "test_case_ids": [
+        "SNAPSHOT_MISMATCH-001",
+        "SNAPSHOT_MISMATCH-002",
+        "SNAPSHOT_MISMATCH-003"
+      ],
+      "steps": [
+        "create_batch_without_snapshot",
+        "insert_altered_definition_with_old_hash",
+        "insert_invalid_snapshot_hash",
+        "attempt_preparation_claim"
+      ],
+      "expected_attempt_sequence": [
+        "BLOCKED",
+        "BLOCKED",
+        "BLOCKED"
+      ],
+      "expected_model_calls": 0,
+      "expected_persisted_versions": 0,
+      "expected_audit_outcome": "NONE"
     }
   ]
 }
