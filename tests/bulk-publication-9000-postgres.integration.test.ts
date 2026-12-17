@@ -394,7 +394,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
       "source_id,property_type,area",
       ...Array.from({ length: 100 }, (_, index) =>
         `prep-property-${String(index + 1).padStart(3, "0")},apartment,42`),
-    ].join("\\n");
+    ].join("\n");
     const preparationParsed = parseBulkCsv(preparationCsv);
     const preparationPlan = buildBulkImportPlan(preparationParsed, "source_id");
     const preparationBatch = await store.createBatch({
