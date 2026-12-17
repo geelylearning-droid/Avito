@@ -103,4 +103,18 @@ The raw business key is no longer flattened into a composite string. Duplicate d
 
 Bulk preparation now refuses to call the identity resolver unless all four fields are present. A lone `sourceId` cannot resolve a canonical object. The pure resolver contract accepts exactly one APPROVED mapping candidate returned by an exact-key lookup and blocks conflicts, pending/revoked mappings, incomplete approval metadata and invalid UUID targets. It checks approver UUID/timestamp shape only; the future approval/persistence layer must verify the actor's active admin authority and append an immutable audit event. No fuzzy matching or automatic property creation.
 
-This is **not a live identity registry**. There is no persistence table, approval UI or production resolver. The authoritative agency inventory source and ownership semantics remain unconfigured, so queueing stays disabled. The exact passport UUID is subsequently rechecked by the reviewed-draft service and authorized persistence path.
+This is **not a backend identity registry**. For phase one, Notion is the controlled operator register. The employee responsible for preparing/publishing the listing must confirm the exact object↔passport match and the review record must capture authenticated employee identity, timestamp, decision, exact passport reference and reason/evidence. Existing source `identity_status`/`review_status` values alone do not constitute approval. A Notion Person field is supporting evidence only until matched to an active Content Studio employee account, role and property grant. This human check does not prove legal agency ownership or publication authorization. No backend identity-registry table is created yet; queueing remains disabled until the employee review and authorization gates are actually implemented and accepted. The exact passport UUID is subsequently rechecked by the reviewed-draft service and authorized persistence path.
+
+
+## Phase-one operator verification in Notion (approved 17.12.2026)
+
+Notion is the controlled operational register for the first phase. For each property, the employee responsible for the listing must explicitly confirm the intended canonical property and the exact passport/document to use. The review record must preserve the authenticated employee, timestamp, decision, exact passport reference and reason/evidence. Missing, rejected, stale or conflicting reviews block preparation. A changed source identity or passport requires a new review.
+
+Keep three distinct concepts separate:
+- **Object↔passport match:** confirmed by the responsible publishing employee.
+- **Agency ownership/representation:** not proven by a Notion select or by the employee's match confirmation; requires separate evidence if the product later makes ownership claims.
+- **Publication authorization:** checked independently through active employee role/property grant and platform/account rules.
+
+The current Notion schema's source `identity_status`, `review_status` and agency relationship values are source assertions, not a trusted approval audit. A Person property can support operator UX, but backend must bind it to an authenticated active employee account. This is a future implementation gate; aggregate preview remains read-only and queue-disabled until the workflow is implemented, reviewed and employee-accepted.
+
+No separate backend identity registry is required in phase one. Revisit migration after observing real operator usage, corrections, conflicts and audit needs.
