@@ -59,6 +59,8 @@ import { buildPromotionDoseLearningReport } from "../src/application/experiments
 import { loadAvitoConfig } from "../src/integrations/avito/config.js";
 import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
+import { NotionReadOnlyClient } from "../src/infrastructure/notion/notion-readonly-client.js";
+import { previewNotionInventory } from "../src/application/ingestion/notion-inventory-preview.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
 assertLoopbackBindHost(host);
@@ -67,6 +69,10 @@ const apiKey = process.env.OPENAI_API_KEY;
 const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
 const openAiApiBaseUrl = (process.env.OPENAI_API_BASE_URL ?? "https://api.openai.com").replace(/\/+$/, "");
 const databaseUrl = process.env.DATABASE_URL?.trim();
+const notionApiToken = process.env.NOTION_API_TOKEN?.trim();
+const notionPropertyDataSourceId = process.env.NOTION_PROPERTY_DATA_SOURCE_ID?.trim();
+const notionComplexDataSourceId = process.env.NOTION_COMPLEX_DATA_SOURCE_ID?.trim();
+const notionReadOnlyClient = notionApiToken ? new NotionReadOnlyClient({ token: notionApiToken }) : undefined;
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
 const mediaStorage = new LocalMediaStorage(process.env.CONTENT_STUDIO_MEDIA_DIR ?? "data/content-studio-media");
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
@@ -131,6 +137,14 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </section><section class="photo-panel" id="bulk-publication-panel" style="margin:0 0 20px" hidden>
 <h2>Массовая подготовка объявлений</h2>
 <p>Загрузите CSV или XLSX до 9&nbsp;000 строк. Система сохранит пакет и построчный предварительный разбор. На этом этапе существующие объявления ещё не сверяются, а публикация и изменения на Avito не выполняются.</p>
+<div id="notion-preview-panel" class="photo-card" style="margin:16px 0" hidden>
+<strong>Предварительная проверка инвентаря Notion</strong>
+<p class="muted">Только чтение двух баз. Проверка не создаёт пакет, не изменяет записи и не запускает генерацию. Доступ пока только у администратора.</p>
+<button class="copy" id="notion-preview-run" type="button">Проверить Notion</button>
+<p id="notion-preview-status" class="muted" aria-live="polite">Ожидает запуска.</p>
+<div id="notion-preview-summary" class="photo-grid"></div>
+<div id="notion-preview-samples" class="photo-grid"></div>
+</div>
 <form id="bulk-import-form">
 <div class="field"><label for="bulk-import-file">Файл инвентаризации</label><input id="bulk-import-file" type="file" accept=".csv,.xlsx" required></div>
 <div class="field"><label for="bulk-source-id-column">Столбец с вашим стабильным ID объекта</label><input id="bulk-source-id-column" maxlength="128" placeholder="Например: object_id" required></div>
@@ -1187,6 +1201,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
     if(!panel)return;
     panel.hidden=!authUser;
     byId("bulk-import-form").hidden=!authUser||!(authUser.role==="admin"||authUser.role==="reviewer");
+    byId("notion-preview-panel").hidden=!authUser||authUser.role!=="admin";
     if(!authUser){selectedBulkBatchId=null;selectedBulkAfterSequence=0;byId("bulk-batch-list").replaceChildren();byId("bulk-batch-detail").replaceChildren();byId("bulk-mapping-editor").replaceChildren();return;}
     const list=byId("bulk-batch-list");
     list.replaceChildren();
@@ -1205,6 +1220,26 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       });
     }catch(error){const message=document.createElement("p");message.className="muted";message.textContent=error.message;list.append(message);}
   }
+  byId("notion-preview-run").addEventListener("click",async function(){
+    const button=byId("notion-preview-run"),status=byId("notion-preview-status"),summary=byId("notion-preview-summary"),samples=byId("notion-preview-samples");
+    if(!authUser||authUser.role!=="admin"){setText("notion-preview-status","Предварительный просмотр доступен только администратору.");return;}
+    button.disabled=true;setText("notion-preview-status","Читаем схемы и страницы двух баз Notion…");summary.replaceChildren();samples.replaceChildren();
+    try{
+      const data=await request("/api/notion/inventory/preview");
+      setText("notion-preview-status","Результат: "+data.status+" · очередь разрешена: "+(data.queueEligible?"да":"нет")+" · проверено "+new Date(data.observedAt).toLocaleString("ru-RU"));
+      const cards=[
+        ["Объекты",data.summary?.propertiesRead??0,"карантин: "+(data.summary?.quarantinedProperties??0)],
+        ["ЖК",data.summary?.complexesRead??0,"карантин: "+(data.summary?.quarantinedComplexes??0)],
+        ["Ошибки маппинга",data.summary?.issues??0,"записей требуют проверки: "+(data.summary?.propertiesNeedingReview??0)],
+      ];
+      cards.forEach(function(item){const card=document.createElement("article");card.className="photo-card";const title=document.createElement("strong");title.textContent=item[0]+": "+item[1];const detail=document.createElement("p");detail.className="muted";detail.textContent=item[2];card.append(title,detail);summary.append(card);});
+      (data.blockers||[]).forEach(function(code){const p=document.createElement("p");p.className="muted";p.textContent="Блокер: "+code;summary.append(p);});
+      (data.sampleProperties||[]).forEach(function(item){const card=document.createElement("article");card.className="photo-card";const title=document.createElement("strong");title.textContent=item.title||"Объект без названия";const details=document.createElement("p");details.className="photo-feedback";details.textContent=[item.externalSourceId||"без agency ID",item.city,item.address,item.complexName,item.rooms==null?null:item.rooms+" комн.",item.areaM2==null?null:item.areaM2+" м²",item.priceRub==null?null:Number(item.priceRub).toLocaleString("ru-RU")+" ₽",item.readiness].filter(Boolean).join(" · ");const issues=document.createElement("p");issues.className="muted";issues.textContent=(item.issues||[]).join(", ")||"Без структурных ошибок; требуется backend review.";card.append(title,details,issues);samples.append(card);});
+      if(!data.sampleProperties?.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="Нет строк для отображения. Проверьте статус источников и ошибки выше.";samples.append(empty);}
+      if(data.error){const error=document.createElement("p");error.className="muted";error.textContent="Ошибка источника: "+data.error.code;summary.append(error);}
+    }catch(error){setText("notion-preview-status","Не удалось получить предварительный просмотр: "+error.message);}
+    finally{button.disabled=false;}
+  });
   async function loadBulkMappingEditor(batchId){
     const target=byId("bulk-mapping-editor");
     if(!target)return;
@@ -2199,6 +2234,59 @@ const server = createServer(async (req, res) => {
           return;
         }
       }
+    }
+
+    if (req.method === "GET" && req.url === "/api/notion/inventory/preview") {
+      const session = await resolveEmployeeSession(req);
+      if (!session) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      if (session.user.role !== "admin") { sendJson(res, 403, { error: "Administrator role required for full inventory preview." }); return; }
+      if (!notionReadOnlyClient || !notionPropertyDataSourceId || !notionComplexDataSourceId) {
+        sendJson(res, 503, { error: "Notion preview is not configured. Set NOTION_API_TOKEN, NOTION_PROPERTY_DATA_SOURCE_ID and NOTION_COMPLEX_DATA_SOURCE_ID in the server secret environment." });
+        return;
+      }
+      const preview = await previewNotionInventory({
+        client: notionReadOnlyClient,
+        propertyDataSourceId: notionPropertyDataSourceId,
+        complexDataSourceId: notionComplexDataSourceId,
+        scopeKey: "agency-portfolio",
+      });
+      const issueCounts: Record<string, number> = {};
+      for (const issue of preview.mapped?.issues ?? []) issueCounts[issue.code] = (issueCounts[issue.code] ?? 0) + 1;
+      const sampleProperties = (preview.mapped?.properties ?? []).slice(0, 25).map(item => ({
+        notionPageId: item.sourcePageId,
+        externalSourceId: item.externalSourceId,
+        sourceNamespace: item.sourceNamespace,
+        title: item.values.object_title,
+        city: item.values.city,
+        address: item.values.address,
+        complexName: item.complex?.complexName,
+        rooms: item.values.rooms,
+        areaM2: item.values.area_total_m2,
+        priceRub: item.values.price_rub_amount,
+        readiness: item.readiness,
+        issues: item.issues.map(issue => issue.code),
+      }));
+      const sampleComplexes = (preview.mapped?.complexes ?? []).slice(0, 25).map(item => ({
+        notionPageId: item.sourcePageId,
+        externalSourceId: item.externalSourceId,
+        sourceNamespace: item.sourceNamespace,
+        complexName: item.complexName,
+        readiness: item.readiness,
+        issues: item.issues.map(issue => issue.code),
+      }));
+      sendJson(res, 200, {
+        status: preview.status,
+        queueEligible: false,
+        observedAt: preview.observedAt,
+        sourceRuns: preview.sourceRuns,
+        summary: preview.summary,
+        blockers: preview.blockers,
+        error: preview.error,
+        issueCounts,
+        sampleProperties,
+        sampleComplexes,
+      });
+      return;
     }
 
     if (req.method === "GET" && req.url === "/api/financial-center/latest") {
