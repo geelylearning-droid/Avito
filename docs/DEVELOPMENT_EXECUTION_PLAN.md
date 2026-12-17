@@ -410,7 +410,7 @@ Rules:
 
 ## 5. Immediate next actions (ordered)
 
-1. Run a focused PostgreSQL comparison spike: current one-shot bulk worker and lease lifecycle versus pg-boss batch-level orchestration. Measure restart/recovery, duplicate protection, bounded concurrency, failure retry, operational complexity and migration cost. Do not replace our batch/item ledger.
+1. Source-level pg-boss comparison completed. Defer the runtime spike and dependency: current batch/item tables already provide durable queue state, leases, stale-worker fencing and crash recovery; pg-boss would add a second job ledger and would not by itself enable parallel chunks inside one batch. Revisit only if measured B2/B3 work requires delayed retries/DLQ, multi-queue priority, scheduled orchestration or worker-fleet management beyond the current ledger and deployment scheduler.
 2. Complete/verify the authoritative internal property-inventory source contract, then implement versioned field mapping, reviewed passport linking and inventory reconciliation before any row can become READY. Preserve per-item provenance and fail-closed review.
 3. B0: obtain a usable official current residential-real-estate Autoload category tree/field definition and inspect the XML checker; if inaccessible without account connection, document the blocker and request an official template from the owner before schema-specific XML work.
 4. B0: complete a field-by-field passport-to-category contract matrix with source, retrieval date, required/conditional status, enum values, dependencies and confidence. Keep unknown fields explicitly UNKNOWN.
