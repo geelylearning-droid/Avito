@@ -28,7 +28,8 @@ test("100-row bulk-preparation fixture is deterministic, integrity-checked and e
     fixtureFile("mapping-snapshot.json"),
     fixtureFile("expected-outcomes.json"),
     fixtureFile("orchestration-scenarios.json"),
-    fixtureFile("fixture-manifest.json"),\n    fixtureFile("README.md"),
+    fixtureFile("fixture-manifest.json"),
+    fixtureFile("README.md"),
   ]);
   const manifest = JSON.parse(manifestText) as { fixtureId: string; rowCount: number; sourceNamespace: string; headerFingerprint: string; snapshotSha256: string; sha256: Record<string, string> };
   const integrityInputs: Record<string, string> = {
@@ -36,7 +37,8 @@ test("100-row bulk-preparation fixture is deterministic, integrity-checked and e
     "mapping-template.json": templateText,
     "mapping-snapshot.json": snapshotText,
     "expected-outcomes.json": outcomesText,
-    "orchestration-scenarios.json": scenariosText,\n    "README.md": readmeText,
+    "orchestration-scenarios.json": scenariosText,
+    "README.md": readmeText,
   };
   for (const [name, content] of Object.entries(integrityInputs)) {
     assert.equal(createHash("sha256").update(content, "utf8").digest("hex"), manifest.sha256[name], name + " SHA-256");
@@ -50,7 +52,9 @@ test("100-row bulk-preparation fixture is deterministic, integrity-checked and e
   assert.equal(manifest.fixtureId, "bulk-preparation-100-v1");
   assert.equal(manifest.rowCount, 100);
   assert.equal(snapshot.immutable, true);
-  assert.equal(snapshot.sourceNamespace, manifest.sourceNamespace);\n  assert.equal(snapshot.snapshotSha256, createHash("sha256").update(stableJson(snapshot.snapshotMaterial), "utf8").digest("hex"));\n  assert.equal(snapshot.snapshotSha256, manifest.snapshotSha256);
+  assert.equal(snapshot.sourceNamespace, manifest.sourceNamespace);
+  assert.equal(snapshot.snapshotSha256, createHash("sha256").update(stableJson(snapshot.snapshotMaterial), "utf8").digest("hex"));
+  assert.equal(snapshot.snapshotSha256, manifest.snapshotSha256);
   assert.equal(template.sourceNamespace, manifest.sourceNamespace);
   assert.deepEqual(snapshot.definition, template);
   assert.equal(template.headerFingerprint, manifest.headerFingerprint);
@@ -58,7 +62,8 @@ test("100-row bulk-preparation fixture is deterministic, integrity-checked and e
   const parsed = parseBulkCsv(csv);
   assert.equal(parsed.rows.length, 100);
   assert.equal(parsed.headers.includes("source_namespace"), false);
-  assert.equal(parsed.headers.includes("expected_final_disposition"), false);\n  assert.equal(parsed.headers.some(header => header.startsWith("expected_")), false);
+  assert.equal(parsed.headers.includes("expected_final_disposition"), false);
+  assert.equal(parsed.headers.some(header => header.startsWith("expected_")), false);
 
   const mapped = mapBulkRows(parsed.rows, parsed.headers, template);
   assert.equal(mapped.length, 100);
