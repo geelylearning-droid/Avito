@@ -69,7 +69,7 @@ test("bulk mapping progress and previews are rendered from text-only server data
 
 test("demo preview browser JavaScript is syntactically valid and served from an isolated route", () => {
   const page = readFileSync(new URL("../docs/demo/index.html", import.meta.url), "utf8");
-  const scripts = [...page.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+  const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert.ok(scripts.length > 0, "demo page must contain its browser script");
   for (const [index, match] of scripts.entries()) {
     assert.ok(match[1]);
