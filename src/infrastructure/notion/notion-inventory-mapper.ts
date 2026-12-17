@@ -132,7 +132,11 @@ export interface NotionMappedInventory {
   properties: NotionMappedProperty[];
   complexes: NotionMappedComplex[];
   issues: NotionMappingIssue[];
-  readiness: "NEEDS_REVIEW" | "QUARANTINED";
+  /** Transport-complete read is not proof of a transactionally consistent Notion snapshot. */
+  snapshotConsistency: "UNVERIFIED";
+  queueEligible: false;
+  blockers: readonly string[];
+  readiness: "PREVIEW_ONLY" | "QUARANTINED";
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -309,7 +313,15 @@ function mapComplexPage(
     values,
     provenance,
     issues,
-    readiness: issues.length ? "QUARANTINED" : "NEEDS_REVIEW",
+    snapshotConsistency: "UNVERIFIED",
+    queueEligible: false,
+    blockers: [
+      "NOTION_SNAPSHOT_CONSISTENCY_UNVERIFIED",
+      "CANONICAL_PROPERTY_IDENTITY_NOT_RECONCILED",
+      "AGENCY_RELATIONSHIP_NOT_VERIFIED",
+      "BACKEND_REVIEWED_PASSPORT_AND_PKP_NOT_CHECKED",
+    ],
+    readiness: issues.length ? "QUARANTINED" : "PREVIEW_ONLY",
   };
 }
 
@@ -319,7 +331,7 @@ export function mapNotionInventorySnapshots(input: {
   observedAt: string;
 }): NotionMappedInventory {
   if (!Number.isFinite(Date.parse(input.observedAt))) throw new Error("observedAt must be a valid ISO timestamp");
-  if (input.propertySnapshot.status !== "COMPLETE" || input.complexSnapshot.status !== "COMPLETE") {
+  if (input.propertySnapshot.readStatus !== "COMPLETE" || input.complexSnapshot.readStatus !== "COMPLETE") {
     throw new Error("NOTION_SNAPSHOT_INCOMPLETE");
   }
   const complexes = input.complexSnapshot.pages.map(page => mapComplexPage(page, input.complexSnapshot, input.observedAt));
