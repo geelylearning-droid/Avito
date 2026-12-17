@@ -124,7 +124,8 @@ export interface NotionMappingIssue {
     | "COMPLEX_RELATION_AMBIGUOUS"
     | "COMPLEX_RELATION_UNRESOLVED"
     | "DUPLICATE_AGENCY_SOURCE_ID"
-    | "DUPLICATE_COMPLEX_SOURCE_ID";
+    | "DUPLICATE_COMPLEX_SOURCE_ID"
+    | "DUPLICATE_NOTION_PAGE_ID";
   message: string;
   property?: string;
 }
@@ -395,7 +396,15 @@ export function mapNotionInventorySnapshots(input: {
     throw new Error("NOTION_SNAPSHOT_INCOMPLETE");
   }
   const complexes = input.complexSnapshot.pages.map(page => mapComplexPage(page, input.complexSnapshot, input.observedAt));
-  const complexByPageId = new Map(complexes.map(complex => [complex.sourcePageId, complex]));
+  const complexPageCounts = new Map<string, number>();
+  for (const complex of complexes) complexPageCounts.set(complex.sourcePageId, (complexPageCounts.get(complex.sourcePageId) ?? 0) + 1);
+  for (const complex of complexes) {
+    if ((complexPageCounts.get(complex.sourcePageId) ?? 0) > 1) {
+      complex.issues.push({ code: "DUPLICATE_NOTION_PAGE_ID", message: "Duplicate Notion page ID appeared in the same data-source snapshot." });
+      complex.readiness = "QUARANTINED";
+    }
+  }
+  const complexByPageId = new Map(complexes.filter(complex => (complexPageCounts.get(complex.sourcePageId) ?? 0) === 1).map(complex => [complex.sourcePageId, complex]));
   const complexCounts = new Map<string, number>();
   for (const complex of complexes) {
     if (complex.externalSourceId && complex.sourceNamespace) {
@@ -470,6 +479,15 @@ export function mapNotionInventorySnapshots(input: {
       readiness: issues.length ? "QUARANTINED" : "NEEDS_REVIEW",
     };
   });
+
+  const propertyPageCounts = new Map<string, number>();
+  for (const property of properties) propertyPageCounts.set(property.sourcePageId, (propertyPageCounts.get(property.sourcePageId) ?? 0) + 1);
+  for (const property of properties) {
+    if ((propertyPageCounts.get(property.sourcePageId) ?? 0) > 1) {
+      property.issues.push({ code: "DUPLICATE_NOTION_PAGE_ID", message: "Duplicate Notion page ID appeared in the same data-source snapshot." });
+      property.readiness = "QUARANTINED";
+    }
+  }
 
   const externalCounts = new Map<string, number>();
   for (const property of properties) {
