@@ -4,6 +4,7 @@ import {
   type ReviewedDraftGenerationResult,
 } from "../content/reviewed-draft-service.js";
 import type { CopywriterModel } from "../content/ai-copywriter.js";
+import type { PropertyIdentityReference } from "../ingestion/property-identity-resolution.js";
 import type { BulkPreparationItem, ClaimedBulkPreparationChunk, BulkPreparationItemCompletion } from "../../infrastructure/db/postgres-bulk-publication-preparation-store.js";
 
 export interface BulkPreparationWorkerStore {
@@ -30,7 +31,7 @@ export interface BulkPreparationIdentity {
  * authoritative agency inventory contract; tests may inject deterministic fixtures.
  */
 export interface BulkPreparationIdentityResolver {
-  resolve(sourceId: string, item: BulkPreparationItem): Promise<BulkPreparationIdentity | undefined>;
+  resolve(reference: PropertyIdentityReference, item: BulkPreparationItem): Promise<BulkPreparationIdentity | undefined>;
 }
 
 export interface ReviewedDraftBatchProcessorOptions {
@@ -75,14 +76,20 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
         issues: [issue("inventory_reconciliation_required", "Обновление существующего объекта или повторная запись требует отдельной сверки с подтверждённым реестром агентства.")],
       };
     }
-    const sourceId = textValue(item.mappedFields.sourceId);
-    if (!sourceId) {
+    const reference: PropertyIdentityReference = {
+      sourceKey: textValue(item.mappedFields.sourceKey) ?? "",
+      sourceRecordId: textValue(item.mappedFields.sourceRecordId) ?? "",
+      sourceNamespace: textValue(item.mappedFields.sourceNamespace) ?? "",
+      externalPropertyKey: textValue(item.mappedFields.externalPropertyKey) ?? "",
+    };
+    if (!reference.sourceKey.trim() || !reference.sourceRecordId.trim()
+        || !reference.sourceNamespace.trim() || !reference.externalPropertyKey.trim()) {
       return {
-        itemId: item.id,status:"BLOCKED",errorCode:"SOURCE_ID_MISSING",
-        issues:[issue("source_id_missing","Не найден стабильный идентификатор исходного объекта.")],
+        itemId: item.id,status:"BLOCKED",errorCode:"SOURCE_IDENTITY_REFERENCE_INCOMPLETE",
+        issues:[issue("source_identity_reference_incomplete","Для сопоставления нужны технический ключ источника, ID записи, namespace и стабильный бизнес-ключ объекта. Один sourceId недостаточен.")],
       };
     }
-    const identity = await options.identityResolver.resolve(sourceId, item);
+    const identity = await options.identityResolver.resolve(reference, item);
     if (!identity || !UUID.test(identity.propertyId) || !UUID.test(identity.passportId)) {
       return {
         itemId:item.id,status:"BLOCKED",errorCode:"PROPERTY_IDENTITY_UNRESOLVED",
