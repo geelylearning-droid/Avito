@@ -1,7 +1,7 @@
 # 100-object Publication Studio vertical slice — acceptance contract
 
 **Date:** 2026-12-17  
-**Status:** Approved next implementation target; specification only  
+**Status:** BACKEND ORCHESTRATION SUB-SLICE IMPLEMENTED; exact-SHA CI pending on PR #225. Full 100-object vertical slice remains OPEN.  
 **Parent decision:** [Vertical-slice-first delivery ADR](adr/2026-12-17-vertical-slice-first-delivery.md)  
 **Operational ledger:** [DEVELOPMENT_EXECUTION_PLAN.md](DEVELOPMENT_EXECUTION_PLAN.md)
 
@@ -91,3 +91,30 @@ A disposable isolated PostgreSQL test environment and local synthetic model endp
 - PR #187 single-property candidate: [#187](https://github.com/geelylearning-droid/Avito/pull/187), exact SHA `46ee12e5c056a0ccca64b94169d37d2048189a6f`, CI run #49910161321.
 - PR #223 B2e mapping progress/preview: [#223](https://github.com/geelylearning-droid/Avito/pull/223), exact SHA `0c9d1221ffc07d7f2bb46e9fa19093db12560382`, CI run #50050267027; both required jobs succeeded.
 - PR #202 documentation ledger: [#202](https://github.com/geelylearning-droid/Avito/pull/202), exact SHA `507d75a715d495d92a3b3564bafa23a0f6dbf2d8`, CI run #50052162731; all required jobs succeeded. PR remains Draft/open and unmerged.
+
+
+## 8. Implementation evidence update — 2026-12-17
+
+PR [#225](https://github.com/geelylearning-droid/Avito/pull/225) adds the first bounded preparation-orchestration sub-slice on top of PR #224's shared reviewed-draft service. Current candidate SHA: `0eb31a0152828509e09bf64dc62abd4d7252407a`. Automatic CI run #50059348225 is in progress; no CI success is claimed until that exact run completes.
+
+Implemented in the candidate:
+- New forward migration `0071_bulk_publication_preparation.sql` adds preparation state to the existing batch/item ledger and stable idempotency/result fields to the append-only generation audit. No second queue.
+- `PostgresBulkPublicationPreparationStore` queues mapped batches, claims bounded chunks, records per-item outcomes, fences stale workers and resumes expired leases using database time.
+- The worker calls the exact shared `generateReviewedDraft` service from PR #224; passport review and PKP fact verification remain mandatory.
+- A stable batch-item idempotency key and deterministic version IDs prevent duplicate persisted versions/audit effects on retry. The saved response snapshot is returned on a repeated attempt.
+- The identity resolver is injected and deliberately has no production fallback. The test resolver is deterministic and synthetic only.
+- Rows are limited to explicitly mapped apartment records in this first slice. Generated rows remain `GENERATED_NEEDS_REVIEW`; invalid mapping, passport or fact evidence remains blocked/failed. No READY promotion or publication.
+
+Two complementary tests are included:
+1. A 100-item worker/processor test uses a synthetic model, deterministic fixture identity, fake database/content store, two bounded runs and a retry after persistence. It expects 96 generated-for-review items and 4 blocked items (invalid passport, two duplicate IDs, one mapping error); the retry must not call the model or save again.
+2. A real PostgreSQL store test uses a separate 100-item synthetic batch with 25-row chunks. It simulates an abandoned lease, expiry/reclaim, rejects stale-worker completion, and verifies 98 `GENERATED_NEEDS_REVIEW`, 1 `BLOCKED`, 1 `FAILED`, 100 item events and a completed batch.
+
+**Important acceptance boundary:** these are complementary backend tests, not yet one end-to-end PostgreSQL scenario that runs the real shared generator and real Content Studio persistence for all 100 objects in the same database. Employee UI/progress/review surface, browser walkthrough and production inventory/passport association are also still open. Production identity remains NOT_CONFIGURED; no CSV value, address or fuzzy match may substitute for it.
+
+Next:
+1. Complete exact-SHA CI for PR #225.
+2. Add the combined isolated PostgreSQL + shared-generator acceptance, including persisted idempotency/audit verification.
+3. Expose a safe employee progress and per-object review path only after the identity boundary is defined; browser acceptance remains separate.
+4. Keep production identity blocked until an authoritative agency inventory contract is selected.
+
+PR #224 and PR #225 remain Draft/open/unmerged. No `main` changes, Avito/CRM access, live listing mutations, XML generation or Autoload submission are authorized.
