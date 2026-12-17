@@ -1,3 +1,4 @@
+import { BulkPreparationAuthorizationError } from "../src/application/bulk-publication/preparation-contract.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -163,6 +164,7 @@ test("100-object preparation reuses reviewed draft service, isolates failures an
   });
   const processor=createReviewedDraftBatchItemProcessor({
     db,contentStore,modelFactory,apiKeyConfigured:true,modelName:"synthetic-test-model",identityResolver:resolver,
+    identityBinder:{async bind(){}},
   });
   const store=new MemoryPreparationStore(items);
   const first=await runBulkPreparationWorkerOnce(store,processor,{batchLimit:1,maxChunks:2,chunkSize:25});
@@ -240,6 +242,7 @@ test("preparation blocks rows without a verified immutable mapping snapshot befo
     modelFactory:()=>({async generate(){throw new Error("model must not be called");}}),
     apiKeyConfigured:true,modelName:"synthetic-test-model",
     identityResolver:{async resolve(){resolverCalls+=1;return undefined;}},
+    identityBinder:{async bind(){}},
   });
   const item:BulkPreparationItem={
     id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"stable-001",
@@ -281,14 +284,12 @@ test("preparation blocks a revoked property grant before any model call",async()
   let modelCalls=0;
   const propertyId=randomUUID(),passportId=randomUUID();
   const processor=createReviewedDraftBatchItemProcessor({
-    db:{async query(sql:string){
-      if(sql.includes("FROM content_studio_users employee"))return {rows:[]};
-      throw new Error("database must not be queried after authorization denial");
-    }},
+    db:{async query(){throw new Error("database must not be queried after authorization denial");}},
     contentStore:new MemoryContentStore(),
     modelFactory:()=>({async generate(){modelCalls+=1;throw new Error("model must not be called");}}),
     apiKeyConfigured:true,modelName:"synthetic-test-model",
     identityResolver:{async resolve(){return {propertyId,passportId};}},
+    identityBinder:{async bind(){throw new BulkPreparationAuthorizationError("grant revoked");}},
   });
   const item:BulkPreparationItem={
     id:randomUUID(),sequenceNo:1,rowNumber:2,sourceId:"stable-001",
@@ -297,7 +298,9 @@ test("preparation blocks a revoked property grant before any model call",async()
     mappedFields:{sourceId:"stable-001",propertyType:"apartment"},
     fieldProvenance:{},mappingIssues:[],attempts:0,
   };
-  const result=await processor(BATCH_ID,USER_ID,item);
+  const result=await processor(BATCH_ID,USER_ID,item,{
+    batchId:BATCH_ID,itemId:item.id,userId:USER_ID,batchLeaseToken:randomUUID(),itemClaimToken:randomUUID(),
+  });
   assert.equal(result.status,"BLOCKED");
   assert.equal(result.errorCode,"EMPLOYEE_AUTHORIZATION_REVOKED");
   assert.equal(modelCalls,0);
