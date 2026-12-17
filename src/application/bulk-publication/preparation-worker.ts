@@ -119,7 +119,7 @@ export function createReviewedDraftBatchItemProcessor(options: ReviewedDraftBatc
         issues:[issue("source_id_mismatch","Исходный source ID не совпадает с source ID в применённом сопоставлении.")],
       };
     }
-    let identity: ResolvedBulkPropertyIdentity | undefined;
+    let identity: BulkPreparationIdentity | undefined;
     try {
       identity = await options.identityResolver.resolve(item.sourceNamespace, sourceId, item);
     } catch (error) {
