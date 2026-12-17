@@ -104,26 +104,45 @@ const bulkPreparationProcessor = pool && contentStore && apiKey
   : undefined;
 let bulkPreparationWorkerPromise:Promise<void>|undefined;
 let bulkPreparationWorkerRequested=false;
+let bulkPreparationRetryTimer:ReturnType<typeof setTimeout>|undefined;
+function scheduleBulkPreparationRetry(delayMs:number):void {
+  if(!bulkPreparationStore||!bulkPreparationProcessor)return;
+  if(bulkPreparationRetryTimer)clearTimeout(bulkPreparationRetryTimer);
+  bulkPreparationRetryTimer=setTimeout(()=>{
+    bulkPreparationRetryTimer=undefined;
+    ensureBulkPreparationWorker();
+  },delayMs);
+  bulkPreparationRetryTimer.unref?.();
+}
 function ensureBulkPreparationWorker():void {
   if(!bulkPreparationStore||!bulkPreparationProcessor)return;
+  if(bulkPreparationRetryTimer){clearTimeout(bulkPreparationRetryTimer);bulkPreparationRetryTimer=undefined;}
   if(bulkPreparationWorkerPromise){bulkPreparationWorkerRequested=true;return;}
   bulkPreparationWorkerRequested=false;
   bulkPreparationWorkerPromise=(async()=>{
-    for(let cycle=0;cycle<50;cycle++){
-      const result=await runBulkPreparationWorkerOnce(bulkPreparationStore,bulkPreparationProcessor,{
-        batchLimit:10,maxChunks:10,chunkSize:5,leaseSeconds:300,
-      });
-      if(result.remainingWork)continue;
-      if(bulkPreparationWorkerRequested){bulkPreparationWorkerRequested=false;continue;}
-      if((await bulkPreparationStore.listRunnableBatches(10)).length>0)continue;
-      break;
+    let reachedCycleLimit=true;
+    let failed=false;
+    try{
+      for(let cycle=0;cycle<50;cycle++){
+        const result=await runBulkPreparationWorkerOnce(bulkPreparationStore,bulkPreparationProcessor,{
+          batchLimit:10,maxChunks:10,chunkSize:5,leaseSeconds:300,
+        });
+        if(result.remainingWork)continue;
+        if(bulkPreparationWorkerRequested){bulkPreparationWorkerRequested=false;continue;}
+        if((await bulkPreparationStore.listRunnableBatches(10)).length>0)continue;
+        reachedCycleLimit=false;
+        break;
+      }
+    }catch(error){
+      failed=true;
+      process.stderr.write("Bulk preparation worker stopped: "+(error instanceof Error?error.message:"unknown error")+"\n");
+    }finally{
+      bulkPreparationWorkerPromise=undefined;
+      if(bulkPreparationWorkerRequested){bulkPreparationWorkerRequested=false;ensureBulkPreparationWorker();return;}
+      // Recheck after the 300-second lease window so a worker crash/restart is recoverable.
+      scheduleBulkPreparationRetry(failed||reachedCycleLimit?30_000:310_000);
     }
-  })().catch(error=>{
-    process.stderr.write("Bulk preparation worker stopped: "+(error instanceof Error?error.message:"unknown error")+"\n");
-  }).finally(()=>{
-    bulkPreparationWorkerPromise=undefined;
-    if(bulkPreparationWorkerRequested){bulkPreparationWorkerRequested=false;ensureBulkPreparationWorker();}
-  });
+  })();
 }
 let avitoReadOnlyApi: AvitoReadOnlyApi | undefined;
 try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Optional until Avito credentials are configured. */ }
