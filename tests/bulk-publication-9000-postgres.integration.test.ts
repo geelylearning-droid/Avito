@@ -581,7 +581,7 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     const heartbeatPromise=preparationStore.renewLease({
       batchId:preparationBatch.batchId,userId:reviewerId,leaseToken,itemIds:[concurrencyItemId],leaseSeconds:60,
     });
-    let concurrencyTimeout:NodeJS.Timeout|undefined;
+    let concurrencyTimeout:ReturnType<typeof setTimeout>|undefined;
     try {
       await Promise.race([
         Promise.all([bindPromise,heartbeatPromise]),
