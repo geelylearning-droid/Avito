@@ -88,6 +88,10 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     await pool.query(await readFile("migrations/0070_bulk_publication_mapping_application.sql", "utf8"));
     await pool.query(await readFile("migrations/0071_bulk_publication_preparation.sql", "utf8"));
     await pool.query(await readFile("migrations/0072_bulk_preparation_idempotency_fence.sql", "utf8"));
+    await pool.query(`ALTER TABLE passport_documents
+      ADD COLUMN property_id uuid,
+      ADD COLUMN status text,
+      ADD COLUMN reviewed_fields jsonb NOT NULL DEFAULT '{}'::jsonb`);
 
     const csv = [
       "source_id,address,price",
@@ -528,6 +532,71 @@ test("B1f: persists, resumes and completes a real 9,000-row PostgreSQL batch", {
     assert.equal(preparationEventCounts.BULK_OBJECT_PREPARATION_CHUNK_COMPLETED,4);
     assert.equal((await preparationStore.listRunnableBatches()).length,0,
       "a completed preparation batch must not be reprocessed");
+
+    // Exercise two real PostgreSQL sessions that overlap identity binding and heartbeat renewal.
+    const reviewerId="11111111-1111-4111-8111-111111111111";
+    const propertyId=randomUUID();
+    const passportId=randomUUID();
+    const leaseToken=randomUUID();
+    await pool.query("UPDATE content_studio_users SET role='reviewer' WHERE id=$1::uuid",[reviewerId]);
+    await pool.query("INSERT INTO properties(id) VALUES ($1::uuid)",[propertyId]);
+    await pool.query(
+      "INSERT INTO passport_documents(id,property_id,status,reviewed_fields) VALUES ($1::uuid,$2::uuid,'REVIEWED','{}'::jsonb)",
+      [passportId,propertyId],
+    );
+    await pool.query("INSERT INTO content_studio_property_grants(user_id,property_id) VALUES ($1::uuid,$2::uuid)",[reviewerId,propertyId]);
+    const snapshotRow=await pool.query(
+      "SELECT snapshot_sha256 FROM bulk_publication_batch_mapping_snapshots WHERE batch_id=$1::uuid",
+      [preparationBatch.batchId],
+    );
+    assert.ok(snapshotRow.rows[0]?.snapshot_sha256,"concurrency fixture requires the immutable mapping snapshot");
+    const firstItem=await pool.query(
+      "SELECT id::text,source_id FROM bulk_publication_batch_items WHERE batch_id=$1::uuid ORDER BY sequence_no LIMIT 1",
+      [preparationBatch.batchId],
+    );
+    assert.ok(firstItem.rows[0]?.id);
+    const concurrencyItemId=String(firstItem.rows[0].id);
+    const concurrencySourceId=String(firstItem.rows[0].source_id);
+    await pool.query(
+      `UPDATE bulk_publication_batches
+       SET preparation_status='RUNNING',preparation_lease_token=$2::uuid,
+           preparation_lease_expires_at=clock_timestamp()+interval '60 seconds'
+       WHERE id=$1::uuid`,
+      [preparationBatch.batchId,leaseToken],
+    );
+    await pool.query(
+      `UPDATE bulk_publication_batch_items
+       SET preparation_status='PROCESSING',preparation_claim_token=$2::uuid,
+           preparation_lease_expires_at=clock_timestamp()+interval '60 seconds',
+           preparation_property_id=NULL,preparation_passport_id=NULL,
+           mapping_snapshot_sha256=$3
+       WHERE id=$1::uuid`,
+      [concurrencyItemId,leaseToken,String(snapshotRow.rows[0].snapshot_sha256)],
+    );
+    const bindPromise=preparationStore.bindResolvedIdentity(
+      {batchId:preparationBatch.batchId,itemId:concurrencyItemId,userId:reviewerId,batchLeaseToken:leaseToken,itemClaimToken:leaseToken},
+      {propertyId,passportId},
+      {sourceNamespace:"acceptance-9000",sourceId:concurrencySourceId},
+    );
+    const heartbeatPromise=preparationStore.renewLease({
+      batchId:preparationBatch.batchId,userId:reviewerId,leaseToken,itemIds:[concurrencyItemId],leaseSeconds:60,
+    });
+    let concurrencyTimeout:NodeJS.Timeout|undefined;
+    try {
+      await Promise.race([
+        Promise.all([bindPromise,heartbeatPromise]),
+        new Promise<never>((_,reject)=>{
+          concurrencyTimeout=setTimeout(()=>reject(new Error("PostgreSQL identity-bind/heartbeat lock-order race timed out")),10_000);
+        }),
+      ]);
+    } finally {
+      if(concurrencyTimeout)clearTimeout(concurrencyTimeout);
+    }
+    const bound=await pool.query(
+      "SELECT preparation_property_id::text,preparation_passport_id::text FROM bulk_publication_batch_items WHERE id=$1::uuid",
+      [concurrencyItemId],
+    );
+    assert.deepEqual(bound.rows[0],{preparation_property_id:propertyId,preparation_passport_id:passportId});
   } finally {
     await pool?.end();
     if (databaseCreated) {
