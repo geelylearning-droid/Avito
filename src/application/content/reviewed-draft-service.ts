@@ -21,8 +21,11 @@ export interface ReviewedDraftContentStore {
       model: string;
       inputSha256: string;
       generatedVersionIds: readonly string[];
+      idempotencyKey?: string;
+      resultPayload?: ReviewedDraftResponse;
     },
   ): Promise<boolean>;
+  findIdempotentDraft?(idempotencyKey: string, inputSha256: string): Promise<ReviewedDraftResponse | undefined>;
 }
 
 export interface ReviewedDraftInput {
@@ -66,6 +69,14 @@ export type ReviewedDraftGenerationResult =
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function deterministicUuid(seed: string): string {
+  const bytes = createHash("sha256").update(seed, "utf8").digest().subarray(0, 16);
+  bytes[6] = (bytes[6]! & 0x0f) | 0x50;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = bytes.toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 function optionalNumber(value: unknown, name: string): number | undefined {
@@ -143,6 +154,7 @@ export async function generateReviewedDraft(options: {
   modelName: string;
   generatedByUserId: string;
   raw: unknown;
+  idempotencyKey?: string;
 }): Promise<ReviewedDraftGenerationResult> {
   const raw = options.raw;
   if (isObject(raw) && typeof raw.passportId === "string") {
@@ -164,23 +176,61 @@ export async function generateReviewedDraft(options: {
     };
   }
   if (!options.apiKeyConfigured) return { status: "UNAVAILABLE", error: "На сервере не задан OPENAI_API_KEY" };
+  if (!options.contentStore) return { status: "UNAVAILABLE", error: "Для сохранения вариантов настройте Content Studio storage." };
+  if (options.idempotencyKey !== undefined &&
+      (options.idempotencyKey.trim().length < 8 || options.idempotencyKey.length > 200 ||
+       !options.contentStore.findIdempotentDraft)) {
+    return { status: "UNAVAILABLE", error: "Для пакетной генерации требуется поддержка безопасной идемпотентности." };
+  }
   const verifiedFacts = input.facts.map(fact => {
     const check = factChecks.find(candidate => candidate.key === fact.key && String(candidate.value) === String(fact.value) && candidate.eligible);
     if (!check?.provenance) throw new Error("Не удалось восстановить проверенное происхождение факта " + fact.key);
     return { ...fact, provenance: check.provenance };
   });
   const verifiedInput = { ...input, facts: verifiedFacts };
-  const variants = await createReviewedVariants(options.modelFactory(), verifiedInput);
-  if (!options.contentStore) return { status: "UNAVAILABLE", error: "Для сохранения вариантов настройте Content Studio storage." };
-  const generatedVersions = variants.map(({ angle, content }) => ({
-    ...content, generator: { ...content.generator, provider: "openai", model: options.modelName, angle },
-  }));
   const inputHash = createHash("sha256").update(JSON.stringify({
     propertyId: verifiedInput.property.id,
     facts: verifiedFacts,
     audience: verifiedInput.audience,
     searchIntent: verifiedInput.searchIntent ?? null,
   })).digest("hex");
+  if (options.idempotencyKey) {
+    const previous = await options.contentStore.findIdempotentDraft!(options.idempotencyKey, inputHash);
+    if (previous) return { status: "GENERATED", response: previous };
+  }
+  const variants = await createReviewedVariants(options.modelFactory(), verifiedInput);
+  const generatedVersions = variants.map(({ angle, content }) => ({
+    ...content,
+    ...(options.idempotencyKey ? { id: deterministicUuid(options.idempotencyKey + ":" + inputHash + ":" + angle) } : {}),
+    generator: { ...content.generator, provider: "openai", model: options.modelName, angle },
+  }));
+  const mediaRows = (await options.db.query("SELECT id FROM listing_media WHERE property_id=$1", [input.property.id])).rows;
+  const textPassed = variants.some(variant => variant.content.complianceStatus === "PASSED");
+  const blockers = [
+    input.property.status !== "AVAILABLE" ? "property_availability_not_confirmed" : null,
+    input.property.priceKopecks === undefined || input.property.priceKopecks <= 0 ? "price_missing" : null,
+    !textPassed ? "text_not_passed" : null,
+    mediaRows.length === 0 ? "photos_missing" : null,
+  ].filter((value): value is string => value !== null);
+  const response: ReviewedDraftResponse = {
+    model: options.modelName,
+    generatedAt: new Date().toISOString(),
+    propertyId: input.property.id,
+    saved: true,
+    variants: variants.map(({ angle, content }, index) => ({
+      id: generatedVersions[index]!.id, angle, title: content.title, description: content.description,
+      complianceStatus: content.complianceStatus, critique: variants[index]!.critique,
+      usedFacts: content.claims.map(claim => claim.claim),
+    })),
+    textPassed,
+    preparationChecklist: {
+      readyForEmployeeReview: blockers.length === 0,
+      blockers,
+      checks: { propertyStatus: input.property.status, pricePresent: input.property.priceKopecks !== undefined, textPassed, photoCount: mediaRows.length },
+      note: "Это базовая проверка комплектности, а не подтверждение публикации или прохождения всех правил Avito. Финальная проверка сотрудником обязательна.",
+    },
+    note: "Черновики не публикуются. Перед публикацией обязательна проверка сотрудником.",
+  };
   const passportId = isObject(raw) && typeof raw.passportId === "string" ? raw.passportId : undefined;
   const saved = await options.contentStore.saveDraft(
     verifiedInput.property,
@@ -192,35 +242,13 @@ export async function generateReviewedDraft(options: {
       model: options.modelName,
       inputSha256: inputHash,
       generatedVersionIds: generatedVersions.map(version => version.id),
+      ...(options.idempotencyKey ? { idempotencyKey: options.idempotencyKey, resultPayload: response } : {}),
     },
   );
-  const mediaRows = (await options.db.query("SELECT id FROM listing_media WHERE property_id=$1", [input.property.id])).rows;
-  const textPassed = variants.some(variant => variant.content.complianceStatus === "PASSED");
-  const blockers = [
-    input.property.status !== "AVAILABLE" ? "property_availability_not_confirmed" : null,
-    input.property.priceKopecks === undefined || input.property.priceKopecks <= 0 ? "price_missing" : null,
-    !textPassed ? "text_not_passed" : null,
-    mediaRows.length === 0 ? "photos_missing" : null,
-  ].filter((value): value is string => value !== null);
-  return {
-    status: "GENERATED",
-    response: {
-      model: options.modelName,
-      generatedAt: new Date().toISOString(),
-      propertyId: input.property.id,
-      saved,
-      variants: variants.map(({ angle, content, critique }) => ({
-        id: content.id, angle, title: content.title, description: content.description,
-        complianceStatus: content.complianceStatus, critique, usedFacts: content.claims.map(claim => claim.claim),
-      })),
-      textPassed,
-      preparationChecklist: {
-        readyForEmployeeReview: blockers.length === 0,
-        blockers,
-        checks: { propertyStatus: input.property.status, pricePresent: input.property.priceKopecks !== undefined, textPassed, photoCount: mediaRows.length },
-        note: "Это базовая проверка комплектности, а не подтверждение публикации или прохождения всех правил Avito. Финальная проверка сотрудником обязательна.",
-      },
-      note: "Черновики не публикуются. Перед публикацией обязательна проверка сотрудником.",
-    },
-  };
+  response.saved = saved;
+  if (options.idempotencyKey) {
+    const canonical = await options.contentStore.findIdempotentDraft!(options.idempotencyKey, inputHash);
+    if (canonical) return { status: "GENERATED", response: canonical };
+  }
+  return { status: "GENERATED", response };
 }
