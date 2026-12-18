@@ -197,12 +197,23 @@ BEGIN
     'property_passport_media'
   ]
   LOOP
-    EXECUTE format('DROP TRIGGER IF EXISTS %I_immutable ON %I', table_name, table_name);
+    EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I', table_name || '_immutable', table_name);
     EXECUTE format(
-      'CREATE TRIGGER %I_immutable BEFORE UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION reject_property_passport_mutation()',
-      table_name, table_name
+      'CREATE TRIGGER %I BEFORE UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION reject_property_passport_mutation()',
+      table_name || '_immutable', table_name
     );
   END LOOP;
 END $$;
+
+CREATE OR REPLACE VIEW property_passport_latest_facts AS
+SELECT facts.*
+FROM property_passport_facts AS facts
+JOIN (
+  SELECT passport_id, MAX(version) AS latest_version
+  FROM property_passport_versions
+  GROUP BY passport_id
+) AS latest
+  ON latest.passport_id = facts.passport_id
+ AND latest.latest_version = facts.passport_version;
 
 COMMIT;
