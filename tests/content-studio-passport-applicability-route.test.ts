@@ -115,6 +115,14 @@ test("manager review controls submit the current version and refresh the existin
   assert.ok(handler.includes('if(action==="RECHECK")'), "recheck must remain distinct from approval");
 });
 
+test("fact registry displays the persisted manager review rationale from the canonical snapshot", () => {
+  const start = source.indexOf("async function passportRefreshFactRegistry()");
+  const end = source.indexOf('document.getElementById("passport-facts-refresh")', start);
+  const renderer = source.slice(start, end);
+  assert.ok(renderer.includes("snapshotFact?.reviewRationale"), "the registry must read the persisted rationale from the canonical passport snapshot");
+  assert.ok(renderer.includes("Основание решения:"), "the manager decision rationale must be visible to operators");
+});
+
 test("manager fact-review cards show source authority, evidence locator and excerpt before a decision", () => {
   const start = source.indexOf("function passportRenderReviewCards(facts)");
   const end = source.indexOf("function passportRenderApplicability()", start);
