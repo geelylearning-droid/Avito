@@ -654,6 +654,68 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       await new PostgresEmployeeAuthStore(writeRaceDb).grantProperty({
         userId:raceReviewer,propertyId,grantedBy:raceAdmin,
       });
+
+      // The final draft write happens after the model call. An in-flight revoke
+      // must serialize against its fresh authorization check and prevent all inserts.
+      const reviewedPassport=await writeRaceDb.query(
+        "SELECT reviewed_fields FROM passport_documents WHERE id=$1 AND property_id=$2 AND status='REVIEWED'",
+        [importedBody.passportId,propertyId],
+      );
+      assert.equal(reviewedPassport.rowCount,1);
+      const saveVersionId=randomUUID();
+      const saveClient=await writeRaceDb.connect();
+      try{
+        await saveClient.query("BEGIN");
+        await saveClient.query(
+          "DELETE FROM content_studio_property_grants WHERE user_id=$1::uuid AND property_id=$2::uuid",
+          [raceReviewer,propertyId],
+        );
+        const finalSave=contentStore.saveDraft(
+          {
+            id:propertyId,propertyType:"apartment",status:"AVAILABLE",
+            features:[],advantages:[],disadvantages:[],infrastructureFacts:[],
+            transportFacts:[],targetAudiences:[],provenance:{},
+            createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),
+          },
+          [{
+            id:saveVersionId,propertyId,title:"Не должен сохраниться после отзыва доступа",
+            description:"Проверка гонки отзыва доступа перед финальной записью черновика.",
+            sellingPoints:[],claims:[],complianceStatus:"REVIEW",createdAt:new Date().toISOString(),
+          }],
+          {},
+          {
+            generatedByUserId:raceReviewer,
+            passportId:importedBody.passportId,
+            reviewedPassportFields:reviewedPassport.rows[0]!.reviewed_fields as Record<string,unknown>,
+            verifiedFacts:[],
+            strictExistingProperty:true,
+            model:"grant-revocation-race-test",
+            inputSha256:"f".repeat(64),
+            generatedVersionIds:[saveVersionId],
+          },
+        ).then(value=>({value}),error=>({error}));
+        let saveWaitingForGrant=false;
+        for(let attempt=0;attempt<120;attempt++){
+          const waiting=await writeRaceDb.query(
+            "SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%content_studio_property_grants%'",
+          );
+          if(waiting.rows.length){saveWaitingForGrant=true;break;}
+          await new Promise(resolve=>setTimeout(resolve,25));
+        }
+        await saveClient.query("COMMIT");
+        const saveOutcome=await finalSave;
+        assert.equal(saveWaitingForGrant,true,"final draft save must wait for the in-flight property grant revocation");
+        assert.ok("error" in saveOutcome,"final draft save must fail after the grant is revoked");
+        assert.match(String(saveOutcome.error),/current property grant is missing/);
+        const persisted=await writeRaceDb.query("SELECT id FROM content_versions WHERE id=$1",[saveVersionId]);
+        assert.equal(persisted.rowCount,0,"revoked access must prevent final draft persistence");
+      }catch(error){
+        await saveClient.query("ROLLBACK").catch(()=>undefined);
+        throw error;
+      }finally{saveClient.release();}
+      await new PostgresEmployeeAuthStore(writeRaceDb).grantProperty({
+        userId:raceReviewer,propertyId,grantedBy:raceAdmin,
+      });
     }finally{await writeRaceDb.end();}
 
     // Combined PostgreSQL + shared-generator acceptance for 100 synthetic objects.
