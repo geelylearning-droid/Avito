@@ -350,3 +350,13 @@ Canonical scopes are Complex, Building and Lot. Every candidate fact retains raw
 Reuse policy: audit MIT-licensed PropertyWebScraper as the primary extraction-engine candidate; assess MIT realtor-agent skills for patterns and isolated reusable components; keep Avito MCP as a separate future integration candidate. Do not copy immoJUMP skills into a third-party product because its current license restricts product integration/redistribution. Do not copy repositories without a confirmed compatible license. No third-party code is adopted until source commit, license, dependency, security and test compatibility are reviewed.
 
 The first release is bounded, read-oriented and human-reviewed. It does not bypass login/CAPTCHA/anti-bot controls, does not publish to Avito, and does not alter RESALE/RENTAL workflows. SSRF protection, host throttling, file limits, untrusted-content isolation and rights/provenance checks are mandatory.
+
+
+### Implemented collector adapters (first slice)
+
+- `src/integrations/property-collector/structured-page-extractor.ts`: deterministic extraction from supplied HTML using JSON-LD, Open Graph, meta description and page title; emits source-located candidates and diagnostics.
+- `src/integrations/property-collector/passport-candidate-adapter.ts`: maps candidates into the passport evidence model. Caller must explicitly provide scope and subject; all extracted values remain CANDIDATE.
+- The implementation is adapted from the extraction/mapping/diagnostic patterns reviewed in PropertyWebScraper. It is not a crawler or network fetcher.
+- MIT realtor workflow patterns from `tderoussel/agent-skills` are adapted in the Avito copywriting skill's claim-ledger and lead-magnet references. Original license and source attribution are recorded in the prior-art audit.
+
+No live page fetch, browser rendering, PDF extraction or automatic verification is implemented by this slice.
