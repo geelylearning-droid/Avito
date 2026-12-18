@@ -14,18 +14,19 @@
     "agent:history": "tsx scripts/show-agent-history.ts",
     "agent:check": "tsx scripts/check-agent-readiness.ts",
     "content:draft": "tsx scripts/draft-listing-content.ts",
-    "content:studio": "tsx scripts/content-studio-server.ts"
+    "content:studio": "tsx scripts/content-studio-server.ts",
+    "start": "tsx scripts/content-studio-server.ts"
   },
   "engines": {
     "node": ">=22"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "tsx": "^4.0.0",
     "typescript": "^5.0.0",
     "@types/pg": "^8.11.0"
   },
   "dependencies": {
-    "pg": "^8.13.0"
+    "pg": "^8.13.0",
+    "tsx": "^4.0.0"
   }
 }
