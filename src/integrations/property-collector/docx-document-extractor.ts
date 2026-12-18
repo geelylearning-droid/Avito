@@ -154,6 +154,7 @@ function parseConvertedHtml(html: string): EditableDocumentBlock[] {
             })),
         }));
         blocks.push({ kind: "TABLE", locator: `table[${currentTable}]`, rows });
+        continue;
       } else if (child.tag === "a") {
         const href = child.attributes.href;
         const text = nodeText(child).trim();
