@@ -124,3 +124,25 @@ test("empty fact values are blocked instead of being treated as evidence", () =>
   assert.equal(report.status, "BLOCKED");
   assert.ok(report.issues.some((issue) => issue.code === "complex_fact_value_invalid"));
 });
+
+test("building facts retain their own scope and reject cross-building assignment", () => {
+  const valid = validateNewBuildIntake({
+    ...base,
+    lots: [{ id: "lot-1", buildingId: "building-1", facts: base.lots[0]!.facts }],
+    buildingFacts: [{
+      buildingId: "building-1",
+      facts: [{ key: "handover", value: "IV квартал 2027", scope: "BUILDING", buildingId: "building-1", verified: true }],
+    }],
+  });
+  assert.equal(valid.status, "READY");
+
+  const invalid = validateNewBuildIntake({
+    ...base,
+    buildingFacts: [{
+      buildingId: "building-1",
+      facts: [{ key: "handover", value: "IV квартал 2027", scope: "COMPLEX", buildingId: "another-building", verified: true }],
+    }],
+  });
+  assert.equal(invalid.status, "BLOCKED");
+  assert.ok(invalid.issues.some((issue) => issue.code === "building_fact_scope_mismatch"));
+});
