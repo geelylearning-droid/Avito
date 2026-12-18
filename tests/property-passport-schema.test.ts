@@ -12,7 +12,7 @@ test("property passport JSON Schema is versioned and covers all canonical collec
   assert.equal(schema.$schema, "https://json-schema.org/draft/2020-12/schema");
   assert.deepEqual(
     Object.keys(schema.properties).sort(),
-    ["schemaVersion", "passportId", "createdAt", "complex", "buildings", "lots", "sources", "artifacts", "evidence", "facts", "media"].sort(),
+    ["schemaVersion", "passportId", "createdAt", "complex", "buildings", "lots", "sources", "artifacts", "evidence", "facts", "applicability", "media"].sort(),
   );
 });
 
