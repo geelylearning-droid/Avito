@@ -922,23 +922,27 @@ test("synthetic Buyer Brief comparison forwards two distinct buyer scenarios wit
         buyerBrief: input.buyerBrief,
         allowedFacts: input.allowedFacts,
       });
+      const firstHomeScenario = input.buyerBrief?.primaryGoal?.includes("первого самостоятельного жилья") ?? false;
+      const buyerFraming = firstHomeScenario
+        ? "Для первой самостоятельной квартиры"
+        : "При переезде из более просторного жилья";
       return [
         {
           angle: "FACT_FIRST",
           title: "Квартира 42,6 м² в ЖК Пример",
-          description: "ЖК Пример. Площадь квартиры — 42,6 м². Лот в продаже.",
+          description: `${buyerFraming}: ЖК Пример, площадь квартиры — 42,6 м². Лот в продаже.`,
           usedFactKeys: ["complex", "areaM2", "availability"],
         },
         {
           angle: "LIFESTYLE",
           title: "Квартира 42,6 м² в ЖК Пример",
-          description: "В ЖК Пример доступна квартира площадью 42,6 м². Статус лота — в продаже.",
+          description: `${buyerFraming.toLowerCase()} можно оценить планируемое использование площади 42,6 м²; подтверждённый статус лота — в продаже.`,
           usedFactKeys: ["complex", "areaM2", "availability"],
         },
         {
           angle: "INVESTMENT",
           title: "Лот 42,6 м² в ЖК Пример",
-          description: "Квартира в ЖК Пример: общая площадь 42,6 м², статус — в продаже.",
+          description: `Сравнивая варианты ${buyerFraming.toLowerCase()}, можно опираться на подтверждённые параметры: 42,6 м², ЖК Пример, статус — в продаже.`,
           usedFactKeys: ["complex", "areaM2", "availability"],
         },
       ];
@@ -986,6 +990,12 @@ test("synthetic Buyer Brief comparison forwards two distinct buyer scenarios wit
     availability: "AVAILABLE",
   });
   assert.deepEqual(observed[1]?.allowedFacts, observed[0]?.allowedFacts);
+  const generatedDescriptions = results.map((result) =>
+    result.variants.map((variant) => variant.content.description).join("\\n"),
+  );
+  assert.notEqual(generatedDescriptions[0], generatedDescriptions[1], "different buyer briefs must produce different editorial framing");
+  assert.match(generatedDescriptions[0]!, /первой самостоятельной квартиры/i);
+  assert.match(generatedDescriptions[1]!, /переезде из более просторного жилья/i);
   for (const result of results) {
     for (const variant of result.variants) {
       assert.deepEqual(
