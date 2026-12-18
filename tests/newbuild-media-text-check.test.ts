@@ -90,3 +90,29 @@ test("unverified fact values cannot ground visible numeric text", () => {
   }]);
   assert.equal(result[0]?.status, "UNMATCHED_NUMERIC_TEXT");
 });
+
+test("building media text is compared only with that building's verified facts", () => {
+  const profile: NewBuildIntakeProfile = {
+    ...base,
+    lots: [{ id: "lot-1", buildingId: "building-1", facts: base.lots[0]!.facts }],
+    buildingFacts: [{
+      buildingId: "building-1",
+      facts: [{ key: "floorsTotal", value: 17, scope: "BUILDING", buildingId: "building-1", verified: true }],
+    }],
+    media: [{
+      id: "building-image",
+      name: "Корпус",
+      kind: "REAL_FACADE",
+      subjectScope: "BUILDING",
+      buildingId: "building-1",
+      source: "DEVELOPER",
+      rights: "CONFIRMED",
+      isVisualization: false,
+    }],
+  };
+  const result = checkNewBuildMediaText(profile, [{
+    photoId: "building-image", roles: ["EXTERIOR"], issues: [], visibleText: ["17 этажей"],
+  }]);
+  assert.equal(result[0]?.status, "NUMERIC_TEXT_MATCHED");
+  assert.deepEqual(result[0]?.matchedFactKeys, ["floorsTotal"]);
+});
