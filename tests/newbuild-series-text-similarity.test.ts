@@ -53,5 +53,5 @@ test("insufficiently short copy is not marked as unique or duplicate", () => {
 test("reports a duplicate pair but explicitly requires human review", () => {
   const result = reviewNewBuildSeriesTextSimilarity([draftOne, draftTwo]);
   assert.equal(result.humanReviewRequired, true);
-  assert.match(result.limitation, /не является семантической проверкой/);
+  assert.match(result.limitation, /не семантическая проверка/);
 });
