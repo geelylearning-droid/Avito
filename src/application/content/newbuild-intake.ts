@@ -11,6 +11,13 @@ export interface NewBuildFact {
   value: string | number;
   scope: NewBuildEvidenceScope;
   verified: boolean;
+  /** Exact source passport observation; retained across the copywriting boundary. */
+  passportFactId?: string;
+  observedAt?: string;
+  reviewedAt?: string;
+  confidence?: number;
+  sourceKind?: "DEVELOPER_WEBSITE" | "PROJECT_DOCUMENT" | "AUTHORIZED_INVENTORY" | "OPERATOR" | "MAP_PROVIDER" | "SECONDARY";
+  subjectId?: string;
   sourceReference?: string;
   evidenceReference?: string;
   checkedAt?: string;
