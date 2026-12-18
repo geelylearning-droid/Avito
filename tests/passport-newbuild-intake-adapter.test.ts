@@ -755,11 +755,6 @@ test("synthetic-only lot facts remain unverified and cannot enter copy generatio
           ...fact,
           rawValue: "SYNTHETIC: " + fact.rawValue,
           status: "CANDIDATE" as const,
-          reviewedBy: undefined,
-          reviewedAt: undefined,
-          checkedAt: undefined,
-          checkedBy: undefined,
-          checkEvidenceId: undefined,
         }
       : fact),
   };
