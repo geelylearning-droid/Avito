@@ -32,9 +32,15 @@ const REQUIRED_FIELDS: ReadonlyArray<{
   keys: readonly string[];
   valid?: (value: string) => boolean;
 }> = [
+  { id: "developer", label: "застройщик", keys: ["developer", "developerName"] },
   { id: "city", label: "город", keys: ["city"] },
   { id: "district", label: "район", keys: ["district", "microLocation"] },
   { id: "complex", label: "название ЖК", keys: ["complex", "complexName"] },
+  { id: "rooms", label: "комнатность по правилам Авито", keys: ["rooms", "roomCount"] },
+  { id: "area", label: "общая площадь", keys: ["areaM2"] },
+  { id: "floor", label: "этаж квартиры", keys: ["floor"] },
+  { id: "floorsTotal", label: "этажность дома", keys: ["floorsTotal"] },
+  { id: "price", label: "цена лота", keys: ["priceRubles", "price"] },
   { id: "delivery", label: "срок сдачи", keys: ["delivery", "deliveryDate", "handoverDate"] },
   { id: "deal", label: "схема сделки (ДДУ/эскроу)", keys: ["dealScheme", "transactionScheme", "contractType"], valid: (value) => /(?:дду|эскроу|договор\\s+долевого\\s+участия)/i.test(value) },
   { id: "finish", label: "состав отделки", keys: ["finishComposition", "finishDetails"] },
@@ -93,12 +99,6 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const { content, facts } = input;
   const description = content.description;
   const opening = description.slice(0, 200);
-  const intelligence = analyzeDescriptionIntelligence({
-    content,
-    facts,
-    ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
-    ...(input.leadMagnetAssets ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
-  });
   const blockers: string[] = [];
   const questions: string[] = [];
   const required = new Map(REQUIRED_FIELDS.map((field) => {
@@ -130,6 +130,18 @@ export function evaluateNewBuildCopyAcceptance(input: {
     !!asset.deliverySla?.trim() && !!asset.deliverableSummary?.trim() &&
     ["PRESENTATION", "PAYMENT_CALCULATION", "VIDEO"].includes(asset.kind));
   const selectedAsset = readyAssets.find((asset) => assetMatchesCopy(asset, description));
+  // The SLA is verified against the configured lead-magnet asset below. Exclude
+  // this operational promise from property-fact numeric matching so e.g. "15
+  // minutes" is not mistaken for an unverified walking-time claim.
+  const integrityContent = selectedAsset?.deliverySla
+    ? { ...content, description: description.replaceAll(selectedAsset.deliverySla, "в подтверждённый срок") }
+    : content;
+  const intelligence = analyzeDescriptionIntelligence({
+    content: integrityContent,
+    facts,
+    ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
+    ...(input.leadMagnetAssets ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
+  });
   const ctaActions = description.match(CTA_ACTION) ?? [];
   const ctaExactlyOne = ctaActions.length === 1 && intelligence.quality.cta.isFinal;
   const slaInCopy = !!selectedAsset?.deliverySla &&
