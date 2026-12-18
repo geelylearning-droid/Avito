@@ -44,11 +44,33 @@ export async function reviewPassportDocument(
   }
 
   const updated = await db.query(
-    `WITH updated AS (
+    `WITH reviewer AS MATERIALIZED (
+       SELECT id,role FROM content_studio_users
+       WHERE id=$4::uuid AND is_active=true AND role IN ('admin','reviewer')
+       FOR SHARE
+     ), grant_lock AS MATERIALIZED (
+       SELECT g.user_id
+       FROM content_studio_property_grants g
+       JOIN reviewer r ON r.role='reviewer' AND g.user_id=r.id
+       WHERE g.property_id=$2::uuid
+       FOR SHARE OF g
+     ), authorized AS MATERIALIZED (
+       SELECT id FROM reviewer WHERE role='admin'
+       UNION ALL
+       SELECT user_id FROM grant_lock
+     ), property_lock AS MATERIALIZED (
+       SELECT p.id FROM properties p
+       JOIN authorized a ON true
+       WHERE p.id=$2::uuid
+       FOR KEY SHARE OF p
+     ), updated AS (
        UPDATE passport_documents
        SET status='REVIEWED',reviewed_fields=$3::jsonb,reviewed_at=NOW()
-       WHERE id=$1 AND property_id=$2 AND (status='EXTRACTED' OR status='REVIEWED')
-       RETURNING id,property_id,reviewed_fields
+       FROM property_lock
+       WHERE passport_documents.id=$1::uuid
+         AND passport_documents.property_id=$2::uuid
+         AND (passport_documents.status='EXTRACTED' OR passport_documents.status='REVIEWED')
+       RETURNING passport_documents.id,passport_documents.property_id,passport_documents.reviewed_fields
      )
      INSERT INTO passport_document_reviews(passport_id,property_id,reviewer_user_id,decision,reviewed_fields)
      SELECT id,property_id,$4::uuid,'CONFIRM_EXTRACTED_FIELDS',reviewed_fields
