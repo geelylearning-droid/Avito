@@ -1336,7 +1336,7 @@ const server = createServer(async (req, res) => {
     }
 
     const passportVersionsMatch = req.method === "GET"
-      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)\\/versions$/.exec(req.url ?? "")
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\\/versions$/.exec(req.url ?? "")
       : null;
     if (passportVersionsMatch) {
       if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
@@ -1346,7 +1346,7 @@ const server = createServer(async (req, res) => {
     }
 
     const passportLatestMatch = req.method === "GET"
-      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)$/.exec(req.url ?? "")
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)$/.exec(req.url ?? "")
       : null;
     if (passportLatestMatch) {
       if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
@@ -1357,7 +1357,7 @@ const server = createServer(async (req, res) => {
     }
 
     const passportArtifactMatch = req.method === "GET"
-      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)\\/artifacts\\/([A-Za-z0-9_-]+)$/.exec(req.url ?? "")
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\\/artifacts\\/([A-Za-z0-9_-]+)$/.exec(req.url ?? "")
       : null;
     if (passportArtifactMatch) {
       if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
@@ -1376,7 +1376,7 @@ const server = createServer(async (req, res) => {
     }
 
     const passportUploadMatch = req.method === "POST"
-      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)\\/docx$/.exec(req.url ?? "")
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\\/docx$/.exec(req.url ?? "")
       : null;
     if (passportUploadMatch) {
       if (!pool) { sendJson(res, 503, { error: "Для загрузки DOCX настройте DATABASE_URL и примените миграции." }); return; }
@@ -1428,7 +1428,7 @@ const server = createServer(async (req, res) => {
     }
 
     const passportMapMatch = req.method === "POST"
-      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)\\/artifacts\\/([A-Za-z0-9_-]+)\\/map$/.exec(req.url ?? "")
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\\/artifacts\\/([A-Za-z0-9_-]+)\\/map$/.exec(req.url ?? "")
       : null;
     if (passportMapMatch) {
       if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
