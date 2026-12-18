@@ -145,6 +145,23 @@ export interface PropertyPassportDraft {
   media: readonly PassportMediaAsset[];
 }
 
+export type DeepReadonly<T> =
+  T extends string | number | boolean | null | undefined ? T
+    : T extends readonly (infer U)[] ? readonly DeepReadonly<U>[]
+      : { readonly [K in keyof T]: DeepReadonly<T[K]> };
+
+export interface PropertyPassportVersion {
+  readonly id: string;
+  readonly passportId: string;
+  readonly version: number;
+  readonly status: "DRAFT" | "APPROVED" | "SUPERSEDED";
+  readonly snapshot: DeepReadonly<PropertyPassportDraft>;
+  readonly createdAt: string;
+  readonly createdBy: string;
+  readonly approvedBy?: string;
+  readonly approvedAt?: string;
+}
+
 export interface PassportValidationIssue {
   code: string;
   severity: "REVIEW" | "BLOCK";
@@ -200,6 +217,52 @@ function addUniqueIds(
     ids.add(record.id);
   }
   return ids;
+}
+
+export function validatePropertyPassportVersion(
+  version: PropertyPassportVersion,
+  asOf = new Date().toISOString(),
+): PassportValidationReport {
+  const issues: PassportValidationIssue[] = [];
+  if (!isNonEmpty(version.id) || !isNonEmpty(version.passportId) ||
+      !Number.isSafeInteger(version.version) || version.version < 1 ||
+      !isNonEmpty(version.createdBy) || !isValidDate(version.createdAt)) {
+    issues.push({
+      code: "passport_version_metadata_invalid",
+      severity: "BLOCK",
+      message: "Версия паспорта должна иметь ID, номер от 1, автора и корректную дату создания.",
+      recordId: version.id,
+    });
+  }
+  if (version.snapshot.passportId !== version.passportId) {
+    issues.push({
+      code: "passport_version_identity_mismatch",
+      severity: "BLOCK",
+      message: "Снимок версии должен принадлежать тому же паспорту.",
+      recordId: version.id,
+    });
+  }
+  if ((version.status === "APPROVED" || version.status === "SUPERSEDED") &&
+      (!isNonEmpty(version.approvedBy) || !isValidDate(version.approvedAt))) {
+    issues.push({
+      code: "passport_version_approval_missing",
+      severity: "BLOCK",
+      message: "У утверждённой или заменённой версии должны быть указаны проверяющий и дата утверждения.",
+      recordId: version.id,
+    });
+  }
+  const snapshotReport = validatePropertyPassportDraft(version.snapshot, asOf);
+  issues.push(...snapshotReport.issues.map((issue) => ({
+    ...issue,
+    code: `snapshot_${issue.code}`,
+    recordId: issue.recordId ?? version.id,
+  })));
+  const status = issues.some((issue) => issue.severity === "BLOCK")
+    ? "BLOCKED"
+    : issues.length > 0
+      ? "NEEDS_REVIEW"
+      : "VALID";
+  return { status, issues };
 }
 
 export function validatePropertyPassportDraft(
