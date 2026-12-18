@@ -81,7 +81,7 @@ test("complete evidence-backed new-build draft can pass the 9-of-10 publication 
 
 test("new-build acceptance blocks phone solicitation, service notes, generic headings and multiple CTAs", () => {
   const report = evaluateNewBuildCopyAcceptance({
-    content: content("ЖК Метрополь, 12 этаж, 42,6 м². Позвоните нам. Перед публикацией необходимо подтвердить срок.\nО квартире\nНапишите в чат."),
+    content: content("ЖК Метрополь, 12 этаж, 42,6 м². Позвоните нам. Сведения приведены по тестовому паспорту. Перед публикацией необходимо подтвердить срок.\nО квартире\nНапишите в чат."),
     facts: completeFacts,
     buyerBrief,
     leadMagnetAssets,
