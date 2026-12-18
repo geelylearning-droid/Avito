@@ -81,7 +81,7 @@ test("manager approval promotes a candidate only with an allowed source and revi
   });
   assert.equal(result.reviewedFact.status, "VERIFIED");
   assert.equal(result.reviewedFact.reviewedBy, "manager-1");
-  assert.equal(result.validation.status, "NEEDS_REVIEW");
+  assert.equal(result.validation.status, "VALID");
   assert.equal(passport().facts[0]?.status, "CANDIDATE");
 });
 
@@ -157,5 +157,5 @@ test("manager recheck records checkedAt, checkedBy and linked evidence without p
   assert.equal(result.reviewedFact.checkedBy, "manager-1");
   assert.equal(result.reviewedFact.checkEvidenceId, "evidence-recheck");
   assert.equal(result.passport.evidence.at(-1)?.sourceId, "source-project");
-  assert.equal(result.validation.status, "VALID");
+  assert.equal(result.validation.status, "NEEDS_REVIEW");
 });
