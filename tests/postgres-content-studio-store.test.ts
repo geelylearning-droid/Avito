@@ -35,6 +35,52 @@ test("content studio saves property and all generated variants in one transactio
   assert.equal(calls[3]?.sql, "COMMIT");
 });
 
+test("single-property passport draft persistence rechecks the reviewer grant before saving versions", async () => {
+  const calls: string[] = [];
+  const client = {
+    async query(sql: string) {
+      calls.push(sql);
+      if (sql.includes("FROM content_studio_users")) return { rows: [{ id: "employee-id", role: "reviewer" }], rowCount: 1 };
+      if (sql.includes("FROM content_studio_property_grants")) return { rows: [], rowCount: 0 };
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  };
+  const db = { async query() { return { rows: [], rowCount: 0 }; }, async connect() { return client; } };
+  const store = new PostgresContentStudioStore(db);
+  const property = {
+    id: "11111111-1111-4111-8111-111111111111", propertyType: "apartment", status: "AVAILABLE" as const,
+    features: [], advantages: [], disadvantages: [], infrastructureFacts: [], transportFacts: [],
+    targetAudiences: [], provenance: {}, createdAt: "2026-12-18T08:00:00.000Z", updatedAt: "2026-12-18T08:00:00.000Z",
+  };
+  const version = {
+    id: "22222222-2222-4222-8222-222222222222", propertyId: property.id,
+    title: "Заголовок", description: "Описание", sellingPoints: [], claims: [],
+    complianceStatus: "REVIEW" as const, createdAt: "2026-12-18T08:01:00.000Z",
+  };
+  await assert.rejects(
+    store.saveDraft(property, [version], {}, {
+      generatedByUserId: "33333333-3333-4333-8333-333333333333",
+      passportId: "44444444-4444-4444-8444-444444444444",
+      model: "test-model",
+      inputSha256: "a".repeat(64),
+      generatedVersionIds: [version.id],
+      reviewedPassportFields: { area: "47.15" },
+      verifiedFacts: [],
+      strictExistingProperty: true,
+    }),
+    /current property grant is missing/,
+  );
+  assert.deepEqual(calls, [
+    "BEGIN",
+    "SELECT id,role FROM content_studio_users WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')\n       FOR SHARE",
+    "SELECT user_id FROM content_studio_property_grants\n         WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE",
+    "ROLLBACK",
+  ]);
+  assert.equal(calls.some(sql => sql.includes("INSERT INTO content_versions")), false,
+    "a revoked grant must prevent final version persistence");
+});
+
 test("content studio saves manual edits as a new REVIEW version after atomic employee and property authorization", async () => {
   const calls: Array<{sql:string;params?:unknown[]}> = [];
   const client = {
