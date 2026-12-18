@@ -39,12 +39,111 @@ export interface SavePropertyPassportVersionResult {
   validation: ReturnType<typeof validatePropertyPassportVersion>;
 }
 
+export interface StoredPassportUploadArtifact {
+  artifactId: string;
+  passportId: string;
+  sourceId: string;
+  fileName: string;
+  mediaType: string;
+  byteSize: number;
+  sha256: string;
+  uploadedBy: string;
+  uploadedAt: string;
+  content: Buffer;
+}
+
+export interface PassportVersionSummary {
+  id: string;
+  passportId: string;
+  version: number;
+  status: "DRAFT" | "APPROVED" | "SUPERSEDED";
+  createdAt: string;
+  createdBy: string;
+}
+
 /**
  * Append-only PostgreSQL storage for a validated passport snapshot and its raw
  * public HTML evidence. Database schema changes are applied only by migrations.
  */
 export class PostgresPropertyPassportStore {
   constructor(private readonly pool: DbPool) {}
+
+  async listVersions(passportId: string): Promise<PassportVersionSummary[]> {
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query(
+        "SELECT version_id, passport_id, version, status, created_at, created_by FROM property_passport_versions WHERE passport_id=$1 ORDER BY version DESC",
+        [passportId],
+      );
+      return result.rows.map((row) => ({
+        id: String(row.version_id),
+        passportId: String(row.passport_id),
+        version: Number(row.version),
+        status: String(row.status) as PassportVersionSummary["status"],
+        createdAt: new Date(String(row.created_at)).toISOString(),
+        createdBy: String(row.created_by),
+      }));
+    } finally {
+      client.release();
+    }
+  }
+
+  async getLatestVersion(passportId: string): Promise<PropertyPassportVersion | undefined> {
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query(
+        "SELECT version_id, passport_id, version, status, snapshot, created_at, created_by, approved_by, approved_at FROM property_passport_versions WHERE passport_id=$1 ORDER BY version DESC LIMIT 1",
+        [passportId],
+      );
+      const row = result.rows[0];
+      if (!row) return undefined;
+      const snapshot = typeof row.snapshot === "string" ? JSON.parse(row.snapshot) : row.snapshot;
+      return {
+        id: String(row.version_id),
+        passportId: String(row.passport_id),
+        version: Number(row.version),
+        status: String(row.status) as PropertyPassportVersion["status"],
+        snapshot: snapshot as PropertyPassportVersion["snapshot"],
+        createdAt: new Date(String(row.created_at)).toISOString(),
+        createdBy: String(row.created_by),
+        ...(row.approved_by ? { approvedBy: String(row.approved_by) } : {}),
+        ...(row.approved_at ? { approvedAt: new Date(String(row.approved_at)).toISOString() } : {}),
+      };
+    } finally {
+      client.release();
+    }
+  }
+
+  async getUploadArtifact(passportId: string, artifactId: string): Promise<StoredPassportUploadArtifact | undefined> {
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query(
+        "SELECT artifact_id, passport_id, source_id, file_name, media_type, byte_size, sha256, content, uploaded_by, uploaded_at FROM property_passport_upload_artifacts WHERE passport_id=$1 AND artifact_id=$2",
+        [passportId, artifactId],
+      );
+      const row = result.rows[0];
+      if (!row) return undefined;
+      const content = Buffer.isBuffer(row.content) ? row.content : Buffer.from(row.content as Uint8Array);
+      const sha256 = createHash("sha256").update(content).digest("hex");
+      if (content.byteLength !== Number(row.byte_size) || sha256 !== String(row.sha256).trim()) {
+        throw new Error("Stored DOCX artifact failed its SHA-256 or byte-size integrity check.");
+      }
+      return {
+        artifactId: String(row.artifact_id),
+        passportId: String(row.passport_id),
+        sourceId: String(row.source_id),
+        fileName: String(row.file_name),
+        mediaType: String(row.media_type),
+        byteSize: content.byteLength,
+        sha256,
+        uploadedBy: String(row.uploaded_by),
+        uploadedAt: new Date(String(row.uploaded_at)).toISOString(),
+        content,
+      };
+    } finally {
+      client.release();
+    }
+  }
 
   async saveVersion(input: SavePropertyPassportVersionInput): Promise<SavePropertyPassportVersionResult> {
     const { version, rawArtifacts } = input;
