@@ -500,14 +500,18 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 
 ## P1.20 — Creative Performance Learning: unified content experimentation and feedback loop
 
-**Status: ARCHITECTURE DOCUMENTED; existing title experiment and observational conversion modules reused; unified multi-component experiment contract and operator learning panel NOT IMPLEMENTED / NOT LIVE-VERIFIED.**
+**Status: PRIOR-ART AUDIT COMPLETE; title/description experiment workflows and observational modules exist; media lifecycle and unified operator read model remain NOT IMPLEMENTED / NOT LIVE-VERIFIED.**
 
 Specification: [docs/CREATIVE_PERFORMANCE_LEARNING.md](CREATIVE_PERFORMANCE_LEARNING.md).
 
 ### Integrated research and existing assets
 
 - Title research: docs/RESEARCH_REAL_ESTATE_TITLES.md. Key decision: first verify which Avito category fields generate the public title; optimize structured attributes before inventing free-form title variations. Keep one verified differentiator in the first description sentence. No claim that a title pattern improves ranking.
-- Existing title experiment protocol and operator API: docs/TITLE_EXPERIMENTS.md. It already plans matched listing pairs, confirms active versions, stores immutable activation snapshots/events and evaluates aligned Stats windows. It is an operator-controlled listing-level experiment, not a visitor-level split test.
+- Existing title experiment protocol and operator API: docs/TITLE_EXPERIMENTS.md. It plans matched listing pairs, confirms active versions, stores immutable activation snapshots/events and evaluates aligned Stats windows. It is an operator-controlled listing-level experiment, not a visitor-level split test.
+- Existing description experiment engine: `src/application/experiments/description-experiment.ts`, `description-experiment-evaluation.ts`, `PostgresDescriptionExperimentStore`, migrations 0052–0053. It has matched pairs, confounder events and append-only offline metric snapshots; evaluator is `OBSERVATION_ONLY`, not a winner/causal evaluator.
+- Existing media logic: `cover-experiment.ts`, `gallery-experiments.ts`, `cover-experiment-proposal.ts` validates/proposes isolated cover/order changes but no equivalent persistent measured lifecycle was found.
+- Existing generic learning engine: `experiment-planner.ts`, `controlled-evidence.ts`, `experiment-evaluator.ts`, `learning-cycle.ts`; it has power and assignment/exposure checks, but controlled evidence currently sets `deliveryVerified=false`, preventing causal eligibility until authoritative platform delivery proof exists.
+- Full inventory and gap analysis: `docs/audits/CREATIVE_EXPERIMENTS_PRIOR_ART_AUDIT.md`.
 - Existing observational comparison: docs/LISTING_CONVERSION_INTELLIGENCE.md and src/application/content/listing-conversion-intelligence.ts. It compares title/description/photo/response features using matched property cohorts, explicitly forbids causal claims and requires conservative independent-listing sample thresholds.
 - Existing query-to-content learning: docs/QUERY_CONTENT_VERSION_LEARNING.md. This is query-linked observational analysis, not a randomized experiment.
 - Existing cover recommendation: src/application/content/cover-intelligence.ts. It identifies candidates; actual conversion impact still requires controlled measurement.
@@ -522,12 +526,12 @@ One evidence-aware optimization loop across structured title fields, title where
 
 ### Implementation sequence
 
-1. **P1.20.1 — Prior-art and current-code audit: COMPLETE for the two supplied branch files.** The title and JTBD materials have been audited, risk-qualified, distilled into subordinate references and integrated into the unified copywriting skill. Remaining research validation (live platform title schema and real CRM/interview hypotheses) is tracked below; it does not reopen the source-file audit.
-2. **P1.20.2 — Unified component experiment contract:** introduce componentKey, immutable control/variant payloads and diff, scope, experimental unit, assignment, confirmed activation/delivery, primary metric, guardrails, sample/power plan, metric windows and outcome completeness. Preserve existing title API compatibility.
-3. **P1.20.3 — Versioned creative snapshots:** exact versioning for title/structured fields, description blocks, JTBD framing, media asset and gallery order, CTA and lead-magnet deliverable; keep property facts and media rights/provenance separate from copy variants.
-4. **P1.20.4 — Operator learning panel:** hypothesis backlog, experiment readiness, control/variant, assignments, live activation evidence, data completeness, statistical uncertainty, guardrails, KEEP/CHANGE/REMOVE/ADD/TEST NEXT feedback and audit history.
-5. **P1.20.5 — Feedback integration:** connect verified Avito Stats, CRM qualification/rejection reasons, viewing/deal outcomes, response SLA and asset fulfilment. Missing CRM/financial coverage stays UNKNOWN and blocks downstream claims.
-6. **P1.20.6 — Controlled pilot:** use the existing title-only experiment first; then one cover or CTA experiment after verifying delivery and sample/power. One variable at a time. No automatic publication or content mutation.
+1. **P1.20.1 — Prior-art and current-code audit: COMPLETE.** Both supplied branch files and current title, description, cover/gallery, generic learning and observational modules have been reviewed. Findings are recorded in `docs/audits/HEADLINE_AND_JTBD_RESEARCH_AUDIT.md` and `docs/audits/CREATIVE_EXPERIMENTS_PRIOR_ART_AUDIT.md`. Source research is integrated into subordinate references and the unified copywriting skill.
+2. **P1.20.2 — Common experiment read model:** build read adapters over existing title, description, generic learning and media proposal records. Normalize componentKey, source module, scope, experimental unit, control/variant diff, active-version evidence, metric/denominator, window, evidence class, status and limitations. Keep existing stores/APIs; no new generic experiment store at this stage.
+3. **P1.20.3 — Versioned creative snapshots:** reuse ContentVersion and GalleryVersion; add only missing immutable component references/diffs for structured title fields, JTBD framing, CTA and lead-magnet deliverables. Keep property facts, media rights/provenance and deliverable readiness separate from copy variants.
+4. **P1.20.4 — Operator learning panel:** aggregate the read model; show hypothesis backlog, experiment readiness, control/variant, assignments, actual activation evidence, data completeness, statistical uncertainty, guardrails, KEEP/CHANGE/REMOVE/ADD/TEST NEXT feedback and audit history. Never flatten OBSERVATION_ONLY and statistically evaluated matched-listing results into one winner status.
+5. **P1.20.5 — Feedback and delivery evidence:** integrate authorized Avito Stats and CRM qualification/rejection/viewing/deal outcomes; establish what proves actual platform delivery/exposure. Until authoritative delivery evidence exists, controlled causal eligibility remains blocked. Missing CRM/financial coverage stays UNKNOWN.
+6. **P1.20.6 — Controlled pilot:** reuse the existing title-only and description workflows first; then one cover experiment once media activation and metrics are persisted; CTA/JTBD tests only after exact isolated component snapshots and deliverable invariance exist. One variable at a time. No automatic publication or mutation.
 7. **P1.20.7 — Validated knowledge:** require repeatable, scoped experimental evidence and economic guardrails before a pattern becomes a reusable rule. Keep observational signals labelled as hypotheses.
 
 ### Evidence and safety gates
