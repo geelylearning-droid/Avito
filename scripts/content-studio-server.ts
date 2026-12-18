@@ -46,6 +46,7 @@ import { reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from
 import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
 import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
+import { reviewPassportFact, type PassportFactDecision } from "../src/application/property/review-passport-fact.js";
 import type { DocxPassportMapping } from "../src/integrations/property-collector/docx-passport-candidate-adapter.js";
 import { validatePropertyPassportDraft, type PropertyPassportDraft, type PassportScope } from "../src/domain/property-passport.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
@@ -704,13 +705,31 @@ passportMapButton.addEventListener("click",async()=>{
  try{
   const response=await fetch('/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/artifacts/'+encodeURIComponent(passportArtifactId)+'/map',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mappings})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сопоставить факты");
-  passportCandidateResults.innerHTML=(data.factCandidates||[]).map(f=>'<article class="result"><div class="result-top"><strong>'+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div><p>'+esc(String(f.rawValue??""))+'</p><p class="muted">Объект: '+esc(f.scope)+' / '+esc(f.subjectId)+' · evidence: '+esc(f.evidenceId)+'</p></article>').join("")||'<p class="muted">Ни одно сопоставление не прошло проверку. Проверьте локаторы и ключи.</p>';
-  passportStatus.textContent="Создана новая DRAFT-версия. Кандидатов: "+(data.factCandidates||[]).length+". Ничего не подтверждено автоматически.";
+  const latestResponse=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId),{cache:"no-store"});const latestData=await latestResponse.json();if(!latestResponse.ok)throw new Error(latestData.error||"Не удалось обновить паспорт");passportWorkspaceState.passport=latestData.passport;passportWorkspaceState.version=latestData.version.version;\n  passportCandidateResults.innerHTML=(data.factCandidates||[]).map(f=>'<article class="result"><div class="result-top"><strong>'+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div><p>'+esc(String(f.rawValue??""))+'</p><p class="muted">Объект: '+esc(f.scope)+' / '+esc(f.subjectId)+' · evidence: '+esc(f.evidenceId)+'</p></article>').join("")||'<p class="muted">Ни одно сопоставление не прошло проверку. Проверьте локаторы и ключи.</p>';
+  passportCandidateResults.innerHTML+=(data.factCandidates||[]).map(f=>'<article class="result" data-passport-fact="'+esc(f.id)+'"><div class="result-top"><strong>Проверка факта: '+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div><div class="muted">'+esc(f.scope)+' / '+esc(f.subjectId)+'</div><p>'+esc(String(f.rawValue??""))+'</p><div class="field"><label>Причина / источник решения</label><input data-review-rationale placeholder="Основание решения" maxlength="1000"></div><div class="field"><label>Исправленное значение (только для исправления)</label><input data-review-value placeholder="Новое значение"></div><div class="result-actions"><button class="copy" type="button" data-fact-action="APPROVE">Подтвердить</button><button class="copy" type="button" data-fact-action="REJECT">Отклонить</button><button class="copy" type="button" data-fact-action="CORRECT">Исправить</button></div></article>').join("");\n  passportStatus.textContent="Создана новая DRAFT-версия. Кандидатов: "+(data.factCandidates||[]).length+". Ничего не подтверждено автоматически.";
   await passportRefreshVersions();
  }catch(error){passportStatus.textContent=error.message;}
  finally{passportMapButton.disabled=false;}
 });
 document.getElementById("passport-refresh-versions").addEventListener("click",passportRefreshVersions);
+document.getElementById("passport-candidate-results").addEventListener("click",async event=>{
+ const button=event.target.closest("[data-fact-action]");if(!button||!passportWorkspaceState)return;
+ const card=button.closest("[data-passport-fact]"),action=button.dataset.factAction;
+ const rationale=card.querySelector("[data-review-rationale]").value.trim(),value=card.querySelector("[data-review-value]").value.trim();
+ if(action!=="APPROVE"&&!rationale){passportStatus.textContent="Укажите основание решения.";return;}
+ if(action==="CORRECT"&&!value){passportStatus.textContent="Укажите исправленное значение.";return;}
+ button.disabled=true;passportStatus.textContent="Сохраняем решение менеджера в новую версию…";
+ try{
+  const payload={expectedVersion:passportWorkspaceState.version,factId:card.dataset.passportFact,action,...(action!=="APPROVE"?{rationale}:{}),...(action==="CORRECT"?{value}: {})};
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId)+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить решение");
+  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;
+  card.remove();
+  passportStatus.textContent="Решение сохранено. Создана DRAFT-версия v"+data.version.version+". Остальные факты нужно проверить отдельно.";
+  await passportRefreshVersions();
+ }catch(error){passportStatus.textContent=error.message;button.disabled=false;}
+});
+
 
 </script></body></html>`;
 
@@ -1332,6 +1351,70 @@ const server = createServer(async (req, res) => {
         sendJson(res, 201, { passportId: passport.passportId, sourceId: passport.sources[0]?.id, subjectIds: { complexId, buildingId: buildingId || null, lotId: lotId || null }, version, passport, validation, persistence });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось создать паспорт." });
+      }
+      return;
+    }
+
+    const passportReviewMatch = req.method === "POST"
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/review$/.exec(req.url ?? "")
+      : null;
+    if (passportReviewMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
+      const raw = await readBody(req, 16_000);
+      if (!isObject(raw) || !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
+          typeof raw.factId !== "string" || !["APPROVE", "REJECT", "CORRECT"].includes(String(raw.action))) {
+        sendJson(res, 400, { error: "Передайте expectedVersion, factId и action: APPROVE / REJECT / CORRECT." }); return;
+      }
+      let decision: PassportFactDecision;
+      if (raw.action === "APPROVE") decision = { action: "APPROVE" };
+      else if (raw.action === "REJECT") {
+        if (typeof raw.rationale !== "string") { sendJson(res, 400, { error: "Для отклонения укажите причину." }); return; }
+        decision = { action: "REJECT", rationale: raw.rationale };
+      } else {
+        if ((typeof raw.value !== "string" && typeof raw.value !== "number") || typeof raw.rationale !== "string" ||
+            (raw.unit !== undefined && typeof raw.unit !== "string")) {
+          sendJson(res, 400, { error: "Для исправления укажите новое значение и основание." }); return;
+        }
+        decision = { action: "CORRECT", value: raw.value, rationale: raw.rationale,
+          ...(typeof raw.unit === "string" ? { unit: raw.unit } : {}) };
+      }
+      const store = new PostgresPropertyPassportStore(pool);
+      const latest = await store.getLatestVersion(passportReviewMatch[1]!);
+      if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+      if (latest.version !== Number(raw.expectedVersion)) {
+        sendJson(res, 409, { error: "Паспорт уже изменился. Обновите версию и повторите решение.", latestVersion: latest.version }); return;
+      }
+      try {
+        const now = new Date().toISOString();
+        const result = reviewPassportFact({
+          passport: latest.snapshot,
+          factId: raw.factId,
+          decision,
+          reviewerId: accessUsername,
+          reviewedAt: now,
+          createId: () => randomUUID(),
+        });
+        const version = {
+          id: randomUUID(),
+          passportId: latest.passportId,
+          version: latest.version + 1,
+          status: "DRAFT" as const,
+          snapshot: result.passport,
+          createdAt: now,
+          createdBy: accessUsername,
+        };
+        const persistence = await store.saveVersion({ version, rawArtifacts: [] });
+        sendJson(res, 201, {
+          version: { id: version.id, version: version.version, status: version.status },
+          passport: result.passport,
+          reviewedFact: result.reviewedFact,
+          correctedFact: result.correctedFact,
+          validation: result.validation,
+          persistence,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Не удалось сохранить решение менеджера.";
+        sendJson(res, 422, { error: message });
       }
       return;
     }
