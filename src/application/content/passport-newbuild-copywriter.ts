@@ -3,6 +3,7 @@ import type { PropertyPassportVersion } from "../../domain/property-passport.js"
 import type { CopywriterInput, CopywriterModel } from "./ai-copywriter.js";
 import { createReviewedVariants, type ReviewedContent } from "./content-pipeline.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
+import type { BuyerBriefInput } from "./description-intelligence.js";
 import type { NewBuildConstructionStage } from "./newbuild-intake.js";
 import { toNewBuildIntakeProfile } from "../../integrations/property-collector/passport-newbuild-intake-adapter.js";
 
@@ -21,6 +22,7 @@ export interface GeneratePassportNewBuildCopyInput {
   selectedLotId: string;
   constructionStage: NewBuildConstructionStage;
   audience?: string;
+  buyerBrief?: BuyerBriefInput;
   maxTitleLength?: number;
   editorialGuidance?: CopywriterInput["editorialGuidance"];
 }
@@ -218,6 +220,7 @@ export function preparePassportNewBuildCopywriterInput(
     property,
     facts,
     ...(input.audience ? { audience: input.audience } : {}),
+    ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
     maxTitleLength: input.maxTitleLength ?? 50,
     newBuild: true,
     ...(input.editorialGuidance?.length ? { editorialGuidance: input.editorialGuidance } : {}),
