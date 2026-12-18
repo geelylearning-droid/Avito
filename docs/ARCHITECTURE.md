@@ -389,3 +389,10 @@ P1.7 prioritizes editable DOCX documents, followed by RTF; PDF parsing is deferr
 ### Manager-controlled fact applicability
 
 The existing passport schema 1.1 `PassportFactApplicability` relation is managed through the Content Studio review workspace. A manager can create an explicit finite target set for COMPLEX → BUILDING, COMPLEX → LOT, or BUILDING → LOT, with a rationale, reviewer attestation, and a linked manual evidence record tied to the fact's registered source. LOT facts cannot be propagated. Targets are checked against the actual parent hierarchy by the domain validator. Revocation removes the relation only from the newly persisted snapshot; prior immutable versions retain the historical relation, and the new snapshot receives a linked `MANUAL_CONFIRMATION` evidence record containing the revocation rationale. Applicability can be assigned only from VERIFIED or OPERATOR_CONFIRMED facts. `persist-passport-applicability-decision.ts` owns expected-version comparison, immutable DRAFT creation and append-only store persistence; a concurrent unique-version collision is surfaced as HTTP 409. Every create/revoke is versioned and requires the expected current version.
+
+
+## Product boundary: external presentations
+
+The Avito listing-generation product may reference, validate and offer an already existing presentation as a buyer lead magnet. It does not generate or edit presentations and has no slide editor, presentation renderer, PDF composition/export engine or presentation-production pipeline.
+
+A presentation generator is a separate, large product to be developed in a different environment, with its own repository/project boundary, architecture, prior-art review, roadmap, deployment and acceptance criteria. It is not an Avito dependency or milestone. The Avito workflow must remain useful when no presentation exists: it can request another verified lead magnet or return NOT_READY according to the existing new-build acceptance gate.
