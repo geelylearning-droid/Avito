@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  fetchPublicHtml,
+  isPublicIpAddress,
+  validatePublicHttpUrl,
+  type RawHttpResponse,
+  type ResolvedPublicAddress,
+} from "../src/integrations/property-collector/safe-http-fetcher.js";
+
+const publicV4: ResolvedPublicAddress[] = [{ address: "93.184.216.34", family: 4 }];
+
+function response(overrides: Partial<RawHttpResponse> = {}): RawHttpResponse {
+  return {
+    statusCode: 200,
+    headers: { "content-type": "text/html; charset=utf-8" },
+    body: "<html><title>ЖК Example</title></html>",
+    ...overrides,
+  };
+}
+
+test("classifies private, reserved and public IP address ranges", () => {
+  for (const address of [
+    "0.0.0.0", "10.1.2.3", "100.64.0.1", "127.0.0.1", "169.254.1.1",
+    "172.16.0.1", "192.168.1.1", "198.18.0.1", "203.0.113.8", "224.0.0.1",
+    "::", "::1", "fc00::1", "fd12::1", "fe80::1", "ff02::1", "2001:db8::1", "::ffff:127.0.0.1",
+  ]) {
+    assert.equal(isPublicIpAddress(address), false, address);
+  }
+  assert.equal(isPublicIpAddress("93.184.216.34"), true);
+  assert.equal(isPublicIpAddress("2606:4700:4700::1111"), true);
+});
+
+test("accepts only credential-free public HTTP(S) URLs", () => {
+  assert.equal(validatePublicHttpUrl("https://developer.example.org/project").protocol, "https:");
+  for (const url of [
+    "file:///etc/passwd",
+    "ftp://developer.example.org",
+    "https://user:password@developer.example.org",
+    "http://localhost/admin",
+    "http://service.internal",
+    "http://127.0.0.1/",
+    "http://192.168.1.10/",
+    "http://[::1]/",
+  ]) {
+    assert.throws(() => validatePublicHttpUrl(url));
+  }
+});
+
+test("fetches a bounded HTML page using the validated and pinned DNS addresses", async () => {
+  let requestedAddress: string | undefined;
+  const result = await fetchPublicHtml("https://developer.example.org/project", {
+    resolveHost: async () => publicV4,
+    request: async (_url, addresses) => {
+      requestedAddress = addresses[0]?.address;
+      return response();
+    },
+  });
+  assert.equal(requestedAddress, "93.184.216.34");
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.contentType, "text/html");
+  assert.match(result.body, /ЖК Example/);
+  assert.deepEqual(result.resolvedAddresses, ["93.184.216.34"]);
+});
+
+test("rejects DNS answers containing any private or reserved address", async () => {
+  let requestCalled = false;
+  await assert.rejects(() => fetchPublicHtml("https://developer.example.org", {
+    resolveHost: async () => [...publicV4, { address: "10.0.0.8", family: 4 }],
+    request: async () => {
+      requestCalled = true;
+      return response();
+    },
+  }), /only public addresses/i);
+  assert.equal(requestCalled, false);
+});
+
+test("revalidates every redirect target and never follows a redirect into a private network", async () => {
+  let requestCount = 0;
+  await assert.rejects(() => fetchPublicHtml("https://developer.example.org/start", {
+    resolveHost: async (hostname) => hostname === "developer.example.org"
+      ? publicV4
+      : [{ address: "127.0.0.1", family: 4 }],
+    request: async () => {
+      requestCount += 1;
+      return response({
+        statusCode: 302,
+        headers: { location: "http://internal.example.org/private" },
+        body: "",
+      });
+    },
+  }), /only public addresses/i);
+  assert.equal(requestCount, 1);
+});
+
+test("enforces redirect count and requires a Location header", async () => {
+  await assert.rejects(() => fetchPublicHtml("https://developer.example.org/start", {
+    maxRedirects: 0,
+    resolveHost: async () => publicV4,
+    request: async () => response({ statusCode: 301, headers: { location: "/next" }, body: "" }),
+  }), /redirect limit/i);
+
+  await assert.rejects(() => fetchPublicHtml("https://developer.example.org/start", {
+    resolveHost: async () => publicV4,
+    request: async () => response({ statusCode: 302, headers: {}, body: "" }),
+  }), /Location header/i);
+});
+
+test("rejects non-HTML content, non-200 responses and compressed responses", async () => {
+  await assert.rejects(() => fetchPublicHtml("https://developer.example.org", {
+    resolveHost: async () => publicV4,
+    request: async () => response({ headers: { "content-type": "application/pdf" } }),
+  }), /HTML content types/i);
+
+  await assert.rejects(() => fetchPublicHtml("https://developer.example.org", {
+    resolveHost: async () => publicV4,
+    request: async () => response({ statusCode: 403 }),
+  }), /HTTP 403/i);
+
+  await assert.rejects(() => fetchPublicHtml("https://developer.example.org", {
+    resolveHost: async () => publicV4,
+    request: async () => response({ headers: { "content-type": "text/html", "content-encoding": "gzip" } }),
+  }), /Compressed responses/i);
+});
+
+test("enforces response byte limits and safe option values", async () => {
+  await assert.rejects(() => fetchPublicHtml("https://developer.example.org", {
+    maxBytes: 10,
+    resolveHost: async () => publicV4,
+    request: async () => response({ body: "a".repeat(11) }),
+  }), /size limit/i);
+
+  await assert.rejects(() => fetchPublicHtml("https://developer.example.org", {
+    timeoutMs: 0,
+    resolveHost: async () => publicV4,
+    request: async () => response(),
+  }), /positive safe integers/i);
+});
