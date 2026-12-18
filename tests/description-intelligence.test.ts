@@ -410,6 +410,26 @@ test("presence contradiction detection ignores unrelated nearby negative stateme
 
 
 
+test("all four default BuyerFit segments remain available alongside optional operator Buyer Brief", () => {
+  const cases = [
+    { audience: "Семья с детьми", segment: "FAMILY" },
+    { audience: "Первое собственное жильё", segment: "FIRST_HOME" },
+    { audience: "Инвестиция под аренду", segment: "INVESTMENT" },
+    { audience: "Практичный покупатель, важна функциональная планировка", segment: "PRACTICAL" },
+  ] as const;
+  for (const item of cases) {
+    const result = analyzeDescriptionIntelligence({
+      content: { ...content("Квартира. Напишите для просмотра."), audience: item.audience },
+      facts,
+      buyerBrief: { hardRequirements: ["Нужна подтверждённая планировка"] },
+    });
+    assert.equal(result.buyerFit.segment, item.segment);
+    assert.equal(result.buyerBrief.items[0]?.classification, "HARD_REQUIREMENT");
+    assert.equal(result.buyerBrief.items[0]?.evidenceStatus, "GROUNDED");
+    assert.deepEqual(result.buyerBrief.items[0]?.evidenceFactKeys, ["layout"]);
+  }
+});
+
 test("buyer fact verification questions are prioritized by segment with explicit rationale", () => {
   const result = analyzeDescriptionIntelligence({
     content: {
