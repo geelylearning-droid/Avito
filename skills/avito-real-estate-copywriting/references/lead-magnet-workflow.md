@@ -31,6 +31,11 @@ For payment calculations, additionally require the current bank/program, down pa
 
 ## Select one CTA
 
+For NEW_BUILD, the preferred default is an existing, approved presentation for the
+specific ЖК/building/lot. It should help the buyer inspect the offer visually and
+understand the key purchase facts without first having to ask several basic questions.
+Use the presentation CTA when its contents and delivery are verified.
+
 Priority order:
 1. Existing, approved presentation or dimensioned plan.
 2. Current preliminary payment calculation with assumptions.
