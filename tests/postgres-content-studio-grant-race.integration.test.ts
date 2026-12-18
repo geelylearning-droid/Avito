@@ -146,12 +146,13 @@ test("final reviewed-draft persistence serializes with concurrent property-grant
       );
       assert.equal(revoked.rowCount, 1, "revocation must succeed immediately after draft transaction commits");
 
+      const revokedVersionId = randomUUID();
       await assert.rejects(
         () => store.saveDraft(
           property as any,
-          [{ ...version, id: randomUUID() } as any],
+          [{ ...version, id: revokedVersionId } as any],
           {},
-          { ...audit, generatedVersionIds: [randomUUID()] },
+          { ...audit, generatedVersionIds: [revokedVersionId] },
         ),
         /current property grant is missing/,
         "a subsequent draft save must fail after the grant has been revoked",
