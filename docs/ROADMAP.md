@@ -109,7 +109,7 @@ Still required:
 
 ## P1.3 — New-build listing generation acceptance
 
-**Status: SYNTHETIC OFFLINE REGRESSION ADDED; live OpenAI generation and operator acceptance NOT VERIFIED.** The deterministic ЖК «Метрополь» fixture exercises the existing `createReviewedVariants` application pipeline with a fake copywriter model and checks three editorial angles, trusted fact keys and claim provenance. Specification and limitations: `docs/NEWBUILD_SYNTHETIC_ACCEPTANCE.md`. This is not evidence of live model quality, OCR accuracy, Avito ranking, conversion lift or real agency acceptance. Continue with rights-cleared real material when available; do not reopen Render/local-browser setup as a prerequisite.
+**Status: SYNTHETIC OFFLINE REGRESSION CI-VERIFIED; live OpenAI generation and operator acceptance NOT VERIFIED.** The deterministic ЖК «Метрополь» fixture exercises the existing `createReviewedVariants` application pipeline with a fake copywriter model and checks three editorial angles, trusted fact keys and claim provenance. Specification and limitations: `docs/NEWBUILD_SYNTHETIC_ACCEPTANCE.md`. This deterministic regression passed GitHub Actions CI run `50303845542` (repository sanity, TypeScript typecheck and tests) on 2026-12-18. This is not evidence of live model quality, OCR accuracy, Avito ranking, conversion lift or real agency acceptance. Continue with rights-cleared real material when available; do not reopen Render/local-browser setup as a prerequisite.
 
 
 ## Temporary Content Studio acceptance access
