@@ -40,6 +40,7 @@ export class HostRateLimiter {
     if (!Number.isFinite(now)) throw new Error("Host throttle time must be finite.");
 
     const state = this.states.get(host) ?? { active: 0, nextAllowedAt: 0 };
+    if (state.active === 0 && state.nextAllowedAt <= now) state.nextAllowedAt = 0;
     const waitMs = Math.max(0, state.nextAllowedAt - now);
     if (state.active >= this.maxConcurrentPerHost || waitMs > 0) {
       return {
@@ -59,9 +60,6 @@ export class HostRateLimiter {
           if (released) return;
           released = true;
           state.active = Math.max(0, state.active - 1);
-          if (state.active === 0 && state.nextAllowedAt <= Date.now()) {
-            this.states.delete(host);
-          }
         },
       },
     };
