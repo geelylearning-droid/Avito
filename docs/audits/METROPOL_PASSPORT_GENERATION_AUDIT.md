@@ -9,7 +9,7 @@
 The generated passport correctly separated COMPLEX from LOT data, preserved the key delivery-date conflict, left all facts as candidates, quarantined a brochure with mismatched project identifiers, and blocked copywriting. These are important safety wins.
 
 However, the first generation did not fully comply with the project's own evidence contract. The main defects are:
-1. The source locators in the fact table were checked against the opened pages and are valid; the QA pass confirms the line references. This is a positive result, not a defect.
+1. The fact table is incomplete as a backend observation register: it lacks canonical factKey mappings, subject IDs, evidence IDs, raw/normalized values, extraction method and observation timestamps. The existing source locators themselves were checked and are valid.
 2. A blanket extraction confidence of 0.98/0.99 was assigned without a calibrated method.
 3. The passport was saved as a long narrative and partial fact table, not a complete per-observation register with actual `factKey`, `subjectId`, source IDs, evidence IDs, raw/normalized values, extraction method and observedAt.
 4. The Notion database schema has only summary properties and source links; it does not have individual fact/evidence records. The page body must therefore explicitly carry the evidence register, or a separate related evidence database must be designed later.
@@ -25,6 +25,7 @@ However, the first generation did not fully comply with the project's own eviden
 - Conflicts were not resolved by choosing the newest or most convenient statement.
 - The PDF brochure with ID 55029 and permit RU50-56-2015-541 was quarantined against the EISЖС record ID 54532 / cadastral parcel 36:34:0603025:143.
 - Image rights remain PENDING.
+- The fact-table line locators were checked against the opened source pages and are reproducible.
 - Notion review status remains “Есть конфликт”.
 
 ## Evidence corrections from opened sources
@@ -90,8 +91,8 @@ The page currently leaves `handover_date` and `last_verified_at` empty. Keep the
 | Dimension | Score | Reason |
 |---|---:|---|
 | Object identity and scope | 8/10 | Stable ID/address used; brochure mismatch caught |
-| Source coverage | 7/10 | Developer page, news, EISЖС and brochure; some source claims still need exact locator validation |
-| Fact provenance | 4/10 | Fact table incomplete; invalid line locators and missing canonical IDs |
+| Source coverage | 7/10 | Developer page, news, EISЖС and brochure reviewed; the separate description page still needs claim-level locator mapping |
+| Fact provenance | 6/10 | Locators are reproducible; canonical fact IDs and full observation metadata are missing |
 | Conflict/anomaly handling | 8/10 | Delivery conflict retained; mismatched brochure quarantined |
 | Scope discipline | 9/10 | Complex-level facts not mixed with apartment facts |
 | Freshness and dates | 6/10 | Source/document dates present, but not consistently separated from observation/review dates |
