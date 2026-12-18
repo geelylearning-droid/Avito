@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { createServer as createTcpServer } from "node:net";
 import { readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import pg from "pg";
@@ -31,6 +32,36 @@ async function runMigrations(url: string): Promise<{ code: number | null; output
     child.once("close", resolve);
   });
   return { code, output };
+}
+
+async function reserveLocalPort(): Promise<number> {
+  const listener = createTcpServer();
+  await new Promise<void>((resolve, reject) => {
+    listener.once("error", reject);
+    listener.listen(0, "127.0.0.1", resolve);
+  });
+  const address = listener.address();
+  assert.ok(address && typeof address === "object");
+  const port = address.port;
+  await new Promise<void>((resolve, reject) => {
+    listener.close(error => error ? reject(error) : resolve());
+  });
+  return port;
+}
+
+async function stopChild(child: ReturnType<typeof spawn>): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  await new Promise<void>(resolve => {
+    const timeout = setTimeout(() => {
+      child.kill("SIGKILL");
+      resolve();
+    }, 5_000);
+    child.once("exit", () => {
+      clearTimeout(timeout);
+      resolve();
+    });
+    child.kill("SIGTERM");
+  });
 }
 
 test("full migration chain installs cleanly and passport registry is immutable/idempotent", {
@@ -169,6 +200,79 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       assert.equal(edited.complianceStatus, "REVIEW");
       assert.equal((edited.generator as unknown as Record<string, unknown> | undefined)?.editedFromVersionId, selectedId);
       assert.ok(afterEdit.some(v => v.id === selectedId), "original version must remain in history");
+
+      // Exercise the real Content Studio HTTP routes against this same disposable
+      // PostgreSQL database. This covers the server boundary, not only store methods.
+      const port = await reserveLocalPort();
+      const studio = spawn(process.execPath, ["--import", "tsx", "scripts/content-studio-server.ts"], {
+        cwd: process.cwd(),
+        env: {
+          ...process.env,
+          DATABASE_URL: url,
+          CONTENT_STUDIO_HOST: "127.0.0.1",
+          CONTENT_STUDIO_ACCESS_PASSWORD: "",
+          PORT: String(port),
+          OPENAI_API_KEY: "",
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      let studioOutput = "";
+      studio.stdout?.setEncoding("utf8").on("data", (chunk: string) => { studioOutput += chunk; });
+      studio.stderr?.setEncoding("utf8").on("data", (chunk: string) => { studioOutput += chunk; });
+      const studioUrl = "http://127.0.0.1:" + port;
+      try {
+        let ready = false;
+        for (let attempt = 0; attempt < 80; attempt++) {
+          if (studio.exitCode !== null || studio.signalCode !== null) break;
+          try {
+            const health = await fetch(studioUrl + "/health");
+            if (health.ok) { ready = true; break; }
+          } catch { /* Wait for the local server to bind. */ }
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        assert.ok(ready, "Content Studio server did not start: " + studioOutput);
+
+        const objectsResponse = await fetch(studioUrl + "/api/objects");
+        assert.equal(objectsResponse.status, 200);
+        const objectsBody = await objectsResponse.json() as { objects: Array<{ id: string }> };
+        assert.ok(objectsBody.objects.some(item => item.id === propertyId),
+          "HTTP object list must include the saved synthetic property");
+
+        const objectResponse = await fetch(studioUrl + "/api/objects/" + propertyId);
+        assert.equal(objectResponse.status, 200);
+        const objectBody = await objectResponse.json() as { object: { id: string; area: number } };
+        assert.equal(objectBody.object.id, propertyId);
+        assert.equal(objectBody.object.area, 38.5);
+
+        const versionsResponse = await fetch(studioUrl + "/api/objects/" + propertyId + "/versions");
+        assert.equal(versionsResponse.status, 200);
+        const versionsBody = await versionsResponse.json() as { versions: Array<{ id: string; complianceStatus: string }> };
+        assert.ok(versionsBody.versions.some(version => version.id === editedId),
+          "HTTP history must include the persisted edited version");
+
+        const editResponse = await fetch(studioUrl + "/api/versions/" + editedId, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: "HTTP edited synthetic title", description: "HTTP edited synthetic description" }),
+        });
+        assert.equal(editResponse.status, 200);
+        const editBody = await editResponse.json() as { saved: boolean; versionId: string; complianceStatus: string; historyPreserved: boolean };
+        assert.equal(editBody.saved, true);
+        assert.equal(editBody.complianceStatus, "REVIEW");
+        assert.equal(editBody.historyPreserved, true);
+
+        const selectResponse = await fetch(studioUrl + "/api/objects/" + propertyId + "/versions/" + editBody.versionId + "/select", {
+          method: "POST",
+        });
+        assert.equal(selectResponse.status, 200);
+        const selectedHistoryResponse = await fetch(studioUrl + "/api/objects/" + propertyId + "/versions");
+        const selectedHistory = await selectedHistoryResponse.json() as { versions: Array<{ id: string; selected?: boolean }> };
+        assert.equal(selectedHistory.versions.find(version => version.id === editBody.versionId)?.selected, true);
+        assert.ok(selectedHistory.versions.some(version => version.id === selectedId),
+          "HTTP edit must preserve earlier versions");
+      } finally {
+        await stopChild(studio);
+      }
 
       const passportId = "migration-passport-" + randomUUID();
       await pool.query(
