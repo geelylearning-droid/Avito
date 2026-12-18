@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { PropertyPassportDraft } from "../src/domain/property-passport.js";
 import { toNewBuildIntakeProfile } from "../src/integrations/property-collector/passport-newbuild-intake-adapter.js";
-import { preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
+import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
+import type { CopywriterModel } from "../src/application/content/ai-copywriter.js";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 
 const timestamp = "2026-12-18T12:00:00.000Z";
@@ -768,4 +769,101 @@ test("synthetic-only lot facts remain unverified and cannot enter copy generatio
   assert.equal(result.input, undefined);
   assert.ok(result.issues.some((issue) => issue.code === "no_verified_facts_for_copywriter"));
   assert.equal(result.issues.some((issue) => issue.code === "passport_validation_blocked"), false);
+});
+
+
+test("synthetic-only Suvorov-City passport blocks runtime generation before calling the model", async () => {
+  const snapshot = passport();
+  const syntheticFactKeys = new Set([
+    "lot.total_area",
+    "lot.availability",
+    "complex.name",
+    "building.handover",
+  ]);
+  const syntheticSnapshot: PropertyPassportDraft = {
+    ...snapshot,
+    passportId: "passport-suv-synthetic",
+    complex: { ...snapshot.complex, name: "ЖК Суворов-Сити" },
+    facts: snapshot.facts.map((fact) => syntheticFactKeys.has(fact.factKey)
+      ? { ...fact, rawValue: "SYNTHETIC: " + fact.rawValue, status: "CANDIDATE" as const }
+      : fact),
+  };
+  let modelCalled = false;
+  const model: CopywriterModel = {
+    async generate() {
+      modelCalled = true;
+      return [];
+    },
+  };
+  const result = await generateNewBuildVariantsFromLatestPassport(
+    { async getLatestVersion() { return versionFromPassport(syntheticSnapshot); } },
+    model,
+    {
+      passportId: syntheticSnapshot.passportId,
+      selectedLotId: "lot-1",
+      constructionStage: "UNDER_CONSTRUCTION",
+    },
+  );
+
+  assert.equal(result.status, "BLOCKED");
+  assert.equal(result.variants.length, 0);
+  assert.equal(modelCalled, false, "unverified synthetic facts must never reach the model");
+});
+
+test("approved passport facts produce three editorial variants with preserved claim provenance", async () => {
+  const snapshot = passport();
+  const model: CopywriterModel = {
+    async generate(input) {
+      assert.deepEqual(input.requiredAngles, ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"]);
+      assert.deepEqual(input.allowedFacts, {
+        complex: "ЖК Пример",
+        areaM2: 42.6,
+        availability: "AVAILABLE",
+      });
+      return [
+        {
+          angle: "FACT_FIRST",
+          title: "Квартира 42,6 м² в ЖК Пример",
+          description: "ЖК Пример. Площадь квартиры — 42,6 м². Лот в продаже.",
+          usedFactKeys: ["complex", "areaM2", "availability"],
+        },
+        {
+          angle: "LIFESTYLE",
+          title: "Пространство 42,6 м² в ЖК Пример",
+          description: "В ЖК Пример доступна квартира площадью 42,6 м². Статус лота — в продаже.",
+          usedFactKeys: ["complex", "areaM2", "availability"],
+        },
+        {
+          angle: "INVESTMENT",
+          title: "Лот 42,6 м² в ЖК Пример",
+          description: "Квартира в ЖК Пример: общая площадь 42,6 м², статус — в продаже.",
+          usedFactKeys: ["complex", "areaM2", "availability"],
+        },
+      ];
+    },
+  };
+  const result = await generateNewBuildVariantsFromLatestPassport(
+    { async getLatestVersion() { return versionFromPassport(snapshot); } },
+    model,
+    {
+      passportId: snapshot.passportId,
+      selectedLotId: "lot-1",
+      constructionStage: "UNDER_CONSTRUCTION",
+    },
+  );
+
+  assert.equal(result.status, "READY_TO_GENERATE");
+  assert.equal(result.variants.length, 3);
+  assert.deepEqual(result.variants.map((variant) => variant.angle), [
+    "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
+  ]);
+  for (const variant of result.variants) {
+    assert.equal(variant.content.claims.length, 3);
+    const areaClaim = variant.content.claims.find((claim) => claim.claim === "areaM2=42.6");
+    assert.equal(areaClaim?.provenance.sourceRecordId, "fact-lot-1");
+    assert.equal(areaClaim?.provenance.passportId, "passport-1");
+    assert.equal(areaClaim?.provenance.passportVersion, 3);
+    assert.equal(areaClaim?.provenance.evidenceReference, "page:4/table:2/row:3");
+    assert.equal(areaClaim?.provenance.passportSubjectId, "lot-1");
+  }
 });
