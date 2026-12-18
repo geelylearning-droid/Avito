@@ -91,6 +91,8 @@ export interface PassportFactObservation {
   effectiveAt?: string;
   reviewedBy?: string;
   reviewedAt?: string;
+  /** Manager rationale for a rejection or correction; retained in immutable passport snapshots. */
+  reviewRationale?: string;
   /** Explicit source recheck, separate from extraction time and review approval. */
   checkedAt?: string;
   checkedBy?: string;

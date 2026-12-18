@@ -96,6 +96,7 @@ test("manager rejection preserves the observation and records the decision", () 
   });
   assert.equal(result.reviewedFact.status, "REJECTED");
   assert.equal(result.reviewedFact.reviewedBy, "manager-1");
+  assert.equal(result.reviewedFact.reviewRationale, "Значение относится к другому корпусу.");
   assert.equal(result.passport.facts.length, 1);
   assert.equal(result.validation.status, "VALID");
 });
