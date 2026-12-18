@@ -87,3 +87,30 @@ test("passport-backed generation exposes and forwards the existing Buyer Brief f
   assert.ok(route.includes("parseBuyerBriefInput(raw)"), "HTTP route must validate and parse Buyer Brief");
   assert.ok(route.includes("buyerBrief ? { buyerBrief }"), "route must pass the parsed brief into the shared copywriter");
 });
+
+test("manager fact-review endpoint is authenticated, version-checked and append-only", () => {
+  const authGate = source.indexOf("if (authConfigured && !isValidBasicAuth");
+  const routeStart = source.indexOf("const passportReviewMatch");
+  const routeEnd = source.indexOf("const passportApplicabilityMatch", routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(routeStart > authGate, "manager decisions must remain behind Basic Auth");
+  assert.ok(route.includes("raw.expectedVersion"), "every decision must carry the expected passport version");
+  assert.ok(route.includes("raw.factId"), "the decision must target one explicit fact");
+  assert.ok(route.includes("[\\"APPROVE\\", \\"RECHECK\\", \\"REJECT\\", \\"CORRECT\\"]"), "only explicit manager actions are accepted");
+  assert.ok(route.includes('sendJson(res, 409'), "stale manager screens must receive HTTP 409");
+  assert.ok(route.includes("latest.version !== Number(raw.expectedVersion)"), "the latest persisted version must be compared before writing");
+  assert.ok(route.includes("reviewPassportFact("), "decisions must use the existing domain/application decision core");
+  assert.ok(route.includes("store.saveVersion({ version, rawArtifacts: [] })"), "each decision must create a new immutable passport version");
+  assert.ok(route.includes('sendJson(res, 201'), "a persisted decision must return the new version");
+});
+
+test("manager review controls submit the current version and refresh the existing passport workspace", () => {
+  const handlerStart = source.indexOf('document.getElementById("passport-candidate-results").addEventListener("click"');
+  const handlerEnd = source.indexOf("</script></body></html>", handlerStart);
+  const handler = source.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes('"/review"'), "review controls must call the authenticated review endpoint");
+  assert.ok(handler.includes("expectedVersion:passportWorkspaceState.version"), "the UI must submit its current version");
+  assert.ok(handler.includes("passportWorkspaceState.version=data.version.version"), "the UI must adopt the new immutable version");
+  assert.ok(handler.includes("passportRefreshVersions()"), "the UI must refresh version history after a decision");
+  assert.ok(handler.includes('if(action==="RECHECK")'), "recheck must remain distinct from approval");
+});
