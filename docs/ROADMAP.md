@@ -191,8 +191,8 @@ Still required:
 
 ## Current development priority
 
-1. **P0: Data-to-margin and spend reconciliation.** Connect Avito item/spend/contacts to CRM leads and financial deals using stable IDs; report missing links and coverage. The daily economic snapshot now uses exact exposure-period CRM contact IDs, includes later deal closures through a shared 90-day maturity horizon, and requires separate lead and financial completeness watermarks before claiming FULL_ROMI. An exact-window promotion-spend reconciliation now reads persisted Stats and agent promotion ledger into the daily run summary, including cross-period outstanding reservations. It deliberately labels unexplained differences as unmatched, and fails closed unless account scope and ledger authority are verified. Next: audit these two verification gates against a live Avito account, then add persistent reconciliation history and an operator-facing financial center; validate attribution against real agency exports.
-2. **P1: One economic decision model.** The code path now ranks and funds additions from the same causal dose-segment margin and gates cuts on the highest validated marginal segment. Validate the model on representative live data, then extend the same evidence contract to portfolio-level opportunity cost and counterfactual measurement.
+1. **P0: Data-to-margin and spend reconciliation.** Connect Avito item/spend/contacts to CRM leads and financial deals using stable IDs; report missing links and coverage. The daily economic snapshot now uses exact exposure-period CRM contact IDs, includes later deal closures through a shared 90-day maturity horizon, and requires separate lead and financial completeness watermarks before claiming FULL_ROMI. An exact-window promotion-spend reconciliation now reads persisted Stats and agent promotion ledger into the daily run summary, including cross-period outstanding reservations. It deliberately labels unexplained differences as unmatched, and fails closed unless account scope and ledger authority are verified. Live-account audit and agency-export validation are deferred until the owner explicitly opens the Avito/CRM integration phase and provides access/data, as required by `docs/MASTER_PROMPT.md`. Until then, keep this workstream offline/shadow-only; do not connect live accounts.
+2. **P1: One economic decision model.** The code path now ranks and funds additions from the same causal dose-segment margin and gates cuts on the highest validated marginal segment. Live validation is deferred under the owner gate in `docs/MASTER_PROMPT.md`; do not connect Avito/CRM or claim live evidence before explicit authorization and access. Keep the existing shadow model; no new parallel decision model.
 3. **P2: Conversion experiments and marginal-return monitoring.** Use the existing randomized promotion dose-response protocol to identify diminishing marginal contribution, while building non-overlapping daily evidence for trend alerts. Do not infer deterioration from overlapping rolling windows or observational averages.
 4. **P3: Minimal operator surface.** Show economics, data quality, bottlenecks, recommendations, approvals and outcomes.
 5. **P4: Live account pilot.** Verify official capabilities and run read-only, then human-approved mutations.
@@ -414,7 +414,7 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - Added authenticated `POST /api/property-passport/draft`; it saves variants through the existing Content Studio draft store and never publishes automatically.
 - Added the Content Studio «Создать объявление из паспорта» operator panel: choose one apartment, construction stage and optional audience; review generated variants, compliance status and source evidence.
 - Regression tests cover selected-lot isolation, candidate exclusion, explicit applicability, unavailable-lot blocking, superseded versions, provenance lineage, route authentication and UI wiring. CI run `50364053132` passed repository sanity, TypeScript and all 1,025 tests (0 failures).
-- **Not done:** migration 0057 application to the target database, live API/UI execution, representative real-passport generation acceptance, media/gallery claim checks on this route, and manager approval of generated text. No automatic publication.
+- **Not done:** migration 0057 application to an authorized target database, live API/UI execution, representative real-passport generation acceptance, media/gallery claim checks on this route, and manager approval of generated text. A 2026-12-18 read-only audit of the Notion «Объекты недвижимости» registry found five records, all explicitly synthetic fixtures; no real production LOT is currently available for acceptance. The real-lot walkthrough therefore remains blocked until an actual object, supporting documents/media and manager review are entered. Do not use synthetic records as production acceptance evidence. No automatic publication.
 
 
 ### P1.16 — Unified Avito CTA copywriting skill
@@ -500,7 +500,7 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 
 ## P1.20 — Creative Performance Learning: unified content experimentation and feedback loop
 
-**Status: PRIOR-ART AUDIT COMPLETE; title/description experiment workflows and observational modules exist; media lifecycle and unified operator read model remain NOT IMPLEMENTED / NOT LIVE-VERIFIED.**
+**Status: PRIOR-ART AUDIT COMPLETE; title/description experiment workflows and observational modules exist; the first read-only TITLE/DESCRIPTION aggregation slice is implemented and CI-verified. Further expansion is ON HOLD until P1.15 passport-backed listing generation passes real-LOT operator acceptance.**
 
 Specification: [docs/CREATIVE_PERFORMANCE_LEARNING.md](CREATIVE_PERFORMANCE_LEARNING.md).
 
@@ -520,6 +520,8 @@ Specification: [docs/CREATIVE_PERFORMANCE_LEARNING.md](CREATIVE_PERFORMANCE_LEAR
 - Added subordinate references `skills/avito-real-estate-copywriting/references/BUYER_JTBD_REFERENCE.md` and `HEADLINE_WRITING_STANDARD.md`; integrated them into the single copywriting entrypoint. Audit: `docs/audits/HEADLINE_AND_JTBD_RESEARCH_AUDIT.md`.
 - Added `docs/audits/HEADLINE_JTBD_SYNTHETIC_ACCEPTANCE.md`: 10 instruction-level cases pass (JTBD hypotheses, sensitive-trait safeguards, unverified mortgage/trade-in/investment claims, generated-vs-editable title fields, unknown platform limits, variant generation and deliverable readiness). This is not runtime test coverage, live platform verification or conversion evidence.
 - P1.20.1 prior-art/path audit is complete for both supplied files. Existing Buyer Brief, title experiment registry, title research and conversion intelligence are reused; no duplicate skill entrypoint, scorecard or experiment store is created.
+
+**Execution hold (2026-12-18):** Do not add generic-learning/media adapters, a unified learning UI, new creative snapshot entities, another experiment store, scorecard or skill, or proceed to the controlled pilot/validated-knowledge stages before the real-lot publication workflow is accepted. Preserve the existing TITLE/DESCRIPTION read model and research as-is. The owner gate against live Avito/CRM integration remains in force.
 
 ### Product target
 
