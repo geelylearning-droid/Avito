@@ -136,7 +136,17 @@ test("maps only the explicitly selected lot and keeps candidate facts unverified
     verified: true,
     sourceReference: "https://developer.example/project/declaration.pdf",
   }]);
-  assert.ok(result.adapterIssues.some((issue) => issue.code === "building_facts_not_yet_mapped"));
+  assert.deepEqual(result.profile.buildingFacts, [{
+    buildingId: "building-1",
+    facts: [{
+      key: "building.handover",
+      value: "2027-Q4",
+      scope: "BUILDING",
+      verified: true,
+      sourceReference: "https://developer.example/project/declaration.pdf",
+      buildingId: "building-1",
+    }],
+  }]);
 });
 
 test("does not promote candidate facts and does not leak another lot into a single-lot listing", () => {
@@ -194,7 +204,7 @@ test("complex card excludes lot facts and only passes complex-level facts", () =
   }]);
 });
 
-test("maps eligible lot media and keeps building-level media out of the legacy intake", () => {
+test("maps building-level media without relabeling it as complex or lot media", () => {
   const input = passport();
   const result = toNewBuildIntakeProfile({
     ...input,
@@ -215,6 +225,7 @@ test("maps eligible lot media and keeps building-level media out of the legacy i
     selectedLotIds: ["lot-1"],
   });
 
-  assert.deepEqual(result.profile.media.map((item) => item.id), ["plan-lot-1"]);
-  assert.ok(result.adapterIssues.some((issue) => issue.code === "building_media_not_yet_mapped"));
+  assert.deepEqual(result.profile.media.map((item) => item.id), ["plan-lot-1", "building-photo"]);
+  assert.equal(result.profile.media[1]?.subjectScope, "BUILDING");
+  assert.equal(result.profile.media[1]?.buildingId, "building-1");
 });
