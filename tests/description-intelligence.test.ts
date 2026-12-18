@@ -89,7 +89,7 @@ test("quality is an explainable seven-dimension rubric, not a business KPI", () 
     content: content("Кухня-гостиная 18 м². Напишите, чтобы договориться о просмотре."),
     facts,
   });
-  assert.match(result.scoreDisclaimer, /не прогноз CTR/);
+  assert.match(result.qualityDisclaimer, /не прогноз CTR/);
   assert.equal(result.quality.dimensions.length, 7);
   assert.deepEqual(result.quality.dimensions.map((item) => item.key), [
     "FACTUAL_SUPPORT", "BUYER_RELEVANCE", "HOOK_SPECIFICITY", "ARGUMENT_CHAIN",
