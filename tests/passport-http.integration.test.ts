@@ -991,6 +991,53 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     await page.locator("#auth-login-form button[type=submit]").click();
     await page.locator("#auth-current").waitFor({state:"visible"});
     browserAuthenticated=true;
+
+    // Real-browser bulk intake journey: upload, map, queue, and verify persisted mapping.
+    const bulkCsv=Buffer.from("object_id,area\\nbulk-browser-001,42.5\\n","utf8");
+    await page.locator("#bulk-source-id-column").fill("object_id");
+    await page.locator("#bulk-import-file").setInputFiles({
+      name:"browser-synthetic-bulk.csv",mimeType:"text/csv",buffer:bulkCsv,
+    });
+    const bulkImportResponsePromise=page.waitForResponse(response=>(
+      new URL(response.url()).pathname==="/api/bulk-publication/batches/import"
+    ));
+    await page.locator("#bulk-import-submit").click();
+    const bulkImportResponse=await bulkImportResponsePromise;
+    const bulkImportBody=await bulkImportResponse.json();
+    assert.equal(bulkImportResponse.status(),201,
+      "browser bulk import failed: "+JSON.stringify(bulkImportBody));
+    const bulkBatchId=String(bulkImportBody.batchId);
+    assert.match(bulkBatchId,/^[0-9a-f-]{36}$/i);
+
+    const bulkMappingEditor=page.locator("#bulk-mapping-editor");
+    await bulkMappingEditor.locator('input[placeholder^="Название шаблона"]').fill("Browser synthetic mapping");
+    await bulkMappingEditor.locator('input[placeholder^="Namespace из реестра"]').fill("browser_synthetic_v1");
+    await bulkMappingEditor.locator('select[data-source-column="object_id"]').selectOption("sourceId");
+    await bulkMappingEditor.locator('select[data-source-column="area"]').selectOption("areaM2");
+    await bulkMappingEditor.getByRole("button",{name:"Сохранить сопоставление и прикрепить к пакету"}).click();
+    await bulkMappingEditor.getByText(/Сохранено и прикреплено/).waitFor({state:"visible"});
+
+    await page.locator("#bulk-refresh").click();
+    const queueBulkButton=page.getByRole("button",{name:"Поставить в очередь офлайн-проверки"});
+    await queueBulkButton.waitFor({state:"visible"});
+    await queueBulkButton.click();
+    await page.waitForFunction(async(batchId)=>{
+      const response=await fetch("/api/bulk-publication/batches/"+batchId+"?afterSequence=0&limit=100",{credentials:"same-origin"});
+      if(!response.ok)return false;
+      const result=await response.json();
+      return result.batch?.status==="COMPLETED"&&result.batch?.mappingStatus==="COMPLETED";
+    },bulkBatchId,{timeout:30000});
+    await page.locator("#bulk-refresh").click();
+    await page.waitForFunction(()=>(
+      (document.querySelector("#bulk-batch-detail")?.textContent||"").includes("Сопоставление: завершено") &&
+      (document.querySelector("#bulk-batch-detail")?.textContent||"").includes("passport_link_required")
+    ));
+    assert.match(await page.locator("#bulk-batch-detail").textContent()??"",
+      /areaM2: 42\.5|areaM2: 42,5/,
+      "bulk browser flow must show the mapped area with source provenance");
+    assert.equal(await page.locator("#bulk-batch-detail").getByRole("button",{name:/Запустить подготовку черновиков/}).count(),1,
+      "a completed mapped batch must expose the separate draft-preparation action");
+
     await page.waitForFunction((id)=>(
       Array.from((document.querySelector("#passport-property-select") as HTMLSelectElement|null)?.options??[])
         .some(option=>option.value===id)
