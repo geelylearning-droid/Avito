@@ -140,14 +140,14 @@ export function extractStructuredPropertyPage(
   const canonicalMatch = html.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["'][^>]*>/i)
     ?? html.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*rel=["']canonical["'][^>]*>/i);
   const titleMatch = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
-  const pageTitle = titleMatch ? decodeHtml(titleMatch[1].replace(/<[^>]+>/g, "")) : undefined;
-  const canonicalUrl = canonicalMatch ? decodeHtml(canonicalMatch[1]) : sourceUrl;
+  const pageTitle = titleMatch?.[1] ? decodeHtml(titleMatch[1].replace(/<[^>]+>/g, "")) : undefined;
+  const canonicalUrl = canonicalMatch?.[1] ? decodeHtml(canonicalMatch[1]) : sourceUrl;
 
   const jsonLdPattern = /<script\b(?=[^>]*type=["']application\/ld\+json["'])[^>]*>([\s\S]*?)<\/script>/gi;
   for (const match of html.matchAll(jsonLdPattern)) {
     jsonLdBlocks += 1;
     try {
-      const parsed: unknown = JSON.parse(match[1].trim());
+      const parsed: unknown = JSON.parse((match[1] ?? "").trim());
       const nodes: JsonRecord[] = [];
       collectJsonLdNodes(parsed, nodes);
       for (const [nodeIndex, node] of nodes.entries()) {
@@ -175,7 +175,7 @@ export function extractStructuredPropertyPage(
 
   const metaPattern = /<meta\b([^>]+)>/gi;
   for (const match of html.matchAll(metaPattern)) {
-    const attrs = match[1];
+    const attrs = match[1] ?? "";
     const key = attrs.match(/(?:property|name)=["']([^"']+)["']/i)?.[1]?.toLowerCase();
     const content = attrs.match(/content=["']([^"']*)["']/i)?.[1];
     if (!key || content === undefined) continue;
