@@ -276,9 +276,9 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
         if(waiting.rows.length){waitingForGrantLock=true;break;}
         await new Promise(resolve=>setTimeout(resolve,25));
       }
-      assert.equal(waitingForGrantLock,true,"passport insert must wait for the in-flight grant revocation lock");
       await grantRaceClient.query("COMMIT");
       const grantRaceUpload=await pendingGrantRaceUpload;
+      assert.equal(waitingForGrantLock,true,"passport insert must wait for the in-flight grant revocation lock");
       assert.equal(grantRaceUpload.status,404,await grantRaceUpload.clone().text());
       const rejectedPassport=await grantRaceDb.query(
         "SELECT id FROM passport_documents WHERE original_name='grant-race.docx'",
