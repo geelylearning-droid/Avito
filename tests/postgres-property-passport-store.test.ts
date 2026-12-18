@@ -418,6 +418,7 @@ test("lists normalized facts from latest version with bounded filters and pagina
     scope: "BUILDING", subjectId: "building-1", status: "CANDIDATE", limit: 25, offset: 50,
   });
   assert.deepEqual(page, { facts: [], total: 0, limit: 25, offset: 50 });
+  assert.equal(page.facts.length, 0, "an empty latest-version projection returns an empty page, not snapshot fallback");
   const count = fake.calls.find((call) => call.sql.includes("COUNT(*)"));
   const select = fake.calls.find((call) => call.sql.includes("FROM property_passport_facts AS facts") && call.sql.includes("JOIN property_passport_subjects"));
   assert.ok(count);
