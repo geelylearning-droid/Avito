@@ -828,6 +828,13 @@ test("approved passport facts produce three editorial variants with preserved cl
   const model: CopywriterModel = {
     async generate(input) {
       assert.deepEqual(input.requiredAngles, ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"]);
+      assert.deepEqual(input.buyerBrief, {
+        audienceContext: "Покупатель работает из дома",
+        primaryGoal: "Найти квартиру с отдельным рабочим местом",
+        hardRequirements: ["Нужна площадь не менее 40 м²"],
+        preferences: ["Важна спокойная среда"],
+        concerns: ["Нужно проверить срок сдачи"],
+      });
       assert.deepEqual(input.allowedFacts, {
         complex: "ЖК Пример",
         areaM2: 42.6,
@@ -862,6 +869,13 @@ test("approved passport facts produce three editorial variants with preserved cl
       passportId: snapshot.passportId,
       selectedLotId: "lot-1",
       constructionStage: "UNDER_CONSTRUCTION",
+      buyerBrief: {
+        audienceContext: "Покупатель работает из дома",
+        primaryGoal: "Найти квартиру с отдельным рабочим местом",
+        hardRequirements: ["Нужна площадь не менее 40 м²"],
+        preferences: ["Важна спокойная среда"],
+        concerns: ["Нужно проверить срок сдачи"],
+      },
     },
   );
 
