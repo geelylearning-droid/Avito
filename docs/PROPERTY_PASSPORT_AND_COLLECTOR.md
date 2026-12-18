@@ -1,6 +1,6 @@
 # Property Passport & Developer Data Collector
 
-**Status:** P1.4 audit and P1.5 passport/evidence contract are complete and CI-verified. P1.5 includes the TypeScript domain model, formal JSON Schema, typed immutable PassportVersion snapshots, field-specific authority/freshness/conflict rules, explicit unknown values, internal upload references and the NewBuild Intake compatibility adapter. CI run `50317904921` passed TypeScript and all 918 tests (0 failures) on 2026-12-18. P1.6 has a CI-verified HTML extraction slice, but no safe network fetcher or live developer-site integration is claimed.  
+**Status:** P1.4 audit and P1.5 passport/evidence contract are complete and CI-verified. P1.5 includes the TypeScript domain model, formal JSON Schema, typed immutable PassportVersion snapshots, field-specific authority/freshness/conflict rules, explicit unknown values, internal upload references and the NewBuild Intake compatibility adapter. CI run `50317904921` passed TypeScript and all 918 tests (0 failures) on 2026-12-18. P1.6 has a CI-verified synthetic end-to-end HTML collection pipeline: safe fetch, host throttling, same-origin discovery, allowlisted source validation, explicit page-to-subject assignment, extraction and CANDIDATE/evidence output. No raw HTML/candidate persistence or live developer-site validation is claimed.  
 **Scope:** Russian primary-market residential real estate first (NEW_BUILD). The design must not weaken the existing RESALE/RENTAL workflows or the current human publication gate.
 
 ## 1. Product outcome
@@ -195,12 +195,14 @@ No third-party source is adopted as a dependency by this document. Every reuse m
 - [x] Add fixture-driven security tests for IP ranges, redirect-to-private, content types and bounds.
 - [x] Add per-host request spacing and concurrency caps; enforce leases through the fetcher, including redirects.
 - [x] Add bounded same-origin page discovery with relevance scoring, tracking cleanup, route exclusions and a hard candidate cap.
-- [x] Add a synthetic developer-site fixture covering discovery → safe fetch → JSON-LD extraction → explicitly scoped CANDIDATE facts.
-- [ ] Add source-specific field mappings and persist fetched artifacts/candidate facts.
-- [ ] Validate against one approved real developer site after fixture acceptance.
-- [ ] Persist source artifact and candidate facts; no autonomous verification.
-**CI:** run `50319617052` passed repository sanity, TypeScript and all 939 tests (0 failures) on 2026-12-18.
-**Exit:** repeatable fixture extraction, SSRF/rate-limit tests, evidence locators for every candidate.
+- [x] Add an end-to-end collector orchestration boundary requiring an ALLOWED, OFFICIAL_DEVELOPER source whose registered origin matches the seed URL.
+- [x] Require caller-supplied passport scope and subject for each page; never assign scope from page markup or anchor text.
+- [x] Return source artifact metadata (URL, SHA-256, byte size, capture timestamp), evidence locators and CANDIDATE fact observations.
+- [ ] Add developer-specific page/field mappings and approved-site fixtures.
+- [ ] Persist raw source artifacts and candidate/evidence records durably; keep all extracted facts CANDIDATE pending human review.
+- [ ] Validate against one authorized real developer site after fixture acceptance.
+**CI:** run `50320579697` passed repository sanity, TypeScript and all 946 tests (0 failures) on 2026-12-18.
+**Exit:** repeatable fixture extraction, source allowlist, SSRF/rate-limit tests, field-level evidence and durable artifact/candidate records.
 
 ### P1.7 — Document and media ingestion
 - Parse public project PDFs and manager-supplied documents; preserve page/table evidence.
