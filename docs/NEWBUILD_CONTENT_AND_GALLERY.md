@@ -1,6 +1,6 @@
 # New-build listing and gallery composition
 
-**Status:** architecture/specification adopted; runtime implementation is staged behind P1.2 acceptance.  
+**Status:** architecture/specification adopted; P1.3 implementation active. P1.2 live operator acceptance is deferred and does not block this independent NEW_BUILD workstream.  
 **Imported source packages:** `avito-realty-listing (2).skill` and `avito-newbuild-gallery (3).skill`, branch `geelylearning-droid-patch-2`, source commit `7f1aaa6543a86187c5f42c8fed548a8d9c2e61b9`.  
 **Scope:** primary-market / new-build apartments and residential complexes only. This specialization must not be applied to resale or rental listings; those remain under the general `avito-real-estate-copywriting` workflow.
 
@@ -122,9 +122,9 @@ The current Content Studio supports listing text generation and one-off photo an
 
 The `.skill` archives contain standalone Python helper scripts for text/image checks and text uniqueness. They are reference prototypes, not production dependencies. Do not execute or wire them into the Node/TypeScript service as-is. Before reuse: inspect every script and dependency, threat-model file handling/OCR, establish deterministic fixtures, then port the required checks into the existing TypeScript application and its established test conventions. Avoid adding a second runtime solely for these helpers.
 
-## 8. Acceptance gates for the planned implementation
+## 8. Acceptance gates for the implementation
 
-- NEW_BUILD routing is explicit; resale/rental behaviour is unchanged.
+- NEW_BUILD routing is explicit; resale/rental behaviour is unchanged. The initial deterministic intake validator is implemented in `src/application/content/newbuild-intake.ts` with tests in `tests/newbuild-intake.test.ts`.
 - Lot and complex facts cannot leak into each other's copy.
 - Buyer Brief operator priorities override segment defaults.
 - Every title/description claim and numeric overlay maps to trusted fact keys or is flagged.
