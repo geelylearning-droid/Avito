@@ -45,8 +45,9 @@ import { reviewNewBuildSeriesDifferentiation } from "../src/application/content/
 import { reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
 import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
+import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
 import type { DocxPassportMapping } from "../src/integrations/property-collector/docx-passport-candidate-adapter.js";
-import type { PropertyPassportDraft, PassportScope } from "../src/domain/property-passport.js";
+import { validatePropertyPassportDraft, type PropertyPassportDraft, type PassportScope } from "../src/domain/property-passport.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
 import { HostRateLimiter } from "../src/integrations/property-collector/host-rate-limiter.js";
 
@@ -1122,6 +1123,202 @@ const server = createServer(async (req, res) => {
       const snapshot = buildCompetitorSnapshot(raw);
       const result = await competitorStore.recordObservation(snapshot);
       sendJson(res, 200, { ...result, note: "Метрики просмотров и контактов не получены и не предполагаются." }); return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/property-passport") {
+      if (!pool) { sendJson(res, 503, { error: "Для создания паспорта настройте DATABASE_URL и примените миграции." }); return; }
+      const raw = await readBody(req);
+      if (!isObject(raw) || typeof raw.complexName !== "string" || typeof raw.city !== "string" ||
+          typeof raw.sourceTitle !== "string" || !raw.complexName.trim() || !raw.city.trim() || !raw.sourceTitle.trim()) {
+        sendJson(res, 400, { error: "Укажите название ЖК, город и название документа/источника." });
+        return;
+      }
+      const now = new Date().toISOString();
+      const passport: PropertyPassportDraft = {
+        schemaVersion: "1.0",
+        passportId: randomUUID(),
+        createdAt: now,
+        complex: { id: randomUUID(), name: raw.complexName.trim().slice(0, 200), city: raw.city.trim().slice(0, 120) },
+        buildings: [],
+        lots: [],
+        sources: [{
+          id: randomUUID(),
+          kind: "OPERATOR",
+          authority: "OPERATOR_CONFIRMATION",
+          evidenceClass: "C",
+          title: raw.sourceTitle.trim().slice(0, 255),
+          accessStatus: "ALLOWED",
+          registeredAt: now,
+        }],
+        artifacts: [],
+        evidence: [],
+        facts: [],
+        media: [],
+      };
+      const validation = validatePropertyPassportDraft(passport);
+      if (validation.status === "BLOCKED") { sendJson(res, 422, { error: "Паспорт содержит некорректные исходные данные.", validation }); return; }
+      const version = {
+        id: randomUUID(),
+        passportId: passport.passportId,
+        version: 1,
+        status: "DRAFT" as const,
+        snapshot: passport,
+        createdAt: now,
+        createdBy: accessUsername,
+      };
+      try {
+        const persistence = await new PostgresPropertyPassportStore(pool).saveVersion({ version, rawArtifacts: [] });
+        sendJson(res, 201, { passportId: passport.passportId, sourceId: passport.sources[0]?.id, version, passport, validation, persistence });
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось создать паспорт." });
+      }
+      return;
+    }
+
+    const passportVersionsMatch = req.method === "GET"
+      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)\\/versions$/.exec(req.url ?? "")
+      : null;
+    if (passportVersionsMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
+      const store = new PostgresPropertyPassportStore(pool);
+      sendJson(res, 200, { versions: await store.listVersions(passportVersionsMatch[1]!) });
+      return;
+    }
+
+    const passportLatestMatch = req.method === "GET"
+      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)$/.exec(req.url ?? "")
+      : null;
+    if (passportLatestMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
+      const latest = await new PostgresPropertyPassportStore(pool).getLatestVersion(passportLatestMatch[1]!);
+      if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+      sendJson(res, 200, { version: latest, passport: latest.snapshot });
+      return;
+    }
+
+    const passportArtifactMatch = req.method === "GET"
+      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)\\/artifacts\\/([A-Za-z0-9_-]+)$/.exec(req.url ?? "")
+      : null;
+    if (passportArtifactMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
+      const artifact = await new PostgresPropertyPassportStore(pool).getUploadArtifact(passportArtifactMatch[1]!, passportArtifactMatch[2]!);
+      if (!artifact) { sendJson(res, 404, { error: "Файл паспорта не найден." }); return; }
+      const fallbackName = artifact.fileName.replace(/[^A-Za-z0-9._-]/g, "_");
+      res.writeHead(200, {
+        "Content-Type": artifact.mediaType,
+        "Content-Length": artifact.byteSize,
+        "Content-Disposition": `attachment; filename="${fallbackName}"; filename*=UTF-8''${encodeURIComponent(artifact.fileName)}`,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      });
+      res.end(artifact.content);
+      return;
+    }
+
+    const passportUploadMatch = req.method === "POST"
+      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)\\/docx$/.exec(req.url ?? "")
+      : null;
+    if (passportUploadMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Для загрузки DOCX настройте DATABASE_URL и примените миграции." }); return; }
+      const raw = await readBody(req, 7_100_000);
+      if (!isObject(raw) || typeof raw.fileName !== "string" || typeof raw.contentBase64 !== "string" ||
+          raw.contentBase64.length > 7_000_000 ||
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64)) {
+        sendJson(res, 400, { error: "Передайте имя файла и корректный Base64 DOCX." }); return;
+      }
+      const bytes = Buffer.from(raw.contentBase64, "base64");
+      if (bytes.length < 1 || bytes.length > 5 * 1024 * 1024 || bytes.toString("base64") !== raw.contentBase64) {
+        sendJson(res, 400, { error: "DOCX должен занимать от 1 байта до 5 МБ." }); return;
+      }
+      const store = new PostgresPropertyPassportStore(pool);
+      const latest = await store.getLatestVersion(passportUploadMatch[1]!);
+      if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+      const source = latest.snapshot.sources.find((item) =>
+        item.kind === "OPERATOR" && item.authority === "OPERATOR_CONFIRMATION" && item.accessStatus === "ALLOWED");
+      if (!source) { sendJson(res, 422, { error: "В паспорте не зарегистрирован разрешённый источник OPERATOR_CONFIRMATION." }); return; }
+      let artifactId = "";
+      try {
+        const result = await ingestDocxIntoPassport({
+          passport: latest.snapshot,
+          sourceId: source.id,
+          versionNumber: latest.version + 1,
+          fileName: raw.fileName,
+          uploadedBy: accessUsername,
+          bytes,
+          mappings: [],
+          capturedAt: new Date().toISOString(),
+          createId: (kind) => {
+            const id = randomUUID();
+            if (kind === "artifact") artifactId = id;
+            return id;
+          },
+        }, store);
+        sendJson(res, 201, {
+          passportId: result.passport.passportId,
+          artifactId,
+          version: { id: result.version.id, version: result.version.version, status: result.version.status },
+          extraction: result.extraction,
+          validation: result.validation,
+          persistence: result.persistence,
+        });
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось обработать DOCX." });
+      }
+      return;
+    }
+
+    const passportMapMatch = req.method === "POST"
+      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)\\/artifacts\\/([A-Za-z0-9_-]+)\\/map$/.exec(req.url ?? "")
+      : null;
+    if (passportMapMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
+      const raw = await readBody(req);
+      const mappingInput: unknown = isObject(raw) && raw.mappings !== undefined ? raw.mappings : [];
+      if (!Array.isArray(mappingInput) || mappingInput.length < 1 || mappingInput.length > 200) {
+        sendJson(res, 400, { error: "Передайте от 1 до 200 явных DOCX mappings." }); return;
+      }
+      const mappings: DocxPassportMapping[] = [];
+      for (const item of mappingInput as unknown[]) {
+        if (!isObject(item) || typeof item.locator !== "string" || typeof item.fieldKey !== "string" ||
+            typeof item.subjectId !== "string" || !["COMPLEX", "BUILDING", "LOT"].includes(String(item.scope)) ||
+            (item.confidence !== undefined && typeof item.confidence !== "number") ||
+            (item.unit !== undefined && typeof item.unit !== "string")) {
+          sendJson(res, 400, { error: "Некорректный DOCX mapping." }); return;
+        }
+        mappings.push({
+          locator: item.locator,
+          fieldKey: item.fieldKey,
+          scope: String(item.scope) as PassportScope,
+          subjectId: item.subjectId,
+          ...(typeof item.confidence === "number" ? { confidence: item.confidence } : {}),
+          ...(typeof item.unit === "string" ? { unit: item.unit } : {}),
+        });
+      }
+      const store = new PostgresPropertyPassportStore(pool);
+      const latest = await store.getLatestVersion(passportMapMatch[1]!);
+      if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+      try {
+        const result = await mapStoredDocxIntoPassport({
+          passport: latest.snapshot,
+          artifactId: passportMapMatch[2]!,
+          versionNumber: latest.version + 1,
+          uploadedBy: accessUsername,
+          mappings,
+          createdAt: new Date().toISOString(),
+          createId: () => randomUUID(),
+        }, store);
+        sendJson(res, 201, {
+          version: { id: result.version.id, version: result.version.version, status: result.version.status },
+          validation: result.validation,
+          extraction: result.extraction,
+          factCandidates: result.mapping.factCandidates,
+          skippedMappings: result.mapping.skipped,
+          persistence: result.persistence,
+        });
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось сохранить mappings." });
+      }
+      return;
     }
 
     if (req.method === "POST" && req.url === "/api/property-passport/docx") {
