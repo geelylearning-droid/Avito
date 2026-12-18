@@ -36,7 +36,7 @@ const REQUIRED_FIELDS: ReadonlyArray<{
   { id: "district", label: "район", keys: ["district", "microLocation"] },
   { id: "complex", label: "название ЖК", keys: ["complex", "complexName"] },
   { id: "delivery", label: "срок сдачи", keys: ["delivery", "deliveryDate", "handoverDate"] },
-  { id: "deal", label: "схема сделки (ДДУ/эскроу)", keys: ["dealScheme", "transactionScheme", "contractType"], valid: (value) => /\\b(?:дду|эскроу|договор долевого участия)\\b/i.test(value) },
+  { id: "deal", label: "схема сделки (ДДУ/эскроу)", keys: ["dealScheme", "transactionScheme", "contractType"], valid: (value) => /(?:дду|эскроу|договор\\s+долевого\\s+участия)/i.test(value) },
   { id: "finish", label: "состав отделки", keys: ["finishComposition", "finishDetails"] },
   {
     id: "school",
