@@ -31,6 +31,9 @@ acceptance gate пройден. Не дублируй общий чек-лист
 
 ## 1. Входной контракт паспорта и claim ledger
 
+Общие значения статусов, authority/evidence class, freshness, scope и READY_FOR_COPY заданы в `docs/PROPERTY_DATA_CONTRACT.md`. Этот скилл не вводит собственный словарь статусов и не переопределяет общие правила. Используй таблицу passport status → claim disposition из общего контракта; сохраняй исходную authority источника и отдельно фиксируй менеджерскую аттестацию.
+
+
 Входом служит версия паспорта с фактами, а не свободный рекламный пересказ.
 Каноническая модель: `src/domain/property-passport.ts`; политика свежести и
 авторитетности — `src/domain/passport-fact-policy.ts`; схема —
