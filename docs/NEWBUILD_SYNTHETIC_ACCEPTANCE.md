@@ -81,3 +81,20 @@ Do not describe this test as a live model test or a completed operator acceptanc
 
 
 **CI verification (2026-12-18): PASS.** GitHub Actions run `50303845542` completed successfully for the synthetic acceptance test commit `4576ed33c21f518a14058e46bda798b90a1ed300`: repository-sanity, TypeScript typecheck and tests all passed. This upgrades the deterministic fixture from merely added to CI-verified; live OpenAI generation, UI/operator acceptance and real-material evaluation remain NOT VERIFIED.
+
+
+### Seven-dimension editorial regression
+
+The same synthetic variants are also evaluated through the existing `analyzeDescriptionIntelligence` rubric; no parallel scoring model or aggregate score is introduced. The regression checks all seven independent dimensions:
+
+- factual support;
+- buyer relevance;
+- hook specificity;
+- argument chain;
+- semantic coverage;
+- readability;
+- call to action.
+
+It also verifies that grounded numeric claims (including total area when other area figures appear nearby) are not falsely flagged, that missing buyer evidence and uncovered grounded terms remain visible as review gaps, and that the overall report does not become BLOCKED solely because the fixture intentionally leaves some buyer/semantic questions open. This is a deterministic editorial regression, not a human quality rating or a model-quality benchmark.
+
+**Extended regression CI verification (2026-12-18): PASS.** GitHub Actions run [50305021105](https://github.com/geelylearning-droid/Avito/actions/runs/50305021105) for commit `07c9bb951fedefd77cc22221cd9ab972094b3e48` passed repository-sanity, TypeScript typecheck and the complete test suite. This run includes the extended seven-dimension checks and the numeric-claim matching fix. It does not upgrade any live-model, UI, OCR, Avito-ranking, conversion or real-material acceptance status.
