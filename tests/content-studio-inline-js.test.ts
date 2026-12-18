@@ -37,3 +37,51 @@ test("promotion report exposes unified VAS, CPX, Avito Stats, CRM and finance ev
   assert.ok(source.includes("CRM: нет событий в окне / источник не подтверждён"));
   assert.ok(source.includes("Avito Stats: нет точного окна"));
 });
+
+
+test("publication readiness renders before later card status labels are initialized", () => {
+  const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+  const start = source.indexOf("function renderReadiness(){");
+  const end = source.indexOf('form.addEventListener("input",renderReadiness)', start);
+  const passportMatcher = source.indexOf("function passportValueMatches", end);
+  const initialRender = source.lastIndexOf("renderReadiness();", passportMatcher);
+  const statusLabels = source.indexOf("const statusLabels=");
+
+  assert.ok(start >= 0 && end > start, "readiness renderer must exist");
+  assert.ok(initialRender > end && initialRender < statusLabels, "readiness is initially rendered before card labels");
+  assert.doesNotMatch(source.slice(start, end), /statusLabels/, "readiness renderer must not read a later const during initialization");
+});
+
+test("bulk mapping progress and previews are rendered from text-only server data", () => {
+  const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+  const start = source.indexOf("async function loadBulkBatchDetail");
+  const end = source.indexOf("let bulkImportIdempotencyKey", start);
+  const detail = source.slice(start, end);
+  assert.ok(start >= 0 && end > start, "bulk batch detail renderer must exist");
+  assert.ok(detail.includes("mappingCounts.APPLIED"));
+  assert.ok(detail.includes("item.mappedFields"));
+  assert.ok(detail.includes("item.fieldProvenance"));
+  assert.ok(detail.includes("item.mappingIssues"));
+  assert.match(detail, /mapped\.textContent=/);
+  assert.match(detail, /line\.textContent=/);
+  assert.doesNotMatch(detail, /innerHTML/);
+});
+
+test("demo preview browser JavaScript is syntactically valid and served from an isolated route", () => {
+  const page = readFileSync(new URL("../docs/demo/index.html", import.meta.url), "utf8");
+  const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.ok(scripts.length > 0, "demo page must contain its browser script");
+  for (const [index, match] of scripts.entries()) {
+    assert.ok(match[1]);
+    assert.doesNotThrow(
+      () => new Script(match[1]!, { filename: `demo-preview-${index}.js` }),
+      `demo browser script ${index} must parse`,
+    );
+  }
+
+  const server = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+  assert.ok(server.includes('req.url === "/demo"'));
+  assert.ok(server.includes('req.url === "/api/demo/catalog"'));
+  assert.ok(server.includes("demoCatalog.publication_allowed !== false"));
+  assert.ok(server.includes("demoCatalog.properties.length !== 20"));
+});

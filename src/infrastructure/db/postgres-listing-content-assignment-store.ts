@@ -65,11 +65,31 @@ export class PostgresListingContentAssignmentStore {
     listingId: string;
     contentVersionId: string;
     assignedAt: string;
+    actorUserId: string;
   }): Promise<{ id: string; startsAt: string; alreadyActive: boolean }> {
     if (!Number.isFinite(Date.parse(input.assignedAt))) throw new Error("Некорректная дата назначения версии");
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
+      const actor = await client.query(
+        "SELECT id::text,role FROM content_studio_users WHERE id=$1::uuid AND is_active=true FOR SHARE",
+        [input.actorUserId],
+      );
+      const role = actor.rows[0]?.role;
+      if (role !== "admin" && role !== "reviewer") throw new Error("Сотрудник не имеет права назначать версию объявления");
+      if (role !== "admin") {
+        const grant = await client.query(
+          "SELECT user_id FROM content_studio_property_grants WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE",
+          [input.actorUserId,input.propertyId],
+        );
+        if (!grant.rows[0]) throw new Error("Доступ к объекту отозван или не выдан");
+      }
+      const property = await client.query(
+        "SELECT id FROM properties WHERE id=$1::uuid FOR SHARE",
+        [input.propertyId],
+      );
+      if (!property.rows[0]) throw new Error("Объект не найден");
+
       const listingResult = await client.query(
         "SELECT property_id FROM listings WHERE id=$1 AND platform='avito' FOR UPDATE",
         [input.listingId],

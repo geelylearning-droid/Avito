@@ -1,0 +1,29 @@
+{
+  "fixtureId": "bulk-preparation-100-v1",
+  "contractVersion": 1,
+  "generatedAt": "2026-12-18",
+  "seed": "fixed-seed-v1",
+  "rowCount": 100,
+  "sourceNamespace": "synthetic-acceptance:agency-notion-inventory-v1",
+  "headerFingerprint": "8801f44e24b2416513472f20273ac11d5f14424afea13c5188985dcf4bec87ef",
+  "sha256": {
+    "fixture.csv": "3fcdef3efdb41e1e3f1ceda1071a8a894bc03cb398699ec59472dd46fb1c0ff0",
+    "mapping-template.json": "5a0b2f717089b8fd33cf44a80c879f0e9740e7bbfa54fcbdb9ca86819d5e89de",
+    "mapping-snapshot.json": "df1ad7307934579a420daf027372670c9ab2ab69e5cb614e810bce531f11dab4",
+    "expected-outcomes.json": "1bf76a46de0a227df433bb55cacc8fa196c93fb1dcb9f03a7191cd2e4eff6c84",
+    "orchestration-scenarios.json": "9d21040b98180f332eec1eeecb54d40c2d30dc5ca67f1103e980123c6fe9f782",
+    "README.md": "49f4c4761b535e8c79326c187e596b194499712ab61841acff88da944bfe6951"
+  },
+  "globalAssertions": [
+    "exactly_100_input_rows",
+    "no_source_namespace_csv_column",
+    "expected_fields_are_test_oracle_only",
+    "source_namespace_from_immutable_snapshot",
+    "stale_worker_writes_zero",
+    "unauthorized_writes_zero",
+    "exact_idempotency_replay_creates_no_new_versions",
+    "row_level_failure_isolation",
+    "worker_restart_and_pause_resume_preserve_progress"
+  ],
+  "snapshotSha256": "cfd6c591e78ee562ab3cb34910089a84c13888469d28d9e9678ee0c2d865e672"
+}

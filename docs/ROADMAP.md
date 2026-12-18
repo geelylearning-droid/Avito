@@ -109,11 +109,15 @@ Still required:
 
 ## Current development priority
 
-1. **P0: Data-to-margin and spend reconciliation.** Connect Avito item/spend/contacts to CRM leads and financial deals using stable IDs; report missing links and coverage. The daily economic snapshot now uses exact exposure-period CRM contact IDs, includes later deal closures through a shared 90-day maturity horizon, and requires separate lead and financial completeness watermarks before claiming FULL_ROMI. An exact-window promotion-spend reconciliation now reads persisted Stats and agent promotion ledger into the daily run summary, including cross-period outstanding reservations. It deliberately labels unexplained differences as unmatched, and fails closed unless account scope and ledger authority are verified. Next: audit these two verification gates against a live Avito account, then add persistent reconciliation history and an operator-facing financial center; validate attribution against real agency exports.
-2. **P1: One economic decision model.** The code path now ranks and funds additions from the same causal dose-segment margin and gates cuts on the highest validated marginal segment. Validate the model on representative live data, then extend the same evidence contract to portfolio-level opportunity cost and counterfactual measurement.
-3. **P2: Conversion experiments and marginal-return monitoring.** Use the existing randomized promotion dose-response protocol to identify diminishing marginal contribution, while building non-overlapping daily evidence for trend alerts. Do not infer deterioration from overlapping rolling windows or observational averages.
-4. **P3: Minimal operator surface.** Show economics, data quality, bottlenecks, recommendations, approvals and outcomes.
-5. **P4: Live account pilot.** Verify official capabilities and run read-only, then human-approved mutations.
+**Owner-approved active scope (2026-12-16):** deliver a reliable local employee workflow first. Avito and CRM integrations, live listing mutations, automatic publication and public/network deployment remain explicitly deferred until separately authorized. The older data-to-margin and live-account priorities below remain future backlog, not current execution instructions.
+
+1. **P0: Stabilize Publication Studio and verify the employee journey.** Complete the property-scoped workflow: select object → upload passport → review extracted suggestions → separately confirm PKP facts → generate and edit title/description variants → select the primary version → upload and organize photos → review a preparation-readiness checklist. Keep the product local; no publication. The continuous synthetic HTTP journey now covers passport through photo lifecycle in one isolated database and local server. Browser-level visual validation and real employee usability remain open.
+2. **P1: Description Intelligence.** Improve semantic coverage, buyer-intent arguments, factual consistency, editorial quality, hook and CTA checks, and optional lead-magnet validation. Distinguish observed facts, hypotheses and measured effects; never treat competitor phrase frequency or synthetic scores as conversion evidence.
+3. **P2: Photo Intelligence.** Assess hero-image suitability, technical quality and gallery order. Treat scores as heuristics until real listing performance data is lawfully available; do not claim marketplace CTR lift from synthetic tests.
+4. **P3: Segmented Competitive Intelligence.** Keep competitor research as a separate workflow by comparable property segment. Report sample size and uncertainty; say “данных недостаточно” when evidence is weak.
+5. **P4: Own-listing analytics and unit economics — offline design only for now.** Preserve the non-duplicative analytics direction and evidence contracts, but do not connect Avito or CRM or infer live performance without authorized source data.
+6. **P5: Avito/CRM integration and live pilot — deferred.** The prior roadmap's data-to-margin reconciliation, causal promotion optimization, operator financial center and live pilot remain future work. Start only after explicit owner authorization, account/data access and verified official capabilities.
+
 
 ## New active workstream — Content Intelligence before live integrations
 
@@ -126,7 +130,7 @@ Current workstream:
 4. **Offline evaluation.** Use manual verified facts and synthetic fixtures clearly marked as synthetic. Expert scores and offline tests are not evidence of Avito ranking or conversion lift.
 5. **Later, after explicit authorization:** connect official Avito data and CRM outcomes, then measure impressions-to-views, views-to-contacts, qualified leads, viewings, deals and margin using validated windows and provenance.
 
-`Description Intelligence Core` first implementation slice is now in code: semantic coverage by cluster, buyer-segment evidence and explainable argument hypotheses, copy quality lint, hook/CTA checks, optional lead-magnet promise validation, numeric fact matching and Content Studio display. Synthetic regression tests are added. This remains a partial implementation; full repository typecheck is currently blocked by pre-existing type errors in unrelated analytics modules/tests, so no green CI claim is made. The active workstream below takes priority over the older data-to-margin integration backlog until the owner explicitly opens Avito/CRM integration.
+`Description Intelligence Core` has an initial implementation slice in code: semantic coverage by cluster, buyer-segment evidence and explainable argument hypotheses, copy quality lint, hook/CTA checks, optional lead-magnet promise validation, numeric fact matching and Content Studio display. Synthetic regression tests are present. This is still partial functionality, not a measured conversion improvement. The owner-approved Publication foundation and Content Intelligence sequence above take priority over the older data-to-margin integration backlog until Avito/CRM integration is explicitly authorized.
 
 Editorial requirements are specified in `docs/DESCRIPTION_INTELLIGENCE.md`. Hook and one CTA are required design checks in a standard description. A lead magnet is optional and may only be offered when the actual asset is ready and deliverable. Apply the principles of "Пиши, сокращай": clarity, concrete facts, useful information first, no filler or misleading hype. Hashtags are not used by default. Semantic keywords must be relevant, natural and true for the property.
 
@@ -150,3 +154,78 @@ A new feature is in scope only if it:
 - creates durable proprietary learning.
 
 Do not recreate Avito's native descriptive analytics or add vanity metrics. Do not increase statistical complexity until the data and economic estimators are validated.
+
+
+## Content Studio engineering delivery track (2026-12-16)
+
+This track stabilizes the shared Publication foundation without changing the product priorities above. It is an engineering prerequisite for reliable passport, fact-review and media workflows; it does not authorize live Avito/CRM integrations or automatic publication.
+
+### Product and architecture boundaries
+
+- Keep **Publication**, **Analytics & Optimization**, and **Competitive Intelligence Lab** as separate product directions with distinct workflows and operator surfaces.
+- Reuse the canonical property/fact/provenance and media layers; do not make competitor research a mandatory step for each listing.
+- Keep the current implementation as a modular monolith in the existing repository. Create another repository only when a concrete deployment, ownership or scaling boundary requires it.
+- Treat extracted passport suggestions as unverified until individually reviewed; PKP fact approval remains a separate decision with attributable, append-only audit.
+- Use synthetic fixtures for engineering acceptance and label them as synthetic. A green CI run is not evidence of live source access, ranking improvement or business lift.
+
+### Integration candidate — PR #187
+
+**Status at 2026-12-16: open Draft; not merged.** The branch `integration/content-studio-stack-2026-12` assembles the media storage, passport import, PKP and employee access layers. The Metropol test-fixture mismatch was corrected in `067c6f0308bae1bd6fdd64533d21cfd91a68c904`. CI [#2547](https://github.com/geelylearning-droid/Avito/actions/runs/49876483961) passed on that exact code SHA: TypeScript, all 865 tests, repository sanity and isolated media backup/restore. CI [#2548](https://github.com/geelylearning-droid/Avito/actions/runs/49876842028) also passed on exact HEAD `41809acadeb185c1ca6f559cb8dd842a818585af`. PR #187 remains Draft and must not be merged without a separate explicit decision. The branch is diverged from `main` (363 commits ahead, 3 behind; 71 changed files), so a green CI result is necessary but not sufficient for merge. Browser-level employee validation remains open; see [PUBLICATION_STUDIO_MVP_AUDIT.md](PUBLICATION_STUDIO_MVP_AUDIT.md) and tracked issues [#191](https://github.com/geelylearning-droid/Avito/issues/191) and [#192](https://github.com/geelylearning-droid/Avito/issues/192) for the next gates.
+
+The photo lifecycle fixes from PR #185 must be present in this candidate, regardless of the fact that PR #185 was merged into the separate PR #184 integration branch:
+- protected object-photo and competitor-photo file responses use `Cache-Control: private, no-store`;
+- photo reorder locks the parent property row before locking the gallery, serializing it with uploads;
+- reorder accepts only a complete permutation of the current gallery; empty, partial, unknown and cross-property lists fail without changing positions;
+- HTTP integration tests assert the no-store response and verify rejected reorder requests leave gallery positions unchanged.
+
+### Delivery sequence and exit gates
+
+1. **Stabilize the integration candidate.** Carry forward the PR #185 media fixes into #187; keep #187 Draft and unmerged.
+2. **Verify the migration chain.** Apply the full numbered migration chain through 0067 in order to a clean isolated PostgreSQL database; test fresh installation and idempotent rerun. Do not touch production data.
+3. **Run combined synthetic acceptance.** Exercise the continuous synthetic reviewer journey: passport upload/import → employee review → PKP fact confirmation → draft generation → variant persistence and generation audit → reviewer edit/save → primary-version selection → photo upload/gallery/protected file read/reorder/cover/delete. Keep the separate isolated media backup/restore drill as its own CI gate.
+4. **Review security and deployment boundaries.** Verify role and property isolation, CSRF, session revocation, append-only audit, failure-closed behavior and loopback-only startup. Network/LAN exposure remains blocked until HTTPS and the trusted deployment boundary are implemented and tested.
+5. **Reviewer content workflow authorization.** Reviewer draft generation, version edits and primary-version selection are permitted only for explicitly granted properties, with CSRF validation and an append-only generation audit. The continuous synthetic HTTP acceptance now covers this workflow through photo management; this does not enable publication or external mutations.
+6. **Update architecture and operational docs from observed implementation.** Record exact commit, CI run, migration/test evidence, known limitations and outstanding risks. Only then consider marking the integration PR ready; merging requires a separate explicit decision.
+
+### Product work after the foundation gate
+
+Once the shared foundation passes the synthetic acceptance gate, continue the owner-prioritized Content Intelligence workstream:
+- Publication: passport → verified facts → title/description variants → employee review → separately uploaded photos → preparation package; no automatic publication.
+- Description Intelligence: semantic coverage, fact-grounded arguments, editorial quality, hook/CTA and optional deliverable lead magnet, with uncertainty made explicit.
+- Photo Intelligence: hero-image and gallery-order assessment, technical quality and controlled experiments; never present synthetic scores as marketplace CTR evidence.
+- Competitive Intelligence remains a separate research workflow; frequency is not proof of effectiveness.
+- Analytics & Optimization remains focused on our own listing performance and unit economics, without duplicating Avito's native analytics.
+
+**Explicitly out of scope until separately authorized:** Avito integration, CRM integration, live listing mutations, automatic publication and public/network deployment.
+
+
+## Migration-chain acceptance addendum — 2026-12-16
+
+The first clean-database run of the real migration runner exposed a pre-existing SQL defect in `0033_financial_outcome_revision_audit.sql`: the `prevent_financial_revision_mutation()` function used an invalid dollar-quote delimiter (`AS $` / `$;`). The migration runner stopped after `0032_crm_lead_sync_state.sql`. This was a real schema-installation defect, not a test harness failure.
+
+Compatibility-preserving remediation in the PR #187 integration branch:
+- Restored migration `0033` byte-for-byte to its original valid version from its parent commit, preserving its previously recorded checksum for existing databases.
+- Moved the append-only financial revision trigger into new forward migration `0066_financial_revision_append_only.sql`, with valid dollar quoting. This makes the behavior available to clean installations and to existing databases that have already recorded `0033`.
+- Added `tests/migration-chain.integration.test.ts`: create an isolated clean database, run the production `scripts/migrate.ts` runner over every numbered migration in deterministic filename order, verify all expected files/checksums and required schema objects, run the migrator a second time, and assert that the migration ledger remains unchanged.
+- The migration test explicitly includes migrations `0055–0066`, including competitor gallery/photo intelligence and passport/PKP/employee-review changes.
+
+**Validation status:** CI run [#2485](https://github.com/geelylearning-droid/Avito/actions/runs/49810318901) completed successfully on exact branch HEAD `6d4ec030ae0673da78f06db4a5f5af5aaf38d6ee`: repository sanity, TypeScript, all 862 tests, and the isolated media backup/restore drill passed. The clean-database migration test passed: the production runner applied every numbered migration, verified the expected schema and SHA-256 ledger, then completed a second idempotent run without changing the ledger. Migration-chain clean-install acceptance is therefore passed for this candidate. The full combined product acceptance remains open: passport/PKP and own-photo lifecycle are currently exercised by separate synthetic integration suites, not yet one continuous scenario.
+
+
+### Follow-up: migration assertion precision
+
+The first forward-fix validation exposed two distinct stages: run #2479 stopped at malformed historical `0033`; after that migration was restored and forward migration `0066` added, runs #2481 and #2482 exposed a test-query issue because `information_schema.triggers` returns separate rows for the UPDATE and DELETE events. The assertion was corrected to select a distinct trigger name and scope it to `event_object_table='deal_financial_outcome_revisions'`. This was a test-query correction, not a change to migration semantics. Run #2485 then passed on the exact current branch HEAD.
+
+### Publication vertical slice — reviewer workflow (2026-12-16)
+
+PR #187 now connects the existing passport, PKP and content-version capabilities into a property-scoped reviewer workflow:
+
+- Reviewer object history is filtered to explicitly granted properties; unscoped object listing no longer exposes the global set.
+- Draft generation requires reviewer/admin role, CSRF, a property ID bound to the request and an explicit reviewer grant. The existing PKP verification gate remains authoritative; pending, conflicting, stale, unsupported or unevidenced facts still block claims.
+- Version edits resolve the property's ID from the stored version before checking the reviewer grant. Version selection and listing-version assignment are scoped by the property in the route and validated again by their stores.
+- The UI links the selected property to the PKP review panel. Passport extraction review imports facts as pending; the employee must separately confirm or reject those facts before the next generation attempt.
+- Saving a draft no longer overwrites an existing property row. Generated versions and an immutable `content_generation_audit` record (actor, property, optional passport, model, input hash and generated version IDs) are committed in one database transaction.
+- New forward migration `0067_content_generation_audit.sql` creates the append-only audit table and trigger. Historical migrations remain unchanged.
+- Reviewer HTTP acceptance covers CSRF rejection, denied cross-property draft/version access, permitted access within a grant and the fact-verification block. The test schema includes a synthetic content-version table for this route coverage.
+
+**Synthetic acceptance update — 2026-12-16:** the continuous reviewer HTTP scenario now exercises one property-bound journey in a single isolated PostgreSQL database and one local Content Studio server: passport upload/import → employee review → PKP fact confirmation → draft generation through a local synthetic OpenAI-compatible endpoint → persistence of three content variants and one generation-audit event → reviewer edit/save → primary-version selection → upload of two object photos → reviewer gallery access and protected file read → reorder → cover selection → delete → final gallery verification. It verifies that the passport, PKP facts, selected text and photo gallery remain bound to the same property; the generation audit records the authenticated actor, property, passport reference, SHA-256 input hash and generated version IDs. The test does not call the public OpenAI API. The separate CI media backup/restore drill remains a separate acceptance step, not part of this same HTTP journey; browser-level visual validation and real employee usability are also still open. The earlier branch HEAD `a8c06a68ca6460ec79ab4213c71412aa1bfdbce7` passed automatic CI run [#49821099038](https://github.com/geelylearning-droid/Avito/actions/runs/49821099038): repository sanity, TypeScript, all 864 tests, and isolated media backup/restore drill. The later exact HEAD `376eb777f26576e14774a6bc1f2e03bf18807415` also passed automatic CI run [#49823624810](https://github.com/geelylearning-droid/Avito/actions/runs/49823624810), including TypeScript, full tests and media backup/restore. PR #187 remains open Draft and unmerged. The UI remains local only: no Avito/CRM integration, no publishing, and no external mutation.

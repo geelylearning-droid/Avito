@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/**/*.test.ts",
+    "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "avito:check": "tsx scripts/avito-connectivity-check.ts",
     "avito:sync-stats": "tsx scripts/sync-avito-stats.ts",
     "crm:import": "tsx scripts/import-crm-batch.ts",
@@ -14,18 +14,30 @@
     "agent:history": "tsx scripts/show-agent-history.ts",
     "agent:check": "tsx scripts/check-agent-readiness.ts",
     "content:draft": "tsx scripts/draft-listing-content.ts",
-    "content:studio": "tsx scripts/content-studio-server.ts"
+    "content:studio": "tsx scripts/content-studio-server.ts",
+    "media:reconcile": "tsx scripts/reconcile-media-storage.ts",
+    "media:restore-drill": "tsx scripts/media-restore-drill.ts",
+    "auth:bootstrap-admin": "tsx scripts/bootstrap-content-studio-admin.ts",
+    "bulk:worker": "tsx scripts/run-bulk-publication-worker.ts",
+    "bulk:map": "tsx scripts/run-bulk-publication-mapping-worker.ts",
+    "bulk:prepare": "tsx scripts/run-bulk-preparation-worker.ts"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "tsx": "^4.0.0",
     "typescript": "^5.0.0",
-    "@types/pg": "^8.11.0"
+    "@types/pg": "^8.11.0",
+    "@types/yauzl": "^2.10.3",
+    "playwright": "1.56.1"
   },
   "dependencies": {
-    "pg": "^8.13.0"
+    "pg": "^8.13.0",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^6.5.438",
+    "exceljs": "^4.4.0",
+    "yauzl": "^3.2.0"
   }
 }

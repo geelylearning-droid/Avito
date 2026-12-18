@@ -135,6 +135,27 @@ test("verified numeric area and room count can support a factual hook", () => {
 });
 
 
+test("Metropol synthetic-only finish, window view and courtyard claims require verification", () => {
+  const metropolFacts = [
+    { key: "propertyType", value: "Студия", provenance: { source: "property_system" as const, observedAt: at, verifiedAt: at } },
+    { key: "areaM2", value: 34.8, provenance: { source: "property_system" as const, observedAt: at, verifiedAt: at } },
+    { key: "floor", value: 8, provenance: { source: "property_system" as const, observedAt: at, verifiedAt: at } },
+    { key: "complex", value: "Метрополь", provenance: { source: "property_system" as const, observedAt: at, verifiedAt: at } },
+  ];
+  const result = analyzeDescriptionIntelligence({
+    content: {
+      ...content("Чистовая отделка. Вид во двор. Закрытый двор без машин. Напишите для просмотра."),
+      title: "Студия 34,8 м², 8 этаж",
+    },
+    facts: metropolFacts,
+  });
+  assert.equal(result.verdict, "REVIEW");
+  assert.ok(result.factIntegrity.unverifiedDescriptorClaims.some((claim) => /чистов/i.test(claim)));
+  assert.ok(result.factIntegrity.unverifiedDescriptorClaims.some((claim) => /вид во двор/i.test(claim)));
+  assert.ok(result.factIntegrity.unverifiedDescriptorClaims.some((claim) => /закрытый двор/i.test(claim)));
+  assert.equal(result.factIntegrity.suspiciousNumericClaims.length, 0);
+});
+
 test("buyer-segment diagnostics show only verified arguments and missing facts", () => {
   const result = analyzeDescriptionIntelligence({
     content: {
@@ -327,4 +348,55 @@ test("investment fact priorities put confirmed price before rental evidence and 
   const rent = result.buyerFit.verificationQuestions.find((item) => item.factKey === "rent");
   assert.equal(rent?.priority, "HIGH");
   assert.match(rent?.question ?? "", /фактической аренде/);
+});
+
+
+test("explainable rubric reports independent dimensions and does not rely on a single score", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: {
+      ...content("Двухкомнатная квартира площадью 56 м². Кухня-гостиная 18 м². Напишите для просмотра."),
+      audience: "Семья с детьми",
+    },
+    facts,
+  });
+  const dimensions = result.quality.dimensions;
+  assert.deepEqual(dimensions.map(item => item.key), [
+    "FACTUAL_SUPPORT", "BUYER_RELEVANCE", "HOOK_SPECIFICITY", "ARGUMENT_CHAIN",
+    "SEMANTIC_COVERAGE", "READABILITY", "CTA",
+  ]);
+  assert.equal(dimensions.find(item => item.key === "FACTUAL_SUPPORT")?.status, "GOOD");
+  assert.equal(dimensions.find(item => item.key === "HOOK_SPECIFICITY")?.status, "GOOD");
+  assert.ok(dimensions.every(item => item.explanation.length > 0 && item.recommendation.length > 0));
+  assert.match(result.scoreDisclaimer, /семи измерениям/);
+});
+
+test("rubric reports not enough data instead of guessing buyer relevance", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Квартира. Напишите для просмотра."),
+    facts: [],
+  });
+  assert.equal(result.quality.dimensions.find(item => item.key === "BUYER_RELEVANCE")?.status, "NOT_ENOUGH_DATA");
+  assert.equal(result.quality.dimensions.find(item => item.key === "ARGUMENT_CHAIN")?.status, "NOT_ENOUGH_DATA");
+});
+
+test("critical factual contradiction blocks the factual-support dimension regardless of other dimensions", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("В квартире нет балкона. Напишите для просмотра."),
+    facts: [...facts, {
+      key: "balcony",
+      value: "есть",
+      provenance: { source: "operator" as const, observedAt: at, verifiedAt: at },
+    }],
+  });
+  assert.equal(result.quality.dimensions.find(item => item.key === "FACTUAL_SUPPORT")?.status, "BLOCKED");
+  assert.equal(result.verdict, "BLOCK");
+});
+
+test("missing optional lead magnet does not lower rubric dimensions", () => {
+  const withoutOffer = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите для просмотра."),
+    facts,
+  });
+  assert.equal(withoutOffer.quality.leadMagnet.issues.length, 0);
+  assert.notEqual(withoutOffer.quality.dimensions.find(item => item.key === "CTA")?.status, "BLOCKED");
 });
