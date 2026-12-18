@@ -68,7 +68,7 @@ export class PostgresPropertyPassportStore {
       const isHtml = ["text/html", "application/xhtml+xml"].includes(artifact.mediaType) &&
         !!artifact.url && !artifact.storageRef;
       const isDocx = artifact.mediaType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" &&
-        !artifact.url && artifact.storageRef === `passport-upload:${artifact.id}`;
+        !artifact.url && artifact.storageRef === `artifact:${artifact.id}`;
       const bytes = Buffer.from(raw.content);
       const maxBytes = isDocx ? 5 * 1024 * 1024 : 2 * 1024 * 1024;
       if ((!isHtml && !isDocx) ||
@@ -190,7 +190,7 @@ export class PostgresPropertyPassportStore {
             String(stored.media_type) !== artifact.mediaType ||
             String(stored.sha256).trim() !== artifact.sha256.toLowerCase() ||
             Number(stored.byte_size) !== artifact.byteSize ||
-            artifact.storageRef !== `passport-upload:${artifact.id}`) {
+            artifact.storageRef !== `artifact:${artifact.id}`) {
           throw new Error(`DOCX upload artifact ${artifact.id} is missing from durable storage or its metadata does not match.`);
         }
       }
