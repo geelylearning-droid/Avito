@@ -238,11 +238,7 @@ export async function fetchPublicHtml(
     for (let redirectCount = 0; ; redirectCount += 1) {
       const hostname = normalizedHostname(currentUrl);
       if (options.hostLimiter && !leases.has(hostname)) {
-        const throttle = options.hostLimiter.acquire(hostname);
-        if (!throttle.acquired) {
-          throw new Error(`Host request rate limit reached; retry after ${throttle.retryAfterMs}ms.`);
-        }
-        leases.set(hostname, throttle.lease);
+        leases.set(hostname, await options.hostLimiter.acquireAsync(hostname));
       }
 
       const addresses = await resolveHost(hostname);
