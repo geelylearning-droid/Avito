@@ -29,7 +29,7 @@ OPENAI_API_KEY=... npm run content:studio
 
 В интерфейсе доступен блок «Анализ фотографий»: загрузка до 8 изображений JPEG, PNG, WEBP или GIF (до 4 МБ каждое). Модель оценивает качество, освещение, загруженность кадра, привлекательность и информативность, определяет тип сцены, наличие рекламного текста и водяного знака, а также даёт короткую рекомендацию по улучшению снимка.
 
-Изображения передаются в OpenAI для анализа напрямую из памяти запроса. Content Studio не сохраняет загруженные фотографии. Результаты являются рекомендациями AI, а не доказательством того, что фотография повысит конверсию. Для выводов о влиянии фото на просмотры и контакты потребуется связать изображения с реальными метриками объявлений Avito.
+Изображения передаются в OpenAI для анализа напрямую из памяти запроса. Content Studio не сохраняет загруженные фотографии. При выборе `NEW_BUILD` результаты анализа используются дополнительно в планировщике галереи; для других типов рынка доступен обычный разовый анализ. Результаты являются рекомендациями AI, а не доказательством того, что фотография повысит конверсию. Для выводов о влиянии фото на просмотры и контакты потребуется связать изображения с реальными метриками объявлений Avito.
 
 
 ## История объектов и версий объявлений
@@ -62,11 +62,11 @@ OPENAI_API_KEY=... npm run content:studio
 
 The imported `avito-realty-listing` and `avito-newbuild-gallery` skill packages have been reviewed and consolidated into [New-build Content & Gallery](NEWBUILD_CONTENT_AND_GALLERY.md). The target workflow shares the same property facts, provenance and Buyer Brief across text and media planning, and explicitly distinguishes an individual lot, a complex-wide card and a multi-lot series.
 
-**Current implementation boundary:** Content Studio can generate/edit listing text and run one-off AI photo analysis. It does not yet create a full ordered gallery storyboard, three cover concepts, a multi-lot media matrix, OCR/moderation preflight or image-to-claim verification. These are planned capabilities, not shipped functionality. The current service remains human-reviewed and has no Avito/CRM publication or mutation path.
+**Current implementation:** for `NEW_BUILD`, the form exposes listing scope (`LOT`, `COMPLEX_CARD`, `MULTI_LOT_SERIES`), construction stage, separate complex facts and per-lot data. The gallery panel analyses image batches and collects media kind, subject scope, source, rights status, visualization label, source reference and capture date. The returned review shows the ordered media IDs, up to three cover concepts, missing-media requests and review issues. The planner reuses existing Photo Intelligence output. For a series, the operator selects one lot for text generation; only that lot's verified facts are passed to the copywriter. Complex-card generation excludes lot-specific numeric facts. The new-build fields and routing are isolated from resale and rental.
 
 The new-build workflow is an isolated NEW_BUILD-only workstream and may proceed while P1.2 live operator acceptance is deferred. It must not change resale or rental generation. Imported image limits and moderation details remain advisory until verified against current official Avito sources. Python scripts inside the imported archives are not runtime dependencies; required deterministic checks must be reviewed and ported to the existing TypeScript stack.
 
  
 ### Ограничение для новостроек
 
-Для новостроек принят отдельный стандарт подготовки галереи: `docs/NEWBUILD_LISTING_AND_GALLERY_STANDARD.md`. Он задаёт требования к разделению лота и ЖК, стадии строительства, типам материалов, маркировке визуализаций, обложкам и порядку кадров. Текущий интерфейс по-прежнему анализирует загруженные изображения по одному; групповой планировщик галереи, матрица серии лотов и автоматическая сборка обложек ещё не реализованы. Результаты AI-классификации требуют проверки человеком.
+Для новостроек принят отдельный стандарт подготовки галереи: `docs/NEWBUILD_LISTING_AND_GALLERY_STANDARD.md`. Планировщик теперь формирует порядок материалов, варианты обложек и матрицу серии на основе фактически загруженных и оценённых файлов. Метаданные применяются ко всей партии файлов; для разных типов (план, фасад, визуализация) загружайте отдельные партии. Загруженные изображения обрабатываются в текущем сеансе и не сохраняются как постоянный архив. Отметка о подтверждённых правах — подтверждение оператора, а не автоматическая юридическая проверка. Результаты AI-классификации и план галереи требуют проверки человеком.
