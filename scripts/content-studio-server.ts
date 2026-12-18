@@ -1589,12 +1589,13 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    const passportFactsUrl = new URL(req.url ?? "/", "http://content-studio.local");
     const passportFactsMatch = req.method === "GET"
-      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/facts$/.exec(req.url ?? "")
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/facts$/.exec(passportFactsUrl.pathname)
       : null;
     if (passportFactsMatch) {
       if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
-      const url = new URL(req.url ?? "/", "http://content-studio.local");
+      const url = passportFactsUrl;
       const scopeValue = url.searchParams.get("scope");
       const statusValue = url.searchParams.get("status");
       const subjectId = url.searchParams.get("subjectId")?.trim() || undefined;
