@@ -434,3 +434,16 @@ The Content Studio's `POST /api/property-passport/draft` path uses `PostgresProp
 - не выполнять автоматическую публикацию/изменение активного объявления: активация требует существующего человеческого approval и execution guardrails.
 
 Порядок доказательств: DATA_QUALITY_CHECKED → OBSERVATION → MATCHED_ASSOCIATION → EXPERIMENTAL_RESULT → CAUSAL_EVIDENCE → VALIDATED_KNOWLEDGE. Частота паттерна и корреляция не равны причинному эффекту. Неизвестные метрики не равны нулю. CRM/финансовая причинность блокируется без доказанной связи лида с активной версией и полной зрелой когорты.
+
+
+## Buyer JTBD and headline decision layer
+
+The unified copywriting entrypoint remains the only top-level writing workflow. Headline writing and JTBD are subordinate reference modules, not competing skills or independent scoring systems.
+
+- `skills/avito-real-estate-copywriting/references/BUYER_JTBD_REFERENCE.md` defines the situation-based job statement and Push / Pull / Anxiety / Habit prompts. Segment libraries are hypotheses until validated by buyer interviews, CRM outcomes and actual feedback.
+- `skills/avito-real-estate-copywriting/references/HEADLINE_WRITING_STANDARD.md` governs the creative treatment of titles and first-screen hooks after platform field behavior is established.
+- Platform capability precedes copy: determine whether a title is generated from structured category attributes, free-form, or hybrid. For Avito real-estate categories, structured attributes may generate the public title; never assume a free-form title or universal 50-character limit. Confirm current category/API/autoload behavior before publishing. Verify Cian/Yandex constraints separately.
+- A JTBD angle must remain tied to one primary buyer task and a verified fact with correct LOT / BUILDING / COMPLEX scope. Do not infer personal motives from demographics, a click or a property attribute.
+- Mortgage, market, delivery, school-distance and investment claims from working research drafts are not advertising facts without current primary evidence and exact applicability.
+- Reuse Buyer Brief, claim ledger, title experiments, conversion intelligence and Creative Performance Learning. No duplicate JTBD database, headline generator, scorecard or experiment store.
+- A creative winner is judged across the funnel and qualified outcomes, not by editorial preference or CTR alone. Matched listing comparisons are not visitor-level randomized A/B tests.
