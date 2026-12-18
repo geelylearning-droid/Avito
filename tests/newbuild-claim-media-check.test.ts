@@ -111,3 +111,24 @@ test("resolves generated feature claims that preserve the source fact key prefix
   assert.equal(check?.status, "VISUALIZATION_ONLY");
   assert.deepEqual(check?.candidateMediaIds, ["yard-render"]);
 });
+
+test("building-level claim is visible only through the selected lot's building", () => {
+  const profile: NewBuildIntakeProfile = {
+    ...base,
+    lots: [{ id: "lot-1", buildingId: "building-1", facts: base.lots[0]!.facts }],
+    buildingFacts: [{
+      buildingId: "building-1",
+      facts: [{ key: "handover", value: "IV квартал 2027", scope: "BUILDING", buildingId: "building-1", verified: true }],
+    }],
+  };
+  const [check] = checkNewBuildClaimMedia(profile, assessed, ["handover=IV квартал 2027"], "lot-1");
+  assert.equal(check?.status, "DOCUMENT_EVIDENCE_REQUIRED");
+  assert.equal(check?.factScope, "BUILDING");
+
+  const otherBuilding: NewBuildIntakeProfile = {
+    ...profile,
+    lots: [{ id: "lot-1", buildingId: "building-2", facts: base.lots[0]!.facts }],
+  };
+  const [missing] = checkNewBuildClaimMedia(otherBuilding, assessed, ["handover=IV квартал 2027"], "lot-1");
+  assert.equal(missing?.status, "FACT_NOT_IN_PROFILE");
+});
