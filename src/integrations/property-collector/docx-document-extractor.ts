@@ -52,8 +52,52 @@ interface HtmlNode {
 }
 
 const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
+const MAX_ZIP_ENTRIES = 500;
+const MAX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024;
+const MAX_ENTRY_UNCOMPRESSED_BYTES = 20 * 1024 * 1024;
+const MAX_COMPRESSION_RATIO = 200;
 const VOID_TAGS = new Set(["br", "img", "hr", "meta", "link", "input"]);
 
+function validateDocxZipArchive(input: Uint8Array): void {
+  const bytes = Buffer.from(input);
+  const minimumEocdOffset = Math.max(0, bytes.length - 65_557);
+  let eocdOffset = -1;
+  for (let offset = bytes.length - 22; offset >= minimumEocdOffset; offset -= 1) {
+    if (bytes.readUInt32LE(offset) === 0x06054b50) { eocdOffset = offset; break; }
+  }
+  if (eocdOffset < 0 || eocdOffset + 22 > bytes.length) throw new Error("DOCX ZIP central directory is missing or malformed.");
+  const entryCount = bytes.readUInt16LE(eocdOffset + 10);
+  const centralDirectorySize = bytes.readUInt32LE(eocdOffset + 12);
+  const centralDirectoryOffset = bytes.readUInt32LE(eocdOffset + 16);
+  if (entryCount < 1 || entryCount > MAX_ZIP_ENTRIES || centralDirectoryOffset + centralDirectorySize > eocdOffset) {
+    throw new Error("DOCX ZIP archive exceeds entry limits or has an invalid directory.");
+  }
+  let cursor = centralDirectoryOffset;
+  let totalUncompressed = 0;
+  for (let index = 0; index < entryCount; index += 1) {
+    if (cursor + 46 > bytes.length || bytes.readUInt32LE(cursor) !== 0x02014b50) throw new Error("DOCX ZIP central directory entry is malformed.");
+    const compressedSize = bytes.readUInt32LE(cursor + 20);
+    const uncompressedSize = bytes.readUInt32LE(cursor + 24);
+    const nameLength = bytes.readUInt16LE(cursor + 28);
+    const extraLength = bytes.readUInt16LE(cursor + 30);
+    const commentLength = bytes.readUInt16LE(cursor + 32);
+    const nameStart = cursor + 46;
+    const nameEnd = nameStart + nameLength;
+    if (nameEnd > bytes.length) throw new Error("DOCX ZIP entry name is truncated.");
+    const entryName = bytes.toString("utf8", nameStart, nameEnd).replaceAll(String.fromCharCode(92), "/");
+    if (entryName.startsWith("/") || /^[a-zA-Z]:/.test(entryName) || entryName.split("/").some((part) => part === "..")) {
+      throw new Error("DOCX ZIP archive contains an unsafe entry path.");
+    }
+    if (uncompressedSize > MAX_ENTRY_UNCOMPRESSED_BYTES || (compressedSize === 0 && uncompressedSize > 0) ||
+        (compressedSize > 0 && uncompressedSize / compressedSize > MAX_COMPRESSION_RATIO)) {
+      throw new Error("DOCX ZIP entry exceeds decompression safety limits.");
+    }
+    totalUncompressed += uncompressedSize;
+    if (totalUncompressed > MAX_UNCOMPRESSED_BYTES) throw new Error("DOCX ZIP archive exceeds the total uncompressed size limit.");
+    cursor = nameEnd + extraLength + commentLength;
+  }
+  if (cursor !== centralDirectoryOffset + centralDirectorySize) throw new Error("DOCX ZIP central directory size does not match its entries.");
+}
 function decodeEntities(value: string): string {
   return value
     .replace(/&nbsp;/gi, " ")
@@ -186,6 +230,7 @@ export async function extractDocxDocument(
     throw new Error("DOCX input must be a ZIP-based Office document.");
   }
 
+  validateDocxZipArchive(input);
   const converter = options.converter ?? mammoth;
   const converted = await converter.convertToHtml({ buffer: Buffer.from(input) }, { externalFileAccess: false });
   const blocks = parseConvertedHtml(converted.value);
