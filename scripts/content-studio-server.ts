@@ -38,6 +38,7 @@ import { loadAvitoConfig } from "../src/integrations/avito/config.js";
 import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
 import { isValidBasicAuth } from "../src/integrations/content-studio/basic-auth.js";
+import { buildNewBuildStudioReview } from "../src/application/content/newbuild-content-studio.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
 const port = Number(process.env.PORT ?? process.env.CONTENT_STUDIO_PORT ?? 4173);
@@ -183,9 +184,28 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="photo-upload"><button class="primary" id="promotion-cost-report-button" type="button">Рассчитать исторические диапазоны</button></div>
 <div id="promotion-cost-report" aria-live="polite"></div>
 </section>
+<section class="photo-panel" id="newbuild-media-panel" style="margin:0 0 20px;display:none">
+<h2>Фотографии и материалы новостройки</h2>
+<p>Загрузите до 8 материалов для анализа. Укажите тип, уровень, источник и права. Материалы с неподтверждёнными правами попадут на ручную проверку и не войдут в галерею.</p>
+<div class="photo-upload"><input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple><button class="copy" id="analyze-photos" type="button">Оценить фотографии</button></div>
+<div class="twocol" style="margin-top:14px">
+<div class="field"><label>Тип материала (для всех выбранных файлов)</label><select id="newbuild-media-kind"><option value="UNIT_PLAN">План конкретной квартиры</option><option value="TYPICAL_PLAN">Типовая планировка</option><option value="MASTER_PLAN">Генплан ЖК</option><option value="REAL_INTERIOR">Реальный интерьер</option><option value="SHOWROOM">Шоурум</option><option value="VISUALIZATION">Визуализация</option><option value="REAL_FACADE">Реальный фасад</option><option value="REAL_LOBBY">Реальное лобби</option><option value="REAL_COURTYARD">Реальный двор</option><option value="REAL_VIEW">Вид из окна</option><option value="CONSTRUCTION_PROGRESS">Ход строительства</option><option value="LOCATION">Локация</option><option value="INFOGRAPHIC">Инфографика</option><option value="VIDEO">Видео-превью</option><option value="OTHER">Другое</option></select></div>
+<div class="field"><label>К чему относится материал</label><select id="newbuild-media-scope"><option value="LOT">Конкретная квартира</option><option value="COMPLEX">Весь ЖК</option><option value="LOCATION">Локация</option><option value="OTHER">Другое / не определено</option></select></div>
+</div>
+<div class="twocol">
+<div class="field"><label>Источник</label><select id="newbuild-media-source"><option value="OPERATOR_UPLOAD">Загружено оператором</option><option value="DEVELOPER">Застройщик</option><option value="AGENCY">Агентство</option><option value="UNKNOWN">Неизвестен</option></select></div>
+<div class="field"><label>Права на использование</label><select id="newbuild-media-rights"><option value="PENDING">Ожидают подтверждения</option><option value="CONFIRMED">Подтверждены</option><option value="DENIED">Использование запрещено</option><option value="UNKNOWN">Неизвестно</option></select></div>
+</div>
+<div class="twocol">
+<div class="field"><label>ID лота (для материала квартиры)</label><input id="newbuild-media-lot-id" placeholder="lot-1"></div>
+<div class="field"><label>Подпись визуализации (если применимо)</label><input id="newbuild-media-label" placeholder="Визуализация проекта"></div>
+</div>
+<div class="field"><label><input id="newbuild-is-visualization" type="checkbox" style="width:auto;margin-right:8px">Загруженные материалы являются визуализацией</label></div>
+<div class="notice" id="photo-notice"></div><div id="photo-results" class="photo-grid"></div>
+</section>
 <h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
 <div class="layout"><section class="panel"><h2>Карточка объекта</h2>
-<form id="property-form"><input type="hidden" name="propertyId" value="">
+<form id="property-form"><input type="hidden" name="propertyId" value=""><div class="field"><label>Тип объекта по рынку</label><select name="marketType" id="market-type"><option value="RESALE" selected>Вторичная недвижимость</option><option value="RENTAL">Аренда</option><option value="NEW_BUILD">Новостройка</option></select></div>
 <div class="twocol"><div class="field"><label>Город (для точного сравнения)</label><input name="city" maxlength="120" placeholder="Казань"></div><div class="field"><label>Район (если известен)</label><input name="district" maxlength="120" placeholder="Центр"></div></div><div class="twocol"><div class="field"><label>Комнат</label><input name="rooms" type="number" min="0" max="20" placeholder="2"></div><div class="field"><label>Площадь, м²</label><input name="area" type="number" min="1" step=".1" placeholder="61.4"></div></div>
 <div class="field"><label>Жилой комплекс</label><input name="complex" placeholder="Название ЖК"></div>
 <div class="field"><label>Адрес / район</label><input name="address" placeholder="Улица, район, город"></div>
@@ -203,16 +223,29 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="field"><label>Предпочтения — по одному на строку</label><textarea name="buyerPreferences" maxlength="2400" placeholder="Что желательно, но не обязательно"></textarea></div>
 <div class="field"><label>Опасения и возражения — по одному на строку</label><textarea name="buyerConcerns" maxlength="2400" placeholder="Что нужно проверить или прояснить"></textarea></div>
 </details>
+<details class="field" id="newbuild-fields" style="display:none;border:1px solid #e7e9e3;border-radius:10px;padding:12px">
+<summary style="cursor:pointer;font-size:13px;font-weight:700">Паспорт новостройки и ЖК</summary>
+<p class="hint">Эти поля применяются только при явно выбранном типе «Новостройка». Факты квартиры и всего ЖК учитываются отдельно.</p>
+<div class="field"><label>Область объявления</label><select name="listingScope"><option value="LOT">Одна квартира</option><option value="COMPLEX_CARD">Карточка всего ЖК</option><option value="MULTI_LOT_SERIES">Серия квартир</option></select></div>
+<div class="field"><label>Стадия строительства</label><select name="constructionStage"><option value="UNKNOWN">Не подтверждена</option><option value="PLANNED">Планируется</option><option value="UNDER_CONSTRUCTION">Строится</option><option value="COMMISSIONED">Сдан</option></select></div>
+<div class="field"><label>ID квартиры / лота</label><input name="newBuildLotId" value="lot-1" maxlength="80"></div>
+<div class="field"><label>Подтверждённые характеристики всего ЖК — по одной на строку</label><textarea name="complexFacts" maxlength="4000" placeholder="Например: закрытый двор предусмотрен проектом; подземная парковка предусмотрена проектом."></textarea></div>
+<div class="field"><label>Список лотов для серии (JSON; только для MULTI_LOT_SERIES)</label><textarea name="seriesLotsJson" rows="5" placeholder='[{"id":"lot-1","facts":[{"key":"rooms","value":2,"verified":true},{"key":"areaM2","value":54.2,"verified":true}]},{"id":"lot-2","facts":[{"key":"rooms","value":3,"verified":true},{"key":"areaM2","value":68.1,"verified":true}]}]'></textarea></div>
+</details>
 <div class="field"><label>Лимит заголовка</label><select name="maxTitleLength"><option>50</option><option>45</option><option>40</option><option>60</option></select></div>
 <button class="primary" id="generate" type="submit">Создать 3 варианта объявления</button>
 <p class="hint">Используются только введённые сведения. Неизвестные характеристики не додумываются. Результаты требуют проверки сотрудником перед публикацией.</p>
 </form></section>
 <section><div class="results-head"><h2>Варианты объявления</h2><span class="muted" id="meta">Пока нет результатов</span></div>
-<div class="notice" id="notice"></div><div class="empty" id="empty"><strong>Здесь появятся три варианта</strong>Заполните карточку объекта и нажмите «Создать».</div><div class="cards" id="cards"></div></section></div>
+<div class="notice" id="notice"></div><div class="empty" id="empty"><strong>Здесь появятся три варианта</strong>Заполните карточку объекта и нажмите «Создать».</div><div class="cards" id="cards"></div><div id="newbuild-review" class="photo-grid"></div></section></div>
 </main>
 <script>
 const form=document.getElementById("property-form"),button=document.getElementById("generate"),cards=document.getElementById("cards"),empty=document.getElementById("empty"),notice=document.getElementById("notice"),meta=document.getElementById("meta");
 const photoFiles=document.getElementById("photo-files"),photoButton=document.getElementById("analyze-photos"),photoResults=document.getElementById("photo-results"),photoNotice=document.getElementById("photo-notice");
+const marketTypeSelect=document.getElementById("market-type"),newBuildFields=document.getElementById("newbuild-fields"),newBuildMediaPanel=document.getElementById("newbuild-media-panel"),newBuildReview=document.getElementById("newbuild-review");
+let latestNewBuildMedia=[],latestNewBuildAssessments=[];
+function toggleNewBuildFields(){const active=marketTypeSelect.value==="NEW_BUILD";newBuildFields.style.display=active?"block":"none";newBuildMediaPanel.style.display=active?"block":"none";}
+marketTypeSelect.addEventListener("change",toggleNewBuildFields);toggleNewBuildFields();
 const savedObjects=document.getElementById("saved-objects"),loadHistory=document.getElementById("load-history"),historyStatus=document.getElementById("history-status");
 const comparePanel=document.getElementById("compare-panel"),compareA=document.getElementById("compare-a"),compareB=document.getElementById("compare-b"),compareNow=document.getElementById("compare-now"),compareOutput=document.getElementById("compare-output");
 const assignmentPanel=document.getElementById("assignment-panel"),assignmentListing=document.getElementById("assignment-listing"),assignmentStatus=document.getElementById("assignment-status"),assignmentPerformance=document.getElementById("assignment-performance");
@@ -477,6 +510,10 @@ photoButton.addEventListener("click",async()=>{
   const photos=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({name:file.name,dataUrl:reader.result});reader.onerror=()=>reject(new Error("Не удалось прочитать файл "+file.name));reader.readAsDataURL(file)})));
   const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photos})});
   const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка анализа фотографий");
+  const mediaKind=document.getElementById("newbuild-media-kind").value,subjectScope=document.getElementById("newbuild-media-scope").value;
+  const lotId=document.getElementById("newbuild-media-lot-id").value.trim()||"lot-1";
+  latestNewBuildMedia=result.assessments.map((item,index)=>({id:"upload-"+(index+1),name:item.name,kind:mediaKind,subjectScope,...(subjectScope==="LOT"?{lotId}:{}),source:document.getElementById("newbuild-media-source").value,rights:document.getElementById("newbuild-media-rights").value,isVisualization:document.getElementById("newbuild-is-visualization").checked||mediaKind==="VISUALIZATION",displayLabel:document.getElementById("newbuild-media-label").value.trim()}));
+  latestNewBuildAssessments=result.assessments.map((item,index)=>({mediaId:"upload-"+(index+1),kind:mediaKind,assessment:item.assessment}));
   photoResults.innerHTML=result.assessments.map(item=>{const a=item.assessment;const pct=n=>Math.round(n*100)+"%";return '<article class="photo-card"><img src="'+esc(item.preview)+'" alt="'+esc(item.name)+'"><strong>'+esc(item.name)+'</strong><div class="photo-score">Общее качество: '+pct(a.qualityScore)+' · Привлекательность: '+pct(a.attractivenessScore??0)+'</div><p class="photo-feedback">'+esc(a.visualFeedback||"Нет дополнительных рекомендаций")+'</p><p class="photo-feedback">Свет: '+pct(a.brightnessScore)+' · Информативность: '+pct(a.informationScore??0)+' · Загруженность кадра: '+pct(a.clutterScore)+'</p><p class="photo-feedback">Сцена: '+esc(a.scene||"не определена")+' · Текст: '+(a.hasTextOverlay?"есть":"нет")+' · Водяной знак: '+(a.hasWatermark?"есть":"нет")+'</p></article>'}).join("");
  }catch(err){photoNotice.textContent=err.message;photoNotice.style.display="block"}
  finally{photoButton.disabled=false;photoButton.textContent="Оценить фотографии"}
@@ -484,7 +521,9 @@ photoButton.addEventListener("click",async()=>{
 
 form.addEventListener("submit",async e=>{e.preventDefault();button.disabled=true;button.textContent="Готовим варианты…";notice.style.display="none";cards.innerHTML="";empty.style.display="none";meta.textContent="AI анализирует объект";
 const data=Object.fromEntries(new FormData(form).entries());
+if(data.marketType==="NEW_BUILD"){data.newBuildMedia=latestNewBuildMedia;data.newBuildAssessments=latestNewBuildAssessments;}
 try{const response=await fetch("/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось создать варианты");
+newBuildReview.innerHTML=result.newBuildReview?'<article class="photo-card"><strong>Проверка новостройки · '+esc(result.newBuildReview.status)+'</strong><p class="photo-feedback">Область: '+esc(result.newBuildReview.listingScope)+' · стадия: '+esc(result.newBuildReview.constructionStage)+'</p><p class="photo-feedback">Порядок галереи: '+esc((result.newBuildReview.gallery.orderedMediaIds||[]).join(" → ")||"Пока нет допущенных материалов")+'</p><p class="photo-feedback">Варианты обложки: '+esc((result.newBuildReview.gallery.coverCandidates||[]).map(x=>x.mediaId+" · "+x.concept).join(" / ")||"Нет материалов для предложения обложки")+'</p><p class="photo-feedback">Запросить: '+esc((result.newBuildReview.gallery.requestedMedia||[]).map(x=>x.kind+(x.lotId?" · "+x.lotId:"")).join(", ")||"нет")+'</p><ul class="issues">'+(result.newBuildReview.gallery.reviewIssues||[]).map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></article>':"";
 const bb=result.buyerBriefAnalysis;const bbHtml=bb?'<article class="photo-card"><h3>Проверка Buyer Brief</h3><p class="photo-feedback">Сопоставление приоритетов покупателя с фактами объекта. Это редакционная подсказка, не гарантия соответствия объекта.</p><ul>'+bb.items.map(x=>'<li><strong>'+esc(x.classification)+' · '+esc(x.statement)+'</strong><br>Статус: '+esc(x.evidenceStatus)+' · факты: '+esc((x.evidenceFactKeys||[]).join(", ")||"нет подтверждённых фактов")+(x.evidenceGaps?.length?'<br>Проверить: '+esc(x.evidenceGaps.join(", ")):"")+'<br>Вопрос: '+esc(x.followUpQuestion)+(x.groundedCopyDirection?'<br>Направление текста: '+esc(x.groundedCopyDirection):"")+'</li>').join("")+'</ul><p class="photo-feedback">'+esc(bb.limitation||"")+'</p></article>':"";const cg=result.competitorGuidance;const cgStatus=cg?.status==="MATCHED_EVIDENCE"?"Найдены редакционные гипотезы по точной конкурентной когорте":cg?.status==="INSUFFICIENT_DATA"?"Когорта совпала, но данных недостаточно — гипотезы не передавались":cg?.status==="NO_ACTIONABLE_SIGNAL"?"В сопоставимой выборке нет достаточно выраженных текстовых сигналов":"Сопоставимая конкурентная когорта не найдена — генерация без конкурентных гипотез";const cgHtml=cg?'<article class="photo-card"><h3>Конкурентные редакционные гипотезы</h3><p class="photo-feedback">'+esc(cgStatus)+' · описаний: '+esc(cg.assessedListings)+'</p>'+(cg.matchedCohort?'<p class="photo-feedback">Сегмент: '+esc(cg.matchedCohort.city)+' · '+esc(cg.matchedCohort.propertyType)+' · '+esc(cg.matchedCohort.rooms)+' комн. · '+esc(cg.matchedCohort.district)+' · '+esc(cg.matchedCohort.areaBand)+' · '+esc(cg.matchedCohort.pricePerSqmBand)+' · '+esc(cg.matchedCohort.searchQuery)+'</p>':'')+((cg.items||[]).length?'<ul>'+cg.items.map(x=>'<li><strong>'+esc(x.direction)+'</strong><br>'+esc(x.observation)+' · '+Math.round(x.prevalence*100)+'% ('+x.listings+'/'+x.denominator+')<br>Класс: '+esc(x.observationClass)+' → '+esc(x.evidenceClass)+' · эффект: не измерен<br>'+esc(x.guardrail)+'</li>').join("")+'</ul>':'')+'<p class="photo-feedback">'+esc(cg.limitation||"")+'</p></article>':"";cards.innerHTML=bbHtml+cgHtml+result.variants.map((v,i)=>{const status=v.complianceStatus;const cls=status==="BLOCKED"?"block":status==="REVIEW"||status==="PENDING"?"review":"";const issues=(v.critique?.issues||[]).map(x=>"<li>"+esc(x.message)+"</li>").join("");const facts=(v.usedFacts||[]).join(" · ");const intel=v.critique?.intelligence;const semantic=intel?.semantic;const quality=intel?.quality;const buyerFit=intel?.buyerFit;const dimensionLabels={GOOD:"в норме",NEEDS_WORK:"нужно улучшить",BLOCKED:"блокирует",NOT_ENOUGH_DATA:"недостаточно данных"};const dimensionsHtml=(quality?.dimensions||[]).map(d=>'<li><strong>'+esc(d.label)+'</strong> · '+esc(dimensionLabels[d.status]||d.status)+'<br>'+esc(d.explanation)+'<br><strong>Что сделать:</strong> '+esc(d.recommendation)+(d.evidence?.length?'<br><small>Основания: '+esc(d.evidence.join(", "))+'</small>':"")+'</li>').join("");const intelHtml=intel?'<div class="photo-card" style="margin-top:12px"><strong>Анализ описания · семь независимых измерений</strong><ul class="issues">'+dimensionsHtml+'</ul><p class="photo-feedback">Hook: '+esc(quality?.hook?.type??"н/д")+' · CTA: '+(quality?.cta?.present?"есть":"нет")+' · достоверность: '+esc(intel.factIntegrity?.status??"н/д")+' · неподтверждённые характеристики: '+esc((intel.factIntegrity?.unverifiedDescriptorClaims||[]).join(", ")||"нет")+'</p><p class="photo-feedback">Аудитория: '+esc(buyerFit?.segment??"н/д")+' · аргументы в тексте: '+esc((buyerFit?.expressedFactKeys||[]).join(", ")||"не обнаружены")+' · подтверждённые, но не раскрытые: '+esc((buyerFit?.notExpressedFactKeys||[]).join(", ")||"нет")+'</p><p class="photo-feedback">'+esc(buyerFit?.limitation??"")+'</p>'+((buyerFit?.argumentHypotheses||[]).length?'<ul class="issues">'+buyerFit.argumentHypotheses.map(x=>'<li><strong>'+esc(x.factKey)+'</strong> · '+esc(String(x.factValue))+'<br>Потребность: '+esc(x.buyerNeed)+'<br>Практическая ценность: '+esc(x.practicalValue)+'<br>Аргумент: '+esc(x.argument)+'<br>Черновик формулировки: «'+esc(x.suggestedCopy)+'»<br>Редакционное направление: '+esc(x.editorialDirection)+' · '+(x.status==="EXPRESSED"?"уже раскрыто":"не раскрыто")+' · эффект: не измерен</li>').join("")+'</ul>':"")+((buyerFit?.verificationQuestions||[]).length?'<p class="photo-feedback">Проверить исходные данные:</p><ul class="issues">'+buyerFit.verificationQuestions.map(x=>'<li><strong>'+esc(x.factKey)+'</strong> · приоритет: '+esc(x.priority==="CRITICAL"?"критичный":x.priority==="HIGH"?"высокий":"обычный")+' · '+esc(x.requirement==="HARD_REQUIREMENT"?"обязательный критерий":x.requirement==="PREFERENCE"?"предпочтение":"дополнительный сигнал")+' · '+esc(x.status==="MISSING"?"факт не передан":"факт не подтверждён")+'<br>'+esc(x.priorityReason)+'<br>'+esc(x.question)+'</li>').join("")+'</ul>':"")+'<p class="photo-feedback">Семантика: покрыто '+(semantic?.coveredTerms?.length??0)+' подтверждённых терминов · не раскрыто: '+esc((semantic?.missingGroundedTerms||[]).join(", ")||"нет")+'</p>'+((semantic?.clusterSummary||[]).length?'<p class="photo-feedback">Кластеры: '+semantic.clusterSummary.map(x=>esc(x.cluster)+': '+x.coveredGroundedTerms+'/'+x.groundedTerms+' раскрыто'+(x.termsNeedingVerification?' · '+x.termsNeedingVerification+' требуют проверки':"")).join(" · ")+'</p>':"")+((semantic?.unsupportedTerms||[]).length?'<p class="photo-feedback">Нужна проверка неподтверждённых слов: '+esc(semantic.unsupportedTerms.join(", "))+'</p>':"")+((semantic?.competitorObservations||[]).length?'<p class="photo-feedback">Конкурентные формулировки (только частота, не эффективность): '+semantic.competitorObservations.map(x=>esc(x.phrase)+" — "+Math.round(x.prevalence*100)+"% выборки").join(" · ")+'</p>':"")+(quality?.leadMagnet?.issues?.length?'<p class="photo-feedback">Лид-магнит: '+esc(quality.leadMagnet.issues.join(" "))+'</p>':"")+(intel.qualityDisclaimer?'<p class="photo-feedback">'+esc(intel.qualityDisclaimer)+'</p>':"")+'</div>':"";return '<article class="result" data-version-id="'+esc(v.id||"") +'"><div class="result-top"><span class="angle">'+esc(labels[v.angle]||v.angle)+'</span><span class="verdict '+cls+'">'+esc(status)+'</span></div><input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea>'+(issues?'<ul class="issues">'+issues+'</ul>':'')+intelHtml+'<div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button></div><div class="facts">Факты: '+esc(facts||"не указаны")+'</div></article>'}).join("");
 meta.textContent=result.variants.length+" варианта · модель "+result.model+(result.saved?" · история сохранена":" · без БД");
 wireCardActions();
@@ -1059,8 +1098,22 @@ const server = createServer(async (req, res) => {
 
     if (req.method === "POST" && req.url === "/api/draft") {
       if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
-      const raw = await readBody(req);
+      const raw = await readBody(req, 2_000_000);
       const input = makeInput(raw);
+      const newBuildReview = isObject(raw) && raw.marketType === "NEW_BUILD"
+        ? buildNewBuildStudioReview({
+            city: input.city, complexName: input.property.complex ?? "",
+            listingScope: String(raw.listingScope ?? ""), constructionStage: String(raw.constructionStage ?? ""),
+            lotId: typeof raw.newBuildLotId === "string" ? raw.newBuildLotId : "lot-1",
+            complexFacts: typeof raw.complexFacts === "string" ? raw.complexFacts : "",
+            seriesLotsJson: typeof raw.seriesLotsJson === "string" ? raw.seriesLotsJson : "",
+            media: raw.newBuildMedia, assessments: raw.newBuildAssessments,
+          }, input.facts.map(fact => ({ key: fact.key, value: fact.value, verified: !!fact.provenance.verifiedAt })))
+        : undefined;
+      if (newBuildReview?.gallery.status === "BLOCKED") {
+        sendJson(res, 422, { error: "Проверьте обязательные данные новостройки перед генерацией.", newBuildReview: { status: newBuildReview.gallery.status, issues: newBuildReview.gallery.reviewIssues } });
+        return;
+      }
       const marketReports = competitorStore
         ? analyzeMarketContentPatterns((await competitorStore.listLatest(200)).map((item: any) => ({
             ...item, observedAt: item.observedAt ?? item.lastObservedAt ?? null,
@@ -1074,8 +1127,13 @@ const server = createServer(async (req, res) => {
         ...(input.searchIntent ? { searchQuery: input.searchIntent } : {}),
       });
       const model = new OpenAICopywriterModel(apiKey, modelName);
+      const generationInput = newBuildReview
+        ? { ...input, facts: [...input.facts, ...newBuildReview.profile.complexFacts.filter(fact => fact.verified).map(fact => ({
+            key: fact.key, value: fact.value, provenance: input.facts[0]!.provenance,
+          }))] }
+        : input;
       const variants = await createReviewedVariants(model, {
-        ...input, ...(competitorGuidance.items.length ? { editorialGuidance: competitorGuidance.items } : {}),
+        ...generationInput, ...(competitorGuidance.items.length ? { editorialGuidance: competitorGuidance.items } : {}),
       });
       const buyerBriefAnalysis = input.buyerBrief && variants[0]
         ? analyzeDescriptionIntelligence({ content: variants[0].content, facts: input.facts, buyerBrief: input.buyerBrief }).buyerBrief
@@ -1085,6 +1143,7 @@ const server = createServer(async (req, res) => {
         model: modelName,
         generatedAt: new Date().toISOString(), propertyId: input.property.id, saved,
         competitorGuidance,
+        ...(newBuildReview ? { newBuildReview: { status: newBuildReview.gallery.status, listingScope: newBuildReview.profile.listingScope, constructionStage: newBuildReview.profile.constructionStage, gallery: newBuildReview.gallery } } : {}),
         ...(buyerBriefAnalysis ? { buyerBriefAnalysis } : {}),
         variants: variants.map(({ angle, content, critique }) => ({
           id: content.id, angle, title: content.title, description: content.description,
