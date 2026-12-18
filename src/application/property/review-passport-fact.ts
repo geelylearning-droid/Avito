@@ -37,7 +37,7 @@ function allowedForConfirmation(
   passport: PropertyPassportDraft,
 ): { authority: PassportFactPolicy["allowedAuthorities"][number]; sourceKind: string } {
   const source = passport.sources.find((item) => item.id === fact.sourceId);
-  if (!source) throw new Error("У факта не найден зарегистрированный источник.");
+  if (!source || source.accessStatus !== "ALLOWED") throw new Error("У факта не найден доступный зарегистрированный источник.");
   const policy = passportFactPolicyFor(fact.factKey);
   if (!policy.allowedAuthorities.includes(source.authority)) {
     throw new Error("Источник не имеет полномочий подтверждать это поле. Добавьте подтверждение из допустимого источника.");
@@ -80,7 +80,7 @@ export function reviewPassportFact(input: ReviewPassportFactInput): ReviewPasspo
     const rationale = input.decision.rationale.trim();
     if (!rationale || rationale.length > 1000) throw new Error("Укажите основание повторной проверки (до 1000 символов).");
     const source = input.passport.sources.find((item) => item.id === original.sourceId);
-    if (!source) throw new Error("Для повторной проверки не найден исходный источник.");
+    if (!source || source.accessStatus !== "ALLOWED") throw new Error("Для повторной проверки не найден доступный исходный источник.");
     const evidenceId = input.createId("evidence");
     if (!evidenceId.trim() || input.passport.evidence.some((item) => item.id === evidenceId)) {
       throw new Error("Сгенерирован пустой или повторяющийся ID доказательства.");
