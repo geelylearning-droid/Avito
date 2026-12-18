@@ -2013,12 +2013,7 @@ const server = createServer(async (req, res) => {
           return;
         }
         const saved = contentStore
-          ? await contentStore.saveDraft(result.variants[0]?.content
-              ? result.variants[0].content.propertyId === result.variants[0].content.propertyId
-                ? result.variants[0].content as unknown as Property
-                : result.variants[0].content as unknown as Property
-              : result.input!.property,
-            result.variants.map(({ angle, content }) => ({
+          ? await contentStore.saveDraft(result.input!.property, result.variants.map(({ angle, content }) => ({
               ...content,
               generator: { ...content.generator, provider: "openai", model: modelName, angle,
                 passportId: result.passportId, passportVersion: result.passportVersion },
