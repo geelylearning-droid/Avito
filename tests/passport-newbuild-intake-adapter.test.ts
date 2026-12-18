@@ -431,8 +431,9 @@ test("does not promote candidate facts and does not leak another lot into a sing
       evidenceReference: "page:4/table:2/row:3",
     },
   ]);
-  assert.equal(result.intakeValidation.status, "BLOCKED");
-  assert.ok(result.intakeValidation.issues.some((issue) => issue.code === "lot_availability_unconfirmed"));
+  assert.equal(result.intakeValidation.status, "NEEDS_HUMAN_REVIEW");
+  assert.ok(result.intakeValidation.issues.some((issue) => issue.code === "lot_fact_unverified"));
+  assert.equal(result.intakeValidation.issues.some((issue) => issue.code === "lot_availability_unconfirmed"), false);
 });
 
 test("requires explicit valid lot selection for lot and series scopes", () => {
