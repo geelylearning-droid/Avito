@@ -173,6 +173,26 @@ function passport(): PropertyPassportDraft {
   };
 }
 
+test("availability recheck reviewer and evidence locator survive the passport adapter", () => {
+  const input = passport();
+  const result = toNewBuildIntakeProfile({
+    ...input,
+    sources: input.sources.map((source) => source.id === "source-1"
+      ? { ...source, kind: "AUTHORIZED_INVENTORY" as const, authority: "AUTHORIZED_INVENTORY" as const }
+      : source),
+    facts: input.facts.map((fact) => fact.factKey === "lot.availability"
+      ? { ...fact, checkedAt: timestamp, checkedBy: "manager-1", checkEvidenceId: "evidence-1" }
+      : fact),
+  }, {
+    listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["lot-1"],
+  });
+  const availability = result.profile.lots[0]?.facts.find((fact) => fact.key === "lot.availability");
+  assert.equal(availability?.checkedBy, "manager-1");
+  assert.equal(availability?.checkEvidenceReference, "page:4/table:2/row:3");
+});
+
 test("complex facts reach a selected lot only through an explicit reviewed applicability relation", () => {
   const input = passport();
   const result = toNewBuildIntakeProfile({
@@ -316,6 +336,8 @@ test("maps only the explicitly selected lot and keeps candidate facts unverified
       sourceReference: "https://agency.example/inventory",
       evidenceReference: "inventory/lot-1/status",
       checkedAt: timestamp,
+      checkedBy: "manager-1",
+      checkEvidenceReference: "inventory/lot-1/status",
     },
   ]);
   assert.deepEqual(result.profile.buildingFacts, [{
