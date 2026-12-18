@@ -118,13 +118,6 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const firstScreenFacts = facts.filter((fact) => trusted(fact) && factExpressed(fact, opening));
   const openingHasCoreFacts = factExpressed(complex, opening) && factExpressed(area, opening) &&
     factExpressed(floor, opening) && firstScreenFacts.length >= 3 && !/[?？]/u.test(opening);
-  const relevantBriefItems = intelligence.buyerBrief.items;
-  const painFactInOpening = relevantBriefItems.some((item) =>
-    item.evidenceStatus === "GROUNDED" &&
-    item.evidenceFactKeys.some((key) => {
-      const fact = facts.find((candidate) => candidate.key === key && trusted(candidate));
-      return factExpressed(fact, opening);
-    }));
   const readyAssets = (input.leadMagnetAssets ?? []).filter((asset) =>
     asset.ready && asset.approved && asset.deliverable &&
     !!asset.deliverySla?.trim() && !!asset.deliverableSummary?.trim() &&
@@ -142,6 +135,13 @@ export function evaluateNewBuildCopyAcceptance(input: {
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
     ...(input.leadMagnetAssets ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
   });
+  const relevantBriefItems = intelligence.buyerBrief.items;
+  const painFactInOpening = relevantBriefItems.some((item) =>
+    item.evidenceStatus === "GROUNDED" &&
+    item.evidenceFactKeys.some((key) => {
+      const fact = facts.find((candidate) => candidate.key === key && trusted(candidate));
+      return factExpressed(fact, opening);
+    }));
   const ctaActions = description.match(CTA_ACTION) ?? [];
   const ctaExactlyOne = ctaActions.length === 1 && intelligence.quality.cta.isFinal;
   const slaInCopy = !!selectedAsset?.deliverySla &&
