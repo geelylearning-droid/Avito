@@ -4,13 +4,16 @@ import { PostgresBulkPublicationPreparationStore } from "../src/infrastructure/d
 
 const BATCH_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
+const PROPERTY_ID = "55555555-5555-4555-8555-555555555555";
 
 function fakeDb(nextSequence: number | null) {
   const statements: Array<{ sql: string; params: unknown[] }> = [];
   const client = {
     async query(sql: string, params: unknown[] = []) {
       statements.push({ sql, params });
-      if (sql.includes("SELECT id FROM content_studio_users")) return { rows: [{ id: USER_ID }] };
+      if (sql.includes("SELECT id,role FROM content_studio_users")) return { rows: [{ id: USER_ID, role: "reviewer" }] };
+      if (sql.includes("SELECT DISTINCT item.mapped_payload")) return { rows: [{ property_id: PROPERTY_ID }] };
+      if (sql.includes("FROM content_studio_property_grants")) return { rows: [{ property_id: PROPERTY_ID }] };
       if (sql.includes("SELECT status, mapping_status, preparation_status")) {
         return { rows: [{ status: "COMPLETED", mapping_status: "COMPLETED", preparation_status: "PAUSED" }] };
       }
