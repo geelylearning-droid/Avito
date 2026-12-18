@@ -114,6 +114,19 @@ test("new-build acceptance blocks phone solicitation, service notes, generic hea
   assert.ok(report.hardBlockers.includes("cta_count_must_equal_one"));
 });
 
+test("new-build acceptance blocks availability without reviewer and evidence provenance", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «Презентация»."),
+    facts: completeFacts.map((item) => item.key === "availability"
+      ? { ...item, checkedBy: undefined, checkEvidenceReference: undefined }
+      : item),
+    asOf: at,
+    buyerBrief,
+    leadMagnetAssets,
+  });
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:availability"));
+});
+
 test("new-build acceptance blocks missing, stale or unavailable lot inventory", () => {
   const missing = evaluateNewBuildCopyAcceptance({
     content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «Презентация»."),
