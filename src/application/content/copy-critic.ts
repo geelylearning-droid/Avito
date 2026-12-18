@@ -1,7 +1,8 @@
 import type { ContentVersion } from "../../domain/model.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import { validateContent } from "./content-validator.js";
-import { analyzeDescriptionIntelligence, type DescriptionIntelligenceReport } from "./description-intelligence.js";
+import { analyzeDescriptionIntelligence, type BuyerBriefInput, type DescriptionIntelligenceReport, type ReadyLeadMagnet } from "./description-intelligence.js";
+import { evaluateNewBuildCopyAcceptance, type NewBuildCopyAcceptanceReport } from "./newbuild-copy-acceptance.js";
 
 export interface CritiqueIssue {
   code: string;
@@ -13,12 +14,14 @@ export interface CritiqueResult {
   verdict: "PASS" | "REVIEW" | "BLOCK";
   issues: CritiqueIssue[];
   intelligence: DescriptionIntelligenceReport;
+  newBuildAcceptance?: NewBuildCopyAcceptanceReport;
 }
 
 export function critiqueCopy(
   content: ContentVersion,
   facts: readonly VerifiedPropertyFact[],
   searchIntent?: string,
+  options: { newBuild?: boolean; buyerBrief?: BuyerBriefInput; leadMagnetAssets?: readonly ReadyLeadMagnet[] } = {},
 ): CritiqueResult {
   const validation = validateContent(content, facts);
   const intelligence = analyzeDescriptionIntelligence({
@@ -26,6 +29,9 @@ export function critiqueCopy(
     facts,
     ...(searchIntent ? { searchIntent } : {}),
   });
+  const newBuildAcceptance = options.newBuild
+    ? evaluateNewBuildCopyAcceptance({ content, facts, ...(options.buyerBrief ? { buyerBrief: options.buyerBrief } : {}), ...(options.leadMagnetAssets ? { leadMagnetAssets: options.leadMagnetAssets } : {}) })
+    : undefined;
   const issues: CritiqueIssue[] = validation.issues.map((code) => ({
     code,
     severity: validation.status === "BLOCKED" ? "BLOCK" : "REVIEW",
@@ -41,6 +47,13 @@ export function critiqueCopy(
       issues.push({ code: issue.code, severity: issue.severity, message: issue.message });
     }
   }
+  if (newBuildAcceptance && newBuildAcceptance.status !== "READY") {
+    issues.push({
+      code: "newbuild_copy_acceptance_failed",
+      severity: "BLOCK",
+      message: `Приёмка новостройки не пройдена: ${newBuildAcceptance.score}/10 (нужно 9/10), блокировки: ${newBuildAcceptance.hardBlockers.join(", ") || "недостаточно критериев"}.`,
+    });
+  }
   if (content.description.trim().length < 80) {
     issues.push({
       code: "description_thin",
@@ -53,5 +66,5 @@ export function critiqueCopy(
     ? "BLOCK"
     : issues.some((x) => x.severity === "REVIEW") ? "REVIEW" : "PASS";
 
-  return { verdict, issues, intelligence };
+  return { verdict, issues, intelligence, ...(newBuildAcceptance ? { newBuildAcceptance } : {}) };
 }
