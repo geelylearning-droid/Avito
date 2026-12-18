@@ -605,3 +605,12 @@ One evidence-aware optimization loop across structured title fields, title where
 - Did not create duplicate `accounts/items/leads/experiments` tables, a new database/ClickHouse, collector, CRM, dashboard, queue, Telegram bot, experiment store or budget executor. Existing domain owners and approval/execution gates remain authoritative.
 - Synthetic data may validate report mechanics only; it is not evidence of real Avito performance or API behavior.
 - Main-line follow-up is still required for actual API/CRM access, source-backed operator acceptance and any future runtime integration. No live account was accessed or modified.
+
+
+### P1.22 synthetic method acceptance — DOCUMENTED
+
+- Applied `skills/avito-listing-analytics/SKILL.md` to the existing seven-day synthetic LOT 248 funnel in `docs/NEWBUILD_SYNTHETIC_ACCEPTANCE.md`.
+- Calculated CTR 4.0%, view-to-contact 5.0%, contact-to-qualified 66.7%, qualified-to-viewing 50.0%, and price per m² about 210,094 ₽. Compared only to the fixture's invented cohort medians (CTR 5.5%, view-to-contact 8.0%).
+- Explicitly retained price/contact, CPL, CPQL, cost/viewing and ROMI as UNKNOWN because spend is absent; marked CRM source linkage and active content-version evidence absent.
+- Diagnosis is SYNTHETIC_OBSERVATION only. The next step is to obtain rights-cleared real media and complete evidence; only then may one isolated cover hypothesis enter the existing Creative Performance Learning registry.
+- This is a manual method walkthrough, not runtime analytics, API/CRM integration, a real matched cohort, operator approval or business-impact evidence. No additional software test was added because no runtime code changed.
