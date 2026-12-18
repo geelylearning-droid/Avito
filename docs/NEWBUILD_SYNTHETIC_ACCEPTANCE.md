@@ -185,3 +185,75 @@ Invented comparison pool (8 hypothetical comparable listings): median CTR 5.5%, 
 ### Walkthrough outcome
 
 The new operations skill correctly turns the simulated data into a bounded diagnosis: investigate the cover first, do not change a near-median price, do not infer a ranking penalty from one position, do not call missing spend zero, do not apply an unapproved SLA, and do not activate promotion. This demonstrates the intended advisory workflow only; live data ingestion, operator acceptance and business impact remain unverified.
+
+
+## Synthetic listing analytics skill acceptance
+
+**Status: MANUAL METHOD WALKTHROUGH / SYNTHETIC ONLY.** This section applies `skills/avito-listing-analytics/SKILL.md` to the same invented seven-day LOT 248 funnel above. It is not a new dataset, runtime integration, Avito export, CRM reconciliation or evidence of market performance.
+
+### Input quality and scope
+
+- Subject: one hypothetical listing, LOT 248, ЖК «Метрополь».
+- Window: invented 7 days.
+- Funnel inputs: 1,500 impressions, 60 views, 3 contacts, 2 qualified contacts, 1 viewing, 0 deals.
+- Spend: UNKNOWN / not supplied.
+- Comparison pool: 8 invented comparable listings; only medians are supplied (CTR 5.5%, view-to-contact 8.0%).
+- Active content version and exact activation timestamps: NOT SUPPLIED.
+- CRM contact-to-item source IDs / attribution status: NOT SUPPLIED; the fixture assumes the three contacts belong to the subject card solely to exercise arithmetic.
+- Cohort distributions, dispersion, listing ages, exposure mix, paid-service details and full matching variables: NOT SUPPLIED.
+
+Data-quality result: **SYNTHETIC / INCOMPLETE**. Arithmetic can be demonstrated, but the missing spend, activation/version evidence and explicit CRM attribution prevent unit economics, content-version attribution and a production-grade matched comparison.
+
+### Calculated metrics
+
+| Metric | Calculation | Result |
+|---|---:|---:|
+| CTR | 60 / 1,500 | 4.0% |
+| View-to-contact | 3 / 60 | 5.0% |
+| Contact-to-qualified | 2 / 3 | 66.7% |
+| Qualified-to-viewing | 1 / 2 | 50.0% |
+| Viewing-to-deal | 0 / 1 | 0%; immature/tiny sample, no conclusion |
+| Price per m² | 8,950,000 ₽ / 42.6 m² | about 210,094 ₽/m² |
+| Price difference vs invented cohort median | (210,094 / 211,000) − 1 | about −0.4% |
+
+Compared with the invented cohort medians, CTR is lower by 1.5 percentage points (about 27.3% relative to the median); view-to-contact is lower by 3.0 percentage points (37.5% relative). The cohort has only eight listings and no distributions or per-listing observations, so these are descriptive synthetic differences, not statistical evidence or validated market benchmarks.
+
+Price per m² is close to the invented cohort median. This does not prove that the price is correct; it only means the supplied fixture does not justify changing price before investigating other stages.
+
+### Metrics that must remain UNKNOWN
+
+- Price per contact, CPL, CPQL/CPL-Q, cost per viewing and cost per deal: spend is missing.
+- ROMI / contribution margin: spend, commission/margin and mature deal outcomes are missing.
+- Verified attribution coverage: CRM source IDs are missing.
+- Version-level performance: active content version and activation windows are missing.
+- Missed-call rate / channel-level contact rates: channel breakdown and deduplication are missing.
+
+Unknown values are not zero. Do not infer CPQL from the number of qualified contacts without attributable spend.
+
+### Diagnosis and decision
+
+1. **Pre-contact stage:** CTR is below the illustrative median. Cover / first-screen presentation is a plausible hypothesis, not a proven cause.
+2. **Post-view stage:** view-to-contact is also below the illustrative median. Description, CTA, deliverable, offer and service may contribute; this dataset cannot isolate them.
+3. **Lead quality:** 2 of 3 contacts are marked qualified, but three contacts are insufficient to establish a stable qualification rate.
+4. **Later funnel:** one viewing and zero deals do not support a deal-conversion conclusion; cohort maturity is unknown.
+5. **Economics:** no spend means no CPQL, cost-per-viewing or ROMI decision.
+
+**Recommended disposition:**
+- **ADD:** obtain rights-cleared real cover/gallery assets and confirm the exact deliverable before any real card is considered publishable.
+- **TEST NEXT:** only after media and active-version evidence exist, consider one isolated cover-image hypothesis through the existing Creative Performance Learning / experiment registry.
+- **KEEP:** do not change price first on the basis of this synthetic comparison; the supplied price-per-m² is close to the invented median.
+- **DO NOT CONCLUDE:** no ranking penalty, causal creative effect, price correctness, SLA violation, promotion efficiency or business ROI can be inferred.
+
+Evidence level: **SYNTHETIC_OBSERVATION** (not DATA_QUALITY_CHECKED for live use, not MATCHED_ASSOCIATION, not EXPERIMENTAL_RESULT and not CAUSAL_EVIDENCE).
+
+### Acceptance outcome
+
+The analytics skill correctly:
+- calculates only metrics with known numerators and denominators;
+- preserves UNKNOWN for missing spend and attribution;
+- compares the card to the supplied cohort medians without presenting them as market truth;
+- separates upper-funnel signals from qualified-lead and deal outcomes;
+- avoids causal claims and automatic account/budget actions;
+- routes the next creative hypothesis to the existing experiment system.
+
+This is a manual instruction-level acceptance of the analytics method on an existing fixture. It does not test a software analytics pipeline, API ingestion, CRM linkage, live model quality or real business impact.
