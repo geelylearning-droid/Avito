@@ -149,6 +149,8 @@ Buyer Brief — приоритетный источник конкретного
 
 Переиспользовать, не дублировать:
 - docs/RESEARCH_REAL_ESTATE_TITLES.md — исследование заголовков и структурированных полей.
+- skills/avito-real-estate-copywriting/references/HEADLINE_WRITING_STANDARD.md — редакторский стандарт заголовка после проверки реального title-field behavior.
+- skills/avito-real-estate-copywriting/references/BUYER_JTBD_REFERENCE.md — ситуация/job, Push/Pull/Anxiety/Habit и проверка гипотез покупателя.
 - docs/TITLE_EXPERIMENTS.md — действующий title-only experiment protocol, API и операторский процесс.
 - docs/LISTING_CONVERSION_INTELLIGENCE.md и src/application/content/listing-conversion-intelligence.ts — observational signals, matched comparisons и строгая маркировка причинности.
 - src/application/content/cover-intelligence.ts и Photo Intelligence — диагностика cover; рекомендации требуют отдельной экспериментальной проверки.
@@ -158,7 +160,7 @@ Buyer Brief — приоритетный источник конкретного
 
 ## Этапы реализации
 
-1. **Architecture & audit:** инвентаризировать действующие title experiments, content versioning, conversion observations, media intelligence, JTBD Buyer Brief и данные CRM/Avito. Сопоставить новый JTBD skill после получения точного файла. Не переписывать существующие механизмы.
+1. **Architecture & audit: COMPLETE for supplied headline/JTBD source files.** The two files from `geelylearning-droid-patch-3` were audited and distilled into subordinate references. Remaining work is live verification of platform title-field behavior and validation of local buyer-scenario hypotheses against interviews/CRM. Do not rewrite existing mechanisms.
 2. **Unified experiment contract:** обобщить доменную схему эксперимента на componentKey, variant payload/diff, scope, assignment unit, immutable activation, delivery evidence, primary metric, guardrails и outcome completeness. Сохранить обратную совместимость title-only API.
 3. **Content/media snapshots:** гарантировать точную версию каждого тестируемого компонента, включая structured fields и media order.
 4. **Operator learning panel:** единый список гипотез/экспериментов, readiness, assignments, результаты, sample/power, качество данных, ограничения и следующий рекомендуемый тест.
@@ -173,4 +175,4 @@ Buyer Brief — приоритетный источник конкретного
 - Вариант должен быть подтверждён как фактически активный; генерация или сохранение черновика не доказывают показ.
 - CRM/financial outcome linkage и полнота данных остаются обязательными gates для квалифицированной и экономической конверсии.
 - Ни один из текущих исследовательских документов не доказывает универсальную лучшую формулу заголовка, описания, фотографии, CTA или JTBD.
-- До изучения отдельного нового JTBD skill нельзя считать его содержимое интегрированным; текущая архитектура использует уже существующий Buyer Brief/JTBD implementation.
+- Source research on headlines/JTBD is now integrated as subordinate references; this does not mean the market hypotheses are validated or that a live multi-component experiment system exists.
