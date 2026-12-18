@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildNewBuildStudioReview } from "../src/application/content/newbuild-content-studio.js";
 
+const availabilityFact = { key: "availability", value: "AVAILABLE", verified: true, checkedAt: "2026-12-18T12:00:00.000Z" };
+
 const media = [{
   id: "upload-1", name: "План квартиры", kind: "UNIT_PLAN", subjectScope: "LOT",
   lotId: "lot-1", source: "DEVELOPER", rights: "CONFIRMED", isVisualization: false,
@@ -17,7 +19,7 @@ test("builds a new-build review from the Content Studio form and assessed media"
       mediaId: "upload-1", kind: "UNIT_PLAN",
       assessment: { qualityScore: 0.9, brightnessScore: 0.8, clutterScore: 0.1, informationScore: 0.9, attractivenessScore: 0.8 },
     }],
-  }, [{ key: "areaM2", value: 54, verified: true }]);
+  }, [{ key: "areaM2", value: 54, verified: true }, availabilityFact]);
   assert.equal(result.profile.marketType, "NEW_BUILD");
   assert.equal(result.gallery.status, "READY");
   assert.deepEqual(result.gallery.orderedMediaIds, ["upload-1"]);
@@ -34,7 +36,7 @@ test("unknown media rights are surfaced and excluded from the gallery", () => {
       mediaId: "upload-1", kind: "UNIT_PLAN",
       assessment: { qualityScore: 0.8, brightnessScore: 0.8, clutterScore: 0.1, informationScore: 0.8, attractivenessScore: 0.7 },
     }],
-  }, []);
+  }, [availabilityFact]);
   assert.equal(result.gallery.status, "NEEDS_HUMAN_REVIEW");
   assert.deepEqual(result.gallery.orderedMediaIds, []);
   assert.ok(result.gallery.reviewIssues.includes("media_provenance_unverified"));
@@ -69,7 +71,7 @@ test("watermarks and promotional text are surfaced for human review", () => {
       mediaId: "upload-1", kind: "UNIT_PLAN",
       assessment: { qualityScore: 0.8, brightnessScore: 0.8, clutterScore: 0.1, informationScore: 0.8, attractivenessScore: 0.7, hasWatermark: true, hasTextOverlay: true },
     }],
-  }, []);
+  }, [availabilityFact]);
   assert.equal(result.gallery.status, "NEEDS_HUMAN_REVIEW");
   assert.ok(result.gallery.reviewIssues.some((issue) => issue.startsWith("media_watermark_requires_review:")));
   assert.ok(result.gallery.reviewIssues.some((issue) => issue.startsWith("media_text_overlay_requires_review:")));
