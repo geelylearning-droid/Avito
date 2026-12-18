@@ -402,3 +402,16 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - Registry refreshes after passport creation, DOCX upload/mapping, manager review and applicability changes. Operators can reopen an existing passport by ID after a browser refresh; its latest snapshot, review queue, version history and normalized facts are restored. Existing approval/recheck/reject/correct actions remain attached to the canonical snapshot workflow; the relational projection is read-only.
 - Added query filter/pagination and route/auth guard regression tests. Latest CI run `50361771476` passed repository sanity, TypeScript and all 1,020 tests (0 failures).
 - **Not done:** live PostgreSQL migration, production UI verification, historical version selector, write/edit actions against relational rows (intentionally not allowed), and target database backup/application.
+
+### P1.15 — passport-backed new-build listing generation
+
+**Status: IMPLEMENTED IN CODE; latest CI run pending; live DB/UI acceptance remains open.**
+
+- Reused the existing `passport-newbuild-intake-adapter`, `NewBuild Intake`, `createReviewedVariants`, copy critique and strict new-build acceptance gate. No second copywriter or scoring engine was introduced.
+- Added `src/application/content/passport-newbuild-copywriter.ts`: loads the latest immutable passport version, requires one explicit LOT selection and construction stage, passes only VERIFIED / OPERATOR_CONFIRMED facts, and blocks superseded snapshots, unknown lots, unavailable inventory and policy/structural blockers.
+- Added a conservative explicit fact-key alias map (for example `lot.total_area → areaM2`, `lot.availability → availability`, `building.handover → deliveryDate`). Unmapped facts are withheld from the model and surfaced as REVIEW; collisions block generation.
+- Extended NewBuild intake facts and claim provenance to preserve passport fact ID, original scope/subject, source URL, exact evidence locator, observation/review dates, confidence, passport version and explicit applicability relation. These values remain attached to generated content claims.
+- Added authenticated `POST /api/property-passport/draft`; it saves variants through the existing Content Studio draft store and never publishes automatically.
+- Added the Content Studio «Создать объявление из паспорта» operator panel: choose one apartment, construction stage and optional audience; review generated variants, compliance status and source evidence.
+- Regression tests cover selected-lot isolation, candidate exclusion, explicit applicability, unavailable-lot blocking, superseded versions, provenance lineage, route authentication and UI wiring.
+- **Not done:** migration 0057 application to the target database, live API/UI execution, representative real-passport generation acceptance, media/gallery claim checks on this route, and manager approval of generated text. No automatic publication.
