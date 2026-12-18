@@ -86,6 +86,22 @@ function descendants(node: HtmlNode, tag: string): HtmlNode[] {
   return found;
 }
 
+function nodeTextWithoutNestedLists(node: HtmlNode): string {
+  if (node.nodeName === "#text") return node.value ?? "";
+  if (node.tagName === "ul" || node.tagName === "ol") return "";
+  return (node.childNodes ?? []).map(nodeTextWithoutNestedLists).join("");
+}
+
+function descendantsWithoutNestedLists(node: HtmlNode, tag: string): HtmlNode[] {
+  const found: HtmlNode[] = [];
+  for (const child of node.childNodes ?? []) {
+    if (child.tagName === "ul" || child.tagName === "ol") continue;
+    if (child.tagName === tag) found.push(child);
+    found.push(...descendantsWithoutNestedLists(child, tag));
+  }
+  return found;
+}
+
 function safeHttpTarget(value: string): string | undefined {
   try {
     const url = new URL(value);
@@ -131,9 +147,9 @@ function parseConvertedHtml(html: string): { blocks: EditableDocumentBlock[]; wa
         continue;
       }
       if (tag === "li") {
-        const text = nodeText(child).trim();
+        const text = nodeTextWithoutNestedLists(child).trim();
         if (text) blocks.push({ kind: "LIST_ITEM", locator: `list-item[${listIndex++}]`, text });
-        for (const anchor of descendants(child, "a")) addLink(anchor);
+        for (const anchor of descendantsWithoutNestedLists(child, "a")) addLink(anchor);
         for (const nested of child.childNodes ?? []) {
           if (nested.tagName === "ul" || nested.tagName === "ol") visit(nested);
         }
