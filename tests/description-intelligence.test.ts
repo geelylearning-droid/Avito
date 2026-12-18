@@ -47,6 +47,28 @@ test("Buyer Brief preserves operator priorities and only maps trusted, unambiguo
   assert.equal(result.buyerBrief.items[3]?.evidenceStatus, "GROUNDED");
 });
 
+test("explicit Buyer Brief priorities override defaults and add missing buyer-specific verification questions", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: { ...content("Квартира. Напишите для просмотра."), audience: "Инвестор" },
+    facts: [facts[0]!],
+    buyerBrief: {
+      hardRequirements: ["Обязательна отдельная планировка"],
+      preferences: ["Важна площадь квартиры"],
+      concerns: ["Беспокоит состояние ремонта"],
+    },
+  });
+  const byKey = new Map(result.buyerFit.verificationQuestions.map((question) => [question.factKey, question]));
+  assert.equal(byKey.get("layout")?.priority, "CRITICAL");
+  assert.equal(byKey.get("layout")?.requirement, "HARD_REQUIREMENT");
+  assert.match(byKey.get("layout")?.priorityReason ?? "", /оператор/i);
+  assert.equal(byKey.get("renovation")?.priority, "HIGH");
+  assert.equal(byKey.get("renovation")?.requirement, "CONCERN");
+  assert.equal(byKey.get("areaM2")?.priority, "NORMAL");
+  assert.equal(byKey.get("areaM2")?.requirement, "PREFERENCE");
+  assert.ok(result.buyerFit.verificationQuestions.findIndex((question) => question.factKey === "layout")
+    < result.buyerFit.verificationQuestions.findIndex((question) => question.factKey === "priceRubles"));
+});
+
 test("Buyer Brief refuses ambiguous duplicate evidence and preserves custom audience without segment stereotypes", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите для просмотра."),
