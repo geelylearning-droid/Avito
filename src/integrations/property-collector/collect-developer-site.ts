@@ -1,0 +1,138 @@
+import { createHash } from "node:crypto";
+import type {
+  PassportEvidence,
+  PassportFactObservation,
+  PassportScope,
+  PassportSourceArtifact,
+} from "../../domain/property-passport.js";
+import { toPassportFactCandidate } from "./passport-candidate-adapter.js";
+import { discoverRelevantPages, type DiscoveredPageCandidate } from "./page-discovery.js";
+import { fetchPublicHtml, type SafeHtmlFetchOptions } from "./safe-http-fetcher.js";
+import { extractStructuredPropertyPage, type StructuredPageExtraction } from "./structured-page-extractor.js";
+
+export interface DeveloperPageAssignment {
+  scope: PassportScope;
+  subjectId: string;
+}
+
+export interface DeveloperCollectorOptions {
+  sourceId: string;
+  observedAt: string;
+  /** Caller-controlled identity mapping. HTML hints and anchor labels never assign passport scope. */
+  assignPage: (page: { url: string; title?: string; discovery?: DiscoveredPageCandidate }) => DeveloperPageAssignment | undefined;
+  createId: (kind: "artifact" | "evidence" | "fact") => string;
+  maxHtmlPages?: number;
+  fetchOptions?: SafeHtmlFetchOptions;
+}
+
+export interface CollectedDeveloperPage {
+  url: string;
+  title?: string;
+  extraction: StructuredPageExtraction;
+}
+
+export interface DeveloperCollectionResult {
+  pages: CollectedDeveloperPage[];
+  discoveredDocuments: DiscoveredPageCandidate[];
+  artifacts: PassportSourceArtifact[];
+  evidence: PassportEvidence[];
+  factCandidates: PassportFactObservation[];
+  skipped: Array<{ url: string; reason: string }>;
+}
+
+/**
+ * Bounded, evidence-first collection from one public developer-site seed URL.
+ * Scope assignment is always provided by the caller; extracted values stay CANDIDATE.
+ * Documents are reported but not downloaded or parsed by this HTML-only slice.
+ */
+export async function collectDeveloperSiteCandidates(
+  seedUrl: string,
+  options: DeveloperCollectorOptions,
+): Promise<DeveloperCollectionResult> {
+  if (!options.sourceId.trim() || !Number.isFinite(Date.parse(options.observedAt))) {
+    throw new Error("A registered source ID and valid observation timestamp are required.");
+  }
+  const maxHtmlPages = options.maxHtmlPages ?? 8;
+  if (!Number.isSafeInteger(maxHtmlPages) || maxHtmlPages < 1 || maxHtmlPages > 20) {
+    throw new Error("maxHtmlPages must be an integer from 1 to 20.");
+  }
+
+  const seed = await fetchPublicHtml(seedUrl, options.fetchOptions);
+  const discovered = discoverRelevantPages(seed.body, seed.finalUrl, { maxCandidates: 40 });
+  const htmlPages = discovered.filter((page) => page.kind === "HTML_PAGE").slice(0, maxHtmlPages);
+  const discoveredDocuments = discovered.filter((page) => page.kind === "DOCUMENT_CANDIDATE");
+  const fetched = [{ url: seed.finalUrl, body: seed.body, contentType: seed.contentType, discovery: undefined as DiscoveredPageCandidate | undefined }];
+  const skipped: DeveloperCollectionResult["skipped"] = [];
+
+  for (const candidate of htmlPages) {
+    try {
+      const page = await fetchPublicHtml(candidate.url, options.fetchOptions);
+      fetched.push({ url: page.finalUrl, body: page.body, contentType: page.contentType, discovery: candidate });
+    } catch (error) {
+      skipped.push({
+        url: candidate.url,
+        reason: error instanceof Error ? error.message : "Page fetch failed.",
+      });
+    }
+  }
+
+  const pages: CollectedDeveloperPage[] = [];
+  const artifacts: PassportSourceArtifact[] = [];
+  const evidence: PassportEvidence[] = [];
+  const factCandidates: PassportFactObservation[] = [];
+
+  for (const page of fetched) {
+    const extraction = extractStructuredPropertyPage(page.body, page.url);
+    pages.push({ url: page.url, ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}), extraction });
+    const artifactId = options.createId("artifact");
+    artifacts.push({
+      id: artifactId,
+      sourceId: options.sourceId,
+      url: page.url,
+      mediaType: page.contentType,
+      sha256: createHash("sha256").update(page.body, "utf8").digest("hex"),
+      byteSize: Buffer.byteLength(page.body, "utf8"),
+      capturedAt: options.observedAt,
+    });
+
+    const assignment = options.assignPage({
+      url: page.url,
+      ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}),
+      ...(page.discovery ? { discovery: page.discovery } : {}),
+    });
+    if (!assignment) {
+      skipped.push({ url: page.url, reason: "No explicit passport subject/scope assignment was provided." });
+      continue;
+    }
+
+    for (const candidate of extraction.candidates) {
+      try {
+        const evidenceId = options.createId("evidence");
+        const locatorKind = candidate.strategy === "JSON_LD" ? "JSON_PATH" : "CSS_SELECTOR";
+        evidence.push({
+          id: evidenceId,
+          sourceId: options.sourceId,
+          artifactId,
+          locatorKind,
+          locator: candidate.locator,
+          excerpt: candidate.value.slice(0, 500),
+        });
+        factCandidates.push(toPassportFactCandidate(candidate, {
+          id: options.createId("fact"),
+          scope: assignment.scope,
+          subjectId: assignment.subjectId,
+          sourceId: options.sourceId,
+          evidenceId,
+          observedAt: options.observedAt,
+        }));
+      } catch (error) {
+        skipped.push({
+          url: page.url,
+          reason: error instanceof Error ? error.message : "Candidate mapping failed.",
+        });
+      }
+    }
+  }
+
+  return { pages, discoveredDocuments, artifacts, evidence, factCandidates, skipped };
+}
