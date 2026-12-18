@@ -229,3 +229,80 @@ test("maps building-level media without relabeling it as complex or lot media", 
   assert.equal(result.profile.media[1]?.subjectScope, "BUILDING");
   assert.equal(result.profile.media[1]?.buildingId, "building-1");
 });
+
+test("does not export a policy-disallowed confirmed price as trusted", () => {
+  const input = passport();
+  const result = toNewBuildIntakeProfile({
+    ...input,
+    sources: [{
+      ...input.sources[0]!,
+      kind: "PROJECT_DOCUMENT",
+      authority: "OFFICIAL_PROJECT_DOCUMENT",
+    }],
+    facts: [
+      ...input.facts.filter((fact) => fact.scope !== "BUILDING"),
+      {
+        id: "fact-price",
+        factKey: "lot.price",
+        scope: "LOT",
+        subjectId: "lot-1",
+        rawValue: "8 950 000 ₽",
+        normalizedValue: 8950000,
+        sourceId: "source-1",
+        evidenceId: "evidence-1",
+        status: "VERIFIED",
+        extractionMethod: "MANUAL",
+        confidence: 1,
+        observedAt: timestamp,
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+      },
+    ],
+  }, {
+    listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["lot-1"],
+  });
+
+  const price = result.profile.lots[0]?.facts.find((fact) => fact.key === "lot.price");
+  assert.equal(price?.verified, false);
+  assert.ok(result.passportValidation.issues.some((issue) => issue.code === "fact_authority_not_allowed" && issue.recordId === "fact-price"));
+  assert.equal(result.intakeValidation.status, "NEEDS_HUMAN_REVIEW");
+});
+
+test("does not export stale confirmed price observations as trusted", () => {
+  const input = passport();
+  const result = toNewBuildIntakeProfile({
+    ...input,
+    sources: [{
+      ...input.sources[0]!,
+      kind: "AUTHORIZED_INVENTORY",
+      authority: "AUTHORIZED_INVENTORY",
+    }],
+    facts: [{
+      id: "fact-price-stale",
+      factKey: "lot.price",
+      scope: "LOT",
+      subjectId: "lot-1",
+      rawValue: "8 950 000 ₽",
+      normalizedValue: 8950000,
+      sourceId: "source-1",
+      evidenceId: "evidence-1",
+      status: "VERIFIED",
+      extractionMethod: "MANUAL",
+      confidence: 1,
+      observedAt: "2026-12-15T12:00:00.000Z",
+      reviewedBy: "manager-1",
+      reviewedAt: "2026-12-15T12:00:00.000Z",
+    }],
+  }, {
+    listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["lot-1"],
+  });
+
+  const price = result.profile.lots[0]?.facts.find((fact) => fact.key === "lot.price");
+  assert.equal(price?.verified, false);
+  assert.ok(result.passportValidation.issues.some((issue) => issue.code === "fact_stale_by_policy" && issue.recordId === "fact-price-stale"));
+  assert.equal(result.intakeValidation.status, "NEEDS_HUMAN_REVIEW");
+});
