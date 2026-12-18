@@ -114,3 +114,15 @@ test("manager review controls submit the current version and refresh the existin
   assert.ok(handler.includes("passportRefreshVersions()"), "the UI must refresh version history after a decision");
   assert.ok(handler.includes('if(action==="RECHECK")'), "recheck must remain distinct from approval");
 });
+
+test("manager fact-review cards show source authority, evidence locator and excerpt before a decision", () => {
+  const start = source.indexOf("function passportRenderReviewCards(facts)");
+  const end = source.indexOf("function passportRenderApplicability()", start);
+  const renderer = source.slice(start, end);
+  assert.ok(renderer.includes("passportWorkspaceState?.passport"), "review cards must resolve evidence from the opened passport");
+  assert.ok(renderer.includes("source?.authority"), "manager must see source authority");
+  assert.ok(renderer.includes("source?.evidenceClass"), "manager must see evidence class");
+  assert.ok(renderer.includes("evidence?.locator"), "manager must see the exact evidence locator");
+  assert.ok(renderer.includes("evidence?.excerpt"), "manager must see the source excerpt when available");
+  assert.ok(renderer.includes("passportSafeSourceUrl(source?.url)"), "source links must pass through the safe URL policy");
+});
