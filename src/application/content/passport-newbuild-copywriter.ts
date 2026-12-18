@@ -237,5 +237,10 @@ export async function generateNewBuildVariantsFromLatestPassport(
     return { ...prepared, variants: [] };
   }
   const variants = await createReviewedVariants(model, prepared.input);
+  if (prepared.intakeStatus !== "READY") {
+    for (const variant of variants) {
+      if (variant.content.complianceStatus === "PASSED") variant.content.complianceStatus = "REVIEW";
+    }
+  }
   return { ...prepared, variants };
 }
