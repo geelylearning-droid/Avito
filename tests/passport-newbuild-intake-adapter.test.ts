@@ -25,6 +25,15 @@ function passport(): PropertyPassportDraft {
       url: "https://developer.example/project/declaration.pdf",
       accessStatus: "ALLOWED",
       registeredAt: timestamp,
+    }, {
+      id: "source-2",
+      kind: "AUTHORIZED_INVENTORY",
+      authority: "AUTHORIZED_INVENTORY",
+      evidenceClass: "C",
+      title: "Подтверждённый реестр наличия",
+      url: "https://agency.example/inventory",
+      accessStatus: "ALLOWED",
+      registeredAt: timestamp,
     }],
     artifacts: [{
       id: "artifact-1",
@@ -42,6 +51,12 @@ function passport(): PropertyPassportDraft {
       locatorKind: "PDF_PAGE",
       locator: "page:4/table:2/row:3",
       excerpt: "Площадь квартиры 42,6 м²",
+    }, {
+      id: "evidence-2",
+      sourceId: "source-2",
+      locatorKind: "TEXT_EXCERPT",
+      locator: "inventory/lot-1/status",
+      excerpt: "Лот 1-1204 — в продаже",
     }],
     facts: [
       {
@@ -60,6 +75,44 @@ function passport(): PropertyPassportDraft {
         observedAt: timestamp,
         reviewedBy: "manager-1",
         reviewedAt: timestamp,
+      },
+      {
+        id: "fact-availability-1",
+        factKey: "lot.availability",
+        scope: "LOT",
+        subjectId: "lot-1",
+        rawValue: "В продаже",
+        normalizedValue: "AVAILABLE",
+        sourceId: "source-2",
+        evidenceId: "evidence-2",
+        status: "VERIFIED",
+        extractionMethod: "MANUAL",
+        confidence: 1,
+        observedAt: timestamp,
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+        checkedAt: timestamp,
+        checkedBy: "manager-1",
+        checkEvidenceId: "evidence-2",
+      },
+      {
+        id: "fact-availability-2",
+        factKey: "lot.availability",
+        scope: "LOT",
+        subjectId: "lot-2",
+        rawValue: "В продаже",
+        normalizedValue: "AVAILABLE",
+        sourceId: "source-2",
+        evidenceId: "evidence-2",
+        status: "VERIFIED",
+        extractionMethod: "MANUAL",
+        confidence: 1,
+        observedAt: timestamp,
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+        checkedAt: timestamp,
+        checkedBy: "manager-1",
+        checkEvidenceId: "evidence-2",
       },
       {
         id: "fact-lot-2",
@@ -120,6 +173,123 @@ function passport(): PropertyPassportDraft {
   };
 }
 
+test("complex facts reach a selected lot only through an explicit reviewed applicability relation", () => {
+  const input = passport();
+  const result = toNewBuildIntakeProfile({
+    ...input,
+    facts: [
+      ...input.facts,
+      {
+        id: "fact-complex-courtyard",
+        factKey: "complex.courtyard",
+        scope: "COMPLEX",
+        subjectId: "complex-1",
+        rawValue: "Двор без машин",
+        normalizedValue: "Двор без машин",
+        sourceId: "source-1",
+        evidenceId: "evidence-1",
+        status: "VERIFIED",
+        extractionMethod: "DOCUMENT_PARSE",
+        confidence: 0.99,
+        observedAt: timestamp,
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+      },
+    ],
+    applicability: [{
+      id: "applicability-courtyard-lot-1",
+      factId: "fact-complex-courtyard",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Документ прямо указывает, что двор без машин предусмотрен для всего проекта и корпуса 1.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  }, {
+    listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["lot-1"],
+  });
+
+  const inherited = result.profile.lots[0]?.facts.find((fact) => fact.key === "complex.courtyard");
+  assert.deepEqual(inherited, {
+    key: "complex.courtyard",
+    value: "Двор без машин",
+    scope: "COMPLEX",
+    verified: true,
+    sourceReference: "https://developer.example/project/declaration.pdf",
+    evidenceReference: "page:4/table:2/row:3",
+    appliesTo: {
+      relationId: "applicability-courtyard-lot-1",
+      targetScope: "LOT",
+      targetSubjectId: "lot-1",
+      rationale: "Документ прямо указывает, что двор без машин предусмотрен для всего проекта и корпуса 1.",
+      evidenceReference: "page:4/table:2/row:3",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    },
+  });
+  assert.equal(result.intakeValidation.issues.some((issue) => issue.code === "lot_fact_scope_mismatch"), false);
+});
+
+test("does not silently choose between a direct lot fact and a different inherited value", () => {
+  const input = passport();
+  const result = toNewBuildIntakeProfile({
+    ...input,
+    facts: [
+      ...input.facts,
+      {
+        id: "fact-complex-courtyard",
+        factKey: "complex.courtyard",
+        scope: "COMPLEX",
+        subjectId: "complex-1",
+        rawValue: "Двор без машин",
+        normalizedValue: "Двор без машин",
+        sourceId: "source-1",
+        evidenceId: "evidence-1",
+        status: "VERIFIED",
+        extractionMethod: "DOCUMENT_PARSE",
+        confidence: 0.99,
+        observedAt: timestamp,
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+      },
+      {
+        id: "fact-lot-courtyard",
+        factKey: "complex.courtyard",
+        scope: "LOT",
+        subjectId: "lot-1",
+        rawValue: "Двор с парковкой",
+        normalizedValue: "Двор с парковкой",
+        sourceId: "source-1",
+        evidenceId: "evidence-1",
+        status: "VERIFIED",
+        extractionMethod: "DOCUMENT_PARSE",
+        confidence: 0.99,
+        observedAt: timestamp,
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+      },
+    ],
+    applicability: [{
+      id: "applicability-courtyard-lot-1",
+      factId: "fact-complex-courtyard",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Документ прямо указывает, что двор без машин предусмотрен для всего проекта и корпуса 1.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  }, {
+    listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["lot-1"],
+  });
+  assert.ok(result.adapterIssues.some((issue) => issue.code === "applicable_fact_value_collision" && issue.severity === "BLOCK"));
+});
+
 test("maps only the explicitly selected lot and keeps candidate facts unverified", () => {
   const result = toNewBuildIntakeProfile(passport(), {
     listingScope: "LOT",
@@ -129,13 +299,25 @@ test("maps only the explicitly selected lot and keeps candidate facts unverified
 
   assert.equal(result.profile.lots.length, 1);
   assert.equal(result.profile.lots[0]?.id, "lot-1");
-  assert.deepEqual(result.profile.lots[0]?.facts, [{
-    key: "lot.total_area",
-    value: 42.6,
-    scope: "LOT",
-    verified: true,
-    sourceReference: "https://developer.example/project/declaration.pdf",
-  }]);
+  assert.deepEqual(result.profile.lots[0]?.facts, [
+    {
+      key: "lot.total_area",
+      value: 42.6,
+      scope: "LOT",
+      verified: true,
+      sourceReference: "https://developer.example/project/declaration.pdf",
+      evidenceReference: "page:4/table:2/row:3",
+    },
+    {
+      key: "lot.availability",
+      value: "AVAILABLE",
+      scope: "LOT",
+      verified: true,
+      sourceReference: "https://agency.example/inventory",
+      evidenceReference: "inventory/lot-1/status",
+      checkedAt: timestamp,
+    },
+  ]);
   assert.deepEqual(result.profile.buildingFacts, [{
     buildingId: "building-1",
     facts: [{
@@ -157,13 +339,25 @@ test("does not promote candidate facts and does not leak another lot into a sing
   });
 
   assert.equal(result.profile.lots.length, 1);
-  assert.deepEqual(result.profile.lots[0]?.facts, [{
-    key: "lot.total_area",
-    value: 43.1,
-    scope: "LOT",
-    verified: false,
-    sourceReference: "https://developer.example/project/declaration.pdf",
-  }]);
+  assert.deepEqual(result.profile.lots[0]?.facts, [
+    {
+      key: "lot.total_area",
+      value: 43.1,
+      scope: "LOT",
+      verified: false,
+      sourceReference: "https://developer.example/project/declaration.pdf",
+      evidenceReference: "page:4/table:2/row:3",
+    },
+    {
+      key: "lot.availability",
+      value: "AVAILABLE",
+      scope: "LOT",
+      verified: true,
+      sourceReference: "https://agency.example/inventory",
+      evidenceReference: "inventory/lot-1/status",
+      checkedAt: timestamp,
+    },
+  ]);
 });
 
 test("requires explicit valid lot selection for lot and series scopes", () => {
