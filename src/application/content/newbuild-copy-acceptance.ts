@@ -210,6 +210,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
       passed: factIntegrityPass && !phoneSolicitation && !servicePhrases && !genericHeading && distanceOnlyClaims.length === 0,
       evidence: [
         "fact_integrity:" + intelligence.factIntegrity.status,
+        ...intelligence.factIntegrity.issues.map((issue) => issue.code),
         ...(phoneSolicitation ? ["phone_solicitation"] : []),
         ...(servicePhrases ? ["service_phrase"] : []),
         ...(genericHeading ? ["generic_heading"] : []),
