@@ -576,7 +576,9 @@ function buildQualityDimensions(
     buyerFit.status === "NOT_SET" || buyerFit.status === "NO_GROUNDED_EVIDENCE" ? "NOT_ENOUGH_DATA" :
     buyerFit.notExpressedFactKeys.length > 0 ? "NEEDS_WORK" : "GOOD";
   const hookStatus: DescriptionQualityDimensionStatus =
-    quality.hook.type === "MISSING" || quality.hook.type === "GENERIC" ? "NEEDS_WORK" : "GOOD";
+    quality.hook.type === "MISSING" ? "NEEDS_WORK" :
+    quality.hook.type === "GENERIC" && factIntegrity.verifiedFactKeys.length === 0 ? "NOT_ENOUGH_DATA" :
+    quality.hook.type === "GENERIC" ? "NEEDS_WORK" : "GOOD";
   const argumentStatus: DescriptionQualityDimensionStatus =
     buyerFit.status === "NOT_SET" || buyerFit.argumentHypotheses.length === 0 ? "NOT_ENOUGH_DATA" :
     buyerFit.notExpressedFactKeys.length > 0 ? "NEEDS_WORK" : "GOOD";
@@ -622,6 +624,7 @@ function buildQualityDimensions(
     {
       key: "HOOK_SPECIFICITY", label: "Конкретность первого предложения", status: hookStatus,
       explanation: quality.hook.type === "FACTUAL" ? "Начало опирается на подтверждённую характеристику объекта." :
+        quality.hook.type === "GENERIC" && factIntegrity.verifiedFactKeys.length === 0 ? "Нет подтверждённых фактов, чтобы определить, может ли начало опираться на реальное преимущество объекта." :
         quality.hook.type === "GENERIC" ? "Начало выглядит общим или оценочным и не опирается на конкретный подтверждённый факт." :
         "В описании нет содержательного первого предложения.",
       recommendation: hookStatus === "GOOD" ? "Оставьте факт в начале и не усиливайте его неподтверждёнными обещаниями." :
