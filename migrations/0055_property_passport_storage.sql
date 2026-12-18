@@ -20,7 +20,7 @@ CREATE INDEX IF NOT EXISTS property_passport_versions_created_idx
   ON property_passport_versions(passport_id, version DESC);
 
 CREATE TABLE IF NOT EXISTS property_source_artifacts (
-  artifact_id text PRIMARY KEY CHECK (length(artifact_id) BETWEEN 1 AND 160),
+  artifact_id text NOT NULL CHECK (length(artifact_id) BETWEEN 1 AND 160),
   passport_id text NOT NULL,
   passport_version integer NOT NULL,
   source_id text NOT NULL,
