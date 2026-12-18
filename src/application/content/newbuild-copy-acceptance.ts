@@ -31,6 +31,7 @@ const REQUIRED_FIELDS: ReadonlyArray<{
   label: string;
   keys: readonly string[];
   valid?: (value: string) => boolean;
+  requiresFreshCheck?: boolean;
 }> = [
   { id: "developer", label: "застройщик", keys: ["developer", "developerName"] },
   { id: "city", label: "город", keys: ["city"] },
@@ -41,6 +42,7 @@ const REQUIRED_FIELDS: ReadonlyArray<{
   { id: "area", label: "общая площадь", keys: ["areaM2"] },
   { id: "floor", label: "этаж квартиры", keys: ["floor"] },
   { id: "floorsTotal", label: "этажность дома", keys: ["floorsTotal"] },
+  { id: "availability", label: "актуальное наличие конкретного лота", keys: ["availability", "lotAvailability", "availabilityStatus", "lot.availability"], valid: (value) => /^(?:available|in[_ -]?stock|for[_ -]?sale|в\\s+продаже|свободн[а-яё]*|доступн[а-яё]*)$/iu.test(value), requiresFreshCheck: true },
   { id: "price", label: "цена лота", keys: ["priceRubles", "price"] },
   { id: "priceDate", label: "дата актуальности цены", keys: ["priceValidityDate", "priceCheckedAt"] },
   { id: "delivery", label: "срок сдачи", keys: ["delivery", "deliveryDate", "handoverDate"] },
@@ -103,10 +105,12 @@ function assetMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean 
 export function evaluateNewBuildCopyAcceptance(input: {
   content: ContentVersion;
   facts: readonly VerifiedPropertyFact[];
+  asOf?: string;
   buyerBrief?: BuyerBriefInput;
   leadMagnetAssets?: readonly ReadyLeadMagnet[];
 }): NewBuildCopyAcceptanceReport {
   const { content, facts } = input;
+  const asOf = input.asOf ?? new Date().toISOString();
   const description = content.description;
   const opening = description.slice(0, 200);
   const blockers: string[] = [];
@@ -114,7 +118,12 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const required = new Map(REQUIRED_FIELDS.map((field) => {
     const fact = factByAliases(facts, field.keys);
     const value = fact ? String(fact.value).trim() : "";
-    const valid = !!fact && !!value && (!field.valid || field.valid(value));
+    const checkAge = fact?.checkedAt && Number.isFinite(Date.parse(fact.checkedAt)) && Number.isFinite(Date.parse(asOf))
+      ? (Date.parse(asOf) - Date.parse(fact.checkedAt)) / 86_400_000
+      : undefined;
+    const freshCheck = !field.requiresFreshCheck ||
+      (checkAge !== undefined && checkAge >= 0 && checkAge <= 1);
+    const valid = !!fact && !!value && (!field.valid || field.valid(value)) && freshCheck;
     if (!valid) {
       blockers.push("mandatory_field_missing:" + field.id);
       questions.push("Уточнить и подтвердить: " + field.label + ".");
