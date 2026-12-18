@@ -22,6 +22,8 @@ interface DbPool {
 export interface RawPassportArtifactContent {
   artifactId: string;
   content: Uint8Array;
+  fileName?: string;
+  uploadedBy?: string;
 }
 
 export interface SavePropertyPassportVersionInput {
@@ -61,18 +63,32 @@ export class PostgresPropertyPassportStore {
       }
       seen.add(raw.artifactId);
       const artifact = metadata.get(raw.artifactId);
-      if (!artifact || !artifact.url || artifact.storageRef) {
-        throw new Error("Raw content must match a public URL artifact in the passport snapshot.");
-      }
+      if (!artifact) throw new Error("Raw content must match an artifact in the passport snapshot.");
+
+      const isHtml = ["text/html", "application/xhtml+xml"].includes(artifact.mediaType) &&
+        !!artifact.url && !artifact.storageRef;
+      const isDocx = artifact.mediaType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" &&
+        !artifact.url && artifact.storageRef === `passport-upload:${artifact.id}`;
       const bytes = Buffer.from(raw.content);
-      const sha256 = createHash("sha256").update(bytes).digest("hex");
-      if (sha256 !== artifact.sha256.toLowerCase() ||
+      const maxBytes = isDocx ? 5 * 1024 * 1024 : 2 * 1024 * 1024;
+      if ((!isHtml && !isDocx) ||
+          createHash("sha256").update(bytes).digest("hex") !== artifact.sha256.toLowerCase() ||
           bytes.byteLength !== artifact.byteSize ||
-          bytes.byteLength < 1 || bytes.byteLength > 2 * 1024 * 1024 ||
-          !["text/html", "application/xhtml+xml"].includes(artifact.mediaType)) {
+          bytes.byteLength < 1 || bytes.byteLength > maxBytes) {
         throw new Error("Raw source artifact content does not match its passport metadata or configured limits.");
       }
-      return { artifact, bytes };
+
+      if (isDocx) {
+        const fileName = (raw.fileName ?? "").replace(/[\\/]/g, "_")
+          .replace(/[^\\p{L}\\p{N}._ -]/gu, "_").trim().slice(0, 255);
+        const uploadedBy = raw.uploadedBy?.trim();
+        if (!fileName || !fileName.toLowerCase().endsWith(".docx") ||
+            !uploadedBy || uploadedBy.length > 160) {
+          throw new Error("DOCX uploads require a safe .docx filename and an authenticated uploader ID.");
+        }
+        return { artifact, bytes, kind: "DOCX" as const, fileName, uploadedBy };
+      }
+      return { artifact, bytes, kind: "HTML" as const };
     });
 
     const client = await this.pool.connect();
@@ -100,6 +116,7 @@ export class PostgresPropertyPassportStore {
         item.url && ["text/html", "application/xhtml+xml"].includes(item.mediaType))) {
         const item = preparedById.get(artifact.id);
         if (item) {
+          if (item.kind !== "HTML") throw new Error("Public HTML artifact metadata does not match its upload content.");
           await client.query(
             `INSERT INTO property_source_artifacts
               (artifact_id, passport_id, passport_version, source_id, url, media_type, sha256, byte_size, content, captured_at)
@@ -132,6 +149,49 @@ export class PostgresPropertyPassportStore {
             String(stored.sha256).trim() !== artifact.sha256.toLowerCase() ||
             Number(stored.byte_size) !== artifact.byteSize) {
           throw new Error(`HTML source artifact ${artifact.id} is missing from durable storage or its metadata does not match.`);
+        }
+      }
+
+      for (const artifact of version.snapshot.artifacts.filter((item) =>
+        item.mediaType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document")) {
+        const item = preparedById.get(artifact.id);
+        if (item) {
+          if (item.kind !== "DOCX" || !artifact.storageRef) {
+            throw new Error("DOCX artifact metadata does not match its upload content.");
+          }
+          await client.query(
+            `INSERT INTO property_passport_upload_artifacts
+              (artifact_id, passport_id, passport_version, source_id, file_name, media_type, sha256, byte_size, content, uploaded_by, uploaded_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+            [
+              item.artifact.id,
+              version.passportId,
+              version.version,
+              item.artifact.sourceId,
+              item.fileName,
+              item.artifact.mediaType,
+              item.artifact.sha256.toLowerCase(),
+              item.bytes.byteLength,
+              item.bytes,
+              item.uploadedBy,
+              item.artifact.capturedAt,
+            ],
+          );
+          continue;
+        }
+
+        const existing = await client.query(
+          "SELECT source_id, media_type, sha256, byte_size FROM property_passport_upload_artifacts WHERE artifact_id=$1 AND passport_id=$2",
+          [artifact.id, version.passportId],
+        );
+        const stored = existing.rows[0];
+        if (!stored ||
+            String(stored.source_id) !== artifact.sourceId ||
+            String(stored.media_type) !== artifact.mediaType ||
+            String(stored.sha256).trim() !== artifact.sha256.toLowerCase() ||
+            Number(stored.byte_size) !== artifact.byteSize ||
+            artifact.storageRef !== `passport-upload:${artifact.id}`) {
+          throw new Error(`DOCX upload artifact ${artifact.id} is missing from durable storage or its metadata does not match.`);
         }
       }
 
