@@ -175,6 +175,7 @@ test("Metropol reference case stays non-publishable when location, delivery, dea
     leadMagnetAssets: [],
   });
   assert.equal(report.status, "NEEDS_DATA");
+  assert.ok(report.score < 9);
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:developer"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:city"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:district"));
