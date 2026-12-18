@@ -381,4 +381,4 @@ The first release is bounded, read-oriented and human-reviewed. It does not bypa
 - The implementation is adapted from the extraction/mapping/diagnostic patterns reviewed in PropertyWebScraper. It is not a crawler or network fetcher.
 - MIT realtor workflow patterns from `tderoussel/agent-skills` are adapted in the Avito copywriting skill's claim-ledger and lead-magnet references. Original license and source attribution are recorded in the prior-art audit.
 
-No live page fetch, browser rendering, PDF extraction or automatic verification is implemented by this slice.
+No live page fetch, browser rendering, PDF extraction or automatic verification is implemented by this slice. P1.7 document extraction is a separate adapter boundary: the prior-art audit selects `pdf-parse` (Apache-2.0) as the first candidate for text/table extraction, but no dependency is installed yet. PDF bytes must come from the existing SSRF-safe fetcher or operator upload; the parser must not fetch URLs. Page/table outputs remain CANDIDATE evidence, and scanned PDFs require a separately audited OCR path. See `docs/audits/PDF_EXTRACTION_PRIOR_ART_AUDIT.md`.
