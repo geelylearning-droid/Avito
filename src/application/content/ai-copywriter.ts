@@ -2,7 +2,7 @@ import type { ContentVersion, Property, UUID } from "../../domain/model.js";
 import { validateContent } from "./content-validator.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import type { CompetitorEditorialGuidanceItem } from "./competitor-editorial-guidance.js";
-import type { BuyerBriefInput } from "./description-intelligence.js";
+import type { BuyerBriefInput, ReadyLeadMagnet } from "./description-intelligence.js";
 
 export interface CopyVariant {
   angle: "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT";
@@ -20,6 +20,8 @@ export interface CopywriterInput {
   maxTitleLength?: number;
   editorialGuidance?: readonly CompetitorEditorialGuidanceItem[];
   buyerBrief?: BuyerBriefInput;
+  newBuild?: boolean;
+  leadMagnetAssets?: readonly ReadyLeadMagnet[];
 }
 
 export interface CopywriterModel {
