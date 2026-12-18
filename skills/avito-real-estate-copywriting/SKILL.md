@@ -22,7 +22,7 @@ description: >-
 
 Перед созданием, диагностикой или существенным редактированием прочитай
 `references/AVITO_COPYWRITING_SPEC.md`. Сегментные боли и доказательства бери из
-`references/segments.md`. Не дублируй чек-листы в отдельных editor/compliance-файлах:
+`references/segments.md`, хуки — из `references/hooks.md`, а готовность презентации — из `references/presentation-template.md`. Не дублируй чек-листы в отдельных editor/compliance-файлах:
 единый acceptance checklist находится в спецификации.
 
 ## Источники фактов
