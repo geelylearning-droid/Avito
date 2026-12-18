@@ -107,6 +107,11 @@ Still required:
 - forecast calibration and stress testing;
 - continuous measurement of contribution-margin lift.
 
+## P1.3 — New-build listing generation acceptance
+
+**Status: SYNTHETIC OFFLINE REGRESSION ADDED; live OpenAI generation and operator acceptance NOT VERIFIED.** The deterministic ЖК «Метрополь» fixture exercises the existing `createReviewedVariants` application pipeline with a fake copywriter model and checks three editorial angles, trusted fact keys and claim provenance. Specification and limitations: `docs/NEWBUILD_SYNTHETIC_ACCEPTANCE.md`. This is not evidence of live model quality, OCR accuracy, Avito ranking, conversion lift or real agency acceptance. Continue with rights-cleared real material when available; do not reopen Render/local-browser setup as a prerequisite.
+
+
 ## Temporary Content Studio acceptance access
 
 **Status: DEFERRED — Render hosting is not an active workstream.** The temporary Render attempt exposed a port-binding configuration issue after a successful build. The owner explicitly chose to stop spending time on this hosting path. Do not trigger more deploys, change secrets, or troubleshoot Render unless the owner explicitly reopens this task. The temporary service may remain untouched; do not delete it or the earlier service as part of this deferral. No live operator acceptance has been claimed. Revisit P1.2 UI/model acceptance later through a simpler route that does not require the owner to manage hosting, credentials, or local development.
