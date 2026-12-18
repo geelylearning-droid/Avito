@@ -38,6 +38,8 @@ export interface PhotoAssessment {
   duplicateOf?: UUID;
   issues: string[];
   modelConfidence?: number;
+  /** Advisory text snippets extracted by the vision model; always require operator review. */
+  visibleText?: string[];
 }
 
 export interface PhotoAnalyzer {
