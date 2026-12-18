@@ -410,6 +410,52 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     assert.match(await reviewerUnassignedPhotoCover.text(), /доступ не выдан/,
       "reviewer photo writes must remain fenced to explicitly granted properties");
 
+    // Hold the gallery mutation inside PostgreSQL so a second session attempts
+    // revocation after the final transaction has acquired the employee/grant locks.
+    const photoRacePropertyId = randomUUID();
+    const photoRaceId = randomUUID();
+    await pool.query("INSERT INTO properties(id) VALUES ($1::uuid)", [photoRacePropertyId]);
+    await pool.query(
+      "INSERT INTO content_studio_property_grants(user_id,property_id,granted_by) VALUES($1::uuid,$2::uuid,$3::uuid)",
+      [reviewerUser.id, photoRacePropertyId, adminUser.id],
+    );
+    await pool.query(
+      "INSERT INTO listing_media(id,property_id,position,kind,captured_at) VALUES($1::uuid,$2::uuid,1,'OTHER',now())",
+      [photoRaceId, photoRacePropertyId],
+    );
+    await pool.query(`CREATE FUNCTION delay_reviewer_photo_cover() RETURNS trigger LANGUAGE plpgsql AS $
+      BEGIN PERFORM pg_sleep(1); RETURN NEW; END $`);
+    await pool.query("CREATE TRIGGER delay_reviewer_photo_cover BEFORE UPDATE ON listing_media FOR EACH ROW EXECUTE FUNCTION delay_reviewer_photo_cover()");
+    const photoCoverRace = fetch(origin + "/api/photo-cover", {
+      method: "POST",
+      headers: { Cookie: reviewerCookie, Origin: origin, "X-CSRF-Token": reviewerCsrfToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ propertyId: photoRacePropertyId, photoId: photoRaceId }),
+    });
+    await new Promise(resolve => setTimeout(resolve, 200));
+    const photoRevoker = await pool.connect();
+    try {
+      await photoRevoker.query("SET lock_timeout='100ms'");
+      await assert.rejects(
+        () => photoRevoker.query(
+          "DELETE FROM content_studio_property_grants WHERE user_id=$1::uuid AND property_id=$2::uuid",
+          [reviewerUser.id, photoRacePropertyId],
+        ),
+        (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "55P03",
+        "reviewer photo mutation must hold the property grant FOR SHARE until its write commits",
+      );
+      const photoCoverRaceResponse = await photoCoverRace;
+      assert.equal(photoCoverRaceResponse.status, 200, await photoCoverRaceResponse.clone().text());
+      await photoRevoker.query("RESET lock_timeout");
+      const revokedPhotoGrant = await photoRevoker.query(
+        "DELETE FROM content_studio_property_grants WHERE user_id=$1::uuid AND property_id=$2::uuid RETURNING user_id",
+        [reviewerUser.id, photoRacePropertyId],
+      );
+      assert.equal(revokedPhotoGrant.rowCount, 1, "photo grant revocation must succeed after the mutation commits");
+    } finally {
+      await photoRevoker.query("RESET lock_timeout").catch(() => undefined);
+      photoRevoker.release();
+    }
+
     const reviewerPropertyAccess = await fetch(origin + "/api/pkp/properties/" + propertyId + "/facts", {
       headers: { Cookie: reviewerCookie },
     });
