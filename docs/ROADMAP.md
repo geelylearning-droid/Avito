@@ -145,7 +145,7 @@ Still required:
 
 ## P1.10 — Unified property data contract and passport skill alignment
 
-**Status: SHARED CONTRACT AND FOUR SKILL UPDATES COMMITTED; first-screen acceptance code and regression test updated; CI verification remains open.**
+**Status: SHARED CONTRACT AND FOUR SKILL UPDATES COMMITTED; first-screen acceptance code and regression test updated; CI VERIFIED for the code change (run `50327711225`: repository sanity, typecheck, 981 tests passed, 0 failed). Latest documentation-only commits follow that run and have no separate CI status reported.**
 
 - Added `docs/PROPERTY_DATA_CONTRACT.md` as the single semantic source for passport statuses, claim dispositions, source authority, provisional evidence classes A–E, extraction confidence, scope, freshness, READY_FOR_COPY, conflict priority, media rights and cross-skill hand-offs.
 - Reworked `skills/avito-property-passport/SKILL.md`: platform-independent passport boundary; public-source discovery and cross-check workflow including applicable ЕИСЖС / наш.дом.рф checks; anomaly/fake-signal review; privacy controls; structured batch output and single-lot refresh; explicit media hand-off.
