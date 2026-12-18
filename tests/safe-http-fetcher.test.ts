@@ -1,3 +1,4 @@
+import { HostRateLimiter } from "../src/integrations/property-collector/host-rate-limiter.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -136,4 +137,35 @@ test("enforces response byte limits and safe option values", async () => {
     resolveHost: async () => publicV4,
     request: async () => response(),
   }), /positive safe integers/i);
+});
+
+test("public HTML fetcher honors the optional per-host rate limiter", async () => {
+  const hostLimiter = new HostRateLimiter({ minIntervalMs: 60_000, maxConcurrentPerHost: 1 });
+  const options = {
+    hostLimiter,
+    resolveHost: async () => publicV4,
+    request: async () => response(),
+  };
+  const first = await fetchPublicHtml("https://developer.example.org/project", options);
+  assert.equal(first.statusCode, 200);
+  await assert.rejects(
+    () => fetchPublicHtml("https://developer.example.org/another-page", options),
+    /retry after/i,
+  );
+});
+
+test("public HTML fetcher releases host leases when a request fails", async () => {
+  const hostLimiter = new HostRateLimiter({ minIntervalMs: 0, maxConcurrentPerHost: 1 });
+  await assert.rejects(() => fetchPublicHtml("https://developer.example.org/project", {
+    hostLimiter,
+    resolveHost: async () => publicV4,
+    request: async () => { throw new Error("network failure"); },
+  }), /network failure/i);
+
+  const retry = await fetchPublicHtml("https://developer.example.org/project", {
+    hostLimiter,
+    resolveHost: async () => publicV4,
+    request: async () => response(),
+  });
+  assert.equal(retry.statusCode, 200);
 });
