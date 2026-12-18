@@ -80,7 +80,7 @@ export class PostgresPropertyPassportStore {
 
       if (isDocx) {
         const fileName = (raw.fileName ?? "").replace(/[\\/]/g, "_")
-          .replace(/[^\\p{L}\\p{N}._ -]/gu, "_").trim().slice(0, 255);
+          .replace(/[^\p{L}\p{N}._ -]/gu, "_").trim().slice(0, 255);
         const uploadedBy = raw.uploadedBy?.trim();
         if (!fileName || !fileName.toLowerCase().endsWith(".docx") ||
             !uploadedBy || uploadedBy.length > 160) {
