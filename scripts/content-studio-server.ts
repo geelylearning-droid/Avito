@@ -8,6 +8,7 @@ import { analyzeDescriptionIntelligence, type BuyerBriefInput } from "../src/app
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
+import { exactPhotoHash, findExactDuplicates } from "../src/application/media/photo-intelligence.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
 import { PostgresListingContentAssignmentStore } from "../src/infrastructure/db/postgres-listing-content-assignment-store.js";
 import { buildCompetitorSnapshot } from "../src/application/competitive-intelligence/competitor-url.js";
@@ -516,12 +517,12 @@ photoButton.addEventListener("click",async()=>{
  try{
   const nextMediaIndex=latestNewBuildMedia.length;
   const photos=await Promise.all(files.map((file,index)=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({name:file.name,mediaId:"upload-"+(nextMediaIndex+index+1),dataUrl:reader.result});reader.onerror=()=>reject(new Error("Не удалось прочитать файл "+file.name));reader.readAsDataURL(file)})));
-  const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photos})});
+  const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photos,knownMedia:latestNewBuildMedia.filter(item=>typeof item.sha256==="string").map(item=>({id:item.id,sha256:item.sha256}))})});
   const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка анализа фотографий");
   const mediaKind=document.getElementById("newbuild-media-kind").value,subjectScope=document.getElementById("newbuild-media-scope").value;
   const lotId=document.getElementById("newbuild-media-lot-id").value.trim()||"lot-1";
-  latestNewBuildMedia=[...latestNewBuildMedia,...result.assessments.map(item=>({id:item.mediaId,name:item.name,kind:mediaKind,subjectScope,...(subjectScope==="LOT"?{lotId}:{}),source:document.getElementById("newbuild-media-source").value,rights:document.getElementById("newbuild-media-rights").value,isVisualization:document.getElementById("newbuild-is-visualization").checked||mediaKind==="VISUALIZATION",displayLabel:document.getElementById("newbuild-media-label").value.trim(),sourceReference:document.getElementById("newbuild-media-source-reference").value.trim(),capturedAt:document.getElementById("newbuild-media-captured-at").value}))];
-  latestNewBuildAssessments=[...latestNewBuildAssessments,...result.assessments.map(item=>({mediaId:item.mediaId,kind:mediaKind,assessment:item.assessment}))];
+  latestNewBuildMedia=[...latestNewBuildMedia,...result.assessments.map(item=>({id:item.mediaId,name:item.name,sha256:item.sha256,kind:mediaKind,subjectScope,...(subjectScope==="LOT"?{lotId}:{}),source:document.getElementById("newbuild-media-source").value,rights:document.getElementById("newbuild-media-rights").value,isVisualization:document.getElementById("newbuild-is-visualization").checked||mediaKind==="VISUALIZATION",displayLabel:document.getElementById("newbuild-media-label").value.trim(),sourceReference:document.getElementById("newbuild-media-source-reference").value.trim(),capturedAt:document.getElementById("newbuild-media-captured-at").value}))];
+  latestNewBuildAssessments=[...latestNewBuildAssessments,...result.assessments.map(item=>({mediaId:item.mediaId,kind:mediaKind,duplicateOf:item.duplicateOf,assessment:item.assessment}))];
   photoResults.innerHTML=result.assessments.map(item=>{const a=item.assessment;const pct=n=>Math.round(n*100)+"%";return '<article class="photo-card"><img src="'+esc(item.preview)+'" alt="'+esc(item.name)+'"><strong>'+esc(item.name)+'</strong><div class="photo-score">Общее качество: '+pct(a.qualityScore)+' · Привлекательность: '+pct(a.attractivenessScore??0)+'</div><p class="photo-feedback">'+esc(a.visualFeedback||"Нет дополнительных рекомендаций")+'</p><p class="photo-feedback">Свет: '+pct(a.brightnessScore)+' · Информативность: '+pct(a.informationScore??0)+' · Загруженность кадра: '+pct(a.clutterScore)+'</p><p class="photo-feedback">Сцена: '+esc(a.scene||"не определена")+' · Текст: '+(a.hasTextOverlay?"есть":"нет")+' · Водяной знак: '+(a.hasWatermark?"есть":"нет")+'</p></article>'}).join("");
  }catch(err){photoNotice.textContent=err.message;photoNotice.style.display="block"}
  finally{photoButton.disabled=false;photoButton.textContent="Оценить фотографии"}
@@ -1309,6 +1310,15 @@ const server = createServer(async (req, res) => {
         } },
       }, modelName);
       const assessments = [];
+      const currentPhotoHashes: Array<{ id: string; sha256: string }> = [];
+      const knownPhotoHashes: Array<{ id: string; sha256: string }> = [];
+      if (Array.isArray(raw.knownMedia)) {
+        for (const known of raw.knownMedia.slice(0, 100)) {
+          if (isObject(known) && typeof known.id === "string" && typeof known.sha256 === "string" && /^[a-f0-9]{64}$/i.test(known.sha256)) {
+            knownPhotoHashes.push({ id: known.id, sha256: known.sha256.toLowerCase() });
+          }
+        }
+      }
       for (let i = 0; i < raw.photos.length; i++) {
         const item = raw.photos[i];
         if (!isObject(item) || typeof item.name !== "string" || typeof item.dataUrl !== "string") {
@@ -1319,10 +1329,24 @@ const server = createServer(async (req, res) => {
         const bytes = Buffer.from(match[2] ?? "", "base64");
         if (bytes.length === 0 || bytes.length > 4 * 1024 * 1024) throw new Error("Каждая фотография должна быть не более 4 МБ");
         const mediaId = typeof item.mediaId === "string" && /^upload-[0-9]{1,4}$/.test(item.mediaId) ? item.mediaId : "upload-" + (i + 1);
+        const sha256 = exactPhotoHash(bytes);
+        currentPhotoHashes.push({ id: mediaId, sha256 });
         const assessment = await analyzer.analyze({ mediaId, sourceUrl: item.dataUrl });
-        assessments.push({ mediaId, name: item.name.slice(0, 160), preview: item.dataUrl, assessment });
+        assessments.push({ mediaId, name: item.name.slice(0, 160), preview: item.dataUrl, sha256, assessment });
       }
-      sendJson(res, 200, { model: modelName, assessments });
+      const duplicateGroups = findExactDuplicates([...knownPhotoHashes, ...currentPhotoHashes]);
+      const duplicateOf = new Map<string, string>();
+      for (const group of duplicateGroups) {
+        const canonicalId = group[0];
+        for (const duplicateId of group.slice(1)) duplicateOf.set(duplicateId, canonicalId!);
+      }
+      sendJson(res, 200, {
+        model: modelName,
+        assessments: assessments.map((item) => ({
+          ...item,
+          ...(duplicateOf.has(item.mediaId) ? { duplicateOf: duplicateOf.get(item.mediaId) } : {}),
+        })),
+      });
       return;
     }
     sendJson(res, 404, { error: "Not found" });
