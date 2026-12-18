@@ -112,9 +112,9 @@
 - не менять runtime, API, БД, интеграции, публикацию или бюджетные действия.
 
 **Следующий полезный шаг после текущего паспортного review:**
-- собрать один synthetic end-to-end сценарий NEW_BUILD: паспорт → copy → карточечный audit → simulated funnel diagnosis → одна экспериментальная гипотеза;
-- проверить, что рекомендации используют существующие evidence, buyer brief, acceptance report и experiment concepts, а не вводят альтернативные поля/оценки;
-- документировать только обнаруженные реальные пробелы.
+- [x] Добавлен synthetic end-to-end сценарий NEW_BUILD в `docs/NEWBUILD_SYNTHETIC_ACCEPTANCE.md`: паспорт → copy → карточечный audit → simulated funnel diagnosis → одна экспериментальная гипотеза;
+- [x] Рекомендации привязаны к существующим evidence, Buyer Brief, acceptance report и experiment registry; альтернативные поля/оценки не вводились;
+- [ ] Source-backed operator acceptance и фактический доступ к Avito/CRM данным остаются открытыми.
 
 **Только после отдельного решения владельца и получения источников:**
 - подключать реальные Avito/CRM данные;
