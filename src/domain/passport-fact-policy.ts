@@ -101,6 +101,18 @@ export function evaluatePassportFactPolicies(
     if (!source) continue;
 
     const policy = passportFactPolicyFor(fact.factKey);
+    const isVolatileOfferFact = /(?:^|\\.)(?:price|availability|mortgage|installment|payment_terms|promotion)(?:$|\\.)/i.test(fact.factKey);
+    if (isVolatileOfferFact &&
+        (fact.status === "VERIFIED" || fact.status === "OPERATOR_CONFIRMED") &&
+        (!fact.checkedAt || !fact.checkedBy || !fact.checkEvidenceId)) {
+      issues.push({
+        code: "fact_recheck_required",
+        severity: "BLOCK",
+        message: `Для актуального коммерческого условия «${fact.factKey}» нужна отдельная повторная проверка с датой, проверяющим и доказательством.`,
+        subjectId: fact.subjectId,
+        recordId: fact.id,
+      });
+    }
     if (!policy.allowedAuthorities.includes(source.authority)) {
       issues.push({
         code: "fact_authority_not_allowed",
@@ -119,7 +131,7 @@ export function evaluatePassportFactPolicies(
       });
     }
 
-    const age = ageInDays(fact.observedAt, asOf);
+    const age = ageInDays(fact.checkedAt ?? fact.observedAt, asOf);
     if (age !== undefined && age > policy.maxAgeDays) {
       issues.push({
         code: "fact_stale_by_policy",
