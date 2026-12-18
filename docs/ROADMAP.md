@@ -375,3 +375,19 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - Audit: `docs/audits/GORODSKIE_SADY_PASSPORT_GENERATION_AUDIT.md`.
 - Commits: skill `9dd0793c38fb0d22ab2f1aa2ff24e43d98278fbc`; audit `58e59b2041fa5cd2c7c2ed464ce379d0947c4d4d`.
 - **Status:** useful research draft, not publication-ready. Remaining: retrieve full EISЖС record and declaration for ID 62600; build complete phase/building matrix; confirm legal entities, permits and dates; define normalized per-fact evidence storage; add multi-phase synthetic regression fixtures.
+
+
+### P1.13 — normalized property fact/evidence read model
+
+**Status: IMPLEMENTED IN CODE; CI and PostgreSQL migration verification pending.**
+
+- Reuse the existing canonical domain model and JSON Schema; no parallel fact schema introduced.
+- Added migration 0057 with immutable version-scoped relational projection tables for subjects, sources, artifact metadata, evidence, fact observations, applicability + explicit targets, and media.
+- Added indexes for fact-key/scope/subject/version lookup, status, source authority and evidence locator.
+- Added `property_passport_latest_facts` view for the latest saved passport version.
+- Updated `PostgresPropertyPassportStore.saveVersion` to persist snapshot + normalized projection + raw artifact bytes in one transaction.
+- Added tests asserting projection rows are written and any projection failure rolls back the entire version transaction.
+- Canonical JSON snapshot remains source of truth; SQL projection is read-only and append-only.
+- Notion remains interim operator review UI and is not represented as a normalized evidence database.
+
+**Acceptance still required:** full CI green; PostgreSQL migration test for 0055–0057; multi-phase fixture covering COMPLEX/BUILDING/LOT and applicability; read-only query/repository API; only then authorized application to target database with backup. No production DB migration has been run.
