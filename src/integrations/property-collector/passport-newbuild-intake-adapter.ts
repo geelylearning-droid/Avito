@@ -5,6 +5,7 @@ import {
 } from "../../domain/property-passport.js";
 import {
   validateNewBuildIntake,
+  type NewBuildBuildingFacts,
   type NewBuildConstructionStage,
   type NewBuildIntakeProfile,
   type NewBuildIntakeReport,
@@ -33,14 +34,15 @@ function toNewBuildFact(
   fact: PassportFactObservation,
   sources: Map<string, PassportSource>,
   evidenceLocators: Map<string, string>,
-): { key: string; value: string | number; scope: "LOT" | "COMPLEX"; verified: boolean; sourceReference?: string } | undefined {
+): { key: string; value: string | number; scope: "LOT" | "BUILDING" | "COMPLEX"; verified: boolean; sourceReference?: string; buildingId?: string } | undefined {
   if (typeof fact.normalizedValue !== "string" && typeof fact.normalizedValue !== "number") return undefined;
   const source = sources.get(fact.sourceId);
   const locator = evidenceLocators.get(fact.evidenceId);
   return {
     key: fact.factKey,
     value: fact.normalizedValue,
-    scope: fact.scope === "LOT" ? "LOT" : "COMPLEX",
+    scope: fact.scope,
+    ...(fact.scope === "BUILDING" ? { buildingId: fact.subjectId } : {}),
     verified: VERIFIED_STATUSES.has(fact.status),
     ...(source?.url ? { sourceReference: source.url } : locator ? { sourceReference: locator } : {}),
   };
@@ -114,6 +116,7 @@ export function toNewBuildIntakeProfile(
     .filter((lot) => selectedLotIds.includes(lot.id))
     .map((lot) => ({
       id: lot.id,
+      buildingId: lot.buildingId,
       facts: passport.facts
         .filter((fact) => fact.scope === "LOT" && fact.subjectId === lot.id)
         .flatMap((fact) => {
@@ -137,12 +140,21 @@ export function toNewBuildIntakeProfile(
       return [mapped];
     });
 
-  if (passport.facts.some((fact) => fact.scope === "BUILDING")) {
-    adapterIssues.push({ code: "building_facts_not_yet_mapped", severity: "REVIEW", message: "Факты корпуса сохранены в паспорте, но текущий NewBuild Intake пока не имеет отдельного уровня корпуса." });
-  }
+  const buildingFacts: NewBuildBuildingFacts[] = passport.buildings.map((building) => ({
+    buildingId: building.id,
+    facts: passport.facts
+      .filter((fact) => fact.scope === "BUILDING" && fact.subjectId === building.id)
+      .flatMap((fact) => {
+        const mapped = toNewBuildFact(fact, sources, evidenceLocators);
+        if (!mapped) {
+          adapterIssues.push({ code: "unsupported_building_fact_value", severity: "REVIEW", message: "Логический факт корпуса сохранён в паспорте, но NewBuild Intake поддерживает только текст и числа.", recordId: fact.id });
+          return [];
+        }
+        return [mapped];
+      }),
+  }));
 
   const media: NewBuildMediaItem[] = passport.media
-    .filter((asset) => asset.subjectScope !== "BUILDING")
     .filter((asset) => asset.subjectScope !== "LOT" || selectedLotIds.includes(asset.subjectId))
     .map((asset) => {
       const source = sources.get(asset.sourceId);
@@ -151,8 +163,9 @@ export function toNewBuildIntakeProfile(
         id: asset.id,
         name: asset.displayLabel ?? asset.kind,
         kind: mediaKind(asset.kind),
-        subjectScope: asset.subjectScope === "LOT" ? "LOT" : asset.subjectScope === "COMPLEX" ? "COMPLEX" : "OTHER",
+        subjectScope: asset.subjectScope,
         ...(asset.subjectScope === "LOT" ? { lotId: asset.subjectId } : {}),
+        ...(asset.subjectScope === "BUILDING" ? { buildingId: asset.subjectId } : {}),
         source: mediaSource(source),
         ...(source?.url ? { sourceReference: source.url } : {}),
         rights: asset.rightsStatus,
@@ -162,10 +175,6 @@ export function toNewBuildIntakeProfile(
       };
     });
 
-  if (passport.media.some((asset) => asset.subjectScope === "BUILDING")) {
-    adapterIssues.push({ code: "building_media_not_yet_mapped", severity: "REVIEW", message: "Материалы корпуса пока не передаются в NewBuild Intake, поскольку в нём нет отдельного уровня корпуса." });
-  }
-
   const profile: NewBuildIntakeProfile = {
     marketType: "NEW_BUILD",
     listingScope: options.listingScope,
@@ -174,6 +183,7 @@ export function toNewBuildIntakeProfile(
     complexName: passport.complex.name,
     lots,
     complexFacts,
+    buildingFacts,
     media,
   };
 
