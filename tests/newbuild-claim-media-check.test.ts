@@ -103,3 +103,11 @@ test("does not leak a different lot's facts into the selected lot review", () =>
   const [check] = checkNewBuildClaimMedia(profile, assessed, ["areaM2=61"], "lot-1");
   assert.equal(check?.status, "FACT_NOT_IN_PROFILE");
 });
+
+test("resolves generated feature claims that preserve the source fact key prefix", () => {
+  const [check] = checkNewBuildClaimMedia(base, assessed, [
+    "feature1=complexFact1: Закрытый двор предусмотрен проектом.",
+  ]);
+  assert.equal(check?.status, "VISUALIZATION_ONLY");
+  assert.deepEqual(check?.candidateMediaIds, ["yard-render"]);
+});
