@@ -111,7 +111,7 @@ test("building media text is compared only with that building's verified facts",
     }],
   };
   const result = checkNewBuildMediaText(profile, [{
-    photoId: "building-image", roles: ["EXTERIOR"], issues: [], visibleText: ["17 этажей"],
+    photoId: "building-image", roles: ["BUILDING"], issues: [], visibleText: ["17 этажей"],
   }]);
   assert.equal(result[0]?.status, "NUMERIC_TEXT_MATCHED");
   assert.deepEqual(result[0]?.matchedFactKeys, ["floorsTotal"]);
