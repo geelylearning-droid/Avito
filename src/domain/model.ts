@@ -16,6 +16,14 @@ export interface Provenance {
   observedAt: ISODateTime;
   verifiedAt?: ISODateTime;
   confidence?: number;
+  /** Exact evidence lineage when a claim originates in the Property Passport. */
+  sourceReference?: string;
+  evidenceReference?: string;
+  passportId?: string;
+  passportVersion?: number;
+  passportScope?: "COMPLEX" | "BUILDING" | "LOT";
+  passportSubjectId?: string;
+  applicabilityRelationId?: string;
 }
 
 export type AutonomyLevel = "L0" | "L1" | "L2" | "L3";
