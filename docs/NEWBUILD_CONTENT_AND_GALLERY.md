@@ -128,7 +128,7 @@ The `.skill` archives contain standalone Python helper scripts for text/image ch
 - Lot and complex facts cannot leak into each other's copy.
 - Buyer Brief operator priorities override segment defaults.
 - Generated fact claims are resolved to the selected lot/complex passport scope; known visual claim types are checked against media kind, subject scope, rights and existing vision assessment. Unsupported or unmapped claims are surfaced for operator review; this is not proof that the image establishes the claim.
-- Model-extracted visible text and numeric tokens are shown to the operator; unmatched numbers and promotional overlays require review. The extraction is advisory, not guaranteed OCR or proof of a claim.
+- Model-extracted visible text and numeric tokens are shown to the operator; unmatched numbers and promotional overlays require review. A successful extraction with no readable text is explicitly `NO_TEXT_DETECTED`; an absent extraction is `NOT_ANALYZED`. The extraction is advisory, not guaranteed OCR or proof of a claim.
 - Visualizations/showroom/real photos are labelled and not conflated.
 - Missing media yields a request list, never invented assets.
 - Up to three cover concepts and an ordered gallery plan are generated only from available, assessed and rights-eligible media; missing assets are requests, never generated images.
