@@ -466,6 +466,10 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         "normalized read model must expose facts from the latest immutable version only");
       assert.equal(normalizedFacts.facts.find(item => item.factKey === "building.elevators")?.normalizedValue, 2,
         "JSONB must preserve numeric normalized values");
+      const historicalNormalizedFacts = await passportStore.listNormalizedFacts(multiPhasePassportId, { version: 2, limit: 20 });
+      assert.equal(historicalNormalizedFacts.total, 3);
+      assert.ok(historicalNormalizedFacts.facts.every(item => item.version === 2),
+        "an explicit historical query must read version 2 rather than silently returning the latest snapshot");
 
       const latestView = await pool.query<{ fact_id: string; passport_version: number }>(
         "SELECT fact_id, passport_version FROM property_passport_latest_facts WHERE passport_id=$1 ORDER BY fact_id",
