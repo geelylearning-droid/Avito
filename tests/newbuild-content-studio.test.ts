@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildNewBuildStudioReview } from "../src/application/content/newbuild-content-studio.js";
 
-const availabilityFact = { key: "availability", value: "AVAILABLE", verified: true, checkedAt: "2026-12-18T12:00:00.000Z" };
+const availabilityFact = { key: "availability", value: "AVAILABLE", verified: true, checkedAt: "2026-12-18T12:00:00.000Z", checkedBy: "manager-1", checkEvidenceReference: "inventory/lot-1/status" };
 
 const media = [{
   id: "upload-1", name: "План квартиры", kind: "UNIT_PLAN", subjectScope: "LOT",
