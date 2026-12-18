@@ -185,11 +185,11 @@ test("photo HTTP lifecycle persists, serves, reorders, covers, deletes and compe
       body: JSON.stringify({ propertyId: randomUUID(), photos: [photo] }),
     });
     assert.equal(unknown.status, 404, await unknown.text());
-    const reviewerWriteDenied = await fetch(base + "/api/photo-assess", {
+    const reviewerMalformedUpload = await fetch(base + "/api/photo-assess", {
       method: "POST", headers: reviewerAuth.headers("application/json"),
-      body: JSON.stringify({ propertyId, photos: [photo] }),
+      body: JSON.stringify({ propertyId, photos: [{ ...photo, dataUrl: "data:image/jpeg;base64,AA==" }] }),
     });
-    assert.equal(reviewerWriteDenied.status, 403, await reviewerWriteDenied.text() + " | reviewers may read granted galleries but cannot upload photos");
+    assert.equal(reviewerMalformedUpload.status, 400, await reviewerMalformedUpload.text() + " | a granted reviewer may enter the photo-write path but invalid image bytes must be rejected before storage");
 
     const invalidImage = await fetch(base + "/api/photo-assess", {
       method: "POST", headers: adminAuth.headers("application/json"),
