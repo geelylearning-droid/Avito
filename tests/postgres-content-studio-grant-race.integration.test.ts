@@ -120,7 +120,7 @@ test("final reviewed-draft persistence serializes with concurrent property-grant
       model: "integration-test", inputSha256: "a".repeat(64), generatedVersionIds: [versionId],
       verifiedFacts: [{
         key: "areaM2", value: 47.15,
-        provenance: { source: "operator", sourceRecordId: "passport:" + passportId, observedAt: iso, verifiedAt: iso },
+        provenance: { source: "operator" as const, sourceRecordId: "passport:" + passportId, observedAt: iso, verifiedAt: iso },
       }],
       strictExistingProperty: true,
     };
