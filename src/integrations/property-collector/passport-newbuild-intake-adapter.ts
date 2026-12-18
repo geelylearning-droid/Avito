@@ -111,7 +111,7 @@ export function toNewBuildIntakeProfile(
   const selectedLotIds = options.selectedLotIds ?? [];
   const passportValidation = validatePropertyPassportDraft(passport);
   const policyBlockedFactIds = new Set(passportValidation.issues
-    .filter((issue) => ["fact_authority_not_allowed", "fact_stale_by_policy", "fact_conflict_detected", "fact_recheck_required"].includes(issue.code))
+    .filter((issue) => ["fact_authority_not_allowed", "fact_stale_by_policy", "fact_conflict_detected", "fact_recheck_required", "fact_recheck_date_in_future"].includes(issue.code))
     .map((issue) => issue.recordId)
     .filter((id): id is string => !!id));
   const knownLotIds = new Set(passport.lots.map((lot) => lot.id));
