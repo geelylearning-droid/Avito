@@ -43,6 +43,10 @@ import { buildNewBuildStudioReview } from "../src/application/content/newbuild-c
 import { checkNewBuildClaimMedia } from "../src/application/content/newbuild-claim-media-check.js";
 import { reviewNewBuildSeriesDifferentiation } from "../src/application/content/newbuild-series-differentiation.js";
 import { reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
+import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
+import type { PropertyPassportDraft, PassportScope } from "../src/domain/property-passport.js";
+import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
+import { HostRateLimiter } from "../src/integrations/property-collector/host-rate-limiter.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
 const port = Number(process.env.PORT ?? process.env.CONTENT_STUDIO_PORT ?? 4173);
@@ -1116,6 +1120,92 @@ const server = createServer(async (req, res) => {
       const snapshot = buildCompetitorSnapshot(raw);
       const result = await competitorStore.recordObservation(snapshot);
       sendJson(res, 200, { ...result, note: "Метрики просмотров и контактов не получены и не предполагаются." }); return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/property-passport/collect") {
+      if (!pool) { sendJson(res, 503, { error: "Для сбора паспорта настройте DATABASE_URL и примените миграции." }); return; }
+      const raw = await readBody(req, 2_000_000);
+      if (!isObject(raw) || !isObject(raw.passport) || typeof raw.seedUrl !== "string" ||
+          typeof raw.sourceId !== "string" || !Array.isArray(raw.pageAssignments) ||
+          !Number.isSafeInteger(raw.versionNumber) || Number(raw.versionNumber) < 1) {
+        sendJson(res, 400, { error: "Передайте passport, seedUrl, sourceId, versionNumber и pageAssignments." });
+        return;
+      }
+
+      const passport = raw.passport as unknown as PropertyPassportDraft;
+      if (!Array.isArray(passport.sources)) {
+        sendJson(res, 400, { error: "В паспорте отсутствует реестр источников." });
+        return;
+      }
+      const source = passport.sources.find((item) => item.id === raw.sourceId);
+      if (!source) {
+        sendJson(res, 400, { error: "Выбранный sourceId не зарегистрирован в паспорте." });
+        return;
+      }
+
+      if (raw.pageAssignments.length > 40) {
+        sendJson(res, 400, { error: "Можно передать не более 40 явных назначений страниц." });
+        return;
+      }
+      const assignments = new Map<string, { scope: PassportScope; subjectId: string }>();
+      for (const item of raw.pageAssignments) {
+        if (!isObject(item) || typeof item.url !== "string" ||
+            typeof item.subjectId !== "string" || !item.subjectId.trim() ||
+            !["COMPLEX", "BUILDING", "LOT"].includes(String(item.scope))) {
+          sendJson(res, 400, { error: "Каждое назначение должно содержать url, scope и subjectId." });
+          return;
+        }
+        let normalizedUrl: string;
+        try {
+          const parsed = new URL(item.url);
+          parsed.hash = "";
+          normalizedUrl = parsed.toString();
+        } catch {
+          sendJson(res, 400, { error: "В pageAssignments обнаружен некорректный URL." });
+          return;
+        }
+        if (assignments.has(normalizedUrl)) {
+          sendJson(res, 400, { error: "URL в pageAssignments не должен повторяться." });
+          return;
+        }
+        assignments.set(normalizedUrl, {
+          scope: String(item.scope) as PassportScope,
+          subjectId: item.subjectId.trim(),
+        });
+      }
+
+      try {
+        const result = await ingestDeveloperSiteIntoPassport({
+          seedUrl: raw.seedUrl,
+          passport,
+          source,
+          observedAt: new Date().toISOString(),
+          versionId: randomUUID(),
+          versionNumber: Number(raw.versionNumber),
+          createdBy: accessUsername,
+          createId: () => randomUUID(),
+          assignPage: ({ url }) => assignments.get(url),
+          maxHtmlPages: raw.maxHtmlPages === undefined ? undefined : Number(raw.maxHtmlPages),
+          fetchOptions: {
+            hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
+          },
+        }, new PostgresPropertyPassportStore(pool));
+        sendJson(res, 200, {
+          passport: result.passport,
+          passportValidation: result.passportValidation,
+          persistence: result.persistence,
+          collection: {
+            pages: result.collection.pages.map((page) => ({ url: page.url, title: page.title, diagnostics: page.extraction.diagnostics })),
+            discoveredDocuments: result.collection.discoveredDocuments,
+            factCandidates: result.collection.factCandidates,
+            skipped: result.collection.skipped,
+          },
+          note: "Все извлечённые факты сохранены как CANDIDATE. Для публикации требуется проверка и подтверждение менеджером.",
+        });
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось собрать паспорт объекта." });
+      }
+      return;
     }
 
     if (req.method === "POST" && req.url === "/api/draft") {
