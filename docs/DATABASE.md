@@ -39,3 +39,14 @@ Migrations are forward-only and ordered numerically. Production migration execut
 ## Not implemented yet
 
 This migration does not yet contain decisions, approvals, executions, experiments, compliance rules or CRM funnel events. Those belong to subsequent migrations as their application contracts are implemented.
+
+
+## Property Passport normalized fact registry (migration 0057)
+
+Migration `0057_property_passport_fact_registry.sql` adds a version-scoped relational read model for passport subjects, sources, artifact metadata, evidence, fact observations, explicit applicability and media. It also exposes `property_passport_latest_facts` for the latest saved passport snapshot.
+
+The immutable `property_passport_versions.snapshot` remains the canonical source of truth. The normalized tables are a transactionally written query projection, not a second independently editable truth store. Each projection row is keyed by passport and version; prior versions remain available for audit/history. Database triggers reject UPDATE/DELETE. The save adapter writes the snapshot, normalized projection and any new raw artifact bytes in one transaction, so a failed projection rolls back the whole version.
+
+Fact values are stored as JSONB to preserve string/number/boolean/null types. Facts retain canonical scope, subject ID, fact key, raw and normalized values, source/evidence references, status, extraction method/confidence, observation/effective dates, reviewer metadata and source-recheck metadata. Applicability target IDs are separate rows with exact target scope. Querying the latest view does not imply publication readiness; callers must still apply canonical status, conflict, authority, freshness and applicability policies.
+
+Migration 0057 is code-level until it is applied and verified against the target PostgreSQL database. Notion remains an interim operator register, not the normalized backend evidence store.
