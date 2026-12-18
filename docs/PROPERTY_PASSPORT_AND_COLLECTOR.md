@@ -296,3 +296,6 @@ No third-party source is adopted as a dependency by this document. Every reuse m
 - Guessing current prices, apartment availability, mortgage approval or route times.
 - Automatic publication to Avito.
 - Building a new CRM, map provider, OCR engine or LLM platform when an existing approved service can be reused.
+
+
+**Manager applicability controls:** P1.12 now includes an application decision service and Content Studio controls for explicit finite target sets, evidence-backed manager rationale, and revocation through new immutable passport versions. This implementation is committed but awaits CI and representative DOCX acceptance; see `docs/ROADMAP.md`.
