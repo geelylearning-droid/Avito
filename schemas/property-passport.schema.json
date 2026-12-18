@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://avito-content-studio.local/schemas/property-passport.schema.json",
+  "title": "Property Passport Draft",
+  "description": "Evidence-first Complex → Building → Lot passport. Unknown facts remain explicitly unknown and extracted values are not automatically verified.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "passportId",
+    "createdAt",
+    "complex",
+    "buildings",
+    "lots",
+    "sources",
+    "artifacts",
+    "evidence",
+    "facts",
+    "media"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "passportId": { "type": "string", "minLength": 1 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "complex": { "$ref": "#/$defs/complex" },
+    "buildings": { "type": "array", "items": { "$ref": "#/$defs/building" } },
+    "lots": { "type": "array", "items": { "$ref": "#/$defs/lot" } },
+    "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } },
+    "artifacts": { "type": "array", "items": { "$ref": "#/$defs/artifact" } },
+    "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
+    "facts": { "type": "array", "items": { "$ref": "#/$defs/fact" } },
+    "media": { "type": "array", "items": { "$ref": "#/$defs/media" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "minLength": 1 },
+    "value": { "type": ["string", "number", "boolean"] },
+    "complex": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "city"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1 },
+        "city": { "type": "string", "minLength": 1 }
+      }
+    },
+    "building": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "complexId", "name"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "complexId": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1 }
+      }
+    },
+    "lot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "buildingId", "unitReference"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "buildingId": { "$ref": "#/$defs/id" },
+        "unitReference": { "type": "string", "minLength": 1 }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "authority", "evidenceClass", "title", "accessStatus", "registeredAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["DEVELOPER_WEBSITE", "PROJECT_DOCUMENT", "AUTHORIZED_INVENTORY", "OPERATOR", "MAP_PROVIDER", "SECONDARY"] },
+        "authority": { "enum": ["OFFICIAL_PROJECT_DOCUMENT", "OFFICIAL_DEVELOPER", "AUTHORIZED_INVENTORY", "OPERATOR_CONFIRMATION", "MAP_PROVIDER", "SECONDARY", "HYPOTHESIS"] },
+        "evidenceClass": { "enum": ["A", "B", "C", "D", "E"] },
+        "title": { "type": "string", "minLength": 1 },
+        "url": { "type": "string", "format": "uri", "pattern": "^https?://" },
+        "accessStatus": { "enum": ["ALLOWED", "RESTRICTED", "UNKNOWN"] },
+        "registeredAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sourceId", "mediaType", "sha256", "byteSize", "capturedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "sourceId": { "$ref": "#/$defs/id" },
+        "url": { "type": "string", "format": "uri", "pattern": "^https?://" },
+        "storageRef": { "type": "string", "pattern": "^artifact:[A-Za-z0-9_-]{1,128}$" },
+        "mediaType": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+        "byteSize": { "type": "integer", "minimum": 0 },
+        "capturedAt": { "type": "string", "format": "date-time" }
+      },
+      "oneOf": [
+        { "required": ["url"], "not": { "required": ["storageRef"] } },
+        { "required": ["storageRef"], "not": { "required": ["url"] } }
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sourceId", "locatorKind", "locator"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "sourceId": { "$ref": "#/$defs/id" },
+        "artifactId": { "$ref": "#/$defs/id" },
+        "locatorKind": { "enum": ["JSON_PATH", "CSS_SELECTOR", "TEXT_EXCERPT", "PDF_PAGE", "TABLE_CELL", "MANUAL_CONFIRMATION"] },
+        "locator": { "type": "string", "minLength": 1 },
+        "excerpt": { "type": "string" }
+      }
+    },
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "factKey", "scope", "subjectId", "sourceId", "evidenceId", "status", "extractionMethod", "confidence", "observedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "factKey": { "type": "string", "minLength": 1 },
+        "scope": { "enum": ["COMPLEX", "BUILDING", "LOT"] },
+        "subjectId": { "$ref": "#/$defs/id" },
+        "rawValue": { "anyOf": [{ "$ref": "#/$defs/value" }, { "type": "null" }] },
+        "normalizedValue": { "anyOf": [{ "$ref": "#/$defs/value" }, { "type": "null" }] },
+        "unit": { "type": "string" },
+        "sourceId": { "$ref": "#/$defs/id" },
+        "evidenceId": { "$ref": "#/$defs/id" },
+        "status": { "enum": ["CANDIDATE", "VERIFIED", "OPERATOR_CONFIRMED", "CONFLICTED", "STALE", "REJECTED", "UNKNOWN"] },
+        "extractionMethod": { "enum": ["STRUCTURED_DATA", "FIELD_MAPPING", "DOCUMENT_PARSE", "OCR", "LLM_ASSISTED", "MANUAL"] },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "observedAt": { "type": "string", "format": "date-time" },
+        "effectiveAt": { "type": "string", "format": "date-time" },
+        "reviewedBy": { "type": "string", "minLength": 1 },
+        "reviewedAt": { "type": "string", "format": "date-time" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "UNKNOWN" } }, "required": ["status"] },
+          "then": { "properties": { "normalizedValue": { "type": "null" } } },
+          "else": { "required": ["rawValue", "normalizedValue"], "properties": { "rawValue": { "$ref": "#/$defs/value" }, "normalizedValue": { "$ref": "#/$defs/value" } } }
+        }
+      ]
+    },
+    "media": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "subjectScope", "subjectId", "kind", "sourceId", "rightsStatus"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "subjectScope": { "enum": ["COMPLEX", "BUILDING", "LOT"] },
+        "subjectId": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["UNIT_PLAN", "MASTER_PLAN", "REAL_PHOTO", "VISUALIZATION", "CONSTRUCTION_PROGRESS", "VIDEO", "PRESENTATION", "DOCUMENT", "OTHER"] },
+        "sourceId": { "$ref": "#/$defs/id" },
+        "artifactId": { "$ref": "#/$defs/id" },
+        "rightsStatus": { "enum": ["CONFIRMED", "PENDING", "DENIED", "UNKNOWN"] },
+        "capturedAt": { "type": "string", "format": "date-time" },
+        "displayLabel": { "type": "string" }
+      }
+    }
+  }
+}
