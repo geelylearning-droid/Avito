@@ -38,3 +38,19 @@ test("Content Studio can reopen a saved passport and restore its fact review que
   assert.ok(source.includes("passportRenderReviewCards(data.passport.facts||[])"), "reopened snapshots must restore the manager review queue");
   assert.ok(source.includes("await passportRefreshFactRegistry()"), "reopened passports must refresh the normalized read view");
 });
+
+test("passport-backed draft endpoint is authenticated and uses only the latest selected-lot snapshot", () => {
+  const authGate = source.indexOf("if (authConfigured && !isValidBasicAuth");
+  const route = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/draft")');
+  const end = source.indexOf('if (req.method === "POST" && req.url === "/api/draft")', route);
+  const body = source.slice(route, end);
+  assert.ok(route > authGate, "passport-backed generation must remain behind Basic Auth");
+  assert.ok(body.includes("generateNewBuildVariantsFromLatestPassport"), "route must use the shared copywriting pipeline adapter");
+  assert.ok(body.includes("getLatestVersion") || body.includes("PostgresPropertyPassportStore"), "route must load persisted passport data");
+  assert.ok(body.includes("selectedLotId"), "the operator must explicitly select one lot");
+  assert.ok(body.includes("constructionStage"), "construction stage must be explicit");
+  assert.ok(body.includes('sendJson(res, 422'), "blocked passports must not generate a draft");
+  assert.ok(body.includes("contentStore.saveDraft"), "generated variants must enter the existing draft store");
+  assert.ok(body.includes("provenance: claim.provenance"), "response must preserve claim evidence lineage");
+  assert.ok(body.includes("не публикуются автоматически"), "generation must never publish automatically");
+});
