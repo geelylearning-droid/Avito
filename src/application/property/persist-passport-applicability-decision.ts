@@ -44,7 +44,7 @@ export async function persistPassportApplicabilityDecision(input: {
     id: input.createId(),
     passportId: latest.passportId,
     version: latest.version + 1,
-    status: "DRAFT",
+    status: "DRAFT" as const,
     snapshot: result.passport,
     createdAt: input.reviewedAt,
     createdBy: input.reviewerId,
