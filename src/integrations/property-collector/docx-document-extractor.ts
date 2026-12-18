@@ -37,7 +37,7 @@ export interface EditableDocumentExtraction {
 }
 
 export interface DocxConverter {
-  convertToHtml(input: { buffer: Buffer }): Promise<{ value: string; messages: Array<{ type?: string; message?: string }> }>;
+  convertToHtml(input: { buffer: Buffer }, options?: { externalFileAccess?: boolean }): Promise<{ value: string; messages: Array<{ type?: string; message?: string }> }>;
 }
 
 export interface DocxExtractionOptions {
@@ -187,7 +187,7 @@ export async function extractDocxDocument(
   }
 
   const converter = options.converter ?? mammoth;
-  const converted = await converter.convertToHtml({ buffer: Buffer.from(input) });
+  const converted = await converter.convertToHtml({ buffer: Buffer.from(input) }, { externalFileAccess: false });
   const blocks = parseConvertedHtml(converted.value);
   const tables = blocks.filter((block) => block.kind === "TABLE");
   const rows = tables.flatMap((table) => table.rows ?? []);
