@@ -237,9 +237,24 @@ export class PostgresPropertyKnowledgeStore {
       throw new Error("reviewerUserId must be an authenticated employee UUID.");
     }
     const note = requiredText(input.note, "note", 2000);
-    const result = await this.db.query(`WITH property_lock AS MATERIALIZED (
-      SELECT pg_advisory_xact_lock(hashtextextended('pkp:' || property_id::text, 0))
-      FROM property_facts WHERE id = $1::uuid
+    const result = await this.db.query(`WITH reviewer AS MATERIALIZED (
+      SELECT id,role FROM content_studio_users
+      WHERE id=$5::uuid AND is_active=true AND role IN ('admin','reviewer')
+      FOR SHARE
+    ), grant_lock AS MATERIALIZED (
+      SELECT g.user_id
+      FROM content_studio_property_grants g
+      JOIN reviewer r ON r.role='reviewer' AND g.user_id=r.id
+      JOIN property_facts f ON f.property_id=g.property_id AND f.id=$1::uuid
+      FOR SHARE OF g
+    ), authorized AS MATERIALIZED (
+      SELECT id FROM reviewer WHERE role='admin'
+      UNION ALL
+      SELECT user_id FROM grant_lock
+    ), property_lock AS MATERIALIZED (
+      SELECT pg_advisory_xact_lock(hashtextextended('pkp:' || f.property_id::text, 0))
+      FROM property_facts f CROSS JOIN authorized
+      WHERE f.id=$1::uuid
     ), target AS MATERIALIZED (
       SELECT f.id, f.property_id, f.scope, f.field_key, f.normalized_value
       FROM property_facts f CROSS JOIN property_lock
