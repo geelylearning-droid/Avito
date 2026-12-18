@@ -132,10 +132,10 @@ test("content studio persists passport version and claim evidence provenance wit
     id: "33333333-3333-4333-8333-333333333333", propertyType: "apartment", status: "UNKNOWN",
     rooms: 1, areaM2: 38.6, priceKopecks: 625_000_000 as Property["priceKopecks"], features: [], advantages: [],
     disadvantages: [], infrastructureFacts: [], transportFacts: [], targetAudiences: [],
-    provenance: { fixture: "SYN-SUV-001", synthetic: true },
+    provenance: { fixture: { source: "operator", sourceRecordId: "SYN-SUV-001", observedAt: "2026-12-18T20:00:00.000Z" } },
     createdAt: "2026-12-18T20:00:00.000Z", updatedAt: "2026-12-18T20:00:00.000Z",
   };
-  const claims = [{
+  const claims: ContentVersion["claims"] = [{
     claim: "Общая площадь — 38,6 м²",
     provenance: {
       passportId: "passport-synthetic-suv-001",
@@ -143,16 +143,15 @@ test("content studio persists passport version and claim evidence provenance wit
       sourceRecordId: "fact-suv-area",
       evidenceReference: "artifact:synthetic-evidence-suv-area",
       passportSubjectId: "lot-suv-001",
-      source: "OFFICIAL_DEVELOPER",
+      source: "operator" as const,
       observedAt: "2026-12-18T20:00:00.000Z",
     },
   }];
-  const version = {
+  const version: ContentVersion = {
     id: "44444444-4444-4444-8444-444444444444", propertyId: property.id,
     title: "Тестовый заголовок", description: "Тестовое описание", sellingPoints: [],
     claims, generator: {
-      provider: "openai", model: "test-model", angle: "FACT_FIRST",
-      passportId: "passport-synthetic-suv-001", passportVersion: 4,
+      provider: "openai", model: "test-model", promptVersion: "synthetic-passport-v1",
     },
     complianceStatus: "REVIEW" as const, createdAt: "2026-12-18T20:01:00.000Z",
   };
