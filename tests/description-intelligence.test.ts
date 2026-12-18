@@ -60,6 +60,7 @@ test("explicit Buyer Brief priorities override defaults and add missing buyer-sp
   const byKey = new Map(result.buyerFit.verificationQuestions.map((question) => [question.factKey, question]));
   assert.equal(byKey.get("elevator")?.priority, "CRITICAL");
   assert.equal(byKey.get("elevator")?.requirement, "HARD_REQUIREMENT");
+  assert.equal(byKey.has("floor"), false);
   assert.match(byKey.get("elevator")?.priorityReason ?? "", /оператор/i);
   assert.equal(byKey.get("renovation")?.priority, "HIGH");
   assert.equal(byKey.get("renovation")?.requirement, "CONCERN");
