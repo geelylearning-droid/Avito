@@ -423,8 +423,7 @@ test("employee login creates opaque session, exposes CSRF token and supports log
       "INSERT INTO listing_media(id,property_id,position,kind,captured_at) VALUES($1::uuid,$2::uuid,1,'OTHER',now())",
       [photoRaceId, photoRacePropertyId],
     );
-    await pool.query(`CREATE FUNCTION delay_reviewer_photo_cover() RETURNS trigger LANGUAGE plpgsql AS $
-      BEGIN PERFORM pg_sleep(1); RETURN NEW; END $`);
+    await pool.query("CREATE FUNCTION delay_reviewer_photo_cover() RETURNS trigger LANGUAGE plpgsql AS $func$ BEGIN PERFORM pg_sleep(2); RETURN NEW; END; $func$");
     await pool.query("CREATE TRIGGER delay_reviewer_photo_cover BEFORE UPDATE ON listing_media FOR EACH ROW EXECUTE FUNCTION delay_reviewer_photo_cover()");
     const photoCoverRace = fetch(origin + "/api/photo-cover", {
       method: "POST",
