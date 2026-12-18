@@ -471,6 +471,7 @@ function analyzeQuality(
   content: ContentVersion,
   facts: readonly VerifiedPropertyFact[],
   assets: readonly ReadyLeadMagnet[],
+  semantic: SemanticAnalysis,
 ): DescriptionIntelligenceReport["quality"] {
   const description = content.description.trim();
   const sentences = description.split(/[.!?]+/).map((part) => part.trim()).filter(Boolean);
@@ -519,6 +520,21 @@ function analyzeQuality(
   }
   for (const message of leadMagnetIssues) {
     issues.push({ code: "lead_magnet_unavailable", severity: "BLOCK", message });
+  }
+  const repeatedGroundedTerms = [...new Set(semantic.terms
+    .filter((term) => term.status === "GROUNDED")
+    .map((term) => term.term.trim())
+    .filter((term) => term.length >= 5))]
+    .map((term) => ({ term, count: description.toLocaleLowerCase("ru").split(term.toLocaleLowerCase("ru")).length - 1 }))
+    .filter((item) => item.count >= 4);
+  if (repeatedGroundedTerms.length > 0) {
+    issues.push({
+      code: "semantic_stuffing",
+      severity: "REVIEW",
+      message: "Подтверждённые поисковые формулировки повторяются неестественно часто: " +
+        repeatedGroundedTerms.map((item) => "«" + item.term + "» (" + item.count + " раз)").join(", ") +
+        ". Оставьте формулировки только там, где они помогают покупателю понять объект.",
+    });
   }
   if (FILLER.test(description)) {
     issues.push({ code: "filler_language", severity: "REVIEW", message: "Есть канцелярские или пустые рекламные обороты. Замените их конкретной информацией." });
@@ -670,7 +686,7 @@ export function analyzeDescriptionIntelligence(input: {
     ...(input.searchIntent ? { searchIntent: input.searchIntent } : {}),
     ...(input.competitorPhrases ? { competitorPhrases: input.competitorPhrases } : {}),
   });
-  const quality = analyzeQuality(input.content, input.facts, input.leadMagnetAssets ?? []);
+  const quality = analyzeQuality(input.content, input.facts, input.leadMagnetAssets ?? [], semantic);
   const buyerFit = analyzeBuyerFit(input.content, input.facts);
   const factIntegrity = analyzeFactIntegrity(input.content, input.facts);
   const baseValidation = validateContent(input.content, input.facts);
