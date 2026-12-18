@@ -291,8 +291,9 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div id="passport-candidate-results" class="cards" style="margin-top:16px"></div>
       <div class="result" style="margin-top:18px" id="passport-fact-registry">
         <div class="results-head"><h3>Реестр фактов и доказательств</h3><button class="copy" type="button" id="passport-facts-refresh">Обновить</button></div>
-        <p class="hint">Данные загружаются из нормализованной PostgreSQL-проекции последней версии паспорта. Статус кандидата не означает подтверждение.</p>
+        <p class="hint">Реестр показывает факты выбранной версии паспорта. По умолчанию открывается последняя версия; исторические версии доступны только для чтения. Статус кандидата не означает подтверждение.</p>
         <div class="twocol">
+          <div class="field"><label for="passport-facts-version">Версия паспорта</label><select id="passport-facts-version"><option value="">Последняя версия</option></select></div>
           <div class="field"><label for="passport-facts-scope">Уровень объекта</label><select id="passport-facts-scope"><option value="">Все уровни</option><option value="COMPLEX">ЖК</option><option value="BUILDING">Корпус</option><option value="LOT">Квартира</option></select></div>
           <div class="field"><label for="passport-facts-status">Статус</label><select id="passport-facts-status"><option value="">Все статусы</option><option>CANDIDATE</option><option>VERIFIED</option><option>OPERATOR_CONFIRMED</option><option>CONFLICTED</option><option>STALE</option><option>REJECTED</option><option>UNKNOWN</option></select></div>
         </div>
@@ -751,15 +752,16 @@ async function passportRefreshFactRegistry(){
  const meta=document.getElementById("passport-facts-meta"),list=document.getElementById("passport-facts-list");
  meta.textContent="Загружаем факты из PostgreSQL…";
  const query=new URLSearchParams({limit:"100"});
+ const version=document.getElementById("passport-facts-version").value;
  const scope=document.getElementById("passport-facts-scope").value,status=document.getElementById("passport-facts-status").value;
- if(scope)query.set("scope",scope);if(status)query.set("status",status);
+ if(version)query.set("version",version);if(scope)query.set("scope",scope);if(status)query.set("status",status);
  try{
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId)+"/facts?"+query.toString(),{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить реестр фактов");
-  meta.textContent="Фактов: "+data.facts.length+" из "+data.total+" · версия "+(data.facts[0]?.version??passportWorkspaceState.version);
+  meta.textContent="Фактов: "+data.facts.length+" из "+data.total+" · версия "+(version||data.facts[0]?.version||passportWorkspaceState.version);
   list.innerHTML=(data.facts||[]).map(f=>{
    const url=passportSafeSourceUrl(f.source?.url);
-   const snapshotFact=(passportWorkspaceState?.passport?.facts||[]).find(item=>item.id===f.factId);
+   const snapshotFact=Number(f.version)===passportWorkspaceState.version?(passportWorkspaceState?.passport?.facts||[]).find(item=>item.id===f.factId):null;
    const sourceTitle=esc(f.source?.title||f.source?.id||"Источник не указан");
    const sourceLink=url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+sourceTitle+'</a>':sourceTitle;
    return '<article class="result"><div class="result-top"><strong>'+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div>'+
@@ -776,6 +778,7 @@ async function passportRefreshFactRegistry(){
 }
 document.getElementById("passport-facts-refresh").addEventListener("click",passportRefreshFactRegistry);
 document.getElementById("passport-copy-generate").addEventListener("click",passportGenerateFromSelectedLot);
+document.getElementById("passport-facts-version").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-scope").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-status").addEventListener("change",passportRefreshFactRegistry);
 function passportRenderReviewCards(facts){
@@ -847,6 +850,9 @@ async function passportRefreshVersions(){
  try{
   const response=await fetch('/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/versions',{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить версии паспорта");
+  const versionSelect=document.getElementById("passport-facts-version");
+  versionSelect.innerHTML='<option value="">Последняя версия</option>'+(data.versions||[]).map(v=>'<option value="'+esc(String(v.version))+'">v'+esc(String(v.version))+' · '+esc(v.status)+' · '+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+'</option>').join("");
+  versionSelect.value="";
   passportVersionHistory.textContent="Версии: "+(data.versions||[]).map(v=>'v'+v.version+' · '+v.status+' · '+new Date(v.createdAt).toLocaleString("ru-RU")).join(" | ");
  }catch(error){passportVersionHistory.textContent=error.message;}
 }
@@ -1772,12 +1778,17 @@ const server = createServer(async (req, res) => {
       const scopeValue = url.searchParams.get("scope");
       const statusValue = url.searchParams.get("status");
       const subjectId = url.searchParams.get("subjectId")?.trim() || undefined;
+      const rawVersion = url.searchParams.get("version");
+      const requestedVersion = rawVersion === null ? undefined : Number(rawVersion);
       const allowedStatuses = ["CANDIDATE", "VERIFIED", "OPERATOR_CONFIRMED", "CONFLICTED", "STALE", "REJECTED", "UNKNOWN"];
       if (scopeValue && !["COMPLEX", "BUILDING", "LOT"].includes(scopeValue)) {
         sendJson(res, 400, { error: "scope должен быть COMPLEX, BUILDING или LOT." }); return;
       }
       if (statusValue && !allowedStatuses.includes(statusValue)) {
         sendJson(res, 400, { error: "Недопустимый статус факта." }); return;
+      }
+      if (rawVersion !== null && (!Number.isSafeInteger(requestedVersion) || requestedVersion! < 1)) {
+        sendJson(res, 400, { error: "version должен быть положительным целым номером версии." }); return;
       }
       const rawLimit = Number(url.searchParams.get("limit") ?? 50);
       const rawOffset = Number(url.searchParams.get("offset") ?? 0);
@@ -1787,7 +1798,15 @@ const server = createServer(async (req, res) => {
         sendJson(res, 400, { error: "Некорректные параметры пагинации или subjectId." }); return;
       }
       try {
-        const page = await new PostgresPropertyPassportStore(pool).listNormalizedFacts(passportFactsMatch[1]!, {
+        const store = new PostgresPropertyPassportStore(pool);
+        if (requestedVersion !== undefined) {
+          const versions = await store.listVersions(passportFactsMatch[1]!);
+          if (!versions.some((item) => item.version === requestedVersion)) {
+            sendJson(res, 404, { error: "Версия паспорта не найдена." }); return;
+          }
+        }
+        const page = await store.listNormalizedFacts(passportFactsMatch[1]!, {
+          ...(requestedVersion !== undefined ? { version: requestedVersion } : {}),
           ...(scopeValue ? { scope: scopeValue as "COMPLEX" | "BUILDING" | "LOT" } : {}),
           ...(subjectId ? { subjectId } : {}),
           ...(statusValue ? { status: statusValue } : {}),
