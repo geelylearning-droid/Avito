@@ -356,6 +356,8 @@ The first release is bounded, read-oriented and human-reviewed. It does not bypa
 
 - `src/integrations/property-collector/structured-page-extractor.ts`: deterministic extraction from supplied HTML using JSON-LD, Open Graph, meta description and page title; emits source-located candidates and diagnostics.
 - `src/integrations/property-collector/safe-http-fetcher.ts`: bounded public HTML fetch using built-in Node HTTP(S), DNS resolution pinned to validated public addresses, redirect revalidation, private/reserved IP rejection, credential-free requests, timeout, HTML-only content types and response-size limits. This is a fetch boundary, not a crawler.
+- `src/integrations/property-collector/host-rate-limiter.ts`: in-memory per-host minimum request interval and concurrency cap. `fetchPublicHtml` can enforce it for every host encountered through redirects; callers receive a retry delay instead of silently retrying.
+- Fetcher + host-throttle regression tests passed in CI run `50318952181` (932 tests, 0 failures) on 2026-12-18.
 - Fetcher security regression tests passed in CI run `50318590985` (926 tests, 0 failures) on 2026-12-18.
 - `src/integrations/property-collector/passport-candidate-adapter.ts`: maps candidates into the passport evidence model. Caller must explicitly provide scope and subject; all extracted values remain CANDIDATE.
 - `src/integrations/property-collector/passport-newbuild-intake-adapter.ts`: maps Complex / Building / Lot facts and media into the existing NewBuild Intake. Building-level facts/media retain their building ID; claim/media checks only consider the selected lot's building.
