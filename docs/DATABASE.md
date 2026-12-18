@@ -28,6 +28,10 @@ Metrics are stored with explicit `window_from`, `window_to` and `captured_at`. D
 
 `source_records` is for immutable external evidence/provenance. Secrets and unnecessary PII must never be stored in payloads.
 
+## Property Passport storage (migration 0055)
+
+`property_passport_versions` stores immutable JSON snapshots by passport/version. `property_source_artifacts` stores the exact fetched public HTML bytes with URL, source ID, media type, SHA-256, byte size and capture time. Both tables reject UPDATE/DELETE. The application adapter writes a version and its new raw artifacts in one transaction, verifies the content hash/size, and checks that HTML artifacts referenced from prior snapshots already exist in durable storage. Candidate facts remain review-required; an APPROVED snapshot is rejected while validation reports review issues. Migration `0055_property_passport_storage.sql` is implemented and CI-tested, but has not yet been applied or verified against a live database.
+
 ## Migration discipline
 
 Migrations are forward-only and ordered numerically. Production migration execution must use a database-level lock so two application instances cannot migrate concurrently. Application startup should not silently modify production schema.
