@@ -5,6 +5,7 @@ import {
   type PropertyPassportVersion,
 } from "../../domain/property-passport.js";
 import { extractDocxDocument } from "../../integrations/property-collector/docx-document-extractor.js";
+import { mapPassportFactKey } from "../../integrations/property-collector/passport-candidate-adapter.js";
 import {
   mapDocxToPassportCandidates,
   type DocxPassportMapping,
@@ -77,12 +78,37 @@ export async function mapStoredDocxIntoPassport(
   }
 
   const extraction = await extractDocxDocument(stored.content);
-  const mapping = mapDocxToPassportCandidates(extraction, input.mappings, {
+  const evidenceById = new Map(input.passport.evidence.map((item) => [item.id, item]));
+  const existingMappings = new Set(input.passport.facts.flatMap((fact) => {
+    const evidence = evidenceById.get(fact.evidenceId);
+    return evidence?.artifactId === stored.artifactId
+      ? [[evidence.locator, fact.factKey, fact.scope, fact.subjectId].join("|")]
+      : [];
+  }));
+  const repeated: Array<{ locator: string; reason: string }> = [];
+  const newMappings = input.mappings.filter((item) => {
+    try {
+      const factKey = mapPassportFactKey(item.fieldKey, item.scope);
+      const identity = [item.locator, factKey, item.scope, item.subjectId].join("|");
+      if (existingMappings.has(identity)) {
+        repeated.push({ locator: item.locator, reason: "This document location is already mapped to the same passport fact in an earlier version." });
+        return false;
+      }
+    } catch {
+      // Preserve unsupported-key diagnostics from the canonical mapping adapter.
+    }
+    return true;
+  });
+  const mapping = mapDocxToPassportCandidates(extraction, newMappings, {
     sourceId: stored.sourceId,
     artifactId: stored.artifactId,
     observedAt: stored.uploadedAt,
     createId: (kind) => input.createId(kind),
   });
+  mapping.skipped.unshift(...repeated);
+  if (mapping.factCandidates.length === 0) {
+    throw new Error("No new valid DOCX mappings were produced. Check the selected locations and field keys.");
+  }
   const passport: PropertyPassportDraft = {
     ...input.passport,
     evidence: [...input.passport.evidence, ...mapping.evidence],
