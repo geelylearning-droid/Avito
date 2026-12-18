@@ -19,12 +19,12 @@ const latest: PropertyPassportVersion = {
     applicability: [], media: [],
   },
 };
-function storeHarness(current: PropertyPassportVersion | undefined = latest) {
+function storeHarness(current: PropertyPassportVersion | null = latest) {
   const saved: PropertyPassportVersion[] = [];
   return {
     saved,
     store: {
-      async getLatestVersion() { return current; },
+      async getLatestVersion() { return current ?? undefined; },
       async saveVersion(input: { version: PropertyPassportVersion; rawArtifacts: readonly [] }) {
         saved.push(input.version);
         return { version: input.version.version };
@@ -33,7 +33,7 @@ function storeHarness(current: PropertyPassportVersion | undefined = latest) {
   };
 }
 test("returns 404 outcome without writing when passport is missing", async () => {
-  const h = storeHarness(undefined);
+  const h = storeHarness(null);
   const result = await persistPassportApplicabilityDecision({
     store: h.store, passportId: "missing", expectedVersion: 1,
     decision: { action: "CREATE", factId: "fact-1", targetScope: "BUILDING", targetSubjectIds: ["building-1"], rationale: "Причина." },
