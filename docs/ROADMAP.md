@@ -391,3 +391,14 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - Notion remains interim operator review UI and is not represented as a normalized evidence database.
 
 **Acceptance still required:** full CI green; PostgreSQL migration test for 0055–0057; multi-phase fixture covering COMPLEX/BUILDING/LOT and applicability; read-only query/repository API; only then authorized application to target database with backup. No production DB migration has been run.
+
+### P1.14 — operator read access to normalized passport facts
+
+**Status: IMPLEMENTED IN CODE; CI verification pending; migration 0057 not applied to any live database.**
+
+- Added `PostgresPropertyPassportStore.listNormalizedFacts`: read-only query of the latest immutable passport version, joined to exact subject, source and evidence rows; supports bounded scope/subject/status filters and pagination.
+- Added authenticated `GET /api/property-passport/:passportId/facts`; validates filters, caps page size at 100 and returns a clear 503 setup response if migration 0057 is not installed.
+- Added the Content Studio «Реестр фактов и доказательств» panel with scope/status filters. Each record displays raw and normalized values, scope/subject, status, source authority/class/link, exact evidence locator/excerpt, extraction confidence/method, observation and reviewer/recheck metadata.
+- Registry refreshes after passport creation, DOCX upload/mapping, manager review and applicability changes. Existing approval/recheck/reject/correct actions remain attached to the canonical snapshot workflow; the relational projection is read-only.
+- Added query filter/pagination and route/auth guard regression tests.
+- **Not done:** live PostgreSQL migration, production UI verification, historical version selector, write/edit actions against relational rows (intentionally not allowed), and target database backup/application.
