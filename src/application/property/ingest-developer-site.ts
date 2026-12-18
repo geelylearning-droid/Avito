@@ -65,7 +65,7 @@ export async function ingestDeveloperSiteIntoPassport(
   }
 
   const collection = await collectDeveloperSiteCandidates(input.seedUrl, {
-    source: input.source,
+    source: registeredSource,
     observedAt: input.observedAt,
     assignPage: input.assignPage,
     createId: input.createId,
