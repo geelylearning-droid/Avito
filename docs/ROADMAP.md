@@ -127,6 +127,17 @@ Still required:
 **Still required:** run CI on the current main commit, compare the skill against the canonical new-build spec and market-specific workflows, then conduct operator review with real examples. The sample in the skill is illustrative, not evidence of generation quality or conversion lift.
 
 
+## P1.4.1 — Operator review regression: ЖК «Метрополь», one-bedroom LOT
+
+**Status: MANUAL REVIEW RECORDED; listing NOT_READY; manager evidence collection remains open.**
+
+- Recorded the operator's 5/10 review of the first real-source draft in `docs/NEWBUILD_METROPOL_OPERATOR_REVIEW.md`.
+- Captured the stricter new-build acceptance estimate (~4/10), the proposed fact-first opening, and the unresolved issues: delivery/stage, exact-lot finish, floor plan, payment terms, location evidence, lead magnet, second-floor/commercial adjacency and lot-number reconciliation.
+- Tightened the parent copywriting skill: missing facts stay out of public copy; no “уточнить/данные уточняются” placeholders; CTA must be one action in one channel with a real deliverable; “поможем уточнить” is not a lead magnet.
+- This is a human review record and a documentation/skill update, not proof of live Content Studio acceptance or runtime gate coverage.
+
+**Next acceptance path:** collect the manager evidence checklist for this exact lot; reconcile source identity and dynamic price; then regenerate one listing for a selected buyer scenario and score it against both the 10-check editorial rubric and the separate new-build publication gate. Do not claim READY_FOR_COPY or publication readiness before hard blockers are resolved.
+
 ## P1.5 — New-build listing skill alignment with passport contract
 
 **Status: SKILL REFACTORED; CI and operator acceptance not yet verified.**
