@@ -894,3 +894,104 @@ test("approved passport facts produce three editorial variants with preserved cl
     assert.equal(areaClaim?.provenance.passportSubjectId, "lot-1");
   }
 });
+
+
+test("synthetic Buyer Brief comparison forwards two distinct buyer scenarios with identical approved facts", async () => {
+  const snapshot = passport();
+  const version = versionFromPassport({
+    ...snapshot,
+    applicability: [{
+      id: "app-complex-name-lot-1",
+      factId: "fact-complex-1",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Synthetic test fixture: complex identity is explicitly linked to the selected lot.",
+      reviewedBy: "test-operator",
+      reviewedAt: timestamp,
+    }],
+  });
+  const observed: Array<{
+    buyerBrief: unknown;
+    allowedFacts: unknown;
+  }> = [];
+  const model: CopywriterModel = {
+    async generate(input) {
+      observed.push({
+        buyerBrief: input.buyerBrief,
+        allowedFacts: input.allowedFacts,
+      });
+      return [
+        {
+          angle: "FACT_FIRST",
+          title: "Квартира 42,6 м² в ЖК Пример",
+          description: "ЖК Пример. Площадь квартиры — 42,6 м². Лот в продаже.",
+          usedFactKeys: ["complex", "areaM2", "availability"],
+        },
+        {
+          angle: "LIFESTYLE",
+          title: "Квартира 42,6 м² в ЖК Пример",
+          description: "В ЖК Пример доступна квартира площадью 42,6 м². Статус лота — в продаже.",
+          usedFactKeys: ["complex", "areaM2", "availability"],
+        },
+        {
+          angle: "INVESTMENT",
+          title: "Лот 42,6 м² в ЖК Пример",
+          description: "Квартира в ЖК Пример: общая площадь 42,6 м², статус — в продаже.",
+          usedFactKeys: ["complex", "areaM2", "availability"],
+        },
+      ];
+    },
+  };
+  const briefs = [
+    {
+      audienceContext: "Покупатель приобретает первую квартиру и работает из дома.",
+      primaryGoal: "Понять, подходит ли площадь для первого самостоятельного жилья.",
+      hardRequirements: ["Площадь не менее 40 м²", "Лот должен быть в продаже"],
+      preferences: ["Нужно пространство для рабочего места"],
+      concerns: ["Не хочется переплачивать за лишние метры"],
+    },
+    {
+      audienceContext: "Покупатель переезжает из более просторной квартиры и хочет сократить площадь.",
+      primaryGoal: "Найти компактный вариант без потери базовой функциональности.",
+      hardRequirements: ["Площадь не более 45 м²", "Лот должен быть в продаже"],
+      preferences: ["Важна простота выбора"],
+      concerns: ["Не хочется выбирать слишком маленькую квартиру"],
+    },
+  ] as const;
+
+  const results = [];
+  for (const buyerBrief of briefs) {
+    results.push(await generateNewBuildVariantsFromLatestPassport(
+      { async getLatestVersion() { return version; } },
+      model,
+      {
+        passportId: version.passportId,
+        selectedLotId: "lot-1",
+        constructionStage: "UNDER_CONSTRUCTION",
+        buyerBrief,
+      },
+    ));
+  }
+
+  assert.equal(results.every((result) => result.status === "READY_TO_GENERATE"), true);
+  assert.deepEqual(results.map((result) => result.variants.length), [3, 3]);
+  assert.equal(observed.length, 2);
+  assert.deepEqual(observed.map((entry) => entry.buyerBrief), briefs);
+  assert.notDeepEqual(observed[0]?.buyerBrief, observed[1]?.buyerBrief);
+  assert.deepEqual(observed[0]?.allowedFacts, {
+    complex: "ЖК Пример",
+    areaM2: 42.6,
+    availability: "AVAILABLE",
+  });
+  assert.deepEqual(observed[1]?.allowedFacts, observed[0]?.allowedFacts);
+  for (const result of results) {
+    for (const variant of result.variants) {
+      assert.deepEqual(
+        variant.content.claims.map((claim) => claim.claim).sort(),
+        ["areaM2=42.6", "availability=AVAILABLE", "complex=ЖК Пример"].sort(),
+      );
+      assert.equal(variant.content.claims.some((claim) => /рабочее место|цена|стоимость|45 м²|40 м²/.test(claim.claim)), false);
+    }
+  }
+});
