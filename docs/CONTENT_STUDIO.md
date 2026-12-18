@@ -64,7 +64,7 @@ The imported `avito-realty-listing` and `avito-newbuild-gallery` skill packages 
 
 **Current implementation boundary:** Content Studio can generate/edit listing text and run one-off AI photo analysis. It does not yet create a full ordered gallery storyboard, three cover concepts, a multi-lot media matrix, OCR/moderation preflight or image-to-claim verification. These are planned capabilities, not shipped functionality. The current service remains human-reviewed and has no Avito/CRM publication or mutation path.
 
-The new-build workflow is gated behind completion of P1.2 Buyer Brief product acceptance. It must not change resale or rental generation. Imported image limits and moderation details remain advisory until verified against current official Avito sources. Python scripts inside the imported archives are not runtime dependencies; required deterministic checks must be reviewed and ported to the existing TypeScript stack.
+The new-build workflow is an isolated NEW_BUILD-only workstream and may proceed while P1.2 live operator acceptance is deferred. It must not change resale or rental generation. Imported image limits and moderation details remain advisory until verified against current official Avito sources. Python scripts inside the imported archives are not runtime dependencies; required deterministic checks must be reviewed and ported to the existing TypeScript stack.
 
  
 ### Ограничение для новостроек
