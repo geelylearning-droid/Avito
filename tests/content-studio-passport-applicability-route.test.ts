@@ -68,3 +68,22 @@ test("Content Studio exposes passport-backed listing generation for one explicit
   assert.ok(source.includes('fetch("/api/property-passport/draft"'), "UI must call the passport-backed draft endpoint");
   assert.ok(source.includes("passportRenderCopyLotOptions()"), "lot choices must come from the currently opened passport");
 });
+
+test("passport-backed generation exposes and forwards the existing Buyer Brief fields", () => {
+  const route = source.slice(source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/draft")'), source.indexOf('if (req.method === "POST" && req.url === "/api/draft")'));
+  for (const id of [
+    "passport-copy-buyer-context",
+    "passport-copy-buyer-goal",
+    "passport-copy-buyer-hard",
+    "passport-copy-buyer-preferences",
+    "passport-copy-buyer-concerns",
+  ]) {
+    assert.ok(source.includes('id="' + id + '"'), "passport form must expose " + id);
+  }
+  assert.ok(source.includes("buyerAudienceContext:document.getElementById"), "UI must send buyer context");
+  assert.ok(source.includes("buyerHardRequirements:document.getElementById"), "UI must send hard requirements");
+  assert.ok(source.includes("buyerPreferences:document.getElementById"), "UI must send preferences");
+  assert.ok(source.includes("buyerConcerns:document.getElementById"), "UI must send concerns");
+  assert.ok(route.includes("parseBuyerBriefInput(raw)"), "HTTP route must validate and parse Buyer Brief");
+  assert.ok(route.includes("buyerBrief ? { buyerBrief }"), "route must pass the parsed brief into the shared copywriter");
+});
