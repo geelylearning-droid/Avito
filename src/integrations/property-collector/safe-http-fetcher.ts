@@ -15,6 +15,7 @@ export interface SafeHtmlFetchResponse {
   statusCode: number;
   contentType: string;
   body: string;
+  bodyBytes: Uint8Array;
   resolvedAddresses: string[];
 }
 
@@ -202,7 +203,7 @@ function requestPinned(
         resolve({
           statusCode: response.statusCode ?? 0,
           headers,
-          body: Buffer.concat(chunks).toString("utf8"),
+          body: Buffer.concat(chunks),
         });
       });
     });
