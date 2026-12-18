@@ -167,7 +167,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       const edited = afterEdit.find(v => v.id === editedId);
       assert.ok(edited, "edited version must be readable after commit");
       assert.equal(edited.complianceStatus, "REVIEW");
-      assert.equal(edited.generator?.editedFromVersionId, selectedId);
+      assert.equal((edited.generator as unknown as Record<string, unknown> | undefined)?.editedFromVersionId, selectedId);
       assert.ok(afterEdit.some(v => v.id === selectedId), "original version must remain in history");
 
       const passportId = "migration-passport-" + randomUUID();
