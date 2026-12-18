@@ -126,8 +126,11 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const floor = factByAliases(facts, ["floor"]);
   const delivery = required.get("delivery");
   const firstScreenFacts = facts.filter((fact) => trusted(fact) && factExpressed(fact, opening));
-  const openingHasCoreFacts = factExpressed(complex, opening) && factExpressed(area, opening) &&
-    factExpressed(floor, opening) && firstScreenFacts.length >= 3 && !/[?？]/u.test(opening);
+  const roomCount = factByAliases(facts, ["rooms", "roomCount"]);
+  const coreParametersInOpening = [roomCount, area, floor]
+    .filter((fact) => factExpressed(fact, opening)).length;
+  const openingHasCoreFacts = factExpressed(complex, opening) &&
+    coreParametersInOpening >= 2 && !/[?？]/u.test(opening);
   const readyAssets = (input.leadMagnetAssets ?? []).filter((asset) =>
     asset.ready && asset.approved && asset.deliverable &&
     !!asset.deliverySla?.trim() && !!asset.deliverableSummary?.trim() &&
@@ -197,7 +200,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
         ...firstScreenFacts.map((fact) => "fact:" + fact.key),
         ...(opening.includes("?") ? ["opening_question"] : []),
       ],
-      failure: "В первых 200 знаках должны быть ЖК, этаж, общая площадь и минимум три разных подтверждённых факта; не начинайте с вопроса.",
+      failure: "В первых 200 знаках укажите ЖК и минимум два из трёх параметров: комнатность, площадь, этаж. Сильнейший аргумент для сегмента проверяется отдельно; не начинайте с вопроса.",
     },
     {
       id: "H2_SEGMENT_HOOK",
@@ -287,10 +290,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (!locationExpressed) blockers.push("walking_location_fact_missing_from_copy");
   if (missingPaymentInputs.length) blockers.push("monthly_payment_missing_required_inputs");
   if (/[?？]/u.test(opening)) blockers.push("rhetorical_question_in_hook");
-  if (firstScreenFacts.length < 3) blockers.push("fewer_than_three_facts_in_first_200_chars");
+  if (coreParametersInOpening < 2) blockers.push("fewer_than_two_core_parameters_in_first_200_chars");
   if (!complex || !factExpressed(complex, opening)) blockers.push("complex_missing_from_first_screen");
-  if (!floor || !factExpressed(floor, opening)) blockers.push("floor_missing_from_first_screen");
-  if (!area || !factExpressed(area, opening)) blockers.push("area_missing_from_first_screen");
   if (phoneSolicitation) blockers.push("phone_solicitation");
   if (servicePhrases) blockers.push("service_text_in_description");
   if (genericHeading) blockers.push("generic_section_heading");
