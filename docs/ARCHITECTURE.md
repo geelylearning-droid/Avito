@@ -180,6 +180,12 @@ Dashboard, regular reports, anomaly alerts and human work queue.
 
 L3 is opt-in. Paid actions and irreversible/high-impact mutations should default to L2 until production evidence justifies narrower autonomous policies.
 
+## Temporary Content Studio hosting boundary
+
+The Content Studio may be exposed temporarily for owner-led acceptance only after access protection is enabled. The Node server binds to loopback by default; binding to a non-loopback host requires an access password of at least 16 characters. When configured, HTTP Basic Auth protects the HTML and every API route; only the minimal `/health` response is unauthenticated for platform health checks. The hosting provider must terminate HTTPS/TLS. Security response headers disable framing, MIME sniffing and referrer leakage.
+
+The temporary service must not receive Avito or CRM credentials, must keep `EXECUTION_ENABLED=false`, and must not expose publication or mutation capabilities. PostgreSQL is optional for the Buyer Brief acceptance run; omitting `DATABASE_URL` avoids persisting property drafts and history. Store `OPENAI_API_KEY` and the Content Studio access password only in the provider's secret environment settings, never in GitHub or chat. Stop/delete the temporary service after acceptance.
+
 ## 6. Publication state machine
 
 ```text
