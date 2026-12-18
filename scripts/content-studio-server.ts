@@ -44,6 +44,8 @@ import { checkNewBuildClaimMedia } from "../src/application/content/newbuild-cla
 import { reviewNewBuildSeriesDifferentiation } from "../src/application/content/newbuild-series-differentiation.js";
 import { reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
 import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
+import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
+import type { DocxPassportMapping } from "../src/integrations/property-collector/docx-passport-candidate-adapter.js";
 import type { PropertyPassportDraft, PassportScope } from "../src/domain/property-passport.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
 import { HostRateLimiter } from "../src/integrations/property-collector/host-rate-limiter.js";
@@ -1120,6 +1122,89 @@ const server = createServer(async (req, res) => {
       const snapshot = buildCompetitorSnapshot(raw);
       const result = await competitorStore.recordObservation(snapshot);
       sendJson(res, 200, { ...result, note: "Метрики просмотров и контактов не получены и не предполагаются." }); return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/property-passport/docx") {
+      if (!pool) { sendJson(res, 503, { error: "Для загрузки DOCX настройте DATABASE_URL и примените миграции." }); return; }
+      const raw = await readBody(req, 7_100_000);
+      if (!isObject(raw) || !isObject(raw.passport) || typeof raw.sourceId !== "string" ||
+          typeof raw.fileName !== "string" || typeof raw.contentBase64 !== "string" ||
+          !Number.isSafeInteger(raw.versionNumber) || Number(raw.versionNumber) < 1) {
+        sendJson(res, 400, { error: "Передайте passport, sourceId, fileName, versionNumber и contentBase64." });
+        return;
+      }
+      if (raw.contentBase64.length > 7_000_000 ||
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64)) {
+        sendJson(res, 400, { error: "DOCX должен быть передан как корректная Base64-строка." });
+        return;
+      }
+      const bytes = Buffer.from(raw.contentBase64, "base64");
+      if (bytes.length < 1 || bytes.length > 5 * 1024 * 1024 || bytes.toString("base64") !== raw.contentBase64) {
+        sendJson(res, 400, { error: "DOCX должен занимать от 1 байта до 5 МБ и иметь корректную Base64-кодировку." });
+        return;
+      }
+
+      const passport = raw.passport as unknown as PropertyPassportDraft;
+      if (!Array.isArray(passport.sources) || !Array.isArray(passport.artifacts) ||
+          !Array.isArray(passport.evidence) || !Array.isArray(passport.facts)) {
+        sendJson(res, 400, { error: "Паспорт должен содержать реестр источников, артефактов, evidence и facts." });
+        return;
+      }
+      if (!Array.isArray(raw.mappings ?? []) || (raw.mappings ?? []).length > 200) {
+        sendJson(res, 400, { error: "Передайте не более 200 явных DOCX mappings." });
+        return;
+      }
+
+      const mappings: DocxPassportMapping[] = [];
+      for (const item of (raw.mappings ?? []) as unknown[]) {
+        if (!isObject(item) || typeof item.locator !== "string" ||
+            typeof item.fieldKey !== "string" || typeof item.subjectId !== "string" ||
+            !["COMPLEX", "BUILDING", "LOT"].includes(String(item.scope)) ||
+            (item.confidence !== undefined && typeof item.confidence !== "number") ||
+            (item.unit !== undefined && typeof item.unit !== "string")) {
+          sendJson(res, 400, { error: "Каждый mapping должен содержать locator, fieldKey, scope и subjectId; confidence/unit — необязательны." });
+          return;
+        }
+        mappings.push({
+          locator: item.locator,
+          fieldKey: item.fieldKey,
+          scope: String(item.scope) as PassportScope,
+          subjectId: item.subjectId,
+          ...(typeof item.confidence === "number" ? { confidence: item.confidence } : {}),
+          ...(typeof item.unit === "string" ? { unit: item.unit } : {}),
+        });
+      }
+
+      try {
+        const result = await ingestDocxIntoPassport({
+          passport,
+          sourceId: raw.sourceId,
+          versionNumber: Number(raw.versionNumber),
+          fileName: raw.fileName,
+          uploadedBy: accessUsername,
+          bytes,
+          mappings,
+          capturedAt: new Date().toISOString(),
+          createId: () => randomUUID(),
+        }, new PostgresPropertyPassportStore(pool));
+        sendJson(res, 201, {
+          passport: result.passport,
+          version: { id: result.version.id, version: result.version.version, status: result.version.status },
+          validation: result.validation,
+          extraction: {
+            blocks: result.extraction.blocks,
+            warnings: result.extraction.warnings,
+            diagnostics: result.extraction.diagnostics,
+          },
+          factCandidates: result.mapping.factCandidates,
+          skippedMappings: result.mapping.skipped,
+          persistence: result.persistence,
+          note: "Оригинальный DOCX сохранён вместе с SHA-256 и uploader ID. Все извлечённые значения остаются CANDIDATE до отдельной проверки менеджером.",
+        });
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось обработать DOCX." });
+      }
+      return;
     }
 
     if (req.method === "POST" && req.url === "/api/property-passport/collect") {
