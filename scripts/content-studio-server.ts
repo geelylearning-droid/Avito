@@ -2108,6 +2108,7 @@ const server = createServer(async (req, res) => {
         sendJson(res, 400, { error: "Укажите passportId, selectedLotId и допустимую constructionStage; audience необязателен." }); return;
       }
       try {
+        const buyerBrief = parseBuyerBriefInput(raw);
         const store = new PostgresPropertyPassportStore(pool);
         const model = new OpenAICopywriterModel(apiKey, modelName);
         const result = await generateNewBuildVariantsFromLatestPassport(store, model, {
@@ -2115,7 +2116,7 @@ const server = createServer(async (req, res) => {
           selectedLotId: raw.selectedLotId,
           constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
           ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
-          ...(parseBuyerBriefInput(raw) ? { buyerBrief: parseBuyerBriefInput(raw) } : {}),
+          ...(buyerBrief ? { buyerBrief } : {}),
         });
         if (result.status === "BLOCKED") {
           sendJson(res, 422, {
