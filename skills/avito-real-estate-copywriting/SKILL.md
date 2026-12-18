@@ -11,7 +11,7 @@ description: >
 ## Назначение и маршрутизация
 
 Работай с тем типом объекта, который указан пользователем или в паспорте:
-- **NEW_BUILD** — новостройка; дополнительно применяй `skills/avito-realty-listing/SKILL.md`.
+- **NEW_BUILD** — новостройка; обязательно применяй `skills/avito-realty-listing/SKILL.md` и единый контракт `docs/NEWBUILD_CONTENT_AND_GALLERY.md`.
   Если задача включает фото/обложку/порядок кадров/серию лотов, подключай
   `skills/avito-newbuild-gallery/SKILL.md`.
 - **RESALE** — вторичное жильё; не применяй сроки сдачи, ДДУ, эскроу и new-build gate.
