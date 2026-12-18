@@ -9,7 +9,10 @@ const base: NewBuildIntakeProfile = {
   constructionStage: "UNDER_CONSTRUCTION",
   city: "Казань",
   complexName: "Тестовый ЖК",
-  lots: [{ id: "lot-1", facts: [{ key: "area", value: 54, scope: "LOT", verified: true }] }],
+  lots: [{ id: "lot-1", facts: [
+    { key: "area", value: 54, scope: "LOT", verified: true },
+    { key: "availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: "2026-12-18T12:00:00.000Z", checkedBy: "manager-1", checkEvidenceReference: "inventory/lot-1/status" },
+  ] }],
   complexFacts: [{ key: "courtyard", value: "closed", scope: "COMPLEX", verified: true }],
   media: [
     { id: "plan", name: "План", kind: "UNIT_PLAN", subjectScope: "LOT", lotId: "lot-1", source: "DEVELOPER", rights: "CONFIRMED", isVisualization: false },
