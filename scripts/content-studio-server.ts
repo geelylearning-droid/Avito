@@ -724,8 +724,11 @@ document.getElementById("passport-candidate-results").addEventListener("click",a
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId)+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить решение");
   passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;
-  card.remove();
-  passportStatus.textContent="Решение сохранено. Создана DRAFT-версия v"+data.version.version+". Остальные факты нужно проверить отдельно.";
+  if(action==="RECHECK"){
+   card.querySelector(".verdict").textContent="CANDIDATE · актуальность проверена";
+   card.querySelectorAll("[data-fact-action='RECHECK']").forEach(el=>el.remove());
+  }else card.remove();
+  passportStatus.textContent=(action==="RECHECK"?"Актуальность перепроверена, факт остался кандидатом. ":"Решение сохранено. ")+"Создана DRAFT-версия v"+data.version.version+". Остальные факты нужно проверить отдельно.";
   await passportRefreshVersions();
  }catch(error){passportStatus.textContent=error.message;button.disabled=false;}
 });
