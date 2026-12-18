@@ -107,6 +107,10 @@ Still required:
 - forecast calibration and stress testing;
 - continuous measurement of contribution-margin lift.
 
+## Temporary Content Studio acceptance access
+
+**Status: protected-hosting preparation in progress; no public service deployed.** GitHub prior-art inspection found no existing deployment manifest or Content Studio authentication layer. The server now has HTTP Basic Auth support for all application routes, a generic unauthenticated health check, security headers, and a fail-closed requirement for a 16+ character password when binding outside loopback. `tsx` is available at runtime through `npm start`. A temporary Render web service is the selected hosting route; connection to the user's Render account is still required. Use only `OPENAI_API_KEY` and unique Content Studio credentials as provider secrets; omit PostgreSQL, Avito and CRM credentials for the initial Buyer Brief acceptance. Deploy only after CI verifies the code and confirm HTTPS plus unauthorized-request rejection before sharing access. Shut down the service after acceptance.
+
 ## Current development priority
 
 1. **P0: Data-to-margin and spend reconciliation.** Connect Avito item/spend/contacts to CRM leads and financial deals using stable IDs; report missing links and coverage. The daily economic snapshot now uses exact exposure-period CRM contact IDs, includes later deal closures through a shared 90-day maturity horizon, and requires separate lead and financial completeness watermarks before claiming FULL_ROMI. An exact-window promotion-spend reconciliation now reads persisted Stats and agent promotion ledger into the daily run summary, including cross-period outstanding reservations. It deliberately labels unexplained differences as unmatched, and fails closed unless account scope and ledger authority are verified. Next: audit these two verification gates against a live Avito account, then add persistent reconciliation history and an operator-facing financial center; validate attribution against real agency exports.
