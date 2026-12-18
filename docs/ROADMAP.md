@@ -360,5 +360,5 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - Removed uncalibrated 0.98/0.99 extraction-confidence values from the Notion fact table. Numeric confidence must not be invented.
 - Added mandatory pre-output passport QA to `skills/avito-property-passport/SKILL.md`: exact locator verification, date-type separation, source URL checks, identity quarantine, confidence calibration, legal/project disclaimer capture, live Notion schema inspection, and reproducibility test.
 - Full audit: `docs/audits/METROPOL_PASSPORT_GENERATION_AUDIT.md`.
-- Commits: skill QA gate `c302fb6b5dde98e3cce33d2da7abab10cda82773`; audit `c0f773954575e9632060177953a41261494c4dfd`.
+- Commits: skill QA gate `c302fb6b5dde98e3cce33d2da7abab10cda82773`; audit latest correction `8b4aae5c201caaa2be1f6ee06deb54891c6f96a4`.
 - **Status:** first test is useful as a research draft, not yet accepted as a production passport. Remaining: add canonical per-fact IDs/subject IDs and observation metadata to the Notion page-body register; keep manager verification and target DB integration separate from source collection. No manager approval or production DB validation is claimed.
