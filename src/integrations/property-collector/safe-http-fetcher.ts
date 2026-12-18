@@ -267,10 +267,11 @@ export async function fetchPublicHtml(
         throw new Error("Compressed responses are not accepted by this bounded HTML adapter.");
       }
 
-      const body = typeof response.body === "string"
-        ? response.body
-        : Buffer.from(response.body).toString("utf8");
-      const byteLength = Buffer.byteLength(body, "utf8");
+      const bodyBytes = typeof response.body === "string"
+        ? Buffer.from(response.body, "utf8")
+        : Buffer.from(response.body);
+      const body = bodyBytes.toString("utf8");
+      const byteLength = bodyBytes.byteLength;
       if (byteLength > maxBytes) throw new Error("Public page exceeds the configured response-size limit.");
 
       return {
@@ -278,6 +279,7 @@ export async function fetchPublicHtml(
         statusCode: response.statusCode,
         contentType,
         body,
+        bodyBytes,
         resolvedAddresses: addresses.map((item) => item.address),
       };
     }
