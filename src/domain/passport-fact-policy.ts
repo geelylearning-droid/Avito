@@ -101,7 +101,8 @@ export function evaluatePassportFactPolicies(
     if (!source) continue;
 
     const policy = passportFactPolicyFor(fact.factKey);
-    const isVolatileOfferFact = /(?:^|\\.)(?:price|availability|mortgage|installment|payment_terms|promotion)(?:$|\\.)/i.test(fact.factKey);
+    const volatileKeys = new Set(["price", "availability", "mortgage", "installment", "payment_terms", "promotion"]);
+    const isVolatileOfferFact = volatileKeys.has(fact.factKey.split(".").at(-1)?.toLowerCase() ?? "");
     if (isVolatileOfferFact &&
         (fact.status === "VERIFIED" || fact.status === "OPERATOR_CONFIRMED") &&
         (!fact.checkedAt || !fact.checkedBy || !fact.checkEvidenceId)) {
