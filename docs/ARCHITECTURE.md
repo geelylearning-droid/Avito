@@ -447,3 +447,16 @@ The unified copywriting entrypoint remains the only top-level writing workflow. 
 - Mortgage, market, delivery, school-distance and investment claims from working research drafts are not advertising facts without current primary evidence and exact applicability.
 - Reuse Buyer Brief, claim ledger, title experiments, conversion intelligence and Creative Performance Learning. No duplicate JTBD database, headline generator, scorecard or experiment store.
 - A creative winner is judged across the funnel and qualified outcomes, not by editorial preference or CTR alone. Matched listing comparisons are not visitor-level randomized A/B tests.
+
+
+### Creative experiment implementation boundaries
+
+The current codebase contains more than one bounded experiment workflow and must not be replaced by a new parallel engine:
+
+- Title experiments (migrations 0050–0051) persist matched-listing plans, operator-confirmed active content-version assignments and aligned metrics.
+- Description experiments (migrations 0052–0053) persist matched-listing assignments, baseline/confounder events and append-only offline evaluation snapshots. Their evaluator is deliberately `OBSERVATION_ONLY`; source labels do not authenticate Avito metrics.
+- Cover/gallery code validates single-variable media changes and proposes experiments, but an equivalent persistent media experiment lifecycle/evaluator was not found.
+- Generic decision learning persists assignments/exposures and has power/evidence gates, but `deriveControlledEvidence` currently sets `deliveryVerified=false`; no controlled causal outcome can pass until authoritative platform delivery evidence is integrated.
+- Listing Conversion Intelligence and query-to-content learning remain observational, not causal.
+
+The next integration layer should first read/adapt these existing records into a common experiment view. Keep existing stores and APIs; do not create new generic experiment tables until adapter compatibility and actual unmet needs are demonstrated. Full audit: `docs/audits/CREATIVE_EXPERIMENTS_PRIOR_ART_AUDIT.md`.
