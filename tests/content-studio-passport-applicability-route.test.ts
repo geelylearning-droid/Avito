@@ -30,3 +30,11 @@ test("normalized fact registry endpoint is authenticated, read-only and validate
   assert.ok(body.includes("rawLimit > 100"), "route must cap page size");
   assert.ok(body.includes("PASSPORT_FACT_REGISTRY_NOT_READY"), "missing migration must return an explicit setup response");
 });
+
+test("Content Studio can reopen a saved passport and restore its fact review queue", () => {
+  assert.ok(source.includes('id="passport-open-id"'), "operator must be able to enter a saved passport ID");
+  assert.ok(source.includes('id="passport-open"'), "operator must have an explicit open action");
+  assert.ok(source.includes('fetch("/api/property-passport/"+encodeURIComponent(passportId)'), "saved passport must be loaded from the authenticated latest-snapshot API");
+  assert.ok(source.includes("passportRenderReviewCards(data.passport.facts||[])"), "reopened snapshots must restore the manager review queue");
+  assert.ok(source.includes("await passportRefreshFactRegistry()"), "reopened passports must refresh the normalized read view");
+});
