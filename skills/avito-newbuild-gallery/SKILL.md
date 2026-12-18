@@ -7,7 +7,10 @@ description: Планирует и проверяет фотогалерею, о
 
 Используй вместе с `skills/avito-real-estate-copywriting/SKILL.md`, `skills/avito-realty-listing/SKILL.md` и `docs/NEWBUILD_CONTENT_AND_GALLERY.md`. Галерея и текст должны использовать один паспорт фактов, один Buyer Brief и один First-screen contract из `skills/avito-real-estate-copywriting/references/AVITO_COPYWRITING_SPEC.md`: сегмент + главный подтверждённый факт + совпадающая плашка обложки и хук первых 200 знаков.
 
-## Workflow
+## Общий контракт паспорта и media hand-off
+
+Используй `docs/PROPERTY_DATA_CONTRACT.md` как единый источник правил scope, source/evidence, статусов и передачи данных. Не считай `confidence` оценкой правдивости изображения или источника. Медиа со статусом прав `PENDING`, `UNKNOWN` или `DENIED` не включай в публичную галерею и не предлагай как готовый кадр; запрашивай подтверждение. Сохраняй исходный scope и label: REAL, SHOWROOM, VISUALIZATION, PLAN, PROGRESS. Не переноси медиа ЖК на конкретный лот без evidence применимости.
+
 
 1. Определи scope: конкретный лот, общая карточка ЖК или серия лотов; зафиксируй стадию строительства.
 2. Инвентаризируй только реально предоставленные материалы: план, реальные фото лота/шоурума, визуализации, фасад, стройка с датой, двор/лобби, вид, локация, видео, документы.
