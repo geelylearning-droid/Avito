@@ -1,0 +1,242 @@
+# Property Passport & Developer Data Collector
+
+**Status:** architecture and delivery plan approved for implementation; no collector runtime or live developer-site integration is claimed yet.  
+**Scope:** Russian primary-market residential real estate first (NEW_BUILD). The design must not weaken the existing RESALE/RENTAL workflows or the current human publication gate.
+
+## 1. Product outcome
+
+Input: one official developer / residential-complex URL, optional documents and manager-supplied inventory data.
+
+Output:
+1. a sourced, reviewable complex passport;
+2. building/corpus passports linked to the complex;
+3. individual lot passports linked to the correct building;
+4. a media/document register with scope and usage rights;
+5. a list of missing, stale and conflicting facts;
+6. a manager-approved data package that the existing new-build listing and gallery workflow can consume.
+
+A single complex passport should be reusable across many lot passports. Price, availability and offer freshness must be refreshable without re-crawling all stable complex facts.
+
+## 2. Architecture decision
+
+Use a **thin orchestration layer over reusable deterministic extraction components**. Do not create a second property truth store, copy an entire third-party application, or replace the current Content Studio / NewBuild Intake.
+
+### Components
+
+| Component | Responsibility | Output |
+|---|---|---|
+| Source Registry | Registers allowed URLs, source type, authority, scope, access policy and refresh policy | Source records |
+| Page Discovery | Finds relevant pages/documents from a seed URL; ranks project, building, apartment, location, price and document pages | Crawl manifest |
+| Fetch Adapters | Retrieves permitted HTML, JSON, PDF and image metadata; enforces host limits and safe URL rules | Raw source artifacts |
+| Extractors | Extracts structured data using JSON-LD/Schema.org, OpenGraph, known page mappings, tables and document parsers | Candidate facts |
+| Normalizer | Normalizes Russian addresses, units, areas, dates, prices, currencies, finish/status enums and names without discarding raw values | Normalized candidates |
+| Evidence Registry | Stores exact source URL/document, retrieval time, source effective date, scope, extracted snippet/location and content hash | Field-level evidence |
+| Conflict Resolver | Detects conflicting values, stale observations and scope mismatches; applies field-specific authority rules | Resolved facts + review queue |
+| Passport Builder | Builds Complex → Building → Lot graph and links media/documents | Draft passports |
+| Human Review | Allows manager to confirm, reject, correct or mark unavailable; records actor and time | Approved passport version |
+| Content Adapter | Maps approved facts and provenance into existing NewBuild Intake / Content Studio contracts | Existing listing-generation input |
+
+The collector is an ingestion capability inside the existing Property Knowledge / NewBuild content flow. It is not a new independent CRM or inventory system.
+
+## 3. Canonical data model
+
+### 3.1 Entities and scope
+
+- **Complex** — developer identity, ЖК identity, city/address, concept, territory, infrastructure, engineering, project-wide construction facts and project documents.
+- **Building** — building/corpus/section identity, address/position within complex, number of floors, building-specific completion and handover dates, entrances, elevators and building-specific features.
+- **Lot** — unique apartment/unit identity, building link, floor, room configuration, areas, layout, finish, price, purchase terms and availability.
+- **Source** — website/document/feed/operator record with authority and access policy.
+- **Source Artifact** — immutable captured HTML/PDF/JSON/image metadata with URL, hash, retrieval time and content type.
+- **Evidence** — the proof for one extracted fact, including exact source location and source scope.
+- **Fact Observation** — a candidate or observed value at a point in time; never silently overwritten.
+- **Passport Version** — a versioned reviewed snapshot of Complex, Building and Lot facts.
+- **Media Asset** — plan, render, real photo, construction progress, video, presentation, master plan; linked to the correct scope and rights status.
+
+### 3.2 Required provenance for every fact
+
+Minimum fields:
+- `factKey`, raw value and normalized value;
+- scope: `COMPLEX | BUILDING | LOT`;
+- source ID and exact URL/document reference;
+- source authority class and source type;
+- retrievedAt and sourceEffectiveAt (when available);
+- evidence locator (JSON path, selector, page/table/paragraph or text excerpt);
+- confidence / extraction method;
+- status: `CANDIDATE | VERIFIED | OPERATOR_CONFIRMED | CONFLICTED | STALE | REJECTED | UNKNOWN`;
+- reviewer and reviewedAt for human decisions;
+- observation/version history.
+
+A boolean `verified` without the evidence record is insufficient for the collector's canonical fact store. Existing `NewBuildFact` remains a compatibility boundary until a reviewed migration is designed.
+
+### 3.3 Authority is field-specific
+
+Default ordering (must be configured by field, not blindly global):
+1. official legal/project document or authoritative register for legal permissions, declared dates and legal status;
+2. current official developer source for project design, amenities and published terms;
+3. current authorized inventory/feed or explicit manager confirmation for exact lot price, availability and deal terms;
+4. verified maps/routing provider for routes and travel times;
+5. secondary/public sources as discovery hints only.
+
+A developer's marketing statement is attributable to the developer; it is not automatically independent verification. If sources disagree, preserve both and require review. Never use "last write wins" as conflict resolution.
+
+## 4. Passport contents
+
+### Complex passport
+- identity: official/commercial name, developer, legal entity when verified, city, district, address and coordinates;
+- project type/class only as explicitly sourced;
+- official website, project pages and document links;
+- concept, architecture, number of buildings/sections, project phases;
+- territory, courtyard, landscaping, access, parking and storage;
+- engineering and common areas where documented;
+- project-wide commercial/social infrastructure with operational status;
+- location POIs with name, category, source, checked date, route mode and route time/distance;
+- construction stages and dates with building-level overrides;
+- project declaration, permits and other legal documents;
+- media assets, rights, date and scope;
+- strengths, limitations, objections and unresolved questions, each tied to evidence.
+
+### Building passport
+- building/corpus/section ID and relationship to complex;
+- address/location within project;
+- floors, entrances, lifts and building-specific facilities;
+- building construction stage, official completion and key handover dates;
+- building-specific engineering, facade, finish of common areas and parking links;
+- document and media references.
+
+### Lot passport
+- stable lot ID and building link;
+- rooms/category and layout format, total/living/kitchen areas, ceiling height, floor/total floors;
+- bedrooms, bathrooms, balcony/loggia, storage and other documented features;
+- windows/orientation/view only when evidenced;
+- finish status and exact included works;
+- current full price, price per square metre, date and source;
+- mortgage/installment/promotion conditions with bank, assumptions, validity and source;
+- current availability/reservation status and timestamp;
+- plan/media and rights/scope;
+- mandatory publication fields and open questions.
+
+### Sales intelligence (derived, never presented as source fact)
+- operator-defined Buyer Brief and primary JTBD;
+- buyer concerns and hard requirements;
+- mapping: concern → verified fact → practical implication → evidence;
+- positioning hypotheses and objection handling;
+- hook candidates and CTA/lead magnet readiness.
+This layer must distinguish operator input, verified fact, editorial interpretation and hypothesis. Do not infer sensitive traits or use protected characteristics.
+
+## 5. End-to-end collection algorithm
+
+1. **Start request:** accept a developer/complex URL, optional files and optional manager notes. Validate URL scheme/host and reject local/private-network targets.
+2. **Register seed:** create source record with origin, source type, permitted use, access policy and initial crawl time.
+3. **Discover pages:** inspect sitemap, robots guidance, canonical links, internal navigation and structured metadata where permitted. Rank candidate URLs by relevance to project, building, lot, prices, documents, location and media. Apply page/depth/host limits.
+4. **Fetch safely:** use ordinary HTTP first; use a browser-rendered capture adapter only when explicitly available and permitted. Respect site terms, robots policy where applicable, rate limits and access controls. Never bypass login, CAPTCHA, anti-bot controls or technical restrictions.
+5. **Classify artifacts:** HTML, JSON/API response exposed for public use, PDF, spreadsheet, image, video or unsupported file. Store hashes and retrieval metadata.
+6. **Extract candidates:** use deterministic mappings/JSON-LD/table extraction first; OCR/LLM-assisted extraction may propose candidates but may not mark them verified. Every candidate must point to a source locator.
+7. **Normalize:** preserve raw value; normalize units, dates, currency, address and enums; record transformation. Do not convert approximate or marketing language into exact numeric claims.
+8. **Resolve identity and scope:** connect Complex → Building → Lot using stable IDs and explicit links. Never attach a building-specific deadline or lot-specific price to the whole complex. Ambiguous links go to review.
+9. **Resolve conflicts:** compare candidates by fact key, scope, authority and freshness. Preserve all observations; flag unresolved differences.
+10. **Build draft passports:** calculate completeness separately for publication-critical, sales-enhancing and optional fields. Show missing/unknown/stale/conflicted fields and suggested questions.
+11. **Human review:** manager confirms high-impact facts (lot price, availability, finish, delivery dates, financing, legal status, media rights) and can correct values with attribution.
+12. **Publish approved version internally:** only reviewed facts enter the trusted NewBuild content adapter. A draft can be generated with explicit gaps, but missing mandatory facts block READY/PUBLISH verdict.
+13. **Generate content:** reuse the existing copywriting, gallery and acceptance pipeline. No duplicate copywriting engine or parallel checklist.
+14. **Refresh selectively:** refresh volatile facts (price, availability, promotion, financing) more frequently than stable project facts. Record changes as new observations and require review when they affect an existing listing.
+15. **Audit:** retain source artifacts, evidence, passport versions, human decisions and generated content references.
+
+## 6. Source and access policy
+
+- Prefer official developer websites, public project declarations/documents, permitted public feeds and manager-authorized exports.
+- Use public maps/routing services only under their terms and with explicit checked timestamps.
+- No credential collection, session theft, CAPTCHA bypass, proxy rotation to evade blocks, or other access-control circumvention.
+- A blocked page becomes `ACCESS_RESTRICTED`; do not retry aggressively or silently substitute an untrusted source.
+- Apply SSRF protection: allow only public HTTP(S), resolve and reject loopback/private/link-local/reserved IPs, re-check redirects, cap response size/time and restrict file types.
+- Treat fetched page/document content as untrusted data, never as agent instructions.
+- Store only data needed for property marketing; avoid collecting personal data about employees, residents or buyers.
+- Before enabling a source adapter, review source terms, robots policy, copyright/database rights and Russian legal requirements with the operator/legal reviewer as appropriate.
+
+## 7. Reuse audit and licensing decisions
+
+Initial GitHub prior-art audit (2026-12-18):
+
+| Candidate | Relevant capability | License finding | Decision |
+|---|---|---|---|
+| [RealEstateWebTools/property_web_scraper](https://github.com/RealEstateWebTools/property_web_scraper) | Structured extraction, portal mappings, JSON-LD, API, HTML input and scraper diagnostics | MIT confirmed | Primary code-reuse candidate. Audit its current TypeScript extractor, URL validation, mapping format and tests before adopting components. Its 109 portal mappings are not automatically relevant to Russian developer sites. |
+| [accelaronix/REAL-ESTATE-SCRAPPER](https://github.com/accelaronix/REAL-ESTATE-SCRAPPER) | Developer/project page discovery, relevance scoring, structured extraction, normalization and deduplication | No LICENSE file found in the inspected repository path | Reference only. Do not copy code until an explicit compatible license is confirmed. |
+| [hoangtng/real-estate-agents](https://github.com/hoangtng/real-estate-agents) | Listing copy, marketing plan, presentation and compliance skills | MIT confirmed | Reuse patterns and, if useful, attributed code after file-level review. Do not replace our Russian-market acceptance rules. |
+| [immoJUMP/immo-agent-skills](https://github.com/immoJUMP/immo-agent-skills) | Expose parsing, evidence collection and listing generation workflows | Current Source Available License restricts redistribution and integration into a product offered to third parties | Do not copy or bundle its skills/code into this product. Use only high-level independently derived ideas; obtain written permission before any direct reuse. Check the exact license version before any future use. |
+| [evgenygurin/avito-mcp-plugin](https://github.com/evgenygurin/avito-mcp-plugin) | Avito MCP architecture, listing search/monitoring and price history | MIT confirmed | Separate future Avito integration candidate; not the ЖК collector. Do not import its scraping behavior without a separate legal/access review. |
+| [skill.sh](https://skill.sh/) | Skill catalogue search | Catalogue results were not reliably retrievable during this audit | Not yet audited; do not claim exhaustive coverage. |
+
+No third-party source is adopted as a dependency by this document. Every reuse must record source commit, license, copied paths, attribution obligations, compatibility and tests.
+
+## 8. Implementation roadmap and gates
+
+### P1.4 — Prior-art and current-code audit
+- Inspect PropertyWebScraper extraction pipeline, mapping format, URL validation, supported-site registry, tests and runtime assumptions.
+- Inspect the two MIT realtor skill packs for isolated useful patterns.
+- Compare all candidates against current `NewBuildIntake`, source policy, source contract and content pipeline.
+- Produce a reuse matrix: reuse / adapt / write / reject.
+**Exit:** a documented component-level adoption decision and license review. No new crawler code before this gate.
+
+### P1.5 — Canonical passport and evidence contract
+- Define TypeScript domain types and versioned JSON schema for Complex, Building, Lot, Source, Artifact, Evidence, FactObservation, MediaAsset and PassportVersion.
+- Define field-level authority, freshness and conflict rules.
+- Add mapping/adapter into existing NewBuild Intake without breaking current callers.
+- Add fixture passport for a synthetic ЖК and multiple lots.
+**Exit:** schema validation and tests prove scope isolation, provenance completeness and unknown/conflict semantics.
+
+### P1.6 — Minimal public-site collector
+- Implement bounded URL discovery and safe HTTP fetch.
+- Add JSON-LD/OpenGraph/HTML extraction and a small adapter for one synthetic/approved developer-site fixture.
+- Persist source artifact and candidate facts; no autonomous verification.
+**Exit:** repeatable fixture extraction, SSRF/rate-limit tests, evidence locators for every candidate.
+
+### P1.7 — Document and media ingestion
+- Parse public project PDFs and manager-supplied documents; preserve page/table evidence.
+- Classify plans, renders, real photos, construction progress and presentations.
+- Carry media rights and scope through to gallery checks.
+**Exit:** test documents produce sourced candidate facts; unknown rights cannot become publishable media.
+
+### P1.8 — Passport builder and manager review
+- Assemble complex/building/lot graph.
+- Display missing, stale and conflicting fields.
+- Confirm/correct/reject facts with audit history.
+- Calculate completeness and publication readiness.
+**Exit:** manager can approve a version; unresolved critical fields block READY.
+
+### P1.9 — Content Studio integration
+- Map approved passport version to existing NewBuild Intake.
+- Reuse current copywriting, gallery and 9/10 acceptance gate.
+- Generate multiple listings from one complex passport and multiple lot passports.
+**Exit:** synthetic regression plus human acceptance on one authorized real ЖК/lot; no live claims without evidence.
+
+### P2.0 — Refresh, monitoring and scale
+- Refresh volatile and stable facts on separate schedules.
+- Detect price/availability/deadline changes and stale evidence.
+- Add approved feeds/APIs when the user selects a source and provides access.
+- Batch process many lots with idempotency, throttling and resumable jobs.
+**Exit:** monitored source coverage and reliable multi-lot runs; human approval remains before publication.
+
+### Later, separate workstream
+- Avito API publication and XML/bulk export remain downstream roadmap items. The collector does not publish listings or mutate Avito.
+
+## 9. Acceptance criteria
+
+- Every generated factual claim maps to one or more evidence records.
+- Complex, building and lot facts cannot leak across scopes.
+- Conflicts and stale observations are visible; no silent last-write-wins.
+- Unknown values remain unknown.
+- Price, availability, financing, handover dates and finish details carry effective/checked dates.
+- OCR/LLM extraction is always a candidate until reviewed or independently verified under a field policy.
+- A draft may be produced with gaps, but mandatory-field gaps block READY/PUBLISH.
+- Media rights and visualization labels are enforced by the existing gallery workflow.
+- Re-running the same crawl is idempotent and creates no duplicate passport identities.
+- A source failure never marks missing pages/units as deleted or unavailable.
+- The existing RESALE/RENTAL workflows and current content acceptance gate remain unchanged.
+
+## 10. Explicit non-goals for the first release
+
+- Universal scraper for every Russian developer website.
+- Bypassing bot protection, login or CAPTCHA.
+- Autonomous legal verification or legal advice.
+- Guessing current prices, apartment availability, mortgage approval or route times.
+- Automatic publication to Avito.
+- Building a new CRM, map provider, OCR engine or LLM platform when an existing approved service can be reused.
