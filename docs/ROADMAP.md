@@ -511,7 +511,10 @@ Specification: [docs/CREATIVE_PERFORMANCE_LEARNING.md](CREATIVE_PERFORMANCE_LEAR
 - Existing observational comparison: docs/LISTING_CONVERSION_INTELLIGENCE.md and src/application/content/listing-conversion-intelligence.ts. It compares title/description/photo/response features using matched property cohorts, explicitly forbids causal claims and requires conservative independent-listing sample thresholds.
 - Existing query-to-content learning: docs/QUERY_CONTENT_VERSION_LEARNING.md. This is query-linked observational analysis, not a randomized experiment.
 - Existing cover recommendation: src/application/content/cover-intelligence.ts. It identifies candidates; actual conversion impact still requires controlled measurement.
-- Existing JTBD foundation: Buyer Brief, primaryGoal, fact-grounded buyer-fit checks and buyer-question coverage in the content acceptance workflow. The separate new JTBD skill file mentioned by the owner was not found in the accessible main-branch skills tree at the time of this update; its exact path/content must be reviewed before claiming integration.
+- JTBD research now reviewed from branch `geelylearning-droid-patch-3`, commit `7dfdbe1c3377326077f17666179f105193fcb957`: `JTBD для новостроек Воронежа сегменты, тексты, реклама.md`. Adopted the situation-based job statement and Push / Pull / Anxiety / Habit prompts; six local scenario groups remain hypotheses pending CRM/interview validation. Unverified market and mortgage figures are not adopted as ad facts.
+- Headline-writing research now reviewed from the same branch: `Навык заголовки, которые конвертируют (новостройки).md`. Adopted one idea/one verified differentiator and platform-aware title handling. Rejected the unverified universal Avito 50-character limit and Cian 33-character/Premium claims; current category form/API/autoload schema takes precedence.
+- Added subordinate references `skills/avito-real-estate-copywriting/references/BUYER_JTBD_REFERENCE.md` and `HEADLINE_WRITING_STANDARD.md`; integrated them into the single copywriting entrypoint. Audit: `docs/audits/HEADLINE_AND_JTBD_RESEARCH_AUDIT.md`.
+- P1.20.1 prior-art/path audit is complete for both supplied files. Existing Buyer Brief, title experiment registry, title research and conversion intelligence are reused; no duplicate skill entrypoint, scorecard or experiment store is created.
 
 ### Product target
 
@@ -519,7 +522,7 @@ One evidence-aware optimization loop across structured title fields, title where
 
 ### Implementation sequence
 
-1. **P1.20.1 — Prior-art and current-code audit:** finish path-level review of the new title/JTBD skills; map them to current title research, Buyer Brief, acceptance gate, title experiment registry and conversion intelligence. Reuse existing code; do not duplicate scorecards or experiment stores.
+1. **P1.20.1 — Prior-art and current-code audit: COMPLETE for the two supplied branch files.** The title and JTBD materials have been audited, risk-qualified, distilled into subordinate references and integrated into the unified copywriting skill. Remaining research validation (live platform title schema and real CRM/interview hypotheses) is tracked below; it does not reopen the source-file audit.
 2. **P1.20.2 — Unified component experiment contract:** introduce componentKey, immutable control/variant payloads and diff, scope, experimental unit, assignment, confirmed activation/delivery, primary metric, guardrails, sample/power plan, metric windows and outcome completeness. Preserve existing title API compatibility.
 3. **P1.20.3 — Versioned creative snapshots:** exact versioning for title/structured fields, description blocks, JTBD framing, media asset and gallery order, CTA and lead-magnet deliverable; keep property facts and media rights/provenance separate from copy variants.
 4. **P1.20.4 — Operator learning panel:** hypothesis backlog, experiment readiness, control/variant, assignments, live activation evidence, data completeness, statistical uncertainty, guardrails, KEEP/CHANGE/REMOVE/ADD/TEST NEXT feedback and audit history.
