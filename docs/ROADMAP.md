@@ -129,16 +129,18 @@ Still required:
 
 ## P1.4.2 — Presentation-first CTA for new-build listings
 
-**Status: DEFAULT PRODUCT DIRECTION APPROVED; asset readiness remains per-lot and must be verified.**
+**Status: DEFAULT CTA DIRECTION APPROVED; presentation generation explicitly OUT OF SCOPE for Avito.**
 
 - The preferred new-build CTA is a request for the approved presentation of the ЖК and exact apartment through Avito chat, rather than a generic “ask us for details”.
-- The presentation should help the buyer inspect the offer from available visual angles and understand the apartment/project: dimensioned floor plan, approved photographs/renders, available video, lot characteristics, finish specification and verified purchase terms.
+- The presentation, if it already exists, should help the buyer inspect the offer from available visual angles and understand the apartment/project: dimensioned floor plan, approved photographs/renders, available video, lot characteristics, finish specification and verified purchase terms.
 - The wording must list only actual, current, rights-cleared assets. “See it from different angles” / “full visual overview” is permitted only when sufficient photographs, renders or video are actually included; distinguish project renders from photographs of completed construction.
 - CTA shape: one action, one channel, one exact deliverable and one confirmed delivery SLA. Example pattern: “Напишите в чат «Презентация» — отправим [confirmed contents] в течение [confirmed SLA]”.
-- This extends the existing `lead-magnet-workflow.md` and `presentation-template.md`; no parallel lead-magnet system is created. The strict NEW_BUILD gate still blocks publication if the presentation (or another approved lead magnet allowed by the gate) is not real, current, deliverable and SLA-backed.
+- This extends the existing `lead-magnet-workflow.md` and `presentation-template.md`; no parallel lead-magnet system is created. Avito only checks and offers an existing external presentation. It does not create, edit, render or export presentations.
 - For the «Метрополь» test lot, the actual presentation file, included media, approval, responsible manager and delivery SLA are not yet verified. Do not claim that this lot already has such a package.
 
 **Next:** request/assemble the exact-lot presentation asset record, verify its contents and then use the presentation-first CTA in the next regenerated listing.
+
+- **Explicit exclusion:** a presentation generator (slide authoring, visual engine, PDF assembly/export, template editor and presentation production workflow) is a separate large product for a separate environment. It must not be added as an Avito milestone or dependency. If the user later starts that product, it requires its own project, architecture, prior-art review and roadmap.
 
 ## P1.4.1 — Operator review regression: ЖК «Метрополь», one-bedroom LOT
 
