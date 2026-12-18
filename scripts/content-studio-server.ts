@@ -740,7 +740,7 @@ async function passportSaveApplicability(payload){
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить связь применимости");
   passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;
   document.getElementById("passport-app-rationale").value="";
-  passportRenderApplicability();passportStatus.textContent="Связь применимости сохранена в новой DRAFT-версии v"+data.version.version+".";
+  passportRenderApplicability();await passportRefreshFactRegistry();passportStatus.textContent="Связь применимости сохранена в новой DRAFT-версии v"+data.version.version+".";
   await passportRefreshVersions();
  }catch(error){passportStatus.textContent=error.message;}
  finally{button.disabled=false;}
@@ -768,6 +768,7 @@ passportCreateButton.addEventListener("click",async()=>{
   passportWorkspaceState={passportId:data.passportId,sourceId:data.sourceId,passport:data.passport,version:data.version.version};
   passportUploadFields.hidden=false;
   passportStatus.textContent="Паспорт создан: "+data.passportId+". Теперь загрузите DOCX. Версия 1 сохранена как DRAFT.";
+  await passportRefreshFactRegistry();
   await passportRefreshVersions();
  }catch(error){passportStatus.textContent=error.message;}
  finally{passportCreateButton.disabled=false;}
@@ -788,6 +789,7 @@ passportUploadButton.addEventListener("click",async()=>{
   passportDocumentBlocks=data.extraction.blocks||[];
   passportRenderMappingRows(passportDocumentBlocks);
   passportReviewFields.hidden=false;
+  await passportRefreshFactRegistry();
   passportStatus.textContent="Оригинал сохранён. SHA-256: "+(data.artifact?.sha256||"вычислен сервером")+". Извлечено блоков: "+(data.extraction.diagnostics?.blockCount||0)+". Все значения требуют ручного сопоставления и проверки.";
   document.getElementById("passport-extraction-meta").textContent=(data.extraction.diagnostics?.blockCount||0)+" блоков · "+(data.extraction.diagnostics?.tableCount||0)+" таблиц · "+(data.extraction.diagnostics?.cellCount||0)+" ячеек";
   document.getElementById("passport-download-original").href='/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/artifacts/'+encodeURIComponent(passportArtifactId);
@@ -814,6 +816,7 @@ passportMapButton.addEventListener("click",async()=>{
   passportCandidateResults.innerHTML=(data.factCandidates||[]).length?"":'<p class="muted">Ни одно сопоставление не прошло проверку. Проверьте локаторы и ключи.</p>';
   passportCandidateResults.innerHTML+=(data.factCandidates||[]).map(f=>'<article class="result" data-passport-fact="'+esc(f.id)+'"><div class="result-top"><strong>Проверка факта: '+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div><div class="muted">'+esc(f.scope)+' / '+esc(f.subjectId)+'</div><p>'+esc(String(f.rawValue??""))+'</p><div class="field"><label>Причина / источник решения</label><input data-review-rationale placeholder="Основание решения" maxlength="1000"></div><div class="field"><label>Исправленное значение (только для исправления)</label><input data-review-value placeholder="Новое значение"></div><div class="result-actions"><button class="copy" type="button" data-fact-action="RECHECK">Проверить актуальность</button><button class="copy" type="button" data-fact-action="APPROVE">Подтвердить</button><button class="copy" type="button" data-fact-action="REJECT">Отклонить</button><button class="copy" type="button" data-fact-action="CORRECT">Исправить</button></div></article>').join("");
   passportRenderApplicability();
+  await passportRefreshFactRegistry();
   passportStatus.textContent="Создана новая DRAFT-версия. Кандидатов: "+(data.factCandidates||[]).length+". Ничего не подтверждено автоматически.";
   await passportRefreshVersions();
  }catch(error){passportStatus.textContent=error.message;}
@@ -832,7 +835,7 @@ document.getElementById("passport-candidate-results").addEventListener("click",a
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId)+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить решение");
   passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;
-  passportRenderApplicability();
+  passportRenderApplicability();await passportRefreshFactRegistry();
   if(action==="RECHECK"){
    card.querySelector(".verdict").textContent="CANDIDATE · актуальность проверена";
    card.querySelectorAll("[data-fact-action='RECHECK']").forEach(el=>el.remove());
