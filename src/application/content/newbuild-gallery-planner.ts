@@ -55,9 +55,13 @@ export function planNewBuildGallery(
 
   const concepts = new Set<NewBuildCoverCandidate["concept"]>();
   const coverCandidates: NewBuildCoverCandidate[] = [];
-  const coverEligible = [...eligible].sort((a, b) =>
-    (assessmentById.get(b.id)?.coverScore ?? 0) - (assessmentById.get(a.id)?.coverScore ?? 0)
-  );
+  const coverEligible = [...eligible].sort((a, b) => {
+    const priority = stagePriority(a, profile.constructionStage, profile.listingScope) -
+      stagePriority(b, profile.constructionStage, profile.listingScope);
+    if (priority !== 0) return priority;
+    return (assessmentById.get(b.id)?.coverScore ?? 0) -
+      (assessmentById.get(a.id)?.coverScore ?? 0);
+  });
   for (const item of coverEligible) {
     const concept = coverConcept(item);
     if (!concept || concepts.has(concept)) continue;
