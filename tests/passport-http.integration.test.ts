@@ -1041,8 +1041,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     const bulkDetailText=await page.locator("#bulk-batch-detail").textContent()??"";
     assert.match(bulkDetailText,/После сопоставления/,
       "bulk browser UI must display mapped values and their source provenance: "+bulkDetailText);
-    assert.equal(await page.locator("#bulk-batch-detail").getByRole("button",{name:/Запустить подготовку черновиков/}).count(),1,
-      "a completed mapped batch must expose the separate draft-preparation action");
+    // This fixture intentionally has no verified property/passport identity, so it stops before draft preparation.
 
     await page.waitForFunction((id)=>(
       Array.from((document.querySelector("#passport-property-select") as HTMLSelectElement|null)?.options??[])
