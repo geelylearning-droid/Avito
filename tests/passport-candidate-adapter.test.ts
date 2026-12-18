@@ -64,3 +64,51 @@ test("maps page metadata to a candidate without promoting it to verified", () =>
   assert.equal(fact.extractionMethod, "FIELD_MAPPING");
   assert.equal(fact.status, "CANDIDATE");
 });
+
+test("maps the same extracted name field to the selected entity scope", () => {
+  const nameCandidate: PageFieldCandidate = { ...candidate, fieldKey: "property.name", value: "ЖК Пример" };
+  const complexFact = toPassportFactCandidate(nameCandidate, {
+    id: "fact-complex-name",
+    scope: "COMPLEX",
+    subjectId: "complex-1",
+    sourceId: "developer-site",
+    evidenceId: "evidence-complex",
+    observedAt: "2026-12-18T12:00:00.000Z",
+  });
+  const buildingFact = toPassportFactCandidate(nameCandidate, {
+    id: "fact-building-name",
+    scope: "BUILDING",
+    subjectId: "building-1",
+    sourceId: "developer-site",
+    evidenceId: "evidence-building",
+    observedAt: "2026-12-18T12:00:00.000Z",
+  });
+  assert.equal(complexFact.factKey, "complex.name");
+  assert.equal(buildingFact.factKey, "building.name");
+});
+
+test("rejects lot-only fields when the caller tries to assign them to a complex", () => {
+  assert.throws(() => toPassportFactCandidate(candidate, {
+    id: "fact-wrong-scope",
+    scope: "COMPLEX",
+    subjectId: "complex-1",
+    sourceId: "developer-site",
+    evidenceId: "evidence-wrong-scope",
+    observedAt: "2026-12-18T12:00:00.000Z",
+  }), /cannot be assigned to passport scope/i);
+});
+
+test("does not allow a developer identity field to be attached to a lot", () => {
+  assert.throws(() => toPassportFactCandidate({
+    ...candidate,
+    fieldKey: "property.developer",
+    value: "Застройщик",
+  }, {
+    id: "fact-developer-on-lot",
+    scope: "LOT",
+    subjectId: "lot-42",
+    sourceId: "developer-site",
+    evidenceId: "evidence-developer",
+    observedAt: "2026-12-18T12:00:00.000Z",
+  }), /cannot be assigned to passport scope/i);
+});
