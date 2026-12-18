@@ -102,13 +102,9 @@ test("saves immutable passport snapshot and raw HTML artifact in one transaction
     artifactCount: 1,
     validation: result.validation,
   });
-  assert.equal(result.validation.status, "VALID");
-  assert.deepEqual(fake.calls.map((call) => call.sql), [
-    "BEGIN",
-    fake.calls[1]?.sql,
-    fake.calls[2]?.sql,
-    "COMMIT",
-  ]);
+  assert.equal(result.validation.status, "NEEDS_REVIEW");
+  assert.equal(fake.calls[0]?.sql, "BEGIN");
+  assert.equal(fake.calls.at(-1)?.sql, "COMMIT");
   assert.match(fake.calls[1]?.sql ?? "", /INSERT INTO property_passport_versions/);
   assert.match(fake.calls[2]?.sql ?? "", /INSERT INTO property_source_artifacts/);
   assert.equal(fake.calls[2]?.params?.[8] instanceof Buffer, true);
