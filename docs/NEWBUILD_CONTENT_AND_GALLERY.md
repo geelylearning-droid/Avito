@@ -42,7 +42,7 @@ The operator's explicit Buyer Brief priorities outrank default segment heuristic
 ## 3. Listing-generation workflow
 
 1. **Route and validate scope.** Confirm NEW_BUILD and whether the content describes one lot, the whole complex or a series. Never mix lot-specific and complex-wide facts.
-2. **Validate the passport.** Identify missing, stale, conflicting and unverified fields. Return a collection list instead of filling gaps.
+2. **Validate the passport.** Identify missing, stale, conflicting and unverified fields. Return a collection list instead of filling gaps. Block duplicate lot/media IDs, repeated fact keys within one lot or the complex passport, and empty/non-finite fact values; these can otherwise make evidence mapping ambiguous or mix lots.
 3. **Select positioning.** Use the operator's audience, primary goal, hard requirements, preferences and concerns first. Use one main audience/positioning; segment defaults are secondary.
 4. **Build the first-screen offer.** The opening lines should combine the actual object identity with the strongest relevant, evidenced fact. A concern without evidence becomes a practical question or follow-up, not a persuasive promise.
 5. **Draft the title and description.** Use exact property parameters and natural search language. No keyword tails, stuffing, unsupported urgency, generic hype or copied competitor text.
