@@ -12,7 +12,19 @@ export interface NewBuildFact {
   scope: NewBuildEvidenceScope;
   verified: boolean;
   sourceReference?: string;
+  evidenceReference?: string;
+  checkedAt?: string;
   buildingId?: string;
+  /** Keeps original scope while recording the explicitly approved target lot. */
+  appliesTo?: {
+    relationId: string;
+    targetScope: "LOT";
+    targetSubjectId: string;
+    rationale: string;
+    evidenceReference: string;
+    reviewedBy: string;
+    reviewedAt: string;
+  };
 }
 
 export interface NewBuildLot {
@@ -121,8 +133,19 @@ export function validateNewBuildIntake(profile: NewBuildIntakeProfile): NewBuild
           (typeof fact.value !== "string" && typeof fact.value !== "number")) {
         issues.push({ code: "lot_fact_value_invalid", severity: "BLOCK", message: "У факта квартиры должно быть непустое текстовое или конечное числовое значение.", lotId: lot.id });
       }
-      if (fact.scope !== "LOT") {
-        issues.push({ code: "lot_fact_scope_mismatch", severity: "BLOCK", message: "Факт ЖК нельзя хранить среди фактов отдельного лота.", lotId: lot.id });
+      const validDirectScope = fact.scope === "LOT" && fact.appliesTo === undefined;
+      const validExplicitApplicability = fact.scope !== "LOT" &&
+        fact.appliesTo?.targetScope === "LOT" &&
+        fact.appliesTo.targetSubjectId === lot.id &&
+        !!fact.appliesTo.relationId.trim() &&
+        !!fact.appliesTo.rationale.trim() &&
+        !!fact.appliesTo.evidenceReference.trim() &&
+        !!fact.appliesTo.reviewedBy.trim() && validDate(fact.appliesTo.reviewedAt);
+      if (!validDirectScope && !validExplicitApplicability) {
+        issues.push({ code: "lot_fact_scope_mismatch", severity: "BLOCK", message: "Факт другого scope допускается в лоте только через отдельную подтверждённую связь применимости к этому лоту.", lotId: lot.id });
+      }
+      if (fact.scope === "BUILDING" && fact.buildingId !== lot.buildingId) {
+        issues.push({ code: "lot_fact_building_applicability_mismatch", severity: "BLOCK", message: "Факт корпуса применён не к квартире из этого корпуса.", lotId: lot.id });
       }
       if (!fact.verified) {
         issues.push({ code: "lot_fact_unverified", severity: "REVIEW", message: "Факт квартиры не подтверждён и не может использоваться как установленное преимущество.", lotId: lot.id });
