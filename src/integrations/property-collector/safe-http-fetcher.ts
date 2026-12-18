@@ -24,6 +24,7 @@ export interface SafeHtmlFetchOptions {
   maxBytes?: number;
   maxRedirects?: number;
   hostLimiter?: HostRateLimiter;
+  allowedOrigins?: readonly string[];
   resolveHost?: (hostname: string) => Promise<ResolvedPublicAddress[]>;
   request?: (
     url: URL,
@@ -228,6 +229,10 @@ export async function fetchPublicHtml(
   }
 
   let currentUrl = validatePublicHttpUrl(input);
+  const allowedOrigins = options.allowedOrigins?.map((origin) => validatePublicHttpUrl(origin).origin);
+  if (allowedOrigins && !allowedOrigins.includes(currentUrl.origin)) {
+    throw new Error("Requested URL is outside the configured allowed origins.");
+  }
   const leases = new Map<string, HostRateLimitLease>();
   try {
     for (let redirectCount = 0; ; redirectCount += 1) {
@@ -250,7 +255,11 @@ export async function fetchPublicHtml(
         if (redirectCount >= maxRedirects) throw new Error("Public page exceeded the redirect limit.");
         const location = response.headers.location;
         if (!location) throw new Error("Redirect response did not include a Location header.");
-        currentUrl = validatePublicHttpUrl(new URL(location, currentUrl).toString());
+        const nextUrl = validatePublicHttpUrl(new URL(location, currentUrl).toString());
+        if (allowedOrigins && !allowedOrigins.includes(nextUrl.origin)) {
+          throw new Error("Redirect target is outside the configured allowed origins.");
+        }
+        currentUrl = nextUrl;
         continue;
       }
 
