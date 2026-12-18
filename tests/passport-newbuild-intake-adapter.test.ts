@@ -57,6 +57,12 @@ function passport(): PropertyPassportDraft {
       locatorKind: "TEXT_EXCERPT",
       locator: "inventory/lot-1/status",
       excerpt: "Лот 1-1204 — в продаже",
+    }, {
+      id: "evidence-3",
+      sourceId: "source-2",
+      locatorKind: "TEXT_EXCERPT",
+      locator: "inventory/lot-2/status",
+      excerpt: "Лот 1-1205 — в продаже",
     }],
     facts: [
       {
@@ -103,7 +109,7 @@ function passport(): PropertyPassportDraft {
         rawValue: "В продаже",
         normalizedValue: "AVAILABLE",
         sourceId: "source-2",
-        evidenceId: "evidence-2",
+        evidenceId: "evidence-3",
         status: "VERIFIED",
         extractionMethod: "MANUAL",
         confidence: 1,
@@ -112,7 +118,7 @@ function passport(): PropertyPassportDraft {
         reviewedAt: timestamp,
         checkedAt: timestamp,
         checkedBy: "manager-1",
-        checkEvidenceId: "evidence-2",
+        checkEvidenceId: "evidence-3",
       },
       {
         id: "fact-lot-2",
@@ -181,7 +187,7 @@ test("availability recheck reviewer and evidence locator survive the passport ad
       ? { ...source, kind: "AUTHORIZED_INVENTORY" as const, authority: "AUTHORIZED_INVENTORY" as const }
       : source),
     facts: input.facts.map((fact) => fact.factKey === "lot.availability"
-      ? { ...fact, checkedAt: timestamp, checkedBy: "manager-1", checkEvidenceId: "evidence-2" }
+      ? { ...fact, checkedAt: timestamp, checkedBy: "manager-1", checkEvidenceId: fact.subjectId === "lot-1" ? "evidence-2" : "evidence-3" }
       : fact),
   }, {
     listingScope: "LOT",
@@ -417,10 +423,10 @@ test("does not promote candidate facts and does not leak another lot into a sing
       scope: "LOT",
       verified: true,
       sourceReference: "https://agency.example/inventory",
-      evidenceReference: "inventory/lot-1/status",
+      evidenceReference: "inventory/lot-2/status",
       checkedAt: timestamp,
       checkedBy: "manager-1",
-      checkEvidenceReference: "inventory/lot-1/status",
+      checkEvidenceReference: "inventory/lot-2/status",
     },
     {
       key: "lot.total_area",
