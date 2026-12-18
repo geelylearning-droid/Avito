@@ -2670,8 +2670,10 @@ const server = createServer(async (req, res) => {
     const selectMatch = req.method === "POST" ? /^\/api\/objects\/([0-9a-f-]+)\/versions\/([0-9a-f-]+)\/select$/.exec(req.url ?? "") : null;
     if (selectMatch) {
       if (!contentStore) { sendJson(res, 503, { error: "Для выбора варианта настройте DATABASE_URL" }); return; }
-      const selected = await contentStore.selectVersion(selectMatch[1]!,selectMatch[2]!);
-      if (!selected) { sendJson(res, 404, { error: "Версия не найдена у этого объекта" }); return; }
+      const actorSession = await resolveEmployeeSession(req);
+      if (!actorSession) { sendJson(res, 401, { error: "Authentication required." }); return; }
+      const selected = await contentStore.selectVersion(selectMatch[1]!,selectMatch[2]!,actorSession.user.id);
+      if (!selected) { sendJson(res, 404, { error: "Версия не найдена у этого объекта или доступ к объекту отозван." }); return; }
       sendJson(res, 200, { selected: true }); return;
     }
 
