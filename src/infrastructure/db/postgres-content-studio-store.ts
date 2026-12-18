@@ -418,10 +418,45 @@ export class PostgresContentStudioStore {
     });
   }
 
-  async selectVersion(propertyId: string, versionId: string): Promise<boolean> {
+  async selectVersion(propertyId: string, versionId: string, actorUserId: string): Promise<boolean> {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
+      const identity = await client.query(
+        "SELECT property_id::text AS property_id FROM content_versions WHERE id=$1 AND property_id=$2",
+        [versionId,propertyId],
+      );
+      if (!identity.rows[0]) {
+        await client.query("ROLLBACK");
+        return false;
+      }
+      const actor = await client.query(
+        "SELECT id::text,role FROM content_studio_users WHERE id=$1::uuid AND is_active=true FOR SHARE",
+        [actorUserId],
+      );
+      const role = actor.rows[0]?.role;
+      if (role !== "admin" && role !== "reviewer") {
+        await client.query("ROLLBACK");
+        return false;
+      }
+      if (role !== "admin") {
+        const grant = await client.query(
+          "SELECT user_id FROM content_studio_property_grants WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE",
+          [actorUserId,propertyId],
+        );
+        if (!grant.rows[0]) {
+          await client.query("ROLLBACK");
+          return false;
+        }
+      }
+      const property = await client.query(
+        "SELECT id FROM properties WHERE id=$1::uuid FOR SHARE",
+        [propertyId],
+      );
+      if (!property.rows[0]) {
+        await client.query("ROLLBACK");
+        return false;
+      }
       const exists = await client.query(
         "SELECT id FROM content_versions WHERE id=$1 AND property_id=$2 FOR UPDATE",
         [versionId,propertyId],
