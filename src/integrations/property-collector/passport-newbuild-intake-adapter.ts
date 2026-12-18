@@ -34,6 +34,7 @@ function toNewBuildFact(
   fact: PassportFactObservation,
   sources: Map<string, PassportSource>,
   evidenceLocators: Map<string, string>,
+  policyBlockedFactIds: Set<string>,
 ): { key: string; value: string | number; scope: "LOT" | "BUILDING" | "COMPLEX"; verified: boolean; sourceReference?: string; buildingId?: string } | undefined {
   if (typeof fact.normalizedValue !== "string" && typeof fact.normalizedValue !== "number") return undefined;
   const source = sources.get(fact.sourceId);
@@ -43,7 +44,7 @@ function toNewBuildFact(
     value: fact.normalizedValue,
     scope: fact.scope,
     ...(fact.scope === "BUILDING" ? { buildingId: fact.subjectId } : {}),
-    verified: VERIFIED_STATUSES.has(fact.status),
+    verified: VERIFIED_STATUSES.has(fact.status) && !policyBlockedFactIds.has(fact.id),
     ...(source?.url ? { sourceReference: source.url } : locator ? { sourceReference: locator } : {}),
   };
 }
@@ -93,6 +94,10 @@ export function toNewBuildIntakeProfile(
   const adapterIssues: PassportToNewBuildResult["adapterIssues"] = [];
   const selectedLotIds = options.selectedLotIds ?? [];
   const passportValidation = validatePropertyPassportDraft(passport);
+  const policyBlockedFactIds = new Set(passportValidation.issues
+    .filter((issue) => ["fact_authority_not_allowed", "fact_stale_by_policy", "fact_conflict_detected"].includes(issue.code))
+    .map((issue) => issue.recordId)
+    .filter((id): id is string => !!id));
   const knownLotIds = new Set(passport.lots.map((lot) => lot.id));
 
   if (options.listingScope === "LOT" && selectedLotIds.length !== 1) {
@@ -120,7 +125,7 @@ export function toNewBuildIntakeProfile(
       facts: passport.facts
         .filter((fact) => fact.scope === "LOT" && fact.subjectId === lot.id)
         .flatMap((fact) => {
-          const mapped = toNewBuildFact(fact, sources, evidenceLocators);
+          const mapped = toNewBuildFact(fact, sources, evidenceLocators, policyBlockedFactIds);
           if (!mapped) {
           adapterIssues.push({
             code: fact.status === "UNKNOWN" && (fact.normalizedValue === undefined || fact.normalizedValue === null)
