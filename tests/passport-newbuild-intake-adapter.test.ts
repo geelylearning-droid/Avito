@@ -348,6 +348,7 @@ test("maps only the explicitly selected lot and keeps candidate facts unverified
       scope: "BUILDING",
       verified: true,
       sourceReference: "https://developer.example/project/declaration.pdf",
+      evidenceReference: "page:4/table:2/row:3",
       buildingId: "building-1",
     }],
   }]);
@@ -370,16 +371,9 @@ test("does not promote candidate facts and does not leak another lot into a sing
       sourceReference: "https://developer.example/project/declaration.pdf",
       evidenceReference: "page:4/table:2/row:3",
     },
-    {
-      key: "lot.availability",
-      value: "AVAILABLE",
-      scope: "LOT",
-      verified: true,
-      sourceReference: "https://agency.example/inventory",
-      evidenceReference: "inventory/lot-1/status",
-      checkedAt: timestamp,
-    },
   ]);
+  assert.equal(result.intakeValidation.status, "BLOCKED");
+  assert.ok(result.intakeValidation.issues.some((issue) => issue.code === "lot_availability_unconfirmed"));
 });
 
 test("requires explicit valid lot selection for lot and series scopes", () => {
@@ -417,6 +411,7 @@ test("complex card excludes lot facts and only passes complex-level facts", () =
     scope: "COMPLEX",
     verified: true,
     sourceReference: "https://developer.example/project/declaration.pdf",
+    evidenceReference: "page:4/table:2/row:3",
   }]);
 });
 
