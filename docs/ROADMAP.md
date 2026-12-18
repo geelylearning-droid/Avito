@@ -155,6 +155,24 @@ The new-build-only gallery standard is documented in `docs/NEWBUILD_LISTING_AND_
 
 **Next:** validate image-text extraction and phrase-overlap review on representative agency materials, tune thresholds only from observed false-positive/false-negative cases, then complete operator acceptance using a representative new-build passport and rights-cleared media. The current gallery plan is advisory, session-only and human-reviewed; it does not generate synthetic cover images or persist uploaded image files. P1.2 live acceptance remains deferred and is not a dependency for this isolated NEW_BUILD workstream. Do not copy source Python scripts as runtime dependencies; production checks remain in TypeScript. No Avito/CRM publication or mutation is included. Ranking/CTR claims and technical moderation rules remain unverified until checked against current primary Avito sources.
 
+### P1.3 — New-build listing copy quality and publication gate
+
+**Status: implementation added; final CI verification and representative operator acceptance are the remaining gates.**
+
+The new-build copy workflow now has a goal-first brief, diagnosis-before-rewrite mode, a single canonical five-criterion / ten-check scorecard (hook, buyer pain, JTBD, lead magnet, compliance), a 9/10 threshold, no-zero-criterion rule and hard blockers. The seven-dimension Description Intelligence rubric remains the editorial diagnostic; it is not duplicated.
+
+Implemented guidance:
+- mandatory intake for ЖК/developer, city/district, Avito room format, area/floor/floors, current price, delivery, transaction structure, finish scope and named walking routes;
+- segment pain-to-proof tables and five hook patterns;
+- three lead magnets (presentation, payment calculation, video viewing) with asset readiness and SLA requirements;
+- presentation content checklist and a shared text/gallery first-screen contract;
+- public-copy separation from manager/legal notes, plus the “what is included / excluded” block;
+- TypeScript acceptance checks and regression tests for phone solicitation, service notes, missing fields, distances, generic headings, CTA count, first-screen evidence, asset readiness and numeric fact integrity.
+
+Do not create a parallel Python checker: repository inspection found no maintained `check_text.py` / `test_check_text.py`; the production checker is TypeScript and runs in CI. The incomplete Metropol reference case must return NEEDS_DATA and list manager questions. The complete synthetic case is only a fixture, not evidence that the actual property passport, presentation file or service SLA exists.
+
+**Exit criteria:** final CI passes; the incomplete reference case remains blocked; a complete source-backed passport and real lead-magnet asset pass the gate; operator reviews the generated listing and approves it. A synthetic score of 9/10 does not mean the real listing is publishable.
+
 ## CRM acquisition-cohort attribution
 
 CRM pipeline events now accept `originatingContactSourceRecordId`, a stable link to the original CONTACT event. The PostgreSQL importer validates that the target is a CRM CONTACT with matching person identity, event chronology and compatible listing/property identity. The link is immutable after first confirmation. Daily listing history records cohort progression through QUALIFIED, VIEWING, RESERVATION, DEAL and LOST only when the relevant event history is complete and unambiguous. Legacy unlinked stage events remain importable but block cohort-level counts/CPQL for affected data. CPQL and CRM stage progression compare only cohorts with the same fixed 90-day follow-up, preventing right-censoring of recent contacts; calibrate this conservative horizon from real agency stage-delay distributions.
