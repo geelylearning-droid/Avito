@@ -61,6 +61,18 @@ export interface PassportVersionSummary {
   createdBy: string;
 }
 
+export interface NormalizedPassportFactRecord {
+  factId: string; factKey: string; scope: "COMPLEX" | "BUILDING" | "LOT";
+  subjectId: string; subjectName: string; rawValue: unknown; normalizedValue: unknown;
+  unit: string | null; status: string; extractionMethod: string; confidence: number;
+  observedAt: string; effectiveAt: string | null; reviewedBy: string | null;
+  reviewedAt: string | null; checkedAt: string | null; checkedBy: string | null;
+  source: { id: string; title: string; authority: string; evidenceClass: string; url: string | null };
+  evidence: { id: string; locatorKind: string; locator: string; excerpt: string | null; artifactId: string | null };
+  version: number;
+}
+export interface NormalizedPassportFactPage { facts: NormalizedPassportFactRecord[]; total: number; limit: number; offset: number; }
+
 async function persistNormalizedPassportProjection(
   client: DbClient,
   version: PropertyPassportVersion,
@@ -195,6 +207,72 @@ export class PostgresPropertyPassportStore {
     } finally {
       client.release();
     }
+  }
+
+
+  async listNormalizedFacts(passportId: string, filters: {
+    scope?: "COMPLEX" | "BUILDING" | "LOT"; subjectId?: string; status?: string; limit?: number; offset?: number;
+  } = {}): Promise<NormalizedPassportFactPage> {
+    const limit = Math.min(100, Math.max(1, Math.trunc(filters.limit ?? 50)));
+    const offset = Math.max(0, Math.trunc(filters.offset ?? 0));
+    const conditions = ["facts.passport_id = $1"];
+    const params: unknown[] = [passportId];
+    if (filters.scope) { params.push(filters.scope); conditions.push("facts.subject_scope = $" + params.length); }
+    if (filters.subjectId) { params.push(filters.subjectId); conditions.push("facts.subject_id = $" + params.length); }
+    if (filters.status) { params.push(filters.status); conditions.push("facts.status = $" + params.length); }
+    const where = conditions.join(" AND ");
+    const client = await this.pool.connect();
+    try {
+      const count = await client.query(`SELECT COUNT(*)::int AS total FROM property_passport_facts AS facts WHERE ${where}`, params);
+      const total = Number(count.rows[0]?.total ?? 0);
+      const pageParams = [...params, limit, offset];
+      const result = await client.query(
+        `SELECT facts.fact_id, facts.fact_key, facts.subject_scope, facts.subject_id,
+                subjects.display_name AS subject_name, facts.raw_value, facts.normalized_value, facts.unit,
+                facts.status, facts.extraction_method, facts.confidence, facts.observed_at, facts.effective_at,
+                facts.reviewed_by, facts.reviewed_at, facts.checked_at, facts.checked_by,
+                sources.source_id, sources.title AS source_title, sources.authority AS source_authority,
+                sources.evidence_class, sources.url AS source_url,
+                evidence.evidence_id, evidence.locator_kind, evidence.locator, evidence.excerpt, evidence.artifact_id,
+                facts.passport_version
+           FROM property_passport_facts AS facts
+           JOIN property_passport_subjects AS subjects
+             ON subjects.passport_id=facts.passport_id AND subjects.passport_version=facts.passport_version
+            AND subjects.subject_scope=facts.subject_scope AND subjects.subject_id=facts.subject_id
+           JOIN property_passport_sources AS sources
+             ON sources.passport_id=facts.passport_id AND sources.passport_version=facts.passport_version
+            AND sources.source_id=facts.source_id
+           JOIN property_passport_evidence AS evidence
+             ON evidence.passport_id=facts.passport_id AND evidence.passport_version=facts.passport_version
+            AND evidence.evidence_id=facts.evidence_id
+          WHERE ${where}
+          ORDER BY facts.passport_version DESC, facts.observed_at DESC, facts.fact_key ASC
+          LIMIT ${pageParams.length - 1} OFFSET ${pageParams.length}`,
+        pageParams,
+      );
+      return {
+        total, limit, offset,
+        facts: result.rows.map((row) => ({
+          factId: String(row.fact_id), factKey: String(row.fact_key),
+          scope: String(row.subject_scope) as NormalizedPassportFactRecord["scope"],
+          subjectId: String(row.subject_id), subjectName: String(row.subject_name),
+          rawValue: row.raw_value, normalizedValue: row.normalized_value,
+          unit: row.unit === null ? null : String(row.unit), status: String(row.status),
+          extractionMethod: String(row.extraction_method), confidence: Number(row.confidence),
+          observedAt: new Date(String(row.observed_at)).toISOString(),
+          effectiveAt: row.effective_at ? new Date(String(row.effective_at)).toISOString() : null,
+          reviewedBy: row.reviewed_by === null ? null : String(row.reviewed_by),
+          reviewedAt: row.reviewed_at ? new Date(String(row.reviewed_at)).toISOString() : null,
+          checkedAt: row.checked_at ? new Date(String(row.checked_at)).toISOString() : null,
+          checkedBy: row.checked_by === null ? null : String(row.checked_by),
+          source: { id: String(row.source_id), title: String(row.source_title), authority: String(row.source_authority),
+            evidenceClass: String(row.evidence_class), url: row.source_url === null ? null : String(row.source_url) },
+          evidence: { id: String(row.evidence_id), locatorKind: String(row.locator_kind), locator: String(row.locator),
+            excerpt: row.excerpt === null ? null : String(row.excerpt), artifactId: row.artifact_id === null ? null : String(row.artifact_id) },
+          version: Number(row.passport_version),
+        })),
+      };
+    } finally { client.release(); }
   }
 
   async getLatestVersion(passportId: string): Promise<PropertyPassportVersion | undefined> {
