@@ -186,7 +186,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </section>
 <section class="photo-panel" id="newbuild-media-panel" style="margin:0 0 20px;display:none">
 <h2>Анализ фотографий и материалы объекта</h2>
-<p>Загрузите до 8 изображений для оценки. При создании объявления о новостройке дополнительно укажите тип материала, его уровень, источник и права использования.</p>
+<p>Загрузите до 8 изображений для оценки. Файлы анализируются в текущем сеансе и не сохраняются как постоянный архив. Для новостройки дополнительно укажите тип материала, его уровень, источник и права. Отметка «права подтверждены» означает подтверждение оператором, а не автоматическую юридическую проверку.</p>
 <div class="photo-upload"><input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple><button class="copy" id="analyze-photos" type="button">Оценить фотографии</button></div>
 <div id="newbuild-media-metadata" style="display:none"><div class="twocol" style="margin-top:14px">
 <div class="field"><label>Тип материала (для всех выбранных файлов)</label><select id="newbuild-media-kind"><option value="UNIT_PLAN">План конкретной квартиры</option><option value="TYPICAL_PLAN">Типовая планировка</option><option value="MASTER_PLAN">Генплан ЖК</option><option value="REAL_INTERIOR">Реальный интерьер</option><option value="SHOWROOM">Шоурум</option><option value="VISUALIZATION">Визуализация</option><option value="REAL_FACADE">Реальный фасад</option><option value="REAL_LOBBY">Реальное лобби</option><option value="REAL_COURTYARD">Реальный двор</option><option value="REAL_VIEW">Вид из окна</option><option value="CONSTRUCTION_PROGRESS">Ход строительства</option><option value="LOCATION">Локация</option><option value="INFOGRAPHIC">Инфографика</option><option value="VIDEO">Видео-превью</option><option value="OTHER">Другое</option></select></div>
@@ -247,7 +247,7 @@ const photoFiles=document.getElementById("photo-files"),photoButton=document.get
 const marketTypeSelect=document.getElementById("market-type"),newBuildFields=document.getElementById("newbuild-fields"),newBuildMediaPanel=document.getElementById("newbuild-media-panel"),newBuildReview=document.getElementById("newbuild-review");
 let latestNewBuildMedia=[],latestNewBuildAssessments=[];
 function toggleNewBuildFields(){const active=marketTypeSelect.value==="NEW_BUILD";newBuildFields.style.display=active?"block":"none";newBuildMediaPanel.style.display="block";document.getElementById("newbuild-media-metadata").style.display=active?"block":"none";}
-marketTypeSelect.addEventListener("change",toggleNewBuildFields);toggleNewBuildFields();
+marketTypeSelect.addEventListener("change",()=>{latestNewBuildMedia=[];latestNewBuildAssessments=[];photoResults.innerHTML="";toggleNewBuildFields();});toggleNewBuildFields();
 const savedObjects=document.getElementById("saved-objects"),loadHistory=document.getElementById("load-history"),historyStatus=document.getElementById("history-status");
 const comparePanel=document.getElementById("compare-panel"),compareA=document.getElementById("compare-a"),compareB=document.getElementById("compare-b"),compareNow=document.getElementById("compare-now"),compareOutput=document.getElementById("compare-output");
 const assignmentPanel=document.getElementById("assignment-panel"),assignmentListing=document.getElementById("assignment-listing"),assignmentStatus=document.getElementById("assignment-status"),assignmentPerformance=document.getElementById("assignment-performance");
