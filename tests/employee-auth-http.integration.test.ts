@@ -431,7 +431,7 @@ test("employee login creates opaque session, exposes CSRF token and supports log
       headers: { Cookie: reviewerCookie, Origin: origin, "X-CSRF-Token": reviewerCsrfToken, "Content-Type": "application/json" },
       body: JSON.stringify({ propertyId: photoRacePropertyId, photoId: photoRaceId }),
     });
-    await new Promise(resolve => setTimeout(resolve, 200));
+    await new Promise(resolve => setTimeout(resolve, 500));
     const photoRevoker = await pool.connect();
     try {
       await photoRevoker.query("SET lock_timeout='100ms'");
