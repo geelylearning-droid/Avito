@@ -52,7 +52,9 @@ export interface PassportSource {
 export interface PassportSourceArtifact {
   id: string;
   sourceId: string;
-  url: string;
+  /** Public source URL or internal artifact storage reference; exactly one is required. */
+  url?: string;
+  storageRef?: string;
   mediaType: string;
   sha256: string;
   byteSize: number;
@@ -73,8 +75,9 @@ export interface PassportFactObservation {
   factKey: string;
   scope: PassportScope;
   subjectId: string;
-  rawValue: string | number | boolean;
-  normalizedValue: string | number | boolean;
+  /** UNKNOWN observations may omit values; null is normalized to an absent value. */
+  rawValue?: string | number | boolean | null;
+  normalizedValue?: string | number | boolean | null;
   unit?: string;
   sourceId: string;
   evidenceId: string;
@@ -306,13 +309,18 @@ export function validatePropertyPassportDraft(
         recordId: artifact.id,
       });
     }
-    if (!isValidPublicHttpUrl(artifact.url) || !/^[a-f0-9]{64}$/i.test(artifact.sha256) ||
+    const hasPublicUrl = typeof artifact.url === "string" && isValidPublicHttpUrl(artifact.url);
+    const hasInternalRef = typeof artifact.storageRef === "string" && /^artifact:[A-Za-z0-9_-]{1,128}$/.test(artifact.storageRef);
+    const locatorValid = Number(hasPublicUrl) + Number(hasInternalRef) === 1;
+    const source = draft.sources.find((item) => item.id === artifact.sourceId);
+    if (!locatorValid || (hasInternalRef && source?.kind !== "OPERATOR") ||
+        !/^[a-f0-9]{64}$/i.test(artifact.sha256) ||
         !Number.isSafeInteger(artifact.byteSize) || artifact.byteSize < 0 ||
         !isValidDate(artifact.capturedAt) || !isNonEmpty(artifact.mediaType)) {
       issues.push({
         code: "artifact_metadata_invalid",
         severity: "BLOCK",
-        message: "У артефакта некорректны URL, SHA-256, размер, тип или дата получения.",
+        message: "У артефакта должен быть ровно один корректный публичный URL или внутренний upload reference, корректные SHA-256, размер, тип и дата получения.",
         recordId: artifact.id,
       });
     }
@@ -377,6 +385,20 @@ export function validatePropertyPassportDraft(
         code: "fact_evidence_mismatch",
         severity: "BLOCK",
         message: "Доказательство факта должно существовать и принадлежать тому же источнику.",
+        subjectId: fact.subjectId,
+        recordId: fact.id,
+      });
+    }
+    const hasRawValue = fact.rawValue !== undefined && fact.rawValue !== null;
+    const hasNormalizedValue = fact.normalizedValue !== undefined && fact.normalizedValue !== null;
+    if ((fact.status === "UNKNOWN" && hasNormalizedValue) ||
+        (fact.status !== "UNKNOWN" && (!hasRawValue || !hasNormalizedValue))) {
+      issues.push({
+        code: "fact_value_state_invalid",
+        severity: "BLOCK",
+        message: fact.status === "UNKNOWN"
+          ? "Неизвестный факт не должен содержать нормализованное значение."
+          : "Для наблюдения с известным статусом нужны исходное и нормализованное значения; используйте UNKNOWN, если значение отсутствует.",
         subjectId: fact.subjectId,
         recordId: fact.id,
       });
