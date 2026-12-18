@@ -419,7 +419,7 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 
 ### P1.16 — Unified Avito CTA copywriting skill
 
-**Status: SKILL CREATED, INTEGRATED AND CI-VERIFIED; OPERATOR ACCEPTANCE AND PERFORMANCE MEASUREMENT REMAIN OPEN.**
+**Status: CORE SKILL CI-VERIFIED; NEW-BUILD RESEARCH EXTENSION IMPLEMENTED, ITS CI RUN IS IN PROGRESS; OPERATOR ACCEPTANCE AND PERFORMANCE MEASUREMENT REMAIN OPEN.**
 
 - Added `skills/avito-cta-copywriting/SKILL.md` as the single specialized workflow for CTA design across NEW_BUILD, RESALE, RENTAL, HOUSE_LAND_COMMERCIAL.
 - Consolidated the research into one decision model: buyer task/readiness → one micro-commitment → concrete deliverable → one channel → confirmed delivery timing → truthful friction reducer.
