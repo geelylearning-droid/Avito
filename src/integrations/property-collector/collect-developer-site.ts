@@ -34,6 +34,7 @@ export interface CollectedDeveloperPage {
 
 export interface DeveloperCollectionResult {
   pages: CollectedDeveloperPage[];
+  rawArtifacts: Array<{ artifactId: string; content: string }>;
   discoveredDocuments: DiscoveredPageCandidate[];
   artifacts: PassportSourceArtifact[];
   evidence: PassportEvidence[];
@@ -87,6 +88,7 @@ export async function collectDeveloperSiteCandidates(
 
   const pages: CollectedDeveloperPage[] = [];
   const artifacts: PassportSourceArtifact[] = [];
+  const rawArtifacts: DeveloperCollectionResult["rawArtifacts"] = [];
   const evidence: PassportEvidence[] = [];
   const factCandidates: PassportFactObservation[] = [];
 
@@ -103,6 +105,7 @@ export async function collectDeveloperSiteCandidates(
       byteSize: Buffer.byteLength(page.body, "utf8"),
       capturedAt: options.observedAt,
     });
+    rawArtifacts.push({ artifactId, content: page.body });
 
     const assignment = options.assignPage({
       url: page.url,
@@ -143,5 +146,5 @@ export async function collectDeveloperSiteCandidates(
     }
   }
 
-  return { pages, discoveredDocuments, artifacts, evidence, factCandidates, skipped };
+  return { pages, rawArtifacts, discoveredDocuments, artifacts, evidence, factCandidates, skipped };
 }
