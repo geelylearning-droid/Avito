@@ -208,6 +208,46 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     assert.deepEqual(bulkDetailBody.items.map(item => item.sourceId), ["flat-001", "flat-002"]);
     assert.deepEqual(bulkDetailBody.items.map(item => item.status), ["PENDING", "PENDING"]);
 
+    // Product acceptance target: persist 9,000 rows through the authenticated HTTP route.
+    const bulk9000Csv = Buffer.from(
+      "source_id,address,price\\n" + Array.from({ length: 9_000 }, (_, index) =>
+        "bulk-" + String(index + 1).padStart(5, "0") + ",Street " + (index + 1) + "," + (12_000_000 + index),
+      ).join("\\n"),
+      "utf8",
+    );
+    const bulk9000Create = await fetch(origin + "/api/bulk-publication/batches/import", {
+      method: "POST",
+      headers: {
+        ...bulkHeaders,
+        "X-File-Name": "inventory-9000.csv",
+        "Idempotency-Key": "http-bulk-import-9000",
+      },
+      body: bulk9000Csv,
+    });
+    assert.equal(bulk9000Create.status, 201, await bulk9000Create.clone().text());
+    const bulk9000 = await bulk9000Create.json() as { batchId: string; totalItems: number };
+    assert.equal(bulk9000.totalItems, 9_000);
+    const persisted9000 = await pool.query(
+      "SELECT COUNT(*)::int AS count FROM bulk_publication_batch_items WHERE batch_id=$1::uuid",
+      [bulk9000.batchId],
+    );
+    assert.equal(persisted9000.rows[0]?.count, 9_000, "all 9,000 rows must be durably stored");
+    const firstPage9000 = await fetch(origin + "/api/bulk-publication/batches/" + bulk9000.batchId + "?afterSequence=0&limit=100", {
+      headers: { Cookie: cookie },
+    });
+    assert.equal(firstPage9000.status, 200);
+    const firstPageBody = await firstPage9000.json() as { items: Array<{ sequenceNo: number }>; nextAfterSequence: number };
+    assert.equal(firstPageBody.items.length, 100);
+    assert.equal(firstPageBody.items[0]?.sequenceNo, 1);
+    assert.equal(firstPageBody.nextAfterSequence, 100);
+    const lastPage9000 = await fetch(origin + "/api/bulk-publication/batches/" + bulk9000.batchId + "?afterSequence=8900&limit=100", {
+      headers: { Cookie: cookie },
+    });
+    assert.equal(lastPage9000.status, 200);
+    const lastPageBody = await lastPage9000.json() as { items: Array<{ sequenceNo: number }> };
+    assert.equal(lastPageBody.items.length, 100);
+    assert.equal(lastPageBody.items.at(-1)?.sequenceNo, 9_000);
+
     const queueWithoutCsrf = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "/queue", {
       method: "POST", headers: { Cookie: cookie, Origin: origin },
     });
