@@ -112,6 +112,21 @@ Still required:
 **Status: SYNTHETIC OFFLINE REGRESSION CI-VERIFIED; live OpenAI generation and operator acceptance NOT VERIFIED.** The deterministic ЖК «Метрополь» fixture exercises the existing `createReviewedVariants` application pipeline with a fake copywriter model and checks three editorial angles, trusted fact keys and claim provenance. Specification and limitations: `docs/NEWBUILD_SYNTHETIC_ACCEPTANCE.md`. This deterministic regression passed GitHub Actions CI run `50303845542` (repository sanity, TypeScript typecheck and tests) on 2026-12-18. This is not evidence of live model quality, OCR accuracy, Avito ranking, conversion lift or real agency acceptance. Continue with rights-cleared real material when available; do not reopen Render/local-browser setup as a prerequisite.
 
 
+## P1.4 — Universal real-estate copywriting skill quality pass
+
+**Status: SKILL REFACTORED; CI / operator acceptance not yet verified.**
+
+- Refactored `skills/avito-real-estate-copywriting/SKILL.md` into five phases instead of a 15-step linear workflow.
+- Added QUICK, FULL and DIAGNOSE modes; ordinary rewrite requests default to concise output.
+- Split universal checks from market-specific rules: NEW_BUILD uses the specialized new-build gate; RESALE, RENTAL and HOUSE_LAND_COMMERCIAL use their own relevant fields. A missing new-build lead magnet no longer blocks rental/resale copy.
+- Standardized the universal editorial score to 10 binary checks (YES/NO) across five named dimensions. The stricter new-build publication gate remains separately defined in `AVITO_COPYWRITING_SPEC.md`; no 0–2-per-criterion conversion.
+- Added definitions for Buyer Brief, JTBD, claim ledger, completeness gate, first screen and Description Intelligence; added safe fallback behavior when reference files are missing.
+- Added an illustrative short example, tone guidance and flexible length policy.
+- Clarified that mutable Avito rules require a dated official source check; stale or third-party claims are not treated as current hard blockers.
+
+**Still required:** run CI on the current main commit, compare the skill against the canonical new-build spec and market-specific workflows, then conduct operator review with real examples. The sample in the skill is illustrative, not evidence of generation quality or conversion lift.
+
+
 ## Temporary Content Studio acceptance access
 
 **Status: DEFERRED — Render hosting is not an active workstream.** The temporary Render attempt exposed a port-binding configuration issue after a successful build. The owner explicitly chose to stop spending time on this hosting path. Do not trigger more deploys, change secrets, or troubleshoot Render unless the owner explicitly reopens this task. The temporary service may remain untouched; do not delete it or the earlier service as part of this deferral. No live operator acceptance has been claimed. Revisit P1.2 UI/model acceptance later through a simpler route that does not require the owner to manage hosting, credentials, or local development.
