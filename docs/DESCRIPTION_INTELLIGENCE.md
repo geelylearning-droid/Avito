@@ -136,21 +136,24 @@ Compare like with like: geography, property type, rooms, area, price band, marke
 
 The structure is adaptive. Do not force irrelevant sections into a listing simply to fill a template.
 
-## Quality evaluation
+## Quality evaluation — explainable rubric
 
-Use a diagnostic score, not a conversion forecast. Suggested dimensions:
-- search-intent relevance;
-- strength and truthfulness of the hook;
-- clarity of property value and factual completeness;
-- trust and objection handling;
-- natural semantic coverage;
-- readability and information hierarchy;
-- CTA clarity;
-- lead-magnet usefulness and actual availability, when one is proposed.
+Do not produce a single aggregate quality score. A weighted sum can hide a critical factual defect behind unrelated strengths and can be mistaken for a business KPI.
 
-Critical blockers override the score: invented facts, misleading promises, inaccurate location, prohibited content, unsupported urgency, unready lead magnet, keyword spam or material contradictions. A high score cannot compensate for a critical blocker.
+Return seven independent dimensions. Every dimension must include a status, a plain-language explanation, a concrete recommendation and evidence keys/references:
+- **Factual support and claim integrity** — verified facts, unsupported claims, contradictions and unresolved numeric/material descriptors.
+- **Buyer relevance** — fit to the selected audience and the verified facts relevant to that audience.
+- **Hook specificity** — whether the opening is concrete and grounded in a verified property fact.
+- **Argument chain** — the editorial hypothesis connecting a verified fact to a buyer need and practical value.
+- **Semantic coverage** — relevant grounded terms, missing intent coverage, unsupported phrases and unnatural repetition.
+- **Readability and hierarchy** — sentence/paragraph length and information structure.
+- **CTA** — one clear, deliverable next step in the ending.
 
-The lead magnet is optional and must not reduce the score when no relevant asset exists. Hook and CTA are required design checks; their form must remain natural.
+Allowed statuses are `GOOD`, `NEEDS_WORK`, `BLOCKED` and `NOT_ENOUGH_DATA`. Missing evidence must result in `NOT_ENOUGH_DATA`, not a guessed low or high confidence. Buyer-fit and argument outputs remain editorial hypotheses; their effectiveness is always `NOT_MEASURED`.
+
+Critical unsupported claims and factual contradictions block the draft regardless of the other dimensions. A promised but unavailable asset blocks only when the text actually promises delivery; absence of an optional lead magnet is neutral and must not create an issue. Semantic stuffing requires review even when the repeated phrase is individually grounded.
+
+The overall verdict is a publication-readiness gate (`PASS`, `REVIEW` or `BLOCK`), not a quality score or a prediction. Never describe any dimension or verdict as CTR, conversion, ranking, sales or ROMI prediction.
 
 ## Experiment and learning policy
 
