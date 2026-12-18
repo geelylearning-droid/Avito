@@ -52,7 +52,7 @@ export async function persistPassportApplicabilityDecision(input: {
   const persistence = await input.store.saveVersion({ version, rawArtifacts: [] });
   return {
     status: "CREATED",
-    version: { id: version.id, version: version.version, status: version.status },
+    version: { id: version.id, version: version.version, status: "DRAFT" },
     passport: result.passport,
     ...(result.applicability ? { applicability: result.applicability } : {}),
     persistence,
