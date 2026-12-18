@@ -193,10 +193,11 @@ No third-party source is adopted as a dependency by this document. Every reuse m
 - [x] Add JSON-LD/OpenGraph/HTML extraction and explicit passport candidate mapping; all extracted values remain CANDIDATE.
 - [x] Add bounded public HTML fetch boundary using Node HTTP(S), public DNS validation and address pinning, redirect revalidation, private/reserved IP rejection, timeout, response-size and content-type limits.
 - [x] Add fixture-driven security tests for IP ranges, redirect-to-private, content types and bounds.
-- [ ] Add per-host throttling and bounded same-site page discovery.
+- [x] Add per-host request spacing and concurrency caps; enforce leases through the fetcher, including redirects.
+- [ ] Add bounded same-site page discovery.
 - [ ] Add one synthetic/approved developer-site fixture and source-specific field mapping.
 - [ ] Persist source artifact and candidate facts; no autonomous verification.
-**CI:** run `50318590985` passed repository sanity, TypeScript and all 926 tests (0 failures) on 2026-12-18.
+**CI:** run `50318952181` passed repository sanity, TypeScript and all 932 tests (0 failures) on 2026-12-18.
 **Exit:** repeatable fixture extraction, SSRF/rate-limit tests, evidence locators for every candidate.
 
 ### P1.7 — Document and media ingestion
