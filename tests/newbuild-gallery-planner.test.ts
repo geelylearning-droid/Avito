@@ -27,7 +27,7 @@ test("under-construction gallery prioritizes unit plan and offers only available
     { photoId: "room", roles: ["LIVING_ROOM"], informationScore: 0.8, coverScore: 0.6, issues: [] },
   ]);
   assert.equal(plan.orderedMediaIds[0], "plan");
-  assert.deepEqual(plan.coverCandidates.map((x) => x.concept), ["ROOM_OR_SHOWROOM", "BUILDING_OR_COURTYARD", "UNIT_PLAN"]);
+  assert.deepEqual(plan.coverCandidates.map((x) => x.concept), ["UNIT_PLAN", "ROOM_OR_SHOWROOM", "BUILDING_OR_COURTYARD"]);
   assert.equal(plan.status, "READY");
 });
 
