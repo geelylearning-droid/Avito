@@ -254,6 +254,53 @@ test("complex facts reach a selected lot only through an explicit reviewed appli
   assert.equal(result.intakeValidation.issues.some((issue) => issue.code === "lot_fact_scope_mismatch"), false);
 });
 
+test("building facts reach a selected lot only through explicit reviewed applicability", () => {
+  const input = passport();
+  const result = toNewBuildIntakeProfile({
+    ...input,
+    facts: [
+      ...input.facts,
+      {
+        id: "fact-building-elevator",
+        factKey: "building.elevator",
+        scope: "BUILDING",
+        subjectId: "building-1",
+        rawValue: "Два пассажирских лифта",
+        normalizedValue: "Два пассажирских лифта",
+        sourceId: "source-1",
+        evidenceId: "evidence-1",
+        status: "VERIFIED",
+        extractionMethod: "DOCUMENT_PARSE",
+        confidence: 0.99,
+        observedAt: timestamp,
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+      },
+    ],
+    applicability: [{
+      id: "applicability-elevator-lot-1",
+      factId: "fact-building-elevator",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "В проектной документации лифтовое оборудование указано для корпуса 1.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  }, {
+    listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["lot-1"],
+  });
+
+  const inherited = result.profile.lots[0]?.facts.find((fact) => fact.key === "building.elevator");
+  assert.equal(inherited?.scope, "BUILDING");
+  assert.equal(inherited?.buildingId, "building-1");
+  assert.equal(inherited?.appliesTo?.targetSubjectId, "lot-1");
+  assert.equal(inherited?.verified, true);
+  assert.equal(result.adapterIssues.some((issue) => issue.severity === "BLOCK"), false);
+});
+
 test("does not silently choose between a direct lot fact and a different inherited value", () => {
   const input = passport();
   const result = toNewBuildIntakeProfile({
