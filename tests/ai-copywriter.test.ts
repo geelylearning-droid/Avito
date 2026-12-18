@@ -280,3 +280,57 @@ test("operator Buyer Brief reaches the copywriter with its priority classes inta
   assert.deepEqual(received?.allowedFacts, { rooms: 2, areaM2: 56 });
   assert.deepEqual(received?.requiredAngles, ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"]);
 });
+
+
+test("synthetic Metropol acceptance produces three distinct grounded editorial angles", async () => {
+  const facts = [
+    { key: "rooms", value: 1, provenance: { source: "operator" as const, observedAt: "2026-12-18T00:00:00Z", verifiedAt: "2026-12-18T00:00:00Z" } },
+    { key: "areaM2", value: 42.6, provenance: { source: "operator" as const, observedAt: "2026-12-18T00:00:00Z", verifiedAt: "2026-12-18T00:00:00Z" } },
+    { key: "floor", value: 12, provenance: { source: "operator" as const, observedAt: "2026-12-18T00:00:00Z", verifiedAt: "2026-12-18T00:00:00Z" } },
+    { key: "floorsTotal", value: 17, provenance: { source: "operator" as const, observedAt: "2026-12-18T00:00:00Z", verifiedAt: "2026-12-18T00:00:00Z" } },
+    { key: "kitchenAreaM2", value: 18.2, provenance: { source: "operator" as const, observedAt: "2026-12-18T00:00:00Z", verifiedAt: "2026-12-18T00:00:00Z" } },
+    { key: "bedroomAreaM2", value: 13.1, provenance: { source: "operator" as const, observedAt: "2026-12-18T00:00:00Z", verifiedAt: "2026-12-18T00:00:00Z" } },
+    { key: "complexName", value: "ЖК Метрополь", provenance: { source: "operator" as const, observedAt: "2026-12-18T00:00:00Z", verifiedAt: "2026-12-18T00:00:00Z" } },
+    { key: "delivery", value: "IV квартал 2027 года", provenance: { source: "operator" as const, observedAt: "2026-12-18T00:00:00Z", verifiedAt: "2026-12-18T00:00:00Z" } },
+  ];
+  let receivedAllowedFacts: Readonly<Record<string, string | number>> = {};
+  let receivedAngles: string[] = [];
+  const model: CopywriterModel = {
+    async generate(input) {
+      receivedAllowedFacts = input.allowedFacts;
+      receivedAngles = input.requiredAngles;
+      return [
+        {
+          angle: "FACT_FIRST",
+          title: "1-комнатная квартира, 42,6 м²",
+          description: "Однокомнатная квартира площадью 42,6 м² на 12 этаже 17-этажного дома. ЖК Метрополь. Сдача заявлена на IV квартал 2027 года. Напишите, чтобы уточнить детали.",
+          usedFactKeys: ["rooms", "areaM2", "floor", "floorsTotal", "complexName", "delivery"],
+        },
+        {
+          angle: "LIFESTYLE",
+          title: "Кухня-гостиная 18,2 м² в ЖК Метрополь",
+          description: "Кухня-гостиная площадью 18,2 м² и отдельная спальня 13,1 м². Общая площадь квартиры — 42,6 м². Напишите, чтобы обсудить планировку.",
+          usedFactKeys: ["kitchenAreaM2", "bedroomAreaM2", "areaM2"],
+        },
+        {
+          angle: "INVESTMENT",
+          title: "Квартира 42,6 м² в строящемся ЖК",
+          description: "Площадь квартиры — 42,6 м². Проект ЖК Метрополь заявлен со сроком сдачи в IV квартале 2027 года. Уточните актуальные условия покупки и документы.",
+          usedFactKeys: ["areaM2", "complexName", "delivery"],
+        },
+      ];
+    },
+  };
+
+  const reviewed = await createReviewedVariants(model, { property, facts, maxTitleLength: 50 });
+  assert.deepEqual(receivedAngles, ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"]);
+  assert.equal(Object.keys(receivedAllowedFacts).length, facts.length);
+  assert.deepEqual(reviewed.map((item) => item.angle), ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"]);
+  assert.equal(new Set(reviewed.map((item) => item.content.title)).size, 3);
+  assert.deepEqual(reviewed.map((item) => item.content.claims.map((claim) => claim.claim)), [
+    ["rooms=1", "areaM2=42.6", "floor=12", "floorsTotal=17", "complexName=ЖК Метрополь", "delivery=IV квартал 2027 года"],
+    ["kitchenAreaM2=18.2", "bedroomAreaM2=13.1", "areaM2=42.6"],
+    ["areaM2=42.6", "complexName=ЖК Метрополь", "delivery=IV квартал 2027 года"],
+  ]);
+  assert.ok(reviewed.every((item) => item.content.complianceStatus !== "BLOCKED"));
+});
