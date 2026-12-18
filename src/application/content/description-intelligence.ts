@@ -388,7 +388,17 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
   ): void => {
     for (const statement of statements ?? []) {
       const hint = BUYER_BRIEF_FACT_HINTS.find((entry) => entry.pattern.test(statement));
-      for (const key of hint?.keys ?? []) {
+      const normalized = statement.toLocaleLowerCase("ru");
+      let keys = hint?.keys ?? [];
+      // Priority follows the operator's actual statement, not every loosely
+      // related fact key used by the broader evidence-matching hint.
+      if (/лифт/.test(normalized) && !/этаж/.test(normalized)) keys = ["elevator"];
+      else if (/планировк/.test(normalized)) keys = ["layout"];
+      else if (/комнат/.test(normalized)) keys = ["rooms"];
+      else if (/(?:площад|метраж|квадрат)/.test(normalized)) {
+        keys = /кухн/.test(normalized) ? ["kitchenAreaM2"] : ["areaM2"];
+      }
+      for (const key of keys) {
         operatorPriority.set(key, { priority, requirement, reason });
       }
     }
