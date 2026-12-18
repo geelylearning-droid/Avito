@@ -529,6 +529,7 @@ photoButton.addEventListener("click",async()=>{
 
 form.addEventListener("submit",async e=>{e.preventDefault();button.disabled=true;button.textContent="Готовим варианты…";notice.style.display="none";cards.innerHTML="";empty.style.display="none";meta.textContent="AI анализирует объект";
 const data=Object.fromEntries(new FormData(form).entries());
+try{
 if(data.marketType==="NEW_BUILD"&&data.listingScope==="MULTI_LOT_SERIES"){
 const seriesKey=[data.city||"",data.complex||"",data.seriesLotsJson||""].join("|");
 if(seriesDraftHistoryKey!==seriesKey){seriesDraftHistoryKey=seriesKey;seriesDraftHistory=[];}
@@ -537,7 +538,7 @@ if(data.seriesTextDraftsJson&&String(data.seriesTextDraftsJson).trim()){try{manu
 data.seriesTextDraftsJson=JSON.stringify([...seriesDraftHistory,...manuallyProvided].slice(-50));
 }
 if(data.marketType==="NEW_BUILD"){data.newBuildMedia=latestNewBuildMedia;data.newBuildAssessments=latestNewBuildAssessments;}
-try{const response=await fetch("/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось создать варианты");
+const response=await fetch("/api/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Не удалось создать варианты");
 if(data.marketType==="NEW_BUILD"&&data.listingScope==="MULTI_LOT_SERIES"&&Array.isArray(result.variants)){seriesDraftHistory=[...seriesDraftHistory,...result.variants.map(v=>({lotId:String(data.newBuildSelectedLotId||data.newBuildLotId||"lot-1"),title:v.title,description:v.description}))].slice(-50);}
 newBuildReview.innerHTML=result.newBuildReview?'<article class="photo-card"><strong>Проверка новостройки · '+esc(result.newBuildReview.status)+'</strong><p class="photo-feedback">Область: '+esc(result.newBuildReview.listingScope)+' · стадия: '+esc(result.newBuildReview.constructionStage)+'</p><p class="photo-feedback">Порядок галереи: '+esc((result.newBuildReview.gallery.orderedMediaIds||[]).join(" → ")||"Пока нет допущенных материалов")+'</p><p class="photo-feedback">Варианты обложки: '+esc((result.newBuildReview.gallery.coverCandidates||[]).map(x=>x.mediaId+" · "+x.concept).join(" / ")||"Нет материалов для предложения обложки")+'</p><p class="photo-feedback">Запросить: '+esc((result.newBuildReview.gallery.requestedMedia||[]).map(x=>x.kind+(x.lotId?" · "+x.lotId:"")).join(", ")||"нет")+'</p><ul class="issues">'+(result.newBuildReview.gallery.reviewIssues||[]).map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></article>':"";
 if(result.newBuildClaimMediaReviews?.length){newBuildReview.innerHTML+=result.newBuildClaimMediaReviews.map(review=>'<article class="photo-card"><strong>Сверка утверждений с материалами · '+esc(review.angle)+'</strong><p class="photo-feedback">Совпадение типа и области материала — только подсказка для визуальной проверки, не доказательство характеристики. Все пункты требуют решения сотрудника.</p><ul class="issues">'+review.checks.map(check=>'<li><strong>'+esc(check.claim)+'</strong> · '+esc(check.status)+'<br>Материалы: '+esc((check.candidateMediaIds||[]).join(", ")||"не найдены")+'<br>'+esc(check.explanation)+'<br>'+esc(check.limitation)+'</li>').join("")+'</ul></article>').join("");}
