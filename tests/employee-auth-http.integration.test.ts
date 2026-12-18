@@ -117,6 +117,7 @@ test("employee login creates opaque session, exposes CSRF token and supports log
         CONTENT_STUDIO_HOST: "127.0.0.1",
         CONTENT_STUDIO_PORT: String(port),
         OPENAI_API_KEY: "",
+        CONTENT_STUDIO_DISABLE_BULK_WORKERS: "1",
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -247,6 +248,27 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     const lastPageBody = await lastPage9000.json() as { items: Array<{ sequenceNo: number }> };
     assert.equal(lastPageBody.items.length, 100);
     assert.equal(lastPageBody.items.at(-1)?.sequenceNo, 9_000);
+
+    const queueBeforeMapping = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "/queue", {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken },
+    });
+    assert.equal(queueBeforeMapping.status, 409, "bulk intake must not start before an immutable field mapping is attached");
+
+    const mappingCreate = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "/mapping-template", {
+      method: "POST",
+      headers: {
+        Cookie: cookie, Origin: origin, "X-CSRF-Token": loginBody.csrfToken,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: "HTTP integration mapping",
+        sourceNamespace: "http-integration",
+        rules: [{ targetField: "sourceId", sourceColumn: "source_id", transformation: { type: "trim" } }],
+        requiredFields: ["sourceId"],
+      }),
+    });
+    assert.equal(mappingCreate.status, 201, await mappingCreate.clone().text());
 
     const queueWithoutCsrf = await fetch(origin + "/api/bulk-publication/batches/" + bulkCreated.batchId + "/queue", {
       method: "POST", headers: { Cookie: cookie, Origin: origin },
