@@ -1,3 +1,4 @@
+import type { HostRateLimiter, HostRateLimitLease } from "./host-rate-limiter.js";
 import { lookup as dnsLookup } from "node:dns/promises";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -21,6 +22,7 @@ export interface SafeHtmlFetchOptions {
   timeoutMs?: number;
   maxBytes?: number;
   maxRedirects?: number;
+  hostLimiter?: HostRateLimiter;
   resolveHost?: (hostname: string) => Promise<ResolvedPublicAddress[]>;
   request?: (
     url: URL,
@@ -225,47 +227,60 @@ export async function fetchPublicHtml(
   }
 
   let currentUrl = validatePublicHttpUrl(input);
-  for (let redirectCount = 0; ; redirectCount += 1) {
-    const hostname = normalizedHostname(currentUrl);
-    const addresses = await resolveHost(hostname);
-    if (addresses.length === 0 || addresses.some((item) => !isPublicIpAddress(item.address))) {
-      throw new Error("DNS resolution did not produce only public addresses.");
-    }
+  const leases = new Map<string, HostRateLimitLease>();
+  try {
+    for (let redirectCount = 0; ; redirectCount += 1) {
+      const hostname = normalizedHostname(currentUrl);
+      if (options.hostLimiter && !leases.has(hostname)) {
+        const throttle = options.hostLimiter.acquire(hostname);
+        if (!throttle.acquired) {
+          throw new Error(`Host request rate limit reached; retry after ${throttle.retryAfterMs}ms.`);
+        }
+        leases.set(hostname, throttle.lease);
+      }
 
-    const response = await request(currentUrl, addresses, { timeoutMs, maxBytes });
-    if (REDIRECT_CODES.has(response.statusCode)) {
-      if (redirectCount >= maxRedirects) throw new Error("Public page exceeded the redirect limit.");
-      const location = response.headers.location;
-      if (!location) throw new Error("Redirect response did not include a Location header.");
-      currentUrl = validatePublicHttpUrl(new URL(location, currentUrl).toString());
-      continue;
-    }
+      const addresses = await resolveHost(hostname);
+      if (addresses.length === 0 || addresses.some((item) => !isPublicIpAddress(item.address))) {
+        throw new Error("DNS resolution did not produce only public addresses.");
+      }
 
-    if (response.statusCode !== 200) {
-      throw new Error(`Public page returned HTTP ${response.statusCode}.`);
-    }
+      const response = await request(currentUrl, addresses, { timeoutMs, maxBytes });
+      if (REDIRECT_CODES.has(response.statusCode)) {
+        if (redirectCount >= maxRedirects) throw new Error("Public page exceeded the redirect limit.");
+        const location = response.headers.location;
+        if (!location) throw new Error("Redirect response did not include a Location header.");
+        currentUrl = validatePublicHttpUrl(new URL(location, currentUrl).toString());
+        continue;
+      }
 
-    const contentType = (response.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
-    if (contentType !== "text/html" && contentType !== "application/xhtml+xml") {
-      throw new Error("Only HTML content types are accepted by this fetch adapter.");
-    }
-    const contentEncoding = response.headers["content-encoding"]?.trim().toLowerCase();
-    if (contentEncoding && contentEncoding !== "identity") {
-      throw new Error("Compressed responses are not accepted by this bounded HTML adapter.");
-    }
+      if (response.statusCode !== 200) {
+        throw new Error(`Public page returned HTTP ${response.statusCode}.`);
+      }
 
-    const body = typeof response.body === "string"
-      ? response.body
-      : Buffer.from(response.body).toString("utf8");
-    const byteLength = Buffer.byteLength(body, "utf8");
-    if (byteLength > maxBytes) throw new Error("Public page exceeds the configured response-size limit.");
+      const contentType = (response.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
+      if (contentType !== "text/html" && contentType !== "application/xhtml+xml") {
+        throw new Error("Only HTML content types are accepted by this fetch adapter.");
+      }
+      const contentEncoding = response.headers["content-encoding"]?.trim().toLowerCase();
+      if (contentEncoding && contentEncoding !== "identity") {
+        throw new Error("Compressed responses are not accepted by this bounded HTML adapter.");
+      }
 
-    return {
-      finalUrl: currentUrl.toString(),
-      statusCode: response.statusCode,
-      contentType,
-      body,
-      resolvedAddresses: addresses.map((item) => item.address),
-    };
+      const body = typeof response.body === "string"
+        ? response.body
+        : Buffer.from(response.body).toString("utf8");
+      const byteLength = Buffer.byteLength(body, "utf8");
+      if (byteLength > maxBytes) throw new Error("Public page exceeds the configured response-size limit.");
+
+      return {
+        finalUrl: currentUrl.toString(),
+        statusCode: response.statusCode,
+        contentType,
+        body,
+        resolvedAddresses: addresses.map((item) => item.address),
+      };
+    }
+  } finally {
+    for (const lease of leases.values()) lease.release();
   }
 }
