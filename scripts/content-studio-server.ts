@@ -1416,6 +1416,8 @@ const server = createServer(async (req, res) => {
         sendJson(res, 201, {
           passportId: result.passport.passportId,
           artifactId,
+          artifact: result.passport.artifacts.find((item) => item.id === artifactId),
+          passport: result.passport,
           version: { id: result.version.id, version: result.version.version, status: result.version.status },
           extraction: result.extraction,
           validation: result.validation,
