@@ -215,7 +215,7 @@ export class PostgresPropertyPassportStore {
   } = {}): Promise<NormalizedPassportFactPage> {
     const limit = Math.min(100, Math.max(1, Math.trunc(filters.limit ?? 50)));
     const offset = Math.max(0, Math.trunc(filters.offset ?? 0));
-    const conditions = ["facts.passport_id = $1"];
+    const conditions = ["facts.passport_id = $1", "facts.passport_version = (SELECT MAX(version) FROM property_passport_versions WHERE passport_id = $1)"];
     const params: unknown[] = [passportId];
     if (filters.scope) { params.push(filters.scope); conditions.push("facts.subject_scope = $" + params.length); }
     if (filters.subjectId) { params.push(filters.subjectId); conditions.push("facts.subject_id = $" + params.length); }
