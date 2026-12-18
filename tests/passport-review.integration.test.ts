@@ -6,6 +6,8 @@ import { join } from "node:path";
 import pg from "pg";
 import { hashEmployeePassword } from "../src/application/auth/employee-auth-crypto.js";
 import { PostgresEmployeeAuthStore } from "../src/infrastructure/db/postgres-employee-auth-store.js";
+import { PostgresPropertyKnowledgeStore } from "../src/infrastructure/db/postgres-property-knowledge-store.js";
+import { reviewAndImportPassportDocument } from "../src/application/content/passport-knowledge-import.js";
 import {
   PassportReviewError,
   requireReviewedPassportDocument,
@@ -146,6 +148,56 @@ test("passport review audit is append-only, records the authenticated employee a
       reviewPassportDocument(client, reviewerPassportId, propertyId, { ...extractedFields, price: "6800000" }, reviewerUserId),
       (error: unknown) => error instanceof PassportReviewError && error.statusCode === 409,
     );
+
+    // Keep the grant lock through the complete passport + PKP import transaction.
+    // A concurrent revoke must wait until all derived facts have committed.
+    await authStore.grantProperty({ userId: reviewerUserId, propertyId, grantedBy: employee.id });
+    const concurrentPassportId = randomUUID();
+    await client.query(
+      "INSERT INTO passport_documents (id,property_id,original_name,mime_type,byte_size,sha256,storage_key,extracted_text,extracted_fields,parser_version,status) VALUES ($1,$2,'concurrent-review.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document',10,$3,$4,'Город: Воронеж',$5::jsonb,'test','EXTRACTED')",
+      [concurrentPassportId, propertyId, "c".repeat(64), concurrentPassportId + ".docx", JSON.stringify(extractedFields)],
+    );
+    const revokeClient = await pool.connect();
+    try {
+      await revokeClient.query(`SET search_path TO "${schema}"`);
+      await client.query("BEGIN");
+      const imported = await reviewAndImportPassportDocument(
+        client,
+        new PostgresPropertyKnowledgeStore(client),
+        concurrentPassportId,
+        propertyId,
+        extractedFields,
+        reviewerUserId,
+      );
+      assert.equal(imported.importedFactIds.length, 3);
+      await revokeClient.query("SET lock_timeout='100ms'");
+      await assert.rejects(
+        () => revokeClient.query(
+          "DELETE FROM content_studio_property_grants WHERE user_id=$1 AND property_id=$2",
+          [reviewerUserId, propertyId],
+        ),
+        (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "55P03",
+        "grant revocation must wait while passport review and all PKP upserts hold the grant lock",
+      );
+      await client.query("COMMIT");
+      await revokeClient.query("RESET lock_timeout");
+      const revoked = await revokeClient.query(
+        "DELETE FROM content_studio_property_grants WHERE user_id=$1 AND property_id=$2 RETURNING user_id",
+        [reviewerUserId, propertyId],
+      );
+      assert.equal(revoked.rowCount, 1, "revocation must succeed after the review/import transaction commits");
+      const importedFacts = await client.query(
+        "SELECT count(*)::int AS count FROM property_facts WHERE property_id=$1",
+        [propertyId],
+      );
+      assert.equal(importedFacts.rows[0]?.count, 3);
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      await revokeClient.query("SET search_path TO public").catch(() => undefined);
+      revokeClient.release();
+    }
   } finally {
     await client.query("SET search_path TO public");
     await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
