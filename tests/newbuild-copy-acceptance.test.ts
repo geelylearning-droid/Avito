@@ -174,6 +174,8 @@ test("Metropol reference case stays non-publishable when location, delivery, dea
   assert.equal(report.status, "NEEDS_DATA");
   assert.ok(report.score < 9);
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:developer"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:roomFormat"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:priceDate"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:city"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:district"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:delivery"));
