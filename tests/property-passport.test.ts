@@ -71,6 +71,76 @@ test("accepts a structurally valid, evidence-backed passport draft", () => {
   assert.deepEqual(report.issues, []);
 });
 
+test("accepts explicit manager-approved applicability from a complex fact to a named lot", () => {
+  const input = draft();
+  const report = validatePropertyPassportDraft({
+    ...input,
+    schemaVersion: "1.1",
+    facts: [{
+      ...input.facts[0]!,
+      factKey: "complex.courtyard",
+      scope: "COMPLEX",
+      subjectId: "complex-1",
+    }],
+    applicability: [{
+      id: "applicability-1",
+      factId: "fact-1",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "В проектном документе прямо указано, что правило действует на весь ЖК, включая корпус 1 и квартиру 1-1204.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  });
+  assert.equal(report.status, "VALID");
+  assert.deepEqual(report.issues, []);
+});
+
+test("blocks applicability that points outside the source complex hierarchy", () => {
+  const input = draft();
+  const report = validatePropertyPassportDraft({
+    ...input,
+    applicability: [{
+      id: "applicability-1",
+      factId: "fact-1",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-not-in-passport"],
+      evidenceId: "evidence-1",
+      rationale: "Заявлено для другой квартиры.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  });
+  assert.equal(report.status, "BLOCKED");
+  assert.ok(report.issues.some((issue) => issue.code === "fact_applicability_target_mismatch"));
+});
+
+test("requires a complete evidence-backed recheck attestation", () => {
+  const input = draft();
+  const incomplete = validatePropertyPassportDraft({
+    ...input,
+    facts: [{
+      ...input.facts[0]!,
+      checkedAt: timestamp,
+      checkedBy: "manager-1",
+    }],
+  });
+  assert.equal(incomplete.status, "BLOCKED");
+  assert.ok(incomplete.issues.some((issue) => issue.code === "fact_recheck_attestation_incomplete"));
+
+  const valid = validatePropertyPassportDraft({
+    ...input,
+    facts: [{
+      ...input.facts[0]!,
+      checkedAt: timestamp,
+      checkedBy: "manager-1",
+      checkEvidenceId: "evidence-1",
+    }],
+  });
+  assert.equal(valid.status, "VALID");
+});
+
 test("blocks a lot that references a missing building", () => {
   const input = draft();
   const invalid = {
