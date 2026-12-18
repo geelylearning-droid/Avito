@@ -25,8 +25,10 @@ test("schema requires exactly one public URL or internal artifact reference", ()
 test("schema preserves UNKNOWN fact semantics without a normalized value", () => {
   const fact = schema.$defs.fact!;
   const allOf = fact.allOf as Array<{ if?: unknown; then?: unknown; else?: unknown }>;
-  assert.equal(allOf.length, 1);
+  assert.equal(allOf.length, 2);
   assert.ok(allOf[0]?.if);
   assert.ok(allOf[0]?.then);
   assert.ok(allOf[0]?.else);
+  assert.ok(allOf[1]?.if);
+  assert.ok(allOf[1]?.then);
 });
