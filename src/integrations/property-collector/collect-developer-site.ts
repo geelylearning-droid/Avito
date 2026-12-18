@@ -67,7 +67,8 @@ export async function collectDeveloperSiteCandidates(
   if (registeredOrigin !== seedOrigin) {
     throw new Error("Seed URL must belong to the registered developer source origin.");
   }
-  const seed = await fetchPublicHtml(seedUrl, options.fetchOptions);
+  const fetchOptions = { ...options.fetchOptions, allowedOrigins: [registeredOrigin] };
+  const seed = await fetchPublicHtml(seedUrl, fetchOptions);
   const discovered = discoverRelevantPages(seed.body, seed.finalUrl, { maxCandidates: 40 });
   const htmlPages = discovered.filter((page) => page.kind === "HTML_PAGE").slice(0, maxHtmlPages);
   const discoveredDocuments = discovered.filter((page) => page.kind === "DOCUMENT_CANDIDATE");
@@ -76,7 +77,7 @@ export async function collectDeveloperSiteCandidates(
 
   for (const candidate of htmlPages) {
     try {
-      const page = await fetchPublicHtml(candidate.url, options.fetchOptions);
+      const page = await fetchPublicHtml(candidate.url, fetchOptions);
       fetched.push({ url: page.finalUrl, body: page.body, bodyBytes: page.bodyBytes, contentType: page.contentType, discovery: candidate });
     } catch (error) {
       skipped.push({
