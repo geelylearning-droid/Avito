@@ -27,7 +27,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
   const common = {
     allowedFacts: { complex: "ЖК Пример", areaM2: 42.6, availability: "AVAILABLE" },
     maxTitleLength: 50,
-    requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
+    requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as ("FACT_FIRST" | "LIFESTYLE" | "INVESTMENT")[],
   };
   const firstBrief = {
     audienceContext: "Покупатель работает из дома",
