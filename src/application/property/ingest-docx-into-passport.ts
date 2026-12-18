@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   validatePropertyPassportDraft,
   type PassportScope,
@@ -92,7 +93,7 @@ export async function ingestDocxIntoPassport(
     sourceId: input.sourceId,
     storageRef: `passport-upload:${artifactId}`,
     mediaType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    sha256: (await import("node:crypto")).createHash("sha256").update(input.bytes).digest("hex"),
+    sha256: createHash("sha256").update(input.bytes).digest("hex"),
     byteSize: input.bytes.byteLength,
     capturedAt: input.capturedAt,
   };
