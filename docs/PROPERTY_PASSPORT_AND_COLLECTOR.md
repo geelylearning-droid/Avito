@@ -1,6 +1,6 @@
 # Property Passport & Developer Data Collector
 
-**Status:** P1.4 audit and P1.5 passport/evidence contract are complete and CI-verified. P1.5 includes the TypeScript domain model, formal JSON Schema, typed immutable PassportVersion snapshots, field-specific authority/freshness/conflict rules, explicit unknown values, internal upload references and the NewBuild Intake compatibility adapter. CI run `50317904921` passed TypeScript and all 918 tests (0 failures) on 2026-12-18. P1.6 has a CI-verified synthetic end-to-end HTML collection pipeline: safe fetch, host throttling, same-origin discovery, allowlisted source validation, explicit page-to-subject assignment, extraction, artifact metadata/evidence/CANDIDATE output and validated merge into a passport draft. Raw HTML/candidate persistence and live developer-site validation are not yet implemented.  
+**Status:** P1.4 audit and P1.5 passport/evidence contract are complete and CI-verified. P1.5 includes the TypeScript domain model, formal JSON Schema, typed immutable PassportVersion snapshots, field-specific authority/freshness/conflict rules, explicit unknown values, internal upload references and the NewBuild Intake compatibility adapter. CI run `50317904921` passed TypeScript and all 918 tests (0 failures) on 2026-12-18. P1.6 has a CI-verified synthetic end-to-end HTML collection pipeline: safe fetch, host throttling, same-origin discovery, allowlisted source validation, explicit page-to-subject assignment, extraction, artifact metadata/evidence/CANDIDATE output and validated merge into a passport draft. Append-only persistence code for passport versions and exact raw HTML bytes is implemented, but its migration has not been applied to a live database; API wiring and live developer-site validation remain.  
 **Scope:** Russian primary-market residential real estate first (NEW_BUILD). The design must not weaken the existing RESALE/RENTAL workflows or the current human publication gate.
 
 ## 1. Product outcome
@@ -200,9 +200,13 @@ No third-party source is adopted as a dependency by this document. Every reuse m
 - [x] Return source artifact metadata (URL, SHA-256, byte size, capture timestamp), evidence locators and CANDIDATE fact observations.
 - [x] Merge collection output into an existing passport draft only for registered sources and collision-free IDs; run canonical passport validation and never promote candidate facts.
 - [ ] Add developer-specific page/field mappings and approved-site fixtures.
-- [ ] Persist raw source artifacts and candidate/evidence records durably; keep all extracted facts CANDIDATE pending human review.
+- [x] Add migration `0055_property_passport_storage.sql` for append-only passport versions and raw HTML artifacts.
+- [x] Add `PostgresPropertyPassportStore` to transactionally persist immutable passport snapshots and original HTML bytes; verify hash/size, require existing artifact references and block approval while facts remain under review.
+- [ ] Wire collection → merge → version creation → Postgres store into an application workflow/API.
+- [ ] Apply and verify migration in the target database; CI uses mocked Postgres client and does not prove a live DB migration.
+- [ ] Add developer-specific page/field mappings and approved-site fixtures.
 - [ ] Validate against one authorized real developer site after fixture acceptance.
-**CI:** run `50320973463` passed repository sanity, TypeScript and all 949 tests (0 failures) on 2026-12-18.
+**CI:** run `50322470473` passed repository sanity, TypeScript and all 956 tests (0 failures) on 2026-12-18.
 **Exit:** repeatable fixture extraction, source allowlist, SSRF/rate-limit tests, field-level evidence and durable artifact/candidate records.
 
 ### P1.7 — Document and media ingestion
