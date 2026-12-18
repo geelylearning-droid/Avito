@@ -91,6 +91,20 @@ test("maps an already stored DOCX into a new DRAFT without duplicating its binar
   assert.equal(result.mapping.factCandidates[0]?.observedAt, uploadedAt);
   assert.equal(saved?.version.version, 2);
   assert.equal(saved?.rawArtifacts.length, 0);
+  await assert.rejects(() => mapStoredDocxIntoPassport({
+    passport: result.passport,
+    artifactId: "artifact-1",
+    versionNumber: 3,
+    uploadedBy: "manager-2",
+    mappings: [{
+      locator: "block[0]",
+      fieldKey: "property.name",
+      scope: "COMPLEX",
+      subjectId: "complex-1",
+    }],
+    createdAt: "2026-12-18T15:00:00.000Z",
+    createId: (kind) => `${kind}-repeat`,
+  }, store), /No new valid DOCX mappings/i);
 });
 
 test("rejects a passport snapshot whose artifact metadata does not match the stored DOCX", async () => {
