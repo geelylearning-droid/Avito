@@ -139,3 +139,28 @@
 - [x] Оба бинарных `.skill`-пакета извлечены, их различия проверены; выбран расширенный источник и нормализован в каноническую папку.
 - [ ] Проверка текущих правил/возможностей Авито для конкретного аккаунта и категории выполнена.
 - [x] Runtime integration и live business impact не заявляются; skill остаётся advisory-only.
+
+
+## 9. Интеграция аналитического skill из исследования patch-5
+
+Источник: [geelylearning-droid-patch-5](https://github.com/geelylearning-droid/Avito/tree/geelylearning-droid-patch-5), исходный документ «Система аналитики объявлений и конверсий Авито: ТЗ и архитектура.md».
+
+Решение: принять методику как подчинённый аналитический playbook `skills/avito-listing-analytics/`, а не как проектирование второго аналитического продукта. Он отвечает за проверку данных, сквозную атрибуцию, формулы метрик, когорты, диагностику и объяснимые рекомендации.
+
+**Что перенесено:**
+- бизнес-ориентир CPQL / цена встречи вместо оптимизации по числу контактов;
+- цепочка Avito → CRM/KEY OS → квалификация → встреча → бронь → сделка;
+- когортное сравнение с учётом ЖК/сегмента, комнатности, цены, возраста объявления, периода и продвижения;
+- контроль знаменателей, полноты, свежести, версий контента и UNKNOWN вместо нуля;
+- LLM-таксономия контентных признаков как аналитические признаки, не факты о покупателях;
+- диагностика этапа воронки и формат KEEP / CHANGE / REMOVE / ADD / TEST NEXT / DO NOT CONCLUDE;
+- checklist проверки источников, API и прав аккаунта.
+
+**Что не переносится как готовая реализация:**
+- предложенные API endpoints, scopes, rate limits и поля — NEEDS_CURRENT_VERIFICATION по официальной документации и разрешённому аккаунту;
+- пороги выборки, 14 дней, 20% unattributed leads, Scale/Pause/Stop-loss и бюджетные значения — стартовые гипотезы, не production rules;
+- отдельные таблицы accounts/items/leads/experiments, новая БД/ClickHouse, collector, Telegram bot, dashboard и auto-rules — не создаются по одному исследованию.
+
+**Переиспользование:** `docs/CREATIVE_PERFORMANCE_LEARNING.md`, Listing Conversion Intelligence, Avito Stats ingestion, KEY OS/CRM ingestion, Cohort Engine, существующие experiment registries, Decision Engine и approval/execution guardrails остаются владельцами соответствующих доменов. Аналитический skill не создаёт вторую систему экспериментов и не меняет активные объявления.
+
+Статус: **RESEARCH REVIEWED; CANONICAL ADVISORY SKILL ADDED; runtime/API/CRM integration NOT IMPLEMENTED.**
