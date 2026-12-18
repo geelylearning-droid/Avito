@@ -23,7 +23,16 @@ test("collects sourced CANDIDATE facts with artifacts and evidence while requiri
   };
   let nextId = 0;
   const result = await collectDeveloperSiteCandidates(`${origin}/`, {
-    sourceId: "registered-developer-source",
+    source: {
+      id: "registered-developer-source",
+      kind: "DEVELOPER_WEBSITE",
+      authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A",
+      title: "Synthetic official developer site",
+      url: origin,
+      accessStatus: "ALLOWED",
+      registeredAt: "2026-12-18T12:00:00.000Z",
+    },
     observedAt: "2026-12-18T12:00:00.000Z",
     createId: (kind) => `${kind}-${++nextId}`,
     assignPage: ({ url }) => {
@@ -69,4 +78,40 @@ test("does not turn a page hint into passport scope when caller declines assignm
   assert.equal(result.factCandidates.length, 0);
   assert.equal(result.evidence.length, 0);
   assert.ok(result.skipped.some((item) => item.reason.includes("explicit")));
+});
+
+test("rejects a source that is not registered and explicitly allowed as official developer website", async () => {
+  await assert.rejects(() => collectDeveloperSiteCandidates(`${origin}/`, {
+    source: {
+      id: "unapproved-source",
+      kind: "DEVELOPER_WEBSITE",
+      authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A",
+      title: "Unapproved source",
+      url: origin,
+      accessStatus: "RESTRICTED",
+      registeredAt: "2026-12-18T12:00:00.000Z",
+    },
+    observedAt: "2026-12-18T12:00:00.000Z",
+    createId: (kind) => `${kind}-1`,
+    assignPage: () => ({ scope: "COMPLEX", subjectId: "complex-1" }),
+  }), /allowed, registered official developer website/i);
+});
+
+test("rejects a seed URL outside the registered source origin", async () => {
+  await assert.rejects(() => collectDeveloperSiteCandidates("https://other.example.org/", {
+    source: {
+      id: "registered-developer-source",
+      kind: "DEVELOPER_WEBSITE",
+      authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A",
+      title: "Synthetic official developer site",
+      url: origin,
+      accessStatus: "ALLOWED",
+      registeredAt: "2026-12-18T12:00:00.000Z",
+    },
+    observedAt: "2026-12-18T12:00:00.000Z",
+    createId: (kind) => `${kind}-1`,
+    assignPage: () => ({ scope: "COMPLEX", subjectId: "complex-1" }),
+  }), /registered developer source origin/i);
 });
