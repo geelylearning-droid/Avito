@@ -1,0 +1,29 @@
+# Prior-art audit — editable document ingestion (DOCX / RTF)
+
+**Date:** 2026-12-18  
+**Decision:** DOCX first, RTF second. PDF parsing is deferred. Do not implement a custom Office/RTF parser.
+
+## Requirements
+Preserve document order, heading hierarchy, paragraphs, lists, tables, hyperlinks and stable paragraph/table-cell locators. Extracted values remain CANDIDATE until reviewed. Importing creates observations linked to the uploaded artifact hash and never overwrites approved facts.
+
+## DOCX — first priority
+Selected: [mammoth.js](https://github.com/mwilliamson/mammoth.js) **1.13.1**, BSD-2-Clause. The pinned release converts DOCX into semantic HTML and preserves common headings, paragraphs, lists, links and tables. The project declares eight runtime dependencies; exact direct pin is recorded in `package.json`. Mammoth is not a sanitizer and documents possible pathological CPU/memory behavior, so the parser now runs in a bounded worker and its HTML is parsed as inert data, never rendered.
+
+Guardrails: DOCX is a ZIP container, so bound compressed/uncompressed size, entry count and per-entry size; reject path traversal, encrypted/ZIP64 archives and excessive compression ratios before parsing. Mammoth runs in a worker with memory and wall-clock limits, `externalFileAccess: false`, embedded style maps disabled and image embedding suppressed. Its generated HTML is parsed with [parse5](https://github.com/inikulin/parse5) **8.1.1** (MIT); only text, table structure and HTTP(S) links are projected into application blocks. Raw HTML is never rendered. Table cells receive stable `table/row/cell` locators. Mammoth versions before 1.12.2 had a prototype-pollution advisory and versions before 1.12.3 had a style-map ReDoS advisory; 1.13.1 is beyond both fixed versions. parse5 versions before 8.1.1 had an uncaught-exception denial-of-service advisory; 8.1.1 is the patched release. Current-version scanners report no direct known vulnerabilities, but this is not a substitute for transitive dependency review.
+
+## RTF — second priority
+Candidate: [rtf-parser](https://github.com/iarna/rtf-parser); exact release license and maintenance must be rechecked before adoption. Evaluate [rtf.js](https://github.com/tbluemel/rtf.js) only if the first candidate fails fixtures. Preserve paragraph/table boundaries where possible and surface unsupported controls or lossy structure as warnings. Bound input size and parsing time.
+
+## Integration decision
+1. DOCX first behind an application-owned `EditableDocumentExtractor` interface; parser-specific types stay outside the passport domain.
+2. RTF second against the same interface and fixtures.
+3. Accept bytes only from authenticated manager upload or the existing safe-fetch boundary. Parsers never receive URLs.
+4. Preserve original bytes, SHA-256, filename, media type, upload time and operator identity.
+5. Emit ordered `HEADING`, `PARAGRAPH`, `LIST_ITEM`, `TABLE`, `HYPERLINK` blocks with stable block/table/row/cell locators.
+6. Each candidate fact references artifact ID and block/cell locator; all remain CANDIDATE.
+7. Existing VERIFIED / OPERATOR_CONFIRMED facts are never silently replaced.
+8. Add fixtures for DOCX headings, multi-row/merged tables, price/area/availability cells, nested tables, lists, hyperlinks, malformed ZIP, ZIP-bomb limits, RTF tables and unsupported controls.
+9. PDF parsing is deferred. Do not install `pdf-parse`, `unpdf`, OCR, or a new document database in this stage.
+
+## Status
+Prior-art and architecture decision only. No package is installed and no DOCX/RTF runtime extraction is claimed yet.
