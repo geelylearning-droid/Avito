@@ -396,3 +396,8 @@ The existing passport schema 1.1 `PassportFactApplicability` relation is managed
 The Avito listing-generation product may reference, validate and offer an already existing presentation as a buyer lead magnet. It does not generate or edit presentations and has no slide editor, presentation renderer, PDF composition/export engine or presentation-production pipeline.
 
 A presentation generator is a separate, large product to be developed in a different environment, with its own repository/project boundary, architecture, prior-art review, roadmap, deployment and acceptance criteria. It is not an Avito dependency or milestone. The Avito workflow must remain useful when no presentation exists: it can request another verified lead magnet or return NOT_READY according to the existing new-build acceptance gate.
+
+
+### Property Passport normalized evidence read model
+
+The immutable versioned JSON snapshot remains the canonical aggregate. Migration 0057 adds a version-scoped relational read projection for subjects, sources, artifact metadata, evidence, fact observations, applicability targets and media. `PostgresPropertyPassportStore` persists the snapshot and projection in one transaction; the projection cannot be independently mutated. SQL consumers can query facts by passport, canonical fact key, COMPLEX/BUILDING/LOT scope, subject ID, status and version. The latest-facts view is a convenience read surface, not a readiness or publication decision. Notion remains the interim operator register; the relational projection is the backend evidence layer once the migration is applied and verified.
