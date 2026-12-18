@@ -38,12 +38,12 @@ Keep these independent dimensions separate:
 - `fact.confidence`: extraction/mapping confidence only (0–1): how reliably the parser or operator mapped the source fragment to the candidate field. It is not source authority, probability that the fact is true, or review status.
 - `fact.status`: review state as defined above.
 
-Use this working evidence-class rubric until it is formalized in code:
-- **A — primary authoritative record:** official state registry/legally published project document or signed/issued primary record relevant to the exact field and subject.
-- **B — official accountable source:** official developer publication, official project page or official document repository.
+Use this provisional evidence-class rubric (not yet enforced by the schema/policy):
+- **A — first-party primary source:** official state registry, legally published project declaration, signed/issued primary record, or official developer publication that is directly responsible for the exact field and subject. Current synthetic collector fixtures label the official developer source as A.
+- **B — authoritative contextual/supporting source:** official municipal/institutional dataset or map provider for the limited field it can establish (for example, route or location), or an official supporting document that is not the primary record for that field.
 - **C — authorized operational source:** developer/agency inventory, approved feed, or named operator's recorded confirmation within their authority.
-- **D — authoritative contextual source:** map provider or recognized institutional dataset for the limited field it can establish (for example, route or location), not for construction/legal facts.
-- **E — secondary/unverified source:** aggregator, broker portal, repost, review, social post, search snippet or unattributed statement.
+- **D — secondary professional source:** aggregator, broker portal or industry publication with identifiable publisher and date; use for discovery/cross-check only unless field policy explicitly permits it.
+- **E — unverified/publicly reposted source:** social post, review, unattributed statement, copied listing or search snippet without a checked underlying source.
 
 These tiers are not a universal ranking across all fields. Field-specific policy decides whether an authority can support a particular fact. A search result or high extraction confidence never upgrades a fact to VERIFIED.
 
