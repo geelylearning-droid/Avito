@@ -414,3 +414,23 @@ The operator UI reads the latest immutable passport version through the authenti
 ### Passport-backed new-build copy generation
 
 The Content Studio's `POST /api/property-passport/draft` path uses `PostgresPropertyPassportStore.getLatestVersion` and `preparePassportNewBuildCopywriterInput`. The operator must select one concrete LOT and construction stage. The existing passport-to-NewBuild adapter preserves original scope and only carries COMPLEX/BUILDING facts into the selected lot through explicit, current applicability relations. Only VERIFIED and OPERATOR_CONFIRMED observations are passed as model-allowed facts; CANDIDATE, CONFLICTED, STALE, REJECTED and UNKNOWN observations are not copywriter inputs. An explicit key-alias dictionary maps passport vocabulary to existing copywriter field keys; unmapped facts are withheld and reported for review, and key collisions block generation. Generated claim provenance retains passport/version/fact IDs, source URL, evidence locator, original scope/subject and applicability relation. The endpoint calls the existing `createReviewedVariants` pipeline and strict new-build acceptance gate, saves drafts to the existing content store, and never publishes. CI run `50364053132` passed repository sanity, TypeScript and all 1,025 tests (0 failures). Live database and operator acceptance remain separate gates.
+
+
+## Creative Performance Learning — единый контур оптимизации объявлений
+
+Полная спецификация: [docs/CREATIVE_PERFORMANCE_LEARNING.md](CREATIVE_PERFORMANCE_LEARNING.md).
+
+Этот контур объединяет Content Engine, JTBD/Buyer Brief, Description Intelligence, Photo Intelligence, Listing Conversion Intelligence и Experiment/Learning. Он измеряет не «качество текста само по себе», а результаты отдельных компонентов объявления на подтверждённых данных.
+
+Архитектурные правила:
+- раздельно измерять показы → просмотры (CTR), просмотры → контакты, контакты → квалифицированные лиды, сделки и зрелый вклад в маржу; высокий CTR без качества лида не является достаточным победным результатом;
+- сохранять immutable snapshots заголовка/структурированных полей, первого экрана/описания, JTBD framing, фото/порядка галереи, CTA, лид-магнита и активной версии объявления;
+- тестировать одну переменную за эксперимент; bundle-тесты трактовать только как эффект пакета;
+- использовать существующий title experiment registry и immutable activation history, расширяя общий контракт поэтапно и сохраняя обратную совместимость;
+- явно различать randomized experiment, matched-listing experiment, quasi-experiment и observational comparison; текущий title workflow назначает варианты на уровне объявлений и не является visitor-level split test;
+- использовать Buyer Brief и обратную связь покупателей/CRM как источники JTBD-гипотез; не выдавать гипотезу о мотивации за установленный факт;
+- рекомендации KEEP / CHANGE / REMOVE / ADD / TEST NEXT должны содержать выборку, знаменатели, полноту данных, неопределённость, ограничения и область применимости;
+- не создавать вторую редакторскую шкалу: Description Intelligence остаётся существующей семимерной диагностикой, а acceptance gates остаются отдельными;
+- не выполнять автоматическую публикацию/изменение активного объявления: активация требует существующего человеческого approval и execution guardrails.
+
+Порядок доказательств: DATA_QUALITY_CHECKED → OBSERVATION → MATCHED_ASSOCIATION → EXPERIMENTAL_RESULT → CAUSAL_EVIDENCE → VALIDATED_KNOWLEDGE. Частота паттерна и корреляция не равны причинному эффекту. Неизвестные метрики не равны нулю. CRM/финансовая причинность блокируется без доказанной связи лида с активной версией и полной зрелой когорты.
