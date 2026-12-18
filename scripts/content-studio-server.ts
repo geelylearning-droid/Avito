@@ -185,10 +185,10 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div id="promotion-cost-report" aria-live="polite"></div>
 </section>
 <section class="photo-panel" id="newbuild-media-panel" style="margin:0 0 20px;display:none">
-<h2>Фотографии и материалы новостройки</h2>
-<p>Загрузите до 8 материалов для анализа. Укажите тип, уровень, источник и права. Материалы с неподтверждёнными правами попадут на ручную проверку и не войдут в галерею.</p>
+<h2>Анализ фотографий и материалы объекта</h2>
+<p>Загрузите до 8 изображений для оценки. При создании объявления о новостройке дополнительно укажите тип материала, его уровень, источник и права использования.</p>
 <div class="photo-upload"><input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple><button class="copy" id="analyze-photos" type="button">Оценить фотографии</button></div>
-<div class="twocol" style="margin-top:14px">
+<div id="newbuild-media-metadata" style="display:none"><div class="twocol" style="margin-top:14px">
 <div class="field"><label>Тип материала (для всех выбранных файлов)</label><select id="newbuild-media-kind"><option value="UNIT_PLAN">План конкретной квартиры</option><option value="TYPICAL_PLAN">Типовая планировка</option><option value="MASTER_PLAN">Генплан ЖК</option><option value="REAL_INTERIOR">Реальный интерьер</option><option value="SHOWROOM">Шоурум</option><option value="VISUALIZATION">Визуализация</option><option value="REAL_FACADE">Реальный фасад</option><option value="REAL_LOBBY">Реальное лобби</option><option value="REAL_COURTYARD">Реальный двор</option><option value="REAL_VIEW">Вид из окна</option><option value="CONSTRUCTION_PROGRESS">Ход строительства</option><option value="LOCATION">Локация</option><option value="INFOGRAPHIC">Инфографика</option><option value="VIDEO">Видео-превью</option><option value="OTHER">Другое</option></select></div>
 <div class="field"><label>К чему относится материал</label><select id="newbuild-media-scope"><option value="LOT">Конкретная квартира</option><option value="COMPLEX">Весь ЖК</option><option value="LOCATION">Локация</option><option value="OTHER">Другое / не определено</option></select></div>
 </div>
@@ -201,6 +201,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="field"><label>Подпись визуализации (если применимо)</label><input id="newbuild-media-label" placeholder="Визуализация проекта"></div><div class="field"><label>Ссылка / реквизит источника (если есть)</label><input id="newbuild-media-source-reference" placeholder="Документ застройщика или ссылка"></div><div class="field"><label>Дата съёмки / обновления (если известна)</label><input id="newbuild-media-captured-at" type="date"></div>
 </div>
 <div class="field"><label><input id="newbuild-is-visualization" type="checkbox" style="width:auto;margin-right:8px">Загруженные материалы являются визуализацией</label></div>
+<p class="hint">Для разных типов материалов загрузите отдельные партии файлов, меняя метаданные между партиями.</p></div>
 <div class="notice" id="photo-notice"></div><div id="photo-results" class="photo-grid"></div>
 </section>
 <h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
@@ -245,7 +246,7 @@ const form=document.getElementById("property-form"),button=document.getElementBy
 const photoFiles=document.getElementById("photo-files"),photoButton=document.getElementById("analyze-photos"),photoResults=document.getElementById("photo-results"),photoNotice=document.getElementById("photo-notice");
 const marketTypeSelect=document.getElementById("market-type"),newBuildFields=document.getElementById("newbuild-fields"),newBuildMediaPanel=document.getElementById("newbuild-media-panel"),newBuildReview=document.getElementById("newbuild-review");
 let latestNewBuildMedia=[],latestNewBuildAssessments=[];
-function toggleNewBuildFields(){const active=marketTypeSelect.value==="NEW_BUILD";newBuildFields.style.display=active?"block":"none";newBuildMediaPanel.style.display=active?"block":"none";}
+function toggleNewBuildFields(){const active=marketTypeSelect.value==="NEW_BUILD";newBuildFields.style.display=active?"block":"none";newBuildMediaPanel.style.display="block";document.getElementById("newbuild-media-metadata").style.display=active?"block":"none";}
 marketTypeSelect.addEventListener("change",toggleNewBuildFields);toggleNewBuildFields();
 const savedObjects=document.getElementById("saved-objects"),loadHistory=document.getElementById("load-history"),historyStatus=document.getElementById("history-status");
 const comparePanel=document.getElementById("compare-panel"),compareA=document.getElementById("compare-a"),compareB=document.getElementById("compare-b"),compareNow=document.getElementById("compare-now"),compareOutput=document.getElementById("compare-output");
@@ -1132,6 +1133,7 @@ const server = createServer(async (req, res) => {
           features: additionalFacts.join("\n"),
         };
       }
+      if (raw.marketType === "NEW_BUILD" && raw.listingScope === "COMPLEX_CARD" && !String(generationRaw.features ?? "").trim() && typeof raw.complexFacts === "string") generationRaw = { ...generationRaw, features: raw.complexFacts };
       const input = makeInput(generationRaw);
       const newBuildReview = isObject(raw) && raw.marketType === "NEW_BUILD"
         ? buildNewBuildStudioReview({
