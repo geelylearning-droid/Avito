@@ -412,6 +412,17 @@ test("does not promote candidate facts and does not leak another lot into a sing
   assert.equal(result.profile.lots.length, 1);
   assert.deepEqual(result.profile.lots[0]?.facts, [
     {
+      key: "lot.availability",
+      value: "AVAILABLE",
+      scope: "LOT",
+      verified: true,
+      sourceReference: "https://agency.example/inventory",
+      evidenceReference: "inventory/lot-1/status",
+      checkedAt: timestamp,
+      checkedBy: "manager-1",
+      checkEvidenceReference: "inventory/lot-1/status",
+    },
+    {
       key: "lot.total_area",
       value: 43.1,
       scope: "LOT",
