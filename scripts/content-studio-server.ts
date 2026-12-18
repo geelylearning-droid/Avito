@@ -1129,18 +1129,26 @@ const server = createServer(async (req, res) => {
       if (!pool) { sendJson(res, 503, { error: "Для создания паспорта настройте DATABASE_URL и примените миграции." }); return; }
       const raw = await readBody(req);
       if (!isObject(raw) || typeof raw.complexName !== "string" || typeof raw.city !== "string" ||
-          typeof raw.sourceTitle !== "string" || !raw.complexName.trim() || !raw.city.trim() || !raw.sourceTitle.trim()) {
+          typeof raw.sourceTitle !== "string" || !raw.complexName.trim() || !raw.city.trim() || !raw.sourceTitle.trim() ||
+          (raw.buildingName !== undefined && typeof raw.buildingName !== "string") ||
+          (raw.lotReference !== undefined && typeof raw.lotReference !== "string")) {
         sendJson(res, 400, { error: "Укажите название ЖК, город и название документа/источника." });
         return;
       }
       const now = new Date().toISOString();
+      const complexId = randomUUID();
+      const buildingName = typeof raw.buildingName === "string" ? raw.buildingName.trim().slice(0, 200) : "";
+      const lotReference = typeof raw.lotReference === "string" ? raw.lotReference.trim().slice(0, 80) : "";
+      if (lotReference && !buildingName) { sendJson(res, 400, { error: "Для номера квартиры сначала укажите корпус." }); return; }
+      const buildingId = buildingName ? randomUUID() : "";
+      const lotId = lotReference ? randomUUID() : "";
       const passport: PropertyPassportDraft = {
         schemaVersion: "1.0",
         passportId: randomUUID(),
         createdAt: now,
-        complex: { id: randomUUID(), name: raw.complexName.trim().slice(0, 200), city: raw.city.trim().slice(0, 120) },
-        buildings: [],
-        lots: [],
+        complex: { id: complexId, name: raw.complexName.trim().slice(0, 200), city: raw.city.trim().slice(0, 120) },
+        buildings: buildingName ? [{ id: buildingId, complexId, name: buildingName }] : [],
+        lots: lotReference ? [{ id: lotId, buildingId, unitReference: lotReference }] : [],
         sources: [{
           id: randomUUID(),
           kind: "OPERATOR",
@@ -1168,7 +1176,7 @@ const server = createServer(async (req, res) => {
       };
       try {
         const persistence = await new PostgresPropertyPassportStore(pool).saveVersion({ version, rawArtifacts: [] });
-        sendJson(res, 201, { passportId: passport.passportId, sourceId: passport.sources[0]?.id, version, passport, validation, persistence });
+        sendJson(res, 201, { passportId: passport.passportId, sourceId: passport.sources[0]?.id, subjectIds: { complexId, buildingId: buildingId || null, lotId: lotId || null }, version, passport, validation, persistence });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось создать паспорт." });
       }
