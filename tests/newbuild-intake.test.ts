@@ -12,7 +12,7 @@ const base: NewBuildIntakeProfile = {
   complexName: "Тестовый ЖК",
   lots: [{ id: "lot-1", facts: [
     { key: "area", value: 54, scope: "LOT", verified: true },
-    { key: "lot.availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: timestamp },
+    { key: "lot.availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: timestamp, checkedBy: "manager-1", checkEvidenceReference: "inventory/lot-1/status" },
   ] }],
   complexFacts: [{ key: "courtyard", value: "closed", scope: "COMPLEX", verified: true }],
   media: [{
@@ -44,7 +44,7 @@ test("specific-lot publication blocks missing, stale, future-dated or unavailabl
     ...base,
     lots: [{ id: "lot-1", facts: [
       ...base.lots[0]!.facts.filter((fact) => fact.key !== "lot.availability"),
-      { key: "lot.availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: "2026-12-16T12:00:00.000Z" },
+      { key: "lot.availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: "2026-12-16T12:00:00.000Z", checkedBy: "manager-1", checkEvidenceReference: "inventory/lot-1/status" },
     ] }],
   }, timestamp);
   assert.ok(stale.issues.some((issue) => issue.code === "lot_availability_unconfirmed"));
@@ -53,7 +53,7 @@ test("specific-lot publication blocks missing, stale, future-dated or unavailabl
     ...base,
     lots: [{ id: "lot-1", facts: [
       ...base.lots[0]!.facts.filter((fact) => fact.key !== "lot.availability"),
-      { key: "lot.availability", value: "RESERVED", scope: "LOT", verified: true, checkedAt: timestamp },
+      { key: "lot.availability", value: "RESERVED", scope: "LOT", verified: true, checkedAt: timestamp, checkedBy: "manager-1", checkEvidenceReference: "inventory/lot-1/status" },
     ] }],
   }, timestamp);
   assert.ok(unavailable.issues.some((issue) => issue.code === "lot_not_available"));
@@ -62,10 +62,20 @@ test("specific-lot publication blocks missing, stale, future-dated or unavailabl
     ...base,
     lots: [{ id: "lot-1", facts: [
       ...base.lots[0]!.facts.filter((fact) => fact.key !== "lot.availability"),
-      { key: "lot.availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: "2026-12-19T12:00:00.000Z" },
+      { key: "lot.availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: "2026-12-19T12:00:00.000Z", checkedBy: "manager-1", checkEvidenceReference: "inventory/lot-1/status" },
     ] }],
   }, timestamp);
   assert.ok(future.issues.some((issue) => issue.code === "lot_availability_unconfirmed"));
+});
+
+test("availability without reviewer or evidence reference remains blocked", () => {
+  const report = validateNewBuildIntake({
+    ...base,
+    lots: [{ id: "lot-1", facts: [{
+      key: "lot.availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: timestamp,
+    }] }],
+  }, timestamp);
+  assert.ok(report.issues.some((issue) => issue.code === "lot_availability_unconfirmed"));
 });
 
 test("unit scope rejects missing or multiple lots", () => {
