@@ -679,7 +679,7 @@ passportUploadButton.addEventListener("click",async()=>{
   const contentBase64=btoa(binary);
   const response=await fetch('/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/docx',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:file.name,contentBase64})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось обработать DOCX");
-  passportArtifactId=data.artifactId;
+  passportArtifactId=data.artifactId;passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;
   passportDocumentBlocks=data.extraction.blocks||[];
   passportRenderMappingRows(passportDocumentBlocks);
   passportReviewFields.hidden=false;
