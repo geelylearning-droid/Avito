@@ -70,6 +70,9 @@ export function reviewPassportFact(input: ReviewPassportFactInput): ReviewPasspo
       : original.status,
     reviewedBy: reviewerId,
     reviewedAt,
+    ...(input.decision.action === "REJECT" || input.decision.action === "CORRECT"
+      ? { reviewRationale: input.decision.rationale.trim() }
+      : {}),
   };
 
   let correctedFact: PassportFactObservation | undefined;
