@@ -573,3 +573,18 @@ One evidence-aware optimization loop across structured title fields, title where
 - **Not verified:** live OpenAI output differentiation/quality, browser-driven UI acceptance, operator review on a source-backed agency LOT, Avito ranking or conversion impact. No live OpenAI API call or live account was used for PR #248.
 - **Live API acceptance — DEFERRED BY OWNER (2026-12-19).** The opt-in GitHub Actions workflow was dispatched after the repository secret was configured, but the run failed at the OpenAI request with HTTP 401. The workflow confirmed that the secret was present; no model output was produced, so this is an authentication failure, not a generator-quality result. Per owner decision, do not request or configure another key, incur API cost, or rerun the live workflow for now. Keep the workflow available but dormant.
 - **Next work without API:** continue only with useful synthetic/offline acceptance and the existing deterministic application-path regressions; do not present mocked results as live model quality. Revisit live OpenAI comparison only after the owner explicitly reopens API testing and authorizes its cost. Source-backed agency LOT operator acceptance and human approval remain separate gates before publication.
+
+
+## P1.21 — Avito NEW_BUILD operations skill integration (2026-12-19)
+
+**Status: RESEARCH REVIEWED; CANONICAL ADVISORY SKILL ADDED; runtime and live account integration NOT IMPLEMENTED.**
+
+- Reviewed both text specifications and extracted/compared both .skill archives from PR #257. They are distinct versions, not duplicates. The expanded package was selected as the source because it contains diagnostics, ranking, modules 1–7, implementation notes and a config example.
+- Normalized the useful material into skills/avito-newbuild-operations/ (SKILL.md, ranking, diagnostics, modules, implementation blueprint and inert config template).
+- The skill is subordinate to skills/avito-real-estate-copywriting/SKILL.md. Copy generation, Buyer Brief/JTBD, CTA and segments remain owned by existing copywriting references; duplicate copywriting.md and segments.md were deliberately not imported.
+- Added POST_PUBLICATION routing in the unified copywriting skill for new-build funnel diagnosis, SLA, competitor context, reporting and experiment hypotheses.
+- Reconciled imported ranking labels with docs/SOURCE_POLICY.md A–E. The 2024 ranking article and secondary research do not establish current algorithm behavior. Unverified thresholds remain D/E context or hypotheses.
+- Replaced sample numeric defaults with nulls in assets/config.example.yaml. SLA pauses, auto-stop, auto-renewal and paid promotion are advisory-only. No API, CRM connector, account mutation, publication, messaging, pricing or budget execution was added.
+- No new storage entity, experiment registry, generator, queue or service. Existing passport, evidence, Content Studio, Photo Intelligence, cohort, experiment and approval contracts remain authoritative.
+
+**Next useful validation:** run one synthetic NEW_BUILD scenario through the existing passport/copy/acceptance path, then use the operations skill to produce a simulated post-publication funnel diagnosis and one experiment hypothesis. This is a workflow acceptance exercise only; it must not claim live Avito data or business impact.

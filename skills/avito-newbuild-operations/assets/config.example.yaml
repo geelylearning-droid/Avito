@@ -1,0 +1,44 @@
+# ИНЕРТНЫЙ ПРИМЕР. Не production config и не активные пороги.
+# Все значения null намеренно: заполнение требует владельца, источника/основания,
+# версии, даты проверки и отдельного approval. Никаких действий с аккаунтом/бюджетом.
+
+targets:
+  cpl_q: null
+  monthly_budget: null
+  daily_limit: null
+
+audit:
+  photos_min: null
+  require_plan_photo: null
+  require_surroundings_photo: null
+  blocking_fails: []
+
+publishing:
+  forbidden_hours: null
+  candidate_windows: []
+  require_duty_within_hours: null
+  wave_share_per_day: null
+
+sla:
+  first_reply_minutes: null
+  first_reply_target_minutes: null
+  missed_call_callback_minutes: null
+  violation_share_pause: null
+  violation_window_days: null
+
+monitoring:
+  ctr_below_pool_median_share: null
+  impressions_drop_days: null
+  change_wait_days: null
+
+promotion:
+  organic_days_before_paid: null
+  cycle_days: null
+  autostrategy_first_check_hours: null
+  autostop_days: null
+  budget_step_max_share: null
+  reach_multiplier_min_ctr: null
+
+experiments:
+  min_days: null
+  repeats_required: null
