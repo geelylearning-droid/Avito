@@ -140,7 +140,7 @@ test("refuses a passport snapshot with blocking validation issues", async () => 
     ...version,
     snapshot: { ...version.snapshot, complex: { id: "", name: "", city: "" } },
   } as PropertyPassportVersion;
-  await assert.rejects(() => store.saveVersion({ version: invalid, rawArtifacts: [] }), /blocking validation/i);
+  await assert.rejects(() => store.saveVersion({ version: invalid, rawArtifacts: [] }), /blocking issues/i);
   assert.equal(fake.calls.length, 0);
 });
 
