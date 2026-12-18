@@ -10,21 +10,63 @@ export interface PassportCandidateContext {
   observedAt: string;
 }
 
-const FACT_KEY_MAP: Record<string, string> = {
-  "property.name": "property.name",
-  "property.description": "property.description",
-  "property.price": "lot.price",
-  "property.currency": "lot.price_currency",
-  "property.area": "lot.total_area",
-  "property.rooms": "lot.room_count",
-  "property.city": "complex.city",
-  "property.street": "complex.street_address",
-  "property.postal_code": "complex.postal_code",
-  "property.image": "media.image_url",
-  "property.developer": "complex.developer",
-  "property.latitude": "complex.latitude",
-  "property.longitude": "complex.longitude",
+const FACT_KEY_MAP: Record<string, Partial<Record<PassportScope, string>>> = {
+  "property.name": {
+    COMPLEX: "complex.name",
+    BUILDING: "building.name",
+    LOT: "lot.name",
+  },
+  "property.description": {
+    COMPLEX: "complex.description",
+    BUILDING: "building.description",
+    LOT: "lot.description",
+  },
+  "property.price": { LOT: "lot.price" },
+  "property.currency": { LOT: "lot.price_currency" },
+  "property.area": { LOT: "lot.total_area" },
+  "property.rooms": { LOT: "lot.room_count" },
+  "property.city": {
+    COMPLEX: "complex.city",
+    BUILDING: "building.city",
+    LOT: "lot.city",
+  },
+  "property.street": {
+    COMPLEX: "complex.street_address",
+    BUILDING: "building.street_address",
+    LOT: "lot.street_address",
+  },
+  "property.postal_code": {
+    COMPLEX: "complex.postal_code",
+    BUILDING: "building.postal_code",
+    LOT: "lot.postal_code",
+  },
+  "property.image": {
+    COMPLEX: "media.image_url",
+    BUILDING: "media.image_url",
+    LOT: "media.image_url",
+  },
+  "property.developer": { COMPLEX: "complex.developer" },
+  "property.latitude": {
+    COMPLEX: "complex.latitude",
+    BUILDING: "building.latitude",
+    LOT: "lot.latitude",
+  },
+  "property.longitude": {
+    COMPLEX: "complex.longitude",
+    BUILDING: "building.longitude",
+    LOT: "lot.longitude",
+  },
 };
+
+function mapFactKey(fieldKey: string, scope: PassportScope): string {
+  const scopedMapping = FACT_KEY_MAP[fieldKey];
+  if (!scopedMapping) return fieldKey;
+  const mapped = scopedMapping[scope];
+  if (!mapped) {
+    throw new Error(`Field "${fieldKey}" cannot be assigned to passport scope "${scope}".`);
+  }
+  return mapped;
+}
 
 /**
  * Converts one extraction result into an explicitly scoped passport candidate.
@@ -37,7 +79,7 @@ export function toPassportFactCandidate(
 ): PassportFactObservation {
   return {
     id: context.id,
-    factKey: FACT_KEY_MAP[candidate.fieldKey] ?? candidate.fieldKey,
+    factKey: mapFactKey(candidate.fieldKey, context.scope),
     scope: context.scope,
     subjectId: context.subjectId,
     rawValue: candidate.value,
