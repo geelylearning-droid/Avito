@@ -157,7 +157,7 @@ The new-build-only gallery standard is documented in `docs/NEWBUILD_LISTING_AND_
 
 ### P1.3 — New-build listing copy quality and publication gate
 
-**Status: implementation added; final CI verification and representative operator acceptance are the remaining gates.**
+**Status: implementation and CI verified; representative operator acceptance on a real source-backed passport remains open.**
 
 The new-build copy workflow now has a goal-first brief, diagnosis-before-rewrite mode, a single canonical five-criterion / ten-check scorecard (hook, buyer pain, JTBD, lead magnet, compliance), a 9/10 threshold, no-zero-criterion rule and hard blockers. The seven-dimension Description Intelligence rubric remains the editorial diagnostic; it is not duplicated.
 
@@ -171,7 +171,7 @@ Implemented guidance:
 
 Do not create a parallel Python checker: repository inspection found no maintained `check_text.py` / `test_check_text.py`; the production checker is TypeScript and runs in CI. The incomplete Metropol reference case must return NEEDS_DATA and list manager questions. The complete synthetic case is only a fixture, not evidence that the actual property passport, presentation file or service SLA exists.
 
-**Exit criteria:** final CI passes; the incomplete reference case remains blocked; a complete source-backed passport and real lead-magnet asset pass the gate; operator reviews the generated listing and approves it. A synthetic score of 9/10 does not mean the real listing is publishable.
+**CI verification:** run `50310568479` completed successfully: repository sanity, typecheck and all 874 tests passed. The incomplete Metropol reference case remains blocked in regression coverage. **Exit criteria still open:** a complete source-backed passport and real lead-magnet asset must pass the gate; an operator must review and approve the generated listing. A synthetic score of 9/10 does not mean the real listing is publishable.
 
 ## CRM acquisition-cohort attribution
 
