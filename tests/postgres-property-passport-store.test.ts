@@ -243,3 +243,74 @@ test("rolls back a passport version if DOCX upload artifact persistence fails", 
   assert.equal(fake.calls.at(-1)?.sql, "ROLLBACK");
   assert.equal(fake.wasReleased(), true);
 });
+
+test("lists immutable passport versions and loads the latest snapshot", async () => {
+  const db = {
+    async connect() {
+      return {
+        async query(sql: string) {
+          if (sql.includes("ORDER BY version DESC LIMIT 1")) {
+            return { rows: [{
+              version_id: version.id,
+              passport_id: version.passportId,
+              version: version.version,
+              status: version.status,
+              snapshot: JSON.stringify(version.snapshot),
+              created_at: version.createdAt,
+              created_by: version.createdBy,
+              approved_by: null,
+              approved_at: null,
+            }] };
+          }
+          return { rows: [{
+            version_id: version.id,
+            passport_id: version.passportId,
+            version: version.version,
+            status: version.status,
+            created_at: version.createdAt,
+            created_by: version.createdBy,
+          }] };
+        },
+        release() {},
+      };
+    },
+  };
+  const store = new PostgresPropertyPassportStore(db);
+  const versions = await store.listVersions("passport-1");
+  const latest = await store.getLatestVersion("passport-1");
+  assert.equal(versions[0]?.id, version.id);
+  assert.equal(latest?.snapshot.complex.name, "ЖК Пример");
+  assert.equal(latest?.status, "DRAFT");
+});
+
+test("loads a stored DOCX only after verifying its original bytes and metadata", async () => {
+  const uploaded = Buffer.from("stored docx bytes", "utf8");
+  const digest = createHash("sha256").update(uploaded).digest("hex");
+  const db = {
+    async connect() {
+      return {
+        async query() {
+          return { rows: [{
+            artifact_id: "docx-artifact-1",
+            passport_id: "passport-1",
+            source_id: "source-1",
+            file_name: "passport.docx",
+            media_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            byte_size: uploaded.byteLength,
+            sha256: digest,
+            content: uploaded,
+            uploaded_by: "manager-1",
+            uploaded_at: "2026-12-18T13:00:00.000Z",
+          }] };
+        },
+        release() {},
+      };
+    },
+  };
+  const store = new PostgresPropertyPassportStore(db);
+  const artifact = await store.getUploadArtifact("passport-1", "docx-artifact-1");
+  assert.equal(artifact?.fileName, "passport.docx");
+  assert.equal(artifact?.uploadedBy, "manager-1");
+  assert.equal(artifact?.content.equals(uploaded), true);
+  assert.equal(artifact?.sha256, digest);
+});
