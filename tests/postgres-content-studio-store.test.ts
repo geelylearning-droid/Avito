@@ -73,7 +73,7 @@ test("single-property passport draft persistence rechecks the reviewer grant bef
   );
   assert.deepEqual(calls, [
     "BEGIN",
-    "SELECT id,role FROM content_studio_users WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')\n       FOR SHARE",
+    "SELECT id,role FROM content_studio_users\n       WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')\n       FOR SHARE",
     "SELECT user_id FROM content_studio_property_grants\n         WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE",
     "ROLLBACK",
   ]);
