@@ -252,21 +252,19 @@ If required information is unknown, return a manager question and a non-publisha
 
 ## 3. Mandatory new-build intake fields
 
-For a single-unit new-build listing, require a trusted value and provenance for each item before publication:
+The canonical field inventory and publication readiness profile are maintained
+once in `docs/PROPERTY_DATA_CONTRACT.md`. The current runtime implementation is
+`src/application/content/newbuild-copy-acceptance.ts`. Do not duplicate or
+independently edit the mandatory-field list in this scorecard or in
+`skills/avito-realty-listing/references/lot-data-and-blocks.md`.
 
-1. ЖК name, developer and exact listing scope (unit / complex / series).
-2. City and district / micro-location.
-3. Correct Avito room count (count only isolated rooms; separately record euro-layout/kitchen-living room), total area, floor and total floors.
-4. Current total price and price validity date.
-5. Delivery date or quarter for the relevant building/section.
-6. Transaction structure and payment mechanism (for example, DDU and/or escrow; do not treat these as interchangeable legal concepts).
-7. Finish composition: included works/materials and explicit exclusions; «без отделки» is a valid explicit value.
-8. At least one named, verified location fact with walking time. For the standard full new-build intake, request walking times to a named school, kindergarten and public-transport stop; if one destination is not claimed, record explicit manager-confirmed non-applicability.
-9. For any payment claim: price, down payment, bank, rate, term, payment type, calculation date, eligibility/conditions and calculation owner/source.
+This acceptance spec defines how the listing is scored and blocked; the shared
+property data contract defines which facts are required for the selected target.
+If implementation and documentation disagree, report the discrepancy and do
+not silently treat a missing runtime-required field as optional.
 
-For fields 7–9, a distance in metres alone is insufficient. Capture named destination, route/mode (walking), minutes, source and checked date. If the manager confirms that a destination is unavailable/not applicable, store that explicit status and omit the proximity claim; do not invent a substitute.
-
-The first 200 characters should identify the ЖК, include two or three concise parameters (choose from room format, total area and floor), and express the strongest segment-specific proof point. Do not force every parameter into the opening. The title alone does not count as evidence for a claim in the description.
+For any payment claim, require the complete calculation inputs defined in the
+shared contract and the payment-claim checks below.
 
 ## 4. Diagnosis mode for an existing text
 
