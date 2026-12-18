@@ -410,3 +410,24 @@ test("projects explicit building/lot hierarchy, applicability targets and media 
   assert.equal(fake.calls.at(-1)?.sql, "COMMIT");
 });
 
+
+test("lists normalized facts from latest version with bounded filters and pagination", async () => {
+  const fake = fakePool();
+  const store = new PostgresPropertyPassportStore(fake.pool);
+  const page = await store.listNormalizedFacts("passport-1", {
+    scope: "BUILDING", subjectId: "building-1", status: "CANDIDATE", limit: 25, offset: 50,
+  });
+  assert.deepEqual(page, { facts: [], total: 0, limit: 25, offset: 50 });
+  const count = fake.calls.find((call) => call.sql.includes("COUNT(*)"));
+  const select = fake.calls.find((call) => call.sql.includes("FROM property_passport_facts AS facts") && call.sql.includes("JOIN property_passport_subjects"));
+  assert.ok(count);
+  assert.ok(select);
+  assert.match(count.sql, /MAX\\(version\\)/);
+  assert.match(select.sql, /facts\\.subject_scope = \\$2/);
+  assert.match(select.sql, /facts\\.subject_id = \\$3/);
+  assert.match(select.sql, /facts\\.status = \\$4/);
+  assert.match(select.sql, /LIMIT \\$5 OFFSET \\$6/);
+  assert.deepEqual(select.params, ["passport-1", "BUILDING", "building-1", "CANDIDATE", 25, 50]);
+  assert.equal(fake.wasReleased(), true);
+});
+
