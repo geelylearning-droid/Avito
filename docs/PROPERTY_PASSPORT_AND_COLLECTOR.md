@@ -210,8 +210,9 @@ No third-party source is adopted as a dependency by this document. Every reuse m
 **CI:** run `50323143131` passed repository sanity, TypeScript and all 961 tests (0 failures) on 2026-12-18.
 **Exit:** repeatable fixture extraction, source allowlist, SSRF/rate-limit tests, field-level evidence and durable artifact/candidate records.
 
-### P1.7 — Document and media ingestion
-- Parse public project PDFs and manager-supplied documents; preserve page/table evidence.
+### P1.7 — Editable document and media ingestion
+- Parse manager-supplied DOCX first, then RTF; preserve heading/paragraph/table/list structure and source locators.
+- PDF parsing is deferred and not in the current release scope.
 - Classify plans, renders, real photos, construction progress and presentations.
 - Carry media rights and scope through to gallery checks.
 **Exit:** test documents produce sourced candidate facts; unknown rights cannot become publishable media.
