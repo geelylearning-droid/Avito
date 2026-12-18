@@ -1,6 +1,5 @@
 import { Worker } from "node:worker_threads";
 import { parseFragment } from "parse5";
-import mammoth from "mammoth";
 import { inspectDocxZip } from "./docx-zip-guard.js";
 
 export type EditableDocumentBlockKind = "HEADING" | "PARAGRAPH" | "LIST_ITEM" | "TABLE" | "HYPERLINK";
@@ -235,7 +234,6 @@ export async function extractDocxDocument(
   }
 
   inspectDocxZip(input, { maxInputBytes: maxBytes });
-  const imageConverter = mammoth.images.imgElement(async () => ({ src: "" }));
   const converted = options.converter
     ? await options.converter.convertToHtml({ buffer: Buffer.from(input) }, {
         externalFileAccess: false,
