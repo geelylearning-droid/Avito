@@ -84,13 +84,61 @@ test("unmatched numeric claims require review; unsupported declared claims block
   assert.equal(blocked.factIntegrity.status, "BLOCK");
 });
 
-test("score is diagnostic and explicitly disclaims conversion or ranking prediction", () => {
+test("quality is an explainable seven-dimension rubric, not a business KPI", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите, чтобы договориться о просмотре."),
     facts,
   });
   assert.match(result.scoreDisclaimer, /не прогноз CTR/);
-  assert.ok(result.quality.score >= 0 && result.quality.score <= 100);
+  assert.equal(result.quality.dimensions.length, 7);
+  assert.deepEqual(result.quality.dimensions.map((item) => item.key), [
+    "FACTUAL_SUPPORT", "BUYER_RELEVANCE", "HOOK_SPECIFICITY", "ARGUMENT_CHAIN",
+    "SEMANTIC_COVERAGE", "READABILITY", "CTA",
+  ]);
+  for (const dimension of result.quality.dimensions) {
+    assert.ok(dimension.explanation.length > 0);
+    assert.ok(dimension.recommendation.length > 0);
+    assert.ok(Array.isArray(dimension.evidence));
+  }
+  assert.equal("score" in result.quality, false);
+});
+
+test("clean factual Metropol-style draft receives dimension-level evidence without a synthetic KPI score", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: {
+      ...content("Двухкомнатная квартира площадью 56 м². Кухня-гостиная 18 м². До метро 12 минут пешком. Напишите, чтобы договориться о просмотре."),
+      audience: "Семья с детьми",
+    },
+    facts,
+  });
+  assert.equal(result.verdict, "PASS");
+  assert.ok(result.quality.dimensions.some((item) => item.key === "FACTUAL_SUPPORT" && item.status === "GOOD"));
+  assert.ok(result.quality.dimensions.some((item) => item.key === "HOOK_SPECIFICITY" && item.status === "GOOD"));
+  assert.ok(result.quality.dimensions.some((item) => item.key === "CTA" && item.status === "GOOD"));
+});
+
+test("short draft with missing evidence reports not enough data instead of a misleading perfect result", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Квартира. Напишите для просмотра."),
+    facts: [],
+  });
+  const factual = result.quality.dimensions.find((item) => item.key === "FACTUAL_SUPPORT");
+  const buyer = result.quality.dimensions.find((item) => item.key === "BUYER_RELEVANCE");
+  assert.equal(factual?.status, "NOT_ENOUGH_DATA");
+  assert.equal(buyer?.status, "NOT_ENOUGH_DATA");
+  assert.equal(result.quality.dimensions.length, 7);
+  assert.equal("score" in result.quality, false);
+});
+
+test("semantic repetition is flagged as stuffing even when the phrase is grounded", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Двухкомнатная квартира. Двухкомнатная квартира, 56 м². Эта двухкомнатная квартира имеет кухню-гостиную 18 м². Двухкомнатная квартира ждёт вас. Напишите для просмотра."),
+    facts,
+    searchIntent: "двухкомнатная квартира",
+  });
+  assert.ok(result.quality.issues.some((issue) => issue.code === "semantic_stuffing"));
+  const semantic = result.quality.dimensions.find((item) => item.key === "SEMANTIC_COVERAGE");
+  assert.equal(semantic?.status, "NEEDS_WORK");
 });
 
 
