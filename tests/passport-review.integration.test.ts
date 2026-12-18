@@ -149,6 +149,45 @@ test("passport review audit is append-only, records the authenticated employee a
       (error: unknown) => error instanceof PassportReviewError && error.statusCode === 409,
     );
 
+    // A direct passport review must hold the grant row lock until its caller's transaction commits.
+    await authStore.grantProperty({ userId: reviewerUserId, propertyId, grantedBy: employee.id });
+    const reviewRacePassportId = randomUUID();
+    await client.query(
+      "INSERT INTO passport_documents (id,property_id,original_name,mime_type,byte_size,sha256,storage_key,extracted_text,extracted_fields,parser_version,status) VALUES ($1,$2,'review-race.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document',10,$3,$4,'Город: Воронеж',$5::jsonb,'test','EXTRACTED')",
+      [reviewRacePassportId, propertyId, "d".repeat(64), reviewRacePassportId + ".docx", JSON.stringify(extractedFields)],
+    );
+    const reviewRevoker = await pool.connect();
+    try {
+      await reviewRevoker.query(`SET search_path TO "${schema}"`);
+      await reviewRevoker.query("SET lock_timeout='100ms'");
+      await client.query("BEGIN");
+      assert.deepEqual(
+        await reviewPassportDocument(client, reviewRacePassportId, propertyId, extractedFields, reviewerUserId),
+        extractedFields,
+      );
+      await assert.rejects(
+        () => reviewRevoker.query(
+          "DELETE FROM content_studio_property_grants WHERE user_id=$1 AND property_id=$2",
+          [reviewerUserId, propertyId],
+        ),
+        (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "55P03",
+        "grant revocation must wait while a direct passport review holds FOR SHARE",
+      );
+      await client.query("COMMIT");
+      await reviewRevoker.query("RESET lock_timeout");
+      const revoked = await reviewRevoker.query(
+        "DELETE FROM content_studio_property_grants WHERE user_id=$1 AND property_id=$2 RETURNING user_id",
+        [reviewerUserId, propertyId],
+      );
+      assert.equal(revoked.rowCount, 1, "revocation must succeed after passport review commits");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      await reviewRevoker.query("SET search_path TO public").catch(() => undefined);
+      reviewRevoker.release();
+    }
+
     // Keep the grant lock through the complete passport + PKP import transaction.
     // A concurrent revoke must wait until all derived facts have committed.
     await authStore.grantProperty({ userId: reviewerUserId, propertyId, grantedBy: employee.id });
