@@ -1,6 +1,6 @@
 # Property Passport & Developer Data Collector
 
-**Status:** architecture and delivery plan documented; P1.4 code-level prior-art audit is partially complete. Findings: `docs/audits/PROPERTY_COLLECTOR_PRIOR_ART_AUDIT.md`. No collector runtime or live developer-site integration is claimed yet.  
+**Status:** architecture and delivery plan documented; P1.4 audit complete; P1.5 first TypeScript contract/validator slice implemented and CI-verified (8 new tests; CI run `50314417016`, 882 total tests passed). The compatibility adapter and remaining contract semantics are still in progress. No collector runtime or live developer-site integration is claimed yet.  
 **Scope:** Russian primary-market residential real estate first (NEW_BUILD). The design must not weaken the existing RESALE/RENTAL workflows or the current human publication gate.
 
 ## 1. Product outcome
