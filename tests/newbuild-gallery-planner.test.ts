@@ -40,7 +40,7 @@ test("commissioned building prioritizes real interior and facade over visualizat
     { photoId: "room", roles: ["LIVING_ROOM"], informationScore: 0.8, coverScore: 0.9, issues: [] },
   ]);
   assert.equal(plan.orderedMediaIds[0], "room");
-  assert.ok(!plan.orderedMediaIds.includes("render"));
+  assert.equal(plan.orderedMediaIds[plan.orderedMediaIds.length - 1], "render");
   assert.ok(plan.reviewIssues.includes("some_media_not_eligible_or_not_assessed"));
 });
 
