@@ -45,6 +45,20 @@
 - [Avito capability matrix](docs/AVITO_CAPABILITY_MATRIX.md)
 - [CRM import contract](docs/CRM_IMPORT_CONTRACT.md)
 
+## Временный веб-доступ к Content Studio
+
+Для облачной приёмки Buyer Brief используется отдельный Node Web Service, запускающий только существующий Content Studio server:
+- Build: `npm install`
+- Start: `npm start`
+- Runtime: Node.js 22; хост `0.0.0.0`, порт берётся из переменной `PORT`.
+- Обязательные секреты: `OPENAI_API_KEY`, `CONTENT_STUDIO_ACCESS_USER`, `CONTENT_STUDIO_ACCESS_PASSWORD` (не менее 16 символов).
+- TLS должен завершаться на хостинг-провайдере. Приложение использует HTTP Basic Auth для защиты HTML и всех API; публичный запуск без пароля запрещён.
+- `/health` возвращает только общий статус и не раскрывает конфигурацию.
+- Для первичной приёмки PostgreSQL не нужен: без `DATABASE_URL` генерация работает без сохранения истории. Не передавайте персональные данные клиентов или закрытые документы.
+- Не задавайте Avito credentials, CRM credentials или `EXECUTION_ENABLED`. Публикация объявлений из Content Studio не выполняется.
+
+Облачный экземпляр временный и предназначен только для внутренней ручной приёмки. После неё сервис следует остановить или удалить. Не использовать публичную ссылку без отдельного согласования.
+
 ## Разработка
 
 `npm run typecheck` — TypeScript.
