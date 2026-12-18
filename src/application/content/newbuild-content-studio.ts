@@ -106,6 +106,7 @@ function photoAssessment(value: unknown): PhotoAssessment {
     roles: [roleFor(kind)],
     informationScore: assessment.informationScore,
     coverScore: assessment.attractivenessScore,
+    ...(assessment.visibleText?.length ? { visibleText: assessment.visibleText } : {}),
     issues,
   };
 }
