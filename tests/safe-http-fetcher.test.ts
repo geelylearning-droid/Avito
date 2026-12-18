@@ -169,3 +169,13 @@ test("public HTML fetcher releases host leases when a request fails", async () =
   });
   assert.equal(retry.statusCode, 200);
 });
+
+test("preserves exact response bytes alongside decoded HTML text", async () => {
+  const exactBytes = Buffer.from([0x3c, 0x68, 0x31, 0x3e, 0xc3, 0xa9, 0x3c, 0x2f, 0x68, 0x31, 0x3e]);
+  const result = await fetchPublicHtml("https://developer.example.org/bytes", {
+    resolveHost: async () => publicV4,
+    request: async () => response({ body: exactBytes }),
+  });
+  assert.deepEqual(Buffer.from(result.bodyBytes), exactBytes);
+  assert.equal(result.body, "<h1>é</h1>");
+});
