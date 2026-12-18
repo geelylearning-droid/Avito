@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import type { PropertyPassportDraft, PassportSource } from "../src/domain/property-passport.js";
+import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
+import type { PropertyPassportVersionStore } from "../src/application/property/ingest-developer-site.js";
+import type { RawHttpResponse } from "../src/integrations/property-collector/safe-http-fetcher.js";
+
+const origin = "https://developer-fixture.example.org";
+const fixture = (name: string) => readFileSync(new URL(`./fixtures/developer-site/${name}`, import.meta.url), "utf8");
+
+const source: PassportSource = {
+  id: "source-1",
+  kind: "DEVELOPER_WEBSITE",
+  authority: "OFFICIAL_DEVELOPER",
+  evidenceClass: "A",
+  title: "Официальный сайт застройщика",
+  url: origin,
+  accessStatus: "ALLOWED",
+  registeredAt: "2026-12-18T12:00:00.000Z",
+};
+
+const passport: PropertyPassportDraft = {
+  schemaVersion: "1.0",
+  passportId: "passport-1",
+  createdAt: "2026-12-18T12:00:00.000Z",
+  complex: { id: "complex-1", name: "ЖК Северный парк", city: "Воронеж" },
+  buildings: [{ id: "building-1", complexId: "complex-1", name: "Корпус 1" }],
+  lots: [{ id: "lot-1204", buildingId: "building-1", unitReference: "1-1204" }],
+  sources: [source],
+  artifacts: [],
+  evidence: [],
+  facts: [],
+  media: [],
+};
+
+test("application workflow collects, merges and persists an immutable draft without approving candidates", async () => {
+  const fixtures = new Map([
+    ["/", fixture("index.html")],
+    ["/apartments", fixture("apartments.html")],
+    ["/building-1", fixture("building-1.html")],
+  ]);
+  const request = async (url: URL): Promise<RawHttpResponse> => {
+    const body = fixtures.get(url.pathname);
+    return {
+      statusCode: body ? 200 : 404,
+      headers: { "content-type": "text/html; charset=utf-8" },
+      body: body ?? "",
+    };
+  };
+  let id = 0;
+  let saved: Parameters<PropertyPassportVersionStore["saveVersion"]>[0] | undefined;
+  const store: PropertyPassportVersionStore = {
+    async saveVersion(input) {
+      saved = input;
+      return {
+        versionId: input.version.id,
+        passportId: input.version.passportId,
+        version: input.version.version,
+        artifactCount: input.rawArtifacts.length,
+        validation: { status: "NEEDS_REVIEW", issues: [] },
+      };
+    },
+  };
+
+  const result = await ingestDeveloperSiteIntoPassport({
+    seedUrl: `${origin}/`,
+    passport,
+    source,
+    observedAt: "2026-12-18T12:00:00.000Z",
+    versionId: "passport-version-1",
+    versionNumber: 1,
+    createdBy: "manager-1",
+    createId: (kind) => `${kind}-${++id}`,
+    assignPage: ({ url }) => {
+      if (url.endsWith("/apartments")) return { scope: "LOT", subjectId: "lot-1204" };
+      if (url.endsWith("/building-1")) return { scope: "BUILDING", subjectId: "building-1" };
+      return { scope: "COMPLEX", subjectId: "complex-1" };
+    },
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request,
+    },
+  }, store);
+
+  assert.ok(saved);
+  assert.equal(saved.version.status, "DRAFT");
+  assert.equal(saved.version.snapshot.facts.length, result.collection.factCandidates.length);
+  assert.ok(saved.version.snapshot.facts.every((fact) => fact.status === "CANDIDATE"));
+  assert.equal(saved.rawArtifacts.length, 3);
+  assert.equal(result.passport.artifacts.length, 3);
+  assert.equal(result.persistence.versionId, "passport-version-1");
+  assert.ok(result.collection.discoveredDocuments.some((item) => item.url.endsWith(".pdf")));
+});
+
+test("rejects invalid version metadata before collecting any pages", async () => {
+  let calls = 0;
+  const store: PropertyPassportVersionStore = {
+    async saveVersion() {
+      calls += 1;
+      throw new Error("should not be called");
+    },
+  };
+  await assert.rejects(() => ingestDeveloperSiteIntoPassport({
+    seedUrl: `${origin}/`,
+    passport,
+    source,
+    observedAt: "2026-12-18T12:00:00.000Z",
+    versionId: "",
+    versionNumber: 0,
+    createdBy: "",
+    createId: () => "unused",
+    assignPage: () => undefined,
+  }, store), /version ID/i);
+  assert.equal(calls, 0);
+});
