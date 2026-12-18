@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { evaluateNewBuildCopyAcceptance } from "../src/application/content/newbuild-copy-acceptance.js";
+import type { ContentVersion } from "../src/domain/model.js";
+import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
+
+const at = "2026-12-18T10:00:00.000Z";
+const fact = (key: string, value: string | number): VerifiedPropertyFact => ({
+  key, value, provenance: { source: "operator", observedAt: at, verifiedAt: at },
+});
+const completeFacts: VerifiedPropertyFact[] = [
+  fact("city", "Воронеж"),
+  fact("district", "Центральный район"),
+  fact("complex", "ЖК Метрополь"),
+  fact("floor", 12),
+  fact("floorsTotal", 17),
+  fact("areaM2", 42.6),
+  fact("delivery", "IV квартал 2027"),
+  fact("dealScheme", "ДДУ с эскроу"),
+  fact("finishComposition", "предчистовая отделка: стяжка пола, штукатурка стен"),
+  fact("schoolWalkTime", "Школа № 12 — 8 минут пешком"),
+  fact("kindergartenWalkTime", "Детский сад № 4 — 6 минут пешком"),
+  fact("stopWalkTime", "Остановка Центральная — 4 минуты пешком"),
+  fact("bedroomAreaM2", 13.1),
+  fact("kitchenAreaM2", 18.2),
+];
+const buyerBrief = {
+  audienceContext: "Покупатель первой квартиры",
+  primaryGoal: "Понять бюджет покупки и сроки переезда",
+  concerns: [
+    "Важно понять общую стоимость покупки",
+    "Есть опасение по срокам сдачи",
+    "Нужно оценить ежедневную логистику",
+  ],
+};
+const leadMagnetAssets = [{
+  kind: "PRESENTATION" as const,
+  title: "Презентация ЖК Метрополь",
+  ready: true,
+  approved: true,
+  deliverable: true,
+  deliverySla: "в течение 15 минут",
+  deliverableSummary: "планировку с размерами и условия сделки",
+}];
+function content(description: string, audience = "Покупатель первой квартиры"): ContentVersion {
+  return {
+    id: "c1", propertyId: "p1", title: "1-комнатная, 42,6 м², ЖК Метрополь",
+    description, audience, sellingPoints: [], claims: [],
+    complianceStatus: "PENDING", createdAt: at,
+  };
+}
+
+test("new-build acceptance blocks phone solicitation, service notes, generic headings and multiple CTAs", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 12 этаж, 42,6 м². Позвоните нам. Перед публикацией необходимо подтвердить срок.\nО квартире\nНапишите в чат."),
+    facts: completeFacts,
+    buyerBrief,
+    leadMagnetAssets,
+  });
+  assert.equal(report.status, "NOT_READY");
+  assert.ok(report.hardBlockers.includes("phone_solicitation"));
+  assert.ok(report.hardBlockers.includes("service_text_in_description"));
+  assert.ok(report.hardBlockers.includes("generic_section_heading"));
+  assert.ok(report.hardBlockers.includes("cta_count_must_equal_one"));
+});
+
+test("new-build acceptance requires delivery, transaction, finish and named walking-time facts", () => {
+  const incomplete = completeFacts.filter((item) =>
+    !["delivery", "dealScheme", "finishComposition", "schoolWalkTime", "kindergartenWalkTime", "stopWalkTime"].includes(item.key),
+  );
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 12 этаж, 42,6 м². Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут."),
+    facts: incomplete,
+    buyerBrief,
+    leadMagnetAssets,
+  });
+  assert.equal(report.status, "NOT_READY");
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:delivery"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:deal"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:finish"));
+  assert.ok(report.managerQuestions.some((question) => question.includes("школ")));
+  assert.ok(report.managerQuestions.some((question) => question.includes("детского сада")));
+  assert.ok(report.managerQuestions.some((question) => question.includes("остановки")));
+});
+
+test("new-build acceptance flags distance in metres without a walking-time equivalent", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 12 этаж, 42,6 м². До школы 400 метров. Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут."),
+    facts: completeFacts,
+    buyerBrief,
+    leadMagnetAssets,
+  });
+  assert.ok(report.hardBlockers.includes("distance_without_walking_time"));
+});
+
+test("new-build acceptance requires at least three trusted facts and the ЖК, floor and area in the first screen", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("Ищете квартиру, в которой будет комфортно жить? Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут."),
+    facts: completeFacts,
+    buyerBrief,
+    leadMagnetAssets,
+  });
+  assert.ok(report.hardBlockers.includes("rhetorical_question_in_hook"));
+  assert.ok(report.hardBlockers.includes("fewer_than_three_facts_in_first_200_chars"));
+  assert.ok(report.hardBlockers.includes("complex_missing_from_first_screen"));
+  assert.ok(report.hardBlockers.includes("floor_missing_from_first_screen"));
+  assert.ok(report.hardBlockers.includes("area_missing_from_first_screen"));
+});
+
+test("new-build acceptance does not pass a lead magnet without a real asset and confirmed SLA", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 12 этаж, 42,6 м². Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут."),
+    facts: completeFacts,
+    buyerBrief,
+    leadMagnetAssets: [{
+      kind: "PRESENTATION", title: "Презентация", ready: false,
+      approved: true, deliverable: true,
+    }],
+  });
+  assert.ok(report.hardBlockers.includes("ready_lead_magnet_missing"));
+});
