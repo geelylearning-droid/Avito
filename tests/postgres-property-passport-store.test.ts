@@ -24,8 +24,8 @@ const version: PropertyPassportVersion = {
     lots: [],
     sources: [{
       id: "source-1",
-      kind: "DEVELOPER_WEBSITE",
-      authority: "OFFICIAL_DEVELOPER",
+      kind: "OPERATOR",
+      authority: "OPERATOR_CONFIRMATION",
       evidenceClass: "A",
       title: "Официальный сайт",
       url: "https://developer.example.org",
@@ -73,7 +73,7 @@ const docxSha256 = createHash("sha256").update(docxBytes).digest("hex");
 const docxArtifact = {
   id: "docx-artifact-1",
   sourceId: "source-1",
-  storageRef: "passport-upload:docx-artifact-1",
+  storageRef: "artifact:docx-artifact-1",
   mediaType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   sha256: docxSha256,
   byteSize: docxBytes.byteLength,
