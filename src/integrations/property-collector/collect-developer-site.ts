@@ -130,7 +130,7 @@ export async function collectDeveloperSiteCandidates(
           id: options.createId("fact"),
           scope: assignment.scope,
           subjectId: assignment.subjectId,
-          sourceId: options.sourceId,
+          sourceId: options.source.id,
           evidenceId,
           observedAt: options.observedAt,
         }));
