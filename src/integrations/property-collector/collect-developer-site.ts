@@ -8,7 +8,7 @@ import type {
 } from "../../domain/property-passport.js";
 import { toPassportFactCandidate } from "./passport-candidate-adapter.js";
 import { discoverRelevantPages, type DiscoveredPageCandidate } from "./page-discovery.js";
-import { fetchPublicHtml, type SafeHtmlFetchOptions } from "./safe-http-fetcher.js";
+import { fetchPublicHtml, validatePublicHttpUrl, type SafeHtmlFetchOptions } from "./safe-http-fetcher.js";
 import { extractStructuredPropertyPage, type StructuredPageExtraction } from "./structured-page-extractor.js";
 
 export interface DeveloperPageAssignment {
@@ -61,8 +61,8 @@ export async function collectDeveloperSiteCandidates(
     throw new Error("maxHtmlPages must be an integer from 1 to 20.");
   }
 
-  const registeredOrigin = new URL(options.source.url).origin;
-  const seedOrigin = new URL(seedUrl).origin;
+  const registeredOrigin = validatePublicHttpUrl(options.source.url).origin;
+  const seedOrigin = validatePublicHttpUrl(seedUrl).origin;
   if (registeredOrigin !== seedOrigin) {
     throw new Error("Seed URL must belong to the registered developer source origin.");
   }
