@@ -4,7 +4,7 @@ import pg from "pg";
 import { randomUUID } from "node:crypto";
 import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
-import type { BuyerBriefInput } from "../src/application/content/description-intelligence.js";
+import { analyzeDescriptionIntelligence, type BuyerBriefInput } from "../src/application/content/description-intelligence.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
@@ -1057,11 +1057,15 @@ const server = createServer(async (req, res) => {
       const variants = await createReviewedVariants(model, {
         ...input, ...(competitorGuidance.items.length ? { editorialGuidance: competitorGuidance.items } : {}),
       });
+      const buyerBriefAnalysis = input.buyerBrief && variants[0]
+        ? analyzeDescriptionIntelligence({ content: variants[0].content, facts: input.facts, buyerBrief: input.buyerBrief }).buyerBrief
+        : undefined;
       const saved = contentStore ? await contentStore.saveDraft(input.property, variants.map(({ angle, content }) => ({ ...content, generator: { ...content.generator, provider: "openai", model: modelName, angle } }))) : false;
       sendJson(res, 200, {
         model: modelName,
         generatedAt: new Date().toISOString(), propertyId: input.property.id, saved,
         competitorGuidance,
+        ...(buyerBriefAnalysis ? { buyerBriefAnalysis } : {}),
         variants: variants.map(({ angle, content, critique }) => ({
           id: content.id, angle, title: content.title, description: content.description,
           complianceStatus: content.complianceStatus, critique,
