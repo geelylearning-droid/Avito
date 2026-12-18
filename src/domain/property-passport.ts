@@ -118,7 +118,9 @@ export function isPassportFactApplicabilityCurrent(
   const reference = Date.parse(asOf);
   const effective = applicability.effectiveAt ? Date.parse(applicability.effectiveAt) : Number.NEGATIVE_INFINITY;
   const expires = applicability.expiresAt ? Date.parse(applicability.expiresAt) : Number.POSITIVE_INFINITY;
-  return Number.isFinite(reference) && Number.isFinite(effective) && Number.isFinite(expires) &&
+  return Number.isFinite(reference) &&
+    (applicability.effectiveAt === undefined || Number.isFinite(effective)) &&
+    (applicability.expiresAt === undefined || Number.isFinite(expires)) &&
     reference >= effective && reference < expires;
 }
 
