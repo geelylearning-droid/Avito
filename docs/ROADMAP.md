@@ -478,3 +478,15 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - Added a two-stage fulfilment protocol (useful in-chat preview, one qualification question, then full asset/next step) and a mandatory platform-policy gate. Official Yandex chat rules restrict service offers, external messengers/links and unrelated images; current Cian rules (04.12.2026) restrict chat content not directly related to the listing, including service offers and other channels. Avito's relevant official policy page was not independently retrievable and remains NEEDS_CURRENT_VERIFICATION.
 - Added safeguards for mortgage scenarios, authorized inventory/chessboards, fair competitor comparisons, exact-subject construction footage, evidence-based location maps and approved/safe site visits.
 - Remaining: validate exact Avito current chat/attachment rules; create the real asset registry and owner/SLA process; test deliverable fulfilment and downstream qualified outcomes on comparable listings.
+
+
+### Unified real-estate copywriting skill — single entrypoint
+
+**Status: UNIFIED WORKFLOW INTEGRATED; CI verification pending.**
+
+- Consolidated listing copy, Buyer Brief/JTBD, narrative mode, buyer-outcome lead magnets, CTA, platform-policy gating, first manager reply and measurement into `skills/avito-real-estate-copywriting/SKILL.md` as the single entrypoint for all writing tasks.
+- CTA and lead-magnet skills remain detailed subordinate references, not competing workflows. New-build specialist retains only new-build-specific requirements and defers universal writing/CTA logic to the parent skill.
+- Added buyer-readiness mapping, ten lead-magnet result categories, asset readiness contract, two-stage delivery, one-action/one-channel CTA, current platform-rule verification and anti-fabrication controls.
+- Preserved canonical passport contract, LOT/BUILDING/COMPLEX isolation, three narrative modes, existing 10-check editorial score and separate strict new-build publication gate. No duplicate generator or scoring backend introduced.
+- Explicitly rejected unverified claims about 80% failure, 3x document value, finance conversion leadership, universal rule-of-five, platform-wide audience stereotypes and fixed response-time thresholds.
+- Remaining: CI; validate unified workflow on real LOT passports across new-build and resale; validate asset registry/manager delivery; verify current official platform rules at publication time.
