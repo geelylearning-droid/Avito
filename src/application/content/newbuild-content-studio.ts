@@ -1,6 +1,7 @@
 import type { PhotoAssessment, PhotoRole } from "../media/photo-intelligence.js";
 import type { MediaQualityAssessment } from "./media-quality-analyzer.js";
 import { planNewBuildGallery, type NewBuildGalleryPlan } from "./newbuild-gallery-planner.js";
+import { checkNewBuildMediaText, type NewBuildMediaTextCheck } from "./newbuild-media-text-check.js";
 import type {
   NewBuildConstructionStage,
   NewBuildFact,
@@ -114,7 +115,7 @@ function photoAssessment(value: unknown): PhotoAssessment {
 export function buildNewBuildStudioReview(
   input: NewBuildStudioInput,
   lotFacts: readonly NewBuildStudioFactInput[],
-): { profile: NewBuildIntakeProfile; gallery: NewBuildGalleryPlan; assessments: PhotoAssessment[] } {
+): { profile: NewBuildIntakeProfile; gallery: NewBuildGalleryPlan; assessments: PhotoAssessment[]; mediaTextReview: NewBuildMediaTextCheck[] } {
 
   const listingScope = text(input.listingScope) as NewBuildListingScope;
   const constructionStage = text(input.constructionStage) as NewBuildConstructionStage;
@@ -160,5 +161,6 @@ export function buildNewBuildStudioReview(
     media,
   };
   const assessments = Array.isArray(input.assessments) ? input.assessments.map(photoAssessment) : [];
-  return { profile, assessments, gallery: planNewBuildGallery(profile, assessments) };
+  const mediaTextReview = checkNewBuildMediaText(profile, assessments);
+  return { profile, assessments, gallery: planNewBuildGallery(profile, assessments), mediaTextReview };
 }
