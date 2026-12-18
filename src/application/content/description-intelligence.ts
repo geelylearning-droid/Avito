@@ -188,11 +188,11 @@ function numericClaimHasMatchingFact(claim: string, facts: readonly VerifiedProp
   } else if (/(?:м²|м2|кв\.?\s*м)/i.test(lower)) {
     const bedroomContext = /спальн/i.test(context);
     const kitchenContext = /кухн|кухон/i.test(context);
-    eligible = facts.filter((fact) => bedroomContext
+    eligible = facts.filter((fact) => fact.key === "areaM2" || (bedroomContext
       ? fact.key === "bedroomAreaM2"
       : kitchenContext
         ? ["kitchenAreaM2", "layout"].includes(fact.key)
-        : fact.key === "areaM2");
+        : false));
   } else if (/этаж/i.test(lower)) {
     eligible = facts.filter((fact) => /этаж(?:ей|н)/i.test(lower)
       ? fact.key === "floorsTotal"
