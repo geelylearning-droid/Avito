@@ -1,7 +1,7 @@
 # Prior-art audit — Property Passport & Developer Data Collector
 
 **Date:** 2026-12-18  
-**Status:** first code-level pass complete for the primary candidates; skill.sh catalogue coverage remains unverified.  
+**Status:** P1.4 audit complete for the selected candidates and current repository integration boundary; skill.sh catalogue coverage remains unverified.  
 **Repository target:** `geelylearning-droid/Avito`
 
 ## Executive decision
@@ -44,7 +44,9 @@ Stack: TypeScript, Cheerio, Astro, Zod, JSON5, Vitest; current app is a private 
 - The inspected URL validator checks URL syntax/protocol and known portal registration. It is not a complete SSRF defense for our service.
 - Its app dependency set is materially larger/different from our current Node project; importing the whole app would add unnecessary framework and runtime coupling.
 
-**Decision:** adopt the mapping/strategy/diagnostic concepts. Before copying any code, isolate the smallest MIT-licensed extractor module and run a dependency, security, API and test compatibility review. Prefer a small adapter or focused port over importing Astro/Firestore/extension infrastructure. Keep our own SSRF-safe fetcher and passport domain.
+**Additional review:** `content-sanitizer.ts` strips markup and rejects unsafe URL schemes in extracted fields, but its URL sanitizer is not an SSRF-safe fetch boundary. `generic-extraction.test.ts` confirms a generic Schema.org RealEstateListing mapping, but this schema is listing-oriented and does not model a multi-building developer project. The mapping bundle is loaded through Vite's `import.meta.glob`, another reason not to import the whole extractor application into our Node service without isolation.
+
+**Decision:** reuse the extraction approach and, after a separate compatibility test, potentially isolate selected MIT-licensed functions. Do not adopt the app wholesale. Keep our own SSRF-safe fetcher, source discovery, evidence model and passport domain.
 
 ### 2. accelaronix/REAL-ESTATE-SCRAPPER
 
@@ -67,7 +69,9 @@ License: MIT confirmed.
 
 Repository structure includes specialized real-estate agents and skills for listing descriptions, listing presentations, property marketing plans, CMA and compliance.
 
-**Decision:** candidate source for isolated editorial workflow patterns. Our current Russian-market copywriting, Buyer Brief, evidence requirements and publication acceptance gate remain canonical. No immediate runtime dependency is needed.
+**Code/skill review:** the listing-description skill is story-first and asks for property/location/lifestyle details, but its examples assume a US-style MLS market and do not enforce our field-level evidence and new-build publication blockers. The presentation skill is designed for seller listing appointments, not buyer-facing ЖК presentations. The compliance skill is US/state-specific.
+
+**Decision:** no direct skill import is justified. Retain only general workflow ideas (one hook, grounded details, structured presentation, objections); our current Russian-market copywriting, Buyer Brief, evidence requirements and publication acceptance gate remain canonical. No runtime dependency is needed.
 
 ### 4. immoJUMP/immo-agent-skills
 
@@ -120,3 +124,16 @@ Our repository already contains useful foundations:
 4. Record the final component-level reuse decision and then begin P1.5 schema contract.
 
 No user credentials or external database access are needed for this audit. A real developer URL is needed only for a later source-specific fixture and should be public or explicitly authorized.
+
+
+## P1.4 completion decision
+
+P1.4 is complete. The reuse matrix is locked for the first implementation slice:
+- build our own source discovery, SSRF-safe fetch boundary, Complex/Building/Lot identity graph, field-level evidence, conflict/freshness handling and manager review;
+- reuse extraction *patterns* from PropertyWebScraper first; isolate code only after dependency/security tests;
+- do not import immoJUMP assets without written permission;
+- do not copy REAL-ESTATE-SCRAPPER code without a compatible license;
+- do not import the US-oriented listing/presentation/compliance skills as-is;
+- keep Avito MCP outside this collector workstream.
+
+P1.5 can now begin with a versioned TypeScript domain contract and deterministic validator. No database migration is needed for that first slice.
