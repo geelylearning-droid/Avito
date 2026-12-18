@@ -51,7 +51,7 @@ export class PostgresContentStudioStore {
     if (!x) return undefined;
     const payload = (x.source_payload ?? {}) as Record<string,unknown>;
     return {
-      id:String(x.id),complex:x.complex_name,address:x.address,rooms:x.rooms,area:x.area_m2,
+      id:String(x.id),complex:x.complex_name,address:x.address,rooms:x.rooms,area:x.area_m2 == null ? null : Number(x.area_m2),
       floor:x.floor,floorsTotal:x.floors_total,price:x.price_kopecks == null ? null : Number(x.price_kopecks)/100,
       kitchenArea:payload.kitchenAreaM2,features:Array.isArray(payload.features) ? payload.features.join("\n") : "",
       transport:Array.isArray(payload.transportFacts) ? payload.transportFacts.join("\n") : "",
