@@ -192,3 +192,18 @@ If any file is unavailable, do not invent its fields, enums, mappings or validat
 | factKey | scope / subject | raw → normalized | status | authority / class | source + evidence locator | observedAt | confidence |
 |---|---|---|---|---|---|---|---|
 | `lot.total_area` | LOT / lot-42 | `54,2 м² → 54.2 m²` | CANDIDATE | OFFICIAL_DEVELOPER / B | developer price list, `table[1]/row[4]/cell[3]` | 2026-12-18 | 0.98 (extraction only) |
+
+
+## 13. Canonical snapshot and normalized query projection
+
+The immutable `PropertyPassportVersion.snapshot` is the canonical versioned record. PostgreSQL migration `0057_property_passport_fact_registry.sql` materializes its subjects, sources, artifact metadata, evidence, fact observations, applicability relations/targets and media into version-scoped relational tables for querying and reporting.
+
+This is a read projection, not a second editable source of truth:
+- every projection row is keyed by `passport_id` and `passport_version`;
+- the snapshot and all projection rows are written in one transaction;
+- prior versions remain immutable and queryable;
+- projection rows reject UPDATE/DELETE;
+- failed projection persistence rolls back the snapshot and raw artifacts;
+- `property_passport_latest_facts` selects facts from the latest saved version, but does not confer VERIFIED status or publication readiness.
+
+Use `fact_key + subject_scope + subject_id + passport_version` to query an observation. Keep raw and normalized values separate. JSONB preserves primitive value types. Applicability is an explicit relation with a finite target-subject table; never replace it with an implicit all-buildings/all-lots flag. Notion is only the interim human-operated register and does not replace this backend contract.
