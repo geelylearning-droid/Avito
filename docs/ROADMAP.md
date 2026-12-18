@@ -587,4 +587,6 @@ One evidence-aware optimization loop across structured title fields, title where
 - Replaced sample numeric defaults with nulls in assets/config.example.yaml. SLA pauses, auto-stop, auto-renewal and paid promotion are advisory-only. No API, CRM connector, account mutation, publication, messaging, pricing or budget execution was added.
 - No new storage entity, experiment registry, generator, queue or service. Existing passport, evidence, Content Studio, Photo Intelligence, cohort, experiment and approval contracts remain authoritative.
 
-**Next useful validation:** run one synthetic NEW_BUILD scenario through the existing passport/copy/acceptance path, then use the operations skill to produce a simulated post-publication funnel diagnosis and one experiment hypothesis. This is a workflow acceptance exercise only; it must not claim live Avito data or business impact.
+**Synthetic workflow walkthrough — DOCUMENTED:** `docs/NEWBUILD_SYNTHETIC_ACCEPTANCE.md` now covers the existing passport/copy/acceptance path, simulated card audit, synthetic funnel diagnosis and one bounded experiment hypothesis. It confirms the intended advisory flow on invented data only; it is not runtime execution, live Avito data or business-impact evidence.
+
+**Remaining:** source-backed operator acceptance and verification of actual Avito/CRM data access remain separate gates.
