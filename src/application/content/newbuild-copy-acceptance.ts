@@ -36,7 +36,7 @@ const REQUIRED_FIELDS: ReadonlyArray<{
   { id: "district", label: "район", keys: ["district", "microLocation"] },
   { id: "complex", label: "название ЖК", keys: ["complex", "complexName"] },
   { id: "delivery", label: "срок сдачи", keys: ["delivery", "deliveryDate", "handoverDate"] },
-  { id: "deal", label: "схема сделки", keys: ["dealScheme", "transactionScheme", "contractType"] },
+  { id: "deal", label: "схема сделки (ДДУ/эскроу)", keys: ["dealScheme", "transactionScheme", "contractType"], valid: (value) => /\\b(?:дду|эскроу|договор долевого участия)\\b/i.test(value) },
   { id: "finish", label: "состав отделки", keys: ["finishComposition", "finishDetails"] },
   {
     id: "school",
@@ -117,7 +117,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const delivery = required.get("delivery");
   const firstScreenFacts = facts.filter((fact) => trusted(fact) && factExpressed(fact, opening));
   const openingHasCoreFacts = factExpressed(complex, opening) && factExpressed(area, opening) &&
-    factExpressed(floor, opening) && firstScreenFacts.length >= 3 && !opening.includes("?");
+    factExpressed(floor, opening) && firstScreenFacts.length >= 3 && !/[?？]/u.test(opening);
   const relevantBriefItems = intelligence.buyerBrief.items;
   const painFactInOpening = relevantBriefItems.some((item) =>
     item.evidenceStatus === "GROUNDED" &&
@@ -231,7 +231,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   ];
 
   if (!deliveryExpressed) blockers.push("delivery_missing_from_copy");
-  if (opening.includes("?")) blockers.push("rhetorical_question_in_hook");
+  if (/[?？]/u.test(opening)) blockers.push("rhetorical_question_in_hook");
   if (firstScreenFacts.length < 3) blockers.push("fewer_than_three_facts_in_first_200_chars");
   if (!complex || !factExpressed(complex, opening)) blockers.push("complex_missing_from_first_screen");
   if (!floor || !factExpressed(floor, opening)) blockers.push("floor_missing_from_first_screen");
