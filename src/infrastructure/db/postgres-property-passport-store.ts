@@ -247,7 +247,7 @@ export class PostgresPropertyPassportStore {
             AND evidence.evidence_id=facts.evidence_id
           WHERE ${where}
           ORDER BY facts.passport_version DESC, facts.observed_at DESC, facts.fact_key ASC
-          LIMIT ${pageParams.length - 1} OFFSET ${pageParams.length}`,
+          LIMIT ${"$"}${pageParams.length - 1} OFFSET ${"$"}${pageParams.length}`,
         pageParams,
       );
       return {
