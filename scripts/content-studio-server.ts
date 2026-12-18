@@ -198,7 +198,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </div>
 <div class="twocol">
 <div class="field"><label>ID лота (для материала квартиры)</label><input id="newbuild-media-lot-id" placeholder="lot-1"></div>
-<div class="field"><label>Подпись визуализации (если применимо)</label><input id="newbuild-media-label" placeholder="Визуализация проекта"></div>
+<div class="field"><label>Подпись визуализации (если применимо)</label><input id="newbuild-media-label" placeholder="Визуализация проекта"></div><div class="field"><label>Ссылка / реквизит источника (если есть)</label><input id="newbuild-media-source-reference" placeholder="Документ застройщика или ссылка"></div><div class="field"><label>Дата съёмки / обновления (если известна)</label><input id="newbuild-media-captured-at" type="date"></div>
 </div>
 <div class="field"><label><input id="newbuild-is-visualization" type="checkbox" style="width:auto;margin-right:8px">Загруженные материалы являются визуализацией</label></div>
 <div class="notice" id="photo-notice"></div><div id="photo-results" class="photo-grid"></div>
@@ -507,13 +507,14 @@ photoButton.addEventListener("click",async()=>{
  if(files.some(f=>f.size>4*1024*1024)){photoNotice.textContent="Размер каждого изображения не должен превышать 4 МБ.";photoNotice.style.display="block";return}
  photoButton.disabled=true;photoButton.textContent="Анализируем…";
  try{
-  const photos=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({name:file.name,dataUrl:reader.result});reader.onerror=()=>reject(new Error("Не удалось прочитать файл "+file.name));reader.readAsDataURL(file)})));
+  const nextMediaIndex=latestNewBuildMedia.length;
+  const photos=await Promise.all(files.map((file,index)=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({name:file.name,mediaId:"upload-"+(nextMediaIndex+index+1),dataUrl:reader.result});reader.onerror=()=>reject(new Error("Не удалось прочитать файл "+file.name));reader.readAsDataURL(file)})));
   const response=await fetch("/api/photo-assess",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photos})});
   const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка анализа фотографий");
   const mediaKind=document.getElementById("newbuild-media-kind").value,subjectScope=document.getElementById("newbuild-media-scope").value;
   const lotId=document.getElementById("newbuild-media-lot-id").value.trim()||"lot-1";
-  latestNewBuildMedia=result.assessments.map((item,index)=>({id:"upload-"+(index+1),name:item.name,kind:mediaKind,subjectScope,...(subjectScope==="LOT"?{lotId}:{}),source:document.getElementById("newbuild-media-source").value,rights:document.getElementById("newbuild-media-rights").value,isVisualization:document.getElementById("newbuild-is-visualization").checked||mediaKind==="VISUALIZATION",displayLabel:document.getElementById("newbuild-media-label").value.trim()}));
-  latestNewBuildAssessments=result.assessments.map((item,index)=>({mediaId:"upload-"+(index+1),kind:mediaKind,assessment:item.assessment}));
+  latestNewBuildMedia=[...latestNewBuildMedia,...result.assessments.map(item=>({id:item.mediaId,name:item.name,kind:mediaKind,subjectScope,...(subjectScope==="LOT"?{lotId}:{}),source:document.getElementById("newbuild-media-source").value,rights:document.getElementById("newbuild-media-rights").value,isVisualization:document.getElementById("newbuild-is-visualization").checked||mediaKind==="VISUALIZATION",displayLabel:document.getElementById("newbuild-media-label").value.trim(),sourceReference:document.getElementById("newbuild-media-source-reference").value.trim(),capturedAt:document.getElementById("newbuild-media-captured-at").value})))];
+  latestNewBuildAssessments=[...latestNewBuildAssessments,...result.assessments.map(item=>({mediaId:item.mediaId,kind:mediaKind,assessment:item.assessment}))];
   photoResults.innerHTML=result.assessments.map(item=>{const a=item.assessment;const pct=n=>Math.round(n*100)+"%";return '<article class="photo-card"><img src="'+esc(item.preview)+'" alt="'+esc(item.name)+'"><strong>'+esc(item.name)+'</strong><div class="photo-score">Общее качество: '+pct(a.qualityScore)+' · Привлекательность: '+pct(a.attractivenessScore??0)+'</div><p class="photo-feedback">'+esc(a.visualFeedback||"Нет дополнительных рекомендаций")+'</p><p class="photo-feedback">Свет: '+pct(a.brightnessScore)+' · Информативность: '+pct(a.informationScore??0)+' · Загруженность кадра: '+pct(a.clutterScore)+'</p><p class="photo-feedback">Сцена: '+esc(a.scene||"не определена")+' · Текст: '+(a.hasTextOverlay?"есть":"нет")+' · Водяной знак: '+(a.hasWatermark?"есть":"нет")+'</p></article>'}).join("");
  }catch(err){photoNotice.textContent=err.message;photoNotice.style.display="block"}
  finally{photoButton.disabled=false;photoButton.textContent="Оценить фотографии"}
@@ -1187,8 +1188,9 @@ const server = createServer(async (req, res) => {
         if (!match) throw new Error("Поддерживаются только JPEG, PNG, WEBP и GIF");
         const bytes = Buffer.from(match[2] ?? "", "base64");
         if (bytes.length === 0 || bytes.length > 4 * 1024 * 1024) throw new Error("Каждая фотография должна быть не более 4 МБ");
-        const assessment = await analyzer.analyze({ mediaId: "upload-" + (i + 1), sourceUrl: item.dataUrl });
-        assessments.push({ name: item.name.slice(0, 160), preview: item.dataUrl, assessment });
+        const mediaId = typeof item.mediaId === "string" && /^upload-[0-9]{1,4}$/.test(item.mediaId) ? item.mediaId : "upload-" + (i + 1);
+        const assessment = await analyzer.analyze({ mediaId, sourceUrl: item.dataUrl });
+        assessments.push({ mediaId, name: item.name.slice(0, 160), preview: item.dataUrl, assessment });
       }
       sendJson(res, 200, { model: modelName, assessments });
       return;
