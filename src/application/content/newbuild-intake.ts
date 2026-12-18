@@ -91,7 +91,15 @@ function validDate(value: string | undefined): boolean {
   return value !== undefined && Number.isFinite(Date.parse(value));
 }
 
-export function validateNewBuildIntake(profile: NewBuildIntakeProfile): NewBuildIntakeReport {
+function ageInDays(value: string | undefined, asOf: string): number | undefined {
+  if (!validDate(value) || !validDate(asOf)) return undefined;
+  return (Date.parse(asOf) - Date.parse(value!)) / 86_400_000;
+}
+
+export function validateNewBuildIntake(
+  profile: NewBuildIntakeProfile,
+  asOf = new Date().toISOString(),
+): NewBuildIntakeReport {
   const issues: NewBuildIntakeIssue[] = [];
   const lotIds = new Set(profile.lots.map((lot) => lot.id));
   const seenLotIds = new Set<string>();
@@ -149,6 +157,31 @@ export function validateNewBuildIntake(profile: NewBuildIntakeProfile): NewBuild
       }
       if (!fact.verified) {
         issues.push({ code: "lot_fact_unverified", severity: "REVIEW", message: "Факт квартиры не подтверждён и не может использоваться как установленное преимущество.", lotId: lot.id });
+      }
+    }
+    if (profile.listingScope === "LOT" || profile.listingScope === "MULTI_LOT_SERIES") {
+      const availabilityFacts = lot.facts.filter((fact) =>
+        ["availability", "lot.availability", "availabilityStatus", "lotAvailability"].includes(fact.key));
+      const availability = availabilityFacts.length === 1 ? availabilityFacts[0] : undefined;
+      const age = ageInDays(availability?.checkedAt, asOf);
+      const isFresh = age !== undefined && age >= 0 && age <= 1;
+      const isAvailable = typeof availability?.value === "string" &&
+        /^(?:available|in[_ -]?stock|for[_ -]?sale|в\\s+продаже|свободн[а-яё]*|доступн[а-яё]*)$/iu.test(availability.value.trim());
+      if (!availability || availability.scope !== "LOT" || availability.appliesTo !== undefined ||
+          !availability.verified || !isFresh) {
+        issues.push({
+          code: "lot_availability_unconfirmed",
+          severity: "BLOCK",
+          message: "Для публикации конкретного лота требуется подтверждённое наличие с отдельной проверкой не старше 24 часов.",
+          lotId: lot.id,
+        });
+      } else if (!isAvailable) {
+        issues.push({
+          code: "lot_not_available",
+          severity: "BLOCK",
+          message: "Лот не отмечен как доступный для предложения; публикация конкретной квартиры заблокирована.",
+          lotId: lot.id,
+        });
       }
     }
   }
