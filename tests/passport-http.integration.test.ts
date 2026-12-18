@@ -993,7 +993,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     browserAuthenticated=true;
 
     // Real-browser bulk intake journey: upload, map, queue, and verify persisted mapping.
-    const bulkCsv=Buffer.from("object_id,area\\nbulk-browser-001,42.5\\n","utf8");
+    const bulkCsv=Buffer.from("object_id,area\\nbulk-browser-001,42\\n","utf8");
     await page.locator("#bulk-source-id-column").fill("object_id");
     await page.locator("#bulk-import-file").setInputFiles({
       name:"browser-synthetic-bulk.csv",mimeType:"text/csv",buffer:bulkCsv,
