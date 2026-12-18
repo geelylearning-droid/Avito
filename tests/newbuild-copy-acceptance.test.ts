@@ -79,6 +79,24 @@ test("complete evidence-backed new-build draft can pass the 9-of-10 publication 
   assert.equal(report.hardBlockers.length, 0);
 });
 
+test("new-build first screen stays readable with the ЖК, room count, area and segment proof without forcing the floor", () => {
+  const description = "ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут.";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content(description, "Пара, которой нужна отдельная спальня"),
+    facts: completeFacts,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Подобрать квартиру с отдельной спальней и кухней-гостиной",
+      concerns: ["Нужна отдельная спальня", "Размер общей зоны", "Ежедневные маршруты"],
+    },
+    leadMagnetAssets,
+  });
+  assert.equal(report.status, "READY", JSON.stringify({
+    score: report.score, checks: report.checks, blockers: report.hardBlockers,
+  }));
+  assert.ok(report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed);
+});
+
 test("new-build acceptance blocks phone solicitation, service notes, generic headings and multiple CTAs", () => {
   const report = evaluateNewBuildCopyAcceptance({
     content: content("ЖК Метрополь, 12 этаж, 42,6 м². Позвоните нам. Сведения приведены по тестовому паспорту. Перед публикацией необходимо подтвердить срок.\nО квартире\nНапишите в чат."),
@@ -122,7 +140,7 @@ test("new-build acceptance flags distance in metres without a walking-time equiv
   assert.ok(report.hardBlockers.includes("distance_without_walking_time"));
 });
 
-test("new-build acceptance requires at least three trusted facts and the ЖК, floor and area in the first screen", () => {
+test("new-build acceptance requires the ЖК and at least two core parameters in the first screen", () => {
   const report = evaluateNewBuildCopyAcceptance({
     content: content("Ищете квартиру, в которой будет комфортно жить? Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут."),
     facts: completeFacts,
@@ -130,10 +148,9 @@ test("new-build acceptance requires at least three trusted facts and the ЖК, f
     leadMagnetAssets,
   });
   assert.ok(report.hardBlockers.includes("rhetorical_question_in_hook"));
-  assert.ok(report.hardBlockers.includes("fewer_than_three_facts_in_first_200_chars"));
+  assert.ok(report.hardBlockers.includes("fewer_than_two_core_parameters_in_first_200_chars"));
   assert.ok(report.hardBlockers.includes("complex_missing_from_first_screen"));
-  assert.ok(report.hardBlockers.includes("floor_missing_from_first_screen"));
-  assert.ok(report.hardBlockers.includes("area_missing_from_first_screen"));
+  assert.ok(report.hardBlockers.includes("fewer_than_two_core_parameters_in_first_200_chars"));
 });
 
 test("new-build acceptance does not pass a lead magnet without a real asset and confirmed SLA", () => {
