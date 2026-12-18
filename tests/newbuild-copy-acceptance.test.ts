@@ -5,14 +5,16 @@ import type { ContentVersion } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 
 const at = "2026-12-18T10:00:00.000Z";
-const fact = (key: string, value: string | number): VerifiedPropertyFact => ({
+const fact = (key: string, value: string | number, checkedAt?: string): VerifiedPropertyFact => ({
   key, value, provenance: { source: "operator", observedAt: at, verifiedAt: at },
+  ...(checkedAt ? { checkedAt } : {}),
 });
 const completeFacts: VerifiedPropertyFact[] = [
   fact("developerName", "Развитие"),
   fact("city", "Воронеж"),
   fact("district", "Центральный район"),
   fact("complex", "ЖК Метрополь"),
+  fact("availability", "AVAILABLE", at),
   fact("rooms", 1),
   fact("roomFormatConfirmed", "1 isolated room; kitchen-living area is not counted as a separate room"),
   fact("priceRubles", 8950000),
@@ -110,6 +112,39 @@ test("new-build acceptance blocks phone solicitation, service notes, generic hea
   assert.ok(report.hardBlockers.includes("service_text_in_description"));
   assert.ok(report.hardBlockers.includes("generic_section_heading"));
   assert.ok(report.hardBlockers.includes("cta_count_must_equal_one"));
+});
+
+test("new-build acceptance blocks missing, stale or unavailable lot inventory", () => {
+  const missing = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «Презентация»."),
+    facts: completeFacts.filter((item) => item.key !== "availability"),
+    asOf: at,
+    buyerBrief,
+    leadMagnetAssets,
+  });
+  assert.ok(missing.hardBlockers.includes("mandatory_field_missing:availability"));
+
+  const stale = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «Презентация»."),
+    facts: completeFacts.map((item) => item.key === "availability"
+      ? fact("availability", "AVAILABLE", "2026-12-16T10:00:00.000Z")
+      : item),
+    asOf: at,
+    buyerBrief,
+    leadMagnetAssets,
+  });
+  assert.ok(stale.hardBlockers.includes("mandatory_field_missing:availability"));
+
+  const reserved = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «Презентация»."),
+    facts: completeFacts.map((item) => item.key === "availability"
+      ? fact("availability", "RESERVED", at)
+      : item),
+    asOf: at,
+    buyerBrief,
+    leadMagnetAssets,
+  });
+  assert.ok(reserved.hardBlockers.includes("mandatory_field_missing:availability"));
 });
 
 test("new-build acceptance requires delivery, transaction, finish and named walking-time facts", () => {
