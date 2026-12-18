@@ -89,3 +89,22 @@ test("vision scene mismatch with declared media kind requires human review", () 
   assert.ok(result.gallery.reviewIssues.includes("media_kind_scene_mismatch:upload-1"));
   assert.ok(result.assessments[0]?.issues.includes("media_kind_scene_mismatch"));
 });
+
+test("new-build studio surfaces extracted image text and unmatched numeric overlays", () => {
+  const result = buildNewBuildStudioReview({
+    city: "Казань", complexName: "Тестовый ЖК", listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION", lotId: "lot-1",
+    media,
+    assessments: [{
+      mediaId: "upload-1", kind: "UNIT_PLAN",
+      assessment: {
+        qualityScore: 0.8, brightnessScore: 0.8, clutterScore: 0.1,
+        informationScore: 0.8, attractivenessScore: 0.7,
+        visibleText: ["68,4 м²"],
+      },
+    }],
+  }, [{ key: "areaM2", value: 54, verified: true }]);
+  assert.equal(result.mediaTextReview[0]?.status, "UNMATCHED_NUMERIC_TEXT");
+  assert.deepEqual(result.mediaTextReview[0]?.visibleText, ["68,4 м²"]);
+  assert.deepEqual(result.mediaTextReview[0]?.unmatchedNumericTokens, ["68.4"]);
+});
