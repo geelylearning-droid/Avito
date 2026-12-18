@@ -135,12 +135,43 @@ test("PKP migration and passport fact import are idempotent and property-scoped"
     assert.equal(audit.rows.length, 2);
     assert.ok(audit.rows.every(row => row.reviewer_id === "employee-test"));
 
-    // The mutation itself must recheck the grant under FOR SHARE, not rely on
-    // the earlier HTTP preflight. A revoked grant cannot confirm a fact.
-    await client.query(
-      "DELETE FROM content_studio_property_grants WHERE user_id=$1 AND property_id=$2",
-      [reviewerUserId, propertyId],
-    );
+    // A PKP fact review holds the grant row lock through the caller's transaction.
+    // A concurrent revocation must wait, then succeed after review commits.
+    const revokeClient = await pool.connect();
+    try {
+      await revokeClient.query(`SET search_path TO "${schema}"`);
+      await revokeClient.query("SET lock_timeout='100ms'");
+      await client.query("BEGIN");
+      const concurrentReview = await store.reviewFact({
+        factId: first,
+        reviewerId: "employee-test",
+        reviewerUserId,
+        decision: "confirm",
+        note: "Concurrent grant-revocation serialization check.",
+      });
+      assert.equal(concurrentReview.status, "confirmed");
+      await assert.rejects(
+        () => revokeClient.query(
+          "DELETE FROM content_studio_property_grants WHERE user_id=$1 AND property_id=$2",
+          [reviewerUserId, propertyId],
+        ),
+        (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "55P03",
+        "grant revocation must wait while a PKP fact review holds FOR SHARE",
+      );
+      await client.query("COMMIT");
+      await revokeClient.query("RESET lock_timeout");
+      const revoked = await revokeClient.query(
+        "DELETE FROM content_studio_property_grants WHERE user_id=$1 AND property_id=$2 RETURNING user_id",
+        [reviewerUserId, propertyId],
+      );
+      assert.equal(revoked.rowCount, 1, "revocation must succeed after PKP review commits");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      await revokeClient.query("SET search_path TO public").catch(() => undefined);
+      revokeClient.release();
+    }
     await assert.rejects(() => store.reviewFact({
       factId: first,
       reviewerId: "employee-test",
