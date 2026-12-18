@@ -307,6 +307,15 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
           <div class="field"><label for="passport-copy-stage">Стадия строительства</label><select id="passport-copy-stage"><option value="PLANNED">Планируется</option><option value="UNDER_CONSTRUCTION" selected>Строится</option><option value="COMMISSIONED">Введён в эксплуатацию</option><option value="UNKNOWN">Не подтверждена</option></select></div>
         </div>
         <div class="field"><label for="passport-copy-audience">Целевая аудитория (необязательно)</label><input id="passport-copy-audience" maxlength="500" placeholder="Например: семья с одним ребёнком"></div>
+        <details class="field" id="passport-copy-buyer-brief" style="border:1px solid #e7e9e3;border-radius:10px;padding:12px">
+          <summary style="cursor:pointer;font-size:13px;font-weight:700">Профиль конкретного покупателя — Buyer Brief (необязательно)</summary>
+          <p class="hint">Заполняйте по реальному запросу. Обязательные требования, предпочтения и опасения передаются в тот же copywriter и учитываются при проверке вариантов.</p>
+          <div class="field"><label for="passport-copy-buyer-context">Контекст покупателя</label><input id="passport-copy-buyer-context" maxlength="240" placeholder="Например: работает из дома"></div>
+          <div class="field"><label for="passport-copy-buyer-goal">Главная задача</label><input id="passport-copy-buyer-goal" maxlength="240" placeholder="Например: найти квартиру с отдельным рабочим местом"></div>
+          <div class="field"><label for="passport-copy-buyer-hard">Обязательные требования — по одному на строку</label><textarea id="passport-copy-buyer-hard" maxlength="2400" placeholder="Что обязательно должно быть"></textarea></div>
+          <div class="field"><label for="passport-copy-buyer-preferences">Предпочтения — по одному на строку</label><textarea id="passport-copy-buyer-preferences" maxlength="2400" placeholder="Что желательно, но не обязательно"></textarea></div>
+          <div class="field"><label for="passport-copy-buyer-concerns">Опасения и возражения — по одному на строку</label><textarea id="passport-copy-buyer-concerns" maxlength="2400" placeholder="Что нужно проверить или прояснить"></textarea></div>
+        </details>
         <button class="copy" id="passport-copy-generate" type="button" disabled>Сгенерировать варианты объявления</button>
         <p class="hint" id="passport-copy-status" aria-live="polite">Откройте сохранённый паспорт, чтобы продолжить.</p>
         <div id="passport-copy-results" class="facts"></div>
@@ -698,7 +707,12 @@ async function passportGenerateFromSelectedLot(){
   const response=await fetch("/api/property-passport/draft",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
    passportId:passportWorkspaceState.passportId,selectedLotId,
    constructionStage:document.getElementById("passport-copy-stage").value,
-   audience:document.getElementById("passport-copy-audience").value.trim()
+   audience:document.getElementById("passport-copy-audience").value.trim(),
+   buyerAudienceContext:document.getElementById("passport-copy-buyer-context").value.trim(),
+   buyerPrimaryGoal:document.getElementById("passport-copy-buyer-goal").value.trim(),
+   buyerHardRequirements:document.getElementById("passport-copy-buyer-hard").value,
+   buyerPreferences:document.getElementById("passport-copy-buyer-preferences").value,
+   buyerConcerns:document.getElementById("passport-copy-buyer-concerns").value
   })});
   const data=await response.json();if(!response.ok){
    status.textContent=data.error||"Генерация заблокирована.";
@@ -965,6 +979,34 @@ function optionalText(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const result = value.trim();
   return result || undefined;
+}
+function parseBuyerBriefInput(raw: Record<string, unknown>): BuyerBriefInput | undefined {
+  const audienceContext = optionalText(raw.buyerAudienceContext);
+  const primaryGoal = optionalText(raw.buyerPrimaryGoal);
+  const parseLines = (value: unknown, label: string): string[] => {
+    if (typeof value !== "string") return [];
+    const items = value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+    if (items.length > 10 || items.some((item) => item.length > 240)) {
+      throw new Error(label + ": не более 10 пунктов, каждый до 240 символов");
+    }
+    return items;
+  };
+  const hardRequirements = parseLines(raw.buyerHardRequirements, "Обязательные требования");
+  const preferences = parseLines(raw.buyerPreferences, "Предпочтения");
+  const concerns = parseLines(raw.buyerConcerns, "Опасения и возражения");
+  if ((audienceContext?.length ?? 0) > 240 || (primaryGoal?.length ?? 0) > 240) {
+    throw new Error("Контекст и цель покупателя не должны превышать 240 символов");
+  }
+  if (!audienceContext && !primaryGoal && !hardRequirements.length && !preferences.length && !concerns.length) {
+    return undefined;
+  }
+  return {
+    ...(audienceContext ? { audienceContext } : {}),
+    ...(primaryGoal ? { primaryGoal } : {}),
+    ...(hardRequirements.length ? { hardRequirements } : {}),
+    ...(preferences.length ? { preferences } : {}),
+    ...(concerns.length ? { concerns } : {}),
+  };
 }
 function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyFact[]; audience: string; buyerBrief?: BuyerBriefInput; searchIntent?: string; maxTitleLength: number; city: string; district?: string } {
   if (!isObject(raw)) throw new Error("Некорректная карточка объекта");
@@ -2073,6 +2115,7 @@ const server = createServer(async (req, res) => {
           selectedLotId: raw.selectedLotId,
           constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
           ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
+          ...(parseBuyerBriefInput(raw) ? { buyerBrief: parseBuyerBriefInput(raw) } : {}),
         });
         if (result.status === "BLOCKED") {
           sendJson(res, 422, {
