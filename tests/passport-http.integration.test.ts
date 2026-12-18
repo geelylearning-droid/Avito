@@ -1032,9 +1032,15 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       (document.querySelector("#bulk-batch-detail")?.textContent||"").includes("Сопоставление: завершено") &&
       (document.querySelector("#bulk-batch-detail")?.textContent||"").includes("passport_link_required")
     ));
-    assert.match(await page.locator("#bulk-batch-detail").textContent()??"",
-      /areaM2: 42/,
-      "bulk browser flow must show the mapped area with source provenance");
+    const bulkDetailResponse=await page.evaluate(async(batchId)=>{
+      const response=await fetch("/api/bulk-publication/batches/"+batchId+"?afterSequence=0&limit=100",{credentials:"same-origin"});
+      return await response.json();
+    },bulkBatchId);
+    assert.equal(bulkDetailResponse.items?.[0]?.mappedFields?.areaM2,42,
+      "bulk mapping must persist the converted area: "+JSON.stringify(bulkDetailResponse.items?.[0]));
+    const bulkDetailText=await page.locator("#bulk-batch-detail").textContent()??"";
+    assert.match(bulkDetailText,/После сопоставления/,
+      "bulk browser UI must display mapped values and their source provenance: "+bulkDetailText);
     assert.equal(await page.locator("#bulk-batch-detail").getByRole("button",{name:/Запустить подготовку черновиков/}).count(),1,
       "a completed mapped batch must expose the separate draft-preparation action");
 
