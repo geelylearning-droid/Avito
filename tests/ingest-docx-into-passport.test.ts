@@ -18,8 +18,8 @@ const passport: PropertyPassportDraft = {
   lots: [],
   sources: [{
     id: "source-doc",
-    kind: "PROJECT_DOCUMENT",
-    authority: "OFFICIAL_PROJECT_DOCUMENT",
+    kind: "OPERATOR",
+    authority: "OPERATOR_CONFIRMATION",
     evidenceClass: "A",
     title: "Паспорт застройщика",
     accessStatus: "ALLOWED",
@@ -66,7 +66,7 @@ test("ingests DOCX into a new DRAFT version with immutable bytes and explicit CA
   assert.equal(result.version.status, "DRAFT");
   assert.equal(result.passport.artifacts.length, 1);
   assert.equal(result.passport.artifacts[0]?.mediaType, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-  assert.equal(result.passport.artifacts[0]?.storageRef, "passport-upload:artifact-1");
+  assert.equal(result.passport.artifacts[0]?.storageRef, "artifact:artifact-1");
   assert.equal(result.passport.artifacts[0]?.sha256, createHash("sha256").update(docx).digest("hex"));
   assert.equal(result.mapping.factCandidates.length, 1);
   assert.equal(result.mapping.factCandidates[0]?.status, "CANDIDATE");
@@ -92,7 +92,7 @@ test("rejects unregistered or unauthorized document sources and invalid subject 
   await assert.rejects(() => ingestDocxIntoPassport({
     ...base,
     sourceId: "unknown-source",
-  }, store), /registered PROJECT_DOCUMENT or OPERATOR source/i);
+  }, store), /registered OPERATOR source/i);
   await assert.rejects(() => ingestDocxIntoPassport({
     ...base,
     mappings: [{ locator: "block[0]", fieldKey: "property.name", scope: "LOT", subjectId: "missing-lot" }],
