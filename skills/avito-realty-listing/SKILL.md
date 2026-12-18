@@ -15,7 +15,8 @@ description: >
 Этот скилл содержит только правила, специфичные для новостроек. Общие правила
 фактов, Buyer Brief, JTBD, tone of voice, сборки текста, QUICK/FULL/DIAGNOSE,
 универсальной редакторской оценки и общего compliance бери из
-`skills/avito-real-estate-copywriting/SKILL.md`.
+`skills/avito-real-estate-copywriting/SKILL.md`. Для проектирования конкретного призыва используй
+`skills/avito-cta-copywriting/SKILL.md` вместе с общим lead-magnet workflow.
 
 Канонические документы:
 - `skills/avito-realty-listing/references/lot-data-and-blocks.md` — перечень
