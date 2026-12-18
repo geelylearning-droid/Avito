@@ -444,3 +444,17 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - The examples are editorial references, not verified evidence of conversion lift. Their wording and factual claims must not be copied into other listings.
 - **Remaining:** validate on representative comfort/business new-build listings and at least one family apartment / townhouse or resale object; compare output quality against current baseline; adjust only after observed failures. No conversion uplift is claimed.
 - **Fourth editorial reference added:** concise apartment description in «Садовые кварталы». Extracted a high-information-density rule: every sentence must add new buyer value; avoid repeating facts already stated in the opening, ornamental transitions, bureaucratic phrasing and unsupported adjectives. The supplied sample itself repeats “three bedrooms” between its opening and layout list, recorded as a minor defect to correct rather than a pattern to imitate. Brevity must not remove material facts, rights, limitations or compliance context.
+
+### P1.18 — adaptive narrative mode selection and validation
+
+**Status: DECISION ALGORITHM ADDED TO EDITORIAL STANDARD; CROSS-SEGMENT OPERATOR VALIDATION OPEN.**
+
+- Added three primary modes to the narrative architecture: **concise information summary**, **detailed multi-layer presentation**, and **spatial walkthrough**.
+- Selection is based on the property's spatial complexity, independent verified information layers and Buyer Brief—not price, luxury label or assumed audience.
+- Added deterministic precedence: explicit user/Buyer Brief preference → spatial mode when spatial sequence is essential → detailed mode when several distinct verified layers help a decision → concise mode by default.
+- Added calibration scenarios for a simple resale apartment, a family apartment, a multi-level townhouse, a multi-layer new-build and a compact high-priced apartment. These are expected-mode fixtures, not claims about conversion.
+- Integrated the mode decision into the universal copywriting workflow. FULL output reports the chosen mode and reason; QUICK keeps the reasoning internal unless requested.
+- Clarified in the CTA skill that narrative length and CTA mechanics are independent: one deliverable, one action, one channel, with no repeated competing prompts.
+- Reuses the existing narrative checklist, 10-point editorial score, Description Intelligence and new-build acceptance gate; no duplicate scoring or generation engine.
+- **Remaining:** validate against representative real listings across resale/family/new-build/townhouse segments; compare mode choice and useful information retention against the prior baseline; record editorial defects and manager acceptance. No conversion lift or automated test coverage is claimed until measured.
+
