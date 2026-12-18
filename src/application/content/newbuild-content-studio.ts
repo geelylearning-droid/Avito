@@ -1,6 +1,7 @@
 import type { PhotoAssessment, PhotoRole } from "../media/photo-intelligence.js";
 import type { MediaQualityAssessment } from "./media-quality-analyzer.js";
 import { planNewBuildGallery, type NewBuildGalleryPlan } from "./newbuild-gallery-planner.js";
+import { checkNewBuildClaimMedia, type NewBuildClaimMediaCheck } from "./newbuild-claim-media-check.js";
 import type {
   NewBuildConstructionStage,
   NewBuildFact,
@@ -108,6 +109,7 @@ export function buildNewBuildStudioReview(
   input: NewBuildStudioInput,
   lotFacts: readonly NewBuildStudioFactInput[],
 ): { profile: NewBuildIntakeProfile; gallery: NewBuildGalleryPlan; assessments: PhotoAssessment[] } {
+
   const listingScope = text(input.listingScope) as NewBuildListingScope;
   const constructionStage = text(input.constructionStage) as NewBuildConstructionStage;
   if (!scopes.includes(listingScope)) throw new Error("Выберите область объявления для новостройки.");
