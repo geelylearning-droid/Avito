@@ -50,3 +50,7 @@ The immutable `property_passport_versions.snapshot` remains the canonical source
 Fact values are stored as JSONB to preserve string/number/boolean/null types. Facts retain canonical scope, subject ID, fact key, raw and normalized values, source/evidence references, status, extraction method/confidence, observation/effective dates, reviewer metadata and source-recheck metadata. Applicability target IDs are separate rows with exact target scope. Querying the latest view does not imply publication readiness; callers must still apply canonical status, conflict, authority, freshness and applicability policies.
 
 Migration 0057 is code-level until it is applied and verified against the target PostgreSQL database. Notion remains an interim operator register, not the normalized backend evidence store.
+
+## Operator read API for normalized passport facts
+
+The authenticated Content Studio endpoint `GET /api/property-passport/:passportId/facts` reads only the latest passport version from migration 0057's relational projection. Optional filters: `scope=COMPLEX|BUILDING|LOT`, `subjectId`, `status`, `limit` (1–100) and `offset`. The query joins exact version-scoped subject, source and evidence rows. It is read-only; manager decisions still go through the existing review/application service and create a new immutable JSON snapshot plus projection. If migration 0057 is absent, the endpoint returns HTTP 503 with `PASSPORT_FACT_REGISTRY_NOT_READY`; it does not fall back silently to a different source.
