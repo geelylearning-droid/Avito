@@ -99,7 +99,7 @@ Canonical model объекта, availability, commercial facts, media, provenanc
 
 ### Content Engine
 
-Selling points, buyer audience, title/description variants, evidence-aware copy, versioning. Description Intelligence — отдельная capability внутри Content Engine; её продуктовые требования закреплены в [docs/DESCRIPTION_INTELLIGENCE.md](DESCRIPTION_INTELLIGENCE.md).
+Selling points, buyer audience, title/description variants, evidence-aware copy, versioning. The unified copywriting skill is the operational policy entrypoint; application services remain responsible for deterministic validation, factual gates and persistence. Description Intelligence — отдельная capability внутри Content Engine; её продуктовые требования закреплены в [docs/DESCRIPTION_INTELLIGENCE.md](DESCRIPTION_INTELLIGENCE.md).
 
 Description Intelligence включает:
 - разбор проверенных фактов объекта и выявление пропусков/противоречий;
@@ -113,7 +113,12 @@ Description Intelligence включает:
 - сводка семантического покрытия по кластерам с раздельным учётом подтверждённых, пропущенных и требующих проверки терминов;
 - Hook как обязательную проверку качества начала текста;
 - один понятный CTA как обязательную проверку стандартного описания;
-- Lead Magnet как опциональное предложение, допустимое только при наличии готового и доступного материала;
+- Lead Magnet как buyer-outcome, а не обязательно файл: финансовый сценарий, подтверждённая выборка лотов, планировка, сравнение, карта, реальные фото/видео, проверка условий или согласованный просмотр;
+- единый пятифазный workflow в `skills/avito-real-estate-copywriting/SKILL.md` — единственная точка входа для текста объявления: паспорт/preflight → Buyer Brief/JTBD → текст/нарратив → лид-магнит/CTA/исполнение обещания → профильная проверка публикации;
+- `skills/avito-cta-copywriting/SKILL.md` и `references/lead-magnet-workflow.md` — подчинённые справочные модули, а не конкурирующие генераторы; `skills/avito-realty-listing/SKILL.md` сохраняет специализированные требования NEW_BUILD;
+- channel-aware CTA: отдельная проверка актуальных официальных правил Авито, Циан и Яндекс Недвижимости до публикации/массовой генерации; один CTA = одно действие, один канал и один конкретный результат;
+- двухступенчатое исполнение обещания: полезная выжимка до квалификационного вопроса, затем полный материал/следующий шаг; первый ответ менеджера является частью CTA-контракта;
+- готовность лид-магнита проверяется по контролируемому Notion-реестру `Материалы и лид-магниты` (на первом этапе); актив допускается к обещанию только при точном scope, актуальности, evidence, правах, владельце, одобрении, SLA и проверке выбранного канала. Пустой реестр означает отсутствие доступных активов, а не разрешение генерировать фиктивные материалы;
 - принципы инфостиля «Пиши, сокращай» для заголовков и описаний;
 - один основной покупательский сценарий и одно позиционирование; Buyer Brief оператора имеет приоритет над общими сегментными гипотезами;
 - отдельный редакторский проход после черновика: убрать воду, повторы и канцелярит, сохранив факты; сокращение 15–30% и ориентиры длины предложений — мягкие редакторские эвристики, не жёсткие лимиты;
