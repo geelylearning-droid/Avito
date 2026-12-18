@@ -10,6 +10,8 @@ export interface MediaQualityAssessment {
   attractivenessScore?: number;
   informationScore?: number;
   visualFeedback?: string;
+  /** Model-extracted legible text snippets; advisory and not a substitute for OCR/manual review. */
+  visibleText?: string[];
 }
 
 export interface MediaQualityAnalyzer {
@@ -33,5 +35,6 @@ export function normalizeAssessment(value: MediaQualityAssessment): MediaQuality
     ...(value.attractivenessScore == null ? {} : { attractivenessScore:normalizeMediaScore(value.attractivenessScore) }),
     ...(value.informationScore == null ? {} : { informationScore:normalizeMediaScore(value.informationScore) }),
     ...(typeof value.visualFeedback === "string" ? { visualFeedback:value.visualFeedback.slice(0,1000) } : {}),
+    ...(Array.isArray(value.visibleText) ? { visibleText:[...new Set(value.visibleText.filter((item): item is string => typeof item === "string").map((item) => item.trim().slice(0,160)).filter(Boolean))].slice(0,20) } : {}),
   };
 }
