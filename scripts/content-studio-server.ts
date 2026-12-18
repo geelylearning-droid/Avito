@@ -778,7 +778,22 @@ document.getElementById("passport-facts-scope").addEventListener("change",passpo
 document.getElementById("passport-facts-status").addEventListener("change",passportRefreshFactRegistry);
 function passportRenderReviewCards(facts){
  const reviewable=(facts||[]).filter(f=>["CANDIDATE","CONFLICTED","STALE","UNKNOWN"].includes(f.status));
- passportCandidateResults.innerHTML=reviewable.map(f=>'<article class="result" data-passport-fact="'+esc(f.id)+'"><div class="result-top"><strong>Проверка факта: '+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div><div class="muted">'+esc(f.scope)+' / '+esc(f.subjectId)+'</div><p>'+esc(String(f.normalizedValue??f.rawValue??""))+'</p><div class="field"><label>Причина / источник решения</label><input data-review-rationale placeholder="Основание решения" maxlength="1000"></div><div class="field"><label>Исправленное значение (только для исправления)</label><input data-review-value placeholder="Новое значение"></div><div class="result-actions"><button class="copy" type="button" data-fact-action="RECHECK">Проверить актуальность</button><button class="copy" type="button" data-fact-action="APPROVE">Подтвердить</button><button class="copy" type="button" data-fact-action="REJECT">Отклонить</button><button class="copy" type="button" data-fact-action="CORRECT">Исправить</button></div></article>').join("")||'<p class="muted">Нет фактов, ожидающих решения менеджера.</p>';
+ const passport=passportWorkspaceState?.passport;
+ passportCandidateResults.innerHTML=reviewable.map(f=>{
+  const source=(passport?.sources||[]).find(item=>item.id===f.sourceId);
+  const evidence=(passport?.evidence||[]).find(item=>item.id===f.evidenceId);
+  const url=passportSafeSourceUrl(source?.url);
+  const sourceLabel=esc(source?.title||source?.id||"Источник не указан");
+  const sourceLink=url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+sourceLabel+'</a>':sourceLabel;
+  return '<article class="result" data-passport-fact="'+esc(f.id)+'"><div class="result-top"><strong>Проверка факта: '+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div>'+
+   '<div class="muted">'+esc(f.scope)+' / '+esc(f.subjectId)+'</div><p>'+esc(String(f.normalizedValue??f.rawValue??""))+'</p>'+
+   '<div class="photo-card"><strong>Источник и доказательство</strong><p class="photo-feedback">Источник: '+sourceLink+' · authority: '+esc(source?.authority||"—")+' · класс: '+esc(source?.evidenceClass||"—")+'</p>'+
+   '<p class="photo-feedback">Локатор: '+esc(evidence?.locatorKind||"—")+' · '+esc(evidence?.locator||"—")+'</p>'+
+   (evidence?.excerpt?'<blockquote>'+esc(evidence.excerpt)+'</blockquote>':'<p class="photo-feedback">Фрагмент доказательства не сохранён.</p>')+
+   '<p class="photo-feedback">Наблюдение: '+esc(f.observedAt||"—")+' · повторная проверка: '+esc(f.checkedAt||"не проводилась")+'</p></div>'+
+   '<div class="field"><label>Причина / источник решения</label><input data-review-rationale placeholder="Основание решения" maxlength="1000"></div><div class="field"><label>Исправленное значение (только для исправления)</label><input data-review-value placeholder="Новое значение"></div>'+
+   '<div class="result-actions"><button class="copy" type="button" data-fact-action="RECHECK">Проверить актуальность</button><button class="copy" type="button" data-fact-action="APPROVE">Подтвердить</button><button class="copy" type="button" data-fact-action="REJECT">Отклонить</button><button class="copy" type="button" data-fact-action="CORRECT">Исправить</button></div></article>';
+ }).join("")||'<p class="muted">Нет фактов, ожидающих решения менеджера.</p>';
 }
 function passportRenderApplicability(){
  if(!passportWorkspaceState)return;
