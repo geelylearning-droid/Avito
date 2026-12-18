@@ -482,7 +482,7 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 
 ### Unified real-estate copywriting skill — single entrypoint
 
-**Status: UNIFIED WORKFLOW INTEGRATED; initial CI PASSED; editorial refactor CI pending.**
+**Status: UNIFIED WORKFLOW INTEGRATED; latest CI PASSED; synthetic acceptance 15/15; real operational acceptance pending.**
 
 - Consolidated listing copy, Buyer Brief/JTBD, narrative mode, buyer-outcome lead magnets, CTA, platform-policy gating, first manager reply and measurement into `skills/avito-real-estate-copywriting/SKILL.md` as the single entrypoint for all writing tasks.
 - CTA and lead-magnet skills remain detailed subordinate references, not competing workflows. New-build specialist retains only new-build-specific requirements and defers universal writing/CTA logic to the parent skill.
@@ -495,3 +495,4 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 
 - Editorial consistency follow-up: the main skill is now ordered as five phases (passport/preflight → buyer/positioning → copy → lead magnet/CTA/fulfilment → type-specific publication check). The old duplicate appended section was removed, and the CTA Skill is explicitly a subordinate reference. This prevents competing instructions and clarifies the channel-specific policy gate. Latest refactor commit: `f0c5eedb7df4506db5a8f4b59c3d984c889538c2` (follow-up terminology correction in main skill committed separately).
 - Added `docs/audits/UNIFIED_COPYWRITING_SKILL_ACCEPTANCE.md` with 15 acceptance scenarios covering all property types, three classified channels, scope/freshness conflicts, deliverable readiness, CTA fulfilment and publication gates. Execution remains pending: current real Notion registry has zero assets, and the two real project passports are COMPLEX-level drafts rather than publishable LOT passports.
+- Executed a manual synthetic walkthrough of all 15 scenarios: `docs/audits/UNIFIED_COPYWRITING_SYNTHETIC_ACCEPTANCE.md` — 15/15 expected decisions consistent. This is instruction-level acceptance only, not automated runtime coverage or real-world approval. CI passed for the workflow refactor and follow-up documentation commits (latest observed run `50369949036`, success).
