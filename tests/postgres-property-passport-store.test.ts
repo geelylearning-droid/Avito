@@ -463,6 +463,10 @@ test("manager correction persists both rejected source fact and separately evide
             snapshot: storedSnapshot, created_at: reviewedVersion.createdAt,
             created_by: reviewedVersion.createdBy, approved_by: null, approved_at: null,
           }] };
+          if (sql.includes("SELECT source_id, url, media_type, sha256, byte_size FROM property_source_artifacts")) return { rows: [{
+            source_id: "source-1", url: "https://developer.example.org/",
+            media_type: "text/html", sha256, byte_size: bytes.byteLength,
+          }] };
           return { rows: [] };
         },
         release() {},
@@ -506,6 +510,10 @@ test("manager rejection persists the original observation and rationale after pa
             snapshot: storedSnapshot, created_at: reviewedVersion.createdAt,
             created_by: reviewedVersion.createdBy, approved_by: null, approved_at: null,
           }] };
+          if (sql.includes("SELECT source_id, url, media_type, sha256, byte_size FROM property_source_artifacts")) return { rows: [{
+            source_id: "source-1", url: "https://developer.example.org/",
+            media_type: "text/html", sha256, byte_size: bytes.byteLength,
+          }] };
           return { rows: [] };
         },
         release() {},
@@ -545,6 +553,10 @@ test("manager recheck evidence and checker metadata survive passport reopen", as
             version: reviewedVersion.version, status: reviewedVersion.status,
             snapshot: storedSnapshot, created_at: reviewedVersion.createdAt,
             created_by: reviewedVersion.createdBy, approved_by: null, approved_at: null,
+          }] };
+          if (sql.includes("SELECT source_id, url, media_type, sha256, byte_size FROM property_source_artifacts")) return { rows: [{
+            source_id: "source-1", url: "https://developer.example.org/",
+            media_type: "text/html", sha256, byte_size: bytes.byteLength,
           }] };
           return { rows: [] };
         },
