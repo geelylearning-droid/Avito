@@ -1,3 +1,5 @@
+import { evaluatePassportFactPolicies } from "./passport-fact-policy.js";
+
 export type PassportScope = "COMPLEX" | "BUILDING" | "LOT";
 export type EvidenceClass = "A" | "B" | "C" | "D" | "E";
 export type PassportFactStatus =
@@ -482,6 +484,8 @@ export function validatePropertyPassportDraft(
       });
     }
   }
+
+  issues.push(...evaluatePassportFactPolicies(draft));
 
   const status = issues.some((issue) => issue.severity === "BLOCK")
     ? "BLOCKED"
