@@ -295,3 +295,13 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 
 
 - Latest integration fixes: `scripts/content-studio-server.ts` now exposes RECHECK in the UI and API, preserves the current passport/version after create and DOCX upload, refreshes the snapshot after mapping, keeps rechecked candidates available for subsequent approval, and removes duplicate candidate cards. `review-passport-fact.ts` requires the source to be ALLOWED for both recheck and approval. The latest code commit is `ea27ce4b49e0c19586f158359a553e6558a99f66`. A push-run lookup and combined commit-status lookup still return no CI runs/statuses; keep P1.12 marked pending verification.
+
+
+### P1.12 follow-up — manager-controlled applicability (implemented; CI pending)
+
+- Reused the existing schema 1.1 `PassportFactApplicability` relation and validator; no new parallel data model or migration was introduced.
+- Added `src/application/property/update-passport-fact-applicability.ts` for create/revoke decisions. It requires a reviewer, rationale, an ALLOWED registered source belonging to the source fact, explicit finite target IDs, valid lower-scope direction, and validator-confirmed hierarchy. LOT facts cannot be propagated. Each created relation receives a linked MANUAL_CONFIRMATION evidence record. Revocation removes the relation from the new snapshot only; prior snapshots preserve history.
+- Added `POST /api/property-passport/:passportId/applicability` with optimistic expected-version checking and append-only DRAFT persistence. Added Content Studio controls for selecting a verified complex/building fact, target scope and specific buildings/lots, adding a rationale, listing current relations and revoking a relation with a reason.
+- Added tests for complex-to-building, complex-to-lot, building-to-lot, cross-building rejection, lot-source rejection, source access restriction, duplicate targets and revocation/history preservation.
+- **CI status:** latest implementation commit `f5c708f659a7aaa1bad6b1bf8d3541219e01e99d` has not produced a workflow run or combined status in the available GitHub response. The code and UI are therefore not CI-verified; no deployed UI or live database test is claimed.
+- **Remaining:** obtain a green CI run, add HTTP route integration tests for auth/version conflicts/persistence, test the manager journey on a representative DOCX, then consider P1.13 RTF extraction. Do not mark P1.12 complete until those checks pass.
