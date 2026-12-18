@@ -1081,7 +1081,7 @@ test("LIVE ACCEPTANCE: compare two synthetic Buyer Briefs through the existing O
         ? {
             status: variant.newBuildAcceptance.status,
             score: variant.newBuildAcceptance.score,
-            blockers: variant.newBuildAcceptance.blockers,
+            hardBlockers: variant.newBuildAcceptance.hardBlockers,
           }
         : undefined,
     })),
