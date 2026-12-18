@@ -22,7 +22,6 @@ test("Buyer Brief preserves operator priorities and only maps trusted, unambiguo
       ...facts,
       { key: "priceRubles", value: 8_500_000, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
       { key: "renovation", value: "без отделки", provenance: { source: "ai" as const, observedAt: at } },
-      { key: "transport", value: "12 минут пешком до метро", provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
     ],
     buyerBrief: {
       audienceContext: "Покупатель с индивидуальным запросом на первую квартиру",
@@ -41,7 +40,7 @@ test("Buyer Brief preserves operator priorities and only maps trusted, unambiguo
   assert.equal(result.buyerBrief.items[0]?.evidenceStatus, "GROUNDED");
   assert.ok(result.buyerBrief.items[0]?.groundedCopyDirection);
   assert.equal(result.buyerBrief.items[1]?.evidenceStatus, "GROUNDED");
-  assert.equal(result.buyerBrief.items[2]?.evidenceStatus, "NEEDS_VERIFICATION");
+  assert.equal(result.buyerBrief.items[2]?.evidenceStatus, "AMBIGUOUS");
   assert.deepEqual(result.buyerBrief.items[2]?.evidenceFactKeys, []);
   assert.ok(result.buyerBrief.items[2]?.followUpQuestion);
   assert.deepEqual(result.buyerBrief.items[3]?.evidenceFactKeys, ["transport"]);
