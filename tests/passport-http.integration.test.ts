@@ -523,6 +523,102 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
 
     }finally{await selectedDb.end();}
 
+    // Verify revoke-vs-write serialization for version edit, version selection and listing assignment.
+    const writeRaceDb=new Pool({connectionString:databaseUrl,max:5});
+    try{
+      const raceUsers=await writeRaceDb.query(
+        "SELECT id::text,role FROM content_studio_users WHERE login_normalized IN ('passport.http.admin','passport.http.reviewer')",
+      );
+      const raceReviewer=String(raceUsers.rows.find(row=>row.role==="reviewer")?.id??"");
+      const raceAdmin=String(raceUsers.rows.find(row=>row.role==="admin")?.id??"");
+      assert.match(raceReviewer,/^[0-9a-f-]{36}$/i);
+      assert.match(raceAdmin,/^[0-9a-f-]{36}$/i);
+      const contentStore=new PostgresContentStudioStore(writeRaceDb as any);
+      const assignmentStore=new PostgresListingContentAssignmentStore(writeRaceDb as any);
+
+      async function revokeDuringWrite<T>(operation:()=>Promise<T>):Promise<{value:T}|{error:unknown}>{
+        const revoker=await writeRaceDb.connect();
+        let operationPromise:Promise<{value:T}|{error:unknown}>|undefined;
+        try{
+          await revoker.query("BEGIN");
+          await revoker.query(
+            "DELETE FROM content_studio_property_grants WHERE user_id=$1::uuid AND property_id=$2::uuid",
+            [raceReviewer,propertyId],
+          );
+          operationPromise=operation().then(value=>({value}),error=>({error}));
+          let waitingForGrant=false;
+          for(let attempt=0;attempt<120;attempt++){
+            const waiting=await writeRaceDb.query(
+              "SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%content_studio_property_grants%'",
+            );
+            if(waiting.rows.length){waitingForGrant=true;break;}
+            await new Promise(resolve=>setTimeout(resolve,25));
+          }
+          await revoker.query("COMMIT");
+          const outcome=await operationPromise;
+          assert.equal(waitingForGrant,true,"write operation must wait on the uncommitted grant revocation");
+          return outcome;
+        }catch(error){
+          await revoker.query("ROLLBACK").catch(()=>undefined);
+          throw error;
+        }finally{revoker.release();}
+      }
+
+      const versionsBefore=await writeRaceDb.query(
+        "SELECT count(*)::int AS count FROM content_versions WHERE property_id=$1",
+        [propertyId],
+      );
+      const editOutcome=await revokeDuringWrite(()=>contentStore.updateVersion(
+        firstGenerated.id,"Заголовок после revoke","Описание после revoke",raceReviewer,
+      ));
+      assert.ok("value" in editOutcome);
+      assert.equal(editOutcome.value,undefined,"version edit must fail after the grant is revoked");
+      const versionsAfter=await writeRaceDb.query(
+        "SELECT count(*)::int AS count FROM content_versions WHERE property_id=$1",
+        [propertyId],
+      );
+      assert.equal(versionsAfter.rows[0]?.count,versionsBefore.rows[0]?.count,
+        "revoked access must not create an edited version");
+
+      await new PostgresEmployeeAuthStore(writeRaceDb).grantProperty({
+        userId:raceReviewer,propertyId,grantedBy:raceAdmin,
+      });
+      const selectOutcome=await revokeDuringWrite(()=>contentStore.selectVersion(
+        propertyId,firstGenerated.id,raceReviewer,
+      ));
+      assert.ok("value" in selectOutcome);
+      assert.equal(selectOutcome.value,false,"version selection must fail after the grant is revoked");
+      const selectedAfterRevoke=await writeRaceDb.query(
+        "SELECT id::text FROM content_versions WHERE property_id=$1 AND is_selected=true",
+        [propertyId],
+      );
+      assert.deepEqual(selectedAfterRevoke.rows.map(row=>row.id),[editedBody.versionId],
+        "revoked access must not change the selected version");
+
+      await new PostgresEmployeeAuthStore(writeRaceDb).grantProperty({
+        userId:raceReviewer,propertyId,grantedBy:raceAdmin,
+      });
+      const listingId=randomUUID();
+      await writeRaceDb.query(
+        "INSERT INTO listings(id,property_id,platform,external_item_id,state,autonomy_level) VALUES($1,$2,'avito',$3,'DRAFT','L0')",
+        [listingId,propertyId,"grant-race-"+listingId],
+      );
+      const assignmentOutcome=await revokeDuringWrite(()=>assignmentStore.assignVersion({
+        propertyId,listingId,contentVersionId:firstGenerated.id,
+        assignedAt:new Date().toISOString(),actorUserId:raceReviewer,
+      }));
+      assert.ok("error" in assignmentOutcome,"listing assignment must fail after the grant is revoked");
+      assert.match(String(assignmentOutcome.error),/Доступ к объекту отозван или не выдан/);
+      const assignmentsAfterRevoke=await writeRaceDb.query(
+        "SELECT id FROM listing_content_assignments WHERE listing_id=$1",
+        [listingId],
+      );
+      assert.equal(assignmentsAfterRevoke.rowCount,0,"revoked access must not create a listing assignment");
+      await new PostgresEmployeeAuthStore(writeRaceDb).grantProperty({
+        userId:raceReviewer,propertyId,grantedBy:raceAdmin,
+      });
+    }finally{await writeRaceDb.end();}
+
     // Combined PostgreSQL + shared-generator acceptance for 100 synthetic objects.
     // The test fixtures are pre-reviewed only to exercise the downstream worker;
     // production facts still require the normal passport and PKP review workflow.
