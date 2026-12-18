@@ -9,7 +9,8 @@ const INSTRUCTIONS = `Analyze this real-estate listing photo for use as the firs
 Return only a JSON object with:
 qualityScore, brightnessScore, clutterScore, attractivenessScore, informationScore (each 0..1),
 scene (INTERIOR, EXTERIOR, FLOORPLAN, OTHER),
-hasTextOverlay, hasWatermark, width, height, visualFeedback.
+hasTextOverlay, hasWatermark, width, height, visualFeedback, visibleText.
+visibleText must be an array of up to 20 short, exact snippets that are clearly legible in the image. Include visible numbers, areas, prices, floors, dates and promotional phrases; preserve the text as seen. Do not reconstruct cropped or blurry text, infer missing words, or treat a guessed reading as certain. Return an empty array when no text is clearly legible. Include native plan labels as well as added overlays; the operator will distinguish them.
 Scores: quality = sharpness/composition/technical quality; brightness = 1 for balanced readable exposure, 0 for too dark/washed out;
 clutter = 1 for visually cluttered, 0 for clean; attractiveness = appeal to a home buyer without inventing property quality;
 information = how clearly the image communicates the property.
@@ -36,6 +37,7 @@ function parseAssessment(raw: string): MediaQualityAssessment {
     informationScore:numeric("informationScore"), scene, hasTextOverlay:parsed.hasTextOverlay,
     hasWatermark:parsed.hasWatermark,
     ...(typeof parsed.visualFeedback === "string" ? { visualFeedback:parsed.visualFeedback } : {}),
+    ...(Array.isArray(parsed.visibleText) ? { visibleText:parsed.visibleText.filter((item): item is string => typeof item === "string").slice(0,20) } : {}),
     ...(typeof parsed.width === "number" ? { width:parsed.width } : {}),
     ...(typeof parsed.height === "number" ? { height:parsed.height } : {}),
   });
@@ -64,7 +66,7 @@ export class OpenAIVisionMediaAnalyzer implements MediaQualityAnalyzer {
         { type:"input_image", image_url:input.sourceUrl, detail:"high" },
       ]}],
       text:{ format:{ type:"json_object" } },
-      max_output_tokens:300,
+      max_output_tokens:500,
     });
     if (!response.output_text) throw new Error("Vision model returned empty output");
     return parseAssessment(response.output_text);
