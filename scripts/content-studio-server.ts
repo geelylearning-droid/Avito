@@ -759,6 +759,7 @@ async function passportRefreshFactRegistry(){
   meta.textContent="Фактов: "+data.facts.length+" из "+data.total+" · версия "+(data.facts[0]?.version??passportWorkspaceState.version);
   list.innerHTML=(data.facts||[]).map(f=>{
    const url=passportSafeSourceUrl(f.source?.url);
+   const snapshotFact=(passportWorkspaceState?.passport?.facts||[]).find(item=>item.id===f.factId);
    const sourceTitle=esc(f.source?.title||f.source?.id||"Источник не указан");
    const sourceLink=url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+sourceTitle+'</a>':sourceTitle;
    return '<article class="result"><div class="result-top"><strong>'+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div>'+
@@ -768,6 +769,7 @@ async function passportRefreshFactRegistry(){
     '<p class="muted">Источник: '+sourceLink+' · authority: '+esc(f.source?.authority||"—")+' · класс: '+esc(f.source?.evidenceClass||"—")+'</p>'+
     '<p class="muted">Доказательство: '+esc(f.evidence?.locatorKind||"—")+' · '+esc(f.evidence?.locator||"—")+'</p>'+
     (f.evidence?.excerpt?'<blockquote>'+esc(f.evidence.excerpt)+'</blockquote>':'')+
+    (snapshotFact?.reviewRationale?'<p class="muted"><strong>Основание решения:</strong> '+esc(snapshotFact.reviewRationale)+'</p>':'')+
     '<p class="muted">Наблюдение: '+esc(f.observedAt)+' · проверил: '+esc(f.checkedBy||f.reviewedBy||"—")+' · дата: '+esc(f.checkedAt||f.reviewedAt||"—")+' · версия '+esc(String(f.version))+'</p></article>';
   }).join("")||'<p class="muted">По выбранным фильтрам фактов нет.</p>';
  }catch(error){meta.textContent=error.message;list.innerHTML="";}
