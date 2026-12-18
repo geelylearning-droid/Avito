@@ -123,7 +123,13 @@ Description Intelligence включает:
 
 ### Photo Intelligence
 
-Quality, room classification, duplicates, cover ranking, gallery order and experiment history.
+Quality, room classification, duplicates, cover candidates, gallery order and experiment history. Media records preserve source, rights, capture/update date, depicted scope (lot/building/complex), media kind and any required display label.
+
+### New-build Listing & Gallery Composition
+
+A market-type-scoped specialization composes listing copy and a media storyboard from the same canonical property facts, provenance records and optional Buyer Brief. It distinguishes an individual lot, a complex-wide card and a multi-lot series; separates lot facts from complex facts; and routes only NEW_BUILD objects to the new-build listing/gallery workflow. Resale and rental remain on the universal real-estate workflow. The detailed contract is [New-build Content & Gallery](NEWBUILD_CONTENT_AND_GALLERY.md).
+
+The listing stage produces an evidence-grounded title, hook, structured description and deliverable CTA. The gallery stage classifies available media, proposes an order and cover alternatives, flags missing materials, checks image/claim consistency and creates a per-lot series matrix when needed. Both stages share Buyer Brief priorities and the Compliance Engine. Imported Avito image limits and moderation notes remain unverified until confirmed against current official guidance; no direct photo-ranking or conversion claim is made. Gallery planning is advisory and human-reviewed; it does not publish or mutate Avito listings.
 
 ### Compliance Engine
 

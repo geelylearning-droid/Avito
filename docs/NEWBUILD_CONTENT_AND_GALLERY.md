@@ -1,0 +1,136 @@
+# New-build listing and gallery composition
+
+**Status:** architecture/specification adopted; runtime implementation is staged behind P1.2 acceptance.  
+**Imported source packages:** `avito-realty-listing (2).skill` and `avito-newbuild-gallery (3).skill`, branch `geelylearning-droid-patch-2`, source commit `7f1aaa6543a86187c5f42c8fed548a8d9c2e61b9`.  
+**Scope:** primary-market / new-build apartments and residential complexes only. This specialization must not be applied to resale or rental listings; those remain under the general `avito-real-estate-copywriting` workflow.
+
+## 1. Product decision
+
+The two imported skills are complementary stages of one new-build content workflow, not competing generators:
+
+1. **Listing composition** produces a fact-grounded title, hook, description and CTA.
+2. **Gallery composition** produces a media inventory, ordered storyboard, cover alternatives, image/claim checks and (when relevant) a per-lot series matrix.
+
+Both stages consume the same canonical property facts, Buyer Brief, evidence/provenance records and listing version. They must not invent separate versions of property truth.
+
+The existing universal real-estate copywriting skill remains the entry point. For a new-build object it routes to the new-build listing specialization and, when media/gallery work is requested or available, to the gallery specialization. For resale and rental it does not route to either new-build skill.
+
+## 2. Inputs and evidence model
+
+Required routing context:
+
+- market type: NEW_BUILD / RESALE / RENTAL;
+- listing scope: individual LOT / COMPLEX_CARD / MULTI_LOT_SERIES;
+- ЖК and city; developer only when supplied and verified;
+- construction stage: excavation/foundation, under construction, commissioned/handed over;
+- lot facts separated from building/complex facts;
+- Buyer Brief (optional, operator-editable);
+- available media and what each media item depicts.
+
+For each lot, collect only when available: building/block/section, floor and total floors, room count, total/living/kitchen area, ceiling height, orientation, view, finish, layout features, handover date, full price and price per square metre, current promotions and their dates, payment/financing terms and their bank/source/date, transaction scheme, verified location distances, building/courtyard/parking/storage features, and media/presentation assets.
+
+Each media item should carry: source/provenance, rights/permission status, capture or update date, subject/property scope, lot/building association, media kind (REAL_PHOTO / CONSTRUCTION_PROGRESS / SHOWROOM / VISUALIZATION / PLAN / LOCATION / VIDEO / DOCUMENT), and a display label when required. A render, plan or project specification is not a photograph of a completed feature. A complex-level fact must not be presented as a fact about every lot.
+
+Evidence priority:
+1. verified property/lot document or authoritative project document;
+2. verified current owner/developer/agency inventory record;
+3. operator-provided information with its stated verification status;
+4. editorial hypothesis or unknown — never a factual claim.
+
+The operator's explicit Buyer Brief priorities outrank default segment heuristics. The imported segment table is a prompt for operator selection, not permission to infer family status, income, creditworthiness, urgency, or other sensitive/personal traits.
+
+## 3. Listing-generation workflow
+
+1. **Route and validate scope.** Confirm NEW_BUILD and whether the content describes one lot, the whole complex or a series. Never mix lot-specific and complex-wide facts.
+2. **Validate the passport.** Identify missing, stale, conflicting and unverified fields. Return a collection list instead of filling gaps.
+3. **Select positioning.** Use the operator's audience, primary goal, hard requirements, preferences and concerns first. Use one main audience/positioning; segment defaults are secondary.
+4. **Build the first-screen offer.** The opening lines should combine the actual object identity with the strongest relevant, evidenced fact. A concern without evidence becomes a practical question or follow-up, not a persuasive promise.
+5. **Draft the title and description.** Use exact property parameters and natural search language. No keyword tails, stuffing, unsupported urgency, generic hype or copied competitor text.
+6. **Structure the description.** Cover the lot and layout; building/complex and courtyard; verified location; construction stage and handover timing; purchase/transaction conditions; one useful next step. Omit blocks with no evidence. Order arguments by the operator's priorities and the buyer's material concerns.
+7. **Edit for clarity.** Shorten, simplify and remove filler while preserving every material fact, number, condition and date. The imported 15–30% reduction and sentence-length thresholds are editorial heuristics, not hard product limits.
+8. **Run evidence and compliance checks.** Compare all text claims and numeric values with the canonical facts and current category rules. Unavailable or stale presentation/lead-magnet assets disable the corresponding CTA.
+9. **Return a human-review package.** Title, description, selected positioning, used fact keys, unresolved questions, claim/compliance findings and version. Human approval remains required.
+
+A presentation, plan, video, payment calculation or other lead magnet may be offered only if the exact asset/data exists, is current and can actually be delivered by the operator.
+
+## 4. Gallery planning workflow
+
+### 4.1 Inventory and classification
+
+Classify available items into: lot plan, room/layout explanation, real interior, showroom, visualization, facade, construction progress (with date), courtyard/lobby/lifts, view, location, parking/storage, video and documents. Mark missing items as **REQUEST_OR_CAPTURE**. Do not fabricate an image, a view, a room size, a construction date or a location scene.
+
+The gallery is an evidence sequence answering: what is offered → how it is laid out → what the building/complex is → where it is → what is known about stage/timing → why the material is trustworthy.
+
+### 4.2 Order by construction stage and listing scope
+
+- **Under construction / excavation:** lot plan with real dimensions; layout explanation; a small fact infographic; clearly labelled visualizations (one per meaningful room, where available); verified view from the actual floor/site; facade/lobby/courtyard/parking only where real or clearly marked as project visualization; dated construction progress; verified location; purchase conditions.
+- **Commissioned:** prefer real photos of the actual building, entrance, finish and lot. Do not substitute renderings for actual condition. A construction-progress frame may be replaced by a dated completion/hand-over fact only when verified.
+- **Showroom available:** actual showroom imagery is clearly identified and is not silently represented as the specific lot.
+- **Complex card:** use typical layouts and the general plan; never present one lot's dimensions, floor or window view as a complex-wide attribute.
+- **Individual lot:** the plan, floor, price and view must belong to that lot.
+- **Multi-lot series:** create a per-lot matrix; foreground the actual differentiating facts of each lot. Similarity detection is a quality/compliance safeguard, never a method to evade platform duplicate controls.
+
+A compact honest gallery (around 5–6 useful frames) is preferable to padding with repetitive or unsupported material. The imported 12–20 frame range and the stated category maximum are source heuristics and must not be hard-coded as current Avito limits.
+
+### 4.3 Cover alternatives
+
+When source material supports them, propose three distinct alternatives:
+
+- **A — actual lot plan** with furniture and real dimensions;
+- **B — actual facade/courtyard** with a clear subject;
+- **C — actual room/showroom photo, or a visibly labelled visualization**.
+
+Business/premium defaults in the imported skill are hypotheses only. The system recommends alternatives and explains their evidence; it does not claim that one cover improves Avito ranking. The cover must depict the correct lot/building and must not imply a feature that is not present.
+
+### 4.4 Image integrity and moderation
+
+Never use stock/third-party media without usage rights, disguise a visualization as a real photo, alter proportions/dimensions, fabricate a view, add a fake badge, insert prohibited contact information, or edit/crop imagery to disguise duplicates. Keep original media and derived display variants traceable.
+
+The imported image-format, aspect-ratio, dimensions, file-size, text-overlay and photo-count values are **unverified source notes**, not current platform contracts. Store them in a versioned rules registry with source, last-checked date, category scope, severity and confidence. Do not hard-block or reject media on these values until they are verified against current official Avito guidance or the actual category form. Internal quality warnings may be shown separately.
+
+## 5. Claims, rules and measurement
+
+Use explicit rule/evidence labels:
+
+- **CONFIRMED_PLATFORM_SOURCE** — current official Avito documentation or verified category UI;
+- **SECONDARY_REPORT** — secondary source / paraphrase, not sufficient for a hard platform rule;
+- **PRACTICE** — editorial/production recommendation;
+- **HYPOTHESIS** — plausible effect requiring measurement;
+- **UNVERIFIED** — source or current applicability not established.
+
+The imported gallery package itself says its rules pages were not directly verified with Avito and lists unresolved questions. Therefore its numerical limits, image restrictions, overlay rules, visualization-first-cover treatment, duplicate policy and ranking interpretations must not be promoted to confirmed platform rules without a new authoritative check.
+
+No standalone photo score or direct photo-ranking factor is asserted. Cover/gallery effects on clicks, contacts or conversion are hypotheses. Do not infer CTR, rank, contacts or sale speed from image quality alone.
+
+If an experiment is later authorized, use comparable listings and a defined observation window; change one variable at a time; verify which image was actually served; record views and contacts from a traceable source; preserve price, promotion and availability context. The imported 6–8 listing design, 14-day periods and sample-size estimates are planning heuristics, not proof or universal thresholds. Existing experiment gates remain authoritative: no causal conclusion without verified variant delivery, complete denominators, and relevant outcome evidence.
+
+## 6. Integration with the current product
+
+| Existing capability | New-build responsibility |
+|---|---|
+| Property Knowledge Core | Lot/complex separation, media metadata, source and rights provenance |
+| Description Intelligence / Buyer Brief | Operator-priority positioning, evidence mapping, questions for gaps |
+| Copywriter | New-build title, hook, structured description, CTA and edit instructions |
+| Photo Intelligence | Media classification, quality signals and duplicate candidates |
+| Compliance Engine | Versioned text/image rules and claim-to-source checks |
+| Content Studio | Operator review of listing plus proposed gallery and cover variants |
+| Experiment Engine | Later measurement only when delivery and metrics satisfy existing evidence gates |
+
+The current Content Studio supports listing text generation and one-off photo analysis. It does **not** yet implement a complete gallery storyboard, cover-variant workflow, series matrix, image OCR preflight or image-to-claim verification. Do not describe those capabilities as shipped until implemented and accepted.
+
+## 7. Imported scripts and implementation boundary
+
+The `.skill` archives contain standalone Python helper scripts for text/image checks and text uniqueness. They are reference prototypes, not production dependencies. Do not execute or wire them into the Node/TypeScript service as-is. Before reuse: inspect every script and dependency, threat-model file handling/OCR, establish deterministic fixtures, then port the required checks into the existing TypeScript application and its established test conventions. Avoid adding a second runtime solely for these helpers.
+
+## 8. Acceptance gates for the planned implementation
+
+- NEW_BUILD routing is explicit; resale/rental behaviour is unchanged.
+- Lot and complex facts cannot leak into each other's copy.
+- Buyer Brief operator priorities override segment defaults.
+- Every title/description claim and numeric overlay maps to trusted fact keys or is flagged.
+- Visualizations/showroom/real photos are labelled and not conflated.
+- Missing media yields a request list, never invented assets.
+- Three cover concepts and an ordered gallery plan are generated only from available media.
+- Series differentiation is based on actual lot facts and does not attempt to bypass duplicate rules.
+- Unverified Avito constraints are warnings pending authoritative confirmation.
+- Human review is required; no Avito/CRM integration or publication is introduced by this workstream.
