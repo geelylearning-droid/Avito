@@ -1145,18 +1145,20 @@ const server = createServer(async (req, res) => {
       }
 
       const passport = raw.passport as unknown as PropertyPassportDraft;
-      if (!Array.isArray(passport.sources) || !Array.isArray(passport.artifacts) ||
+      if (!Array.isArray(passport.sources) || !Array.isArray(passport.buildings) ||
+          !Array.isArray(passport.lots) || !Array.isArray(passport.artifacts) ||
           !Array.isArray(passport.evidence) || !Array.isArray(passport.facts)) {
         sendJson(res, 400, { error: "Паспорт должен содержать реестр источников, артефактов, evidence и facts." });
         return;
       }
-      if (!Array.isArray(raw.mappings ?? []) || (raw.mappings ?? []).length > 200) {
+      const mappingInput: unknown = raw.mappings === undefined ? [] : raw.mappings;
+      if (!Array.isArray(mappingInput) || mappingInput.length > 200) {
         sendJson(res, 400, { error: "Передайте не более 200 явных DOCX mappings." });
         return;
       }
 
       const mappings: DocxPassportMapping[] = [];
-      for (const item of (raw.mappings ?? []) as unknown[]) {
+      for (const item of mappingInput as unknown[]) {
         if (!isObject(item) || typeof item.locator !== "string" ||
             typeof item.fieldKey !== "string" || typeof item.subjectId !== "string" ||
             !["COMPLEX", "BUILDING", "LOT"].includes(String(item.scope)) ||
