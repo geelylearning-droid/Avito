@@ -356,6 +356,8 @@ The first release is bounded, read-oriented and human-reviewed. It does not bypa
 
 - `src/integrations/property-collector/structured-page-extractor.ts`: deterministic extraction from supplied HTML using JSON-LD, Open Graph, meta description and page title; emits source-located candidates and diagnostics.
 - `src/integrations/property-collector/passport-candidate-adapter.ts`: maps candidates into the passport evidence model. Caller must explicitly provide scope and subject; all extracted values remain CANDIDATE.
+- `src/integrations/property-collector/passport-newbuild-intake-adapter.ts`: explicit compatibility boundary into the existing NewBuild Intake. Caller supplies listing scope, construction stage and selected lot IDs; LOT and COMPLEX facts remain isolated, only VERIFIED / OPERATOR_CONFIRMED facts are marked verified, and unsupported BUILDING facts/media are retained in the canonical passport and surfaced as review issues.
+- The compatibility adapter and extractor slice passed GitHub Actions run `50315880895` (repository sanity, TypeScript typecheck and 898 tests; 0 failures) on 2026-12-18.
 - The implementation is adapted from the extraction/mapping/diagnostic patterns reviewed in PropertyWebScraper. It is not a crawler or network fetcher.
 - MIT realtor workflow patterns from `tderoussel/agent-skills` are adapted in the Avito copywriting skill's claim-ledger and lead-magnet references. Original license and source attribution are recorded in the prior-art audit.
 
