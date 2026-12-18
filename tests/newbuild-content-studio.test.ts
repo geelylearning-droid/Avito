@@ -108,3 +108,27 @@ test("new-build studio surfaces extracted image text and unmatched numeric overl
   assert.deepEqual(result.mediaTextReview[0]?.visibleText, ["68,4 м²"]);
   assert.deepEqual(result.mediaTextReview[0]?.unmatchedNumericTokens, ["68.4"]);
 });
+
+test("exact duplicate uploads are linked and excluded from the gallery", () => {
+  const duplicateMedia = [
+    media[0]!,
+    { ...media[0]!, id: "upload-2", name: "Повтор плана" },
+  ];
+  const result = buildNewBuildStudioReview({
+    city: "Казань", complexName: "Тестовый ЖК", listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION", lotId: "lot-1",
+    media: duplicateMedia,
+    assessments: [
+      {
+        mediaId: "upload-1", kind: "UNIT_PLAN",
+        assessment: { qualityScore: 0.9, brightnessScore: 0.8, clutterScore: 0.1, informationScore: 0.9, attractivenessScore: 0.8 },
+      },
+      {
+        mediaId: "upload-2", kind: "UNIT_PLAN", duplicateOf: "upload-1",
+        assessment: { qualityScore: 0.9, brightnessScore: 0.8, clutterScore: 0.1, informationScore: 0.9, attractivenessScore: 0.8 },
+      },
+    ],
+  }, []);
+  assert.equal(result.assessments[1]?.duplicateOf, "upload-1");
+  assert.deepEqual(result.gallery.orderedMediaIds, ["upload-1"]);
+});
