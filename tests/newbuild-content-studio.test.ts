@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildNewBuildStudioReview } from "../src/application/content/newbuild-content-studio.js";
+
+const media = [{
+  id: "upload-1", name: "План квартиры", kind: "UNIT_PLAN", subjectScope: "LOT",
+  lotId: "lot-1", source: "DEVELOPER", rights: "CONFIRMED", isVisualization: false,
+}];
+
+test("builds a new-build review from the Content Studio form and assessed media", () => {
+  const result = buildNewBuildStudioReview({
+    city: "Казань", complexName: "Тестовый ЖК", listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION", lotId: "lot-1",
+    complexFacts: "Закрытый двор предусмотрен проектом.",
+    media,
+    assessments: [{
+      mediaId: "upload-1", kind: "UNIT_PLAN",
+      assessment: { qualityScore: 0.9, brightnessScore: 0.8, clutterScore: 0.1, informationScore: 0.9, attractivenessScore: 0.8 },
+    }],
+  }, [{ key: "areaM2", value: 54, verified: true }]);
+  assert.equal(result.profile.marketType, "NEW_BUILD");
+  assert.equal(result.gallery.status, "READY");
+  assert.deepEqual(result.gallery.orderedMediaIds, ["upload-1"]);
+  assert.equal(result.gallery.coverCandidates[0]?.concept, "UNIT_PLAN");
+  assert.equal(result.profile.complexFacts[0]?.scope, "COMPLEX");
+});
+
+test("unknown media rights are surfaced and excluded from the gallery", () => {
+  const result = buildNewBuildStudioReview({
+    city: "Казань", complexName: "Тестовый ЖК", listingScope: "LOT",
+    constructionStage: "PLANNED", lotId: "lot-1",
+    media: [{ ...media[0], rights: "UNKNOWN" }],
+    assessments: [{
+      mediaId: "upload-1", kind: "UNIT_PLAN",
+      assessment: { qualityScore: 0.8, brightnessScore: 0.8, clutterScore: 0.1, informationScore: 0.8, attractivenessScore: 0.7 },
+    }],
+  }, []);
+  assert.equal(result.gallery.status, "NEEDS_HUMAN_REVIEW");
+  assert.deepEqual(result.gallery.orderedMediaIds, []);
+  assert.ok(result.gallery.reviewIssues.includes("media_provenance_unverified"));
+});
+
+test("series mode requires a valid list and preserves per-lot verified facts", () => {
+  const result = buildNewBuildStudioReview({
+    city: "Казань", complexName: "Тестовый ЖК", listingScope: "MULTI_LOT_SERIES",
+    constructionStage: "UNDER_CONSTRUCTION",
+    seriesLotsJson: JSON.stringify([
+      { id: "lot-1", facts: [{ key: "area", value: 54, verified: true }] },
+      { id: "lot-2", facts: [{ key: "area", value: 61, verified: false }] },
+    ]),
+  }, []);
+  assert.equal(result.profile.lots.length, 2);
+  assert.deepEqual(result.gallery.seriesMatrix.map((lot) => lot.verifiedFactKeys), [["area"], []]);
+});
+
+test("resale and rental are not accepted as new-build profile scopes", () => {
+  assert.throws(() => buildNewBuildStudioReview({
+    city: "Казань", complexName: "Тестовый ЖК", listingScope: "RESALE",
+    constructionStage: "UNKNOWN",
+  }, []), /область объявления/);
+});
