@@ -3113,12 +3113,20 @@ const server = createServer(async (req, res) => {
       if(session.user.role!=="admin"&&!await employeeAuthStore!.hasPropertyGrant(session.user.id,propertyId)){
         sendJson(res,404,{error:"Паспорт не найден или доступ к объекту не выдан"});return;
       }
+      const client=await pool.connect();
       try {
-        const result = await reviewAndImportPassportDocument(pool, new PostgresPropertyKnowledgeStore(pool), raw.passportId, propertyId, raw.confirmedFields, session.user.id);
+        await client.query("BEGIN");
+        // Keep the employee/grant/property/passport locks acquired by the review
+        // statement until every PKP fact/evidence upsert has committed.
+        const result = await reviewAndImportPassportDocument(client, new PostgresPropertyKnowledgeStore(client), raw.passportId, propertyId, raw.confirmedFields, session.user.id);
+        await client.query("COMMIT");
         sendJson(res,200,{reviewed:true,passportId:raw.passportId,propertyId,confirmedFields:result.reviewedFields,knowledgeProfile:{status:result.status,importedFacts:result.importedFactIds.length}});
       } catch(error) {
+        await client.query("ROLLBACK").catch(()=>undefined);
         const status = error instanceof PassportReviewError ? error.statusCode : 500;
         sendJson(res,status,{error:error instanceof Error?error.message:"Не удалось сохранить подтверждение паспорта"});
+      } finally {
+        client.release();
       }
       return;
     }
