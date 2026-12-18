@@ -196,6 +196,31 @@ test("queue preparation locks active employee before the batch row",async()=>{
   assert.equal(statements.some(sql=>sql.includes("FROM bulk_publication_batches")),false);
 });
 
+test("reviewer queue preflight requires a current property grant before locking the batch",async()=>{
+  const statements:string[]=[];
+  const propertyId="55555555-5555-4555-8555-555555555555";
+  const client={
+    async query(sql:string,params:unknown[]=[]){
+      statements.push(sql);
+      if(sql.includes("FROM content_studio_users"))return {rows:[{id:USER_ID,role:"reviewer"}]};
+      if(sql.includes("SELECT DISTINCT item.mapped_payload"))return {rows:[{property_id:propertyId}]};
+      if(sql.includes("FROM content_studio_property_grants"))return {rows:[]};
+      return {rows:[]};
+    },
+    release(){},
+  };
+  const store=new PostgresBulkPublicationPreparationStore({async connect(){return client;},async query(){return {rows:[]};}} as any);
+  assert.equal(await store.queuePreparation(BATCH_ID,USER_ID),false);
+  const employee=statements.findIndex(sql=>sql.includes("FROM content_studio_users"));
+  const candidates=statements.findIndex(sql=>sql.includes("SELECT DISTINCT item.mapped_payload"));
+  const grants=statements.findIndex(sql=>sql.includes("FROM content_studio_property_grants"));
+  const batch=statements.findIndex(sql=>sql.includes("FROM bulk_publication_batches"));
+  assert.ok(employee>0&&candidates>employee&&grants>candidates);
+  assert.match(statements[grants]!,/ORDER BY property_id FOR SHARE/);
+  assert.equal(batch,-1,"a missing grant must stop queueing before the batch lock");
+});
+
+
 test("claim preparation locks active employee before the batch row",async()=>{
   const statements:string[]=[];
   const client={
