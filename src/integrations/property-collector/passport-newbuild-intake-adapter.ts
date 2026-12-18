@@ -1,0 +1,186 @@
+import type { PropertyPassportDraft, PassportFactObservation, PassportMediaAsset, PassportSource } from "../../domain/property-passport.js";
+import {
+  validatePropertyPassportDraft,
+  type PassportValidationReport,
+} from "../../domain/property-passport.js";
+import {
+  validateNewBuildIntake,
+  type NewBuildConstructionStage,
+  type NewBuildIntakeProfile,
+  type NewBuildIntakeReport,
+  type NewBuildListingScope,
+  type NewBuildMediaItem,
+  type NewBuildMediaKind,
+} from "../../application/content/newbuild-intake.js";
+
+export interface PassportToNewBuildOptions {
+  listingScope: NewBuildListingScope;
+  constructionStage: NewBuildConstructionStage;
+  /** Required for LOT; explicit selection prevents accidentally mixing units. */
+  selectedLotIds?: readonly string[];
+}
+
+export interface PassportToNewBuildResult {
+  profile: NewBuildIntakeProfile;
+  passportValidation: PassportValidationReport;
+  intakeValidation: NewBuildIntakeReport;
+  adapterIssues: Array<{ code: string; severity: "REVIEW" | "BLOCK"; message: string; recordId?: string }>;
+}
+
+const VERIFIED_STATUSES = new Set(["VERIFIED", "OPERATOR_CONFIRMED"]);
+
+function toNewBuildFact(
+  fact: PassportFactObservation,
+  sources: Map<string, PassportSource>,
+  evidenceLocators: Map<string, string>,
+): { key: string; value: string | number; scope: "LOT" | "COMPLEX"; verified: boolean; sourceReference?: string } | undefined {
+  if (typeof fact.normalizedValue !== "string" && typeof fact.normalizedValue !== "number") return undefined;
+  const source = sources.get(fact.sourceId);
+  const locator = evidenceLocators.get(fact.evidenceId);
+  return {
+    key: fact.factKey,
+    value: fact.normalizedValue,
+    scope: fact.scope === "LOT" ? "LOT" : "COMPLEX",
+    verified: VERIFIED_STATUSES.has(fact.status),
+    ...(source?.url ? { sourceReference: source.url } : locator ? { sourceReference: locator } : {}),
+  };
+}
+
+function mediaKind(kind: PassportMediaAsset["kind"]): NewBuildMediaKind {
+  const mapping: Record<PassportMediaAsset["kind"], NewBuildMediaKind> = {
+    UNIT_PLAN: "UNIT_PLAN",
+    MASTER_PLAN: "MASTER_PLAN",
+    REAL_PHOTO: "REAL_FACADE",
+    VISUALIZATION: "VISUALIZATION",
+    CONSTRUCTION_PROGRESS: "CONSTRUCTION_PROGRESS",
+    VIDEO: "VIDEO",
+    PRESENTATION: "INFOGRAPHIC",
+    DOCUMENT: "INFOGRAPHIC",
+    OTHER: "OTHER",
+  };
+  return mapping[kind];
+}
+
+function mediaSource(source: PassportSource | undefined): NewBuildMediaItem["source"] {
+  if (!source) return "UNKNOWN";
+  switch (source.kind) {
+    case "DEVELOPER_WEBSITE":
+    case "PROJECT_DOCUMENT":
+      return "DEVELOPER";
+    case "AUTHORIZED_INVENTORY":
+      return "AGENCY";
+    case "OPERATOR":
+      return "OPERATOR_UPLOAD";
+    default:
+      return "UNKNOWN";
+  }
+}
+
+/**
+ * Compatibility boundary from the evidence-first passport into the existing
+ * NewBuild Intake. It deliberately requires the listing scope and construction
+ * stage from the caller; it never infers a lot selection from page markup.
+ *
+ * Only LOT and COMPLEX facts are representable in the current intake contract.
+ * BUILDING facts remain in the canonical passport and are reported for review.
+ */
+export function toNewBuildIntakeProfile(
+  passport: PropertyPassportDraft,
+  options: PassportToNewBuildOptions,
+): PassportToNewBuildResult {
+  const adapterIssues: PassportToNewBuildResult["adapterIssues"] = [];
+  const selectedLotIds = options.selectedLotIds ?? [];
+  const passportValidation = validatePropertyPassportDraft(passport);
+  const knownLotIds = new Set(passport.lots.map((lot) => lot.id));
+
+  if (options.listingScope === "LOT" && selectedLotIds.length !== 1) {
+    adapterIssues.push({ code: "lot_selection_required", severity: "BLOCK", message: "Для объявления квартиры выберите ровно один ID лота." });
+  }
+  if (options.listingScope === "MULTI_LOT_SERIES" && selectedLotIds.length < 2) {
+    adapterIssues.push({ code: "series_selection_required", severity: "BLOCK", message: "Для серии выберите минимум два ID лотов." });
+  }
+  if (options.listingScope === "COMPLEX_CARD" && selectedLotIds.length > 0) {
+    adapterIssues.push({ code: "complex_scope_lot_selection_ignored", severity: "REVIEW", message: "Для карточки ЖК выбор отдельных лотов не используется." });
+  }
+  for (const lotId of selectedLotIds) {
+    if (!knownLotIds.has(lotId)) {
+      adapterIssues.push({ code: "selected_lot_not_found", severity: "BLOCK", message: `Выбранный лот «${lotId}» отсутствует в паспорте.`, recordId: lotId });
+    }
+  }
+
+  const sources = new Map(passport.sources.map((source) => [source.id, source]));
+  const evidenceLocators = new Map(passport.evidence.map((evidence) => [evidence.id, evidence.locator]));
+  const lots = passport.lots
+    .filter((lot) => selectedLotIds.includes(lot.id))
+    .map((lot) => ({
+      id: lot.id,
+      facts: passport.facts
+        .filter((fact) => fact.scope === "LOT" && fact.subjectId === lot.id)
+        .flatMap((fact) => {
+          const mapped = toNewBuildFact(fact, sources, evidenceLocators);
+          if (!mapped) {
+            adapterIssues.push({ code: "unsupported_lot_fact_value", severity: "REVIEW", message: "Логический факт лота сохранён в паспорте, но текущий NewBuild Intake поддерживает только текст и числа.", recordId: fact.id });
+            return [];
+          }
+          return [mapped];
+        }),
+    }));
+
+  const complexFacts = passport.facts
+    .filter((fact) => fact.scope === "COMPLEX" && fact.subjectId === passport.complex.id)
+    .flatMap((fact) => {
+      const mapped = toNewBuildFact(fact, sources, evidenceLocators);
+      if (!mapped) {
+        adapterIssues.push({ code: "unsupported_complex_fact_value", severity: "REVIEW", message: "Логический факт ЖК сохранён в паспорте, но текущий NewBuild Intake поддерживает только текст и числа.", recordId: fact.id });
+        return [];
+      }
+      return [mapped];
+    });
+
+  if (passport.facts.some((fact) => fact.scope === "BUILDING")) {
+    adapterIssues.push({ code: "building_facts_not_yet_mapped", severity: "REVIEW", message: "Факты корпуса сохранены в паспорте, но текущий NewBuild Intake пока не имеет отдельного уровня корпуса." });
+  }
+
+  const media: NewBuildMediaItem[] = passport.media
+    .filter((asset) => asset.subjectScope !== "BUILDING")
+    .filter((asset) => asset.subjectScope !== "LOT" || selectedLotIds.includes(asset.subjectId))
+    .map((asset) => {
+      const source = sources.get(asset.sourceId);
+      const isVisualization = asset.kind === "VISUALIZATION";
+      return {
+        id: asset.id,
+        name: asset.displayLabel ?? asset.kind,
+        kind: mediaKind(asset.kind),
+        subjectScope: asset.subjectScope === "LOT" ? "LOT" : asset.subjectScope === "COMPLEX" ? "COMPLEX" : "OTHER",
+        ...(asset.subjectScope === "LOT" ? { lotId: asset.subjectId } : {}),
+        source: mediaSource(source),
+        ...(source?.url ? { sourceReference: source.url } : {}),
+        rights: asset.rightsStatus,
+        ...(asset.capturedAt ? { capturedAt: asset.capturedAt } : {}),
+        isVisualization,
+        ...(asset.displayLabel ? { displayLabel: asset.displayLabel } : {}),
+      };
+    });
+
+  if (passport.media.some((asset) => asset.subjectScope === "BUILDING")) {
+    adapterIssues.push({ code: "building_media_not_yet_mapped", severity: "REVIEW", message: "Материалы корпуса пока не передаются в NewBuild Intake, поскольку в нём нет отдельного уровня корпуса." });
+  }
+
+  const profile: NewBuildIntakeProfile = {
+    marketType: "NEW_BUILD",
+    listingScope: options.listingScope,
+    constructionStage: options.constructionStage,
+    city: passport.complex.city,
+    complexName: passport.complex.name,
+    lots,
+    complexFacts,
+    media,
+  };
+
+  return {
+    profile,
+    passportValidation,
+    intakeValidation: validateNewBuildIntake(profile),
+    adapterIssues,
+  };
+}
