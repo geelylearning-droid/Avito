@@ -159,3 +159,14 @@ test("does not persist an APPROVED version while any fact remains a candidate", 
   }), /unreviewed approved snapshot/i);
   assert.equal(fake.calls.length, 0);
 });
+
+test("requires every referenced HTML artifact to exist durably in this or an earlier version", async () => {
+  const fake = fakePool();
+  const store = new PostgresPropertyPassportStore(fake.pool);
+  await assert.rejects(() => store.saveVersion({
+    version,
+    rawArtifacts: [],
+  }), /missing from durable storage/i);
+  assert.equal(fake.calls.at(-1)?.sql, "ROLLBACK");
+  assert.equal(fake.wasReleased(), true);
+});
