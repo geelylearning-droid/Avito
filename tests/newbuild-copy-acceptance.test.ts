@@ -95,6 +95,7 @@ test("new-build first screen stays readable with the ЖК, room count, area and 
     score: report.score, checks: report.checks, blockers: report.hardBlockers,
   }));
   assert.ok(report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.passed);
+  assert.ok(report.checks.find((check) => check.id === "H2_SEGMENT_HOOK")?.passed);
 });
 
 test("new-build acceptance blocks phone solicitation, service notes, generic headings and multiple CTAs", () => {
@@ -150,7 +151,6 @@ test("new-build acceptance requires the ЖК and at least two core parameters in
   assert.ok(report.hardBlockers.includes("rhetorical_question_in_hook"));
   assert.ok(report.hardBlockers.includes("fewer_than_two_core_parameters_in_first_200_chars"));
   assert.ok(report.hardBlockers.includes("complex_missing_from_first_screen"));
-  assert.ok(report.hardBlockers.includes("fewer_than_two_core_parameters_in_first_200_chars"));
 });
 
 test("new-build acceptance does not pass a lead magnet without a real asset and confirmed SLA", () => {
