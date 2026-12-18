@@ -460,3 +460,8 @@ The current codebase contains more than one bounded experiment workflow and must
 - Listing Conversion Intelligence and query-to-content learning remain observational, not causal.
 
 The next integration layer should first read/adapt these existing records into a common experiment view. Keep existing stores and APIs; do not create new generic experiment tables until adapter compatibility and actual unmet needs are demonstrated. Full audit: `docs/audits/CREATIVE_EXPERIMENTS_PRIOR_ART_AUDIT.md`.
+
+
+## Avito listing analytics skill
+
+Исследование «Система аналитики объявлений и конверсий Авито» нормализовано в подчинённый `skills/avito-listing-analytics/SKILL.md`. Он использует существующие Avito Stats, KEY OS/CRM, Cohort Engine, Listing Conversion Intelligence и Creative Performance Learning для проверки данных, атрибуции, расчёта CPQL/цены встречи, когортной диагностики и рекомендаций. Это advisory-only методика: она не создаёт параллельную БД, collector, CRM, experiment store или исполнительный контур. Конкретные API, scopes, лимиты и числовые пороги требуют актуальной проверки; никакие финансовые или публикационные действия автоматически не выполняются. Архитектурное решение и ограничения: `docs/AVITO_NEWBUILD_OPERATIONS_SKILL.md`.

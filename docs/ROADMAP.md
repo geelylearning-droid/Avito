@@ -590,3 +590,18 @@ One evidence-aware optimization loop across structured title fields, title where
 **Synthetic workflow walkthrough — DOCUMENTED:** `docs/NEWBUILD_SYNTHETIC_ACCEPTANCE.md` now covers the existing passport/copy/acceptance path, simulated card audit, synthetic funnel diagnosis and one bounded experiment hypothesis. It confirms the intended advisory flow on invented data only; it is not runtime execution, live Avito data or business-impact evidence.
 
 **Remaining:** source-backed operator acceptance and verification of actual Avito/CRM data access remain separate gates.
+
+
+## P1.22 — Avito listing analytics research integration (2026-12-19)
+
+**Status: RESEARCH REVIEWED; CANONICAL ADVISORY SKILL ADDED; runtime/API/CRM integration NOT IMPLEMENTED.**
+
+- Reviewed `geelylearning-droid-patch-5` and the 463-line research document «Система аналитики объявлений и конверсий Авито: ТЗ и архитектура».
+- Normalized the research into `skills/avito-listing-analytics/`: entry skill plus references for metrics/attribution, cohort diagnosis and data-source/API validation.
+- Added routing from the unified copywriting entrypoint and NEW_BUILD operations skill. The analytics skill is subordinate; it does not replace Creative Performance Learning, Listing Conversion Intelligence, Avito Stats ingestion, KEY OS, Cohort Engine or existing experiment registries.
+- Accepted the business logic: CPQL and meeting cost over raw contact volume; Avito → CRM → qualification → meeting → reservation → deal attribution; comparable cohorts; immutable active content versions; denominator/data coverage checks; UNKNOWN is not zero; recommendations must expose evidence level and limitations.
+- Reclassified all suggested API methods, scopes, fields, limits and Messenger/Calls/VAS availability as NEEDS_CURRENT_VERIFICATION pending current official Avito documentation and authorized account checks.
+- Kept proposed sample-size thresholds, 14-day windows, 20% unattributed-lead threshold, Scale/Pause/Stop-loss and budget values as hypotheses only; none become production rules or automatic actions.
+- Did not create duplicate `accounts/items/leads/experiments` tables, a new database/ClickHouse, collector, CRM, dashboard, queue, Telegram bot, experiment store or budget executor. Existing domain owners and approval/execution gates remain authoritative.
+- Synthetic data may validate report mechanics only; it is not evidence of real Avito performance or API behavior.
+- Main-line follow-up is still required for actual API/CRM access, source-backed operator acceptance and any future runtime integration. No live account was accessed or modified.
