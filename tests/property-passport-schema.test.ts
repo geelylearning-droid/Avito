@@ -22,6 +22,16 @@ test("schema requires exactly one public URL or internal artifact reference", ()
   assert.equal((artifact.oneOf as unknown[]).length, 2);
 });
 
+test("schema defines explicit finite applicability with reviewer and evidence", () => {
+  const applicability = schema.$defs.applicability!;
+  assert.deepEqual(applicability.required, [
+    "id", "factId", "targetScope", "targetSubjectIds", "evidenceId",
+    "rationale", "reviewedBy", "reviewedAt",
+  ]);
+  assert.equal(applicability.additionalProperties, false);
+  assert.ok(applicability.properties);
+});
+
 test("schema preserves UNKNOWN fact semantics without a normalized value", () => {
   const fact = schema.$defs.fact!;
   const allOf = fact.allOf as Array<{ if?: unknown; then?: unknown; else?: unknown }>;
