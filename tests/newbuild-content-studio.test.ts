@@ -132,3 +132,38 @@ test("exact duplicate uploads are linked and excluded from the gallery", () => {
   assert.equal(result.assessments[1]?.duplicateOf, "upload-1");
   assert.deepEqual(result.gallery.orderedMediaIds, ["upload-1"]);
 });
+
+
+test("successful extraction with no readable text is distinct from missing analysis", () => {
+  const base = {
+    city: "Казань", complexName: "Тестовый ЖК", listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION", lotId: "lot-1",
+    media,
+  };
+  const analyzedEmpty = buildNewBuildStudioReview({
+    ...base,
+    assessments: [{
+      mediaId: "upload-1", kind: "UNIT_PLAN",
+      assessment: {
+        qualityScore: 0.8, brightnessScore: 0.8, clutterScore: 0.1,
+        informationScore: 0.8, attractivenessScore: 0.7, visibleText: [],
+      },
+    }],
+  }, []);
+  assert.equal(analyzedEmpty.mediaTextReview[0]?.status, "NO_TEXT_DETECTED");
+  assert.deepEqual(analyzedEmpty.mediaTextReview[0]?.visibleText, []);
+
+  const notAnalyzed = buildNewBuildStudioReview(base, []);
+  assert.equal(notAnalyzed.mediaTextReview.length, 0);
+  const assessmentMissingText = buildNewBuildStudioReview({
+    ...base,
+    assessments: [{
+      mediaId: "upload-1", kind: "UNIT_PLAN",
+      assessment: {
+        qualityScore: 0.8, brightnessScore: 0.8, clutterScore: 0.1,
+        informationScore: 0.8, attractivenessScore: 0.7,
+      },
+    }],
+  }, []);
+  assert.equal(assessmentMissingText.mediaTextReview[0]?.status, "NOT_ANALYZED");
+});
