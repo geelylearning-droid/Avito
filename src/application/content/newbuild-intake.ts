@@ -166,7 +166,8 @@ export function validateNewBuildIntake(
       const age = ageInDays(availability?.checkedAt, asOf);
       const isFresh = age !== undefined && age >= 0 && age <= 1;
       const isAvailable = typeof availability?.value === "string" &&
-        /^(?:available|in[_ -]?stock|for[_ -]?sale|в\\s+продаже|свободн[а-яё]*|доступн[а-яё]*)$/iu.test(availability.value.trim());
+      const availabilityValue = typeof availability?.value === "string" ? availability.value.trim().toLocaleLowerCase("ru").replace(/[_-]/g, " ") : "";
+      const isAvailable = ["available", "in stock", "for sale", "в продаже"].includes(availabilityValue) ||
       if (!availability || availability.scope !== "LOT" || availability.appliesTo !== undefined ||
           !availability.verified || !isFresh) {
         issues.push({
