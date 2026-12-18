@@ -52,20 +52,20 @@ test("explicit Buyer Brief priorities override defaults and add missing buyer-sp
     content: { ...content("Квартира. Напишите для просмотра."), audience: "Инвестор" },
     facts: [facts[0]!],
     buyerBrief: {
-      hardRequirements: ["Обязательна отдельная планировка"],
+      hardRequirements: ["Обязателен лифт"],
       preferences: ["Важна площадь квартиры"],
       concerns: ["Беспокоит состояние ремонта"],
     },
   });
   const byKey = new Map(result.buyerFit.verificationQuestions.map((question) => [question.factKey, question]));
-  assert.equal(byKey.get("layout")?.priority, "CRITICAL");
-  assert.equal(byKey.get("layout")?.requirement, "HARD_REQUIREMENT");
-  assert.match(byKey.get("layout")?.priorityReason ?? "", /оператор/i);
+  assert.equal(byKey.get("elevator")?.priority, "CRITICAL");
+  assert.equal(byKey.get("elevator")?.requirement, "HARD_REQUIREMENT");
+  assert.match(byKey.get("elevator")?.priorityReason ?? "", /оператор/i);
   assert.equal(byKey.get("renovation")?.priority, "HIGH");
   assert.equal(byKey.get("renovation")?.requirement, "CONCERN");
   assert.equal(byKey.get("areaM2")?.priority, "NORMAL");
   assert.equal(byKey.get("areaM2")?.requirement, "PREFERENCE");
-  assert.ok(result.buyerFit.verificationQuestions.findIndex((question) => question.factKey === "layout")
+  assert.ok(result.buyerFit.verificationQuestions.findIndex((question) => question.factKey === "elevator")
     < result.buyerFit.verificationQuestions.findIndex((question) => question.factKey === "priceRubles"));
 });
 
