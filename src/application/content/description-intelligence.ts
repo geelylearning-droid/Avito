@@ -89,7 +89,7 @@ export interface DescriptionIntelligenceReport {
   };
   factIntegrity: FactIntegrityReport;
   verdict: "PASS" | "REVIEW" | "BLOCK";
-  scoreDisclaimer: string;
+  qualityDisclaimer: string;
 }
 
 const CTA_SENTENCE_PATTERNS = [
@@ -709,6 +709,6 @@ export function analyzeDescriptionIntelligence(input: {
     quality,
     factIntegrity,
     verdict,
-    scoreDisclaimer: "Диагностическая оценка редакционного качества, а не прогноз CTR, обращений, ранжирования или продаж. Эффективность устанавливается только на собственных сопоставимых данных и контролируемых экспериментах.",
+    qualityDisclaimer: "Диагностические статусы помогают улучшить текст и не прогнозируют CTR, обращения, ранжирование, продажи или ROMI. Эффективность устанавливается только на собственных сопоставимых данных и контролируемых экспериментах.",
   };
 }
