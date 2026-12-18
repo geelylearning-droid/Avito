@@ -166,7 +166,7 @@ function normalizeNumber(value: string): string {
   return value.replace(/[\s\u00a0]/g, "").replace(",", ".");
 }
 function extractNumericClaims(text: string): string[] {
-  return [...text.matchAll(/\b(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,]\d+)?\s*(?:-?\s*комнатн[а-яё]*|м²|м2|кв\.?\s*м|этаж(?:е|а|ей)?|минут[а-яё]*|км|лет|руб[а-яё]*|%)/gi)]
+  return [...text.matchAll(/\b(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,]\d+)?\s*(?:-?\s*комнатн[а-яё]*|м²|м2|кв\.?\s*м|этаж(?:е|а|ей|н[а-яё]*)?|минут[а-яё]*|км|лет|руб[а-яё]*|%)/gi)]
     .map((match) => match[0].trim());
 }
 function numericClaimHasMatchingFact(claim: string, facts: readonly VerifiedPropertyFact[], fullText: string): boolean {
@@ -180,12 +180,15 @@ function numericClaimHasMatchingFact(claim: string, facts: readonly VerifiedProp
   if (/комнатн/i.test(lower)) {
     eligible = facts.filter((fact) => fact.key === "rooms");
   } else if (/(?:м²|м2|кв\.?\s*м)/i.test(lower)) {
+    const bedroomContext = /спальн/i.test(context);
     const kitchenContext = /кухн|кухон/i.test(context);
-    eligible = facts.filter((fact) => kitchenContext
-      ? ["kitchenAreaM2", "layout"].includes(fact.key)
-      : fact.key === "areaM2");
+    eligible = facts.filter((fact) => bedroomContext
+      ? fact.key === "bedroomAreaM2"
+      : kitchenContext
+        ? ["kitchenAreaM2", "layout"].includes(fact.key)
+        : fact.key === "areaM2");
   } else if (/этаж/i.test(lower)) {
-    eligible = facts.filter((fact) => /этажей/i.test(lower)
+    eligible = facts.filter((fact) => /этаж(?:ей|н)/i.test(lower)
       ? fact.key === "floorsTotal"
       : fact.key === "floor");
   } else if (/(?:минут|км)/i.test(lower)) {
