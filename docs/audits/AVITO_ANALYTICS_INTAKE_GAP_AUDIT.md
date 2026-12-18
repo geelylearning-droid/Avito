@@ -51,6 +51,10 @@ The economic snapshot uses the exact Avito exposure interval, exact CRM CONTACT 
 
 The prior-art audit already establishes that TITLE and DESCRIPTION have separate persisted workflows and should be adapted, not replaced. The common `creative-experiment-read-model.ts` currently supports those two families only and preserves their different evidence semantics. The generic controlled-evidence path is fail-closed because delivery is not authenticated. Cover/gallery, CTA and JTBD lifecycle gaps are real but are explicitly held behind P1.15 real-LOT acceptance.
 
+## P1.15 real-LOT acceptance readiness check — 2026-12-19
+
+A direct read-only query of the Notion data source `collection://4396a1d2-e97c-812d-a082-000bf899d213` returned exactly five active object rows. Every row has `source_namespace=synthetic_acceptance_fixture_v1`; none has a populated `verified_property_id` or `verified_passport_id`. The set contains three synthetic fixture rows and two negative identity cases (missing `source_record_id` and duplicate `source_record_id`). This confirms that there is no real LOT ready for passport-backed operator acceptance. The query did not modify any Notion page or database row.
+
 ## Prioritized gaps and next actions
 
 1. **P1.15 acceptance remains the immediate product gate.** Complete a source-backed LOT passport and rights-cleared media, verify migration 0057 only against an explicitly confirmed and backed-up target database, then perform the manager's browser/operator acceptance. Synthetic fixtures cannot substitute for this.
