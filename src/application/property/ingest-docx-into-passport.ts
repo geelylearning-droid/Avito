@@ -63,12 +63,9 @@ export async function ingestDocxIntoPassport(
   if (input.mappings.length > 200) throw new Error("No more than 200 explicit DOCX fact mappings are allowed.");
 
   const source = input.passport.sources.find((item) => item.id === input.sourceId);
-  const approvedDocumentSource = source?.kind === "PROJECT_DOCUMENT" &&
-    source.authority === "OFFICIAL_PROJECT_DOCUMENT";
-  const operatorSource = source?.kind === "OPERATOR" &&
-    source.authority === "OPERATOR_CONFIRMATION";
-  if (!source || source.accessStatus !== "ALLOWED" || (!approvedDocumentSource && !operatorSource)) {
-    throw new Error("DOCX uploads require an ALLOWED registered PROJECT_DOCUMENT or OPERATOR source with matching authority.");
+  const operatorSource = source?.kind === "OPERATOR" && source.authority === "OPERATOR_CONFIRMATION";
+  if (!source || source.accessStatus !== "ALLOWED" || !operatorSource) {
+    throw new Error("DOCX uploads require an ALLOWED registered OPERATOR source with OPERATOR_CONFIRMATION authority.");
   }
 
   for (const mapping of input.mappings) {
@@ -91,7 +88,7 @@ export async function ingestDocxIntoPassport(
   const artifact = {
     id: artifactId,
     sourceId: input.sourceId,
-    storageRef: `passport-upload:${artifactId}`,
+    storageRef: `artifact:${artifactId}`,
     mediaType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     sha256: createHash("sha256").update(input.bytes).digest("hex"),
     byteSize: input.bytes.byteLength,
