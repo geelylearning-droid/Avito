@@ -362,3 +362,16 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - Full audit: `docs/audits/METROPOL_PASSPORT_GENERATION_AUDIT.md`.
 - Commits: skill QA gate `c302fb6b5dde98e3cce33d2da7abab10cda82773`; audit latest correction `8b4aae5c201caaa2be1f6ee06deb54891c6f96a4`.
 - **Status:** first test is useful as a research draft, not yet accepted as a production passport. Remaining: add canonical per-fact IDs/subject IDs and observation metadata to the Notion page-body register; keep manager verification and target DB integration separate from source collection. No manager approval or production DB validation is claimed.
+
+
+### Second passport generation QA — multi-phase ЖК «Городские сады» (2026-12-18)
+
+- Created a second research draft in Notion for ЖК «Городские сады» (ВДК), deliberately selecting a different developer and a multi-phase complex.
+- Official developer page opened and inspected. Recorded evidence for the address cluster, six buildings, 13–22 floors, phase I/II handover, phase III key date, phase-specific finishing, parking and social infrastructure.
+- Identified that EISЖС ID 62600 belongs to the phase III building record, not a confirmed complex-level ID. Cleared Notion complex_source_id rather than incorrectly storing 62600 there. Set source_namespace=vrndk_developer_site and review_status=«На проверке».
+- EISЖС search result could not be opened; its claims remain explicitly unverified search observations. No fabricated line locators or manager verification.
+- Corrected the fact table to use canonical COMPLEX/BUILDING scopes. Phase is a qualifier, not a new scope.
+- Added a general multi-phase complex rule to the passport skill: build phase/building identity matrix; separate IDs, addresses, cadastral plots, permits and legal entities; never propagate phase-specific finish, parking, lifts, infrastructure or construction status without explicit applicability; separate commissioning from key transfer.
+- Audit: `docs/audits/GORODSKIE_SADY_PASSPORT_GENERATION_AUDIT.md`.
+- Commits: skill `9dd0793c38fb0d22ab2f1aa2ff24e43d98278fbc`; audit `58e59b2041fa5cd2c7c2ed464ce379d0947c4d4d`.
+- **Status:** useful research draft, not publication-ready. Remaining: retrieve full EISЖС record and declaration for ID 62600; build complete phase/building matrix; confirm legal entities, permits and dates; define normalized per-fact evidence storage; add multi-phase synthetic regression fixtures.
