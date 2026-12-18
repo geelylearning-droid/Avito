@@ -338,6 +338,7 @@ Developer URL / manager files
   → normalization
   → field-level Evidence Registry
   → scope + identity resolution
+  → explicit fact applicability resolution
   → conflict / freshness review
   → Complex → Building → Lot passport builder
   → human approval
@@ -345,7 +346,7 @@ Developer URL / manager files
   → existing copywriting + gallery + acceptance pipeline
 ```
 
-Canonical scopes are Complex, Building and Lot. Every candidate fact retains raw and normalized values, exact source locator, authority, retrieval/effective dates, extraction method and status. LLM/OCR output is a candidate, not verification. Field-specific authority and freshness rules replace global last-write-wins. Exact price, availability, financing, handover and finish claims require the appropriate authoritative inventory/document or manager confirmation.
+Canonical scopes are Complex, Building and Lot. Every candidate fact retains raw and normalized values, exact source locator, authority, retrieval/effective dates, extraction method and status. Schema 1.1 adds explicit finite-target applicability relations without rewriting a fact's source scope, and evidence-backed `checkedAt` / `checkedBy` / `checkEvidenceId` rechecks for volatile offer facts. LLM/OCR output is a candidate, not verification. Field-specific authority and freshness rules replace global last-write-wins. Specific LOT / MULTI_LOT_SERIES offers require a fresh (≤24h), verified AVAILABLE status; availability cannot be inherited from project/building scope.
 
 Reuse policy: audit MIT-licensed PropertyWebScraper as the primary extraction-engine candidate; assess MIT realtor-agent skills for patterns and isolated reusable components; keep Avito MCP as a separate future integration candidate. Do not copy immoJUMP skills into a third-party product because its current license restricts product integration/redistribution. Do not copy repositories without a confirmed compatible license. No third-party code is adopted until source commit, license, dependency, security and test compatibility are reviewed.
 
@@ -373,11 +374,11 @@ The first release is bounded, read-oriented and human-reviewed. It does not bypa
 - Fetcher security regression tests passed in CI run `50318590985` (926 tests, 0 failures) on 2026-12-18.
 - `src/integrations/property-collector/passport-candidate-adapter.ts`: maps candidates into the passport evidence model. Caller must explicitly provide scope and subject; all extracted values remain CANDIDATE.
 - `src/integrations/property-collector/passport-newbuild-intake-adapter.ts`: maps Complex / Building / Lot facts and media into the existing NewBuild Intake. Building-level facts/media retain their building ID; claim/media checks only consider the selected lot's building.
-- `src/domain/passport-fact-policy.ts`: applies field-specific source authority and freshness windows; conflicting confirmed observations block validation. Price/availability/financing use a one-day window and authorized inventory/operator confirmation; handover and stable property/project facts use their own authority and freshness policies; location facts use map/operator sources with a 30-day window.
-- `schemas/property-passport.schema.json` is the formal draft-2020-12 JSON Schema; `PropertyPassportVersion` provides a typed deep-readonly snapshot with approval metadata validation.
+- `src/domain/passport-fact-policy.ts`: applies field-specific source authority and freshness windows; conflicting confirmed observations block validation. Price/availability/financing use a one-day window and authorized inventory/operator confirmation, with a required evidence-backed recheck timestamp; handover and stable property/project facts use their own authority and freshness policies; location facts use map/operator sources with a 30-day window.
+- `schemas/property-passport.schema.json` is the formal draft-2020-12 JSON Schema; schema 1.1 adds `applicability` and the complete recheck attestation while remaining additive/backward-compatible with 1.0 snapshots. `PropertyPassportVersion` provides a typed deep-readonly snapshot with approval metadata validation.
 - Unknown fact observations may carry null/absent values but cannot contain a normalized value. The adapter does not export unknown observations as listing facts. Operator-uploaded source artifacts may use opaque `artifact:<id>` references instead of public URLs; both locators at once or internal refs on non-operator sources are rejected.
 - GitHub Actions run `50317117665` passed repository sanity, TypeScript and all 911 tests (0 failures) on 2026-12-18.
-- `src/integrations/property-collector/passport-newbuild-intake-adapter.ts`: explicit compatibility boundary into the existing NewBuild Intake. Caller supplies listing scope, construction stage and selected lot IDs; LOT and COMPLEX facts remain isolated, only VERIFIED / OPERATOR_CONFIRMED facts are marked verified, and unsupported BUILDING facts/media are retained in the canonical passport and surfaced as review issues.
+- `src/integrations/property-collector/passport-newbuild-intake-adapter.ts`: explicit compatibility boundary into the existing NewBuild Intake. Caller supplies listing scope, construction stage and selected lot IDs; original fact scope is preserved. Higher-scope facts reach a selected lot only through a manager-reviewed, evidence-backed applicability relation; conflicting direct/inherited values block hand-off. Only VERIFIED / OPERATOR_CONFIRMED facts that pass authority, freshness and recheck policy are marked verified.
 - The compatibility adapter and extractor slice passed GitHub Actions run `50315880895` (repository sanity, TypeScript typecheck and 898 tests; 0 failures) on 2026-12-18.
 - The implementation is adapted from the extraction/mapping/diagnostic patterns reviewed in PropertyWebScraper. It is not a crawler or network fetcher.
 - MIT realtor workflow patterns from `tderoussel/agent-skills` are adapted in the Avito copywriting skill's claim-ledger and lead-magnet references. Original license and source attribution are recorded in the prior-art audit.
