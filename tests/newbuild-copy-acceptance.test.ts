@@ -7,7 +7,7 @@ import type { VerifiedPropertyFact } from "../src/application/content/content-en
 const at = "2026-12-18T10:00:00.000Z";
 const fact = (key: string, value: string | number, checkedAt?: string): VerifiedPropertyFact => ({
   key, value, provenance: { source: "operator", observedAt: at, verifiedAt: at },
-  ...(checkedAt ? { checkedAt } : {}),
+  ...(checkedAt ? { checkedAt, checkedBy: "manager-1", checkEvidenceReference: "inventory/lot/status" } : {}),
 });
 const completeFacts: VerifiedPropertyFact[] = [
   fact("developerName", "Развитие"),
