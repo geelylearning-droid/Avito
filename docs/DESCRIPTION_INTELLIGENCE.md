@@ -68,6 +68,23 @@ Separate confirmed facts, reasonable interpretation and unknowns. Unknown is not
 
 For each supported buyer segment, also surface useful property facts that are missing or not sufficiently verified. Questions are explicitly classified as `MISSING` or `UNVERIFIED`. They are prompts for the operator to collect evidence, not claims about the property. Unverified values cannot feed the grounded argument/copy suggestions.
 
+### Buyer brief: needs, constraints and objections
+
+The next buyer-psychology layer must not treat a broad segment label (for example, "family" or "investor") as a complete persona. Keep the existing segment heuristics as defaults only. Add an optional operator-supplied Buyer Brief with:
+- **Audience/context** — who is considering the property and their stated situation; retain the operator's wording.
+- **Primary goal** — the task the buyer wants the property to solve (for example, first independent home, more usable space, shorter daily route, or a documented rental scenario).
+- **Hard requirements** — non-negotiable conditions explicitly stated for this buyer.
+- **Preferences** — useful but negotiable characteristics.
+- **Concerns/objections** — questions or risks the buyer wants resolved (for example, repair scope, layout practicality, total purchase cost, transport route, or rental evidence).
+- **Evidence source/status** — distinguish an operator-entered buyer statement, a verified property fact, an editorial hypothesis, and an unknown. Do not silently convert one class into another.
+
+For every need or objection, Description Intelligence should return: the buyer statement/need; classification (HARD_REQUIREMENT, PREFERENCE, CONCERN or UNKNOWN); matching trusted property fact keys, if any; the practical question the fact can help answer; evidence gaps; a neutral follow-up question; and a grounded copy direction only when a trusted fact supports it. A mismatch or missing fact must become a verification question, never a persuasive claim.
+
+Do not infer sensitive traits, income, family composition, urgency, creditworthiness or psychological vulnerabilities. Do not assume every person in a segment has the same priorities. Do not assign conversion weights or claim that resolving an objection will increase contacts. Buyer priorities entered by an operator override generic segment defaults; absent explicit priorities remain unknown. All copy recommendations remain editorial hypotheses with effectiveness `NOT_MEASURED`.
+
+P1.2 acceptance must cover: the four existing default segments; a custom audience that does not match those segments; explicit hard requirements versus preferences; concerns with and without matching verified facts; missing/untrusted/contradictory property evidence; and an operator override that is not overwritten by segment defaults. Content Studio must let the operator review and edit the Buyer Brief before generating copy. Keep the brief optional: if it is absent, use current conservative heuristics and label their limitations.
+
+
 ## "Пиши, сокращай" editorial principles
 
 Apply the practical principles associated with Maxim Ilyakhov and Lyudmila Sarycheva's book "Пиши, сокращай" across titles, descriptions and other listing copy:
