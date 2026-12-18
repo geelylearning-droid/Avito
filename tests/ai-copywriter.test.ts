@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
+import { analyzeDescriptionIntelligence } from "../src/application/content/description-intelligence.js";
 import { generateCopyVariants, type CopywriterModel } from "../src/application/content/ai-copywriter.js";
 
 const property = {
@@ -303,7 +304,7 @@ test("synthetic Metropol acceptance produces three distinct grounded editorial a
         {
           angle: "FACT_FIRST",
           title: "1-комнатная квартира, 42,6 м²",
-          description: "Однокомнатная квартира площадью 42,6 м² на 12 этаже 17-этажного дома. ЖК Метрополь. Сдача заявлена на IV квартал 2027 года. Напишите, чтобы уточнить детали.",
+          description: "Однокомнатная квартира площадью 42,6 м² на 12 этаже 17-этажного дома. ЖК Метрополь. Сдача заявлена на IV квартал 2027 года. Напишите, чтобы договориться о просмотре.",
           usedFactKeys: ["rooms", "areaM2", "floor", "floorsTotal", "complexName", "delivery"],
         },
         {
@@ -333,4 +334,28 @@ test("synthetic Metropol acceptance produces three distinct grounded editorial a
     ["areaM2=42.6", "complexName=ЖК Метрополь", "delivery=IV квартал 2027 года"],
   ]);
   assert.ok(reviewed.every((item) => item.content.complianceStatus !== "BLOCKED"));
+
+  const qualityReports = reviewed.map((item) => {
+    const audience = item.angle === "INVESTMENT"
+      ? "Инвестор"
+      : item.angle === "LIFESTYLE"
+        ? "Практичный покупатель"
+        : "Покупатель первой квартиры";
+    return {
+      angle: item.angle,
+      report: analyzeDescriptionIntelligence({
+        content: { ...item.content, audience },
+        facts,
+      }),
+    };
+  });
+  for (const { report } of qualityReports) {
+    assert.equal(report.quality.dimensions.length, 7);
+    assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "FACTUAL_SUPPORT")?.status, "GOOD");
+    assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "HOOK_SPECIFICITY")?.status, "GOOD");
+    assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "READABILITY")?.status, "GOOD");
+    assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "GOOD");
+    assert.deepEqual(report.factIntegrity.suspiciousNumericClaims, []);
+    assert.notEqual(report.verdict, "BLOCK");
+  }
 });
