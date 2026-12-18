@@ -351,3 +351,14 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 
 
 **Latest P1.12 code verification:** GitHub Actions run `50340806473` for the manager review/applicability code and route-wiring tests completed green on 2026-12-18: repository-sanity passed, typecheck passed, 1,014 tests passed, 0 failed. This verifies the code and synthetic fixtures, not a live deployment or live PostgreSQL migration. P1.12 remains open only for operator acceptance with a representative DOCX and verification against the target database/migration.
+
+
+### Passport generation QA — Metropol test (2026-12-18)
+
+- Generated the first research draft for ЖК «Метрополь» in the Notion “Жилые комплексы” operator registry. It correctly preserves COMPLEX scope, CANDIDATE status, the commissioning/key-handover distinction, the EISЖС/developer schedule conflict, and quarantines the brochure whose footer says project ID 55029 / permit RU50-56-2015-541 against EISЖС ID 54532.
+- Reviewed the saved page against the live Notion data-source schema and opened source pages. The evidence locators used in the fact table were checked and correspond to the opened source lines. The Notion database contains summary fields only; per-fact provenance remains in the page body, not normalized database properties.
+- Removed uncalibrated 0.98/0.99 extraction-confidence values from the Notion fact table. Numeric confidence must not be invented.
+- Added mandatory pre-output passport QA to `skills/avito-property-passport/SKILL.md`: exact locator verification, date-type separation, source URL checks, identity quarantine, confidence calibration, legal/project disclaimer capture, live Notion schema inspection, and reproducibility test.
+- Full audit: `docs/audits/METROPOL_PASSPORT_GENERATION_AUDIT.md`.
+- Commits: skill QA gate `c302fb6b5dde98e3cce33d2da7abab10cda82773`; audit `c0f773954575e9632060177953a41261494c4dfd`.
+- **Status:** first test is useful as a research draft, not yet accepted as a production passport. Remaining: add canonical per-fact IDs/subject IDs and observation metadata to the Notion page-body register; keep manager verification and target DB integration separate from source collection. No manager approval or production DB validation is claimed.
