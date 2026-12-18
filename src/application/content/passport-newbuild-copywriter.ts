@@ -1,0 +1,239 @@
+import type { Property, Provenance } from "../../domain/model.js";
+import type { PropertyPassportVersion } from "../../domain/property-passport.js";
+import type { CopywriterInput, CopywriterModel } from "./ai-copywriter.js";
+import { createReviewedVariants, type ReviewedContent } from "./content-pipeline.js";
+import type { VerifiedPropertyFact } from "./content-engine.js";
+import type { NewBuildConstructionStage } from "./newbuild-intake.js";
+import { toNewBuildIntakeProfile } from "../../integrations/property-collector/passport-newbuild-intake-adapter.js";
+
+export interface PassportCopywriterPreparation {
+  status: "READY_TO_GENERATE" | "BLOCKED";
+  passportId: string;
+  passportVersion: number;
+  selectedLotId: string;
+  input?: CopywriterInput;
+  issues: Array<{ code: string; severity: "REVIEW" | "BLOCK"; message: string; recordId?: string }>;
+  intakeStatus: "READY" | "NEEDS_HUMAN_REVIEW" | "BLOCKED";
+}
+
+export interface GeneratePassportNewBuildCopyInput {
+  version: PropertyPassportVersion;
+  selectedLotId: string;
+  constructionStage: NewBuildConstructionStage;
+  audience?: string;
+  maxTitleLength?: number;
+}
+
+export interface GeneratePassportNewBuildCopyResult extends PassportCopywriterPreparation {
+  variants: ReviewedContent[];
+}
+
+const FACT_KEY_ALIASES: Readonly<Record<string, string>> = {
+  "complex.name": "complex",
+  "complex.developer": "developer",
+  "complex.city": "city",
+  "complex.district": "district",
+  "lot.total_area": "areaM2",
+  "lot.floor": "floor",
+  "building.floors_total": "floorsTotal",
+  "lot.rooms": "rooms",
+  "lot.availability": "availability",
+  "lot.price": "priceRubles",
+  "building.handover": "deliveryDate",
+  "building.finish": "finishComposition",
+};
+
+const COPYWRITER_FACT_KEYS = new Set([
+  "developer", "developerName", "city", "district", "microLocation", "complex", "complexName",
+  "rooms", "roomCount", "roomFormatConfirmed", "avitoRoomFormat", "areaM2", "floor", "floorsTotal",
+  "availability", "lotAvailability", "availabilityStatus", "lot.availability", "priceRubles", "price",
+  "priceValidityDate", "priceCheckedAt", "delivery", "deliveryDate", "handoverDate", "dealScheme",
+  "transactionScheme", "contractType", "finishComposition", "finishDetails", "schoolWalkTime", "school",
+  "schoolDistance", "kindergartenWalkTime", "kindergarten", "kindergartenDistance", "stopWalkTime",
+  "transportStop", "stop", "transport", "address", "view", "layout", "renovation",
+  ...Array.from({ length: 20 }, (_, index) => "feature" + (index + 1)),
+  ...Array.from({ length: 20 }, (_, index) => "transport" + (index + 1)),
+]);
+
+function sourceKind(sourceKind: string | undefined): Provenance["source"] | undefined {
+  if (!sourceKind) return undefined;
+  return sourceKind === "OPERATOR" ? "operator" : "property_system";
+}
+
+function copywriterFacts(
+  version: PropertyPassportVersion,
+  facts: readonly import("./newbuild-intake.js").NewBuildFact[],
+  issues: PassportCopywriterPreparation["issues"],
+): VerifiedPropertyFact[] {
+  const result: VerifiedPropertyFact[] = [];
+  const seen = new Map<string, string>();
+  for (const fact of facts) {
+    if (!fact.verified) continue;
+    const key = FACT_KEY_ALIASES[fact.key] ?? fact.key;
+    if (!COPYWRITER_FACT_KEYS.has(key)) {
+      issues.push({
+        code: "passport_fact_key_not_mapped",
+        severity: "REVIEW",
+        message: `Подтверждённый факт «${fact.key}» пока не включён в словарь полей генератора и не передан модели.`,
+        recordId: fact.passportFactId,
+      });
+      continue;
+    }
+    const previousFactId = seen.get(key);
+    if (previousFactId) {
+      issues.push({
+        code: "passport_copywriter_fact_key_collision",
+        severity: "BLOCK",
+        message: `Несколько фактов паспорта преобразуются в одно поле генератора «${key}».`,
+        recordId: fact.passportFactId,
+      });
+      continue;
+    }
+    const kind = sourceKind(fact.sourceKind);
+    if (!kind || !fact.passportFactId || !fact.observedAt || !fact.evidenceReference) {
+      issues.push({
+        code: "passport_copywriter_lineage_incomplete",
+        severity: "BLOCK",
+        message: `Для факта «${fact.key}» отсутствует источник, ID наблюдения, дата или точный локатор доказательства.`,
+        recordId: fact.passportFactId,
+      });
+      continue;
+    }
+    seen.set(key, fact.passportFactId);
+    result.push({
+      key,
+      value: fact.value,
+      provenance: {
+        source: kind,
+        sourceRecordId: fact.passportFactId,
+        observedAt: fact.observedAt,
+        ...(fact.reviewedAt ? { verifiedAt: fact.reviewedAt } : {}),
+        confidence: fact.confidence,
+        ...(fact.sourceReference ? { sourceReference: fact.sourceReference } : {}),
+        evidenceReference: fact.evidenceReference,
+        passportId: version.passportId,
+        passportVersion: version.version,
+        passportScope: fact.scope,
+        passportSubjectId: fact.subjectId,
+        ...(fact.appliesTo ? { applicabilityRelationId: fact.appliesTo.relationId } : {}),
+      },
+      ...(fact.checkedAt ? { checkedAt: fact.checkedAt } : {}),
+      ...(fact.checkedBy ? { checkedBy: fact.checkedBy } : {}),
+      ...(fact.checkEvidenceReference ? { checkEvidenceReference: fact.checkEvidenceReference } : {}),
+    });
+  }
+  return result;
+}
+
+function numericFact(facts: readonly VerifiedPropertyFact[], key: string): number | undefined {
+  const fact = facts.find((item) => item.key === key);
+  return typeof fact?.value === "number" && Number.isFinite(fact.value) ? fact.value : undefined;
+}
+
+function stringFact(facts: readonly VerifiedPropertyFact[], key: string): string | undefined {
+  const fact = facts.find((item) => item.key === key);
+  return typeof fact?.value === "string" && fact.value.trim() ? fact.value.trim() : undefined;
+}
+
+export function preparePassportNewBuildCopywriterInput(
+  input: GeneratePassportNewBuildCopyInput,
+): PassportCopywriterPreparation {
+  const { version } = input;
+  const adapter = toNewBuildIntakeProfile(version.snapshot, {
+    listingScope: "LOT",
+    constructionStage: input.constructionStage,
+    selectedLotIds: [input.selectedLotId],
+  });
+  const issues: PassportCopywriterPreparation["issues"] = adapter.adapterIssues.map((issue) => ({ ...issue }));
+  if (adapter.passportValidation.status === "BLOCKED") {
+    issues.push({
+      code: "passport_validation_blocked",
+      severity: "BLOCK",
+      message: "Структурная или policy-проверка паспорта содержит блокирующие ошибки.",
+    });
+  }
+  if (version.status === "SUPERSEDED") {
+    issues.push({
+      code: "passport_version_superseded",
+      severity: "BLOCK",
+      message: "Нельзя генерировать объявление из заменённой версии паспорта.",
+    });
+  }
+  for (const issue of adapter.intakeValidation.issues) {
+    issues.push({ code: issue.code, severity: issue.severity, message: issue.message, ...(issue.lotId ? { recordId: issue.lotId } : {}) });
+  }
+  const lot = adapter.profile.lots.find((item) => item.id === input.selectedLotId);
+  if (!lot) {
+    issues.push({
+      code: "selected_lot_not_found",
+      severity: "BLOCK",
+      message: "Выбранная квартира отсутствует в текущей версии паспорта.",
+      recordId: input.selectedLotId,
+    });
+  }
+  const facts = copywriterFacts(version, lot?.facts ?? [], issues);
+  const hasBlocker = issues.some((issue) => issue.severity === "BLOCK");
+  if (hasBlocker) {
+    return {
+      status: "BLOCKED",
+      passportId: version.passportId,
+      passportVersion: version.version,
+      selectedLotId: input.selectedLotId,
+      issues,
+      intakeStatus: adapter.intakeValidation.status,
+    };
+  }
+
+  const availability = stringFact(facts, "availability")?.trim().toLocaleLowerCase("ru");
+  const property: Property = {
+    id: input.selectedLotId,
+    ...(stringFact(facts, "complex") ? { complex: stringFact(facts, "complex") } : {}),
+    ...(stringFact(facts, "address") ? { address: stringFact(facts, "address") } : {}),
+    propertyType: "UNKNOWN",
+    ...(numericFact(facts, "rooms") !== undefined ? { rooms: numericFact(facts, "rooms") } : {}),
+    ...(numericFact(facts, "areaM2") !== undefined ? { areaM2: numericFact(facts, "areaM2") } : {}),
+    ...(numericFact(facts, "floor") !== undefined ? { floor: numericFact(facts, "floor") } : {}),
+    ...(numericFact(facts, "floorsTotal") !== undefined ? { floorsTotal: numericFact(facts, "floorsTotal") } : {}),
+    status: availability && ["available", "в продаже", "свободно"].includes(availability) ? "AVAILABLE" : "UNKNOWN",
+    features: facts.filter((fact) => /^feature\d+$/.test(fact.key) && typeof fact.value === "string").map((fact) => String(fact.value)),
+    advantages: [],
+    disadvantages: [],
+    infrastructureFacts: facts.filter((fact) => /^(school|kindergarten)/.test(fact.key) && typeof fact.value === "string").map((fact) => String(fact.value)),
+    transportFacts: facts.filter((fact) => /^(transport|stop)/.test(fact.key) && typeof fact.value === "string").map((fact) => String(fact.value)),
+    targetAudiences: [],
+    provenance: Object.fromEntries(facts.map((fact) => [fact.key, fact.provenance])),
+    createdAt: version.snapshot.createdAt,
+    updatedAt: version.createdAt,
+  };
+  const copywriterInput: CopywriterInput = {
+    property,
+    facts,
+    audience: input.audience,
+    maxTitleLength: input.maxTitleLength ?? 50,
+    newBuild: true,
+  };
+  return {
+    status: "READY_TO_GENERATE",
+    passportId: version.passportId,
+    passportVersion: version.version,
+    selectedLotId: input.selectedLotId,
+    input: copywriterInput,
+    issues,
+    intakeStatus: adapter.intakeValidation.status,
+  };
+}
+
+export async function generateNewBuildVariantsFromLatestPassport(
+  store: { getLatestVersion(passportId: string): Promise<PropertyPassportVersion | undefined> },
+  model: CopywriterModel,
+  input: Omit<GeneratePassportNewBuildCopyInput, "version"> & { passportId: string },
+): Promise<GeneratePassportNewBuildCopyResult> {
+  const version = await store.getLatestVersion(input.passportId);
+  if (!version) throw new Error("Property passport not found.");
+  const prepared = preparePassportNewBuildCopywriterInput({ ...input, version });
+  if (prepared.status === "BLOCKED" || !prepared.input) {
+    return { ...prepared, variants: [] };
+  }
+  const variants = await createReviewedVariants(model, prepared.input);
+  return { ...prepared, variants };
+}
