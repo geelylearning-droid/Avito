@@ -55,6 +55,12 @@ test("passport-backed draft endpoint is authenticated and uses only the latest s
   assert.ok(body.includes("не публикуются автоматически"), "generation must never publish automatically");
 });
 
+test("Content Studio distinguishes copy checks from employee publication approval", () => {
+  assert.ok(source.includes("проверка текста пройдена"), "UI must describe the computed status as a text check");
+  assert.ok(source.includes("публикация требует отдельного подтверждения сотрудника"), "UI must make the human publication gate explicit");
+  assert.ok(!source.includes("к публикации готово:"), "UI must not imply that copy validation authorizes publication");
+});
+
 test("Content Studio exposes passport-backed listing generation for one explicitly selected lot", () => {
   assert.ok(source.includes('id="passport-copy-lot"'), "operator must choose a concrete apartment");
   assert.ok(source.includes('id="passport-copy-stage"'), "construction stage must be selected");
