@@ -142,3 +142,20 @@ test("correction requires a non-empty rationale", () => {
     createId: (kind) => kind + "-new",
   }), /основание решения/);
 });
+
+test("manager recheck records checkedAt, checkedBy and linked evidence without promoting a candidate", () => {
+  const result = reviewPassportFact({
+    passport: passport(),
+    factId: "fact-1",
+    decision: { action: "RECHECK", rationale: "Сверено с актуальной проектной декларацией." },
+    reviewerId: "manager-1",
+    reviewedAt: at,
+    createId: (kind) => kind === "evidence" ? "evidence-recheck" : "fact-recheck",
+  });
+  assert.equal(result.reviewedFact.status, "CANDIDATE");
+  assert.equal(result.reviewedFact.checkedAt, at);
+  assert.equal(result.reviewedFact.checkedBy, "manager-1");
+  assert.equal(result.reviewedFact.checkEvidenceId, "evidence-recheck");
+  assert.equal(result.passport.evidence.at(-1)?.sourceId, "source-project");
+  assert.equal(result.validation.status, "VALID");
+});
