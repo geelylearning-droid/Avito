@@ -1104,6 +1104,13 @@ const server = createServer(async (req, res) => {
       const raw = await readBody(req, 2_000_000);
       if (!isObject(raw)) { sendJson(res, 400, { error: "Некорректная карточка объекта" }); return; }
       let generationRaw: Record<string, unknown> = raw;
+      if (raw.marketType === "NEW_BUILD" && raw.listingScope === "COMPLEX_CARD") {
+        generationRaw = {
+          ...raw,
+          complexFacts: [raw.complexFacts, raw.features, raw.transport]
+            .filter((value) => typeof value === "string" && value.trim()).join("\n"),
+        };
+      }
       if (raw.marketType === "NEW_BUILD" && raw.listingScope === "MULTI_LOT_SERIES") {
         let series: unknown;
         try { series = JSON.parse(String(raw.seriesLotsJson ?? "")); } catch { sendJson(res, 400, { error: "Проверьте JSON со списком лотов." }); return; }
@@ -1140,7 +1147,7 @@ const server = createServer(async (req, res) => {
             city: input.city, complexName: input.property.complex ?? "",
             listingScope: String(raw.listingScope ?? ""), constructionStage: String(raw.constructionStage ?? ""),
             lotId: typeof raw.newBuildLotId === "string" ? raw.newBuildLotId : "lot-1",
-            complexFacts: typeof raw.complexFacts === "string" ? raw.complexFacts : "",
+            complexFacts: typeof generationRaw.complexFacts === "string" ? generationRaw.complexFacts : "",
             seriesLotsJson: typeof raw.seriesLotsJson === "string" ? raw.seriesLotsJson : "",
             media: raw.newBuildMedia, assessments: raw.newBuildAssessments,
           }, input.facts.map(fact => ({ key: fact.key, value: fact.value, verified: !!fact.provenance.verifiedAt })))
