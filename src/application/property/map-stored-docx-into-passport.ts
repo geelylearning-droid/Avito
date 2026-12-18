@@ -1,0 +1,107 @@
+import {
+  validatePropertyPassportDraft,
+  type PassportScope,
+  type PropertyPassportDraft,
+  type PropertyPassportVersion,
+} from "../../domain/property-passport.js";
+import { extractDocxDocument } from "../../integrations/property-collector/docx-document-extractor.js";
+import {
+  mapDocxToPassportCandidates,
+  type DocxPassportMapping,
+} from "../../integrations/property-collector/docx-passport-candidate-adapter.js";
+import type {
+  PostgresPropertyPassportStore,
+  SavePropertyPassportVersionResult,
+} from "../../infrastructure/db/postgres-property-passport-store.js";
+
+export interface MapStoredDocxIntoPassportInput {
+  passport: PropertyPassportDraft;
+  artifactId: string;
+  versionNumber: number;
+  uploadedBy: string;
+  mappings: readonly DocxPassportMapping[];
+  createdAt: string;
+  createId: (kind: "version" | "evidence" | "fact") => string;
+}
+
+export interface MapStoredDocxIntoPassportResult {
+  passport: PropertyPassportDraft;
+  version: PropertyPassportVersion;
+  validation: ReturnType<typeof validatePropertyPassportDraft>;
+  extraction: Awaited<ReturnType<typeof extractDocxDocument>>;
+  mapping: ReturnType<typeof mapDocxToPassportCandidates>;
+  persistence: SavePropertyPassportVersionResult;
+}
+
+type PassportStorePort = Pick<PostgresPropertyPassportStore, "getUploadArtifact" | "saveVersion">;
+
+function subjectExists(passport: PropertyPassportDraft, scope: PassportScope, subjectId: string): boolean {
+  if (scope === "COMPLEX") return passport.complex.id === subjectId;
+  if (scope === "BUILDING") return passport.buildings.some((building) => building.id === subjectId);
+  return passport.lots.some((lot) => lot.id === subjectId);
+}
+
+/** Re-extracts an already stored DOCX and persists a new DRAFT with explicit manager mappings. */
+export async function mapStoredDocxIntoPassport(
+  input: MapStoredDocxIntoPassportInput,
+  store: PassportStorePort,
+): Promise<MapStoredDocxIntoPassportResult> {
+  if (!Number.isSafeInteger(input.versionNumber) || input.versionNumber < 1) {
+    throw new Error("A positive passport version number is required.");
+  }
+  if (!input.uploadedBy.trim()) throw new Error("An authenticated reviewer is required.");
+  if (input.mappings.length < 1 || input.mappings.length > 200) {
+    throw new Error("Provide between 1 and 200 explicit DOCX fact mappings.");
+  }
+
+  const stored = await store.getUploadArtifact(input.passport.passportId, input.artifactId);
+  if (!stored) throw new Error("Stored DOCX artifact was not found for this passport.");
+  const artifact = input.passport.artifacts.find((item) => item.id === input.artifactId);
+  if (!artifact || artifact.sourceId !== stored.sourceId ||
+      artifact.mediaType !== stored.mediaType || artifact.sha256 !== stored.sha256 ||
+      artifact.byteSize !== stored.byteSize || artifact.storageRef !== `artifact:${stored.artifactId}`) {
+    throw new Error("Passport snapshot artifact metadata does not match the stored DOCX bytes.");
+  }
+  const source = input.passport.sources.find((item) => item.id === stored.sourceId);
+  if (!source || source.kind !== "OPERATOR" || source.authority !== "OPERATOR_CONFIRMATION" ||
+      source.accessStatus !== "ALLOWED") {
+    throw new Error("Stored DOCX artifact must belong to an ALLOWED OPERATOR source.");
+  }
+
+  for (const mapping of input.mappings) {
+    if (!mapping.locator.trim() || !mapping.fieldKey.trim() || !mapping.subjectId.trim() ||
+        !["COMPLEX", "BUILDING", "LOT"].includes(mapping.scope) ||
+        !subjectExists(input.passport, mapping.scope, mapping.subjectId)) {
+      throw new Error("Every DOCX mapping must point to a valid existing passport subject and locator.");
+    }
+  }
+
+  const extraction = await extractDocxDocument(stored.content);
+  const mapping = mapDocxToPassportCandidates(extraction, input.mappings, {
+    sourceId: stored.sourceId,
+    artifactId: stored.artifactId,
+    observedAt: stored.uploadedAt,
+    createId: (kind) => input.createId(kind),
+  });
+  const passport: PropertyPassportDraft = {
+    ...input.passport,
+    evidence: [...input.passport.evidence, ...mapping.evidence],
+    facts: [...input.passport.facts, ...mapping.factCandidates],
+  };
+  const validation = validatePropertyPassportDraft(passport);
+  if (validation.status === "BLOCKED") {
+    throw new Error("DOCX review produced a passport draft with blocking validation issues.");
+  }
+
+  const version: PropertyPassportVersion = {
+    id: input.createId("version"),
+    passportId: passport.passportId,
+    version: input.versionNumber,
+    status: "DRAFT",
+    snapshot: passport,
+    createdAt: input.createdAt,
+    createdBy: input.uploadedBy,
+  };
+  const persistence = await store.saveVersion({ version, rawArtifacts: [] });
+  return { passport, version, validation, extraction, mapping, persistence };
+}
