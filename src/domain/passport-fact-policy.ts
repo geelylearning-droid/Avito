@@ -79,7 +79,7 @@ function ageInDays(observedAt: string, asOf: string): number | undefined {
   const observed = Date.parse(observedAt);
   const reference = Date.parse(asOf);
   if (!Number.isFinite(observed) || !Number.isFinite(reference)) return undefined;
-  return Math.max(0, (reference - observed) / 86_400_000);
+  return (reference - observed) / 86_400_000;
 }
 
 export function evaluatePassportFactPolicies(
@@ -102,7 +102,8 @@ export function evaluatePassportFactPolicies(
 
     const policy = passportFactPolicyFor(fact.factKey);
     const volatileKeys = new Set(["price", "availability", "mortgage", "installment", "payment_terms", "promotion"]);
-    const isVolatileOfferFact = volatileKeys.has(fact.factKey.split(".").at(-1)?.toLowerCase() ?? "");
+    const factKeyParts = fact.factKey.toLowerCase().split(".");
+    const isVolatileOfferFact = volatileKeys.has(factKeyParts[factKeyParts.length - 1] ?? "");
     if (isVolatileOfferFact &&
         (fact.status === "VERIFIED" || fact.status === "OPERATOR_CONFIRMED") &&
         (!fact.checkedAt || !fact.checkedBy || !fact.checkEvidenceId)) {
@@ -133,7 +134,15 @@ export function evaluatePassportFactPolicies(
     }
 
     const age = ageInDays(fact.checkedAt ?? fact.observedAt, asOf);
-    if (age !== undefined && age > policy.maxAgeDays) {
+    if (age !== undefined && age < 0) {
+      issues.push({
+        code: "fact_recheck_date_in_future",
+        severity: "BLOCK",
+        message: `Дата проверки характеристики «${fact.factKey}» находится в будущем.`,
+        subjectId: fact.subjectId,
+        recordId: fact.id,
+      });
+    } else if (age !== undefined && age > policy.maxAgeDays) {
       issues.push({
         code: "fact_stale_by_policy",
         severity: "REVIEW",
