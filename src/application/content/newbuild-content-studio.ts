@@ -35,6 +35,8 @@ export interface NewBuildStudioFactInput {
   value: string | number;
   verified: boolean;
   checkedAt?: string;
+  checkedBy?: string;
+  checkEvidenceReference?: string;
 }
 
 function text(value: unknown, fallback = ""): string {
@@ -145,6 +147,8 @@ export function buildNewBuildStudioReview(
             scope: "LOT" as const,
             verified: fact.verified === true,
             ...(typeof fact.checkedAt === "string" ? { checkedAt: fact.checkedAt } : {}),
+            ...(typeof fact.checkedBy === "string" ? { checkedBy: fact.checkedBy } : {}),
+            ...(typeof fact.checkEvidenceReference === "string" ? { checkEvidenceReference: fact.checkEvidenceReference } : {}),
           })).filter((fact: NewBuildFact) => fact.value !== ""),
       };
     });
