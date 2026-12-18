@@ -29,6 +29,7 @@ const passport: PropertyPassportDraft = {
 
 const collection: DeveloperCollectionResult = {
   pages: [],
+  rawArtifacts: [],
   discoveredDocuments: [],
   skipped: [],
   artifacts: [{
