@@ -1,7 +1,23 @@
 # Property Passport & Developer Data Collector
 
-**Status:** P1.4 audit and P1.5 passport/evidence contract are complete and CI-verified. P1.5 includes the TypeScript domain model, formal JSON Schema, typed immutable PassportVersion snapshots, field-specific authority/freshness/conflict rules, explicit unknown values, internal upload references and the NewBuild Intake compatibility adapter. CI run `50317904921` passed TypeScript and all 918 tests (0 failures) on 2026-12-18. P1.6 has a CI-verified synthetic end-to-end HTML collection pipeline: safe fetch, host throttling, same-origin discovery, allowlisted source validation, explicit page-to-subject assignment, extraction, artifact metadata/evidence/CANDIDATE output and validated merge into a passport draft. The application service now joins registered-source validation, bounded collection, merge, immutable DRAFT version creation and a persistence port. Append-only persistence for passport versions and exact raw HTML bytes is implemented; its migration has not been applied to a live database. Authenticated API/operator UI wiring and live developer-site validation remain.  
+**Status:** P1.4 audit and P1.5 passport/evidence contract are complete and CI-verified. P1.5 includes the TypeScript domain model, formal JSON Schema, typed immutable PassportVersion snapshots, field-specific authority/freshness/conflict rules, explicit unknown values, internal upload references and the NewBuild Intake compatibility adapter. CI run `50317904921` passed TypeScript and all 918 tests (0 failures) on 2026-12-18. P1.6 has a CI-verified synthetic end-to-end HTML collection pipeline: safe fetch, host throttling, same-origin discovery, allowlisted source validation, explicit page-to-subject assignment, extraction, artifact metadata/evidence/CANDIDATE output and validated merge into a passport draft. The application service now joins registered-source validation, bounded collection, merge, immutable DRAFT version creation and a persistence port. Append-only persistence for passport versions and exact raw HTML bytes is implemented; its migration has not been applied to a live database. The authenticated API endpoint is implemented; an operator-facing form for passport/source/page assignments and live developer-site validation remain.  
 **Scope:** Russian primary-market residential real estate first (NEW_BUILD). The design must not weaken the existing RESALE/RENTAL workflows or the current human publication gate.
+
+## 0.1 Authenticated collection endpoint
+
+The Content Studio server exposes `POST /api/property-passport/collect` behind the existing HTTP Basic Auth gate. It requires `DATABASE_URL` and migration `0055_property_passport_storage.sql`.
+
+Request fields:
+- `seedUrl`: public URL on the registered developer source origin.
+- `passport`: manager-supplied draft containing Complex / Building / Lot subjects and a registered source record.
+- `sourceId`: ID of a source in `passport.sources`; that record and the supplied source must be `DEVELOPER_WEBSITE`, `OFFICIAL_DEVELOPER`, and `ALLOWED`.
+- `versionNumber`: next positive passport version.
+- `pageAssignments`: explicit array of `{ url, scope, subjectId }`. URL matching is exact after URL normalization. No page scope is inferred from markup; unassigned pages may be captured as source artifacts but produce no facts.
+- `maxHtmlPages`: optional cap from 1 to 20.
+
+The route uses a 1-second per-host request interval, same-origin-only redirects, the safe HTTP fetch boundary, the collection application service and the Postgres passport store. It returns passport validation, CANDIDATE facts, page diagnostics, document links and skipped-page reasons. It does not call OpenAI, publish listings, download PDFs, perform OCR or auto-approve facts.
+
+The endpoint is code-level and CI-verified only. It must not be used against a real source until the migration is applied to the target database and an authorized developer URL/subject mapping is approved.
 
 ## 1. Product outcome
 
@@ -203,11 +219,12 @@ No third-party source is adopted as a dependency by this document. Every reuse m
 - [x] Add migration `0055_property_passport_storage.sql` for append-only passport versions and raw HTML artifacts.
 - [x] Add `PostgresPropertyPassportStore` to transactionally persist immutable passport snapshots and original HTML bytes; verify hash/size, require existing artifact references and block approval while facts remain under review.
 - [x] Add `ingestDeveloperSiteIntoPassport` application workflow: verify registered source → collect → merge → create immutable DRAFT version → call persistence port.
-- [ ] Expose the workflow through an authenticated API/operator UI.
+- [x] Expose the workflow through authenticated `POST /api/property-passport/collect` using the existing Content Studio Basic Auth gate.
+- [ ] Add an operator-facing form to create/edit the passport and explicit page-to-subject assignments.
 - [ ] Apply and verify migration in the target database; CI uses mocked Postgres client and does not prove a live DB migration.
 - [ ] Add developer-specific page/field mappings and approved-site fixtures.
 - [ ] Validate against one authorized real developer site after fixture acceptance.
-**CI:** run `50323143131` passed repository sanity, TypeScript and all 961 tests (0 failures) on 2026-12-18.
+**CI:** run `50323776763` passed repository sanity, TypeScript and all 961 tests (0 failures) on 2026-12-18.
 **Exit:** repeatable fixture extraction, source allowlist, SSRF/rate-limit tests, field-level evidence and durable artifact/candidate records.
 
 ### P1.7 — Editable document and media ingestion
