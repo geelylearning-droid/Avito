@@ -1,0 +1,220 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { PropertyPassportDraft } from "../src/domain/property-passport.js";
+import { toNewBuildIntakeProfile } from "../src/integrations/property-collector/passport-newbuild-intake-adapter.js";
+
+const timestamp = "2026-12-18T12:00:00.000Z";
+
+function passport(): PropertyPassportDraft {
+  return {
+    schemaVersion: "1.0",
+    passportId: "passport-1",
+    createdAt: timestamp,
+    complex: { id: "complex-1", name: "ЖК Пример", city: "Воронеж" },
+    buildings: [{ id: "building-1", complexId: "complex-1", name: "Корпус 1" }],
+    lots: [
+      { id: "lot-1", buildingId: "building-1", unitReference: "1-1204" },
+      { id: "lot-2", buildingId: "building-1", unitReference: "1-1205" },
+    ],
+    sources: [{
+      id: "source-1",
+      kind: "PROJECT_DOCUMENT",
+      authority: "OFFICIAL_PROJECT_DOCUMENT",
+      evidenceClass: "A",
+      title: "Проектная декларация",
+      url: "https://developer.example/project/declaration.pdf",
+      accessStatus: "ALLOWED",
+      registeredAt: timestamp,
+    }],
+    artifacts: [{
+      id: "artifact-1",
+      sourceId: "source-1",
+      url: "https://developer.example/project/declaration.pdf",
+      mediaType: "application/pdf",
+      sha256: "a".repeat(64),
+      byteSize: 1024,
+      capturedAt: timestamp,
+    }],
+    evidence: [{
+      id: "evidence-1",
+      sourceId: "source-1",
+      artifactId: "artifact-1",
+      locatorKind: "PDF_PAGE",
+      locator: "page:4/table:2/row:3",
+      excerpt: "Площадь квартиры 42,6 м²",
+    }],
+    facts: [
+      {
+        id: "fact-lot-1",
+        factKey: "lot.total_area",
+        scope: "LOT",
+        subjectId: "lot-1",
+        rawValue: "42,6 м²",
+        normalizedValue: 42.6,
+        unit: "m²",
+        sourceId: "source-1",
+        evidenceId: "evidence-1",
+        status: "VERIFIED",
+        extractionMethod: "DOCUMENT_PARSE",
+        confidence: 0.99,
+        observedAt: timestamp,
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+      },
+      {
+        id: "fact-lot-2",
+        factKey: "lot.total_area",
+        scope: "LOT",
+        subjectId: "lot-2",
+        rawValue: "43,1 м²",
+        normalizedValue: 43.1,
+        unit: "m²",
+        sourceId: "source-1",
+        evidenceId: "evidence-1",
+        status: "CANDIDATE",
+        extractionMethod: "STRUCTURED_DATA",
+        confidence: 0.8,
+        observedAt: timestamp,
+      },
+      {
+        id: "fact-complex-1",
+        factKey: "complex.name",
+        scope: "COMPLEX",
+        subjectId: "complex-1",
+        rawValue: "ЖК Пример",
+        normalizedValue: "ЖК Пример",
+        sourceId: "source-1",
+        evidenceId: "evidence-1",
+        status: "OPERATOR_CONFIRMED",
+        extractionMethod: "MANUAL",
+        confidence: 1,
+        observedAt: timestamp,
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+      },
+      {
+        id: "fact-building-1",
+        factKey: "building.handover",
+        scope: "BUILDING",
+        subjectId: "building-1",
+        rawValue: "IV квартал 2027",
+        normalizedValue: "2027-Q4",
+        sourceId: "source-1",
+        evidenceId: "evidence-1",
+        status: "VERIFIED",
+        extractionMethod: "DOCUMENT_PARSE",
+        confidence: 0.99,
+        observedAt: timestamp,
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+      },
+    ],
+    media: [{
+      id: "plan-lot-1",
+      subjectScope: "LOT",
+      subjectId: "lot-1",
+      kind: "UNIT_PLAN",
+      sourceId: "source-1",
+      rightsStatus: "CONFIRMED",
+    }],
+  };
+}
+
+test("maps only the explicitly selected lot and keeps candidate facts unverified", () => {
+  const result = toNewBuildIntakeProfile(passport(), {
+    listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["lot-1"],
+  });
+
+  assert.equal(result.profile.lots.length, 1);
+  assert.equal(result.profile.lots[0]?.id, "lot-1");
+  assert.deepEqual(result.profile.lots[0]?.facts, [{
+    key: "lot.total_area",
+    value: 42.6,
+    scope: "LOT",
+    verified: true,
+    sourceReference: "https://developer.example/project/declaration.pdf",
+  }]);
+  assert.ok(result.adapterIssues.some((issue) => issue.code === "building_facts_not_yet_mapped"));
+});
+
+test("does not promote candidate facts and does not leak another lot into a single-lot listing", () => {
+  const result = toNewBuildIntakeProfile(passport(), {
+    listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["lot-2"],
+  });
+
+  assert.equal(result.profile.lots.length, 1);
+  assert.deepEqual(result.profile.lots[0]?.facts, [{
+    key: "lot.total_area",
+    value: 43.1,
+    scope: "LOT",
+    verified: false,
+    sourceReference: "https://developer.example/project/declaration.pdf",
+  }]);
+});
+
+test("requires explicit valid lot selection for lot and series scopes", () => {
+  const lotResult = toNewBuildIntakeProfile(passport(), {
+    listingScope: "LOT",
+    constructionStage: "UNKNOWN",
+  });
+  assert.ok(lotResult.adapterIssues.some((issue) => issue.code === "lot_selection_required"));
+
+  const seriesResult = toNewBuildIntakeProfile(passport(), {
+    listingScope: "MULTI_LOT_SERIES",
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["lot-1"],
+  });
+  assert.ok(seriesResult.adapterIssues.some((issue) => issue.code === "series_selection_required"));
+
+  const missingResult = toNewBuildIntakeProfile(passport(), {
+    listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["missing-lot"],
+  });
+  assert.ok(missingResult.adapterIssues.some((issue) => issue.code === "selected_lot_not_found"));
+});
+
+test("complex card excludes lot facts and only passes complex-level facts", () => {
+  const result = toNewBuildIntakeProfile(passport(), {
+    listingScope: "COMPLEX_CARD",
+    constructionStage: "UNDER_CONSTRUCTION",
+  });
+
+  assert.equal(result.profile.lots.length, 0);
+  assert.deepEqual(result.profile.complexFacts, [{
+    key: "complex.name",
+    value: "ЖК Пример",
+    scope: "COMPLEX",
+    verified: true,
+    sourceReference: "https://developer.example/project/declaration.pdf",
+  }]);
+});
+
+test("maps eligible lot media and keeps building-level media out of the legacy intake", () => {
+  const input = passport();
+  const result = toNewBuildIntakeProfile({
+    ...input,
+    media: [
+      ...input.media,
+      {
+        id: "building-photo",
+        subjectScope: "BUILDING",
+        subjectId: "building-1",
+        kind: "REAL_PHOTO",
+        sourceId: "source-1",
+        rightsStatus: "CONFIRMED",
+      },
+    ],
+  }, {
+    listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION",
+    selectedLotIds: ["lot-1"],
+  });
+
+  assert.deepEqual(result.profile.media.map((item) => item.id), ["plan-lot-1"]);
+  assert.ok(result.adapterIssues.some((issue) => issue.code === "building_media_not_yet_mapped"));
+});
