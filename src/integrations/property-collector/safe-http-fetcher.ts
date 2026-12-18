@@ -1,0 +1,271 @@
+import { lookup as dnsLookup } from "node:dns/promises";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { isIP } from "node:net";
+import type { LookupFunction } from "node:net";
+
+export interface ResolvedPublicAddress {
+  address: string;
+  family: 4 | 6;
+}
+
+export interface SafeHtmlFetchResponse {
+  finalUrl: string;
+  statusCode: number;
+  contentType: string;
+  body: string;
+  resolvedAddresses: string[];
+}
+
+export interface SafeHtmlFetchOptions {
+  timeoutMs?: number;
+  maxBytes?: number;
+  maxRedirects?: number;
+  resolveHost?: (hostname: string) => Promise<ResolvedPublicAddress[]>;
+  request?: (
+    url: URL,
+    addresses: readonly ResolvedPublicAddress[],
+    options: { timeoutMs: number; maxBytes: number },
+  ) => Promise<RawHttpResponse>;
+}
+
+export interface RawHttpResponse {
+  statusCode: number;
+  headers: Record<string, string | undefined>;
+  body: string | Uint8Array;
+}
+
+const DEFAULT_TIMEOUT_MS = 10_000;
+const DEFAULT_MAX_BYTES = 2 * 1024 * 1024;
+const DEFAULT_MAX_REDIRECTS = 4;
+const REDIRECT_CODES = new Set([301, 302, 303, 307, 308]);
+
+function ipv4IsPrivateOrReserved(address: string): boolean {
+  const octets = address.split(".").map(Number);
+  if (octets.length !== 4 || octets.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return true;
+  const [a, b, c] = octets as [number, number, number, number];
+  return a === 0 || a === 10 || a === 127 || a >= 224 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && (b === 0 || b === 168)) ||
+    (a === 192 && b === 0 && c === 2) ||
+    (a === 192 && b === 88 && c === 99) ||
+    (a === 198 && (b === 18 || b === 19)) ||
+    (a === 198 && b === 51 && c === 100) ||
+    (a === 203 && b === 0 && c === 113);
+}
+
+export function isPublicIpAddress(address: string): boolean {
+  const family = isIP(address);
+  if (family === 4) return !ipv4IsPrivateOrReserved(address);
+  if (family !== 6) return false;
+
+  const normalized = address.toLowerCase();
+  if (normalized === "::" || normalized === "::1" ||
+      normalized.startsWith("fc") || normalized.startsWith("fd") ||
+      /^fe[89ab]/.test(normalized) || normalized.startsWith("ff") ||
+      normalized.startsWith("2001:db8") || normalized.startsWith("2001:0:") ||
+      normalized.startsWith("2002:") || normalized.startsWith("::ffff:")) {
+    return false;
+  }
+  return true;
+}
+
+function normalizedHostname(url: URL): string {
+  return url.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
+}
+
+export function validatePublicHttpUrl(input: string): URL {
+  let url: URL;
+  try {
+    url = new URL(input);
+  } catch {
+    throw new Error("URL is malformed.");
+  }
+
+  if ((url.protocol !== "http:" && url.protocol !== "https:") ||
+      url.username.length > 0 || url.password.length > 0 ||
+      !url.hostname) {
+    throw new Error("Only credential-free public HTTP(S) URLs are allowed.");
+  }
+
+  const hostname = normalizedHostname(url);
+  if (hostname === "localhost" ||
+      [".localhost", ".local", ".internal", ".test", ".invalid", ".example", ".onion", ".home.arpa"]
+        .some((suffix) => hostname.endsWith(suffix))) {
+    throw new Error("Local, reserved and non-public hostnames are not allowed.");
+  }
+
+  const family = isIP(hostname);
+  if (family && !isPublicIpAddress(hostname)) {
+    throw new Error("Private or reserved IP addresses are not allowed.");
+  }
+
+  url.hash = "";
+  return url;
+}
+
+export async function resolvePublicHost(hostname: string): Promise<ResolvedPublicAddress[]> {
+  const family = isIP(hostname);
+  const addresses = family
+    ? [{ address: hostname, family }]
+    : await dnsLookup(hostname, { all: true, verbatim: true });
+
+  if (addresses.length === 0 ||
+      addresses.some((item) => !isPublicIpAddress(item.address))) {
+    throw new Error("Host resolves to a private, reserved or unsupported network address.");
+  }
+
+  return addresses.map((item) => ({
+    address: item.address,
+    family: item.family as 4 | 6,
+  }));
+}
+
+function requestPinned(
+  url: URL,
+  addresses: readonly ResolvedPublicAddress[],
+  options: { timeoutMs: number; maxBytes: number },
+): Promise<RawHttpResponse> {
+  return new Promise((resolve, reject) => {
+    const transport = url.protocol === "https:" ? httpsRequest : httpRequest;
+    const pinnedLookup: LookupFunction = (_hostname, lookupOptions, callback) => {
+      if (lookupOptions && typeof lookupOptions === "object" && "all" in lookupOptions && lookupOptions.all) {
+        callback(null, addresses.map((item) => ({ address: item.address, family: item.family })));
+        return;
+      }
+      const selected = addresses[0];
+      if (!selected) {
+        callback(Object.assign(new Error("No validated DNS address."), { code: "ENOTFOUND" }), "", 0);
+        return;
+      }
+      callback(null, selected.address, selected.family);
+    };
+
+    const request = transport(url, {
+      method: "GET",
+      headers: {
+        accept: "text/html,application/xhtml+xml",
+        "accept-encoding": "identity",
+        "user-agent": "AvitoContentStudio/1.0 (+public-page-fetch)",
+      },
+      lookup: pinnedLookup,
+      ...(url.protocol === "https:" ? { servername: normalizedHostname(url) } : {}),
+    });
+
+    let settled = false;
+    const fail = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      request.destroy();
+      reject(error);
+    };
+
+    request.setTimeout(options.timeoutMs, () => fail(new Error("Public page request timed out.")));
+    request.on("error", (error) => {
+      if (!settled) {
+        settled = true;
+        reject(error);
+      }
+    });
+    request.on("response", (response) => {
+      const headers: Record<string, string | undefined> = {};
+      for (const [key, value] of Object.entries(response.headers)) {
+        headers[key.toLowerCase()] = Array.isArray(value) ? value.join(", ") : value;
+      }
+
+      if (REDIRECT_CODES.has(response.statusCode ?? 0)) {
+        response.resume();
+        settled = true;
+        resolve({ statusCode: response.statusCode ?? 0, headers, body: "" });
+        return;
+      }
+
+      const chunks: Buffer[] = [];
+      let byteCount = 0;
+      response.on("data", (chunk: Buffer | string) => {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        byteCount += buffer.byteLength;
+        if (byteCount > options.maxBytes) {
+          fail(new Error("Public page exceeds the configured response-size limit."));
+          return;
+        }
+        chunks.push(buffer);
+      });
+      response.on("error", fail);
+      response.on("end", () => {
+        if (settled) return;
+        settled = true;
+        resolve({
+          statusCode: response.statusCode ?? 0,
+          headers,
+          body: Buffer.concat(chunks).toString("utf8"),
+        });
+      });
+    });
+    request.end();
+  });
+}
+
+export async function fetchPublicHtml(
+  input: string,
+  options: SafeHtmlFetchOptions = {},
+): Promise<SafeHtmlFetchResponse> {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
+  const resolveHost = options.resolveHost ?? resolvePublicHost;
+  const request = options.request ?? requestPinned;
+
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 ||
+      !Number.isSafeInteger(maxBytes) || maxBytes < 1 ||
+      !Number.isSafeInteger(maxRedirects) || maxRedirects < 0) {
+    throw new Error("Safe fetch limits must be positive safe integers.");
+  }
+
+  let currentUrl = validatePublicHttpUrl(input);
+  for (let redirectCount = 0; ; redirectCount += 1) {
+    const hostname = normalizedHostname(currentUrl);
+    const addresses = await resolveHost(hostname);
+    if (addresses.length === 0 || addresses.some((item) => !isPublicIpAddress(item.address))) {
+      throw new Error("DNS resolution did not produce only public addresses.");
+    }
+
+    const response = await request(currentUrl, addresses, { timeoutMs, maxBytes });
+    if (REDIRECT_CODES.has(response.statusCode)) {
+      if (redirectCount >= maxRedirects) throw new Error("Public page exceeded the redirect limit.");
+      const location = response.headers.location;
+      if (!location) throw new Error("Redirect response did not include a Location header.");
+      currentUrl = validatePublicHttpUrl(new URL(location, currentUrl).toString());
+      continue;
+    }
+
+    if (response.statusCode !== 200) {
+      throw new Error(`Public page returned HTTP ${response.statusCode}.`);
+    }
+
+    const contentType = (response.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
+    if (contentType !== "text/html" && contentType !== "application/xhtml+xml") {
+      throw new Error("Only HTML content types are accepted by this fetch adapter.");
+    }
+    const contentEncoding = response.headers["content-encoding"]?.trim().toLowerCase();
+    if (contentEncoding && contentEncoding !== "identity") {
+      throw new Error("Compressed responses are not accepted by this bounded HTML adapter.");
+    }
+
+    const body = typeof response.body === "string"
+      ? response.body
+      : Buffer.from(response.body).toString("utf8");
+    const byteLength = Buffer.byteLength(body, "utf8");
+    if (byteLength > maxBytes) throw new Error("Public page exceeds the configured response-size limit.");
+
+    return {
+      finalUrl: currentUrl.toString(),
+      statusCode: response.statusCode,
+      contentType,
+      body,
+      resolvedAddresses: addresses.map((item) => item.address),
+    };
+  }
+}
