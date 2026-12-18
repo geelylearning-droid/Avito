@@ -50,12 +50,12 @@ function mediaKind(kind: PassportMediaAsset["kind"]): NewBuildMediaKind {
   const mapping: Record<PassportMediaAsset["kind"], NewBuildMediaKind> = {
     UNIT_PLAN: "UNIT_PLAN",
     MASTER_PLAN: "MASTER_PLAN",
-    REAL_PHOTO: "REAL_FACADE",
+    REAL_PHOTO: "OTHER",
     VISUALIZATION: "VISUALIZATION",
     CONSTRUCTION_PROGRESS: "CONSTRUCTION_PROGRESS",
     VIDEO: "VIDEO",
-    PRESENTATION: "INFOGRAPHIC",
-    DOCUMENT: "INFOGRAPHIC",
+    PRESENTATION: "OTHER",
+    DOCUMENT: "OTHER",
     OTHER: "OTHER",
   };
   return mapping[kind];
