@@ -125,7 +125,6 @@
 - «Спросите в чате про ипотеку — отвечу, подходит ли объект под вашу программу.»
 - «Напишите, когда удобно: покажу в будни после 18:00 или в выходные.»
 - «Нужно видео двора и подъезда? Напишите в чат.»
-- «Позвоните через кнопку в объявлении — отвечу на вопросы по документам.»
 
 Нельзя указывать в тексте и на фото телефон, ссылки, почту, мессенджеры и звать общаться вне Авито. Обещайте только то, что реально отправите в тот же день.
 
@@ -226,7 +225,7 @@ Score each check YES=1 or NO=0. Maximum 10. A draft can be called publication-re
 
 | Criterion | Binary acceptance checks |
 |---|---|
-| Hook | H1: Within the first 200 characters, the opening identifies the ЖК, apartment floor and total area, contains at least three distinct trusted facts, and contains no rhetorical question. H2: The opening includes the strongest verified fact that addresses the selected buyer scenario; it is not a generic promise or unsupported claim. |
+| Hook | H1: Within the first 200 characters, the opening identifies the ЖК, correct Avito room count/format, total area and apartment floor; it contains at least three distinct trusted facts, no rhetorical question or generic hook, and the strongest segment-relevant proof point. H2: The opening includes the strongest verified fact that addresses the selected buyer scenario; it is not a generic promise or unsupported claim. |
 | Buyer pain | P1: One primary segment and JTBD are explicit; at least three relevant pains are mapped to evidence or manager questions. P2: The main pain selected for the first screen is addressed by a trusted fact actually expressed in the copy; missing evidence is never presented as resolved. |
 | JTBD | J1: Copy is written for one primary scenario from the operator Buyer Brief or an explicitly labelled segment hypothesis. J2: The benefits and argument order serve that job; the copy does not mix competing audiences or use demographic stereotypes. |
 | Lead magnet | L1: Exactly one selected lead magnet is real, current, approved, accessible and deliverable by the responsible manager. L2: The single CTA tells the buyer what they will receive/do and states a confirmed response/delivery SLA. |
@@ -255,19 +254,19 @@ If required information is unknown, return a manager question and a non-publisha
 
 For a single-unit new-build listing, require a trusted value and provenance for each item before publication:
 
-1. City.
-2. District / micro-location.
-3. ЖК name and the exact listing scope (unit / complex / series).
-4. Delivery date or quarter for the relevant building/section.
-5. Transaction structure and payment mechanism (for example, DDU and/or escrow; do not treat these as interchangeable legal concepts).
-6. Finish composition: included works/materials and explicit exclusions; «без отделки» is a valid explicit value.
-7. Verified walking time to a named school, or an explicit manager-confirmed status that no suitable named school is being claimed.
-8. Verified walking time to a named kindergarten, or an explicit manager-confirmed status that no suitable named kindergarten is being claimed.
-9. Verified walking time to a named public-transport stop, or an explicit manager-confirmed status that no such route is being claimed.
+1. ЖК name, developer and exact listing scope (unit / complex / series).
+2. City and district / micro-location.
+3. Correct Avito room count (count only isolated rooms; separately record euro-layout/kitchen-living room), total area, floor and total floors.
+4. Current total price and price validity date.
+5. Delivery date or quarter for the relevant building/section.
+6. Transaction structure and payment mechanism (for example, DDU and/or escrow; do not treat these as interchangeable legal concepts).
+7. Finish composition: included works/materials and explicit exclusions; «без отделки» is a valid explicit value.
+8. At least one named, verified location fact with walking time. For the standard full new-build intake, request walking times to a named school, kindergarten and public-transport stop; if one destination is not claimed, record explicit manager-confirmed non-applicability.
+9. For any payment claim: price, down payment, bank, rate, term, payment type, calculation date, eligibility/conditions and calculation owner/source.
 
 For fields 7–9, a distance in metres alone is insufficient. Capture named destination, route/mode (walking), minutes, source and checked date. If the manager confirms that a destination is unavailable/not applicable, store that explicit status and omit the proximity claim; do not invent a substitute.
 
-The first 200 characters must include at least three distinct trusted facts. For a standard apartment-lot hook, the preferred minimum set is ЖК, floor and total area, plus the strongest segment-specific proof point where space permits.
+The first 200 characters must include the ЖК, correct room count, total area and floor, with at least three distinct trusted facts and the strongest segment-specific proof point. The title alone does not count as evidence for a claim in the description.
 
 ## 4. Diagnosis mode for an existing text
 
@@ -293,7 +292,7 @@ Use the pattern that matches the selected primary segment. Replace every bracket
 | Investment / rental scenario | **Bad:** «Выгодная инвестиция с высоким доходом». **Good:** «[ЖК], [город/район]: [площадь] м², [этаж] этаж, цена [сумма]. Срок передачи — [дата/квартал]; доходность не обещаем без подтверждённых данных аренды и расходов.» |
 | Practical / layout-led | **Bad:** «Продуманная планировка для комфортной жизни». **Good:** «[ЖК]: [площадь] м² на [этаж] этаже; кухня [X] м², спальня [Y] м². Размеры сверены с планом [источник].» |
 
-Payment-first hook is allowed only when the exact monthly payment has a current calculation record with bank, rate, term, down payment, price, eligibility conditions and calculation date. Otherwise say «расчёт платежа — в чате» only when that service and response SLA are actually available.
+Payment-first hook is allowed only when the exact monthly payment has a current calculation record with bank, rate, term, down payment, price, payment type, eligibility conditions, source/owner and calculation date. Otherwise say «расчёт платежа — в чате» only when that service and response SLA are actually available. Never invent a payment amount or imply bank approval.
 
 ## 6. Lead-magnet menu and service promises
 
@@ -356,3 +355,28 @@ The text checker must report, at minimum:
 - number/fact mismatches and unsupported material claims.
 
 Mechanical checks cannot determine persuasion quality by themselves. Hook/pain/JTBD still require evidence-backed binary review, not keyword presence alone.
+
+
+## 10. Goal-first writing and the five-criterion scorecard
+
+Before drafting, state one line: **Reader: [one segment]. Decision: comparing options. Action: [one supported action in Avito chat / request a calculation / book a viewing].** If segment or action is unknown, ask the operator and return NEEDS_DATA.
+
+For the user-facing scorecard, report each criterion as 0, 1 or 2 and show evidence:
+
+| Criterion | 2 points | 1 point | 0 points |
+|---|---|---|---|
+| Hook | ЖК, correct room format, area, floor and at least three facts in first 200 characters; no question or cliché; strongest segment proof is present | Most core facts are present, but one element is missing or the segment proof is weak | No concrete facts, or opening question/cliché |
+| Buyer pain | Five buyer questions addressed with trusted facts: delivery, transaction, money, finish scope and location/walking time | Three or four are addressed | Two or fewer |
+| JTBD | One named segment, explicit purchase job, hook serves its main concern and at least one fact-grounded “for whom” statement | Segment is named but opening/argument order only partly supports it | No segment or mixed audiences |
+| Lead magnet | Exactly one real, current, approved and deliverable asset/service; clear buyer benefit and confirmed SLA | CTA exists but value, readiness or SLA is incomplete | No useful CTA, unavailable promise or phone solicitation |
+| Compliance | No contacts/call requests, internal notes, unsupported numbers/claims; all mandatory fields and delivery are present; exactly one CTA | Non-blocking warnings only | Any blocking compliance/factual issue |
+
+The scorecard is a presentation layer over the canonical ten binary checks above, not a second scoring engine. Compute the criterion score from its two checks. A draft passes only at 9/10 or higher, with no zero criterion and no hard blockers. Missing data must reduce the score and appear in the manager checklist; never inflate a score with a speculative segment or lead magnet.
+
+## 11. New-build buyer-question coverage
+
+The five buyer questions are: **when can I receive the property; how is the deal protected/structured; what will I pay; what work/cost remains after handover; how practical is the location in walking time.** Use only trusted facts. A payment amount requires full bank/program assumptions. If exact payment inputs are missing, the only permissible copy option is a truthful offer to prepare a calculation, and only if that service and SLA exist. A price alone does not prove affordability.
+
+## 12. Mechanical checker contract
+
+The TypeScript acceptance checker is the production source of truth for the application. Do not introduce a second Python checker unless an existing maintained Python script is present in the repository and is wired into CI. The checker must test call requests, internal/test phrases, delivery date in public copy, transaction scheme, distances without walking time, generic headings, exactly one CTA, first-screen fact coverage, room-format ambiguity, lead-magnet readiness and numeric fact integrity. Its tests must cover positive and negative cases. A warning must never silently become a pass when a required source field is absent.
