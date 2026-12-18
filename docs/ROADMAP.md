@@ -405,7 +405,7 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 
 ### P1.15 — passport-backed new-build listing generation
 
-**Status: IMPLEMENTED IN CODE; latest CI run pending; live DB/UI acceptance remains open.**
+**Status: IMPLEMENTED IN CODE; CI PASSED (1,025 tests, 0 failures); live DB/UI acceptance remains open.**
 
 - Reused the existing `passport-newbuild-intake-adapter`, `NewBuild Intake`, `createReviewedVariants`, copy critique and strict new-build acceptance gate. No second copywriter or scoring engine was introduced.
 - Added `src/application/content/passport-newbuild-copywriter.ts`: loads the latest immutable passport version, requires one explicit LOT selection and construction stage, passes only VERIFIED / OPERATOR_CONFIRMED facts, and blocks superseded snapshots, unknown lots, unavailable inventory and policy/structural blockers.
@@ -413,5 +413,5 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - Extended NewBuild intake facts and claim provenance to preserve passport fact ID, original scope/subject, source URL, exact evidence locator, observation/review dates, confidence, passport version and explicit applicability relation. These values remain attached to generated content claims.
 - Added authenticated `POST /api/property-passport/draft`; it saves variants through the existing Content Studio draft store and never publishes automatically.
 - Added the Content Studio «Создать объявление из паспорта» operator panel: choose one apartment, construction stage and optional audience; review generated variants, compliance status and source evidence.
-- Regression tests cover selected-lot isolation, candidate exclusion, explicit applicability, unavailable-lot blocking, superseded versions, provenance lineage, route authentication and UI wiring.
+- Regression tests cover selected-lot isolation, candidate exclusion, explicit applicability, unavailable-lot blocking, superseded versions, provenance lineage, route authentication and UI wiring. CI run `50364053132` passed repository sanity, TypeScript and all 1,025 tests (0 failures).
 - **Not done:** migration 0057 application to the target database, live API/UI execution, representative real-passport generation acceptance, media/gallery claim checks on this route, and manager approval of generated text. No automatic publication.
