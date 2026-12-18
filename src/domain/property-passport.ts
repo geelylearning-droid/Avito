@@ -1,6 +1,7 @@
 import { evaluatePassportFactPolicies } from "./passport-fact-policy.js";
 
 export type PassportScope = "COMPLEX" | "BUILDING" | "LOT";
+export type PropertyPassportSchemaVersion = "1.0" | "1.1";
 export type EvidenceClass = "A" | "B" | "C" | "D" | "E";
 export type PassportFactStatus =
   | "CANDIDATE"
@@ -90,6 +91,35 @@ export interface PassportFactObservation {
   effectiveAt?: string;
   reviewedBy?: string;
   reviewedAt?: string;
+  /** Explicit source recheck, separate from extraction time and review approval. */
+  checkedAt?: string;
+  checkedBy?: string;
+  checkEvidenceId?: string;
+}
+
+export interface PassportFactApplicability {
+  id: string;
+  factId: string;
+  targetScope: "BUILDING" | "LOT";
+  /** Explicit finite set; no implicit "all current and future children" wildcard. */
+  targetSubjectIds: readonly string[];
+  evidenceId: string;
+  rationale: string;
+  reviewedBy: string;
+  reviewedAt: string;
+  effectiveAt?: string;
+  expiresAt?: string;
+}
+
+export function isPassportFactApplicabilityCurrent(
+  applicability: PassportFactApplicability,
+  asOf = new Date().toISOString(),
+): boolean {
+  const reference = Date.parse(asOf);
+  const effective = applicability.effectiveAt ? Date.parse(applicability.effectiveAt) : Number.NEGATIVE_INFINITY;
+  const expires = applicability.expiresAt ? Date.parse(applicability.expiresAt) : Number.POSITIVE_INFINITY;
+  return Number.isFinite(reference) && Number.isFinite(effective) && Number.isFinite(expires) &&
+    reference >= effective && reference < expires;
 }
 
 export interface ComplexPassportSubject {
@@ -132,7 +162,7 @@ export interface PassportMediaAsset {
 }
 
 export interface PropertyPassportDraft {
-  schemaVersion: "1.0";
+  schemaVersion: PropertyPassportSchemaVersion;
   passportId: string;
   createdAt: string;
   complex: ComplexPassportSubject;
@@ -142,6 +172,8 @@ export interface PropertyPassportDraft {
   artifacts: readonly PassportSourceArtifact[];
   evidence: readonly PassportEvidence[];
   facts: readonly PassportFactObservation[];
+  /** Optional for legacy 1.0 snapshots; 1.1 producers should emit an explicit array. */
+  applicability?: readonly PassportFactApplicability[];
   media: readonly PassportMediaAsset[];
 }
 
@@ -270,7 +302,7 @@ export function validatePropertyPassportDraft(
   asOf = new Date().toISOString(),
 ): PassportValidationReport {
   const issues: PassportValidationIssue[] = [];
-  if (draft.schemaVersion !== "1.0") {
+  if (draft.schemaVersion !== "1.0" && draft.schemaVersion !== "1.1") {
     issues.push({
       code: "schema_version_unsupported",
       severity: "BLOCK",
@@ -299,6 +331,7 @@ export function validatePropertyPassportDraft(
   const artifactIds = addUniqueIds(draft.artifacts, "artifact", issues);
   const evidenceIds = addUniqueIds(draft.evidence, "evidence", issues);
   addUniqueIds(draft.facts, "fact_observation", issues);
+  addUniqueIds(draft.applicability ?? [], "fact_applicability", issues);
   addUniqueIds(draft.media, "media", issues);
 
   for (const building of draft.buildings) {
@@ -480,6 +513,31 @@ export function validatePropertyPassportDraft(
         recordId: fact.id,
       });
     }
+    const checkFieldsPresent = [fact.checkedAt, fact.checkedBy, fact.checkEvidenceId]
+      .filter((value) => value !== undefined).length;
+    if (checkFieldsPresent !== 0 && checkFieldsPresent !== 3) {
+      issues.push({
+        code: "fact_recheck_attestation_incomplete",
+        severity: "BLOCK",
+        message: "Повторная проверка должна содержать дату, проверяющего и отдельное доказательство.",
+        subjectId: fact.subjectId,
+        recordId: fact.id,
+      });
+    }
+    if (fact.checkedAt !== undefined) {
+      const checkEvidence = evidenceById.get(fact.checkEvidenceId ?? "");
+      if (!isValidDate(fact.checkedAt) || !isNonEmpty(fact.checkedBy) ||
+          !checkEvidence || checkEvidence.sourceId !== fact.sourceId ||
+          Date.parse(fact.checkedAt) < Date.parse(fact.observedAt)) {
+        issues.push({
+          code: "fact_recheck_attestation_invalid",
+          severity: "BLOCK",
+          message: "Повторная проверка должна ссылаться на корректное доказательство того же источника и не предшествовать первому наблюдению.",
+          subjectId: fact.subjectId,
+          recordId: fact.id,
+        });
+      }
+    }
     if ((fact.status === "VERIFIED" || fact.status === "OPERATOR_CONFIRMED") &&
         (!isNonEmpty(fact.reviewedBy) || !isValidDate(fact.reviewedAt))) {
       issues.push({
@@ -498,6 +556,67 @@ export function validatePropertyPassportDraft(
         message: "Факт требует проверки и не должен автоматически становиться рекламным утверждением.",
         subjectId: fact.subjectId,
         recordId: fact.id,
+      });
+    }
+  }
+
+  const factsById = new Map(draft.facts.map((fact) => [fact.id, fact]));
+  const buildingById = new Map(draft.buildings.map((building) => [building.id, building]));
+  const lotById = new Map(draft.lots.map((lot) => [lot.id, lot]));
+  for (const applicability of draft.applicability ?? []) {
+    const fact = factsById.get(applicability.factId);
+    const evidence = evidenceById.get(applicability.evidenceId);
+    const targets = applicability.targetSubjectIds;
+    const targetIdsUnique = new Set(targets);
+    const sourceScopeRank = fact?.scope === "COMPLEX" ? 0 : fact?.scope === "BUILDING" ? 1 : 2;
+    const targetScopeRank = applicability.targetScope === "BUILDING" ? 1 : 2;
+    if (!fact || sourceScopeRank >= targetScopeRank ||
+        !evidence || evidence.sourceId !== fact.sourceId ||
+        !isNonEmpty(applicability.rationale) ||
+        !isNonEmpty(applicability.reviewedBy) || !isValidDate(applicability.reviewedAt) ||
+        targets.length === 0 || targetIdsUnique.size !== targets.length ||
+        (applicability.effectiveAt !== undefined && !isValidDate(applicability.effectiveAt)) ||
+        (applicability.expiresAt !== undefined && !isValidDate(applicability.expiresAt)) ||
+        (applicability.effectiveAt !== undefined && applicability.expiresAt !== undefined &&
+          Date.parse(applicability.expiresAt) <= Date.parse(applicability.effectiveAt))) {
+      issues.push({
+        code: "fact_applicability_metadata_invalid",
+        severity: "BLOCK",
+        message: "Связь применимости должна ссылаться на факт и доказательство того же источника, иметь нижележащий scope, конкретные уникальные объекты, основание и аттестацию менеджера.",
+        recordId: applicability.id,
+      });
+      continue;
+    }
+    for (const targetId of targets) {
+      const targetExists = applicability.targetScope === "BUILDING"
+        ? buildingById.has(targetId)
+        : lotById.has(targetId);
+      const hierarchyMatches = fact.scope === "COMPLEX"
+        ? applicability.targetScope === "BUILDING"
+          ? buildingById.get(targetId)?.complexId === fact.subjectId
+          : (() => {
+              const lot = lotById.get(targetId);
+              return !!lot && buildingById.get(lot.buildingId)?.complexId === fact.subjectId;
+            })()
+        : fact.scope === "BUILDING" && applicability.targetScope === "LOT"
+          ? lotById.get(targetId)?.buildingId === fact.subjectId
+          : false;
+      if (!targetExists || !hierarchyMatches) {
+        issues.push({
+          code: "fact_applicability_target_mismatch",
+          severity: "BLOCK",
+          message: "Факт нельзя распространить на объект вне иерархии исходного ЖК или корпуса.",
+          subjectId: targetId,
+          recordId: applicability.id,
+        });
+      }
+    }
+    if (!isPassportFactApplicabilityCurrent(applicability, asOf)) {
+      issues.push({
+        code: "fact_applicability_not_current",
+        severity: "REVIEW",
+        message: "Период применимости факта ещё не начался или уже завершился.",
+        recordId: applicability.id,
       });
     }
   }
