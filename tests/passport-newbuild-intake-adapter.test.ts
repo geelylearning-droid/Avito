@@ -181,7 +181,7 @@ test("availability recheck reviewer and evidence locator survive the passport ad
       ? { ...source, kind: "AUTHORIZED_INVENTORY" as const, authority: "AUTHORIZED_INVENTORY" as const }
       : source),
     facts: input.facts.map((fact) => fact.factKey === "lot.availability"
-      ? { ...fact, checkedAt: timestamp, checkedBy: "manager-1", checkEvidenceId: "evidence-1" }
+      ? { ...fact, checkedAt: timestamp, checkedBy: "manager-1", checkEvidenceId: "evidence-2" }
       : fact),
   }, {
     listingScope: "LOT",
@@ -190,7 +190,8 @@ test("availability recheck reviewer and evidence locator survive the passport ad
   });
   const availability = result.profile.lots[0]?.facts.find((fact) => fact.key === "lot.availability");
   assert.equal(availability?.checkedBy, "manager-1");
-  assert.equal(availability?.checkEvidenceReference, "page:4/table:2/row:3");
+  assert.equal(availability?.checkEvidenceReference, "inventory/lot-1/status");
+  assert.equal(availability?.verified, true);
 });
 
 test("complex facts reach a selected lot only through an explicit reviewed applicability relation", () => {
