@@ -706,7 +706,7 @@ passportMapButton.addEventListener("click",async()=>{
   const response=await fetch('/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/artifacts/'+encodeURIComponent(passportArtifactId)+'/map',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mappings})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сопоставить факты");
   const latestResponse=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId),{cache:"no-store"});const latestData=await latestResponse.json();if(!latestResponse.ok)throw new Error(latestData.error||"Не удалось обновить паспорт");passportWorkspaceState.passport=latestData.passport;passportWorkspaceState.version=latestData.version.version;\n  passportCandidateResults.innerHTML=(data.factCandidates||[]).length?"":'<p class="muted">Ни одно сопоставление не прошло проверку. Проверьте локаторы и ключи.</p>';
-  passportCandidateResults.innerHTML+=(data.factCandidates||[]).map(f=>'<article class="result" data-passport-fact="'+esc(f.id)+'"><div class="result-top"><strong>Проверка факта: '+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div><div class="muted">'+esc(f.scope)+' / '+esc(f.subjectId)+'</div><p>'+esc(String(f.rawValue??""))+'</p><div class="field"><label>Причина / источник решения</label><input data-review-rationale placeholder="Основание решения" maxlength="1000"></div><div class="field"><label>Исправленное значение (только для исправления)</label><input data-review-value placeholder="Новое значение"></div><div class="result-actions"><button class="copy" type="button" data-fact-action="APPROVE">Подтвердить</button><button class="copy" type="button" data-fact-action="REJECT">Отклонить</button><button class="copy" type="button" data-fact-action="CORRECT">Исправить</button></div></article>').join("");\n  passportStatus.textContent="Создана новая DRAFT-версия. Кандидатов: "+(data.factCandidates||[]).length+". Ничего не подтверждено автоматически.";
+  passportCandidateResults.innerHTML+=(data.factCandidates||[]).map(f=>'<article class="result" data-passport-fact="'+esc(f.id)+'"><div class="result-top"><strong>Проверка факта: '+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div><div class="muted">'+esc(f.scope)+' / '+esc(f.subjectId)+'</div><p>'+esc(String(f.rawValue??""))+'</p><div class="field"><label>Причина / источник решения</label><input data-review-rationale placeholder="Основание решения" maxlength="1000"></div><div class="field"><label>Исправленное значение (только для исправления)</label><input data-review-value placeholder="Новое значение"></div><div class="result-actions"><button class="copy" type="button" data-fact-action="RECHECK">Проверить актуальность</button><button class="copy" type="button" data-fact-action="APPROVE">Подтвердить</button><button class="copy" type="button" data-fact-action="REJECT">Отклонить</button><button class="copy" type="button" data-fact-action="CORRECT">Исправить</button></div></article>').join("");\n  passportStatus.textContent="Создана новая DRAFT-версия. Кандидатов: "+(data.factCandidates||[]).length+". Ничего не подтверждено автоматически.";
   await passportRefreshVersions();
  }catch(error){passportStatus.textContent=error.message;}
  finally{passportMapButton.disabled=false;}
@@ -1362,12 +1362,15 @@ const server = createServer(async (req, res) => {
       if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
       const raw = await readBody(req, 16_000);
       if (!isObject(raw) || !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
-          typeof raw.factId !== "string" || !["APPROVE", "REJECT", "CORRECT"].includes(String(raw.action))) {
-        sendJson(res, 400, { error: "Передайте expectedVersion, factId и action: APPROVE / REJECT / CORRECT." }); return;
+          typeof raw.factId !== "string" || !["APPROVE", "RECHECK", "REJECT", "CORRECT"].includes(String(raw.action))) {
+        sendJson(res, 400, { error: "Передайте expectedVersion, factId и action: APPROVE / RECHECK / REJECT / CORRECT." }); return;
       }
       let decision: PassportFactDecision;
       if (raw.action === "APPROVE") decision = { action: "APPROVE" };
-      else if (raw.action === "REJECT") {
+      else if (raw.action === "RECHECK") {
+        if (typeof raw.rationale !== "string") { sendJson(res, 400, { error: "Для повторной проверки укажите основание." }); return; }
+        decision = { action: "RECHECK", rationale: raw.rationale };
+      } else if (raw.action === "REJECT") {
         if (typeof raw.rationale !== "string") { sendJson(res, 400, { error: "Для отклонения укажите причину." }); return; }
         decision = { action: "REJECT", rationale: raw.rationale };
       } else {
