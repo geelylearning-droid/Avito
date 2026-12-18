@@ -86,14 +86,50 @@ export class PostgresBulkPublicationPreparationStore {
     try {
       await client.query("BEGIN");
       const employee = await client.query(
-        `SELECT id FROM content_studio_users
+        `SELECT id,role FROM content_studio_users
          WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
          FOR SHARE`,
         [userId],
       );
-      if (!employee.rows.length) {
+      const role = employee.rows[0]?.role;
+      if (!role) {
         await client.query("COMMIT");
         return false;
+      }
+      // Preflight current property grants before taking the batch lock. The
+      // identity binder and final content save re-check the grant under locks
+      // immediately before binding/generation, so revocation after queue is safe.
+      if (String(role) === "reviewer") {
+        const candidates = await client.query(
+          `SELECT DISTINCT item.mapped_payload->>'verifiedPropertyId' AS property_id
+           FROM bulk_publication_batch_items item
+           INNER JOIN bulk_publication_batches batch ON batch.id=item.batch_id
+           WHERE item.batch_id=$1::uuid AND batch.created_by_user_id=$2::uuid
+             AND batch.status='COMPLETED' AND batch.mapping_status='COMPLETED'
+             AND item.status='NEEDS_REVIEW' AND item.mapping_status='APPLIED'
+             AND item.source_id IS NOT NULL
+             AND item.mapped_payload->>'sourceId'=item.source_id
+             AND NULLIF(item.mapped_payload->>'verifiedPropertyId','') IS NOT NULL
+           ORDER BY property_id`,
+          [batchId,userId],
+        );
+        const propertyIds = [...new Set(candidates.rows
+          .map(row => String(row.property_id ?? "").trim().toLowerCase())
+          .filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)))].sort();
+        if (propertyIds.length) {
+          const grants = await client.query(
+            `SELECT property_id::text AS property_id
+             FROM content_studio_property_grants
+             WHERE user_id=$1::uuid AND property_id=ANY($2::uuid[])
+             ORDER BY property_id FOR SHARE`,
+            [userId,propertyIds],
+          );
+          const granted = new Set(grants.rows.map(row => String(row.property_id).toLowerCase()));
+          if (propertyIds.some(propertyId => !granted.has(propertyId))) {
+            await client.query("COMMIT");
+            return false;
+          }
+        }
       }
       const locked = await client.query(
         `SELECT status, mapping_status, preparation_status
