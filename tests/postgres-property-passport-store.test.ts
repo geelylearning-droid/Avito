@@ -422,11 +422,11 @@ test("lists normalized facts from latest version with bounded filters and pagina
   const select = fake.calls.find((call) => call.sql.includes("FROM property_passport_facts AS facts") && call.sql.includes("JOIN property_passport_subjects"));
   assert.ok(count);
   assert.ok(select);
-  assert.match(count.sql, /MAX\\(version\\)/);
-  assert.match(select.sql, /facts\\.subject_scope = \\$2/);
-  assert.match(select.sql, /facts\\.subject_id = \\$3/);
-  assert.match(select.sql, /facts\\.status = \\$4/);
-  assert.match(select.sql, /LIMIT \\$5 OFFSET \\$6/);
+  assert.match(count.sql, /MAX\(version\)/);
+  assert.match(select.sql, /facts\.subject_scope = \$2/);
+  assert.match(select.sql, /facts\.subject_id = \$3/);
+  assert.match(select.sql, /facts\.status = \$4/);
+  assert.match(select.sql, /LIMIT \$5 OFFSET \$6/);
   assert.deepEqual(select.params, ["passport-1", "BUILDING", "building-1", "CANDIDATE", 25, 50]);
   assert.equal(fake.wasReleased(), true);
 });
