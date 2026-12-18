@@ -211,12 +211,21 @@ export class PostgresPropertyPassportStore {
 
 
   async listNormalizedFacts(passportId: string, filters: {
-    scope?: "COMPLEX" | "BUILDING" | "LOT"; subjectId?: string; status?: string; limit?: number; offset?: number;
+    version?: number; scope?: "COMPLEX" | "BUILDING" | "LOT"; subjectId?: string; status?: string; limit?: number; offset?: number;
   } = {}): Promise<NormalizedPassportFactPage> {
     const limit = Math.min(100, Math.max(1, Math.trunc(filters.limit ?? 50)));
     const offset = Math.max(0, Math.trunc(filters.offset ?? 0));
-    const conditions = ["facts.passport_id = $1", "facts.passport_version = (SELECT MAX(version) FROM property_passport_versions WHERE passport_id = $1)"];
+    const conditions = ["facts.passport_id = $1"];
     const params: unknown[] = [passportId];
+    if (filters.version !== undefined) {
+      if (!Number.isSafeInteger(filters.version) || filters.version < 1) {
+        throw new Error("Passport fact history version must be a positive safe integer.");
+      }
+      params.push(filters.version);
+      conditions.push("facts.passport_version = $" + params.length);
+    } else {
+      conditions.push("facts.passport_version = (SELECT MAX(version) FROM property_passport_versions WHERE passport_id = $1)");
+    }
     if (filters.scope) { params.push(filters.scope); conditions.push("facts.subject_scope = $" + params.length); }
     if (filters.subjectId) { params.push(filters.subjectId); conditions.push("facts.subject_id = $" + params.length); }
     if (filters.status) { params.push(filters.status); conditions.push("facts.status = $" + params.length); }
