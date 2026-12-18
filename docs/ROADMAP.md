@@ -379,14 +379,14 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 
 ### P1.13 — normalized property fact/evidence read model
 
-**Status: IMPLEMENTED IN CODE; CI and PostgreSQL migration verification pending.**
+**Status: IMPLEMENTED IN CODE; CI PASSED (1,016 tests, 0 failures); PostgreSQL migration verification pending.**
 
 - Reuse the existing canonical domain model and JSON Schema; no parallel fact schema introduced.
 - Added migration 0057 with immutable version-scoped relational projection tables for subjects, sources, artifact metadata, evidence, fact observations, applicability + explicit targets, and media.
 - Added indexes for fact-key/scope/subject/version lookup, status, source authority and evidence locator.
 - Added `property_passport_latest_facts` view for the latest saved passport version.
 - Updated `PostgresPropertyPassportStore.saveVersion` to persist snapshot + normalized projection + raw artifact bytes in one transaction.
-- Added tests asserting projection rows are written and any projection failure rolls back the entire version transaction.
+- Added tests asserting projection rows are written and any projection failure rolls back the entire version transaction. CI run `50359941911` passed TypeScript, repository sanity and all 1,016 tests (0 failures).
 - Canonical JSON snapshot remains source of truth; SQL projection is read-only and append-only.
 - Notion remains interim operator review UI and is not represented as a normalized evidence database.
 
