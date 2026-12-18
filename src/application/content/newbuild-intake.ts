@@ -14,6 +14,8 @@ export interface NewBuildFact {
   sourceReference?: string;
   evidenceReference?: string;
   checkedAt?: string;
+  checkedBy?: string;
+  checkEvidenceReference?: string;
   buildingId?: string;
   /** Keeps original scope while recording the explicitly approved target lot. */
   appliesTo?: {
@@ -113,7 +115,8 @@ export function validateLotAvailability(
     const available = ["available", "in stock", "for sale", "в продаже"].includes(value) ||
       value.startsWith("свобод") || value.startsWith("доступн");
     if (!availability || availability.scope !== "LOT" || availability.appliesTo !== undefined ||
-        !availability.verified || !fresh) {
+        !availability.verified || !fresh || !availability.checkedBy?.trim() ||
+        !availability.checkEvidenceReference?.trim()) {
       return [{
         code: "lot_availability_unconfirmed",
         severity: "BLOCK" as const,
@@ -137,7 +140,9 @@ export function validateNewBuildIntake(
   profile: NewBuildIntakeProfile,
   asOf = new Date().toISOString(),
 ): NewBuildIntakeReport {
-  const issues: NewBuildIntakeIssue[] = [];
+  const issues: NewBuildIntakeIssue[] = [
+    ...validateLotAvailability(profile, asOf),
+  ];
   const lotIds = new Set(profile.lots.map((lot) => lot.id));
   const seenLotIds = new Set<string>();
   const buildingIds = new Set((profile.buildingFacts ?? []).map((item) => item.buildingId));
