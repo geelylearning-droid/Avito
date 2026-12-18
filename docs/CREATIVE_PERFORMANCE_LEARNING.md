@@ -179,3 +179,12 @@ Buyer Brief — приоритетный источник конкретного
 - CRM/financial outcome linkage и полнота данных остаются обязательными gates для квалифицированной и экономической конверсии.
 - Ни один из текущих исследовательских документов не доказывает универсальную лучшую формулу заголовка, описания, фотографии, CTA или JTBD.
 - Source research on headlines/JTBD is now integrated as subordinate references; this does not mean the market hypotheses are validated or that a live multi-component experiment system exists.
+
+
+## First common read-model slice
+
+The first read-only aggregation slice is implemented in `src/application/experiments/creative-experiment-read-model.ts` for the existing TITLE and DESCRIPTION stores. It normalizes component, lifecycle, matched-listing design, assignment/version references, metric denominator and evidence status without erasing source-specific limitations. Title results remain matched-listing comparisons (never causal); description results remain `OBSERVATION_ONLY`, and metrics are withheld if evaluation-history integrity is not verified.
+
+Content Studio now exposes `GET /api/creative-experiments`, which reads the existing stores and returns a unified summary; it does not create or mutate experiments. The adapter tests passed CI run `50374831435` (repository sanity, typecheck and tests). API integration commit `217e8d95b0866aa1f4ed092ab944fcc9372ef300` is awaiting CI run `50375000728` at the time of this update.
+
+This is not yet a unified operator panel. Generic decision-learning and media-proposal adapters, panel UI, authorized source integration and live database migration verification remain open. No new experiment store or database migration was introduced.
