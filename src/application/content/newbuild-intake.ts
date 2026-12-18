@@ -72,6 +72,15 @@ function validDate(value: string | undefined): boolean {
 export function validateNewBuildIntake(profile: NewBuildIntakeProfile): NewBuildIntakeReport {
   const issues: NewBuildIntakeIssue[] = [];
   const lotIds = new Set(profile.lots.map((lot) => lot.id));
+  const seenLotIds = new Set<string>();
+  for (const lot of profile.lots) {
+    if (!lot.id.trim()) {
+      issues.push({ code: "lot_id_missing", severity: "BLOCK", message: "У каждого лота должен быть непустой ID." });
+    } else if (seenLotIds.has(lot.id)) {
+      issues.push({ code: "lot_id_duplicate", severity: "BLOCK", message: "ID лота повторяется; факты разных квартир могут смешаться.", lotId: lot.id });
+    }
+    seenLotIds.add(lot.id);
+  }
 
   if (!profile.city.trim()) issues.push({ code: "city_missing", severity: "BLOCK", message: "Укажите город новостройки." });
   if (!profile.complexName.trim()) issues.push({ code: "complex_missing", severity: "BLOCK", message: "Укажите название ЖК." });
@@ -87,7 +96,20 @@ export function validateNewBuildIntake(profile: NewBuildIntakeProfile): NewBuild
   }
 
   for (const lot of profile.lots) {
+    const seenFactKeys = new Set<string>();
     for (const fact of lot.facts) {
+      const factKey = typeof fact.key === "string" ? fact.key.trim() : "";
+      if (!factKey) {
+        issues.push({ code: "lot_fact_key_missing", severity: "BLOCK", message: "У факта квартиры должен быть непустой ключ.", lotId: lot.id });
+      } else if (seenFactKeys.has(factKey)) {
+        issues.push({ code: "lot_fact_key_duplicate", severity: "BLOCK", message: "Ключ характеристики повторяется внутри одного лота.", lotId: lot.id });
+      }
+      seenFactKeys.add(factKey);
+      if ((typeof fact.value === "string" && !fact.value.trim()) ||
+          (typeof fact.value === "number" && !Number.isFinite(fact.value)) ||
+          (typeof fact.value !== "string" && typeof fact.value !== "number")) {
+        issues.push({ code: "lot_fact_value_invalid", severity: "BLOCK", message: "У факта квартиры должно быть непустое текстовое или конечное числовое значение.", lotId: lot.id });
+      }
       if (fact.scope !== "LOT") {
         issues.push({ code: "lot_fact_scope_mismatch", severity: "BLOCK", message: "Факт ЖК нельзя хранить среди фактов отдельного лота.", lotId: lot.id });
       }
@@ -96,7 +118,20 @@ export function validateNewBuildIntake(profile: NewBuildIntakeProfile): NewBuild
       }
     }
   }
+  const seenComplexFactKeys = new Set<string>();
   for (const fact of profile.complexFacts) {
+    const factKey = typeof fact.key === "string" ? fact.key.trim() : "";
+    if (!factKey) {
+      issues.push({ code: "complex_fact_key_missing", severity: "BLOCK", message: "У факта ЖК должен быть непустой ключ." });
+    } else if (seenComplexFactKeys.has(factKey)) {
+      issues.push({ code: "complex_fact_key_duplicate", severity: "BLOCK", message: "Ключ характеристики повторяется среди фактов ЖК." });
+    }
+    seenComplexFactKeys.add(factKey);
+    if ((typeof fact.value === "string" && !fact.value.trim()) ||
+        (typeof fact.value === "number" && !Number.isFinite(fact.value)) ||
+        (typeof fact.value !== "string" && typeof fact.value !== "number")) {
+      issues.push({ code: "complex_fact_value_invalid", severity: "BLOCK", message: "У факта ЖК должно быть непустое текстовое или конечное числовое значение." });
+    }
     if (fact.scope !== "COMPLEX") {
       issues.push({ code: "complex_fact_scope_mismatch", severity: "BLOCK", message: "Факт отдельной квартиры нельзя хранить среди фактов ЖК." });
     }
@@ -106,7 +141,14 @@ export function validateNewBuildIntake(profile: NewBuildIntakeProfile): NewBuild
   }
 
   const eligibleMediaIds: string[] = [];
+  const seenMediaIds = new Set<string>();
   for (const media of profile.media) {
+    if (!media.id.trim()) {
+      issues.push({ code: "media_id_missing", severity: "BLOCK", message: "У каждого изображения должен быть непустой ID." });
+    } else if (seenMediaIds.has(media.id)) {
+      issues.push({ code: "media_id_duplicate", severity: "BLOCK", message: "ID изображения повторяется; оценка и связь с лотом неоднозначны.", mediaId: media.id });
+    }
+    seenMediaIds.add(media.id);
     if (media.subjectScope === "LOT" && (!media.lotId || !lotIds.has(media.lotId))) {
       issues.push({ code: "media_lot_link_missing", severity: "REVIEW", message: "Не подтверждена связь материала с конкретным лотом.", mediaId: media.id });
     }
