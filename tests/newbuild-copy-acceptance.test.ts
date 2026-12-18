@@ -50,6 +50,30 @@ function content(description: string, audience = "Покупатель перв�
   };
 }
 
+
+test("complete evidence-backed new-build draft can pass the 9-of-10 publication gate", () => {
+  const description = "ЖК Метрополь, Воронеж, 12 этаж, 42,6 м². Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут.";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content(description, "Пара, которой нужна отдельная спальня"),
+    facts: completeFacts,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Подобрать квартиру с отдельной спальней и кухней-гостиной",
+      concerns: [
+        "Нужна отдельная спальня для личного пространства",
+        "Важно оценить размер общей зоны",
+        "Нужно понимать ежедневные маршруты",
+      ],
+    },
+    leadMagnetAssets,
+  });
+  assert.equal(report.status, "READY", JSON.stringify({
+    score: report.score, checks: report.checks, blockers: report.hardBlockers,
+  }));
+  assert.ok(report.score >= 9);
+  assert.equal(report.hardBlockers.length, 0);
+});
+
 test("new-build acceptance blocks phone solicitation, service notes, generic headings and multiple CTAs", () => {
   const report = evaluateNewBuildCopyAcceptance({
     content: content("ЖК Метрополь, 12 этаж, 42,6 м². Позвоните нам. Перед публикацией необходимо подтвердить срок.\nО квартире\nНапишите в чат."),
