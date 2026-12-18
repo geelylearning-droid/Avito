@@ -146,3 +146,36 @@ test("new-build acceptance does not pass a lead magnet without a real asset and 
   });
   assert.ok(report.hardBlockers.includes("ready_lead_magnet_missing"));
 });
+
+
+test("Metropol reference case stays non-publishable when location, delivery, deal, finish and lead magnet are missing", () => {
+  const knownFacts = [
+    fact("complex", "ЖК Метрополь"),
+    fact("rooms", 1),
+    fact("areaM2", 42.6),
+    fact("floor", 12),
+    fact("floorsTotal", 17),
+    fact("priceRubles", 8950000),
+    fact("bedroomAreaM2", 13.1),
+    fact("kitchenAreaM2", 18.2),
+  ];
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня 13,1 м² и кухня-гостиная 18,2 м²."),
+    facts: knownFacts,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Понять, подходит ли планировка для двух отдельных сценариев использования",
+      concerns: ["Отдельная спальня", "Размер общей зоны", "Понять цену и сроки покупки"],
+    },
+    leadMagnetAssets: [],
+  });
+  assert.equal(report.status, "NEEDS_DATA");
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:developer"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:city"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:district"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:delivery"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:deal"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:finish"));
+  assert.ok(report.hardBlockers.includes("ready_lead_magnet_missing"));
+  assert.ok(report.managerQuestions.some((question) => question.includes("срок сдачи")));
+});
