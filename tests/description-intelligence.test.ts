@@ -106,7 +106,11 @@ test("quality is an explainable seven-dimension rubric, not a business KPI", () 
 test("clean factual Metropol-style draft receives dimension-level evidence without a synthetic KPI score", () => {
   const result = analyzeDescriptionIntelligence({
     content: {
-      ...content("2-комнатная квартира площадью 56 м². Кухня-гостиная 18 м². До метро 12 минут пешком. Напишите нам."),
+      ...content("2-комнатная квартира площадью 56 м². Кухня-гостиная 18 м². До метро 12 минут пешком. Напишите нам.", [
+        { claim: "rooms=2", provenance: { source: "operator" as const, observedAt: at } },
+        { claim: "areaM2=56", provenance: { source: "operator" as const, observedAt: at } },
+        { claim: "transport=12 минут пешком до метро", provenance: { source: "operator" as const, observedAt: at } },
+      ]),
       audience: "Семья с детьми",
     },
     facts,
