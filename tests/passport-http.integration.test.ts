@@ -1015,7 +1015,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     await bulkMappingEditor.locator('select[data-source-column="object_id"]').selectOption("sourceId");
     await bulkMappingEditor.locator('select[data-source-column="area"]').selectOption("areaM2");
     await bulkMappingEditor.getByRole("button",{name:"Сохранить сопоставление и прикрепить к пакету"}).click();
-    await bulkMappingEditor.getByText(/Сохранено и прикреплено/).waitFor({state:"visible"});
+    await bulkMappingEditor.getByText(/К пакету уже прикреплён неизменяемый снимок сопоставления/).waitFor({state:"visible"});
 
     await page.locator("#bulk-refresh").click();
     const queueBulkButton=page.getByRole("button",{name:"Поставить в очередь офлайн-проверки"});
