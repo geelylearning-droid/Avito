@@ -298,6 +298,18 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <p class="hint" id="passport-facts-meta" aria-live="polite">Реестр ещё не загружен.</p>
         <div id="passport-facts-list" class="facts"></div>
       </div>
+      <div class="result" style="margin-top:18px" id="passport-copy-generation">
+        <h3>Создать объявление из паспорта</h3>
+        <p class="hint">Генератор использует последнюю версию паспорта и только подтверждённые факты выбранной квартиры. Факты ЖК/корпуса учитываются лишь при явной связи применимости.</p>
+        <div class="twocol">
+          <div class="field"><label for="passport-copy-lot">Квартира</label><select id="passport-copy-lot"><option value="">Сначала откройте паспорт</option></select></div>
+          <div class="field"><label for="passport-copy-stage">Стадия строительства</label><select id="passport-copy-stage"><option value="PLANNED">Планируется</option><option value="UNDER_CONSTRUCTION" selected>Строится</option><option value="COMMISSIONED">Введён в эксплуатацию</option><option value="UNKNOWN">Не подтверждена</option></select></div>
+        </div>
+        <div class="field"><label for="passport-copy-audience">Целевая аудитория (необязательно)</label><input id="passport-copy-audience" maxlength="500" placeholder="Например: семья с одним ребёнком"></div>
+        <button class="copy" id="passport-copy-generate" type="button" disabled>Сгенерировать варианты объявления</button>
+        <p class="hint" id="passport-copy-status" aria-live="polite">Откройте сохранённый паспорт, чтобы продолжить.</p>
+        <div id="passport-copy-results" class="facts"></div>
+      </div>
       <div class="result" style="margin-top:18px">
         <h3>Применимость фактов</h3>
         <p class="hint">Явно укажите, на какие конкретные корпуса или квартиры распространяется подтверждённый факт. Связи можно отозвать; старые версии сохраняются.</p>
@@ -667,6 +679,36 @@ function passportRenderMappingRows(blocks){
  passportMappingRows.innerHTML=items.map((item,index)=>'<article class="result"><div class="result-top"><span class="angle">'+esc(item.kind)+'</span><span class="muted">'+esc(item.locator)+'</span></div><p style="white-space:pre-wrap">'+esc(item.text)+'</p><select class="field" data-passport-mapping="'+index+'" data-locator="'+esc(item.locator)+'"><option value="">Не сопоставлять</option>'+choices.map(choice=>'<option value="'+esc(choice.value)+'">'+esc(choice.label)+'</option>').join("")+'</select></article>').join("")||'<p class="muted">В документе не найдено текстовых фрагментов для сопоставления.</p>';
  passportMapButton.disabled=items.length===0||choices.length===0;
 }
+function passportRenderCopyLotOptions(){
+ const select=document.getElementById("passport-copy-lot");
+ const previous=select.value;
+ const lots=passportWorkspaceState?.passport?.lots||[];
+ select.innerHTML=lots.map(lot=>'<option value="'+esc(lot.id)+'">'+esc(lot.unitReference||lot.id)+'</option>').join("")||'<option value="">В паспорте нет квартир</option>';
+ if(lots.some(lot=>lot.id===previous))select.value=previous;
+ document.getElementById("passport-copy-generate").disabled=!passportWorkspaceState||lots.length===0;
+}
+async function passportGenerateFromSelectedLot(){
+ const status=document.getElementById("passport-copy-status"),results=document.getElementById("passport-copy-results");
+ if(!passportWorkspaceState){status.textContent="Сначала откройте паспорт.";return;}
+ const selectedLotId=document.getElementById("passport-copy-lot").value;
+ if(!selectedLotId){status.textContent="Выберите квартиру.";return;}
+ const button=document.getElementById("passport-copy-generate");button.disabled=true;status.textContent="Проверяем паспорт и готовим варианты…";results.innerHTML="";
+ try{
+  const response=await fetch("/api/property-passport/draft",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
+   passportId:passportWorkspaceState.passportId,selectedLotId,
+   constructionStage:document.getElementById("passport-copy-stage").value,
+   audience:document.getElementById("passport-copy-audience").value.trim()
+  })});
+  const data=await response.json();if(!response.ok){
+   status.textContent=data.error||"Генерация заблокирована.";
+   results.innerHTML=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
+   return;
+  }
+  status.textContent="Создано вариантов: "+data.variants.length+" · паспорт v"+data.passportVersion+" · сохранено: "+(data.saved?"да":"нет")+" · к публикации готово: "+(data.publicationReady?"да":"нет");
+  results.innerHTML=(data.variants||[]).map(variant=>'<article class="result"><div class="result-top"><strong>'+esc(variant.angle)+'</strong><span class="verdict '+(variant.complianceStatus==="PASSED"?"ok":"review")+'">'+esc(variant.complianceStatus)+'</span></div><h4>'+esc(variant.title)+'</h4><p>'+esc(variant.description)+'</p><details><summary>Факты и источники ('+variant.usedFacts.length+')</summary>'+(variant.usedFacts||[]).map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance.sourceRecordId||"")+' · '+esc(item.provenance.evidenceReference||"")+'</p>').join("")+'</details></article>').join("");
+ }catch(error){status.textContent=error.message||"Не удалось создать объявление.";}
+ finally{button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0;}
+}
 function passportFormatValue(value){
  if(value===null||value===undefined)return "—";
  if(typeof value==="string")return value;
@@ -678,6 +720,7 @@ function passportSafeSourceUrl(value){
 }
 async function passportRefreshFactRegistry(){
  if(!passportWorkspaceState)return;
+ passportRenderCopyLotOptions();
  const meta=document.getElementById("passport-facts-meta"),list=document.getElementById("passport-facts-list");
  meta.textContent="Загружаем факты из PostgreSQL…";
  const query=new URLSearchParams({limit:"100"});
@@ -703,6 +746,7 @@ async function passportRefreshFactRegistry(){
  }catch(error){meta.textContent=error.message;list.innerHTML="";}
 }
 document.getElementById("passport-facts-refresh").addEventListener("click",passportRefreshFactRegistry);
+document.getElementById("passport-copy-generate").addEventListener("click",passportGenerateFromSelectedLot);
 document.getElementById("passport-facts-scope").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-status").addEventListener("change",passportRefreshFactRegistry);
 function passportRenderReviewCards(facts){
