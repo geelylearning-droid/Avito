@@ -175,7 +175,13 @@ function numericClaimHasMatchingFact(claim: string, facts: readonly VerifiedProp
   const normalized = normalizeNumber(number);
   const lower = claim.toLocaleLowerCase("ru");
   const position = fullText.indexOf(claim);
-  const context = fullText.slice(Math.max(0, position - 48), Math.max(0, position)).toLocaleLowerCase("ru");
+  const contextWindow = fullText.slice(Math.max(0, position - 80), Math.max(0, position)).toLocaleLowerCase("ru");
+  const sentenceBoundary = Math.max(
+    contextWindow.lastIndexOf("."), contextWindow.lastIndexOf("!"),
+    contextWindow.lastIndexOf("?"), contextWindow.lastIndexOf(";"),
+    contextWindow.lastIndexOf("\\n"),
+  );
+  const context = contextWindow.slice(sentenceBoundary + 1);
   let eligible: VerifiedPropertyFact[];
   if (/комнатн/i.test(lower)) {
     eligible = facts.filter((fact) => fact.key === "rooms");
