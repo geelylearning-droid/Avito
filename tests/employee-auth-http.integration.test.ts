@@ -390,6 +390,26 @@ test("employee login creates opaque session, exposes CSRF token and supports log
     });
     assert.equal(reviewerUnassignedPhotoLibrary.status, 404, "property-scoped legacy reads must hide ungranted properties");
 
+    const reviewerPhotoCover = await fetch(origin + "/api/photo-cover", {
+      method: "POST",
+      headers: { Cookie: reviewerCookie, Origin: origin, "X-CSRF-Token": reviewerCsrfToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ propertyId, photoId: randomUUID() }),
+    });
+    assert.equal(reviewerPhotoCover.status, 404);
+    assert.match(await reviewerPhotoCover.text(), /Фотография не найдена/,
+      "a granted reviewer must pass role, CSRF and property-grant checks before photo-specific validation");
+
+    const photoUnassignedPropertyId = randomUUID();
+    await pool.query("INSERT INTO properties(id) VALUES ($1::uuid)", [photoUnassignedPropertyId]);
+    const reviewerUnassignedPhotoCover = await fetch(origin + "/api/photo-cover", {
+      method: "POST",
+      headers: { Cookie: reviewerCookie, Origin: origin, "X-CSRF-Token": reviewerCsrfToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ propertyId: photoUnassignedPropertyId, photoId: randomUUID() }),
+    });
+    assert.equal(reviewerUnassignedPhotoCover.status, 404);
+    assert.match(await reviewerUnassignedPhotoCover.text(), /доступ не выдан/,
+      "reviewer photo writes must remain fenced to explicitly granted properties");
+
     const reviewerPropertyAccess = await fetch(origin + "/api/pkp/properties/" + propertyId + "/facts", {
       headers: { Cookie: reviewerCookie },
     });
