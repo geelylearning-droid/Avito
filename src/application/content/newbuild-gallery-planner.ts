@@ -83,6 +83,10 @@ export function planNewBuildGallery(
     : [];
 
   const reviewIssues = intake.issues.map((issue) => issue.code);
+  for (const assessment of assessments) {
+    if (assessment.issues.includes("watermark_detected")) reviewIssues.push("media_watermark_requires_review:" + assessment.photoId);
+    if (assessment.issues.includes("text_overlay_detected")) reviewIssues.push("media_text_overlay_requires_review:" + assessment.photoId);
+  }
   if (eligible.length !== profile.media.length) reviewIssues.push("some_media_not_eligible_or_not_assessed");
   if (coverCandidates.length === 0) reviewIssues.push("no_evidence_supported_cover_candidate");
 
