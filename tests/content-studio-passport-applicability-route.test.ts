@@ -54,3 +54,11 @@ test("passport-backed draft endpoint is authenticated and uses only the latest s
   assert.ok(body.includes("provenance: claim.provenance"), "response must preserve claim evidence lineage");
   assert.ok(body.includes("не публикуются автоматически"), "generation must never publish automatically");
 });
+
+test("Content Studio exposes passport-backed listing generation for one explicitly selected lot", () => {
+  assert.ok(source.includes('id="passport-copy-lot"'), "operator must choose a concrete apartment");
+  assert.ok(source.includes('id="passport-copy-stage"'), "construction stage must be selected");
+  assert.ok(source.includes('id="passport-copy-generate"'), "operator must have an explicit generation action");
+  assert.ok(source.includes('fetch("/api/property-passport/draft"'), "UI must call the passport-backed draft endpoint");
+  assert.ok(source.includes("passportRenderCopyLotOptions()"), "lot choices must come from the currently opened passport");
+});
