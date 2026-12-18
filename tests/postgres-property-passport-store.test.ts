@@ -67,7 +67,29 @@ const version: PropertyPassportVersion = {
   },
 };
 
-function fakePool(options: { failOnArtifact?: boolean } = {}) {
+
+const docxBytes = Buffer.from("synthetic docx upload bytes", "utf8");
+const docxSha256 = createHash("sha256").update(docxBytes).digest("hex");
+const docxArtifact = {
+  id: "docx-artifact-1",
+  sourceId: "source-1",
+  storageRef: "passport-upload:docx-artifact-1",
+  mediaType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  sha256: docxSha256,
+  byteSize: docxBytes.byteLength,
+  capturedAt: "2026-12-18T13:00:00.000Z",
+};
+const docxVersion: PropertyPassportVersion = {
+  ...version,
+  id: "passport-version-docx-1",
+  snapshot: {
+    ...version.snapshot,
+    artifacts: [docxArtifact],
+    evidence: [{ ...version.snapshot.evidence[0]!, artifactId: docxArtifact.id }],
+  },
+};
+
+function fakePool(options: { failOnArtifact?: boolean; failOnUpload?: boolean } = {}) {
   const calls: Array<{ sql: string; params?: unknown[] }> = [];
   let released = false;
   const pool = {
@@ -77,6 +99,9 @@ function fakePool(options: { failOnArtifact?: boolean } = {}) {
           calls.push({ sql, params });
           if (options.failOnArtifact && sql.includes("INSERT INTO property_source_artifacts")) {
             throw new Error("artifact insert failed");
+          }
+          if (options.failOnUpload && sql.includes("INSERT INTO property_passport_upload_artifacts")) {
+            throw new Error("upload insert failed");
           }
           return { rows: [] };
         },
@@ -167,6 +192,53 @@ test("requires every referenced HTML artifact to exist durably in this or an ear
     version,
     rawArtifacts: [],
   }), /missing from durable storage/i);
+  assert.equal(fake.calls.at(-1)?.sql, "ROLLBACK");
+  assert.equal(fake.wasReleased(), true);
+});
+
+test("persists original DOCX bytes, safe filename and authenticated uploader with the passport version", async () => {
+  const fake = fakePool();
+  const store = new PostgresPropertyPassportStore(fake.pool);
+  const result = await store.saveVersion({
+    version: docxVersion,
+    rawArtifacts: [{
+      artifactId: docxArtifact.id,
+      content: docxBytes,
+      fileName: "../Паспорт ЖК.docx",
+      uploadedBy: "manager-1",
+    }],
+  });
+  assert.equal(result.artifactCount, 1);
+  const insert = fake.calls.find((call) => call.sql.includes("INSERT INTO property_passport_upload_artifacts"));
+  assert.ok(insert);
+  assert.equal(insert.params?.[4], ".._Паспорт ЖК.docx");
+  assert.equal(insert.params?.[8] instanceof Buffer, true);
+  assert.equal(insert.params?.[9], "manager-1");
+  assert.equal(fake.calls.at(-1)?.sql, "COMMIT");
+});
+
+test("rejects DOCX persistence without filename or authenticated uploader metadata before opening a transaction", async () => {
+  const fake = fakePool();
+  const store = new PostgresPropertyPassportStore(fake.pool);
+  await assert.rejects(() => store.saveVersion({
+    version: docxVersion,
+    rawArtifacts: [{ artifactId: docxArtifact.id, content: docxBytes }],
+  }), /safe \.docx filename and an authenticated uploader/i);
+  assert.equal(fake.calls.length, 0);
+});
+
+test("rolls back a passport version if DOCX upload artifact persistence fails", async () => {
+  const fake = fakePool({ failOnUpload: true });
+  const store = new PostgresPropertyPassportStore(fake.pool);
+  await assert.rejects(() => store.saveVersion({
+    version: docxVersion,
+    rawArtifacts: [{
+      artifactId: docxArtifact.id,
+      content: docxBytes,
+      fileName: "passport.docx",
+      uploadedBy: "manager-1",
+    }],
+  }), /upload insert failed/i);
   assert.equal(fake.calls.at(-1)?.sql, "ROLLBACK");
   assert.equal(fake.wasReleased(), true);
 });
