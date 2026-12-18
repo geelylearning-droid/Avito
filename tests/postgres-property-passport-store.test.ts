@@ -127,7 +127,7 @@ test("rolls back the passport snapshot if raw artifact persistence fails", async
   const store = new PostgresPropertyPassportStore(fake.pool);
   await assert.rejects(() => store.saveVersion({
     version,
-    rawArtifacts: [{ artifactId: "artifact-1", content: html }],
+    rawArtifacts: [{ artifactId: "artifact-1", content: bytes }],
   }), /artifact insert failed/i);
   assert.equal(fake.calls.at(-1)?.sql, "ROLLBACK");
   assert.equal(fake.wasReleased(), true);
