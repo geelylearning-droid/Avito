@@ -486,3 +486,24 @@ test("investment fact priorities put confirmed price before rental evidence and 
   assert.equal(rent?.priority, "HIGH");
   assert.match(rent?.question ?? "", /фактической аренде/);
 });
+
+
+test("readability flags average sentence length above 15 words as review-only guidance", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Квартира площадью 56 м² находится в доме с подтверждённой планировкой и отделкой, а документы по объекту доступны для предварительного изучения. Покупатель может заранее ознакомиться с параметрами объекта и задать вопросы менеджеру перед организацией просмотра. Напишите для просмотра."),
+    facts,
+  });
+  assert.ok(result.quality.readability.averageSentenceWords > 15);
+  assert.ok(result.quality.issues.some((issue) => issue.code === "average_sentence_length" && issue.severity === "REVIEW"));
+  assert.equal(result.quality.dimensions.find((item) => item.key === "READABILITY")?.status, "NEEDS_WORK");
+});
+
+test("readability flags sentences above 25 words without blocking factual content", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Квартира площадью 56 м² находится в доме с подтверждённой планировкой и отделкой, а документы по объекту доступны для предварительного изучения до принятия решения о просмотре и покупке. Напишите для просмотра."),
+    facts,
+  });
+  assert.ok(result.quality.readability.longSentenceCount > 0);
+  assert.ok(result.quality.issues.some((issue) => issue.code === "long_sentences" && issue.severity === "REVIEW"));
+  assert.notEqual(result.verdict, "BLOCK");
+});
