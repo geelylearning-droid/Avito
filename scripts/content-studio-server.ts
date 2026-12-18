@@ -705,7 +705,7 @@ async function passportGenerateFromSelectedLot(){
    results.innerHTML=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
    return;
   }
-  status.textContent="Создано вариантов: "+data.variants.length+" · паспорт v"+data.passportVersion+" · сохранено: "+(data.saved?"да":"нет")+" · к публикации готово: "+(data.publicationReady?"да":"нет");
+  status.textContent="Создано вариантов: "+data.variants.length+" · паспорт v"+data.passportVersion+" · сохранено: "+(data.saved?"да":"нет")+" · проверка текста пройдена: "+(data.publicationReady?"да":"нет")+" · публикация требует отдельного подтверждения сотрудника.";
   const issueCards=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.severity)+' · '+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
   results.innerHTML=issueCards+(data.variants||[]).map(variant=>'<article class="result"><div class="result-top"><strong>'+esc(variant.angle)+'</strong><span class="verdict '+(variant.complianceStatus==="PASSED"?"ok":"review")+'">'+esc(variant.complianceStatus)+'</span></div><h4>'+esc(variant.title)+'</h4><p>'+esc(variant.description)+'</p><details><summary>Факты и источники ('+variant.usedFacts.length+')</summary>'+(variant.usedFacts||[]).map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance.sourceRecordId||"")+' · '+esc(item.provenance.evidenceReference||"")+'</p>').join("")+'</details></article>').join("");
  }catch(error){status.textContent=error.message||"Не удалось создать объявление.";}
