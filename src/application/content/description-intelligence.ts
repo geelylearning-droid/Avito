@@ -726,9 +726,11 @@ function buildQualityDimensions(
     factIntegrity.status === "BLOCK" ? "BLOCKED" :
     factIntegrity.status === "REVIEW" ? "NEEDS_WORK" :
     factIntegrity.verifiedFactKeys.length === 0 ? "NOT_ENOUGH_DATA" : "GOOD";
+  const hasHighPriorityEvidenceGaps = buyerFit.verificationQuestions.some((question) =>
+    question.priority === "CRITICAL" || question.priority === "HIGH");
   const buyerStatus: DescriptionQualityDimensionStatus =
     buyerFit.status === "NOT_SET" || buyerFit.status === "NO_GROUNDED_EVIDENCE" ? "NOT_ENOUGH_DATA" :
-    buyerFit.notExpressedFactKeys.length > 0 ? "NEEDS_WORK" : "GOOD";
+    buyerFit.notExpressedFactKeys.length > 0 || hasHighPriorityEvidenceGaps ? "NEEDS_WORK" : "GOOD";
   const hookStatus: DescriptionQualityDimensionStatus =
     quality.hook.type === "MISSING" ? "NEEDS_WORK" :
     quality.hook.type === "GENERIC" && factIntegrity.verifiedFactKeys.length === 0 ? "NOT_ENOUGH_DATA" :
@@ -739,7 +741,8 @@ function buildQualityDimensions(
   const groundedTerms = semantic.terms.filter((term) => term.status === "GROUNDED");
   const semanticStatus: DescriptionQualityDimensionStatus =
     semantic.terms.length === 0 ? "NOT_ENOUGH_DATA" :
-    semantic.unsupportedTerms.length > 0 || quality.issues.some((issue) => issue.code === "semantic_stuffing") ? "NEEDS_WORK" :
+    semantic.unsupportedTerms.length > 0 || semantic.missingGroundedTerms.length > 0 ||
+      quality.issues.some((issue) => issue.code === "semantic_stuffing") ? "NEEDS_WORK" :
     groundedTerms.length > 0 ? "GOOD" : "NOT_ENOUGH_DATA";
   const readabilityStatus: DescriptionQualityDimensionStatus =
     quality.readability.sentenceCount === 0 ? "NOT_ENOUGH_DATA" :
@@ -769,11 +772,17 @@ function buildQualityDimensions(
       explanation: buyerFit.status === "NOT_SET" ? "Целевая аудитория не задана." :
         buyerFit.status === "NO_GROUNDED_EVIDENCE" ? "Для выбранного сегмента пока нет достаточных подтверждённых фактов." :
         buyerFit.notExpressedFactKeys.length ? "Есть подтверждённые характеристики, важные для выбранного сегмента, которые пока не раскрыты." :
+        hasHighPriorityEvidenceGaps ? "Для выбранного сценария не хватает подтверждения одного или нескольких критически важных критериев покупателя." :
         "В тексте раскрыты доступные подтверждённые характеристики выбранного сегмента.",
       recommendation: buyerStatus === "NOT_ENOUGH_DATA" ? "Укажите целевой сегмент и подтвердите релевантные характеристики объекта." :
-        buyerStatus === "NEEDS_WORK" ? "Рассмотрите нераскрытые факты из списка аргументов; добавляйте их только если они действительно важны покупателю." :
+        buyerStatus === "NEEDS_WORK" ? "Раскройте релевантные подтверждённые факты и запросите недостающие доказательства по критическим критериям покупателя." :
         "Проверьте, что акценты соответствуют реальным потребностям целевого сегмента.",
-      evidence: [...buyerFit.relevantFactKeys, ...buyerFit.expressedFactKeys.map((key) => "expressed:" + key)],
+      evidence: [
+        ...buyerFit.relevantFactKeys,
+        ...buyerFit.expressedFactKeys.map((key) => "expressed:" + key),
+        ...buyerFit.verificationQuestions.filter((question) => question.priority === "CRITICAL" || question.priority === "HIGH")
+          .map((question) => "evidence-gap:" + question.factKey + ":" + question.status),
+      ],
     },
     {
       key: "HOOK_SPECIFICITY", label: "Конкретность первого предложения", status: hookStatus,
@@ -799,12 +808,19 @@ function buildQualityDimensions(
       key: "SEMANTIC_COVERAGE", label: "Семантическое покрытие", status: semanticStatus,
       explanation: semantic.terms.length === 0 ? "Нет поискового намерения или семантических данных для оценки." :
         semantic.unsupportedTerms.length ? "Есть поисковые или конкурентные формулировки, не подтверждённые фактами объекта." :
+        semantic.missingGroundedTerms.length ? "Часть подтверждённых характеристик не раскрыта в тексте; проверьте, какие из них важны покупателю." :
         groundedTerms.length ? "Покрытие оценивается по подтверждённым терминам; частотность конкурентов не считается эффективностью." :
         "Пока нет достаточных подтверждённых терминов для содержательной оценки.",
       recommendation: semantic.unsupportedTerms.length
         ? "Удалите неподтверждённые формулировки или подтвердите их источником; не добавляйте ключевые слова ради плотности."
-        : "Раскрывайте релевантные поисковые формулировки естественно и только в пределах подтверждённых характеристик.",
-      evidence: [...groundedTerms.map((term) => "grounded:" + term.term), ...semantic.unsupportedTerms.map((term) => "unsupported:" + term)],
+        : semantic.missingGroundedTerms.length
+          ? "Выберите недостающие подтверждённые характеристики, действительно важные покупателю, и добавьте их естественно."
+          : "Раскрывайте релевантные поисковые формулировки естественно и только в пределах подтверждённых характеристик.",
+      evidence: [
+        ...groundedTerms.map((term) => "grounded:" + term.term),
+        ...semantic.missingGroundedTerms.map((term) => "missing:" + term),
+        ...semantic.unsupportedTerms.map((term) => "unsupported:" + term),
+      ],
     },
     {
       key: "READABILITY", label: "Читаемость и структура", status: readabilityStatus,
