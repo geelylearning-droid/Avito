@@ -3056,10 +3056,38 @@ const server = createServer(async (req, res) => {
       const filePath=join(directory,passportId+"."+extension);
       await writeFile(filePath,bytes,{flag:"wx"});
       try{
-        await pool.query(
-          "INSERT INTO passport_documents(id,property_id,original_name,mime_type,byte_size,sha256,storage_key,extracted_text,extracted_fields,parser_version,status) VALUES($1,$2::uuid,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,'EXTRACTED')",
-          [passportId,propertyId,fileName.slice(0,255),mimeType,bytes.length,createHash("sha256").update(bytes).digest("hex"),storageKey,extractedText,JSON.stringify(suggestedFields),PASSPORT_PARSER_VERSION],
+        const inserted=await pool.query(
+          `WITH reviewer AS MATERIALIZED (
+             SELECT id,role FROM content_studio_users
+             WHERE id=$11::uuid AND is_active=true AND role IN ('admin','reviewer')
+             FOR SHARE
+           ), grant_lock AS MATERIALIZED (
+             SELECT g.user_id
+             FROM content_studio_property_grants g
+             JOIN reviewer r ON r.role='reviewer' AND g.user_id=r.id
+             WHERE g.property_id=$2::uuid
+             FOR SHARE OF g
+           ), authorized AS MATERIALIZED (
+             SELECT id FROM reviewer WHERE role='admin'
+             UNION ALL
+             SELECT user_id FROM grant_lock
+           ), property_lock AS MATERIALIZED (
+             SELECT p.id FROM properties p
+             JOIN authorized a ON true
+             WHERE p.id=$2::uuid
+             FOR KEY SHARE OF p
+           )
+           INSERT INTO passport_documents(id,property_id,original_name,mime_type,byte_size,sha256,storage_key,extracted_text,extracted_fields,parser_version,status)
+           SELECT $1,property_lock.id,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,'EXTRACTED'
+           FROM property_lock
+           RETURNING id`,
+          [passportId,propertyId,fileName.slice(0,255),mimeType,bytes.length,createHash("sha256").update(bytes).digest("hex"),storageKey,extractedText,JSON.stringify(suggestedFields),PASSPORT_PARSER_VERSION,session.user.id],
         );
+        if(!inserted.rows.length){
+          await unlink(filePath).catch(()=>undefined);
+          sendJson(res,404,{error:"Объект не найден или доступ сотрудника был отозван до сохранения паспорта"});
+          return;
+        }
       }catch(error){await unlink(filePath).catch(()=>undefined);throw error;}
       sendJson(res,201,{passportId,propertyId,status:"EXTRACTED",extractedText,suggestedFields,fieldCandidates,verified:false,note:"Извлечённые значения требуют проверки сотрудником."});
       return;
