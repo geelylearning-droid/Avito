@@ -173,6 +173,14 @@ export function preparePassportNewBuildCopywriterInput(
     });
   }
   const facts = copywriterFacts(version, lot?.facts ?? [], issues);
+  if (facts.length === 0) {
+    issues.push({
+      code: "no_verified_facts_for_copywriter",
+      severity: "BLOCK",
+      message: "Нельзя запускать генерацию без фактов паспорта, прошедших проверку и имеющих доказательства.",
+      recordId: input.selectedLotId,
+    });
+  }
   const hasBlocker = issues.some((issue) => issue.severity === "BLOCK");
   if (hasBlocker) {
     return {
