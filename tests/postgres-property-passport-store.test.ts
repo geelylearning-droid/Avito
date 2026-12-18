@@ -92,7 +92,7 @@ test("saves immutable passport snapshot and raw HTML artifact in one transaction
   const store = new PostgresPropertyPassportStore(fake.pool);
   const result = await store.saveVersion({
     version,
-    rawArtifacts: [{ artifactId: "artifact-1", content: html }],
+    rawArtifacts: [{ artifactId: "artifact-1", content: bytes }],
   });
 
   assert.deepEqual(result, {
@@ -116,7 +116,7 @@ test("rejects raw content whose bytes do not match immutable artifact metadata b
   const store = new PostgresPropertyPassportStore(fake.pool);
   await assert.rejects(() => store.saveVersion({
     version,
-    rawArtifacts: [{ artifactId: "artifact-1", content: "<html>tampered</html>" }],
+    rawArtifacts: [{ artifactId: "artifact-1", content: Buffer.from("<html>tampered</html>", "utf8") }],
   }), /does not match/i);
   assert.equal(fake.calls.length, 0);
   assert.equal(fake.wasReleased(), false);
