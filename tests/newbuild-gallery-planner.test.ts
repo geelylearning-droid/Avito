@@ -15,7 +15,7 @@ const base: NewBuildIntakeProfile = {
     { id: "plan", name: "План", kind: "UNIT_PLAN", subjectScope: "LOT", lotId: "lot-1", source: "DEVELOPER", rights: "CONFIRMED", isVisualization: false },
     { id: "render", name: "Рендер", kind: "VISUALIZATION", subjectScope: "COMPLEX", source: "DEVELOPER", rights: "CONFIRMED", isVisualization: true, displayLabel: "Визуализация проекта" },
     { id: "yard", name: "Двор", kind: "REAL_COURTYARD", subjectScope: "COMPLEX", source: "AGENCY", rights: "CONFIRMED", isVisualization: false },
-    { id: "room", name: "Шоурум", kind: "SHOWROOM", subjectScope: "COMPLEX", source: "AGENCY", rights: "CONFIRMED", isVisualization: false },
+    { id: "room", name: "Шоурум", kind: "REAL_INTERIOR", subjectScope: "COMPLEX", source: "AGENCY", rights: "CONFIRMED", isVisualization: false },
   ],
 };
 
@@ -53,7 +53,7 @@ test("multi-lot series matrix contains per-lot verified facts and media only", (
       { id: "lot-2", facts: [{ key: "floor", value: 8, scope: "LOT", verified: false }] },
     ],
     media: [
-      base.media[0],
+      base.media[0]!,
       { id: "plan-2", name: "План 2", kind: "UNIT_PLAN", subjectScope: "LOT", lotId: "lot-2", source: "DEVELOPER", rights: "CONFIRMED", isVisualization: false },
     ],
   };
