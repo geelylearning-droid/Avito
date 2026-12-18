@@ -1,0 +1,166 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  validatePropertyPassportDraft,
+  type PropertyPassportDraft,
+} from "../src/domain/property-passport.js";
+
+const timestamp = "2026-12-18T12:00:00.000Z";
+
+function draft(): PropertyPassportDraft {
+  return {
+    schemaVersion: "1.0",
+    passportId: "passport-1",
+    createdAt: timestamp,
+    complex: { id: "complex-1", name: "ЖК Пример", city: "Воронеж" },
+    buildings: [{ id: "building-1", complexId: "complex-1", name: "Корпус 1" }],
+    lots: [{ id: "lot-1", buildingId: "building-1", unitReference: "1-1204" }],
+    sources: [{
+      id: "source-1",
+      kind: "PROJECT_DOCUMENT",
+      authority: "OFFICIAL_PROJECT_DOCUMENT",
+      evidenceClass: "A",
+      title: "Проектная декларация",
+      url: "https://developer.example/project/declaration.pdf",
+      accessStatus: "ALLOWED",
+      registeredAt: timestamp,
+    }],
+    artifacts: [{
+      id: "artifact-1",
+      sourceId: "source-1",
+      url: "https://developer.example/project/declaration.pdf",
+      mediaType: "application/pdf",
+      sha256: "a".repeat(64),
+      byteSize: 1024,
+      capturedAt: timestamp,
+    }],
+    evidence: [{
+      id: "evidence-1",
+      sourceId: "source-1",
+      artifactId: "artifact-1",
+      locatorKind: "PDF_PAGE",
+      locator: "page:4/table:2/row:3",
+      excerpt: "Срок ввода корпуса 1 — IV квартал 2027 года",
+    }],
+    facts: [{
+      id: "fact-1",
+      factKey: "building.handover",
+      scope: "BUILDING",
+      subjectId: "building-1",
+      rawValue: "IV квартал 2027 года",
+      normalizedValue: "2027-Q4",
+      sourceId: "source-1",
+      evidenceId: "evidence-1",
+      status: "VERIFIED",
+      extractionMethod: "DOCUMENT_PARSE",
+      confidence: 0.99,
+      observedAt: timestamp,
+      effectiveAt: timestamp,
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+    media: [],
+  };
+}
+
+test("accepts a structurally valid, evidence-backed passport draft", () => {
+  const report = validatePropertyPassportDraft(draft());
+  assert.equal(report.status, "VALID");
+  assert.deepEqual(report.issues, []);
+});
+
+test("blocks a lot that references a missing building", () => {
+  const input = draft();
+  const invalid = {
+    ...input,
+    lots: [{ ...input.lots[0]!, buildingId: "missing-building" }],
+  };
+  const report = validatePropertyPassportDraft(invalid);
+  assert.equal(report.status, "BLOCKED");
+  assert.ok(report.issues.some((issue) => issue.code === "lot_building_link_missing"));
+});
+
+test("blocks a fact whose scope does not match its subject", () => {
+  const input = draft();
+  const invalid = {
+    ...input,
+    facts: [{ ...input.facts[0]!, scope: "LOT" as const }],
+  };
+  const report = validatePropertyPassportDraft(invalid);
+  assert.equal(report.status, "BLOCKED");
+  assert.ok(report.issues.some((issue) => issue.code === "fact_scope_or_subject_invalid"));
+});
+
+test("requires source evidence to belong to the same source as the fact", () => {
+  const input = draft();
+  const invalid = {
+    ...input,
+    sources: [...input.sources, {
+      ...input.sources[0]!,
+      id: "source-2",
+      title: "Дополнительный источник",
+    }],
+    evidence: [{ ...input.evidence[0]!, sourceId: "source-2" }],
+  };
+  const report = validatePropertyPassportDraft(invalid);
+  assert.equal(report.status, "BLOCKED");
+  assert.ok(report.issues.some((issue) => issue.code === "fact_evidence_mismatch"));
+});
+
+test("keeps candidate facts in human review instead of treating them as verified", () => {
+  const input = draft();
+  const invalid = {
+    ...input,
+    facts: [{ ...input.facts[0]!, status: "CANDIDATE" as const, reviewedBy: undefined, reviewedAt: undefined }],
+  };
+  const report = validatePropertyPassportDraft(invalid);
+  assert.equal(report.status, "NEEDS_REVIEW");
+  assert.ok(report.issues.some((issue) => issue.code === "fact_candidate_review"));
+});
+
+test("blocks a verified fact without reviewer attestation", () => {
+  const input = draft();
+  const invalid = {
+    ...input,
+    facts: [{ ...input.facts[0]!, reviewedBy: undefined, reviewedAt: undefined }],
+  };
+  const report = validatePropertyPassportDraft(invalid);
+  assert.equal(report.status, "BLOCKED");
+  assert.ok(report.issues.some((issue) => issue.code === "fact_review_attestation_missing"));
+});
+
+test("requires a label for visualizations", () => {
+  const input = draft();
+  const invalid = {
+    ...input,
+    media: [{
+      id: "media-1",
+      subjectScope: "COMPLEX" as const,
+      subjectId: "complex-1",
+      kind: "VISUALIZATION" as const,
+      sourceId: "source-1",
+      rightsStatus: "CONFIRMED" as const,
+    }],
+  };
+  const report = validatePropertyPassportDraft(invalid);
+  assert.equal(report.status, "NEEDS_REVIEW");
+  assert.ok(report.issues.some((issue) => issue.code === "visualization_label_missing"));
+});
+
+test("blocks media whose usage rights are denied", () => {
+  const input = draft();
+  const invalid = {
+    ...input,
+    media: [{
+      id: "media-1",
+      subjectScope: "COMPLEX" as const,
+      subjectId: "complex-1",
+      kind: "MASTER_PLAN" as const,
+      sourceId: "source-1",
+      rightsStatus: "DENIED" as const,
+    }],
+  };
+  const report = validatePropertyPassportDraft(invalid);
+  assert.equal(report.status, "BLOCKED");
+  assert.ok(report.issues.some((issue) => issue.code === "media_rights_not_confirmed"));
+});
