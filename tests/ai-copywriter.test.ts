@@ -29,6 +29,28 @@ test("AI variant cannot smuggle an unsupported fact key into claims", async () =
   );
 });
 
+
+test("new-build variants are blocked by publication acceptance when mandatory intake and lead magnet are missing", async () => {
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира",
+        description: "Квартира с подтверждёнными характеристиками. Напишите в чат.",
+        usedFactKeys: [],
+      }];
+    },
+  };
+  const [reviewed] = await createReviewedVariants(model, {
+    property,
+    facts: [],
+    newBuild: true,
+  });
+  assert.equal(reviewed?.newBuildAcceptance?.status, "NEEDS_DATA");
+  assert.equal(reviewed?.content.complianceStatus, "BLOCKED");
+  assert.ok(reviewed?.newBuildAcceptance?.hardBlockers.includes("ready_lead_magnet_missing"));
+});
+
 test("reviewed variants preserve non-AI provenance", async () => {
   const model: CopywriterModel = {
     async generate() {
