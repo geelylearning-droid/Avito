@@ -52,9 +52,9 @@ function toNewBuildFact(
     ...(locator ? { evidenceReference: locator } : {}),
     ...(fact.checkedAt ? { checkedAt: fact.checkedAt } : {}),
     ...(fact.checkedBy ? { checkedBy: fact.checkedBy } : {}),
-    ...(fact.checkEvidenceId && evidenceLocators.get(fact.checkEvidenceId) ? { checkEvidenceReference: evidenceLocators.get(fact.checkEvidenceId)! } : {}),
-    ...(fact.checkedBy ? { checkedBy: fact.checkedBy } : {}),
-    ...(fact.checkEvidenceId ? { checkEvidenceReference: evidenceLocators.get(fact.checkEvidenceId) ?? fact.checkEvidenceId } : {}),
+    ...(fact.checkEvidenceId && evidenceLocators.get(fact.checkEvidenceId)
+      ? { checkEvidenceReference: evidenceLocators.get(fact.checkEvidenceId)! }
+      : {}),
     ...(applicability ? {
       appliesTo: {
         relationId: applicability.id,
