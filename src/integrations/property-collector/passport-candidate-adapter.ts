@@ -58,7 +58,7 @@ const FACT_KEY_MAP: Record<string, Partial<Record<PassportScope, string>>> = {
   },
 };
 
-function mapFactKey(fieldKey: string, scope: PassportScope): string {
+export function mapPassportFactKey(fieldKey: string, scope: PassportScope): string {
   const scopedMapping = FACT_KEY_MAP[fieldKey];
   if (!scopedMapping) return fieldKey;
   const mapped = scopedMapping[scope];
@@ -79,7 +79,7 @@ export function toPassportFactCandidate(
 ): PassportFactObservation {
   return {
     id: context.id,
-    factKey: mapFactKey(candidate.fieldKey, context.scope),
+    factKey: mapPassportFactKey(candidate.fieldKey, context.scope),
     scope: context.scope,
     subjectId: context.subjectId,
     rawValue: candidate.value,
