@@ -461,3 +461,17 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - Reuses the existing narrative checklist, 10-point editorial score, Description Intelligence and new-build acceptance gate; no duplicate scoring or generation engine.
 - **Remaining:** validate against representative real listings across resale/family/new-build/townhouse segments; compare mode choice and useful information retention against the prior baseline; record editorial defects and manager acceptance. No conversion lift or automated test coverage is claimed until measured.
 
+## P1.19 — Buyer-outcome lead-magnet system
+
+**Status: WORKFLOW REBUILT AND INTEGRATED; real asset registry and operator validation remain open.**
+
+- Reframed lead magnets as buyer outcomes, not downloadable files.
+- Added four distinct deliverable classes: information asset, personalized result, expert interaction and transaction incentive. Reservation/price fixation/discounts require separate documented terms and approval.
+- Added buyer task/readiness matrix and candidate library: inventory shortlist, dimensioned plan, mortgage/cost scenario, fair project comparison, location map, finish/cost specification, dated video, legal/transaction guide.
+- Added readiness requirements for exact LOT/BUILDING/COMPLEX scope, provenance, freshness, inventory status, calculation assumptions, media rights, owner/approver, channel and SLA.
+- Added first-reply fulfilment protocol: deliver promised value before qualification.
+- Added Avito profile for low-friction in-chat fulfilment and Cian/Yandex as hypotheses only, subject to current platform rules and actual data.
+- Added measurement for promise fulfilment, qualified leads, viewings, transactions and cost per qualified lead; no universal CPL or conversion benchmark adopted.
+- Research audit: docs/audits/LEAD_MAGNET_RESEARCH_AUDIT.md. RAISH is treated as idea library; HSE 2024 and REPA 2025 as directional context; Novostroikino figures not adopted as project benchmarks; inaccessible Ignite/Workspace claims remain unverified.
+- **Remaining:** create/maintain a real asset registry in Notion or backend, confirm deliverable owners and SLAs, validate first-response fulfilment with operators, then run controlled or honestly labelled observational experiments. No conversion lift is claimed.
+
