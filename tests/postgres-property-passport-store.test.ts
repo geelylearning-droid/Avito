@@ -714,3 +714,28 @@ test("lists normalized facts from latest version with bounded filters and pagina
   assert.equal(fake.wasReleased(), true);
 });
 
+test("lists normalized facts from an explicitly selected immutable historical version", async () => {
+  const fake = fakePool();
+  const store = new PostgresPropertyPassportStore(fake.pool);
+  const page = await store.listNormalizedFacts("passport-1", { version: 2, scope: "LOT", limit: 10 });
+  assert.deepEqual(page, { facts: [], total: 0, limit: 10, offset: 0 });
+  const count = fake.calls.find((call) => call.sql.includes("COUNT(*)"));
+  const select = fake.calls.find((call) => call.sql.includes("FROM property_passport_facts AS facts") && call.sql.includes("JOIN property_passport_subjects"));
+  assert.ok(count);
+  assert.ok(select);
+  assert.doesNotMatch(count.sql, /MAX\(version\)/, "an explicit history query must not silently fall back to latest");
+  assert.match(count.sql, /facts\.passport_version = \$2/);
+  assert.match(select.sql, /facts\.passport_version = \$2/);
+  assert.match(select.sql, /facts\.subject_scope = \$3/);
+  assert.match(select.sql, /LIMIT \$4 OFFSET \$5/);
+  assert.deepEqual(select.params, ["passport-1", 2, "LOT", 10, 0]);
+  assert.equal(fake.wasReleased(), true);
+});
+
+test("rejects an invalid historical passport version before querying PostgreSQL", async () => {
+  const fake = fakePool();
+  const store = new PostgresPropertyPassportStore(fake.pool);
+  await assert.rejects(() => store.listNormalizedFacts("passport-1", { version: 0 }), /positive safe integer/i);
+  assert.equal(fake.calls.length, 0);
+});
+
