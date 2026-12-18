@@ -37,6 +37,7 @@ function toNewBuildFact(
   evidenceLocators: Map<string, string>,
   policyBlockedFactIds: Set<string>,
   applicability?: PassportFactApplicability,
+  applicabilityTargetId?: string,
 ): { key: string; value: string | number; scope: "LOT" | "BUILDING" | "COMPLEX"; verified: boolean; sourceReference?: string; evidenceReference?: string; checkedAt?: string; buildingId?: string; appliesTo?: { relationId: string; targetScope: "LOT"; targetSubjectId: string; rationale: string; evidenceReference: string; reviewedBy: string; reviewedAt: string } } | undefined {
   if (typeof fact.normalizedValue !== "string" && typeof fact.normalizedValue !== "number") return undefined;
   const source = sources.get(fact.sourceId);
@@ -54,7 +55,7 @@ function toNewBuildFact(
       appliesTo: {
         relationId: applicability.id,
         targetScope: "LOT" as const,
-        targetSubjectId: applicability.targetSubjectIds[0]!,
+        targetSubjectId: applicabilityTargetId ?? applicability.targetSubjectIds[0]!,
         rationale: applicability.rationale,
         evidenceReference: evidenceLocators.get(applicability.evidenceId) ?? applicability.evidenceId,
         reviewedBy: applicability.reviewedBy,
@@ -110,7 +111,7 @@ export function toNewBuildIntakeProfile(
   const selectedLotIds = options.selectedLotIds ?? [];
   const passportValidation = validatePropertyPassportDraft(passport);
   const policyBlockedFactIds = new Set(passportValidation.issues
-    .filter((issue) => ["fact_authority_not_allowed", "fact_stale_by_policy", "fact_conflict_detected"].includes(issue.code))
+    .filter((issue) => ["fact_authority_not_allowed", "fact_stale_by_policy", "fact_conflict_detected", "fact_recheck_required"].includes(issue.code))
     .map((issue) => issue.recordId)
     .filter((id): id is string => !!id));
   const knownLotIds = new Set(passport.lots.map((lot) => lot.id));
@@ -167,7 +168,7 @@ export function toNewBuildIntakeProfile(
           .flatMap((relation) => {
             const fact = passport.facts.find((item) => item.id === relation.factId);
             if (!fact) return [];
-            const mapped = toNewBuildFact(fact, sources, evidenceLocators, policyBlockedFactIds, relation);
+            const mapped = toNewBuildFact(fact, sources, evidenceLocators, policyBlockedFactIds, relation, lot.id);
             if (!mapped) return [];
             const direct = directFacts.find((item) => item.key === mapped.key);
             if (direct) {
