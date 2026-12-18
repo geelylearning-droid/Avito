@@ -1,6 +1,6 @@
 # Property Passport & Developer Data Collector
 
-**Status:** P1.4 audit complete. P1.5 core TypeScript contract, field-specific source/freshness policies, unknown-value semantics, internal upload references and NewBuild Intake adapter are implemented and CI-verified (CI run `50317117665`, 911 tests passed). Formal JSON Schema and immutable PassportVersion / approval snapshot contract remain. P1.6 has a CI-verified HTML extraction slice, but no safe network fetcher or live developer-site integration is claimed.  
+**Status:** P1.4 audit and P1.5 passport/evidence contract are complete and CI-verified. P1.5 includes the TypeScript domain model, formal JSON Schema, typed immutable PassportVersion snapshots, field-specific authority/freshness/conflict rules, explicit unknown values, internal upload references and the NewBuild Intake compatibility adapter. CI run `50317904921` passed TypeScript and all 918 tests (0 failures) on 2026-12-18. P1.6 has a CI-verified HTML extraction slice, but no safe network fetcher or live developer-site integration is claimed.  
 **Scope:** Russian primary-market residential real estate first (NEW_BUILD). The design must not weaken the existing RESALE/RENTAL workflows or the current human publication gate.
 
 ## 1. Product outcome
@@ -178,15 +178,16 @@ No third-party source is adopted as a dependency by this document. Every reuse m
 
 ### P1.5 — Canonical passport and evidence contract
 - [x] Define TypeScript domain types for Complex, Building, Lot, Source, Artifact, Evidence, FactObservation and MediaAsset.
+- [x] Add formal versioned JSON Schema at `schemas/property-passport.schema.json`.
+- [x] Add typed immutable `PropertyPassportVersion` snapshots and approval-attestation validation.
 - [x] Define field-specific authority and freshness rules for volatile price/availability/financing, handover, lot characteristics, location and project features.
 - [x] Preserve unknown values without fabricating normalized values; reject unknown facts that carry a normalized value.
 - [x] Support operator-uploaded artifacts by opaque internal storage reference, mutually exclusive with a public URL.
 - [x] Add compatibility adapter into existing NewBuild Intake; keep Complex / Building / Lot facts and media explicitly scoped, including selected-lot-to-building claim checks.
-- [x] Add regression coverage for unknown/conflicting facts, provenance, internal artifacts and building isolation.
-- [ ] Add formal versioned JSON Schema and validate representative fixtures against it.
-- [ ] Add immutable PassportVersion / approval snapshot contract and reviewer attestation.
-**CI:** run `50317117665` passed repository sanity, TypeScript and all 911 tests (0 failures) on 2026-12-18.
-**Exit:** schema validation and tests prove scope isolation, provenance completeness and unknown/conflict semantics; approved snapshots are immutable and traceable.
+- [x] Ensure stale, conflicting or authority-disallowed observations cannot enter NewBuild Intake as trusted facts.
+- [x] Add regression coverage for unknown/conflicting facts, provenance, internal artifacts, schema contract, version snapshots and building isolation.
+**CI:** run `50317904921` passed repository sanity, TypeScript and all 918 tests (0 failures) on 2026-12-18.
+**Exit:** COMPLETE. Database persistence is deferred to P1.8 passport builder/review; no migration is required for the current domain-contract slice.
 
 ### P1.6 — Minimal public-site collector
 - Implement bounded URL discovery and safe HTTP fetch.
