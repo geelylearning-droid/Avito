@@ -2,11 +2,13 @@ import type { ContentVersion } from "../../domain/model.js";
 import type { CopyVariant, CopywriterInput, CopywriterModel } from "./ai-copywriter.js";
 import { generateCopyVariants, variantToContentVersion } from "./ai-copywriter.js";
 import { critiqueCopy, type CritiqueResult } from "./copy-critic.js";
+import { evaluateNewBuildCopyAcceptance, type NewBuildCopyAcceptanceReport } from "./newbuild-copy-acceptance.js";
 
 export interface ReviewedContent {
   angle: CopyVariant["angle"];
   content: ContentVersion;
   critique: CritiqueResult;
+  newBuildAcceptance?: NewBuildCopyAcceptanceReport;
 }
 
 export async function createReviewedVariants(
@@ -25,6 +27,22 @@ export async function createReviewedVariants(
     content.complianceStatus =
       critique.verdict === "BLOCK" ? "BLOCKED" :
       critique.verdict === "REVIEW" ? "REVIEW" : "PASSED";
-    return { angle: variant.angle, content, critique };
+    const newBuildAcceptance = input.newBuild
+      ? evaluateNewBuildCopyAcceptance({
+          content,
+          facts: input.facts,
+          ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
+          ...(input.leadMagnetAssets ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
+        })
+      : undefined;
+    if (newBuildAcceptance && newBuildAcceptance.status !== "READY") {
+      content.complianceStatus = "BLOCKED";
+    }
+    return {
+      angle: variant.angle,
+      content,
+      critique,
+      ...(newBuildAcceptance ? { newBuildAcceptance } : {}),
+    };
   });
 }
