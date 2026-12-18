@@ -136,7 +136,7 @@ Still required:
 - Corrected the canonical document reference to `docs/NEWBUILD_CONTENT_AND_GALLERY.md` and routed the parent skill through the same file.
 - Split publication contracts for LOT, COMPLEX_CARD and MULTI_LOT_SERIES; series copy is per-lot with a shared project-level section and a per-lot differentiation matrix.
 - Replaced the overloaded first-200-character requirement with the strongest evidenced benefit plus 2–3 relevant parameters; added explicit Avito category confirmation for ambiguous layouts.
-- Added operator-configured freshness thresholds for volatile fields. If no threshold is configured, dynamic price/availability/financing fields require a manual recheck before publication.
+- Documented the current field-specific freshness policy (`maxAgeDays`: 1 day for price/availability/financial terms, 30 days for routes, 365 days for several stable fields). The current implementation is code-configured, not operator-configurable; a separate `checkedAt` field is not yet in the passport schema. The skill now states this limitation instead of claiming configurability. Add operator-managed thresholds and explicit `checkedAt` as a follow-up domain/UI task.
 - Clarified critical-field blockers for each publication scope and separated the specialized NEW_BUILD gate from the parent's universal editorial assessment.
 - Added a first-screen example and safe fallback behavior for unavailable references.
 
