@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { collectDeveloperSiteCandidates } from "../src/integrations/property-collector/collect-developer-site.js";
+import type { RawHttpResponse } from "../src/integrations/property-collector/safe-http-fetcher.js";
+
+const origin = "https://developer-fixture.example.org";
+const fixture = (name: string) => readFileSync(new URL(`./fixtures/developer-site/${name}`, import.meta.url), "utf8");
+
+test("collects sourced CANDIDATE facts with artifacts and evidence while requiring explicit scope assignment", async () => {
+  const fixtures = new Map([
+    ["/", fixture("index.html")],
+    ["/apartments", fixture("apartments.html")],
+    ["/building-1", fixture("building-1.html")],
+  ]);
+  const request = async (url: URL): Promise<RawHttpResponse> => {
+    const body = fixtures.get(url.pathname);
+    return {
+      statusCode: body ? 200 : 404,
+      headers: { "content-type": "text/html; charset=utf-8" },
+      body: body ?? "",
+    };
+  };
+  let nextId = 0;
+  const result = await collectDeveloperSiteCandidates(`${origin}/`, {
+    sourceId: "registered-developer-source",
+    observedAt: "2026-12-18T12:00:00.000Z",
+    createId: (kind) => `${kind}-${++nextId}`,
+    assignPage: ({ url }) => {
+      if (url.endsWith("/apartments")) return { scope: "LOT", subjectId: "lot-1204" };
+      if (url.endsWith("/building-1")) return { scope: "BUILDING", subjectId: "building-1" };
+      if (url === `${origin}/`) return { scope: "COMPLEX", subjectId: "complex-1" };
+      return undefined;
+    },
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request,
+    },
+  });
+
+  assert.equal(result.pages.length, 3);
+  assert.equal(result.artifacts.length, 3);
+  assert.ok(result.discoveredDocuments.some((item) => item.url.endsWith(".pdf")));
+  assert.ok(result.factCandidates.length >= 5);
+  assert.ok(result.evidence.length >= result.factCandidates.length);
+  assert.ok(result.factCandidates.every((fact) => fact.status === "CANDIDATE"));
+  assert.ok(result.artifacts.every((artifact) => /^[a-f0-9]{64}$/.test(artifact.sha256)));
+  assert.ok(result.evidence.every((item) => !!item.artifactId && !!item.locator));
+  assert.ok(result.factCandidates.some((fact) => fact.scope === "LOT" && fact.subjectId === "lot-1204"));
+  assert.ok(result.factCandidates.some((fact) => fact.scope === "BUILDING" && fact.subjectId === "building-1"));
+  assert.ok(result.factCandidates.some((fact) => fact.scope === "COMPLEX" && fact.subjectId === "complex-1"));
+});
+
+test("does not turn a page hint into passport scope when caller declines assignment", async () => {
+  const result = await collectDeveloperSiteCandidates(`${origin}/`, {
+    sourceId: "registered-developer-source",
+    observedAt: "2026-12-18T12:00:00.000Z",
+    createId: (kind) => `${kind}-1`,
+    assignPage: () => undefined,
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async () => ({
+        statusCode: 200,
+        headers: { "content-type": "text/html" },
+        body: fixture("index.html"),
+      }),
+    },
+  });
+  assert.equal(result.factCandidates.length, 0);
+  assert.equal(result.evidence.length, 0);
+  assert.ok(result.skipped.some((item) => item.reason.includes("explicit")));
+});
