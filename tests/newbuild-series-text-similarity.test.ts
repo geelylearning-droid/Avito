@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { reviewNewBuildSeriesTextSimilarity } from "../src/application/content/newbuild-series-text-similarity.js";
+
+const draftOne = {
+  lotId: "lot-1",
+  title: "Двухкомнатная квартира с видом на парк",
+  description: "Просторная квартира расположена в современном жилом комплексе рядом с парком. Планировка позволяет удобно организовать пространство для семьи. Рядом находятся магазины, школы и остановки общественного транспорта.",
+};
+const draftTwo = {
+  lotId: "lot-2",
+  title: "Трёхкомнатная квартира с видом на парк",
+  description: "Просторная квартира расположена в современном жилом комплексе рядом с парком. Планировка позволяет удобно организовать пространство для семьи. Рядом находятся магазины, школы и остановки общественного транспорта.",
+};
+
+test("flags near-identical descriptions across different lots", () => {
+  const result = reviewNewBuildSeriesTextSimilarity([draftOne, draftTwo]);
+  assert.equal(result.status, "POSSIBLE_TEXT_DUPLICATE");
+  assert.equal(result.possibleDuplicatePairs.length, 1);
+  assert.ok(result.possibleDuplicatePairs[0]!.overlapRatio >= 0.8);
+});
+
+test("does not compare different variants of the same lot as series duplicates", () => {
+  const result = reviewNewBuildSeriesTextSimilarity([
+    draftOne,
+    { ...draftOne, title: "Другой заголовок", description: "Иной текст для того же самого выбранного лота с другой подачей." },
+  ]);
+  assert.equal(result.status, "NOT_ENOUGH_LOTS");
+  assert.equal(result.pairs.length, 0);
+});
+
+test("reports no high literal overlap for clearly different descriptions", () => {
+  const result = reviewNewBuildSeriesTextSimilarity([
+    draftOne,
+    {
+      lotId: "lot-2",
+      title: "Студия у набережной",
+      description: "Компактное пространство с отдельной рабочей зоной. Удобный вариант для самостоятельного проживания рядом с деловым кварталом и набережной.",
+    },
+  ]);
+  assert.equal(result.status, "NO_HIGH_TEXT_OVERLAP_DETECTED");
+});
+
+test("insufficiently short copy is not marked as unique or duplicate", () => {
+  const result = reviewNewBuildSeriesTextSimilarity([
+    { lotId: "lot-1", title: "Квартира", description: "Уютная квартира." },
+    { lotId: "lot-2", title: "Дом", description: "Новый дом." },
+  ]);
+  assert.equal(result.status, "INSUFFICIENT_TEXT");
+  assert.equal(result.pairs[0]?.status, "INSUFFICIENT_TEXT");
+});
+
+test("reports a duplicate pair but explicitly requires human review", () => {
+  const result = reviewNewBuildSeriesTextSimilarity([draftOne, draftTwo]);
+  assert.equal(result.humanReviewRequired, true);
+  assert.match(result.limitation, /не является семантической проверкой/);
+});
