@@ -433,3 +433,13 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - Integrated the skill into the universal copywriting skill, new-build listing skill and new-build gallery skill. No duplicate copywriter, lead-magnet system, or scoring engine was created.
 - **CI:** run `50364918557` passed repository sanity, TypeScript and all 1,025 tests (0 failures) for the skill creation commit `6521b2ff47fe79d9d2a53a948e4173608f1a6f5d`. Subsequent integration edits are documentation-only.
 - **Not done:** operator review of CTA variants on real listings, current official Avito moderation/source verification, and empirical measurement of CTA performance. The skill does not claim conversion lift or ranking benefit.
+
+### P1.17 — Real Estate Narrative Architecture
+
+**Status: EDITORIAL STANDARD ADDED; OPERATOR VALIDATION REMAINS OPEN.**
+
+- Analyzed three premium listing examples: a premium apartment emphasizing material specificity and the LOT → BUILDING → LOCATION progression; a four-level townhouse using a floor-by-floor spatial tour; and a premium-complex apartment combining unit features, residential environment and neighborhood lifestyle.
+- Added `skills/avito-real-estate-copywriting/references/REAL_ESTATE_NARRATIVE_ARCHITECTURE.md` with eight narrative layers, property-type-specific spatial models, fact-to-meaning-to-use interpretation, scope isolation, truthful limitations, composition guidance, expert/CTA safeguards and a 10-check diagnostic narrative gate.
+- Integrated the standard into the universal copywriting skill and the new-build listing skill. Reuses the existing passport, claim ledger, CTA workflow and editorial scoring; no second generator or scoring engine created.
+- The examples are editorial references, not verified evidence of conversion lift. Their wording and factual claims must not be copied into other listings.
+- **Remaining:** validate on representative comfort/business new-build listings and at least one family apartment / townhouse or resale object; compare output quality against current baseline; adjust only after observed failures. No conversion uplift is claimed.
