@@ -253,6 +253,41 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <section><div class="results-head"><h2>Варианты объявления</h2><span class="muted" id="meta">Пока нет результатов</span></div>
 <div class="notice" id="notice"></div><div class="empty" id="empty"><strong>Здесь появятся три варианта</strong>Заполните карточку объекта и нажмите «Создать».</div><div class="cards" id="cards"></div><div id="newbuild-review" class="photo-grid"></div></section></div>
 </main>
+<section id="passport-workspace" style="margin:24px 0 0">
+  <div class="results-head"><h2>Паспорт ЖК — загрузка и разбор документа</h2><span class="muted">Отдельный черновик паспорта</span></div>
+  <div class="panel" style="position:static;max-width:none">
+    <p class="hint" style="margin-top:0">Создайте паспорт, загрузите DOCX до 5 МБ и вручную сопоставьте фрагменты с характеристиками. Ничего не подтверждается автоматически.</p>
+    <div id="passport-create-fields">
+      <div class="twocol">
+        <div class="field"><label>Название ЖК</label><input id="passport-complex-name" maxlength="200" placeholder="ЖК Северный парк" required></div>
+        <div class="field"><label>Город</label><input id="passport-city" maxlength="120" placeholder="Воронеж" required></div>
+      </div>
+      <div class="field"><label>Название источника</label><input id="passport-source-title" maxlength="255" value="Документ, предоставленный менеджером"></div>
+      <div class="twocol">
+        <div class="field"><label>Корпус (необязательно)</label><input id="passport-building-name" maxlength="200" placeholder="Корпус 1"></div>
+        <div class="field"><label>Номер квартиры / лота (необязательно)</label><input id="passport-lot-reference" maxlength="80" placeholder="Квартира 1204"></div>
+      </div>
+      <button class="primary" id="passport-create" type="button">Создать паспорт</button>
+    </div>
+    <div id="passport-upload-fields" hidden style="margin-top:20px">
+      <div class="field"><label>Паспорт объекта в формате DOCX</label><input id="passport-docx-file" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
+      <button class="primary" id="passport-upload" type="button">Загрузить и извлечь структуру</button>
+    </div>
+    <p class="hint" id="passport-workspace-status" aria-live="polite">Сначала создайте паспорт ЖК.</p>
+    <div id="passport-review-fields" hidden style="margin-top:20px">
+      <div class="results-head"><h2>Фрагменты документа</h2><span class="muted" id="passport-extraction-meta"></span></div>
+      <p class="hint">Для каждого фрагмента выберите, к какой характеристике и уровню объекта он относится. Не относящиеся к делу фрагменты оставьте без сопоставления.</p>
+      <div id="passport-mapping-rows" class="cards"></div>
+      <button class="primary" id="passport-map" type="button" style="margin-top:14px">Сохранить сопоставленные факты как кандидаты</button>
+      <div id="passport-candidate-results" class="cards" style="margin-top:16px"></div>
+      <div class="result-actions" style="margin-top:14px">
+        <a id="passport-download-original" class="copy" href="#" target="_blank" rel="noopener">Скачать исходный DOCX</a>
+        <button id="passport-refresh-versions" class="copy" type="button">Обновить историю версий</button>
+      </div>
+      <div id="passport-version-history" class="facts"></div>
+    </div>
+  </div>
+</section>
 <script>
 const form=document.getElementById("property-form"),button=document.getElementById("generate"),cards=document.getElementById("cards"),empty=document.getElementById("empty"),notice=document.getElementById("notice"),meta=document.getElementById("meta");
 let seriesDraftHistoryKey="",seriesDraftHistory=[];
@@ -560,6 +595,123 @@ await refreshObjects();
 if(result.variants.length<3){notice.textContent="Модель вернула меньше трёх вариантов. Проверьте данные и повторите запрос при необходимости.";notice.style.display="block"}
 }catch(err){notice.textContent=err.message;notice.style.display="block";empty.style.display="block";empty.innerHTML="<strong>Не удалось подготовить варианты</strong>Исправьте данные или проверьте подключение API." ;meta.textContent="Ошибка"}
 finally{button.disabled=false;button.textContent="Создать 3 варианта объявления"}});
+
+const passportCreateButton=document.getElementById("passport-create"),passportUploadButton=document.getElementById("passport-upload"),passportMapButton=document.getElementById("passport-map");
+const passportStatus=document.getElementById("passport-workspace-status"),passportUploadFields=document.getElementById("passport-upload-fields"),passportReviewFields=document.getElementById("passport-review-fields");
+const passportMappingRows=document.getElementById("passport-mapping-rows"),passportCandidateResults=document.getElementById("passport-candidate-results"),passportVersionHistory=document.getElementById("passport-version-history");
+let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[];
+const passportFactChoices=[
+ {value:"COMPLEX|property.name",label:"Название ЖК",scope:"COMPLEX"},
+ {value:"COMPLEX|property.description",label:"Описание ЖК",scope:"COMPLEX"},
+ {value:"COMPLEX|property.city",label:"Город ЖК",scope:"COMPLEX"},
+ {value:"COMPLEX|property.street",label:"Адрес ЖК",scope:"COMPLEX"},
+ {value:"COMPLEX|property.postal_code",label:"Индекс ЖК",scope:"COMPLEX"},
+ {value:"COMPLEX|property.developer",label:"Застройщик",scope:"COMPLEX"},
+ {value:"BUILDING|property.name",label:"Название корпуса",scope:"BUILDING"},
+ {value:"BUILDING|property.description",label:"Описание корпуса",scope:"BUILDING"},
+ {value:"BUILDING|property.city",label:"Город корпуса",scope:"BUILDING"},
+ {value:"BUILDING|property.street",label:"Адрес корпуса",scope:"BUILDING"},
+ {value:"LOT|property.name",label:"Название / тип квартиры",scope:"LOT"},
+ {value:"LOT|property.description",label:"Описание квартиры",scope:"LOT"},
+ {value:"LOT|property.price",label:"Цена квартиры",scope:"LOT"},
+ {value:"LOT|property.currency",label:"Валюта цены",scope:"LOT"},
+ {value:"LOT|property.area",label:"Площадь квартиры",scope:"LOT"},
+ {value:"LOT|property.rooms",label:"Количество комнат",scope:"LOT"},
+ {value:"LOT|property.city",label:"Город квартиры",scope:"LOT"},
+ {value:"LOT|property.street",label:"Адрес квартиры",scope:"LOT"}
+];
+function passportSubjectForScope(scope){
+ if(!passportWorkspaceState)return "";
+ if(scope==="COMPLEX")return passportWorkspaceState.passport.complex.id;
+ if(scope==="BUILDING")return passportWorkspaceState.passport.buildings[0]?.id||"";
+ if(scope==="LOT")return passportWorkspaceState.passport.lots[0]?.id||"";
+ return "";
+}
+function passportRenderMappingRows(blocks){
+ const items=[];
+ for(const block of blocks||[]){
+  if(block.kind==="TABLE"){
+   for(const row of block.rows||[])for(const cell of row.cells||[])if(cell.text?.trim())items.push({locator:cell.locator,text:cell.text,kind:"Ячейка таблицы"});
+  }else if(block.text?.trim())items.push({locator:block.locator,text:block.text,kind:block.kind});
+ }
+ passportDocumentBlocks=items;
+ const choices=passportFactChoices.filter(choice=>!!passportSubjectForScope(choice.scope));
+ passportMappingRows.innerHTML=items.map((item,index)=>'<article class="result"><div class="result-top"><span class="angle">'+esc(item.kind)+'</span><span class="muted">'+esc(item.locator)+'</span></div><p style="white-space:pre-wrap">'+esc(item.text)+'</p><select class="field" data-passport-mapping="'+index+'" data-locator="'+esc(item.locator)+'"><option value="">Не сопоставлять</option>'+choices.map(choice=>'<option value="'+esc(choice.value)+'">'+esc(choice.label)+'</option>').join("")+'</select></article>').join("")||'<p class="muted">В документе не найдено текстовых фрагментов для сопоставления.</p>';
+ passportMapButton.disabled=items.length===0||choices.length===0;
+}
+async function passportRefreshVersions(){
+ if(!passportWorkspaceState)return;
+ try{
+  const response=await fetch('/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/versions',{cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить версии паспорта");
+  passportVersionHistory.textContent="Версии: "+(data.versions||[]).map(v=>'v'+v.version+' · '+v.status+' · '+new Date(v.createdAt).toLocaleString("ru-RU")).join(" | ");
+ }catch(error){passportVersionHistory.textContent=error.message;}
+}
+passportCreateButton.addEventListener("click",async()=>{
+ passportCreateButton.disabled=true;passportStatus.textContent="Создаём паспорт ЖК…";
+ try{
+  const payload={
+   complexName:document.getElementById("passport-complex-name").value,
+   city:document.getElementById("passport-city").value,
+   sourceTitle:document.getElementById("passport-source-title").value,
+   buildingName:document.getElementById("passport-building-name").value,
+   lotReference:document.getElementById("passport-lot-reference").value
+  };
+  const response=await fetch("/api/property-passport",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось создать паспорт");
+  passportWorkspaceState={passportId:data.passportId,sourceId:data.sourceId,passport:data.passport};
+  passportUploadFields.hidden=false;
+  passportStatus.textContent="Паспорт создан: "+data.passportId+". Теперь загрузите DOCX. Версия 1 сохранена как DRAFT.";
+  await passportRefreshVersions();
+ }catch(error){passportStatus.textContent=error.message;}
+ finally{passportCreateButton.disabled=false;}
+});
+passportUploadButton.addEventListener("click",async()=>{
+ if(!passportWorkspaceState){passportStatus.textContent="Сначала создайте паспорт.";return;}
+ const file=document.getElementById("passport-docx-file").files?.[0];
+ if(!file){passportStatus.textContent="Выберите DOCX-файл.";return;}
+ if(file.size<1||file.size>5*1024*1024){passportStatus.textContent="Размер DOCX должен быть не более 5 МБ.";return;}
+ passportUploadButton.disabled=true;passportStatus.textContent="Проверяем DOCX и сохраняем оригинал…";
+ try{
+  const bytes=new Uint8Array(await file.arrayBuffer());let binary="";
+  for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
+  const contentBase64=btoa(binary);
+  const response=await fetch('/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/docx',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:file.name,contentBase64})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось обработать DOCX");
+  passportArtifactId=data.artifactId;
+  passportDocumentBlocks=data.extraction.blocks||[];
+  passportRenderMappingRows(passportDocumentBlocks);
+  passportReviewFields.hidden=false;
+  passportStatus.textContent="Оригинал сохранён. SHA-256: "+(data.extraction.artifact?.sha256||"вычислен сервером")+". Извлечено блоков: "+(data.extraction.diagnostics?.blockCount||0)+". Все значения требуют ручного сопоставления и проверки.";
+  document.getElementById("passport-extraction-meta").textContent=(data.extraction.diagnostics?.blockCount||0)+" блоков · "+(data.extraction.diagnostics?.tableCount||0)+" таблиц · "+(data.extraction.diagnostics?.cellCount||0)+" ячеек";
+  document.getElementById("passport-download-original").href='/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/artifacts/'+encodeURIComponent(passportArtifactId);
+  if(data.extraction.warnings?.length)passportCandidateResults.innerHTML='<article class="result"><strong>Замечания парсера</strong><ul class="issues">'+data.extraction.warnings.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></article>';
+  await passportRefreshVersions();
+ }catch(error){passportStatus.textContent=error.message;}
+ finally{passportUploadButton.disabled=false;}
+});
+passportMapButton.addEventListener("click",async()=>{
+ if(!passportWorkspaceState||!passportArtifactId)return;
+ const mappings=[];
+ passportMappingRows.querySelectorAll("[data-passport-mapping]").forEach(select=>{
+  if(!select.value)return;
+  const [scope,fieldKey]=select.value.split("|");
+  const subjectId=passportSubjectForScope(scope);
+  if(subjectId)mappings.push({locator:select.dataset.locator,fieldKey,scope,subjectId});
+ });
+ if(!mappings.length){passportStatus.textContent="Выберите хотя бы одно сопоставление.";return;}
+ passportMapButton.disabled=true;passportStatus.textContent="Сохраняем выбранные характеристики как кандидаты…";
+ try{
+  const response=await fetch('/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/artifacts/'+encodeURIComponent(passportArtifactId)+'/map',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mappings})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сопоставить факты");
+  passportCandidateResults.innerHTML=(data.factCandidates||[]).map(f=>'<article class="result"><div class="result-top"><strong>'+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div><p>'+esc(String(f.rawValue??""))+'</p><p class="muted">Объект: '+esc(f.scope)+' / '+esc(f.subjectId)+' · evidence: '+esc(f.evidenceId)+'</p></article>').join("")||'<p class="muted">Ни одно сопоставление не прошло проверку. Проверьте локаторы и ключи.</p>';
+  passportStatus.textContent="Создана новая DRAFT-версия. Кандидатов: "+(data.factCandidates||[]).length+". Ничего не подтверждено автоматически.";
+  await passportRefreshVersions();
+ }catch(error){passportStatus.textContent=error.message;}
+ finally{passportMapButton.disabled=false;}
+});
+document.getElementById("passport-refresh-versions").addEventListener("click",passportRefreshVersions);
+
 </script></body></html>`;
 
 function sendJson(res: import("node:http").ServerResponse, status: number, value: unknown): void {
