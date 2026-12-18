@@ -75,20 +75,27 @@ Non-admin employees may now use only a narrow allowlist of read-only legacy endp
 - `GET /api/photo-file/:photoId` (property ID is resolved from `listing_media`).
 - `GET /api/listings/:listingId/content-performance` and `GET /api/financial-center/trends/:listingId` (property ID is resolved from `listings`).
 
-Unknown, unscoped, or ungranted resources return 404. Non-admin writes remain denied, even with valid CSRF. Global financial, competitor, promotion, experiment and unscoped collection endpoints remain admin-only. This is intentionally a small first slice; do not broaden the allowlist without a route-specific property-resolution test.
+Unknown, unscoped, or ungranted resources return 404. Global financial, competitor, promotion, experiment and unscoped collection endpoints remain admin-only.
+
+Explicit reviewer write exceptions are limited to property-scoped workflows:
+- Passport upload/review and PKP fact review.
+- Reviewed draft generation, version edit/selection and listing-version assignment.
+- Photo assessment/upload, cover selection, deletion and reorder for the exact granted property.
+
+Every reviewer write requires a valid session, CSRF and an explicit property grant. Photo writes additionally recheck the active employee, reviewer role, grant row and parent property under locks inside the final database transaction; model calls and file processing remain outside the transaction. Revocation therefore serializes against the database mutation. Other non-admin writes remain denied. Do not broaden this allowlist without route-specific property-resolution and final-transaction authorization tests.
 
 ### Legacy API protection — interim lockdown
 
 The current branch now applies a central guard to every remaining `/api/*` route after the explicit auth and property-scoped PKP handlers:
 - Missing/invalid session: `401`.
-- Any authenticated non-admin role: `403`. Reviewer and reader accounts cannot use legacy APIs that have not yet been made property-scoped.
+- Any authenticated non-admin role: `403` for legacy APIs outside the explicit property-scoped reviewer exceptions listed above. Reader accounts remain read-only.
 - Admin read requests are permitted.
 - Admin state-changing requests require same-origin validation and the session-bound CSRF cookie/header pair.
 - The guard intentionally fails closed instead of trusting a property UUID or request body that legacy handlers were not designed to authorize.
 
 This is a containment measure, not the final authorization design. It protects the existing API surface while route-by-route property ownership and role semantics are implemented. Keep the loopback-only startup restriction in place.
 
-Integration coverage now asserts anonymous legacy API rejection, reviewer denial for legacy reads and writes, and CSRF rejection for admin legacy writes. The PKP endpoints continue to use explicit property grants and reviewer/admin role checks.
+Integration coverage asserts anonymous legacy API rejection, reviewer denial for unscoped legacy reads/writes, CSRF enforcement, reviewer property-grant fencing for photo writes, and server-side authorization for PKP/content workflows. Photo mutations recheck the grant inside the write transaction rather than relying only on the route preflight.
 
 ## UI contract
 
