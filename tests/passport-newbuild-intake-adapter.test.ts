@@ -653,6 +653,20 @@ test("passport copywriter preparation uses only approved selected-lot facts and 
   const version = versionFromPassport({
     ...snapshot,
     schemaVersion: "1.1",
+    facts: [...snapshot.facts, {
+      id: "candidate-lot-layout",
+      factKey: "lot.layout",
+      scope: "LOT",
+      subjectId: "lot-1",
+      rawValue: "Евроформат",
+      normalizedValue: "Евроформат",
+      sourceId: "source-1",
+      evidenceId: "evidence-1",
+      status: "CANDIDATE",
+      extractionMethod: "DOCUMENT_PARSE",
+      confidence: 0.8,
+      observedAt: timestamp,
+    }],
     applicability: [{
       id: "app-complex-name-lot-1",
       factId: "fact-complex-1",
@@ -681,6 +695,9 @@ test("passport copywriter preparation uses only approved selected-lot facts and 
   assert.equal(area?.provenance.evidenceReference, "page:4/table:2/row:3");
   assert.equal(area?.provenance.passportScope, "LOT");
   assert.equal(area?.provenance.passportSubjectId, "lot-1");
+  const complex = result.input?.facts.find((fact) => fact.key === "complex");
+  assert.equal(complex?.provenance.applicabilityRelationId, "app-complex-name-lot-1");
+  assert.equal(result.input?.facts.some((fact) => fact.key === "lot.layout"), false, "candidate fact from the selected lot must never enter model context");
   assert.equal(result.input?.facts.some((fact) => fact.value === 43.1), false, "candidate fact from another lot must never leak");
 });
 
