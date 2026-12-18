@@ -254,10 +254,14 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
     const grantRaceDb=new Pool({connectionString:databaseUrl,max:4});
     const grantRaceClient=await grantRaceDb.connect();
     try{
+      const raceUsers=await grantRaceDb.query("SELECT id::text,role FROM content_studio_users WHERE role IN ('admin','reviewer')");
+      const raceReviewer=raceUsers.rows.find(row=>row.role==="reviewer");
+      const raceAdmin=raceUsers.rows.find(row=>row.role==="admin");
+      assert.ok(raceReviewer&&raceAdmin);
       await grantRaceClient.query("BEGIN");
       await grantRaceClient.query(
         "DELETE FROM content_studio_property_grants WHERE user_id=$1::uuid AND property_id=$2::uuid",
-        [reviewerUser.id,propertyId],
+        [raceReviewer.id,propertyId],
       );
       const pendingGrantRaceUpload=fetch(base+"/api/passport/import",{
         method:"POST",
@@ -281,7 +285,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       );
       assert.equal(rejectedPassport.rowCount,0,"revoked reviewer grant must not persist a passport");
       await new PostgresEmployeeAuthStore(grantRaceDb).grantProperty({
-        userId:reviewerUser.id,propertyId,grantedBy:adminUser.id,
+        userId:raceReviewer.id,propertyId,grantedBy:raceAdmin.id,
       });
     }finally{
       await grantRaceClient.query("ROLLBACK").catch(()=>undefined);
