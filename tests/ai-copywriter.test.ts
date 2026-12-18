@@ -351,7 +351,7 @@ test("synthetic Metropol acceptance produces three distinct grounded editorial a
   });
   for (const { report } of qualityReports) {
     assert.equal(report.quality.dimensions.length, 7);
-    assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "FACTUAL_SUPPORT")?.status, "GOOD");
+    assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "FACTUAL_SUPPORT")?.status, "GOOD", JSON.stringify(report.factIntegrity));
     assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "HOOK_SPECIFICITY")?.status, "GOOD");
     assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "READABILITY")?.status, "GOOD");
     assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "GOOD");
