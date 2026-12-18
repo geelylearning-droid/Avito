@@ -1,4 +1,5 @@
-import type { PropertyPassportDraft, PassportFactObservation, PassportMediaAsset, PassportSource } from "../../domain/property-passport.js";
+import type { PropertyPassportDraft, PassportFactObservation, PassportFactApplicability, PassportMediaAsset, PassportSource } from "../../domain/property-passport.js";
+import { isPassportFactApplicabilityCurrent } from "../../domain/property-passport.js";
 import {
   validatePropertyPassportDraft,
   type PassportValidationReport,
@@ -35,7 +36,8 @@ function toNewBuildFact(
   sources: Map<string, PassportSource>,
   evidenceLocators: Map<string, string>,
   policyBlockedFactIds: Set<string>,
-): { key: string; value: string | number; scope: "LOT" | "BUILDING" | "COMPLEX"; verified: boolean; sourceReference?: string; buildingId?: string } | undefined {
+  applicability?: PassportFactApplicability,
+): { key: string; value: string | number; scope: "LOT" | "BUILDING" | "COMPLEX"; verified: boolean; sourceReference?: string; evidenceReference?: string; checkedAt?: string; buildingId?: string; appliesTo?: { relationId: string; targetScope: "LOT"; targetSubjectId: string; rationale: string; evidenceReference: string; reviewedBy: string; reviewedAt: string } } | undefined {
   if (typeof fact.normalizedValue !== "string" && typeof fact.normalizedValue !== "number") return undefined;
   const source = sources.get(fact.sourceId);
   const locator = evidenceLocators.get(fact.evidenceId);
@@ -45,7 +47,20 @@ function toNewBuildFact(
     scope: fact.scope,
     ...(fact.scope === "BUILDING" ? { buildingId: fact.subjectId } : {}),
     verified: VERIFIED_STATUSES.has(fact.status) && !policyBlockedFactIds.has(fact.id),
-    ...(source?.url ? { sourceReference: source.url } : locator ? { sourceReference: locator } : {}),
+    ...(source?.url ? { sourceReference: source.url } : {}),
+    ...(locator ? { evidenceReference: locator } : {}),
+    ...(fact.checkedAt ? { checkedAt: fact.checkedAt } : {}),
+    ...(applicability ? {
+      appliesTo: {
+        relationId: applicability.id,
+        targetScope: "LOT" as const,
+        targetSubjectId: applicability.targetSubjectIds[0]!,
+        rationale: applicability.rationale,
+        evidenceReference: evidenceLocators.get(applicability.evidenceId) ?? applicability.evidenceId,
+        reviewedBy: applicability.reviewedBy,
+        reviewedAt: applicability.reviewedAt,
+      },
+    } : {}),
   };
 }
 
@@ -122,10 +137,11 @@ export function toNewBuildIntakeProfile(
     .map((lot) => ({
       id: lot.id,
       buildingId: lot.buildingId,
-      facts: passport.facts
-        .filter((fact) => fact.scope === "LOT" && fact.subjectId === lot.id)
-        .flatMap((fact) => {
-          const mapped = toNewBuildFact(fact, sources, evidenceLocators, policyBlockedFactIds);
+      facts: (() => {
+        const directFacts = passport.facts
+          .filter((fact) => fact.scope === "LOT" && fact.subjectId === lot.id)
+          .flatMap((fact) => {
+            const mapped = toNewBuildFact(fact, sources, evidenceLocators, policyBlockedFactIds);
           if (!mapped) {
           adapterIssues.push({
             code: fact.status === "UNKNOWN" && (fact.normalizedValue === undefined || fact.normalizedValue === null)
@@ -139,8 +155,36 @@ export function toNewBuildIntakeProfile(
           });
           return [];
         }
-          return [mapped];
-        }),
+            return [mapped];
+          });
+        const inheritedFacts = (passport.applicability ?? [])
+          .filter((relation) => relation.targetScope === "LOT" &&
+            relation.targetSubjectIds.includes(lot.id) &&
+            isPassportFactApplicabilityCurrent(relation) &&
+            !passportValidation.issues.some((issue) =>
+              issue.recordId === relation.id &&
+              ["fact_applicability_metadata_invalid", "fact_applicability_target_mismatch"].includes(issue.code)))
+          .flatMap((relation) => {
+            const fact = passport.facts.find((item) => item.id === relation.factId);
+            if (!fact) return [];
+            const mapped = toNewBuildFact(fact, sources, evidenceLocators, policyBlockedFactIds, relation);
+            if (!mapped) return [];
+            const direct = directFacts.find((item) => item.key === mapped.key);
+            if (direct) {
+              if (direct.value !== mapped.value) {
+                adapterIssues.push({
+                  code: "applicable_fact_value_collision",
+                  severity: "BLOCK",
+                  message: `Факт «${mapped.key}» для лота «${lot.id}» расходится с прямым фактом лота; требуется разрешить конфликт.`,
+                  recordId: relation.id,
+                });
+              }
+              return [];
+            }
+            return [mapped];
+          });
+        return [...directFacts, ...inheritedFacts];
+      })(),
     }));
 
   const complexFacts = passport.facts
