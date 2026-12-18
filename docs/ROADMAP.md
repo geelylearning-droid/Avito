@@ -308,3 +308,6 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 
 
 - **CI follow-up / defect correction:** first run `50338887070` exposed two TypeScript narrowing errors in the new decision service and one incorrect test expectation (the test accidentally chose another lot in the same complex, which is a valid COMPLEX → LOT target). The decision discriminant is now captured locally for TypeScript narrowing; the negative hierarchy test now uses a BUILDING fact and a LOT in a different building. These corrections are committed in `d251ea1fcd919f38011410ced55363558d980e60` and `89e6d8fa3a9672166e64a938ccc4f798aea8a2e1`. Latest CI run `50339103658` for the corrected test commit is queued/in progress at last check; repository-sanity has passed, typecheck/tests are still running. P1.12 remains CI-pending until that run completes green.
+
+
+- **Additional CI correction:** run `50339103658` confirmed the previous narrowing fix was incomplete: three remaining `input.decision` property accesses in the CREATE branch still prevented TypeScript discriminant narrowing. Replaced those with the narrowed local `decision` reference in commit `aa86d55bdf8761ab95d4988da282b56121845db9`. The corrected code commit has been pushed; a workflow run for this exact SHA was not yet visible at the last lookup. P1.12 remains unverified until the new run is green.
