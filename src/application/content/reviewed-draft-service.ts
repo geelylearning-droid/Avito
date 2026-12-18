@@ -270,12 +270,12 @@ export async function generateReviewedDraft(options: {
       ...(passportId ? {
         passportId,
         reviewedPassportFields: isObject(raw) ? raw : {},
-        verifiedFacts,
-        strictExistingProperty: true,
       } : {}),
       model: options.modelName,
       inputSha256: inputHash,
       generatedVersionIds: generatedVersions.map(version => version.id),
+      verifiedFacts,
+      strictExistingProperty: true,
       ...(options.idempotencyKey ? {
         idempotencyKey: options.idempotencyKey,
         resultPayload: response,
