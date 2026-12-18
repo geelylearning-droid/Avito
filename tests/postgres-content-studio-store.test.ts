@@ -111,3 +111,54 @@ test("content studio refuses selecting a version belonging to another property",
   assert.equal(await store.selectVersion("property-a","version-from-b"),false);
   assert.deepEqual(calls,["BEGIN","SELECT id FROM content_versions WHERE id=$1 AND property_id=$2 FOR UPDATE","ROLLBACK"]);
 });
+
+
+test("content studio persists passport version and claim evidence provenance with every generated draft", async () => {
+  const calls: Array<{ sql: string; params?: unknown[] }> = [];
+  const client = {
+    async query(sql: string, params?: unknown[]) {
+      calls.push({ sql, params });
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  };
+  const db = {
+    async query(sql: string, params?: unknown[]) { calls.push({ sql, params }); return { rows: [], rowCount: 0 }; },
+    async connect() { return client; },
+  };
+  const store = new PostgresContentStudioStore(db);
+  const property = {
+    id: "33333333-3333-4333-8333-333333333333", propertyType: "apartment", status: "UNKNOWN" as const,
+    rooms: 1, areaM2: 38.6, priceKopecks: 625_000_000, features: [], advantages: [],
+    disadvantages: [], infrastructureFacts: [], transportFacts: [], targetAudiences: [],
+    provenance: { fixture: "SYN-SUV-001", synthetic: true },
+    createdAt: "2026-12-18T20:00:00.000Z", updatedAt: "2026-12-18T20:00:00.000Z",
+  };
+  const claims = [{
+    claim: "Общая площадь — 38,6 м²",
+    provenance: {
+      passportId: "passport-synthetic-suv-001",
+      passportVersion: 4,
+      sourceRecordId: "fact-suv-area",
+      evidenceReference: "artifact:synthetic-evidence-suv-area",
+      passportSubjectId: "lot-suv-001",
+    },
+  }];
+  const version = {
+    id: "44444444-4444-4444-8444-444444444444", propertyId: property.id,
+    title: "Тестовый заголовок", description: "Тестовое описание", sellingPoints: [],
+    claims, generator: {
+      provider: "openai", model: "test-model", angle: "FACT_FIRST",
+      passportId: "passport-synthetic-suv-001", passportVersion: 4,
+    },
+    complianceStatus: "REVIEW" as const, createdAt: "2026-12-18T20:01:00.000Z",
+  };
+
+  assert.equal(await store.saveDraft(property, [version]), true);
+  const insert = calls.find((call) => call.sql.includes("INSERT INTO content_versions"));
+  assert.ok(insert, "generated content version must be inserted");
+  assert.deepEqual(JSON.parse(String(insert.params?.[7])), claims);
+  assert.deepEqual(JSON.parse(String(insert.params?.[8])), version.generator);
+  assert.equal(insert.params?.[9], "REVIEW");
+  assert.equal(calls.at(-1)?.sql, "COMMIT");
+});
