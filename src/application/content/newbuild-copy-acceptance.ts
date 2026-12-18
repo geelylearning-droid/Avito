@@ -42,7 +42,7 @@ const REQUIRED_FIELDS: ReadonlyArray<{
   { id: "area", label: "общая площадь", keys: ["areaM2"] },
   { id: "floor", label: "этаж квартиры", keys: ["floor"] },
   { id: "floorsTotal", label: "этажность дома", keys: ["floorsTotal"] },
-  { id: "availability", label: "актуальное наличие конкретного лота", keys: ["availability", "lotAvailability", "availabilityStatus", "lot.availability"], valid: (value) => /^(?:available|in[_ -]?stock|for[_ -]?sale|в\\s+продаже|свободн[а-яё]*|доступн[а-яё]*)$/iu.test(value), requiresFreshCheck: true },
+  { id: "availability", label: "актуальное наличие конкретного лота", keys: ["availability", "lotAvailability", "availabilityStatus", "lot.availability"], valid: (value) => { const normalized = value.trim().toLocaleLowerCase("ru").replace(/[_-]/g, " "); return ["available", "in stock", "for sale", "в продаже"].includes(normalized) || normalized.startsWith("свобод") || normalized.startsWith("доступн"); }, requiresFreshCheck: true },
   { id: "price", label: "цена лота", keys: ["priceRubles", "price"] },
   { id: "priceDate", label: "дата актуальности цены", keys: ["priceValidityDate", "priceCheckedAt"] },
   { id: "delivery", label: "срок сдачи", keys: ["delivery", "deliveryDate", "handoverDate"] },
