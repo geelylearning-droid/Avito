@@ -1,4 +1,7 @@
+import { Worker } from "node:worker_threads";
+import { parseFragment } from "parse5";
 import mammoth from "mammoth";
+import { inspectDocxZip } from "./docx-zip-guard.js";
 
 export type EditableDocumentBlockKind = "HEADING" | "PARAGRAPH" | "LIST_ITEM" | "TABLE" | "HYPERLINK";
 
@@ -37,159 +40,106 @@ export interface EditableDocumentExtraction {
 }
 
 export interface DocxConverter {
-  convertToHtml(input: { buffer: Buffer }, options?: { externalFileAccess?: boolean }): Promise<{ value: string; messages: Array<{ type?: string; message?: string }> }>;
+  convertToHtml(
+    input: { buffer: Buffer },
+    options?: { externalFileAccess?: boolean; includeEmbeddedStyleMap?: boolean },
+  ): Promise<{ value: string; messages: Array<{ type?: string; message?: string }> }>;
 }
 
 export interface DocxExtractionOptions {
   maxBytes?: number;
+  timeoutMs?: number;
   converter?: DocxConverter;
 }
 
 interface HtmlNode {
-  tag: string;
-  attributes: Record<string, string>;
-  children: Array<HtmlNode | string>;
+  nodeName: string;
+  tagName?: string;
+  value?: string;
+  attrs?: Array<{ name: string; value: string }>;
+  childNodes?: HtmlNode[];
 }
 
-const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
-const MAX_ZIP_ENTRIES = 500;
-const MAX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024;
-const MAX_ENTRY_UNCOMPRESSED_BYTES = 20 * 1024 * 1024;
-const MAX_COMPRESSION_RATIO = 200;
-const VOID_TAGS = new Set(["br", "img", "hr", "meta", "link", "input"]);
-
-function validateDocxZipArchive(input: Uint8Array): void {
-  const bytes = Buffer.from(input);
-  const minimumEocdOffset = Math.max(0, bytes.length - 65_557);
-  let eocdOffset = -1;
-  for (let offset = bytes.length - 22; offset >= minimumEocdOffset; offset -= 1) {
-    if (bytes.readUInt32LE(offset) === 0x06054b50) { eocdOffset = offset; break; }
-  }
-  if (eocdOffset < 0 || eocdOffset + 22 > bytes.length) throw new Error("DOCX ZIP central directory is missing or malformed.");
-  const entryCount = bytes.readUInt16LE(eocdOffset + 10);
-  const centralDirectorySize = bytes.readUInt32LE(eocdOffset + 12);
-  const centralDirectoryOffset = bytes.readUInt32LE(eocdOffset + 16);
-  if (entryCount < 1 || entryCount > MAX_ZIP_ENTRIES || centralDirectoryOffset + centralDirectorySize > eocdOffset) {
-    throw new Error("DOCX ZIP archive exceeds entry limits or has an invalid directory.");
-  }
-  let cursor = centralDirectoryOffset;
-  let totalUncompressed = 0;
-  for (let index = 0; index < entryCount; index += 1) {
-    if (cursor + 46 > bytes.length || bytes.readUInt32LE(cursor) !== 0x02014b50) throw new Error("DOCX ZIP central directory entry is malformed.");
-    const compressedSize = bytes.readUInt32LE(cursor + 20);
-    const uncompressedSize = bytes.readUInt32LE(cursor + 24);
-    const nameLength = bytes.readUInt16LE(cursor + 28);
-    const extraLength = bytes.readUInt16LE(cursor + 30);
-    const commentLength = bytes.readUInt16LE(cursor + 32);
-    const nameStart = cursor + 46;
-    const nameEnd = nameStart + nameLength;
-    if (nameEnd > bytes.length) throw new Error("DOCX ZIP entry name is truncated.");
-    const entryName = bytes.toString("utf8", nameStart, nameEnd).replaceAll(String.fromCharCode(92), "/");
-    if (entryName.startsWith("/") || /^[a-zA-Z]:/.test(entryName) || entryName.split("/").some((part) => part === "..")) {
-      throw new Error("DOCX ZIP archive contains an unsafe entry path.");
-    }
-    if (uncompressedSize > MAX_ENTRY_UNCOMPRESSED_BYTES || (compressedSize === 0 && uncompressedSize > 0) ||
-        (compressedSize > 0 && uncompressedSize / compressedSize > MAX_COMPRESSION_RATIO)) {
-      throw new Error("DOCX ZIP entry exceeds decompression safety limits.");
-    }
-    totalUncompressed += uncompressedSize;
-    if (totalUncompressed > MAX_UNCOMPRESSED_BYTES) throw new Error("DOCX ZIP archive exceeds the total uncompressed size limit.");
-    cursor = nameEnd + extraLength + commentLength;
-  }
-  if (cursor !== centralDirectoryOffset + centralDirectorySize) throw new Error("DOCX ZIP central directory size does not match its entries.");
-}
-function decodeEntities(value: string): string {
-  return value
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => String.fromCodePoint(parseInt(code, 16)));
+interface WorkerResult {
+  ok: boolean;
+  html?: string;
+  messages?: Array<{ type?: string; message?: string }>;
+  error?: string;
 }
 
-function parseAttributes(raw: string): Record<string, string> {
-  const attributes: Record<string, string> = {};
-  const pattern = /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
-  for (const match of raw.matchAll(pattern)) {
-    const key = match[1]?.toLowerCase();
-    if (key) attributes[key] = decodeEntities(match[2] ?? match[3] ?? match[4] ?? "");
-  }
-  return attributes;
-}
+const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
+const DEFAULT_TIMEOUT_MS = 10_000;
+const MAX_BLOCKS = 10_000;
+const MAX_TEXT_CHARACTERS = 300_000;
 
-function parseHtmlTree(html: string): HtmlNode {
-  const root: HtmlNode = { tag: "root", attributes: {}, children: [] };
-  const stack: HtmlNode[] = [root];
-  const tokens = html.match(/<!--[\s\S]*?-->|<![^>]*>|<[^>]+>|[^<]+/g) ?? [];
-  for (const token of tokens) {
-    if (token.startsWith("<!--") || token.startsWith("<!")) continue;
-    if (token.startsWith("</")) {
-      const tag = token.slice(2, -1).trim().toLowerCase();
-      for (let index = stack.length - 1; index > 0; index -= 1) {
-        if (stack[index]?.tag === tag) {
-          stack.length = index;
-          break;
-        }
-      }
-      continue;
-    }
-    if (token.startsWith("<")) {
-      const match = token.match(/^<([\w:-]+)([\s\S]*?)\/?\s*>$/);
-      if (!match?.[1]) continue;
-      const tag = match[1].toLowerCase();
-      const node: HtmlNode = { tag, attributes: parseAttributes(match[2] ?? ""), children: [] };
-      stack[stack.length - 1]?.children.push(node);
-      if (!VOID_TAGS.has(tag) && !token.endsWith("/>")) stack.push(node);
-      continue;
-    }
-    stack[stack.length - 1]?.children.push(decodeEntities(token));
-  }
-  return root;
-}
-
-function nodeText(node: HtmlNode | string): string {
-  if (typeof node === "string") return node;
-  return node.children.map(nodeText).join("");
+function nodeText(node: HtmlNode): string {
+  if (node.nodeName === "#text") return node.value ?? "";
+  if (node.tagName === "br") return "\\n";
+  return (node.childNodes ?? []).map(nodeText).join("");
 }
 
 function descendants(node: HtmlNode, tag: string): HtmlNode[] {
   const found: HtmlNode[] = [];
-  for (const child of node.children) {
-    if (typeof child === "string") continue;
-    if (child.tag === tag) found.push(child);
+  for (const child of node.childNodes ?? []) {
+    if (child.tagName === tag) found.push(child);
     found.push(...descendants(child, tag));
   }
   return found;
 }
 
-function parseConvertedHtml(html: string): EditableDocumentBlock[] {
-  const root = parseHtmlTree(html);
+function safeHttpTarget(value: string): string | undefined {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function parseConvertedHtml(html: string): { blocks: EditableDocumentBlock[]; warnings: string[] } {
+  const root = parseFragment(html) as unknown as HtmlNode;
   const blocks: EditableDocumentBlock[] = [];
+  const warnings: string[] = [];
   let tableIndex = 0;
   let paragraphIndex = 0;
   let listIndex = 0;
   let linkIndex = 0;
 
   const visit = (node: HtmlNode): void => {
-    for (const child of node.children) {
-      if (typeof child === "string") continue;
-      if (/^h[1-6]$/.test(child.tag)) {
+    for (const child of node.childNodes ?? []) {
+      const tag = child.tagName ?? "";
+      if (/^h[1-6]$/.test(tag)) {
         const text = nodeText(child).trim();
-        if (text) blocks.push({ kind: "HEADING", locator: `block[${blocks.length}]`, level: Number(child.tag[1]), text });
-      } else if (child.tag === "p") {
+        if (text) blocks.push({
+          kind: "HEADING",
+          locator: `block[${blocks.length}]`,
+          level: Number(tag.slice(1)),
+          text,
+        });
+        for (const anchor of descendants(child, "a")) addLink(anchor);
+        continue;
+      }
+      if (tag === "p") {
         const text = nodeText(child).trim();
         if (text) blocks.push({ kind: "PARAGRAPH", locator: `paragraph[${paragraphIndex++}]`, text });
-      } else if (child.tag === "li") {
+        for (const anchor of descendants(child, "a")) addLink(anchor);
+        continue;
+      }
+      if (tag === "li") {
         const text = nodeText(child).trim();
         if (text) blocks.push({ kind: "LIST_ITEM", locator: `list-item[${listIndex++}]`, text });
-      } else if (child.tag === "table") {
+        for (const anchor of descendants(child, "a")) addLink(anchor);
+        for (const nested of child.childNodes ?? []) {
+          if (nested.tagName === "ul" || nested.tagName === "ol") visit(nested);
+        }
+        continue;
+      }
+      if (tag === "table") {
         const currentTable = tableIndex++;
         const rows = descendants(child, "tr").map((row, rowIndex) => ({
           rowIndex,
-          cells: row.children.filter((cell): cell is HtmlNode => typeof cell !== "string" && (cell.tag === "td" || cell.tag === "th"))
+          cells: (row.childNodes ?? [])
+            .filter((cell) => cell.tagName === "td" || cell.tagName === "th")
             .map((cell, cellIndex) => ({
               rowIndex,
               cellIndex,
@@ -198,56 +148,123 @@ function parseConvertedHtml(html: string): EditableDocumentBlock[] {
             })),
         }));
         blocks.push({ kind: "TABLE", locator: `table[${currentTable}]`, rows });
+        for (const anchor of descendants(child, "a")) addLink(anchor);
+        if (descendants(child, "table").length > 0) {
+          warnings.push(`Nested table content was flattened into the parent table at table[${currentTable}]; review the source document.`);
+        }
         continue;
-      } else if (child.tag === "a") {
-        const href = child.attributes.href;
-        const text = nodeText(child).trim();
-        if (href && text) blocks.push({ kind: "HYPERLINK", locator: `hyperlink[${linkIndex++}]`, href, text });
+      }
+      if (tag === "a") {
+        addLink(child);
+        continue;
       }
       visit(child);
     }
   };
+
+  function addLink(anchor: HtmlNode): void {
+    const href = anchor.attrs?.find((item) => item.name === "href")?.value ?? "";
+    const text = nodeText(anchor).trim();
+    if (!text) return;
+    const safeTarget = safeHttpTarget(href);
+    if (!safeTarget) {
+      if (href) warnings.push("A non-HTTP(S) or relative hyperlink was omitted.");
+      return;
+    }
+    blocks.push({ kind: "HYPERLINK", locator: `hyperlink[${linkIndex++}]`, href: safeTarget, text });
+  }
+
   visit(root);
-  return blocks;
+  const characters = blocks.reduce((sum, block) => {
+    if (block.kind === "TABLE") return sum + (block.rows ?? []).reduce((rowSum, row) =>
+      rowSum + row.cells.reduce((cellSum, cell) => cellSum + cell.text.length, 0), 0);
+    return sum + (block.text?.length ?? 0);
+  }, 0);
+  if (blocks.length > MAX_BLOCKS || characters > MAX_TEXT_CHARACTERS) {
+    throw new Error("DOCX extraction exceeded the configured block or text output limit.");
+  }
+  return { blocks, warnings };
+}
+
+function runIsolatedParser(bytes: Uint8Array, timeoutMs: number): Promise<WorkerResult> {
+  const worker = new Worker(new URL("./docx-extraction-worker.js", import.meta.url), {
+    workerData: { bytes: Buffer.from(bytes) },
+    resourceLimits: { maxOldGenerationSizeMb: 128, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 },
+  });
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      void worker.terminate().finally(() => reject(new Error("DOCX_PARSE_TIMEOUT")));
+    }, timeoutMs);
+    const finish = (callback: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      callback();
+    };
+    worker.once("message", (message: WorkerResult) => finish(() => resolve(message)));
+    worker.once("error", (error) => finish(() => reject(error)));
+    worker.once("exit", (code) => {
+      if (code !== 0) finish(() => reject(new Error(`DOCX parser worker exited with code ${code}.`)));
+      else finish(() => reject(new Error("DOCX parser worker exited without a result.")));
+    });
+  });
 }
 
 /**
- * Converts an uploaded DOCX buffer into ordered, evidence-addressable blocks.
- * Mammoth output is parsed as inert text; generated HTML is never rendered.
+ * Converts a bounded DOCX buffer into semantic, evidence-addressable blocks.
+ * Mammoth output is parsed as inert HTML and only allowlisted text and HTTP(S)
+ * links are returned. The raw HTML is never rendered or returned to the caller.
  */
 export async function extractDocxDocument(
   input: Uint8Array,
   options: DocxExtractionOptions = {},
 ): Promise<EditableDocumentExtraction> {
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > 25 * 1024 * 1024) {
     throw new Error("maxBytes must be an integer from 1 byte to 25 MiB.");
+  }
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60_000) {
+    throw new Error("timeoutMs must be an integer from 1 to 60000.");
   }
   if (input.byteLength === 0 || input.byteLength > maxBytes) {
     throw new Error("DOCX input is empty or exceeds the configured byte limit.");
   }
-  if (input[0] !== 0x50 || input[1] !== 0x4b) {
-    throw new Error("DOCX input must be a ZIP-based Office document.");
-  }
 
-  validateDocxZipArchive(input);
-  const converter = options.converter ?? mammoth;
-  const converted = await converter.convertToHtml({ buffer: Buffer.from(input) }, { externalFileAccess: false });
-  const blocks = parseConvertedHtml(converted.value);
-  const tables = blocks.filter((block) => block.kind === "TABLE");
+  inspectDocxZip(input, { maxInputBytes: maxBytes });
+  const imageConverter = mammoth.images.imgElement(async () => ({ src: "" }));
+  const converted = options.converter
+    ? await options.converter.convertToHtml({ buffer: Buffer.from(input) }, {
+        externalFileAccess: false,
+        includeEmbeddedStyleMap: false,
+      })
+    : await runIsolatedParser(input, timeoutMs);
+
+  if ("ok" in converted && converted.ok === false) {
+    throw new Error(converted.error ?? "DOCX parser failed.");
+  }
+  const html = "ok" in converted ? converted.html ?? "" : converted.value;
+  const parserMessages = "ok" in converted ? converted.messages ?? [] : converted.messages ?? [];
+  const parsed = parseConvertedHtml(html);
+  const warnings = parserMessages.map((message) => message.message ?? "DOCX conversion warning.");
+  warnings.push(...parsed.warnings);
+  if (parsed.blocks.length === 0) warnings.push("No supported text or table blocks were extracted.");
+
+  const tables = parsed.blocks.filter((block) => block.kind === "TABLE");
   const rows = tables.flatMap((table) => table.rows ?? []);
-  const warnings = (converted.messages ?? []).map((message) => message.message ?? "DOCX conversion warning.");
-  if (blocks.length === 0) warnings.push("No supported text or table blocks were extracted.");
   return {
     format: "DOCX",
-    blocks,
+    blocks: parsed.blocks,
     warnings,
     diagnostics: {
-      blockCount: blocks.length,
+      blockCount: parsed.blocks.length,
       tableCount: tables.length,
       rowCount: rows.length,
       cellCount: rows.reduce((total, row) => total + row.cells.length, 0),
-      hyperlinkCount: blocks.filter((block) => block.kind === "HYPERLINK").length,
+      hyperlinkCount: parsed.blocks.filter((block) => block.kind === "HYPERLINK").length,
     },
   };
 }
