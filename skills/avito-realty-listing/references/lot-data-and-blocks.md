@@ -2,9 +2,17 @@
 
 This file is the intake and content-block reference for `avito-realty-listing`. Publication acceptance remains canonical in `AVITO_COPYWRITING_SPEC.md`; do not maintain a duplicate scorecard here.
 
-## Mandatory intake before publication
+## Lot data inventory (not a separate publication gate)
 
-Each value must include provenance, verification status and last-checked date. If a field is missing, ambiguous or stale, return a manager question and do not mark the listing ready.
+This is a collection checklist, not an independent list of hard blockers. Canonical
+critical fields and readiness rules live in `docs/PROPERTY_DATA_CONTRACT.md`;
+the current automated new-build LOT gate is implemented in
+`src/application/content/newbuild-copy-acceptance.ts`. If this file and the shared
+contract differ, follow the shared contract and report the drift.
+
+Capture provenance, passport status, source authority, evidence locator and date
+for every field. Missing optional fields may remain UNKNOWN; missing critical
+fields follow the publication profile in the shared contract.
 
 | Field | Required data | Notes |
 |---|---|---|
@@ -25,7 +33,7 @@ Each value must include provenance, verification status and last-checked date. I
 
 Use only blocks supported by facts. Do not force every block into every description.
 
-1. **First screen:** segment + strongest verified fact + correct room count + area + floor + ЖК. Align cover overlay with this hook.
+1. **First screen:** segment + strongest verified fact + ЖК + 2–3 concise parameters selected from room format, area and floor. Do not overload the opening by forcing every parameter into it. Align the cover overlay with the same hook.
 2. **Plan and use:** room count, room sizes, kitchen-living area and one grounded scenario sentence. Do not promise furniture fit from area alone.
 3. **Building and complex:** only unique, relevant, verified project facts; no generic amenity dump.
 4. **Location:** named destinations and verified walking times. Include route source/date in the internal evidence record, not necessarily public prose.
