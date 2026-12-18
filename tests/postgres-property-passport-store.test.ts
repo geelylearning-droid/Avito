@@ -155,7 +155,7 @@ test("does not persist an APPROVED version while any fact remains a candidate", 
   };
   await assert.rejects(() => store.saveVersion({
     version: approved,
-    rawArtifacts: [{ artifactId: "artifact-1", content: html }],
+    rawArtifacts: [{ artifactId: "artifact-1", content: bytes }],
   }), /unreviewed approved snapshot/i);
   assert.equal(fake.calls.length, 0);
 });
