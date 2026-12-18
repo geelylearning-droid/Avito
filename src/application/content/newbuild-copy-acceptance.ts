@@ -122,7 +122,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
       ? (Date.parse(asOf) - Date.parse(fact.checkedAt)) / 86_400_000
       : undefined;
     const freshCheck = !field.requiresFreshCheck ||
-      (checkAge !== undefined && checkAge >= 0 && checkAge <= 1);
+      (checkAge !== undefined && checkAge >= 0 && checkAge <= 1 &&
+        !!fact?.checkedBy?.trim() && !!fact?.checkEvidenceReference?.trim());
     const valid = !!fact && !!value && (!field.valid || field.valid(value)) && freshCheck;
     if (!valid) {
       blockers.push("mandatory_field_missing:" + field.id);
