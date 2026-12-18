@@ -113,11 +113,15 @@ test("content studio returns a saved object's version history", async () => {
 });
 
 
-test("content studio selects exactly one version for an object", async () => {
+test("content studio selects exactly one version under the current employee grant", async () => {
   const calls: Array<{sql:string;params?:unknown[]}> = [];
   const client = {
     async query(sql:string,params?:unknown[]) {
       calls.push({sql,params});
+      if (sql.includes("SELECT property_id::text AS property_id FROM content_versions")) return {rows:[{property_id:"property-a"}],rowCount:1};
+      if (sql.includes("FROM content_studio_users")) return {rows:[{id:"employee-id",role:"reviewer"}],rowCount:1};
+      if (sql.includes("FROM content_studio_property_grants")) return {rows:[{user_id:"employee-id"}],rowCount:1};
+      if (sql.includes("FROM properties")) return {rows:[{id:"property-a"}],rowCount:1};
       if (sql.includes("SELECT id FROM content_versions")) return {rows:[{id:"version-b"}],rowCount:1};
       return {rows:[],rowCount:1};
     },
@@ -128,12 +132,16 @@ test("content studio selects exactly one version for an object", async () => {
     async connect() { return client; },
   };
   const store = new PostgresContentStudioStore(db);
-  assert.equal(await store.selectVersion("property-a","version-b"),true);
+  assert.equal(await store.selectVersion("property-a","version-b","employee-id"),true);
   assert.equal(calls[0]?.sql,"BEGIN");
-  assert.match(calls[1]?.sql ?? "",/property_id=\$2 FOR UPDATE/);
-  assert.match(calls[2]?.sql ?? "",/SET is_selected=false WHERE property_id=\$1/);
-  assert.match(calls[3]?.sql ?? "",/SET is_selected=true WHERE id=\$1 AND property_id=\$2/);
-  assert.equal(calls[4]?.sql,"COMMIT");
+  assert.match(calls[1]?.sql ?? "",/property_id::text AS property_id FROM content_versions/);
+  assert.match(calls[2]?.sql ?? "",/content_studio_users.*FOR SHARE/);
+  assert.match(calls[3]?.sql ?? "",/content_studio_property_grants.*FOR SHARE/);
+  assert.match(calls[4]?.sql ?? "",/FROM properties.*FOR SHARE/);
+  assert.match(calls[5]?.sql ?? "",/content_versions WHERE id=\$1 AND property_id=\$2 FOR UPDATE/);
+  assert.match(calls[6]?.sql ?? "",/SET is_selected=false WHERE property_id=\$1/);
+  assert.match(calls[7]?.sql ?? "",/SET is_selected=true WHERE id=\$1 AND property_id=\$2/);
+  assert.equal(calls[8]?.sql,"COMMIT");
 });
 
 test("content studio refuses selecting a version belonging to another property", async () => {
@@ -144,8 +152,12 @@ test("content studio refuses selecting a version belonging to another property",
   };
   const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
   const store = new PostgresContentStudioStore(db);
-  assert.equal(await store.selectVersion("property-a","version-from-b"),false);
-  assert.deepEqual(calls,["BEGIN","SELECT id FROM content_versions WHERE id=$1 AND property_id=$2 FOR UPDATE","ROLLBACK"]);
+  assert.equal(await store.selectVersion("property-a","version-from-b","employee-id"),false);
+  assert.deepEqual(calls,[
+    "BEGIN",
+    "SELECT property_id::text AS property_id FROM content_versions WHERE id=$1 AND property_id=$2",
+    "ROLLBACK",
+  ]);
 });
 
 
