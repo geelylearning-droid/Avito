@@ -228,8 +228,10 @@ No third-party source is adopted as a dependency by this document. Every reuse m
 **Exit:** repeatable fixture extraction, source allowlist, SSRF/rate-limit tests, field-level evidence and durable artifact/candidate records.
 
 ### P1.7 — Editable document and media ingestion
-- Parse manager-supplied DOCX first, then RTF; preserve heading/paragraph/table/list structure and source locators.
-- PDF parsing is deferred and not in the current release scope.
+- DOCX first slice implemented with pinned Mammoth 1.13.1; emits headings, paragraphs, list items, tables and hyperlinks with table-cell locators.
+- Input size and ZIP signature are checked; generated HTML is parsed as inert text and never rendered.
+- Adapter tests cover structure, table locators, input limits and warnings; real binary DOCX fixture and full end-to-end parser validation remain open.
+- RTF follows after DOCX validation. PDF parsing is deferred.
 - Classify plans, renders, real photos, construction progress and presentations.
 - Carry media rights and scope through to gallery checks.
 **Exit:** test documents produce sourced candidate facts; unknown rights cannot become publishable media.
