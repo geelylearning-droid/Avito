@@ -18,7 +18,7 @@ export interface NewBuildClaimMediaCheck {
   claim: string;
   factKey: string;
   factValue: string;
-  factScope?: "LOT" | "COMPLEX";
+  factScope?: "LOT" | "BUILDING" | "COMPLEX";
   status: ClaimMediaStatus;
   candidateMediaIds: string[];
   explanation: string;
@@ -88,15 +88,20 @@ function visualRuleFor(fact: NewBuildFact): VisualRule | undefined {
 }
 
 function claimFacts(profile: NewBuildIntakeProfile, selectedLotId?: string): NewBuildFact[] {
-  const lotFacts = profile.listingScope === "COMPLEX_CARD"
+  const selectedLots = profile.listingScope === "COMPLEX_CARD"
     ? []
-    : profile.lots.filter((lot) => profile.listingScope !== "MULTI_LOT_SERIES" || lot.id === selectedLotId)
-      .flatMap((lot) => lot.facts);
-  return [...lotFacts, ...profile.complexFacts];
+    : profile.lots.filter((lot) => profile.listingScope !== "MULTI_LOT_SERIES" || lot.id === selectedLotId);
+  const lotFacts = selectedLots.flatMap((lot) => lot.facts);
+  const buildingIds = new Set(selectedLots.map((lot) => lot.buildingId).filter((id): id is string => !!id));
+  const buildingFacts = (profile.buildingFacts ?? [])
+    .filter((building) => buildingIds.has(building.buildingId))
+    .flatMap((building) => building.facts);
+  return [...lotFacts, ...buildingFacts, ...profile.complexFacts];
 }
 
 function mediaMatchesScope(media: NewBuildMediaItem, fact: NewBuildFact, selectedLotId?: string): boolean {
   if (fact.scope === "LOT") return media.subjectScope === "LOT" && media.lotId === selectedLotId;
+  if (fact.scope === "BUILDING") return media.subjectScope === "BUILDING" && media.buildingId === fact.buildingId;
   if (["transport", "metro", "school", "kindergarten", "park", "infrastructure", "location"].includes(fact.key)) {
     return media.subjectScope === "LOCATION" || media.subjectScope === "COMPLEX";
   }
