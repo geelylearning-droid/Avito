@@ -28,15 +28,15 @@ Separate unit-level facts from complex-level facts. Preserve provenance and veri
 
 ## 2. New-build copy workflow
 
-1. **Completeness gate.** Identify missing facts before writing. Do not invent delivery dates, distance/time, floor-plan dimensions, finish, parking availability, mortgage terms or project amenities.
+1. **Completeness gate.** Use the mandatory new-build fields and hard blockers in `skills/avito-real-estate-copywriting/references/AVITO_COPYWRITING_SPEC.md`. Identify missing facts before writing. Do not invent delivery dates, walking times, floor-plan dimensions, finish, parking availability, mortgage terms or project amenities. A missing mandatory field blocks publication.
 2. **Buyer focus.** Select one primary operator-approved use case and one main offer. If a Buyer Brief is supplied, hard requirements take priority, preferences remain negotiable, and concerns remain questions unless evidence resolves them.
-3. **First screen.** Lead with the property type, room count/area or another verified differentiator. The first two visible lines should explain what is offered and why the buyer should inspect the card. A roughly 200-character opening is an editorial target, not a platform limit.
-4. **Argument order.** Arrange verified blocks around the buyer's stated priority: unit and layout; building/complex; location; construction stage and delivery; transaction/payment terms; one clear CTA. Omit empty blocks.
-5. **Editorial pass.** Draft, then remove filler and simplify. A 15–30% reduction is a useful editing hypothesis only when it preserves all material facts. Target roughly 15 words per sentence and avoid sentences above 25 words; these are readability heuristics, not hard publication limits. Do not pad the description to a fixed character count.
-6. **CTA gate.** Promise a presentation, plan, video or design project only if the exact asset is current, approved, accessible and deliverable. Otherwise ask a simple question or offer a viewing.
+3. **First screen.** Apply the shared contract in the copywriting specification: one segment + one strongest trusted fact + a cover overlay derived from that same fact. The first 200 characters must contain the ЖК, apartment floor, total area and at least three distinct trusted facts, with no rhetorical opening question. Text hook and gallery cover must express the same offer.
+4. **Argument order.** Arrange verified blocks around the buyer's stated priority and pain-to-proof mapping: unit and layout; building/complex; location with walking time; construction stage and delivery; transaction/payment terms; one clear CTA. Omit unsupported claims and return missing fields as manager questions.
+5. **Editorial pass.** Draft, then cut filler, not facts. There is no mandatory percentage reduction. Preserve facts supporting the selected JTBD, material conditions, limitations and evidence. One scenario sentence per section is allowed only when grounded in a verified plan, dimensions, photo or document.
+6. **CTA gate.** Select one of three configured lead magnets (presentation, payment calculation, video viewing). Promise it only if the exact asset/service is current, approved, accessible and deliverable, and its response SLA is confirmed. Otherwise the lead-magnet criterion fails; do not make a substitute promise.
 7. **Consistency check.** Title, body, structured fields, plan labels, infographic figures and photo captions must agree with the same trusted source facts.
 
-The existing Description Intelligence rubric remains authoritative for factual support, buyer relevance, hook specificity, argument chain, semantic coverage, readability and CTA. New-build guidance does not create a second score or override BLOCK / REVIEW / NOT_ENOUGH_DATA states.
+The existing seven-dimension Description Intelligence rubric remains the editorial diagnostic. The five-criterion / ten-check acceptance gate in the copywriting specification is the separate new-build publication-readiness gate; it does not replace factual integrity or override BLOCK / REVIEW / NOT_ENOUGH_DATA states. A score of at least 9/10 is required, with no zero-scoring criterion and no hard blockers.
 
 ## 3. Gallery composition
 
@@ -114,3 +114,12 @@ For a new-build request, return:
 - a series matrix when several units are involved.
 
 A gallery plan is not a generated image, an uploaded gallery or a published Avito listing. Human review remains mandatory. No Avito/CRM mutation or publication is implied.
+
+
+## Shared first-screen contract and acceptance
+
+The canonical five-criterion checklist, 9/10 threshold, mandatory intake fields, segment pain-to-proof reference, hook library and lead-magnet menu live in `skills/avito-real-estate-copywriting/references/AVITO_COPYWRITING_SPEC.md` and `references/segments.md`. This standard and the gallery skill must link to that source rather than duplicate its checklist.
+
+The shared first-screen record is: **primary segment + main trusted fact + matching cover overlay + matching first-200-character hook + evidence reference**. A gallery cover must not introduce a different audience or promise from the description. For comfort-class projects, use a factual plan/room/building cover by default when supported by the actual assets; do not force luxury/premium positioning. If there is no suitable verified cover asset, report the gap instead of inventing one.
+
+Existing listing copy must be diagnosed before rewriting. The original draft is preserved, then scored and annotated; only after the diagnostic report is the rewrite generated.
