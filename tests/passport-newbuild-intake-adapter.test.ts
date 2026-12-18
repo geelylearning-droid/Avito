@@ -811,7 +811,20 @@ test("synthetic-only Suvorov-City passport blocks runtime generation before call
 });
 
 test("approved passport facts produce three editorial variants with preserved claim provenance", async () => {
-  const snapshot = passport();
+  const baseSnapshot = passport();
+  const snapshot: PropertyPassportDraft = {
+    ...baseSnapshot,
+    applicability: [{
+      id: "app-complex-name-lot-1",
+      factId: "fact-complex-1",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Подтверждена идентичность выбранного ЖК.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  };
   const model: CopywriterModel = {
     async generate(input) {
       assert.deepEqual(input.requiredAngles, ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"]);
