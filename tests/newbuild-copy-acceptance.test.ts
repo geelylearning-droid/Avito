@@ -74,7 +74,7 @@ test("new-build acceptance requires delivery, transaction, finish and named walk
     buyerBrief,
     leadMagnetAssets,
   });
-  assert.equal(report.status, "NOT_READY");
+  assert.equal(report.status, "NEEDS_DATA");
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:delivery"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:deal"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:finish"));
