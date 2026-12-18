@@ -210,9 +210,9 @@ test("employee login creates opaque session, exposes CSRF token and supports log
 
     // Product acceptance target: persist 9,000 rows through the authenticated HTTP route.
     const bulk9000Csv = Buffer.from(
-      "source_id,address,price\\n" + Array.from({ length: 9_000 }, (_, index) =>
+      "source_id,address,price\n" + Array.from({ length: 9_000 }, (_, index) =>
         "bulk-" + String(index + 1).padStart(5, "0") + ",Street " + (index + 1) + "," + (12_000_000 + index),
-      ).join("\\n"),
+      ).join("\n"),
       "utf8",
     );
     const bulk9000Create = await fetch(origin + "/api/bulk-publication/batches/import", {
