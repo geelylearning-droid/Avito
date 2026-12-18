@@ -15,6 +15,68 @@ function content(description: string, claims: ContentVersion["claims"] = []): Co
   return { id: "c1", propertyId: "p1", title: "2-комнатная квартира, 56 м²", description, sellingPoints: [], claims, complianceStatus: "PENDING", createdAt: at };
 }
 
+test("Buyer Brief preserves operator priorities and only maps trusted, unambiguous property evidence", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите для просмотра."),
+    facts: [
+      ...facts,
+      { key: "priceRubles", value: 8_500_000, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+      { key: "renovation", value: "без отделки", provenance: { source: "ai" as const, observedAt: at } },
+      { key: "transport", value: "12 минут пешком до метро", provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+    ],
+    buyerBrief: {
+      audienceContext: "Покупатель с индивидуальным запросом на первую квартиру",
+      primaryGoal: "Подобрать квартиру с понятной стоимостью",
+      hardRequirements: ["Нужна цена в пределах бюджета"],
+      preferences: ["Важна удобная планировка"],
+      concerns: ["Беспокоит состояние ремонта", "Нужен подтверждённый маршрут до метро"],
+    },
+  });
+  assert.equal(result.buyerBrief.supplied, true);
+  assert.equal(result.buyerBrief.audienceContext, "Покупатель с индивидуальным запросом на первую квартиру");
+  assert.deepEqual(result.buyerBrief.items.map((item) => item.classification), [
+    "HARD_REQUIREMENT", "PREFERENCE", "CONCERN", "CONCERN",
+  ]);
+  assert.deepEqual(result.buyerBrief.items[0]?.evidenceFactKeys, ["priceRubles"]);
+  assert.equal(result.buyerBrief.items[0]?.evidenceStatus, "GROUNDED");
+  assert.ok(result.buyerBrief.items[0]?.groundedCopyDirection);
+  assert.equal(result.buyerBrief.items[1]?.evidenceStatus, "GROUNDED");
+  assert.equal(result.buyerBrief.items[2]?.evidenceStatus, "NEEDS_VERIFICATION");
+  assert.deepEqual(result.buyerBrief.items[2]?.evidenceFactKeys, []);
+  assert.ok(result.buyerBrief.items[2]?.followUpQuestion);
+  assert.deepEqual(result.buyerBrief.items[3]?.evidenceFactKeys, ["transport"]);
+  assert.equal(result.buyerBrief.items[3]?.evidenceStatus, "GROUNDED");
+});
+
+test("Buyer Brief refuses ambiguous duplicate evidence and preserves custom audience without segment stereotypes", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите для просмотра."),
+    facts: [
+      ...facts,
+      { key: "priceRubles", value: 8_500_000, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+      { key: "priceRubles", value: 9_000_000, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+    ],
+    buyerBrief: {
+      audienceContext: "Удалённый специалист, которому важен конкретный сценарий работы из дома",
+      hardRequirements: ["Нужна понятная стоимость"],
+    },
+  });
+  assert.equal(result.buyerFit.segment, "GENERAL");
+  assert.equal(result.buyerBrief.items[0]?.evidenceStatus, "AMBIGUOUS");
+  assert.deepEqual(result.buyerBrief.items[0]?.evidenceFactKeys, []);
+  assert.ok(result.buyerBrief.items[0]?.evidenceGaps.includes("priceRubles"));
+});
+
+test("missing Buyer Brief keeps the conservative existing BuyerFit behavior", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите для просмотра."),
+    facts,
+  });
+  assert.equal(result.buyerBrief.supplied, false);
+  assert.equal(result.buyerBrief.items.length, 0);
+  assert.match(result.buyerBrief.limitation, /эвристик/);
+});
+
 test("competitor phrase prevalence is frequency only, never a performance label", () => {
   const result = analyzeSemanticCoverage({
     description: "Уютная квартира. Кухня-гостиная 18 м². Напишите, чтобы договориться о просмотре.",
