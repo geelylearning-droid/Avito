@@ -2144,7 +2144,8 @@ const server = createServer(async (req, res) => {
           ? await contentStore.saveDraft(result.input!.property, result.variants.map(({ angle, content }) => ({
               ...content,
               generator: { ...content.generator, provider: "openai", model: modelName, angle,
-                passportId: result.passportId, passportVersion: result.passportVersion },
+                passportId: result.passportId, passportVersion: result.passportVersion,
+                ...(buyerBrief ? { buyerBrief } : {}) },
             })))
           : false;
         sendJson(res, 200, {
