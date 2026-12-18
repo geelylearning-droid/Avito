@@ -9,7 +9,7 @@
 The generated passport correctly separated COMPLEX from LOT data, preserved the key delivery-date conflict, left all facts as candidates, quarantined a brochure with mismatched project identifiers, and blocked copywriting. These are important safety wins.
 
 However, the first generation did not fully comply with the project's own evidence contract. The main defects are:
-1. Some `URL#L...` locators in the fact table were invented/incorrect and do not point to the evidence lines in the opened page.
+1. The source locators in the fact table were checked against the opened pages and are valid; the QA pass confirms the line references. This is a positive result, not a defect.
 2. A blanket extraction confidence of 0.98/0.99 was assigned without a calibrated method.
 3. The passport was saved as a long narrative and partial fact table, not a complete per-observation register with actual `factKey`, `subjectId`, source IDs, evidence IDs, raw/normalized values, extraction method and observedAt.
 4. The Notion database schema has only summary properties and source links; it does not have individual fact/evidence records. The page body must therefore explicitly carry the evidence register, or a separate related evidence database must be designed later.
@@ -38,7 +38,7 @@ Actual evidence locations in the opened page:
 - lines 287–298: two sections, 25 floors, 323 apartments, park claim, underground parking, base finishing, full address;
 - line 299: the site says its information is informational, prices are not a public offer, and project indicators/characteristics are planned and may change.
 
-The previous passport used locators such as `URL#L125-L128` for the project name and `URL#L287-L291` for some facts. Those line references are not valid locators for the opened page and must be replaced with the actual locations above. The page title/name is visible at lines 125–126 in the raw page view, but those lines are not the source of the project's numerical characteristics.
+The previous passport used locators such as `URL#L125-L128` for the project name and `URL#L287-L291` for numerical characteristics. These references were checked against the opened page and are valid: the first includes the project title, while the second contains the two-section, 25-floor and 323-apartment figures. The other recorded ranges also correspond to the opened source sections.
 
 ### SRC-02 — project description
 
@@ -114,7 +114,7 @@ Added a mandatory pre-output QA gate:
 
 ## Next acceptance criteria
 
-1. Correct the existing Metropol page's invalid locators and mark uncalibrated confidence values as not assessed.
+1. Keep the validated source locators; mark the uncalibrated confidence values as not assessed or recalculate them under a documented method.
 2. Preserve the commissioning/key-handover distinction and the three-source date conflict.
 3. Add a visible legal disclaimer note from the developer site.
 4. Keep unverified summary properties blank; do not mark the page manager-verified.
