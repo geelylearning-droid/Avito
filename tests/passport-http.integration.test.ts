@@ -248,6 +248,46 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       assert.deepEqual(audit.rows[0]?.reviewed_fields,reviewerPassport.suggestedFields);
     } finally { await reviewerAuditDb.end(); }
 
+    // Force the exact preflight/write race: keep the grant deletion uncommitted
+    // so the HTTP preflight can still see the old grant, then verify the final
+    // INSERT waits on FOR SHARE and fails closed after the deletion commits.
+    const grantRaceDb=new Pool({connectionString:databaseUrl,max:4});
+    const grantRaceClient=await grantRaceDb.connect();
+    try{
+      await grantRaceClient.query("BEGIN");
+      await grantRaceClient.query(
+        "DELETE FROM content_studio_property_grants WHERE user_id=$1::uuid AND property_id=$2::uuid",
+        [reviewerUser.id,propertyId],
+      );
+      const pendingGrantRaceUpload=fetch(base+"/api/passport/import",{
+        method:"POST",
+        headers:{...reviewerHeaders("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),"X-File-Name":"grant-race.docx","X-Property-Id":propertyId},
+        body:new Uint8Array(docx),
+      });
+      let waitingForGrantLock=false;
+      for(let attempt=0;attempt<120;attempt++){
+        const waiting=await grantRaceDb.query(
+          "SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%INSERT INTO passport_documents%'",
+        );
+        if(waiting.rows.length){waitingForGrantLock=true;break;}
+        await new Promise(resolve=>setTimeout(resolve,25));
+      }
+      assert.equal(waitingForGrantLock,true,"passport insert must wait for the in-flight grant revocation lock");
+      await grantRaceClient.query("COMMIT");
+      const grantRaceUpload=await pendingGrantRaceUpload;
+      assert.equal(grantRaceUpload.status,404,await grantRaceUpload.clone().text());
+      const rejectedPassport=await grantRaceDb.query(
+        "SELECT id FROM passport_documents WHERE original_name='grant-race.docx'",
+      );
+      assert.equal(rejectedPassport.rowCount,0,"revoked reviewer grant must not persist a passport");
+      await new PostgresEmployeeAuthStore(grantRaceDb).grantProperty({
+        userId:reviewerUser.id,propertyId,grantedBy:adminUser.id,
+      });
+    }finally{
+      await grantRaceClient.query("ROLLBACK").catch(()=>undefined);
+      grantRaceClient.release();
+      await grantRaceDb.end();
+    }
 
     const deniedUpload=await fetch(base+"/api/passport/import",{
       method:"POST",
