@@ -34,8 +34,10 @@ test("creates explicit finite applicability with linked evidence and reviewer at
   assert.equal(result.passport.evidence.at(-1)?.sourceId, "source-1");
 });
 test("rejects targets outside the source fact hierarchy", () => {
+  const input = draft();
+  input.facts = [{ ...input.facts[0]!, scope: "BUILDING", subjectId: "building-1" }];
   assert.throws(() => updatePassportFactApplicability({
-    passport: draft(),
+    passport: input,
     decision: { action: "CREATE", factId: "fact-1", targetScope: "LOT", targetSubjectIds: ["lot-2"], rationale: "Нельзя применить к квартире в другом корпусе." },
     reviewerId: "manager-1", reviewedAt: at, createId: (() => { let n=0; return () => "new-" + ++n; })(),
   }), /иерархии/);
