@@ -283,6 +283,16 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div id="passport-mapping-rows" class="cards"></div>
       <button class="primary" id="passport-map" type="button" style="margin-top:14px">Сохранить сопоставленные факты как кандидаты</button>
       <div id="passport-candidate-results" class="cards" style="margin-top:16px"></div>
+      <div class="result" style="margin-top:18px" id="passport-fact-registry">
+        <div class="results-head"><h3>Реестр фактов и доказательств</h3><button class="copy" type="button" id="passport-facts-refresh">Обновить</button></div>
+        <p class="hint">Данные загружаются из нормализованной PostgreSQL-проекции последней версии паспорта. Статус кандидата не означает подтверждение.</p>
+        <div class="twocol">
+          <div class="field"><label for="passport-facts-scope">Уровень объекта</label><select id="passport-facts-scope"><option value="">Все уровни</option><option value="COMPLEX">ЖК</option><option value="BUILDING">Корпус</option><option value="LOT">Квартира</option></select></div>
+          <div class="field"><label for="passport-facts-status">Статус</label><select id="passport-facts-status"><option value="">Все статусы</option><option>CANDIDATE</option><option>VERIFIED</option><option>OPERATOR_CONFIRMED</option><option>CONFLICTED</option><option>STALE</option><option>REJECTED</option><option>UNKNOWN</option></select></div>
+        </div>
+        <p class="hint" id="passport-facts-meta" aria-live="polite">Реестр ещё не загружен.</p>
+        <div id="passport-facts-list" class="facts"></div>
+      </div>
       <div class="result" style="margin-top:18px">
         <h3>Применимость фактов</h3>
         <p class="hint">Явно укажите, на какие конкретные корпуса или квартиры распространяется подтверждённый факт. Связи можно отозвать; старые версии сохраняются.</p>
@@ -652,6 +662,44 @@ function passportRenderMappingRows(blocks){
  passportMappingRows.innerHTML=items.map((item,index)=>'<article class="result"><div class="result-top"><span class="angle">'+esc(item.kind)+'</span><span class="muted">'+esc(item.locator)+'</span></div><p style="white-space:pre-wrap">'+esc(item.text)+'</p><select class="field" data-passport-mapping="'+index+'" data-locator="'+esc(item.locator)+'"><option value="">Не сопоставлять</option>'+choices.map(choice=>'<option value="'+esc(choice.value)+'">'+esc(choice.label)+'</option>').join("")+'</select></article>').join("")||'<p class="muted">В документе не найдено текстовых фрагментов для сопоставления.</p>';
  passportMapButton.disabled=items.length===0||choices.length===0;
 }
+function passportFormatValue(value){
+ if(value===null||value===undefined)return "—";
+ if(typeof value==="string")return value;
+ try{return JSON.stringify(value)}catch{return String(value)}
+}
+function passportSafeSourceUrl(value){
+ if(!value)return "";
+ try{const parsed=new URL(value);return ["http:","https:"].includes(parsed.protocol)?parsed.href:""}catch{return ""}
+}
+async function passportRefreshFactRegistry(){
+ if(!passportWorkspaceState)return;
+ const meta=document.getElementById("passport-facts-meta"),list=document.getElementById("passport-facts-list");
+ meta.textContent="Загружаем факты из PostgreSQL…";
+ const query=new URLSearchParams({limit:"100"});
+ const scope=document.getElementById("passport-facts-scope").value,status=document.getElementById("passport-facts-status").value;
+ if(scope)query.set("scope",scope);if(status)query.set("status",status);
+ try{
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId)+"/facts?"+query.toString(),{cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить реестр фактов");
+  meta.textContent="Фактов: "+data.facts.length+" из "+data.total+" · версия "+(data.facts[0]?.version??passportWorkspaceState.version);
+  list.innerHTML=(data.facts||[]).map(f=>{
+   const url=passportSafeSourceUrl(f.source?.url);
+   const sourceTitle=esc(f.source?.title||f.source?.id||"Источник не указан");
+   const sourceLink=url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+sourceTitle+'</a>':sourceTitle;
+   return '<article class="result"><div class="result-top"><strong>'+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div>'+
+    '<p><strong>'+esc(f.scope)+' / '+esc(f.subjectName)+'</strong></p>'+
+    '<p>Значение: '+esc(passportFormatValue(f.normalizedValue))+(f.unit?' '+esc(f.unit):'')+'</p>'+
+    '<p class="muted">Исходное: '+esc(passportFormatValue(f.rawValue))+' · метод: '+esc(f.extractionMethod)+' · confidence: '+esc(String(f.confidence))+'</p>'+
+    '<p class="muted">Источник: '+sourceLink+' · authority: '+esc(f.source?.authority||"—")+' · класс: '+esc(f.source?.evidenceClass||"—")+'</p>'+
+    '<p class="muted">Доказательство: '+esc(f.evidence?.locatorKind||"—")+' · '+esc(f.evidence?.locator||"—")+'</p>'+
+    (f.evidence?.excerpt?'<blockquote>'+esc(f.evidence.excerpt)+'</blockquote>':'')+
+    '<p class="muted">Наблюдение: '+esc(f.observedAt)+' · проверил: '+esc(f.checkedBy||f.reviewedBy||"—")+' · дата: '+esc(f.checkedAt||f.reviewedAt||"—")+' · версия '+esc(String(f.version))+'</p></article>';
+  }).join("")||'<p class="muted">По выбранным фильтрам фактов нет.</p>';
+ }catch(error){meta.textContent=error.message;list.innerHTML="";}
+}
+document.getElementById("passport-facts-refresh").addEventListener("click",passportRefreshFactRegistry);
+document.getElementById("passport-facts-scope").addEventListener("change",passportRefreshFactRegistry);
+document.getElementById("passport-facts-status").addEventListener("change",passportRefreshFactRegistry);
 function passportRenderApplicability(){
  if(!passportWorkspaceState)return;
  const p=passportWorkspaceState.passport,select=document.getElementById("passport-app-fact"),scope=document.getElementById("passport-app-scope"),targets=document.getElementById("passport-app-targets");
