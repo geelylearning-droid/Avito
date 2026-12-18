@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assessPhotoQuality, findExactDuplicates } from "../src/application/media/photo-intelligence.js";
+import { assessPhotoQuality, exactPhotoHash, findExactDuplicates } from "../src/application/media/photo-intelligence.js";
 
 test("unverified photo source is blocked", () => {
   const result = assessPhotoQuality({ id: "p1", sha256: "a", width: 1600, height: 1200, sourceVerified: false });
@@ -23,4 +23,13 @@ test("exact duplicate hashes are grouped", () => {
     { id: "c", sha256: "other", width: 1, height: 1, sourceVerified: true },
   ]);
   assert.deepEqual(duplicates, [["a", "b"]]);
+});
+
+test("exactPhotoHash is stable for identical uploaded bytes", () => {
+  const first = exactPhotoHash(new Uint8Array([1, 2, 3, 4]));
+  const second = exactPhotoHash(new Uint8Array([1, 2, 3, 4]));
+  const different = exactPhotoHash(new Uint8Array([1, 2, 3, 5]));
+  assert.equal(first, second);
+  assert.notEqual(first, different);
+  assert.match(first, /^[a-f0-9]{64}$/);
 });
