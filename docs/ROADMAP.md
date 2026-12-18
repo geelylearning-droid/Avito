@@ -411,6 +411,9 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - Added query filter/pagination and route/auth guard regression tests. Latest CI run `50361771476` passed repository sanity, TypeScript and all 1,020 tests (0 failures).
 - **Not done:** live PostgreSQL migration, production UI verification, historical version selector, write/edit actions against relational rows (intentionally not allowed), and target database backup/application.
 
+
+- **Manager decision audit follow-up:** rejection and correction now retain the manager's required rationale on the rejected original fact (reviewRationale) in the immutable passport snapshot; the JSON Schema allows a bounded non-empty rationale, and the Content Studio fact registry displays it from the canonical snapshot. This closes the prior gap where the UI required a reason but the persisted decision discarded it. Focused regression coverage verifies domain persistence and registry display. No new table, migration or review subsystem. CI/operator acceptance for this follow-up is pending.
+
 ### P1.15 — passport-backed new-build listing generation
 
 **Status: IMPLEMENTED IN CODE; CI PASSED (1,025 tests, 0 failures); live DB/UI acceptance remains open.**
