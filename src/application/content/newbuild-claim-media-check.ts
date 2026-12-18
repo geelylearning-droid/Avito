@@ -71,6 +71,22 @@ function parseClaim(claim: string): { key: string; value: string } | undefined {
   return { key: claim.slice(0, separator).trim(), value: claim.slice(separator + 1).trim() };
 }
 
+function visualRuleFor(fact: NewBuildFact): VisualRule | undefined {
+  const exact = VISUAL_RULES[fact.key];
+  if (exact) return exact;
+  const value = String(fact.value).toLocaleLowerCase("ru").replace(/ё/g, "е");
+  if (/(?:двор|территори)/i.test(value)) return VISUAL_RULES.courtyard;
+  if (/парковк/i.test(value)) return VISUAL_RULES.parking;
+  if (/(?:фасад|корпус|здани)/i.test(value)) return VISUAL_RULES.facade;
+  if (/(?:лобби|входн|входная групп)/i.test(value)) return VISUAL_RULES.lobby;
+  if (/(?:вид из окна|панорам|вид на)/i.test(value)) return VISUAL_RULES.view;
+  if (/(?:транспорт|метро|остановк|школ|детск.*сад|парк|инфраструктур|локац)/i.test(value)) return VISUAL_RULES.location;
+  if (/(?:отделк|ремонт|состояни|интерьер)/i.test(value)) return VISUAL_RULES.finish;
+  if (/(?:планиров|комнат|площад|кухн|балкон|лоджи)/i.test(value)) return VISUAL_RULES.layout;
+  if (/(?:ход строительств|готовност|этап строительств)/i.test(value)) return VISUAL_RULES.constructionProgress;
+  return undefined;
+}
+
 function claimFacts(profile: NewBuildIntakeProfile, selectedLotId?: string): NewBuildFact[] {
   const lotFacts = profile.listingScope === "COMPLEX_CARD"
     ? []
@@ -120,7 +136,7 @@ export function checkNewBuildClaimMedia(
       explanation: "Факт не подтверждён и не должен считаться установленным утверждением.",
       limitation: "Фото не заменяет подтверждение источника факта.", humanReviewRequired: true as const,
     };
-    const rule = VISUAL_RULES[fact.key];
+    const rule = visualRuleFor(fact);
     if (!rule) return {
       claim, factKey: fact.key, factValue: String(fact.value), factScope: fact.scope,
       status: DOCUMENT_ONLY_KEYS.has(fact.key) ? "DOCUMENT_EVIDENCE_REQUIRED" as const : "DOCUMENT_EVIDENCE_REQUIRED" as const,
