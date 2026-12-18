@@ -79,3 +79,38 @@ For every draft, the operator-facing diagnosis must show:
 5. the single concern chosen for the first screen.
 
 If no segment has sufficient evidence, return NEEDS_DATA and ask the manager. Do not invent a segment-specific hook.
+
+
+## 6. Move-up buyer from resale
+
+**Core job:** move to a better-fitting home without losing control of timing, money or the transition between properties.
+
+| Buyer concern | Evidence that can address it | If missing |
+|---|---|---|
+| Risk of a gap between selling the old home and receiving the new one | Contractual delivery date, current construction stage, confirmed temporary housing/bridge arrangement if any | Do not promise a seamless move; ask about timing and contingency |
+| Unclear deal structure and protection | Verified DDU/escrow or other exact contract/payment mechanism, project documents | Do not use generic “safe deal” language |
+| Extra costs after handover | Exact finish scope, exclusions and sourced completion estimate | Describe included works and exclusions; do not estimate from memory |
+| Need to offset the current home | Trade-in only if an active written programme exists, including conditions and date | Do not mention trade-in as a standard option |
+
+## 7. Relocation / remote buyer
+
+**Core job:** verify the property and transaction remotely before spending time or travelling.
+
+| Buyer concern | Evidence that can address it | If missing |
+|---|---|---|
+| Cannot inspect the actual property | Current unit-specific video, live video-viewing slot, dated media and clear scope | Do not promise a video that does not exist |
+| Concern about the transaction | Exact deal scheme, escrow details, official project documents and responsible party | Do not claim legal safety or guarantee |
+| Unclear neighbourhood and daily routes | Named places and verified walking routes/times, dated map/source | Do not say “everything nearby” |
+| Risk that media does not match the lot | Unit ID, matching plan, floor/section and dated real footage | Label showroom/typical plans and visualizations accurately |
+
+## 8. Shared pain-to-proof operating rule
+
+For the selected segment, show 3–4 concerns, not a generic list of selling points. Each row must include:
+- the concern in the buyer's own practical language;
+- the exact trusted fact key and its source;
+- whether that fact is already stated in the copy;
+- the remaining manager question, if any.
+
+For a first-home buyer, the standard coverage set is total price/payment, down payment, finish scope and completion cost, delivery timing, and transaction scheme. For a couple, use isolated-room count, bedroom and kitchen-living dimensions, plan evidence and daily routes. For a family, use room sizes, named school/kindergarten routes and verified courtyard/access facts. For a move-up buyer, use delivery/transition timing, deal structure and finish cost. For an investor, use entry price, comparable rental evidence and delivery; never imply yield or liquidity without evidence. For a relocation buyer, use remote inspection availability, transaction documents and verified location routes.
+
+**Room-format warning:** one isolated bedroom plus a kitchen-living room is commonly marketed as a euro-two-room layout, but the Avito room-count field must reflect the platform's definition and the actual plan. Do not silently change “1-комнатная” to “евродвушка”; ask the manager to confirm the category and use “1 изолированная комната + кухня-гостиная” when that is the factually safest wording.
