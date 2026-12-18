@@ -116,7 +116,7 @@ If an experiment is later authorized, use comparable listings and a defined obse
 | Content Studio | Operator review of listing plus proposed gallery and cover variants |
 | Experiment Engine | Later measurement only when delivery and metrics satisfy existing evidence gates |
 
-The Content Studio now supports an initial NEW_BUILD passport and gallery review: listing scope and construction stage, separate lot/complex facts, media source/rights/date/scope metadata, visualization labels, missing-media requests, stage/scope-aware media order, up to three distinct cover concepts and a per-lot fact/media matrix. The photo analyzer's existing `MediaQualityAssessment` is adapted to the existing `PhotoAssessment` contract; no second scoring system is created. This is an advisory plan, not a fully automated storyboard or publication package. OCR/overlay preflight and image-to-claim verification are not implemented. Uploaded files are analysed in the current session and are not persisted as an asset archive.
+The Content Studio now supports an initial NEW_BUILD passport and gallery review: listing scope and construction stage, separate lot/complex facts, media source/rights/date/scope metadata, visualization labels, missing-media requests, stage/scope-aware media order, up to three distinct cover concepts and a per-lot fact/media matrix. The photo analyzer's existing `MediaQualityAssessment` is adapted to the existing `PhotoAssessment` contract; no second scoring system is created. A new claim-to-media preflight resolves generated `key=value` claims to facts in the selected lot/complex scope, maps known fact types to relevant media kinds, and checks media scope, rights, assessment presence and model scene versus operator-declared media kind. This is only a candidate-for-human-review signal: a photograph does not prove a numeric, legal, contractual or project-wide fact. Exact OCR extraction and numeric/promotional overlay-to-fact comparison remain unimplemented. Uploaded files are analysed in the current session and are not persisted as an asset archive.
 
 ## 7. Imported scripts and implementation boundary
 
@@ -127,7 +127,8 @@ The `.skill` archives contain standalone Python helper scripts for text/image ch
 - NEW_BUILD routing is explicit; resale/rental behaviour is unchanged. The deterministic intake validator is implemented in `src/application/content/newbuild-intake.ts`; the Content Studio adapter is in `src/application/content/newbuild-content-studio.ts`.
 - Lot and complex facts cannot leak into each other's copy.
 - Buyer Brief operator priorities override segment defaults.
-- Every title/description claim and numeric overlay maps to trusted fact keys or is flagged.
+- Generated fact claims are resolved to the selected lot/complex passport scope; known visual claim types are checked against media kind, subject scope, rights and existing vision assessment. Unsupported or unmapped claims are surfaced for operator review; this is not proof that the image establishes the claim.
+- Exact OCR extraction and numeric/promotional overlay-to-fact comparison remain outstanding.
 - Visualizations/showroom/real photos are labelled and not conflated.
 - Missing media yields a request list, never invented assets.
 - Up to three cover concepts and an ordered gallery plan are generated only from available, assessed and rights-eligible media; missing assets are requests, never generated images.
