@@ -105,7 +105,7 @@ test("rejects highly compressed ZIP entries before invoking Mammoth", async () =
 
 import { extractDocxDocument } from "../src/integrations/property-collector/docx-document-extractor.js";
 
-const fakeDocx = makeStoredZip([{ name: "placeholder.xml", content: "test" }]);
+const fakeDocx = createMinimalDocx();
 const converter = (value: string) => ({ async convertToHtml() { return { value, messages: [] }; } });
 
 test("extracts headings, paragraphs, lists, tables and hyperlinks", async () => {
