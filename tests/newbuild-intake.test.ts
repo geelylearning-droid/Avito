@@ -75,3 +75,52 @@ test("complex card requests project-level plan rather than an individual lot pla
   const report = validateNewBuildIntake({ ...base, listingScope: "COMPLEX_CARD", lots: [] });
   assert.deepEqual(report.requestedMedia.map((x) => x.kind), ["MASTER_PLAN"]);
 });
+
+test("duplicate lot IDs are blocked to prevent cross-lot fact contamination", () => {
+  const report = validateNewBuildIntake({
+    ...base,
+    listingScope: "MULTI_LOT_SERIES",
+    lots: [
+      base.lots[0]!,
+      { id: "lot-1", facts: [{ key: "area", value: 61, scope: "LOT", verified: true }] },
+    ],
+  });
+  assert.equal(report.status, "BLOCKED");
+  assert.ok(report.issues.some((issue) => issue.code === "lot_id_duplicate"));
+});
+
+test("duplicate media IDs are blocked because assessments would be ambiguous", () => {
+  const report = validateNewBuildIntake({
+    ...base,
+    media: [
+      base.media[0]!,
+      { ...base.media[0]!, name: "Второй файл с тем же ID" },
+    ],
+  });
+  assert.equal(report.status, "BLOCKED");
+  assert.ok(report.issues.some((issue) => issue.code === "media_id_duplicate"));
+});
+
+test("duplicate fact keys inside one lot are blocked", () => {
+  const report = validateNewBuildIntake({
+    ...base,
+    lots: [{
+      id: "lot-1",
+      facts: [
+        { key: "area", value: 54, scope: "LOT", verified: true },
+        { key: "area", value: 61, scope: "LOT", verified: true },
+      ],
+    }],
+  });
+  assert.equal(report.status, "BLOCKED");
+  assert.ok(report.issues.some((issue) => issue.code === "lot_fact_key_duplicate"));
+});
+
+test("empty fact values are blocked instead of being treated as evidence", () => {
+  const report = validateNewBuildIntake({
+    ...base,
+    complexFacts: [{ key: "courtyard", value: "  ", scope: "COMPLEX", verified: true }],
+  });
+  assert.equal(report.status, "BLOCKED");
+  assert.ok(report.issues.some((issue) => issue.code === "complex_fact_value_invalid"));
+});
