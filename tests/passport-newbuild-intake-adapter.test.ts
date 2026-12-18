@@ -4,6 +4,7 @@ import type { PropertyPassportDraft } from "../src/domain/property-passport.js";
 import { toNewBuildIntakeProfile } from "../src/integrations/property-collector/passport-newbuild-intake-adapter.js";
 import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
 import type { CopywriterModel } from "../src/application/content/ai-copywriter.js";
+import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 
 const timestamp = "2026-12-18T12:00:00.000Z";
@@ -992,6 +993,116 @@ test("synthetic Buyer Brief comparison forwards two distinct buyer scenarios wit
         ["areaM2=42.6", "availability=AVAILABLE", "complex=ЖК Пример"].sort(),
       );
       assert.equal(variant.content.claims.some((claim) => /рабочее место|цена|стоимость|45 м²|40 м²/.test(claim.claim)), false);
+    }
+  }
+});
+
+
+test("LIVE ACCEPTANCE: compare two synthetic Buyer Briefs through the existing OpenAI passport generator", {
+  skip: !process.env.OPENAI_API_KEY,
+}, async () => {
+  const snapshot = passport();
+  const version = versionFromPassport({
+    ...snapshot,
+    applicability: [{
+      id: "app-complex-name-lot-1",
+      factId: "fact-complex-1",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Synthetic-only acceptance fixture: ЖК identity is linked to the selected lot.",
+      reviewedBy: "synthetic-acceptance-run",
+      reviewedAt: timestamp,
+    }],
+  });
+  const briefs = [
+    {
+      audienceContext: "Покупатель приобретает первую квартиру и работает из дома.",
+      primaryGoal: "Оценить, подходит ли квартира для первого самостоятельного жилья.",
+      hardRequirements: ["Площадь не менее 40 м²", "Лот должен быть в продаже"],
+      preferences: ["Нужно место для рабочего стола"],
+      concerns: ["Не хочется переплачивать за лишние метры"],
+    },
+    {
+      audienceContext: "Покупатель переезжает из более просторной квартиры и сокращает площадь.",
+      primaryGoal: "Найти компактный вариант без потери базовой функциональности.",
+      hardRequirements: ["Площадь не более 45 м²", "Лот должен быть в продаже"],
+      preferences: ["Важна простота выбора"],
+      concerns: ["Не хочется выбрать слишком маленькую квартиру"],
+    },
+  ] as const;
+
+  const apiModel = new OpenAICopywriterModel(
+    process.env.OPENAI_API_KEY!,
+    process.env.OPENAI_MODEL ?? "gpt-4.1-mini",
+    60000,
+  );
+  const observed: Array<{ buyerBrief: unknown; allowedFacts: unknown }> = [];
+  const model: CopywriterModel = {
+    async generate(input) {
+      observed.push({ buyerBrief: input.buyerBrief, allowedFacts: input.allowedFacts });
+      return apiModel.generate(input);
+    },
+  };
+
+  const results = [];
+  for (const buyerBrief of briefs) {
+    results.push(await generateNewBuildVariantsFromLatestPassport(
+      { async getLatestVersion() { return version; } },
+      model,
+      {
+        passportId: version.passportId,
+        selectedLotId: "lot-1",
+        constructionStage: "UNDER_CONSTRUCTION",
+        buyerBrief,
+      },
+    ));
+  }
+
+  assert.equal(results.every((result) => result.status === "READY_TO_GENERATE"), true);
+  assert.equal(results.every((result) => result.variants.length > 0), true);
+  assert.equal(observed.length, 2);
+  assert.deepEqual(observed.map((entry) => entry.buyerBrief), briefs);
+  assert.deepEqual(observed[0]?.allowedFacts, {
+    complex: "ЖК Пример",
+    areaM2: 42.6,
+    availability: "AVAILABLE",
+  });
+  assert.deepEqual(observed[1]?.allowedFacts, observed[0]?.allowedFacts);
+
+  const summaries = results.map((result) => ({
+    variants: result.variants.map((variant) => ({
+      angle: variant.angle,
+      title: variant.content.title,
+      description: variant.content.description,
+      claims: variant.content.claims.map((claim) => claim.claim),
+      complianceStatus: variant.content.complianceStatus,
+      acceptance: variant.newBuildAcceptance
+        ? {
+            status: variant.newBuildAcceptance.status,
+            score: variant.newBuildAcceptance.score,
+            hardBlockers: variant.newBuildAcceptance.hardBlockers,
+          }
+        : undefined,
+    })),
+  }));
+  const firstText = summaries[0]!.variants.map((variant) => variant.description).join("\\n");
+  const secondText = summaries[1]!.variants.map((variant) => variant.description).join("\\n");
+  const comparison = {
+    sameApprovedFacts: true,
+    buyerBriefsDiffer: true,
+    generatedTextDiffers: firstText !== secondText,
+    scenarios: summaries,
+  };
+  console.log("BUYER_BRIEF_LIVE_ACCEPTANCE_RESULT=" + JSON.stringify(comparison));
+
+  for (const result of results) {
+    for (const variant of result.variants) {
+      assert.equal(
+        variant.content.claims.some((claim) => /рабочее место|рабочий стол|лоджи[яи]|шумоизоляц|школ[аы]|вид на|паркинг|ремонт|отделк[аи]/i.test(claim.claim)),
+        false,
+        "unsupported amenities or characteristics must not enter the claim ledger",
+      );
     }
   }
 });
