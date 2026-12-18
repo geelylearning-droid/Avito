@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
-import type { CopywriterModel } from "../src/application/content/ai-copywriter.js";
+import { generateCopyVariants, type CopywriterModel } from "../src/application/content/ai-copywriter.js";
 
 const property = {
   id: "p1", propertyType: "apartment", status: "AVAILABLE",
@@ -247,4 +247,36 @@ test("passes only explicit competitor editorial hypotheses to the copywriter", a
   ];
   await createReviewedVariants(model, { property, facts, editorialGuidance: guidance });
   assert.deepEqual(receivedGuidance, guidance);
+});
+
+
+test("operator Buyer Brief reaches the copywriter with its priority classes intact", async () => {
+  const buyerBrief = {
+    audienceContext: "Покупатель работает из дома",
+    primaryGoal: "Найти квартиру с отдельным рабочим местом",
+    hardRequirements: ["Нужна отдельная комната"],
+    preferences: ["Желательна лоджия"],
+    concerns: ["Беспокоит состояние ремонта"],
+  };
+  let received: Parameters<CopywriterModel["generate"]>[0] | undefined;
+  const model: CopywriterModel = {
+    async generate(input) {
+      received = input;
+      return [{
+        angle: "FACT_FIRST",
+        title: "2-комнатная квартира, 56 м²",
+        description: "Две комнаты, площадь 56 м². Напишите, чтобы договориться о просмотре.",
+        usedFactKeys: ["rooms", "areaM2"],
+      }];
+    },
+  };
+  const trustedFacts = [
+    { key: "rooms", value: 2, provenance: { source: "crm" as const, observedAt: at } },
+    { key: "areaM2", value: 56, provenance: { source: "property_system" as const, observedAt: at } },
+    { key: "view", value: "панорамный", provenance: { source: "ai" as const, observedAt: at } },
+  ];
+  await generateCopyVariants(model, { property, facts: trustedFacts, buyerBrief });
+  assert.deepEqual(received?.buyerBrief, buyerBrief);
+  assert.deepEqual(received?.allowedFacts, { rooms: 2, areaM2: 56 });
+  assert.deepEqual(received?.requiredAngles, ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"]);
 });
