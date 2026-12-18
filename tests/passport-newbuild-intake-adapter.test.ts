@@ -479,7 +479,9 @@ test("does not export stale confirmed price observations as trusted", () => {
       },
       input.sources[1]!,
     ],
-    facts: [{
+    facts: [
+      ...input.facts.filter((fact) => fact.factKey === "lot.availability"),
+      {
       id: "fact-price-stale",
       factKey: "lot.price",
       scope: "LOT",
@@ -494,7 +496,8 @@ test("does not export stale confirmed price observations as trusted", () => {
       observedAt: "2026-12-15T12:00:00.000Z",
       reviewedBy: "manager-1",
       reviewedAt: "2026-12-15T12:00:00.000Z",
-    }],
+      },
+    ],
   }, {
     listingScope: "LOT",
     constructionStage: "UNDER_CONSTRUCTION",
