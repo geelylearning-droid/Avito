@@ -365,7 +365,7 @@ For the user-facing scorecard, report each criterion as 0, 1 or 2 and show evide
 
 | Criterion | 2 points | 1 point | 0 points |
 |---|---|---|---|
-| Hook | ЖК, correct room format, area, floor and at least three facts in first 200 characters; no question or cliché; strongest segment proof is present | Most core facts are present, but one element is missing or the segment proof is weak | No concrete facts, or opening question/cliché |
+| Hook | ЖК plus at least two concise parameters selected from room format, area and floor in the first 200 characters; strongest segment proof is present; no question or cliché | ЖК and some core parameters are present, but the opening is overloaded or the segment proof is weak | No concrete facts, or opening question/cliché |
 | Buyer pain | Five buyer questions addressed with trusted facts: delivery, transaction, money, finish scope and location/walking time | Three or four are addressed | Two or fewer |
 | JTBD | One named segment, explicit purchase job, hook serves its main concern and at least one fact-grounded “for whom” statement | Segment is named but opening/argument order only partly supports it | No segment or mixed audiences |
 | Lead magnet | Exactly one real, current, approved and deliverable asset/service; clear buyer benefit and confirmed SLA | CTA exists but value, readiness or SLA is incomplete | No useful CTA, unavailable promise or phone solicitation |
