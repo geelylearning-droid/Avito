@@ -78,3 +78,6 @@ The following are deliberately **NOT TESTED** by this synthetic fixture:
 - real agency acceptance.
 
 Do not describe this test as a live model test or a completed operator acceptance. Reopen live acceptance only through a low-friction owner-friendly path; do not make Render troubleshooting, Chromium installation or local setup a prerequisite.
+
+
+**CI verification (2026-12-18): PASS.** GitHub Actions run `50303845542` completed successfully for the synthetic acceptance test commit `4576ed33c21f518a14058e46bda798b90a1ed300`: repository-sanity, TypeScript typecheck and tests all passed. This upgrades the deterministic fixture from merely added to CI-verified; live OpenAI generation, UI/operator acceptance and real-material evaluation remain NOT VERIFIED.
