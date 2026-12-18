@@ -232,7 +232,9 @@ No third-party source is adopted as a dependency by this document. Every reuse m
 - Extracts ordered headings, paragraphs, nested list items, tables and HTTP(S) hyperlinks; table cells have stable locators. Original HTML is never rendered.
 - Explicit operator mappings create TABLE_CELL/TEXT_EXCERPT evidence and DOCUMENT_PARSE facts with CANDIDATE status only. No semantic auto-mapping or auto-verification.
 - CI run `50325507258` passed repository sanity, typecheck and 971 tests (0 failures), including generated DOCX end-to-end, table, hyperlink, nested list and ZIP safety fixtures.
-- Still open: durable DOCX byte storage with filename/uploader metadata, authenticated upload and manager review UI, representative real-world DOCX validation. RTF follows; PDF/OCR are deferred.
+- Implemented: authenticated `POST /api/property-passport/docx`, DRAFT version creation, append-only original DOCX storage with SHA-256, safe filename and authenticated uploader in `property_passport_upload_artifacts`; one transaction covers version and binary artifact.
+- CI run `50326947405` passed repository sanity, typecheck and all 976 tests (0 failures).
+- Still open: browser upload/review UI, artifact/version retrieval, representative real-world DOCX validation. RTF follows; PDF/OCR are deferred.
 - Classify plans, renders, real photos, construction progress and presentations.
 - Carry media rights and scope through to gallery checks.
 **Exit:** test documents produce sourced candidate facts; unknown rights cannot become publishable media.
