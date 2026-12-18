@@ -63,8 +63,6 @@ export function mapDocxToPassportCandidates(
       skipped.push({ locator: mapping.locator, reason: "Duplicate mapping was ignored." });
       continue;
     }
-    seen.add(identity);
-
     const located = resolveLocator(extraction, mapping.locator);
     if (!located) {
       skipped.push({ locator: mapping.locator, reason: "The mapped document location is missing or empty." });
@@ -88,6 +86,7 @@ export function mapDocxToPassportCandidates(
       continue;
     }
 
+    seen.add(identity);
     const evidenceId = context.createId("evidence");
     evidence.push({
       id: evidenceId,
