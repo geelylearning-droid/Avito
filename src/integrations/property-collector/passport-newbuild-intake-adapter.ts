@@ -38,7 +38,7 @@ function toNewBuildFact(
   policyBlockedFactIds: Set<string>,
   applicability?: PassportFactApplicability,
   applicabilityTargetId?: string,
-): { key: string; value: string | number; scope: "LOT" | "BUILDING" | "COMPLEX"; verified: boolean; sourceReference?: string; evidenceReference?: string; checkedAt?: string; buildingId?: string; appliesTo?: { relationId: string; targetScope: "LOT"; targetSubjectId: string; rationale: string; evidenceReference: string; reviewedBy: string; reviewedAt: string } } | undefined {
+): { key: string; value: string | number; scope: "LOT" | "BUILDING" | "COMPLEX"; verified: boolean; sourceReference?: string; evidenceReference?: string; checkedAt?: string; checkedBy?: string; checkEvidenceReference?: string; buildingId?: string; appliesTo?: { relationId: string; targetScope: "LOT"; targetSubjectId: string; rationale: string; evidenceReference: string; reviewedBy: string; reviewedAt: string } } | undefined {
   if (typeof fact.normalizedValue !== "string" && typeof fact.normalizedValue !== "number") return undefined;
   const source = sources.get(fact.sourceId);
   const locator = evidenceLocators.get(fact.evidenceId);
@@ -51,6 +51,8 @@ function toNewBuildFact(
     ...(source?.url ? { sourceReference: source.url } : {}),
     ...(locator ? { evidenceReference: locator } : {}),
     ...(fact.checkedAt ? { checkedAt: fact.checkedAt } : {}),
+    ...(fact.checkedBy ? { checkedBy: fact.checkedBy } : {}),
+    ...(fact.checkEvidenceId ? { checkEvidenceReference: evidenceLocators.get(fact.checkEvidenceId) ?? fact.checkEvidenceId } : {}),
     ...(applicability ? {
       appliesTo: {
         relationId: applicability.id,
