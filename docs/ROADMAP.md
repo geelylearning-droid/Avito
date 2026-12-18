@@ -400,17 +400,17 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 
 ### P1.14 — operator read access to normalized passport facts
 
-**Status: IMPLEMENTED IN CODE; CI PASSED (1,020 tests, 0 failures); migration 0057 not applied to any live database.**
+**Status: IMPLEMENTED IN CODE; PR #269 and main push CI PASSED. Live/target database and manual browser acceptance remain open.**
 
-- Added `PostgresPropertyPassportStore.listNormalizedFacts`: read-only query of the latest immutable passport version, joined to exact subject, source and evidence rows; supports bounded scope/subject/status filters and pagination.
-- Added authenticated `GET /api/property-passport/:passportId/facts`; validates filters, caps page size at 100 and returns a clear 503 setup response if migration 0057 is not installed.
-- Added the Content Studio «Реестр фактов и доказательств» panel with scope/status filters. Each record displays raw and normalized values, scope/subject, status, source authority/class/link, exact evidence locator/excerpt, extraction confidence/method, observation and reviewer/recheck metadata.
+- Added `PostgresPropertyPassportStore.listNormalizedFacts`: read-only query of a selected immutable passport version, joined to exact subject, source and evidence rows; supports bounded scope/subject/status filters and pagination. Omitting `version` preserves latest-version behavior.
+- Added authenticated `GET /api/property-passport/:passportId/facts`; validates filters, caps page size at 100, verifies that an explicitly requested version belongs to the passport, returns 404 for an unknown version and a clear 503 setup response if migration 0057 is not installed.
+- Added the Content Studio «Реестр фактов и доказательств» panel with scope/status filters and a version selector populated from persisted passport history. Latest version remains the default; historical versions are read-only and are never edited in place.
+- Each registry record displays raw and normalized values, scope/subject, status, source authority/class/link, exact evidence locator/excerpt, extraction confidence/method, observation and reviewer/recheck metadata where available from the selected version's persisted projection/snapshot.
 - Registry refreshes after passport creation, DOCX upload/mapping, manager review and applicability changes. Operators can reopen an existing passport by ID after a browser refresh; its latest snapshot, review queue, version history and normalized facts are restored. Existing approval/recheck/reject/correct actions remain attached to the canonical snapshot workflow; the relational projection is read-only.
-- Added query filter/pagination and route/auth guard regression tests. Latest CI run `50361771476` passed repository sanity, TypeScript and all 1,020 tests (0 failures).
-- **Not done:** live PostgreSQL migration, production UI verification, historical version selector, write/edit actions against relational rows (intentionally not allowed), and target database backup/application.
+- PR #269 adds repository-level and PostgreSQL 18 disposable-database acceptance for explicit historical version queries, API validation and the Content Studio selector. PR CI run `50404014448` passed repository sanity, TypeScript and tests. PR #269 merged to `main` as `eb2e986bdc87d8804f1956932846a9ea37b75650`; main push CI run `50404175952` also passed repository sanity, TypeScript and tests.
+- **Not done:** migration 0057 application to an authorized target database, production UI/browser verification, representative operator acceptance and target database backup/application. Do not apply migrations to an unconfirmed database.
 
-
-- **Manager decision audit follow-up:** rejection and correction retain the manager's required rationale on the rejected original fact (`reviewRationale`) in the immutable passport snapshot; the JSON Schema allows a bounded non-empty rationale, and the Content Studio fact registry displays it from the canonical snapshot. Added a PostgreSQL snapshot round-trip regression: save a reviewed version, read the latest version back, and assert rationale/reviewer metadata survive. Existing domain and UI wiring regressions remain. No new table, migration or review subsystem. **Automated persistence acceptance is covered; manual browser/operator acceptance remains open.**
+- **Manager decision audit follow-up:** rejection and correction retain the manager's required rationale on the rejected original fact (`reviewRationale`) in the immutable passport snapshot; the JSON Schema allows a bounded non-empty rationale, and the Content Studio fact registry displays it from the canonical snapshot for the current snapshot. Added a PostgreSQL snapshot round-trip regression: save a reviewed version, read the latest version back, and assert rationale/reviewer metadata survive. No new table, migration or review subsystem. Automated persistence acceptance is covered; manual browser/operator acceptance remains open.
 
 ### P1.15 — passport-backed new-build listing generation
 
