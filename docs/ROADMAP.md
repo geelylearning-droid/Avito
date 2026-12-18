@@ -145,11 +145,12 @@ Still required:
 
 ## P1.10 — Unified property data contract and passport skill alignment
 
-**Status: SHARED CONTRACT AND FOUR SKILL UPDATES COMMITTED; code/schema implementation and CI verification remain open.**
+**Status: SHARED CONTRACT AND FOUR SKILL UPDATES COMMITTED; first-screen acceptance code and regression test updated; CI verification remains open.**
 
 - Added `docs/PROPERTY_DATA_CONTRACT.md` as the single semantic source for passport statuses, claim dispositions, source authority, provisional evidence classes A–E, extraction confidence, scope, freshness, READY_FOR_COPY, conflict priority, media rights and cross-skill hand-offs.
 - Reworked `skills/avito-property-passport/SKILL.md`: platform-independent passport boundary; public-source discovery and cross-check workflow including applicable ЕИСЖС / наш.дом.рф checks; anomaly/fake-signal review; privacy controls; structured batch output and single-lot refresh; explicit media hand-off.
 - Aligned `avito-real-estate-copywriting`, `avito-realty-listing` and `avito-newbuild-gallery` with the shared contract; removed the duplicate passport-status mapping from the new-build listing skill.
+- Replaced the overloaded new-build first-screen rule (ЖК + room count + area + floor + 3 facts) with ЖК + at least two concise parameters selected from room format/area/floor; the strongest segment proof is checked separately. Updated the TypeScript acceptance checker, regression test and canonical copywriting spec together.
 - Explicitly documented current limitations: PDF/OCR and XLSX extraction are not implemented; RTF is planned after DOCX; the domain model has no general `appliesTo` relation or `checkedAt`; evidence class A–E semantics are provisional; operator-configurable freshness is not implemented.
 - The current model is still new-build oriented (COMPLEX/BUILDING/LOT). Resale/rental/house/land publication profiles and channel-specific Avito category fields require separate domain/profile work.
 - `READY_FOR_COPY` is defined per publication target and does not mean READY_FOR_PUBLISH. Conflicts take top-level priority over missing data; reviewer SLA is not invented where no owner/due date is assigned.
