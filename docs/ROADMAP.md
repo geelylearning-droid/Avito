@@ -127,6 +127,22 @@ Still required:
 **Still required:** run CI on the current main commit, compare the skill against the canonical new-build spec and market-specific workflows, then conduct operator review with real examples. The sample in the skill is illustrative, not evidence of generation quality or conversion lift.
 
 
+## P1.5 — New-build listing skill alignment with passport contract
+
+**Status: SKILL REFACTORED; CI and operator acceptance not yet verified.**
+
+- Reworked `skills/avito-realty-listing/SKILL.md` to contain only NEW_BUILD-specific rules; universal copywriting, tone, modes and editorial checks remain in the parent skill.
+- Added an explicit passport-to-claim-ledger mapping for all seven canonical fact statuses: VERIFIED, OPERATOR_CONFIRMED, CANDIDATE, CONFLICTED, STALE, REJECTED and UNKNOWN. Provenance, scope, source, evidence locator, checkedAt and reviewer attestation are retained.
+- Corrected the canonical document reference to `docs/NEWBUILD_CONTENT_AND_GALLERY.md` and routed the parent skill through the same file.
+- Split publication contracts for LOT, COMPLEX_CARD and MULTI_LOT_SERIES; series copy is per-lot with a shared project-level section and a per-lot differentiation matrix.
+- Replaced the overloaded first-200-character requirement with the strongest evidenced benefit plus 2–3 relevant parameters; added explicit Avito category confirmation for ambiguous layouts.
+- Added operator-configured freshness thresholds for volatile fields. If no threshold is configured, dynamic price/availability/financing fields require a manual recheck before publication.
+- Clarified critical-field blockers for each publication scope and separated the specialized NEW_BUILD gate from the parent's universal editorial assessment.
+- Added a first-screen example and safe fallback behavior for unavailable references.
+
+**Still required:** validate field-key mappings against actual passport fact keys and the new-build intake adapter; run CI on the latest main commit; compare the specialized acceptance gate with the parent rubric and canonical specification; conduct operator review.
+
+
 ## Temporary Content Studio acceptance access
 
 **Status: DEFERRED — Render hosting is not an active workstream.** The temporary Render attempt exposed a port-binding configuration issue after a successful build. The owner explicitly chose to stop spending time on this hosting path. Do not trigger more deploys, change secrets, or troubleshoot Render unless the owner explicitly reopens this task. The temporary service may remain untouched; do not delete it or the earlier service as part of this deferral. No live operator acceptance has been claimed. Revisit P1.2 UI/model acceptance later through a simpler route that does not require the owner to manage hosting, credentials, or local development.
