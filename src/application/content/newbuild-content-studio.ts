@@ -107,7 +107,7 @@ function photoAssessment(value: unknown): PhotoAssessment {
 export function buildNewBuildStudioReview(
   input: NewBuildStudioInput,
   lotFacts: readonly NewBuildStudioFactInput[],
-): { profile: NewBuildIntakeProfile; gallery: NewBuildGalleryPlan } {
+): { profile: NewBuildIntakeProfile; gallery: NewBuildGalleryPlan; assessments: PhotoAssessment[] } {
   const listingScope = text(input.listingScope) as NewBuildListingScope;
   const constructionStage = text(input.constructionStage) as NewBuildConstructionStage;
   if (!scopes.includes(listingScope)) throw new Error("Выберите область объявления для новостройки.");
@@ -152,5 +152,5 @@ export function buildNewBuildStudioReview(
     media,
   };
   const assessments = Array.isArray(input.assessments) ? input.assessments.map(photoAssessment) : [];
-  return { profile, gallery: planNewBuildGallery(profile, assessments) };
+  return { profile, assessments, gallery: planNewBuildGallery(profile, assessments) };
 }
