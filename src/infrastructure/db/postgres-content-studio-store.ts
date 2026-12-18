@@ -330,7 +330,7 @@ export class PostgresContentStudioStore {
        FOR SHARE`,
       [audit.generatedByUserId],
     );
-    if (!user.rows.length) throw authorizationDenied("Bulk preparation authorization denied: employee is inactive or role is not permitted.");
+    if (!user.rows.length) throw authorizationDenied("Draft persistence authorization denied: employee is inactive or role is not permitted.");
     if (String(user.rows[0]!.role) === "reviewer") {
       const grant = await client.query(
         `SELECT user_id FROM content_studio_property_grants
@@ -344,17 +344,22 @@ export class PostgresContentStudioStore {
       [propertyId],
     );
     if (!property.rows.length) throw new Error("Bulk preparation requires an existing canonical property.");
-    if (!audit.passportId || !audit.reviewedPassportFields || !audit.verifiedFacts) {
-      throw new Error("Bulk preparation requires a reviewed passport snapshot and verified fact set.");
+    if (!audit.verifiedFacts) {
+      throw new Error("Draft persistence requires the verified fact set used for generation.");
     }
-    const passport = await client.query(
-      `SELECT id FROM passport_documents
-       WHERE id=$1::uuid AND property_id=$2::uuid AND status='REVIEWED'
-       FOR SHARE`,
-      [audit.passportId, propertyId],
-    );
-    if (!passport.rows.length) throw new Error("Bulk preparation passport is not reviewed for this property.");
-    await requireReviewedPassportDocument(client, audit.passportId, propertyId, audit.reviewedPassportFields);
+    if (audit.passportId) {
+      if (!audit.reviewedPassportFields) {
+        throw new Error("Draft persistence requires the exact reviewed passport snapshot.");
+      }
+      const passport = await client.query(
+        `SELECT id FROM passport_documents
+         WHERE id=$1::uuid AND property_id=$2::uuid AND status='REVIEWED'
+         FOR SHARE`,
+        [audit.passportId, propertyId],
+      );
+      if (!passport.rows.length) throw new Error("Draft persistence passport is not reviewed for this property.");
+      await requireReviewedPassportDocument(client, audit.passportId, propertyId, audit.reviewedPassportFields);
+    }
   }
 
   private async requireVerifiedBulkFacts(
