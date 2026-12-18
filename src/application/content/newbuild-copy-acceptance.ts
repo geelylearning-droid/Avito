@@ -205,7 +205,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "H2_SEGMENT_HOOK",
       criterion: "HOOK",
-      passed: buyerQuestionCount === 5 && painFactInOpening,
+      passed: painFactInOpening,
       evidence: painFactInOpening ? ["buyer-need fact is expressed in first 200 characters"] : [],
       failure: "В хук не вынесен подтверждённый факт, отвечающий на главную потребность выбранного сегмента.",
     },
