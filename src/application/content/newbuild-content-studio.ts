@@ -108,6 +108,7 @@ function photoAssessment(value: unknown): PhotoAssessment {
     informationScore: assessment.informationScore,
     coverScore: assessment.attractivenessScore,
     ...(assessment.visibleText?.length ? { visibleText: assessment.visibleText } : {}),
+    ...(typeof item.duplicateOf === "string" ? { duplicateOf: item.duplicateOf } : {}),
     issues,
   };
 }
