@@ -1744,6 +1744,37 @@ async function requirePhotoPropertyAccess(
   }
   return true;
 }
+
+/** Recheck photo-write identity and property grant inside the final DB transaction. */
+async function lockPhotoWriteAuthorization(
+  client: { query(sql: string, params?: unknown[]): Promise<{ rows: any[] }> },
+  session: NonNullable<Awaited<ReturnType<typeof resolveEmployeeSession>>>,
+  propertyId: string,
+): Promise<boolean> {
+  const actor = await client.query(
+    `SELECT id,role FROM content_studio_users
+     WHERE id=$1::uuid AND is_active=true AND role IN ('admin','reviewer')
+     FOR SHARE`,
+    [session.user.id],
+  );
+  if (!actor.rows.length) return false;
+  const role = String(actor.rows[0]!.role);
+  if (role === "reviewer") {
+    const grant = await client.query(
+      `SELECT user_id FROM content_studio_property_grants
+       WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE`,
+      [session.user.id, propertyId],
+    );
+    if (!grant.rows.length) return false;
+  } else if (role !== "admin") {
+    return false;
+  }
+  const property = await client.query(
+    "SELECT id FROM properties WHERE id=$1::uuid FOR UPDATE",
+    [propertyId],
+  );
+  return property.rows.length > 0;
+}
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -3285,6 +3316,11 @@ const server = createServer(async (req, res) => {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
+        if (!await lockPhotoWriteAuthorization(client, photoSession, raw.propertyId)) {
+          await client.query("ROLLBACK");
+          sendJson(res, 404, { error: "Объект не найден или доступ сотрудника отозван" });
+          return;
+        }
         const found = await client.query("SELECT id FROM listing_media WHERE id=$1 AND property_id=$2 FOR UPDATE",[raw.photoId,raw.propertyId]);
         if (!found.rows.length) { await client.query("ROLLBACK"); sendJson(res,404,{error:"Фотография не найдена в галерее этого объекта"}); return; }
         await client.query("UPDATE listing_media SET is_cover=FALSE WHERE property_id=$1",[raw.propertyId]);
@@ -3308,6 +3344,11 @@ const server = createServer(async (req, res) => {
       let storageKey = null;
       try {
         await client.query("BEGIN");
+        if (!await lockPhotoWriteAuthorization(client, photoSession, raw.propertyId)) {
+          await client.query("ROLLBACK");
+          sendJson(res, 404, { error: "Объект не найден или доступ сотрудника отозван" });
+          return;
+        }
         const found = await client.query("SELECT storage_key FROM listing_media WHERE id=$1 AND property_id=$2 FOR UPDATE",[raw.photoId,raw.propertyId]);
         if (!found.rows.length) { await client.query("ROLLBACK"); sendJson(res,404,{error:"Фотография не найдена в галерее этого объекта"}); return; }
         storageKey = typeof found.rows[0].storage_key === "string" ? found.rows[0].storage_key : null;
@@ -3334,9 +3375,12 @@ const server = createServer(async (req, res) => {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
-        // Serialize reorder with uploads by locking the parent property row first.
-        const propertyLock = await client.query("SELECT id FROM properties WHERE id=$1::uuid FOR UPDATE",[raw.propertyId]);
-        if (!propertyLock.rows.length) { await client.query("ROLLBACK"); sendJson(res,404,{error:"Объект не найден"}); return; }
+        // Recheck employee + grant and serialize reorder with uploads under the parent property lock.
+        if (!await lockPhotoWriteAuthorization(client, photoSession, raw.propertyId)) {
+          await client.query("ROLLBACK");
+          sendJson(res, 404, { error: "Объект не найден или доступ сотрудника отозван" });
+          return;
+        }
         // Lock and read the complete gallery; a reorder must never silently omit photos.
         const gallery = await client.query("SELECT id FROM listing_media WHERE property_id=$1 ORDER BY id FOR UPDATE",[raw.propertyId]);
         const requestedIds = new Set(raw.photoIds as string[]);
@@ -3421,12 +3465,14 @@ const server = createServer(async (req, res) => {
         const client = await pool.connect();
         try {
           await client.query("BEGIN");
-          // Recheck inside the short write transaction; the FK below protects the
-          // relationship against a concurrent property deletion after this check.
-          // Serialize uploads for the same property and append after the existing gallery.
-          // FOR UPDATE prevents concurrent upload requests from allocating overlapping positions.
-          const currentProperty = await client.query("SELECT id FROM properties WHERE id=$1::uuid FOR UPDATE", [propertyId]);
-          if (!currentProperty.rows.length) throw new Error("Объект был удалён до сохранения фотографий");
+          // Recheck active employee + grant inside the short write transaction after the external model call.
+          // The parent property lock serializes uploads and protects the gallery position allocation.
+          if (!await lockPhotoWriteAuthorization(client, photoSession, propertyId)) {
+            await client.query("ROLLBACK");
+            await Promise.all(writtenStorageKeys.map(storageKey => mediaStorage.remove(storageKey).catch(() => undefined)));
+            sendJson(res, 404, { error: "Объект не найден или доступ сотрудника отозван" });
+            return;
+          }
           const currentPosition = await client.query(
             "SELECT COALESCE(MAX(position),0)::int AS max_position FROM listing_media WHERE property_id=$1",
             [propertyId],
