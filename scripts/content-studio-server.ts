@@ -225,11 +225,12 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 </details>
 <details class="field" id="newbuild-fields" style="display:none;border:1px solid #e7e9e3;border-radius:10px;padding:12px">
 <summary style="cursor:pointer;font-size:13px;font-weight:700">Паспорт новостройки и ЖК</summary>
-<p class="hint">Эти поля применяются только при явно выбранном типе «Новостройка». Факты квартиры и всего ЖК учитываются отдельно.</p>
+<p class="hint">Эти поля применяются только при явно выбранном типе «Новостройка». Факты квартиры и всего ЖК учитываются отдельно. Для серии укажите JSON всех лотов и ID того лота, по которому сейчас создаётся отдельный текст.</p>
 <div class="field"><label>Область объявления</label><select name="listingScope"><option value="LOT">Одна квартира</option><option value="COMPLEX_CARD">Карточка всего ЖК</option><option value="MULTI_LOT_SERIES">Серия квартир</option></select></div>
 <div class="field"><label>Стадия строительства</label><select name="constructionStage"><option value="UNKNOWN">Не подтверждена</option><option value="PLANNED">Планируется</option><option value="UNDER_CONSTRUCTION">Строится</option><option value="COMMISSIONED">Сдан</option></select></div>
 <div class="field"><label>ID квартиры / лота</label><input name="newBuildLotId" value="lot-1" maxlength="80"></div>
 <div class="field"><label>Подтверждённые характеристики всего ЖК — по одной на строку</label><textarea name="complexFacts" maxlength="4000" placeholder="Например: закрытый двор предусмотрен проектом; подземная парковка предусмотрена проектом."></textarea></div>
+<div class="field"><label>ID лота, для которого сейчас создаём текст</label><input name="newBuildSelectedLotId" value="lot-1" maxlength="80"></div>
 <div class="field"><label>Список лотов для серии (JSON; только для MULTI_LOT_SERIES)</label><textarea name="seriesLotsJson" rows="5" placeholder='[{"id":"lot-1","facts":[{"key":"rooms","value":2,"verified":true},{"key":"areaM2","value":54.2,"verified":true}]},{"id":"lot-2","facts":[{"key":"rooms","value":3,"verified":true},{"key":"areaM2","value":68.1,"verified":true}]}]'></textarea></div>
 </details>
 <div class="field"><label>Лимит заголовка</label><select name="maxTitleLength"><option>50</option><option>45</option><option>40</option><option>60</option></select></div>
@@ -1100,7 +1101,38 @@ const server = createServer(async (req, res) => {
     if (req.method === "POST" && req.url === "/api/draft") {
       if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
       const raw = await readBody(req, 2_000_000);
-      const input = makeInput(raw);
+      if (!isObject(raw)) { sendJson(res, 400, { error: "Некорректная карточка объекта" }); return; }
+      let generationRaw: Record<string, unknown> = raw;
+      if (raw.marketType === "NEW_BUILD" && raw.listingScope === "MULTI_LOT_SERIES") {
+        let series: unknown;
+        try { series = JSON.parse(String(raw.seriesLotsJson ?? "")); } catch { sendJson(res, 400, { error: "Проверьте JSON со списком лотов." }); return; }
+        if (!Array.isArray(series)) { sendJson(res, 400, { error: "Список лотов должен быть JSON-массивом." }); return; }
+        const selectedLotId = String(raw.newBuildSelectedLotId ?? "").trim();
+        const selectedLot = series.find((lot: any) => lot && typeof lot.id === "string" && lot.id === selectedLotId);
+        if (!selectedLot) { sendJson(res, 400, { error: "Выберите существующий ID лота из списка серии." }); return; }
+        const verifiedFacts = Array.isArray(selectedLot.facts)
+          ? selectedLot.facts.filter((fact: any) => fact && fact.verified === true && typeof fact.key === "string")
+          : [];
+        const factValue = (key: string): string | number | undefined => {
+          const fact = verifiedFacts.find((item: any) => item.key === key);
+          return typeof fact?.value === "string" || typeof fact?.value === "number" ? fact.value : undefined;
+        };
+        const knownKeys = new Set(["rooms", "areaM2", "floor", "floorsTotal", "priceRubles", "kitchenAreaM2"]);
+        const additionalFacts = verifiedFacts.filter((fact: any) => !knownKeys.has(fact.key))
+          .map((fact: any) => fact.key + ": " + String(fact.value));
+        generationRaw = {
+          ...raw,
+          newBuildLotId: selectedLotId,
+          rooms: factValue("rooms"),
+          area: factValue("areaM2"),
+          floor: factValue("floor"),
+          floorsTotal: factValue("floorsTotal"),
+          price: factValue("priceRubles"),
+          kitchenArea: factValue("kitchenAreaM2"),
+          features: additionalFacts.join("\n"),
+        };
+      }
+      const input = makeInput(generationRaw);
       const newBuildReview = isObject(raw) && raw.marketType === "NEW_BUILD"
         ? buildNewBuildStudioReview({
             city: input.city, complexName: input.property.complex ?? "",
@@ -1129,9 +1161,20 @@ const server = createServer(async (req, res) => {
       });
       const model = new OpenAICopywriterModel(apiKey, modelName);
       const generationInput = newBuildReview
-        ? { ...input, facts: [...input.facts, ...newBuildReview.profile.complexFacts.filter(fact => fact.verified).map(fact => ({
-            key: fact.key, value: fact.value, provenance: input.facts[0]!.provenance,
-          }))] }
+        ? (() => {
+            const complexFacts = newBuildReview.profile.complexFacts.filter(fact => fact.verified).map(fact => ({
+              key: fact.key, value: fact.value, provenance: input.facts[0]!.provenance,
+            }));
+            const property = { ...input.property };
+            const facts = newBuildReview.profile.listingScope === "COMPLEX_CARD"
+              ? complexFacts
+              : [...input.facts, ...complexFacts];
+            if (newBuildReview.profile.listingScope === "COMPLEX_CARD") {
+              delete property.rooms; delete property.areaM2; delete property.kitchenAreaM2;
+              delete property.floor; delete property.floorsTotal; delete property.priceKopecks;
+            }
+            return { ...input, property, facts };
+          })()
         : input;
       const variants = await createReviewedVariants(model, {
         ...generationInput, ...(competitorGuidance.items.length ? { editorialGuidance: competitorGuidance.items } : {}),
