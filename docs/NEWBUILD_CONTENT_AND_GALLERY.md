@@ -134,5 +134,5 @@ The `.skill` archives contain standalone Python helper scripts for text/image ch
 - Up to three cover concepts and an ordered gallery plan are generated only from available, assessed and rights-eligible media; missing assets are requests, never generated images.
 - Series differentiation is based on actual lot facts and does not attempt to bypass duplicate rules.
 - Unverified Avito constraints are warnings pending authoritative confirmation.
-- For MULTI_LOT_SERIES, text generation is performed for one operator-selected lot at a time and only verified lot facts are supplied to the copywriter; series-level uniqueness review remains pending.
+- For MULTI_LOT_SERIES, text generation is performed for one operator-selected lot at a time and only verified lot facts are supplied to the copywriter. A fact-based series preflight checks whether distinguishing facts for the selected lot appear in its claims and flags claims that match another lot's verified values. Semantic similarity comparison between separate lot descriptions remains pending.
 - Human review is required; no Avito/CRM integration or publication is introduced by this workstream.
