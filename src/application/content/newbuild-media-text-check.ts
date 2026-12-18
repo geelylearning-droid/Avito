@@ -36,7 +36,7 @@ function numericTokens(value: string): string[] {
 function factsForMedia(profile: NewBuildIntakeProfile, mediaScope: string, lotId?: string): NewBuildFact[] {
   if (mediaScope === "LOT" && lotId) {
     return [
-      ...profile.lots.find((lot) => lot.id === lotId)?.facts ?? [],
+      ...(profile.lots.find((lot) => lot.id === lotId)?.facts ?? []),
       ...profile.complexFacts,
     ].filter((fact) => fact.verified);
   }
