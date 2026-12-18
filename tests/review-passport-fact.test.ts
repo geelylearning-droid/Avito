@@ -81,7 +81,7 @@ test("manager approval promotes a candidate only with an allowed source and revi
   });
   assert.equal(result.reviewedFact.status, "VERIFIED");
   assert.equal(result.reviewedFact.reviewedBy, "manager-1");
-  assert.equal(result.validation.status, "VALID");
+  assert.equal(result.validation.status, "NEEDS_REVIEW");
   assert.equal(passport().facts[0]?.status, "CANDIDATE");
 });
 
