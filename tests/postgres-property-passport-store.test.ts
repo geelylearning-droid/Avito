@@ -90,7 +90,7 @@ const docxVersion: PropertyPassportVersion = {
   },
 };
 
-function fakePool(options: { failOnArtifact?: boolean; failOnUpload?: boolean } = {}) {
+function fakePool(options: { failOnArtifact?: boolean; failOnUpload?: boolean; failOnProjection?: boolean } = {}) {
   const calls: Array<{ sql: string; params?: unknown[] }> = [];
   let released = false;
   const pool = {
@@ -103,6 +103,9 @@ function fakePool(options: { failOnArtifact?: boolean; failOnUpload?: boolean } 
           }
           if (options.failOnUpload && sql.includes("INSERT INTO property_passport_upload_artifacts")) {
             throw new Error("upload insert failed");
+          }
+          if (options.failOnProjection && sql.includes("INSERT INTO property_passport_facts")) {
+            throw new Error("fact projection insert failed");
           }
           return { rows: [] };
         },
@@ -132,8 +135,14 @@ test("saves immutable passport snapshot and raw HTML artifact in one transaction
   assert.equal(fake.calls[0]?.sql, "BEGIN");
   assert.equal(fake.calls.at(-1)?.sql, "COMMIT");
   assert.match(fake.calls[1]?.sql ?? "", /INSERT INTO property_passport_versions/);
-  assert.match(fake.calls[2]?.sql ?? "", /INSERT INTO property_source_artifacts/);
-  assert.equal(fake.calls[2]?.params?.[8] instanceof Buffer, true);
+  const factInsert = fake.calls.find((call) => call.sql.includes("INSERT INTO property_passport_facts"));
+  const artifactInsert = fake.calls.find((call) => call.sql.includes("INSERT INTO property_source_artifacts"));
+  assert.ok(factInsert);
+  assert.equal(factInsert.params?.[3], "complex.name");
+  assert.equal(factInsert.params?.[4], "COMPLEX");
+  assert.equal(factInsert.params?.[6], JSON.stringify("ЖК Пример"));
+  assert.ok(artifactInsert);
+  assert.equal(artifactInsert.params?.[8] instanceof Buffer, true);
   assert.equal(fake.wasReleased(), true);
 });
 
@@ -314,3 +323,35 @@ test("loads a stored DOCX only after verifying its original bytes and metadata",
   assert.equal(artifact?.content.equals(uploaded), true);
   assert.equal(artifact?.sha256, digest);
 });
+
+test("persists normalized subjects, sources, evidence and facts in the same version transaction", async () => {
+  const fake = fakePool();
+  const store = new PostgresPropertyPassportStore(fake.pool);
+  await store.saveVersion({
+    version,
+    rawArtifacts: [{ artifactId: "artifact-1", content: bytes }],
+  });
+  const sql = fake.calls.map((call) => call.sql).join("\\n");
+  for (const table of [
+    "property_passport_subjects",
+    "property_passport_sources",
+    "property_passport_artifacts",
+    "property_passport_evidence",
+    "property_passport_facts",
+  ]) {
+    assert.match(sql, new RegExp("INSERT INTO " + table));
+  }
+  assert.equal(fake.calls.at(-1)?.sql, "COMMIT");
+});
+
+test("rolls back the immutable snapshot and artifacts when normalized fact projection fails", async () => {
+  const fake = fakePool({ failOnProjection: true });
+  const store = new PostgresPropertyPassportStore(fake.pool);
+  await assert.rejects(() => store.saveVersion({
+    version,
+    rawArtifacts: [{ artifactId: "artifact-1", content: bytes }],
+  }), /fact projection insert failed/i);
+  assert.equal(fake.calls.at(-1)?.sql, "ROLLBACK");
+  assert.equal(fake.wasReleased(), true);
+});
+
