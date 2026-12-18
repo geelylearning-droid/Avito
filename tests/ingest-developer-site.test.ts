@@ -114,3 +114,38 @@ test("rejects invalid version metadata before collecting any pages", async () =>
   }, store), /version ID/i);
   assert.equal(calls, 0);
 });
+
+test("rejects a collector source that does not match the passport's registered source record", async () => {
+  let fetchCalls = 0;
+  let saveCalls = 0;
+  const restrictedPassport = {
+    ...passport,
+    sources: [{ ...source, accessStatus: "RESTRICTED" as const }],
+  };
+  const store: PropertyPassportVersionStore = {
+    async saveVersion() {
+      saveCalls += 1;
+      throw new Error("should not be called");
+    },
+  };
+  await assert.rejects(() => ingestDeveloperSiteIntoPassport({
+    seedUrl: `${origin}/`,
+    passport: restrictedPassport,
+    source,
+    observedAt: "2026-12-18T12:00:00.000Z",
+    versionId: "passport-version-2",
+    versionNumber: 2,
+    createdBy: "manager-1",
+    createId: () => "unused",
+    assignPage: () => ({ scope: "COMPLEX", subjectId: "complex-1" }),
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async () => {
+        fetchCalls += 1;
+        return { statusCode: 200, headers: { "content-type": "text/html" }, body: fixture("index.html") };
+      },
+    },
+  }, store), /match an ALLOWED official developer source/i);
+  assert.equal(fetchCalls, 0);
+  assert.equal(saveCalls, 0);
+});
