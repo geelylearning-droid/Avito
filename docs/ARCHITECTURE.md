@@ -321,3 +321,32 @@ Production-ready does **not** mean “code compiles”. At minimum:
 - incident/rollback procedures;
 - acceptance tests for unknown-data semantics;
 - explicit evidence that no prohibited automation path exists.
+
+
+## Property Passport & Developer Data Collector
+
+The NEW_BUILD workflow now has a planned, explicit ingestion boundary documented in [Property Passport & Developer Data Collector](PROPERTY_PASSPORT_AND_COLLECTOR.md). The collector is part of Property Knowledge Core, not a second database or an independent listing generator.
+
+Pipeline:
+
+```text
+Developer URL / manager files
+  → Source Registry
+  → bounded Page Discovery
+  → permitted Fetch Adapters
+  → HTML / JSON-LD / PDF extraction
+  → normalization
+  → field-level Evidence Registry
+  → scope + identity resolution
+  → conflict / freshness review
+  → Complex → Building → Lot passport builder
+  → human approval
+  → existing NewBuild Intake
+  → existing copywriting + gallery + acceptance pipeline
+```
+
+Canonical scopes are Complex, Building and Lot. Every candidate fact retains raw and normalized values, exact source locator, authority, retrieval/effective dates, extraction method and status. LLM/OCR output is a candidate, not verification. Field-specific authority and freshness rules replace global last-write-wins. Exact price, availability, financing, handover and finish claims require the appropriate authoritative inventory/document or manager confirmation.
+
+Reuse policy: audit MIT-licensed PropertyWebScraper as the primary extraction-engine candidate; assess MIT realtor-agent skills for patterns and isolated reusable components; keep Avito MCP as a separate future integration candidate. Do not copy immoJUMP skills into a third-party product because its current license restricts product integration/redistribution. Do not copy repositories without a confirmed compatible license. No third-party code is adopted until source commit, license, dependency, security and test compatibility are reviewed.
+
+The first release is bounded, read-oriented and human-reviewed. It does not bypass login/CAPTCHA/anti-bot controls, does not publish to Avito, and does not alter RESALE/RENTAL workflows. SSRF protection, host throttling, file limits, untrusted-content isolation and rights/provenance checks are mandatory.
