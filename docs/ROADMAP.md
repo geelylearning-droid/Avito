@@ -311,3 +311,14 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 
 
 - **Additional CI correction:** run `50339103658` confirmed the previous narrowing fix was incomplete: three remaining `input.decision` property accesses in the CREATE branch still prevented TypeScript discriminant narrowing. Replaced those with the narrowed local `decision` reference in commit `aa86d55bdf8761ab95d4988da282b56121845db9`. The corrected code commit has been pushed; a workflow run for this exact SHA was not yet visible at the last lookup. P1.12 remains unverified until the new run is green.
+
+
+### P1.12 verification update — manager review and applicability workflow
+
+- Fixed the Content Studio inline JavaScript syntax defect in the passport workspace (two literal `\\n` sequences had been inserted outside string literals). The browser script now parses successfully under Node's JavaScript parser.
+- Corrected the recheck test expectation: a rechecked fact remains `CANDIDATE` and the passport validation can remain `NEEDS_REVIEW`; approval of a valid fact continues to produce `VALID`.
+- Hardened applicability decisions: only `VERIFIED` / `OPERATOR_CONFIRMED` facts can be propagated; effective/expiry dates are validated; revocation creates a linked `MANUAL_CONFIRMATION` evidence record containing the manager's reason while the prior immutable version retains the old active relation.
+- Extracted expected-version comparison and append-only DRAFT persistence into `persist-passport-applicability-decision.ts`. Missing passports return NOT_FOUND; stale versions return CONFLICT without writing; successful changes persist version N+1. The HTTP route maps stale and concurrent unique-version collisions to 409.
+- Added tests for 404/no write, stale-version conflict/no write, immutable version N+1, retained revocation rationale, rejection of candidate facts, and invalid effective/expiry ranges. Added route-wiring checks that the Basic Auth gate precedes the endpoint and the endpoint uses optimistic versioning and the existing passport store. Existing Basic Auth tests cover credential validation.
+- **CI:** run `50340744594` passed TypeScript, repository sanity and all 1,012 tests (0 failures) for the application persistence service and its unit tests. Run `50340806473` includes the additional route-wiring regression test; its test job was still running at the last status check. Do not mark the latest commit fully green until that run completes.
+- **Still required before P1.12 acceptance:** run the route-wiring CI to completion; perform a representative manager-supplied DOCX journey (upload → map → recheck/approve/reject/correct → applicability create/revoke → version history); verify against the target database after applying migration 0055. No live DB or deployed UI validation is claimed. RTF remains deferred until these acceptance checks are complete.
