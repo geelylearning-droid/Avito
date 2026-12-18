@@ -260,6 +260,10 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
   <div class="results-head"><h2>Паспорт ЖК — загрузка и разбор документа</h2><span class="muted">Отдельный черновик паспорта</span></div>
   <div class="panel" style="position:static;max-width:none">
     <p class="hint" style="margin-top:0">Создайте паспорт, загрузите DOCX до 5 МБ и вручную сопоставьте фрагменты с характеристиками. Ничего не подтверждается автоматически.</p>
+    <div class="twocol" style="margin-bottom:16px">
+      <div class="field"><label for="passport-open-id">Открыть существующий паспорт по ID</label><input id="passport-open-id" maxlength="160" placeholder="ID паспорта"></div>
+      <div class="field" style="display:flex;align-items:end"><button class="copy" id="passport-open" type="button" style="width:100%">Открыть паспорт</button></div>
+    </div>
     <div id="passport-create-fields">
       <div class="twocol">
         <div class="field"><label>Название ЖК</label><input id="passport-complex-name" maxlength="200" placeholder="ЖК Северный парк" required></div>
@@ -700,6 +704,10 @@ async function passportRefreshFactRegistry(){
 document.getElementById("passport-facts-refresh").addEventListener("click",passportRefreshFactRegistry);
 document.getElementById("passport-facts-scope").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-status").addEventListener("change",passportRefreshFactRegistry);
+function passportRenderReviewCards(facts){
+ const reviewable=(facts||[]).filter(f=>["CANDIDATE","CONFLICTED","STALE","UNKNOWN"].includes(f.status));
+ passportCandidateResults.innerHTML=reviewable.map(f=>'<article class="result" data-passport-fact="'+esc(f.id)+'"><div class="result-top"><strong>Проверка факта: '+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div><div class="muted">'+esc(f.scope)+' / '+esc(f.subjectId)+'</div><p>'+esc(String(f.normalizedValue??f.rawValue??""))+'</p><div class="field"><label>Причина / источник решения</label><input data-review-rationale placeholder="Основание решения" maxlength="1000"></div><div class="field"><label>Исправленное значение (только для исправления)</label><input data-review-value placeholder="Новое значение"></div><div class="result-actions"><button class="copy" type="button" data-fact-action="RECHECK">Проверить актуальность</button><button class="copy" type="button" data-fact-action="APPROVE">Подтвердить</button><button class="copy" type="button" data-fact-action="REJECT">Отклонить</button><button class="copy" type="button" data-fact-action="CORRECT">Исправить</button></div></article>').join("")||'<p class="muted">Нет фактов, ожидающих решения менеджера.</p>';
+}
 function passportRenderApplicability(){
  if(!passportWorkspaceState)return;
  const p=passportWorkspaceState.passport,select=document.getElementById("passport-app-fact"),scope=document.getElementById("passport-app-scope"),targets=document.getElementById("passport-app-targets");
@@ -753,6 +761,26 @@ async function passportRefreshVersions(){
   passportVersionHistory.textContent="Версии: "+(data.versions||[]).map(v=>'v'+v.version+' · '+v.status+' · '+new Date(v.createdAt).toLocaleString("ru-RU")).join(" | ");
  }catch(error){passportVersionHistory.textContent=error.message;}
 }
+document.getElementById("passport-open").addEventListener("click",async()=>{
+ const passportId=document.getElementById("passport-open-id").value.trim();
+ if(!passportId){passportStatus.textContent="Введите ID паспорта.";return;}
+ const button=document.getElementById("passport-open");button.disabled=true;passportStatus.textContent="Загружаем паспорт…";
+ try{
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId),{cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось открыть паспорт");
+  passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version};
+  const docx=(data.passport.artifacts||[]).find(a=>a.mediaType==="application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+  passportArtifactId=docx?.id||"";
+  passportUploadFields.hidden=false;passportReviewFields.hidden=false;
+  passportRenderReviewCards(data.passport.facts||[]);
+  passportRenderApplicability();
+  if(passportArtifactId)document.getElementById("passport-download-original").href="/api/property-passport/"+encodeURIComponent(passportId)+"/artifacts/"+encodeURIComponent(passportArtifactId);
+  else document.getElementById("passport-download-original").removeAttribute("href");
+  passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+" · фактов "+(data.passport.facts||[]).length+".";
+  await passportRefreshVersions();await passportRefreshFactRegistry();
+ }catch(error){passportStatus.textContent=error.message;}
+ finally{button.disabled=false;}
+});
 passportCreateButton.addEventListener("click",async()=>{
  passportCreateButton.disabled=true;passportStatus.textContent="Создаём паспорт ЖК…";
  try{
@@ -814,7 +842,7 @@ passportMapButton.addEventListener("click",async()=>{
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сопоставить факты");
   const latestResponse=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId),{cache:"no-store"});const latestData=await latestResponse.json();if(!latestResponse.ok)throw new Error(latestData.error||"Не удалось обновить паспорт");passportWorkspaceState.passport=latestData.passport;passportWorkspaceState.version=latestData.version.version;
   passportCandidateResults.innerHTML=(data.factCandidates||[]).length?"":'<p class="muted">Ни одно сопоставление не прошло проверку. Проверьте локаторы и ключи.</p>';
-  passportCandidateResults.innerHTML+=(data.factCandidates||[]).map(f=>'<article class="result" data-passport-fact="'+esc(f.id)+'"><div class="result-top"><strong>Проверка факта: '+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div><div class="muted">'+esc(f.scope)+' / '+esc(f.subjectId)+'</div><p>'+esc(String(f.rawValue??""))+'</p><div class="field"><label>Причина / источник решения</label><input data-review-rationale placeholder="Основание решения" maxlength="1000"></div><div class="field"><label>Исправленное значение (только для исправления)</label><input data-review-value placeholder="Новое значение"></div><div class="result-actions"><button class="copy" type="button" data-fact-action="RECHECK">Проверить актуальность</button><button class="copy" type="button" data-fact-action="APPROVE">Подтвердить</button><button class="copy" type="button" data-fact-action="REJECT">Отклонить</button><button class="copy" type="button" data-fact-action="CORRECT">Исправить</button></div></article>').join("");
+  passportRenderReviewCards(data.factCandidates||[]);
   passportRenderApplicability();
   await passportRefreshFactRegistry();
   passportStatus.textContent="Создана новая DRAFT-версия. Кандидатов: "+(data.factCandidates||[]).length+". Ничего не подтверждено автоматически.";
