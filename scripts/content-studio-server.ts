@@ -690,7 +690,6 @@ async function passportSaveApplicability(payload){
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId)+"/applicability",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,expectedVersion:passportWorkspaceState.version})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить связь применимости");
   passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;
-  passportRenderApplicability();
   document.getElementById("passport-app-rationale").value="";
   passportRenderApplicability();passportStatus.textContent="Связь применимости сохранена в новой DRAFT-версии v"+data.version.version+".";
   await passportRefreshVersions();
@@ -782,6 +781,7 @@ document.getElementById("passport-candidate-results").addEventListener("click",a
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId)+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить решение");
   passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;
+  passportRenderApplicability();
   if(action==="RECHECK"){
    card.querySelector(".verdict").textContent="CANDIDATE · актуальность проверена";
    card.querySelectorAll("[data-fact-action='RECHECK']").forEach(el=>el.remove());
