@@ -1509,7 +1509,10 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
       const warning=document.createElement("p");warning.className="muted";warning.textContent="Важно: сравнение с существующим каталогом не выполнено. CREATE/UPDATE — предварительные действия. Фоновая проверка не создаёт объявления и не подтверждает факты: без сопоставления полей, проверенного паспорта и сверки каталога запись останется на ручной проверке.";target.append(warning);
       if(authUser&&(authUser.role==="admin"||authUser.role==="reviewer")){
         const action=document.createElement("button");action.type="button";action.className="copy";
-        const actionName=(data.batch.status==="IMPORTED"||data.batch.status==="PAUSED")?"queue":(data.batch.status==="QUEUED"||data.batch.status==="RUNNING")?"pause":null;
+        const hasMappingSnapshot=mappingStatus!=="NOT_QUEUED";
+        const actionName=(data.batch.status==="IMPORTED"||data.batch.status==="PAUSED")
+          ?(hasMappingSnapshot?"queue":null)
+          :(data.batch.status==="QUEUED"||data.batch.status==="RUNNING")?"pause":null;
         if(actionName){
           action.textContent=actionName==="queue"?"Поставить в очередь офлайн-проверки":"Приостановить пакет";
           action.addEventListener("click",async function(){
@@ -1522,6 +1525,10 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
             }catch(error){action.disabled=false;const message=document.createElement("p");message.className="muted";message.textContent=error.message;target.append(message);}
           });
           target.append(action);
+        }else if((data.batch.status==="IMPORTED"||data.batch.status==="PAUSED")&&!hasMappingSnapshot){
+          const mappingRequired=document.createElement("p");mappingRequired.className="muted";
+          mappingRequired.textContent="Сначала настройте и прикрепите сопоставление колонок. Без него пакет нельзя запускать в обработку.";
+          target.append(mappingRequired);
         }
       }
       const table=document.createElement("div");table.className="photo-grid";
@@ -2080,6 +2087,16 @@ const server = createServer(async (req, res) => {
       }
       const batchId = bulkBatchActionMatch[1]!;
       const action = bulkBatchActionMatch[2]!;
+      if(action==="queue"){
+        const snapshot=await pool!.query(
+          "SELECT 1 FROM bulk_publication_batch_mapping_snapshots WHERE batch_id=$1::uuid AND owner_user_id=$2::uuid",
+          [batchId,session.user.id],
+        );
+        if(!snapshot.rows.length){
+          sendJson(res,409,{error:"Сначала настройте и прикрепите неизменяемое сопоставление колонок. Только после этого можно запускать офлайн-проверку."});
+          return;
+        }
+      }
       const changed = action === "queue"
         ? await bulkBatchStore.queueBatch(batchId, session.user.id)
         : await bulkBatchStore.pauseBatch(batchId, session.user.id);
