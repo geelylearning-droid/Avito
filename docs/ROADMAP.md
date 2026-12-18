@@ -412,7 +412,7 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - **Not done:** live PostgreSQL migration, production UI verification, historical version selector, write/edit actions against relational rows (intentionally not allowed), and target database backup/application.
 
 
-- **Manager decision audit follow-up:** rejection and correction now retain the manager's required rationale on the rejected original fact (reviewRationale) in the immutable passport snapshot; the JSON Schema allows a bounded non-empty rationale, and the Content Studio fact registry displays it from the canonical snapshot. This closes the prior gap where the UI required a reason but the persisted decision discarded it. Focused regression coverage verifies domain persistence and registry display. No new table, migration or review subsystem. CI/operator acceptance for this follow-up is pending.
+- **Manager decision audit follow-up:** rejection and correction retain the manager's required rationale on the rejected original fact (`reviewRationale`) in the immutable passport snapshot; the JSON Schema allows a bounded non-empty rationale, and the Content Studio fact registry displays it from the canonical snapshot. Added a PostgreSQL snapshot round-trip regression: save a reviewed version, read the latest version back, and assert rationale/reviewer metadata survive. Existing domain and UI wiring regressions remain. No new table, migration or review subsystem. **Automated persistence acceptance is covered; manual browser/operator acceptance remains open.**
 
 ### P1.15 — passport-backed new-build listing generation
 

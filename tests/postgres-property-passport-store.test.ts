@@ -292,6 +292,70 @@ test("lists immutable passport versions and loads the latest snapshot", async ()
   assert.equal(latest?.status, "DRAFT");
 });
 
+test("persists and restores manager review rationale through the canonical PostgreSQL snapshot", async () => {
+  const rationale = "Менеджер сверил значение с актуальной проектной декларацией.";
+  const reviewedVersion: PropertyPassportVersion = {
+    ...version,
+    version: 2,
+    id: "passport-version-2",
+    snapshot: {
+      ...version.snapshot,
+      facts: version.snapshot.facts.map((fact) => ({
+        ...fact,
+        status: "REJECTED" as const,
+        reviewedBy: "manager-1",
+        reviewedAt: "2026-12-18T14:00:00.000Z",
+        reviewRationale: rationale,
+      })),
+    },
+  };
+  let storedSnapshot = "";
+  const db = {
+    async connect() {
+      return {
+        async query(sql: string, params?: unknown[]) {
+          if (sql.includes("INSERT INTO property_passport_versions")) {
+            storedSnapshot = String(params?.[4] ?? "");
+          }
+          if (sql.includes("ORDER BY version DESC LIMIT 1")) {
+            return { rows: [{
+              version_id: reviewedVersion.id,
+              passport_id: reviewedVersion.passportId,
+              version: reviewedVersion.version,
+              status: reviewedVersion.status,
+              snapshot: storedSnapshot,
+              created_at: reviewedVersion.createdAt,
+              created_by: reviewedVersion.createdBy,
+              approved_by: null,
+              approved_at: null,
+            }] };
+          }
+          if (sql.includes("SELECT source_id, url, media_type, sha256, byte_size FROM property_source_artifacts")) {
+            return { rows: [{
+              source_id: "source-1",
+              url: "https://developer.example.org/",
+              media_type: "text/html",
+              sha256,
+              byte_size: bytes.byteLength,
+            }] };
+          }
+          return { rows: [] };
+        },
+        release() {},
+      };
+    },
+  };
+  const store = new PostgresPropertyPassportStore(db);
+  await store.saveVersion({ version: reviewedVersion, rawArtifacts: [] });
+  assert.ok(storedSnapshot, "the canonical snapshot must be written to the version row");
+  assert.equal(JSON.parse(storedSnapshot).facts[0].reviewRationale, rationale);
+
+  const reopened = await store.getLatestVersion("passport-1");
+  assert.equal(reopened?.version, 2);
+  assert.equal(reopened?.snapshot.facts[0]?.reviewRationale, rationale);
+  assert.equal(reopened?.snapshot.facts[0]?.reviewedBy, "manager-1");
+});
+
 test("loads a stored DOCX only after verifying its original bytes and metadata", async () => {
   const uploaded = Buffer.from("stored docx bytes", "utf8");
   const digest = createHash("sha256").update(uploaded).digest("hex");
