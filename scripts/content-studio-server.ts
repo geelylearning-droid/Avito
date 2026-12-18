@@ -1182,9 +1182,9 @@ const server = createServer(async (req, res) => {
         ...generationInput, ...(competitorGuidance.items.length ? { editorialGuidance: competitorGuidance.items } : {}),
       });
       const buyerBriefAnalysis = input.buyerBrief && variants[0]
-        ? analyzeDescriptionIntelligence({ content: variants[0].content, facts: input.facts, buyerBrief: input.buyerBrief }).buyerBrief
+        ? analyzeDescriptionIntelligence({ content: variants[0].content, facts: generationInput.facts, buyerBrief: input.buyerBrief }).buyerBrief
         : undefined;
-      const saved = contentStore ? await contentStore.saveDraft(input.property, variants.map(({ angle, content }) => ({ ...content, generator: { ...content.generator, provider: "openai", model: modelName, angle } }))) : false;
+      const saved = contentStore ? await contentStore.saveDraft(generationInput.property, variants.map(({ angle, content }) => ({ ...content, generator: { ...content.generator, provider: "openai", model: modelName, angle } }))) : false;
       sendJson(res, 200, {
         model: modelName,
         generatedAt: new Date().toISOString(), propertyId: input.property.id, saved,
