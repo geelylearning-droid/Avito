@@ -415,3 +415,18 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - Added the Content Studio «Создать объявление из паспорта» operator panel: choose one apartment, construction stage and optional audience; review generated variants, compliance status and source evidence.
 - Regression tests cover selected-lot isolation, candidate exclusion, explicit applicability, unavailable-lot blocking, superseded versions, provenance lineage, route authentication and UI wiring. CI run `50364053132` passed repository sanity, TypeScript and all 1,025 tests (0 failures).
 - **Not done:** migration 0057 application to the target database, live API/UI execution, representative real-passport generation acceptance, media/gallery claim checks on this route, and manager approval of generated text. No automatic publication.
+
+
+### P1.16 — Unified Avito CTA copywriting skill
+
+**Status: SKILL CREATED AND ROUTED INTO THE COPYWRITING WORKFLOW; CI AND OPERATOR ACCEPTANCE PENDING.**
+
+- Added `skills/avito-cta-copywriting/SKILL.md` as the single specialized workflow for CTA design across NEW_BUILD, RESALE, RENTAL, HOUSE_LAND_COMMERCIAL.
+- Consolidated the research into one decision model: buyer task/readiness → one micro-commitment → concrete deliverable → one channel → confirmed delivery timing → truthful friction reducer.
+- Added CTA mechanics: codeword/chat, verified information asset, alternative inventory, comparison, safe viewing/video and a standalone Favorites variant.
+- Added buyer-readiness and segment patterns, mobile-aware distributed placement with one consistent conversion action, and optional visual CTA guidance for the gallery.
+- Added a mandatory first-reply protocol: fulfil the promised value before asking a qualification question; no immediate contact harvesting when the CTA promised an in-chat asset.
+- Added operational readiness, promise-fulfilment, anti-scarcity and platform-safety gates; lead magnets reuse the existing lead-magnet workflow, not a second asset system.
+- Added A/B experiment design and measurement guidance. Unsupported percentages, claims about chat/call/Favorites ranking weights, and neuroscience claims are not treated as facts; they remain hypotheses until official evidence or controlled agency data supports them.
+- Integrated the skill into the universal copywriting skill, new-build listing skill and new-build gallery skill. No duplicate copywriter, lead-magnet system, or scoring engine was created.
+- **Not done:** CI validation, operator review of CTA variants on real listings, current official Avito moderation/source verification, and empirical measurement of CTA performance. The skill does not claim conversion lift or ranking benefit.
