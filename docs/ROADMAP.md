@@ -553,3 +553,16 @@ One evidence-aware optimization loop across structured title fields, title where
 - Never alter an active listing automatically; human approval and existing execution policy remain mandatory.
 
 **Exit:** at least one controlled component experiment is verified end-to-end on live agency data, with exact active-version evidence, complete metric windows, qualified CRM outcomes and an explainable decision. A rise in CTR alone does not satisfy the exit criterion.
+
+
+## P1.2 — Buyer Brief integration update (2026-12-19)
+
+**Status: END-TO-END REQUEST WIRING IMPLEMENTED AND MAIN-CI VERIFIED; actual model-output differentiation and operator acceptance remain open.**
+
+- PR #244 merged to `main` as `c3fb55df66db7b2969ec2a63f5721c0b67206f6b`. Main CI run #4189 (`50388515736`) passed repository sanity, TypeScript typecheck and the full test suite.
+- The existing Content Studio passport-generation form now accepts buyer context, primary goal, hard requirements, preferences and concerns. Inputs are bounded and normalized before entering the existing `generateNewBuildVariantsFromLatestPassport` path.
+- The existing passport adapter forwards the Buyer Brief to `CopywriterInput`; the existing `OpenAICopywriterModel` includes it in the Responses API request payload. No second generator, schema, persistence entity or storage path was introduced.
+- Buyer Brief is retained in each saved version's generator metadata. The existing per-variant acceptance report is displayed with scores, criteria, blockers and manager questions; it remains an editorial diagnostic, not employee approval.
+- Regression coverage verifies UI/API parsing and forwarding to the copywriter interface. PR #245 adds a focused mocked-fetch test of the actual OpenAI request payload with two materially different briefs and an unchanged verified-facts set; its CI result is pending at the time of this update.
+- **Not verified:** live OpenAI output differentiation/quality, browser-driven UI acceptance, operator review on a source-backed agency LOT, Avito ranking or conversion impact. A mocked request-payload test does not substitute for a live model test. No OpenAI API key or live account was used.
+- **Next acceptance gate:** after PR #245 CI passes, compare live model outputs for materially different Buyer Briefs on the same approved synthetic/source-backed property, confirm only evidence-backed differences and keep unsupported requirements unresolved. Then obtain operator acceptance on a source-backed agency LOT. Human approval remains mandatory before publication.
