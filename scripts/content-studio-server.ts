@@ -47,6 +47,7 @@ import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ing
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
 import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
 import { reviewPassportFact, type PassportFactDecision } from "../src/application/property/review-passport-fact.js";
+import { updatePassportFactApplicability, type ApplicabilityDecision } from "../src/application/property/update-passport-fact-applicability.js";
 import type { DocxPassportMapping } from "../src/integrations/property-collector/docx-passport-candidate-adapter.js";
 import { validatePropertyPassportDraft, type PropertyPassportDraft, type PassportScope } from "../src/domain/property-passport.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
@@ -281,6 +282,16 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div id="passport-mapping-rows" class="cards"></div>
       <button class="primary" id="passport-map" type="button" style="margin-top:14px">Сохранить сопоставленные факты как кандидаты</button>
       <div id="passport-candidate-results" class="cards" style="margin-top:16px"></div>
+      <div class="result" style="margin-top:18px">
+        <h3>Применимость фактов</h3>
+        <p class="hint">Явно укажите, на какие конкретные корпуса или квартиры распространяется подтверждённый факт. Связи можно отозвать; старые версии сохраняются.</p>
+        <label for="passport-app-fact">Исходный факт</label><select id="passport-app-fact" class="field"></select>
+        <label for="passport-app-scope">Уровень объектов</label><select id="passport-app-scope" class="field"><option value="BUILDING">Корпуса</option><option value="LOT">Квартиры</option></select>
+        <label for="passport-app-targets">Конкретные объекты (можно выбрать несколько)</label><select id="passport-app-targets" class="field" multiple size="4"></select>
+        <label for="passport-app-rationale">Основание применимости</label><textarea id="passport-app-rationale" class="field" rows="2" maxlength="1000" placeholder="На каком основании факт распространяется на выбранные объекты?"></textarea>
+        <div class="result-actions"><button class="copy" type="button" id="passport-app-create">Создать связь</button></div>
+        <div id="passport-app-existing" class="facts"></div>
+      </div>
       <div class="result-actions" style="margin-top:14px">
         <a id="passport-download-original" class="copy" href="#" target="_blank" rel="noopener">Скачать исходный DOCX</a>
         <button id="passport-refresh-versions" class="copy" type="button">Обновить историю версий</button>
@@ -640,6 +651,52 @@ function passportRenderMappingRows(blocks){
  passportMappingRows.innerHTML=items.map((item,index)=>'<article class="result"><div class="result-top"><span class="angle">'+esc(item.kind)+'</span><span class="muted">'+esc(item.locator)+'</span></div><p style="white-space:pre-wrap">'+esc(item.text)+'</p><select class="field" data-passport-mapping="'+index+'" data-locator="'+esc(item.locator)+'"><option value="">Не сопоставлять</option>'+choices.map(choice=>'<option value="'+esc(choice.value)+'">'+esc(choice.label)+'</option>').join("")+'</select></article>').join("")||'<p class="muted">В документе не найдено текстовых фрагментов для сопоставления.</p>';
  passportMapButton.disabled=items.length===0||choices.length===0;
 }
+function passportRenderApplicability(){
+ if(!passportWorkspaceState)return;
+ const p=passportWorkspaceState.passport,select=document.getElementById("passport-app-fact"),scope=document.getElementById("passport-app-scope"),targets=document.getElementById("passport-app-targets");
+ const facts=(p.facts||[]).filter(f=>f.scope!=="LOT"&&["VERIFIED","OPERATOR_CONFIRMED"].includes(f.status));
+ select.innerHTML=facts.map(f=>'<option value="'+esc(f.id)+'">'+esc(f.factKey)+' · '+esc(String(f.normalizedValue??""))+' · '+esc(f.scope)+'</option>').join("")||'<option value="">Нет подтверждённых фактов ЖК/корпуса</option>';
+ function updateTargets(){
+  const fact=facts.find(f=>f.id===select.value),allowedScope=fact?.scope==="BUILDING"?"LOT":scope.value;
+  if(fact?.scope==="BUILDING"){scope.value="LOT";scope.disabled=true;}else{scope.disabled=false;}
+  const rows=allowedScope==="BUILDING"?(p.buildings||[]):(p.lots||[]);
+  const eligible=rows.filter(x=>fact?.scope==="COMPLEX"?(allowedScope==="BUILDING"?x.complexId===fact.subjectId:(p.buildings||[]).some(b=>b.id===x.buildingId&&b.complexId===fact.subjectId)):x.buildingId===fact?.subjectId);
+  targets.innerHTML=eligible.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name||x.unitReference||x.id)+'</option>').join("");
+ }
+ select.onchange=updateTargets;scope.onchange=updateTargets;updateTargets();
+ const existing=p.applicability||[];
+ document.getElementById("passport-app-existing").innerHTML=existing.map(a=>{
+  const fact=(p.facts||[]).find(f=>f.id===a.factId);
+  const names=a.targetSubjectIds.map(id=>(p.buildings||[]).find(x=>x.id===id)?.name||(p.lots||[]).find(x=>x.id===id)?.unitReference||id);
+  return '<article class="result"><strong>'+esc(fact?.factKey||a.factId)+'</strong><p>'+esc(a.targetScope)+': '+esc(names.join(", "))+'</p><p class="muted">'+esc(a.rationale)+' · '+esc(a.reviewedBy)+'</p><button class="copy" type="button" data-app-revoke="'+esc(a.id)+'">Отозвать связь</button></article>';
+ }).join("")||'<p class="muted">Связей применимости пока нет.</p>';
+}
+document.getElementById("passport-app-create").addEventListener("click",async()=>{
+ if(!passportWorkspaceState)return;
+ const factId=document.getElementById("passport-app-fact").value,targetScope=document.getElementById("passport-app-scope").value;
+ const targetSubjectIds=[...document.getElementById("passport-app-targets").selectedOptions].map(x=>x.value);
+ const rationale=document.getElementById("passport-app-rationale").value.trim();
+ if(!factId||!targetSubjectIds.length||!rationale){passportStatus.textContent="Выберите факт, конкретные объекты и укажите основание.";return;}
+ await passportSaveApplicability({action:"CREATE",factId,targetScope,targetSubjectIds,rationale});
+});
+document.getElementById("passport-app-existing").addEventListener("click",async event=>{
+ const button=event.target.closest("[data-app-revoke]");if(!button)return;
+ const rationale=prompt("Почему связь нужно отозвать?");if(!rationale?.trim())return;
+ await passportSaveApplicability({action:"REVOKE",applicabilityId:button.dataset.appRevoke,rationale:rationale.trim()});
+});
+async function passportSaveApplicability(payload){
+ const button=document.getElementById("passport-app-create");button.disabled=true;
+ try{
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId)+"/applicability",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,expectedVersion:passportWorkspaceState.version})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить связь применимости");
+  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;
+  passportRenderApplicability();
+  document.getElementById("passport-app-rationale").value="";
+  passportRenderApplicability();passportStatus.textContent="Связь применимости сохранена в новой DRAFT-версии v"+data.version.version+".";
+  await passportRefreshVersions();
+ }catch(error){passportStatus.textContent=error.message;}
+ finally{button.disabled=false;}
+}
 async function passportRefreshVersions(){
  if(!passportWorkspaceState)return;
  try{
@@ -706,7 +763,8 @@ passportMapButton.addEventListener("click",async()=>{
   const response=await fetch('/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/artifacts/'+encodeURIComponent(passportArtifactId)+'/map',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mappings})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сопоставить факты");
   const latestResponse=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId),{cache:"no-store"});const latestData=await latestResponse.json();if(!latestResponse.ok)throw new Error(latestData.error||"Не удалось обновить паспорт");passportWorkspaceState.passport=latestData.passport;passportWorkspaceState.version=latestData.version.version;\n  passportCandidateResults.innerHTML=(data.factCandidates||[]).length?"":'<p class="muted">Ни одно сопоставление не прошло проверку. Проверьте локаторы и ключи.</p>';
-  passportCandidateResults.innerHTML+=(data.factCandidates||[]).map(f=>'<article class="result" data-passport-fact="'+esc(f.id)+'"><div class="result-top"><strong>Проверка факта: '+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div><div class="muted">'+esc(f.scope)+' / '+esc(f.subjectId)+'</div><p>'+esc(String(f.rawValue??""))+'</p><div class="field"><label>Причина / источник решения</label><input data-review-rationale placeholder="Основание решения" maxlength="1000"></div><div class="field"><label>Исправленное значение (только для исправления)</label><input data-review-value placeholder="Новое значение"></div><div class="result-actions"><button class="copy" type="button" data-fact-action="RECHECK">Проверить актуальность</button><button class="copy" type="button" data-fact-action="APPROVE">Подтвердить</button><button class="copy" type="button" data-fact-action="REJECT">Отклонить</button><button class="copy" type="button" data-fact-action="CORRECT">Исправить</button></div></article>').join("");\n  passportStatus.textContent="Создана новая DRAFT-версия. Кандидатов: "+(data.factCandidates||[]).length+". Ничего не подтверждено автоматически.";
+  passportCandidateResults.innerHTML+=(data.factCandidates||[]).map(f=>'<article class="result" data-passport-fact="'+esc(f.id)+'"><div class="result-top"><strong>Проверка факта: '+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div><div class="muted">'+esc(f.scope)+' / '+esc(f.subjectId)+'</div><p>'+esc(String(f.rawValue??""))+'</p><div class="field"><label>Причина / источник решения</label><input data-review-rationale placeholder="Основание решения" maxlength="1000"></div><div class="field"><label>Исправленное значение (только для исправления)</label><input data-review-value placeholder="Новое значение"></div><div class="result-actions"><button class="copy" type="button" data-fact-action="RECHECK">Проверить актуальность</button><button class="copy" type="button" data-fact-action="APPROVE">Подтвердить</button><button class="copy" type="button" data-fact-action="REJECT">Отклонить</button><button class="copy" type="button" data-fact-action="CORRECT">Исправить</button></div></article>').join("");\n  passportRenderApplicability();
+  passportStatus.textContent="Создана новая DRAFT-версия. Кандидатов: "+(data.factCandidates||[]).length+". Ничего не подтверждено автоматически.";
   await passportRefreshVersions();
  }catch(error){passportStatus.textContent=error.message;}
  finally{passportMapButton.disabled=false;}
@@ -1421,6 +1479,54 @@ const server = createServer(async (req, res) => {
       } catch (error) {
         const message = error instanceof Error ? error.message : "Не удалось сохранить решение менеджера.";
         sendJson(res, 422, { error: message });
+      }
+      return;
+    }
+
+    const passportApplicabilityMatch = req.method === "POST"
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/applicability$/.exec(req.url ?? "")
+      : null;
+    if (passportApplicabilityMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
+      const raw = await readBody(req, 24_000);
+      if (!isObject(raw) || !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
+          typeof raw.action !== "string" || !["CREATE", "REVOKE"].includes(raw.action) || typeof raw.rationale !== "string") {
+        sendJson(res, 400, { error: "Передайте expectedVersion, action и основание решения." }); return;
+      }
+      let decision: ApplicabilityDecision;
+      if (raw.action === "REVOKE") {
+        if (typeof raw.applicabilityId !== "string") { sendJson(res, 400, { error: "Укажите ID связи для отзыва." }); return; }
+        decision = { action: "REVOKE", applicabilityId: raw.applicabilityId, rationale: raw.rationale };
+      } else {
+        if (typeof raw.factId !== "string" || (raw.targetScope !== "BUILDING" && raw.targetScope !== "LOT") ||
+            !Array.isArray(raw.targetSubjectIds) || raw.targetSubjectIds.some((id) => typeof id !== "string") ||
+            (raw.effectiveAt !== undefined && typeof raw.effectiveAt !== "string") ||
+            (raw.expiresAt !== undefined && typeof raw.expiresAt !== "string")) {
+          sendJson(res, 400, { error: "Для создания укажите факт, тип цели и конкретные ID корпусов/квартир." }); return;
+        }
+        decision = { action: "CREATE", factId: raw.factId, targetScope: raw.targetScope,
+          targetSubjectIds: raw.targetSubjectIds as string[], rationale: raw.rationale,
+          ...(typeof raw.effectiveAt === "string" ? { effectiveAt: raw.effectiveAt } : {}),
+          ...(typeof raw.expiresAt === "string" ? { expiresAt: raw.expiresAt } : {}) };
+      }
+      const store = new PostgresPropertyPassportStore(pool);
+      const latest = await store.getLatestVersion(passportApplicabilityMatch[1]!);
+      if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+      if (latest.version !== Number(raw.expectedVersion)) {
+        sendJson(res, 409, { error: "Паспорт уже изменился. Обновите версию.", latestVersion: latest.version }); return;
+      }
+      try {
+        const now = new Date().toISOString();
+        const result = updatePassportFactApplicability({
+          passport: latest.snapshot, decision, reviewerId: accessUsername, reviewedAt: now, createId: () => randomUUID(),
+        });
+        const version = { id: randomUUID(), passportId: latest.passportId, version: latest.version + 1,
+          status: "DRAFT" as const, snapshot: result.passport, createdAt: now, createdBy: accessUsername };
+        const persistence = await store.saveVersion({ version, rawArtifacts: [] });
+        sendJson(res, 201, { version: { id: version.id, version: version.version, status: version.status },
+          passport: result.passport, applicability: result.applicability, persistence });
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось изменить применимость факта." });
       }
       return;
     }
