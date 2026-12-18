@@ -267,16 +267,18 @@ export async function generateReviewedDraft(options: {
     { city: verifiedInput.city, district: verifiedInput.district, searchIntent: verifiedInput.searchIntent },
     {
       generatedByUserId: options.generatedByUserId,
-      ...(passportId ? { passportId } : {}),
+      ...(passportId ? {
+        passportId,
+        reviewedPassportFields: isObject(raw) ? raw : {},
+        verifiedFacts,
+        strictExistingProperty: true,
+      } : {}),
       model: options.modelName,
       inputSha256: inputHash,
       generatedVersionIds: generatedVersions.map(version => version.id),
       ...(options.idempotencyKey ? {
         idempotencyKey: options.idempotencyKey,
         resultPayload: response,
-        reviewedPassportFields: isObject(raw) ? raw : {},
-        verifiedFacts,
-        strictExistingProperty: true,
         ...(options.bulkPreparation ? { bulkPreparation: options.bulkPreparation } : {}),
       } : {}),
     },
