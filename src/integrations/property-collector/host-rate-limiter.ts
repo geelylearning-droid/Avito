@@ -34,6 +34,14 @@ export class HostRateLimiter {
     }
   }
 
+  async acquireAsync(hostname: string): Promise<HostRateLimitLease> {
+    for (;;) {
+      const result = this.acquire(hostname);
+      if (result.acquired) return result.lease;
+      await new Promise<void>((resolve) => setTimeout(resolve, Math.max(1, result.retryAfterMs)));
+    }
+  }
+
   acquire(hostname: string, now = Date.now()): HostRateLimitResult {
     const host = hostname.trim().toLowerCase().replace(/\.$/, "");
     if (!host) throw new Error("A hostname is required for host throttling.");
