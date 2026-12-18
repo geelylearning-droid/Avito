@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   validatePropertyPassportDraft,
+  validatePropertyPassportVersion,
   type PropertyPassportDraft,
+  type PropertyPassportVersion,
 } from "../src/domain/property-passport.js";
 
 const timestamp = "2026-12-18T12:00:00.000Z";
@@ -260,4 +262,40 @@ test("rejects ambiguous or unauthorized internal artifact references", () => {
     }],
   });
   assert.ok(externalSourceInternalRef.issues.some((issue) => issue.code === "artifact_metadata_invalid"));
+});
+
+test("validates an immutable approved passport snapshot with reviewer attestation", () => {
+  const snapshot = draft();
+  const version: PropertyPassportVersion = {
+    id: "passport-version-1",
+    passportId: "passport-1",
+    version: 1,
+    status: "APPROVED",
+    snapshot,
+    createdAt: timestamp,
+    createdBy: "manager-1",
+    approvedBy: "manager-2",
+    approvedAt: timestamp,
+  };
+  const report = validatePropertyPassportVersion(version, timestamp);
+  assert.equal(report.status, "VALID");
+  assert.deepEqual(report.issues, []);
+});
+
+test("blocks approved passport versions without approval metadata or matching snapshot identity", () => {
+  const snapshot = draft();
+  const version: PropertyPassportVersion = {
+    id: "passport-version-2",
+    passportId: "different-passport",
+    version: 0,
+    status: "APPROVED",
+    snapshot,
+    createdAt: timestamp,
+    createdBy: "manager-1",
+  };
+  const report = validatePropertyPassportVersion(version, timestamp);
+  assert.equal(report.status, "BLOCKED");
+  assert.ok(report.issues.some((issue) => issue.code === "passport_version_metadata_invalid"));
+  assert.ok(report.issues.some((issue) => issue.code === "passport_version_identity_mismatch"));
+  assert.ok(report.issues.some((issue) => issue.code === "passport_version_approval_missing"));
 });
