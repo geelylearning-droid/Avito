@@ -736,3 +736,41 @@ test("passport copywriter preparation refuses a superseded snapshot", () => {
   assert.equal(result.status, "BLOCKED");
   assert.ok(result.issues.some((issue) => issue.code === "passport_version_superseded"));
 });
+
+
+test("synthetic-only lot facts remain unverified and cannot enter copy generation", () => {
+  const snapshot = passport();
+  const syntheticFactKeys = new Set([
+    "lot.total_area",
+    "lot.availability",
+    "complex.name",
+    "building.handover",
+  ]);
+  const syntheticSnapshot: PropertyPassportDraft = {
+    ...snapshot,
+    passportId: "passport-suv-synthetic",
+    complex: { ...snapshot.complex, name: "ЖК Суворов-Сити" },
+    facts: snapshot.facts.map((fact) => syntheticFactKeys.has(fact.factKey)
+      ? {
+          ...fact,
+          rawValue: "SYNTHETIC: " + fact.rawValue,
+          status: "CANDIDATE" as const,
+          reviewedBy: undefined,
+          reviewedAt: undefined,
+          checkedAt: undefined,
+          checkedBy: undefined,
+          checkEvidenceId: undefined,
+        }
+      : fact),
+  };
+  const result = preparePassportNewBuildCopywriterInput({
+    version: versionFromPassport(syntheticSnapshot),
+    selectedLotId: "lot-1",
+    constructionStage: "UNDER_CONSTRUCTION",
+  });
+
+  assert.equal(result.status, "BLOCKED");
+  assert.equal(result.input, undefined);
+  assert.ok(result.issues.some((issue) => issue.code === "no_verified_facts_for_copywriter"));
+  assert.equal(result.issues.some((issue) => issue.code === "passport_validation_blocked"), false);
+});
