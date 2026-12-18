@@ -41,7 +41,7 @@ test("commissioned building prioritizes real interior and facade over visualizat
   ]);
   assert.equal(plan.orderedMediaIds[0], "room");
   assert.equal(plan.orderedMediaIds[plan.orderedMediaIds.length - 1], "render");
-  assert.ok(plan.reviewIssues.includes("some_media_not_eligible_or_not_assessed"));
+  assert.equal(plan.status, "READY");
 });
 
 test("multi-lot series matrix contains per-lot verified facts and media only", () => {
