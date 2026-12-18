@@ -189,6 +189,8 @@ function scheduleBulkIntakePipelineRetry(delayMs:number):void {
   bulkIntakePipelineRetryTimer.unref?.();
 }
 function ensureBulkIntakePipeline():void {
+  // Set this when intake/mapping workers run as separate processes instead of inside the web server.
+  if(process.env.CONTENT_STUDIO_DISABLE_BULK_WORKERS==="1")return;
   if(!bulkBatchStore||!bulkMappingApplicationStore)return;
   if(bulkIntakePipelineRetryTimer){clearTimeout(bulkIntakePipelineRetryTimer);bulkIntakePipelineRetryTimer=undefined;}
   if(bulkIntakePipelinePromise){bulkIntakePipelineRequested=true;return;}
