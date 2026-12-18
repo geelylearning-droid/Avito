@@ -78,7 +78,7 @@ export interface BuyerFactVerificationQuestion {
   status: "MISSING" | "UNVERIFIED";
   reason: string;
   priority: "CRITICAL" | "HIGH" | "NORMAL";
-  requirement: "HARD_REQUIREMENT" | "PREFERENCE" | "OPTIONAL_SIGNAL";
+  requirement: "HARD_REQUIREMENT" | "PREFERENCE" | "CONCERN" | "OPTIONAL_SIGNAL";
   priorityReason: string;
 }
 export interface BuyerFitReport {
@@ -299,7 +299,7 @@ function analyzeBuyerBrief(
   };
 }
 
-function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedPropertyFact[]): BuyerFitReport {
+function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedPropertyFact[], buyerBrief?: BuyerBriefInput): BuyerFitReport {
   const audience = content.audience?.trim();
   if (!audience) {
     return {
@@ -379,19 +379,44 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
       transport: { priority: "NORMAL", requirement: "PREFERENCE", reason: "Маршрут важен для повседневной логистики, но зависит от покупателя." },
     },
   };
+  const operatorPriority = new Map<string, { priority: BuyerFactVerificationQuestion["priority"]; requirement: BuyerFactVerificationQuestion["requirement"]; reason: string }>();
+  const applyOperatorPriority = (
+    statements: readonly string[] | undefined,
+    priority: BuyerFactVerificationQuestion["priority"],
+    requirement: BuyerFactVerificationQuestion["requirement"],
+    reason: string,
+  ): void => {
+    for (const statement of statements ?? []) {
+      const hint = BUYER_BRIEF_FACT_HINTS.find((entry) => entry.pattern.test(statement));
+      for (const key of hint?.keys ?? []) {
+        operatorPriority.set(key, { priority, requirement, reason });
+      }
+    }
+  };
+  // Preferences and concerns override generic segment defaults; an explicit hard
+  // requirement wins if the same fact is mentioned in more than one category.
+  applyOperatorPriority(buyerBrief?.preferences, "NORMAL", "PREFERENCE", "Оператор указал это как предпочтение конкретного покупателя.");
+  applyOperatorPriority(buyerBrief?.concerns, "HIGH", "CONCERN", "Оператор указал это как опасение или возражение конкретного покупателя.");
+  applyOperatorPriority(buyerBrief?.hardRequirements, "CRITICAL", "HARD_REQUIREMENT", "Оператор явно указал это как обязательное требование конкретного покупателя.");
+
   const factsByKey = new Map<string, VerifiedPropertyFact[]>();
   for (const fact of facts) {
     const rows = factsByKey.get(fact.key) ?? [];
     rows.push(fact);
     factsByKey.set(fact.key, rows);
   }
-  const verificationQuestions: BuyerFactVerificationQuestion[] = verificationTargets[segment].flatMap((factKey) => {
+  const verificationTargetsForBuyer = [...new Set([...verificationTargets[segment], ...operatorPriority.keys()])];
+  const verificationQuestions: BuyerFactVerificationQuestion[] = verificationTargetsForBuyer.flatMap((factKey) => {
     const prompt = verificationPrompts[factKey];
     if (!prompt) return [];
     const candidates = factsByKey.get(factKey) ?? [];
     if (candidates.some(isTrusted)) return [];
     const status = candidates.length ? "UNVERIFIED" as const : "MISSING" as const;
-    const priorityRule = priorityRules[segment][factKey];
+    const priorityRule = operatorPriority.get(factKey) ?? priorityRules[segment][factKey] ?? {
+      priority: "NORMAL" as const,
+      requirement: "OPTIONAL_SIGNAL" as const,
+      reason: "Критерий добавлен из Buyer Brief; приоритет сегмента для него не задан.",
+    };
     return [{
       factKey,
       buyerNeed: prompt.buyerNeed,
@@ -800,7 +825,7 @@ export function analyzeDescriptionIntelligence(input: {
     ...(input.competitorPhrases ? { competitorPhrases: input.competitorPhrases } : {}),
   });
   const quality = analyzeQuality(input.content, input.facts, input.leadMagnetAssets ?? [], semantic);
-  const buyerFit = analyzeBuyerFit(input.content, input.facts);
+  const buyerFit = analyzeBuyerFit(input.content, input.facts, input.buyerBrief);
   const buyerBrief = analyzeBuyerBrief(input.buyerBrief, input.facts);
   const factIntegrity = analyzeFactIntegrity(input.content, input.facts);
   const baseValidation = validateContent(input.content, input.facts);
