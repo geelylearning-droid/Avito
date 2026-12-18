@@ -583,7 +583,7 @@ function buildQualityDimensions(
   const groundedTerms = semantic.terms.filter((term) => term.status === "GROUNDED");
   const semanticStatus: DescriptionQualityDimensionStatus =
     semantic.terms.length === 0 ? "NOT_ENOUGH_DATA" :
-    semantic.unsupportedTerms.length > 0 ? "NEEDS_WORK" :
+    semantic.unsupportedTerms.length > 0 || quality.issues.some((issue) => issue.code === "semantic_stuffing") ? "NEEDS_WORK" :
     groundedTerms.length > 0 ? "GOOD" : "NOT_ENOUGH_DATA";
   const readabilityStatus: DescriptionQualityDimensionStatus =
     quality.readability.sentenceCount === 0 ? "NOT_ENOUGH_DATA" :
