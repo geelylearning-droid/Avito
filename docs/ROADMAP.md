@@ -394,11 +394,11 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 
 ### P1.14 — operator read access to normalized passport facts
 
-**Status: IMPLEMENTED IN CODE; CI verification pending; migration 0057 not applied to any live database.**
+**Status: IMPLEMENTED IN CODE; CI PASSED (1,020 tests, 0 failures); migration 0057 not applied to any live database.**
 
 - Added `PostgresPropertyPassportStore.listNormalizedFacts`: read-only query of the latest immutable passport version, joined to exact subject, source and evidence rows; supports bounded scope/subject/status filters and pagination.
 - Added authenticated `GET /api/property-passport/:passportId/facts`; validates filters, caps page size at 100 and returns a clear 503 setup response if migration 0057 is not installed.
 - Added the Content Studio «Реестр фактов и доказательств» panel with scope/status filters. Each record displays raw and normalized values, scope/subject, status, source authority/class/link, exact evidence locator/excerpt, extraction confidence/method, observation and reviewer/recheck metadata.
-- Registry refreshes after passport creation, DOCX upload/mapping, manager review and applicability changes. Existing approval/recheck/reject/correct actions remain attached to the canonical snapshot workflow; the relational projection is read-only.
-- Added query filter/pagination and route/auth guard regression tests.
+- Registry refreshes after passport creation, DOCX upload/mapping, manager review and applicability changes. Operators can reopen an existing passport by ID after a browser refresh; its latest snapshot, review queue, version history and normalized facts are restored. Existing approval/recheck/reject/correct actions remain attached to the canonical snapshot workflow; the relational projection is read-only.
+- Added query filter/pagination and route/auth guard regression tests. Latest CI run `50361771476` passed repository sanity, TypeScript and all 1,020 tests (0 failures).
 - **Not done:** live PostgreSQL migration, production UI verification, historical version selector, write/edit actions against relational rows (intentionally not allowed), and target database backup/application.
