@@ -1,6 +1,7 @@
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS property_passport_versions (
+  version_id text NOT NULL UNIQUE CHECK (length(version_id) BETWEEN 1 AND 160),
   passport_id text NOT NULL CHECK (length(passport_id) BETWEEN 1 AND 160),
   version integer NOT NULL CHECK (version >= 1),
   status text NOT NULL CHECK (status IN ('DRAFT','APPROVED','SUPERSEDED')),
