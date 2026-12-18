@@ -137,3 +137,31 @@ P1.4 is complete. The reuse matrix is locked for the first implementation slice:
 - keep Avito MCP outside this collector workstream.
 
 P1.5 can now begin with a versioned TypeScript domain contract and deterministic validator. No database migration is needed for that first slice.
+
+
+## Follow-through: selected patterns now integrated
+
+The first implementation slice has been committed to the project rather than left as recommendations.
+
+### Property extraction patterns adapted from PropertyWebScraper
+- `src/integrations/property-collector/structured-page-extractor.ts` implements deterministic JSON-LD, Open Graph, meta-description and HTML-title extraction from already-fetched HTML.
+- Each result carries a field key, strategy, source locator, subject hint and confidence diagnostic.
+- Malformed JSON-LD is reported without stopping extraction of other page evidence.
+- `src/integrations/property-collector/passport-candidate-adapter.ts` maps extracted values into the existing passport observation contract.
+- Scope and subject ID are explicitly supplied by the caller; markup cannot decide whether a value belongs to the ЖК, корпус or apartment.
+- All extracted values remain `CANDIDATE`; extraction never silently verifies a fact.
+
+This is an intentionally narrow first adapter. It does not crawl links, fetch pages, execute JavaScript, bypass access controls or assert that an arbitrary developer website is fully parsed.
+
+### MIT realtor skill patterns adapted
+The MIT license in `tderoussel/agent-skills` was confirmed. Relevant patterns from `copywriting` and `lead-magnet-builder` were rewritten for Avito and added to:
+- `skills/avito-real-estate-copywriting/references/research-and-claim-ledger.md`
+- `skills/avito-real-estate-copywriting/references/lead-magnet-workflow.md`
+
+The Avito copywriting skill and new-build listing skill now explicitly invoke these references. Adapted patterns include a reader/decision message brief, traceable claim ledger, research of original examples without copying their content, real asset readiness and fulfillment checks, and one honest CTA.
+
+### What is not claimed
+- Skill.sh catalogue search did not return verifiable matching skill records in this pass; catalogue-wide coverage is not claimed.
+- immoJUMP skill files have not been copied due to their current license restriction.
+- REAL-ESTATE-SCRAPPER code has not been copied because no compatible license was found.
+- No live developer URL has been collected yet; no live-site extraction success is claimed.
