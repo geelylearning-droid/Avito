@@ -49,6 +49,8 @@ test("collects sourced CANDIDATE facts with artifacts and evidence while requiri
 
   assert.equal(result.pages.length, 3);
   assert.equal(result.artifacts.length, 3);
+  assert.equal(result.rawArtifacts.length, 3);
+  assert.ok(result.rawArtifacts.every((item) => item.content.length > 0));
   assert.ok(result.discoveredDocuments.some((item) => item.url.endsWith(".pdf")));
   assert.ok(result.factCandidates.length >= 5);
   assert.ok(result.evidence.length >= result.factCandidates.length);
