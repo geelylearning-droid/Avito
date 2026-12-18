@@ -90,7 +90,7 @@ function extractBlocks(html) {
       if (tag === "table") {
         const currentTable = tableIndex++;
         const rows = descendants(child, "tr").map((row) =>
-          descendants(row, "td").concat(descendants(row, "th")).map((cell) => textContent(cell).trim()),
+          (row.childNodes ?? []).filter((cell) => cell.tagName === "td" || cell.tagName === "th").map((cell) => textContent(cell).trim()),
         );
         const normalizedRows = rows.map((row) => row.filter((_, index) => index >= 0));
         const index = blocks.length;
