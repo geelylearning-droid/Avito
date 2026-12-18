@@ -118,7 +118,8 @@ export function checkNewBuildClaimMedia(
       candidateMediaIds: [], explanation: "Формат утверждения не связан с ключом факта в паспорте.",
       limitation: "Сначала сопоставьте утверждение с конкретным подтверждённым фактом.", humanReviewRequired: true as const,
     };
-    const matches = facts.filter((fact) => fact.key === parsed.key && String(fact.value).trim() === parsed.value);
+    const exactMatches = facts.filter((fact) => fact.key === parsed.key && String(fact.value).trim() === parsed.value);
+    const matches = exactMatches.length ? exactMatches : facts.filter((fact) => String(fact.value).trim() === parsed.value);
     if (matches.length === 0) return {
       claim, factKey: parsed.key, factValue: parsed.value, status: "FACT_NOT_IN_PROFILE" as const,
       candidateMediaIds: [], explanation: "Утверждение не найдено среди фактов выбранного лота и ЖК.",
