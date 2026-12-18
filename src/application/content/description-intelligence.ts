@@ -342,6 +342,7 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
     rooms: { buyerNeed: "сопоставить комнатность со сценарием покупателя", question: "Какое число комнат подтверждено документами или актуальной планировкой?" },
     floor: { buyerNeed: "оценить расположение квартиры в доме", question: "Какой этаж у квартиры и сколько этажей в доме? Проверьте оба значения отдельно." },
     storage: { buyerNeed: "оценить места для хранения", question: "Есть ли отдельная кладовая или гардеробная? Уточните тип и подтверждённое наличие." },
+    elevator: { buyerNeed: "проверить наличие лифта", question: "Есть ли в доме лифт? Уточните тип лифта и источник подтверждения; не делайте выводов о его доступности или исправности без проверки." },
   };
   const priorityRules: Record<BuyerFitReport["segment"], Record<string, { priority: BuyerFactVerificationQuestion["priority"]; requirement: BuyerFactVerificationQuestion["requirement"]; reason: string }>> = {
     FAMILY: {
