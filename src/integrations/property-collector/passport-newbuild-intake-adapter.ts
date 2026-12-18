@@ -122,9 +122,18 @@ export function toNewBuildIntakeProfile(
         .flatMap((fact) => {
           const mapped = toNewBuildFact(fact, sources, evidenceLocators);
           if (!mapped) {
-            adapterIssues.push({ code: "unsupported_lot_fact_value", severity: "REVIEW", message: "Логический факт лота сохранён в паспорте, но текущий NewBuild Intake поддерживает только текст и числа.", recordId: fact.id });
-            return [];
-          }
+          adapterIssues.push({
+            code: fact.status === "UNKNOWN" && (fact.normalizedValue === undefined || fact.normalizedValue === null)
+              ? "unknown_fact_not_exported"
+              : "unsupported_lot_fact_value",
+            severity: "REVIEW",
+            message: fact.status === "UNKNOWN" && (fact.normalizedValue === undefined || fact.normalizedValue === null)
+              ? "Неизвестное значение сохранено в паспорте и намеренно не передано в генератор как факт."
+              : "Логический факт лота сохранён в паспорте, но текущий NewBuild Intake поддерживает только текст и числа.",
+            recordId: fact.id,
+          });
+          return [];
+        }
           return [mapped];
         }),
     }));
@@ -134,9 +143,18 @@ export function toNewBuildIntakeProfile(
     .flatMap((fact) => {
       const mapped = toNewBuildFact(fact, sources, evidenceLocators);
       if (!mapped) {
-        adapterIssues.push({ code: "unsupported_complex_fact_value", severity: "REVIEW", message: "Логический факт ЖК сохранён в паспорте, но текущий NewBuild Intake поддерживает только текст и числа.", recordId: fact.id });
-        return [];
-      }
+          adapterIssues.push({
+            code: fact.status === "UNKNOWN" && (fact.normalizedValue === undefined || fact.normalizedValue === null)
+              ? "unknown_fact_not_exported"
+              : "unsupported_complex_fact_value",
+            severity: "REVIEW",
+            message: fact.status === "UNKNOWN" && (fact.normalizedValue === undefined || fact.normalizedValue === null)
+              ? "Неизвестное значение сохранено в паспорте и намеренно не передано в генератор как факт."
+              : "Логический факт ЖК сохранён в паспорте, но текущий NewBuild Intake поддерживает только текст и числа.",
+            recordId: fact.id,
+          });
+          return [];
+        }
       return [mapped];
     });
 
@@ -147,7 +165,16 @@ export function toNewBuildIntakeProfile(
       .flatMap((fact) => {
         const mapped = toNewBuildFact(fact, sources, evidenceLocators);
         if (!mapped) {
-          adapterIssues.push({ code: "unsupported_building_fact_value", severity: "REVIEW", message: "Логический факт корпуса сохранён в паспорте, но NewBuild Intake поддерживает только текст и числа.", recordId: fact.id });
+          adapterIssues.push({
+            code: fact.status === "UNKNOWN" && (fact.normalizedValue === undefined || fact.normalizedValue === null)
+              ? "unknown_fact_not_exported"
+              : "unsupported_building_fact_value",
+            severity: "REVIEW",
+            message: fact.status === "UNKNOWN" && (fact.normalizedValue === undefined || fact.normalizedValue === null)
+              ? "Неизвестное значение сохранено в паспорте и намеренно не передано в генератор как факт."
+              : "Логический факт корпуса сохранён в паспорте, но NewBuild Intake поддерживает только текст и числа.",
+            recordId: fact.id,
+          });
           return [];
         }
         return [mapped];
