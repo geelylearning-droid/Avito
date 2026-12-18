@@ -3,6 +3,8 @@ import { parseBulkCsv, buildBulkImportPlan } from "../src/application/bulk-publi
 import { parseBulkXlsx } from "../src/application/bulk-publication/xlsx-import.js";
 import { PostgresBulkPublicationBatchStore } from "../src/infrastructure/db/postgres-bulk-publication-batch-store.js";
 import { PostgresBulkPublicationMappingTemplateStore } from "../src/infrastructure/db/postgres-bulk-publication-mapping-template-store.js";
+import { PostgresBulkPublicationMappingApplicationStore } from "../src/infrastructure/db/postgres-bulk-publication-mapping-application-store.js";
+import { runBulkIntakePipelineOnce } from "../src/application/bulk-publication/intake-pipeline-worker.js";
 import { PostgresBulkPublicationPreparationStore } from "../src/infrastructure/db/postgres-bulk-publication-preparation-store.js";
 import { createReviewedDraftBatchItemProcessor, runBulkPreparationWorkerOnce } from "../src/application/bulk-publication/preparation-worker.js";
 import { NotionInventoryExportIdentityResolver } from "../src/application/bulk-publication/notion-inventory-export-identity-resolver.js";
@@ -117,6 +119,7 @@ const economicSnapshotStore = pool ? new PostgresEconomicSnapshotStore(pool) : u
 const learningStore = pool ? new PostgresLearningStore(pool) : undefined;
 const bulkBatchStore = pool ? new PostgresBulkPublicationBatchStore(pool) : undefined;
 const bulkMappingTemplateStore = pool ? new PostgresBulkPublicationMappingTemplateStore(pool) : undefined;
+const bulkMappingApplicationStore = pool ? new PostgresBulkPublicationMappingApplicationStore(pool) : undefined;
 const bulkPreparationStore = pool ? new PostgresBulkPublicationPreparationStore(pool) : undefined;
 const bulkPreparationProcessor = pool && contentStore && apiKey
   ? createReviewedDraftBatchItemProcessor({
@@ -173,6 +176,50 @@ function ensureBulkPreparationWorker():void {
     }
   })();
 }
+let bulkIntakePipelinePromise:Promise<void>|undefined;
+let bulkIntakePipelineRequested=false;
+let bulkIntakePipelineRetryTimer:ReturnType<typeof setTimeout>|undefined;
+function scheduleBulkIntakePipelineRetry(delayMs:number):void {
+  if(!bulkBatchStore||!bulkMappingApplicationStore)return;
+  if(bulkIntakePipelineRetryTimer)clearTimeout(bulkIntakePipelineRetryTimer);
+  bulkIntakePipelineRetryTimer=setTimeout(()=>{
+    bulkIntakePipelineRetryTimer=undefined;
+    ensureBulkIntakePipeline();
+  },delayMs);
+  bulkIntakePipelineRetryTimer.unref?.();
+}
+function ensureBulkIntakePipeline():void {
+  if(!bulkBatchStore||!bulkMappingApplicationStore)return;
+  if(bulkIntakePipelineRetryTimer){clearTimeout(bulkIntakePipelineRetryTimer);bulkIntakePipelineRetryTimer=undefined;}
+  if(bulkIntakePipelinePromise){bulkIntakePipelineRequested=true;return;}
+  bulkIntakePipelineRequested=false;
+  bulkIntakePipelinePromise=(async()=>{
+    let reachedCycleLimit=true;
+    let failed=false;
+    try{
+      for(let cycle=0;cycle<50;cycle++){
+        const result=await runBulkIntakePipelineOnce(
+          bulkBatchStore,
+          bulkMappingApplicationStore,
+          {batchLimit:10,maxChunks:100,chunkSize:100},
+        );
+        if(result.remainingWork)continue;
+        if(bulkIntakePipelineRequested){bulkIntakePipelineRequested=false;continue;}
+        reachedCycleLimit=false;
+        break;
+      }
+    }catch(error){
+      failed=true;
+      process.stderr.write("Bulk intake/mapping pipeline stopped: "+(error instanceof Error?error.message:"unknown error")+"\n");
+    }finally{
+      bulkIntakePipelinePromise=undefined;
+      if(bulkIntakePipelineRequested){bulkIntakePipelineRequested=false;ensureBulkIntakePipeline();return;}
+      // Expired database leases are recovered on the next bounded sweep after the 300-second lease window.
+      scheduleBulkIntakePipelineRetry(failed||reachedCycleLimit?30_000:310_000);
+    }
+  })();
+}
+
 let avitoReadOnlyApi: AvitoReadOnlyApi | undefined;
 try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Optional until Avito credentials are configured. */ }
 
@@ -2039,6 +2086,7 @@ const server = createServer(async (req, res) => {
       if (!changed) { sendJson(res, 409, { error: "Batch cannot perform this action in its current state." }); return; }
       const batch = await bulkBatchStore.getBatch(batchId, session.user.id);
       if (!batch) { sendJson(res, 404, { error: "Batch not found." }); return; }
+      if(action==="queue")ensureBulkIntakePipeline();
       sendJson(res, 200, { batch, action });
       return;
     }
@@ -3398,6 +3446,7 @@ const server = createServer(async (req, res) => {
   }
 });
 server.listen(port, host, () => {
+  ensureBulkIntakePipeline();
   ensureBulkPreparationWorker();
   process.stdout.write("Content Studio: http://" + host + ":" + port + "\n");
   if (!apiKey) process.stdout.write("Set OPENAI_API_KEY to enable generation.\n");
