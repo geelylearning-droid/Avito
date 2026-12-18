@@ -17,6 +17,32 @@ export interface ReadyLeadMagnet {
   approved: boolean;
   deliverable: boolean;
 }
+export type BuyerBriefNeedType = "HARD_REQUIREMENT" | "PREFERENCE" | "CONCERN";
+export interface BuyerBriefInput {
+  audienceContext?: string;
+  primaryGoal?: string;
+  hardRequirements?: readonly string[];
+  preferences?: readonly string[];
+  concerns?: readonly string[];
+}
+export interface BuyerBriefNeedResult {
+  statement: string;
+  classification: BuyerBriefNeedType;
+  evidenceFactKeys: string[];
+  evidenceGaps: string[];
+  practicalQuestion: string;
+  followUpQuestion: string;
+  groundedCopyDirection?: string;
+  evidenceStatus: "GROUNDED" | "NEEDS_VERIFICATION" | "AMBIGUOUS";
+}
+export interface BuyerBriefReport {
+  supplied: boolean;
+  audienceContext?: string;
+  primaryGoal?: string;
+  items: BuyerBriefNeedResult[];
+  limitation: string;
+}
+
 export interface DescriptionQualityIssue {
   code: string;
   severity: "INFO" | "REVIEW" | "BLOCK";
@@ -79,6 +105,7 @@ export interface DescriptionQualityDimension {
 export interface DescriptionIntelligenceReport {
   semantic: SemanticAnalysis;
   buyerFit: BuyerFitReport;
+  buyerBrief: BuyerBriefReport;
   quality: {
     dimensions: DescriptionQualityDimension[];
     issues: DescriptionQualityIssue[];
@@ -188,6 +215,88 @@ function suggestedCopyForFact(fact: VerifiedPropertyFact): string {
   if (fact.key === "loggia" && /^(?:есть|да|true|1)$/i.test(value)) return "В квартире есть лоджия.";
   if (fact.key === "loggia" && /^(?:нет|false|0|отсутствует)$/i.test(value)) return "Лоджии нет.";
   return /[.!?]$/.test(value) ? value : value + ".";
+}
+
+const BUYER_BRIEF_FACT_HINTS: readonly { pattern: RegExp; keys: readonly string[]; practicalQuestion: string }[] = [
+  { pattern: /планировк|комнат|зон|пространств/i, keys: ["layout", "rooms", "areaM2", "kitchenAreaM2"], practicalQuestion: "Как подтверждённые характеристики помогают оценить организацию пространства?" },
+  { pattern: /площад|метраж|квадрат/i, keys: ["areaM2", "kitchenAreaM2"], practicalQuestion: "Соответствует ли подтверждённая площадь запросу покупателя?" },
+  { pattern: /цен|стоим|бюджет|платеж/i, keys: ["priceRubles", "price"], practicalQuestion: "Какова актуальная подтверждённая стоимость объекта?" },
+  { pattern: /ремонт|отделк|состояни|готовност/i, keys: ["renovation", "finish", "condition"], practicalQuestion: "Какое состояние объекта подтверждено осмотром или документами?" },
+  { pattern: /транспорт|метро|дорог|маршрут|времени в пути/i, keys: ["transport", "metro", "distance"], practicalQuestion: "Какой маршрут и время в пути подтверждены и каким способом измерены?" },
+  { pattern: /аренд|доход|инвест|окупаем/i, keys: ["rent", "rental", "rentalIncome", "priceRubles"], practicalQuestion: "Какие фактические данные подтверждают этот сценарий? Цена и аренда должны оцениваться раздельно." },
+  { pattern: /этаж|лифт/i, keys: ["floor", "floorsTotal", "elevator"], practicalQuestion: "Какие характеристики этажа и дома подтверждены?" },
+  { pattern: /школ|садик|детск|инфраструктур|парк/i, keys: ["school", "kindergarten", "infrastructure", "park"], practicalQuestion: "Какой конкретный объект инфраструктуры и маршрут до него подтверждены?" },
+  { pattern: /кладов|хранен|гардероб/i, keys: ["storage", "pantry", "wardrobe"], practicalQuestion: "Есть ли подтверждённое отдельное место для хранения?" },
+];
+
+function analyzeBuyerBrief(
+  brief: BuyerBriefInput | undefined,
+  facts: readonly VerifiedPropertyFact[],
+): BuyerBriefReport {
+  if (!brief) {
+    return {
+      supplied: false,
+      items: [],
+      limitation: "Buyer Brief не задан. Используются только общие эвристики BuyerFit; они не описывают конкретного покупателя.",
+    };
+  }
+  const trusted = (fact: VerifiedPropertyFact): boolean =>
+    fact.provenance.source !== "ai" &&
+    (fact.provenance.source !== "derived" || !!fact.provenance.verifiedAt);
+  const items: BuyerBriefNeedResult[] = [];
+  const add = (values: readonly string[] | undefined, classification: BuyerBriefNeedType): void => {
+    for (const raw of values ?? []) {
+      const statement = raw.trim();
+      if (!statement) continue;
+      const hint = BUYER_BRIEF_FACT_HINTS.find((entry) => entry.pattern.test(statement));
+      const candidateKeys = hint?.keys ?? [];
+      const matching = facts.filter((fact) => candidateKeys.includes(fact.key));
+      const trustedByKey = new Map<string, VerifiedPropertyFact[]>();
+      for (const fact of matching) {
+        const rows = trustedByKey.get(fact.key) ?? [];
+        rows.push(fact);
+        trustedByKey.set(fact.key, rows);
+      }
+      const unambiguous = [...trustedByKey.entries()]
+        .filter(([, rows]) => rows.length === 1 && trusted(rows[0]!))
+        .map(([key, rows]) => ({ key, fact: rows[0]! }));
+      const ambiguousKeys = [...trustedByKey.entries()]
+        .filter(([, rows]) => rows.length > 1 || (rows.length === 1 && !trusted(rows[0]!)))
+        .map(([key]) => key);
+      const evidenceFactKeys = unambiguous.map((entry) => entry.key);
+      const evidenceGaps = candidateKeys.filter((key) => !evidenceFactKeys.includes(key));
+      const practicalQuestion = hint?.practicalQuestion ?? "Какой проверяемый факт объекта может подтвердить или опровергнуть это требование?";
+      const evidenceStatus: BuyerBriefNeedResult["evidenceStatus"] = ambiguousKeys.length
+        ? "AMBIGUOUS"
+        : evidenceFactKeys.length ? "GROUNDED" : "NEEDS_VERIFICATION";
+      const followUpQuestion = evidenceStatus === "GROUNDED"
+        ? "Подтвердите, что указанные характеристики актуальны и относятся именно к этому объекту."
+        : "Какой документ, осмотр или иной проверяемый источник подтвердит или опровергнет это условие?";
+      const result: BuyerBriefNeedResult = {
+        statement,
+        classification,
+        evidenceFactKeys,
+        evidenceGaps,
+        practicalQuestion,
+        followUpQuestion,
+        evidenceStatus,
+      };
+      if (evidenceFactKeys.length) {
+        result.groundedCopyDirection = "Можно нейтрально раскрыть подтверждённые характеристики (" + evidenceFactKeys.join(", ") + "), не обещая, что они автоматически решают задачу покупателя.";
+      }
+      items.push(result);
+    }
+  };
+  add(brief.hardRequirements, "HARD_REQUIREMENT");
+  add(brief.preferences, "PREFERENCE");
+  add(brief.concerns, "CONCERN");
+  return {
+    supplied: true,
+    ...(brief.audienceContext?.trim() ? { audienceContext: brief.audienceContext.trim() } : {}),
+    ...(brief.primaryGoal?.trim() ? { primaryGoal: brief.primaryGoal.trim() } : {}),
+    items,
+    limitation: "Buyer Brief отражает ввод оператора. Сопоставление с фактами — редакционная подсказка, а не доказательство удовлетворённости покупателя или эффективности объявления.",
+  };
 }
 
 function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedPropertyFact[]): BuyerFitReport {
@@ -682,6 +791,7 @@ export function analyzeDescriptionIntelligence(input: {
   searchIntent?: string;
   competitorPhrases?: readonly CompetitorPhraseObservation[];
   leadMagnetAssets?: readonly ReadyLeadMagnet[];
+  buyerBrief?: BuyerBriefInput;
 }): DescriptionIntelligenceReport {
   const semantic = analyzeSemanticCoverage({
     description: input.content.description,
@@ -691,6 +801,7 @@ export function analyzeDescriptionIntelligence(input: {
   });
   const quality = analyzeQuality(input.content, input.facts, input.leadMagnetAssets ?? [], semantic);
   const buyerFit = analyzeBuyerFit(input.content, input.facts);
+  const buyerBrief = analyzeBuyerBrief(input.buyerBrief, input.facts);
   const factIntegrity = analyzeFactIntegrity(input.content, input.facts);
   const baseValidation = validateContent(input.content, input.facts);
   if (semantic.unsupportedTerms.length) {
@@ -709,6 +820,7 @@ export function analyzeDescriptionIntelligence(input: {
   return {
     semantic,
     buyerFit,
+    buyerBrief,
     quality,
     factIntegrity,
     verdict,
