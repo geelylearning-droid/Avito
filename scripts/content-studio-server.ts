@@ -23,6 +23,7 @@ import { buildSearchQueryPerformanceReports } from "../src/application/competiti
 import { buildQueryContentComparisons } from "../src/application/competitive-intelligence/query-content-performance.js";
 import { planTitleExperiment, evaluateTitleExperiment } from "../src/application/competitive-intelligence/title-experiment.js";
 import { PostgresTitleExperimentStore } from "../src/infrastructure/db/postgres-title-experiment-store.js";
+import { buildCreativeExperimentReadModel } from "../src/application/experiments/creative-experiment-read-model.js";
 import { planDescriptionExperiment, type DescriptionExperimentCandidate } from "../src/application/experiments/description-experiment.js";
 import { evaluateDescriptionExperiment, isDescriptionMetricSource, type DescriptionExperimentMetricSnapshot } from "../src/application/experiments/description-experiment-evaluation.js";
 import { PostgresDescriptionExperimentStore, type DescriptionConfounder } from "../src/infrastructure/db/postgres-description-experiment-store.js";
@@ -1212,6 +1213,33 @@ const server = createServer(async (req, res) => {
       if(!experiment){sendJson(res,404,{error:"Эксперимент не найден"});return;}
       const history=await descriptionExperimentStore.evaluationHistory(id);
       sendJson(res,200,{experimentId:id,history});return;
+    }
+
+    if(req.method==="GET"&&req.url==="/api/creative-experiments"){
+      if(!titleExperimentStore&&!descriptionExperimentStore){sendJson(res,503,{error:"Для сводного центра экспериментов настройте DATABASE_URL и примените миграции"});return;}
+      try{
+        const [titles,descriptions]=await Promise.all([
+          titleExperimentStore?titleExperimentStore.list():Promise.resolve([]),
+          descriptionExperimentStore?descriptionExperimentStore.list():Promise.resolve([]),
+        ]);
+        const descriptionsWithLatest=descriptionExperimentStore?await Promise.all(descriptions.map(async experiment=>{
+          const history=await descriptionExperimentStore.evaluationHistory(experiment.id);
+          const latest=history[0];
+          return {...experiment,latestEvaluation:latest?{
+            evaluatedAt:latest.evaluatedAt,integrity:latest.integrity,result:latest.result,
+          }:null};
+        })): [];
+        const experiments=buildCreativeExperimentReadModel({titles,descriptions:descriptionsWithLatest});
+        sendJson(res,200,{experiments,summary:{
+          total:experiments.length,
+          title:experiments.filter(x=>x.component==="TITLE").length,
+          description:experiments.filter(x=>x.component==="DESCRIPTION").length,
+          causalClaimsAllowed:false,
+        }});
+      }catch(error){
+        sendJson(res,503,{error:error instanceof Error?error.message:"Не удалось собрать сводку экспериментов. Проверьте миграции 0050–0053."});
+      }
+      return;
     }
 
     if(req.method==="GET"&&req.url==="/api/title-experiments"){
