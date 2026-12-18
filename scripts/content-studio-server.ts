@@ -1538,6 +1538,48 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    const passportFactsMatch = req.method === "GET"
+      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)\\/facts$/.exec(req.url ?? "")
+      : null;
+    if (passportFactsMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
+      const url = new URL(req.url ?? "/", "http://content-studio.local");
+      const scopeValue = url.searchParams.get("scope");
+      const statusValue = url.searchParams.get("status");
+      const subjectId = url.searchParams.get("subjectId")?.trim() || undefined;
+      const allowedStatuses = ["CANDIDATE", "VERIFIED", "OPERATOR_CONFIRMED", "CONFLICTED", "STALE", "REJECTED", "UNKNOWN"];
+      if (scopeValue && !["COMPLEX", "BUILDING", "LOT"].includes(scopeValue)) {
+        sendJson(res, 400, { error: "scope должен быть COMPLEX, BUILDING или LOT." }); return;
+      }
+      if (statusValue && !allowedStatuses.includes(statusValue)) {
+        sendJson(res, 400, { error: "Недопустимый статус факта." }); return;
+      }
+      const rawLimit = Number(url.searchParams.get("limit") ?? 50);
+      const rawOffset = Number(url.searchParams.get("offset") ?? 0);
+      if (!Number.isSafeInteger(rawLimit) || rawLimit < 1 || rawLimit > 100 ||
+          !Number.isSafeInteger(rawOffset) || rawOffset < 0 ||
+          (subjectId !== undefined && subjectId.length > 160)) {
+        sendJson(res, 400, { error: "Некорректные параметры пагинации или subjectId." }); return;
+      }
+      try {
+        const page = await new PostgresPropertyPassportStore(pool).listNormalizedFacts(passportFactsMatch[1]!, {
+          ...(scopeValue ? { scope: scopeValue as "COMPLEX" | "BUILDING" | "LOT" } : {}),
+          ...(subjectId ? { subjectId } : {}),
+          ...(statusValue ? { status: statusValue } : {}),
+          limit: rawLimit,
+          offset: rawOffset,
+        });
+        sendJson(res, 200, page);
+      } catch (error) {
+        const dbCode = isObject(error) && typeof error.code === "string" ? error.code : "";
+        if (dbCode === "42P01") {
+          sendJson(res, 503, { error: "Нормализованный реестр ещё не доступен: примените миграцию 0057 после резервного копирования.", code: "PASSPORT_FACT_REGISTRY_NOT_READY" }); return;
+        }
+        throw error;
+      }
+      return;
+    }
+
     const passportVersionsMatch = req.method === "GET"
       ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/versions$/.exec(req.url ?? "")
       : null;
