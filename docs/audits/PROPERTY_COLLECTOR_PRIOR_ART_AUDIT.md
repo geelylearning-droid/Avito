@@ -150,6 +150,8 @@ The first implementation slice has been committed to the project rather than lef
 - `src/integrations/property-collector/passport-candidate-adapter.ts` maps extracted values into the existing passport observation contract.
 - Scope and subject ID are explicitly supplied by the caller; markup cannot decide whether a value belongs to the ЖК, корпус or apartment.
 - All extracted values remain `CANDIDATE`; extraction never silently verifies a fact.
+- `src/integrations/property-collector/passport-newbuild-intake-adapter.ts` now maps the canonical passport into the existing NewBuild Intake without creating a second fact store. Listing scope and lot selection are explicit; LOT and COMPLEX facts stay separate; candidate facts stay unverified; BUILDING facts/media are not silently reassigned to another scope and are surfaced for review.
+- Five compatibility-adapter regression tests are included in GitHub Actions run `50315880895`, which passed TypeScript and all 898 tests.
 
 This is an intentionally narrow first adapter. It does not crawl links, fetch pages, execute JavaScript, bypass access controls or assert that an arbitrary developer website is fully parsed.
 
