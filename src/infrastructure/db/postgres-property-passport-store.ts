@@ -47,8 +47,9 @@ export class PostgresPropertyPassportStore {
   async saveVersion(input: SavePropertyPassportVersionInput): Promise<SavePropertyPassportVersionResult> {
     const { version, rawArtifacts } = input;
     const validation = validatePropertyPassportVersion(version);
-    if (validation.status === "BLOCKED") {
-      throw new Error("Cannot persist a passport version with blocking validation issues.");
+    if (validation.status === "BLOCKED" ||
+        (version.status !== "DRAFT" && validation.status !== "VALID")) {
+      throw new Error("Cannot persist a passport version with blocking issues or an unreviewed approved snapshot.");
     }
 
     const metadata = new Map<string, PassportSourceArtifact>();
