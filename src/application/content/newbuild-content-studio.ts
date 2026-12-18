@@ -95,9 +95,15 @@ function photoAssessment(value: unknown): PhotoAssessment {
   const issues: string[] = [];
   if (assessment.hasWatermark) issues.push("watermark_detected");
   if (assessment.hasTextOverlay) issues.push("text_overlay_detected");
+  const kind = text(item.kind) as NewBuildMediaItem["kind"];
+  const expectedScene = kind === "UNIT_PLAN" || kind === "TYPICAL_PLAN" ? "FLOORPLAN"
+    : ["REAL_INTERIOR", "SHOWROOM"].includes(kind) ? "INTERIOR"
+    : ["REAL_FACADE", "REAL_COURTYARD", "REAL_VIEW", "CONSTRUCTION_PROGRESS"].includes(kind) ? "EXTERIOR"
+    : undefined;
+  if (expectedScene && assessment.scene && assessment.scene !== expectedScene) issues.push("media_kind_scene_mismatch");
   return {
     photoId: mediaId,
-    roles: [roleFor(text(item.kind) as NewBuildMediaItem["kind"])],
+    roles: [roleFor(kind)],
     informationScore: assessment.informationScore,
     coverScore: assessment.attractivenessScore,
     issues,
