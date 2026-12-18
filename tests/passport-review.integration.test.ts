@@ -117,6 +117,35 @@ test("passport review audit is append-only, records the authenticated employee a
       [passportId],
     );
     assert.equal(afterMutationAttempts.rows[0]?.count, 2, "failed mutations must not alter audit history");
+
+    // Reviewer access is checked again inside the passport mutation statement.
+    // A prior route-level grant check must not survive a concurrent revocation.
+    const reviewerUserId = randomUUID();
+    await client.query(
+      "INSERT INTO content_studio_users(id,login_normalized,display_name,password_hash,role) VALUES($1,'passport.reviewer','Passport Reviewer',$2,'reviewer')",
+      [reviewerUserId, "x".repeat(80)],
+    );
+    await client.query(
+      "INSERT INTO content_studio_property_grants(user_id,property_id,granted_by) VALUES($1,$2,$3)",
+      [reviewerUserId, propertyId, employee.id],
+    );
+    const reviewerPassportId = randomUUID();
+    await client.query(
+      "INSERT INTO passport_documents (id,property_id,original_name,mime_type,byte_size,sha256,storage_key,extracted_text,extracted_fields,parser_version,status) VALUES ($1,$2,'reviewer.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document',10,$3,$4,'Город: Воронеж',$5::jsonb,'test','EXTRACTED')",
+      [reviewerPassportId, propertyId, "b".repeat(64), reviewerPassportId + ".docx", JSON.stringify(extractedFields)],
+    );
+    assert.deepEqual(
+      await reviewPassportDocument(client, reviewerPassportId, propertyId, extractedFields, reviewerUserId),
+      extractedFields,
+    );
+    await client.query(
+      "DELETE FROM content_studio_property_grants WHERE user_id=$1 AND property_id=$2",
+      [reviewerUserId, propertyId],
+    );
+    await assert.rejects(
+      reviewPassportDocument(client, reviewerPassportId, propertyId, { ...extractedFields, price: "6800000" }, reviewerUserId),
+      (error: unknown) => error instanceof PassportReviewError && error.statusCode === 409,
+    );
   } finally {
     await client.query("SET search_path TO public");
     await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
