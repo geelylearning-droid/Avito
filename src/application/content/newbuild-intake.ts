@@ -1,0 +1,152 @@
+export type NewBuildListingScope = "LOT" | "COMPLEX_CARD" | "MULTI_LOT_SERIES";
+export type NewBuildConstructionStage = "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN";
+export type NewBuildMediaKind =
+  | "UNIT_PLAN" | "TYPICAL_PLAN" | "MASTER_PLAN" | "REAL_INTERIOR" | "SHOWROOM"
+  | "VISUALIZATION" | "REAL_FACADE" | "REAL_LOBBY" | "REAL_COURTYARD"
+  | "REAL_VIEW" | "CONSTRUCTION_PROGRESS" | "LOCATION" | "INFOGRAPHIC" | "VIDEO" | "OTHER";
+export type NewBuildEvidenceScope = "LOT" | "COMPLEX";
+
+export interface NewBuildFact {
+  key: string;
+  value: string | number;
+  scope: NewBuildEvidenceScope;
+  verified: boolean;
+  sourceReference?: string;
+}
+
+export interface NewBuildLot {
+  id: string;
+  facts: readonly NewBuildFact[];
+}
+
+export interface NewBuildMediaItem {
+  id: string;
+  name: string;
+  kind: NewBuildMediaKind;
+  subjectScope: "LOT" | "COMPLEX" | "LOCATION" | "OTHER";
+  lotId?: string;
+  source: "OPERATOR_UPLOAD" | "DEVELOPER" | "AGENCY" | "UNKNOWN";
+  sourceReference?: string;
+  rights: "CONFIRMED" | "PENDING" | "DENIED" | "UNKNOWN";
+  capturedAt?: string;
+  isVisualization: boolean;
+  displayLabel?: string;
+}
+
+export interface NewBuildIntakeProfile {
+  marketType: "NEW_BUILD";
+  listingScope: NewBuildListingScope;
+  constructionStage: NewBuildConstructionStage;
+  city: string;
+  complexName: string;
+  lots: readonly NewBuildLot[];
+  complexFacts: readonly NewBuildFact[];
+  media: readonly NewBuildMediaItem[];
+}
+
+export type NewBuildIntakeStatus = "READY" | "NEEDS_HUMAN_REVIEW" | "BLOCKED";
+
+export interface NewBuildIntakeIssue {
+  code: string;
+  severity: "REVIEW" | "BLOCK";
+  message: string;
+  mediaId?: string;
+  lotId?: string;
+}
+
+export interface NewBuildIntakeReport {
+  status: NewBuildIntakeStatus;
+  issues: NewBuildIntakeIssue[];
+  requestedMedia: Array<{ kind: NewBuildMediaKind; lotId?: string; reason: string }>;
+  eligibleMediaIds: string[];
+}
+
+export function shouldUseNewBuildWorkflow(marketType: string | undefined): boolean {
+  return marketType === "NEW_BUILD";
+}
+
+function validDate(value: string | undefined): boolean {
+  return value !== undefined && Number.isFinite(Date.parse(value));
+}
+
+export function validateNewBuildIntake(profile: NewBuildIntakeProfile): NewBuildIntakeReport {
+  const issues: NewBuildIntakeIssue[] = [];
+  const lotIds = new Set(profile.lots.map((lot) => lot.id));
+
+  if (!profile.city.trim()) issues.push({ code: "city_missing", severity: "BLOCK", message: "Укажите город новостройки." });
+  if (!profile.complexName.trim()) issues.push({ code: "complex_missing", severity: "BLOCK", message: "Укажите название ЖК." });
+  if (profile.constructionStage === "UNKNOWN") {
+    issues.push({ code: "construction_stage_unknown", severity: "REVIEW", message: "Стадия строительства не подтверждена." });
+  }
+
+  if (profile.listingScope === "LOT" && profile.lots.length !== 1) {
+    issues.push({ code: "lot_scope_requires_one_lot", severity: "BLOCK", message: "Для объявления отдельной квартиры нужен ровно один лот." });
+  }
+  if (profile.listingScope === "MULTI_LOT_SERIES" && profile.lots.length < 2) {
+    issues.push({ code: "series_requires_multiple_lots", severity: "BLOCK", message: "Для серии нужны минимум два самостоятельных лота." });
+  }
+
+  for (const lot of profile.lots) {
+    for (const fact of lot.facts) {
+      if (fact.scope !== "LOT") {
+        issues.push({ code: "lot_fact_scope_mismatch", severity: "BLOCK", message: "Факт ЖК нельзя хранить среди фактов отдельного лота.", lotId: lot.id });
+      }
+    }
+  }
+  for (const fact of profile.complexFacts) {
+    if (fact.scope !== "COMPLEX") {
+      issues.push({ code: "complex_fact_scope_mismatch", severity: "BLOCK", message: "Факт отдельной квартиры нельзя хранить среди фактов ЖК." });
+    }
+  }
+
+  const eligibleMediaIds: string[] = [];
+  for (const media of profile.media) {
+    if (media.subjectScope === "LOT" && (!media.lotId || !lotIds.has(media.lotId))) {
+      issues.push({ code: "media_lot_link_missing", severity: "REVIEW", message: "Не подтверждена связь материала с конкретным лотом.", mediaId: media.id });
+    }
+    if (media.subjectScope !== "LOT" && media.lotId) {
+      issues.push({ code: "media_scope_conflict", severity: "REVIEW", message: "Материал уровня ЖК или локации ошибочно связан с отдельным лотом.", mediaId: media.id });
+    }
+    if (media.rights === "DENIED") {
+      issues.push({ code: "media_rights_denied", severity: "BLOCK", message: "Материал нельзя использовать: права не подтверждены или запрещены.", mediaId: media.id });
+      continue;
+    }
+    if (media.rights !== "CONFIRMED" || media.source === "UNKNOWN") {
+      issues.push({ code: "media_provenance_unverified", severity: "REVIEW", message: "Источник или права использования материала требуют проверки.", mediaId: media.id });
+    }
+    if (media.isVisualization && !media.displayLabel?.trim()) {
+      issues.push({ code: "visualization_label_missing", severity: "REVIEW", message: "Визуализацию необходимо явно подписать.", mediaId: media.id });
+    }
+    if (media.capturedAt && !validDate(media.capturedAt)) {
+      issues.push({ code: "media_date_invalid", severity: "REVIEW", message: "Дата материала указана в неверном формате.", mediaId: media.id });
+    }
+    if (media.rights === "CONFIRMED" && media.source !== "UNKNOWN" &&
+        (!media.isVisualization || !!media.displayLabel?.trim()) &&
+        !(media.subjectScope === "LOT" && (!media.lotId || !lotIds.has(media.lotId)))) {
+      eligibleMediaIds.push(media.id);
+    }
+  }
+
+  const requestedMedia: NewBuildIntakeReport["requestedMedia"] = [];
+  if (profile.listingScope === "LOT") {
+    const lotId = profile.lots[0]?.id;
+    if (lotId && !profile.media.some((item) => item.kind === "UNIT_PLAN" && item.subjectScope === "LOT" && item.lotId === lotId)) {
+      requestedMedia.push({ kind: "UNIT_PLAN", lotId, reason: "Нужен план именно этой квартиры с подтверждёнными параметрами." });
+    }
+  } else if (profile.listingScope === "COMPLEX_CARD" &&
+      !profile.media.some((item) => item.kind === "MASTER_PLAN" || item.kind === "TYPICAL_PLAN")) {
+    requestedMedia.push({ kind: "MASTER_PLAN", reason: "Нужен генплан или типовой план, относящийся ко всему ЖК." });
+  } else if (profile.listingScope === "MULTI_LOT_SERIES") {
+    for (const lot of profile.lots) {
+      if (!profile.media.some((item) => item.kind === "UNIT_PLAN" && item.subjectScope === "LOT" && item.lotId === lot.id)) {
+        requestedMedia.push({ kind: "UNIT_PLAN", lotId: lot.id, reason: "Нужен план конкретного лота для его отличия от остальных." });
+      }
+    }
+  }
+
+  const status: NewBuildIntakeStatus = issues.some((item) => item.severity === "BLOCK")
+    ? "BLOCKED"
+    : issues.length > 0 || requestedMedia.length > 0 ? "NEEDS_HUMAN_REVIEW" : "READY";
+
+  return { status, issues, requestedMedia, eligibleMediaIds };
+}
