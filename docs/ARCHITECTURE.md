@@ -401,3 +401,7 @@ A presentation generator is a separate, large product to be developed in a diffe
 ### Property Passport normalized evidence read model
 
 The immutable versioned JSON snapshot remains the canonical aggregate. Migration 0057 adds a version-scoped relational read projection for subjects, sources, artifact metadata, evidence, fact observations, applicability targets and media. `PostgresPropertyPassportStore` persists the snapshot and projection in one transaction; the projection cannot be independently mutated. SQL consumers can query facts by passport, canonical fact key, COMPLEX/BUILDING/LOT scope, subject ID, status and version. The latest-facts view is a convenience read surface, not a readiness or publication decision. Notion remains the interim operator register; the relational projection is the backend evidence layer once the migration is applied and verified.
+
+### Content Studio normalized fact read view
+
+The operator UI reads the latest immutable passport version through the authenticated read-only facts endpoint. The repository query joins facts to the exact version's subject, source and evidence; it never merges evidence across versions. Scope/status filters and bounded pagination are supported. Manager writes continue through the existing domain review services and immutable snapshot persistence. The normalized SQL projection is not a second editable source of truth.
