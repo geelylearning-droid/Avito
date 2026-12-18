@@ -2,13 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { shouldUseNewBuildWorkflow, validateNewBuildIntake, type NewBuildIntakeProfile } from "../src/application/content/newbuild-intake.js";
 
+const timestamp = "2026-12-18T12:00:00.000Z";
+
 const base: NewBuildIntakeProfile = {
   marketType: "NEW_BUILD",
   listingScope: "LOT",
   constructionStage: "UNDER_CONSTRUCTION",
   city: "Казань",
   complexName: "Тестовый ЖК",
-  lots: [{ id: "lot-1", facts: [{ key: "area", value: 54, scope: "LOT", verified: true }] }],
+  lots: [{ id: "lot-1", facts: [
+    { key: "area", value: 54, scope: "LOT", verified: true },
+    { key: "lot.availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: timestamp },
+  ] }],
   complexFacts: [{ key: "courtyard", value: "closed", scope: "COMPLEX", verified: true }],
   media: [{
     id: "plan-1", name: "План квартиры", kind: "UNIT_PLAN", subjectScope: "LOT", lotId: "lot-1",
@@ -24,7 +29,43 @@ test("new-build workflow is selected only by explicit market type", () => {
 });
 
 test("complete individual-lot intake can pass", () => {
-  assert.equal(validateNewBuildIntake(base).status, "READY");
+  assert.equal(validateNewBuildIntake(base, timestamp).status, "READY");
+});
+
+test("specific-lot publication blocks missing, stale, future-dated or unavailable inventory status", () => {
+  const missing = validateNewBuildIntake({
+    ...base,
+    lots: [{ id: "lot-1", facts: [{ key: "area", value: 54, scope: "LOT", verified: true }] }],
+  }, timestamp);
+  assert.equal(missing.status, "BLOCKED");
+  assert.ok(missing.issues.some((issue) => issue.code === "lot_availability_unconfirmed"));
+
+  const stale = validateNewBuildIntake({
+    ...base,
+    lots: [{ id: "lot-1", facts: [
+      ...base.lots[0]!.facts.filter((fact) => fact.key !== "lot.availability"),
+      { key: "lot.availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: "2026-12-16T12:00:00.000Z" },
+    ] }],
+  }, timestamp);
+  assert.ok(stale.issues.some((issue) => issue.code === "lot_availability_unconfirmed"));
+
+  const unavailable = validateNewBuildIntake({
+    ...base,
+    lots: [{ id: "lot-1", facts: [
+      ...base.lots[0]!.facts.filter((fact) => fact.key !== "lot.availability"),
+      { key: "lot.availability", value: "RESERVED", scope: "LOT", verified: true, checkedAt: timestamp },
+    ] }],
+  }, timestamp);
+  assert.ok(unavailable.issues.some((issue) => issue.code === "lot_not_available"));
+
+  const future = validateNewBuildIntake({
+    ...base,
+    lots: [{ id: "lot-1", facts: [
+      ...base.lots[0]!.facts.filter((fact) => fact.key !== "lot.availability"),
+      { key: "lot.availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: "2026-12-19T12:00:00.000Z" },
+    ] }],
+  }, timestamp);
+  assert.ok(future.issues.some((issue) => issue.code === "lot_availability_unconfirmed"));
 });
 
 test("unit scope rejects missing or multiple lots", () => {
@@ -35,8 +76,9 @@ test("unit scope rejects missing or multiple lots", () => {
 test("multi-lot series requires two lots and requests each missing unit plan", () => {
   const profile = { ...base, listingScope: "MULTI_LOT_SERIES" as const, lots: [...base.lots, { id: "lot-2", facts: [] }] };
   const report = validateNewBuildIntake(profile);
-  assert.equal(report.status, "NEEDS_HUMAN_REVIEW");
+  assert.equal(report.status, "BLOCKED");
   assert.deepEqual(report.requestedMedia.map((x) => x.lotId), ["lot-2"]);
+  assert.ok(report.issues.some((issue) => issue.code === "lot_availability_unconfirmed" && issue.lotId === "lot-2"));
 });
 
 test("lot and complex fact scopes cannot be mixed", () => {
