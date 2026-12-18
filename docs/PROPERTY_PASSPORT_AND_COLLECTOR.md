@@ -1,6 +1,6 @@
 # Property Passport & Developer Data Collector
 
-**Status:** architecture and delivery plan documented; P1.4 audit complete; P1.5 first TypeScript contract/validator slice implemented and CI-verified (8 new tests; CI run `50314417016`, 882 total tests passed). The compatibility adapter and remaining contract semantics are still in progress. No collector runtime or live developer-site integration is claimed yet.  
+**Status:** P1.4 audit complete. P1.5 core TypeScript contract, field-specific source/freshness policies, unknown-value semantics, internal upload references and NewBuild Intake adapter are implemented and CI-verified (CI run `50317117665`, 911 tests passed). Formal JSON Schema and immutable PassportVersion / approval snapshot contract remain. P1.6 has a CI-verified HTML extraction slice, but no safe network fetcher or live developer-site integration is claimed.  
 **Scope:** Russian primary-market residential real estate first (NEW_BUILD). The design must not weaken the existing RESALE/RENTAL workflows or the current human publication gate.
 
 ## 1. Product outcome
@@ -177,11 +177,16 @@ No third-party source is adopted as a dependency by this document. Every reuse m
 **Exit:** a documented component-level adoption decision and license review. No new crawler code before this gate.
 
 ### P1.5 — Canonical passport and evidence contract
-- Define TypeScript domain types and versioned JSON schema for Complex, Building, Lot, Source, Artifact, Evidence, FactObservation, MediaAsset and PassportVersion.
-- Define field-level authority, freshness and conflict rules.
-- Add mapping/adapter into existing NewBuild Intake without breaking current callers.
-- Add fixture passport for a synthetic ЖК and multiple lots.
-**Exit:** schema validation and tests prove scope isolation, provenance completeness and unknown/conflict semantics.
+- [x] Define TypeScript domain types for Complex, Building, Lot, Source, Artifact, Evidence, FactObservation and MediaAsset.
+- [x] Define field-specific authority and freshness rules for volatile price/availability/financing, handover, lot characteristics, location and project features.
+- [x] Preserve unknown values without fabricating normalized values; reject unknown facts that carry a normalized value.
+- [x] Support operator-uploaded artifacts by opaque internal storage reference, mutually exclusive with a public URL.
+- [x] Add compatibility adapter into existing NewBuild Intake; keep Complex / Building / Lot facts and media explicitly scoped, including selected-lot-to-building claim checks.
+- [x] Add regression coverage for unknown/conflicting facts, provenance, internal artifacts and building isolation.
+- [ ] Add formal versioned JSON Schema and validate representative fixtures against it.
+- [ ] Add immutable PassportVersion / approval snapshot contract and reviewer attestation.
+**CI:** run `50317117665` passed repository sanity, TypeScript and all 911 tests (0 failures) on 2026-12-18.
+**Exit:** schema validation and tests prove scope isolation, provenance completeness and unknown/conflict semantics; approved snapshots are immutable and traceable.
 
 ### P1.6 — Minimal public-site collector
 - Implement bounded URL discovery and safe HTTP fetch.
