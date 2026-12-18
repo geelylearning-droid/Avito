@@ -2656,9 +2656,12 @@ const server = createServer(async (req, res) => {
     const assignmentMatch = req.method === "POST" ? /^\/api\/objects\/([0-9a-f-]+)\/listings\/([0-9a-f-]+)\/versions\/([0-9a-f-]+)\/assign$/.exec(req.url ?? "") : null;
     if (assignmentMatch) {
       if (!assignmentStore) { sendJson(res, 503, { error: "Для связи с объявлениями настройте DATABASE_URL" }); return; }
+      const actorSession = await resolveEmployeeSession(req);
+      if (!actorSession) { sendJson(res, 401, { error: "Authentication required." }); return; }
       const result = await assignmentStore.assignVersion({
         propertyId: assignmentMatch[1]!, listingId: assignmentMatch[2]!,
         contentVersionId: assignmentMatch[3]!, assignedAt: new Date().toISOString(),
+        actorUserId: actorSession.user.id,
       });
       sendJson(res, 200, result); return;
     }
