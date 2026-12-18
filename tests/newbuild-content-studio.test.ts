@@ -59,3 +59,18 @@ test("resale and rental are not accepted as new-build profile scopes", () => {
     constructionStage: "UNKNOWN",
   }, []), /область объявления/);
 });
+
+test("watermarks and promotional text are surfaced for human review", () => {
+  const result = buildNewBuildStudioReview({
+    city: "Казань", complexName: "Тестовый ЖК", listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION", lotId: "lot-1",
+    media,
+    assessments: [{
+      mediaId: "upload-1", kind: "UNIT_PLAN",
+      assessment: { qualityScore: 0.8, brightnessScore: 0.8, clutterScore: 0.1, informationScore: 0.8, attractivenessScore: 0.7, hasWatermark: true, hasTextOverlay: true },
+    }],
+  }, []);
+  assert.equal(result.gallery.status, "NEEDS_HUMAN_REVIEW");
+  assert.ok(result.gallery.reviewIssues.some((issue) => issue.startsWith("media_watermark_requires_review:")));
+  assert.ok(result.gallery.reviewIssues.some((issue) => issue.startsWith("media_text_overlay_requires_review:")));
+});
