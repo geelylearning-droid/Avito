@@ -682,7 +682,7 @@ passportUploadButton.addEventListener("click",async()=>{
   passportDocumentBlocks=data.extraction.blocks||[];
   passportRenderMappingRows(passportDocumentBlocks);
   passportReviewFields.hidden=false;
-  passportStatus.textContent="Оригинал сохранён. SHA-256: "+(data.extraction.artifact?.sha256||"вычислен сервером")+". Извлечено блоков: "+(data.extraction.diagnostics?.blockCount||0)+". Все значения требуют ручного сопоставления и проверки.";
+  passportStatus.textContent="Оригинал сохранён. SHA-256: "+(data.artifact?.sha256||"вычислен сервером")+". Извлечено блоков: "+(data.extraction.diagnostics?.blockCount||0)+". Все значения требуют ручного сопоставления и проверки.";
   document.getElementById("passport-extraction-meta").textContent=(data.extraction.diagnostics?.blockCount||0)+" блоков · "+(data.extraction.diagnostics?.tableCount||0)+" таблиц · "+(data.extraction.diagnostics?.cellCount||0)+" ячеек";
   document.getElementById("passport-download-original").href='/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/artifacts/'+encodeURIComponent(passportArtifactId);
   if(data.extraction.warnings?.length)passportCandidateResults.innerHTML='<article class="result"><strong>Замечания парсера</strong><ul class="issues">'+data.extraction.warnings.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></article>';
