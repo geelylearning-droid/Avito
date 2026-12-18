@@ -120,8 +120,14 @@ function parseConvertedHtml(html: string): { blocks: EditableDocumentBlock[]; wa
       }
       if (tag === "p") {
         const text = nodeText(child).trim();
-        if (text) blocks.push({ kind: "PARAGRAPH", locator: `paragraph[${paragraphIndex++}]`, text });
-        for (const anchor of descendants(child, "a")) addLink(anchor);
+        const anchors = descendants(child, "a");
+        const nonLinkText = (child.childNodes ?? [])
+          .filter((item) => item.tagName !== "a")
+          .map(nodeText).join("").trim();
+        if (text && (nonLinkText.length > 0 || anchors.length === 0)) {
+          blocks.push({ kind: "PARAGRAPH", locator: `paragraph[${paragraphIndex++}]`, text });
+        }
+        for (const anchor of anchors) addLink(anchor);
         continue;
       }
       if (tag === "li") {
@@ -231,6 +237,9 @@ export async function extractDocxDocument(
   }
   if (input.byteLength === 0 || input.byteLength > maxBytes) {
     throw new Error("DOCX input is empty or exceeds the configured byte limit.");
+  }
+  if (input[0] !== 0x50 || input[1] !== 0x4b) {
+    throw new Error("DOCX input must be a ZIP-based Office document.");
   }
 
   inspectDocxZip(input, { maxInputBytes: maxBytes });
