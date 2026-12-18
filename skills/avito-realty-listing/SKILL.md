@@ -46,15 +46,11 @@ acceptance gate пройден. Не дублируй общий чек-лист
 
 ### Маппинг статусов паспорта в claim ledger
 
-| Статус паспорта | Значение для claim ledger | Можно использовать как факт в публичном тексте? |
-|---|---|---|
-| `VERIFIED` | `TRUSTED` только если пройдена field-specific authority/freshness policy и есть reviewer + reviewedAt + evidence | Да, в пределах своего scope и актуальности |
-| `OPERATOR_CONFIRMED` | `OPERATOR_ATTESTED`; явно известно, что это подтверждение менеджера, а не независимая проверка | Да, если политика поля допускает подтверждение оператора; не приписывать независимому документу |
-| `CANDIDATE` | `UNVERIFIED_CANDIDATE` | Нет; только вопрос/пометка для менеджера |
-| `CONFLICTED` | `CONFLICT` | Нет до разрешения конфликта |
-| `STALE` | `STALE` | Нет для текущих изменяемых условий; запросить обновление |
-| `REJECTED` | `REJECTED` | Нет |
-| `UNKNOWN` | `MISSING` | Нет; не заменять предположением |
+Используй только единый статусный контракт из `docs/PROPERTY_DATA_CONTRACT.md`.
+Не создавай здесь вторую таблицу соответствий и не своди `VERIFIED` к
+`OPERATOR_CONFIRMED`. Для каждого claim сохраняй паспортный статус,
+claim disposition, исходную authority, scope, source/evidence locator,
+observedAt/effectiveAt и reviewer/reviewedAt, если они есть.
 
 ### Примеры преобразования входных полей в factKey
 
