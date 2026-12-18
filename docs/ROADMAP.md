@@ -197,7 +197,7 @@ Do not recreate Avito's native descriptive analytics or add vanity metrics. Do n
 
 ## P1.4–P2.0 — Property Passport & Developer Data Collector
 
-**Status: PLAN DOCUMENTED; implementation not yet started.** Architecture, end-to-end algorithm, canonical scopes, reuse/licensing decisions and acceptance gates are specified in `docs/PROPERTY_PASSPORT_AND_COLLECTOR.md`.
+**Status: P1.4 AUDIT IN PROGRESS; architecture and roadmap documented.** The first code-level review is recorded in `docs/audits/PROPERTY_COLLECTOR_PRIOR_ART_AUDIT.md`. PropertyWebScraper's MIT-licensed extraction patterns are the leading reuse candidate; full-app import is rejected. No collector runtime or live developer-site integration is claimed. Architecture, end-to-end algorithm, canonical scopes, reuse/licensing decisions and acceptance gates are specified in `docs/PROPERTY_PASSPORT_AND_COLLECTOR.md`.
 
 This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPERTY_INVENTORY_SOURCE_CONTRACT`, `Description Intelligence` and NewBuild copy/gallery pipeline. It must not create a second source-of-truth store or duplicate the current content acceptance rules.
 
@@ -209,4 +209,4 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 6. **P1.9 — Content Studio integration.** Map approved passports into existing NewBuild Intake and reuse the current listing/gallery/9-of-10 acceptance pipeline. Exit: synthetic multi-lot regression and manager acceptance on one authorized real object.
 7. **P2.0 — Refresh/scale.** Different refresh schedules for stable project facts and volatile prices/availability/offers; change detection, idempotent multi-lot jobs and approved feeds. Exit: repeatable, observable batch collection. Human approval remains required before publication.
 
-**Next action:** complete P1.4 code-level audit and reuse matrix before implementing a crawler or changing the database schema. Do not request external credentials yet. A real developer URL and rights-cleared public documents will be requested only when the fixture-backed collector is ready for source validation. Avito API/XML/bulk publishing remain downstream, separate roadmap work.
+**Next action:** finish P1.4 by reviewing sanitization, generic extraction, runner and mapping fixtures, then lock the component-level reuse matrix. Do not implement a crawler or change the database schema before that gate. Do not request external credentials yet. A real developer URL and rights-cleared public documents will be requested only when the fixture-backed collector is ready for source validation. Avito API/XML/bulk publishing remain downstream, separate roadmap work.
