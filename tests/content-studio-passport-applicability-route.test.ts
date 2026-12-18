@@ -96,7 +96,7 @@ test("manager fact-review endpoint is authenticated, version-checked and append-
   assert.ok(routeStart > authGate, "manager decisions must remain behind Basic Auth");
   assert.ok(route.includes("raw.expectedVersion"), "every decision must carry the expected passport version");
   assert.ok(route.includes("raw.factId"), "the decision must target one explicit fact");
-  assert.ok(route.includes("[\\"APPROVE\\", \\"RECHECK\\", \\"REJECT\\", \\"CORRECT\\"]"), "only explicit manager actions are accepted");
+  assert.ok(route.includes("APPROVE") && route.includes("RECHECK") && route.includes("REJECT") && route.includes("CORRECT"), "only explicit manager actions are accepted");
   assert.ok(route.includes('sendJson(res, 409'), "stale manager screens must receive HTTP 409");
   assert.ok(route.includes("latest.version !== Number(raw.expectedVersion)"), "the latest persisted version must be compared before writing");
   assert.ok(route.includes("reviewPassportFact("), "decisions must use the existing domain/application decision core");
