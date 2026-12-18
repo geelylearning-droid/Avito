@@ -36,7 +36,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
   timeout: 240_000,
 }, async () => {
   const parsed = new URL(baseUrl!);
-  const baseDatabase = decodeURIComponent(parsed.pathname.replace(/^\\//, ""));
+  const baseDatabase = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
   assert.match(baseDatabase, /test/i, "TEST_DATABASE_URL must point to a test database");
   assert.ok(["localhost", "127.0.0.1"].includes(parsed.hostname),
     "migration acceptance is restricted to localhost PostgreSQL");
@@ -53,7 +53,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
     assert.ok(expectedFiles.includes("0057_property_passport_fact_registry.sql"));
 
     const first = await runMigrations(url);
-    assert.equal(first.code, 0, "fresh-database migration run failed:\\n" + first.output);
+    assert.equal(first.code, 0, "fresh-database migration run failed:\n" + first.output);
 
     const pool = new pg.Pool({ connectionString: url, max: 1 });
     let firstSnapshot: Array<{ filename: string; checksum: string }> = [];
@@ -139,7 +139,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
     }
 
     const second = await runMigrations(url);
-    assert.equal(second.code, 0, "second migration run must be idempotent:\\n" + second.output);
+    assert.equal(second.code, 0, "second migration run must be idempotent:\n" + second.output);
     const verify = new pg.Pool({ connectionString: url, max: 1 });
     try {
       const applied = await verify.query<{ filename: string; checksum: string }>(
