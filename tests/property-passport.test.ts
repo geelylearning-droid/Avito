@@ -164,3 +164,100 @@ test("blocks media whose usage rights are denied", () => {
   assert.equal(report.status, "BLOCKED");
   assert.ok(report.issues.some((issue) => issue.code === "media_rights_not_confirmed"));
 });
+
+test("allows an explicitly unknown fact without inventing a normalized value", () => {
+  const input = draft();
+  const report = validatePropertyPassportDraft({
+    ...input,
+    facts: [{
+      ...input.facts[0]!,
+      status: "UNKNOWN",
+      rawValue: null,
+      normalizedValue: null,
+      reviewedBy: undefined,
+      reviewedAt: undefined,
+    }],
+  });
+  assert.equal(report.status, "NEEDS_REVIEW");
+  assert.ok(report.issues.some((issue) => issue.code === "fact_unknown_review"));
+  assert.ok(!report.issues.some((issue) => issue.code === "fact_value_state_invalid"));
+});
+
+test("blocks an UNKNOWN fact that carries a normalized value", () => {
+  const input = draft();
+  const report = validatePropertyPassportDraft({
+    ...input,
+    facts: [{
+      ...input.facts[0]!,
+      status: "UNKNOWN",
+      rawValue: null,
+      normalizedValue: "2027-Q4",
+      reviewedBy: undefined,
+      reviewedAt: undefined,
+    }],
+  });
+  assert.equal(report.status, "BLOCKED");
+  assert.ok(report.issues.some((issue) => issue.code === "fact_value_state_invalid"));
+});
+
+test("blocks a non-unknown fact when its normalized value is missing", () => {
+  const input = draft();
+  const report = validatePropertyPassportDraft({
+    ...input,
+    facts: [{
+      ...input.facts[0]!,
+      normalizedValue: null,
+    }],
+  });
+  assert.equal(report.status, "BLOCKED");
+  assert.ok(report.issues.some((issue) => issue.code === "fact_value_state_invalid"));
+});
+
+test("accepts operator-uploaded artifacts by opaque internal storage reference", () => {
+  const input = draft();
+  const report = validatePropertyPassportDraft({
+    ...input,
+    sources: [{
+      id: "source-1",
+      kind: "OPERATOR",
+      authority: "OPERATOR_CONFIRMATION",
+      evidenceClass: "A",
+      title: "Загруженная проектная декларация",
+      accessStatus: "ALLOWED",
+      registeredAt: timestamp,
+    }],
+    artifacts: [{
+      id: "artifact-1",
+      sourceId: "source-1",
+      storageRef: "artifact:upload_123-abc",
+      mediaType: "application/pdf",
+      sha256: "b".repeat(64),
+      byteSize: 2048,
+      capturedAt: timestamp,
+    }],
+  });
+  assert.equal(report.status, "VALID");
+  assert.deepEqual(report.issues, []);
+});
+
+test("rejects ambiguous or unauthorized internal artifact references", () => {
+  const input = draft();
+  const bothLocators = validatePropertyPassportDraft({
+    ...input,
+    artifacts: [{
+      ...input.artifacts[0]!,
+      storageRef: "artifact:upload_123",
+    }],
+  });
+  assert.ok(bothLocators.issues.some((issue) => issue.code === "artifact_metadata_invalid"));
+
+  const externalSourceInternalRef = validatePropertyPassportDraft({
+    ...input,
+    artifacts: [{
+      ...input.artifacts[0]!,
+      url: undefined,
+      storageRef: "artifact:upload_123",
+    }],
+  });
+  assert.ok(externalSourceInternalRef.issues.some((issue) => issue.code === "artifact_metadata_invalid"));
+});
