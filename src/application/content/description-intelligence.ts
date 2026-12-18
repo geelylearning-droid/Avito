@@ -11,11 +11,13 @@ import {
 } from "./semantic-intelligence.js";
 
 export interface ReadyLeadMagnet {
-  kind: "PRESENTATION" | "VIDEO" | "FLOOR_PLAN" | "NEIGHBORHOOD_GUIDE" | "OTHER";
+  kind: "PRESENTATION" | "PAYMENT_CALCULATION" | "VIDEO" | "FLOOR_PLAN" | "NEIGHBORHOOD_GUIDE" | "OTHER";
   title: string;
   ready: boolean;
   approved: boolean;
   deliverable: boolean;
+  deliverySla?: string;
+  deliverableSummary?: string;
 }
 export type BuyerBriefNeedType = "HARD_REQUIREMENT" | "PREFERENCE" | "CONCERN";
 export interface BuyerBriefInput {
@@ -137,6 +139,11 @@ const LEAD_MAGNET_OFFERS = [
     kind: "PRESENTATION",
     pattern: /(?:^|[^а-яё])(?:пришл[а-яё]*|отправл[а-яё]*|вышл[а-яё]*|подготов[а-яё]*|получ[а-яё]*|запрос[а-яё]*)[^.!?\n]{0,80}(?:^|[^а-яё])презентац[а-яё]*/i,
     reverse: /(?:^|[^а-яё])презентац[а-яё]*[^.!?\n]{0,60}(?:^|[^а-яё])(?:пришл[а-яё]*|отправл[а-яё]*|вышл[а-яё]*|готов[а-яё]*|доступн[а-яё]*)/i,
+  },
+  {
+    kind: "PAYMENT_CALCULATION",
+    pattern: /(?:^|[^а-яё])(?:пришл[а-яё]*|отправл[а-яё]*|подготов[а-яё]*|сдела[а-яё]*|получ[а-яё]*)[^.!?\\n]{0,80}(?:^|[^а-яё])расч[её]т[^.!?\\n]{0,40}(?:платеж|платёж)/i,
+    reverse: /(?:^|[^а-яё])расч[её]т[^.!?\\n]{0,40}(?:платеж|платёж)[^.!?\\n]{0,60}(?:^|[^а-яё])(?:готов[а-яё]*|доступн[а-яё]*|пришл[а-яё]*|отправл[а-яё]*)/i,
   },
   {
     kind: "VIDEO",
