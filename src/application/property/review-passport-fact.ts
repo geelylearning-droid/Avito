@@ -12,6 +12,7 @@ import {
 
 export type PassportFactDecision =
   | { action: "APPROVE" }
+  | { action: "RECHECK"; rationale: string }
   | { action: "REJECT"; rationale: string }
   | { action: "CORRECT"; value: string | number; unit?: string; rationale: string };
 
@@ -74,6 +75,38 @@ export function reviewPassportFact(input: ReviewPassportFactInput): ReviewPasspo
   let correctedFact: PassportFactObservation | undefined;
   let evidence: PassportEvidence[] = [];
   let facts: PassportFactObservation[];
+
+  if (input.decision.action === "RECHECK") {
+    const rationale = input.decision.rationale.trim();
+    if (!rationale || rationale.length > 1000) throw new Error("Укажите основание повторной проверки (до 1000 символов).");
+    const source = input.passport.sources.find((item) => item.id === original.sourceId);
+    if (!source) throw new Error("Для повторной проверки не найден исходный источник.");
+    const evidenceId = input.createId("evidence");
+    if (!evidenceId.trim() || input.passport.evidence.some((item) => item.id === evidenceId)) {
+      throw new Error("Сгенерирован пустой или повторяющийся ID доказательства.");
+    }
+    const rechecked: PassportFactObservation = {
+      ...original,
+      checkedAt: reviewedAt,
+      checkedBy: reviewerId,
+      checkEvidenceId: evidenceId,
+    };
+    evidence = [{
+      id: evidenceId,
+      sourceId: source.id,
+      ...(input.passport.evidence.find((item) => item.id === original.evidenceId)?.artifactId
+        ? { artifactId: input.passport.evidence.find((item) => item.id === original.evidenceId)!.artifactId }
+        : {}),
+      locatorKind: "MANUAL_CONFIRMATION",
+      locator: "manager-recheck:" + original.id,
+      excerpt: rationale,
+    }];
+    facts = input.passport.facts.map((fact) => fact.id === original.id ? rechecked : fact);
+    const passport = { ...input.passport, evidence: [...input.passport.evidence, ...evidence], facts };
+    const validation = validatePropertyPassportDraft(passport, reviewedAt);
+    if (validation.status === "BLOCKED") throw new Error("Повторная проверка не прошла валидацию паспорта.");
+    return { passport, reviewedFact: rechecked, validation };
+  }
 
   if (input.decision.action === "APPROVE") {
     const authority = allowedForConfirmation(original, input.passport).authority;
