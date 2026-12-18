@@ -12,6 +12,7 @@ const completeFacts: VerifiedPropertyFact[] = [
   fact("city", "Воронеж"),
   fact("district", "Центральный район"),
   fact("complex", "ЖК Метрополь"),
+  fact("rooms", 1),
   fact("floor", 12),
   fact("floorsTotal", 17),
   fact("areaM2", 42.6),
