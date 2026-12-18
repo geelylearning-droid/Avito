@@ -225,7 +225,7 @@ Score each check YES=1 or NO=0. Maximum 10. A draft can be called publication-re
 
 | Criterion | Binary acceptance checks |
 |---|---|
-| Hook | H1: Within the first 200 characters, the opening identifies the ЖК, correct Avito room count/format, total area and apartment floor; it contains at least three distinct trusted facts, no rhetorical question or generic hook, and the strongest segment-relevant proof point. H2: The opening includes the strongest verified fact that addresses the selected buyer scenario; it is not a generic promise or unsupported claim. |
+| Hook | H1: Within the first 200 characters, the opening identifies the ЖК and includes two or three concise core parameters selected from confirmed room format, total area and floor; the strongest segment-relevant proof point appears in the opening. Do not overload the first screen. H2: The opening includes the strongest verified fact that addresses the selected buyer scenario; it is not a generic promise or unsupported claim. |
 | Buyer pain | P1: One primary segment and JTBD are explicit; at least three relevant pains are mapped to evidence or manager questions. P2: The main pain selected for the first screen is addressed by a trusted fact actually expressed in the copy; missing evidence is never presented as resolved. |
 | JTBD | J1: Copy is written for one primary scenario from the operator Buyer Brief or an explicitly labelled segment hypothesis. J2: The benefits and argument order serve that job; the copy does not mix competing audiences or use demographic stereotypes. |
 | Lead magnet | L1: Exactly one selected lead magnet is real, current, approved, accessible and deliverable by the responsible manager. L2: The single CTA tells the buyer what they will receive/do and states a confirmed response/delivery SLA. |
@@ -239,7 +239,7 @@ The following always return BLOCKED / NOT_READY, regardless of score:
 
 - A required new-build field is absent, ambiguous, stale or lacks provenance.
 - Delivery date/quarter is missing from the copy or differs from the trusted field.
-- Fewer than three distinct trusted facts appear in the first 200 characters, or the first screen lacks ЖК, floor or total area.
+- The opening omits the ЖК or contains fewer than two concise core parameters, or the strongest segment proof is missing.
 - A rhetorical question is used as the opening hook.
 - A phone-call solicitation or forbidden external contact instruction appears in the description.
 - Service/internal phrases remain, including variants of: «тестовый», «перед публикацией», «необходимо подтвердить», «уточнить у менеджера», «проверить перед публикацией», «для внутреннего использования».
@@ -266,7 +266,7 @@ For a single-unit new-build listing, require a trusted value and provenance for 
 
 For fields 7–9, a distance in metres alone is insufficient. Capture named destination, route/mode (walking), minutes, source and checked date. If the manager confirms that a destination is unavailable/not applicable, store that explicit status and omit the proximity claim; do not invent a substitute.
 
-The first 200 characters must include the ЖК, correct room count, total area and floor, with at least three distinct trusted facts and the strongest segment-specific proof point. The title alone does not count as evidence for a claim in the description.
+The first 200 characters should identify the ЖК, include two or three concise parameters (choose from room format, total area and floor), and express the strongest segment-specific proof point. Do not force every parameter into the opening. The title alone does not count as evidence for a claim in the description.
 
 ## 4. Diagnosis mode for an existing text
 
@@ -347,8 +347,8 @@ The text checker must report, at minimum:
 - distance expressed only in metres without walking time for the same named destination;
 - generic headings «О квартире» and «О жилом комплексе»;
 - CTA count: exactly one;
-- fewer than three trusted facts in the first 200 characters;
-- missing ЖК, floor or total area in the first 200 characters;
+- fewer than two concise core parameters in the first 200 characters;
+- missing ЖК or fewer than two concise core parameters in the first 200 characters;
 - opening rhetorical question;
 - lead magnet without a ready asset or confirmed SLA;
 - missing mandatory intake fields;
