@@ -271,9 +271,9 @@ test("operator Buyer Brief reaches the copywriter with its priority classes inta
     },
   };
   const trustedFacts = [
-    { key: "rooms", value: 2, provenance: { source: "crm" as const, observedAt: at } },
-    { key: "areaM2", value: 56, provenance: { source: "property_system" as const, observedAt: at } },
-    { key: "view", value: "панорамный", provenance: { source: "ai" as const, observedAt: at } },
+    { key: "rooms", value: 2, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "areaM2", value: 56, provenance: { source: "property_system" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "view", value: "панорамный", provenance: { source: "ai" as const, observedAt: "2026-10-29T00:00:00Z" } },
   ];
   await generateCopyVariants(model, { property, facts: trustedFacts, buyerBrief });
   assert.deepEqual(received?.buyerBrief, buyerBrief);
