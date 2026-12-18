@@ -34,7 +34,7 @@ export interface CollectedDeveloperPage {
 
 export interface DeveloperCollectionResult {
   pages: CollectedDeveloperPage[];
-  rawArtifacts: Array<{ artifactId: string; content: string }>;
+  rawArtifacts: Array<{ artifactId: string; content: Uint8Array }>;
   discoveredDocuments: DiscoveredPageCandidate[];
   artifacts: PassportSourceArtifact[];
   evidence: PassportEvidence[];
@@ -71,13 +71,13 @@ export async function collectDeveloperSiteCandidates(
   const discovered = discoverRelevantPages(seed.body, seed.finalUrl, { maxCandidates: 40 });
   const htmlPages = discovered.filter((page) => page.kind === "HTML_PAGE").slice(0, maxHtmlPages);
   const discoveredDocuments = discovered.filter((page) => page.kind === "DOCUMENT_CANDIDATE");
-  const fetched = [{ url: seed.finalUrl, body: seed.body, contentType: seed.contentType, discovery: undefined as DiscoveredPageCandidate | undefined }];
+  const fetched = [{ url: seed.finalUrl, body: seed.body, bodyBytes: seed.bodyBytes, contentType: seed.contentType, discovery: undefined as DiscoveredPageCandidate | undefined }];
   const skipped: DeveloperCollectionResult["skipped"] = [];
 
   for (const candidate of htmlPages) {
     try {
       const page = await fetchPublicHtml(candidate.url, options.fetchOptions);
-      fetched.push({ url: page.finalUrl, body: page.body, contentType: page.contentType, discovery: candidate });
+      fetched.push({ url: page.finalUrl, body: page.body, bodyBytes: page.bodyBytes, contentType: page.contentType, discovery: candidate });
     } catch (error) {
       skipped.push({
         url: candidate.url,
@@ -101,11 +101,11 @@ export async function collectDeveloperSiteCandidates(
       sourceId: options.source.id,
       url: page.url,
       mediaType: page.contentType,
-      sha256: createHash("sha256").update(page.body, "utf8").digest("hex"),
-      byteSize: Buffer.byteLength(page.body, "utf8"),
+      sha256: createHash("sha256").update(page.bodyBytes).digest("hex"),
+      byteSize: page.bodyBytes.byteLength,
       capturedAt: options.observedAt,
     });
-    rawArtifacts.push({ artifactId, content: page.body });
+    rawArtifacts.push({ artifactId, content: page.bodyBytes });
 
     const assignment = options.assignPage({
       url: page.url,
