@@ -31,6 +31,25 @@ test("normalized fact registry endpoint is authenticated, read-only and validate
   assert.ok(body.includes("PASSPORT_FACT_REGISTRY_NOT_READY"), "missing migration must return an explicit setup response");
 });
 
+test("normalized fact registry validates and reads an explicit historical version", () => {
+  const route = source.slice(source.indexOf("const passportFactsMatch"), source.indexOf("const passportVersionsMatch"));
+  assert.ok(route.includes('url.searchParams.get("version")'), "the endpoint must accept a version filter");
+  assert.ok(route.includes("Number.isSafeInteger(requestedVersion)"), "version must be a positive safe integer");
+  assert.ok(route.includes("store.listVersions"), "selected version must belong to this passport");
+  assert.ok(route.includes("Версия паспорта не найдена"), "unknown version must return a not-found response");
+  assert.ok(route.includes("{ version: requestedVersion }"), "the exact requested version must reach the read model");
+});
+
+test("Content Studio exposes a read-only historical version selector for the fact registry", () => {
+  assert.ok(source.includes('id="passport-facts-version"'), "fact registry must expose a version selector");
+  const refresh = source.slice(source.indexOf("async function passportRefreshFactRegistry()"), source.indexOf('document.getElementById("passport-facts-refresh")'));
+  assert.ok(refresh.includes('query.set("version",version)'), "selected version must be sent to the read API");
+  const versions = source.slice(source.indexOf("async function passportRefreshVersions()"), source.indexOf('document.getElementById("passport-open")'));
+  assert.ok(versions.includes("versionSelect.innerHTML"), "selector options must come from persisted passport history");
+  assert.ok(versions.includes('versionSelect.value=""'), "the latest version must remain the default");
+  assert.ok(source.includes('document.getElementById("passport-facts-version").addEventListener("change",passportRefreshFactRegistry)'), "changing version must refresh the fact register");
+});
+
 test("Content Studio can reopen a saved passport and restore its fact review queue", () => {
   assert.ok(source.includes('id="passport-open-id"'), "operator must be able to enter a saved passport ID");
   assert.ok(source.includes('id="passport-open"'), "operator must have an explicit open action");
