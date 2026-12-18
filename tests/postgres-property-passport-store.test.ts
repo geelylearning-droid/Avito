@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import test from "node:test";
+import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
+import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
+
+const html = "<html><title>ЖК Пример</title></html>";
+const bytes = Buffer.from(html, "utf8");
+const sha256 = createHash("sha256").update(bytes).digest("hex");
+
+const version: PropertyPassportVersion = {
+  id: "passport-version-1",
+  passportId: "passport-1",
+  version: 1,
+  status: "DRAFT",
+  createdAt: "2026-12-18T12:00:00.000Z",
+  createdBy: "collector-service",
+  snapshot: {
+    schemaVersion: "1.0",
+    passportId: "passport-1",
+    createdAt: "2026-12-18T12:00:00.000Z",
+    complex: { id: "complex-1", name: "ЖК Пример", city: "Воронеж" },
+    buildings: [],
+    lots: [],
+    sources: [{
+      id: "source-1",
+      kind: "DEVELOPER_WEBSITE",
+      authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A",
+      title: "Официальный сайт",
+      url: "https://developer.example.org",
+      accessStatus: "ALLOWED",
+      registeredAt: "2026-12-18T12:00:00.000Z",
+    }],
+    artifacts: [{
+      id: "artifact-1",
+      sourceId: "source-1",
+      url: "https://developer.example.org/",
+      mediaType: "text/html",
+      sha256,
+      byteSize: bytes.byteLength,
+      capturedAt: "2026-12-18T12:00:00.000Z",
+    }],
+    evidence: [{
+      id: "evidence-1",
+      sourceId: "source-1",
+      artifactId: "artifact-1",
+      locatorKind: "CSS_SELECTOR",
+      locator: "title",
+      excerpt: "ЖК Пример",
+    }],
+    facts: [{
+      id: "fact-1",
+      factKey: "complex.name",
+      scope: "COMPLEX",
+      subjectId: "complex-1",
+      rawValue: "ЖК Пример",
+      normalizedValue: "ЖК Пример",
+      sourceId: "source-1",
+      evidenceId: "evidence-1",
+      status: "CANDIDATE",
+      extractionMethod: "FIELD_MAPPING",
+      confidence: 0.7,
+      observedAt: "2026-12-18T12:00:00.000Z",
+    }],
+    media: [],
+  },
+};
+
+function fakePool(options: { failOnArtifact?: boolean } = {}) {
+  const calls: Array<{ sql: string; params?: unknown[] }> = [];
+  let released = false;
+  const pool = {
+    async connect() {
+      return {
+        async query(sql: string, params?: unknown[]) {
+          calls.push({ sql, params });
+          if (options.failOnArtifact && sql.includes("INSERT INTO property_source_artifacts")) {
+            throw new Error("artifact insert failed");
+          }
+          return { rows: [] };
+        },
+        release() { released = true; },
+      };
+    },
+  };
+  return { pool, calls, wasReleased: () => released };
+}
+
+test("saves immutable passport snapshot and raw HTML artifact in one transaction", async () => {
+  const fake = fakePool();
+  const store = new PostgresPropertyPassportStore(fake.pool);
+  const result = await store.saveVersion({
+    version,
+    rawArtifacts: [{ artifactId: "artifact-1", content: html }],
+  });
+
+  assert.deepEqual(result, {
+    versionId: "passport-version-1",
+    passportId: "passport-1",
+    version: 1,
+    artifactCount: 1,
+    validation: result.validation,
+  });
+  assert.equal(result.validation.status, "VALID");
+  assert.deepEqual(fake.calls.map((call) => call.sql), [
+    "BEGIN",
+    fake.calls[1]?.sql,
+    fake.calls[2]?.sql,
+    "COMMIT",
+  ]);
+  assert.match(fake.calls[1]?.sql ?? "", /INSERT INTO property_passport_versions/);
+  assert.match(fake.calls[2]?.sql ?? "", /INSERT INTO property_source_artifacts/);
+  assert.equal(fake.calls[2]?.params?.[8] instanceof Buffer, true);
+  assert.equal(fake.wasReleased(), true);
+});
+
+test("rejects raw content whose bytes do not match immutable artifact metadata before opening a transaction", async () => {
+  const fake = fakePool();
+  const store = new PostgresPropertyPassportStore(fake.pool);
+  await assert.rejects(() => store.saveVersion({
+    version,
+    rawArtifacts: [{ artifactId: "artifact-1", content: "<html>tampered</html>" }],
+  }), /does not match/i);
+  assert.equal(fake.calls.length, 0);
+  assert.equal(fake.wasReleased(), false);
+});
+
+test("rolls back the passport snapshot if raw artifact persistence fails", async () => {
+  const fake = fakePool({ failOnArtifact: true });
+  const store = new PostgresPropertyPassportStore(fake.pool);
+  await assert.rejects(() => store.saveVersion({
+    version,
+    rawArtifacts: [{ artifactId: "artifact-1", content: html }],
+  }), /artifact insert failed/i);
+  assert.equal(fake.calls.at(-1)?.sql, "ROLLBACK");
+  assert.equal(fake.wasReleased(), true);
+});
+
+test("refuses a passport snapshot with blocking validation issues", async () => {
+  const fake = fakePool();
+  const store = new PostgresPropertyPassportStore(fake.pool);
+  const invalid = {
+    ...version,
+    snapshot: { ...version.snapshot, complex: { id: "", name: "", city: "" } },
+  } as PropertyPassportVersion;
+  await assert.rejects(() => store.saveVersion({ version: invalid, rawArtifacts: [] }), /blocking validation/i);
+  assert.equal(fake.calls.length, 0);
+});
