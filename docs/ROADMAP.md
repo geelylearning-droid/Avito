@@ -419,7 +419,7 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 
 ### P1.16 — Unified Avito CTA copywriting skill
 
-**Status: SKILL CREATED AND ROUTED INTO THE COPYWRITING WORKFLOW; CI AND OPERATOR ACCEPTANCE PENDING.**
+**Status: SKILL CREATED, INTEGRATED AND CI-VERIFIED; OPERATOR ACCEPTANCE AND PERFORMANCE MEASUREMENT REMAIN OPEN.**
 
 - Added `skills/avito-cta-copywriting/SKILL.md` as the single specialized workflow for CTA design across NEW_BUILD, RESALE, RENTAL, HOUSE_LAND_COMMERCIAL.
 - Consolidated the research into one decision model: buyer task/readiness → one micro-commitment → concrete deliverable → one channel → confirmed delivery timing → truthful friction reducer.
@@ -429,4 +429,5 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - Added operational readiness, promise-fulfilment, anti-scarcity and platform-safety gates; lead magnets reuse the existing lead-magnet workflow, not a second asset system.
 - Added A/B experiment design and measurement guidance. Unsupported percentages, claims about chat/call/Favorites ranking weights, and neuroscience claims are not treated as facts; they remain hypotheses until official evidence or controlled agency data supports them.
 - Integrated the skill into the universal copywriting skill, new-build listing skill and new-build gallery skill. No duplicate copywriter, lead-magnet system, or scoring engine was created.
-- **Not done:** CI validation, operator review of CTA variants on real listings, current official Avito moderation/source verification, and empirical measurement of CTA performance. The skill does not claim conversion lift or ranking benefit.
+- **CI:** run `50364918557` passed repository sanity, TypeScript and all 1,025 tests (0 failures) for the skill creation commit `6521b2ff47fe79d9d2a53a948e4173608f1a6f5d`. Subsequent integration edits are documentation-only.
+- **Not done:** operator review of CTA variants on real listings, current official Avito moderation/source verification, and empirical measurement of CTA performance. The skill does not claim conversion lift or ranking benefit.
