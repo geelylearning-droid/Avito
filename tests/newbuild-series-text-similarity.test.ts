@@ -55,3 +55,29 @@ test("reports a duplicate pair but explicitly requires human review", () => {
   assert.equal(result.humanReviewRequired, true);
   assert.match(result.limitation, /не семантическая проверка/);
 });
+
+
+test("compares all 50 prior drafts plus the three newly generated variants", () => {
+  const priorDrafts = Array.from({ length: 49 }, (_, index) => ({
+    lotId: index % 2 === 0 ? "lot-2" : "lot-3",
+    title: "Предыдущий вариант " + index,
+    description: "Независимый текст предыдущего варианта с отдельным описанием и аргументами для покупателя номер " + index + ".",
+  }));
+  priorDrafts.push({
+    lotId: "lot-2",
+    title: "Квартира с видом на парк",
+    description: draftOne.description,
+  });
+  const generatedVariants = [0, 1, 2].map((index) => ({
+    lotId: "lot-1",
+    title: "Новый вариант " + index,
+    description: draftTwo.description,
+  }));
+  const result = reviewNewBuildSeriesTextSimilarity([...priorDrafts, ...generatedVariants]);
+  assert.equal(result.comparedDraftCount, 53);
+  assert.equal(result.comparedLotCount, 3);
+  assert.ok(result.possibleDuplicatePairs.some((pair) =>
+    (pair.firstLotId === "lot-2" && pair.secondLotId === "lot-1") ||
+    (pair.firstLotId === "lot-1" && pair.secondLotId === "lot-2"),
+  ));
+});
