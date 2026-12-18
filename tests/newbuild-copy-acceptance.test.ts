@@ -182,3 +182,22 @@ test("Metropol reference case stays non-publishable when location, delivery, dea
   assert.ok(report.hardBlockers.includes("ready_lead_magnet_missing"));
   assert.ok(report.managerQuestions.some((question) => question.includes("срок сдачи")));
 });
+
+
+test("payment calculation lead magnet is blocked without bank, rate, down payment, term and calculation inputs", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь, 12 этаж, 42,6 м². Платёж — 45 000 ₽ в месяц. Напишите в чат «Расчёт» — подготовим индивидуальный расчёт платежа в течение 15 минут."),
+    facts: completeFacts,
+    buyerBrief,
+    leadMagnetAssets: [{
+      kind: "PAYMENT_CALCULATION",
+      title: "Расчёт платежа",
+      ready: true,
+      approved: true,
+      deliverable: true,
+      deliverySla: "в течение 15 минут",
+      deliverableSummary: "индивидуальный расчёт платежа",
+    }],
+  });
+  assert.ok(report.hardBlockers.includes("monthly_payment_missing_required_inputs"));
+});
