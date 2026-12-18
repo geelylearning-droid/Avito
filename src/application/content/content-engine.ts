@@ -5,6 +5,8 @@ export interface VerifiedPropertyFact {
   key: string;
   value: string | number;
   provenance: Provenance;
+  /** Explicit recheck timestamp for volatile offer facts; not inferred from verifiedAt. */
+  checkedAt?: string;
 }
 
 export interface ContentDraftInput {
