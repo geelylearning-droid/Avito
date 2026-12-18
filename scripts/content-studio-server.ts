@@ -48,6 +48,7 @@ import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-
 import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
 import { reviewPassportFact, type PassportFactDecision } from "../src/application/property/review-passport-fact.js";
 import { updatePassportFactApplicability, type ApplicabilityDecision } from "../src/application/property/update-passport-fact-applicability.js";
+import { persistPassportApplicabilityDecision } from "../src/application/property/persist-passport-applicability-decision.js";
 import type { DocxPassportMapping } from "../src/integrations/property-collector/docx-passport-candidate-adapter.js";
 import { validatePropertyPassportDraft, type PropertyPassportDraft, type PassportScope } from "../src/domain/property-passport.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
@@ -1511,23 +1512,27 @@ const server = createServer(async (req, res) => {
           ...(typeof raw.effectiveAt === "string" ? { effectiveAt: raw.effectiveAt } : {}),
           ...(typeof raw.expiresAt === "string" ? { expiresAt: raw.expiresAt } : {}) };
       }
-      const store = new PostgresPropertyPassportStore(pool);
-      const latest = await store.getLatestVersion(passportApplicabilityMatch[1]!);
-      if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
-      if (latest.version !== Number(raw.expectedVersion)) {
-        sendJson(res, 409, { error: "Паспорт уже изменился. Обновите версию.", latestVersion: latest.version }); return;
-      }
       try {
         const now = new Date().toISOString();
-        const result = updatePassportFactApplicability({
-          passport: latest.snapshot, decision, reviewerId: accessUsername, reviewedAt: now, createId: () => randomUUID(),
+        const result = await persistPassportApplicabilityDecision({
+          store: new PostgresPropertyPassportStore(pool),
+          passportId: passportApplicabilityMatch[1]!,
+          expectedVersion: Number(raw.expectedVersion),
+          decision,
+          reviewerId: accessUsername,
+          reviewedAt: now,
+          createId: () => randomUUID(),
         });
-        const version = { id: randomUUID(), passportId: latest.passportId, version: latest.version + 1,
-          status: "DRAFT" as const, snapshot: result.passport, createdAt: now, createdBy: accessUsername };
-        const persistence = await store.saveVersion({ version, rawArtifacts: [] });
-        sendJson(res, 201, { version: { id: version.id, version: version.version, status: version.status },
-          passport: result.passport, applicability: result.applicability, persistence });
+        if (result.status === "NOT_FOUND") { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+        if (result.status === "CONFLICT") {
+          sendJson(res, 409, { error: "Паспорт уже изменился. Обновите версию.", latestVersion: result.latestVersion }); return;
+        }
+        sendJson(res, 201, result);
       } catch (error) {
+        const dbCode = isObject(error) && typeof error.code === "string" ? error.code : "";
+        if (dbCode === "23505") {
+          sendJson(res, 409, { error: "Версия паспорта уже создана параллельным запросом. Обновите паспорт." }); return;
+        }
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось изменить применимость факта." });
       }
       return;
