@@ -139,19 +139,19 @@ test("enforces response byte limits and safe option values", async () => {
   }), /positive safe integers/i);
 });
 
-test("public HTML fetcher honors the optional per-host rate limiter", async () => {
-  const hostLimiter = new HostRateLimiter({ minIntervalMs: 60_000, maxConcurrentPerHost: 1 });
+test("public HTML fetcher waits for the optional per-host rate limiter", async () => {
+  const hostLimiter = new HostRateLimiter({ minIntervalMs: 5, maxConcurrentPerHost: 1 });
+  let requests = 0;
   const options = {
     hostLimiter,
     resolveHost: async () => publicV4,
-    request: async () => response(),
+    request: async () => { requests += 1; return response(); },
   };
   const first = await fetchPublicHtml("https://developer.example.org/project", options);
+  const second = await fetchPublicHtml("https://developer.example.org/another-page", options);
   assert.equal(first.statusCode, 200);
-  await assert.rejects(
-    () => fetchPublicHtml("https://developer.example.org/another-page", options),
-    /retry after/i,
-  );
+  assert.equal(second.statusCode, 200);
+  assert.equal(requests, 2);
 });
 
 test("public HTML fetcher releases host leases when a request fails", async () => {
