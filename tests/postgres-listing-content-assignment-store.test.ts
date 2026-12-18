@@ -7,6 +7,9 @@ test("listing content assignment closes the old period and opens a new one atomi
   const client = {
     async query(sql:string,params?:unknown[]) {
       calls.push({sql,params});
+      if (sql.includes("FROM content_studio_users")) return {rows:[{id:"employee-1",role:"reviewer"}]};
+      if (sql.includes("FROM content_studio_property_grants")) return {rows:[{user_id:"employee-1"}]};
+      if (sql.includes("FROM properties")) return {rows:[{id:"property-1"}]};
       if (sql.includes("SELECT property_id FROM listings")) return {rows:[{property_id:"property-1"}]};
       if (sql.includes("SELECT property_id FROM content_versions")) return {rows:[{property_id:"property-1"}]};
       if (sql.includes("SELECT id,content_version_id,starts_at")) return {rows:[{id:"assignment-old",content_version_id:"version-old",starts_at:"2026-11-01T00:00:00.000Z"}]};
@@ -17,11 +20,16 @@ test("listing content assignment closes the old period and opens a new one atomi
   };
   const db = {async query(){return {rows:[]};},async connect(){return client;}};
   const store = new PostgresListingContentAssignmentStore(db);
-  const result = await store.assignVersion({propertyId:"property-1",listingId:"listing-1",contentVersionId:"version-new",assignedAt:"2026-11-08T12:00:00.000Z"});
+  const result = await store.assignVersion({propertyId:"property-1",listingId:"listing-1",contentVersionId:"version-new",assignedAt:"2026-11-08T12:00:00.000Z",actorUserId:"employee-1"});
   assert.deepEqual(result,{id:"assignment-new",startsAt:"2026-11-08T12:00:00.000Z",alreadyActive:false});
   assert.equal(calls[0]?.sql,"BEGIN");
-  assert.match(calls[4]?.sql ?? "",/UPDATE listing_content_assignments SET ends_at/);
-  assert.match(calls[5]?.sql ?? "",/INSERT INTO listing_content_assignments/);
+  assert.match(calls[1]?.sql ?? "",/content_studio_users.*FOR SHARE/);
+  assert.match(calls[2]?.sql ?? "",/content_studio_property_grants.*FOR SHARE/);
+  assert.match(calls[3]?.sql ?? "",/FROM properties.*FOR SHARE/);
+  assert.match(calls[4]?.sql ?? "",/FROM listings.*FOR UPDATE/);
+  assert.match(calls[5]?.sql ?? "",/FROM content_versions.*FOR SHARE/);
+  assert.match(calls[7]?.sql ?? "",/UPDATE listing_content_assignments SET ends_at/);
+  assert.match(calls[8]?.sql ?? "",/INSERT INTO listing_content_assignments/);
   assert.equal(calls.at(-1)?.sql,"COMMIT");
 });
 
@@ -30,6 +38,9 @@ test("listing content assignment rejects a version from another property", async
   const client = {
     async query(sql:string) {
       calls.push(sql);
+      if (sql.includes("FROM content_studio_users")) return {rows:[{id:"employee-1",role:"reviewer"}]};
+      if (sql.includes("FROM content_studio_property_grants")) return {rows:[{user_id:"employee-1"}]};
+      if (sql.includes("FROM properties")) return {rows:[{id:"property-1"}]};
       if (sql.includes("SELECT property_id FROM listings")) return {rows:[{property_id:"property-1"}]};
       if (sql.includes("SELECT property_id FROM content_versions")) return {rows:[{property_id:"property-2"}]};
       return {rows:[]};
@@ -39,11 +50,14 @@ test("listing content assignment rejects a version from another property", async
   const db = {async query(){return {rows:[]};},async connect(){return client;}};
   const store = new PostgresListingContentAssignmentStore(db);
   await assert.rejects(
-    () => store.assignVersion({propertyId:"property-1",listingId:"listing-1",contentVersionId:"version-2",assignedAt:"2026-11-08T12:00:00.000Z"}),
+    () => store.assignVersion({propertyId:"property-1",listingId:"listing-1",contentVersionId:"version-2",assignedAt:"2026-11-08T12:00:00.000Z",actorUserId:"employee-1"}),
     /не относится/,
   );
   assert.deepEqual(calls,[
     "BEGIN",
+    "SELECT id::text,role FROM content_studio_users WHERE id=$1::uuid AND is_active=true FOR SHARE",
+    "SELECT user_id FROM content_studio_property_grants WHERE user_id=$1::uuid AND property_id=$2::uuid FOR SHARE",
+    "SELECT id FROM properties WHERE id=$1::uuid FOR SHARE",
     "SELECT property_id FROM listings WHERE id=$1 AND platform='avito' FOR UPDATE",
     "SELECT property_id FROM content_versions WHERE id=$1 FOR SHARE",
     "ROLLBACK",
