@@ -63,3 +63,30 @@ test("revocation removes applicability only from the new snapshot", () => {
   assert.equal(result.passport.applicability?.length, 0);
   assert.equal(created.passport.applicability?.length, 1);
 });
+
+test("allows building-to-lot applicability only for lots in that building", () => {
+  const input = draft();
+  input.facts = [{ ...input.facts[0]!, scope: "BUILDING", subjectId: "building-1", factKey: "building.ceiling_height" }];
+  const result = updatePassportFactApplicability({
+    passport: input,
+    decision: { action: "CREATE", factId: "fact-1", targetScope: "LOT", targetSubjectIds: ["lot-1"], rationale: "Параметр корпуса распространяется на квартиру в этом корпусе." },
+    reviewerId: "manager-1", reviewedAt: at, createId: (() => { let n=0; return () => "building-lot-" + ++n; })(),
+  });
+  assert.deepEqual(result.applicability?.targetSubjectIds, ["lot-1"]);
+  assert.equal(result.passport.applicability?.length, 1);
+});
+test("rejects unavailable source and duplicate target IDs", () => {
+  const input = draft();
+  input.sources = input.sources.map(source => ({ ...source, accessStatus: "RESTRICTED" as const }));
+  assert.throws(() => updatePassportFactApplicability({
+    passport: input,
+    decision: { action: "CREATE", factId: "fact-1", targetScope: "BUILDING", targetSubjectIds: ["building-1"], rationale: "Причина." },
+    reviewerId: "manager-1", reviewedAt: at, createId: () => "new",
+  }), /доступный зарегистрированный источник/);
+  const available = draft();
+  assert.throws(() => updatePassportFactApplicability({
+    passport: available,
+    decision: { action: "CREATE", factId: "fact-1", targetScope: "BUILDING", targetSubjectIds: ["building-1", "building-1"], rationale: "Причина." },
+    reviewerId: "manager-1", reviewedAt: at, createId: (() => { let n=0; return () => "dup-" + ++n; })(),
+  }), /без повторов/);
+});
