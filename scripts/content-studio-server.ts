@@ -37,9 +37,17 @@ import { buildPromotionDoseLearningReport } from "../src/application/experiments
 import { loadAvitoConfig } from "../src/integrations/avito/config.js";
 import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
+import { isValidBasicAuth } from "../src/integrations/content-studio/basic-auth.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
-const port = Number(process.env.CONTENT_STUDIO_PORT ?? 4173);
+const port = Number(process.env.PORT ?? process.env.CONTENT_STUDIO_PORT ?? 4173);
+const accessUsername = process.env.CONTENT_STUDIO_ACCESS_USER ?? "operator";
+const accessPassword = process.env.CONTENT_STUDIO_ACCESS_PASSWORD;
+const authConfigured = !!accessPassword;
+const isLoopbackHost = host === "127.0.0.1" || host === "::1" || host === "localhost";
+if (!isLoopbackHost && (!accessPassword || accessPassword.length < 16)) {
+  throw new Error("Публичный Content Studio требует CONTENT_STUDIO_ACCESS_PASSWORD длиной не менее 16 символов");
+}
 const apiKey = process.env.OPENAI_API_KEY;
 const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
 const databaseUrl = process.env.DATABASE_URL?.trim();
@@ -597,17 +605,29 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
 }
 
 const server = createServer(async (req, res) => {
+  res.setHeader("x-content-type-options", "nosniff");
+  res.setHeader("x-frame-options", "DENY");
+  res.setHeader("referrer-policy", "no-referrer");
+  res.setHeader("cache-control", "no-store");
   try {
+    if (req.method === "GET" && req.url === "/health") {
+      sendJson(res, 200, { status: "ok" });
+      return;
+    }
+    if (authConfigured && !isValidBasicAuth(req.headers.authorization, accessUsername, accessPassword!)) {
+      res.writeHead(401, {
+        "content-type": "text/plain; charset=utf-8",
+        "www-authenticate": 'Basic realm="Content Studio", charset="UTF-8"',
+        "cache-control": "no-store",
+      });
+      res.end("Требуется авторизация");
+      return;
+    }
     if (req.method === "GET" && req.url === "/") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
       res.end(html);
       return;
     }
-    if (req.method === "GET" && req.url === "/health") {
-      sendJson(res, 200, { status: "ok", openaiConfigured: !!apiKey, databaseConfigured: !!contentStore, model: modelName });
-      return;
-    }
-
     if (req.method === "GET" && req.url === "/api/financial-center/latest") {
       if (!pool) { sendJson(res, 503, { error: "Для финансового центра настройте DATABASE_URL" }); return; }
       const latest = await pool.query<{
@@ -1121,5 +1141,6 @@ const server = createServer(async (req, res) => {
 });
 server.listen(port, host, () => {
   process.stdout.write("Content Studio: http://" + host + ":" + port + "\n");
+  if (authConfigured) process.stdout.write("Content Studio access authentication: enabled\n");
   if (!apiKey) process.stdout.write("Set OPENAI_API_KEY to enable generation.\n");
 });
