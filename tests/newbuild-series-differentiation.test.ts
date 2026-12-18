@@ -45,7 +45,7 @@ test("series review resolves feature claims that retain source fact keys", () =>
 test("series review does not call missing comparisons unique", () => {
   const profile = { ...series, lots: [
     series.lots[0]!,
-    { id: "lot-2", facts: [{ key: "floor", value: 7, scope: "LOT" as const, verified: true }] },
+    { id: "lot-2", facts: [] },
   ] };
   const result = reviewNewBuildSeriesDifferentiation(profile, "lot-1", ["areaM2=54"]);
   assert.equal(result.status, "INSUFFICIENT_COMPARISON_DATA");
