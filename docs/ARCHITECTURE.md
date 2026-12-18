@@ -355,6 +355,8 @@ The first release is bounded, read-oriented and human-reviewed. It does not bypa
 ### Implemented collector adapters (first slice)
 
 - `src/integrations/property-collector/structured-page-extractor.ts`: deterministic extraction from supplied HTML using JSON-LD, Open Graph, meta description and page title; emits source-located candidates and diagnostics.
+- `src/integrations/property-collector/safe-http-fetcher.ts`: bounded public HTML fetch using built-in Node HTTP(S), DNS resolution pinned to validated public addresses, redirect revalidation, private/reserved IP rejection, credential-free requests, timeout, HTML-only content types and response-size limits. This is a fetch boundary, not a crawler.
+- Fetcher security regression tests passed in CI run `50318590985` (926 tests, 0 failures) on 2026-12-18.
 - `src/integrations/property-collector/passport-candidate-adapter.ts`: maps candidates into the passport evidence model. Caller must explicitly provide scope and subject; all extracted values remain CANDIDATE.
 - `src/integrations/property-collector/passport-newbuild-intake-adapter.ts`: maps Complex / Building / Lot facts and media into the existing NewBuild Intake. Building-level facts/media retain their building ID; claim/media checks only consider the selected lot's building.
 - `src/domain/passport-fact-policy.ts`: applies field-specific source authority and freshness windows; conflicting confirmed observations block validation. Price/availability/financing use a one-day window and authorized inventory/operator confirmation; handover and stable property/project facts use their own authority and freshness policies; location facts use map/operator sources with a 30-day window.
