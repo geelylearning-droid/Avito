@@ -430,6 +430,9 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
       priorityReason: priorityRule?.reason ?? "Дополнительный критерий для уточнения покупательского сценария.",
     }];
   }).sort((a, b) => {
+    const aOperatorPriority = operatorPriority.has(a.factKey) ? 0 : 1;
+    const bOperatorPriority = operatorPriority.has(b.factKey) ? 0 : 1;
+    if (aOperatorPriority !== bOperatorPriority) return aOperatorPriority - bOperatorPriority;
     const rank = { CRITICAL: 0, HIGH: 1, NORMAL: 2 };
     return rank[a.priority] - rank[b.priority];
   });
