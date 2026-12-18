@@ -143,3 +143,19 @@ test("refuses a passport snapshot with blocking validation issues", async () => 
   await assert.rejects(() => store.saveVersion({ version: invalid, rawArtifacts: [] }), /blocking validation/i);
   assert.equal(fake.calls.length, 0);
 });
+
+test("does not persist an APPROVED version while any fact remains a candidate", async () => {
+  const fake = fakePool();
+  const store = new PostgresPropertyPassportStore(fake.pool);
+  const approved = {
+    ...version,
+    status: "APPROVED" as const,
+    approvedBy: "manager-1",
+    approvedAt: "2026-12-18T13:00:00.000Z",
+  };
+  await assert.rejects(() => store.saveVersion({
+    version: approved,
+    rawArtifacts: [{ artifactId: "artifact-1", content: html }],
+  }), /unreviewed approved snapshot/i);
+  assert.equal(fake.calls.length, 0);
+});
