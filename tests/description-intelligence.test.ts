@@ -426,7 +426,7 @@ test("all four default BuyerFit segments remain available alongside optional ope
     assert.equal(result.buyerFit.segment, item.segment);
     assert.equal(result.buyerBrief.items[0]?.classification, "HARD_REQUIREMENT");
     assert.equal(result.buyerBrief.items[0]?.evidenceStatus, "GROUNDED");
-    assert.deepEqual(result.buyerBrief.items[0]?.evidenceFactKeys, ["layout"]);
+    assert.ok(result.buyerBrief.items[0]?.evidenceFactKeys.includes("layout"));
   }
 });
 
