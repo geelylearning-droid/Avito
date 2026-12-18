@@ -697,6 +697,17 @@ function passportRenderCopyLotOptions(){
  if(lots.some(lot=>lot.id===previous))select.value=previous;
  document.getElementById("passport-copy-generate").disabled=!passportWorkspaceState||lots.length===0;
 }
+function passportRenderNewBuildAcceptance(report){
+ if(!report)return "";
+ const criteria=(report.criteria||[]).map(item=>'<li>'+esc(item.key)+': '+esc(String(item.score))+'/'+esc(String(item.maximumScore))+'</li>').join("");
+ const blockers=(report.hardBlockers||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
+ const questions=(report.managerQuestions||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
+ return '<details style="margin-top:10px"><summary>Проверка требований покупателя и качества: '+esc(String(report.score))+'/10 · '+esc(report.status)+'</summary>'+
+  (criteria?'<p><strong>Критерии</strong></p><ul>'+criteria+'</ul>':'')+
+  (blockers?'<p><strong>Блокирующие пробелы</strong></p><ul>'+blockers+'</ul>':'')+
+  (questions?'<p><strong>Что уточнить</strong></p><ul>'+questions+'</ul>':'')+
+  '<p class="muted">Автоматическая редакционная проверка не заменяет проверку сотрудника.</p></details>';
+}
 async function passportGenerateFromSelectedLot(){
  const status=document.getElementById("passport-copy-status"),results=document.getElementById("passport-copy-results");
  if(!passportWorkspaceState){status.textContent="Сначала откройте паспорт.";return;}
@@ -721,7 +732,7 @@ async function passportGenerateFromSelectedLot(){
   }
   status.textContent="Создано вариантов: "+data.variants.length+" · паспорт v"+data.passportVersion+" · сохранено: "+(data.saved?"да":"нет")+" · проверка текста пройдена: "+(data.publicationReady?"да":"нет")+" · публикация требует отдельного подтверждения сотрудника.";
   const issueCards=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.severity)+' · '+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
-  results.innerHTML=issueCards+(data.variants||[]).map(variant=>'<article class="result"><div class="result-top"><strong>'+esc(variant.angle)+'</strong><span class="verdict '+(variant.complianceStatus==="PASSED"?"ok":"review")+'">'+esc(variant.complianceStatus)+'</span></div><h4>'+esc(variant.title)+'</h4><p>'+esc(variant.description)+'</p><details><summary>Факты и источники ('+variant.usedFacts.length+')</summary>'+(variant.usedFacts||[]).map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance.sourceRecordId||"")+' · '+esc(item.provenance.evidenceReference||"")+'</p>').join("")+'</details></article>').join("");
+  results.innerHTML=issueCards+(data.variants||[]).map(variant=>'<article class="result"><div class="result-top"><strong>'+esc(variant.angle)+'</strong><span class="verdict '+(variant.complianceStatus==="PASSED"?"ok":"review")+'">'+esc(variant.complianceStatus)+'</span></div><h4>'+esc(variant.title)+'</h4><p>'+esc(variant.description)+'</p><details><summary>Факты и источники ('+variant.usedFacts.length+')</summary>'+(variant.usedFacts||[]).map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance.sourceRecordId||"")+' · '+esc(item.provenance.evidenceReference||"")+'</p>').join("")+'</details>'+passportRenderNewBuildAcceptance(variant.newBuildAcceptance)+'</article>').join("");
  }catch(error){status.textContent=error.message||"Не удалось создать объявление.";}
  finally{button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0;}
 }
