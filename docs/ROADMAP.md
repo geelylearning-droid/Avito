@@ -387,18 +387,16 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 
 ### P1.13 — normalized property fact/evidence read model
 
-**Status: IMPLEMENTED IN CODE; CI PASSED (1,016 tests, 0 failures); PostgreSQL migration verification pending.**
+**Status: IMPLEMENTED; UNIT AND REAL-POSTGRESQL DISPOSABLE-DATABASE ACCEPTANCE CI-VERIFIED. Production/target database migration and operator acceptance remain open.**
 
-- Reuse the existing canonical domain model and JSON Schema; no parallel fact schema introduced.
-- Added migration 0057 with immutable version-scoped relational projection tables for subjects, sources, artifact metadata, evidence, fact observations, applicability + explicit targets, and media.
-- Added indexes for fact-key/scope/subject/version lookup, status, source authority and evidence locator.
-- Added `property_passport_latest_facts` view for the latest saved passport version.
-- Updated `PostgresPropertyPassportStore.saveVersion` to persist snapshot + normalized projection + raw artifact bytes in one transaction.
-- Added tests asserting projection rows are written and any projection failure rolls back the entire version transaction. CI run `50359941911` passed TypeScript, repository sanity and all 1,016 tests (0 failures).
-- Canonical JSON snapshot remains source of truth; SQL projection is read-only and append-only.
-- Notion remains interim operator review UI and is not represented as a normalized evidence database.
-
-**Acceptance still required:** full CI green; PostgreSQL migration test for 0055–0057; multi-phase fixture covering COMPLEX/BUILDING/LOT and applicability; read-only query/repository API; only then authorized application to target database with backup. No production DB migration has been run.
+- Reused the canonical passport domain model and JSON Schema; no parallel fact schema introduced.
+- Migration 0057 adds immutable, version-scoped relational projections for subjects, sources, artifact metadata, evidence, fact observations, applicability relations/finite targets and media. The immutable JSON snapshot remains the canonical source of truth.
+- `PostgresPropertyPassportStore.saveVersion` writes the snapshot, normalized projection and raw artifact bytes in one transaction. Projection failure rolls back the full version transaction.
+- Added `property_passport_latest_facts` and the read-only `listNormalizedFacts` repository query. The authenticated operator endpoint and Content Studio fact/evidence register are covered by their own CI regressions.
+- PR #267 added a real PostgreSQL integration fixture to the existing GitHub Actions PostgreSQL 18 disposable database test. It applies migrations 0055–0057 to a fresh temporary database and saves a synthetic multi-phase passport with one COMPLEX, two BUILDING and two LOT subjects; facts across all three scopes; explicit COMPLEX → BUILDING, COMPLEX → LOT and BUILDING → LOT relations; and three immutable snapshots (before applicability, with all relations, and after one relation is revoked).
+- The integration acceptance verifies actual `saveVersion`, `listVersions`, `getLatestVersion`, `listNormalizedFacts`, the latest-facts view, JSONB number preservation, finite applicability targets and historical version-2 relation/snapshot retention after version 3 removes one relation. The fixture is synthetic and isolated to a disposable database.
+- PR #267 merged as `b9ec6ef6c3b32c5062cc27e758ba2f331a1e4873`; PR CI run `50403306227` passed repository sanity, typecheck and tests, including the PostgreSQL migration-chain integration test. Main push CI run `50403487641` also passed repository sanity, typecheck and tests.
+- **Still open:** apply migrations 0055–0057 to the actual target database only after the owner confirms the exact database and backup; verify the live Content Studio UI and representative manager journey. No production database migration or live data acceptance is claimed.
 
 ### P1.14 — operator read access to normalized passport facts
 
