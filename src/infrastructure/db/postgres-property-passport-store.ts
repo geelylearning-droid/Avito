@@ -95,24 +95,44 @@ export class PostgresPropertyPassportStore {
         ],
       );
 
-      for (const item of prepared) {
-        await client.query(
-          `INSERT INTO property_source_artifacts
-            (artifact_id, passport_id, passport_version, source_id, url, media_type, sha256, byte_size, content, captured_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-          [
-            item.artifact.id,
-            version.passportId,
-            version.version,
-            item.artifact.sourceId,
-            item.artifact.url,
-            item.artifact.mediaType,
-            item.artifact.sha256.toLowerCase(),
-            item.bytes.byteLength,
-            item.bytes,
-            item.artifact.capturedAt,
-          ],
+      const preparedById = new Map(prepared.map((item) => [item.artifact.id, item]));
+      for (const artifact of version.snapshot.artifacts.filter((item) =>
+        item.url && ["text/html", "application/xhtml+xml"].includes(item.mediaType))) {
+        const item = preparedById.get(artifact.id);
+        if (item) {
+          await client.query(
+            `INSERT INTO property_source_artifacts
+              (artifact_id, passport_id, passport_version, source_id, url, media_type, sha256, byte_size, content, captured_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+            [
+              item.artifact.id,
+              version.passportId,
+              version.version,
+              item.artifact.sourceId,
+              item.artifact.url,
+              item.artifact.mediaType,
+              item.artifact.sha256.toLowerCase(),
+              item.bytes.byteLength,
+              item.bytes,
+              item.artifact.capturedAt,
+            ],
+          );
+          continue;
+        }
+
+        const existing = await client.query(
+          "SELECT source_id, url, media_type, sha256, byte_size FROM property_source_artifacts WHERE artifact_id=$1 AND passport_id=$2",
+          [artifact.id, version.passportId],
         );
+        const stored = existing.rows[0];
+        if (!stored ||
+            String(stored.source_id) !== artifact.sourceId ||
+            String(stored.url) !== artifact.url ||
+            String(stored.media_type) !== artifact.mediaType ||
+            String(stored.sha256).trim() !== artifact.sha256.toLowerCase() ||
+            Number(stored.byte_size) !== artifact.byteSize) {
+          throw new Error(`HTML source artifact ${artifact.id} is missing from durable storage or its metadata does not match.`);
+        }
       }
 
       await client.query("COMMIT");
