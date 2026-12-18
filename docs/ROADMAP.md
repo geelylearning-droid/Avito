@@ -605,6 +605,16 @@ One evidence-aware optimization loop across structured title fields, title where
 - Main-line follow-up is still required for actual API/CRM access, source-backed operator acceptance and any future runtime integration. No live account was accessed or modified.
 
 
+### P1.22.1 — analytics intake architecture gap audit (2026-12-19)
+
+**Status: READ-ONLY CODE/DOCUMENTATION AUDIT COMPLETE; NO RUNTIME CHANGES.**
+
+- Recorded the existing Avito Stats sync, CRM event import, stable lead/deal attribution, independent completeness watermarks, economic snapshot, daily listing trends, reconciliation/coverage and experiment read-model owners in `docs/audits/AVITO_ANALYTICS_INTAKE_GAP_AUDIT.md`.
+- Confirmed that the principal software paths already exist. The remaining blockers are source-backed: authorized live Avito account/scope and Stats reconciliation; a real CRM event-history export with stable source links and trustworthy completeness watermarks; historical inventory/ownership snapshots; and authoritative platform delivery evidence for causal experiment claims.
+- The common creative experiment read model remains TITLE/DESCRIPTION only. Generic controlled evidence remains ineligible because `deliveryVerified=false`. Cover/gallery lifecycle and CTA/JTBD component snapshots remain deferred under the existing P1.20 hold.
+- **Decision:** do not create a second collector, CRM connector, cohort engine, analytics database, experiment store or dashboard. P1.15 real-LOT operator acceptance remains the immediate product gate. Resume live ingestion only after explicit owner authorization; resume P1.20 expansion only after P1.15 acceptance.
+- No live Avito/CRM access, credentials, production DB changes or additional tests were used.
+
 ### P1.22 synthetic method acceptance — DOCUMENTED
 
 - Applied `skills/avito-listing-analytics/SKILL.md` to the existing seven-day synthetic LOT 248 funnel in `docs/NEWBUILD_SYNTHETIC_ACCEPTANCE.md`.
