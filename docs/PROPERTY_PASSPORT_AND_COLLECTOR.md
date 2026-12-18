@@ -299,3 +299,12 @@ No third-party source is adopted as a dependency by this document. Every reuse m
 
 
 **Manager applicability controls:** P1.12 now includes an application decision service and Content Studio controls for explicit finite target sets, evidence-backed manager rationale, and revocation through new immutable passport versions. This implementation is committed but awaits CI and representative DOCX acceptance; see `docs/ROADMAP.md`.
+
+
+## Normalized fact registry — P1.13 implementation
+
+The canonical domain model and JSON Schema already defined `PassportSource`, `PassportSourceArtifact`, `PassportEvidence`, `PassportFactObservation`, `PassportFactApplicability` and media. Migration 0055/0056 stored immutable version snapshots and raw HTML/DOCX bytes, but did not expose per-fact rows for SQL queries.
+
+Migration `0057_property_passport_fact_registry.sql` now adds an immutable, version-scoped relational projection for subjects, sources, artifact metadata, evidence, facts, applicability and media. `PostgresPropertyPassportStore.saveVersion` writes the JSON snapshot, projection rows and raw artifact bytes atomically. The snapshot remains canonical; the projection is not independently editable. A latest-version fact view supports read-only queries.
+
+**Not yet complete:** run the full CI suite; validate migration 0057 against a disposable PostgreSQL instance; verify a multi-phase fixture with COMPLEX/BUILDING/LOT subjects and explicit applicability; add read-only repository/query APIs for operator screens; apply migrations 0055–0057 to the target database only after an authorized operator confirms the database and backup. No live database migration is claimed.
