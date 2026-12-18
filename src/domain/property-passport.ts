@@ -267,6 +267,7 @@ export function validatePropertyPassportVersion(
 
 export function validatePropertyPassportDraft(
   draft: PropertyPassportDraft,
+  asOf = new Date().toISOString(),
 ): PassportValidationReport {
   const issues: PassportValidationIssue[] = [];
   if (draft.schemaVersion !== "1.0") {
@@ -548,7 +549,7 @@ export function validatePropertyPassportDraft(
     }
   }
 
-  issues.push(...evaluatePassportFactPolicies(draft));
+  issues.push(...evaluatePassportFactPolicies(draft, asOf));
 
   const status = issues.some((issue) => issue.severity === "BLOCK")
     ? "BLOCKED"
