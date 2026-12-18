@@ -6,6 +6,7 @@ import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 import { analyzeDescriptionIntelligence, type BuyerBriefInput } from "../src/application/content/description-intelligence.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
+import { generateNewBuildVariantsFromLatestPassport } from "../src/application/content/passport-newbuild-copywriter.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { exactPhotoHash, findExactDuplicates } from "../src/application/media/photo-intelligence.js";
@@ -1976,6 +1977,80 @@ const server = createServer(async (req, res) => {
         });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось собрать паспорт объекта." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/property-passport/draft") {
+      if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
+      if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
+      const raw = await readBody(req, 100_000);
+      if (!isObject(raw) ||
+          typeof raw.passportId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.passportId) ||
+          typeof raw.selectedLotId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.selectedLotId) ||
+          !["PLANNED", "UNDER_CONSTRUCTION", "COMMISSIONED", "UNKNOWN"].includes(String(raw.constructionStage)) ||
+          (raw.audience !== undefined && (typeof raw.audience !== "string" || raw.audience.length > 500))) {
+        sendJson(res, 400, { error: "Укажите passportId, selectedLotId и допустимую constructionStage; audience необязателен." }); return;
+      }
+      try {
+        const store = new PostgresPropertyPassportStore(pool);
+        const model = new OpenAICopywriterModel(apiKey, modelName);
+        const result = await generateNewBuildVariantsFromLatestPassport(store, model, {
+          passportId: raw.passportId,
+          selectedLotId: raw.selectedLotId,
+          constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
+          ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
+        });
+        if (result.status === "BLOCKED") {
+          sendJson(res, 422, {
+            error: "Паспорт не прошёл обязательные проверки для генерации объявления.",
+            passportId: result.passportId,
+            passportVersion: result.passportVersion,
+            selectedLotId: result.selectedLotId,
+            intakeStatus: result.intakeStatus,
+            issues: result.issues,
+          });
+          return;
+        }
+        const saved = contentStore
+          ? await contentStore.saveDraft(result.variants[0]?.content
+              ? result.variants[0].content.propertyId === result.variants[0].content.propertyId
+                ? result.variants[0].content as unknown as Property
+                : result.variants[0].content as unknown as Property
+              : result.input!.property,
+            result.variants.map(({ angle, content }) => ({
+              ...content,
+              generator: { ...content.generator, provider: "openai", model: modelName, angle,
+                passportId: result.passportId, passportVersion: result.passportVersion },
+            })))
+          : false;
+        sendJson(res, 200, {
+          passportId: result.passportId,
+          passportVersion: result.passportVersion,
+          selectedLotId: result.selectedLotId,
+          intakeStatus: result.intakeStatus,
+          issues: result.issues,
+          model: modelName,
+          generatedAt: new Date().toISOString(),
+          saved,
+          variants: result.variants.map(({ angle, content, critique, newBuildAcceptance }) => ({
+            id: content.id,
+            angle,
+            title: content.title,
+            description: content.description,
+            complianceStatus: content.complianceStatus,
+            critique,
+            newBuildAcceptance,
+            usedFacts: content.claims.map((claim) => ({
+              claim: claim.claim,
+              provenance: claim.provenance,
+            })),
+          })),
+          publicationReady: result.variants.some((variant) => variant.content.complianceStatus === "PASSED"),
+          note: "Черновики созданы из выбранной версии паспорта и не публикуются автоматически. Перед публикацией обязательна проверка сотрудником.",
+        });
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось создать объявление из паспорта." });
       }
       return;
     }
