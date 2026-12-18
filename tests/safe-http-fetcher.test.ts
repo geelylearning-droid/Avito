@@ -28,6 +28,7 @@ test("classifies private, reserved and public IP address ranges", () => {
     assert.equal(isPublicIpAddress(address), false, address);
   }
   assert.equal(isPublicIpAddress("93.184.216.34"), true);
+  assert.equal(isPublicIpAddress("192.0.1.1"), true);
   assert.equal(isPublicIpAddress("2606:4700:4700::1111"), true);
 });
 
