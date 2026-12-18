@@ -794,7 +794,8 @@ passportCreateButton.addEventListener("click",async()=>{
   const response=await fetch("/api/property-passport",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось создать паспорт");
   passportWorkspaceState={passportId:data.passportId,sourceId:data.sourceId,passport:data.passport,version:data.version.version};
-  passportUploadFields.hidden=false;
+  passportUploadFields.hidden=false;passportReviewFields.hidden=false;
+  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();
   passportStatus.textContent="Паспорт создан: "+data.passportId+". Теперь загрузите DOCX. Версия 1 сохранена как DRAFT.";
   await passportRefreshFactRegistry();
   await passportRefreshVersions();
