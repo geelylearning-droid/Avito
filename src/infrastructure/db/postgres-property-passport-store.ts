@@ -61,6 +61,115 @@ export interface PassportVersionSummary {
   createdBy: string;
 }
 
+async function persistNormalizedPassportProjection(
+  client: DbClient,
+  version: PropertyPassportVersion,
+): Promise<void> {
+  const snapshot = version.snapshot;
+  const passportId = version.passportId;
+  const passportVersion = version.version;
+
+  const subjects = [
+    {
+      scope: "COMPLEX", id: snapshot.complex.id, parentScope: null, parentId: null,
+      name: snapshot.complex.name, city: snapshot.complex.city, unitReference: null,
+    },
+    ...snapshot.buildings.map((item) => ({
+      scope: "BUILDING", id: item.id, parentScope: "COMPLEX", parentId: item.complexId,
+      name: item.name, city: null, unitReference: null,
+    })),
+    ...snapshot.lots.map((item) => ({
+      scope: "LOT", id: item.id, parentScope: "BUILDING", parentId: item.buildingId,
+      name: item.unitReference, city: null, unitReference: item.unitReference,
+    })),
+  ];
+  for (const subject of subjects) {
+    await client.query(
+      `INSERT INTO property_passport_subjects
+        (passport_id, passport_version, subject_scope, subject_id, parent_scope, parent_subject_id, display_name, city, unit_reference)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [passportId, passportVersion, subject.scope, subject.id, subject.parentScope, subject.parentId,
+        subject.name, subject.city, subject.unitReference],
+    );
+  }
+
+  for (const source of snapshot.sources) {
+    await client.query(
+      `INSERT INTO property_passport_sources
+        (passport_id, passport_version, source_id, kind, authority, evidence_class, title, url, access_status, registered_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [passportId, passportVersion, source.id, source.kind, source.authority, source.evidenceClass,
+        source.title, source.url ?? null, source.accessStatus, source.registeredAt],
+    );
+  }
+
+  for (const artifact of snapshot.artifacts) {
+    await client.query(
+      `INSERT INTO property_passport_artifacts
+        (passport_id, passport_version, artifact_id, source_id, url, storage_ref, media_type, sha256, byte_size, captured_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [passportId, passportVersion, artifact.id, artifact.sourceId, artifact.url ?? null,
+        artifact.storageRef ?? null, artifact.mediaType, artifact.sha256.toLowerCase(), artifact.byteSize, artifact.capturedAt],
+    );
+  }
+
+  for (const evidence of snapshot.evidence) {
+    await client.query(
+      `INSERT INTO property_passport_evidence
+        (passport_id, passport_version, evidence_id, source_id, artifact_id, locator_kind, locator, excerpt)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [passportId, passportVersion, evidence.id, evidence.sourceId, evidence.artifactId ?? null,
+        evidence.locatorKind, evidence.locator, evidence.excerpt ?? null],
+    );
+  }
+
+  for (const fact of snapshot.facts) {
+    await client.query(
+      `INSERT INTO property_passport_facts
+        (passport_id, passport_version, fact_id, fact_key, subject_scope, subject_id, raw_value, normalized_value, unit,
+         source_id, evidence_id, status, extraction_method, confidence, observed_at, effective_at, reviewed_by,
+         reviewed_at, checked_at, checked_by, check_evidence_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
+      [passportId, passportVersion, fact.id, fact.factKey, fact.scope, fact.subjectId,
+        fact.rawValue === undefined ? null : JSON.stringify(fact.rawValue),
+        fact.normalizedValue === undefined ? null : JSON.stringify(fact.normalizedValue),
+        fact.unit ?? null, fact.sourceId, fact.evidenceId, fact.status, fact.extractionMethod,
+        fact.confidence, fact.observedAt, fact.effectiveAt ?? null, fact.reviewedBy ?? null,
+        fact.reviewedAt ?? null, fact.checkedAt ?? null, fact.checkedBy ?? null, fact.checkEvidenceId ?? null],
+    );
+  }
+
+  for (const relation of snapshot.applicability ?? []) {
+    await client.query(
+      `INSERT INTO property_passport_applicability
+        (passport_id, passport_version, applicability_id, fact_id, target_scope, evidence_id, rationale,
+         reviewed_by, reviewed_at, effective_at, expires_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      [passportId, passportVersion, relation.id, relation.factId, relation.targetScope, relation.evidenceId,
+        relation.rationale, relation.reviewedBy, relation.reviewedAt, relation.effectiveAt ?? null, relation.expiresAt ?? null],
+    );
+    for (const targetSubjectId of relation.targetSubjectIds) {
+      await client.query(
+        `INSERT INTO property_passport_applicability_targets
+          (passport_id, passport_version, applicability_id, target_scope, target_subject_id)
+         VALUES ($1,$2,$3,$4,$5)`,
+        [passportId, passportVersion, relation.id, relation.targetScope, targetSubjectId],
+      );
+    }
+  }
+
+  for (const media of snapshot.media) {
+    await client.query(
+      `INSERT INTO property_passport_media
+        (passport_id, passport_version, media_id, subject_scope, subject_id, kind, source_id, artifact_id,
+         rights_status, captured_at, display_label)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      [passportId, passportVersion, media.id, media.subjectScope, media.subjectId, media.kind, media.sourceId,
+        media.artifactId ?? null, media.rightsStatus, media.capturedAt ?? null, media.displayLabel ?? null],
+    );
+  }
+}
+
 /**
  * Append-only PostgreSQL storage for a validated passport snapshot and its raw
  * public HTML evidence. Database schema changes are applied only by migrations.
@@ -209,6 +318,8 @@ export class PostgresPropertyPassportStore {
           version.approvedAt ?? null,
         ],
       );
+
+      await persistNormalizedPassportProjection(client, version);
 
       const preparedById = new Map(prepared.map((item) => [item.artifact.id, item]));
       for (const artifact of version.snapshot.artifacts.filter((item) =>
