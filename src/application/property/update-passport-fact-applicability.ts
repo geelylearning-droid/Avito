@@ -22,23 +22,24 @@ export function updatePassportFactApplicability(input: {
     throw new Error("Укажите проверяющего, дату и основание решения (до 1000 символов).");
   }
   const current = input.passport.applicability ?? [];
-  if (input.decision.action === "REVOKE") {
-    const existing = current.find((item) => item.id === input.decision.applicabilityId);
+  const decision = input.decision;
+  if (decision.action === "REVOKE") {
+    const existing = current.find((item) => item.id === decision.applicabilityId);
     if (!existing) throw new Error("Связь применимости не найдена в текущей версии.");
     const passport = { ...input.passport, applicability: current.filter((item) => item.id !== existing.id) };
     return { passport };
   }
 
-  const fact = input.passport.facts.find((item) => item.id === input.decision.factId);
+  const fact = input.passport.facts.find((item) => item.id === decision.factId);
   if (!fact) throw new Error("Исходный факт не найден.");
   const source = input.passport.sources.find((item) => item.id === fact.sourceId);
   if (!source || source.accessStatus !== "ALLOWED") throw new Error("Для применимости нужен доступный зарегистрированный источник факта.");
   if (fact.scope === "LOT") throw new Error("Факт квартиры нельзя распространять на другие объекты.");
-  if ((fact.scope === "COMPLEX" && input.decision.targetScope !== "BUILDING" && input.decision.targetScope !== "LOT") ||
+  if ((fact.scope === "COMPLEX" && decision.targetScope !== "BUILDING" && input.decision.targetScope !== "LOT") ||
       (fact.scope === "BUILDING" && input.decision.targetScope !== "LOT")) {
     throw new Error("Разрешены только связи ЖК → корпус/квартира и корпус → квартира.");
   }
-  const targets = [...new Set(input.decision.targetSubjectIds.map((id) => id.trim()).filter(Boolean))];
+  const targets = [...new Set(decision.targetSubjectIds.map((id) => id.trim()).filter(Boolean))];
   if (!targets.length || targets.length !== input.decision.targetSubjectIds.length) {
     throw new Error("Выберите хотя бы один конкретный корпус или квартиру без повторов.");
   }
@@ -63,8 +64,8 @@ export function updatePassportFactApplicability(input: {
     rationale,
     reviewedBy: reviewerId,
     reviewedAt: input.reviewedAt,
-    ...(input.decision.effectiveAt ? { effectiveAt: input.decision.effectiveAt } : {}),
-    ...(input.decision.expiresAt ? { expiresAt: input.decision.expiresAt } : {}),
+    ...(decision.effectiveAt ? { effectiveAt: input.decision.effectiveAt } : {}),
+    ...(decision.expiresAt ? { expiresAt: input.decision.expiresAt } : {}),
   };
   const passport = {
     ...input.passport,
