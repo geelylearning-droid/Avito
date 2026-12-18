@@ -1,19 +1,20 @@
-import type { PropertyPassportDraft, PropertyPassportVersion, PassportSource } from "../../domain/property-passport.js";
+import type { PropertyPassportDraft, PropertyPassportVersion, PassportSource, PassportValidationReport } from "../../domain/property-passport.js";
 import {
   collectDeveloperSiteCandidates,
   type DeveloperCollectorOptions,
 } from "../../integrations/property-collector/collect-developer-site.js";
 import { mergeDeveloperCollectionIntoPassport } from "../../integrations/property-collector/merge-collection-into-passport.js";
-import {
-  type RawPassportArtifactContent,
-  type SavePropertyPassportVersionResult,
-} from "../../infrastructure/db/postgres-property-passport-store.js";
-
 export interface PropertyPassportVersionStore {
   saveVersion(input: {
     version: PropertyPassportVersion;
-    rawArtifacts: readonly RawPassportArtifactContent[];
-  }): Promise<SavePropertyPassportVersionResult>;
+    rawArtifacts: readonly { artifactId: string; content: Uint8Array }[];
+  }): Promise<{
+    versionId: string;
+    passportId: string;
+    version: number;
+    artifactCount: number;
+    validation: PassportValidationReport;
+  }>;
 }
 
 export interface IngestDeveloperSiteInput {
@@ -34,7 +35,7 @@ export interface IngestDeveloperSiteResult {
   passport: PropertyPassportDraft;
   collection: Awaited<ReturnType<typeof collectDeveloperSiteCandidates>>;
   passportValidation: ReturnType<typeof mergeDeveloperCollectionIntoPassport>["validation"];
-  persistence: SavePropertyPassportVersionResult;
+  persistence: Awaited<ReturnType<PropertyPassportVersionStore["saveVersion"]>>;
 }
 
 /**
