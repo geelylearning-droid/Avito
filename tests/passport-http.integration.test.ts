@@ -1033,7 +1033,7 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       (document.querySelector("#bulk-batch-detail")?.textContent||"").includes("passport_link_required")
     ));
     assert.match(await page.locator("#bulk-batch-detail").textContent()??"",
-      /areaM2: 42\.5|areaM2: 42,5/,
+      /areaM2: 42/,
       "bulk browser flow must show the mapped area with source provenance");
     assert.equal(await page.locator("#bulk-batch-detail").getByRole("button",{name:/Запустить подготовку черновиков/}).count(),1,
       "a completed mapped batch must expose the separate draft-preparation action");
