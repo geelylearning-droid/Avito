@@ -193,3 +193,20 @@ A new feature is in scope only if it:
 - creates durable proprietary learning.
 
 Do not recreate Avito's native descriptive analytics or add vanity metrics. Do not increase statistical complexity until the data and economic estimators are validated.
+
+
+## P1.4–P2.0 — Property Passport & Developer Data Collector
+
+**Status: PLAN DOCUMENTED; implementation not yet started.** Architecture, end-to-end algorithm, canonical scopes, reuse/licensing decisions and acceptance gates are specified in `docs/PROPERTY_PASSPORT_AND_COLLECTOR.md`.
+
+This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPERTY_INVENTORY_SOURCE_CONTRACT`, `Description Intelligence` and NewBuild copy/gallery pipeline. It must not create a second source-of-truth store or duplicate the current content acceptance rules.
+
+1. **P1.4 — Prior-art/current-code audit.** Inspect PropertyWebScraper extraction, URL validation, mappings and tests; inspect MIT realtor-agent skills; compare with current intake/provenance. Confirmed MIT license for PropertyWebScraper, Hoang's real-estate skills and Avito MCP plugin. The inspected immoJUMP license restricts integration into products offered to third parties, so do not bundle/copy its skills. The inspected REAL-ESTATE-SCRAPPER repository had no LICENSE file; code reuse is blocked pending explicit permission/license. Skill.sh catalogue coverage remains unverified. Exit: component reuse matrix and dependency decision.
+2. **P1.5 — Passport/evidence contract.** Versioned Complex / Building / Lot and Source / Artifact / Evidence / FactObservation / MediaAsset / PassportVersion contracts; field-level provenance, authority, freshness and conflict semantics; compatibility adapter to existing NewBuild Intake. Exit: schema and tests for scope isolation, provenance and unknown/conflict handling.
+3. **P1.6 — Minimal public-site collector.** Bounded URL discovery, safe HTTP fetch, JSON-LD/OpenGraph/HTML extraction, one fixture-backed site adapter. Exit: deterministic extraction with source locators, SSRF and rate-limit tests.
+4. **P1.7 — Documents/media.** PDF/document extraction with page/table evidence, media kind/scope/rights classification. Exit: fixture-backed facts and no publication eligibility when rights are unknown.
+5. **P1.8 — Passport builder/review.** Build complex-building-lot graph; show missing/stale/conflicting facts; manager approve/correct/reject with audit history. Exit: mandatory gaps block READY.
+6. **P1.9 — Content Studio integration.** Map approved passports into existing NewBuild Intake and reuse the current listing/gallery/9-of-10 acceptance pipeline. Exit: synthetic multi-lot regression and manager acceptance on one authorized real object.
+7. **P2.0 — Refresh/scale.** Different refresh schedules for stable project facts and volatile prices/availability/offers; change detection, idempotent multi-lot jobs and approved feeds. Exit: repeatable, observable batch collection. Human approval remains required before publication.
+
+**Next action:** complete P1.4 code-level audit and reuse matrix before implementing a crawler or changing the database schema. Do not request external credentials yet. A real developer URL and rights-cleared public documents will be requested only when the fixture-backed collector is ready for source validation. Avito API/XML/bulk publishing remain downstream, separate roadmap work.
