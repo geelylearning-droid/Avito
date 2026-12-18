@@ -108,7 +108,7 @@ function copywriterFacts(
         sourceRecordId: fact.passportFactId,
         observedAt: fact.observedAt,
         ...(fact.reviewedAt ? { verifiedAt: fact.reviewedAt } : {}),
-        confidence: fact.confidence,
+        ...(fact.confidence !== undefined ? { confidence: fact.confidence } : {}),
         ...(fact.sourceReference ? { sourceReference: fact.sourceReference } : {}),
         evidenceReference: fact.evidenceReference,
         passportId: version.passportId,
@@ -208,7 +208,7 @@ export function preparePassportNewBuildCopywriterInput(
   const copywriterInput: CopywriterInput = {
     property,
     facts,
-    audience: input.audience,
+    ...(input.audience ? { audience: input.audience } : {}),
     maxTitleLength: input.maxTitleLength ?? 50,
     newBuild: true,
   };
