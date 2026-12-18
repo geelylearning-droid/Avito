@@ -308,3 +308,53 @@ The research supplied by the user is useful for generating candidate mechanics, 
 - REPA, “Где продавать новостройки в 2025…” (9 September 2025): industry commentary on channel mix and the author's/client experience. Its Cian/Avito/Yandex comparisons are directional observations, not a universal controlled ranking: https://repa-pr.ru/gde-prodavat-novostrojki-v-2025-razbor-rabotajushhih-reklamnyh-kanalov/
 - Novostroikino, “Лидогенерация для застройщиков: каналы и стоимость лида в 2026 году” (5 March 2026): contains market estimates but is published by a property portal with its own commercial interest; its CPL definitions and figures differ from those in the supplied research. Do not import its numbers as project benchmarks: https://novostroikino.ru/questions/lidogeneratsiya-dlya-zastroyshchikov-kanaly-i-stoimost-lida-v-2026-godu/
 - The supplied Ignite Digital and Workspace links were not independently accessible during this review; their platform-specific claims remain unverified.
+## 12. Classified-platform research update (2026-12-18)
+
+### What the second research synthesis adds
+
+Adopt these mechanisms as design principles:
+- Lead with the buyer's concrete uncertainty about this listing/project: total price, required cash/down payment, payment scenario, actual availability, layout, delivery date, project comparison or current construction state.
+- Make the result tangible and bounded. A short in-chat answer or preview can precede a fuller file, but the preview must itself provide useful value.
+- Use a small shortlist (often 3–5) as a presentation convention only when the verified result set supports it. It is not a universal cognitive limit and must not hide relevant alternatives.
+- Show a checked/updated date for volatile data and distinguish price-check date, inventory-check date, calculation date and source publication date.
+- Fulfil the promise before asking qualifying questions. Ask one question only when it materially improves the next step.
+
+Do not encode these as facts: “80% of lead magnets fail”; all classified users are hot/warm; finance calculators are the universal conversion leader; naming a PDF/table makes an offer “3x more valuable”; a 3–5 option set always outperforms a larger set; “send in 2 minutes” or “within 5 minutes” as universal conversion thresholds; any platform-wide buyer psychology, demographic, CPL or conversion ranking without comparable primary data.
+
+### Evidence interpretation
+
+A 2024 DOM.RF/VTSIOM survey of people who bought housing in 2022–H1 2024 identifies cost and location as major choice factors; for new-build buyers, subsidized mortgage availability was an important factor. It reports 47% searched independently through listings and an average new-build search duration of about one month. This supports specific financial, location and inventory information, but contradicts the simplistic claim that all classified visitors are already hot. Source: https://opis-cdn.tinkoffjournal.ru/mercury/Analytical_review_Portrait_of_those_who_bought_a_house_from_Dom-rf.pdf
+
+A 10,000-person survey reported by Avito Real Estate/Avito Advertising and published by РИАМО in February 2025 identifies price, district infrastructure, location and seller reliability among important factors; 44% named classifieds/marketplaces and developer websites/apps among sources of new-build offers. This is relevant to buyer questions, but is not a randomized test of lead-magnet formats. Source: https://riamo.ru/news/nedvizhimost/rossijane-perechislili-glavnye-faktory-pri-vy-bore-zhilja-v-novostrojke/
+
+Choice-overload research is conditional, not a rule of five. The 2010 meta-analysis found a near-zero average effect with substantial variation; the 2015 review/meta-analysis identified moderators including task difficulty, set complexity, preference uncertainty and decision goal. Therefore, 3–5 options is a useful compact-shortlist hypothesis, not a universal psychological law. Sources: https://academic.oup.com/jcr/article-abstract/37/3/409/1827647 and https://onlinelibrary.wiley.com/doi/full/10.1016/j.jcps.2014.08.002
+
+### Artifact naming vs outcome language
+
+Name the deliverable when the format clarifies what the buyer will receive (e.g. “таблица расчёта на 1 листе”, “планировка с размерами”). Do not assume a document label itself increases perceived value. Lead with the buyer outcome, then name the format: “Покажу платёж и первоначальный взнос по этой квартире в трёх сценариях — в короткой таблице с датой расчёта.” The result is the value; the file format is the delivery wrapper.
+
+### Two-stage delivery contract
+
+1. Immediate useful preview: send the promised key figures, plan image, comparison excerpt or concise answer in the platform's permitted communication surface.
+2. One lightweight follow-up: ask a single question that changes the next result (e.g. minimize monthly payment or total overpayment).
+3. Full asset or next step: send a heavier file or propose a viewing only if relevant, permitted and operationally ready.
+
+Never make the preview an empty teaser that withholds the promised value. Do not demand a phone number before fulfilling the first promise. Do not promise a full PDF if the platform or account cannot deliver that file type.
+
+### Platform policy is a hard gate, not a copywriting preference
+
+Yandex Realty: current official chat rules prohibit repeated same-type spam, offering real-estate assistance/services, redirecting to other messengers, sending links to third-party sites, and sending photos unrelated to the listing. Therefore, do not automatically transplant generic service CTAs such as “закажите персональный подбор/ипотечную консультацию” into Yandex chat. Keep communication directly related to the published listing and check the exact account/product workflow before offering a deliverable. Official rules: https://www.yandex.ru/support/realty/ru/rules/requirements-chats. Official ad rules also require current/accurate listing data and restrict advertising/contact details in the description: https://yandex.ru/support/realty/ru/rules/requirements-ads
+
+Cian: the current rules revision dated 04.12.2026 prohibits sending in Cian Chat information/images without a direct and immediate relation to the listing, including service offers or use of other communication channels/services. A deliverable must be genuinely and directly about the advertised property; no generic service pitch or off-platform redirect. Re-check the current rules at publication time: https://www.cian.ru/legal-documents/pravila_polzovaniya_sajtom_cian_0
+
+Avito: the official rule page could not be independently retrieved in this research pass. Do not treat secondary articles as authoritative. Keep the existing conservative rule (no external contact workaround; use platform-native contact/delivery only where available) and require current official-rule verification before deployment.
+
+### Asset-specific safeguards
+
+- Mortgage scenarios: show input assumptions, program/bank, date, rate, down payment, term, payment method and exclusions; do not state eligibility or approval as fact. A comparison of family mortgage, installment and standard mortgage is valid only if all three are currently available to this exact buyer/lot and sourced.
+- Closed inventory / chessboard: use only with authorized, current access. Mark checked date/time, source, lot IDs and status. Never call public inventory hidden or imply exclusive access without proof. Do not disclose confidential internal or personal data.
+- Competitor comparison: include source/date and comparable lots; disclose unknowns and material drawbacks. “Honest” is a quality requirement, not a marketing adjective.
+- Anti-render video: label filming date, exact subject and whether it is the target floor/lot, a show unit, another phase or a visualization. A video from a different completed phase cannot prove finish quality in an unfinished phase.
+- Location map: distinguish operating from planned infrastructure; record route mode, measurement date and source. Future development plans require official planning evidence.
+- On-site visit: confirm access authorization, safe route, responsible host, time slot and what can actually be viewed. Do not promise direct construction-site access or “no office” unless confirmed.
+- No fixed 2-minute/5-minute SLA without measured staffing capacity and an approved service standard.
