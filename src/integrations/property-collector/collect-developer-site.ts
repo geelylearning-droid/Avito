@@ -3,6 +3,7 @@ import type {
   PassportEvidence,
   PassportFactObservation,
   PassportScope,
+  PassportSource,
   PassportSourceArtifact,
 } from "../../domain/property-passport.js";
 import { toPassportFactCandidate } from "./passport-candidate-adapter.js";
@@ -16,7 +17,7 @@ export interface DeveloperPageAssignment {
 }
 
 export interface DeveloperCollectorOptions {
-  sourceId: string;
+  source: PassportSource;
   observedAt: string;
   /** Caller-controlled identity mapping. HTML hints and anchor labels never assign passport scope. */
   assignPage: (page: { url: string; title?: string; discovery?: DiscoveredPageCandidate }) => DeveloperPageAssignment | undefined;
@@ -49,14 +50,22 @@ export async function collectDeveloperSiteCandidates(
   seedUrl: string,
   options: DeveloperCollectorOptions,
 ): Promise<DeveloperCollectionResult> {
-  if (!options.sourceId.trim() || !Number.isFinite(Date.parse(options.observedAt))) {
-    throw new Error("A registered source ID and valid observation timestamp are required.");
+  if (!options.source.id.trim() || options.source.accessStatus !== "ALLOWED" ||
+      options.source.kind !== "DEVELOPER_WEBSITE" ||
+      options.source.authority !== "OFFICIAL_DEVELOPER" ||
+      !options.source.url || !Number.isFinite(Date.parse(options.observedAt))) {
+    throw new Error("An allowed, registered official developer website source and valid observation timestamp are required.");
   }
   const maxHtmlPages = options.maxHtmlPages ?? 8;
   if (!Number.isSafeInteger(maxHtmlPages) || maxHtmlPages < 1 || maxHtmlPages > 20) {
     throw new Error("maxHtmlPages must be an integer from 1 to 20.");
   }
 
+  const registeredOrigin = new URL(options.source.url).origin;
+  const seedOrigin = new URL(seedUrl).origin;
+  if (registeredOrigin !== seedOrigin) {
+    throw new Error("Seed URL must belong to the registered developer source origin.");
+  }
   const seed = await fetchPublicHtml(seedUrl, options.fetchOptions);
   const discovered = discoverRelevantPages(seed.body, seed.finalUrl, { maxCandidates: 40 });
   const htmlPages = discovered.filter((page) => page.kind === "HTML_PAGE").slice(0, maxHtmlPages);
@@ -87,7 +96,7 @@ export async function collectDeveloperSiteCandidates(
     const artifactId = options.createId("artifact");
     artifacts.push({
       id: artifactId,
-      sourceId: options.sourceId,
+      sourceId: options.source.id,
       url: page.url,
       mediaType: page.contentType,
       sha256: createHash("sha256").update(page.body, "utf8").digest("hex"),
@@ -111,7 +120,7 @@ export async function collectDeveloperSiteCandidates(
         const locatorKind = candidate.strategy === "JSON_LD" ? "JSON_PATH" : "CSS_SELECTOR";
         evidence.push({
           id: evidenceId,
-          sourceId: options.sourceId,
+          sourceId: options.source.id,
           artifactId,
           locatorKind,
           locator: candidate.locator,
