@@ -496,3 +496,44 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - Editorial consistency follow-up: the main skill is now ordered as five phases (passport/preflight → buyer/positioning → copy → lead magnet/CTA/fulfilment → type-specific publication check). The old duplicate appended section was removed, and the CTA Skill is explicitly a subordinate reference. This prevents competing instructions and clarifies the channel-specific policy gate. Latest refactor commit: `f0c5eedb7df4506db5a8f4b59c3d984c889538c2` (follow-up terminology correction in main skill committed separately).
 - Added `docs/audits/UNIFIED_COPYWRITING_SKILL_ACCEPTANCE.md` with 15 acceptance scenarios covering all property types, three classified channels, scope/freshness conflicts, deliverable readiness, CTA fulfilment and publication gates. Execution remains pending: current real Notion registry has zero assets, and the two real project passports are COMPLEX-level drafts rather than publishable LOT passports.
 - Executed a manual synthetic walkthrough of all 15 scenarios: `docs/audits/UNIFIED_COPYWRITING_SYNTHETIC_ACCEPTANCE.md` — 15/15 expected decisions consistent. This is instruction-level acceptance only, not automated runtime coverage or real-world approval. CI passed for the workflow refactor and follow-up documentation commits (latest observed run `50369949036`, success).
+
+
+## P1.20 — Creative Performance Learning: unified content experimentation and feedback loop
+
+**Status: ARCHITECTURE DOCUMENTED; existing title experiment and observational conversion modules reused; unified multi-component experiment contract and operator learning panel NOT IMPLEMENTED / NOT LIVE-VERIFIED.**
+
+Specification: [docs/CREATIVE_PERFORMANCE_LEARNING.md](CREATIVE_PERFORMANCE_LEARNING.md).
+
+### Integrated research and existing assets
+
+- Title research: docs/RESEARCH_REAL_ESTATE_TITLES.md. Key decision: first verify which Avito category fields generate the public title; optimize structured attributes before inventing free-form title variations. Keep one verified differentiator in the first description sentence. No claim that a title pattern improves ranking.
+- Existing title experiment protocol and operator API: docs/TITLE_EXPERIMENTS.md. It already plans matched listing pairs, confirms active versions, stores immutable activation snapshots/events and evaluates aligned Stats windows. It is an operator-controlled listing-level experiment, not a visitor-level split test.
+- Existing observational comparison: docs/LISTING_CONVERSION_INTELLIGENCE.md and src/application/content/listing-conversion-intelligence.ts. It compares title/description/photo/response features using matched property cohorts, explicitly forbids causal claims and requires conservative independent-listing sample thresholds.
+- Existing query-to-content learning: docs/QUERY_CONTENT_VERSION_LEARNING.md. This is query-linked observational analysis, not a randomized experiment.
+- Existing cover recommendation: src/application/content/cover-intelligence.ts. It identifies candidates; actual conversion impact still requires controlled measurement.
+- Existing JTBD foundation: Buyer Brief, primaryGoal, fact-grounded buyer-fit checks and buyer-question coverage in the content acceptance workflow. The separate new JTBD skill file mentioned by the owner was not found in the accessible main-branch skills tree at the time of this update; its exact path/content must be reviewed before claiming integration.
+
+### Product target
+
+One evidence-aware optimization loop across structured title fields, title where editable, first line, description, JTBD framing, cover, gallery order, CTA, lead magnet and first manager response. Evaluate the full funnel separately: impressions→views, views→contacts, contacts→qualified leads, viewings/deals, cost per qualified lead/deal and mature contribution margin where attribution permits.
+
+### Implementation sequence
+
+1. **P1.20.1 — Prior-art and current-code audit:** finish path-level review of the new title/JTBD skills; map them to current title research, Buyer Brief, acceptance gate, title experiment registry and conversion intelligence. Reuse existing code; do not duplicate scorecards or experiment stores.
+2. **P1.20.2 — Unified component experiment contract:** introduce componentKey, immutable control/variant payloads and diff, scope, experimental unit, assignment, confirmed activation/delivery, primary metric, guardrails, sample/power plan, metric windows and outcome completeness. Preserve existing title API compatibility.
+3. **P1.20.3 — Versioned creative snapshots:** exact versioning for title/structured fields, description blocks, JTBD framing, media asset and gallery order, CTA and lead-magnet deliverable; keep property facts and media rights/provenance separate from copy variants.
+4. **P1.20.4 — Operator learning panel:** hypothesis backlog, experiment readiness, control/variant, assignments, live activation evidence, data completeness, statistical uncertainty, guardrails, KEEP/CHANGE/REMOVE/ADD/TEST NEXT feedback and audit history.
+5. **P1.20.5 — Feedback integration:** connect verified Avito Stats, CRM qualification/rejection reasons, viewing/deal outcomes, response SLA and asset fulfilment. Missing CRM/financial coverage stays UNKNOWN and blocks downstream claims.
+6. **P1.20.6 — Controlled pilot:** use the existing title-only experiment first; then one cover or CTA experiment after verifying delivery and sample/power. One variable at a time. No automatic publication or content mutation.
+7. **P1.20.7 — Validated knowledge:** require repeatable, scoped experimental evidence and economic guardrails before a pattern becomes a reusable rule. Keep observational signals labelled as hypotheses.
+
+### Evidence and safety gates
+
+- Current title thresholds (10 matched pairs, 10 listings and 1,000 impressions per arm, ≥7 days) are initial screening gates, not a universal statistical power guarantee; calculate power/minimum detectable effect before scale.
+- Matched listing assignments are not visitor-level A/B. Label the experimental unit and residual confounding.
+- Do not infer CTR from views without impressions. Do not equate CTR with qualified-lead conversion or profit.
+- Do not report causal uplift from observational feature comparisons or query-to-content pattern analysis.
+- Do not declare a winner from incomplete windows, mismatched versions, small samples, immature cohorts, missing CRM linkage or unverified delivery.
+- Never alter an active listing automatically; human approval and existing execution policy remain mandatory.
+
+**Exit:** at least one controlled component experiment is verified end-to-end on live agency data, with exact active-version evidence, complete metric windows, qualified CRM outcomes and an explainable decision. A rise in CTR alone does not satisfy the exit criterion.
