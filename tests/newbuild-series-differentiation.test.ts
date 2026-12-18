@@ -49,7 +49,7 @@ test("series review does not call missing comparisons unique", () => {
   ] };
   const result = reviewNewBuildSeriesDifferentiation(profile, "lot-1", ["areaM2=54"]);
   assert.equal(result.status, "INSUFFICIENT_COMPARISON_DATA");
-  assert.deepEqual(result.comparableFactKeys, ["floor"]);
+  assert.deepEqual(result.comparableFactKeys, []);
 });
 
 test("series review reports no differentiator when comparable facts are identical", () => {
