@@ -453,6 +453,7 @@ This workstream builds on the existing `NewBuildIntake`, `SOURCE_POLICY`, `PROPE
 - Selection is based on the property's spatial complexity, independent verified information layers and Buyer Brief—not price, luxury label or assumed audience.
 - Added deterministic precedence: explicit user/Buyer Brief preference → spatial mode when spatial sequence is essential → detailed mode when several distinct verified layers help a decision → concise mode by default.
 - Added calibration scenarios for a simple resale apartment, a family apartment, a multi-level townhouse, a multi-layer new-build and a compact high-priced apartment. These are expected-mode fixtures, not claims about conversion.
+- Added `docs/audits/NARRATIVE_MODE_SELECTION_CALIBRATION.md`, applying the rule to four previously reviewed reference listings: compact «Садовые кварталы» → concise; four-level «Сосновка» townhouse → spatial; two multi-layer premium apartment descriptions → detailed. This is an editorial desk calibration, not an automated or live performance test.
 - Integrated the mode decision into the universal copywriting workflow. FULL output reports the chosen mode and reason; QUICK keeps the reasoning internal unless requested.
 - Clarified in the CTA skill that narrative length and CTA mechanics are independent: one deliverable, one action, one channel, with no repeated competing prompts.
 - Reuses the existing narrative checklist, 10-point editorial score, Description Intelligence and new-build acceptance gate; no duplicate scoring or generation engine.
