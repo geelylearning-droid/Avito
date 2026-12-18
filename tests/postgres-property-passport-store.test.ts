@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
+import { reviewPassportFact } from "../src/application/property/review-passport-fact.js";
 
 const html = "<html><title>ЖК Пример</title></html>";
 const bytes = Buffer.from(html, "utf8");
@@ -354,6 +355,74 @@ test("persists and restores manager review rationale through the canonical Postg
   assert.equal(reopened?.version, 2);
   assert.equal(reopened?.snapshot.facts[0]?.reviewRationale, rationale);
   assert.equal(reopened?.snapshot.facts[0]?.reviewedBy, "manager-1");
+});
+
+test("manager approval survives immutable version save and passport reopen", async () => {
+  const reviewedAt = "2026-12-18T15:00:00.000Z";
+  const decision = reviewPassportFact({
+    passport: version.snapshot,
+    factId: "fact-1",
+    decision: { action: "APPROVE" },
+    reviewerId: "manager-1",
+    reviewedAt,
+    createId: () => "unused",
+  });
+  assert.equal(decision.reviewedFact.status, "VERIFIED");
+  assert.equal(decision.reviewedFact.reviewedBy, "manager-1");
+
+  const reviewedVersion: PropertyPassportVersion = {
+    ...version,
+    id: "passport-version-2",
+    version: 2,
+    snapshot: decision.passport,
+    createdAt: reviewedAt,
+    createdBy: "manager-1",
+  };
+  let storedSnapshot = "";
+  const db = {
+    async connect() {
+      return {
+        async query(sql: string, params?: unknown[]) {
+          if (sql.includes("INSERT INTO property_passport_versions")) {
+            storedSnapshot = String(params?.[4] ?? "");
+          }
+          if (sql.includes("ORDER BY version DESC LIMIT 1")) {
+            return { rows: [{
+              version_id: reviewedVersion.id,
+              passport_id: reviewedVersion.passportId,
+              version: reviewedVersion.version,
+              status: reviewedVersion.status,
+              snapshot: storedSnapshot,
+              created_at: reviewedVersion.createdAt,
+              created_by: reviewedVersion.createdBy,
+              approved_by: null,
+              approved_at: null,
+            }] };
+          }
+          if (sql.includes("SELECT source_id, url, media_type, sha256, byte_size FROM property_source_artifacts")) {
+            return { rows: [{
+              source_id: "source-1",
+              url: "https://developer.example.org/",
+              media_type: "text/html",
+              sha256,
+              byte_size: bytes.byteLength,
+            }] };
+          }
+          return { rows: [] };
+        },
+        release() {},
+      };
+    },
+  };
+  const store = new PostgresPropertyPassportStore(db);
+  await store.saveVersion({ version: reviewedVersion, rawArtifacts: [] });
+  const reopened = await store.getLatestVersion("passport-1");
+
+  assert.equal(reopened?.version, 2);
+  assert.equal(reopened?.snapshot.facts[0]?.status, "VERIFIED");
+  assert.equal(reopened?.snapshot.facts[0]?.reviewedBy, "manager-1");
+  assert.equal(reopened?.snapshot.facts[0]?.reviewedAt, reviewedAt);
+  assert.equal(storedSnapshot.length > 0, true);
 });
 
 test("loads a stored DOCX only after verifying its original bytes and metadata", async () => {
