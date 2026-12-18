@@ -155,6 +155,28 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const genericHeading = GENERIC_HEADINGS.test(description);
   const distanceOnlyClaims = [...description.matchAll(WALKING_DISTANCE_ONLY)];
   const deliveryExpressed = factExpressed(delivery, description);
+  const dealExpressed = factExpressed(required.get("deal"), description);
+  const finishExpressed = factExpressed(required.get("finish"), description);
+  const priceExpressed = factExpressed(required.get("price"), description);
+  const locationExpressed = ["school", "kindergarten", "stop"]
+    .some((key) => factExpressed(required.get(key), description));
+  const monthlyPaymentFact = factByAliases(facts, ["monthlyPaymentRubles", "monthlyPayment", "paymentAmount", "mortgagePayment"]);
+  const paymentClaimed = /(?:плат[её]ж|ежемесячн[а-яё]*\s+плат[её]ж)[^.!?\\n]{0,80}\\d[^.!?\\n]{0,40}(?:₽|руб)/i.test(description);
+  const paymentInputs = ["bank", "mortgageBank", "rate", "interestRate", "downPayment", "downPaymentPercent", "loanTerm", "mortgageTerm", "paymentType", "calculationDate"];
+  const missingPaymentInputs = paymentClaimed
+    ? paymentInputs.filter((key) => !factByAliases(facts, [key]))
+    : [];
+  const moneyCovered = priceExpressed &&
+    (factExpressed(monthlyPaymentFact, description) || selectedAsset?.kind === "PAYMENT_CALCULATION");
+  const buyerQuestionCount = [
+    deliveryExpressed, dealExpressed, moneyCovered, finishExpressed, locationExpressed,
+  ].filter(Boolean).length;
+  const fitSentence = description.split(/[.!?]+/u).find((sentence) =>
+    /(?:подойд[её]т|для\\s+(?:пары|тех|семьи|покупателя))/iu.test(sentence),
+  );
+  const fitSentenceGrounded = !!fitSentence && facts.some((fact) =>
+    trusted(fact) && factExpressed(fact, fitSentence),
+  );
   const factIntegrityPass = intelligence.factIntegrity.status === "PASS";
 
   const checks: NewBuildCopyCheck[] = [
@@ -172,22 +194,22 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "H2_SEGMENT_HOOK",
       criterion: "HOOK",
-      passed: painFactInOpening,
+      passed: buyerQuestionCount === 5 && painFactInOpening,
       evidence: painFactInOpening ? ["buyer-need fact is expressed in first 200 characters"] : [],
       failure: "В хук не вынесен подтверждённый факт, отвечающий на главную потребность выбранного сегмента.",
     },
     {
       id: "P1_PAIN_MAP",
       criterion: "BUYER_PAIN",
-      passed: relevantBriefItems.length >= 3,
-      evidence: relevantBriefItems.map((item) => item.classification + ":" + item.statement),
+      passed: relevantBriefItems.length >= 3 && buyerQuestionCount >= 3,
+      evidence: [...relevantBriefItems.map((item) => item.classification + ":" + item.statement), "buyer_questions_covered:" + buyerQuestionCount + "/5"],
       failure: "Нужно сопоставить минимум три боли/требования покупателя с фактами или вопросами менеджеру.",
     },
     {
       id: "P2_MAIN_PAIN_PROOF",
       criterion: "BUYER_PAIN",
       passed: painFactInOpening,
-      evidence: relevantBriefItems.filter((item) => item.evidenceStatus === "GROUNDED").flatMap((item) => item.evidenceFactKeys),
+      evidence: [...relevantBriefItems.filter((item) => item.evidenceStatus === "GROUNDED").flatMap((item) => item.evidenceFactKeys), "buyer_questions_covered:" + buyerQuestionCount + "/5"],
       failure: "Главная боль сегмента не закрыта подтверждённым фактом в первом экране.",
     },
     {
@@ -200,8 +222,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "J2_COPY_ALIGNS_WITH_JOB",
       criterion: "JTBD",
-      passed: !!content.audience?.trim() && !!input.buyerBrief?.primaryGoal?.trim() && painFactInOpening,
-      evidence: painFactInOpening ? ["opening supports the stated buyer job"] : [],
+      passed: !!content.audience?.trim() && !!input.buyerBrief?.primaryGoal?.trim() && painFactInOpening && fitSentenceGrounded,
+      evidence: [...(painFactInOpening ? ["opening supports the stated buyer job"] : []), ...(fitSentenceGrounded ? ["fact-grounded for-whom sentence"] : [])],
       failure: "Текст не связывает выбранный сценарий с главным подтверждённым аргументом.",
     },
     {
@@ -221,7 +243,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "C1_CLAIMS_AND_LANGUAGE",
       criterion: "COMPLIANCE",
-      passed: factIntegrityPass && !phoneSolicitation && !servicePhrases && !genericHeading && distanceOnlyClaims.length === 0,
+      passed: factIntegrityPass && !phoneSolicitation && !servicePhrases && !genericHeading && distanceOnlyClaims.length === 0 && missingPaymentInputs.length === 0,
       evidence: [
         "fact_integrity:" + intelligence.factIntegrity.status,
         ...intelligence.factIntegrity.issues.map((issue) => issue.code),
@@ -229,16 +251,21 @@ export function evaluateNewBuildCopyAcceptance(input: {
         ...(servicePhrases ? ["service_phrase"] : []),
         ...(genericHeading ? ["generic_heading"] : []),
         ...(distanceOnlyClaims.length ? ["distance_without_walking_time"] : []),
+        ...missingPaymentInputs.map((key) => "missing_payment_input:" + key),
       ],
       failure: "Удалите неподтверждённые claims, телефонные призывы, служебные фразы, шаблонные заголовки и расстояния без времени пешком.",
     },
     {
       id: "C2_MANDATORY_FIELDS_AND_CTA",
       criterion: "COMPLIANCE",
-      passed: blockers.length === 0 && deliveryExpressed && ctaExactlyOne,
+      passed: blockers.length === 0 && deliveryExpressed && dealExpressed && finishExpressed && priceExpressed && locationExpressed && ctaExactlyOne,
       evidence: [
         ...[...required.entries()].filter(([, fact]) => !!fact).map(([key]) => "mandatory:" + key),
         ...(deliveryExpressed ? ["delivery-in-copy"] : []),
+        ...(dealExpressed ? ["deal-in-copy"] : []),
+        ...(finishExpressed ? ["finish-in-copy"] : []),
+        ...(priceExpressed ? ["price-in-copy"] : []),
+        ...(locationExpressed ? ["location-in-copy"] : []),
         ...(ctaExactlyOne ? ["exactly-one-final-cta"] : []),
       ],
       failure: "Проверьте обязательные поля новостройки, наличие срока сдачи в тексте и ровно одного CTA.",
@@ -246,6 +273,11 @@ export function evaluateNewBuildCopyAcceptance(input: {
   ];
 
   if (!deliveryExpressed) blockers.push("delivery_missing_from_copy");
+  if (!dealExpressed) blockers.push("deal_missing_from_copy");
+  if (!finishExpressed) blockers.push("finish_missing_from_copy");
+  if (!priceExpressed) blockers.push("price_missing_from_copy");
+  if (!locationExpressed) blockers.push("walking_location_fact_missing_from_copy");
+  if (missingPaymentInputs.length) blockers.push("monthly_payment_missing_required_inputs");
   if (/[?？]/u.test(opening)) blockers.push("rhetorical_question_in_hook");
   if (firstScreenFacts.length < 3) blockers.push("fewer_than_three_facts_in_first_200_chars");
   if (!complex || !factExpressed(complex, opening)) blockers.push("complex_missing_from_first_screen");
