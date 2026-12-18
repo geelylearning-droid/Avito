@@ -96,6 +96,43 @@ function ageInDays(value: string | undefined, asOf: string): number | undefined 
   return (Date.parse(asOf) - Date.parse(value!)) / 86_400_000;
 }
 
+export function validateLotAvailability(
+  profile: NewBuildIntakeProfile,
+  asOf = new Date().toISOString(),
+): NewBuildIntakeIssue[] {
+  if (profile.listingScope !== "LOT" && profile.listingScope !== "MULTI_LOT_SERIES") return [];
+  return profile.lots.flatMap((lot) => {
+    const matches = lot.facts.filter((fact) =>
+      ["availability", "lot.availability", "availabilityStatus", "lotAvailability"].includes(fact.key));
+    const availability = matches.length === 1 ? matches[0] : undefined;
+    const age = ageInDays(availability?.checkedAt, asOf);
+    const fresh = age !== undefined && age >= 0 && age <= 1;
+    const value = typeof availability?.value === "string"
+      ? availability.value.trim().toLocaleLowerCase("ru").replace(/[_-]/g, " ")
+      : "";
+    const available = ["available", "in stock", "for sale", "в продаже"].includes(value) ||
+      value.startsWith("свобод") || value.startsWith("доступн");
+    if (!availability || availability.scope !== "LOT" || availability.appliesTo !== undefined ||
+        !availability.verified || !fresh) {
+      return [{
+        code: "lot_availability_unconfirmed",
+        severity: "BLOCK" as const,
+        message: "Для публикации конкретного лота требуется подтверждённое наличие с отдельной проверкой не старше 24 часов.",
+        lotId: lot.id,
+      }];
+    }
+    if (!available) {
+      return [{
+        code: "lot_not_available",
+        severity: "BLOCK" as const,
+        message: "Лот не отмечен как доступный для предложения; публикация конкретной квартиры заблокирована.",
+        lotId: lot.id,
+      }];
+    }
+    return [];
+  });
+}
+
 export function validateNewBuildIntake(
   profile: NewBuildIntakeProfile,
   asOf = new Date().toISOString(),
@@ -157,34 +194,6 @@ export function validateNewBuildIntake(
       }
       if (!fact.verified) {
         issues.push({ code: "lot_fact_unverified", severity: "REVIEW", message: "Факт квартиры не подтверждён и не может использоваться как установленное преимущество.", lotId: lot.id });
-      }
-    }
-    if (profile.listingScope === "LOT" || profile.listingScope === "MULTI_LOT_SERIES") {
-      const availabilityFacts = lot.facts.filter((fact) =>
-        ["availability", "lot.availability", "availabilityStatus", "lotAvailability"].includes(fact.key));
-      const availability = availabilityFacts.length === 1 ? availabilityFacts[0] : undefined;
-      const age = ageInDays(availability?.checkedAt, asOf);
-      const isFresh = age !== undefined && age >= 0 && age <= 1;
-      const availabilityValue = typeof availability?.value === "string"
-        ? availability.value.trim().toLocaleLowerCase("ru").replace(/[_-]/g, " ")
-        : "";
-      const isAvailable = ["available", "in stock", "for sale", "в продаже"].includes(availabilityValue) ||
-        availabilityValue.startsWith("свобод") || availabilityValue.startsWith("доступн");
-      if (!availability || availability.scope !== "LOT" || availability.appliesTo !== undefined ||
-          !availability.verified || !isFresh) {
-        issues.push({
-          code: "lot_availability_unconfirmed",
-          severity: "BLOCK",
-          message: "Для публикации конкретного лота требуется подтверждённое наличие с отдельной проверкой не старше 24 часов.",
-          lotId: lot.id,
-        });
-      } else if (!isAvailable) {
-        issues.push({
-          code: "lot_not_available",
-          severity: "BLOCK",
-          message: "Лот не отмечен как доступный для предложения; публикация конкретной квартиры заблокирована.",
-          lotId: lot.id,
-        });
       }
     }
   }
