@@ -1717,8 +1717,8 @@ async function requirePhotoEmployee(
     sendJson(res, 401, { error: "Требуется авторизация сотрудника с доступом к фотографиям" });
     return undefined;
   }
-  if (write && session.user.role !== "admin") {
-    sendJson(res, 403, { error: "Изменять фотографии может только администратор" });
+  if (write && session.user.role !== "admin" && session.user.role !== "reviewer") {
+    sendJson(res, 403, { error: "Для изменения фотографий нужна роль администратора или проверяющего сотрудника" });
     return undefined;
   }
   if (write && !hasValidCsrf(req, session.csrfTokenHash)) {
