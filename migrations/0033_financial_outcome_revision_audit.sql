@@ -23,11 +23,11 @@ CREATE INDEX IF NOT EXISTS deal_financial_outcome_revisions_deal_time_idx
 CREATE OR REPLACE FUNCTION prevent_financial_revision_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $$
 BEGIN
   RAISE EXCEPTION 'financial outcome revision history is append-only';
 END;
-$;
+$$;
 
 DROP TRIGGER IF EXISTS deal_financial_outcome_revisions_immutable
   ON deal_financial_outcome_revisions;
