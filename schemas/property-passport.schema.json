@@ -142,6 +142,10 @@
           "if": { "properties": { "status": { "const": "UNKNOWN" } }, "required": ["status"] },
           "then": { "properties": { "normalizedValue": { "type": "null" } } },
           "else": { "required": ["rawValue", "normalizedValue"], "properties": { "rawValue": { "$ref": "#/$defs/value" }, "normalizedValue": { "$ref": "#/$defs/value" } } }
+        },
+        {
+          "if": { "anyOf": [{ "required": ["checkedAt"] }, { "required": ["checkedBy"] }, { "required": ["checkEvidenceId"] }] },
+          "then": { "required": ["checkedAt", "checkedBy", "checkEvidenceId"] }
         }
       ]
     },
