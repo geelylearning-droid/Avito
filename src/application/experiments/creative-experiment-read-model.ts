@@ -149,6 +149,7 @@ export function summarizeDescriptionExperiment(input: DescriptionExperimentReadI
       : evaluation.status === "OBSERVATION_ONLY"
         ? "OBSERVATION_ONLY"
         : "NOT_EVALUABLE";
+  const trustedObservation = evidence === "OBSERVATION_ONLY" ? evaluation : null;
   return {
     id: input.id,
     source: "DESCRIPTION_EXPERIMENT",
@@ -167,24 +168,24 @@ export function summarizeDescriptionExperiment(input: DescriptionExperimentReadI
     evaluationStatus: evaluation?.status ?? null,
     evidence,
     causalClaimAllowed: false,
-    ...(evaluation ? {
+    ...(trustedObservation ? {
       metrics: {
         control: {
-          listings: evaluation.control.listings,
-          denominator: evaluation.control.views,
-          numerator: evaluation.control.contacts,
-          rate: evaluation.control.rate,
+          listings: trustedObservation.control.listings,
+          denominator: trustedObservation.control.views,
+          numerator: trustedObservation.control.contacts,
+          rate: trustedObservation.control.rate,
         },
         variant: {
-          listings: evaluation.variant.listings,
-          denominator: evaluation.variant.views,
-          numerator: evaluation.variant.contacts,
-          rate: evaluation.variant.rate,
+          listings: trustedObservation.variant.listings,
+          denominator: trustedObservation.variant.views,
+          numerator: trustedObservation.variant.contacts,
+          rate: trustedObservation.variant.rate,
         },
-        liftPercentagePoints: evaluation.meanPairedLiftPercentagePoints,
+        liftPercentagePoints: trustedObservation.meanPairedLiftPercentagePoints,
       },
       sourceProvenance: {
-        classification: evaluation.sourceProvenance.classification,
+        classification: trustedObservation.sourceProvenance.classification,
         authenticated: false as const,
       },
     } : {}),
