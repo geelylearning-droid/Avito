@@ -3167,6 +3167,10 @@ const server = createServer(async (req, res) => {
           sendJson(res,error.statusCode,{error:error.message});
           return;
         }
+        if (error instanceof Error && error.name === "BulkPreparationAuthorizationError") {
+          sendJson(res,404,{error:"Объект не найден или доступ сотрудника отозван"});
+          return;
+        }
         throw error;
       }
       return;
