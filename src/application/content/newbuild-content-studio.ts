@@ -1,7 +1,6 @@
 import type { PhotoAssessment, PhotoRole } from "../media/photo-intelligence.js";
 import type { MediaQualityAssessment } from "./media-quality-analyzer.js";
 import { planNewBuildGallery, type NewBuildGalleryPlan } from "./newbuild-gallery-planner.js";
-import { checkNewBuildClaimMedia, type NewBuildClaimMediaCheck } from "./newbuild-claim-media-check.js";
 import type {
   NewBuildConstructionStage,
   NewBuildFact,
