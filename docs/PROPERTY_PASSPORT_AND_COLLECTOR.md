@@ -228,10 +228,11 @@ No third-party source is adopted as a dependency by this document. Every reuse m
 **Exit:** repeatable fixture extraction, source allowlist, SSRF/rate-limit tests, field-level evidence and durable artifact/candidate records.
 
 ### P1.7 — Editable document and media ingestion
-- DOCX first slice implemented with pinned Mammoth 1.13.1; emits headings, paragraphs, list items, tables and hyperlinks with table-cell locators.
-- Input size and ZIP signature are checked; generated HTML is parsed as inert text and never rendered.
-- Adapter tests cover structure, table locators, input limits and warnings; real binary DOCX fixture and full end-to-end parser validation remain open.
-- RTF follows after DOCX validation. PDF parsing is deferred.
+- DOCX first slice is CI-verified: Mammoth 1.13.1 runs in a bounded worker; parse5 8.1.1 parses its output as inert data; ZIP central-directory preflight rejects unsafe paths, encrypted/ZIP64 archives, malformed offsets, excessive entries, decompression bombs and oversized content.
+- Extracts ordered headings, paragraphs, nested list items, tables and HTTP(S) hyperlinks; table cells have stable locators. Original HTML is never rendered.
+- Explicit operator mappings create TABLE_CELL/TEXT_EXCERPT evidence and DOCUMENT_PARSE facts with CANDIDATE status only. No semantic auto-mapping or auto-verification.
+- CI run `50325507258` passed repository sanity, typecheck and 971 tests (0 failures), including generated DOCX end-to-end, table, hyperlink, nested list and ZIP safety fixtures.
+- Still open: durable DOCX byte storage with filename/uploader metadata, authenticated upload and manager review UI, representative real-world DOCX validation. RTF follows; PDF/OCR are deferred.
 - Classify plans, renders, real photos, construction progress and presentations.
 - Carry media rights and scope through to gallery checks.
 **Exit:** test documents produce sourced candidate facts; unknown rights cannot become publishable media.
