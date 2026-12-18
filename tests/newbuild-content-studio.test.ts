@@ -74,3 +74,18 @@ test("watermarks and promotional text are surfaced for human review", () => {
   assert.ok(result.gallery.reviewIssues.some((issue) => issue.startsWith("media_watermark_requires_review:")));
   assert.ok(result.gallery.reviewIssues.some((issue) => issue.startsWith("media_text_overlay_requires_review:")));
 });
+
+test("vision scene mismatch with declared media kind requires human review", () => {
+  const result = buildNewBuildStudioReview({
+    city: "Казань", complexName: "Тестовый ЖК", listingScope: "LOT",
+    constructionStage: "UNDER_CONSTRUCTION", lotId: "lot-1",
+    media,
+    assessments: [{
+      mediaId: "upload-1", kind: "UNIT_PLAN",
+      assessment: { qualityScore: 0.8, brightnessScore: 0.8, clutterScore: 0.1, informationScore: 0.8, attractivenessScore: 0.7, scene: "INTERIOR" },
+    }],
+  }, []);
+  assert.equal(result.gallery.status, "NEEDS_HUMAN_REVIEW");
+  assert.ok(result.gallery.reviewIssues.includes("media_kind_scene_mismatch:upload-1"));
+  assert.ok(result.assessments[0]?.issues.includes("media_kind_scene_mismatch"));
+});
