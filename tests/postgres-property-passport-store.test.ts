@@ -24,8 +24,8 @@ const version: PropertyPassportVersion = {
     lots: [],
     sources: [{
       id: "source-1",
-      kind: "OPERATOR",
-      authority: "OPERATOR_CONFIRMATION",
+      kind: "DEVELOPER_WEBSITE",
+      authority: "OFFICIAL_DEVELOPER",
       evidenceClass: "A",
       title: "Официальный сайт",
       url: "https://developer.example.org",
@@ -84,6 +84,7 @@ const docxVersion: PropertyPassportVersion = {
   id: "passport-version-docx-1",
   snapshot: {
     ...version.snapshot,
+    sources: version.snapshot.sources.map((source) => ({ ...source, kind: "OPERATOR" as const, authority: "OPERATOR_CONFIRMATION" as const, title: "Загруженный менеджером документ" })),
     artifacts: [docxArtifact],
     evidence: [{ ...version.snapshot.evidence[0]!, artifactId: docxArtifact.id }],
   },
