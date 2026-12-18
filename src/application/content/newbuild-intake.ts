@@ -165,9 +165,11 @@ export function validateNewBuildIntake(
       const availability = availabilityFacts.length === 1 ? availabilityFacts[0] : undefined;
       const age = ageInDays(availability?.checkedAt, asOf);
       const isFresh = age !== undefined && age >= 0 && age <= 1;
-      const isAvailable = typeof availability?.value === "string" &&
-      const availabilityValue = typeof availability?.value === "string" ? availability.value.trim().toLocaleLowerCase("ru").replace(/[_-]/g, " ") : "";
+      const availabilityValue = typeof availability?.value === "string"
+        ? availability.value.trim().toLocaleLowerCase("ru").replace(/[_-]/g, " ")
+        : "";
       const isAvailable = ["available", "in stock", "for sale", "в продаже"].includes(availabilityValue) ||
+        availabilityValue.startsWith("свобод") || availabilityValue.startsWith("доступн");
       if (!availability || availability.scope !== "LOT" || availability.appliesTo !== undefined ||
           !availability.verified || !isFresh) {
         issues.push({
