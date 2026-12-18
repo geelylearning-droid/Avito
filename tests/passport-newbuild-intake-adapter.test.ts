@@ -428,11 +428,14 @@ test("does not export a policy-disallowed confirmed price as trusted", () => {
   const input = passport();
   const result = toNewBuildIntakeProfile({
     ...input,
-    sources: [{
-      ...input.sources[0]!,
-      kind: "PROJECT_DOCUMENT",
-      authority: "OFFICIAL_PROJECT_DOCUMENT",
-    }],
+    sources: [
+      ...input.sources,
+      {
+        ...input.sources[0]!,
+        kind: "PROJECT_DOCUMENT",
+        authority: "OFFICIAL_PROJECT_DOCUMENT",
+      },
+    ],
     facts: [
       ...input.facts.filter((fact) => fact.scope !== "BUILDING"),
       {
@@ -468,11 +471,14 @@ test("does not export stale confirmed price observations as trusted", () => {
   const input = passport();
   const result = toNewBuildIntakeProfile({
     ...input,
-    sources: [{
-      ...input.sources[0]!,
-      kind: "AUTHORIZED_INVENTORY",
-      authority: "AUTHORIZED_INVENTORY",
-    }],
+    sources: [
+      {
+        ...input.sources[0]!,
+        kind: "AUTHORIZED_INVENTORY",
+        authority: "AUTHORIZED_INVENTORY",
+      },
+      input.sources[1]!,
+    ],
     facts: [{
       id: "fact-price-stale",
       factKey: "lot.price",
