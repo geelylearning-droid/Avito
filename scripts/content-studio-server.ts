@@ -4,6 +4,7 @@ import pg from "pg";
 import { randomUUID } from "node:crypto";
 import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
+import type { BuyerBriefInput } from "../src/application/content/description-intelligence.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
@@ -186,6 +187,14 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="field"><label>Транспорт и инфраструктура</label><textarea name="transport" placeholder="Только подтверждённые факты: метро 10 минут пешком, школа рядом..."></textarea></div>
 <div class="field"><label>Поисковая фраза покупателя (если известна)</label><input name="searchIntent" maxlength="200" placeholder="Например: 2-комнатная квартира 55 м² в ЖК ..."></div>
 <div class="field"><label>Целевая аудитория</label><select name="audience"><option value="Покупатели квартир, которым важны планировка и практичность">Практичный покупатель</option><option value="Семьи, которым важны комфорт и инфраструктура">Семья</option><option value="Покупатели первого жилья">Первое жильё</option><option value="Покупатели, рассматривающие недвижимость для инвестиций">Инвестиционная аудитория</option></select></div>
+<details class="field" style="border:1px solid #e7e9e3;border-radius:10px;padding:12px"><summary style="cursor:pointer;font-size:13px;font-weight:700">Профиль покупателя — Buyer Brief (необязательно)</summary>
+<p class="hint">Укажите реальный запрос покупателя. Эти приоритеты важнее общих предположений о сегменте.</p>
+<div class="field"><label>Контекст / аудитория</label><input name="buyerAudienceContext" maxlength="240" placeholder="Например: покупатель работает из дома"></div>
+<div class="field"><label>Главная задача покупателя</label><input name="buyerPrimaryGoal" maxlength="240" placeholder="Например: найти квартиру с отдельным рабочим местом"></div>
+<div class="field"><label>Обязательные требования — по одному на строку</label><textarea name="buyerHardRequirements" maxlength="2400" placeholder="Что обязательно должно быть"></textarea></div>
+<div class="field"><label>Предпочтения — по одному на строку</label><textarea name="buyerPreferences" maxlength="2400" placeholder="Что желательно, но не обязательно"></textarea></div>
+<div class="field"><label>Опасения и возражения — по одному на строку</label><textarea name="buyerConcerns" maxlength="2400" placeholder="Что нужно проверить или прояснить"></textarea></div>
+</details>
 <div class="field"><label>Лимит заголовка</label><select name="maxTitleLength"><option>50</option><option>45</option><option>40</option><option>60</option></select></div>
 <button class="primary" id="generate" type="submit">Создать 3 варианта объявления</button>
 <p class="hint">Используются только введённые сведения. Неизвестные характеристики не додумываются. Результаты требуют проверки сотрудником перед публикацией.</p>
@@ -519,7 +528,7 @@ function optionalText(value: unknown): string | undefined {
   const result = value.trim();
   return result || undefined;
 }
-function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyFact[]; audience: string; searchIntent?: string; maxTitleLength: number; city: string; district?: string } {
+function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyFact[]; audience: string; buyerBrief?: BuyerBriefInput; searchIntent?: string; maxTitleLength: number; city: string; district?: string } {
   if (!isObject(raw)) throw new Error("Некорректная карточка объекта");
   const rooms = optionalNumber(raw.rooms, "Комнатность");
   const area = optionalNumber(raw.area, "Площадь");
@@ -531,6 +540,28 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
   const city = optionalText(raw.city) ?? "";
   const district = optionalText(raw.district);
   if (city.length > 120 || (district?.length ?? 0) > 120) throw new Error("Город и район не должны превышать 120 символов");
+  const buyerAudienceContext = optionalText(raw.buyerAudienceContext);
+  const buyerPrimaryGoal = optionalText(raw.buyerPrimaryGoal);
+  const parseBuyerLines = (value: unknown, label: string): string[] => {
+    if (typeof value !== "string") return [];
+    const items = value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+    if (items.length > 10 || items.some((item) => item.length > 240)) throw new Error(label + ": не более 10 пунктов, каждый до 240 символов");
+    return items;
+  };
+  const buyerHardRequirements = parseBuyerLines(raw.buyerHardRequirements, "Обязательные требования");
+  const buyerPreferences = parseBuyerLines(raw.buyerPreferences, "Предпочтения");
+  const buyerConcerns = parseBuyerLines(raw.buyerConcerns, "Опасения и возражения");
+  if ((buyerAudienceContext?.length ?? 0) > 240 || (buyerPrimaryGoal?.length ?? 0) > 240) throw new Error("Контекст и цель покупателя не должны превышать 240 символов");
+  const buyerBrief: BuyerBriefInput | undefined =
+    buyerAudienceContext || buyerPrimaryGoal || buyerHardRequirements.length || buyerPreferences.length || buyerConcerns.length
+      ? {
+          ...(buyerAudienceContext ? { audienceContext: buyerAudienceContext } : {}),
+          ...(buyerPrimaryGoal ? { primaryGoal: buyerPrimaryGoal } : {}),
+          ...(buyerHardRequirements.length ? { hardRequirements: buyerHardRequirements } : {}),
+          ...(buyerPreferences.length ? { preferences: buyerPreferences } : {}),
+          ...(buyerConcerns.length ? { concerns: buyerConcerns } : {}),
+        }
+      : undefined;
   const searchIntent = optionalText(raw.searchIntent);
   if (searchIntent && searchIntent.length > 200) throw new Error("Поисковая фраза не должна превышать 200 символов");
   const maxTitleLength = Number(raw.maxTitleLength ?? 50);
@@ -562,7 +593,7 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
     createdAt: observedAt, updatedAt: observedAt,
   };
   if (!facts.length) throw new Error("Добавьте хотя бы одну характеристику объекта");
-  return { property, facts, audience: String(raw.audience ?? ""), city, ...(district ? { district } : {}), ...(searchIntent ? { searchIntent } : {}), maxTitleLength };
+  return { property, facts, audience: String(raw.audience ?? ""), ...(buyerBrief ? { buyerBrief } : {}), city, ...(district ? { district } : {}), ...(searchIntent ? { searchIntent } : {}), maxTitleLength };
 }
 
 const server = createServer(async (req, res) => {
