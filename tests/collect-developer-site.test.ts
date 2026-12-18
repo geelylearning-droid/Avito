@@ -62,7 +62,16 @@ test("collects sourced CANDIDATE facts with artifacts and evidence while requiri
 
 test("does not turn a page hint into passport scope when caller declines assignment", async () => {
   const result = await collectDeveloperSiteCandidates(`${origin}/`, {
-    sourceId: "registered-developer-source",
+    source: {
+      id: "registered-developer-source",
+      kind: "DEVELOPER_WEBSITE",
+      authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A",
+      title: "Synthetic official developer site",
+      url: origin,
+      accessStatus: "ALLOWED",
+      registeredAt: "2026-12-18T12:00:00.000Z",
+    },
     observedAt: "2026-12-18T12:00:00.000Z",
     createId: (kind) => `${kind}-1`,
     assignPage: () => undefined,
