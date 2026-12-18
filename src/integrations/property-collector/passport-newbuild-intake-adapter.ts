@@ -146,7 +146,7 @@ export function toNewBuildIntakeProfile(
   const complexFacts = passport.facts
     .filter((fact) => fact.scope === "COMPLEX" && fact.subjectId === passport.complex.id)
     .flatMap((fact) => {
-      const mapped = toNewBuildFact(fact, sources, evidenceLocators);
+      const mapped = toNewBuildFact(fact, sources, evidenceLocators, policyBlockedFactIds);
       if (!mapped) {
           adapterIssues.push({
             code: fact.status === "UNKNOWN" && (fact.normalizedValue === undefined || fact.normalizedValue === null)
@@ -168,7 +168,7 @@ export function toNewBuildIntakeProfile(
     facts: passport.facts
       .filter((fact) => fact.scope === "BUILDING" && fact.subjectId === building.id)
       .flatMap((fact) => {
-        const mapped = toNewBuildFact(fact, sources, evidenceLocators);
+        const mapped = toNewBuildFact(fact, sources, evidenceLocators, policyBlockedFactIds);
         if (!mapped) {
           adapterIssues.push({
             code: fact.status === "UNKNOWN" && (fact.normalizedValue === undefined || fact.normalizedValue === null)
