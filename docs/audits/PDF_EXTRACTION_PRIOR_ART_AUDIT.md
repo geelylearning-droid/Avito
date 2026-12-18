@@ -1,3 +1,9 @@
+# SUPERSEDED — PDF extraction audit (2026-12-18)
+
+Product decision changed: prioritize editable DOCX and RTF; PDF parsing is deferred. Do not use this audit as implementation authorization. See `EDITABLE_DOCUMENT_EXTRACTION_PRIOR_ART_AUDIT.md`.
+
+---
+
 # Prior-art audit — PDF/document extraction for Property Passport
 
 **Date:** 2026-12-18  
