@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
+import type { ContentVersion, Property } from "../src/domain/model.js";
 
 test("content studio saves property and all generated variants in one transaction", async () => {
   const calls: Array<{ sql: string; params?: unknown[] }> = [];
@@ -127,9 +128,9 @@ test("content studio persists passport version and claim evidence provenance wit
     async connect() { return client; },
   };
   const store = new PostgresContentStudioStore(db);
-  const property = {
-    id: "33333333-3333-4333-8333-333333333333", propertyType: "apartment", status: "UNKNOWN" as const,
-    rooms: 1, areaM2: 38.6, priceKopecks: 625_000_000, features: [], advantages: [],
+  const property: Property = {
+    id: "33333333-3333-4333-8333-333333333333", propertyType: "apartment", status: "UNKNOWN",
+    rooms: 1, areaM2: 38.6, priceKopecks: 625_000_000 as Property["priceKopecks"], features: [], advantages: [],
     disadvantages: [], infrastructureFacts: [], transportFacts: [], targetAudiences: [],
     provenance: { fixture: "SYN-SUV-001", synthetic: true },
     createdAt: "2026-12-18T20:00:00.000Z", updatedAt: "2026-12-18T20:00:00.000Z",
@@ -142,6 +143,8 @@ test("content studio persists passport version and claim evidence provenance wit
       sourceRecordId: "fact-suv-area",
       evidenceReference: "artifact:synthetic-evidence-suv-area",
       passportSubjectId: "lot-suv-001",
+      source: "OFFICIAL_DEVELOPER",
+      observedAt: "2026-12-18T20:00:00.000Z",
     },
   }];
   const version = {
