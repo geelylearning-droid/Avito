@@ -5,7 +5,7 @@ description: Специализация по созданию и проверк�
 
 # Avito new-build listing composition
 
-Используй совместно с `skills/avito-real-estate-copywriting/SKILL.md`, `skills/avito-real-estate-copywriting/references/AVITO_COPYWRITING_SPEC.md` и `docs/NEWBUILD_CONTENT_AND_GALLERY.md`. Acceptance gate определяется единой спецификацией; intake-поля и блоки описания — `skills/avito-realty-listing/references/lot-data-and-blocks.md`. Хуки — `skills/avito-real-estate-copywriting/references/hooks.md`, сегменты — `skills/avito-real-estate-copywriting/references/segments.md`. Не создавай параллельный чек-лист.
+Используй совместно с `skills/avito-real-estate-copywriting/SKILL.md`, `skills/avito-real-estate-copywriting/references/AVITO_COPYWRITING_SPEC.md` и `docs/NEWBUILD_CONTENT_AND_GALLERY.md`. Acceptance gate определяется единой спецификацией; intake-поля и блоки описания — `skills/avito-realty-listing/references/lot-data-and-blocks.md`. Хуки — `skills/avito-real-estate-copywriting/references/hooks.md`, сегменты — `skills/avito-real-estate-copywriting/references/segments.md`, claim ledger — `skills/avito-real-estate-copywriting/references/research-and-claim-ledger.md`, проверка лид-магнита — `skills/avito-real-estate-copywriting/references/lead-magnet-workflow.md`. Не создавай параллельный чек-лист.
 
 ## Workflow
 
