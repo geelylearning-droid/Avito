@@ -126,6 +126,8 @@ test("short draft with missing evidence reports not enough data instead of a mis
   const buyer = result.quality.dimensions.find((item) => item.key === "BUYER_RELEVANCE");
   assert.equal(factual?.status, "NOT_ENOUGH_DATA");
   assert.equal(buyer?.status, "NOT_ENOUGH_DATA");
+  assert.equal(result.quality.dimensions.find((item) => item.key === "HOOK_SPECIFICITY")?.status, "NOT_ENOUGH_DATA");
+  assert.equal(result.quality.dimensions.find((item) => item.key === "ARGUMENT_CHAIN")?.status, "NOT_ENOUGH_DATA");
   assert.equal(result.quality.dimensions.length, 7);
   assert.equal("score" in result.quality, false);
 });
