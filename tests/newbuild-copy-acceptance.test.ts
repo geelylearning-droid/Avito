@@ -14,7 +14,9 @@ const completeFacts: VerifiedPropertyFact[] = [
   fact("district", "Центральный район"),
   fact("complex", "ЖК Метрополь"),
   fact("rooms", 1),
+  fact("roomFormatConfirmed", "1 isolated room; kitchen-living area is not counted as a separate room"),
   fact("priceRubles", 8950000),
+  fact("priceValidityDate", "2026-12-18"),
   fact("floor", 12),
   fact("floorsTotal", 17),
   fact("areaM2", 42.6),
@@ -102,6 +104,8 @@ test("new-build acceptance requires delivery, transaction, finish and named walk
     leadMagnetAssets,
   });
   assert.equal(report.status, "NEEDS_DATA");
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:roomFormat"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:priceDate"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:delivery"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:deal"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:finish"));
@@ -152,10 +156,12 @@ test("Metropol reference case stays non-publishable when location, delivery, dea
   const knownFacts = [
     fact("complex", "ЖК Метрополь"),
     fact("rooms", 1),
+    fact("roomFormatConfirmed", "1 isolated room; kitchen-living area is not counted as a separate room"),
     fact("areaM2", 42.6),
     fact("floor", 12),
     fact("floorsTotal", 17),
     fact("priceRubles", 8950000),
+    fact("priceValidityDate", "2026-12-18"),
     fact("bedroomAreaM2", 13.1),
     fact("kitchenAreaM2", 18.2),
   ];
