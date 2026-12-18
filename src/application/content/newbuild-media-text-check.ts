@@ -33,12 +33,23 @@ function numericTokens(value: string): string[] {
     .filter(Boolean);
 }
 
-function factsForMedia(profile: NewBuildIntakeProfile, mediaScope: string, lotId?: string): NewBuildFact[] {
+function factsForMedia(profile: NewBuildIntakeProfile, mediaScope: string, lotId?: string, buildingId?: string): NewBuildFact[] {
+  const buildingFacts = (profile.buildingFacts ?? [])
+    .filter((building) => buildingId ? building.buildingId === buildingId : false)
+    .flatMap((building) => building.facts);
   if (mediaScope === "LOT" && lotId) {
+    const lot = profile.lots.find((item) => item.id === lotId);
+    const matchingBuildingFacts = (profile.buildingFacts ?? [])
+      .filter((building) => building.buildingId === lot?.buildingId)
+      .flatMap((building) => building.facts);
     return [
-      ...(profile.lots.find((lot) => lot.id === lotId)?.facts ?? []),
+      ...(lot?.facts ?? []),
+      ...matchingBuildingFacts,
       ...profile.complexFacts,
     ].filter((fact) => fact.verified);
+  }
+  if (mediaScope === "BUILDING") {
+    return [...buildingFacts, ...profile.complexFacts].filter((fact) => fact.verified);
   }
   return profile.complexFacts.filter((fact) => fact.verified);
 }
@@ -52,7 +63,7 @@ export function checkNewBuildMediaText(
     const media = mediaById.get(assessment.photoId);
     const visibleText = assessment.visibleText ?? [];
     const tokens = visibleText.flatMap(numericTokens);
-    const trustedFacts = media ? factsForMedia(profile, media.subjectScope, media.lotId) : [];
+    const trustedFacts = media ? factsForMedia(profile, media.subjectScope, media.lotId, media.buildingId) : [];
     const knownNumbers = new Set(trustedFacts.flatMap((fact) => numericTokens(String(fact.value))));
     const unmatched = tokens.filter((token) => !knownNumbers.has(token));
     const matchedFactKeys = trustedFacts.filter((fact) => {
