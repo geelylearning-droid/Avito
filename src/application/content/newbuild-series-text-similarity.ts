@@ -105,7 +105,7 @@ export function reviewNewBuildSeriesTextSimilarity(
 ): NewBuildSeriesTextReview {
   const validDrafts = drafts.filter((draft) =>
     draft.lotId.trim() && draft.title.trim() && draft.description.trim(),
-  ).slice(0, 50);
+  ).slice(-53);
   const lotIds = [...new Set(validDrafts.map((draft) => draft.lotId))];
   const limitation = LIMITATION;
   if (lotIds.length < 2) {
