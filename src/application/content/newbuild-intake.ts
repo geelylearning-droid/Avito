@@ -4,7 +4,7 @@ export type NewBuildMediaKind =
   | "UNIT_PLAN" | "TYPICAL_PLAN" | "MASTER_PLAN" | "REAL_INTERIOR" | "SHOWROOM"
   | "VISUALIZATION" | "REAL_FACADE" | "REAL_LOBBY" | "REAL_COURTYARD"
   | "REAL_VIEW" | "CONSTRUCTION_PROGRESS" | "LOCATION" | "INFOGRAPHIC" | "VIDEO" | "OTHER";
-export type NewBuildEvidenceScope = "LOT" | "COMPLEX";
+export type NewBuildEvidenceScope = "LOT" | "BUILDING" | "COMPLEX";
 
 export interface NewBuildFact {
   key: string;
@@ -12,10 +12,17 @@ export interface NewBuildFact {
   scope: NewBuildEvidenceScope;
   verified: boolean;
   sourceReference?: string;
+  buildingId?: string;
 }
 
 export interface NewBuildLot {
   id: string;
+  buildingId?: string;
+  facts: readonly NewBuildFact[];
+}
+
+export interface NewBuildBuildingFacts {
+  buildingId: string;
   facts: readonly NewBuildFact[];
 }
 
@@ -23,8 +30,9 @@ export interface NewBuildMediaItem {
   id: string;
   name: string;
   kind: NewBuildMediaKind;
-  subjectScope: "LOT" | "COMPLEX" | "LOCATION" | "OTHER";
+  subjectScope: "LOT" | "BUILDING" | "COMPLEX" | "LOCATION" | "OTHER";
   lotId?: string;
+  buildingId?: string;
   source: "OPERATOR_UPLOAD" | "DEVELOPER" | "AGENCY" | "UNKNOWN";
   sourceReference?: string;
   rights: "CONFIRMED" | "PENDING" | "DENIED" | "UNKNOWN";
@@ -41,6 +49,8 @@ export interface NewBuildIntakeProfile {
   complexName: string;
   lots: readonly NewBuildLot[];
   complexFacts: readonly NewBuildFact[];
+  /** Optional for backwards compatibility; preserves corpus-specific facts separately. */
+  buildingFacts?: readonly NewBuildBuildingFacts[];
   media: readonly NewBuildMediaItem[];
 }
 
@@ -73,6 +83,7 @@ export function validateNewBuildIntake(profile: NewBuildIntakeProfile): NewBuild
   const issues: NewBuildIntakeIssue[] = [];
   const lotIds = new Set(profile.lots.map((lot) => lot.id));
   const seenLotIds = new Set<string>();
+  const buildingIds = new Set((profile.buildingFacts ?? []).map((item) => item.buildingId));
   for (const lot of profile.lots) {
     if (!lot.id.trim()) {
       issues.push({ code: "lot_id_missing", severity: "BLOCK", message: "У каждого лота должен быть непустой ID." });
@@ -140,6 +151,32 @@ export function validateNewBuildIntake(profile: NewBuildIntakeProfile): NewBuild
     }
   }
 
+  const seenBuildingIds = new Set<string>();
+  for (const building of profile.buildingFacts ?? []) {
+    if (!building.buildingId.trim() || seenBuildingIds.has(building.buildingId)) {
+      issues.push({ code: "building_fact_set_identity_invalid", severity: "BLOCK", message: "У набора фактов корпуса должен быть уникальный ID корпуса." });
+    }
+    seenBuildingIds.add(building.buildingId);
+    const seenKeys = new Set<string>();
+    for (const fact of building.facts) {
+      if (!fact.key.trim() || seenKeys.has(fact.key)) {
+        issues.push({ code: "building_fact_key_invalid", severity: "BLOCK", message: "Ключ факта корпуса должен быть непустым и уникальным.", lotId: undefined });
+      }
+      seenKeys.add(fact.key);
+      if ((typeof fact.value === "string" && !fact.value.trim()) ||
+          (typeof fact.value === "number" && !Number.isFinite(fact.value)) ||
+          (typeof fact.value !== "string" && typeof fact.value !== "number")) {
+        issues.push({ code: "building_fact_value_invalid", severity: "BLOCK", message: "У факта корпуса должно быть непустое текстовое или конечное числовое значение." });
+      }
+      if (fact.scope !== "BUILDING" || fact.buildingId !== building.buildingId) {
+        issues.push({ code: "building_fact_scope_mismatch", severity: "BLOCK", message: "Факт корпуса должен ссылаться на соответствующий корпус." });
+      }
+      if (!fact.verified) {
+        issues.push({ code: "building_fact_unverified", severity: "REVIEW", message: "Факт корпуса не подтверждён и не может использоваться как установленное преимущество." });
+      }
+    }
+  }
+
   const eligibleMediaIds: string[] = [];
   const seenMediaIds = new Set<string>();
   for (const media of profile.media) {
@@ -153,6 +190,12 @@ export function validateNewBuildIntake(profile: NewBuildIntakeProfile): NewBuild
       issues.push({ code: "media_lot_link_missing", severity: "REVIEW", message: "Не подтверждена связь материала с конкретным лотом.", mediaId: media.id });
     }
     const mediaScopeConflict = media.subjectScope !== "LOT" && !!media.lotId;
+    if (media.subjectScope === "BUILDING" && (!media.buildingId || !buildingIds.has(media.buildingId))) {
+      issues.push({ code: "media_building_link_missing", severity: "REVIEW", message: "Не подтверждена связь материала с конкретным корпусом.", mediaId: media.id });
+    }
+    if (media.subjectScope !== "BUILDING" && media.buildingId) {
+      issues.push({ code: "media_building_scope_conflict", severity: "REVIEW", message: "Материал не уровня корпуса, но связан с ID корпуса.", mediaId: media.id });
+    }
     if (mediaScopeConflict) {
       issues.push({ code: "media_scope_conflict", severity: "REVIEW", message: "Материал уровня ЖК или локации ошибочно связан с отдельным лотом.", mediaId: media.id });
     }
