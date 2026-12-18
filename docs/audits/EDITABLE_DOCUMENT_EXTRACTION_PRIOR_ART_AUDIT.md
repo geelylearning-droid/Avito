@@ -1,7 +1,7 @@
 # Prior-art audit — editable document ingestion (DOCX / RTF)
 
 **Date:** 2026-12-18  
-**Decision:** DOCX first, RTF second. PDF parsing is deferred. Do not implement a custom Office/RTF parser.
+**Decision:** DOCX was implemented first. RTF remains the next legacy editable-document candidate only after P1.12 manager acceptance. PDF and XLSX now have a separate prior-art/security review in `docs/audits/PDF_XLSX_EXTRACTION_PRIOR_ART_AUDIT.md`; they are not implemented. Do not implement a custom Office/RTF parser.
 
 ## Requirements
 Preserve document order, heading hierarchy, paragraphs, lists, tables, hyperlinks and stable paragraph/table-cell locators. Extracted values remain CANDIDATE until reviewed. Importing creates observations linked to the uploaded artifact hash and never overwrites approved facts.
@@ -27,3 +27,8 @@ Candidate: [rtf-parser](https://github.com/iarna/rtf-parser); exact release lice
 
 ## Status
 Prior-art and architecture decision only. No package is installed and no DOCX/RTF runtime extraction is claimed yet.
+
+
+## Cross-reference — PDF and XLSX
+
+The separate audit dated 2026-12-18 evaluates PDF.js, read-excel-file, ExcelJS and SheetJS CE, including current security advisories and ingestion-specific guardrails. It does not authorize installing a dependency. See [PDF/XLSX extraction prior-art audit](PDF_XLSX_EXTRACTION_PRIOR_ART_AUDIT.md).
