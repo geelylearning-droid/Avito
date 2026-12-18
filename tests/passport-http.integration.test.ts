@@ -617,6 +617,43 @@ test("HTTP passport import, review and draft gate are persisted and property-sco
       await new PostgresEmployeeAuthStore(writeRaceDb).grantProperty({
         userId:raceReviewer,propertyId,grantedBy:raceAdmin,
       });
+
+      // Final draft persistence is the post-LLM boundary: revocation must win
+      // if it commits before the short save transaction acquires the grant lock.
+      const finalVersionId=randomUUID();
+      const saveOutcome=await revokeDuringWrite(()=>contentStore.saveDraft(
+        {
+          id:propertyId,propertyType:"apartment",status:"AVAILABLE",
+          features:[],advantages:[],disadvantages:[],infrastructureFacts:[],
+          transportFacts:[],targetAudiences:[],provenance:{},
+          createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),
+        },
+        [{
+          id:finalVersionId,propertyId,title:"Не должен сохраниться",description:"Тест гонки отзыва доступа",
+          sellingPoints:[],claims:[],complianceStatus:"REVIEW",createdAt:new Date().toISOString(),
+        }],
+        {},
+        {
+          generatedByUserId:raceReviewer,
+          passportId:reviewerPassport.passportId,
+          reviewedPassportFields:reviewerPassport.suggestedFields,
+          verifiedFacts:[],
+          strictExistingProperty:true,
+          model:"test-model",
+          inputSha256:"f".repeat(64),
+          generatedVersionIds:[finalVersionId],
+        },
+      ));
+      assert.ok("error" in saveOutcome,"final draft save must fail after the grant is revoked");
+      assert.match(String(saveOutcome.error),/current property grant is missing/);
+      const rejectedVersion=await writeRaceDb.query(
+        "SELECT id FROM content_versions WHERE id=$1",
+        [finalVersionId],
+      );
+      assert.equal(rejectedVersion.rowCount,0,"revoked access must prevent final draft persistence");
+      await new PostgresEmployeeAuthStore(writeRaceDb).grantProperty({
+        userId:raceReviewer,propertyId,grantedBy:raceAdmin,
+      });
     }finally{await writeRaceDb.end();}
 
     // Combined PostgreSQL + shared-generator acceptance for 100 synthetic objects.
