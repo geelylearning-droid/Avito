@@ -1,6 +1,6 @@
 # New-build listing and gallery composition
 
-**Status:** architecture/specification adopted; P1.3 implementation active. P1.2 live operator acceptance is deferred and does not block this independent NEW_BUILD workstream.  
+**Status:** first end-to-end NEW_BUILD Content Studio slice implemented; final CI for the latest UI polish pending; operator acceptance remains open. P1.2 live operator acceptance is deferred and does not block this independent NEW_BUILD workstream.  
 **Imported source packages:** `avito-realty-listing (2).skill` and `avito-newbuild-gallery (3).skill`, branch `geelylearning-droid-patch-2`, source commit `7f1aaa6543a86187c5f42c8fed548a8d9c2e61b9`.  
 **Scope:** primary-market / new-build apartments and residential complexes only. This specialization must not be applied to resale or rental listings; those remain under the general `avito-real-estate-copywriting` workflow.
 
@@ -116,7 +116,7 @@ If an experiment is later authorized, use comparable listings and a defined obse
 | Content Studio | Operator review of listing plus proposed gallery and cover variants |
 | Experiment Engine | Later measurement only when delivery and metrics satisfy existing evidence gates |
 
-The current Content Studio supports listing text generation and one-off photo analysis. It does **not** yet implement a complete gallery storyboard, cover-variant workflow, series matrix, image OCR preflight or image-to-claim verification. Do not describe those capabilities as shipped until implemented and accepted.
+The Content Studio now supports an initial NEW_BUILD passport and gallery review: listing scope and construction stage, separate lot/complex facts, media source/rights/date/scope metadata, visualization labels, missing-media requests, stage/scope-aware media order, up to three distinct cover concepts and a per-lot fact/media matrix. The photo analyzer's existing `MediaQualityAssessment` is adapted to the existing `PhotoAssessment` contract; no second scoring system is created. This is an advisory plan, not a fully automated storyboard or publication package. OCR/overlay preflight and image-to-claim verification are not implemented. Uploaded files are analysed in the current session and are not persisted as an asset archive.
 
 ## 7. Imported scripts and implementation boundary
 
@@ -124,13 +124,14 @@ The `.skill` archives contain standalone Python helper scripts for text/image ch
 
 ## 8. Acceptance gates for the implementation
 
-- NEW_BUILD routing is explicit; resale/rental behaviour is unchanged. The initial deterministic intake validator is implemented in `src/application/content/newbuild-intake.ts` with tests in `tests/newbuild-intake.test.ts`.
+- NEW_BUILD routing is explicit; resale/rental behaviour is unchanged. The deterministic intake validator is implemented in `src/application/content/newbuild-intake.ts`; the Content Studio adapter is in `src/application/content/newbuild-content-studio.ts`.
 - Lot and complex facts cannot leak into each other's copy.
 - Buyer Brief operator priorities override segment defaults.
 - Every title/description claim and numeric overlay maps to trusted fact keys or is flagged.
 - Visualizations/showroom/real photos are labelled and not conflated.
 - Missing media yields a request list, never invented assets.
-- Three cover concepts and an ordered gallery plan are generated only from available media.
+- Up to three cover concepts and an ordered gallery plan are generated only from available, assessed and rights-eligible media; missing assets are requests, never generated images.
 - Series differentiation is based on actual lot facts and does not attempt to bypass duplicate rules.
 - Unverified Avito constraints are warnings pending authoritative confirmation.
+- For MULTI_LOT_SERIES, text generation is performed for one operator-selected lot at a time and only verified lot facts are supplied to the copywriter; series-level uniqueness review remains pending.
 - Human review is required; no Avito/CRM integration or publication is introduced by this workstream.
