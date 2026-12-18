@@ -66,11 +66,21 @@ export interface BuyerFitReport {
   status: "NOT_SET" | "NO_GROUNDED_EVIDENCE" | "GROUNDED_ARGUMENTS_PRESENT" | "GROUNDED_FACTS_NOT_EXPRESSED";
   limitation: string;
 }
+export type DescriptionQualityDimensionStatus = "GOOD" | "NEEDS_WORK" | "BLOCKED" | "NOT_ENOUGH_DATA";
+export interface DescriptionQualityDimension {
+  key: "FACTUAL_SUPPORT" | "BUYER_RELEVANCE" | "HOOK_SPECIFICITY" | "ARGUMENT_CHAIN" | "SEMANTIC_COVERAGE" | "READABILITY" | "CTA";
+  label: string;
+  status: DescriptionQualityDimensionStatus;
+  explanation: string;
+  recommendation: string;
+  evidence: string[];
+}
+
 export interface DescriptionIntelligenceReport {
   semantic: SemanticAnalysis;
   buyerFit: BuyerFitReport;
   quality: {
-    score: number;
+    dimensions: DescriptionQualityDimension[];
     issues: DescriptionQualityIssue[];
     hook: { present: boolean; type: "FACTUAL" | "GENERIC" | "MISSING"; opening: string };
     cta: { present: boolean; count: number; isFinal: boolean; examples: string[] };
@@ -526,15 +536,125 @@ function analyzeQuality(
   if (words.length > 0 && (description.match(/!/g) ?? []).length >= 3) {
     issues.push({ code: "excessive_exclamations", severity: "REVIEW", message: "Много восклицательных знаков; текст может выглядеть как рекламный шум." });
   }
-  const deductions = issues.reduce((sum, issue) => sum + (issue.severity === "BLOCK" ? 35 : issue.severity === "REVIEW" ? 8 : 0), 0);
   return {
-    score: Math.max(0, 100 - deductions),
+    dimensions: [],
     issues,
     hook: { present: hookType !== "MISSING", type: hookType, opening },
     cta: { present: ctaPresent, count: Math.max(ctaSentences.length, ctaActions.length), isFinal: ctaIsFinal, examples: ctaExamples },
     leadMagnet: { proposed: proposedLeadMagnetKinds.length > 0, readyAssetCount: readyAssets.length, issues: leadMagnetIssues },
     readability: { sentenceCount: sentences.length, averageSentenceWords, longSentenceCount, longParagraphCount },
   };
+}
+
+function buildQualityDimensions(
+  semantic: SemanticAnalysis,
+  buyerFit: BuyerFitReport,
+  quality: DescriptionIntelligenceReport["quality"],
+  factIntegrity: FactIntegrityReport,
+): DescriptionQualityDimension[] {
+  const factStatus: DescriptionQualityDimensionStatus =
+    factIntegrity.status === "BLOCK" ? "BLOCKED" :
+    factIntegrity.status === "REVIEW" ? "NEEDS_WORK" :
+    factIntegrity.verifiedFactKeys.length === 0 ? "NOT_ENOUGH_DATA" : "GOOD";
+  const buyerStatus: DescriptionQualityDimensionStatus =
+    buyerFit.status === "NOT_SET" || buyerFit.status === "NO_GROUNDED_EVIDENCE" ? "NOT_ENOUGH_DATA" :
+    buyerFit.notExpressedFactKeys.length > 0 ? "NEEDS_WORK" : "GOOD";
+  const hookStatus: DescriptionQualityDimensionStatus =
+    quality.hook.type === "MISSING" || quality.hook.type === "GENERIC" ? "NEEDS_WORK" : "GOOD";
+  const argumentStatus: DescriptionQualityDimensionStatus =
+    buyerFit.status === "NOT_SET" || buyerFit.argumentHypotheses.length === 0 ? "NOT_ENOUGH_DATA" :
+    buyerFit.notExpressedFactKeys.length > 0 ? "NEEDS_WORK" : "GOOD";
+  const groundedTerms = semantic.terms.filter((term) => term.status === "GROUNDED");
+  const semanticStatus: DescriptionQualityDimensionStatus =
+    semantic.terms.length === 0 ? "NOT_ENOUGH_DATA" :
+    semantic.unsupportedTerms.length > 0 ? "NEEDS_WORK" :
+    groundedTerms.length > 0 ? "GOOD" : "NOT_ENOUGH_DATA";
+  const readabilityStatus: DescriptionQualityDimensionStatus =
+    quality.readability.sentenceCount === 0 ? "NOT_ENOUGH_DATA" :
+    quality.readability.longSentenceCount > 0 || quality.readability.longParagraphCount > 0 ? "NEEDS_WORK" : "GOOD";
+  const ctaStatus: DescriptionQualityDimensionStatus =
+    !quality.cta.present || !quality.cta.isFinal || quality.cta.count > 1 ? "NEEDS_WORK" : "GOOD";
+  return [
+    {
+      key: "FACTUAL_SUPPORT", label: "Фактическая достоверность", status: factStatus,
+      explanation: factIntegrity.status === "PASS"
+        ? factIntegrity.verifiedFactKeys.length === 0
+          ? "Нет подтверждённых фактов, поэтому достоверность текста пока нельзя содержательно оценить."
+          : "Обнаруженные числовые и материальные утверждения согласуются с доступными подтверждёнными фактами."
+        : factIntegrity.issues.map((issue) => issue.message).join(" "),
+      recommendation: factIntegrity.status === "PASS" && factIntegrity.verifiedFactKeys.length > 0
+        ? "Сохраняйте привязку каждого существенного утверждения к источнику или подтверждённому факту."
+        : "Проверьте перечисленные утверждения по паспорту и доказательствам; противоречия и неподтверждённые заявления исправьте до выбора текста.",
+      evidence: [
+        ...factIntegrity.issues.map((issue) => issue.code),
+        ...factIntegrity.verifiedFactKeys.map((key) => "fact:" + key),
+        ...factIntegrity.unsupportedDeclaredClaims.map((claim) => "unsupported:" + claim),
+        ...factIntegrity.contradictoryFactClaims.map((claim) => "contradiction:" + claim),
+      ],
+    },
+    {
+      key: "BUYER_RELEVANCE", label: "Релевантность покупателю", status: buyerStatus,
+      explanation: buyerFit.status === "NOT_SET" ? "Целевая аудитория не задана." :
+        buyerFit.status === "NO_GROUNDED_EVIDENCE" ? "Для выбранного сегмента пока нет достаточных подтверждённых фактов." :
+        buyerFit.notExpressedFactKeys.length ? "Есть подтверждённые характеристики, важные для выбранного сегмента, которые пока не раскрыты." :
+        "В тексте раскрыты доступные подтверждённые характеристики выбранного сегмента.",
+      recommendation: buyerStatus === "NOT_ENOUGH_DATA" ? "Укажите целевой сегмент и подтвердите релевантные характеристики объекта." :
+        buyerStatus === "NEEDS_WORK" ? "Рассмотрите нераскрытые факты из списка аргументов; добавляйте их только если они действительно важны покупателю." :
+        "Проверьте, что акценты соответствуют реальным потребностям целевого сегмента.",
+      evidence: [...buyerFit.relevantFactKeys, ...buyerFit.expressedFactKeys.map((key) => "expressed:" + key)],
+    },
+    {
+      key: "HOOK_SPECIFICITY", label: "Конкретность первого предложения", status: hookStatus,
+      explanation: quality.hook.type === "FACTUAL" ? "Начало опирается на подтверждённую характеристику объекта." :
+        quality.hook.type === "GENERIC" ? "Начало выглядит общим или оценочным и не опирается на конкретный подтверждённый факт." :
+        "В описании нет содержательного первого предложения.",
+      recommendation: hookStatus === "GOOD" ? "Оставьте факт в начале и не усиливайте его неподтверждёнными обещаниями." :
+        "Начните с конкретной характеристики, которая важна покупателю и подтверждена в паспорте.",
+      evidence: [quality.hook.type, quality.hook.opening].filter(Boolean),
+    },
+    {
+      key: "ARGUMENT_CHAIN", label: "Связка «факт → потребность → ценность»", status: argumentStatus,
+      explanation: argumentStatus === "NOT_ENOUGH_DATA" ? "Недостаточно данных: задайте аудиторию и подтвердите факты, чтобы оценить аргументы." :
+        buyerFit.notExpressedFactKeys.length ? "Не все доступные факты, релевантные сегменту, превращены в понятные аргументы." :
+        "Для доступных фактов сформированы редакционные гипотезы связи с потребностями сегмента.",
+      recommendation: argumentStatus === "NEEDS_WORK"
+        ? "Для каждого выбранного факта объясните, какую задачу покупателя он помогает проверить; не выдавайте гипотезу за измеренный эффект."
+        : "Сохраняйте различие между подтверждённым фактом и редакционной гипотезой.",
+      evidence: buyerFit.argumentHypotheses.map((item) => item.factKey + ":" + item.status),
+    },
+    {
+      key: "SEMANTIC_COVERAGE", label: "Семантическое покрытие", status: semanticStatus,
+      explanation: semantic.terms.length === 0 ? "Нет поискового намерения или семантических данных для оценки." :
+        semantic.unsupportedTerms.length ? "Есть поисковые или конкурентные формулировки, не подтверждённые фактами объекта." :
+        groundedTerms.length ? "Покрытие оценивается по подтверждённым терминам; частотность конкурентов не считается эффективностью." :
+        "Пока нет достаточных подтверждённых терминов для содержательной оценки.",
+      recommendation: semantic.unsupportedTerms.length
+        ? "Удалите неподтверждённые формулировки или подтвердите их источником; не добавляйте ключевые слова ради плотности."
+        : "Раскрывайте релевантные поисковые формулировки естественно и только в пределах подтверждённых характеристик.",
+      evidence: [...groundedTerms.map((term) => "grounded:" + term.term), ...semantic.unsupportedTerms.map((term) => "unsupported:" + term)],
+    },
+    {
+      key: "READABILITY", label: "Читаемость и структура", status: readabilityStatus,
+      explanation: quality.readability.sentenceCount === 0 ? "Описание пустое или не содержит распознаваемых предложений." :
+        "Предложений: " + quality.readability.sentenceCount + "; средняя длина: " + quality.readability.averageSentenceWords +
+        " слов; длинных предложений: " + quality.readability.longSentenceCount +
+        "; длинных абзацев: " + quality.readability.longParagraphCount + ".",
+      recommendation: readabilityStatus === "NEEDS_WORK"
+        ? "Разбейте длинные предложения и абзацы; выделите отдельные мысли, чтобы текст было удобно читать с телефона."
+        : "Сохраняйте короткие смысловые блоки и проверяйте естественность текста вслух.",
+      evidence: ["sentences:" + quality.readability.sentenceCount, "longSentences:" + quality.readability.longSentenceCount, "longParagraphs:" + quality.readability.longParagraphCount],
+    },
+    {
+      key: "CTA", label: "Призыв к действию", status: ctaStatus,
+      explanation: !quality.cta.present ? "Явный следующий шаг для покупателя не найден." :
+        !quality.cta.isFinal ? "Призыв найден, но не завершает описание." :
+        quality.cta.count > 1 ? "Обнаружено несколько конкурирующих призывов." :
+        "Найден один понятный призыв в конце описания.",
+      recommendation: ctaStatus === "GOOD" ? "Оставьте один конкретный и выполнимый следующий шаг." :
+        "Оставьте один основной CTA в конце: написать, задать вопрос или договориться о просмотре.",
+      evidence: quality.cta.examples,
+    },
+  ];
 }
 
 export function analyzeDescriptionIntelligence(input: {
@@ -561,9 +681,8 @@ export function analyzeDescriptionIntelligence(input: {
       message: "В описание попали поисковые или конкурентные формулировки, которые не подтверждены фактами объекта: " + semantic.unsupportedTerms.join(", "),
     });
   }
-  const deductions = quality.issues.reduce((sum, issue) => sum + (issue.severity === "BLOCK" ? 35 : issue.severity === "REVIEW" ? 8 : 0), 0);
-  quality.score = Math.max(0, 100 - deductions);
   const issues = [...quality.issues, ...factIntegrity.issues];
+  quality.dimensions = buildQualityDimensions(semantic, buyerFit, quality, factIntegrity);
   const verdict = baseValidation.status === "BLOCKED" || factIntegrity.status === "BLOCK" || issues.some((issue) => issue.severity === "BLOCK")
     ? "BLOCK"
     : baseValidation.status === "REVIEW" || factIntegrity.status === "REVIEW" || issues.some((issue) => issue.severity === "REVIEW")
