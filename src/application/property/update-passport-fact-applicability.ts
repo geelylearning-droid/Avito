@@ -35,12 +35,12 @@ export function updatePassportFactApplicability(input: {
   const source = input.passport.sources.find((item) => item.id === fact.sourceId);
   if (!source || source.accessStatus !== "ALLOWED") throw new Error("Для применимости нужен доступный зарегистрированный источник факта.");
   if (fact.scope === "LOT") throw new Error("Факт квартиры нельзя распространять на другие объекты.");
-  if ((fact.scope === "COMPLEX" && decision.targetScope !== "BUILDING" && input.decision.targetScope !== "LOT") ||
-      (fact.scope === "BUILDING" && input.decision.targetScope !== "LOT")) {
+  if ((fact.scope === "COMPLEX" && decision.targetScope !== "BUILDING" && decision.targetScope !== "LOT") ||
+      (fact.scope === "BUILDING" && decision.targetScope !== "LOT")) {
     throw new Error("Разрешены только связи ЖК → корпус/квартира и корпус → квартира.");
   }
   const targets = [...new Set(decision.targetSubjectIds.map((id) => id.trim()).filter(Boolean))];
-  if (!targets.length || targets.length !== input.decision.targetSubjectIds.length) {
+  if (!targets.length || targets.length !== decision.targetSubjectIds.length) {
     throw new Error("Выберите хотя бы один конкретный корпус или квартиру без повторов.");
   }
   const evidenceId = input.createId();
@@ -58,14 +58,14 @@ export function updatePassportFactApplicability(input: {
   const applicability: PassportFactApplicability = {
     id: applicabilityId,
     factId: fact.id,
-    targetScope: input.decision.targetScope,
+    targetScope: decision.targetScope,
     targetSubjectIds: targets,
     evidenceId,
     rationale,
     reviewedBy: reviewerId,
     reviewedAt: input.reviewedAt,
-    ...(decision.effectiveAt ? { effectiveAt: input.decision.effectiveAt } : {}),
-    ...(decision.expiresAt ? { expiresAt: input.decision.expiresAt } : {}),
+    ...(decision.effectiveAt ? { effectiveAt: decision.effectiveAt } : {}),
+    ...(decision.expiresAt ? { expiresAt: decision.expiresAt } : {}),
   };
   const passport = {
     ...input.passport,
