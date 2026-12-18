@@ -355,3 +355,58 @@ test("rolls back the immutable snapshot and artifacts when normalized fact proje
   assert.equal(fake.wasReleased(), true);
 });
 
+
+test("projects explicit building/lot hierarchy, applicability targets and media metadata", async () => {
+  const richVersion: PropertyPassportVersion = {
+    ...version,
+    id: "passport-version-rich",
+    snapshot: {
+      ...version.snapshot,
+      buildings: [{ id: "building-1", complexId: "complex-1", name: "Корпус 1" }],
+      lots: [{ id: "lot-1", buildingId: "building-1", unitReference: "Кв. 12" }],
+      evidence: [
+        ...version.snapshot.evidence,
+        {
+          id: "evidence-2",
+          sourceId: "source-1",
+          locatorKind: "MANUAL_CONFIRMATION",
+          locator: "manager-review:fact-1",
+          excerpt: "Менеджер подтвердил применимость к корпусу 1.",
+        },
+      ],
+      applicability: [{
+        id: "applicability-1",
+        factId: "fact-1",
+        targetScope: "BUILDING",
+        targetSubjectIds: ["building-1"],
+        evidenceId: "evidence-2",
+        rationale: "Подтверждено для конкретного корпуса.",
+        reviewedBy: "manager-1",
+        reviewedAt: "2026-12-18T14:00:00.000Z",
+      }],
+      media: [{
+        id: "media-1",
+        subjectScope: "BUILDING",
+        subjectId: "building-1",
+        kind: "VISUALIZATION",
+        sourceId: "source-1",
+        artifactId: "artifact-1",
+        rightsStatus: "CONFIRMED",
+        displayLabel: "Визуализация корпуса 1",
+      }],
+    },
+  };
+  const fake = fakePool();
+  const store = new PostgresPropertyPassportStore(fake.pool);
+  await store.saveVersion({
+    version: richVersion,
+    rawArtifacts: [{ artifactId: "artifact-1", content: bytes }],
+  });
+  const sql = fake.calls.map((call) => call.sql).join("\\n");
+  assert.match(sql, /INSERT INTO property_passport_subjects/);
+  assert.match(sql, /INSERT INTO property_passport_applicability/);
+  assert.match(sql, /INSERT INTO property_passport_applicability_targets/);
+  assert.match(sql, /INSERT INTO property_passport_media/);
+  assert.equal(fake.calls.at(-1)?.sql, "COMMIT");
+});
+
