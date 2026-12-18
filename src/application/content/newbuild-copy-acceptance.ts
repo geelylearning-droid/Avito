@@ -2,10 +2,10 @@ import type { ContentVersion } from "../../domain/model.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import {
   analyzeDescriptionIntelligence,
-  isVerifiedFactExpressedInText,
   type BuyerBriefInput,
   type ReadyLeadMagnet,
 } from "./description-intelligence.js";
+import { isVerifiedFactExpressedInText } from "./semantic-intelligence.js";
 
 export type NewBuildCopyCriterion = "HOOK" | "BUYER_PAIN" | "JTBD" | "LEAD_MAGNET" | "COMPLIANCE";
 export interface NewBuildCopyCheck {
@@ -134,7 +134,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const ctaExactlyOne = ctaActions.length === 1 && intelligence.quality.cta.isFinal;
   const slaInCopy = !!selectedAsset?.deliverySla &&
     description.toLocaleLowerCase("ru").includes(selectedAsset.deliverySla.toLocaleLowerCase("ru"));
-  const ctaDescribesValue = !!selectedAsset &&
+  const ctaDescribesValue = !!selectedAsset?.deliverableSummary &&
     description.toLocaleLowerCase("ru").includes(selectedAsset.deliverableSummary.toLocaleLowerCase("ru"));
   const servicePhrases = SERVICE_TEXT.test(description);
   const phoneSolicitation = PHONE_SOLICITATION.test(description);
