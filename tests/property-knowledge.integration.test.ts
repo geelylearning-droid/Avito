@@ -135,6 +135,20 @@ test("PKP migration and passport fact import are idempotent and property-scoped"
     assert.equal(audit.rows.length, 2);
     assert.ok(audit.rows.every(row => row.reviewer_id === "employee-test"));
 
+    // The mutation itself must recheck the grant under FOR SHARE, not rely on
+    // the earlier HTTP preflight. A revoked grant cannot confirm a fact.
+    await client.query(
+      "DELETE FROM content_studio_property_grants WHERE user_id=$1 AND property_id=$2",
+      [reviewerUserId, propertyId],
+    );
+    await assert.rejects(() => store.reviewFact({
+      factId: first,
+      reviewerId: "employee-test",
+      reviewerUserId,
+      decision: "confirm",
+      note: "This must fail after the property grant is revoked.",
+    }), /Fact was not reviewable/);
+
     const claimCheck = await verifyFactForListingClaim(client, first, {
       asOf: new Date("2026-12-17T00:00:00.000Z"),
     });
