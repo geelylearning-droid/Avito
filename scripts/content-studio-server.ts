@@ -1229,15 +1229,18 @@ const server = createServer(async (req, res) => {
           }
           const knownLotIds = new Set(newBuildReview.profile.lots.map((lot) => lot.id));
           for (const draft of parsedDrafts) {
-            if (!draft || typeof draft !== "object" || Array.isArray(draft) ||
-                typeof draft.lotId !== "string" || !knownLotIds.has(draft.lotId) ||
-                typeof draft.title !== "string" || typeof draft.description !== "string") {
+            if (!draft || typeof draft !== "object" || Array.isArray(draft)) {
+              sendJson(res, 400, { error: "Каждый текст серии должен содержать существующий lotId, title и description." }); return;
+            }
+            const item = draft as Record<string, unknown>;
+            if (typeof item.lotId !== "string" || !knownLotIds.has(item.lotId) ||
+                typeof item.title !== "string" || typeof item.description !== "string") {
               sendJson(res, 400, { error: "Каждый текст серии должен содержать существующий lotId, title и description." }); return;
             }
             priorDrafts.push({
-              lotId: draft.lotId,
-              title: draft.title.slice(0, 300),
-              description: draft.description.slice(0, 12000),
+              lotId: item.lotId,
+              title: item.title.slice(0, 300),
+              description: item.description.slice(0, 12000),
             });
           }
         }
