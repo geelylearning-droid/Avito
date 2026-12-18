@@ -64,6 +64,8 @@ test("revocation removes applicability only from the new snapshot", () => {
   });
   assert.equal(result.passport.applicability?.length, 0);
   assert.equal(created.passport.applicability?.length, 1);
+  assert.equal(result.passport.evidence.at(-1)?.locator, "manager-applicability-revocation:" + created.applicability!.id);
+  assert.equal(result.passport.evidence.at(-1)?.excerpt, "Появилось уточнение в новой декларации.");
 });
 
 test("allows building-to-lot applicability only for lots in that building", () => {
@@ -91,4 +93,21 @@ test("rejects unavailable source and duplicate target IDs", () => {
     decision: { action: "CREATE", factId: "fact-1", targetScope: "BUILDING", targetSubjectIds: ["building-1", "building-1"], rationale: "Причина." },
     reviewerId: "manager-1", reviewedAt: at, createId: (() => { let n=0; return () => "dup-" + ++n; })(),
   }), /без повторов/);
+});
+
+test("cannot create applicability from an unapproved candidate fact", () => {
+  const input = draft();
+  input.facts = [{ ...input.facts[0]!, status: "CANDIDATE" }];
+  assert.throws(() => updatePassportFactApplicability({
+    passport: input,
+    decision: { action: "CREATE", factId: "fact-1", targetScope: "BUILDING", targetSubjectIds: ["building-1"], rationale: "Менеджер ещё не подтвердил факт." },
+    reviewerId: "manager-1", reviewedAt: at, createId: (() => { let n=0; return () => "candidate-" + ++n; })(),
+  }), /только подтверждённому факту/);
+});
+test("rejects invalid applicability date ranges", () => {
+  assert.throws(() => updatePassportFactApplicability({
+    passport: draft(),
+    decision: { action: "CREATE", factId: "fact-1", targetScope: "BUILDING", targetSubjectIds: ["building-1"], rationale: "Проверка дат.", effectiveAt: "2026-12-20T00:00:00Z", expiresAt: "2026-12-19T00:00:00Z" },
+    reviewerId: "manager-1", reviewedAt: at, createId: (() => { let n=0; return () => "date-" + ++n; })(),
+  }), /позже даты начала/);
 });
