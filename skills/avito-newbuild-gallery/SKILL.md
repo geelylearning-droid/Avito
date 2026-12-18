@@ -5,7 +5,7 @@ description: Планирует и проверяет фотогалерею, о
 
 # Avito new-build gallery composition
 
-Используй вместе с `skills/avito-real-estate-copywriting/SKILL.md`, `skills/avito-realty-listing/SKILL.md` и `docs/NEWBUILD_CONTENT_AND_GALLERY.md`. Галерея и текст должны использовать один паспорт фактов, один Buyer Brief и один First-screen contract из `skills/avito-real-estate-copywriting/references/AVITO_COPYWRITING_SPEC.md`: сегмент + главный подтверждённый факт + совпадающая плашка обложки и хук первых 200 знаков.
+Для визуального CTA используй правила `skills/avito-cta-copywriting/SKILL.md`; плашка — необязательная тестовая гипотеза, не обещание алгоритмического преимущества. Используй вместе с `skills/avito-real-estate-copywriting/SKILL.md`, `skills/avito-realty-listing/SKILL.md` и `docs/NEWBUILD_CONTENT_AND_GALLERY.md`. Галерея и текст должны использовать один паспорт фактов, один Buyer Brief и один First-screen contract из `skills/avito-real-estate-copywriting/references/AVITO_COPYWRITING_SPEC.md`: сегмент + главный подтверждённый факт + совпадающая плашка обложки и хук первых 200 знаков.
 
 ## Общий контракт паспорта и media hand-off
 
