@@ -179,3 +179,26 @@ test("preserves exact response bytes alongside decoded HTML text", async () => {
   assert.deepEqual(Buffer.from(result.bodyBytes), exactBytes);
   assert.equal(result.body, "<h1>é</h1>");
 });
+
+test("rejects cross-origin redirects before making a request to the redirected host", async () => {
+  let requestCount = 0;
+  await assert.rejects(() => fetchPublicHtml("https://developer.example.org/start", {
+    allowedOrigins: ["https://developer.example.org"],
+    resolveHost: async () => publicV4,
+    request: async () => {
+      requestCount += 1;
+      return response({ statusCode: 302, headers: { location: "https://external.example.net/landing" }, body: "" });
+    },
+  }), /outside the configured allowed origins/i);
+  assert.equal(requestCount, 1);
+});
+
+test("rejects an initial URL outside the configured allowed origins before DNS resolution", async () => {
+  let dnsCalls = 0;
+  await assert.rejects(() => fetchPublicHtml("https://external.example.net/", {
+    allowedOrigins: ["https://developer.example.org"],
+    resolveHost: async () => { dnsCalls += 1; return publicV4; },
+    request: async () => response(),
+  }), /outside the configured allowed origins/i);
+  assert.equal(dnsCalls, 0);
+});
