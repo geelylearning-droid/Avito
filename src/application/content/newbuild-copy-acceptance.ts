@@ -66,8 +66,8 @@ const REQUIRED_FIELDS: ReadonlyArray<{
   },
 ];
 
-const PHONE_SOLICITATION = /(?:позвоните|позвони|наберите|свяжитесь\s+по\s+телефону|звоните\s+по\s+номеру)/i;
-const SERVICE_TEXT = /(?:тестов(?:ый|ая|ое|ые|ого|ой)?|перед\s+публикацией|необходимо\s+подтвердить|уточнить\s+у\s+менеджера|проверить\s+перед\s+публикацией|для\s+внутреннего\s+использования)/i;
+const PHONE_SOLICITATION = /(?:позвон[а-яё]*|звон[а-яё]*|набер[а-яё]*|свяжитесь\\s+по\\s+телефону)/i;
+const SERVICE_TEXT = /(?:тестов[а-яё]*|перед\\s+публикацией|необходимо\\s+подтвердить|уточнить\\s+у\\s+менеджера|проверить\\s+перед\\s+публикацией|для\\s+внутреннего\\s+использования|\\bTODO\\b|\\[[^\\]]+\\])/i;
 const GENERIC_HEADINGS = /(?:^|\n)\s*(?:о\s+квартире|о\s+жилом\s+комплексе)\s*(?:\n|$)/i;
 const CTA_ACTION = /(?:^|[^а-яё])(?:напиш[а-яё]*|позвон[а-яё]*|набер[а-яё]*|свяж[а-яё]*|зада[а-яё]*\s+вопрос|запиш[а-яё]*|приходите|получ[а-яё]*|уточн[а-яё]*|спрос[а-яё]*)(?=$|[^а-яё])/gi;
 const WALKING_DISTANCE_ONLY = /[^.!?\n]*(?:до\s+(?:школ[а-яё]*|сад[а-яё]*|останов[а-яё]*|метро|транспорт[а-яё]*)[^.!?\n]*\d[\d\s,\.]*\s*(?:метр(?:а|ов)?|м(?=\s|[,.;)]|$)))[^.!?\n]*/giu;
@@ -161,7 +161,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const locationExpressed = ["school", "kindergarten", "stop"]
     .some((key) => factExpressed(required.get(key), description));
   const monthlyPaymentFact = factByAliases(facts, ["monthlyPaymentRubles", "monthlyPayment", "paymentAmount", "mortgagePayment"]);
-  const paymentClaimed = /(?:плат[её]ж|ежемесячн[а-яё]*\s+плат[её]ж)[^.!?\\n]{0,80}\\d[^.!?\\n]{0,40}(?:₽|руб)/i.test(description);
+  const paymentClaimed = /(?:плат[её]ж|ежемесячн[а-яё]*\\s+плат[её]ж)[^.!?\\n]{0,80}\\d[^.!?\\n]{0,40}(?:₽|руб)/i.test(description);
   const paymentInputs = ["bank", "mortgageBank", "rate", "interestRate", "downPayment", "downPaymentPercent", "loanTerm", "mortgageTerm", "paymentType", "calculationDate"];
   const missingPaymentInputs = paymentClaimed
     ? paymentInputs.filter((key) => !factByAliases(facts, [key]))
