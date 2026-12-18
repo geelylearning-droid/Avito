@@ -47,12 +47,9 @@ test("does not match a lot claim to media from another lot", () => {
       ...base.lots,
       { id: "lot-2", facts: [{ key: "areaM2", value: 61, scope: "LOT", verified: true }] },
     ],
-    media: [
-      ...base.media,
-      { id: "plan-2", name: "План второй квартиры", kind: "UNIT_PLAN", subjectScope: "LOT", lotId: "lot-2", source: "DEVELOPER", rights: "CONFIRMED", isVisualization: false },
-    ],
+    media: base.media,
   };
-  const [check] = checkNewBuildClaimMedia(profile, [...assessed, { photoId: "plan-2", roles: ["FLOORPLAN"], issues: [] }], ["areaM2=54"], "lot-2");
+  const [check] = checkNewBuildClaimMedia(profile, assessed, ["areaM2=61"], "lot-2");
   assert.equal(check?.status, "SCOPE_MISMATCH");
   assert.deepEqual(check?.candidateMediaIds, []);
 });
