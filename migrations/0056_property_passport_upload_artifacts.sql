@@ -1,7 +1,7 @@
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS property_passport_upload_artifacts (
-  artifact_id text PRIMARY KEY CHECK (length(artifact_id) BETWEEN 1 AND 160),
+  artifact_id text NOT NULL CHECK (length(artifact_id) BETWEEN 1 AND 160),
   passport_id text NOT NULL,
   passport_version integer NOT NULL,
   source_id text NOT NULL,
