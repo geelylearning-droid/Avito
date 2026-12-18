@@ -7,6 +7,8 @@ export interface VerifiedPropertyFact {
   provenance: Provenance;
   /** Explicit recheck timestamp for volatile offer facts; not inferred from verifiedAt. */
   checkedAt?: string;
+  checkedBy?: string;
+  checkEvidenceReference?: string;
 }
 
 export interface ContentDraftInput {
