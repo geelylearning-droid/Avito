@@ -22,6 +22,7 @@ export interface GeneratePassportNewBuildCopyInput {
   constructionStage: NewBuildConstructionStage;
   audience?: string;
   maxTitleLength?: number;
+  editorialGuidance?: CopywriterInput["editorialGuidance"];
 }
 
 export interface GeneratePassportNewBuildCopyResult extends PassportCopywriterPreparation {
@@ -211,6 +212,7 @@ export function preparePassportNewBuildCopywriterInput(
     ...(input.audience ? { audience: input.audience } : {}),
     maxTitleLength: input.maxTitleLength ?? 50,
     newBuild: true,
+    ...(input.editorialGuidance?.length ? { editorialGuidance: input.editorialGuidance } : {}),
   };
   return {
     status: "READY_TO_GENERATE",
