@@ -23,7 +23,7 @@ Candidate: [rtf-parser](https://github.com/iarna/rtf-parser); exact release lice
 6. Each candidate fact references artifact ID and block/cell locator; all remain CANDIDATE.
 7. Existing VERIFIED / OPERATOR_CONFIRMED facts are never silently replaced.
 8. Add fixtures for DOCX headings, multi-row/merged tables, price/area/availability cells, nested tables, lists, hyperlinks, malformed ZIP, ZIP-bomb limits, RTF tables and unsupported controls.
-9. PDF parsing is deferred. Do not install `pdf-parse`, `unpdf`, OCR, or a new document database in this stage.
+9. PDF and XLSX are evaluated separately in `PDF_XLSX_EXTRACTION_PRIOR_ART_AUDIT.md`; no parser is installed by that audit. OCR remains deferred until scanned-page prevalence and text-extraction failures are measured. Do not add a new document database.
 
 ## Status
 Prior-art and architecture decision only. No package is installed and no DOCX/RTF runtime extraction is claimed yet.
