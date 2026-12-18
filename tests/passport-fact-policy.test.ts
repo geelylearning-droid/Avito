@@ -58,6 +58,34 @@ test("flags stale price observations even when their source is authorized", () =
   assert.ok(issues.some((issue) => issue.code === "fact_stale_by_policy" && issue.severity === "REVIEW"));
 });
 
+test("blocks verified volatile facts without an explicit recheck evidence record", () => {
+  const issues = evaluatePassportFactPolicies({
+    sources: [source("AUTHORIZED_INVENTORY")],
+    facts: [fact({
+      factKey: "lot.availability",
+      rawValue: "В продаже",
+      normalizedValue: "AVAILABLE",
+    })],
+  }, asOf);
+  assert.ok(issues.some((issue) => issue.code === "fact_recheck_required" && issue.severity === "BLOCK"));
+});
+
+test("uses checkedAt rather than extraction time for volatile fact freshness", () => {
+  const issues = evaluatePassportFactPolicies({
+    sources: [source("AUTHORIZED_INVENTORY")],
+    facts: [fact({
+      factKey: "lot.availability",
+      rawValue: "В продаже",
+      normalizedValue: "AVAILABLE",
+      observedAt: asOf,
+      checkedAt: "2026-12-15T12:00:00.000Z",
+      checkedBy: "manager-1",
+      checkEvidenceId: "evidence-2",
+    })],
+  }, asOf);
+  assert.ok(issues.some((issue) => issue.code === "fact_stale_by_policy" && issue.severity === "REVIEW"));
+});
+
 test("allows a building handover fact from an official project document", () => {
   const issues = evaluatePassportFactPolicies({
     sources: [source("OFFICIAL_PROJECT_DOCUMENT")],
