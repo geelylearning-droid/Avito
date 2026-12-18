@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { PropertyPassportDraft } from "../src/domain/property-passport.js";
 import { toNewBuildIntakeProfile } from "../src/integrations/property-collector/passport-newbuild-intake-adapter.js";
+import { preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
+import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 
 const timestamp = "2026-12-18T12:00:00.000Z";
 
@@ -591,4 +593,88 @@ test("does not export stale confirmed price observations as trusted", () => {
   assert.equal(price?.verified, false);
   assert.ok(result.passportValidation.issues.some((issue) => issue.code === "fact_stale_by_policy" && issue.recordId === "fact-price-stale"));
   assert.equal(result.intakeValidation.status, "NEEDS_HUMAN_REVIEW");
+});
+
+function versionFromPassport(snapshot: PropertyPassportDraft): PropertyPassportVersion {
+  return {
+    id: "version-1",
+    passportId: snapshot.passportId,
+    version: 3,
+    status: "DRAFT",
+    snapshot,
+    createdAt: timestamp,
+    createdBy: "manager-1",
+  };
+}
+
+test("passport copywriter preparation uses only approved selected-lot facts and preserves evidence lineage", () => {
+  const snapshot = passport();
+  const version = versionFromPassport({
+    ...snapshot,
+    schemaVersion: "1.1",
+    applicability: [{
+      id: "app-complex-name-lot-1",
+      factId: "fact-complex-1",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Подтверждена идентичность выбранного ЖК.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  });
+  const result = preparePassportNewBuildCopywriterInput({
+    version,
+    selectedLotId: "lot-1",
+    constructionStage: "UNDER_CONSTRUCTION",
+  });
+  assert.equal(result.status, "READY_TO_GENERATE");
+  assert.ok(result.input);
+  assert.deepEqual(result.input?.facts.map((fact) => fact.key).sort(), ["availability", "areaM2", "complex"]);
+  const area = result.input?.facts.find((fact) => fact.key === "areaM2");
+  assert.equal(area?.value, 42.6);
+  assert.equal(area?.provenance.passportId, "passport-1");
+  assert.equal(area?.provenance.passportVersion, 3);
+  assert.equal(area?.provenance.sourceRecordId, "fact-lot-1");
+  assert.equal(area?.provenance.sourceReference, "https://developer.example/project/declaration.pdf");
+  assert.equal(area?.provenance.evidenceReference, "page:4/table:2/row:3");
+  assert.equal(area?.provenance.passportScope, "LOT");
+  assert.equal(area?.provenance.passportSubjectId, "lot-1");
+  assert.equal(result.input?.facts.some((fact) => fact.value === 43.1), false, "candidate fact from another lot must never leak");
+});
+
+test("passport copywriter preparation blocks unavailable lots and unknown lot IDs", () => {
+  const snapshot = passport();
+  const unavailable = {
+    ...snapshot,
+    facts: snapshot.facts.map((fact) => fact.factKey === "lot.availability"
+      ? { ...fact, normalizedValue: "RESERVED" }
+      : fact),
+  };
+  const unavailableResult = preparePassportNewBuildCopywriterInput({
+    version: versionFromPassport(unavailable),
+    selectedLotId: "lot-1",
+    constructionStage: "UNDER_CONSTRUCTION",
+  });
+  assert.equal(unavailableResult.status, "BLOCKED");
+  assert.ok(unavailableResult.issues.some((issue) => issue.code === "lot_not_available"));
+
+  const missingLotResult = preparePassportNewBuildCopywriterInput({
+    version: versionFromPassport(snapshot),
+    selectedLotId: "lot-unknown",
+    constructionStage: "UNDER_CONSTRUCTION",
+  });
+  assert.equal(missingLotResult.status, "BLOCKED");
+  assert.ok(missingLotResult.issues.some((issue) => issue.code === "selected_lot_not_found"));
+});
+
+test("passport copywriter preparation refuses a superseded snapshot", () => {
+  const version = { ...versionFromPassport(passport()), status: "SUPERSEDED" as const };
+  const result = preparePassportNewBuildCopywriterInput({
+    version,
+    selectedLotId: "lot-1",
+    constructionStage: "UNDER_CONSTRUCTION",
+  });
+  assert.equal(result.status, "BLOCKED");
+  assert.ok(result.issues.some((issue) => issue.code === "passport_version_superseded"));
 });
