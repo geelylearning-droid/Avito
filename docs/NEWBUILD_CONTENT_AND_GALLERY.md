@@ -1,6 +1,6 @@
 # New-build listing and gallery composition
 
-**Status:** first end-to-end NEW_BUILD Content Studio slice implemented; final CI for the latest UI polish pending; operator acceptance remains open. P1.2 live operator acceptance is deferred and does not block this independent NEW_BUILD workstream.  
+**Status:** first end-to-end NEW_BUILD Content Studio slice implemented; CI run `50296533327` passed repository sanity, typecheck and the full test suite; operator acceptance remains open. P1.2 live operator acceptance is deferred and does not block this independent NEW_BUILD workstream.  
 **Imported source packages:** `avito-realty-listing (2).skill` and `avito-newbuild-gallery (3).skill`, branch `geelylearning-droid-patch-2`, source commit `7f1aaa6543a86187c5f42c8fed548a8d9c2e61b9`.  
 **Scope:** primary-market / new-build apartments and residential complexes only. This specialization must not be applied to resale or rental listings; those remain under the general `avito-real-estate-copywriting` workflow.
 
