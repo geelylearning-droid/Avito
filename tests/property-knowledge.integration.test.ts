@@ -90,6 +90,10 @@ test("PKP migration and passport fact import are idempotent and property-scoped"
       "INSERT INTO content_studio_users(id,login_normalized,display_name,password_hash,role) VALUES($1,'reviewer.test','Test Reviewer',$2,'reviewer')",
       [reviewerUserId, "x".repeat(80)],
     );
+    await client.query(
+      "INSERT INTO content_studio_property_grants(user_id,property_id,granted_by) VALUES($1,$2,$1)",
+      [reviewerUserId, propertyId],
+    );
 
     const conflictReview = await store.reviewFact({
       factId: first,
