@@ -6,6 +6,8 @@ import { readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import pg from "pg";
 import { isMigrationFile } from "../src/infrastructure/db/migration-file-filter.js";
+import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
+import type { ContentVersion, Property } from "../src/domain/model.js";
 
 const baseUrl = process.env.TEST_DATABASE_URL?.trim();
 
@@ -114,6 +116,59 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.ok(triggerKeys.has(table + "." + table + "_immutable"),
           "missing append-only trigger for " + table);
       }
+
+      // Exercise the existing Content Studio store against the migrated PostgreSQL
+      // schema, not a query mock. All records are isolated to this disposable DB.
+      const propertyId = randomUUID();
+      const createdAt = new Date().toISOString();
+      const property: Property = {
+        id: propertyId, propertyType: "APARTMENT", status: "AVAILABLE",
+        complex: "Synthetic acceptance complex", address: "Test address, no real listing",
+        rooms: 1, areaM2: 38.5, floor: 4, floorsTotal: 12, priceKopecks: 850000000,
+        features: ["synthetic feature"], advantages: ["synthetic advantage"],
+        disadvantages: [], infrastructureFacts: [], transportFacts: [],
+        targetAudiences: ["first-time buyer"],
+        provenance: { area: { source: "operator", sourceRecordId: "SYN-SUV-001",
+          observedAt: createdAt, evidenceReference: "synthetic-evidence-area" } },
+        createdAt, updatedAt: createdAt,
+      };
+      const claimProvenance = { source: "operator" as const, sourceRecordId: "SYN-SUV-001",
+        observedAt: createdAt, evidenceReference: "synthetic-evidence-area" };
+      const versions: ContentVersion[] = ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"].map(angle => ({
+        id: randomUUID(), propertyId, title: "Synthetic title " + angle,
+        description: "Synthetic description " + angle, audience: "first-time buyer",
+        sellingPoints: ["synthetic advantage"],
+        claims: [{ claim: "Area is 38.5 m²", provenance: claimProvenance }],
+        generator: { provider: "test", model: "fixture", promptVersion: "acceptance-v1" },
+        complianceStatus: "REVIEW", createdAt,
+      }));
+      const store = new PostgresContentStudioStore(pool);
+      assert.equal(await store.saveDraft(property, versions), true);
+      const storedObject = await store.getObject(propertyId);
+      assert.ok(storedObject, "saved object must be readable from PostgreSQL");
+      assert.equal(storedObject.id, propertyId);
+      assert.equal(storedObject.complex, property.complex);
+      assert.equal(storedObject.rooms, 1);
+      assert.equal(storedObject.area, 38.5);
+      assert.ok((await store.listObjects()).some(item => item.id === propertyId));
+      const persistedVersions = await store.listVersions(propertyId);
+      assert.equal(persistedVersions.length, 3, "all variants must survive database round-trip");
+      const persistedClaim = persistedVersions[0]?.claims[0];
+      assert.equal(persistedClaim?.provenance.sourceRecordId, "SYN-SUV-001");
+      assert.equal(persistedClaim?.provenance.evidenceReference, "synthetic-evidence-area");
+      assert.equal(persistedVersions[0]?.complianceStatus, "REVIEW");
+
+      const selectedId = persistedVersions[0]!.id;
+      assert.equal(await store.selectVersion(propertyId, selectedId), true);
+      assert.equal((await store.listVersions(propertyId)).find(v => v.id === selectedId)?.selected, true);
+      const editedId = await store.updateVersion(selectedId, "Edited synthetic title", "Edited synthetic description");
+      assert.ok(editedId);
+      const afterEdit = await store.listVersions(propertyId);
+      const edited = afterEdit.find(v => v.id === editedId);
+      assert.ok(edited, "edited version must be readable after commit");
+      assert.equal(edited.complianceStatus, "REVIEW");
+      assert.equal((edited.generator as unknown as Record<string, unknown> | undefined)?.editedFromVersionId, selectedId);
+      assert.ok(afterEdit.some(v => v.id === selectedId), "original version must remain in history");
 
       const passportId = "migration-passport-" + randomUUID();
       await pool.query(
