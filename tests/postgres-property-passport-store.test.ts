@@ -425,6 +425,143 @@ test("manager approval survives immutable version save and passport reopen", asy
   assert.equal(storedSnapshot.length > 0, true);
 });
 
+test("manager correction persists both rejected source fact and separately evidenced replacement", async () => {
+  const at = "2026-12-18T16:00:00.000Z";
+  const input = {
+    ...version.snapshot,
+    sources: [...version.snapshot.sources, {
+      id: "operator-source",
+      kind: "OPERATOR" as const,
+      authority: "OPERATOR_CONFIRMATION" as const,
+      evidenceClass: "A" as const,
+      title: "Подтверждение менеджера",
+      accessStatus: "ALLOWED" as const,
+      registeredAt: at,
+    }],
+  };
+  const decision = reviewPassportFact({
+    passport: input,
+    factId: "fact-1",
+    decision: { action: "CORRECT", value: "ЖК Пример — корпус 1", rationale: "Сверено с карточкой объекта." },
+    reviewerId: "manager-1",
+    reviewedAt: at,
+    createId: (kind) => kind === "fact" ? "fact-corrected" : "evidence-correction",
+  });
+  const reviewedVersion: PropertyPassportVersion = {
+    ...version, id: "passport-version-corrected", version: 2,
+    snapshot: decision.passport, createdAt: at, createdBy: "manager-1",
+  };
+  let storedSnapshot = "";
+  const db = {
+    async connect() {
+      return {
+        async query(sql: string, params?: unknown[]) {
+          if (sql.includes("INSERT INTO property_passport_versions")) storedSnapshot = String(params?.[4] ?? "");
+          if (sql.includes("ORDER BY version DESC LIMIT 1")) return { rows: [{
+            version_id: reviewedVersion.id, passport_id: reviewedVersion.passportId,
+            version: reviewedVersion.version, status: reviewedVersion.status,
+            snapshot: storedSnapshot, created_at: reviewedVersion.createdAt,
+            created_by: reviewedVersion.createdBy, approved_by: null, approved_at: null,
+          }] };
+          return { rows: [] };
+        },
+        release() {},
+      };
+    },
+  };
+  const store = new PostgresPropertyPassportStore(db);
+  await store.saveVersion({ version: reviewedVersion, rawArtifacts: [] });
+  const reopened = await store.getLatestVersion("passport-1");
+  const facts = reopened?.snapshot.facts ?? [];
+  assert.equal(facts.find((fact) => fact.id === "fact-1")?.status, "REJECTED");
+  assert.equal(facts.find((fact) => fact.id === "fact-1")?.reviewRationale, "Сверено с карточкой объекта.");
+  assert.equal(facts.find((fact) => fact.id === "fact-corrected")?.status, "OPERATOR_CONFIRMED");
+  assert.equal(facts.find((fact) => fact.id === "fact-corrected")?.evidenceId, "evidence-correction");
+  assert.equal(reopened?.snapshot.evidence.some((item) => item.id === "evidence-correction"), true);
+});
+
+test("manager rejection persists the original observation and rationale after passport reopen", async () => {
+  const at = "2026-12-18T16:00:00.000Z";
+  const decision = reviewPassportFact({
+    passport: version.snapshot,
+    factId: "fact-1",
+    decision: { action: "REJECT", rationale: "Значение не подтверждено исходным документом." },
+    reviewerId: "manager-1",
+    reviewedAt: at,
+    createId: (kind) => kind + "-unused",
+  });
+  const reviewedVersion: PropertyPassportVersion = {
+    ...version, id: "passport-version-rejected", version: 2,
+    snapshot: decision.passport, createdAt: at, createdBy: "manager-1",
+  };
+  let storedSnapshot = "";
+  const db = {
+    async connect() {
+      return {
+        async query(sql: string, params?: unknown[]) {
+          if (sql.includes("INSERT INTO property_passport_versions")) storedSnapshot = String(params?.[4] ?? "");
+          if (sql.includes("ORDER BY version DESC LIMIT 1")) return { rows: [{
+            version_id: reviewedVersion.id, passport_id: reviewedVersion.passportId,
+            version: reviewedVersion.version, status: reviewedVersion.status,
+            snapshot: storedSnapshot, created_at: reviewedVersion.createdAt,
+            created_by: reviewedVersion.createdBy, approved_by: null, approved_at: null,
+          }] };
+          return { rows: [] };
+        },
+        release() {},
+      };
+    },
+  };
+  const store = new PostgresPropertyPassportStore(db);
+  await store.saveVersion({ version: reviewedVersion, rawArtifacts: [] });
+  const reopened = await store.getLatestVersion("passport-1");
+  assert.equal(reopened?.snapshot.facts[0]?.status, "REJECTED");
+  assert.equal(reopened?.snapshot.facts[0]?.reviewRationale, "Значение не подтверждено исходным документом.");
+  assert.equal(reopened?.snapshot.facts[0]?.reviewedBy, "manager-1");
+});
+
+test("manager recheck evidence and checker metadata survive passport reopen", async () => {
+  const at = "2026-12-18T16:00:00.000Z";
+  const decision = reviewPassportFact({
+    passport: version.snapshot,
+    factId: "fact-1",
+    decision: { action: "RECHECK", rationale: "Повторно сверено с исходной страницей." },
+    reviewerId: "manager-1",
+    reviewedAt: at,
+    createId: (kind) => kind === "evidence" ? "evidence-recheck" : "unused",
+  });
+  const reviewedVersion: PropertyPassportVersion = {
+    ...version, id: "passport-version-rechecked", version: 2,
+    snapshot: decision.passport, createdAt: at, createdBy: "manager-1",
+  };
+  let storedSnapshot = "";
+  const db = {
+    async connect() {
+      return {
+        async query(sql: string, params?: unknown[]) {
+          if (sql.includes("INSERT INTO property_passport_versions")) storedSnapshot = String(params?.[4] ?? "");
+          if (sql.includes("ORDER BY version DESC LIMIT 1")) return { rows: [{
+            version_id: reviewedVersion.id, passport_id: reviewedVersion.passportId,
+            version: reviewedVersion.version, status: reviewedVersion.status,
+            snapshot: storedSnapshot, created_at: reviewedVersion.createdAt,
+            created_by: reviewedVersion.createdBy, approved_by: null, approved_at: null,
+          }] };
+          return { rows: [] };
+        },
+        release() {},
+      };
+    },
+  };
+  const store = new PostgresPropertyPassportStore(db);
+  await store.saveVersion({ version: reviewedVersion, rawArtifacts: [] });
+  const reopened = await store.getLatestVersion("passport-1");
+  const fact = reopened?.snapshot.facts[0];
+  assert.equal(fact?.checkedAt, at);
+  assert.equal(fact?.checkedBy, "manager-1");
+  assert.equal(fact?.checkEvidenceId, "evidence-recheck");
+  assert.equal(reopened?.snapshot.evidence.some((item) => item.id === "evidence-recheck"), true);
+});
+
 test("loads a stored DOCX only after verifying its original bytes and metadata", async () => {
   const uploaded = Buffer.from("stored docx bytes", "utf8");
   const digest = createHash("sha256").update(uploaded).digest("hex");
