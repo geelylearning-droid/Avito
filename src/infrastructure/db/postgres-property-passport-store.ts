@@ -21,7 +21,7 @@ interface DbPool {
 
 export interface RawPassportArtifactContent {
   artifactId: string;
-  content: string;
+  content: Uint8Array;
 }
 
 export interface SavePropertyPassportVersionInput {
@@ -64,7 +64,7 @@ export class PostgresPropertyPassportStore {
       if (!artifact || !artifact.url || artifact.storageRef) {
         throw new Error("Raw content must match a public URL artifact in the passport snapshot.");
       }
-      const bytes = Buffer.from(raw.content, "utf8");
+      const bytes = Buffer.from(raw.content);
       const sha256 = createHash("sha256").update(bytes).digest("hex");
       if (sha256 !== artifact.sha256.toLowerCase() ||
           bytes.byteLength !== artifact.byteSize ||
