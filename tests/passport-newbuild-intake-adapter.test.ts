@@ -922,7 +922,7 @@ test("synthetic Buyer Brief comparison forwards two distinct buyer scenarios wit
         buyerBrief: input.buyerBrief,
         allowedFacts: input.allowedFacts,
       });
-      const firstHomeScenario = input.buyerBrief?.primaryGoal.includes("первого самостоятельного жилья") ?? false;
+      const firstHomeScenario = input.buyerBrief?.primaryGoal?.includes("первого самостоятельного жилья") ?? false;
       const buyerFraming = firstHomeScenario
         ? "Для первой самостоятельной квартиры"
         : "При переезде из более просторного жилья";
