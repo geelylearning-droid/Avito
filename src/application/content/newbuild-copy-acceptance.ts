@@ -16,7 +16,7 @@ export interface NewBuildCopyCheck {
   failure?: string;
 }
 export interface NewBuildCopyAcceptanceReport {
-  status: "READY" | "NOT_READY";
+  status: "READY" | "NOT_READY" | "NEEDS_DATA";
   score: number;
   maximumScore: 10;
   threshold: 9;
@@ -254,7 +254,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
   }));
   const score = checks.filter((check) => check.passed).length;
   const noZeroCriterion = criteria.every((criterion) => criterion.score > 0);
-  const status = score >= 9 && noZeroCriterion && blockers.length === 0 ? "READY" : "NOT_READY";
+  const status = score >= 9 && noZeroCriterion && blockers.length === 0 ? "READY" :
+    questions.length > 0 ? "NEEDS_DATA" : "NOT_READY";
   return {
     status,
     score,
