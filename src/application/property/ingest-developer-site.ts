@@ -51,6 +51,18 @@ export async function ingestDeveloperSiteIntoPassport(
       input.versionNumber < 1 || !input.createdBy.trim()) {
     throw new Error("A version ID, positive version number and creator are required.");
   }
+  const registeredSource = input.passport.sources.find((source) => source.id === input.source.id);
+  if (!registeredSource ||
+      registeredSource.kind !== "DEVELOPER_WEBSITE" ||
+      registeredSource.authority !== "OFFICIAL_DEVELOPER" ||
+      registeredSource.accessStatus !== "ALLOWED" ||
+      !registeredSource.url ||
+      new URL(registeredSource.url).origin !== new URL(input.source.url ?? "").origin ||
+      input.source.accessStatus !== "ALLOWED" ||
+      input.source.kind !== "DEVELOPER_WEBSITE" ||
+      input.source.authority !== "OFFICIAL_DEVELOPER") {
+    throw new Error("The collector source must exactly match an ALLOWED official developer source registered in this passport.");
+  }
 
   const collection = await collectDeveloperSiteCandidates(input.seedUrl, {
     source: input.source,
