@@ -87,9 +87,9 @@ function factExpressed(fact: VerifiedPropertyFact | undefined, text: string): bo
   // Accept ordinary thousands separators and decimal comma for numeric facts,
   // while keeping the value tied to the same trusted fact key.
   const raw = String(fact.value).trim();
-  if (!/^\\d+(?:[.,]\\d+)?$/.test(raw)) return false;
-  const normalizedValue = raw.replace(/[\\s\\u00a0]/g, "").replace(",", ".");
-  const normalizedText = text.replace(/[\\s\\u00a0]/g, "").replace(/,/g, ".");
+  if (!/^\d+(?:[.,]\d+)?$/.test(raw)) return false;
+  const normalizedValue = raw.replace(/[\s\u00a0]/g, "").replace(",", ".");
+  const normalizedText = text.replace(/[\s\u00a0]/g, "").replace(/,/g, ".");
   return normalizedText.includes(normalizedValue);
 }
 function assetMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean {
