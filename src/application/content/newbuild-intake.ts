@@ -91,11 +91,17 @@ export function validateNewBuildIntake(profile: NewBuildIntakeProfile): NewBuild
       if (fact.scope !== "LOT") {
         issues.push({ code: "lot_fact_scope_mismatch", severity: "BLOCK", message: "Факт ЖК нельзя хранить среди фактов отдельного лота.", lotId: lot.id });
       }
+      if (!fact.verified) {
+        issues.push({ code: "lot_fact_unverified", severity: "REVIEW", message: "Факт квартиры не подтверждён и не может использоваться как установленное преимущество.", lotId: lot.id });
+      }
     }
   }
   for (const fact of profile.complexFacts) {
     if (fact.scope !== "COMPLEX") {
       issues.push({ code: "complex_fact_scope_mismatch", severity: "BLOCK", message: "Факт отдельной квартиры нельзя хранить среди фактов ЖК." });
+    }
+    if (!fact.verified) {
+      issues.push({ code: "complex_fact_unverified", severity: "REVIEW", message: "Факт ЖК не подтверждён и не может использоваться как установленное преимущество." });
     }
   }
 
@@ -104,7 +110,8 @@ export function validateNewBuildIntake(profile: NewBuildIntakeProfile): NewBuild
     if (media.subjectScope === "LOT" && (!media.lotId || !lotIds.has(media.lotId))) {
       issues.push({ code: "media_lot_link_missing", severity: "REVIEW", message: "Не подтверждена связь материала с конкретным лотом.", mediaId: media.id });
     }
-    if (media.subjectScope !== "LOT" && media.lotId) {
+    const mediaScopeConflict = media.subjectScope !== "LOT" && !!media.lotId;
+    if (mediaScopeConflict) {
       issues.push({ code: "media_scope_conflict", severity: "REVIEW", message: "Материал уровня ЖК или локации ошибочно связан с отдельным лотом.", mediaId: media.id });
     }
     if (media.rights === "DENIED") {
@@ -122,6 +129,7 @@ export function validateNewBuildIntake(profile: NewBuildIntakeProfile): NewBuild
     }
     if (media.rights === "CONFIRMED" && media.source !== "UNKNOWN" &&
         (!media.isVisualization || !!media.displayLabel?.trim()) &&
+        !mediaScopeConflict &&
         !(media.subjectScope === "LOT" && (!media.lotId || !lotIds.has(media.lotId)))) {
       eligibleMediaIds.push(media.id);
     }
