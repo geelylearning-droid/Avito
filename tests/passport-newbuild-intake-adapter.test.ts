@@ -429,12 +429,12 @@ test("does not export a policy-disallowed confirmed price as trusted", () => {
   const result = toNewBuildIntakeProfile({
     ...input,
     sources: [
-      ...input.sources,
       {
         ...input.sources[0]!,
         kind: "PROJECT_DOCUMENT",
         authority: "OFFICIAL_PROJECT_DOCUMENT",
       },
+      input.sources[1]!,
     ],
     facts: [
       ...input.facts.filter((fact) => fact.scope !== "BUILDING"),
