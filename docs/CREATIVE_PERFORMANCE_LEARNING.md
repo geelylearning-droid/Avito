@@ -152,6 +152,9 @@ Buyer Brief — приоритетный источник конкретного
 - skills/avito-real-estate-copywriting/references/HEADLINE_WRITING_STANDARD.md — редакторский стандарт заголовка после проверки реального title-field behavior.
 - skills/avito-real-estate-copywriting/references/BUYER_JTBD_REFERENCE.md — ситуация/job, Push/Pull/Anxiety/Habit и проверка гипотез покупателя.
 - docs/TITLE_EXPERIMENTS.md — действующий title-only experiment protocol, API и операторский процесс.
+- docs/DESCRIPTION_INTELLIGENCE.md; `src/application/experiments/description-experiment.ts`; `description-experiment-evaluation.ts`; `PostgresDescriptionExperimentStore`; migrations 0052–0053 — отдельный matched-pair description workflow с activation snapshot, confounder journal, offline `OBSERVATION_ONLY` evaluation and append-only metric snapshot history. Its metric source labels are not authenticated; CSV byte verification does not authenticate Avito or parse row values.
+- `src/application/media/cover-experiment.ts`, `gallery-experiments.ts`, `cover-experiment-proposal.ts` — pure cover/gallery proposal and single-variable validation; no equivalent persistent media experiment lifecycle/evaluator found.
+- `src/application/experiments/experiment-planner.ts`, `controlled-evidence.ts`, `experiment-evaluator.ts`, `learning-cycle.ts` — generic decision/funnel experiment and evidence accumulation. Controlled evidence currently hardcodes `deliveryVerified: false`, so controlled causal eligibility is not available without an authoritative delivery source.
 - docs/LISTING_CONVERSION_INTELLIGENCE.md и src/application/content/listing-conversion-intelligence.ts — observational signals, matched comparisons и строгая маркировка причинности.
 - src/application/content/cover-intelligence.ts и Photo Intelligence — диагностика cover; рекомендации требуют отдельной экспериментальной проверки.
 - src/application/content/description-intelligence.ts — существующая семимерная редакторская диагностика; не создавать вторую шкалу.
@@ -160,9 +163,9 @@ Buyer Brief — приоритетный источник конкретного
 
 ## Этапы реализации
 
-1. **Architecture & audit: COMPLETE for supplied headline/JTBD source files.** The two files from `geelylearning-droid-patch-3` were audited and distilled into subordinate references. Remaining work is live verification of platform title-field behavior and validation of local buyer-scenario hypotheses against interviews/CRM. Do not rewrite existing mechanisms.
+1. **Architecture & prior-art audit: COMPLETE for supplied headline/JTBD sources and current experiment modules.** The source files and existing title, description, media, generic learning and observational mechanisms have been inventoried. See `docs/audits/HEADLINE_AND_JTBD_RESEARCH_AUDIT.md` and `docs/audits/CREATIVE_EXPERIMENTS_PRIOR_ART_AUDIT.md`. Remaining work is live verification of platform title-field behavior and validation of buyer-scenario hypotheses against interviews/CRM. Do not rewrite existing mechanisms.
 2. **Unified experiment contract:** обобщить доменную схему эксперимента на componentKey, variant payload/diff, scope, assignment unit, immutable activation, delivery evidence, primary metric, guardrails и outcome completeness. Сохранить обратную совместимость title-only API.
-3. **Content/media snapshots:** гарантировать точную версию каждого тестируемого компонента, включая structured fields и media order.
+3. **Content/media snapshots:** reuse `ContentVersion` and `GalleryVersion`; add only the missing immutable component references/diffs for structured title fields, JTBD framing, CTA and lead-magnet deliverables. Do not create a parallel media asset registry.
 4. **Operator learning panel:** единый список гипотез/экспериментов, readiness, assignments, результаты, sample/power, качество данных, ограничения и следующий рекомендуемый тест.
 5. **Feedback ingestion:** безопасно соединить Avito Stats, CRM outcomes, менеджерскую классификацию, причины отказа и SLA; обеспечить точную атрибуцию к активной версии.
 6. **Controlled pilot:** начать с одного компонента на ограниченной группе объявлений; сначала title-only (существующий механизм), затем cover или CTA, только после проверки реальной доставки и метрик.
