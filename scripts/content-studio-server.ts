@@ -1295,7 +1295,7 @@ const server = createServer(async (req, res) => {
       const buildingId = buildingName ? randomUUID() : "";
       const lotId = lotReference ? randomUUID() : "";
       const passport: PropertyPassportDraft = {
-        schemaVersion: "1.0",
+        schemaVersion: "1.1",
         passportId: randomUUID(),
         createdAt: now,
         complex: { id: complexId, name: raw.complexName.trim().slice(0, 200), city: raw.city.trim().slice(0, 120) },
@@ -1313,6 +1313,7 @@ const server = createServer(async (req, res) => {
         artifacts: [],
         evidence: [],
         facts: [],
+        applicability: [],
         media: [],
       };
       const validation = validatePropertyPassportDraft(passport);
