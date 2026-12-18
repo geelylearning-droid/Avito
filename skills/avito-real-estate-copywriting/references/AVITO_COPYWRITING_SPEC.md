@@ -212,3 +212,147 @@
 **Мнения практиков, проверять на своих данных:** [Aviboost о ключевых словах](https://aviboost.ru/blog/klyuchevye-slova-avito), [BidLine о продвижении недвижимости](https://bidline.ru/blog/prodvizhenie-nedvizhimosti-na-avito), [Sostav о недвижимости на Авито](https://www.sostav.ru/blogs/284520/68199).
 
 Шаблоны, кластеры и CTA составлены для этого документа и на Авито не тестировались.
+
+
+---
+
+# New-build publication acceptance contract (single source of truth)
+
+This section is the canonical gate for new-build copy. The application may expose diagnostics in structured form, but must preserve these acceptance semantics. Do not copy this checklist into separate editor/compliance files.
+
+## 1. Five criteria, ten binary checks
+
+Score each check YES=1 or NO=0. Maximum 10. A draft can be called publication-ready only at **9/10 or higher and with zero hard blockers**. A score never overrides a hard blocker. Every YES must include evidence (fact key, source, text span or asset ID); unsupported self-assessment is NO.
+
+| Criterion | Binary acceptance checks |
+|---|---|
+| Hook | H1: Within the first 200 characters, the opening identifies the ЖК, apartment floor and total area, contains at least three distinct trusted facts, and contains no rhetorical question. H2: The opening includes the strongest verified fact that addresses the selected buyer scenario; it is not a generic promise or unsupported claim. |
+| Buyer pain | P1: One primary segment and JTBD are explicit; at least three relevant pains are mapped to evidence or manager questions. P2: The main pain selected for the first screen is addressed by a trusted fact actually expressed in the copy; missing evidence is never presented as resolved. |
+| JTBD | J1: Copy is written for one primary scenario from the operator Buyer Brief or an explicitly labelled segment hypothesis. J2: The benefits and argument order serve that job; the copy does not mix competing audiences or use demographic stereotypes. |
+| Lead magnet | L1: Exactly one selected lead magnet is real, current, approved, accessible and deliverable by the responsible manager. L2: The single CTA tells the buyer what they will receive/do and states a confirmed response/delivery SLA. |
+| Compliance | C1: All material claims are grounded; no phone-number solicitation, prohibited off-platform contact, service notes, test labels or internal manager instructions remain. C2: All mandatory new-build fields are verified, delivery is stated in the copy, distances have walking times, and exactly one CTA is present. |
+
+**Threshold:** 9/10. No criterion may score 0; a zero in any of the five criteria is a hard stop even if the arithmetic total is 9. This prevents a strong hook from compensating for an unavailable lead magnet or a compliance failure.
+
+## 2. Hard blockers
+
+The following always return BLOCKED / NOT_READY, regardless of score:
+
+- A required new-build field is absent, ambiguous, stale or lacks provenance.
+- Delivery date/quarter is missing from the copy or differs from the trusted field.
+- Fewer than three distinct trusted facts appear in the first 200 characters, or the first screen lacks ЖК, floor or total area.
+- A rhetorical question is used as the opening hook.
+- A phone-call solicitation or forbidden external contact instruction appears in the description.
+- Service/internal phrases remain, including variants of: «тестовый», «перед публикацией», «необходимо подтвердить», «уточнить у менеджера», «проверить перед публикацией», «для внутреннего использования».
+- More than one CTA is present, or no clear CTA is present.
+- A proposed lead magnet is missing, unapproved, unavailable or not deliverable; its response SLA is not confirmed.
+- Numeric contradictions, unsupported material claims, false asset promises or other BLOCK-level fact-integrity findings exist.
+- Generic section headings «О квартире» / «О жилом комплексе» remain in the public description.
+
+If required information is unknown, return a manager question and a non-publishable diagnostic draft. Do not insert a public disclaimer such as «перед публикацией необходимо подтвердить…».
+
+## 3. Mandatory new-build intake fields
+
+For a single-unit new-build listing, require a trusted value and provenance for each item before publication:
+
+1. City.
+2. District / micro-location.
+3. ЖК name and the exact listing scope (unit / complex / series).
+4. Delivery date or quarter for the relevant building/section.
+5. Transaction structure and payment mechanism (for example, DDU and/or escrow; do not treat these as interchangeable legal concepts).
+6. Finish composition: included works/materials and explicit exclusions; «без отделки» is a valid explicit value.
+7. Verified walking time to a named school, or an explicit manager-confirmed status that no suitable named school is being claimed.
+8. Verified walking time to a named kindergarten, or an explicit manager-confirmed status that no suitable named kindergarten is being claimed.
+9. Verified walking time to a named public-transport stop, or an explicit manager-confirmed status that no such route is being claimed.
+
+For fields 7–9, a distance in metres alone is insufficient. Capture named destination, route/mode (walking), minutes, source and checked date. If the manager confirms that a destination is unavailable/not applicable, store that explicit status and omit the proximity claim; do not invent a substitute.
+
+The first 200 characters must include at least three distinct trusted facts. For a standard apartment-lot hook, the preferred minimum set is ЖК, floor and total area, plus the strongest segment-specific proof point where space permits.
+
+## 4. Diagnosis mode for an existing text
+
+When a user supplies a completed or competitor text, do not edit it immediately.
+
+1. Preserve the source text unchanged.
+2. Evaluate it against the five criteria and seven existing Description Intelligence dimensions.
+3. Report the exact failures, unsupported claims, missing facts, service phrases, CTA count and first-screen evidence.
+4. Map the buyer segment's 3–4 pains to trusted facts or questions.
+5. Only then produce a rewritten version. Keep a short record of which failures the rewrite resolves.
+
+The original draft must not be silently treated as verified property data. If a number appears only in the title or source text but not in trusted listing facts, it remains unverified.
+
+## 5. Hook library (five scenario patterns)
+
+Use the pattern that matches the selected primary segment. Replace every bracket with trusted data. Never print an unresolved placeholder.
+
+| Segment | Bad → good |
+|---|---|
+| First home | **Bad:** «Ищете комфортную квартиру для старта?» **Good:** «ЖК [название], [город/район]: [площадь] м² на [этаж] этаже. Цена — [сумма]; расчёт платежа подготовим в чате по подтверждённым условиям [банк/дата].» |
+| Couple / two-person use case | **Bad:** «Идеально для молодой пары». **Good:** «В ЖК [название] — [площадь] м²: отдельная спальня [площадь] м² и кухня-гостиная [площадь] м². Планировка подтверждена планом [источник].» |
+| Family use case | **Bad:** «Отличный вариант для семьи рядом со всем нужным». **Good:** «[ЖК], [район]: [площадь] м² на [этаж] этаже; до [названная школа] — [X] минут пешком по проверенному маршруту.» |
+| Investment / rental scenario | **Bad:** «Выгодная инвестиция с высоким доходом». **Good:** «[ЖК], [город/район]: [площадь] м², [этаж] этаж, цена [сумма]. Срок передачи — [дата/квартал]; доходность не обещаем без подтверждённых данных аренды и расходов.» |
+| Practical / layout-led | **Bad:** «Продуманная планировка для комфортной жизни». **Good:** «[ЖК]: [площадь] м² на [этаж] этаже; кухня [X] м², спальня [Y] м². Размеры сверены с планом [источник].» |
+
+Payment-first hook is allowed only when the exact monthly payment has a current calculation record with bank, rate, term, down payment, price, eligibility conditions and calculation date. Otherwise say «расчёт платежа — в чате» only when that service and response SLA are actually available.
+
+## 6. Lead-magnet menu and service promises
+
+Select exactly one. Do not promise more than the manager can deliver.
+
+| Lead magnet | Buyer receives | Readiness evidence | CTA pattern |
+|---|---|---|---|
+| Presentation | Current PDF/deck for this ЖК/lot with verified plan and key terms | Exact file/version, approved, accessible, manager owner and confirmed SLA | «Напишите в чат „Презентация“ — отправим [состав презентации] в течение [подтверждённый срок].» |
+| Payment calculation | Individual calculation with price, down payment, bank, rate, term, monthly payment, eligibility assumptions and date | Calculation workflow/owner, all inputs, source/bank conditions, approval and confirmed SLA | «Напишите в чат „Расчёт“ — подготовим расчёт при [условия] в течение [срок].» |
+| Video viewing | Actual video tour or agreed live video viewing for this unit/complex | Real asset or confirmed viewing slot, scope, consent/rights and confirmed SLA | «Напишите в чат „Видео“ — [пришлём актуальный обзор / согласуем видеопоказ] в течение [срок].» |
+
+The SLA is an operator-configured service commitment, not a copywriting default. If no delivery time is approved, do not state a time and do not pass L2.
+
+### Presentation content checklist
+
+- Correct ЖК, building/section and exact lot identifier.
+- Current dimensioned floor plan; areas match the trusted passport.
+- Design project only if the exact project exists and is approved for sharing.
+- Clear note whether the design project is included in the listed price. If not included, say so plainly.
+- Finish composition: included works/materials and exclusions.
+- Delivery date/quarter and construction stage, with source.
+- Transaction structure, escrow/payment details and dated terms.
+- Location map with named destinations and verified walking times.
+- Price and validity date, or a clear statement that the price must be reconfirmed.
+- Source/last-updated date and responsible manager.
+
+## 7. First-screen contract shared by copy and gallery
+
+Every new-build unit/complex creative must use one shared record:
+
+- **Segment:** one primary Buyer Brief segment/JTBD.
+- **Main fact:** one strongest trusted fact addressing that segment's main concern.
+- **Cover overlay:** concise wording derived from that same fact, not a second unrelated offer.
+- **Copy hook:** first 200 characters express the same segment and main fact.
+- **Evidence:** source/fact key and checked date for the main fact and overlay.
+
+If the cover cannot honestly communicate the same main fact (for example, no suitable verified image or plan exists), return a missing-asset warning and do not invent a cover. For comfort-class projects, use a clear factual plan/room/building cover by default; do not force luxury/premium positioning. Any visualisation must be labelled as such.
+
+## 8. Editing and scenario sentences
+
+Replace mandatory percentage reduction with: **cut filler, not facts**. Do not target a 15–30% reduction. Preserve all facts that support the chosen buyer scenario, transaction conditions, limitations and evidence.
+
+One scenario sentence per section is allowed when it is directly supported by supplied dimensions, a verified plan, photo or document. Example: «В спальне 13,1 м² можно предусмотреть кровать и шкаф» is still a layout hypothesis and requires a plan/visual evidence; area alone does not prove furniture fit. Prefer a bounded formulation such as «Спальня — 13,1 м²; точную расстановку мебели можно оценить по плану».
+
+## 9. Mechanical checks
+
+The text checker must report, at minimum:
+
+- phone solicitations: «позвоните», «наберите», «свяжитесь по телефону» and inflections;
+- service/internal phrases: «тестовый», «перед публикацией», «необходимо подтвердить», «уточнить у менеджера» and inflections;
+- missing delivery date/quarter in text;
+- distance expressed only in metres without walking time for the same named destination;
+- generic headings «О квартире» and «О жилом комплексе»;
+- CTA count: exactly one;
+- fewer than three trusted facts in the first 200 characters;
+- missing ЖК, floor or total area in the first 200 characters;
+- opening rhetorical question;
+- lead magnet without a ready asset or confirmed SLA;
+- missing mandatory intake fields;
+- number/fact mismatches and unsupported material claims.
+
+Mechanical checks cannot determine persuasion quality by themselves. Hook/pain/JTBD still require evidence-backed binary review, not keyword presence alone.
