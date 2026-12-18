@@ -123,7 +123,7 @@ export function inspectDocxZip(
     if (!name || name.includes("\0") || normalizedName.startsWith("/") ||
         /^[a-zA-Z]:/.test(normalizedName) ||
         normalizedName.split("/").some((part) => part === "..")) {
-      fail("entry contains an unsafe archive path");
+      fail("entry contains an unsafe entry path");
     }
     if (names.has(normalizedName)) fail("duplicate archive entry name");
     names.add(normalizedName);
@@ -135,7 +135,7 @@ export function inspectDocxZip(
     }
     if (uncompressedSize > 0 && (compressedSize === 0 ||
         uncompressedSize / compressedSize > limits.maxCompressionRatio)) {
-      fail(`entry ${normalizedName} exceeds the compression-ratio limit`);
+      fail(`entry ${normalizedName} exceeds the decompression safety compression-ratio limit`);
     }
 
     const localHeaderEnd = localHeaderOffset + 30;
