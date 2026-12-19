@@ -865,9 +865,9 @@
     },
     {
       "id": "f-metropol-building-count-candidate",
-      "factKey": "building.declaredBuildingCount",
-      "scope": "BUILDING",
-      "subjectId": "building-metropol-house-54532",
+      "factKey": "complex.declaredBuildingCount",
+      "scope": "COMPLEX",
+      "subjectId": "complex-metropol-voronezh",
       "rawValue": 1,
       "normalizedValue": 1,
       "sourceId": "src-metropol-declaration-2023",
