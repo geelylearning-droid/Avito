@@ -48,6 +48,23 @@ const leadMagnetAssets = [{
   deliverable: true,
   deliverySla: "в течение 15 минут",
   deliverableSummary: "планировку с размерами и условия сделки",
+  operationalEvidence: {
+    passportMediaId: "media-presentation-1",
+    passportArtifactId: "artifact-presentation-1",
+    assetLocator: "artifact:presentation-1",
+    sha256: "a".repeat(64),
+    ownerId: "operator-1",
+    rightsStatus: "CONFIRMED" as const,
+    approvalStatus: "APPROVED" as const,
+    validUntil: "2027-01-18T10:00:00.000Z",
+    deliveryChannels: ["AVITO_CHAT"] as const,
+    sla: {
+      duration: "15 минут",
+      confirmedBy: "operator-1",
+      confirmedAt: at,
+      processRef: "ops/lead-magnet/avito-chat-v1",
+    },
+  },
 }];
 function content(description: string, audience = "Покупатель первой квартиры"): ContentVersion {
   return {
