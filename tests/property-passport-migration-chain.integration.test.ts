@@ -797,8 +797,8 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(successfulEditBody.saved, true);
         assert.equal(successfulEditBody.managerDecision, "NOT_REVIEWED");
         assert.equal(successfulEditBody.publicationReady, false);
-        assert.equal((successfulEditBody as unknown as { automatedChecksPassed?: boolean }).automatedChecksPassed, true,
-          "the edit fixture must be fully ready after fresh availability and a lot-specific unit plan are supplied");
+        assert.equal((successfulEditBody as unknown as { automatedChecksPassed?: boolean }).automatedChecksPassed, false,
+          "the fixture has no operational primary buyer offer, so the new-build acceptance gate must remain closed");
         assert.notEqual(successfulEditBody.versionId, approvedEditSourceId);
         const editedLotHistory = await store.listVersions(lotOneId);
         const unchangedSource = editedLotHistory.find(item => item.id === approvedEditSourceId);
