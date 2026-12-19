@@ -1037,3 +1037,13 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - The read-only endpoint reuses the same preparation logic as the generation route, so the preview cannot invent a separate definition of a usable passport.
 - Hard blockers are shown before model invocation and disable generation; review-only issues remain visible as warnings.
 - This is repository implementation, not browser/PostgreSQL runtime acceptance. No OpenAI API request was made.
+
+
+## P1.52 — Full manager-decision timeline per content version (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+
+- The version-history query now returns the complete append-only sequence of manager decisions for each exact content version, ordered chronologically, while retaining the latest decision as the current status used by approval/export gates.
+- The existing manager history card exposes the earlier decisions, reviewer labels, timestamps and rationales in an expandable timeline. It does not create a new review workflow or mutable review record.
+- Added PostgreSQL-store and UI regression coverage for preserving and displaying multiple decisions on one version.
+- This closes an auditability gap: previously the database retained every decision, but the history UI exposed only the latest one. Browser rendering and target-database acceptance remain deferred under the repository-first policy.
