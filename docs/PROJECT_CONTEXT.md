@@ -17,7 +17,7 @@ The north-star is deliberately broader than the first release. Build it as stage
 1. Create or reopen one ЖК passport; add source material or facts.
 2. Review facts, provenance, scope, freshness and applicability.
 3. Select the exact apartment and construction stage.
-4. Capture the buyer situation, goal, requirements, preferences and concerns in Buyer Brief/JTBD.
+4. System synthesizes ICP/JTBD, buyer tasks, pains, objections and purchase scenarios from all supplied context and the canonical marketing skills. Buyer Brief is optional enrichment/correction, not a mandatory questionnaire.
 5. Generate through the existing copywriter, Copy Critic and New Build Acceptance. The system may retain alternatives; the manager sees one primary working draft by default and is not asked to run A/B tests or choose a conversion winner.
 6. Edit only when needed; re-review creates a new immutable version with the same passport/lot/stage lineage.
 7. Record the manager's decision against the exact version. Automated PASS is not human approval; approval does not transfer to a successor version.
@@ -38,6 +38,20 @@ Implemented in the repository:
 - Focused CI and disposable PostgreSQL integration coverage for selected repository workflows.
 
 Do not infer that all these capabilities have passed a real browser journey or live agency acceptance. CI proves only the checks actually executed.
+
+## Context synthesis contract
+
+The system must use the full relevant context supplied by the owner; it must not reduce the task to passport facts alone or discard useful research because it is not a property characteristic.
+
+Use the existing knowledge layers together, without conflating their authority:
+- Owner-supplied source material, research, object context and explicit instructions are task context; preserve source and scope.
+- Canonical copywriting, new-build, CTA, lead-magnet, headline and JTBD skills provide methods, constraints and decision heuristics; a skill is not proof of market demand.
+- The versioned passport supplies the only admissible property claims and their provenance/scope/freshness.
+- Prior ads and examples can teach structure, argument order, clarity and creative patterns. Do not copy their wording or transfer their facts to another object.
+- A previous ad is a proven conversion winner only when performance is attributable to its exact active version and supported by valid denominators, cohort scope, dates and outcome evidence. Otherwise treat it as an editorial reference or hypothesis, not proof.
+- Existing experiment and conversion-learning records may inform future creative decisions only at their actual evidence level and tested scope.
+
+The system should synthesize a best-available ICP/JTBD/buyer analysis itself. The owner may enrich or correct it with specific buyer evidence, but must not be forced to complete a long Buyer Brief before receiving a useful draft. Keep reported buyer statements, observed actions, manager inferences and system hypotheses separate. Ask the owner only for missing information that materially blocks a safe or useful result.
 
 ## Non-negotiable product and safety rules
 

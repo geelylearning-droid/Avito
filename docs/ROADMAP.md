@@ -19,7 +19,7 @@ The north-star is not the first-release scope. Delivery is staged so the core pr
 1. **Passport:** create or reopen one ЖК passport; ingest available DOCX/source material or enter facts.
 2. **Evidence review:** confirm source, value, scope (complex/building/exact lot), freshness and applicability. Managers can add allowlisted facts manually with a provenance note; these remain CANDIDATE until separately reviewed. Unconfirmed facts are not copy material.
 3. **Apartment:** select the exact lot and construction stage. Lot-specific facts must belong to that lot.
-4. **Buyer Brief/JTBD:** capture buyer situation, trigger, goal, financial context, decision progress, hard requirements, preferences, concerns, alternatives and evidence. Do not turn assumptions into facts.
+4. **Context and buyer synthesis:** the system consumes the owner's supplied context, relevant research and canonical skills; derives a best-available ICP/JTBD, buyer tasks, pains, objections and purchase scenarios; and uses the existing Buyer Brief only as optional enrichment/correction. Do not require a long manual questionnaire. Keep reported statements, observed actions, manager inferences and system hypotheses separate.
 5. **Generation:** use the existing AI COPYWRITER, provenance pipeline, Copy Critic and New Build Acceptance. The system may retain editorial alternatives, but the manager sees one primary working draft by default and is not asked to compare variants or operate A/B tests.
 6. **Edit/re-review:** edits create immutable successor content versions. Preserve the exact passport snapshot, lot and stage; rerun the existing checks.
 7. **Manager decision:** record the decision against the exact content version. Automated PASS is not manager approval; approval is never inherited by a successor.
@@ -33,6 +33,8 @@ The MVP is complete only when all of the following hold:
 - An existing ЖК passport can be extended with additional buildings and apartments through a version-bound manager action; the selected-lot list and readiness refresh from the new snapshot.
 - A deterministic fixture traverses the complete workflow, including persistence/history, generation, edit/re-review, exact-version manager decision and export.
 - The primary manager journey is understandable without unnecessary navigation, repeated data entry, status overload or forced comparison of alternatives.
+- Generation uses the full relevant owner-supplied context and canonical marketing skills, not only structured property facts; Buyer Brief remains optional enrichment rather than a prerequisite.
+- Prior ad examples inform creative patterns without copying wording or facts. Conversion winners are labelled proven only when metrics are attributable to exact listing versions with valid denominators, cohort scope and dates; unmeasured examples remain editorial references/hypotheses.
 - Fact provenance, scope, applicability and freshness are preserved end-to-end; no invented facts or cross-lot leakage.
 - Stale passport/version state, unsaved edits and unreviewed content cannot be approved/exported.
 - Structured characteristics survive edit, history restoration and export.
