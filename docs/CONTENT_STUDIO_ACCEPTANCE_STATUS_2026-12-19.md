@@ -338,3 +338,11 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Fact applicability is now positioned after fact review and before generation, in a collapsed optional section. Existing handlers, fact IDs, and server-side applicability validation are unchanged.
 - Primary workflow navigation now includes review/export and saved history/manager decision destinations.
 - CI #4788 passed the ordering/navigation-independent part of the change (TypeScript, full suite, repository sanity). CI #4791 covers the final history navigation addition and is pending. Browser-level usability remains deferred.
+
+
+## Manager-facing passport fact registry — 2026-12-19
+
+- Fact statuses and object scopes are now displayed in Russian operator language instead of internal enum values.
+- Default cards prioritize the fact, its status, scope, normalized value and source. Detailed extraction/provenance metadata remains available in an expandable section; no evidence or policy fields were removed.
+- Presentation-only change; the underlying fact validation and copywriter eligibility rules are unchanged.
+- Implementation `2cafff0eef183853ac984aeda9db6aa6569be0a0`; regression `d06083e6fbe20f1691073935490b87ae99c0d7ce`; CI verification pending.
