@@ -202,3 +202,12 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - GitHub Actions run `50508318895` passed repository sanity, TypeScript and the full test suite after the history-card selector correction. It includes regression coverage for restoring the exact passport ID/version, selected lot and construction stage (with the legacy `UNKNOWN` fallback).
 - The follow-up history export action was separately verified by successful run `50508611023`; the documentation reconciliation itself passed run `50509806253`.
 - Browser, clipboard and configured PostgreSQL runtime acceptance remain deferred.
+
+
+## Passport freshness at manager approval — 2026-12-19
+
+- A saved copy version now carries an approval-time freshness check against `property_passport_versions`.
+- Manager approval is refused if the latest passport version is newer than the one used to generate the copy, or if the stored passport ID/version metadata is incomplete.
+- This closes the gap where a previously passing listing could be approved after the source passport had changed.
+- Focused store tests passed in CI run `50510539231` (run 4683). The additional real-PostgreSQL migration-chain test in commit `3e1b0361286cde668020b4b7990cfad6d82ca001` is awaiting CI run `50510599675` (run 4684).
+- Browser/operator acceptance remains deferred.
