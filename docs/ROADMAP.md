@@ -750,11 +750,12 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ### P1.31 — Buyer-relevant headline, first-screen and CTA refinement
 
-**Status: IN PROGRESS — prompt and reference-standard refinement; no live model calls.**
+**Status: MERGED TO `main` in PR #297; repository sanity, typecheck and full test suite passed (run `50469804371`). OFFLINE EDITORIAL REFERENCE SET DOCUMENTED; LIVE MODEL ADHERENCE / OPERATOR ACCEPTANCE DEFERRED.**
 
 - Tighten the existing OpenAI copywriter instructions so the first description sentence adds value beyond the title and structured characteristics; factual interpretation is allowed, mechanical repetition is not.
 - Make the Buyer Brief authoritative over a mismatched creative angle. In particular, an INVESTMENT-labelled variant must not invent an investor narrative for a first-home or family buyer; price remains a comparison parameter unless the brief establishes an investment task.
 - Require one useful, buyer-task-specific Avito-chat CTA when no ready lead-magnet asset exists. Generic «обсудить объект / узнать подробнее» prompts are not accepted as meaningful next steps; no invented deliverable, SLA or unknown purchase term.
 - Refine title guidance to identify the object, use one supported differentiator, and avoid mechanically duplicating the first description sentence. Platform title-field behavior remains subject to current category verification.
 - Regression checks inspect the actual prompt sent by the adapter. They verify policy presence only; they do not prove live model adherence, persuasion, conversion or publication readiness.
+- Added human-edited reference descriptions for the nine synthetic buyer/angle combinations in `docs/GENERATOR_QUALITY_BENCHMARK.md`. First-home/family INVESTMENT-labelled variants retain the Buyer Brief; incomplete-investor LIFESTYLE is explicitly NOT_ASSESSABLE rather than forced into unsupported copy.
 - Reuse the current copywriter, Buyer Brief, CTA asset contract, Description Intelligence and acceptance gate. No new generator, score, storage, API spend or live account integration.
