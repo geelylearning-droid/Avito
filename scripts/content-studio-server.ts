@@ -694,7 +694,12 @@ function passportRefreshExportReviewStatus(versions){
  cards.forEach(card=>{
   const version=versions.find(item=>item.id===card.getAttribute("data-version-id"));
   const status=card.querySelector("[data-version-export-status]");
-  if(version&&status)status.textContent=passportPublicationStatus(version).text;
+  if(version){
+   const sourceStale=version.passportSourceCurrent===false;
+   card.setAttribute("data-passport-source-current",sourceStale?"false":"true");
+   card.querySelectorAll("button[data-copy-passport]").forEach(button=>{button.disabled=sourceStale;});
+   if(status)status.textContent=passportPublicationStatus(version).text+(sourceStale?" · копирование заблокировано: источник устарел.":"");
+  }
  });
 }
 function renderVersions(versions){
@@ -786,7 +791,7 @@ cards.addEventListener("click",async(event)=>{
    document.getElementById("passport-copy-stage").value=meta.constructionStage||"UNKNOWN";
    const results=document.getElementById("passport-copy-results");
    const publicationStatus=passportPublicationStatus(version);
-   results.innerHTML='<article class="result" data-export-saved-title="'+esc(version.title)+'" data-export-saved-description="'+esc(version.description)+'" data-version-id="'+esc(version.id)+'" data-angle="'+esc(meta.angle||version.angle||"FACT_FIRST")+'" data-passport-id="'+esc(meta.passportId)+'" data-passport-version="'+esc(meta.passportVersion)+'" data-selected-lot-id="'+esc(meta.selectedLotId)+'" data-construction-stage="'+esc(meta.constructionStage||"UNKNOWN")+'"><div class="result-top"><strong>Открытая сохранённая версия</strong><span class="verdict '+(version.complianceStatus==="PASSED"?"ok":version.complianceStatus==="BLOCKED"?"block":"review")+'">'+esc(version.complianceStatus)+'</span></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(version.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(version.description)+'</textarea></div><details class="facts" open><summary>Характеристики для Avito ('+(meta.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(meta.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button><p class="hint" data-version-export-status>'+esc(publicationStatus.text)+'</p><div class="result-actions"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать объявление целиком</button></div><button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button><p class="hint" data-passport-edit-status>Открыта версия '+esc(version.id)+'. Изменения будут сохранены отдельной версией после повторной проверки.</p></article>';
+   results.innerHTML='<article class="result" data-passport-source-current="'+(version.passportSourceCurrent===false?"false":"true")+'" data-export-saved-title="'+esc(version.title)+'" data-export-saved-description="'+esc(version.description)+'" data-version-id="'+esc(version.id)+'" data-angle="'+esc(meta.angle||version.angle||"FACT_FIRST")+'" data-passport-id="'+esc(meta.passportId)+'" data-passport-version="'+esc(meta.passportVersion)+'" data-selected-lot-id="'+esc(meta.selectedLotId)+'" data-construction-stage="'+esc(meta.constructionStage||"UNKNOWN")+'"><div class="result-top"><strong>Открытая сохранённая версия</strong><span class="verdict '+(version.complianceStatus==="PASSED"?"ok":version.complianceStatus==="BLOCKED"?"block":"review")+'">'+esc(version.complianceStatus)+'</span></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(version.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(version.description)+'</textarea></div><details class="facts" open><summary>Характеристики для Avito ('+(meta.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(meta.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button><p class="hint" data-version-export-status>'+esc(publicationStatus.text)+'</p><div class="result-actions"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать объявление целиком</button></div><button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button><p class="hint" data-passport-edit-status>Открыта версия '+esc(version.id)+'. Изменения будут сохранены отдельной версией после повторной проверки.</p></article>';
    document.getElementById("passport-copy-status").textContent="Редактируется сохранённая версия · квартира "+meta.selectedLotId+" · паспорт v"+meta.passportVersion+".";
    document.getElementById("passport-workspace").scrollIntoView({behavior:"smooth",block:"start"});
    historyStatus.textContent="Версия открыта в редакторе паспорта. Исходная версия сохранена в истории.";
@@ -1046,7 +1051,7 @@ function passportRenderCopyVariant(variant,saved,context={}){
  const issueSummary=issues.length
   ?'<p><strong>Что требует внимания:</strong> '+issues.length+' замечаний критика. '+esc(issues.slice(0,2).map(item=>item.reason||item.message).join(" · "))+'</p>'
   :'<p><strong>Слабые места:</strong> критик не обнаружил замечаний; это не подтверждает качество реальной конверсией.</p>';
- return '<article class="result" data-export-saved-title="'+esc(variant.title)+'" data-export-saved-description="'+esc(variant.description)+'" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'" data-passport-id="'+esc(context.passportId||"")+'" data-passport-version="'+esc(context.passportVersion||"")+'" data-selected-lot-id="'+esc(context.selectedLotId||"")+'" data-construction-stage="'+esc(context.constructionStage||"")+'">'+
+ return '<article class="result" data-passport-source-current="true" data-export-saved-title="'+esc(variant.title)+'" data-export-saved-description="'+esc(variant.description)+'" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'" data-passport-id="'+esc(context.passportId||"")+'" data-passport-version="'+esc(context.passportVersion||"")+'" data-selected-lot-id="'+esc(context.selectedLotId||"")+'" data-construction-stage="'+esc(context.constructionStage||"")+'">'+
   '<div class="result-top"><strong>'+esc(variant.angle)+'</strong><span class="verdict '+statusClass+'">'+esc(variant.complianceStatus)+'</span></div>'+
   '<p data-passport-edit-readiness><strong>Готовность:</strong> '+esc(readiness)+'</p>'+
   '<div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(variant.title)+'"></div>'+
@@ -1168,6 +1173,11 @@ passportCopyResults.addEventListener("click",async(event)=>{
  if(copyButton){
   const kind=copyButton.getAttribute("data-copy-passport");
   const card=copyButton.closest("article");
+  if(card?.getAttribute("data-passport-source-current")==="false"){
+   const status=card.querySelector("[data-version-export-status]")||card.querySelector("[data-passport-edit-status]");
+   if(status)status.textContent="Паспорт ЖК обновлён после создания этой версии. Копирование заголовка, описания и характеристик заблокировано до повторной генерации по актуальному паспорту.";
+   return;
+  }
   const value=kind==="title"?card?.querySelector("[data-passport-edit-title]")?.value:
    kind==="description"?card?.querySelector("[data-passport-edit-description]")?.value:
    kind==="structured"?[...(card?.querySelectorAll("[data-structured-values] li")||[])].map(item=>item.textContent||"").join("\n"):
@@ -1208,6 +1218,8 @@ passportCopyResults.addEventListener("click",async(event)=>{
   })});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Повторная проверка не выполнена.");
   card.setAttribute("data-version-id",data.versionId);
+  card.setAttribute("data-passport-source-current","true");
+  card.querySelectorAll("button[data-copy-passport]").forEach(copy=>{copy.disabled=false;});
   card.setAttribute("data-export-saved-title",title);
   card.setAttribute("data-export-saved-description",description);
   const verdict=card.querySelector(".verdict");if(verdict){verdict.textContent=data.complianceStatus;verdict.className="verdict "+(data.complianceStatus==="PASSED"?"ok":data.complianceStatus==="BLOCKED"?"block":"review");}
