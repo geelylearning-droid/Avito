@@ -166,7 +166,7 @@ test("promotion budget execution requires a configured monthly cap",()=>{
   plan:{...plan,actionType:"AVITO_REALLOCATE_PROMOTION_BUDGET"},
   preflightStatus:"READY" as const,autonomyLevel:"L2" as const,committedTodayKopecks:0,
   now:"2026-10-29T12:00:00Z",
-  approval:{id:"a1",actionPlanId:"plan1",approvedBy:"operator",approvedAt:"2026-10-29T11:00:00Z",expiresAt:"2026-10-29T13:00:00Z",payloadHash:"hash",maxCommitmentKopecks:1000},
+  approval:{id:"a1",actionPlanId:"plan1",approvedBy:"operator",approvedAt:"2026-10-29T11:00:00Z",expiresAt:"2026-10-29T13:00:00Z",payloadHash:plan.payloadHash,maxCommitmentKopecks:1000},
  };
  const missing=evaluateExecutionGate(context,policy);
  assert.equal(missing.allowed,false);
