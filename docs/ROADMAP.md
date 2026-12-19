@@ -719,11 +719,12 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ### P1.28 — Editorial quality benchmark and improvement loop
 
-**Status: NEXT. Priority: prove usefulness and improve the copy, not add another scoring system.**
+**Status: IN PROGRESS. First implementation derives an editorial diagnosis from the existing five-criterion checks; PR pending CI.**
 
-- Reuse the existing five-criterion score (HOOK, BUYER_PAIN, JTBD, LEAD_MAGNET, COMPLIANCE), seven Description Intelligence dimensions, Buyer Brief report, fact integrity and angle diagnostics.
-- For each variant, present a concise editorial diagnosis: strongest element, weakest element, one highest-impact concrete revision. Preserve criterion-level evidence; do not turn heuristic statuses into claims of persuasion or conversion.
-- Run the three synthetic buyer scenarios across all three angles. A variant must be allowed to score below 9/10 or fail; never tune fixtures or rules merely to make every variant PASS.
-- Keep hard blockers overriding the average. Synthetic data stays non-publishable and production readiness remains a separate gate.
-- No live API, new evaluator, database, experiment registry or analytics integration. Human editorial review is required to validate the 9/10 target; synthetic tests can only verify deterministic behavior.
-- After this stage, use a small owner-reviewed sample of real listing inputs only when the user can supply or approve the material and an authorized model path is available. Do not incur API spend without explicit approval.
+- Reuse the existing five-criterion report (HOOK, BUYER_PAIN, JTBD, LEAD_MAGNET, COMPLIANCE), seven Description Intelligence dimensions, Buyer Brief report, fact integrity and angle diagnostics.
+- The current implementation derives three editor-facing outputs from existing checks: strongest element, weakest element and one prioritized next edit. It does not add a score, evaluator, persistence layer or model call.
+- Failed checks are prioritized in buyer-impact order: segment hook, first screen, main buyer need, pain map, JTBD alignment, lead-magnet value, then compliance. Existing hard blockers remain separate and continue to override readiness.
+- This is deterministic guidance, not proof of persuasion or conversion. A passing heuristic must not be presented as measured effectiveness.
+- Next: validate the diagnosis against all three synthetic buyer scenarios and all three angles; ensure weak variants remain visibly weak. Add examples only when they test a real behavior.
+- Keep synthetic fixtures non-publishable. Production readiness remains a separate gate; human editorial review remains required for the 9/10 target.
+- No live API, new evaluator, database, experiment registry or analytics integration. No API spend without explicit approval.
