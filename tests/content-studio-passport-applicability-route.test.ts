@@ -181,7 +181,7 @@ test("manager review controls submit the current version and refresh the existin
   assert.ok(handler.includes("passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion"), "late responses must not overwrite a switched or advanced passport workspace");
   assert.ok(handler.includes("passportWorkspaceState.version=data.version.version"), "the UI must adopt the new immutable version");
   assert.ok(handler.includes("passportRefreshVersions()"), "the UI must refresh version history after a decision");
-  assert.ok(handler.includes('if(action==="RECHECK")'), "recheck must remain distinct from approval");
+  assert.ok(handler.includes('action==="RECHECK"?'), "recheck must remain distinct from approval");
 });
 
 test("manager fact decisions refresh the canonical review queue and selected-lot readiness", () => {
@@ -190,7 +190,7 @@ test("manager fact decisions refresh the canonical review queue and selected-lot
   const handler = source.slice(handlerStart, handlerEnd);
   assert.ok(handler.includes("passportRenderReviewCards(data.passport.facts||[])"), "all review cards must be rebuilt from the returned immutable snapshot");
   assert.ok(handler.includes("passportRefreshCopyReadiness()"), "selected-lot readiness must be recomputed after a fact decision");
-  assert.ok(handler.includes("passportWorkspaceState.version!==data.version.version"), "late refreshes must not overwrite a newer workspace");
+  assert.ok(handler.includes("passportWorkspaceState?.version!==data.version.version"), "late refreshes must not overwrite a newer workspace");
   const rendererStart = source.indexOf("function passportRenderReviewCards(facts)");
   const rendererEnd = source.indexOf("function passportRenderApplicability()", rendererStart);
   const renderer = source.slice(rendererStart, rendererEnd);

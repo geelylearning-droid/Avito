@@ -119,24 +119,27 @@ test("correction rejects the old observation and appends a separately evidenced 
 });
 
 test("volatile offer correction stays candidate until a separate current recheck and approval", () => {
-  const input = passport();
-  input.facts[0] = {
-    ...input.facts[0]!,
-    factKey: "property.price",
-    scope: "LOT",
-    subjectId: "lot-1",
-    rawValue: 9_500_000,
-    normalizedValue: 9_500_000,
-    sourceId: "source-operator",
-    evidenceId: "evidence-operator",
+  const base = passport();
+  const input: PropertyPassportDraft = {
+    ...base,
+    facts: base.facts.map((fact) => ({
+      ...fact,
+      factKey: "property.price",
+      scope: "LOT",
+      subjectId: "lot-1",
+      rawValue: 9_500_000,
+      normalizedValue: 9_500_000,
+      sourceId: "source-operator",
+      evidenceId: "evidence-operator",
+    })),
+    evidence: [...base.evidence, {
+      id: "evidence-operator",
+      sourceId: "source-operator",
+      locatorKind: "MANUAL_CONFIRMATION",
+      locator: "manager-entry:fact-1",
+      excerpt: "Цена сверена с актуальной карточкой квартиры.",
+    }],
   };
-  input.evidence.push({
-    id: "evidence-operator",
-    sourceId: "source-operator",
-    locatorKind: "MANUAL_CONFIRMATION",
-    locator: "manager-entry:fact-1",
-    excerpt: "Цена сверена с актуальной карточкой квартиры.",
-  });
 
   const corrected = reviewPassportFact({
     passport: input,
