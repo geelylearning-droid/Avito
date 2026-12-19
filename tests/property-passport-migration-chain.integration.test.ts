@@ -501,6 +501,46 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(successor?.generator?.constructionStage, "UNDER_CONSTRUCTION");
         assert.equal(successor?.passportSourceCurrent, true);
 
+        // Manager approval must apply to the edited successor itself, not merely
+        // to the approved source version. Read it back through a fresh store instance.
+        const successorApprovalResponse = await fetch(studioUrl + "/api/versions/" + successfulEditBody.versionId + "/operator-review", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            decision: "APPROVED",
+            rationale: "Проверена именно новая редакция, её факты и соответствие выбранной квартире.",
+            reviewerLabel: "Synthetic successor reviewer",
+          }),
+        });
+        assert.equal(successorApprovalResponse.status, 201,
+          "manager approval must accept the exact freshly re-reviewed successor");
+        const successorApprovalBody = await successorApprovalResponse.json() as {
+          saved: boolean; operatorReview: { decision: string; reviewerLabel: string };
+        };
+        assert.equal(successorApprovalBody.saved, true);
+        assert.equal(successorApprovalBody.operatorReview.decision, "APPROVED");
+        assert.equal(successorApprovalBody.operatorReview.reviewerLabel, "Synthetic successor reviewer");
+
+        const reloadedStore = new PostgresContentStudioStore(pool);
+        const reloadedHistory = await reloadedStore.listVersions(lotOneId);
+        const reloadedSource = reloadedHistory.find(item => item.id === approvedEditSourceId);
+        const reloadedSuccessor = reloadedHistory.find(item => item.id === successfulEditBody.versionId);
+        assert.equal(reloadedSource?.operatorReview?.decision, "APPROVED",
+          "the original approval must remain attached to the original source version");
+        assert.equal(reloadedSuccessor?.operatorReview?.decision, "APPROVED",
+          "a fresh store read must recover the successor's persisted approval");
+        assert.equal(reloadedSuccessor?.operatorReview?.reviewerLabel, "Synthetic successor reviewer");
+        assert.equal(reloadedSuccessor?.generator?.editedFromVersionId, approvedEditSourceId,
+          "the approved successor must retain its immutable edit lineage");
+
+        const successorHistoryResponse = await fetch(studioUrl + "/api/objects/" + lotOneId + "/versions", { cache: "no-store" });
+        assert.equal(successorHistoryResponse.status, 200);
+        const successorHistoryBody = await successorHistoryResponse.json() as {
+          versions: Array<{ id: string; operatorReview?: { decision: string } }>;
+        };
+        assert.equal(successorHistoryBody.versions.find(item => item.id === successfulEditBody.versionId)?.operatorReview?.decision, "APPROVED",
+          "the HTTP history must expose the approval attached to the exact successor version");
+
         const staleEditResponse = await fetch(studioUrl + "/api/property-passport/review-edit", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
