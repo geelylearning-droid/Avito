@@ -104,7 +104,7 @@ test("passport edits stay bound to the exact source passport snapshot and lot", 
     assert.ok(renderer.includes(attribute), "saved variant cards must retain " + attribute);
   }
   assert.ok(source.includes("constructionStage: raw.constructionStage"), "generation response must return the original construction stage");
-  assert.ok(source.includes("passportRenderCopyVariant(variant,data.saved,{passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:data.selectedLotId,constructionStage:data.constructionStage})"), "rendering must bind the card to the server-returned source context");
+  assert.ok(source.includes("passportRenderCopyVariant(variant,data.saved,{passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:data.selectedLotId,constructionStage:data.constructionStage,displayedCharacteristics:data.displayedCharacteristics||[]})"), "rendering must bind the card to the server-returned source context and its own structured characteristics");
   const handlerStart = source.indexOf('const button=target?.closest("button[data-passport-edit-review]")');
   const handlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', handlerStart);
   const handler = source.slice(handlerStart, handlerEnd);
@@ -125,7 +125,7 @@ test("reopening a saved passport version restores its source context onto the ed
     ["data-passport-version", "meta.passportVersion"],
     ["data-selected-lot-id", "meta.selectedLotId"],
     ["data-construction-stage", "meta.constructionStage"]
-  ]) {
+  ] as const) {
     assert.ok(historyCard.includes(attribute), "history card must restore " + attribute);
     assert.ok(historyCard.includes(metadata), "history card must restore " + metadata);
   }
@@ -158,7 +158,9 @@ test("reopened passport version restores a complete export and review summary", 
   assert.ok(historyCard.includes("data-version-export-status"), "reopened versions must show their export status");
   assert.ok(historyCard.includes('data-copy-passport="all"'), "reopened versions must offer a complete copy action");
   assert.ok(historyCard.includes("meta.displayedCharacteristics||[]"), "reopened versions must export their own saved structured characteristics");
-  assert.ok(historyCard.includes('version.operatorReview?.decision||"NOT_REVIEWED"'), "the reopened status must reflect the exact version's manager decision");
+  const decisionContext = source.slice(historyStart - 1000, historyStart);
+  assert.ok(decisionContext.includes('version.operatorReview?.decision||"NOT_REVIEWED"'), "the reopened status must derive the manager decision from the exact version");
+  assert.ok(historyCard.includes("savedDecisionLabel"), "the reopened export must display that version's manager decision");
   assert.ok(historyCard.includes('savedAutomated&&savedDecision==="APPROVED"'), "manual publication permission must require both automated readiness and manager approval");
   assert.ok(historyCard.includes("размещение на Avito: вручную."), "the export must keep actual placement distinct from permission");
   const handlerStart = source.indexOf('const exportStatus=card.querySelector("[data-version-export-status]")');
