@@ -87,6 +87,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
     assert.ok(expectedFiles.includes("0056_property_passport_upload_artifacts.sql"));
     assert.ok(expectedFiles.includes("0057_property_passport_fact_registry.sql"));
     assert.ok(expectedFiles.includes("0058_content_critic_feedback.sql"));
+    assert.ok(expectedFiles.includes("0059_content_operator_reviews.sql"));
 
     const first = await runMigrations(url);
     assert.equal(first.code, 0, "fresh-database migration run failed:\n" + first.output);
@@ -116,6 +117,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         "property_passport_applicability_targets",
         "property_passport_media",
         "content_critic_feedback",
+        "content_operator_reviews",
       ];
       const tables = await pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'",
@@ -143,6 +145,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         "property_passport_applicability_targets",
         "property_passport_media",
         "content_critic_feedback",
+        "content_operator_reviews",
       ];
       const triggerRows = await pool.query<{ event_object_table: string; trigger_name: string }>(
         "SELECT DISTINCT event_object_table, trigger_name FROM information_schema.triggers WHERE trigger_schema='public'",
@@ -194,6 +197,21 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       assert.equal(persistedClaim?.provenance.evidenceReference, "synthetic-evidence-area");
       assert.equal(persistedVersions[0]?.complianceStatus, "REVIEW");
 
+      const approvalVersion: ContentVersion = {
+        id: randomUUID(), propertyId, title: "Approval-ready synthetic title",
+        description: "Approval-ready synthetic description", audience: "first-time buyer",
+        sellingPoints: ["synthetic advantage"],
+        claims: [{ claim: "Area is 38.5 m²", provenance: claimProvenance }],
+        generator: {
+          provider: "test", model: "fixture", promptVersion: "acceptance-v1",
+          newBuildAcceptance: {
+            status: "READY", score: 10, maximumScore: 10, threshold: 9,
+            hardBlockers: [], managerQuestions: [],
+          },
+        },
+        complianceStatus: "PASSED", createdAt,
+      };
+      assert.equal(await store.saveDraft(property, [approvalVersion]), true);
       const selectedId = persistedVersions[0]!.id;
       assert.equal(await store.selectVersion(propertyId, selectedId), true);
       assert.equal((await store.listVersions(propertyId)).find(v => v.id === selectedId)?.selected, true);
@@ -206,6 +224,25 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       assert.equal((edited.generator as unknown as Record<string, unknown> | undefined)?.editedFromVersionId, selectedId);
 
       assert.ok(afterEdit.some(v => v.id === selectedId), "original version must remain in history");
+      await assert.rejects(
+        () => store.recordOperatorReview({
+          contentVersionId: selectedId, decision: "APPROVED",
+          rationale: "Cannot approve a version with REVIEW status.",
+          reviewerLabel: "Synthetic operator",
+        }),
+        /PASSED/i,
+        "manager approval must be blocked until editorial compliance passes",
+      );
+      const operatorReview = await store.recordOperatorReview({
+        contentVersionId: approvalVersion.id,
+        decision: "APPROVED",
+        rationale: "Facts and text have been checked against the approved passport.",
+        reviewerLabel: "Synthetic manager",
+      });
+      assert.equal(operatorReview.decision, "APPROVED");
+      const historyWithOperatorReview = await store.listVersions(propertyId);
+      assert.equal(historyWithOperatorReview.find(v => v.id === approvalVersion.id)?.operatorReview?.decision, "APPROVED");
+
       const feedback = await store.recordCriticFeedback({
         contentVersionId: selectedId,
         issueCode: "angle_buyer_goal_supports_investment_angle",
@@ -274,6 +311,33 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.ok(versionsBody.versions.some(version => version.id === editedId),
           "HTTP history must include the persisted edited version");
 
+        const operatorReviewResponse = await fetch(studioUrl + "/api/versions/" + approvalVersion.id + "/operator-review", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            decision: "APPROVED",
+            rationale: "Менеджер проверил факты и подтвердил пригодность текста.",
+            reviewerLabel: "Synthetic HTTP manager",
+          }),
+        });
+        assert.equal(operatorReviewResponse.status, 201);
+        const operatorReviewBody = await operatorReviewResponse.json() as { saved: boolean; operatorReview: { decision: string } };
+        assert.equal(operatorReviewBody.saved, true);
+        assert.equal(operatorReviewBody.operatorReview.decision, "APPROVED");
+        const blockedApprovalResponse = await fetch(studioUrl + "/api/versions/" + selectedId + "/operator-review", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            decision: "APPROVED",
+            rationale: "This version has not passed the editorial review.",
+            reviewerLabel: "Synthetic HTTP manager",
+          }),
+        });
+        assert.equal(blockedApprovalResponse.status, 409);
+        const operatorHistoryResponse = await fetch(studioUrl + "/api/objects/" + propertyId + "/versions");
+        const operatorHistory = await operatorHistoryResponse.json() as { versions: Array<{ id: string; operatorReview?: { decision: string } }> };
+        assert.equal(operatorHistory.versions.find(version => version.id === approvalVersion.id)?.operatorReview?.decision, "APPROVED");
+
         const feedbackResponse = await fetch(studioUrl + "/api/versions/" + selectedId + "/critic-feedback", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -336,6 +400,16 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           () => pool.query("DELETE FROM content_critic_feedback WHERE id=$1", [feedbackBody.feedback.id]),
           /append-only/i,
           "critic feedback decisions must reject DELETE",
+        );
+        await assert.rejects(
+          () => pool.query("UPDATE content_operator_reviews SET rationale='tampered' WHERE content_version_id=$1", [approvalVersion.id]),
+          /append-only/i,
+          "operator review decisions must reject UPDATE",
+        );
+        await assert.rejects(
+          () => pool.query("DELETE FROM content_operator_reviews WHERE content_version_id=$1", [approvalVersion.id]),
+          /append-only/i,
+          "operator review decisions must reject DELETE",
         );
 
         const editResponse = await fetch(studioUrl + "/api/versions/" + editedId, {
