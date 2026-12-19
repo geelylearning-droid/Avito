@@ -187,3 +187,12 @@ The owner has no computer or local development environment and does not want pai
 - A hard-blocked lot disables the generation action before an OpenAI request can be made. REVIEW warnings remain visible but do not silently become blockers.
 - The endpoint does not initialize or call the model and does not incur API usage. The generation endpoint still repeats the mandatory server-side checks; the panel is explanatory, not an authorization bypass.
 - Repository implementation only; browser rendering and PostgreSQL runtime behavior remain unverified under the current no-hosting constraint.
+
+
+## Version-specific edit, review and export continuity — repository verification update (2026-12-19)
+
+- The passport-backed edit/re-review path now preserves the exact source passport snapshot, lot and construction stage for both newly generated cards and versions reopened from history.
+- Reopened versions restore their own structured characteristics, export status and manager-decision state. Separate copy actions are available for title, description and characteristics, plus copy-all.
+- Unsaved title/description edits cannot be copied as reviewed output; the saved baseline advances only after successful re-review and a new content version is created. Manager approval is always version-specific and never inherited by a successor.
+- GitHub Actions run `50508318895` passed repository sanity, TypeScript and the full test suite for the history/edit/export continuity changes. Run `50508611023` also passed both CI jobs after the history characteristics copy action was added.
+- These are repository-level guarantees. Browser interaction, clipboard behavior, durable PostgreSQL round-trip/restart and operator acceptance remain unverified and deferred; no live OpenAI request or Avito publication was performed.
