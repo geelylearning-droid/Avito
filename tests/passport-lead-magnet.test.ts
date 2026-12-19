@@ -1,87 +1,58 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
-import { buildPassportLeadMagnetAttestation } from "../src/application/content/passport-lead-magnet.js";
+import { readyLeadMagnetsFromPassportVersion } from "../src/application/property/passport-lead-magnet.js";
 
-const confirmedAt = "2026-12-19T12:00:00.000Z";
-function approvedPassport(overrides: Record<string, unknown> = {}): PropertyPassportVersion {
+const at = "2026-12-19T12:00:00.000Z";
+function passport(status: "DRAFT" | "APPROVED" = "APPROVED", mediaOverrides: Record<string, unknown> = {}): PropertyPassportVersion {
   return {
-    id: "passport-version-2",
-    passportId: "passport-1",
-    version: 2,
-    status: "APPROVED",
-    createdAt: confirmedAt,
-    createdBy: "manager",
-    approvedBy: "manager",
-    approvedAt: confirmedAt,
+    id: "passport-version-2", passportId: "passport-1", version: 2, status,
+    createdAt: at, createdBy: "manager", approvedBy: status === "APPROVED" ? "manager" : undefined,
+    approvedAt: status === "APPROVED" ? at : undefined,
     snapshot: {
-      passportId: "passport-1",
+      schemaVersion: "1.1", passportId: "passport-1", createdAt: at,
       complex: { id: "complex-1", name: "ЖК Тест", city: "Воронеж" },
-      buildings: [],
-      lots: [],
-      sources: [{ id: "source-1" }],
-      artifacts: [{
-        id: "artifact-1", sourceId: "source-1", storageRef: "internal/presentation-1",
-        mediaType: "application/pdf", sha256: "a".repeat(64), byteSize: 1024, capturedAt: confirmedAt,
-      }],
+      buildings: [], lots: [],
+      sources: [{ id: "source-1", kind: "OPERATOR", authority: "OPERATOR_CONFIRMATION", evidenceClass: "C", title: "Материал", accessStatus: "ALLOWED", registeredAt: at }],
+      artifacts: [{ id: "artifact-1", sourceId: "source-1", storageRef: "internal/presentation.pdf", mediaType: "application/pdf", sha256: "a".repeat(64), byteSize: 1024, capturedAt: at }],
+      evidence: [], facts: [], applicability: [],
       media: [{
         id: "media-1", subjectScope: "COMPLEX", subjectId: "complex-1", kind: "PRESENTATION",
-        sourceId: "source-1", artifactId: "artifact-1", rightsStatus: "CONFIRMED", rightsConfirmedBy: "manager", rightsConfirmedAt: confirmedAt, displayLabel: "Презентация ЖК",
+        sourceId: "source-1", artifactId: "artifact-1", rightsStatus: "CONFIRMED",
+        rightsConfirmedBy: "manager", rightsConfirmedAt: at, displayLabel: "Презентация ЖК",
+        leadMagnet: {
+          ownerId: "operator-1", approvalStatus: "APPROVED", validUntil: "2026-12-31T23:59:59.999Z",
+          deliveryChannels: ["AVITO_CHAT"], deliverableSummary: "Презентация с планировками и условиями покупки",
+          sla: { duration: "15 минут", confirmedBy: "manager", confirmedAt: at, processRef: "ops/avito-chat/presentation-v1" },
+        },
+        ...mediaOverrides,
       }],
-      facts: [], evidence: [], applicability: [], schemaVersion: "1.1", createdAt: confirmedAt,
-      ...overrides,
     },
   } as unknown as PropertyPassportVersion;
 }
 
-const input = {
-  mediaId: "media-1",
-  ownerId: "operator-1",
-  deliverableSummary: "Презентация с планировками и условиями покупки",
-  slaDuration: "15 минут",
-  slaProcessRef: "ops/avito-chat/presentation-v1",
-  validUntil: "2026-12-31",
-  approved: true,
-  confirmedBy: "operator-1",
-  confirmedAt,
-};
-
-test("builds a lead magnet from an exact approved passport media/artifact pair", () => {
-  const asset = buildPassportLeadMagnetAttestation(approvedPassport(), input);
-  assert.equal(asset.kind, "PRESENTATION");
-  assert.equal(asset.ready, true);
-  assert.equal(asset.operationalEvidence?.passportVersionId, "passport-version-2");
-  assert.equal(asset.operationalEvidence?.passportVersion, 2);
-  assert.equal(asset.operationalEvidence?.passportArtifactId, "artifact-1");
-  assert.equal(asset.operationalEvidence?.approvedBy, "operator-1");
-  assert.deepEqual(asset.operationalEvidence?.deliveryChannels, ["AVITO_CHAT"]);
+test("derives a production lead magnet from an exact approved passport snapshot", () => {
+  const assets = readyLeadMagnetsFromPassportVersion(passport(), at);
+  assert.equal(assets.length, 1);
+  assert.equal(assets[0]?.kind, "PRESENTATION");
+  assert.equal(assets[0]?.ready, true);
+  assert.equal(assets[0]?.operationalEvidence?.passportVersionId, "passport-version-2");
+  assert.equal(assets[0]?.operationalEvidence?.passportArtifactId, "artifact-1");
+  assert.equal(assets[0]?.operationalEvidence?.approvedBy, "manager");
+  assert.equal(assets[0]?.operationalEvidence?.rightsStatus, "CONFIRMED");
+  assert.deepEqual(assets[0]?.operationalEvidence?.deliveryChannels, ["AVITO_CHAT"]);
 });
 
-test("rejects draft passports and assets without explicit manager approval", () => {
-  assert.throws(() => buildPassportLeadMagnetAttestation({
-    ...approvedPassport(), status: "DRAFT",
-  }, input), /утверждённой менеджером версии/);
-  assert.throws(() => buildPassportLeadMagnetAttestation(approvedPassport(), {
-    ...input, approved: false,
-  }), /явно подтвердить готовность/);
-});
-
-test("rejects media without confirmed rights or a source-matched artifact", () => {
-  const noRights = approvedPassport({
-    media: [{ id: "media-1", subjectScope: "COMPLEX", subjectId: "complex-1", kind: "PRESENTATION", sourceId: "source-1", artifactId: "artifact-1", rightsStatus: "PENDING" }],
-  });
-  assert.throws(() => buildPassportLeadMagnetAttestation(noRights, input), /Права на материал не подтверждены/);
-  const mismatch = approvedPassport({
-    artifacts: [{ id: "artifact-1", sourceId: "other-source", storageRef: "internal/presentation-1", mediaType: "application/pdf", sha256: "a".repeat(64), byteSize: 1024, capturedAt: confirmedAt }],
-  });
-  assert.throws(() => buildPassportLeadMagnetAttestation(mismatch, input), /не найден в этой версии/);
-});
-
-test("rejects expired or incomplete delivery commitments", () => {
-  assert.throws(() => buildPassportLeadMagnetAttestation(approvedPassport(), {
-    ...input, validUntil: "2026-12-18",
-  }), /срок действия/);
-  assert.throws(() => buildPassportLeadMagnetAttestation(approvedPassport(), {
-    ...input, ownerId: " ",
-  }), /ответственного/);
+test("does not expose DRAFT, expired or unproven-rights media as ready", () => {
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("DRAFT"), at), []);
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("APPROVED", {
+    rightsConfirmedBy: undefined, rightsConfirmedAt: undefined,
+  }), at), []);
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("APPROVED", {
+    leadMagnet: {
+      ownerId: "operator-1", approvalStatus: "APPROVED", validUntil: "2026-12-18T23:59:59.999Z",
+      deliveryChannels: ["AVITO_CHAT"], deliverableSummary: "Материал",
+      sla: { duration: "15 минут", confirmedBy: "manager", confirmedAt: at, processRef: "ops/v1" },
+    },
+  }), at), []);
 });
