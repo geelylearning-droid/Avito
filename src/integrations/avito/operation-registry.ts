@@ -17,6 +17,32 @@ export interface AvitoOperation {
 }
 
 export const AVITO_OPERATIONS = {
+  /**
+   * Messenger endpoint shapes are supported by the public API schema audit,
+   * but real-estate category entitlement and company-account credentials have
+   * not been verified. Keep every Messenger operation non-executable until
+   * an authorized account acceptance confirms those prerequisites.
+   */
+  messengerChats: {
+    capability: "messenger_chats", operationId: "getChatsV2",
+    evidence: "CONFIRMED_SCHEMA_AUDIT", method: "GET", path: "/messenger/v2/accounts/{user_id}/chats",
+    mutation: false, financial: false, executable: false,
+  },
+  messengerMessages: {
+    capability: "messenger_messages", operationId: "getMessagesV3",
+    evidence: "CONFIRMED_SCHEMA_AUDIT", method: "GET", path: "/messenger/v3/accounts/{user_id}/chats/{chat_id}/messages/",
+    mutation: false, financial: false, executable: false,
+  },
+  messengerSendText: {
+    capability: "messenger_send_text", operationId: "postSendMessage",
+    evidence: "CONFIRMED_SCHEMA_AUDIT", method: "POST", path: "/messenger/v1/accounts/{user_id}/chats/{chat_id}/messages",
+    mutation: true, financial: false, executable: false,
+  },
+  messengerWebhookSubscribe: {
+    capability: "messenger_webhook_subscribe", operationId: "postWebhookV3",
+    evidence: "CONFIRMED_SCHEMA_AUDIT", method: "POST", path: "/messenger/v3/webhook",
+    mutation: true, financial: false, executable: false,
+  },
   accountIdentity: {
     capability: "account_identity", operationId: "getUserInfoSelf",
     evidence: "CONFIRMED_EXACT", method: "GET", path: "/core/v1/accounts/self",

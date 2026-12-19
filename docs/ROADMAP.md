@@ -992,7 +992,8 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 **Status: BLOCKED ON ACCOUNT-LEVEL CONTRACT VERIFICATION; no live integration.**
 
-- Before OAuth/webhook/send implementation, verify Messenger API entitlement, account hierarchy (company main account vs employee), exact real-estate category subscription requirements, scopes and webhook registration using an authorized test account.
+- Before OAuth/webhook/send implementation, verify Messenger API entitlement for the exact Avito Real Estate category. The published subscription matrix names Goods/Work (Maximum) and Services (Extended/Maximum), but does not explicitly name Real Estate; do not assume Services rules apply. Verify account hierarchy: company chat methods require the company's main-account authorization, not an employee token. Treat both as go/no-go gates with Avito support/account owner.
+- The operation registry now lists Messenger chats, messages, text-send and webhook-subscribe paths as `CONFIRMED_SCHEMA_AUDIT` but `executable: false`. Keep this fail-closed state until the exact Real Estate entitlement and main-company-account authorization are proven.
 - Capture one inbound test message and one outbound text/image response; verify the exact webhook envelope, message IDs, `direction`, `created`, `read` timestamp behavior, retries and duplicate delivery semantics against the account. Do not infer the callback schema from third-party connectors.
 - Reconcile uncertain send outcomes against message history before retrying. Never auto-retry a timed-out send blindly.
 - Start with text and image lead magnets only. Do not promise PDF/video/file attachments through Messenger API until official capability is verified; use in-chat text or image output where appropriate.

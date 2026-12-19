@@ -18,7 +18,7 @@ interface LeadMagnetDeliveryIdentity {
   passportVersion: number;
   artifactId: string;
   artifactSha256: string;
-  /** SHA-256 of the Avito chat ID; raw chat IDs and message bodies are never persisted here. */
+  /** Keyed HMAC-SHA-256 of the Avito chat ID; raw chat IDs and message bodies are never persisted here. */
   conversationRefHash: string;
   occurredAt: string;
 }
