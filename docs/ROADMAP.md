@@ -823,8 +823,21 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Reframe the next product gate around measurable business value, not feature count or number of generated/published listings.
 - Measure two independent value streams: (1) active human minutes, rework and fully loaded cost per publish-ready listing; (2) qualified-lead, deal and mature contribution-margin economics by exact listing/content-version cohort.
 - Explicitly separate released capacity from realized payroll savings; do not double count saved labor and additional margin.
-- Reuse the existing Avito Stats, CRM, funnel, agency financial center, CPQL/ROMI and experiment systems. The newly identified minimum gap is operator time/cost capture per listing; no parallel analytics engine or CRM.
+- Reuse the existing Avito Stats, CRM, funnel, agency financial center, CPQL/ROMI and experiment systems. The minimum new capture gap is now addressed by the P1.38 manual work-session timer; loaded labor cost and real pilot evidence remain open. No parallel analytics engine or CRM.
 - The initial 30–50 listing operational pilot, if real verified materials become available, is a workflow sample only. Statistical sample size and causal claims require baseline rates, power calculation and authoritative variant-delivery evidence.
 - Keep synthetic fixtures for engineering regressions only. A commercial pilot requires owner-supplied verified object/media materials, an authorized model path and human publication approval.
 - Do not expand bulk automation or new creative experiment components until the pilot identifies a measured bottleneck and shows that quality is preserved.
 - No live Avito/CRM access, API spend, publication, budget mutation or financial ROI claim is authorized by this milestone.
+
+
+## P1.38 — Operator active-time capture in Content Studio
+
+**Status: IMPLEMENTED IN CURRENT FEATURE BRANCH; CI PENDING.**
+
+- Add a small manual timer bound to a saved property and authenticated/local Content Studio operator.
+- Capture server-timestamped sessions for DATA_INTAKE, PASSPORT, COPY_REVIEW, PHOTO_SELECTION, PUBLICATION_PREP and REWORK; one active session per operator.
+- Show per-task totals and recent sessions for the selected property. Preserve raw session history; derive duration from server timestamps rather than browser clocks.
+- This is explicit operator start/stop tracking, not passive activity detection. Breaks and interruptions must be stopped manually; validate discipline before treating the measurements as authoritative.
+- No pay rates, payroll savings or financial ROI are inferred. Loaded labor cost remains an agency-supplied input for a later step.
+- Migration 0058; reuse Content Studio, property IDs and accessUsername. No new CRM, task tracker, analytics engine, API call or publication capability.
+- Pin `asOf` in new-build acceptance fixtures so freshness gates are tested against a deterministic reference time rather than the wall clock; this resolved four unrelated time-dependent CI failures without weakening the availability requirement.

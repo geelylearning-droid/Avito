@@ -57,3 +57,17 @@ test("Content Studio keeps compliance status visible when a version is selected"
   assert.ok(source.includes('v.complianceStatus==="BLOCKED"?"block":v.complianceStatus==="REVIEW"?"review":"ok"'),
     "the compliance badge must retain its status-specific visual state");
 });
+
+
+test("Content Studio exposes explicit operator work-time tracking without auto-publication", () => {
+  const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+  assert.ok(source.includes('id="work-log-panel"'));
+  assert.ok(source.includes('id="work-log-start"'));
+  assert.ok(source.includes('id="work-log-stop"'));
+  assert.ok(source.includes('fetch("/api/work-log/start"'));
+  assert.ok(source.includes('fetch("/api/work-log/stop"'));
+  assert.ok(source.includes('workLogStore.start({operatorId:accessUsername'));
+  assert.ok(source.includes('workLogStore.stop(accessUsername)'));
+  assert.ok(source.includes("refreshWorkLog();"));
+  assert.ok(source.includes("Черновики · без публикации"));
+});
