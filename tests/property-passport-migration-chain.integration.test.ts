@@ -323,6 +323,308 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       };
       assert.equal(await store.saveDraft(property, [staleEditOriginal]), true);
 
+      const passportId = "migration-passport-" + randomUUID();
+      await pool.query(
+        "INSERT INTO property_passport_versions (version_id,passport_id,version,status,snapshot,created_at,created_by) VALUES ($1,$2,1,'DRAFT','{}'::jsonb,now(),'migration-test')",
+        ["version-" + randomUUID(), passportId],
+      );
+      await assert.rejects(
+        () => pool.query("UPDATE property_passport_versions SET created_by='tampered' WHERE passport_id=$1", [passportId]),
+        /append-only/i,
+        "passport snapshots must reject UPDATE",
+      );
+      await pool.query(
+        "INSERT INTO property_passport_subjects (passport_id,passport_version,subject_scope,subject_id,parent_scope,parent_subject_id,display_name) VALUES ($1,1,'COMPLEX','complex-1',NULL,NULL,'Migration test complex')",
+        [passportId],
+      );
+      await assert.rejects(
+        () => pool.query("DELETE FROM property_passport_subjects WHERE passport_id=$1", [passportId]),
+        /append-only/i,
+        "normalized passport projections must reject DELETE",
+      );
+
+      // Exercise the canonical passport store against real PostgreSQL with a
+      // multi-phase Complex -> Building -> Lot graph and explicit finite applicability.
+      const multiPhasePassportId = "multi-phase-passport-" + randomUUID();
+      const passportCreatedAt = new Date().toISOString();
+      const reviewedAt = passportCreatedAt;
+      const complexId = "complex-" + randomUUID();
+      const buildingOneId = "building-one-" + randomUUID();
+      const buildingTwoId = "building-two-" + randomUUID();
+      const lotOneId = "lot-one-" + randomUUID();
+      const lotTwoId = "lot-two-" + randomUUID();
+      const sourceId = "source-" + randomUUID();
+      const facts = [
+        {
+          id: "fact-courtyard",
+          factKey: "complex.courtyard",
+          scope: "COMPLEX" as const,
+          subjectId: complexId,
+          rawValue: "Двор без машин",
+          normalizedValue: "Двор без машин",
+          sourceId,
+          evidenceId: "evidence-courtyard",
+          status: "VERIFIED" as const,
+          extractionMethod: "MANUAL" as const,
+          confidence: 1,
+          observedAt: reviewedAt,
+          reviewedBy: "manager-acceptance",
+          reviewedAt,
+        },
+        {
+          id: "fact-elevators",
+          factKey: "building.elevators",
+          scope: "BUILDING" as const,
+          subjectId: buildingOneId,
+          rawValue: "2",
+          normalizedValue: 2,
+          unit: "шт.",
+          sourceId,
+          evidenceId: "evidence-elevators",
+          status: "VERIFIED" as const,
+          extractionMethod: "MANUAL" as const,
+          confidence: 1,
+          observedAt: reviewedAt,
+          reviewedBy: "manager-acceptance",
+          reviewedAt,
+        },
+        {
+          id: "fact-area",
+          factKey: "lot.total_area",
+          scope: "LOT" as const,
+          subjectId: lotOneId,
+          rawValue: "42,6 м²",
+          normalizedValue: 42.6,
+          unit: "m²",
+          sourceId,
+          evidenceId: "evidence-area",
+          status: "VERIFIED" as const,
+          extractionMethod: "MANUAL" as const,
+          confidence: 1,
+          observedAt: reviewedAt,
+          reviewedBy: "manager-acceptance",
+          reviewedAt,
+        },
+      ];
+      const applicability = [
+        {
+          id: "app-courtyard-buildings",
+          factId: "fact-courtyard",
+          targetScope: "BUILDING" as const,
+          targetSubjectIds: [buildingOneId, buildingTwoId],
+          evidenceId: "evidence-app-courtyard",
+          rationale: "Синтетический проектный документ распространяет правило на оба корпуса.",
+          reviewedBy: "manager-acceptance",
+          reviewedAt,
+        },
+        {
+          id: "app-courtyard-lot",
+          factId: "fact-courtyard",
+          targetScope: "LOT" as const,
+          targetSubjectIds: [lotTwoId],
+          evidenceId: "evidence-app-courtyard",
+          rationale: "Синтетический документ подтверждает применимость к выбранной квартире корпуса 2.",
+          reviewedBy: "manager-acceptance",
+          reviewedAt,
+        },
+        {
+          id: "app-elevators-lot",
+          factId: "fact-elevators",
+          targetScope: "LOT" as const,
+          targetSubjectIds: [lotOneId],
+          evidenceId: "evidence-app-elevators",
+          rationale: "Синтетический документ связывает оборудование корпуса 1 с квартирой корпуса 1.",
+          reviewedBy: "manager-acceptance",
+          reviewedAt,
+        },
+      ];
+      const evidence = [
+        ["evidence-courtyard", "complex.courtyard"],
+        ["evidence-elevators", "building.elevators"],
+        ["evidence-area", "lot.total_area"],
+        ["evidence-app-courtyard", "applicability/complex-courtyard"],
+        ["evidence-app-elevators", "applicability/building-elevators"],
+      ].map(([id, locator]) => ({
+        id: id!,
+        sourceId,
+        locatorKind: "MANUAL_CONFIRMATION" as const,
+        locator: locator!,
+        excerpt: "Synthetic migration acceptance evidence.",
+      }));
+      const baseSnapshot = {
+        schemaVersion: "1.1" as const,
+        passportId: multiPhasePassportId,
+        createdAt: passportCreatedAt,
+        complex: { id: complexId, name: "Synthetic multi-phase complex", city: "Воронеж" },
+        buildings: [
+          { id: buildingOneId, complexId, name: "Корпус 1" },
+          { id: buildingTwoId, complexId, name: "Корпус 2" },
+        ],
+        lots: [
+          { id: lotOneId, buildingId: buildingOneId, unitReference: "1-101" },
+          { id: lotTwoId, buildingId: buildingTwoId, unitReference: "2-202" },
+        ],
+        sources: [{
+          id: sourceId,
+          kind: "PROJECT_DOCUMENT" as const,
+          authority: "OFFICIAL_PROJECT_DOCUMENT" as const,
+          evidenceClass: "A" as const,
+          title: "Synthetic project declaration",
+          url: "https://developer.example.org/project/declaration",
+          accessStatus: "ALLOWED" as const,
+          registeredAt: passportCreatedAt,
+        }],
+        artifacts: [],
+        evidence,
+        facts,
+        media: [],
+      };
+      const passportStore = new PostgresPropertyPassportStore(pool);
+      const makePassportVersion = (number: number, relations: typeof applicability): PropertyPassportVersion => ({
+        id: "multi-phase-version-" + number + "-" + randomUUID(),
+        passportId: multiPhasePassportId,
+        version: number,
+        status: "DRAFT",
+        snapshot: { ...baseSnapshot, applicability: relations },
+        createdAt: new Date(Date.parse(passportCreatedAt) + number).toISOString(),
+        createdBy: "manager-acceptance",
+      });
+
+      const firstPassportVersion = makePassportVersion(1, []);
+      const secondPassportVersion = makePassportVersion(2, applicability);
+      const thirdPassportVersion = makePassportVersion(3, applicability.slice(1));
+      for (const passportVersion of [firstPassportVersion, secondPassportVersion, thirdPassportVersion]) {
+        const saved = await passportStore.saveVersion({ version: passportVersion, rawArtifacts: [] });
+        assert.equal(saved.validation.status, "VALID");
+      }
+
+      const passportHistory = await passportStore.listVersions(multiPhasePassportId);
+      assert.deepEqual(passportHistory.map(item => item.version), [3, 2, 1],
+        "all immutable passport versions must remain available after applicability revocation");
+      const latestPassport = await passportStore.getLatestVersion(multiPhasePassportId);
+      assert.equal(latestPassport?.version, 3);
+      assert.equal(latestPassport?.snapshot.applicability?.length, 2);
+
+      const stalePassportApproval: ContentVersion = {
+        id: randomUUID(), propertyId, title: "Stale passport approval candidate",
+        description: "Synthetic text generated from passport version 2",
+        sellingPoints: [], claims: [],
+        generator: {
+          provider: "test", model: "fixture", promptVersion: "stale-passport-approval-v1",
+          passportId: multiPhasePassportId, passportVersion: 2, selectedLotId: lotOneId,
+          newBuildAcceptance: { status: "READY", score: 10, maximumScore: 10, threshold: 9, hardBlockers: [], managerQuestions: [] },
+        },
+        complianceStatus: "PASSED", createdAt: new Date().toISOString(),
+      };
+      await store.saveDraft(property, [stalePassportApproval]);
+      await assert.rejects(
+        () => store.recordOperatorReview({
+          contentVersionId: stalePassportApproval.id, decision: "APPROVED",
+          rationale: "Проверка устаревшей версии паспорта должна быть отклонена.",
+          reviewerLabel: "Synthetic manager",
+        }),
+        /изменилась версия паспорта/i,
+        "an otherwise passing listing must not be approved after its source passport has advanced",
+      );
+
+      const currentPassportApproval: ContentVersion = {
+        ...stalePassportApproval,
+        id: randomUUID(),
+        title: "Current passport approval candidate",
+        generator: { ...stalePassportApproval.generator, passportVersion: 3 },
+        createdAt: new Date().toISOString(),
+      };
+      await store.saveDraft(property, [currentPassportApproval]);
+      const currentReview = await store.recordOperatorReview({
+        contentVersionId: currentPassportApproval.id, decision: "APPROVED",
+        rationale: "Текст сверён с последней версией паспорта.",
+        reviewerLabel: "Synthetic manager",
+      });
+      assert.equal(currentReview.decision, "APPROVED",
+        "a listing tied to the latest passport version remains eligible for manager approval");
+      const passportBoundVersions = await store.listVersions(propertyId);
+      assert.equal(passportBoundVersions.find(item => item.id === stalePassportApproval.id)?.passportSourceCurrent, false,
+        "history must mark an approved-or-review version stale after its source passport advances");
+      assert.equal(passportBoundVersions.find(item => item.id === currentPassportApproval.id)?.passportSourceCurrent, true,
+        "history must mark a version based on the latest passport as current");
+
+      const normalizedFacts = await passportStore.listNormalizedFacts(multiPhasePassportId, { limit: 20 });
+      assert.equal(normalizedFacts.total, 3);
+      assert.deepEqual(new Set(normalizedFacts.facts.map(item => item.scope)),
+        new Set(["COMPLEX", "BUILDING", "LOT"]));
+      assert.ok(normalizedFacts.facts.every(item => item.version === 3),
+        "normalized read model must expose facts from the latest immutable version only");
+      assert.equal(normalizedFacts.facts.find(item => item.factKey === "building.elevators")?.normalizedValue, 2,
+        "JSONB must preserve numeric normalized values");
+      const historicalNormalizedFacts = await passportStore.listNormalizedFacts(multiPhasePassportId, { version: 2, limit: 20 });
+      assert.equal(historicalNormalizedFacts.total, 3);
+      assert.ok(historicalNormalizedFacts.facts.every(item => item.version === 2),
+        "an explicit historical query must read version 2 rather than silently returning the latest snapshot");
+
+      const latestView = await pool.query<{ fact_id: string; passport_version: number }>(
+        "SELECT fact_id, passport_version FROM property_passport_latest_facts WHERE passport_id=$1 ORDER BY fact_id",
+        [multiPhasePassportId],
+      );
+      assert.equal(latestView.rowCount, 3);
+      assert.ok(latestView.rows.every(row => Number(row.passport_version) === 3));
+
+      const historicalApplicability = await pool.query<{ applicability_id: string; target_scope: string; target_subject_id: string }>(
+        "SELECT applicability.applicability_id, applicability.target_scope, targets.target_subject_id " +
+        "FROM property_passport_applicability AS applicability " +
+        "JOIN property_passport_applicability_targets AS targets " +
+        "USING (passport_id, passport_version, applicability_id) " +
+        "WHERE applicability.passport_id=$1 AND applicability.passport_version=2 " +
+        "ORDER BY applicability.applicability_id, targets.target_subject_id",
+        [multiPhasePassportId],
+      );
+      assert.equal(historicalApplicability.rowCount, 4,
+        "version 2 must preserve all explicit finite applicability targets");
+      assert.deepEqual(
+        historicalApplicability.rows.map(row => [row.applicability_id, row.target_scope, row.target_subject_id]),
+        [
+          ["app-courtyard-buildings", "BUILDING", buildingOneId],
+          ["app-courtyard-buildings", "BUILDING", buildingTwoId],
+          ["app-courtyard-lot", "LOT", lotTwoId],
+          ["app-elevators-lot", "LOT", lotOneId],
+        ].sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[2]).localeCompare(String(b[2]))),
+      );
+      const latestApplicability = await pool.query<{ applicability_id: string }>(
+        "SELECT applicability_id FROM property_passport_applicability WHERE passport_id=$1 AND passport_version=3",
+        [multiPhasePassportId],
+      );
+      assert.equal(latestApplicability.rowCount, 2,
+        "revocation must remove a relation only from the new snapshot, not historical versions");
+
+      const storedHistoricalSnapshot = await pool.query<{ snapshot: { applicability?: unknown[] } }>(
+        "SELECT snapshot FROM property_passport_versions WHERE passport_id=$1 AND version=2",
+        [multiPhasePassportId],
+      );
+      assert.equal(storedHistoricalSnapshot.rows[0]?.snapshot.applicability?.length, 3,
+        "the historical JSON snapshot must retain the pre-revocation applicability set");
+
+      const managerApproved = approvePropertyPassportVersion({
+        current: latestPassport!,
+        reviewerId: "manager-acceptance",
+        approvedAt: new Date().toISOString(),
+        createId: () => "manager-approved-" + randomUUID(),
+      });
+      assert.equal(managerApproved.validation.status, "VALID");
+      const persistedApproval = await passportStore.saveVersion({
+        version: managerApproved.version,
+        rawArtifacts: [],
+      });
+      assert.equal(persistedApproval.validation.status, "VALID");
+      const approvedReadBack = await passportStore.getLatestVersion(multiPhasePassportId);
+      assert.equal(approvedReadBack?.version, 4);
+      assert.equal(approvedReadBack?.status, "APPROVED");
+      assert.equal(approvedReadBack?.approvedBy, "manager-acceptance");
+      assert.ok(approvedReadBack?.approvedAt && Number.isFinite(Date.parse(approvedReadBack.approvedAt)), "the approved version must persist a valid approval timestamp");
+      assert.deepEqual(approvedReadBack?.snapshot.applicability, latestPassport?.snapshot.applicability);
+      const approvalHistory = await passportStore.listVersions(multiPhasePassportId);
+      assert.deepEqual(approvalHistory.map((item) => [item.version, item.status]), [
+        [4, "APPROVED"], [3, "DRAFT"], [2, "DRAFT"], [1, "DRAFT"],
+      ], "manager approval must append a new immutable version without rewriting prior snapshots");
+
       // Exercise the real Content Studio HTTP routes against this same disposable
       // PostgreSQL database. This covers the server boundary, not only store methods.
       const port = await reserveLocalPort();
@@ -773,307 +1075,6 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         await stopChild(studio);
       }
 
-      const passportId = "migration-passport-" + randomUUID();
-      await pool.query(
-        "INSERT INTO property_passport_versions (version_id,passport_id,version,status,snapshot,created_at,created_by) VALUES ($1,$2,1,'DRAFT','{}'::jsonb,now(),'migration-test')",
-        ["version-" + randomUUID(), passportId],
-      );
-      await assert.rejects(
-        () => pool.query("UPDATE property_passport_versions SET created_by='tampered' WHERE passport_id=$1", [passportId]),
-        /append-only/i,
-        "passport snapshots must reject UPDATE",
-      );
-      await pool.query(
-        "INSERT INTO property_passport_subjects (passport_id,passport_version,subject_scope,subject_id,parent_scope,parent_subject_id,display_name) VALUES ($1,1,'COMPLEX','complex-1',NULL,NULL,'Migration test complex')",
-        [passportId],
-      );
-      await assert.rejects(
-        () => pool.query("DELETE FROM property_passport_subjects WHERE passport_id=$1", [passportId]),
-        /append-only/i,
-        "normalized passport projections must reject DELETE",
-      );
-
-      // Exercise the canonical passport store against real PostgreSQL with a
-      // multi-phase Complex -> Building -> Lot graph and explicit finite applicability.
-      const multiPhasePassportId = "multi-phase-passport-" + randomUUID();
-      const passportCreatedAt = new Date().toISOString();
-      const reviewedAt = passportCreatedAt;
-      const complexId = "complex-" + randomUUID();
-      const buildingOneId = "building-one-" + randomUUID();
-      const buildingTwoId = "building-two-" + randomUUID();
-      const lotOneId = "lot-one-" + randomUUID();
-      const lotTwoId = "lot-two-" + randomUUID();
-      const sourceId = "source-" + randomUUID();
-      const facts = [
-        {
-          id: "fact-courtyard",
-          factKey: "complex.courtyard",
-          scope: "COMPLEX" as const,
-          subjectId: complexId,
-          rawValue: "Двор без машин",
-          normalizedValue: "Двор без машин",
-          sourceId,
-          evidenceId: "evidence-courtyard",
-          status: "VERIFIED" as const,
-          extractionMethod: "MANUAL" as const,
-          confidence: 1,
-          observedAt: reviewedAt,
-          reviewedBy: "manager-acceptance",
-          reviewedAt,
-        },
-        {
-          id: "fact-elevators",
-          factKey: "building.elevators",
-          scope: "BUILDING" as const,
-          subjectId: buildingOneId,
-          rawValue: "2",
-          normalizedValue: 2,
-          unit: "шт.",
-          sourceId,
-          evidenceId: "evidence-elevators",
-          status: "VERIFIED" as const,
-          extractionMethod: "MANUAL" as const,
-          confidence: 1,
-          observedAt: reviewedAt,
-          reviewedBy: "manager-acceptance",
-          reviewedAt,
-        },
-        {
-          id: "fact-area",
-          factKey: "lot.total_area",
-          scope: "LOT" as const,
-          subjectId: lotOneId,
-          rawValue: "42,6 м²",
-          normalizedValue: 42.6,
-          unit: "m²",
-          sourceId,
-          evidenceId: "evidence-area",
-          status: "VERIFIED" as const,
-          extractionMethod: "MANUAL" as const,
-          confidence: 1,
-          observedAt: reviewedAt,
-          reviewedBy: "manager-acceptance",
-          reviewedAt,
-        },
-      ];
-      const applicability = [
-        {
-          id: "app-courtyard-buildings",
-          factId: "fact-courtyard",
-          targetScope: "BUILDING" as const,
-          targetSubjectIds: [buildingOneId, buildingTwoId],
-          evidenceId: "evidence-app-courtyard",
-          rationale: "Синтетический проектный документ распространяет правило на оба корпуса.",
-          reviewedBy: "manager-acceptance",
-          reviewedAt,
-        },
-        {
-          id: "app-courtyard-lot",
-          factId: "fact-courtyard",
-          targetScope: "LOT" as const,
-          targetSubjectIds: [lotTwoId],
-          evidenceId: "evidence-app-courtyard",
-          rationale: "Синтетический документ подтверждает применимость к выбранной квартире корпуса 2.",
-          reviewedBy: "manager-acceptance",
-          reviewedAt,
-        },
-        {
-          id: "app-elevators-lot",
-          factId: "fact-elevators",
-          targetScope: "LOT" as const,
-          targetSubjectIds: [lotOneId],
-          evidenceId: "evidence-app-elevators",
-          rationale: "Синтетический документ связывает оборудование корпуса 1 с квартирой корпуса 1.",
-          reviewedBy: "manager-acceptance",
-          reviewedAt,
-        },
-      ];
-      const evidence = [
-        ["evidence-courtyard", "complex.courtyard"],
-        ["evidence-elevators", "building.elevators"],
-        ["evidence-area", "lot.total_area"],
-        ["evidence-app-courtyard", "applicability/complex-courtyard"],
-        ["evidence-app-elevators", "applicability/building-elevators"],
-      ].map(([id, locator]) => ({
-        id: id!,
-        sourceId,
-        locatorKind: "MANUAL_CONFIRMATION" as const,
-        locator: locator!,
-        excerpt: "Synthetic migration acceptance evidence.",
-      }));
-      const baseSnapshot = {
-        schemaVersion: "1.1" as const,
-        passportId: multiPhasePassportId,
-        createdAt: passportCreatedAt,
-        complex: { id: complexId, name: "Synthetic multi-phase complex", city: "Воронеж" },
-        buildings: [
-          { id: buildingOneId, complexId, name: "Корпус 1" },
-          { id: buildingTwoId, complexId, name: "Корпус 2" },
-        ],
-        lots: [
-          { id: lotOneId, buildingId: buildingOneId, unitReference: "1-101" },
-          { id: lotTwoId, buildingId: buildingTwoId, unitReference: "2-202" },
-        ],
-        sources: [{
-          id: sourceId,
-          kind: "PROJECT_DOCUMENT" as const,
-          authority: "OFFICIAL_PROJECT_DOCUMENT" as const,
-          evidenceClass: "A" as const,
-          title: "Synthetic project declaration",
-          url: "https://developer.example.org/project/declaration",
-          accessStatus: "ALLOWED" as const,
-          registeredAt: passportCreatedAt,
-        }],
-        artifacts: [],
-        evidence,
-        facts,
-        media: [],
-      };
-      const passportStore = new PostgresPropertyPassportStore(pool);
-      const makePassportVersion = (number: number, relations: typeof applicability): PropertyPassportVersion => ({
-        id: "multi-phase-version-" + number + "-" + randomUUID(),
-        passportId: multiPhasePassportId,
-        version: number,
-        status: "DRAFT",
-        snapshot: { ...baseSnapshot, applicability: relations },
-        createdAt: new Date(Date.parse(passportCreatedAt) + number).toISOString(),
-        createdBy: "manager-acceptance",
-      });
-
-      const firstPassportVersion = makePassportVersion(1, []);
-      const secondPassportVersion = makePassportVersion(2, applicability);
-      const thirdPassportVersion = makePassportVersion(3, applicability.slice(1));
-      for (const passportVersion of [firstPassportVersion, secondPassportVersion, thirdPassportVersion]) {
-        const saved = await passportStore.saveVersion({ version: passportVersion, rawArtifacts: [] });
-        assert.equal(saved.validation.status, "VALID");
-      }
-
-      const passportHistory = await passportStore.listVersions(multiPhasePassportId);
-      assert.deepEqual(passportHistory.map(item => item.version), [3, 2, 1],
-        "all immutable passport versions must remain available after applicability revocation");
-      const latestPassport = await passportStore.getLatestVersion(multiPhasePassportId);
-      assert.equal(latestPassport?.version, 3);
-      assert.equal(latestPassport?.snapshot.applicability?.length, 2);
-
-      const stalePassportApproval: ContentVersion = {
-        id: randomUUID(), propertyId, title: "Stale passport approval candidate",
-        description: "Synthetic text generated from passport version 2",
-        sellingPoints: [], claims: [],
-        generator: {
-          provider: "test", model: "fixture", promptVersion: "stale-passport-approval-v1",
-          passportId: multiPhasePassportId, passportVersion: 2, selectedLotId: lotOneId,
-          newBuildAcceptance: { status: "READY", score: 10, maximumScore: 10, threshold: 9, hardBlockers: [], managerQuestions: [] },
-        },
-        complianceStatus: "PASSED", createdAt: new Date().toISOString(),
-      };
-      await store.saveDraft(property, [stalePassportApproval]);
-      await assert.rejects(
-        () => store.recordOperatorReview({
-          contentVersionId: stalePassportApproval.id, decision: "APPROVED",
-          rationale: "Проверка устаревшей версии паспорта должна быть отклонена.",
-          reviewerLabel: "Synthetic manager",
-        }),
-        /изменилась версия паспорта/i,
-        "an otherwise passing listing must not be approved after its source passport has advanced",
-      );
-
-      const currentPassportApproval: ContentVersion = {
-        ...stalePassportApproval,
-        id: randomUUID(),
-        title: "Current passport approval candidate",
-        generator: { ...stalePassportApproval.generator, passportVersion: 3 },
-        createdAt: new Date().toISOString(),
-      };
-      await store.saveDraft(property, [currentPassportApproval]);
-      const currentReview = await store.recordOperatorReview({
-        contentVersionId: currentPassportApproval.id, decision: "APPROVED",
-        rationale: "Текст сверён с последней версией паспорта.",
-        reviewerLabel: "Synthetic manager",
-      });
-      assert.equal(currentReview.decision, "APPROVED",
-        "a listing tied to the latest passport version remains eligible for manager approval");
-      const passportBoundVersions = await store.listVersions(propertyId);
-      assert.equal(passportBoundVersions.find(item => item.id === stalePassportApproval.id)?.passportSourceCurrent, false,
-        "history must mark an approved-or-review version stale after its source passport advances");
-      assert.equal(passportBoundVersions.find(item => item.id === currentPassportApproval.id)?.passportSourceCurrent, true,
-        "history must mark a version based on the latest passport as current");
-
-      const normalizedFacts = await passportStore.listNormalizedFacts(multiPhasePassportId, { limit: 20 });
-      assert.equal(normalizedFacts.total, 3);
-      assert.deepEqual(new Set(normalizedFacts.facts.map(item => item.scope)),
-        new Set(["COMPLEX", "BUILDING", "LOT"]));
-      assert.ok(normalizedFacts.facts.every(item => item.version === 3),
-        "normalized read model must expose facts from the latest immutable version only");
-      assert.equal(normalizedFacts.facts.find(item => item.factKey === "building.elevators")?.normalizedValue, 2,
-        "JSONB must preserve numeric normalized values");
-      const historicalNormalizedFacts = await passportStore.listNormalizedFacts(multiPhasePassportId, { version: 2, limit: 20 });
-      assert.equal(historicalNormalizedFacts.total, 3);
-      assert.ok(historicalNormalizedFacts.facts.every(item => item.version === 2),
-        "an explicit historical query must read version 2 rather than silently returning the latest snapshot");
-
-      const latestView = await pool.query<{ fact_id: string; passport_version: number }>(
-        "SELECT fact_id, passport_version FROM property_passport_latest_facts WHERE passport_id=$1 ORDER BY fact_id",
-        [multiPhasePassportId],
-      );
-      assert.equal(latestView.rowCount, 3);
-      assert.ok(latestView.rows.every(row => Number(row.passport_version) === 3));
-
-      const historicalApplicability = await pool.query<{ applicability_id: string; target_scope: string; target_subject_id: string }>(
-        "SELECT applicability.applicability_id, applicability.target_scope, targets.target_subject_id " +
-        "FROM property_passport_applicability AS applicability " +
-        "JOIN property_passport_applicability_targets AS targets " +
-        "USING (passport_id, passport_version, applicability_id) " +
-        "WHERE applicability.passport_id=$1 AND applicability.passport_version=2 " +
-        "ORDER BY applicability.applicability_id, targets.target_subject_id",
-        [multiPhasePassportId],
-      );
-      assert.equal(historicalApplicability.rowCount, 4,
-        "version 2 must preserve all explicit finite applicability targets");
-      assert.deepEqual(
-        historicalApplicability.rows.map(row => [row.applicability_id, row.target_scope, row.target_subject_id]),
-        [
-          ["app-courtyard-buildings", "BUILDING", buildingOneId],
-          ["app-courtyard-buildings", "BUILDING", buildingTwoId],
-          ["app-courtyard-lot", "LOT", lotTwoId],
-          ["app-elevators-lot", "LOT", lotOneId],
-        ].sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[2]).localeCompare(String(b[2]))),
-      );
-      const latestApplicability = await pool.query<{ applicability_id: string }>(
-        "SELECT applicability_id FROM property_passport_applicability WHERE passport_id=$1 AND passport_version=3",
-        [multiPhasePassportId],
-      );
-      assert.equal(latestApplicability.rowCount, 2,
-        "revocation must remove a relation only from the new snapshot, not historical versions");
-
-      const storedHistoricalSnapshot = await pool.query<{ snapshot: { applicability?: unknown[] } }>(
-        "SELECT snapshot FROM property_passport_versions WHERE passport_id=$1 AND version=2",
-        [multiPhasePassportId],
-      );
-      assert.equal(storedHistoricalSnapshot.rows[0]?.snapshot.applicability?.length, 3,
-        "the historical JSON snapshot must retain the pre-revocation applicability set");
-
-      const managerApproved = approvePropertyPassportVersion({
-        current: latestPassport!,
-        reviewerId: "manager-acceptance",
-        approvedAt: new Date().toISOString(),
-        createId: () => "manager-approved-" + randomUUID(),
-      });
-      assert.equal(managerApproved.validation.status, "VALID");
-      const persistedApproval = await passportStore.saveVersion({
-        version: managerApproved.version,
-        rawArtifacts: [],
-      });
-      assert.equal(persistedApproval.validation.status, "VALID");
-      const approvedReadBack = await passportStore.getLatestVersion(multiPhasePassportId);
-      assert.equal(approvedReadBack?.version, 4);
-      assert.equal(approvedReadBack?.status, "APPROVED");
-      assert.equal(approvedReadBack?.approvedBy, "manager-acceptance");
-      assert.ok(approvedReadBack?.approvedAt && Number.isFinite(Date.parse(approvedReadBack.approvedAt)), "the approved version must persist a valid approval timestamp");
-      assert.deepEqual(approvedReadBack?.snapshot.applicability, latestPassport?.snapshot.applicability);
-      const approvalHistory = await passportStore.listVersions(multiPhasePassportId);
-      assert.deepEqual(approvalHistory.map((item) => [item.version, item.status]), [
-        [4, "APPROVED"], [3, "DRAFT"], [2, "DRAFT"], [1, "DRAFT"],
-      ], "manager approval must append a new immutable version without rewriting prior snapshots");
     } finally {
       await pool.end();
     }
