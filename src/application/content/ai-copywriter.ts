@@ -22,6 +22,8 @@ export interface CopywriterInput {
   buyerBrief?: BuyerBriefInput;
   newBuild?: boolean;
   leadMagnetAssets?: readonly ReadyLeadMagnet[];
+  /** Exact values shown in the listing's structured characteristics section, when available. */
+  displayedCharacteristics?: readonly string[];
 }
 
 export interface CopywriterModel {

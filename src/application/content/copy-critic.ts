@@ -104,7 +104,7 @@ export function critiqueCopy(
   content: ContentVersion,
   facts: readonly VerifiedPropertyFact[],
   searchIntent?: string,
-  options: { newBuild?: boolean; buyerBrief?: BuyerBriefInput; leadMagnetAssets?: readonly ReadyLeadMagnet[]; angle?: CopyAngle } = {},
+  options: { newBuild?: boolean; buyerBrief?: BuyerBriefInput; leadMagnetAssets?: readonly ReadyLeadMagnet[]; angle?: CopyAngle; displayedCharacteristics?: readonly string[] } = {},
 ): CritiqueResult {
   const validation = validateContent(content, facts);
   const intelligence = analyzeDescriptionIntelligence({
@@ -113,6 +113,7 @@ export function critiqueCopy(
     ...(searchIntent ? { searchIntent } : {}),
     ...(options.buyerBrief ? { buyerBrief: options.buyerBrief } : {}),
     ...(options.leadMagnetAssets ? { leadMagnetAssets: options.leadMagnetAssets } : {}),
+    ...(options.displayedCharacteristics ? { displayedCharacteristics: options.displayedCharacteristics } : {}),
   });
   const angleConformance = options.angle ? evaluateAngleConformance(options.angle, content, facts) : undefined;
   const newBuildAcceptance = options.newBuild

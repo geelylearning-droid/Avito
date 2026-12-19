@@ -50,6 +50,11 @@ export interface DescriptionQualityIssue {
   severity: "INFO" | "REVIEW" | "BLOCK";
   message: string;
 }
+export interface CharacteristicsOverlapReport {
+  status: "PASS" | "REVIEW" | "NOT_CHECKED";
+  repeatedCharacteristics: string[];
+  limitation: string;
+}
 export interface FactIntegrityReport {
   status: "PASS" | "REVIEW" | "BLOCK";
   verifiedFactKeys: string[];
@@ -117,6 +122,7 @@ export interface DescriptionIntelligenceReport {
     readability: { sentenceCount: number; averageSentenceWords: number; longSentenceCount: number; longParagraphCount: number };
   };
   factIntegrity: FactIntegrityReport;
+  characteristicsOverlap: CharacteristicsOverlapReport;
   verdict: "PASS" | "REVIEW" | "BLOCK";
   qualityDisclaimer: string;
 }
@@ -164,6 +170,40 @@ const LEAD_MAGNET_OFFERS = [
 const GENERIC_OPENERS = /^(?:уютн[а-яё]*|светл[а-яё]*|просторн[а-яё]*|отличн[а-яё]*|прекрасн[а-яё]*|идеальн[а-яё]*|шикарн[а-яё]*|уникальн[а-яё]*|замечательн[а-яё]*)/i;
 const FILLER = /(?:^|[^а-яё])(?:в настоящее время|на сегодняшний день|данный объект|имеется возможность|осуществляется продажа|представляем вашему вниманию|не упустите свой шанс|успейте приобрести|лучшее предложение)(?=$|[^а-яё])/i;
 const EMPTY_ADJECTIVES = /(?:^|[^а-яё])(?:уютн[а-яё]*|шикарн[а-яё]*|идеальн[а-яё]*|уникальн[а-яё]*|прекрасн[а-яё]*|невероятн[а-яё]*|роскошн[а-яё]*|лучш[а-яё]*|выгодн[а-яё]*)(?=$|[^а-яё])/gi;
+
+function normalizeCharacteristicText(value: string): string {
+  return value.toLocaleLowerCase("ru")
+    .replace(/ё/g, "е")
+    .replace(/[–—−]/g, "-")
+    .replace(/[^a-zа-я0-9.,%₽/ -]/gi, " ")
+    .replace(/\\s+/g, " ")
+    .trim();
+}
+function analyzeCharacteristicsOverlap(
+  description: string,
+  displayedCharacteristics: readonly string[] | undefined,
+): CharacteristicsOverlapReport {
+  if (!displayedCharacteristics?.length) {
+    return {
+      status: "NOT_CHECKED",
+      repeatedCharacteristics: [],
+      limitation: "Структурированные характеристики объявления не переданы; проверка пересечений не выполнялась.",
+    };
+  }
+  const normalizedDescription = normalizeCharacteristicText(description);
+  const repeatedCharacteristics = [...new Set(displayedCharacteristics
+    .map((item) => item.trim())
+    .filter((item) => item.length >= 3)
+    .filter((item) => {
+      const normalized = normalizeCharacteristicText(item);
+      return normalized.length >= 3 && normalizedDescription.includes(normalized);
+    }))];
+  return {
+    status: repeatedCharacteristics.length ? "REVIEW" : "PASS",
+    repeatedCharacteristics,
+    limitation: "Проверяется прямое и нормализованное текстовое повторение. Семантический пересказ характеристики требует отдельной редакторской оценки.",
+  };
+}
 
 function isTrusted(fact: VerifiedPropertyFact): boolean {
   return fact.provenance.source !== "ai" &&
@@ -868,6 +908,8 @@ export function analyzeDescriptionIntelligence(input: {
   competitorPhrases?: readonly CompetitorPhraseObservation[];
   leadMagnetAssets?: readonly ReadyLeadMagnet[];
   buyerBrief?: BuyerBriefInput;
+  /** Values already rendered in the listing's structured characteristics section. */
+  displayedCharacteristics?: readonly string[];
 }): DescriptionIntelligenceReport {
   const semantic = analyzeSemanticCoverage({
     description: input.content.description,
@@ -880,6 +922,19 @@ export function analyzeDescriptionIntelligence(input: {
   const buyerBrief = analyzeBuyerBrief(input.buyerBrief, input.facts);
   const factIntegrity = analyzeFactIntegrity(input.content, input.facts);
   const baseValidation = validateContent(input.content, input.facts);
+  const characteristicsOverlap = analyzeCharacteristicsOverlap(
+    input.content.description,
+    input.displayedCharacteristics,
+  );
+  if (characteristicsOverlap.status === "REVIEW") {
+    quality.issues.push({
+      code: "characteristics_description_overlap",
+      severity: "REVIEW",
+      message: "Описание повторяет сведения из блока характеристик: " +
+        characteristicsOverlap.repeatedCharacteristics.join("; ") +
+        ". Удалите повтор или добавьте самостоятельную практическую ценность, не переписывая характеристику.",
+    });
+  }
   if (semantic.unsupportedTerms.length) {
     quality.issues.push({
       code: "unsupported_semantic_terms",
@@ -899,6 +954,7 @@ export function analyzeDescriptionIntelligence(input: {
     buyerBrief,
     quality,
     factIntegrity,
+    characteristicsOverlap,
     verdict,
     qualityDisclaimer: "Диагностические статусы помогают улучшить текст и не прогнозируют CTR, обращения, ранжирование, продажи или ROMI. Эффективность устанавливается только на собственных сопоставимых данных и контролируемых экспериментах.",
   };

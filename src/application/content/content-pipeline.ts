@@ -27,6 +27,7 @@ export async function createReviewedVariants(
       newBuild: input.newBuild,
       ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
       ...(input.leadMagnetAssets ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
+      ...(input.displayedCharacteristics ? { displayedCharacteristics: input.displayedCharacteristics } : {}),
       angle: variant.angle,
     });
     content.complianceStatus =
