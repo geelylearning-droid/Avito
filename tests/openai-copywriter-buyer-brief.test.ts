@@ -100,6 +100,14 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /hardRequirements are non-negotiable/i);
     assert.match(request.instructions, /do not imply it is resolved and do not invent a feature/i);
     assert.match(request.instructions, /REFERENCE-DRIVEN EDITORIAL LOGIC/i);
+    assert.match(request.instructions, /THREE-REFERENCE CROSS-PATTERN/i);
+    assert.match(request.instructions, /finished interior — verified materials, workmanship, installed systems and equipment/i);
+    assert.match(request.instructions, /unfinished\/white-box — verified dimensions, volume, layout and outdoor space/i);
+    assert.match(request.instructions, /unusual or multi-level layout — spatial relationships/i);
+    assert.match(request.instructions, /complex-led value — verified architecture, entrances, landscaping/i);
+    assert.match(request.instructions, /location-led value — a few verified destinations connected to relevant daily scenarios/i);
+    assert.match(request.instructions, /The complex layer describes the environment belonging to the project; the location layer describes the wider district/i);
+    assert.match(request.instructions, /EDITORIAL_REFERENCES, not performance winners/i);
     assert.match(request.instructions, /sequence of buyer decisions, not a pile of property facts/i);
     assert.match(request.instructions, /named person accepts responsibility for this exact lot/i);
     assert.match(request.instructions, /tangible intermediate information product/i);
