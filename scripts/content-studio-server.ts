@@ -929,6 +929,38 @@ function passportRenderNewBuildAcceptance(report,angleReport){
   (angleReport?'<p><strong>Соответствие углу продажи: '+esc(angleReport.angle)+' · '+esc(angleReport.status)+'</strong></p>'+(angleReport.checks||[]).map(check=>'<p>'+(check.passed?'✓ ':'! ')+esc(check.id)+' — '+(check.evidence||[]).map(esc).join(', ')+(check.passed?'':'<br>'+esc(check.failure||'Требуется проверка'))+'</p>').join('')+'<p class="muted">'+esc(angleReport.limitation||'')+'</p>':'')+
   '<p class="muted">Автоматическая редакционная проверка не заменяет проверку сотрудника.</p></details>';
 }
+function passportRenderVariantComparison(variants){
+ if(!Array.isArray(variants)||variants.length<2)return "";
+ const labels={HOOK:"Первый экран",BUYER_PAIN:"Потребность покупателя",JTBD:"Задача покупки",LEAD_MAGNET:"Лид-магнит",COMPLIANCE:"Достоверность и правила"};
+ const rows=variants.map(variant=>{
+  const report=variant.newBuildAcceptance||{};
+  const criteria=report.criteria||[];
+  const strongest=criteria.filter(item=>item.score===Math.max(0,...criteria.map(x=>x.score)));
+  const weakest=criteria.filter(item=>item.score===Math.min(2,...criteria.map(x=>x.score)));
+  const blocked=variant.complianceStatus==="BLOCKED"||(report.hardBlockers||[]).length>0;
+  const ready=variant.complianceStatus==="PASSED"&&report.status==="READY"&&!blocked;
+  const state=blocked?"Есть блокеры":ready?"Автопроверки пройдены":"Нужна доработка";
+  const firstFailed=(report.checks||[]).find(check=>!check.passed);
+  return {variant,report,criteria,strongest,weakest,blocked,ready,state,firstFailed};
+ });
+ rows.sort((a,b)=>(Number(b.ready)-Number(a.ready))||(Number(a.blocked)-Number(b.blocked))||((b.report.score||0)-(a.report.score||0))||((a.report.hardBlockers||[]).length-(b.report.hardBlockers||[]).length));
+ const top=rows[0], second=rows[1];
+ const tied=top.ready===second.ready&&top.blocked===second.blocked&&(top.report.score||0)===(second.report.score||0)&&(top.report.hardBlockers||[]).length===(second.report.hardBlockers||[]).length;
+ return '<article class="result" data-variant-comparison><h3>Сравнение трёх вариантов</h3>'+
+  '<p class="hint">Сопоставление по существующей проверке 10 критериев и блокерам. Это редакционная диагностика, не прогноз откликов или продаж.</p>'+
+  '<ol>'+rows.map((item,index)=>{
+   const best=item.strongest.map(x=>labels[x.key]||x.key).join(", ")||"нет данных";
+   const weak=item.weakest.map(x=>labels[x.key]||x.key).join(", ")||"нет данных";
+   const recommendation=item.firstFailed?.failure||"Проверки по критериям пройдены; требуется человеческая редактура.";
+   return '<li><strong>'+esc(item.variant.angle)+'</strong> · '+esc(String(item.report.score??0))+'/10 · '+esc(item.state)+
+    '<p>Сильнее всего: '+esc(best)+'. Слабее всего: '+esc(weak)+'.</p>'+
+    '<p>Следующее улучшение: '+esc(recommendation)+'</p>'+
+    ((item.report.hardBlockers||[]).length?'<p><strong>Блокеры:</strong> '+esc(item.report.hardBlockers.join(" · "))+'</p>':'')+
+    (index===0?'<p><strong>Позиция:</strong> '+(tied?"Лидер не определён — варианты равны по текущим проверкам.":"Выше остальных по текущей совокупности готовности и редакционных проверок.")+'</p>':"")+
+    '</li>';
+  }).join("")+'</ol>'+
+  '<p class="hint">Порядок не отменяет обязательную проверку фактов, материалов и подтверждение сотрудника перед публикацией.</p></article>';
+}
 function passportRenderCopyVariant(variant,saved){
  const strategy=variant.strategyMap||{};
  const facts=variant.usedFacts||[];
@@ -996,7 +1028,7 @@ function passportGenerateFromSelectedLot(){
   const issueCards=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.severity)+' · '+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
   const structured=data.displayedCharacteristics||[];
   const structuredCard='<article class="result" data-structured-characteristics><h3>Характеристики для Avito</h3><p class="hint">Эти значения получены из подтверждённых фактов выбранной квартиры. Переносите их в структурированные поля объявления, а не дублируйте все значения в описании.</p><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>';
-  results.innerHTML=issueCards+structuredCard+(data.variants||[]).map(variant=>passportRenderCopyVariant(variant,data.saved)).join("");
+  results.innerHTML=issueCards+structuredCard+passportRenderVariantComparison(data.variants||"")+(data.variants||[]).map(variant=>passportRenderCopyVariant(variant,data.saved)).join("");
  wireCriticFeedback(results);
  }catch(error){status.textContent=error.message||"Не удалось создать объявление.";}
  finally{button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0;}
