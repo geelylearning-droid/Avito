@@ -337,3 +337,12 @@ A mismatch creates `variant_strategy_evidence_mismatch` and routes the variant t
 
 
 Для паспортного сценария новостройки набор считается полным только при наличии всех трёх углов FACT_FIRST, LIFESTYLE и INVESTMENT. Если модель вернула неполный набор, система сохраняет доступные черновики, добавляет `copy_variant_set_incomplete` и переводит их в REVIEW; она не выдаёт один или два варианта за полный результат.
+
+
+## Manager-facing variant review
+
+- The selected-lot passport workflow now gives each generated angle a visible readiness statement, buyer-facing argument, Buyer Brief goal, addressed concern, narrative logic, and the trusted facts that support the argument.
+- Supporting facts show their provenance/source reference; the full used-fact list remains expandable for audit.
+- Critic findings are surfaced with the reason and suggested correction, and are expanded automatically when present. New-build acceptance and hard blockers remain separate from editorial critique.
+- A passing automated state is explicitly described as awaiting a human employee's separate review; it is not publication approval. BLOCKED is visually distinguished from REVIEW.
+- This is a presentation improvement only. It does not claim browser/runtime acceptance, real OpenAI quality, or conversion lift; those remain deferred until a suitable environment and real materials are available.
