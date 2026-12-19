@@ -25,6 +25,22 @@ test("a newly reviewed passport edit remains unapproved until a manager decision
   assert.ok(source.includes('"/api/versions/"+encodeURIComponent(versionId)+"/operator-review"'), "manager decisions must target the exact saved content version ID");
 });
 
+test("Avito export exposes separate fields, a full-copy action, and per-version publication status", () => {
+  const rendererStart = source.indexOf("function passportRenderCopyVariant");
+  const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes('data-copy-passport="title"'), "title must have an independent copy action");
+  assert.ok(renderer.includes('data-copy-passport="description"'), "description must have an independent copy action");
+  assert.ok(renderer.includes('data-copy-passport="all"'), "the complete listing must have a copy action");
+  assert.ok(renderer.includes("data-version-export-status"), "the export must show the exact content version and its review state");
+  const handlerStart = source.indexOf('const passportCopyResults=document.getElementById("passport-copy-results")');
+  const handlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', handlerStart);
+  const handler = source.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes('kind==="all"'), "full-copy action must compose title, description and structured characteristics");
+  assert.ok(handler.includes('card.querySelector("[data-version-export-status]")'), "a new edit version must refresh the visible export status");
+  assert.ok(handler.includes('publication: запрещена'), "the export status must not imply publication permission");
+});
+
 test("successful passport edit review refreshes all visible readiness signals", () => {
   const handlerStart = source.indexOf('const passportCopyResults=document.getElementById("passport-copy-results")');
   const handlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', handlerStart);
