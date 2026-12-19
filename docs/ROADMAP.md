@@ -631,3 +631,37 @@ One evidence-aware optimization loop across structured title fields, title where
 - The 02.11.2023 declaration describes one multi-apartment building and references sections 1 and 2 in common-premises/equipment schedules. Added one BUILDING candidate for house ID 54532 and one LOT candidate from the official inventory card; section remains a LOT attribute, not a separate BUILDING.
 - The developer page describes several finish variants but does not identify which one is attached to this apartment. User-provided “черновая” remains an unverified LOT input pending unit-specific evidence.
 - Added the source, evidence, and candidate facts to the research JSON. All new records remain CANDIDATE. No production registry import, status promotion, publication, or operator approval. P1.15 real-LOT operator acceptance remains open.
+
+
+## Development focus reset — generator-first validation (2026-12-19)
+
+**Owner decision: prioritize proving the generator workflow and output quality over source-truth verification during the current design/testing stage. This supersedes the earlier instruction that P1.15 real-LOT operator acceptance is the immediate next development gate.**
+
+### Current-stage objective
+
+Prove that the existing system can reliably transform a supplied property/complex brief into useful, differentiated, publication-style listing drafts. Use synthetic, fictional, incomplete and deliberately varied fixtures freely. Synthetic inputs are valid test material; they do not need external corroboration.
+
+### What to validate now
+
+- End-to-end input handling: complex, building and exact-lot attributes remain correctly scoped and are not mixed.
+- Buyer Brief/JTBD interpretation and selection of relevant benefits from supplied inputs.
+- Strong, non-generic headlines and first-screen copy; concise premium tone; no redundant repetition of the characteristics block.
+- Meaningful differentiation between variants, not superficial paraphrasing.
+- CTA and lead magnet quality, with a concrete deliverable that is actually represented in the test scenario.
+- Editorial scoring, hard-blocker behavior, missing-data handling and a useful explanation of the result.
+- The complete existing application path and operator-facing output, using mocked/offline model boundaries where necessary. Do not spend API budget or make live model calls unless the owner explicitly authorizes it.
+
+### What is deliberately deferred
+
+- Verifying every synthetic or research fact against current declarations, developer sources or DOM.RF.
+- Exhaustive source discovery, freshness checks, evidence-locator completion and conflict resolution for the Metropol research fixture.
+- Real-object passport acceptance, production registry import and live publication readiness.
+- Further expansion of the evidence/security subsystem solely to improve completeness of test fixtures.
+
+### Production boundary remains intact
+
+This is a testing-priority change, not permission to publish unverified information. Before a real object is prepared for publication, use the supplied verified/current object data and apply the production checks, human review and publication approval already defined by the architecture. Do not weaken production safeguards or silently promote synthetic/candidate facts.
+
+### Working rule
+
+For the current stage, when a choice arises between (a) deeper source verification and (b) proving or improving generator behavior on controlled inputs, choose (b), unless a source/data issue prevents the generator workflow itself from functioning. Resume the deeper verification work when real publication data and the operator acceptance stage are available.
