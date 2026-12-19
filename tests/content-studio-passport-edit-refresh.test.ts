@@ -140,6 +140,16 @@ test("passport copy actions revalidate exact-version approval and source freshne
     "manager review must not fall back to whichever lot is currently selected in the workspace");
 });
 
+test("repeated passport re-reviews replace the previous result instead of stacking stale summaries", () => {
+  const handlerStart = source.indexOf('const button=target?.closest("button[data-passport-edit-review]")');
+  const handlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', handlerStart);
+  const handler = source.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes('issueDetails.setAttribute("data-passport-edit-review-result","true")'),
+    "the current re-review result must have a stable identity");
+  assert.ok(handler.includes('card.querySelector("[data-passport-edit-review-result]")?.remove()'),
+    "a new review must replace the prior result so stale issues do not accumulate");
+});
+
 test("passport edits stay bound to the exact source passport snapshot and lot", () => {
   const rendererStart = source.indexOf("function passportRenderCopyVariant");
   const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);

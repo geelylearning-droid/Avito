@@ -1484,7 +1484,8 @@ passportCopyResults.addEventListener("click",async(event)=>{
   if(summaryNode)summaryNode.innerHTML=issues.length?'<p><strong>Что требует внимания:</strong> '+issues.length+' замечаний критика. '+esc(issues.slice(0,2).map(item=>item.reason||item.message).join(" · "))+'</p>':'<p><strong>Слабые места:</strong> критик не обнаружил замечаний; это не подтверждает качество реальной конверсией.</p>';
   const acceptance=card.querySelector("[data-new-build-acceptance]");
   if(acceptance)acceptance.outerHTML=passportRenderNewBuildAcceptance(data.newBuildAcceptance,data.critique?.angleConformance);
-  const issueDetails=document.createElement("details");issueDetails.open=issues.length>0;issueDetails.innerHTML="<summary>Результат повторной проверки · "+issues.length+" замечаний</summary>"+(issues.length?'<ul class="issues">'+issues.map(x=>"<li>"+esc(x.route+" / "+x.severity+" / "+(x.reason||x.message))+"</li>").join("")+"</ul>":"<p>Редакторских замечаний нет.</p>")+"<p>"+esc(blockers.length?"Блокеры: "+blockers.join(", "):"Блокеров готовности нет.")+"</p>";
+  const issueDetails=document.createElement("details");issueDetails.setAttribute("data-passport-edit-review-result","true");issueDetails.open=issues.length>0;issueDetails.innerHTML="<summary>Результат повторной проверки · "+issues.length+" замечаний</summary>"+(issues.length?'<ul class="issues">'+issues.map(x=>"<li>"+esc(x.route+" / "+x.severity+" / "+(x.reason||x.message))+"</li>").join("")+"</ul>":"<p>Редакторских замечаний нет.</p>")+"<p>"+esc(blockers.length?"Блокеры: "+blockers.join(", "):"Блокеров готовности нет.")+"</p>";
+  card.querySelector("[data-passport-edit-review-result]")?.remove();
   card.querySelector("[data-passport-edit-status]")?.after(issueDetails);
  }catch(error){status.textContent=error instanceof Error?error.message:"Ошибка повторной проверки";}
  finally{button.disabled=false;}
