@@ -75,16 +75,28 @@ function makeScenario(input: {
     facts: input.factValues.map(([key, value]) => ({ key, value, provenance })),
     displayedCharacteristics: input.displayedCharacteristics,
     leadMagnetAssets: [input.leadMagnetAsset],
-    variants: input.variants.map((variant) => ({
-      ...variant,
-      strategyMap: {
-        buyerNeed: input.buyerBrief.primaryGoal,
-        primaryArgument: variant.strategyMap?.primaryArgument ?? "Связать подтверждённый параметр с задачей покупателя.",
-        supportingFactKeys: variant.usedFactKeys,
-        objectionAddressed: variant.strategyMap?.objectionAddressed ?? input.buyerBrief.concerns[0] ?? null,
-        narrativeLogic: variant.strategyMap?.narrativeLogic ?? "Показать подтверждённый факт, объяснить его значение для Buyer Brief и предложить один следующий шаг.",
-      },
-    })),
+    variants: input.variants.map((variant) => {
+      const openingArgument = (variant.description.split(/(?<=[.!?])\\s+/u)[0] ?? variant.description).trim();
+      const narrativeLogic = variant.strategyMap?.narrativeLogic ?? (
+        variant.angle === "FACT_FIRST"
+          ? "Сначала представить конкретную конфигурацию объекта, затем объяснить её значение для задачи покупателя и завершить одним подтверждённым следующим шагом."
+          : variant.angle === "LIFESTYLE"
+            ? "Начать с практического сценария использования конкретной зоны, показать распределение повседневных функций и связать его с задачей покупателя."
+            : "Отделить известные параметры от недостающих условий решения; не подменять задачу покупателя инвестиционным обещанием и обозначить предмет следующей проверки."
+      );
+      return {
+        ...variant,
+        strategyMap: {
+          buyerNeed: input.buyerBrief.primaryGoal,
+          primaryArgument: variant.strategyMap?.primaryArgument ?? openingArgument,
+          supportingFactKeys: variant.strategyMap?.supportingFactKeys ?? variant.usedFactKeys,
+          // A concern is marked as addressed only when the fixture explicitly says so.
+          // Merely having a concern in the Buyer Brief is not evidence that the copy resolves it.
+          objectionAddressed: variant.strategyMap?.objectionAddressed ?? null,
+          narrativeLogic,
+        },
+      };
+    }),
   };
 }
 
