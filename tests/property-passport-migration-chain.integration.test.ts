@@ -10,6 +10,7 @@ import { isMigrationFile } from "../src/infrastructure/db/migration-file-filter.
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
+import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
 import type { ContentVersion, Property } from "../src/domain/model.js";
 
 const baseUrl = process.env.TEST_DATABASE_URL?.trim();
@@ -742,6 +743,29 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       );
       assert.equal(storedHistoricalSnapshot.rows[0]?.snapshot.applicability?.length, 3,
         "the historical JSON snapshot must retain the pre-revocation applicability set");
+
+      const managerApproved = approvePropertyPassportVersion({
+        current: latestPassport!,
+        reviewerId: "manager-acceptance",
+        approvedAt: new Date().toISOString(),
+        createId: () => "manager-approved-" + randomUUID(),
+      });
+      assert.equal(managerApproved.validation.status, "VALID");
+      const persistedApproval = await passportStore.saveVersion({
+        version: managerApproved.version,
+        rawArtifacts: [],
+      });
+      assert.equal(persistedApproval.validation.status, "VALID");
+      const approvedReadBack = await passportStore.getLatestVersion(multiPhasePassportId);
+      assert.equal(approvedReadBack?.version, 4);
+      assert.equal(approvedReadBack?.status, "APPROVED");
+      assert.equal(approvedReadBack?.approvedBy, "manager-acceptance");
+      assert.equal(approvedReadBack?.approvedAt, managerApproved.version.approvedAt);
+      assert.deepEqual(approvedReadBack?.snapshot.applicability, latestPassport?.snapshot.applicability);
+      const approvalHistory = await passportStore.listVersions(multiPhasePassportId);
+      assert.deepEqual(approvalHistory.map((item) => [item.version, item.status]), [
+        [4, "APPROVED"], [3, "DRAFT"], [2, "DRAFT"], [1, "DRAFT"],
+      ], "manager approval must append a new immutable version without rewriting prior snapshots");
     } finally {
       await pool.end();
     }
