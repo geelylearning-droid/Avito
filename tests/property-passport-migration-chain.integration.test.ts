@@ -404,6 +404,17 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             sources: [...passportBeforeEdit!.snapshot.sources, availabilitySource],
             evidence: [...passportBeforeEdit!.snapshot.evidence, availabilityEvidence],
             facts: [...passportBeforeEdit!.snapshot.facts, availabilityFact],
+            media: [...passportBeforeEdit!.snapshot.media, {
+              id: "unit-plan-lot-one",
+              subjectScope: "LOT" as const,
+              subjectId: lotOneId,
+              kind: "UNIT_PLAN" as const,
+              sourceId: availabilitySource.id,
+              rightsStatus: "CONFIRMED" as const,
+              rightsConfirmedBy: "manager-acceptance",
+              rightsConfirmedAt: reviewedAt,
+              displayLabel: "План квартиры 1-101",
+            }],
           },
           createdAt: new Date(Date.parse(passportCreatedAt) + 5).toISOString(),
           createdBy: "manager-acceptance",
@@ -484,6 +495,8 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(successfulEditBody.saved, true);
         assert.equal(successfulEditBody.managerDecision, "NOT_REVIEWED");
         assert.equal(successfulEditBody.publicationReady, false);
+        assert.equal((successfulEditBody as unknown as { automatedChecksPassed?: boolean }).automatedChecksPassed, true,
+          "the edit fixture must be fully ready after fresh availability and a lot-specific unit plan are supplied");
         assert.notEqual(successfulEditBody.versionId, approvedEditSourceId);
         const editedLotHistory = await store.listVersions(lotOneId);
         const unchangedSource = editedLotHistory.find(item => item.id === approvedEditSourceId);
