@@ -675,7 +675,8 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Explicitly separated current-stage generator quality (hook, buyer need, JTBD, CTA/lead magnet, editorial compliance; target ≥9/10 with hard blockers) from deferred production readiness (source truth, freshness, exact-lot verification, rights and human publication approval).
 - Synthetic fixtures are expected to remain non-publishable; this must not prevent evaluation of copy behavior. The input-to-copy faithfulness rule remains: do not invent facts or transfer scope, even when supplied data itself is fictional.
 - Reuse the existing generator, createReviewedVariants, Description Intelligence and acceptance report. No second generator, scoring engine, storage, API integration or live OpenAI call.
-- Added a deterministic offline regression over all three fixtures using the existing `createReviewedVariants` boundary and a fake `CopywriterModel`. It asserts Buyer Brief and allowed-fact delivery, three distinct angle outputs, claim trace preservation, assessable generation critique, and a separate `NEEDS_DATA` / `BLOCKED` publication gate.\n- This verifies application plumbing and gate separation only. The fake model does not validate live LLM copy quality, the ≥9/10 editorial rubric, or conversion performance. No live OpenAI calls.
+- Added a deterministic offline regression over all three fixtures using the existing `createReviewedVariants` boundary and a fake `CopywriterModel`. It asserts Buyer Brief and allowed-fact delivery, three distinct angle outputs, claim trace preservation, assessable generation critique, and a separate `NEEDS_DATA` / `BLOCKED` publication gate.
+- This verifies application plumbing and gate separation only. The fake model does not validate live LLM copy quality, the ≥9/10 editorial rubric, or conversion performance. No live OpenAI calls.
 
 ## P1.24 — Separate generator critique from publication acceptance (2026-12-19)
 
@@ -686,4 +687,13 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Regression coverage asserts both sides at once: incomplete synthetic copy remains assessable (critique is not BLOCK solely because publication intake is incomplete) while publication status remains BLOCKED and the acceptance report remains NEEDS_DATA.
 - This is a boundary separation, not a relaxation of production checks. Unsupported factual claims and other genuine content-integrity hard blockers still block generation critique.
 - PR #280 was squash-merged to `main`; typecheck, tests and repository-sanity passed on the merge commit. No live OpenAI calls.
-\n\n## P1.25 — Three-scenario offline generator regression (2026-12-19)\n\n**Status: MERGED TO `main`; repository sanity, typecheck and tests passed in CI run `50463829131` (PR #281).**\n\n- Reuses the current copywriter contract and `createReviewedVariants`; no new generator, scoring engine, data store or API integration.\n- Exercises first-home, family and incomplete-investor synthetic briefs. Confirms allowed facts and Buyer Brief reach the model boundary, each run returns FACT_FIRST / LIFESTYLE / INVESTMENT, and claim provenance is retained.\n- Confirms incomplete new-build inputs remain assessable by generation critique while publication stays BLOCKED with `NEEDS_DATA`.\n- Explicit limitation: deterministic fake model validates wiring and policy boundaries, not the quality of actual LLM prose. Manual editorial review of real generated outputs remains a later step requiring explicit authorization for live model use.
+
+
+## P1.25 — Three-scenario offline generator regression (2026-12-19)
+
+**Status: MERGED TO `main`; repository sanity, typecheck and tests passed in CI run `50463829131` (PR #281).**
+
+- Reuses the current copywriter contract and `createReviewedVariants`; no new generator, scoring engine, data store or API integration.
+- Exercises first-home, family and incomplete-investor synthetic briefs. Confirms allowed facts and Buyer Brief reach the model boundary, each run returns FACT_FIRST / LIFESTYLE / INVESTMENT, and claim provenance is retained.
+- Confirms incomplete new-build inputs remain assessable by generation critique while publication stays BLOCKED with `NEEDS_DATA`.
+- Explicit limitation: deterministic fake model validates wiring and policy boundaries, not the quality of actual LLM prose. Manual editorial review of real generated outputs remains a later step requiring explicit authorization for live model use.
