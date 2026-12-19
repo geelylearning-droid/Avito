@@ -1205,6 +1205,19 @@ function passportSafeSourceUrl(value){
  if(!value)return "";
  try{const parsed=new URL(value);return ["http:","https:"].includes(parsed.protocol)?parsed.href:""}catch{return ""}
 }
+function passportFactStatusLabel(status){
+ const labels={CANDIDATE:"Требует проверки",VERIFIED:"Проверен по источнику",OPERATOR_CONFIRMED:"Подтверждён менеджером",CONFLICTED:"Есть противоречие",STALE:"Устарел",REJECTED:"Отклонён",UNKNOWN:"Не подтверждён"};
+ return labels[status]||"Статус требует уточнения";
+}
+function passportFactStatusClass(status){
+ if(status==="VERIFIED"||status==="OPERATOR_CONFIRMED")return "";
+ if(status==="CONFLICTED"||status==="STALE"||status==="REJECTED")return " block";
+ return " review";
+}
+function passportScopeLabel(scope){
+ const labels={COMPLEX:"ЖК",BUILDING:"Корпус",LOT:"Квартира"};
+ return labels[scope]||"Объект";
+}
 async function passportRefreshFactRegistry(){
  if(!passportWorkspaceState)return;
  const requestSequence=++passportFactRegistryRequestSequence;
@@ -1228,15 +1241,17 @@ async function passportRefreshFactRegistry(){
    const snapshotFact=Number(f.version)===requestedPassportVersion?requestedPassportFacts.find(item=>item.id===f.factId):null;
    const sourceTitle=esc(f.source?.title||f.source?.id||"Источник не указан");
    const sourceLink=url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+sourceTitle+'</a>':sourceTitle;
-   return '<article class="result"><div class="result-top"><strong>'+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div>'+
-    '<p><strong>'+esc(f.scope)+' / '+esc(f.subjectName)+'</strong></p>'+
+   return '<article class="result"><div class="result-top"><strong>'+esc(f.factKey)+'</strong><span class="verdict'+passportFactStatusClass(f.status)+'">'+esc(passportFactStatusLabel(f.status))+'</span></div>'+
+    '<p><strong>'+esc(passportScopeLabel(f.scope))+' · '+esc(f.subjectName)+'</strong></p>'+
     '<p>Значение: '+esc(passportFormatValue(f.normalizedValue))+(f.unit?' '+esc(f.unit):'')+'</p>'+
-    '<p class="muted">Исходное: '+esc(passportFormatValue(f.rawValue))+' · метод: '+esc(f.extractionMethod)+' · confidence: '+esc(String(f.confidence))+'</p>'+
-    '<p class="muted">Источник: '+sourceLink+' · authority: '+esc(f.source?.authority||"—")+' · класс: '+esc(f.source?.evidenceClass||"—")+'</p>'+
-    '<p class="muted">Доказательство: '+esc(f.evidence?.locatorKind||"—")+' · '+esc(f.evidence?.locator||"—")+'</p>'+
-    (f.evidence?.excerpt?'<blockquote>'+esc(f.evidence.excerpt)+'</blockquote>':'')+
+    '<p class="muted">Источник: '+sourceLink+'</p>'+
     (snapshotFact?.reviewRationale?'<p class="muted"><strong>Основание решения:</strong> '+esc(snapshotFact.reviewRationale)+'</p>':'')+
-    '<p class="muted">Наблюдение: '+esc(f.observedAt)+' · проверил: '+esc(f.checkedBy||f.reviewedBy||"—")+' · дата: '+esc(f.checkedAt||f.reviewedAt||"—")+' · версия '+esc(String(f.version))+'</p></article>';
+    '<details class="hint" style="margin-top:10px"><summary style="cursor:pointer;font-weight:650">Подробности источника и проверки</summary>'+
+    '<p>Исходное значение: '+esc(passportFormatValue(f.rawValue))+' · способ извлечения: '+esc(f.extractionMethod)+' · уверенность извлечения: '+esc(String(f.confidence))+'</p>'+
+    '<p>Авторитетность источника: '+esc(f.source?.authority||"—")+' · класс доказательства: '+esc(f.source?.evidenceClass||"—")+'</p>'+
+    '<p>Место доказательства: '+esc(f.evidence?.locatorKind||"—")+' · '+esc(f.evidence?.locator||"—")+'</p>'+
+    (f.evidence?.excerpt?'<blockquote>'+esc(f.evidence.excerpt)+'</blockquote>':'')+
+    '<p>Дата наблюдения: '+esc(f.observedAt)+' · проверил: '+esc(f.checkedBy||f.reviewedBy||"—")+' · дата проверки: '+esc(f.checkedAt||f.reviewedAt||"—")+' · версия паспорта '+esc(String(f.version))+'</p></details></article>';
   }).join("")||'<p class="muted">По выбранным фильтрам фактов нет.</p>';
  }catch(error){if(requestSequence===passportFactRegistryRequestSequence&&passportWorkspaceState?.passportId===requestedPassportId){meta.textContent=error.message;list.innerHTML="";}}
 }
