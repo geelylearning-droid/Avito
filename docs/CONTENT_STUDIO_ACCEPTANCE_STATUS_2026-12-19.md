@@ -194,3 +194,11 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - GitHub Actions run `50508611023` passed both `repository-sanity` and `typecheck-and-tests` after adding the structured-characteristics copy action to reopened history cards.
 - The action is inside the exact history-version card and uses the existing card-scoped copy handler. The full-list action remains card-scoped as well.
 - This confirms repository-level typecheck and regression coverage; browser clipboard and PostgreSQL runtime acceptance remain deferred.
+
+
+## Source-context history restoration — verification reconciliation — 2026-12-19
+
+- The earlier note saying that source-bound edits and history restoration had not yet received CI verification is superseded.
+- GitHub Actions run `50508318895` passed repository sanity, TypeScript and the full test suite after the history-card selector correction. It includes regression coverage for restoring the exact passport ID/version, selected lot and construction stage (with the legacy `UNKNOWN` fallback).
+- The follow-up history export action was separately verified by successful run `50508611023`; the documentation reconciliation itself passed run `50509806253`.
+- Browser, clipboard and configured PostgreSQL runtime acceptance remain deferred.
