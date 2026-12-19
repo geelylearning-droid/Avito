@@ -865,3 +865,14 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Do not use simulated expert-panel averages as publication gates or A/B winners; do not infer conversion from phrase frequency; do not copy material from repositories without a usable license.
 - No code from external repositories was imported. No live API call, paid service, scraping, account mutation or publication was performed.
 - Audit is based on selected public source files and design review, not a full security/legal audit or evidence of real-world conversion lift.
+
+## P1.41 — Actionable, routed Copy Critic feedback
+
+**Status: IMPLEMENTED ON FEATURE BRANCH; CI / review pending.**
+
+- Extend the existing Copy Critic issue contract with an exact source excerpt when deterministic matching is possible, a separate reason, one concrete repair instruction, severity and a repair route: FACT / BUYER_STRATEGY / STRUCTURE / EXPRESSION / COMPLIANCE.
+- Route fact integrity defects back to evidence/fact review; Buyer Brief and angle mismatches to strategy; hook/CTA/overlap issues to structure; style/readability defects to expression; unavailable promised assets and compliance defects to compliance.
+- Convert failed angle-conformance checks into visible critic issues while retaining the existing angle report and publication acceptance boundary.
+- Never synthesize an excerpt when no exact source span can be located. Never auto-rewrite or auto-approve from a critic recommendation.
+- Add an offline regression for a first-home Buyer Brief paired with an INVESTMENT angle, asserting the actionable issue route, reason, severity and repair instruction.
+- This is structured diagnosis and routing, not a second critic, aggregate score, autonomous skill mutation or proof of live-model persuasion. Human approval and regression remain mandatory before changing skills/prompts. No live API calls or spend.
