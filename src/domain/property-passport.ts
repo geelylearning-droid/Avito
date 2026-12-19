@@ -166,6 +166,20 @@ export interface PassportMediaAsset {
   rightsConfirmedAt?: string;
   capturedAt?: string;
   displayLabel?: string;
+  /** Manager-attested operational delivery contract for an existing buyer-facing asset. */
+  leadMagnet?: {
+    ownerId: string;
+    approvalStatus: "APPROVED" | "PENDING" | "REJECTED";
+    validUntil: string;
+    deliveryChannels: readonly ("AVITO_CHAT" | "EMAIL" | "OTHER")[];
+    deliverableSummary: string;
+    sla: {
+      duration: string;
+      confirmedBy: string;
+      confirmedAt: string;
+      processRef: string;
+    };
+  };
 }
 
 export interface PropertyPassportDraft {
