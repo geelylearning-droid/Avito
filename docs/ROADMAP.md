@@ -1263,3 +1263,12 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Opening or creating a passport clears fragments from the previous workspace before loading the new document.
 - Original download and mapping actions follow the selected artifact ID.
 - Added focused UI and route contract regressions. Live PostgreSQL/browser acceptance remains deferred.
+
+
+## P1.69 — Show automated and manager approval states on generic draft cards (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+
+- The generic `POST /api/draft` result cards now visibly show the individual variant's automated text-check status, `Решение менеджера: не принято`, and `Публикация: не разрешена` immediately after generation.
+- This closes the UI gap where the API contract was safe but the immediate result cards did not visibly communicate the separate manager decision and publication prohibition. Saved-version history continues to provide the persisted manager-review controls.
+- Feature commit `4c362c620e3a93ed59b40bcca65f2770bb8c93f3`; regression commit `4865cd7234cb6ea3c16bdb6a7b613068e53a8ae0`. CI run #4751 pending.
