@@ -58,6 +58,9 @@ test("Content Studio serves the synthetic generation and edit/re-review flow ove
     assert.match(html, /Демонстрация без API и реальных данных/);
     assert.match(html, /Запустить синтетическую демонстрацию/);
     assert.match(html, /Повторно проверить после правки/);
+    assert.match(html, /Черновик для проверки/);
+    assert.match(html, /Дополнительные редакционные варианты — необязательно/);
+    assert.match(html, /Дополнительные варианты не нужно сравнивать/);
 
     const generatedResponse = await fetch(baseUrl + "/api/synthetic-demo", {
       method: "POST",

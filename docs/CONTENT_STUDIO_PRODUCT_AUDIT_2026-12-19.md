@@ -241,3 +241,8 @@ The passport creation flow can optionally register an official page for the spec
 Applying mappings uses a mapping-only pass: the seed is fetched only to rediscover links and is not re-persisted or re-added as facts; only explicitly selected pages contribute new artifacts and CANDIDATE facts. The server validates latest-version lineage, registered source origin and exact subject membership in the current ЖК. Mapping never verifies facts or approves the passport.
 
 Repository implementation and focused source/fixture regressions are committed. CI run `50533212698` passed repository sanity, TypeScript and the full suite (1,182 passed, 1 skipped, 0 failed); security scan `50533212617` passed. Live PostgreSQL migration/application, browser acceptance, and a real authorized developer-site crawl remain unverified. Next: improve extraction fixtures for actual developer-site structures only after a real authorized sample is available.
+
+
+## System-owned variant presentation — 2026-12-19
+
+The synthetic operator walkthrough now follows the same low-cognitive-load rule as the passport-backed workflow: one primary draft is shown by default, while additional editorial variants remain available in a collapsed optional section. Editing and re-review still target the selected scenario and angle. The API continues to generate all three variants for system-side evaluation; the UI does not ask the manager to compare or select a conversion winner. This is presentation only, not a measured performance result. Synthetic lead-magnet evidence remains test-only and cannot satisfy production readiness.

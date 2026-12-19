@@ -1503,3 +1503,8 @@ The removal is source-level only. The title/description experiment API and persi
 ## MVP UX refinement — one working draft, optional alternatives (2026-12-19)
 
 **Implemented on main; CI verification pending.** Passport generation now presents the first system-ordered draft as the primary review surface. Remaining editorial variants stay available in a collapsed optional section. The manager is asked to review the working draft, not compare or rank three alternatives. This is only a default editorial workflow order; it is not a measured conversion winner, and no experiment or performance claim is implied. Existing generation, provenance, critique, acceptance, edit/re-review, versioning and export contracts are unchanged.
+
+
+## System-owned variant presentation — 2026-12-19
+
+The synthetic operator walkthrough now follows the same low-cognitive-load rule as the passport-backed workflow: one primary draft is shown by default, while additional editorial variants remain available in a collapsed optional section. Editing and re-review still target the selected scenario and angle. The API continues to generate all three variants for system-side evaluation; the UI does not ask the manager to compare or select a conversion winner. This is presentation only, not a measured performance result. Synthetic lead-magnet evidence remains test-only and cannot satisfy production readiness.

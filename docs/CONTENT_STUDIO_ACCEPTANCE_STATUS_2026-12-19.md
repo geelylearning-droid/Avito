@@ -384,3 +384,8 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Commit 9bb2745 contains the comparison renderer update; commit f0eb2a3 adds its regression.
 - CI for f0eb2a3 is the authoritative verification run: https://github.com/geelylearning-droid/Avito/actions/runs/50531028486
 - Browser/operator acceptance remains deferred. This implementation is source-level verified only; it does not prove that the rendered screen is intuitive or that any copy converts better.
+
+
+## System-owned variant presentation — 2026-12-19
+
+The synthetic operator walkthrough now follows the same low-cognitive-load rule as the passport-backed workflow: one primary draft is shown by default, while additional editorial variants remain available in a collapsed optional section. Editing and re-review still target the selected scenario and angle. The API continues to generate all three variants for system-side evaluation; the UI does not ask the manager to compare or select a conversion winner. This is presentation only, not a measured performance result. Synthetic lead-magnet evidence remains test-only and cannot satisfy production readiness.
