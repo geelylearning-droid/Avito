@@ -24,7 +24,6 @@ export interface GeneratePassportNewBuildCopyInput {
   constructionStage: NewBuildConstructionStage;
   audience?: string;
   buyerBrief?: BuyerBriefInput;
-  leadMagnetAssets?: readonly ReadyLeadMagnet[];
   maxTitleLength?: number;
   editorialGuidance?: CopywriterInput["editorialGuidance"];
 }
@@ -261,16 +260,14 @@ export function preparePassportNewBuildCopywriterInput(
     createdAt: version.snapshot.createdAt,
     updatedAt: version.createdAt,
   };
+  const leadMagnetAssets = readyLeadMagnetsFromPassportVersion(version);
   const copywriterInput: CopywriterInput = {
     property,
     facts,
     passportVersion: version,
-    ...(readyLeadMagnetsFromPassportVersion(version).length
-      ? { leadMagnetAssets: readyLeadMagnetsFromPassportVersion(version) }
-      : {}),
+    ...(leadMagnetAssets.length ? { leadMagnetAssets } : {}),
     ...(input.audience ? { audience: input.audience } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
-    ...(input.leadMagnetAssets?.length ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
     displayedCharacteristics: buildDisplayedCharacteristics(facts),
     ...(input.maxTitleLength !== undefined ? { maxTitleLength: input.maxTitleLength } : {}),
     newBuild: true,
