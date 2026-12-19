@@ -1041,7 +1041,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.52 — Full manager-decision timeline per content version (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED.** GitHub Actions run `50505877939` passed repository sanity, TypeScript and the full suite (1,123 passed, 0 failed).
 
 - The version-history query now returns the complete append-only sequence of manager decisions for each exact content version, ordered chronologically, while retaining the latest decision as the current status used by approval/export gates.
 - The existing manager history card exposes the earlier decisions, reviewer labels, timestamps and rationales in an expandable timeline. It does not create a new review workflow or mutable review record.
