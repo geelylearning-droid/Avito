@@ -95,7 +95,7 @@ function evaluateAngleConformance(
       ...(buyerBrief?.concerns ?? []),
     ].filter(Boolean).join(" ");
     // JavaScript \\w is ASCII-only; use explicit Cyrillic ranges for Russian buyer briefs.
-    const buyerGoalSupportsInvestment = /(?:инвестиц|инвестор|доходност|окупаемост|арендн[а-яё]*\\s+доход|сдава[а-яё]*\\s+в\\s+аренд|для\\s+сдач[а-яё]*\\s+в\\s+аренд|финансов[а-яё]*\\s+анализ|цен[а-яё]*\\s+входа|инвестиц[а-яё]*\\s+цел)/i.test(buyerGoalText);
+    const buyerGoalSupportsInvestment = /(?:инвестиц|инвестор|доходност|окупаемост|арендн[а-яё]*\s+доход|сдава[а-яё]*\s+в\s+аренд|для\s+сдач[а-яё]*\s+в\s+аренд|финансов[а-яё]*\s+анализ|цен[а-яё]*\s+входа|инвестиц[а-яё]*\s+цел)/i.test(buyerGoalText);
     checks = [
       { id: "KNOWN_ENTRY_PARAMETER", passed: entryFacts.length > 0, evidence: entryFacts.map((fact) => "fact:" + fact.key), failure: "Инвестиционный угол должен опираться хотя бы на один известный параметр входа: цену, стоимость за м² или подтверждённый взнос." },
       { id: "NO_UNSUPPORTED_RETURN_PROMISE", passed: !unsupportedReturnLanguage, evidence: unsupportedReturnLanguage ? [] : ["no unsupported rent/yield/return promise detected"], failure: "Уберите неподтверждённые обещания дохода, аренды, окупаемости или роста стоимости." },
