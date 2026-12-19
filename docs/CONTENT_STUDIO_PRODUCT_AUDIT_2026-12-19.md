@@ -236,8 +236,8 @@ The generation result previously expanded all three editorial variants into equa
 
 ## Developer website intake — first operator path
 
-The passport creation flow can now optionally register an official developer website as an `OFFICIAL_DEVELOPER` source. From an opened passport, the manager can run a collapsed optional collection action. It uses the existing bounded, same-origin collector and saves an immutable successor DRAFT with raw HTML evidence and extracted CANDIDATE facts.
+The passport creation flow can optionally register an official page for the specific ЖК as an `OFFICIAL_DEVELOPER` source. A collapsed workspace action runs bounded same-origin collection and saves an immutable successor DRAFT. The seed page is assigned to the ЖК; discovered pages are presented individually with the ЖК/building/lot targets that actually exist in this passport. The manager can leave uncertain pages unassigned.
 
-Scope is deliberately conservative: only the fetched seed page is assigned to the ЖК's Complex subject. This assignment survives a seed-page redirect. Discovered internal pages are retained as source artifacts but are not assigned to a building or lot without an explicit mapping. No extracted value is automatically verified, and collection does not approve the passport.
+Applying mappings uses a mapping-only pass: the seed is fetched only to rediscover links and is not re-persisted or re-added as facts; only explicitly selected pages contribute new artifacts and CANDIDATE facts. The server validates latest-version lineage, registered source origin and exact subject membership in the current ЖК. Mapping never verifies facts or approves the passport.
 
-Repository implementation is committed; CI for the latest code slice is running. Live PostgreSQL migration/application, browser usability, and a real authorized developer-site crawl remain unverified. The next useful increment is a concise mapping step for discovered pages, not more collection breadth.
+Repository implementation and focused source/fixture regressions are committed. CI is running for the current slice; live PostgreSQL migration/application, browser acceptance, and a real authorized developer-site crawl remain unverified. Next: improve extraction fixtures for actual developer-site structures only after a real authorized sample is available.
