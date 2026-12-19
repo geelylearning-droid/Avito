@@ -13,11 +13,11 @@ CREATE INDEX IF NOT EXISTS content_operator_reviews_latest_idx
   ON content_operator_reviews(content_version_id, recorded_at DESC, id DESC);
 
 CREATE OR REPLACE FUNCTION reject_content_operator_review_mutation()
-RETURNS trigger LANGUAGE plpgsql AS $operator_review$
+RETURNS trigger LANGUAGE plpgsql AS $
 BEGIN
   RAISE EXCEPTION 'Content operator review records are append-only';
 END;
-$operator_review$;
+$;
 
 DROP TRIGGER IF EXISTS content_operator_reviews_immutable ON content_operator_reviews;
 CREATE TRIGGER content_operator_reviews_immutable
