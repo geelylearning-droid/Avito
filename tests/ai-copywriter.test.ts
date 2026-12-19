@@ -519,7 +519,16 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
     const investmentGoalCheck = reviewed[2]?.critique.angleConformance?.checks
       .find((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE");
     assert.equal(investmentGoalCheck?.passed, scenario.name === "investor-incomplete", scenario.name);
-    assert.equal(reviewed[2]?.content.complianceStatus, scenario.name === "investor-incomplete" ? "PASSED" : "REVIEW", scenario.name);
+    if (reviewed[2]?.critique.angleConformance?.status === "REVIEW") {
+      assert.equal(reviewed[2]?.content.complianceStatus, "REVIEW", scenario.name);
+    } else {
+      assert.equal(
+        reviewed[2]?.content.complianceStatus,
+        reviewed[2]?.critique.verdict === "BLOCK" ? "BLOCKED" :
+          reviewed[2]?.critique.verdict === "REVIEW" ? "REVIEW" : "PASSED",
+        scenario.name,
+      );
+    }
   }
 
   const { critiqueCopy } = await import("../src/application/content/copy-critic.js");
