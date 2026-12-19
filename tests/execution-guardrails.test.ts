@@ -56,7 +56,22 @@ test("approval is rejected when payload changes but the stale approved hash is r
   assert.ok(gate.reasons.includes("action_payload_hash_mismatch"));
 });
 
-test("daily cap blocks otherwise approved action", () => {
+
+test("financial-policy approval also binds the actual action payload", () => {
+  const unapprovedPlan = { ...plan, requiresApproval: false, payload: { service: "changed" } };
+  const gate = evaluateExecutionGate({
+    plan: unapprovedPlan, preflightStatus: "READY", autonomyLevel: "L2",
+    committedTodayKopecks: 0, now: "2026-10-29T12:00:00Z",
+    approval: {
+      id: "a1", actionPlanId: "plan1", approvedBy: "operator",
+      approvedAt: "2026-10-29T11:00:00Z", expiresAt: "2026-10-29T13:00:00Z",
+      payloadHash: plan.payloadHash, maxCommitmentKopecks: 1000,
+    },
+  }, policy);
+  assert.equal(gate.allowed, false);
+  assert.ok(gate.reasons.includes("action_payload_hash_mismatch"));
+});
+\ntest("daily cap blocks otherwise approved action", () => {
   const gate = evaluateExecutionGate({
     plan, preflightStatus: "READY", autonomyLevel: "L2", committedTodayKopecks: 9500,
     now: "2026-10-29T12:00:00Z",
