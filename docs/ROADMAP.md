@@ -235,13 +235,47 @@ Still required:
 
 **Status: DEFERRED — Render hosting is not an active workstream.** The temporary Render attempt exposed a port-binding configuration issue after a successful build. The owner explicitly chose to stop spending time on this hosting path. Do not trigger more deploys, change secrets, or troubleshoot Render unless the owner explicitly reopens this task. The temporary service may remain untouched; do not delete it or the earlier service as part of this deferral. No live operator acceptance has been claimed. Revisit P1.2 UI/model acceptance later through a simpler route that does not require the owner to manage hosting, credentials, or local development.
 
-## Current development priority
+## Current development priority — Content Studio MVP 1.0
 
-1. **P0: Data-to-margin and spend reconciliation.** Connect Avito item/spend/contacts to CRM leads and financial deals using stable IDs; report missing links and coverage. The daily economic snapshot now uses exact exposure-period CRM contact IDs, includes later deal closures through a shared 90-day maturity horizon, and requires separate lead and financial completeness watermarks before claiming FULL_ROMI. An exact-window promotion-spend reconciliation now reads persisted Stats and agent promotion ledger into the daily run summary, including cross-period outstanding reservations. It deliberately labels unexplained differences as unmatched, and fails closed unless account scope and ledger authority are verified. Live-account audit and agency-export validation are deferred until the owner explicitly opens the Avito/CRM integration phase and provides access/data, as required by `docs/MASTER_PROMPT.md`. Until then, keep this workstream offline/shadow-only; do not connect live accounts.
-2. **P1: One economic decision model.** The code path now ranks and funds additions from the same causal dose-segment margin and gates cuts on the highest validated marginal segment. Live validation is deferred under the owner gate in `docs/MASTER_PROMPT.md`; do not connect Avito/CRM or claim live evidence before explicit authorization and access. Keep the existing shadow model; no new parallel decision model.
-3. **P2: Conversion experiments and marginal-return monitoring.** Use the existing randomized promotion dose-response protocol to identify diminishing marginal contribution, while building non-overlapping daily evidence for trend alerts. Do not infer deterioration from overlapping rolling windows or observational averages.
-4. **P3: Minimal operator surface.** Show economics, data quality, bottlenecks, recommendations, approvals and outcomes.
-5. **P4: Live account pilot.** Verify official capabilities and run read-only, then human-approved mutations.
+**This section overrides the older agency-economics priority list below the legacy Phase 0–6 architecture.** The current product being built in this repository is the Avito Content Studio / AI Copywriter, not the analytics/ROMI platform. Avito/CRM integrations, financial reconciliation, budget optimization and autonomous actions are not MVP priorities.
+
+### Product outcome
+
+A real-estate sales manager can prepare and produce a high-quality, fact-grounded new-build Avito listing in one coherent workflow, without switching between competing forms or manually reconstructing the property's facts.
+
+### MVP 1.0 — required operator journey
+
+1. **Open or create one ЖК/property passport.** Ingest the available DOCX/source material or enter facts manually.
+2. **Review facts and evidence.** Confirm source, value, scope (complex/building/exact lot), freshness and applicability. Unconfirmed facts remain unavailable to copy generation.
+3. **Choose the exact apartment and construction stage.** The selected lot is the only source of lot-specific facts.
+4. **Complete Buyer Brief/JTBD.** Capture buyer goal, hard requirements, preferences and concerns without turning buyer assumptions into property claims.
+5. **Generate three genuinely distinct listing angles** through the existing AI COPYWRITER, using the existing fact/provenance pipeline, Copy Critic and New Build Acceptance. No second generator or parallel critic.
+6. **Edit and re-review.** Every edit is a new immutable content version; the same passport snapshot, lot and stage are retained; all existing editorial checks run again.
+7. **Review history and choose the working version.** Manager decision belongs to the exact content version and is never inherited by its successor.
+8. **Export a clean Avito-ready package:** title, description and structured characteristics, with a clear status. Copy/export is not publication; actual Avito placement remains manual and requires the manager's approval.
+
+### MVP completion gates
+
+- One obvious passport-first NEW_BUILD route; the generic draft form is not presented as an equal alternative for new-builds.
+- A deterministic synthetic fixture can traverse the complete workflow, including persistence/history, three variants, edit/re-review, manager decision and export. Use existing stores, tables, domain services and CI PostgreSQL; do not add infrastructure or duplicate models without a demonstrated need.
+- Critical safety rules remain fail-closed: no unsupported/inapplicable facts, no stale passport export, no export of unsaved edits, no approval of a version that has not passed the required checks.
+- UI states and operator actions are understandable as one journey; prioritize reducing navigation, repeated data entry and confusing status labels over adding more safeguards for already-covered edge cases.
+- CI passes for the coherent delivery. CI is supporting evidence, not the product outcome.
+
+### What is explicitly not required for this MVP
+
+- Render, paid/trial hosting, a public production server or owner-side local setup.
+- Live OpenAI calls or API spend without explicit permission.
+- Avito/CRM account integrations, automatic publication, analytics/ROMI, budget optimization or autonomous execution.
+- Real-world conversion claims. Synthetic fixtures validate workflow behavior, not copy quality in the market.
+
+### Immediate next priority
+
+Stop expanding isolated race-condition and status-hardening work unless a concrete defect blocks the MVP journey or risks wrong-object data, unsupported claims, lost versions, unauthorized approval or unsafe export. First reconcile the current UI and existing CI coverage against the eight-step operator journey above. Then implement the single largest remaining user-facing gap as one cohesive slice. Do not add a new subsystem merely because it is technically possible.
+
+### Deferred acceptance, not a development blocker
+
+Real browser/operator acceptance and live model-quality evaluation remain unverified under the current no-hosting/no-live-API constraints. Keep these visible as deferred evidence gates, but do not use them to justify unrelated infrastructure work or ask the owner to prepare an environment.
 
 ## New active workstream — Content Intelligence before live integrations
 
