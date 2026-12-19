@@ -598,7 +598,7 @@ test("production lead magnet readiness requires passport asset, rights, owner, c
     operationalEvidence: {
       passportMediaId: "media-1", passportArtifactId: "artifact-1", assetLocator: "artifact:presentation-1",
       sha256: "a".repeat(64), ownerId: "manager-1", rightsStatus: "CONFIRMED" as const,
-      approvalStatus: "APPROVED" as const, validUntil: "2027-01-01T00:00:00.000Z",
+      approvalStatus: "APPROVED" as const, approvedBy: "manager-1", approvedAt: at, validUntil: "2027-01-01T00:00:00.000Z",
       deliveryChannels: ["AVITO_CHAT"] as const,
       sla: { duration: "15 минут", confirmedBy: "manager-1", confirmedAt: at, processRef: "ops/avito-chat/presentation-v1" },
     },
