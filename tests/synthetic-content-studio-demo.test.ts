@@ -19,8 +19,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     assert.match(scenario.fixture.label, /СИНТЕТИЧЕСКИЕ ДАННЫЕ/);
     assert.ok(scenario.fixture.buyerBrief.primaryGoal.length > 20);
     assert.equal(scenario.fixture.leadMagnet.readiness, "SYNTHETIC_READY_FOR_TEST_ONLY");
-    assert.ok(scenario.fixture.leadMagnet.title.length > 5);
-    assert.ok(scenario.fixture.leadMagnet.deliverableSummary.length > 15);
+    assert.ok(scenario.fixture.leadMagnet.title!.length > 5);
+    assert.ok(scenario.fixture.leadMagnet.deliverableSummary!.length > 15);
     assert.equal(scenario.fixture.leadMagnet.deliverySla, "в течение 15 минут");
     assert.deepEqual(scenario.variants.map((variant) => variant.angle), [
       "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
