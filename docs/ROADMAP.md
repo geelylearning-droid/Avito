@@ -1102,7 +1102,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.56 — Version-bound copy actions for reopened history cards (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED.** GitHub Actions run `50508611023` passed both `repository-sanity` and `typecheck-and-tests`.
 
 - Historical versions now expose the same separate copy actions as freshly generated variants: title, description, structured characteristics, and full listing.
 - The structured-characteristics action reads only the `data-structured-values` list inside the clicked version card; it cannot pull facts from another history entry or the active workspace.
