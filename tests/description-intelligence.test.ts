@@ -45,8 +45,6 @@ test("Buyer Brief preserves operator priorities and only maps trusted, unambiguo
   assert.equal(result.buyerBrief.items[0]?.statement, "Подобрать квартиру с понятной стоимостью");
   assert.deepEqual(result.buyerBrief.items[0]?.evidenceFactKeys, ["priceRubles"]);
   assert.equal(result.buyerBrief.items[0]?.evidenceStatus, "GROUNDED");
-  assert.deepEqual(result.buyerBrief.items[0]?.evidenceFactKeys, ["priceRubles"]);
-  assert.equal(result.buyerBrief.items[0]?.evidenceStatus, "GROUNDED");
   assert.ok(result.buyerBrief.items[0]?.groundedCopyDirection);
   assert.deepEqual(result.buyerBrief.items[1]?.evidenceFactKeys, ["priceRubles"]);
   assert.equal(result.buyerBrief.items[1]?.evidenceStatus, "GROUNDED");
