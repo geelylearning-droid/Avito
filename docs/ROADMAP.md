@@ -879,7 +879,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.42 — Human-reviewed Copy Critic feedback ledger
 
-**Status: IMPLEMENTED ON FEATURE BRANCH; CI / review pending.** Specification: [docs/COPY_CRITIC_FEEDBACK_LOOP.md](COPY_CRITIC_FEEDBACK_LOOP.md).
+**Status: MERGED TO `main` IN PR #314; repository sanity, TypeScript typecheck and full test suite passed (CI run `50477809221`: 1,073 passed, 1 skipped).** Specification: [docs/COPY_CRITIC_FEEDBACK_LOOP.md](COPY_CRITIC_FEEDBACK_LOOP.md).
 
 - Add a small append-only feedback ledger linked to the exact generated content version; preserve the original Critic issue snapshot, route, severity, excerpt, repair instruction, operator decision and rationale.
 - Content Studio allows an operator to accept or reject a finding. Both decisions require a rationale; the operator label is self-reported, not identity verification.
