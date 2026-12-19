@@ -2997,7 +2997,7 @@ const server = createServer(async (req, res) => {
           mappings,
           capturedAt: new Date().toISOString(),
           createId: () => randomUUID(),
-        }, new PostgresPropertyPassportStore(pool));
+        }, passportStore);
         sendJson(res, 201, {
           passport: result.passport,
           version: { id: result.version.id, version: result.version.version, status: result.version.status },
@@ -3028,7 +3028,18 @@ const server = createServer(async (req, res) => {
         return;
       }
 
-      const passport = raw.passport as unknown as PropertyPassportDraft;
+      const submittedPassport = raw.passport as unknown as PropertyPassportDraft;
+      if (typeof submittedPassport.passportId !== "string" || !submittedPassport.passportId.trim()) {
+        sendJson(res, 400, { error: "В паспорте отсутствует идентификатор." });
+        return;
+      }
+      const passportStore = new PostgresPropertyPassportStore(pool);
+      const latestPassportVersion = await passportStore.getLatestVersion(submittedPassport.passportId);
+      if (!latestPassportVersion || latestPassportVersion.version + 1 !== Number(raw.versionNumber)) {
+        sendJson(res, 409, { error: "Паспорт уже изменился. Обновите его перед сбором или сопоставлением страниц.", status: "PASSPORT_VERSION_STALE" });
+        return;
+      }
+      const passport = latestPassportVersion.snapshot as PropertyPassportDraft;
       if (!Array.isArray(passport.sources)) {
         sendJson(res, 400, { error: "В паспорте отсутствует реестр источников." });
         return;
@@ -3064,10 +3075,22 @@ const server = createServer(async (req, res) => {
           sendJson(res, 400, { error: "URL в pageAssignments не должен повторяться." });
           return;
         }
-        assignments.set(normalizedUrl, {
-          scope: String(item.scope) as PassportScope,
-          subjectId: item.subjectId.trim(),
-        });
+        if (parsed.origin !== new URL(source.url ?? "").origin) {
+          sendJson(res, 400, { error: "Сопоставлять можно только страницы зарегистрированного сайта застройщика." });
+          return;
+        }
+        const scope = String(item.scope) as PassportScope;
+        const subjectId = item.subjectId.trim();
+        const validSubject = scope === "COMPLEX"
+          ? subjectId === passport.complex.id
+          : scope === "BUILDING"
+            ? passport.buildings.some(building => building.id === subjectId && building.complexId === passport.complex.id)
+            : passport.lots.some(lot => lot.id === subjectId && passport.buildings.some(building => building.id === lot.buildingId && building.complexId === passport.complex.id));
+        if (!validSubject) {
+          sendJson(res, 400, { error: "Выбранный корпус или лот не принадлежит этому ЖК." });
+          return;
+        }
+        assignments.set(normalizedUrl, { scope, subjectId });
       }
 
       try {
@@ -3081,7 +3104,8 @@ const server = createServer(async (req, res) => {
           createdBy: accessUsername,
           createId: () => randomUUID(),
           assignPage: ({ url }) => assignments.get(url),
-          seedPageAssignment: { scope: "COMPLEX", subjectId: passport.complex.id },
+          ...(raw.includeSeedPage === false ? {} : { seedPageAssignment: { scope: "COMPLEX" as const, subjectId: passport.complex.id } }),
+          ...(raw.onlyAssignedPages === true ? { onlyAssignedPages: true } : {}),
           maxHtmlPages: raw.maxHtmlPages === undefined ? undefined : Number(raw.maxHtmlPages),
           fetchOptions: {
             hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
@@ -3096,6 +3120,7 @@ const server = createServer(async (req, res) => {
             discoveredDocuments: result.collection.discoveredDocuments,
             factCandidates: result.collection.factCandidates,
             skipped: result.collection.skipped,
+            unassignedPages: result.collection.unassignedPages,
           },
           note: "Все извлечённые факты сохранены как CANDIDATE. Для публикации требуется проверка и подтверждение менеджером.",
         });
