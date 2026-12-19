@@ -4,6 +4,7 @@ import type { CopywriterInput, CopywriterModel } from "./ai-copywriter.js";
 import { createReviewedVariants, type ReviewedContent } from "./content-pipeline.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import type { BuyerBriefInput } from "./description-intelligence.js";
+import { loadPassportOwnerContext } from "../property/passport-owner-context.js";
 import type { NewBuildConstructionStage } from "./newbuild-intake.js";
 import { toNewBuildIntakeProfile } from "../../integrations/property-collector/passport-newbuild-intake-adapter.js";
 import { readyLeadMagnetsFromPassportVersion } from "../property/passport-lead-magnet.js";
@@ -290,6 +291,9 @@ export async function generateNewBuildVariantsFromLatestPassport(
   if (prepared.status === "BLOCKED" || !prepared.input) {
     return { ...prepared, variants: [] };
   }
+  const ownerContext = await loadPassportOwnerContext(version, store);
+  prepared.issues.push(...ownerContext.issues);
+  if (ownerContext.materials.length) prepared.input = { ...prepared.input, ownerContext: ownerContext.materials };
   const variants = await createReviewedVariants(model, prepared.input);
   const requiredAngles = ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as const;
   const returnedAngles = new Set(variants.map((variant) => variant.angle));

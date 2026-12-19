@@ -4,7 +4,17 @@ import { validateContent } from "./content-validator.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import type { CompetitorEditorialGuidanceItem } from "./competitor-editorial-guidance.js";
 import type { BuyerBriefInput, ReadyLeadMagnet } from "./description-intelligence.js";
+import type { PassportSourceAuthority, PassportSourceKind, EvidenceClass } from "../../domain/property-passport.js";
 
+export interface OwnerContextMaterial {
+  artifactId: string; sourceId: string; sourceTitle: string;
+  sourceKind: PassportSourceKind; sourceAuthority: PassportSourceAuthority; evidenceClass: EvidenceClass;
+  capturedAt: string; sha256: string; text: string; truncated: boolean;
+}
+export interface OwnerContextSourceReference {
+  artifactId: string; sourceId: string; sourceTitle: string; sha256: string;
+  capturedAt: string; excerptCharacters: number; truncated: boolean;
+}
 export interface CopyVariantStrategyMap {
   /** Exact primary goal or a variant-specific requirement, preference, or concern from Buyer Brief; null when no brief was supplied. */
   buyerNeed: string | null;
@@ -41,6 +51,8 @@ export interface CopywriterInput {
   passportVersion?: PropertyPassportVersion;
   /** Exact values shown in the listing's structured characteristics section, when available. */
   displayedCharacteristics?: readonly string[];
+  /** Owner-supplied research and prior material; context only, never admissible property evidence. */
+  ownerContext?: readonly OwnerContextMaterial[];
 }
 
 export interface CopywriterModel {
@@ -55,6 +67,7 @@ export interface CopywriterModel {
     leadMagnetAssets?: readonly ReadyLeadMagnet[];
     /** Exact values shown in structured listing characteristics for overlap review. */
     displayedCharacteristics?: readonly string[];
+    ownerContext?: readonly OwnerContextMaterial[];
   }): Promise<CopyVariant[]>;
 }
 
@@ -81,6 +94,7 @@ export async function generateCopyVariants(
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
     ...(input.leadMagnetAssets?.length ? { leadMagnetAssets: input.leadMagnetAssets.map(({ kind, title, ready, approved, deliverable, deliverySla, deliverableSummary }) => ({ kind, title, ready, approved, deliverable, ...(deliverySla ? { deliverySla } : {}), ...(deliverableSummary ? { deliverableSummary } : {}) })) } : {}),
     ...(input.displayedCharacteristics?.length ? { displayedCharacteristics: input.displayedCharacteristics } : {}),
+    ...(input.ownerContext?.length ? { ownerContext: input.ownerContext } : {}),
   });
 }
 
@@ -110,7 +124,8 @@ export function variantToContentVersion(
     sellingPoints: [],
     claims,
     generator: {
-      promptVersion: "copywriter-v3-buyer-strategy-map",
+      promptVersion: "copywriter-v4-owner-context",
+      ...(input.ownerContext?.length ? { ownerContextSources: input.ownerContext.map(({ artifactId, sourceId, sourceTitle, sha256, capturedAt, text, truncated }) => ({ artifactId, sourceId, sourceTitle, sha256, capturedAt, excerptCharacters: text.length, truncated })) } : {}),
       ...(variant.strategyMap ? { strategyMap: variant.strategyMap } : {}),
       ...(input.leadMagnetAssets?.length ? {
         leadMagnetAttestations: input.leadMagnetAssets.map((asset) => ({

@@ -157,6 +157,8 @@ export interface ContentVersion {
     constructionStage?: "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN";
     /** Version-scoped structured fields prepared for Avito export. */
     displayedCharacteristics?: string[];
+    /** Source references for owner context used in this generation; raw document text is not copied into content history. */
+    ownerContextSources?: Array<{ artifactId: string; sourceId: string; sourceTitle: string; sha256: string; capturedAt: string; excerptCharacters: number; truncated: boolean }>;
     /** Operator-attested lead-magnet evidence bound to the exact approved passport version. */
     leadMagnetAttestations?: unknown[];
     audience?: string;
