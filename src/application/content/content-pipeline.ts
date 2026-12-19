@@ -242,9 +242,22 @@ export async function createReviewedVariants(
       continue;
     }
     const problems: string[] = [];
-    if (input.buyerBrief?.primaryGoal &&
-      normalizeBuyerNeed(strategy.buyerNeed ?? "") !== normalizeBuyerNeed(input.buyerBrief.primaryGoal)) {
-      problems.push("buyerNeed не совпадает с основной целью из Buyer Brief");
+    if (input.buyerBrief) {
+      const allowedBuyerNeeds = [
+        input.buyerBrief.primaryGoal,
+        input.buyerBrief.audienceContext,
+        ...(input.buyerBrief.hardRequirements ?? []),
+        ...(input.buyerBrief.preferences ?? []),
+        ...(input.buyerBrief.concerns ?? []),
+      ].filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+      const selectedNeed = strategy.buyerNeed;
+      if (!selectedNeed || !allowedBuyerNeeds.some((need) =>
+        normalizeBuyerNeed(need) === normalizeBuyerNeed(selectedNeed),
+      )) {
+        problems.push("buyerNeed не совпадает ни с одной целью, потребностью или опасением из Buyer Brief");
+      }
+    } else if (strategy.buyerNeed !== null) {
+      problems.push("buyerNeed должен быть null, если Buyer Brief не передан");
     }
     const usedKeys = new Set(variant.usedFactKeys);
     const declaredKeys = new Set(strategy.supportingFactKeys);
