@@ -177,3 +177,24 @@ test("re-reviewed passport versions preserve the original version's structured A
   assert.ok(route.includes("displayedCharacteristics: original.generator?.displayedCharacteristics ?? []"), "an edited successor version must retain the exact source version's structured characteristics");
   assert.ok(route.includes("editedFromVersionId: original.id"), "the structured characteristics must remain attached to the version lineage");
 });
+
+
+test("Avito export refuses unsaved text edits until the exact version is re-reviewed", () => {
+  const rendererStart = source.indexOf("function passportRenderCopyVariant");
+  const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes('data-export-saved-title="'+esc(variant.title)'), "generated cards must retain the saved title baseline");
+  assert.ok(renderer.includes('data-export-saved-description="'+esc(variant.description)'), "generated cards must retain the saved description baseline");
+  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-export-saved-title="\'+esc(version.title)');
+  assert.ok(historyStart >= 0, "reopened history cards must restore their saved text baseline");
+  const copyStart = source.indexOf('const value=kind==="title"');
+  const copyEnd = source.indexOf('if(typeof value!=="string"', copyStart);
+  const copyHandler = source.slice(copyStart, copyEnd);
+  assert.ok(copyHandler.includes('card?.getAttribute("data-export-saved-title")'), "copy must compare the current title with the saved version");
+  assert.ok(copyHandler.includes('card?.getAttribute("data-export-saved-description")'), "copy must compare the current description with the saved version");
+  assert.ok(copyHandler.includes("Текст изменён и ещё не сохранён с повторной проверкой"), "unsaved edits must be blocked from export");
+  const reviewStart = source.indexOf('card.setAttribute("data-version-id",data.versionId)');
+  const reviewHandler = source.slice(reviewStart, reviewStart + 500);
+  assert.ok(reviewHandler.includes('card.setAttribute("data-export-saved-title",title)'), "successful re-review must advance the saved title baseline");
+  assert.ok(reviewHandler.includes('card.setAttribute("data-export-saved-description",description)'), "successful re-review must advance the saved description baseline");
+});
