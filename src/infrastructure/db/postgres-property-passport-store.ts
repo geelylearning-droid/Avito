@@ -19,6 +19,13 @@ interface DbPool {
   connect(): Promise<DbClient>;
 }
 
+function databaseTimestampToIso(value: unknown): string {
+  if (value instanceof Date) return value.toISOString();
+  const parsed = new Date(String(value));
+  if (!Number.isFinite(parsed.getTime())) throw new Error("Database returned an invalid passport timestamp.");
+  return parsed.toISOString();
+}
+
 export interface RawPassportArtifactContent {
   artifactId: string;
   content: Uint8Array;
@@ -212,7 +219,7 @@ export class PostgresPropertyPassportStore {
         passportId: String(row.passport_id),
         version: Number(row.version),
         status: String(row.status) as PassportVersionSummary["status"],
-        createdAt: new Date(String(row.created_at)).toISOString(),
+        createdAt: databaseTimestampToIso(row.created_at),
         createdBy: String(row.created_by),
       }));
     } finally {
@@ -240,7 +247,7 @@ export class PostgresPropertyPassportStore {
       return result.rows.map((row) => ({
         passportId: String(row.passport_id), version: Number(row.version),
         status: String(row.status) as PassportListItem["status"],
-        createdAt: new Date(String(row.created_at)).toISOString(), createdBy: String(row.created_by),
+        createdAt: databaseTimestampToIso(row.created_at), createdBy: String(row.created_by),
         complexName: String(row.complex_name ?? "ЖК без названия"), city: String(row.city ?? ""),
         buildingCount: Number(row.building_count ?? 0), lotCount: Number(row.lot_count ?? 0),
       }));
@@ -304,11 +311,11 @@ export class PostgresPropertyPassportStore {
           rawValue: row.raw_value, normalizedValue: row.normalized_value,
           unit: row.unit === null ? null : String(row.unit), status: String(row.status),
           extractionMethod: String(row.extraction_method), confidence: Number(row.confidence),
-          observedAt: new Date(String(row.observed_at)).toISOString(),
-          effectiveAt: row.effective_at ? new Date(String(row.effective_at)).toISOString() : null,
+          observedAt: databaseTimestampToIso(row.observed_at),
+          effectiveAt: row.effective_at ? databaseTimestampToIso(row.effective_at) : null,
           reviewedBy: row.reviewed_by === null ? null : String(row.reviewed_by),
-          reviewedAt: row.reviewed_at ? new Date(String(row.reviewed_at)).toISOString() : null,
-          checkedAt: row.checked_at ? new Date(String(row.checked_at)).toISOString() : null,
+          reviewedAt: row.reviewed_at ? databaseTimestampToIso(row.reviewed_at) : null,
+          checkedAt: row.checked_at ? databaseTimestampToIso(row.checked_at) : null,
           checkedBy: row.checked_by === null ? null : String(row.checked_by),
           source: { id: String(row.source_id), title: String(row.source_title), authority: String(row.source_authority),
             evidenceClass: String(row.evidence_class), url: row.source_url === null ? null : String(row.source_url) },
@@ -336,10 +343,10 @@ export class PostgresPropertyPassportStore {
         version: Number(row.version),
         status: String(row.status) as PropertyPassportVersion["status"],
         snapshot: snapshot as PropertyPassportVersion["snapshot"],
-        createdAt: new Date(String(row.created_at)).toISOString(),
+        createdAt: databaseTimestampToIso(row.created_at),
         createdBy: String(row.created_by),
         ...(row.approved_by ? { approvedBy: String(row.approved_by) } : {}),
-        ...(row.approved_at ? { approvedAt: new Date(String(row.approved_at)).toISOString() } : {}),
+        ...(row.approved_at ? { approvedAt: databaseTimestampToIso(row.approved_at) } : {}),
       };
     } finally {
       client.release();
@@ -369,7 +376,7 @@ export class PostgresPropertyPassportStore {
         byteSize: content.byteLength,
         sha256,
         uploadedBy: String(row.uploaded_by),
-        uploadedAt: new Date(String(row.uploaded_at)).toISOString(),
+        uploadedAt: databaseTimestampToIso(row.uploaded_at),
         content,
       };
     } finally {
