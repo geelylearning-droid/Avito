@@ -110,6 +110,8 @@ export async function collectDeveloperSiteCandidates(
     });
     rawArtifacts.push({ artifactId, content: page.bodyBytes });
 
+    if (page.discovery === undefined && options.skipSeedPage) continue;
+
     const assignment = page.discovery === undefined && options.seedPageAssignment
       ? options.seedPageAssignment
       : options.assignPage({
