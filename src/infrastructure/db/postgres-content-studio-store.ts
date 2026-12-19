@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ContentVersion, Property } from "../../domain/model.js";
+import type { ContentCriticFeedback, ContentVersion, Property } from "../../domain/model.js";
 
 interface QueryResult { rows: Record<string, unknown>[]; rowCount?: number | null }
 interface DbClient {
@@ -112,6 +112,45 @@ export class PostgresContentStudioStore {
       await client.query("ROLLBACK");
       throw error;
     } finally { client.release(); }
+  }
+
+  async recordCriticFeedback(input: Omit<ContentCriticFeedback, "id" | "recordedAt">): Promise<ContentCriticFeedback> {
+    const record: ContentCriticFeedback = {
+      ...input,
+      id: randomUUID(),
+      recordedAt: new Date().toISOString(),
+    };
+    await this.db.query(
+      `INSERT INTO content_critic_feedback(
+        id,content_version_id,issue_code,route,severity,excerpt,reason,suggested_action,
+        decision,rationale,reviewer_label,recorded_at
+      ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+      [record.id,record.contentVersionId,record.issueCode,record.route,record.severity,
+       record.excerpt ?? null,record.reason,record.suggestedAction,record.decision,
+       record.rationale,record.reviewerLabel,record.recordedAt],
+    );
+    return record;
+  }
+
+  async listCriticFeedback(contentVersionId: string): Promise<ContentCriticFeedback[]> {
+    const result = await this.db.query(
+      "SELECT * FROM content_critic_feedback WHERE content_version_id=$1 ORDER BY recorded_at DESC,id",
+      [contentVersionId],
+    );
+    return result.rows.map(row => ({
+      id:String(row.id),
+      contentVersionId:String(row.content_version_id),
+      issueCode:String(row.issue_code),
+      route:String(row.route) as ContentCriticFeedback["route"],
+      severity:String(row.severity) as ContentCriticFeedback["severity"],
+      ...(typeof row.excerpt === "string" ? { excerpt:row.excerpt } : {}),
+      reason:String(row.reason),
+      suggestedAction:String(row.suggested_action),
+      decision:String(row.decision) as ContentCriticFeedback["decision"],
+      rationale:String(row.rationale),
+      reviewerLabel:String(row.reviewer_label),
+      recordedAt:new Date(String(row.recorded_at)).toISOString(),
+    }));
   }
 
   async updateVersion(id: string,title: string,description: string): Promise<string | undefined> {
