@@ -581,7 +581,7 @@ test("selecting a saved passport opens it directly without a second manual actio
 
 
 test("new-build generation requires an explicit construction-stage choice", () => {
-  const stageMarkup = source.match(/<select id="passport-copy-stage">([\\s\\S]*?)<\\/select>/)?.[1] || "";
+  const stageMarkup = source.match(/<select id="passport-copy-stage">([\s\S]*?)<\/select>/)?.[1] || "";
   assert.ok(stageMarkup.includes('<option value="" selected>Выберите стадию</option>'), "the construction stage must start unselected");
   assert.ok(!stageMarkup.includes('value="UNDER_CONSTRUCTION" selected'), "the UI must not silently assume that a building is under construction");
   assert.ok(stageMarkup.includes('<option value="UNKNOWN">Не подтверждена</option>'), "the operator must be able to explicitly mark an unknown stage");
