@@ -73,7 +73,7 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   const originalFetch = globalThis.fetch;
   let request: { instructions: string; input: string } | undefined;
   const asset = {
-    kind: "FLOOR_PLAN",
+    kind: "FLOOR_PLAN" as const,
     title: "Планировка с размерами",
     ready: true,
     approved: true,
