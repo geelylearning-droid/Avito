@@ -265,6 +265,16 @@ A price fact is an entry parameter, not proof that the buyer has an investment t
 - Scope: deterministic fictional demo metadata only. The live OpenAI adapter still owns strategy-map generation for live model output; this change does not establish that a live model will follow the same editorial rules. Synthetic demo lead magnets and readiness remain non-publishable.
 
 
+## P1.40 — Manager comparison prioritizes the actual weakest criterion (2026-12-19)
+
+**Status: IMPLEMENTED; repository/runtime validation pending.**
+
+- The manager comparison derives the weakest criterion from the minimum score actually present in the five-criterion report, rather than assuming every score below 2 is weak or displaying every full-score criterion as weakest.
+- The suggested next correction is selected from failed checks belonging to the weakest criterion first; only when that criterion has no failed check does the UI fall back to the first failed check overall.
+- Missing or incomplete criterion scores are shown as "no score" rather than being silently converted to zero.
+- This is a deterministic presentation correction. It does not change the underlying 10-point acceptance score, hard blockers or publication decision.
+- The correction is committed but not runtime-verified; no local environment or hosted browser is available in the current workflow.
+
 ## P1.37 — Cross-variant text differentiation guardrail (2026-12-19)
 
 **Status: IMPLEMENTED; CI verification pending.**
