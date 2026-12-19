@@ -287,3 +287,11 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - The generic `POST /api/draft` route now returns `copyChecksPassed` as an automated editorial signal, `managerDecision: NOT_REVIEWED`, and `publicationReady: false`. Automated PASS cannot approve a draft for publication.
 - Regression coverage asserts that this route never derives publication readiness from an automated PASS.
 - Initial CI runs #4745 and #4746 exposed a TypeScript error in a DOCX mapping test assertion from the preceding source snapshot; the malformed assertion is absent from the current main file. Fresh CI verification is pending.
+
+
+## Stored DOCX re-open workflow — 2026-12-19
+
+- Reopening a passport now restores the extracted text/table fragments from the stored DOCX original. A document selector supports multiple uploads; mapping and download actions follow the selected artifact ID.
+- Opening or creating another passport clears the previous document's fragments and selected artifact before loading new content.
+- The extraction endpoint verifies latest passport membership and stored artifact metadata/hash before parsing.
+- Focused UI and route regressions added. CI verification pending; live PostgreSQL/browser acceptance remains deferred.

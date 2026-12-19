@@ -333,3 +333,30 @@ test("DOCX mapping requires an explicit passport subject for every scope choice"
   assert.ok(handler.includes("const [scope,fieldKey,subjectId]=select.value.split(\"|\")"), "the submitted mapping must use the selected subject ID");
   assert.ok(!handler.includes("passportSubjectForScope"), "the submission must never silently select the first lot or building");
 });
+
+
+test("reopening a passport restores stored DOCX extraction and allows selecting any artifact", () => {
+  const rendererStart = source.indexOf("function passportRenderDocxArtifactOptions");
+  const rendererEnd = source.indexOf("function passportRenderMappingRows", rendererStart);
+  const helpers = source.slice(rendererStart, rendererEnd);
+  assert.ok(helpers.includes("passportWorkspaceState?.passport?.artifacts||[]"), "document choices must come from the opened passport snapshot");
+  assert.ok(helpers.includes("passportArtifactId=selected"), "the active document ID must follow the selected artifact");
+  assert.ok(helpers.includes("/extract"), "saved document extraction must be fetched again when reopening");
+
+  const openStart = source.indexOf('document.getElementById("passport-open").addEventListener');
+  const openEnd = source.indexOf("passportCreateButton.addEventListener", openStart);
+  const openHandler = source.slice(openStart, openEnd);
+  assert.ok(openHandler.includes("passportRenderDocxArtifactOptions()"), "opening a passport must populate its saved DOCX list");
+  assert.ok(openHandler.includes("await passportLoadStoredDocxExtraction(passportArtifactId)"), "opening a passport must restore the selected document's fragments");
+  assert.ok(openHandler.includes('passportMappingRows.innerHTML="";passportMapButton.disabled=true'), "opening a passport must clear fragments from the previous workspace");
+
+  const createStart = source.indexOf('passportCreateButton.addEventListener("click"');
+  const createEnd = source.indexOf("passportUploadButton.addEventListener", createStart);
+  const createHandler = source.slice(createStart, createEnd);
+  assert.ok(createHandler.includes('passportMappingRows.innerHTML="";passportMapButton.disabled=true'), "creating a passport must clear previous document fragments");
+
+  const selectStart = source.indexOf('document.getElementById("passport-docx-artifact").addEventListener');
+  const selectEnd = source.indexOf("function passportRenderMappingRows", selectStart);
+  const selectHandler = source.slice(selectStart, selectEnd);
+  assert.ok(selectHandler.includes("passportLoadStoredDocxExtraction(artifactId)"), "switching documents must restore that document's fragments");
+});

@@ -1251,3 +1251,15 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Added regression coverage to prevent an automated `PASSED` result from authorizing publication.
 - The first CI attempts checked out the preceding server commit, where a transient malformed assertion in the focused DOCX test caused TypeScript failure. The assertion has been removed in the current main version; a fresh CI run is required to verify the current tree.
 - This aligns generic generation with the passport-based workflow: automatic copy checks, manager decision, and actual Avito placement remain distinct states.
+
+
+## P1.69 — Restore stored DOCX fragments when reopening a passport (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+
+- Added an authenticated read-only extraction route that verifies the DOCX artifact is present in the latest passport snapshot and that source, media type, hash, byte size and storage reference match the immutable stored original before re-extracting it.
+- Reopened passports repopulate the document selector and restore the chosen DOCX's text/table fragments for further explicit mapping.
+- Operators can choose among multiple stored DOCX artifacts instead of silently defaulting to the first file.
+- Opening or creating a passport clears fragments from the previous workspace before loading the new document.
+- Original download and mapping actions follow the selected artifact ID.
+- Added focused UI and route contract regressions. Live PostgreSQL/browser acceptance remains deferred.

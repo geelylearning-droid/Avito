@@ -173,3 +173,16 @@ test("DOCX upload and mapping APIs reject stale passport snapshots", () => {
   assert.ok(mapRoute.includes("latest.version !== Number(raw.expectedVersion)"), "DOCX mapping must compare the submitted snapshot with the latest passport");
   assert.ok(mapRoute.includes("sendJson(res, 409"), "DOCX mapping must reject stale snapshot writes with a conflict");
 });
+
+
+test("stored DOCX extraction endpoint rehydrates only artifacts belonging to the latest passport snapshot", () => {
+  const start = source.indexOf("const passportArtifactExtractionMatch");
+  const end = source.indexOf("const passportArtifactMatch", start);
+  const route = source.slice(start, end);
+  assert.ok(route.includes("/artifacts/([A-Za-z0-9_-]+)/extract"), "stored extraction must have a dedicated read-only route");
+  assert.ok(route.includes("getLatestVersion(passportId)"), "the endpoint must load the latest passport snapshot");
+  assert.ok(route.includes("latest.snapshot.artifacts.find"), "the artifact must belong to that passport snapshot");
+  assert.ok(route.includes("getUploadArtifact(passportId, artifactId)"), "the original bytes must be loaded by exact passport and artifact ID");
+  assert.ok(route.includes("metadata.sha256 !== artifact.sha256"), "the artifact hash must match passport metadata before extraction");
+  assert.ok(route.includes("extractDocxDocument(artifact.content)"), "the original bytes must be re-extracted rather than trusting stale client blocks");
+});
