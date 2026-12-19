@@ -2997,7 +2997,7 @@ const server = createServer(async (req, res) => {
           mappings,
           capturedAt: new Date().toISOString(),
           createId: () => randomUUID(),
-        }, passportStore);
+        }, new PostgresPropertyPassportStore(pool));
         sendJson(res, 201, {
           passport: result.passport,
           version: { id: result.version.id, version: result.version.version, status: result.version.status },
@@ -3110,7 +3110,7 @@ const server = createServer(async (req, res) => {
           fetchOptions: {
             hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
           },
-        }, new PostgresPropertyPassportStore(pool));
+        }, passportStore);
         sendJson(res, 200, {
           passport: result.passport,
           passportValidation: result.passportValidation,
