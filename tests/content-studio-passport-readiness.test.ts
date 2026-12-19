@@ -77,7 +77,8 @@ test("passport workflow presents facts and applicability before generation and e
   assert.ok(factRegistry >= 0 && applicability > factRegistry, "fact review must precede optional applicability settings");
   assert.ok(applicability > factRegistry && generation > applicability, "applicability must be available before copy generation");
   assert.ok(source.includes('href="#passport-copy-results">4. Проверка и экспорт</a>'), "the primary workflow navigation must lead to the generated result and export area");
-  assert.ok(source.includes('href="#passport-version-history">5. История паспорта и решение менеджера</a>'), "the primary workflow navigation must lead to passport-bound version history and manager review");
+  assert.ok(source.includes('href="#passport-version-history">5. История версий и решение менеджера</a>'), "the primary workflow navigation must describe content-version history accurately");
+  assert.ok(source.includes("Сбор с сайта застройщика, ручное добавление фактов и профиль покупателя — дополнительные инструменты"), "optional enrichment must not look like mandatory steps in the primary journey");
   assert.ok(source.includes('id="passport-version-history"'), "passport version history must have a stable navigation target");
   assert.ok(results > generation, "the review/export destination must be inside the generation result flow");
 });

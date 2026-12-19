@@ -473,3 +473,8 @@ The copywriter strategy map now supports an explicitly provisional `buyerHypothe
 ## Exact-version generic history export revalidation — 2026-12-20
 
 A route audit found that the generic version-history copy action trusted the card's previously rendered approval state. A passport could advance after history was loaded, or an operator could alter the title/description in the editable fields without saving, while the stale card still appeared approved. Passport-backed history copy now fetches the exact object's persisted versions immediately before copying and requires the exact version, current passport lineage, PASSED compliance, READY acceptance without blockers, APPROVED manager decision, and an exact match between the saved title/description and the visible fields. Generic non-passport drafts retain their prior behavior. A focused regression test covers the server refresh and unsaved-edit rejection. This is repository-level evidence; CI and browser/operator acceptance remain unverified for this change.
+
+
+## Primary journey guidance — 2026-12-20
+
+The opening screen now states the minimum start path (create/open passport and upload available materials) and explicitly identifies developer-site collection, manual fact entry and Buyer Brief as optional enrichment. The navigation label for the final step now correctly describes content-version history rather than passport history. This reduces the chance that the owner interprets optional tooling as mandatory work. Covered by the focused primary-workflow UI contract test; browser/operator usability remains unverified.

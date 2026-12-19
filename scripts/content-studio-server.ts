@@ -112,13 +112,14 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header>
 <section id="newbuild-workflow-intro" class="photo-panel" style="margin:0 0 16px">
   <h1 style="margin:0 0 8px">Подготовка объявления о новостройке</h1>
-  <p class="sub" style="margin:0 0 14px">Основной рабочий процесс: паспорт объекта → проверка фактов → генерация и редактура объявления. Используйте подтверждённые сведения; неподтверждённые факты не попадут в текст.</p>
+  <p class="sub" style="margin:0 0 8px">Основной рабочий процесс: паспорт объекта → проверка фактов → генерация и редактура объявления. Используйте подтверждённые сведения; неподтверждённые факты не попадут в текст.</p>
+  <p class="hint" style="margin:0 0 14px">Начните с создания или открытия паспорта и загрузки имеющихся материалов. Сбор с сайта застройщика, ручное добавление фактов и профиль покупателя — дополнительные инструменты, используйте их только при необходимости.</p>
   <nav aria-label="Этапы подготовки объявления" style="display:flex;flex-wrap:wrap;gap:8px">
     <a class="copy" href="#passport-workspace">1. Паспорт объекта</a>
     <a class="copy" href="#passport-fact-registry">2. Проверка фактов</a>
     <a class="copy" href="#passport-copy-generation">3. Создание объявления</a>
     <a class="copy" href="#passport-copy-results">4. Проверка и экспорт</a>
-    <a class="copy" href="#passport-version-history">5. История паспорта и решение менеджера</a>
+    <a class="copy" href="#passport-version-history">5. История версий и решение менеджера</a>
   </nav>
 </section>
 <section id="passport-workspace" style="margin:24px 0 0">
