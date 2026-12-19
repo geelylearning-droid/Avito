@@ -464,3 +464,15 @@ test("lead-magnet attachment endpoint binds explicit rights, owner, validity and
   const aiCopywriter = readFileSync(new URL("../src/application/content/ai-copywriter.ts", import.meta.url), "utf8");
   assert.ok(aiCopywriter.includes("leadMagnetAttestations"), "the generated content version must retain the exact operational asset evidence for re-review");
 });
+
+test("variant comparison explains buyer task and argument without presenting automated rank as a winner", () => {
+  const start = source.indexOf("function passportRenderVariantComparison(variants)");
+  const end = source.indexOf("function passportRenderCopyVariant", start);
+  const renderer = source.slice(start, end);
+  assert.ok(renderer.includes("item.strategy.buyerNeed"), "comparison must show the buyer task for each variant");
+  assert.ok(renderer.includes("item.strategy.primaryArgument"), "comparison must explain each variant's main argument");
+  assert.ok(renderer.includes("item.strategy.narrativeLogic"), "comparison must explain the narrative logic");
+  assert.ok(renderer.includes("не рекомендация выбирать его без чтения текста"), "technical ordering must not be presented as a content winner");
+  assert.ok(renderer.includes("Выбирайте основной вариант после чтения всех текстов"), "the manager remains responsible for choosing the main version");
+  assert.ok(renderer.includes("Факты и параметры") && renderer.includes("Сценарий жизни") && renderer.includes("Рациональный выбор"), "technical angle identifiers must be translated into manager-facing labels");
+});
