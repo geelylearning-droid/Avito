@@ -170,6 +170,8 @@ export interface PassportMediaAsset {
   leadMagnet?: {
     ownerId: string;
     approvalStatus: "APPROVED" | "PENDING" | "REJECTED";
+    approvedBy: string;
+    approvedAt: string;
     validUntil: string;
     deliveryChannels: readonly ("AVITO_CHAT" | "EMAIL" | "OTHER")[];
     deliverableSummary: string;
@@ -695,6 +697,8 @@ export function validatePropertyPassportDraft(
           !isNonEmpty(media.rightsConfirmedBy) || !isValidDate(media.rightsConfirmedAt) ||
           Date.parse(media.rightsConfirmedAt ?? "") > Date.parse(asOf) ||
           asset.approvalStatus !== "APPROVED" ||
+          !isNonEmpty(asset.approvedBy) || !isValidDate(asset.approvedAt) ||
+          Date.parse(asset.approvedAt ?? "") > Date.parse(asOf) ||
           !isNonEmpty(asset.ownerId) || !isValidDate(asset.validUntil) ||
           Date.parse(asset.validUntil) <= Date.parse(asOf) ||
           !asset.deliveryChannels.includes("AVITO_CHAT") ||
