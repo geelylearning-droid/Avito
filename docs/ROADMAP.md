@@ -953,12 +953,11 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.48 — Evidence-backed lead-magnet operational readiness
 
-**Status: NEXT IMPLEMENTATION; contract audit completed on current `main`.**
+**Status: IMPLEMENTED IN PR #326; CI pending.** The existing `ReadyLeadMagnet` contract now accepts an optional `operationalEvidence` attestation and the existing Description Intelligence / new-build acceptance paths require it for a promised asset.
 
-- Extend the existing `ReadyLeadMagnet` contract in place; do not create a second asset registry, delivery engine, event store or readiness model.
-- Current contract contains only `kind`, `title`, boolean `ready / approved / deliverable`, and optional `deliverySla / deliverableSummary`. These declarations do not prove that a concrete asset exists, is current, approved for sharing, assigned to an owner or deliverable through the promised channel.
-- Define production readiness as fail-closed and evidence-backed: concrete asset/file reference or an explicitly renderable in-chat artifact; accountable owner; approval/rights status; validity/expiry; permitted delivery channel (Avito chat first); and an SLA tied to an accountable, confirmed process.
-- Keep synthetic demo fixtures explicitly typed/labeled as synthetic-only; they must never satisfy production readiness or create a real delivery promise.
-- A delivery proof/event should identify the exact asset, recipient/conversation, channel and timestamp. Reuse an existing event/log if available; do not add persistence until the current delivery/event architecture has been checked.
-- Block asset-backed CTA promises when any required evidence or delivery capability is absent, expired, unapproved or unowned. Do not treat content review, listing approval or publication approval as asset-delivery approval.
-- Before implementation, inspect existing asset/file references, consent/rights, operator ownership, channel and event contracts across the repository; add only missing fields and checks. No live messaging, account action, API spend or publication.
+- Evidence links to the existing passport `mediaId` and `artifactId`, plus a locator and SHA-256; no second asset registry or storage was added.
+- Production readiness fails closed unless a named owner, confirmed rights and sharing approval, unexpired validity, Avito-chat delivery capability, and an SLA with confirmer, timestamp and process reference are present.
+- `syntheticOnly` evidence is explicitly rejected by the production readiness helper. Existing synthetic demo fixtures remain demo-only and cannot satisfy this contract.
+- Boolean `ready / approved / deliverable` declarations and a free-form SLA alone no longer qualify.
+- Delivery proof/event persistence remains deferred: the current repository audit did not establish an existing delivery event contract, and no new event store was introduced. A real send/recipient/time proof is required before claiming that fulfilment happened, but is not yet persisted by this change.
+- No live messaging, account action, API spend or publication. CI and operator acceptance remain separate.

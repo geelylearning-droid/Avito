@@ -46,8 +46,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.match(variant.description, /Напишите в чат «(?:ПЛАН|СРАВНЕНИЕ)»/);
       assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "cta_generic"), false);
       assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
-      assert.equal(variant.newBuildAcceptance?.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, true);
-      assert.equal(variant.newBuildAcceptance?.checks.find((check) => check.id === "L2_VALUE_AND_SLA")?.passed, true, `${scenario.id}/${variant.angle}: ${JSON.stringify({ cta: variant.critique.intelligence.quality.cta, issues: variant.critique.intelligence.quality.issues.map((issue) => issue.code), check: variant.newBuildAcceptance?.checks.find((check) => check.id === "L2_VALUE_AND_SLA") })}`);
+      assert.equal(variant.newBuildAcceptance?.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false, "synthetic-only lead magnets cannot satisfy production readiness");
+      assert.equal(variant.newBuildAcceptance?.checks.find((check) => check.id === "L2_VALUE_AND_SLA")?.passed, false, "synthetic demo SLA is not an operational promise");
       assert.ok(variant.usedFacts.every((fact) =>
         fact.source === "operator" && fact.sourceRecordId === "synthetic-demo-only"));
       assert.equal(variant.newBuildAcceptance?.status, "NEEDS_DATA");
@@ -95,8 +95,8 @@ test("synthetic demo re-reviews an edit against the selected buyer scenario with
   assert.equal(result.newBuildAcceptance.status, "NEEDS_DATA");
   assert.ok(result.critique.issues.length > 0);
   assert.equal(result.critique.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
-  assert.equal(result.newBuildAcceptance.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, true);
-  assert.equal(result.newBuildAcceptance.checks.find((check) => check.id === "L2_VALUE_AND_SLA")?.passed, true);
+  assert.equal(result.newBuildAcceptance.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
+  assert.equal(result.newBuildAcceptance.checks.find((check) => check.id === "L2_VALUE_AND_SLA")?.passed, false);
   assert.equal(result.critique.issues.some((issue) =>
     issue.code === "angle_buyer_goal_supports_investment_angle"), false);
 });

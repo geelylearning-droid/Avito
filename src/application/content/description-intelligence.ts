@@ -18,6 +18,50 @@ export interface ReadyLeadMagnet {
   deliverable: boolean;
   deliverySla?: string;
   deliverableSummary?: string;
+  /** References the existing passport media/artifact; this is not a second asset registry. */
+  operationalEvidence?: {
+    passportMediaId: string;
+    passportArtifactId: string;
+    assetLocator: string;
+    sha256: string;
+    ownerId: string;
+    rightsStatus: "CONFIRMED" | "PENDING" | "DENIED" | "UNKNOWN";
+    approvalStatus: "APPROVED" | "PENDING" | "REJECTED";
+    validUntil: string;
+    deliveryChannels: readonly ("AVITO_CHAT" | "EMAIL" | "OTHER")[];
+    sla: {
+      duration: string;
+      confirmedBy: string;
+      confirmedAt: string;
+      processRef: string;
+    };
+    /** Synthetic demo assets can never satisfy production readiness. */
+    syntheticOnly?: true;
+  };
+}
+
+/** Fail-closed production readiness; boolean declarations alone are insufficient. */
+export function isOperationallyReadyLeadMagnet(asset: ReadyLeadMagnet, asOf = new Date().toISOString()): boolean {
+  const evidence = asset.operationalEvidence;
+  if (!asset.ready || !asset.approved || !asset.deliverable ||
+      !asset.deliverySla?.trim() || !asset.deliverableSummary?.trim() ||
+      !evidence || evidence.syntheticOnly === true ||
+      !evidence.passportMediaId.trim() || !evidence.passportArtifactId.trim() ||
+      !evidence.ownerId.trim() || !evidence.sla.confirmedBy.trim() ||
+      !evidence.sla.processRef.trim() ||
+      !Number.isFinite(Date.parse(evidence.sla.confirmedAt)) ||
+      Date.parse(evidence.sla.confirmedAt) > Date.parse(asOf) ||
+      !Number.isFinite(Date.parse(evidence.validUntil)) ||
+      Date.parse(evidence.validUntil) <= Date.parse(asOf) ||
+      !/^[a-f0-9]{64}$/i.test(evidence.sha256) ||
+      !/^(?:https?:\/\/[^\s]+|artifact:[A-Za-z0-9_-]{1,128})$/i.test(evidence.assetLocator) ||
+      evidence.rightsStatus !== "CONFIRMED" ||
+      evidence.approvalStatus !== "APPROVED" ||
+      !evidence.deliveryChannels.includes("AVITO_CHAT") ||
+      !/^(?:в течение\s+)?\d+\s*(?:минут[а-яё]*|час[а-яё]*|рабочих?\s+дн[а-яё]*)$/i.test(evidence.sla.duration)) {
+    return false;
+  }
+  return true;
 }
 export type BuyerBriefNeedType = "HARD_REQUIREMENT" | "PREFERENCE" | "CONCERN";
 export interface BuyerBriefInput {
