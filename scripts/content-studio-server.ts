@@ -1017,7 +1017,7 @@ function passportRenderVariantComparison(variants){
   }).join("")+'</ol>'+
   '<p class="hint">Порядок не отменяет обязательную проверку фактов, материалов и подтверждение сотрудника перед публикацией.</p></article>';
 }
-function passportRenderCopyVariant(variant,saved){
+function passportRenderCopyVariant(variant,saved,context={}){
  const strategy=variant.strategyMap||{};
  const facts=variant.usedFacts||[];
  const supportKeys=strategy.supportingFactKeys||[];
@@ -1037,7 +1037,7 @@ function passportRenderCopyVariant(variant,saved){
  const issueSummary=issues.length
   ?'<p><strong>Что требует внимания:</strong> '+issues.length+' замечаний критика. '+esc(issues.slice(0,2).map(item=>item.reason||item.message).join(" · "))+'</p>'
   :'<p><strong>Слабые места:</strong> критик не обнаружил замечаний; это не подтверждает качество реальной конверсией.</p>';
- return '<article class="result" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'">'+
+ return '<article class="result" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'" data-passport-id="'+esc(context.passportId||"")+'" data-passport-version="'+esc(context.passportVersion||"")+'" data-selected-lot-id="'+esc(context.selectedLotId||"")+'" data-construction-stage="'+esc(context.constructionStage||"")+'">'+
   '<div class="result-top"><strong>'+esc(variant.angle)+'</strong><span class="verdict '+statusClass+'">'+esc(variant.complianceStatus)+'</span></div>'+
   '<p data-passport-edit-readiness><strong>Готовность:</strong> '+esc(readiness)+'</p>'+
   '<div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(variant.title)+'"></div>'+
@@ -1086,7 +1086,7 @@ async function passportGenerateFromSelectedLot(){
   const issueCards=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.severity)+' · '+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
   const structured=data.displayedCharacteristics||[];
   const structuredCard='<article class="result" data-structured-characteristics><h3>Характеристики для Avito</h3><p class="hint">Эти значения получены из подтверждённых фактов выбранной квартиры. Переносите их в структурированные поля объявления, а не дублируйте все значения в описании.</p><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>';
-  results.innerHTML=issueCards+structuredCard+passportRenderVariantComparison(data.variants||[])+(data.variants||[]).map(variant=>passportRenderCopyVariant(variant,data.saved)).join("");
+  results.innerHTML=issueCards+structuredCard+passportRenderVariantComparison(data.variants||[])+(data.variants||[]).map(variant=>passportRenderCopyVariant(variant,data.saved,{passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:data.selectedLotId,constructionStage:data.constructionStage})).join("");
  wireCriticFeedback(results);
  }catch(error){status.textContent=error.message||"Не удалось создать объявление.";}
  finally{button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0||passportCopyReadinessBlocked;}
@@ -1189,10 +1189,10 @@ passportCopyResults.addEventListener("click",async(event)=>{
  button.disabled=true;status.textContent="Сохраняем новую редакцию и повторно запускаем проверки…";
  try{
   const response=await fetch("/api/property-passport/review-edit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
-   passportId:passportWorkspaceState.passportId,
-   passportVersion:passportWorkspaceState.version,
-   selectedLotId:document.getElementById("passport-copy-lot").value,
-   constructionStage:document.getElementById("passport-copy-stage").value,
+   passportId:card.getAttribute("data-passport-id"),
+   passportVersion:Number(card.getAttribute("data-passport-version")),
+   selectedLotId:card.getAttribute("data-selected-lot-id"),
+   constructionStage:card.getAttribute("data-construction-stage"),
    originalVersionId,angle,title,description
   })});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Повторная проверка не выполнена.");
@@ -2748,6 +2748,7 @@ const server = createServer(async (req, res) => {
           passportId: result.passportId,
           passportVersion: result.passportVersion,
           selectedLotId: result.selectedLotId,
+          constructionStage: raw.constructionStage,
           intakeStatus: result.intakeStatus,
           issues: result.issues,
           displayedCharacteristics: result.input?.displayedCharacteristics ?? [],
