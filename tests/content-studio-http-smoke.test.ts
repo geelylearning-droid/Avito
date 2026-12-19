@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { createServer } from "node:net";
+import { once } from "node:events";
+import test from "node:test";
+
+async function reservePort(): Promise<number> {
+  const probe = createServer();
+  probe.listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const address = probe.address();
+  if (!address || typeof address === "string") throw new Error("Could not reserve a local port");
+  const port = address.port;
+  await new Promise<void>((resolve, reject) => probe.close((error) => error ? reject(error) : resolve()));
+  return port;
+}
+
+async function waitForServer(baseUrl: string, child: ChildProcessWithoutNullStreams): Promise<void> {
+  const deadline = Date.now() + 15_000;
+  let lastError: unknown;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) throw new Error("Content Studio exited before becoming ready");
+    try {
+      const response = await fetch(baseUrl + "/health");
+      if (response.ok) return;
+    } catch (error) {
+      lastError = error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 75));
+  }
+  throw new Error("Content Studio did not become ready: " + String(lastError));
+}
+
+test("Content Studio serves the synthetic generation and edit/re-review flow over loopback HTTP", { timeout: 45_000 }, async () => {
+  const port = await reservePort();
+  const baseUrl = "http://127.0.0.1:" + port;
+  const env = { ...process.env };
+  delete env.OPENAI_API_KEY;
+  delete env.DATABASE_URL;
+  env.CONTENT_STUDIO_HOST = "127.0.0.1";
+  env.CONTENT_STUDIO_PORT = String(port);
+  env.PORT = String(port);
+
+  const child = spawn(process.execPath, ["--import", "tsx", "scripts/content-studio-server.ts"], {
+    cwd: process.cwd(),
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let stderr = "";
+  child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
+
+  try {
+    await waitForServer(baseUrl, child);
+
+    const page = await fetch(baseUrl + "/");
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.match(html, /Демонстрация без API и реальных данных/);
+    assert.match(html, /Запустить синтетическую демонстрацию/);
+    assert.match(html, /Повторно проверить после правки/);
+
+    const generatedResponse = await fetch(baseUrl + "/api/synthetic-demo", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    });
+    assert.equal(generatedResponse.status, 200);
+    const generated = await generatedResponse.json() as {
+      model: string;
+      saved: boolean;
+      published: boolean;
+      variants: Array<{ angle: string; title: string; description: string; complianceStatus: string }>;
+    };
+    assert.equal(generated.model, "deterministic-synthetic-demo");
+    assert.equal(generated.saved, false);
+    assert.equal(generated.published, false);
+    assert.deepEqual(generated.variants.map((variant) => variant.angle), [
+      "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
+    ]);
+    assert.ok(generated.variants.every((variant) => variant.title && variant.description));
+    assert.ok(generated.variants.every((variant) => variant.complianceStatus === "BLOCKED"));
+
+    const editedDescription = "Отредактированный тестовый текст. Напишите в чат.";
+    const reviewResponse = await fetch(baseUrl + "/api/synthetic-demo/review", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        angle: "LIFESTYLE",
+        title: "Тестовый заголовок квартиры",
+        description: editedDescription,
+      }),
+    });
+    assert.equal(reviewResponse.status, 200);
+    const reviewed = await reviewResponse.json() as {
+      description: string;
+      complianceStatus: string;
+      saved: boolean;
+      published: boolean;
+      newBuildAcceptance: { status: string };
+      critique: { issues: unknown[] };
+    };
+    assert.equal(reviewed.description, editedDescription);
+    assert.equal(reviewed.complianceStatus, "BLOCKED");
+    assert.equal(reviewed.saved, false);
+    assert.equal(reviewed.published, false);
+    assert.equal(reviewed.newBuildAcceptance.status, "NEEDS_DATA");
+    assert.ok(reviewed.critique.issues.length > 0);
+
+    const invalidReview = await fetch(baseUrl + "/api/synthetic-demo/review", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ angle: "UNKNOWN", title: "x", description: "y" }),
+    });
+    assert.equal(invalidReview.status, 400);
+  } finally {
+    child.kill("SIGTERM");
+    await Promise.race([
+      once(child, "exit"),
+      new Promise((resolve) => setTimeout(resolve, 3_000)),
+    ]);
+    if (child.exitCode === null) child.kill("SIGKILL");
+    if (child.exitCode !== 0 && child.exitCode !== null) {
+      assert.equal(child.exitCode, 0, "Content Studio child process failed: " + stderr);
+    }
+  }
+});
