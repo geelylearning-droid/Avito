@@ -711,13 +711,29 @@ cards.addEventListener("click",async(event)=>{
  const target=event.target instanceof Element?event.target:null;if(!target)return;
  const reviewButton=target.closest("button[data-operator-review]");
  if(reviewButton){
-  const card=reviewButton.closest(".result"),versionId=card?.dataset.versionId,decision=reviewButton.dataset.operatorReview;
-  if(!versionId||!decision)return;
-  const rationale=window.prompt(decision==="APPROVED"?"Почему вы одобряете эту версию?":decision==="REJECTED"?"Почему версия отклонена?":"Что необходимо исправить?","");
-  if(rationale===null||rationale.trim().length<8){historyStatus.textContent="Для решения нужно пояснение минимум из 8 символов.";return;}
-  const reviewerLabel=window.prompt("Подпись проверяющего (не является проверкой личности):","Менеджер");
-  if(reviewerLabel===null||reviewerLabel.trim().length<2){historyStatus.textContent="Укажите подпись проверяющего.";return;}
-  reviewButton.disabled=true;historyStatus.textContent="Сохраняем решение менеджера…";
+  const card=reviewButton.closest(".result"),decision=reviewButton.dataset.operatorReview;
+  if(!card||!decision)return;
+  const existing=card.querySelector("[data-operator-review-form]");
+  if(existing){existing.remove();return;}
+  const labels={APPROVED:"Одобрение менеджером",REJECTED:"Отклонение версии",NEEDS_CHANGES:"Возврат на доработку"};
+  const form=document.createElement("section");form.dataset.operatorReviewForm="true";form.className="facts";
+  form.innerHTML='<strong>'+esc(labels[decision]||"Решение менеджера")+'</strong><div class="field"><label>Пояснение <span class="muted">— минимум 8 символов</span></label><textarea data-operator-review-rationale minlength="8" maxlength="1500" rows="3" required placeholder="Что именно проверено или что необходимо исправить?"></textarea></div><div class="field"><label>Подпись проверяющего</label><input data-operator-review-label minlength="2" maxlength="120" required value="Менеджер" autocomplete="name"></div><div class="result-actions"><button class="copy" type="button" data-submit-operator-review="'+esc(decision)+'">Сохранить решение</button><button class="copy" type="button" data-cancel-operator-review>Отмена</button></div><p class="hint">Подпись фиксируется как введённый текст и не подтверждает личность пользователя.</p>';
+  card.querySelector("[data-operator-review]")?.closest(".result-actions")?.after(form);
+  form.querySelector("textarea")?.focus();
+  return;
+ }
+ const cancelReview=target.closest("button[data-cancel-operator-review]");
+ if(cancelReview){cancelReview.closest("[data-operator-review-form]")?.remove();return;}
+ const submitReview=target.closest("button[data-submit-operator-review]");
+ if(submitReview){
+  const form=submitReview.closest("[data-operator-review-form]"),card=submitReview.closest(".result");
+  const versionId=card?.dataset.versionId,decision=submitReview.dataset.submitOperatorReview;
+  const rationale=form?.querySelector("[data-operator-review-rationale]")?.value;
+  const reviewerLabel=form?.querySelector("[data-operator-review-label]")?.value;
+  if(!versionId||!decision||typeof rationale!=="string"||rationale.trim().length<8||typeof reviewerLabel!=="string"||reviewerLabel.trim().length<2){
+   historyStatus.textContent="Добавьте пояснение от 8 символов и подпись проверяющего от 2 символов.";return;
+  }
+  submitReview.disabled=true;historyStatus.textContent="Сохраняем решение менеджера…";
   try{
    const response=await fetch("/api/versions/"+encodeURIComponent(versionId)+"/operator-review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision,rationale:rationale.trim(),reviewerLabel:reviewerLabel.trim()})});
    const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить решение");
@@ -725,7 +741,7 @@ cards.addEventListener("click",async(event)=>{
    if(!refreshed.ok)throw new Error(historyData.error||"Не удалось обновить историю");
    renderVersions(historyData.versions||[]);
    historyStatus.textContent="Решение менеджера зафиксировано отдельно от автоматической проверки.";
-  }catch(error){historyStatus.textContent=error instanceof Error?error.message:"Ошибка сохранения решения";reviewButton.disabled=false;}
+  }catch(error){historyStatus.textContent=error instanceof Error?error.message:"Ошибка сохранения решения";submitReview.disabled=false;}
   return;
  }
  const openButton=target.closest("button[data-open-passport-editor]");
