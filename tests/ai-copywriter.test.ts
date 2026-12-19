@@ -40,6 +40,22 @@ test("reviewed content persists the buyer strategy map alongside grounded claims
   assert.deepEqual(reviewed?.content.generator?.strategyMap, strategyMap);
 });
 
+test("new-build variants without a strategy map are sent to editorial review", async () => {
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира",
+        description: "Квартира с подтверждёнными параметрами объекта.",
+        usedFactKeys: [],
+      }];
+    },
+  };
+  const reviewed = await createReviewedVariants(model, { property, facts: [], newBuild: true });
+  assert.ok(reviewed[0]?.critique.issues.some((issue) => issue.code === "variant_strategy_map_missing"));
+  assert.equal(reviewed[0]?.content.complianceStatus, "REVIEW");
+});
+
 test("AI variant cannot smuggle an unsupported fact key into claims", async () => {
   const model: CopywriterModel = {
     async generate() {
