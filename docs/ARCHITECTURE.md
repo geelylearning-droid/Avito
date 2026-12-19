@@ -470,3 +470,8 @@ The next integration layer should first read/adapt these existing records into a
 ### Characteristics-to-description overlap handoff
 
 The passport-backed new-build generator derives the structured LOT characteristics supplied to Description Intelligence from the same verified, lot-scoped facts admitted by the passport adapter. The handoff is centralized in `buildDisplayedCharacteristics` and passes buyer-visible characteristic values (not UI labels) for room count, total area, floor/building floors, price, handover and finish, so exact values such as `42,6 м²` can be matched against natural description wording. `createReviewedVariants` forwards these values to the existing overlap diagnostic. Missing structured characteristics remain `NOT_CHECKED`; the diagnostic does not claim semantic-paraphrase detection. Candidate, conflicted, stale, rejected and unknown passport observations remain excluded. This is a draft-quality diagnostic only and does not approve or publish an Avito listing.
+
+
+## Mandatory development operating method
+
+All repository work follows the canonical [Development method](DEVELOPMENT_METHOD.md). This is an architectural constraint on how the product is built and maintained, not an optional team preference. Scenario completion is the unit of progress; implementation, focused regression coverage and required documentation are batched into one coherent delivery. Routine work targets main directly. The method preserves provenance, applicability, immutable version lineage, fail-closed acceptance, manager approval and export controls; it reduces process fragmentation, not product safeguards. Conflicting older branch/PR/commit guidance is superseded by the canonical policy.

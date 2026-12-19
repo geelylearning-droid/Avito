@@ -1,16 +1,28 @@
 # Contributing
 
-1. Keep `main` stable.
-2. Create a separate branch for each change.
-3. Keep commits focused and descriptive.
-4. Open a Pull Request before merging substantial changes.
-5. Add or update tests for behavior changes.
-6. Never commit secrets, access tokens, API credentials, personal data, or production dumps.
-7. Document architectural decisions and safety-sensitive changes.
+This repository follows the mandatory [Development method](docs/DEVELOPMENT_METHOD.md). Read it before making changes. It is the single source of truth and overrides older branch-per-change / mandatory-PR guidance.
 
-## Suggested branch names
+## Required workflow
 
-- `feature/<name>`
-- `fix/<name>`
-- `docs/<name>`
-- `chore/<name>`
+1. Start from the current main, roadmap, and latest CI state.
+2. Select one valuable end-to-end operator scenario and define its completion criteria.
+3. Trace the full UI/API/domain/persistence/version/review/export path before editing.
+4. Batch cohesive implementation, focused regression coverage, and required documentation into one logical package.
+5. Review the complete diff, then run relevant CI for the coherent package.
+6. Fix root causes, report CI truthfully, and update roadmap/evidence.
+7. Deliver routine work directly to main in one logical commit where practical. Do not create routine feature branches or PRs.
+
+## Quality and safety
+
+- Tests must protect meaningful behavior or a demonstrated/high-impact risk; do not optimize for test count.
+- Preserve provenance, applicability, exact version lineage, stale-state isolation, fail-closed checks, manager approval and export safety.
+- Do not create duplicate generators, critics, workflows or scoring layers when existing systems can be completed.
+- Do not require owner-side local commands, infrastructure setup, credentials or technical testing.
+- Do not incur unapproved API spend, paid hosting, live account access or publication.
+- Never claim unverified browser, database, live-model or business acceptance.
+
+## Exceptions
+
+Only an explicit owner decision or a technical constraint that makes the default unsafe may justify a deviation. Reconcile the current main head before writing; never overwrite concurrent work or force-push to bypass a conflict. Document any lasting method change in the canonical policy and linked architecture/roadmap docs.
+
+Do not commit secrets, access tokens, API credentials, personal data or production dumps.
