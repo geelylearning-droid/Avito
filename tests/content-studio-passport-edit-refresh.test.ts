@@ -279,6 +279,7 @@ test("fact review and applicability writes cannot replace a different or advance
   assert.ok(applicability.includes("const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version"), "applicability writes must capture the initiating passport and version");
   assert.ok(applicability.includes('encodeURIComponent(requestedPassportId)+"/applicability"'), "applicability writes must target the captured passport");
   assert.ok(applicability.includes("passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion"), "late applicability responses must not overwrite a switched or advanced workspace");
+  assert.ok(applicability.includes("passportWorkspaceState?.version!==data.version.version)return;"), "post-refresh applicability status must remain bound to the version created by that request");
   assert.ok(applicability.includes("passportWorkspaceState?.version===expectedVersion)passportStatus.textContent=error.message"), "late applicability errors must not overwrite current workspace status");
 
   const reviewStart = source.indexOf('document.getElementById("passport-candidate-results").addEventListener("click"');
@@ -287,5 +288,6 @@ test("fact review and applicability writes cannot replace a different or advance
   assert.ok(review.includes("const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version"), "fact decisions must capture the initiating passport and version");
   assert.ok(review.includes('encodeURIComponent(requestedPassportId)+"/review"'), "fact decisions must target the captured passport");
   assert.ok(review.includes("passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion"), "late fact decisions must not overwrite a switched or advanced workspace");
+  assert.ok(review.includes("passportWorkspaceState?.version!==data.version.version)return;"), "post-refresh fact-review UI updates must remain bound to the version created by that request");
   assert.ok(review.includes("passportWorkspaceState?.version===expectedVersion)passportStatus.textContent=error.message"), "late fact-decision errors must not overwrite current workspace status");
 });
