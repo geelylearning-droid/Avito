@@ -9,11 +9,11 @@ export interface ContentValidationResult {
 export function validateContent(
   content: ContentVersion,
   facts: readonly VerifiedPropertyFact[],
-  maxTitleLength = 50,
+  maxTitleLength?: number,
 ): ContentValidationResult {
   const issues: string[] = [];
   if (!content.title.trim()) issues.push("title_empty");
-  if (content.title.length > maxTitleLength) issues.push("title_too_long");
+  if (maxTitleLength !== undefined && content.title.length > maxTitleLength) issues.push("title_too_long");
   if (/https?:\/\/|www\.|@/i.test(content.description)) issues.push("external_contact_or_url");
   if (/\b(скидка|акция|выгодно)\b/i.test(content.title)) issues.push("unverified_promotional_title");
   const titleLetters = content.title.match(/[А-ЯЁA-Z]/gi) ?? [];
