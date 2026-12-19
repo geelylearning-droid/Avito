@@ -1121,7 +1121,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.58 — Block manager approval when the source passport has advanced (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; FINAL CI VERIFICATION PENDING.** Store guard commit `3f9830c1fd4dc21094fef96fbf8dc09edf2fc3fb` and focused unit tests `c7d49f764951328c59851dd280822ec0c5df55ec` passed CI run `50510539231` (run 4683: repository sanity, TypeScript and full test suite). A PostgreSQL migration-chain regression was added in `3e1b0361286cde668020b4b7990cfad6d82ca001`; run `50510599675` (run 4684) is still initializing its test containers.
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED.** Store guard commit `3f9830c1fd4dc21094fef96fbf8dc09edf2fc3fb`, focused unit test `c7d49f764951328c59851dd280822ec0c5df55ec`, and PostgreSQL migration-chain regression `3e1b0361286cde668020b4b7990cfad6d82ca001` passed CI run `50510599675` (run 4684), including repository sanity, TypeScript, unit tests and PostgreSQL migration-chain integration.
 
 - Approval now checks the exact source passport ID/version saved in the content version against the latest persisted passport version.
 - If the passport advanced, the old generated copy cannot be approved even if its editorial status is PASSED and New Build Acceptance is READY. The operator must regenerate and review against the current passport.
@@ -1166,7 +1166,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.62 — Block copying passport-backed exports after source passport changes (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.** Feature commits `389ca17bbf6615168326a8ef0528f891258e59ee`, `ae7f04b3d2c7e5dd1da249fcc19e397759c2fcca`, and `a8c95e234e15b73702ed2b29f7e30f7a1f21c843`; focused regressions `71772bc232637b6746afaeac1b8d0dd8c1a52812`, `aad516134babf70aeb791208aaf2675ec9a296cb`, and `aa2c52b3630c43fb5ed3a722359b92056240f210`.
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED.** Feature commits `389ca17bbf6615168326a8ef0528f891258e59ee`, `ae7f04b3d2c7e5dd1da249fcc19e397759c2fcca`, and `a8c95e234e15b73702ed2b29f7e30f7a1f21c843`; focused regressions `71772bc232637b6746afaeac1b8d0dd8c1a52812`, `aad516134babf70aeb791208aaf2675ec9a296cb`, and `aa2c52b3630c43fb5ed3a722359b92056240f210`. CI run `50512220357` (run 4713) passed TypeScript, the full test suite and repository sanity; follow-up docs run `50512269446` (run 4714) also passed.
 
 - Passport-backed export cards carry an explicit source-freshness state. Refreshing the exact passport immediately compares its latest version with every open card for that passport; when the source has advanced, all copy actions (title, description, structured characteristics and copy-all) are disabled. Version-history refresh also applies the persisted source-freshness read model.
 - The delegated copy handler independently rejects stale cards, so the protection does not rely only on a disabled button.
