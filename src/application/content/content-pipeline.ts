@@ -3,6 +3,7 @@ import type { CopyVariant, CopywriterInput, CopywriterModel } from "./ai-copywri
 import { generateCopyVariants, variantToContentVersion } from "./ai-copywriter.js";
 import { critiqueCopy, type CritiqueResult } from "./copy-critic.js";
 import { evaluateNewBuildCopyAcceptance, type NewBuildCopyAcceptanceReport } from "./newbuild-copy-acceptance.js";
+import { isVerifiedFactExpressedInText } from "./semantic-intelligence.js";
 
 export interface ReviewedContent {
   angle: CopyVariant["angle"];
@@ -238,6 +239,12 @@ export async function createReviewedVariants(
     ).map((fact) => fact.key));
     const unsupportedKeys = [...declaredKeys].filter((key) => !trustedKeys.has(key));
     if (unsupportedKeys.length) problems.push("стратегия ссылается на неподтверждённые или отсутствующие факты: " + unsupportedKeys.join(", "));
+    const factByKey = new Map(input.facts.map((fact) => [fact.key, fact]));
+    const unexpressedKeys = [...declaredKeys].filter((key) => {
+      const fact = factByKey.get(key);
+      return !!fact && trustedKeys.has(key) && !isVerifiedFactExpressedInText(fact, variant.description);
+    });
+    if (unexpressedKeys.length) problems.push("опорные факты стратегии не выражены в тексте варианта: " + unexpressedKeys.join(", "));
     if (!problems.length) continue;
     const affected = reviewed.find((item) => item.angle === variant.angle);
     if (!affected) continue;
