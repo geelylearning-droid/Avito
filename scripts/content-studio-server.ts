@@ -1160,7 +1160,7 @@ passportCopyResults.addEventListener("click",async(event)=>{
   const issues=data.critique?.issues||[],blockers=data.newBuildAcceptance?.hardBlockers||[];
   const ready=data.complianceStatus==="PASSED"&&data.newBuildAcceptance?.status==="READY"&&blockers.length===0;
   const readiness=data.complianceStatus==="BLOCKED"?"Не готово: есть блокирующие условия.":ready?"Автоматические проверки пройдены. Требуется отдельное решение менеджера.":"Требуется редакторская проверка: есть замечания или недостающие данные.";
-  status.textContent="Сохранено как новая версия · "+data.complianceStatus+" · замечаний: "+issues.length+" · блокеров готовности: "+blockers.length+(ready?" · можно передать на решение менеджера":" · не готово к публикации")+". Исходная версия сохранена в истории.";
+  status.textContent="Сохранено как новая версия · "+data.complianceStatus+" · замечаний: "+issues.length+" · блокеров готовности: "+blockers.length+(data.automatedChecksPassed?" · автоматические проверки пройдены":" · автоматические проверки не пройдены")+" · решение менеджера: не принято · публикация: запрещена. Исходная версия сохранена в истории.";
   const readinessNode=card.querySelector("[data-passport-edit-readiness]");
   if(readinessNode)readinessNode.innerHTML="<strong>Готовность:</strong> "+esc(readiness);
   const summaryNode=card.querySelector("[data-passport-edit-issue-summary]");
@@ -2841,8 +2841,12 @@ const server = createServer(async (req, res) => {
           complianceStatus: result.content.complianceStatus,
           critique: result.critique,
           newBuildAcceptance: result.newBuildAcceptance,
-          publicationReady: result.content.complianceStatus === "PASSED" && result.newBuildAcceptance?.status === "READY",
-          note: "Редакция сохранена отдельной версией после повторного запуска существующих Copy Critic и New Build Acceptance. Публикация не выполняется.",
+          automatedChecksPassed: result.content.complianceStatus === "PASSED" &&
+            result.newBuildAcceptance?.status === "READY" &&
+            (result.newBuildAcceptance.hardBlockers?.length ?? 0) === 0,
+          managerDecision: "NOT_REVIEWED",
+          publicationReady: false,
+          note: "Редакция сохранена отдельной версией. Автоматические проверки не означают одобрение менеджером или разрешение на публикацию.",
         });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось повторно проверить редакцию." });
