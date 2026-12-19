@@ -48,12 +48,15 @@ test("Buyer Brief preserves operator priorities and only maps trusted, unambiguo
   assert.deepEqual(result.buyerBrief.items[0]?.evidenceFactKeys, ["priceRubles"]);
   assert.equal(result.buyerBrief.items[0]?.evidenceStatus, "GROUNDED");
   assert.ok(result.buyerBrief.items[0]?.groundedCopyDirection);
+  assert.deepEqual(result.buyerBrief.items[1]?.evidenceFactKeys, ["priceRubles"]);
   assert.equal(result.buyerBrief.items[1]?.evidenceStatus, "GROUNDED");
-  assert.equal(result.buyerBrief.items[2]?.evidenceStatus, "AMBIGUOUS");
-  assert.deepEqual(result.buyerBrief.items[2]?.evidenceFactKeys, []);
-  assert.ok(result.buyerBrief.items[2]?.followUpQuestion);
-  assert.deepEqual(result.buyerBrief.items[3]?.evidenceFactKeys, ["transport"]);
-  assert.equal(result.buyerBrief.items[3]?.evidenceStatus, "GROUNDED");
+  assert.equal(result.buyerBrief.items[2]?.evidenceStatus, "GROUNDED");
+  assert.deepEqual(result.buyerBrief.items[2]?.evidenceFactKeys, ["layout"]);
+  assert.equal(result.buyerBrief.items[3]?.evidenceStatus, "AMBIGUOUS");
+  assert.deepEqual(result.buyerBrief.items[3]?.evidenceFactKeys, []);
+  assert.ok(result.buyerBrief.items[3]?.followUpQuestion);
+  assert.deepEqual(result.buyerBrief.items[4]?.evidenceFactKeys, ["transport"]);
+  assert.equal(result.buyerBrief.items[4]?.evidenceStatus, "GROUNDED");
 });
 
 test("explicit Buyer Brief priorities override defaults and add missing buyer-specific verification questions", () => {
