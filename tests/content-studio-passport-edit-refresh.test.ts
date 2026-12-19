@@ -69,6 +69,11 @@ test("generated passport drafts provide a direct route to manager review for the
   assert.ok(handler.includes("renderVersions(data.versions||[])"), "the existing manager decision controls must be reused");
 });
 
+test("new and edited passport exports distinguish manual publication from manager approval", () => {
+  assert.ok(source.includes('допуск к ручной публикации: не одобрен · размещение на Avito: вручную.'), "initial and edited drafts must not imply publication is an automated action");
+  assert.ok(source.includes('Исходная версия сохранена в истории.'), "edited versions must preserve the lineage notice");
+});
+
 test("manager version history displays the full append-only decision sequence", () => {
   const rendererStart = source.indexOf("function renderVersions(versions)");
   const rendererEnd = source.indexOf('cards.addEventListener("click"', rendererStart);
