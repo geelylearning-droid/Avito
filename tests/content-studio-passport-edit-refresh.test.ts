@@ -348,6 +348,7 @@ test("reopening a passport restores stored DOCX extraction and allows selecting 
   const openHandler = source.slice(openStart, openEnd);
   assert.ok(openHandler.includes("passportRenderDocxArtifactOptions()"), "opening a passport must populate its saved DOCX list");
   assert.ok(openHandler.includes("await passportLoadStoredDocxExtraction(passportArtifactId)"), "opening a passport must restore the selected document's fragments");
+  assert.ok(openHandler.includes("Паспорт открыт, но структуру DOCX восстановить не удалось"), "a corrupt document must not prevent the rest of the passport from opening");
   assert.ok(openHandler.includes('passportMappingRows.innerHTML="";passportMapButton.disabled=true'), "opening a passport must clear fragments from the previous workspace");
 
   const createStart = source.indexOf('passportCreateButton.addEventListener("click"');

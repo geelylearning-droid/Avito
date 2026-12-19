@@ -1397,7 +1397,7 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
   passportRenderDocxArtifactOptions();
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;
   passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+" · фактов "+(data.passport.facts||[]).length+".";
-  if(passportArtifactId)await passportLoadStoredDocxExtraction(passportArtifactId);
+  if(passportArtifactId){try{await passportLoadStoredDocxExtraction(passportArtifactId);}catch(error){passportStatus.textContent="Паспорт открыт, но структуру DOCX восстановить не удалось: "+(error instanceof Error?error.message:"ошибка чтения документа");}}
   await passportRefreshVersions();await passportRefreshFactRegistry();
  }catch(error){passportStatus.textContent=error.message;}
  finally{button.disabled=false;}
