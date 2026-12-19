@@ -32,7 +32,11 @@ export function buildPassportLeadMagnetAttestation(
   const media = version.snapshot.media.find((item) => item.id === input.mediaId);
   if (!media) throw new Error("Выбранный материал отсутствует в утверждённой версии паспорта.");
   if (!media.artifactId) throw new Error("У материала нет связанного исходного артефакта.");
-  if (media.rightsStatus !== "CONFIRMED") throw new Error("Права на материал не подтверждены в паспорте.");
+  if (media.rightsStatus !== "CONFIRMED" || !media.rightsConfirmedBy?.trim() ||
+      !media.rightsConfirmedAt || !Number.isFinite(Date.parse(media.rightsConfirmedAt)) ||
+      Date.parse(media.rightsConfirmedAt) > Date.parse(input.confirmedAt)) {
+    throw new Error("В паспорте отсутствует подтверждённое менеджером решение о правах на материал.");
+  }
   const artifact = version.snapshot.artifacts.find((item) => item.id === media.artifactId);
   if (!artifact || artifact.sourceId !== media.sourceId) {
     throw new Error("Исходный артефакт материала не найден в этой версии паспорта.");
