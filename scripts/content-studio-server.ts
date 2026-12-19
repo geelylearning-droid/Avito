@@ -56,7 +56,7 @@ import { approvePropertyPassportVersion } from "../src/application/property/appr
 import { updatePassportFactApplicability, type ApplicabilityDecision } from "../src/application/property/update-passport-fact-applicability.js";
 import { persistPassportApplicabilityDecision } from "../src/application/property/persist-passport-applicability-decision.js";
 import type { DocxPassportMapping } from "../src/integrations/property-collector/docx-passport-candidate-adapter.js";
-import { validatePropertyPassportDraft, type PropertyPassportDraft, type PassportScope } from "../src/domain/property-passport.js";
+import { validatePropertyPassportDraft, type PropertyPassportDraft, type PassportScope, type PassportMediaAsset } from "../src/domain/property-passport.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
 import { HostRateLimiter } from "../src/integrations/property-collector/host-rate-limiter.js";
 
@@ -2366,6 +2366,100 @@ const server = createServer(async (req, res) => {
         sendJson(res, 201, { passportId: passport.passportId, sourceId: passport.sources[0]?.id, subjectIds: { complexId, buildingId: buildingId || null, lotId: lotId || null }, version, passport, validation, persistence });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось создать паспорт." });
+      }
+      return;
+    }
+
+    const passportLeadMagnetMatch = req.method === "POST"
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/lead-magnet$/.exec(req.url ?? "")
+      : null;
+    if (passportLeadMagnetMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
+      const raw = await readBody(req, 12_000);
+      if (!isObject(raw) || raw.confirmRights !== true || raw.confirmApproval !== true ||
+          !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
+          typeof raw.artifactId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.artifactId) ||
+          !["COMPLEX", "BUILDING", "LOT"].includes(String(raw.subjectScope)) ||
+          typeof raw.subjectId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.subjectId) ||
+          !["PRESENTATION", "UNIT_PLAN", "VIDEO", "DOCUMENT", "OTHER"].includes(String(raw.kind)) ||
+          typeof raw.title !== "string" || !raw.title.trim() || raw.title.length > 200 ||
+          typeof raw.ownerId !== "string" || !raw.ownerId.trim() || raw.ownerId.length > 160 ||
+          typeof raw.validUntil !== "string" || !Number.isFinite(Date.parse(raw.validUntil)) ||
+          typeof raw.deliverableSummary !== "string" || !raw.deliverableSummary.trim() || raw.deliverableSummary.length > 1000 ||
+          typeof raw.slaDuration !== "string" || !/^(?:в течение\s+)?\d+\s*(?:минут[а-яё]*|час[а-яё]*|рабочих?\s+дн[а-яё]*)$/i.test(raw.slaDuration) ||
+          typeof raw.slaProcessRef !== "string" || !raw.slaProcessRef.trim() || raw.slaProcessRef.length > 300) {
+        sendJson(res, 400, { error: "Укажите существующий артефакт, объект, формат, ответственного, срок, результат и подтверждённый SLA; отдельно подтвердите права и готовность к выдаче." }); return;
+      }
+      const store = new PostgresPropertyPassportStore(pool);
+      const latest = await store.getLatestVersion(passportLeadMagnetMatch[1]!);
+      if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+      if (latest.version !== Number(raw.expectedVersion) || latest.status !== "DRAFT") {
+        sendJson(res, 409, { error: "Изменился паспорт или его версия уже утверждена. Откройте актуальную DRAFT-версию.", latestVersion: latest.version }); return;
+      }
+      const artifact = latest.snapshot.artifacts.find((item) => item.id === raw.artifactId);
+      const source = artifact && latest.snapshot.sources.find((item) => item.id === artifact.sourceId);
+      const subjectExists = raw.subjectScope === "COMPLEX"
+        ? latest.snapshot.complex.id === raw.subjectId
+        : raw.subjectScope === "BUILDING"
+          ? latest.snapshot.buildings.some((item) => item.id === raw.subjectId)
+          : latest.snapshot.lots.some((item) => item.id === raw.subjectId);
+      if (!artifact || !source || source.accessStatus !== "ALLOWED" || !subjectExists ||
+          latest.snapshot.media.some((item) => item.artifactId === artifact.id && item.leadMagnet)) {
+        sendJson(res, 422, { error: "Артефакт, источник или объект не подходят для привязки; проверьте паспорт и отсутствие дубликата." }); return;
+      }
+      const now = new Date().toISOString();
+      if (Date.parse(raw.validUntil) <= Date.parse(now)) {
+        sendJson(res, 400, { error: "Срок действия материала должен быть в будущем." }); return;
+      }
+      const media: PassportMediaAsset = {
+        id: randomUUID(),
+        subjectScope: raw.subjectScope as PassportScope,
+        subjectId: raw.subjectId,
+        kind: raw.kind as PassportMediaAsset["kind"],
+        sourceId: artifact.sourceId,
+        artifactId: artifact.id,
+        rightsStatus: "CONFIRMED",
+        rightsConfirmedBy: accessUsername,
+        rightsConfirmedAt: now,
+        capturedAt: artifact.capturedAt,
+        displayLabel: raw.title.trim(),
+        leadMagnet: {
+          ownerId: raw.ownerId.trim(),
+          approvalStatus: "APPROVED",
+          validUntil: raw.validUntil,
+          deliveryChannels: ["AVITO_CHAT"],
+          deliverableSummary: raw.deliverableSummary.trim(),
+          sla: {
+            duration: raw.slaDuration.trim(),
+            confirmedBy: accessUsername,
+            confirmedAt: now,
+            processRef: raw.slaProcessRef.trim(),
+          },
+        },
+      };
+      const version = {
+        id: randomUUID(),
+        passportId: latest.passportId,
+        version: latest.version + 1,
+        status: "DRAFT" as const,
+        snapshot: { ...latest.snapshot, media: [...latest.snapshot.media, media] },
+        createdAt: now,
+        createdBy: accessUsername,
+      };
+      try {
+        const persistence = await store.saveVersion({ version, rawArtifacts: [] });
+        sendJson(res, 201, {
+          version: { id: version.id, passportId: version.passportId, version: version.version, status: version.status },
+          passport: version.snapshot,
+          validation: persistence.validation,
+          note: "Материал привязан к новой DRAFT-версии. Утвердите эту версию паспорта отдельно, чтобы активировать лид-магнит для генерации.",
+        });
+      } catch (error) {
+        const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code) : "";
+        if (code === "23505") {
+          sendJson(res, 409, { error: "Паспорт изменился во время привязки материала. Обновите его и повторите действие." }); return;
+        }
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось привязать материал." });
       }
       return;
     }
