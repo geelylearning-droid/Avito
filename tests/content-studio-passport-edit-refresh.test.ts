@@ -270,3 +270,22 @@ test("overlapping passport fact-registry requests cannot overwrite the newly ope
   assert.ok(refresh.includes("requestedPassportFacts.find(item=>item.id===f.factId)"), "snapshot evidence must be resolved from the initiating passport snapshot, not the current workspace");
   assert.ok(refresh.includes("if(requestSequence===passportFactRegistryRequestSequence&&passportWorkspaceState?.passportId===requestedPassportId)"), "stale failures must not clear or overwrite the current fact registry");
 });
+
+
+test("fact review and applicability writes cannot replace a different or advanced passport workspace", () => {
+  const applicabilityStart = source.indexOf("async function passportSaveApplicability(payload)");
+  const applicabilityEnd = source.indexOf("async function passportRefreshVersions()", applicabilityStart);
+  const applicability = source.slice(applicabilityStart, applicabilityEnd);
+  assert.ok(applicability.includes("const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version"), "applicability writes must capture the initiating passport and version");
+  assert.ok(applicability.includes('encodeURIComponent(requestedPassportId)+"/applicability"'), "applicability writes must target the captured passport");
+  assert.ok(applicability.includes("passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion"), "late applicability responses must not overwrite a switched or advanced workspace");
+  assert.ok(applicability.includes("passportWorkspaceState?.version===expectedVersion)passportStatus.textContent=error.message"), "late applicability errors must not overwrite current workspace status");
+
+  const reviewStart = source.indexOf('document.getElementById("passport-candidate-results").addEventListener("click"');
+  const reviewEnd = source.indexOf("</script>", reviewStart);
+  const review = source.slice(reviewStart, reviewEnd);
+  assert.ok(review.includes("const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version"), "fact decisions must capture the initiating passport and version");
+  assert.ok(review.includes('encodeURIComponent(requestedPassportId)+"/review"'), "fact decisions must target the captured passport");
+  assert.ok(review.includes("passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion"), "late fact decisions must not overwrite a switched or advanced workspace");
+  assert.ok(review.includes("passportWorkspaceState?.version===expectedVersion)passportStatus.textContent=error.message"), "late fact-decision errors must not overwrite current workspace status");
+});

@@ -1319,15 +1319,18 @@ document.getElementById("passport-app-existing").addEventListener("click",async 
  await passportSaveApplicability({action:"REVOKE",applicabilityId:button.dataset.appRevoke,rationale:rationale.trim()});
 });
 async function passportSaveApplicability(payload){
+ if(!passportWorkspaceState)return;
+ const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
  const button=document.getElementById("passport-app-create");button.disabled=true;
  try{
-  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId)+"/applicability",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,expectedVersion:passportWorkspaceState.version})});
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/applicability",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,expectedVersion})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить связь применимости");
+  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
   passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;
   document.getElementById("passport-app-rationale").value="";
   passportRenderApplicability();await passportRefreshFactRegistry();passportStatus.textContent="Связь применимости сохранена в новой DRAFT-версии v"+data.version.version+".";
   await passportRefreshVersions();
- }catch(error){passportStatus.textContent=error.message;}
+ }catch(error){if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)passportStatus.textContent=error.message;}
  finally{button.disabled=false;}
 }
 async function passportRefreshVersions(){
@@ -1445,9 +1448,11 @@ document.getElementById("passport-candidate-results").addEventListener("click",a
  if(action==="CORRECT"&&!value){passportStatus.textContent="Укажите исправленное значение.";return;}
  button.disabled=true;passportStatus.textContent="Сохраняем решение менеджера в новую версию…";
  try{
-  const payload={expectedVersion:passportWorkspaceState.version,factId:card.dataset.passportFact,action,...(action!=="APPROVE"?{rationale}:{}),...(action==="CORRECT"?{value}: {})};
-  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId)+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
+  const payload={expectedVersion,factId:card.dataset.passportFact,action,...(action!=="APPROVE"?{rationale}:{}),...(action==="CORRECT"?{value}: {})};
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить решение");
+  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
   passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;
   passportRenderApplicability();await passportRefreshFactRegistry();
   if(action==="RECHECK"){
@@ -1456,7 +1461,7 @@ document.getElementById("passport-candidate-results").addEventListener("click",a
   }else card.remove();
   passportStatus.textContent=(action==="RECHECK"?"Актуальность перепроверена, факт остался кандидатом. ":"Решение сохранено. ")+"Создана DRAFT-версия v"+data.version.version+". Остальные факты нужно проверить отдельно.";
   await passportRefreshVersions();
- }catch(error){passportStatus.textContent=error.message;button.disabled=false;}
+ }catch(error){if(typeof requestedPassportId==="string"&&passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)passportStatus.textContent=error.message;button.disabled=false;}
 });
 
 

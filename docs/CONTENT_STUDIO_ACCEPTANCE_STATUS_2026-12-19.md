@@ -259,3 +259,9 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Fact-registry requests bind to the passport ID, version and fact snapshot that initiated them. A monotonic sequence and current-passport check prevent delayed responses or errors from an earlier passport from overwriting the visible registry for the newly opened passport.
 - Snapshot review rationale is resolved against the initiating snapshot rather than mutable workspace state.
 - Regression coverage added for stale response rejection, captured passport context and stale error handling. CI verification pending; browser-level concurrent-switch acceptance remains deferred.
+
+
+## Passport fact decision and applicability write isolation — 2026-12-19
+
+- Manager fact-review and applicability create/revoke operations now capture the initiating passport ID and expected version. A response is applied only while that same passport/version remains active; stale errors do not overwrite the new workspace status.
+- Server expected-version checks remain authoritative. Focused source-level regression coverage added. CI verification pending; browser-level switch-during-write acceptance remains deferred.

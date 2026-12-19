@@ -1206,3 +1206,15 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Snapshot-specific review rationale is resolved against the captured passport snapshot, not whichever passport happens to be open when the response arrives.
 - Added focused source-level regression coverage for overlapping requests, passport switching and stale error handling.
 - Browser-level concurrent-switch acceptance remains deferred.
+
+
+## P1.66 — Bind fact decisions and applicability writes to their initiating passport (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+
+- Manager fact-review actions capture the passport ID and expected version before sending the write; responses are applied only if that exact passport and version remain active.
+- Applicability create/revoke writes use the same captured context and stale-response guard.
+- Late errors from an old workspace cannot replace the current passport's status message.
+- Server-side expected-version checks remain authoritative; this UI guard prevents a valid response for a prior workspace from repainting the new one.
+- Added focused regression coverage for review and applicability mutation response isolation.
+- Browser-level switch-during-write acceptance remains deferred.
