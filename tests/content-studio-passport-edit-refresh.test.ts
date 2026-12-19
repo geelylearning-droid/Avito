@@ -131,3 +131,21 @@ test("reopening a saved passport version restores its source context onto the ed
   }
   assert.ok(historyCard.includes('meta.constructionStage||"UNKNOWN"'), "legacy versions without a stored construction stage must use UNKNOWN");
 });
+
+
+test("full Avito export uses characteristics stored on the exact content version", () => {
+  const draftRoute = source.slice(source.indexOf('req.url === "/api/property-passport/draft"'), source.indexOf('req.url === "/api/synthetic-demo"'));
+  assert.ok(draftRoute.includes("displayedCharacteristics: result.input?.displayedCharacteristics ?? []"), "generated versions must persist their own structured characteristics");
+  const rendererStart = source.indexOf("function passportRenderCopyVariant");
+  const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes("context.displayedCharacteristics||[]"), "generated variant export must render characteristics from its own source context");
+  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-version-id="\'+esc(version.id)');
+  const historyCard = source.slice(historyStart, historyStart + 2200);
+  assert.ok(historyCard.includes("meta.displayedCharacteristics||[]"), "reopened historical versions must restore their saved characteristics");
+  const copyStart = source.indexOf('const value=kind==="title"');
+  const copyEnd = source.indexOf('if(typeof value!=="string"', copyStart);
+  const copyHandler = source.slice(copyStart, copyEnd);
+  assert.ok(copyHandler.includes('card?.querySelectorAll("[data-structured-values] li")'), "copy-all must read characteristics from the same version card");
+  assert.ok(!copyHandler.includes("passportCopyResults.querySelectorAll"), "copy-all must not pull characteristics from another version or workspace card");
+});
