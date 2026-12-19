@@ -73,7 +73,12 @@ test("OpenAI copywriter receives performance context as non-causal internal guid
   let request: { instructions: string; input: string } | undefined;
   globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
     request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
-    return new Response(JSON.stringify({ output_text: JSON.stringify({ variants: [] }) }), {
+    return new Response(JSON.stringify({ output_text: JSON.stringify({ variants: [{
+      angle: "FACT_FIRST", title: "Квартира 50 м²", description: "Площадь квартиры — 50 м².",
+      usedFactKeys: ["areaM2"],
+      strategyMap: { buyerNeed: null, primaryArgument: "Площадь квартиры", supportingFactKeys: ["areaM2"],
+        objectionAddressed: null, narrativeLogic: "Сначала указываем точную площадь." },
+    }] }) }), {
       status: 200, headers: { "Content-Type": "application/json" },
     });
   }) as typeof fetch;

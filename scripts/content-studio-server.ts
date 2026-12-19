@@ -3480,7 +3480,7 @@ const server = createServer(async (req, res) => {
         const latestPassport = await store.getLatestVersion(raw.passportId);
         if (!latestPassport || latestPassport.version!==Number(raw.expectedPassportVersion)) { sendJson(res,409,{error:"Паспорт изменился. Обновите рабочее пространство перед генерацией.",status:"PASSPORT_VERSION_STALE"});return; }
         const model = new OpenAICopywriterModel(apiKey, modelName);
-        let performanceObservations = [];
+        let performanceObservations:Awaited<ReturnType<PostgresListingConversionIntelligenceStore["loadRecent"]>> = [];
         let performanceContextUnavailable = false;
         try {
           performanceObservations = listingConversionIntelligenceStore

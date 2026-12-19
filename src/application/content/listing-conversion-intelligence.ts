@@ -118,7 +118,7 @@ export function filterListingConversionObservations(
  });
 }
 
-function latestObservationPerListing(observations:readonly ListingConversionObservation[]):ListingConversionObservation[]{
+export function latestListingConversionObservations(observations:readonly ListingConversionObservation[]):ListingConversionObservation[]{
  const latestByListing=new Map<string,ListingConversionObservation>();
  for(const observation of observations){const previous=latestByListing.get(observation.listingId);if(!previous||observation.capturedAt>previous.capturedAt)latestByListing.set(observation.listingId,observation);}
  return [...latestByListing.values()];
@@ -127,7 +127,7 @@ function latestObservationPerListing(observations:readonly ListingConversionObse
 export function compareConversionFeatures(observations:readonly ListingConversionObservation[],minListingsPerArm=10,filters:ListingConversionFilters={}):ConversionFeatureSignal[]{
  // Raw deltas are descriptive. Adjusted deltas require exact matches on all
  // property dimensions so a price/room/area/complex mix cannot masquerade as copy lift.
- const comparable=latestObservationPerListing(filterListingConversionObservations(observations,filters));
+ const comparable=latestListingConversionObservations(filterListingConversionObservations(observations,filters));
  const sqmByBase=new Map<string,number[]>(),totalByBase=new Map<string,number[]>();
  for(const row of comparable){
   const base=row.features.marketSegmentBaseKey;
@@ -184,7 +184,7 @@ export function compareConversionFeatures(observations:readonly ListingConversio
  return signals.sort((a,b)=>Number(b.adjustedDelta!==undefined)-Number(a.adjustedDelta!==undefined)||Math.abs(b.adjustedDelta??0)-Math.abs(a.adjustedDelta??0));
 }
 export function compareConversionInteractions(observations:readonly ListingConversionObservation[],minListingsPerArm=10,filters:ListingConversionFilters={}):ConversionInteractionSignal[]{
- const comparable=latestObservationPerListing(filterListingConversionObservations(observations,filters)), keys=Object.keys(comparable[0]?.features.featureFlags??{}) as ConversionFeatureKey[], signals:ConversionInteractionSignal[]=[];
+ const comparable=latestListingConversionObservations(filterListingConversionObservations(observations,filters)), keys=Object.keys(comparable[0]?.features.featureFlags??{}) as ConversionFeatureKey[], signals:ConversionInteractionSignal[]=[];
  for(let i=0;i<keys.length;i++){for(let j=i+1;j<keys.length;j++){const pair:[ConversionFeatureKey,ConversionFeatureKey]=[keys[i]!,keys[j]!];const known=comparable.filter(x=>x.features.featureFlags[pair[0]]!==undefined&&x.features.featureFlags[pair[1]]!==undefined&&x.performance.viewToContactRate!==undefined);const withInteraction=known.filter(x=>x.features.featureFlags[pair[0]]===true&&x.features.featureFlags[pair[1]]===true);const withoutInteraction=known.filter(x=>!(x.features.featureFlags[pair[0]]===true&&x.features.featureFlags[pair[1]]===true));const enough=withInteraction.length>=minListingsPerArm&&withoutInteraction.length>=minListingsPerArm;const withRate=enough?withInteraction.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/withInteraction.length:undefined;const withoutRate=enough?withoutInteraction.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/withoutInteraction.length:undefined;signals.push({features:pair,listingsWithInteraction:withInteraction.length,listingsWithoutInteraction:withoutInteraction.length,...(withRate===undefined?{}:{withRate}),...(withoutRate===undefined?{}:{withoutRate}),...(withRate!==undefined&&withoutRate!==undefined?{delta:withRate-withoutRate}:{}),evidence:enough?"OBSERVATIONAL":"INSUFFICIENT_DATA",causalClaimAllowed:false});}}
  return signals.sort((a,b)=>Math.abs(b.delta??0)-Math.abs(a.delta??0));
 }
