@@ -547,3 +547,19 @@ test("Avito copy/export stays locked until the exact saved version is approved b
   const reviewHandler = source.slice(reviewStart, reviewEnd);
   assert.ok(reviewHandler.includes("renderVersions(historyData.versions||[])"), "saving the exact-version decision must refresh the export gate");
 });
+
+
+test("passport-bound generic history copy cannot bypass the exact-version Avito export gate", () => {
+  const renderStart = source.indexOf("function renderVersions(versions)");
+  const renderEnd = source.indexOf('cards.addEventListener("click"', renderStart);
+  const renderer = source.slice(renderStart, renderEnd);
+  assert.ok(renderer.includes('data-passport-bound="'+(passportBound?"true":"false")+'"'), "history cards must identify passport-backed versions");
+  assert.ok(renderer.includes('data-export-approved="'+(publicationStatus.approved?"true":"false")+'"'), "history cards must carry exact-version publication eligibility");
+  assert.ok(renderer.includes('passportBound&&!publicationStatus.approved?"disabled'), "copy must be visibly disabled for unapproved passport versions");
+
+  const actionsStart = source.indexOf("function wireCardActions()");
+  const actionsEnd = source.indexOf("async function openPassportForHistory", actionsStart);
+  const actions = source.slice(actionsStart, actionsEnd);
+  assert.ok(actions.includes('card?.dataset.passportBound==="true"&&card.dataset.exportApproved!=="true"'), "the generic clipboard handler must independently fail closed for passport-backed versions");
+  assert.ok(actions.includes("получите одобрение менеджера именно этой версии"), "the operator must be told how to unlock export");
+});

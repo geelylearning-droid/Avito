@@ -442,3 +442,8 @@ This is repository-level evidence only. Browser-driven manager acceptance and a 
 - Passport changes invalidate export for versions tied to the previous passport snapshot. Structured-characteristic copying is bound to the exact primary content version rather than being an unversioned side card.
 - Added focused regression coverage for initial lock, exact-version approval refresh, stale passport state, clipboard guard and successor-version invalidation.
 - This is repository-level UI/contract evidence. CI and browser/operator acceptance must be reported separately; Avito placement remains manual.
+
+
+## Generic history copy bypass closed — 2026-12-20
+
+A final route audit found that the secondary generic version-history workspace had its own “Копировать текст” action. Passport-backed versions now carry explicit passport-bound and exact-version export eligibility metadata in history; the copy button is disabled unless that version is approved, and its clipboard handler independently rejects unapproved or stale passport versions. Generic non-passport drafts retain their existing copy behavior. A focused regression test covers the visible and handler-level guard. CI/browser acceptance is tracked separately.

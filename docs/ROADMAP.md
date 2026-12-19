@@ -44,7 +44,7 @@ The MVP is complete only when all of the following hold:
 
 ## 4. Current implementation summary
 
-The passport-backed export controls now remain disabled until the exact saved content version has passed the existing automated gates and received an explicit manager approval. Re-review creates a successor version and closes the export gate again; a passport update also invalidates prior export eligibility. Structured characteristics are bound to the same exact content version as the primary draft.
+The passport-backed export controls now remain disabled until the exact saved content version has passed the existing automated gates and received an explicit manager approval. The same gate also applies to the generic version-history copy action, so the secondary history workspace cannot bypass passport export controls. Re-review creates a successor version and closes the export gate again; a passport update also invalidates prior export eligibility. Structured characteristics are bound to the same exact content version as the primary draft.
 
 The repository already contains substantial pieces of the canonical journey: passport creation/opening and recent-passport discovery; manual/DOCX fact intake; source registration and developer-site collection with explicit page mapping; provenance and applicability review; lot-specific readiness; Buyer Brief/JTBD; the existing copywriter/critic/acceptance pipeline; immutable edit/re-review versions; history; exact-version manager decisions; and Avito export.
 

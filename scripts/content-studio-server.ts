@@ -658,6 +658,10 @@ document.getElementById("load-critic-feedback-patterns").addEventListener("click
 function wireCardActions(){
  cards.querySelectorAll("[data-copy]").forEach(btn=>btn.addEventListener("click",()=>{
   const card=btn.closest(".result");
+  if(card?.dataset.passportBound==="true"&&card.dataset.exportApproved!=="true"){
+   historyStatus.textContent="Копирование объявления из паспорта ЖК закрыто. Сначала пройдите автопроверки и получите одобрение менеджера именно этой версии.";
+   return;
+  }
   navigator.clipboard.writeText(card.querySelector("input").value+"\\n\\n"+card.querySelector("textarea").value)
    .then(()=>btn.textContent="Скопировано").catch(()=>btn.textContent="Не удалось скопировать");
  }));
@@ -762,7 +766,8 @@ function renderVersions(versions){
   const canApprove=publicationStatus.automated&&publicationStatus.sourceCurrent;
   const passportButton=generator.passportId&&generator.passportVersion&&generator.selectedLotId
    ?'<button class="copy" type="button" data-open-passport-editor>Открыть в редакторе паспорта</button>':"";
-  return '<article class="result" data-version-id="'+esc(v.id)+'"><div class="result-top"><span class="angle">'+esc(v.angle||"СОХРАНЁННАЯ ВЕРСИЯ")+'</span><span class="verdict '+(v.complianceStatus==="BLOCKED"?"block":v.complianceStatus==="REVIEW"?"review":"ok")+'">'+esc(v.complianceStatus)+'</span>'+(v.selected?" · ВЫБРАННЫЙ":"")+'</div>'+
+  const passportBound=!!(generator.passportId&&generator.passportVersion);
+  return '<article class="result" data-version-id="'+esc(v.id)+'" data-passport-bound="'+(passportBound?"true":"false")+'" data-export-approved="'+(publicationStatus.approved?"true":"false")+'"><div class="result-top"><span class="angle">'+esc(v.angle||"СОХРАНЁННАЯ ВЕРСИЯ")+'</span><span class="verdict '+(v.complianceStatus==="BLOCKED"?"block":v.complianceStatus==="REVIEW"?"review":"ok")+'">'+esc(v.complianceStatus)+'</span>'+(v.selected?" · ВЫБРАННЫЙ":"")+'</div>'+
    '<div class="facts"><strong>Редакторская проверка:</strong> '+esc(v.complianceStatus)+' · <strong>New Build Acceptance:</strong> '+esc(acceptanceLabel)+' · <strong>Решение менеджера:</strong> '+esc(reviewLabel)+'</div>'+
    '<p class="hint" data-version-publication-status>'+esc(publicationStatus.text)+'</p>'+
    (acceptance?'<p class="hint">Оценка: '+esc(String(acceptance.score))+'/'+esc(String(acceptance.maximumScore))+' · блокеров: '+esc(String((acceptance.hardBlockers||[]).length))+(acceptance.hardBlockers?.length?' · '+esc(acceptance.hardBlockers.join("; ")):"")+'</p>':'<p class="hint">Отчёт New Build Acceptance не сохранён для этой версии. Решение о допуске к публикации недоступно.</p>')+
@@ -770,7 +775,7 @@ function renderVersions(versions){
    (v.passportSourceCurrent===false?'<p class="hint">Паспорт ЖК обновлён после создания этой версии. Прежнее решение менеджера сохраняется в истории, но допуск к ручной публикации недействителен до повторной генерации и проверки.</p>':"")+
    (Array.isArray(v.operatorReviewHistory)&&v.operatorReviewHistory.length?'<details><summary>История решений менеджера ('+v.operatorReviewHistory.length+')</summary><ol>'+v.operatorReviewHistory.map(item=>'<li><strong>'+esc(item.decision)+'</strong> · '+esc(item.reviewerLabel)+' · '+esc(new Date(item.recordedAt).toLocaleString("ru-RU"))+'<p>'+esc(item.rationale)+'</p></li>').join("")+'</ol></details>':"")+
    '<input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea>'+
-   '<div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button><button class="copy" type="button" data-select>Выбрать основной</button><button class="copy" type="button" data-assign>Зафиксировать применение</button>'+passportButton+'</div>'+
+   '<div class="result-actions"><button class="copy" type="button" data-copy '+(passportBound&&!publicationStatus.approved?"disabled title=\"Сначала одобрите именно эту версию менеджером\"":"")+'>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button><button class="copy" type="button" data-select>Выбрать основной</button><button class="copy" type="button" data-assign>Зафиксировать применение</button>'+passportButton+'</div>'+
    '<div class="result-actions"><button class="copy" type="button" data-operator-review="APPROVED" '+(canApprove?"":"disabled title=\"Для одобрения нужны PASSED и READY без блокеров\"")+'>Одобрить менеджером</button><button class="copy" type="button" data-operator-review="NEEDS_CHANGES">Вернуть на доработку</button><button class="copy" type="button" data-operator-review="REJECTED">Отклонить</button></div>'+
    '<div class="facts">Сохранено: '+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+'</div></article>';
  }).join("");
