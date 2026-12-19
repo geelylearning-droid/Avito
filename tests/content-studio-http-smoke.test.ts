@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 import { once } from "node:events";
 import test from "node:test";
@@ -15,7 +15,7 @@ async function reservePort(): Promise<number> {
   return port;
 }
 
-async function waitForServer(baseUrl: string, child: ChildProcessWithoutNullStreams): Promise<void> {
+async function waitForServer(baseUrl: string, child: ChildProcess): Promise<void> {
   const deadline = Date.now() + 15_000;
   let lastError: unknown;
   while (Date.now() < deadline) {
@@ -47,7 +47,7 @@ test("Content Studio serves the synthetic generation and edit/re-review flow ove
     stdio: ["ignore", "pipe", "pipe"],
   });
   let stderr = "";
-  child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
+  child.stderr?.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
 
   try {
     await waitForServer(baseUrl, child);
