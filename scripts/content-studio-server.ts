@@ -870,6 +870,7 @@ const passportCreateButton=document.getElementById("passport-create"),passportUp
 const passportStatus=document.getElementById("passport-workspace-status"),passportUploadFields=document.getElementById("passport-upload-fields"),passportReviewFields=document.getElementById("passport-review-fields");
 const passportMappingRows=document.getElementById("passport-mapping-rows"),passportCandidateResults=document.getElementById("passport-candidate-results"),passportVersionHistory=document.getElementById("passport-version-history");
 let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[];
+let passportCopyReadinessBlocked=true,passportCopyReadinessRequest=0;
 const passportFactChoices=[
  {value:"COMPLEX|property.name",label:"Название ЖК",scope:"COMPLEX"},
  {value:"COMPLEX|property.description",label:"Описание ЖК",scope:"COMPLEX"},
@@ -919,8 +920,11 @@ function passportRenderCopyLotOptions(){
  passportRefreshCopyReadiness();
 }
 async function passportRefreshCopyReadiness(){
+ const requestId=++passportCopyReadinessRequest;
  const panel=document.getElementById("passport-copy-readiness");
  const button=document.getElementById("passport-copy-generate");
+ passportCopyReadinessBlocked=true;
+ button.disabled=true;
  if(!passportWorkspaceState){panel.innerHTML="<strong>Проверка данных перед генерацией</strong><p>Сначала откройте паспорт.</p>";button.disabled=true;return;}
  const lotId=document.getElementById("passport-copy-lot").value;
  const constructionStage=document.getElementById("passport-copy-stage").value;
@@ -930,13 +934,17 @@ async function passportRefreshCopyReadiness(){
  try{
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId)+"/readiness?"+query.toString(),{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось проверить готовность паспорта.");
+  if(requestId!==passportCopyReadinessRequest)return;
   const blocked=data.status==="BLOCKED";
+  passportCopyReadinessBlocked=blocked;
   const reviewIssues=(data.issues||[]).filter(issue=>issue.severity==="REVIEW");
   const blockIssues=(data.issues||[]).filter(issue=>issue.severity==="BLOCK");
   button.disabled=blocked;
   panel.innerHTML='<div class="result-top"><strong>Проверка данных перед генерацией</strong><span class="verdict '+(blocked?"block":reviewIssues.length?"review":"ok")+'">'+(blocked?"ГЕНЕРАЦИЯ ЗАБЛОКИРОВАНА":reviewIssues.length?"МОЖНО ГЕНЕРИРОВАТЬ · ЕСТЬ ЗАМЕЧАНИЯ":"МОЖНО ГЕНЕРИРОВАТЬ")+'</span></div><p>Паспорт v'+esc(data.passportVersion)+' · квартира '+esc(lotId)+' · доступно подтверждённых фактов: '+esc(data.verifiedFactsCount)+' · статус входных данных: '+esc(data.intakeStatus)+'</p>'+(blockIssues.length?'<p><strong>Что блокирует запуск:</strong></p><ul class="issues">'+blockIssues.map(issue=>'<li>'+esc(issue.message)+'</li>').join("")+'</ul>':'')+(reviewIssues.length?'<p><strong>Что стоит проверить:</strong></p><ul class="issues">'+reviewIssues.map(issue=>'<li>'+esc(issue.message)+'</li>').join("")+'</ul>':'')+(!blockIssues.length&&!reviewIssues.length?'<p class="hint">Для выбранной квартиры найдены подтверждённые факты с необходимой доказательной связью. Это разрешает запустить генерацию, но не означает, что итоговый текст будет принят или готов к публикации.</p>':'')+(data.displayedCharacteristics?.length?'<p class="hint">Структурированные характеристики: '+esc(data.displayedCharacteristics.join(" · "))+'</p>':'')+'<p class="hint">Эта проверка не обращается к AI и не расходует API. После генерации варианты отдельно проходят Copy Critic и New Build Acceptance.</p>';
  }catch(error){
-  button.disabled=false;
+  if(requestId!==passportCopyReadinessRequest)return;
+  passportCopyReadinessBlocked=true;
+  button.disabled=true;
   panel.innerHTML='<strong>Предварительная проверка недоступна</strong><p>'+esc(error.message||"Не удалось проверить данные.")+'</p><p class="hint">Серверная генерация всё равно повторно выполнит обязательные проверки и заблокирует неподходящий паспорт.</p>';
  }
 }
@@ -1036,6 +1044,7 @@ function passportRenderCopyVariant(variant,saved){
 }
 async function passportGenerateFromSelectedLot(){
  const status=document.getElementById("passport-copy-status"),results=document.getElementById("passport-copy-results");
+ if(passportCopyReadinessBlocked){status.textContent="Сначала дождитесь успешной предварительной проверки паспорта. При блокирующих замечаниях генерация недоступна.";return;}
  if(!passportWorkspaceState){status.textContent="Сначала откройте паспорт.";return;}
  const selectedLotId=document.getElementById("passport-copy-lot").value;
  if(!selectedLotId){status.textContent="Выберите квартиру.";return;}
@@ -1063,7 +1072,7 @@ async function passportGenerateFromSelectedLot(){
   results.innerHTML=issueCards+structuredCard+passportRenderVariantComparison(data.variants||[])+(data.variants||[]).map(variant=>passportRenderCopyVariant(variant,data.saved)).join("");
  wireCriticFeedback(results);
  }catch(error){status.textContent=error.message||"Не удалось создать объявление.";}
- finally{button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0;}
+ finally{button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0||passportCopyReadinessBlocked;}
 }
 function passportFormatValue(value){
  if(value===null||value===undefined)return "—";
