@@ -38,7 +38,7 @@ test("Avito export exposes separate fields, a full-copy action, and per-version 
   const handler = source.slice(handlerStart, handlerEnd);
   assert.ok(handler.includes('kind==="all"'), "full-copy action must compose title, description and structured characteristics");
   assert.ok(handler.includes('card.querySelector("[data-version-export-status]")'), "a new edit version must refresh the visible export status");
-  assert.ok(handler.includes('publication: запрещена'), "the export status must not imply publication permission");
+  assert.ok(renderer.includes('публикация: запрещена'), "the export status must not imply publication permission");
 });
 
 test("generated passport drafts provide a direct route to manager review for the exact saved version", () => {
