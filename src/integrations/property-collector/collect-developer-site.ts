@@ -21,6 +21,8 @@ export interface DeveloperCollectorOptions {
   observedAt: string;
   /** Caller-controlled identity mapping. HTML hints and anchor labels never assign passport scope. */
   assignPage: (page: { url: string; title?: string; discovery?: DiscoveredPageCandidate }) => DeveloperPageAssignment | undefined;
+  /** Explicit scope for the seed page only; discovered pages still require their own mapping. */
+  seedPageAssignment?: DeveloperPageAssignment;
   createId: (kind: "artifact" | "evidence" | "fact") => string;
   maxHtmlPages?: number;
   fetchOptions?: SafeHtmlFetchOptions;
@@ -108,11 +110,13 @@ export async function collectDeveloperSiteCandidates(
     });
     rawArtifacts.push({ artifactId, content: page.bodyBytes });
 
-    const assignment = options.assignPage({
-      url: page.url,
-      ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}),
-      ...(page.discovery ? { discovery: page.discovery } : {}),
-    });
+    const assignment = page.discovery === undefined && options.seedPageAssignment
+      ? options.seedPageAssignment
+      : options.assignPage({
+          url: page.url,
+          ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}),
+          ...(page.discovery ? { discovery: page.discovery } : {}),
+        });
     if (!assignment) {
       skipped.push({ url: page.url, reason: "No explicit passport subject/scope assignment was provided." });
       continue;
