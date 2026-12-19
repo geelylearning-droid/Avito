@@ -139,7 +139,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <summary style="cursor:pointer;font-size:12px;font-weight:700">Дополнительные сведения — необязательно</summary>
         <div style="padding-top:12px">
           <div class="field"><label>Название источника</label><input id="passport-source-title" maxlength="255" value="Документ, предоставленный менеджером"></div>
-          <div class="field"><label for="passport-developer-website">Официальный сайт застройщика — необязательно</label><input id="passport-developer-website" type="url" maxlength="2000" placeholder="https://developer.ru"><p class="hint">Сайт будет сохранён в реестре источников. Сбор можно запустить после создания паспорта.</p></div>
+          <div class="field"><label for="passport-developer-website">Официальная страница ЖК на сайте застройщика — необязательно</label><input id="passport-developer-website" type="url" maxlength="2000" placeholder="https://developer.ru"><p class="hint">Укажите страницу именно этого ЖК, а не главную страницу компании. Она будет сохранена как официальный источник.</p></div>
           <div class="twocol">
             <div class="field"><label>Корпус (необязательно)</label><input id="passport-building-name" maxlength="200" placeholder="Корпус 1"></div>
             <div class="field"><label>Номер квартиры / лота (необязательно)</label><input id="passport-lot-reference" maxlength="80" placeholder="Квартира 1204"></div>
@@ -155,7 +155,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     <p class="hint" id="passport-workspace-status" aria-live="polite">Сначала создайте паспорт ЖК.</p>
     <details class="result" id="passport-developer-collection-panel" style="margin-top:14px;padding:14px 18px" hidden>
       <summary style="cursor:pointer;font-weight:700">Собрать сведения с сайта застройщика — необязательно</summary>
-      <p class="hint">Главная страница будет отнесена к ЖК. Найденные внутренние страницы сохранятся как доказательства, но останутся без привязки к корпусу или квартире до отдельного сопоставления. Все найденные факты — кандидаты, не подтверждённые сведения.</p>
+      <p class="hint">Указанная страница ЖК будет отнесена к паспорту этого ЖК. Найденные внутренние страницы сохранятся как доказательства, но останутся без привязки к корпусу или квартире до отдельного сопоставления. Все найденные факты — кандидаты, не подтверждённые сведения.</p>
       <button class="copy" id="passport-developer-collect" type="button">Собрать сведения и сохранить новую версию</button>
       <p class="hint" id="passport-developer-collection-status" aria-live="polite"></p>
     </details>
@@ -2327,7 +2327,7 @@ const server = createServer(async (req, res) => {
         try {
           const website = new URL(raw.developerWebsiteUrl.trim());
           if (!["http:", "https:"].includes(website.protocol) || website.username || website.password) throw new Error("invalid");
-          developerWebsiteSource = { id: randomUUID(), kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER", evidenceClass: "B", title: "Официальный сайт застройщика", url: website.toString(), accessStatus: "ALLOWED", registeredAt: now };
+          developerWebsiteSource = { id: randomUUID(), kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER", evidenceClass: "B", title: "Официальная страница ЖК на сайте застройщика", url: website.toString(), accessStatus: "ALLOWED", registeredAt: now };
         } catch { sendJson(res, 400, { error: "Укажите корректный публичный URL официального сайта застройщика (HTTP или HTTPS)." }); return; }
       }
       const passport: PropertyPassportDraft = {
