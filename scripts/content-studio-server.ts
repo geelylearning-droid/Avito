@@ -6,7 +6,7 @@ import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 import { analyzeDescriptionIntelligence, type BuyerBriefInput } from "../src/application/content/description-intelligence.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
-import { runSyntheticContentStudioDemo } from "../src/application/content/synthetic-content-studio-demo.js";
+import { runSyntheticContentStudioDemo, reviewSyntheticContentStudioEdit } from "../src/application/content/synthetic-content-studio-demo.js";
 import { generateNewBuildVariantsFromLatestPassport } from "../src/application/content/passport-newbuild-copywriter.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
@@ -371,6 +371,25 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",
 const syntheticDemoButton=document.getElementById("run-synthetic-demo");
 const syntheticDemoStatus=document.getElementById("synthetic-demo-status");
 const syntheticDemoResults=document.getElementById("synthetic-demo-results");
+syntheticDemoResults.addEventListener("click",async(event)=>{
+  if(!(event.target instanceof Element))return;
+  const reviewButton=event.target.closest("button[data-review-angle]");
+  if(!reviewButton)return;
+  const angle=reviewButton.getAttribute("data-review-angle");
+  const descriptionField=syntheticDemoResults.querySelector('textarea[data-demo-description="'+angle+'"]');
+  const titleField=reviewButton.parentElement?.querySelector("h3:nth-of-type(2)");
+  const status=document.getElementById("demo-review-"+angle);
+  if(!angle||!descriptionField||!titleField||!status)return;
+  reviewButton.disabled=true;status.textContent="Повторно проверяем отредактированный текст…";
+  try{
+    const response=await fetch("/api/synthetic-demo/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({angle,title:titleField.textContent||"",description:descriptionField.value})});
+    const result=await response.json();if(!response.ok)throw new Error(result.error||"Повторная проверка не выполнена");
+    const issues=result.critique?.issues||[];
+    const blockers=result.newBuildAcceptance?.hardBlockers||[];
+    status.textContent="Повторная проверка: "+result.complianceStatus+" · замечания: "+(issues.length?issues.map(x=>x.route+"/"+x.severity+"/"+x.reason).join(" | "):"нет")+(blockers.length?" · блокеры публикации: "+blockers.join(", "):"")+" · не сохранено.";
+  }catch(error){status.textContent=error instanceof Error?error.message:"Ошибка проверки";}
+  finally{reviewButton.disabled=false;}
+});
 syntheticDemoButton.addEventListener("click",async()=>{
   syntheticDemoButton.disabled=true;
   syntheticDemoStatus.textContent="Прогоняем фиктивные данные через существующие проверки…";
@@ -383,7 +402,7 @@ syntheticDemoButton.addEventListener("click",async()=>{
     syntheticDemoResults.innerHTML=result.variants.map(v=>{
       const blockers=v.newBuildAcceptance?.hardBlockers||[];
       const issues=v.critique?.issues||[];
-      return '<article class="result"><div class="results-head"><h3>'+esc(labels[v.angle]||v.angle)+'</h3><span class="status">'+esc(v.complianceStatus)+'</span></div><h3>'+esc(v.title)+'</h3><p>'+esc(v.description)+'</p><p class="hint">Strategy map: '+esc(v.strategyMap?.primaryArgument||"не задан")+'</p><p class="hint">Факты: '+esc((v.usedFacts||[]).map(x=>x.claim).join(" · "))+'</p><p class="hint">Замечания критика: '+esc(issues.length?issues.map(x=>x.route+" / "+x.severity+" / "+x.reason).join(" | "):"нет")+'</p><p class="hint">Acceptance: '+esc(v.newBuildAcceptance?.status||"не применялся")+(blockers.length?" · блокеры: "+esc(blockers.join(", ")):"")+'</p></article>';
+      return '<article class="result"><div class="results-head"><h3>'+esc(labels[v.angle]||v.angle)+'</h3><span class="status">'+esc(v.complianceStatus)+'</span></div><h3>'+esc(v.title)+'</h3><textarea data-demo-description="'+esc(v.angle)+'" rows="6" style="width:100%">'+esc(v.description)+'</textarea><button class="copy" type="button" data-review-angle="'+esc(v.angle)+'">Повторно проверить после правки</button><p class="hint" id="demo-review-'+esc(v.angle)+'">Текст можно отредактировать прямо здесь. Изменения не сохраняются.</p><p class="hint">Strategy map: '+esc(v.strategyMap?.primaryArgument||"не задан")+'</p><p class="hint">Факты: '+esc((v.usedFacts||[]).map(x=>x.claim).join(" · "))+'</p><p class="hint">Замечания критика: '+esc(issues.length?issues.map(x=>x.route+" / "+x.severity+" / "+x.reason).join(" | "):"нет")+'</p><p class="hint">Acceptance: '+esc(v.newBuildAcceptance?.status||"не применялся")+(blockers.length?" · блокеры: "+esc(blockers.join(", ")):"")+'</p></article>';
     }).join("");
   }catch(error){syntheticDemoStatus.textContent=error instanceof Error?error.message:"Ошибка демонстрации";}
   finally{syntheticDemoButton.disabled=false;}
@@ -2353,6 +2372,28 @@ const server = createServer(async (req, res) => {
       await readBody(req, 1_000);
       const result = await runSyntheticContentStudioDemo();
       sendJson(res, 200, result);
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/synthetic-demo/review") {
+      if (!isLoopbackHost) { sendJson(res, 403, { error: "Синтетическая демонстрация доступна только на локальном loopback-сервере." }); return; }
+      const raw = await readBody(req, 10_000);
+      if (!isObject(raw) ||
+          !["FACT_FIRST", "LIFESTYLE", "INVESTMENT"].includes(String(raw.angle)) ||
+          typeof raw.title !== "string" || !raw.title.trim() ||
+          typeof raw.description !== "string" || !raw.description.trim()) {
+        sendJson(res, 400, { error: "Передайте угол, заголовок и текст для повторной проверки." }); return;
+      }
+      try {
+        const result = await reviewSyntheticContentStudioEdit({
+          angle: raw.angle as "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT",
+          title: raw.title,
+          description: raw.description,
+        });
+        sendJson(res, 200, result);
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось повторно проверить текст." });
+      }
       return;
     }
 
