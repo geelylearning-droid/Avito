@@ -1011,7 +1011,7 @@ function passportRenderCopyVariant(variant,saved){
   (blockers.length?'<p><strong>Блокеры:</strong> '+esc(blockers.join(" · "))+'</p>':'')+
   '</article>';
 }
-function passportGenerateFromSelectedLot(){
+async function passportGenerateFromSelectedLot(){
  const status=document.getElementById("passport-copy-status"),results=document.getElementById("passport-copy-results");
  if(!passportWorkspaceState){status.textContent="Сначала откройте паспорт.";return;}
  const selectedLotId=document.getElementById("passport-copy-lot").value;
