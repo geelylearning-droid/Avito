@@ -177,3 +177,111 @@ Before drafting or reviewing a residential listing, consult this reference along
 - CTA обещает реальный, понятный результат и соответствует каналу публикации?
 - Нет ли рекламных клише, необоснованных превосходных степеней, фиктивной срочности и неподтверждённых обещаний?
 - Можно ли удалить предложение без потери информации или аргумента? Если да — удалить.
+
+
+---
+
+# Cross-reference synthesis: three owner-supplied premium listings
+
+**Evidence base:** three independent owner-supplied listing examples: «Садовые кварталы» (apartment with finished interior), «Шагал» (three-level townhouse without finish) and «Прайм Парк» (large finished apartment with detailed engineering, equipment and room zoning).
+
+**Classification:** editorial references only. The examples demonstrate a repeated editorial construction; they do not establish that the construction caused high conversion. Their property facts, people, brands, locations and deliverables are not reusable facts for other listings.
+
+## What repeats across all three
+
+The stable pattern is not a fixed sequence of headings. It is a progression through distinct buyer questions:
+
+1. **Identify and qualify the exact lot.** The opening names the type/configuration and establishes the strongest differentiators: size/format, floor or building identifier when useful, finish state, distinctive external space or other lot-specific feature.
+2. **Make the physical product tangible.** Finished properties are explained through materials, brands, equipment and execution quality. Unfinished properties are explained through spatial potential and the freedom to plan; never describe a possible future interior as already existing.
+3. **Translate layout into use.** Rooms and zones are connected to practical scenarios: shared and private areas, work, storage, laundry, entertaining, outdoor use. The text does not stop at an inventory.
+4. **Explain sensory/architectural consequences only when grounded.** Windows, ceiling height, views, light, materials and spatial relationships can explain how the property is experienced. Do not infer a view from glazing alone or comfort from a room count.
+5. **Expand from lot to complex.** Architecture, entrances, shared spaces, landscaping, amenities, services, parking and vertical circulation explain the recurring experience of living in the building/complex.
+6. **Expand from complex to district.** Parks, schools, sport, culture, restaurants and transport are selected and grouped around real daily-life scenarios, not dumped as an unfiltered directory.
+7. **Attach a responsible human when the process supports it.** The named expert explicitly owns the sale of this particular lot. This supplies a clear accountable interlocutor and continuity, not merely a decorative biography.
+8. **Offer a useful next step.** The presentation/photos/viewing offer reduces information uncertainty and makes the transition from reading to dialogue concrete. For Avito, adapt to one low-friction in-chat action and promise only an actually available artifact or action.
+
+## Why this is more than coincidence
+
+The examples differ materially in product type and value source:
+- «Садовые кварталы»: finished premium apartment; the argument is execution quality, materials, furniture/appliances and a location-led urban lifestyle.
+- «Шагал»: unfinished multi-level townhouse; the argument is spatial flexibility, private outdoor areas and the ability to configure distinct zones, supported by waterfront/park context.
+- «Прайм Парк»: finished large apartment; the argument is the combination of detailed fit-out, engineering, named equipment, a multi-zone layout and a broad range of nearby leisure/family infrastructure.
+
+Despite these differences, all three move from the individual property to its residential environment and then to a named accountable specialist and a tangible next step. That repeated functional architecture is the reusable pattern. The exact paragraph count, length, heading labels and order of individual details are not universal.
+
+## The third reference: «Прайм Парк» — what it adds
+
+The third example makes several mechanisms especially visible:
+
+- **Layered proof of finish quality:** engineering systems, floor material, custom furniture, lighting, appliances and sanitaryware are presented as observable specifics. Brand names matter only when accurate and relevant; a long brand inventory without buyer meaning becomes a catalogue.
+- **Zoning as a lifestyle argument:** kitchen-living room, lounge/fireplace, master suite, separate bedrooms, office and laundry are not merely listed. Together they show how shared, private, work and household functions can coexist.
+- **A property can carry several independent differentiators:** finish/engineering, spatial program, views and complex amenities. The copy should prioritize them by relevance rather than give every feature equal weight.
+- **The complex and district may overlap geographically but have different jobs:** the complex section explains the environment controlled by the project; the location section explains the wider urban context and destinations beyond it.
+- **Daily scenarios make POIs meaningful:** parks and sports venues are connected to running, leisure and events; schools are connected to family logistics; restaurants to evening plans. Keep only the destinations relevant to the likely buyer and verify current existence, access and distance.
+- **Information density must remain selective:** the reference contains many named brands and places. This is justified only because the lot and target segment support that level of detail. Do not imitate its length or catalogue density by default.
+
+## A decision model, not a rigid template
+
+Before writing, classify the property's dominant value source and choose the evidence that proves it:
+
+| Property/value pattern | Lead with | Develop next |
+|---|---|---|
+| Finished interior | Materials, workmanship, equipment, installed systems | Layout and how the finished zones are used |
+| Unfinished / white box | Layout, volume, ceiling/window features, private outdoor space | Plausible planning options, explicitly framed as possibilities |
+| Unusual layout / multi-level | Spatial relationships and functional zoning | Privacy, shared areas, work/storage/household scenarios |
+| Strong complex proposition | Architecture, entrances, landscaping, shared spaces and services | How these features shape recurring daily experience |
+| Strong location proposition | The most relevant nearby route/place | The actual use case and verified access |
+| Limited differentiators | The clearest verified lot facts | Concise, accurate description; do not pad |
+
+The table is a prioritization aid, not an instruction to include every row. Choose only the layers supported by current evidence and useful to the buyer context.
+
+## Editorial causality to preserve
+
+- **Fact → practical consequence → buyer relevance.** A fact earns space when its consequence is clear and grounded.
+- **Lot → complex → district → accountable next step.** Expand the scope only when each new layer adds a different kind of value.
+- **Specificity → credibility.** Named materials, systems, places and services are useful only when verified and correctly scoped.
+- **Transparency → better qualification.** State material limitations and exclusions directly; do not bury them in promotional language.
+- **Expert ownership → lower interaction ambiguity.** Name an expert only if that person is genuinely responsible for this lot and can fulfil the proposed actions.
+- **Presentation → uncertainty reduction.** It is an intermediate information product, not a magic CTA. Promise only a real, current deliverable with a responsible fulfilment path.
+
+## Avito/new-build adaptation
+
+Do not copy the Cian/Whitewill surface form. Retain the underlying decision logic, then adapt it:
+
+- The opening must work in the mobile preview: identify the actual offer and strongest verified distinction immediately.
+- For new-build lots, use the passport as the source of property claims. Distinguish lot, building, complex and district scope; retain status and freshness for every infrastructure claim.
+- Distinguish existing/operating, completed but not operating, under construction, planned and developer-declared features.
+- Replace finished-interior claims with verified delivery stage, finish option, layout, construction status, developer-stated features and documented infrastructure when relevant.
+- Do not force the full «Главное о доме / Главное о локации / Комментарий эксперта» sequence into every Avito description. Use compact blocks or omit layers that add no decision value.
+- Keep the CTA to one low-friction chat action. A calculation, selection, comparison, plan matrix or presentation is allowed only if its content is ready, current, accessible and fulfilment is operationally assigned.
+- The manager should receive one system-selected primary draft; do not expose the three reference styles as a manual A/B workload.
+
+## Anti-patterns
+
+- Copying Whitewill names, brand names, property details, exact wording or Moscow lifestyle references.
+- Treating every property as premium or using luxury adjectives without evidence.
+- Turning equipment and nearby places into exhaustive catalogues.
+- Repeating structured card characteristics in prose without adding meaning.
+- Treating every listed room as a buyer benefit without explaining a valid use.
+- Claiming that planned amenities are already available.
+- Adding an expert signature when no one owns the lot.
+- Promising a presentation or other lead magnet that is not actually ready.
+- Treating the three examples as proof of conversion lift.
+
+## Compact authoring checklist
+
+Before drafting:
+1. Identify the exact lot and its strongest 2–4 verified differentiators.
+2. Classify its dominant value source: finish, layout, spatial potential, complex, location or a combination.
+3. Translate only relevant physical facts into grounded use scenarios.
+4. Identify material limitations and exclusions.
+5. Select a few verified complex facts and a few buyer-relevant location anchors; keep their scopes separate.
+6. Confirm whether a responsible expert and a real deliverable exist.
+7. Choose one next action that reduces the buyer's nearest uncertainty.
+
+Before delivery:
+- Every paragraph adds a new decision-useful layer.
+- No unsupported lifestyle, quality, proximity, status or availability claim.
+- No fact crosses lot/building/complex/district scope without explicit applicability.
+- No empty praise, forced headings, filler or mechanical repetition.
+- The length follows the evidence and buyer's decision, not the length of these references.
