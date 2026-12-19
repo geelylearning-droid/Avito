@@ -157,3 +157,19 @@ test("manager fact-review cards show source authority, evidence locator and exce
   assert.ok(renderer.includes("evidence?.excerpt"), "manager must see the source excerpt when available");
   assert.ok(renderer.includes("passportSafeSourceUrl(source?.url)"), "source links must pass through the safe URL policy");
 });
+
+
+test("DOCX upload and mapping APIs reject stale passport snapshots", () => {
+  const uploadStart = source.indexOf("const passportUploadMatch");
+  const mapStart = source.indexOf("const passportMapMatch", uploadStart);
+  const uploadRoute = source.slice(uploadStart, mapStart);
+  assert.ok(uploadRoute.includes("Number.isSafeInteger(raw.expectedVersion)"), "DOCX upload must require a positive safe expected version");
+  assert.ok(uploadRoute.includes("latest.version !== Number(raw.expectedVersion)"), "DOCX upload must compare the submitted snapshot with the latest passport");
+  assert.ok(uploadRoute.includes("sendJson(res, 409"), "DOCX upload must return conflict instead of ingesting into a newer snapshot");
+
+  const mapEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/docx")', mapStart);
+  const mapRoute = source.slice(mapStart, mapEnd);
+  assert.ok(mapRoute.includes("Number.isSafeInteger(raw.expectedVersion)"), "DOCX mapping must require a positive safe expected version");
+  assert.ok(mapRoute.includes("latest.version !== Number(raw.expectedVersion)"), "DOCX mapping must compare the submitted snapshot with the latest passport");
+  assert.ok(mapRoute.includes("sendJson(res, 409"), "DOCX mapping must reject stale snapshot writes with a conflict");
+});
