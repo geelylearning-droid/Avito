@@ -55,6 +55,8 @@ Use the existing knowledge layers together, without conflating their authority:
 - A previous ad is a proven conversion winner only when performance is attributable to its exact active version and supported by valid denominators, cohort scope, dates and outcome evidence. Otherwise treat it as an editorial reference or hypothesis, not proof.
 - Existing experiment and conversion-learning records may inform future creative decisions only at their actual evidence level and tested scope.
 
+Uploaded DOCX owner materials are re-extracted from exact stored artifact bytes during passport-backed generation and forwarded as bounded, source-labelled strategic context. They may inform buyer hypotheses, market framing, objections and editorial patterns, but are explicitly non-authoritative for property claims; only allowlisted passport facts can substantiate those claims. Generated content retains artifact/source/hash references, not a duplicate of document text.
+
 The system should synthesize a best-available ICP/JTBD/buyer analysis itself. The owner may enrich or correct it with specific buyer evidence, but must not be forced to complete a long Buyer Brief before receiving a useful draft. Keep reported buyer statements, observed actions, manager inferences and system hypotheses separate. Ask the owner only for missing information that materially blocks a safe or useful result.
 
 ## Non-negotiable product and safety rules
