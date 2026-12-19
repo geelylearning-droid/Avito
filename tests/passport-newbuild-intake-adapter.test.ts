@@ -7,7 +7,7 @@ import type { CopywriterModel } from "../src/application/content/ai-copywriter.j
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 
-const timestamp = "2026-12-18T12:00:00.000Z";
+const timestamp = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
 function passport(): PropertyPassportDraft {
   return {
