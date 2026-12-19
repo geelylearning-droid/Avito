@@ -25,3 +25,9 @@ export function isValidBasicAuth(
   const passwordMatches = timingSafeEqual(digest(password), digest(expectedPassword));
   return usernameMatches && passwordMatches;
 }
+
+/** Authentication is mandatory in production, even behind a loopback-bound reverse proxy. */
+export function requiresContentStudioAuth(host: string, nodeEnv: string | undefined): boolean {
+  const isLoopbackHost = host === "127.0.0.1" || host === "::1" || host === "localhost";
+  return nodeEnv === "production" || !isLoopbackHost;
+}
