@@ -245,3 +245,9 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Late responses and errors are ignored if a newer refresh has started or the manager has opened another passport. In particular, an old response cannot restore copy eligibility for a stale source version.
 - Feature commit 529da5b1201bc2060680dcf192f45c8fffae587b; regression commit f7d11999262fbbecb2702d21fa93c8fa1ed1f3bd.
 - CI verification pending; browser-level race acceptance remains deferred.
+
+## Passport history refresh race protection — 2026-12-19
+
+- Passport version-history requests now capture the initiating passport ID and use a monotonic request sequence. Responses and errors from an earlier request or previously opened passport cannot overwrite the current workspace or invalidate export cards for the wrong passport.
+- The first CI attempts exposed one stale source-level assertion that still expected the pre-guard workspace-state expression. The assertion was corrected to require the captured `requestedPassportId`; the implementation itself was not weakened.
+- CI verification of the corrected test and race-protection change is pending. Browser-level concurrent-switch acceptance remains deferred.
