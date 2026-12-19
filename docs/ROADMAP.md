@@ -865,3 +865,17 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Do not use simulated expert-panel averages as publication gates or A/B winners; do not infer conversion from phrase frequency; do not copy material from repositories without a usable license.
 - No code from external repositories was imported. No live API call, paid service, scraping, account mutation or publication was performed.
 - Audit is based on selected public source files and design review, not a full security/legal audit or evidence of real-world conversion lift.
+
+## P1.41 — Actionable Copy Critic and controlled feedback-to-source
+
+**Status: IMPLEMENTED ON FEATURE BRANCH; CI / review pending.**
+
+- Copy Critic issues now include an explicit repair stage and recommended next action: facts/provenance, buyer strategy, offer/CTA, structure, language, compliance or human review.
+- Unknown issue codes fail safely to `HUMAN_REVIEW`; routing is advisory and does not change issue severity or bypass acceptance/publication gates.
+- Content Studio renders the repair stage and recommended action beside each critique issue.
+- Added `docs/COPYWRITER_FEEDBACK_TO_SOURCE.md`: exact excerpt → evidence → root cause → owning source → human approval → regression → outcome.
+- The process requires repeated independent human-reviewed examples for ordinary shared instruction changes; one confirmed critical factual/compliance failure can justify an immediate guardrail proposal with a regression.
+- Synthetic fixtures are explicitly excluded from buyer-language prevalence, persuasion, CTR and conversion claims.
+- No second critic, score, database, external dependency, API call or automatic prompt mutation was introduced.
+
+**Next:** complete CI and operator review of the Content Studio issue display. A durable feedback registry remains deferred until the existing learning registry can own these records without parallel storage.
