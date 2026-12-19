@@ -324,6 +324,10 @@ The shared review pipeline now validates each supplied strategy map against the 
 A mismatch creates `variant_strategy_evidence_mismatch` and routes the variant to `REVIEW`. It does not block generation, alter the public copy, or force distinct fact keys when the object lacks enough evidence. This verifies traceability and Buyer Brief alignment, not semantic persuasion or true buyer-fit.
 
 
+## Distinct evidence across variants
+
+Три варианта должны различаться не только текстом и стратегическими формулировками, но и доказательной линией. Если два варианта ссылаются минимум на два одинаковых опорных факта и пересечение наборов составляет не менее 80%, пара получает REVIEW. При недостатке исходных фактов автоматическая проверка не требует искусственно придумывать различия.
+
 ## Avito contact compliance
 
 Контакты, внешние ссылки, номера телефонов, упоминания WhatsApp/Telegram и призывы звонить запрещены в тексте объявления; это hard blocker, а не редакционная рекомендация.
