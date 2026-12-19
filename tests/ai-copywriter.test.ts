@@ -1330,8 +1330,8 @@ test("same apartment produces buyer-specific arguments when only Buyer Brief cha
   const [firstHome] = await createReviewedVariants(model, { property, facts, buyerBrief: briefs[0] });
   const [movingFamily] = await createReviewedVariants(model, { property, facts, buyerBrief: briefs[1] });
 
-  assert.deepEqual(firstHome?.content.claims.map((claim) => claim.factKey), ["bedroomAreaM2"]);
-  assert.deepEqual(movingFamily?.content.claims.map((claim) => claim.factKey), ["bedroomAreaM2"]);
+  assert.deepEqual(firstHome?.content.claims.map((claim) => claim.claim), ["bedroomAreaM2=12.4"]);
+  assert.deepEqual(movingFamily?.content.claims.map((claim) => claim.claim), ["bedroomAreaM2=12.4"]);
   assert.equal(firstHome?.content.generator?.strategyMap?.buyerNeed, briefs[0].primaryGoal);
   assert.equal(movingFamily?.content.generator?.strategyMap?.buyerNeed, briefs[1].primaryGoal);
   assert.notEqual(firstHome?.content.description, movingFamily?.content.description);
