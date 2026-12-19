@@ -270,8 +270,8 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
             <p class="hint">Слова покупателя, реальные действия, выводы менеджера и гипотезы хранятся раздельно. Не записывайте лишние персональные или финансовые данные.</p>
           </details>
         </details>
-        <button class="copy" id="passport-copy-generate" type="button" disabled>Сгенерировать варианты объявления</button>
-        <p class="hint" id="passport-copy-status" aria-live="polite">Откройте сохранённый паспорт, чтобы продолжить.</p>
+        <button class="copy" id="passport-copy-generate" type="button" disabled>Создать основной черновик</button>
+        <p class="hint" id="passport-copy-status" aria-live="polite">Система подготовит основной черновик и сохранит дополнительные редакционные варианты для внутренней оценки. Сравнивать их или выбирать победителя не нужно.</p>
         <div id="passport-copy-results" class="facts"></div>
       </div>
       <div class="result-actions" style="margin-top:14px">

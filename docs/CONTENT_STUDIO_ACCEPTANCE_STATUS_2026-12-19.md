@@ -424,3 +424,10 @@ The manager fact-decision flow now rebuilds the review queue from the returned i
 Corrections to volatile offer facts (price, availability, mortgage, installment and related terms) now create a new CANDIDATE observation rather than prematurely marking it OPERATOR_CONFIRMED. The manager must perform a separate evidence-linked currentness recheck and then explicitly approve it. The volatile-fact policy is shared between validation and review decisions. Focused regression tests cover the correction → recheck → approval lifecycle and the UI readiness refresh.
 
 This is repository-level evidence only. Browser-driven manager acceptance and a persistent live PostgreSQL workflow remain deferred.
+
+
+## Primary-draft action clarity — 2026-12-19
+
+- Updated the passport-backed generation action to say “Создать основной черновик” rather than “Сгенерировать варианты объявления”. The adjacent explanation makes clear that the system retains additional editorial variants for internal evaluation; the manager is not expected to compare them or select a winner.
+- The existing behavior is unchanged: generation still produces the system-side variants, presents one primary working draft, and keeps alternatives collapsed under an optional section.
+- Added a focused UI contract regression. This is repository-level evidence; browser/operator usability remains deferred.

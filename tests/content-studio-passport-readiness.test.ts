@@ -82,6 +82,13 @@ test("passport workflow presents facts and applicability before generation and e
   assert.ok(results > generation, "the review/export destination must be inside the generation result flow");
 });
 
+test("passport generation presents one primary draft as the manager task, not variant selection", () => {
+  assert.ok(source.includes('id="passport-copy-generate" type="button" disabled>Создать основной черновик</button>'), "the primary action must describe the manager's actual task");
+  assert.ok(source.includes("Сравнивать их или выбирать победителя не нужно."), "the manager must not be assigned variant comparison or winner selection");
+  assert.ok(source.includes("const primaryVariant=variants.slice(0,1)"), "the first generated draft remains the single primary working draft");
+  assert.ok(source.includes("Дополнительные редакционные варианты — необязательно"), "additional variants remain available only on demand");
+});
+
 test("passport generation screen refreshes a manager-facing readiness summary on lot and stage changes", () => {
   assert.ok(source.includes('id="passport-copy-readiness"'), "generation form must expose the readiness panel");
   assert.ok(source.includes('getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;passportRefreshCopyReadiness();})'), "changing lot must invalidate pending generation and refresh readiness");
