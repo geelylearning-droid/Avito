@@ -46,11 +46,13 @@ function evaluateAngleConformance(
     return matches.length === 1 ? matches[0] : undefined;
   };
   let checks: AngleConformanceReport["checks"];
+  let hasAngleEvidence = false;
   if (angle === "FACT_FIRST") {
     const complex = findFact(["complex", "complexName"]);
     const core = [findFact(["rooms", "roomCount"]), findFact(["areaM2"]), findFact(["floor"])];
     const coreCount = core.filter((fact) => expressed(fact, opening)).length;
     const complexInOpening = expressed(complex, opening);
+    hasAngleEvidence = complexInOpening || coreCount > 0;
     checks = [
       { id: "COMPLEX_IN_OPENING", passed: complexInOpening, evidence: complexInOpening ? ["complex fact appears in first 200 characters"] : [], failure: "Вариант FACT_FIRST должен назвать ЖК в первом экране." },
       { id: "CORE_FACTS_IN_OPENING", passed: coreCount >= 2, evidence: core.filter((fact) => expressed(fact, opening)).map((fact) => "fact:" + fact!.key), failure: "В первом экране должны быть минимум два факта из комнатности, площади и этажа." },
@@ -62,6 +64,7 @@ function evaluateAngleConformance(
       isVerifiedFactExpressedInText(fact, text),
     );
     const practicalExplanation = /(?:разделить|разместить|организовать|использовать|зона\s+для|место\s+для|предусмотрен[аоы]?\s+для|можно\s+выделить)/i.test(text);
+    hasAngleEvidence = featureFacts.length > 0;
     checks = [
       { id: "GROUNDED_FEATURE", passed: featureFacts.length > 0, evidence: featureFacts.map((fact) => "fact:" + fact.key), failure: "В lifestyle-варианте не раскрыта конкретная подтверждённая особенность квартиры или комплекса." },
       { id: "PRACTICAL_USE_EXPLANATION", passed: practicalExplanation, evidence: practicalExplanation ? ["practical-use explanation detected"] : [], failure: "После характеристики нужно объяснить её практическое использование, не приписывая неподтверждённые преимущества." },
@@ -74,16 +77,16 @@ function evaluateAngleConformance(
     );
     const unsupportedReturnLanguage = /(?:доходност[ьи]|окупаемост[ьи]|гарантированн[а-яё]*\s+(?:доход|доходност|прибыл)|пассивн[а-яё]*\s+доход|рост\s+стоимост[ьи]|арендн[а-яё]*\s+доход)/i.test(text) &&
       !facts.some((fact) => isTrustedAngleFact(fact) && /(?:rent|rental|yield|roi|return|income|priceGrowth)/i.test(fact.key) && isVerifiedFactExpressedInText(fact, text));
+    hasAngleEvidence = entryFacts.length > 0 || unsupportedReturnLanguage;
     checks = [
       { id: "KNOWN_ENTRY_PARAMETER", passed: entryFacts.length > 0, evidence: entryFacts.map((fact) => "fact:" + fact.key), failure: "Инвестиционный угол должен опираться хотя бы на один известный параметр входа: цену, стоимость за м² или подтверждённый взнос." },
       { id: "NO_UNSUPPORTED_RETURN_PROMISE", passed: !unsupportedReturnLanguage, evidence: unsupportedReturnLanguage ? [] : ["no unsupported rent/yield/return promise detected"], failure: "Уберите неподтверждённые обещания дохода, аренды, окупаемости или роста стоимости." },
     ];
   }
-  const hasEvidence = facts.some(isTrustedAngleFact);
   const passed = checks.every((check) => check.passed);
   return {
     angle,
-    status: !hasEvidence ? "NOT_ASSESSABLE" : passed ? "PASS" : "REVIEW",
+    status: !hasAngleEvidence ? "NOT_ASSESSABLE" : passed ? "PASS" : "REVIEW",
     checks,
     limitation: "Эвристическая проверка соответствия заявленному углу. Она не доказывает убедительность текста и не заменяет редакторскую оценку.",
   };
