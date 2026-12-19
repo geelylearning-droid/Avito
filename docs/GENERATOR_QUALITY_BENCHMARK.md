@@ -283,3 +283,14 @@ A price fact is an entry parameter, not proof that the buyer has an investment t
 - Similarity findings now retain up to four exact shared word-bigram fragments from the explanatory body.
 - The Critic issue exposes those fragments through its existing `excerpt` field, identifies both affected angles and gives an angle-specific repair instruction. The current manager UI already renders the excerpt, reason and suggested action, so no separate UI control or new workflow is required.
 - Integration coverage verifies the evidence and repair guidance are present on both affected variants.
+
+
+## P1.38 — Lifestyle angle requires functional evidence (2026-12-19)
+
+**Status: IMPLEMENTED; CI verification pending.**
+
+- The LIFESTYLE angle no longer treats generic total apartment area (`areaM2`) as a sufficient lifestyle feature. It requires a room-specific or functional fact (for example kitchen/living area, bedroom area, layout, storage, balcony/loggia or another explicit feature key).
+- The practical-use explanation must occur in the same sentence as the grounded feature it explains. A generic phrase elsewhere in the description cannot satisfy the check.
+- If no relevant functional fact is available, the angle is `NOT_ASSESSABLE`, and the Critic keeps the variant in editorial `REVIEW` rather than rewarding an unsupported lifestyle framing.
+- The investor-incomplete synthetic scenario now verifies that total area alone does not qualify as lifestyle evidence. Additional regressions cover detached practical explanations and a correctly grounded same-sentence explanation.
+- This is still a deterministic heuristic: it checks fact-key scope and sentence-level co-occurrence, not semantic persuasion. No live OpenAI calls were made.
