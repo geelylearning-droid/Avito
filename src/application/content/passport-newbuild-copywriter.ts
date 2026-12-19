@@ -6,6 +6,7 @@ import type { VerifiedPropertyFact } from "./content-engine.js";
 import { isLeadMagnetBoundToPassportVersion, isOperationallyReadyLeadMagnet, type BuyerBriefInput, type ReadyLeadMagnet } from "./description-intelligence.js";
 import type { NewBuildConstructionStage } from "./newbuild-intake.js";
 import { toNewBuildIntakeProfile } from "../../integrations/property-collector/passport-newbuild-intake-adapter.js";
+import { readyLeadMagnetsFromPassportVersion } from "../property/passport-lead-magnet.js";
 
 export interface PassportCopywriterPreparation {
   status: "READY_TO_GENERATE" | "BLOCKED";
@@ -264,6 +265,9 @@ export function preparePassportNewBuildCopywriterInput(
     property,
     facts,
     passportVersion: version,
+    ...(readyLeadMagnetsFromPassportVersion(version).length
+      ? { leadMagnetAssets: readyLeadMagnetsFromPassportVersion(version) }
+      : {}),
     ...(input.audience ? { audience: input.audience } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
     ...(input.leadMagnetAssets?.length ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
