@@ -1287,7 +1287,7 @@ test("approved passport lead magnet reaches the existing copywriter and immutabl
 
   const firstVariant = result.variants[0];
   assert.ok(firstVariant, "copywriter must return the first requested variant");
-  const attestation = firstVariant.content.generator?.leadMagnetAttestations?.[0] as {
+  const attestation = firstVariant.content.generator?.leadMagnetAttestations?.[0] as unknown as {
     operationalEvidence?: {
       passportVersionId?: string;
       passportArtifactId?: string;
@@ -1296,14 +1296,7 @@ test("approved passport lead magnet reaches the existing copywriter and immutabl
     };
   } | undefined;
   assert.ok(attestation, "generated copy must retain the ready lead-magnet attestation");
-  const operationalEvidence = (attestation as {
-    operationalEvidence?: {
-      passportVersionId?: string;
-      passportArtifactId?: string;
-      approvedBy?: string;
-      ownerId?: string;
-    };
-  }).operationalEvidence;
+  const operationalEvidence = attestation.operationalEvidence;
   assert.equal(operationalEvidence?.passportVersionId, version.id);
   assert.equal(operationalEvidence?.passportArtifactId, "artifact-lead-magnet");
   assert.equal(operationalEvidence?.approvedBy, "manager-1");
