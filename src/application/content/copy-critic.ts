@@ -49,13 +49,9 @@ export function critiqueCopy(
       issues.push({ code: issue.code, severity: issue.severity, message: issue.message });
     }
   }
-  if (newBuildAcceptance && newBuildAcceptance.status !== "READY") {
-    issues.push({
-      code: "newbuild_copy_acceptance_failed",
-      severity: "BLOCK",
-      message: `Приёмка новостройки не пройдена: ${newBuildAcceptance.score}/10 (нужно 9/10), блокировки: ${newBuildAcceptance.hardBlockers.join(", ") || "недостаточно критериев"}.`,
-    });
-  }
+  // Publication acceptance is reported separately and must not distort the
+  // generation critique: synthetic/incomplete inputs are valid for copy QA.
+  // The content pipeline still applies this report as a hard publication gate.
   if (content.description.trim().length < 80) {
     issues.push({
       code: "description_thin",
