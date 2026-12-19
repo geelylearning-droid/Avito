@@ -3,7 +3,7 @@ import type { PropertyPassportVersion } from "../../domain/property-passport.js"
 import type { CopywriterInput, CopywriterModel } from "./ai-copywriter.js";
 import { createReviewedVariants, type ReviewedContent } from "./content-pipeline.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
-import { isLeadMagnetBoundToPassportVersion, isOperationallyReadyLeadMagnet, type BuyerBriefInput, type ReadyLeadMagnet } from "./description-intelligence.js";
+import type { BuyerBriefInput } from "./description-intelligence.js";
 import type { NewBuildConstructionStage } from "./newbuild-intake.js";
 import { toNewBuildIntakeProfile } from "../../integrations/property-collector/passport-newbuild-intake-adapter.js";
 import { readyLeadMagnetsFromPassportVersion } from "../property/passport-lead-magnet.js";
