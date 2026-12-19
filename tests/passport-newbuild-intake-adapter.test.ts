@@ -1296,8 +1296,16 @@ test("approved passport lead magnet reaches the existing copywriter and immutabl
     };
   } | undefined;
   assert.ok(attestation, "generated copy must retain the ready lead-magnet attestation");
-  assert.equal(attestation.operationalEvidence?.passportVersionId, version.id);
-  assert.equal(attestation.operationalEvidence?.passportArtifactId, "artifact-lead-magnet");
-  assert.equal(attestation.operationalEvidence?.approvedBy, "manager-1");
-  assert.equal(attestation.operationalEvidence?.ownerId, "operator-1");
+  const operationalEvidence = (attestation as {
+    operationalEvidence?: {
+      passportVersionId?: string;
+      passportArtifactId?: string;
+      approvedBy?: string;
+      ownerId?: string;
+    };
+  }).operationalEvidence;
+  assert.equal(operationalEvidence?.passportVersionId, version.id);
+  assert.equal(operationalEvidence?.passportArtifactId, "artifact-lead-magnet");
+  assert.equal(operationalEvidence?.approvedBy, "manager-1");
+  assert.equal(operationalEvidence?.ownerId, "operator-1");
 });
