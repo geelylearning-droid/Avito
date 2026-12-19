@@ -290,6 +290,39 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       assert.equal(storedFeedback[0]?.decision, "REJECTED");
       assert.equal(storedFeedback[0]?.route, "BUYER_STRATEGY");
 
+      // A passport-backed edit must fail closed if its source snapshot is no longer latest.
+      // Keep the original content version in the same disposable database so the HTTP
+      // route proves it refuses stale lineage before creating a successor.
+      const staleEditPassportId = "stale-edit-passport-" + randomUUID();
+      const staleEditOriginalId = randomUUID();
+      for (const versionNumber of [1, 2]) {
+        await pool.query(
+          "INSERT INTO property_passport_versions (version_id,passport_id,version,status,snapshot,created_at,created_by) VALUES ($1,$2,$3,'DRAFT','{}'::jsonb,now(),'migration-test')",
+          ["stale-edit-snapshot-" + versionNumber + "-" + randomUUID(), staleEditPassportId, versionNumber],
+        );
+      }
+      const staleEditOriginal: ContentVersion = {
+        id: staleEditOriginalId,
+        propertyId,
+        title: "Stale passport edit source",
+        description: "Original content tied to passport snapshot one.",
+        sellingPoints: [],
+        claims: [{ claim: "Area is 38.5 m²", provenance: claimProvenance }],
+        generator: {
+          provider: "test",
+          model: "fixture",
+          promptVersion: "acceptance-v1",
+          passportId: staleEditPassportId,
+          passportVersion: 1,
+          selectedLotId: propertyId,
+          angle: "FACT_FIRST",
+          constructionStage: "UNDER_CONSTRUCTION",
+        },
+        complianceStatus: "REVIEW",
+        createdAt,
+      };
+      assert.equal(await store.saveDraft(property, [staleEditOriginal]), true);
+
       // Exercise the real Content Studio HTTP routes against this same disposable
       // PostgreSQL database. This covers the server boundary, not only store methods.
       const port = await reserveLocalPort();
@@ -320,6 +353,28 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           await new Promise(resolve => setTimeout(resolve, 100));
         }
         assert.ok(ready, "Content Studio server did not start: " + studioOutput);
+
+        const staleEditResponse = await fetch(studioUrl + "/api/property-passport/review-edit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            passportId: staleEditPassportId,
+            passportVersion: 1,
+            selectedLotId: propertyId,
+            constructionStage: "UNDER_CONSTRUCTION",
+            originalVersionId: staleEditOriginalId,
+            angle: "FACT_FIRST",
+            title: "Edited against an old passport",
+            description: "This edit must not be persisted because its source snapshot is stale.",
+          }),
+        });
+        assert.equal(staleEditResponse.status, 409);
+        const staleEditBody = await staleEditResponse.json() as { status?: string };
+        assert.equal(staleEditBody.status, "PASSPORT_VERSION_STALE");
+        const staleEditHistory = await store.listVersions(propertyId);
+        assert.equal(staleEditHistory.filter(version =>
+          (version.generator as unknown as Record<string, unknown> | undefined)?.editedFromVersionId === staleEditOriginalId,
+        ).length, 0, "a stale passport edit must not create a successor content version");
 
         const objectsResponse = await fetch(studioUrl + "/api/objects");
         assert.equal(objectsResponse.status, 200);
