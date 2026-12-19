@@ -48,6 +48,20 @@ rejection rule or experiment engine was created.
 - No automatic anti-ICP exclusion: low readiness, distant timing or an unmet
   budget should inform a suitable next step/nurture path, not an unsupported
   judgment about the person's value.
+- The OpenAI copywriter prompt now explicitly uses the full Buyer Brief to shape
+  the buyer argument and information order: situation/trigger, goal, financial
+  path, decision progress, criteria, alternatives, reported language and observed
+  actions. Manager inferences and hypotheses remain lower-confidence context and
+  cannot be presented as buyer statements or property facts.
+- Existing per-variant Strategy Map remains the inspection point: each variant
+  must tie its buyer need to an explicit goal/requirement/preference/concern and
+  its argument to allowed fact keys. Audience context alone is not accepted as a
+  confirmed buyer need. No second strategy engine or storage model was added.
+- Offline regressions verify the expanded Buyer Brief reaches the model request,
+  prompt rules distinguish evidence classes, and ungrounded strategy needs are
+  rejected. These checks verify prompt/data contracts, not actual live-model
+  quality or whether a real model consistently changes useful copy. Live model
+  acceptance remains deferred; no OpenAI API request or spend was made.
 
 **Scope:** research-informed Buyer Brief and copywriting guidance only. The
 current Content Studio MVP workflow, passport fact gates, copy acceptance,
