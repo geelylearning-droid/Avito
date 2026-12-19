@@ -354,6 +354,84 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         }
         assert.ok(ready, "Content Studio server did not start: " + studioOutput);
 
+        // Successful HTTP edit/re-review against PostgreSQL: immutable source approval
+        // remains attached to the original version and is never inherited by its successor.
+        const editLotProperty: Property = {
+          ...property,
+          id: lotOneId,
+          complex: "Synthetic multi-phase complex",
+          areaM2: 42.6,
+          provenance: { area: { source: "operator", sourceRecordId: "SYN-LOT-AREA",
+            observedAt: createdAt, evidenceReference: "evidence-area" } },
+        };
+        const approvedEditSourceId = randomUUID();
+        const approvedEditSource: ContentVersion = {
+          id: approvedEditSourceId,
+          propertyId: lotOneId,
+          title: "Approved source title",
+          description: "Approved source description.",
+          sellingPoints: [],
+          claims: [{
+            claim: "lot.total_area=42.6 м²",
+            provenance: { source: "operator", sourceRecordId: "SYN-LOT-AREA",
+              observedAt: createdAt, evidenceReference: "evidence-area" },
+          }],
+          generator: {
+            provider: "test", model: "fixture", promptVersion: "http-edit-lineage-v1",
+            passportId: multiPhasePassportId, passportVersion: 4, selectedLotId: lotOneId,
+            angle: "FACT_FIRST", constructionStage: "UNDER_CONSTRUCTION",
+            newBuildAcceptance: {
+              status: "READY", score: 10, maximumScore: 10, threshold: 9,
+              hardBlockers: [], managerQuestions: [],
+            },
+          },
+          complianceStatus: "PASSED",
+          createdAt,
+        };
+        assert.equal(await store.saveDraft(editLotProperty, [approvedEditSource]), true);
+        const sourceDecision = await store.recordOperatorReview({
+          contentVersionId: approvedEditSourceId,
+          decision: "APPROVED",
+          rationale: "Исходная версия одобрена до редактирования.",
+          reviewerLabel: "Synthetic HTTP manager",
+        });
+        assert.equal(sourceDecision.decision, "APPROVED");
+
+        const successfulEditResponse = await fetch(studioUrl + "/api/property-passport/review-edit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            passportId: multiPhasePassportId, passportVersion: 4, selectedLotId: lotOneId,
+            constructionStage: "UNDER_CONSTRUCTION", originalVersionId: approvedEditSourceId,
+            angle: "FACT_FIRST", title: "Re-reviewed successor title",
+            description: "Re-reviewed successor description based on the verified lot area.",
+          }),
+        });
+        assert.equal(successfulEditResponse.status, 200,
+          "a valid edit against the latest approved passport must complete through the HTTP route");
+        const successfulEditBody = await successfulEditResponse.json() as {
+          saved: boolean; versionId: string; managerDecision: string; publicationReady: boolean;
+        };
+        assert.equal(successfulEditBody.saved, true);
+        assert.equal(successfulEditBody.managerDecision, "NOT_REVIEWED");
+        assert.equal(successfulEditBody.publicationReady, false);
+        assert.notEqual(successfulEditBody.versionId, approvedEditSourceId);
+        const editedLotHistory = await store.listVersions(lotOneId);
+        const unchangedSource = editedLotHistory.find(item => item.id === approvedEditSourceId);
+        const successor = editedLotHistory.find(item => item.id === successfulEditBody.versionId);
+        assert.equal(unchangedSource?.title, "Approved source title");
+        assert.equal(unchangedSource?.operatorReview?.decision, "APPROVED");
+        assert.ok(successor, "the re-reviewed successor must be persisted in version history");
+        assert.equal(successor?.title, "Re-reviewed successor title");
+        assert.equal(successor?.operatorReview, undefined,
+          "a successor must never inherit the source manager decision");
+        assert.equal(successor?.generator?.editedFromVersionId, approvedEditSourceId);
+        assert.equal(successor?.generator?.passportId, multiPhasePassportId);
+        assert.equal(successor?.generator?.passportVersion, 4);
+        assert.equal(successor?.generator?.selectedLotId, lotOneId);
+        assert.equal(successor?.generator?.constructionStage, "UNDER_CONSTRUCTION");
+        assert.equal(successor?.passportSourceCurrent, true);
+
         const staleEditResponse = await fetch(studioUrl + "/api/property-passport/review-edit", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
