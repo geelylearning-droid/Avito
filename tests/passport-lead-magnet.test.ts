@@ -12,7 +12,8 @@ function passport(status: "DRAFT" | "APPROVED" = "APPROVED", mediaOverrides: Rec
     snapshot: {
       schemaVersion: "1.1", passportId: "passport-1", createdAt: at,
       complex: { id: "complex-1", name: "ЖК Тест", city: "Воронеж" },
-      buildings: [], lots: [],
+      buildings: [{ id: "building-1", complexId: "complex-1", name: "Корпус 1" }],
+      lots: [{ id: "lot-1", buildingId: "building-1", unitReference: "Квартира 1" }],
       sources: [{ id: "source-1", kind: "OPERATOR", authority: "OPERATOR_CONFIRMATION", evidenceClass: "C", title: "Материал", accessStatus: "ALLOWED", registeredAt: at }],
       artifacts: [{ id: "artifact-1", sourceId: "source-1", storageRef: "internal/presentation.pdf", mediaType: "application/pdf", sha256: "a".repeat(64), byteSize: 1024, capturedAt: at }],
       evidence: [], facts: [], applicability: [],
@@ -32,7 +33,7 @@ function passport(status: "DRAFT" | "APPROVED" = "APPROVED", mediaOverrides: Rec
 }
 
 test("derives a production lead magnet from an exact approved passport snapshot", () => {
-  const assets = readyLeadMagnetsFromPassportVersion(passport(), at);
+  const assets = readyLeadMagnetsFromPassportVersion(passport(), "lot-1", at);
   assert.equal(assets.length, 1);
   assert.equal(assets[0]?.kind, "PRESENTATION");
   assert.equal(assets[0]?.ready, true);
@@ -44,10 +45,10 @@ test("derives a production lead magnet from an exact approved passport snapshot"
 });
 
 test("does not expose DRAFT, expired or unproven-rights media as ready", () => {
-  assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("DRAFT"), at), []);
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("DRAFT"), "lot-1", at), []);
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("APPROVED", {
     rightsConfirmedBy: undefined, rightsConfirmedAt: undefined,
-  }), at), []);
+  }), "lot-1", at), []);
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("APPROVED", {
     leadMagnet: {
       ownerId: "operator-1", approvalStatus: "APPROVED", validUntil: "2026-12-18T23:59:59.999Z",
