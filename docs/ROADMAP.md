@@ -1177,7 +1177,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.63 — Ignore stale passport-history refresh responses (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.** Feature commit `529da5b1201bc2060680dcf192f45c8fffae587b`; focused regression `f7d11999262fbbecb2702d21fa93c8fa1ed1f3bd`.
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED.** Feature commit `529da5b1201bc2060680dcf192f45c8fffae587b`; focused regression `f7d11999262fbbecb2702d21fa93c8fa1ed1f3bd`; corrected stale P1.62 assertion `f5b01a5c72db93443671a4d5af45c5086f16b0a5`. CI run `50512790954` (run 4723) passed TypeScript, the full test suite and repository sanity.
 
 - Passport history refreshes now use a monotonic request sequence and bind each response to the passport ID that initiated it.
 - A late response from an earlier request or previously opened passport is ignored before it can update the version selector, history label or export-card freshness.
