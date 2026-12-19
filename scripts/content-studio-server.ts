@@ -245,7 +245,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <p class="hint">Генератор использует последнюю версию паспорта и только подтверждённые факты выбранной квартиры. Факты ЖК/корпуса учитываются лишь при явной связи применимости.</p>
         <div class="twocol">
           <div class="field"><label for="passport-copy-lot">Квартира</label><select id="passport-copy-lot"><option value="">Сначала откройте паспорт</option></select></div>
-          <div class="field"><label for="passport-copy-stage">Стадия строительства</label><select id="passport-copy-stage"><option value="PLANNED">Планируется</option><option value="UNDER_CONSTRUCTION" selected>Строится</option><option value="COMMISSIONED">Введён в эксплуатацию</option><option value="UNKNOWN">Не подтверждена</option></select></div>
+          <div class="field"><label for="passport-copy-stage">Стадия строительства</label><select id="passport-copy-stage"><option value="" selected>Выберите стадию</option><option value="PLANNED">Планируется</option><option value="UNDER_CONSTRUCTION">Строится</option><option value="COMMISSIONED">Введён в эксплуатацию</option><option value="UNKNOWN">Не подтверждена</option></select></div>
         </div>
         <article class="photo-card" id="passport-copy-readiness" aria-live="polite"><strong>Проверка данных перед генерацией</strong><p class="hint">Откройте паспорт и выберите квартиру, чтобы увидеть, какие подтверждённые факты доступны генератору и что блокирует запуск.</p></article>
         <div class="field"><label for="passport-copy-audience">Целевая аудитория (необязательно)</label><input id="passport-copy-audience" maxlength="500" placeholder="Например: семья с одним ребёнком"></div>
@@ -1088,6 +1088,7 @@ async function passportRefreshCopyReadiness(){
  const lotId=document.getElementById("passport-copy-lot").value;
  const constructionStage=document.getElementById("passport-copy-stage").value;
  if(!lotId){panel.innerHTML="<strong>Проверка данных перед генерацией</strong><p>В паспорте пока нет выбранной квартиры.</p>";button.disabled=true;return;}
+ if(!constructionStage){panel.innerHTML="<strong>Проверка данных перед генерацией</strong><p>Выберите стадию строительства. Если она неизвестна, укажите «Не подтверждена».</p>";button.disabled=true;return;}
  panel.innerHTML="<strong>Проверка данных перед генерацией</strong><p>Проверяем подтверждённые факты выбранной квартиры…</p>";
  const query=new URLSearchParams({lotId,constructionStage});
  try{
@@ -1173,9 +1174,10 @@ async function passportGenerateFromSelectedLot(){
  if(!passportWorkspaceState){status.textContent="Сначала откройте паспорт.";return;}
  const selectedLotId=document.getElementById("passport-copy-lot").value;
  if(!selectedLotId){status.textContent="Выберите квартиру.";return;}
+ const requestedConstructionStage=document.getElementById("passport-copy-stage").value;
+ if(!requestedConstructionStage){status.textContent="Выберите стадию строительства или укажите «Не подтверждена».";return;}
  const requestedPassportId=passportWorkspaceState.passportId;
  const requestedPassportVersion=passportWorkspaceState.version;
- const requestedConstructionStage=document.getElementById("passport-copy-stage").value;
  const requestSequence=++passportGenerationRequestSequence;
  const button=document.getElementById("passport-copy-generate");button.disabled=true;status.textContent="Проверяем паспорт и готовим варианты…";results.innerHTML="";
  try{

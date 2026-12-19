@@ -578,3 +578,20 @@ test("selecting a saved passport opens it directly without a second manual actio
   assert.ok(handler.indexOf('value=passportId') < handler.indexOf('passport-open").click()'), "the selected ID must be set before the open action starts");
   assert.ok(source.includes('passportRefreshSavedList();'), "the saved passport list must continue to load automatically on workspace startup");
 });
+
+
+test("new-build generation requires an explicit construction-stage choice", () => {
+  const stageMarkup = source.match(/<select id="passport-copy-stage">([\\s\\S]*?)<\\/select>/)?.[1] || "";
+  assert.ok(stageMarkup.includes('<option value="" selected>Выберите стадию</option>'), "the construction stage must start unselected");
+  assert.ok(!stageMarkup.includes('value="UNDER_CONSTRUCTION" selected'), "the UI must not silently assume that a building is under construction");
+  assert.ok(stageMarkup.includes('<option value="UNKNOWN">Не подтверждена</option>'), "the operator must be able to explicitly mark an unknown stage");
+  const readinessStart = source.indexOf("async function passportRefreshCopyReadiness()");
+  const readinessEnd = source.indexOf("function passportRenderNewBuildAcceptance", readinessStart);
+  const readiness = source.slice(readinessStart, readinessEnd);
+  assert.ok(readiness.includes('if(!constructionStage)'), "readiness must stop before calling the API when the stage is not selected");
+  assert.ok(readiness.includes('укажите «Не подтверждена»'), "the operator must receive a clear instruction for unknown stage");
+  const generateStart = source.indexOf("async function passportGenerateFromSelectedLot()");
+  const generateEnd = source.indexOf('document.getElementById("passport-copy-generate").addEventListener', generateStart);
+  const generate = source.slice(generateStart, generateEnd);
+  assert.ok(generate.includes('if(!requestedConstructionStage)'), "generation must independently reject an empty construction stage");
+});
