@@ -1692,7 +1692,7 @@ document.getElementById("passport-approve-version").addEventListener("click",asy
   passportWorkspaceState.version=data.version.version;passportWorkspaceState.passport=data.passport;passportWorkspaceState.status=data.version.status;passportRenderCopyLotOptions();
   status.textContent="Утверждена версия v"+data.version.version+" менеджером "+data.version.approvedBy+". Объявление по-прежнему требует отдельной проверки.";
   passportStatus.textContent=data.note;
-  await passportRefreshVersions();await passportRefreshFactRegistry();
+  passportRenderLeadMagnetChoices();await passportRefreshVersions();await passportRefreshFactRegistry();
  }catch(error){if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)status.textContent=error instanceof Error?error.message:"Не удалось утвердить паспорт.";}
  finally{button.disabled=passportWorkspaceState?.status==="APPROVED";}
 });
