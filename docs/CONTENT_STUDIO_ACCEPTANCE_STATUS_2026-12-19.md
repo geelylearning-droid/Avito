@@ -235,5 +235,5 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 
 - Passport-backed cards now retain explicit source freshness. Refreshing a passport immediately compares its latest version with every open card for that passport; if the source has advanced, or lineage is incomplete, title, description, structured-characteristics and copy-all actions are disabled. History refresh also applies the persisted source-freshness read model.
 - The delegated copy handler checks freshness independently of button state. History cards restore their version-specific freshness; successful re-review creates a current successor and restores copy availability there.
-- Feature commits 389ca17bbf6615168326a8ef0528f891258e59ee and ae7f04b3d2c7e5dd1da249fcc19e397759c2fcca; regression commits 71772bc232637b6746afaeac1b8d0dd8c1a52812 and aad516134babf70aeb791208aaf2675ec9a296cb.
+- Feature commits 389ca17bbf6615168326a8ef0528f891258e59ee, ae7f04b3d2c7e5dd1da249fcc19e397759c2fcca and a8c95e234e15b73702ed2b29f7e30f7a1f21c843; regression commits 71772bc232637b6746afaeac1b8d0dd8c1a52812, aad516134babf70aeb791208aaf2675ec9a296cb and aa2c52b3630c43fb5ed3a722359b92056240f210.
 - CI verification is pending. Browser/clipboard acceptance remains deferred.
