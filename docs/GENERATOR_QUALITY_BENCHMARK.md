@@ -294,3 +294,14 @@ A price fact is an entry parameter, not proof that the buyer has an investment t
 - If no relevant functional fact is available, the angle is `NOT_ASSESSABLE`, and the Critic keeps the variant in editorial `REVIEW` rather than rewarding an unsupported lifestyle framing.
 - The investor-incomplete synthetic scenario now verifies that total area alone does not qualify as lifestyle evidence. Additional regressions cover detached practical explanations and a correctly grounded same-sentence explanation.
 - This is still a deterministic heuristic: it checks fact-key scope and sentence-level co-occurrence, not semantic persuasion. No live OpenAI calls were made.
+
+
+## P1.39 — FACT_FIRST opening and INVESTMENT context (2026-12-19)
+
+**Status: IMPLEMENTED; CI verification pending.**
+
+- FACT_FIRST now requires the ЖК name, apartment area and floor to be expressed in the first 200 characters. Room count is useful supporting information but cannot substitute for either area or floor. This aligns the opening with the minimum facts needed to identify the specific lot immediately.
+- INVESTMENT now requires more than a repeated entry price: the copy must either express a trusted, verified financial fact (for example rent, mortgage/payment, operating costs or another supported financial parameter), or explicitly state which financial inputs are missing / require a separate calculation.
+- The existing prohibition on unsupported yield, rent, payback and price-growth promises remains unchanged. These angle checks produce editorial REVIEW, not a new hard publication blocker.
+- Added regression cases for missing floor, ЖК mentioned only later, a correct opening, price-only investment copy and an honest financial-data limitation. Existing synthetic buyer scenarios remain the reference for complete/incomplete evidence.
+- Deterministic heuristics only; no live model/API calls. They check fact grounding and explicit decision context, not actual investment attractiveness.
