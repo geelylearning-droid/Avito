@@ -28,6 +28,8 @@ export function critiqueCopy(
     content,
     facts,
     ...(searchIntent ? { searchIntent } : {}),
+    ...(options.buyerBrief ? { buyerBrief: options.buyerBrief } : {}),
+    ...(options.leadMagnetAssets ? { leadMagnetAssets: options.leadMagnetAssets } : {}),
   });
   const newBuildAcceptance = options.newBuild
     ? evaluateNewBuildCopyAcceptance({ content, facts, ...(options.buyerBrief ? { buyerBrief: options.buyerBrief } : {}), ...(options.leadMagnetAssets ? { leadMagnetAssets: options.leadMagnetAssets } : {}) })

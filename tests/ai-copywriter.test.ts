@@ -385,3 +385,66 @@ test("synthetic Metropol acceptance produces three distinct grounded editorial a
     assert.notEqual(report.verdict, "BLOCK");
   }
 });
+
+
+test("ready lead-magnet assets reach the copywriter model boundary", async () => {
+  const asset = {
+    kind: "FLOOR_PLAN" as const,
+    title: "Планировка с размерами",
+    ready: true,
+    approved: true,
+    deliverable: true,
+    deliverySla: "в течение 10 минут",
+    deliverableSummary: "планировку с размерами",
+  };
+  let received: unknown;
+  const model: CopywriterModel = {
+    async generate(input) {
+      received = input.leadMagnetAssets;
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира 56 м²",
+        description: "Площадь квартиры — 56 м². Напишите в чат, отправим планировку с размерами в течение 10 минут.",
+        usedFactKeys: ["areaM2"],
+      }];
+    },
+  };
+  const facts = [
+    { key: "areaM2", value: 56, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
+  ];
+  await generateCopyVariants(model, { property, facts, leadMagnetAssets: [asset] });
+  assert.deepEqual(received, [asset]);
+});
+
+test("copy critique receives the same Buyer Brief and ready lead-magnet assets as generation", async () => {
+  const buyerBrief = {
+    audienceContext: "Покупатель работает из дома",
+    primaryGoal: "Найти квартиру с отдельной рабочей зоной",
+    hardRequirements: ["Нужна отдельная комната"],
+  };
+  const asset = {
+    kind: "FLOOR_PLAN" as const,
+    title: "Планировка с размерами",
+    ready: true,
+    approved: true,
+    deliverable: true,
+    deliverySla: "в течение 10 минут",
+    deliverableSummary: "планировку с размерами",
+  };
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира 56 м²",
+        description: "Площадь квартиры — 56 м². Напишите в чат, отправим планировку с размерами в течение 10 минут.",
+        usedFactKeys: ["areaM2"],
+      }];
+    },
+  };
+  const facts = [
+    { key: "areaM2", value: 56, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
+  ];
+  const [reviewed] = await createReviewedVariants(model, { property, facts, buyerBrief, leadMagnetAssets: [asset] });
+  assert.equal(reviewed?.critique.intelligence.buyerBrief.supplied, true);
+  assert.equal(reviewed?.critique.intelligence.quality.leadMagnet.readyAssetCount, 1);
+});

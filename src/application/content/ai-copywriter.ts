@@ -33,6 +33,7 @@ export interface CopywriterModel {
     requiredAngles: CopyVariant["angle"][];
     editorialGuidance?: readonly CompetitorEditorialGuidanceItem[];
     buyerBrief?: BuyerBriefInput;
+    leadMagnetAssets?: readonly ReadyLeadMagnet[];
   }): Promise<CopyVariant[]>;
 }
 
@@ -57,6 +58,7 @@ export async function generateCopyVariants(
     requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
     ...(input.editorialGuidance?.length ? { editorialGuidance: input.editorialGuidance } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
+    ...(input.leadMagnetAssets?.length ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
   });
 }
 
