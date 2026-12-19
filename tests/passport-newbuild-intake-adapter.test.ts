@@ -4,6 +4,7 @@ import type { PropertyPassportDraft } from "../src/domain/property-passport.js";
 import { toNewBuildIntakeProfile } from "../src/integrations/property-collector/passport-newbuild-intake-adapter.js";
 import { buildDisplayedCharacteristics, generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
 import type { CopywriterModel } from "../src/application/content/ai-copywriter.js";
+import type { ReadyLeadMagnet } from "../src/application/content/description-intelligence.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 
@@ -685,7 +686,7 @@ test("passport copywriter preparation uses only approved selected-lot facts and 
     selectedLotId: "lot-1",
     constructionStage: "UNDER_CONSTRUCTION",
   });
-  assert.equal(result.status, "READY_TO_GENERATE");
+  assert.equal(result.status, "READY_TO_GENERATE", JSON.stringify(result, null, 2));
   assert.ok(result.input);
   assert.equal(result.input?.passportVersion, version, "the exact immutable version selected for intake must reach copy acceptance");
   assert.deepEqual(result.input?.facts.map((fact) => fact.key).sort(), ["areaM2", "availability", "complex"]);
@@ -1245,7 +1246,7 @@ test("approved passport lead magnet reaches the existing copywriter and immutabl
     approvedAt: timestamp,
   } satisfies PropertyPassportVersion;
 
-  let observedLeadMagnets: unknown;
+  let observedLeadMagnets: ReadyLeadMagnet[] | undefined;
   const model: CopywriterModel = {
     async generate(input) {
       observedLeadMagnets = input.leadMagnetAssets;
