@@ -1496,6 +1496,18 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && req.url === "/api/critic-feedback/patterns") {
+      if (!contentStore) { sendJson(res, 503, { error: "Для просмотра повторяющихся замечаний настройте DATABASE_URL и примените миграции." }); return; }
+      const patterns = await contentStore.listCriticFeedbackPatterns();
+      sendJson(res, 200, {
+        patterns,
+        minimumRecords: 3,
+        minimumDistinctContentVersions: 2,
+        note: "Это повторяющиеся редакторские сигналы для ручного разбора. Они не доказывают качество, эффективность или конверсию и не изменяют skills/prompts автоматически.",
+      });
+      return;
+    }
+
     const updateMatch = req.method === "PUT" ? /^\/api\/versions\/([0-9a-f-]+)$/.exec(req.url ?? "") : null;
     if (updateMatch) {
       if (!contentStore) { sendJson(res, 503, { error: "Для сохранения настройте DATABASE_URL" }); return; }
