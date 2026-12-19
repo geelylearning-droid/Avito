@@ -763,7 +763,14 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ### P1.32 — Specificity of the final CTA
 
-**Status: IN PROGRESS — deterministic diagnostic and new-build acceptance integration.**
+**Status: MERGED TO `main` in PR #300; repository sanity, typecheck and full test suite passed (CI run `50471304489`).**
+
+- Reuse the existing seven-dimension Description Intelligence report; no new score or evaluator was added.
+- Detect a narrow set of explicitly generic CTA phrases (for example, «узнать подробнее», «обсудить объект», «уточнить детали») and mark the existing CTA dimension NEEDS_WORK.
+- Keep concrete buyer-relevant questions/actions valid. CTA counting distinguishes one primary action from subordinate infinitives explaining how it is fulfilled (for example, «Напишите в чат, чтобы договориться о просмотре»); this avoids treating one useful action as multiple CTAs.
+- The existing new-build publication gate rejects a generic CTA even if a ready asset/SLA is otherwise present.
+- Scope remains intentionally conservative: phrase-pattern checks catch known empty formulas, not every semantic mismatch. Buyer Brief priority remains a prompt/editorial responsibility; no heuristic claim of full semantic understanding.
+- Regression covers generic CTA rejection, concrete next-step acceptance, subordinate-action counting, and CTA diagnostics across buyer/angle fixtures. No live model call or API spend.
 
 - Reuse the existing seven-dimension Description Intelligence report; do not add a new score or evaluator.
 - Detect a narrow set of explicitly generic CTA phrases (for example, «узнать подробнее», «обсудить объект», «уточнить детали») and mark the existing CTA dimension NEEDS_WORK.
