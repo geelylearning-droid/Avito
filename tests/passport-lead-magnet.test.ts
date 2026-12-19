@@ -22,7 +22,7 @@ function passport(status: "DRAFT" | "APPROVED" = "APPROVED", mediaOverrides: Rec
         sourceId: "source-1", artifactId: "artifact-1", rightsStatus: "CONFIRMED",
         rightsConfirmedBy: "manager", rightsConfirmedAt: at, displayLabel: "Презентация ЖК",
         leadMagnet: {
-          ownerId: "operator-1", approvalStatus: "APPROVED", validUntil: "2026-12-31T23:59:59.999Z",
+          ownerId: "operator-1", approvalStatus: "APPROVED", approvedBy: "manager", approvedAt: at, validUntil: "2026-12-31T23:59:59.999Z",
           deliveryChannels: ["AVITO_CHAT"], deliverableSummary: "Презентация с планировками и условиями покупки",
           sla: { duration: "15 минут", confirmedBy: "manager", confirmedAt: at, processRef: "ops/avito-chat/presentation-v1" },
         },
