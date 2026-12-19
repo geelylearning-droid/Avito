@@ -687,6 +687,30 @@ export function validatePropertyPassportDraft(
         recordId: media.id,
       });
     }
+    if (media.leadMagnet) {
+      const asset = media.leadMagnet;
+      const sla = asset.sla;
+      const durationValid = /^(?:в течение\\s+)?\\d+\\s*(?:минут[а-яё]*|час[а-яё]*|рабочих?\\s+дн[а-яё]*)$/i.test(sla.duration);
+      if (!media.artifactId || media.rightsStatus !== "CONFIRMED" ||
+          !isNonEmpty(media.rightsConfirmedBy) || !isValidDate(media.rightsConfirmedAt) ||
+          Date.parse(media.rightsConfirmedAt ?? "") > Date.parse(asOf) ||
+          asset.approvalStatus !== "APPROVED" ||
+          !isNonEmpty(asset.ownerId) || !isValidDate(asset.validUntil) ||
+          Date.parse(asset.validUntil) <= Date.parse(asOf) ||
+          !asset.deliveryChannels.includes("AVITO_CHAT") ||
+          !isNonEmpty(asset.deliverableSummary) ||
+          !isNonEmpty(sla.confirmedBy) || !isValidDate(sla.confirmedAt) ||
+          Date.parse(sla.confirmedAt) > Date.parse(asOf) ||
+          !isNonEmpty(sla.processRef) || !durationValid) {
+        issues.push({
+          code: "lead_magnet_operational_attestation_invalid",
+          severity: "BLOCK",
+          message: "Для лид-магнита нужны существующий артефакт, подтверждённые права и одобрение, ответственный, срок действия, доставка в чате Avito и подтверждённый SLA.",
+          subjectId: media.subjectId,
+          recordId: media.id,
+        });
+      }
+    }
   }
 
   issues.push(...evaluatePassportFactPolicies(draft, asOf));
