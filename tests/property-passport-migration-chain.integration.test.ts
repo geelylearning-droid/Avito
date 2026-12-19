@@ -299,7 +299,11 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         const feedbackHistory = await feedbackHistoryResponse.json() as { feedback: Array<{ decision: string }> };
 
 
+
         assert.equal(feedbackHistory.feedback.length, 2, "store and HTTP feedback events must both be retained");
+        const insufficientPatternsResponse = await fetch(studioUrl + "/api/critic-feedback/patterns");
+        const insufficientPatterns = await insufficientPatternsResponse.json() as { patterns: unknown[] };
+        assert.equal(insufficientPatterns.patterns.length, 0, "two decisions on one version must not be surfaced as a repeated pattern");
         const secondVersionFeedbackResponse = await fetch(studioUrl + "/api/versions/" + editedId + "/critic-feedback", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
