@@ -47,8 +47,12 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
 
   try {
     const model = new OpenAICopywriterModel("test-api-key", "test-model");
-    await model.generate({ ...common, buyerBrief: firstBrief });
-    await model.generate({ ...common, buyerBrief: secondBrief });
+    const firstVariants = await model.generate({ ...common, buyerBrief: firstBrief });
+    const secondVariants = await model.generate({ ...common, buyerBrief: secondBrief });
+    assert.ok(firstVariants.every((variant) => variant.strategyMap?.buyerNeed === firstBrief.primaryGoal));
+    assert.ok(secondVariants.every((variant) => variant.strategyMap?.buyerNeed === secondBrief.primaryGoal));
+    assert.equal(new Set(firstVariants.map((variant) => variant.strategyMap?.primaryArgument)).size, 3);
+    assert.equal(new Set(firstVariants.map((variant) => variant.strategyMap?.narrativeLogic)).size, 3);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -124,6 +128,9 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.match(request!.instructions, /short code word/i);
   assert.match(request!.instructions, /Do not make a viewing appointment the default CTA/i);
   assert.match(request!.instructions, /never request a phone number/i);
+  assert.match(request!.instructions, /internal strategyMap/i);
+  assert.match(request!.instructions, /supportingFactKeys/i);
+  assert.match(request!.instructions, /primaryArgument and narrativeLogic must be materially different/i);
   assert.doesNotMatch(request!.instructions, /this input currently contains no asset registry/i);
 });
 
