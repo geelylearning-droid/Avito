@@ -333,3 +333,6 @@ A mismatch creates `variant_strategy_evidence_mismatch` and routes the variant t
 ## Avito contact compliance
 
 Контакты, внешние ссылки, номера телефонов, упоминания WhatsApp/Telegram и призывы звонить запрещены в тексте объявления; это hard blocker, а не редакционная рекомендация.
+
+
+Для паспортного сценария новостройки набор считается полным только при наличии всех трёх углов FACT_FIRST, LIFESTYLE и INVESTMENT. Если модель вернула неполный набор, система сохраняет доступные черновики, добавляет `copy_variant_set_incomplete` и переводит их в REVIEW; она не выдаёт один или два варианта за полный результат.
