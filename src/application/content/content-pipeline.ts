@@ -223,7 +223,24 @@ export async function createReviewedVariants(
     value.toLocaleLowerCase("ru").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   for (const variant of variants) {
     const strategy = variant.strategyMap;
-    if (!strategy) continue;
+    if (!strategy) {
+      if (input.newBuild) {
+        const affected = reviewed.find((item) => item.angle === variant.angle);
+        if (affected) {
+          affected.critique.issues.push({
+            code: "variant_strategy_map_missing",
+            severity: "REVIEW",
+            message: `Вариант ${variant.angle} не содержит карты стратегии покупателя.`,
+            reason: "Без buyerNeed, центрального аргумента, опорных фактов и логики раскрытия менеджер не может проверить, чем этот вариант отличается по смыслу и на чём основан.",
+            suggestedAction: "Добавьте карту стратегии: свяжите аргумент с Buyer Brief, укажите подтверждённые supportingFactKeys и объясните последовательность подачи. Не придумывайте задачу покупателя или факты.",
+            route: "BUYER_STRATEGY",
+          });
+          if (affected.critique.verdict !== "BLOCK") affected.critique.verdict = "REVIEW";
+          if (affected.content.complianceStatus !== "BLOCKED") affected.content.complianceStatus = "REVIEW";
+        }
+      }
+      continue;
+    }
     const problems: string[] = [];
     if (input.buyerBrief?.primaryGoal &&
       normalizeBuyerNeed(strategy.buyerNeed ?? "") !== normalizeBuyerNeed(input.buyerBrief.primaryGoal)) {
