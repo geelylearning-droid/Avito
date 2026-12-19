@@ -697,3 +697,13 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Exercises first-home, family and incomplete-investor synthetic briefs. Confirms allowed facts and Buyer Brief reach the model boundary, each run returns FACT_FIRST / LIFESTYLE / INVESTMENT, and claim provenance is retained.
 - Confirms incomplete new-build inputs remain assessable by generation critique while publication stays BLOCKED with `NEEDS_DATA`.
 - Explicit limitation: deterministic fake model validates wiring and policy boundaries, not the quality of actual LLM prose. Manual editorial review of real generated outputs remains a later step requiring explicit authorization for live model use.
+
+## P1.26 — Distinct copy-angle strategy and output contract (2026-12-19)
+
+**Status: IMPLEMENTED IN BRANCH; CI PENDING.**
+
+- The OpenAI prompt now defines separate buyer arguments and information order for FACT_FIRST, LIFESTYLE and INVESTMENT; title variation alone is not considered sufficient.
+- FACT_FIRST prioritizes concrete unit facts and comparison; LIFESTYLE explains the everyday use of a supplied feature without unsupported emotional or suitability claims; INVESTMENT frames known entry parameters and due-diligence gaps without inventing rent, yield or returns.
+- The model adapter now rejects missing required angles, duplicate angle labels and variants with identical normalized opening sentences.
+- The benchmark adds an explicit differentiation rubric. Tests use an offline mocked response and make no live OpenAI requests.
+- This is a minimum deterministic guard, not a semantic proof that all three variants are persuasive. Human editorial scoring against the 9/10 rubric remains necessary.
