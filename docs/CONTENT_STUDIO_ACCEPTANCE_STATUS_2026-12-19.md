@@ -155,3 +155,11 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - The server still independently verifies that the original content version belongs to the supplied passport snapshot, lot and angle, and refuses stale passport versions.
 - Added a focused regression test for source-context rendering and edit request binding.
 - A prior CI run for the preceding wording change failed one stale assertion that still expected the old generic publication wording. The assertion has been aligned with the four-part manual-publication/Avito-placement contract; the new source-binding changes have not yet received a completed CI run.
+
+
+## Reopening historical versions in the passport editor — 2026-12-19
+
+- Fixed the history-to-editor handoff: the reopened card now restores the original passport ID, passport version, selected lot ID and construction stage from the saved version metadata.
+- The existing edit/re-review handler therefore receives the same source context as it does for a card created directly after generation.
+- Added regression coverage for all four fields and the legacy UNKNOWN construction-stage fallback.
+- CI for the preceding export-copy assertion was known to fail on an outdated expected phrase; that assertion was corrected. New source-context changes and this follow-up have not yet been verified by a completed CI run.
