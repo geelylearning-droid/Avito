@@ -964,12 +964,24 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.49 — Resolve lead-magnet evidence against the exact passport snapshot
 
-**Status: IMPLEMENTED IN PR; CI and production wiring review pending.** The lead-magnet readiness gate now requires the attestation to resolve against the exact immutable `PropertyPassportVersion` supplied to the copy run.
+**Status: MERGED TO MAIN in PR #327; PR CI #50484534579 passed (1,081 passed, 0 failed, 1 skipped).** The lead-magnet readiness gate now requires the attestation to resolve against the exact immutable `PropertyPassportVersion` supplied to the copy run.
 
 - The attestation pins both `passportVersionId` and version number; the selected version must be APPROVED and its snapshot passport identity must match.
 - The exact media record and artifact must exist in that snapshot; media must reference that artifact, have CONFIRMED rights, and point to a subject present in the same snapshot.
 - The artifact source must match the media source; the SHA-256 must match; the locator must resolve to the artifact ID, storage reference or source URL.
 - The selected passport version is carried through the existing `CopywriterInput` → content pipeline → Copy Critic and acceptance path. No second registry or storage is introduced.
 - Missing snapshot, stale/wrong version, unapproved version, missing media/artifact, rights mismatch, locator mismatch or checksum mismatch fails closed.
-- The application caller must supply the selected approved version. Existing callers without it remain non-ready for a promised production lead magnet until wired to the passport read path.
+- The passport-backed new-build generation path supplies the exact version returned by the existing passport read path. Other callers that do not supply a selected version remain non-ready for a promised production lead magnet.
 - This does not prove delivery occurred. Actual delivery evidence/event persistence remains separate, and browser/operator acceptance remains open.
+
+
+## P1.50 — Lead-magnet fulfilment and delivery evidence
+
+**Status: REPOSITORY AUDIT COMPLETE; NO RUNTIME CHANGES.** See [docs/audits/LEAD_MAGNET_DELIVERY_EVIDENCE_AUDIT.md](audits/LEAD_MAGNET_DELIVERY_EVIDENCE_AUDIT.md).
+
+- The existing `LeadEvent` / `lead_events` model is a sales-funnel record (CONTACT, QUALIFIED, VIEWING, RESERVATION, DEAL, LOST); it does not identify a sent lead-magnet artifact, Avito conversation, outbound attempt or provider delivery receipt.
+- CRM CONTACT, CTA acceptance, first-reply generation and asset readiness must never be treated as proof that a file or presentation was delivered.
+- No supported outbound-message delivery receipt contract or reusable generic operator-delivery event store was established by this repository audit. Do not overload CRM funnel stages or add a parallel generic event platform.
+- Before implementation, confirm the supported Avito messaging capability and the operator fulfilment workflow. Then choose the narrowest existing owned event boundary; if no authoritative provider receipt exists, record manual fulfilment separately as `OPERATOR_RECORDED`, never as platform-confirmed delivery.
+- Future records must bind the exact passport/content/asset versions and artifact hash, use a privacy-safe conversation reference, carry actor/time/idempotency and source evidence, and distinguish attempted / accepted / delivered / read.
+- No live messaging, account mutation, buyer PII collection, synthetic delivery proof or causal experiment claims. Browser/operator acceptance remains open.
