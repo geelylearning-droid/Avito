@@ -53,7 +53,7 @@ async function main(): Promise<void> {
 
     const requiredTables = ["public.content_versions", "public.content_operator_reviews"];
     const tableResult = await pool.query<{ table_name: string; exists: boolean }>(
-      "SELECT name AS table_name, to_regclass(name) IS NOT NULL AS exists FROM unnest($1::text[]) AS name",
+      "SELECT table_name, to_regclass(table_name) IS NOT NULL AS exists FROM unnest($1::text[]) AS required(table_name)",
       [requiredTables],
     );
     const missingTables = tableResult.rows.filter((row) => !row.exists).map((row) => row.table_name);
