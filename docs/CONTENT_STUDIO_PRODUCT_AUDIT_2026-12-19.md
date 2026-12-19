@@ -203,3 +203,14 @@ The owner has no computer or local development environment and does not want pai
 The earlier P0 findings above describe the state at the time of the initial audit and are not all still open. The canonical passport-first NEW_BUILD flow, passport-backed edit/re-review with immutable source context, history restoration, version-specific manager decision, and separate/copy-all Avito export controls have since been implemented. Repository-level verification for source-context restoration and export continuity passed in CI runs `50508318895` and `50508611023`; the latest documentation reconciliation passed `50509806253`.
 
 The remaining definition-of-done gap is real operator acceptance in a configured environment: browser usability, PostgreSQL persistence across restart, and a manager completing the representative listing journey with source-backed material. No local or hosted runtime is available under the current operating constraints. Do not treat the absence of that runtime as a reason to expand scope or claim end-to-end acceptance.
+
+
+## Roadmap reconciliation — Content Studio MVP 1.0 is the active objective (2026-12-19)
+
+The active release target is the manager-facing NEW_BUILD Content Studio MVP, not the wider agency analytics / ROMI roadmap. The authoritative scope, completion gates and next-priority rule are now in `docs/ROADMAP.md` under **Current development priority — Content Studio MVP 1.0**. Older P0–P4 economic workstream language in this audit is historical context and does not override that release priority.
+
+The core product capabilities already exist in the repository: passport create/open and DOCX/manual fact intake; scoped fact review/applicability; selected-lot readiness; Buyer Brief/JTBD; three-angle generation through the existing AI COPYWRITER; Copy Critic and New Build Acceptance; passport-bound edit/re-review; immutable version history; version-scoped manager decisions; and Avito-ready title/description/structured-characteristics export. Several of the latest changes were narrow state-isolation safeguards. They improve correctness but are not themselves meaningful MVP progress and must not become an open-ended workstream.
+
+**Current product status: substantial implementation, MVP operator usability not yet accepted.** The next development cycle must audit and simplify the actual manager-facing journey against the eight-step roadmap flow, identify the single largest user-visible friction or missing transition, and fix that as one coherent slice. Do not continue adding race-condition/status guards unless they close a concrete MVP blocker or prevent a high-impact data/approval/export error.
+
+Repository CI and disposable PostgreSQL integration are useful verification. They do not prove browser usability, live model quality or real-world operator acceptance. Those remain explicitly deferred; they do not justify adding hosting or asking the owner to provision an environment.
