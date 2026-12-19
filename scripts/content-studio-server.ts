@@ -119,36 +119,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     <a class="copy" href="#passport-copy-generation">3. Создание объявления</a>
     <a class="copy" href="#passport-copy-results">4. Проверка и экспорт</a>
     <a class="copy" href="#passport-version-history">5. История паспорта и решение менеджера</a>
-    <a class="copy" href="#listing-analytics">6. Аналитика объявлений</a>
   </nav>
-</section>
-<section id="listing-analytics" style="margin-top:24px">
-  <details class="analytics-panel">
-    <summary>Аналитика объявлений — сравнение сопоставимых объектов</summary>
-    <p class="hint">Выберите сегмент, чтобы система сравнила контентные признаки только среди близких по характеристикам объектов. Аналитика не объявляет победителя, если нет достаточного числа сопоставимых объявлений.</p>
-    <form id="listing-analytics-form">
-      <div class="analytics-filters">
-        <div class="field"><label for="analytics-complex">Жилой комплекс</label><input id="analytics-complex" maxlength="160" placeholder="Название ЖК"></div>
-        <div class="field"><label for="analytics-property-type">Тип недвижимости</label><select id="analytics-property-type"><option value="">Любой тип</option><option value="apartment">Квартира</option><option value="studio">Студия</option><option value="townhouse">Таунхаус</option><option value="house">Дом</option></select></div>
-        <div class="field"><label for="analytics-rooms">Количество комнат</label><select id="analytics-rooms" multiple size="4"><option value="0">Студия</option><option value="1">1 комната</option><option value="2">2 комнаты</option><option value="3">3 комнаты</option><option value="4">4 комнаты</option><option value="5">5 комнат</option></select></div>
-        <div class="field"><label>Площадь, м²</label><div class="twocol"><input id="analytics-min-area" type="number" min="0" step="0.1" placeholder="От"><input id="analytics-max-area" type="number" min="0" step="0.1" placeholder="До"></div></div>
-        <div class="field"><label>Цена за м², ₽</label><div class="twocol"><input id="analytics-min-sqm" type="number" min="0" step="1000" placeholder="От"><input id="analytics-max-sqm" type="number" min="0" step="1000" placeholder="До"></div></div>
-        <div class="field"><label>Полная стоимость, ₽</label><div class="twocol"><input id="analytics-min-total" type="number" min="0" step="100000" placeholder="От"><input id="analytics-max-total" type="number" min="0" step="100000" placeholder="До"></div></div>
-      </div>
-      <div class="analytics-actions"><button class="primary" id="analytics-apply" type="submit" style="width:auto">Анализировать сегмент</button><button class="copy" id="analytics-reset" type="button">Сбросить</button></div>
-    </form>
-    <p id="analytics-status" class="hint" aria-live="polite">Задайте фильтры и запустите анализ. Без фильтров будет рассмотрена вся доступная выборка.</p>
-    <div id="analytics-output" hidden>
-      <div class="analytics-grid">
-        <div class="analytics-kpi"><strong id="analytics-loaded">—</strong><span>Наблюдений загружено</span></div>
-        <div class="analytics-kpi"><strong id="analytics-filtered">—</strong><span>Объявлений в сегменте</span></div>
-        <div class="analytics-kpi"><strong id="analytics-with-conversion">—</strong><span>С измеренной конверсией</span></div>
-      </div>
-      <div class="analytics-result"><h3 style="margin:0 0 8px">Диагностика объявлений</h3><p class="hint">До 30 объявлений. Сравнение — с медианой группы, совпадающей по типу, ЖК, комнатности, площади и ценовым диапазонам. Это описательная диагностика, не причинный вывод.</p><div id="analytics-listing-diagnostics"></div></div><div class="analytics-result"><h3 style="margin:0 0 8px">Сопоставленные контентные признаки</h3><p class="hint">Разница конверсии внутри сопоставимых групп по типу, ЖК, комнатности, площади, цене за м² и полной стоимости. Это ассоциация, а не доказанный эффект текста.</p><div id="analytics-adjusted-signals"></div></div>
-      <div class="analytics-note" id="analytics-evidence-note"></div>
-    </div>
-    <p id="analytics-error" class="analytics-error" role="alert"></p>
-  </details>
 </section>
 <section id="passport-workspace" style="margin:24px 0 0">
   <div class="results-head"><h2>Паспорт ЖК — загрузка и разбор документа</h2><span class="muted">Отдельный черновик паспорта</span></div>
@@ -314,7 +285,35 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     </div>
   </div>
 </section>
-<details class="photo-panel advanced-tools" id="advanced-tools"><summary>Дополнительные инструменты и общая история объявлений</summary><div class="advanced-tools-content" style="padding-top:16px"><section class="photo-panel" id="content-version-history" style="margin:0 0 20px"><h2>Общая история объявлений</h2><p id="history-status">История универсальных и альтернативных черновиков. Для объявления из паспорта ЖК используйте историю версий внутри рабочего пространства паспорта — там сохраняются точная квартира, версия источника и решение менеджера.</p><div class="photo-upload"><select id="saved-objects" style="min-width:240px;max-width:100%;padding:11px;border:1px solid #dfe3da;border-radius:9px"><option value="">Выберите сохранённый объект</option></select><button class="copy" id="load-history" type="button">Открыть историю</button></div><div id="compare-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 10px">Сравнение вариантов</h3><div class="photo-upload"><label>Вариант A <select id="compare-a"></select></label><label>Вариант B <select id="compare-b"></select></label><button class="copy" id="compare-now" type="button">Сравнить</button></div><div id="compare-output" class="photo-grid"></div></div><div id="assignment-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 6px">Связь версии с объявлением и результатами</h3><p>Фиксируйте версию только после того, как сотрудник подтвердил её фактическое размещение. Эта операция записывает историю в нашей системе, но не меняет объявление на Avito.</p><div class="photo-upload"><label>Объявление Avito <select id="assignment-listing"><option value="">Сначала выберите объект</option></select></label></div><p id="assignment-status" class="muted">Выберите объект и объявление, чтобы посмотреть периоды и метрики.</p><div id="assignment-performance" class="photo-grid"></div></div></section>
+<details class="photo-panel advanced-tools" id="advanced-tools"><summary>Дополнительные инструменты и общая история объявлений</summary><div class="advanced-tools-content" style="padding-top:16px">
+<section id="listing-analytics" style="margin-top:24px">
+  <details class="analytics-panel">
+    <summary>Аналитика объявлений — сравнение сопоставимых объектов</summary>
+    <p class="hint">Выберите сегмент, чтобы система сравнила контентные признаки только среди близких по характеристикам объектов. Аналитика не объявляет победителя, если нет достаточного числа сопоставимых объявлений.</p>
+    <form id="listing-analytics-form">
+      <div class="analytics-filters">
+        <div class="field"><label for="analytics-complex">Жилой комплекс</label><input id="analytics-complex" maxlength="160" placeholder="Название ЖК"></div>
+        <div class="field"><label for="analytics-property-type">Тип недвижимости</label><select id="analytics-property-type"><option value="">Любой тип</option><option value="apartment">Квартира</option><option value="studio">Студия</option><option value="townhouse">Таунхаус</option><option value="house">Дом</option></select></div>
+        <div class="field"><label for="analytics-rooms">Количество комнат</label><select id="analytics-rooms" multiple size="4"><option value="0">Студия</option><option value="1">1 комната</option><option value="2">2 комнаты</option><option value="3">3 комнаты</option><option value="4">4 комнаты</option><option value="5">5 комнат</option></select></div>
+        <div class="field"><label>Площадь, м²</label><div class="twocol"><input id="analytics-min-area" type="number" min="0" step="0.1" placeholder="От"><input id="analytics-max-area" type="number" min="0" step="0.1" placeholder="До"></div></div>
+        <div class="field"><label>Цена за м², ₽</label><div class="twocol"><input id="analytics-min-sqm" type="number" min="0" step="1000" placeholder="От"><input id="analytics-max-sqm" type="number" min="0" step="1000" placeholder="До"></div></div>
+        <div class="field"><label>Полная стоимость, ₽</label><div class="twocol"><input id="analytics-min-total" type="number" min="0" step="100000" placeholder="От"><input id="analytics-max-total" type="number" min="0" step="100000" placeholder="До"></div></div>
+      </div>
+      <div class="analytics-actions"><button class="primary" id="analytics-apply" type="submit" style="width:auto">Анализировать сегмент</button><button class="copy" id="analytics-reset" type="button">Сбросить</button></div>
+    </form>
+    <p id="analytics-status" class="hint" aria-live="polite">Задайте фильтры и запустите анализ. Без фильтров будет рассмотрена вся доступная выборка.</p>
+    <div id="analytics-output" hidden>
+      <div class="analytics-grid">
+        <div class="analytics-kpi"><strong id="analytics-loaded">—</strong><span>Наблюдений загружено</span></div>
+        <div class="analytics-kpi"><strong id="analytics-filtered">—</strong><span>Объявлений в сегменте</span></div>
+        <div class="analytics-kpi"><strong id="analytics-with-conversion">—</strong><span>С измеренной конверсией</span></div>
+      </div>
+      <div class="analytics-result"><h3 style="margin:0 0 8px">Диагностика объявлений</h3><p class="hint">До 30 объявлений. Сравнение — с медианой группы, совпадающей по типу, ЖК, комнатности, площади и ценовым диапазонам. Это описательная диагностика, не причинный вывод.</p><div id="analytics-listing-diagnostics"></div></div><div class="analytics-result"><h3 style="margin:0 0 8px">Сопоставленные контентные признаки</h3><p class="hint">Разница конверсии внутри сопоставимых групп по типу, ЖК, комнатности, площади, цене за м² и полной стоимости. Это ассоциация, а не доказанный эффект текста.</p><div id="analytics-adjusted-signals"></div></div>
+      <div class="analytics-note" id="analytics-evidence-note"></div>
+    </div>
+    <p id="analytics-error" class="analytics-error" role="alert"></p>
+  </details>
+</section><section class="photo-panel" id="content-version-history" style="margin:0 0 20px"><h2>Общая история объявлений</h2><p id="history-status">История универсальных и альтернативных черновиков. Для объявления из паспорта ЖК используйте историю версий внутри рабочего пространства паспорта — там сохраняются точная квартира, версия источника и решение менеджера.</p><div class="photo-upload"><select id="saved-objects" style="min-width:240px;max-width:100%;padding:11px;border:1px solid #dfe3da;border-radius:9px"><option value="">Выберите сохранённый объект</option></select><button class="copy" id="load-history" type="button">Открыть историю</button></div><div id="compare-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 10px">Сравнение вариантов</h3><div class="photo-upload"><label>Вариант A <select id="compare-a"></select></label><label>Вариант B <select id="compare-b"></select></label><button class="copy" id="compare-now" type="button">Сравнить</button></div><div id="compare-output" class="photo-grid"></div></div><div id="assignment-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 6px">Связь версии с объявлением и результатами</h3><p>Фиксируйте версию только после того, как сотрудник подтвердил её фактическое размещение. Эта операция записывает историю в нашей системе, но не меняет объявление на Avito.</p><div class="photo-upload"><label>Объявление Avito <select id="assignment-listing"><option value="">Сначала выберите объект</option></select></label></div><p id="assignment-status" class="muted">Выберите объект и объявление, чтобы посмотреть периоды и метрики.</p><div id="assignment-performance" class="photo-grid"></div></div></section>
 <section class="photo-panel" id="financial-center-panel" style="margin:0 0 20px">
 <h2>Финансовый центр агентства</h2>
 <p>Экономика объявлений, сверка рекламных расходов и прогноз месячного темпа. Неизвестные данные не подменяются нулями.</p>
