@@ -123,7 +123,7 @@ For each case, retain:
 - the 5-dimension editorial score and hard-blocker result;
 - short diagnosis: strongest element, weakest element, one concrete improvement.
 
-Do not add a new generator, scoring engine, database, experiment registry or API integration for this benchmark. Reuse the existing copywriter, createReviewedVariants, Description Intelligence and new-build acceptance report. If the current strict publication gate prevents a synthetic case from being generated, record that as a test-mode boundary issue; do not weaken the production gate to make the fixture pass.
+Do not add a new generator, scoring engine, database, experiment registry or API integration for this benchmark. Reuse the existing copywriter, createReviewedVariants, Description Intelligence and new-build acceptance report. The generation critique (content validation + Description Intelligence) is an editorial diagnostic; the new-build acceptance report is a separate publication-readiness gate. A synthetic/incomplete case may therefore receive a useful generation critique while its content remains BLOCKED for publication. Never turn a non-READY acceptance report into permission to publish.
 
 ## Interpretation
 
