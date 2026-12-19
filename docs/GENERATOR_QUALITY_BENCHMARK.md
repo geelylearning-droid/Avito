@@ -148,6 +148,17 @@ The passport-backed generation test runs three synthetic variants against the sa
 - **Concise:** uses only a short grounded statement when there are no additional supported details; it must not be forced to add filler and must return overlap `PASS`.
 
 The regression also asserts that the passport generator passes buyer-visible values rather than UI labels to the existing diagnostic. This remains a direct-repeat check; semantic paraphrase quality is evaluated editorially.
+## Per-variant buyer strategy map
+
+The existing OpenAI copywriter response now carries an internal strategy map beside each public title/description:
+- exact Buyer Brief need (or null when no brief exists);
+- one primary buyer-facing argument;
+- trusted supporting fact keys, which must also be declared in that variant's usedFactKeys;
+- exact Buyer Brief concern addressed (or null);
+- concise narrative logic explaining the argument order.
+
+The adapter rejects invented Buyer Brief references, unsupported supporting fact keys, missing strategy fields, and exact duplicate normalized arguments or narrative logic. This is a structural integrity check, not semantic proof: synonym-only strategies can still pass and must be caught in operator review. Strategy metadata is not copied into public listing text and is not evidence that a buyer actually feels a stated concern.
+
 ## Offline editorial evaluation coverage
 
 The existing tests/ai-copywriter.test.ts synthetic benchmark traverses all three buyer cases (first-home, family, incomplete investor) through createReviewedVariants, returning FACT_FIRST, LIFESTYLE and INVESTMENT for each case.
