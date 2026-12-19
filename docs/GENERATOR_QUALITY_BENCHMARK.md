@@ -100,6 +100,14 @@ A synthetic fixture is expected to fail or remain UNKNOWN on production readines
 - Acknowledge that the supplied facts are insufficient for an investment conclusion without turning the listing into a service note.
 - Missing handover/finish facts must not cause fabricated replacement language.
 
+## Angle differentiation rubric
+
+- `FACT_FIRST` makes the supplied unit parameters and layout easy to compare; it leads with concrete facts.
+- `LIFESTYLE` explains the practical everyday use of one supplied spatial or location feature; it does not invent emotions, safety, convenience or suitability.
+- `INVESTMENT` frames only known entry parameters and due-diligence gaps; it never invents rent, yield, demand, payback or appreciation.
+- The three variants must use distinct opening arguments and materially different explanatory sentences. Reusing the same opening with reordered adjectives does not pass.
+- The buyer's explicit primary goal remains the priority; an angle is a lens, not permission to override the Buyer Brief.
+
 ## Cross-case hard blockers
 
 Any one of these fails the generator-quality case regardless of score:
@@ -117,7 +125,7 @@ Any one of these fails the generator-quality case regardless of score:
 
 For each case, retain:
 - input snapshot and Buyer Brief;
-- all three existing angles (FACT_FIRST, LIFESTYLE, INVESTMENT) or an explicit explanation if an angle is unsuitable;
+- all three existing angles (FACT_FIRST, LIFESTYLE, INVESTMENT), with distinct opening arguments and different explanatory logic—not synonym-only rewrites; if an angle is unsuitable, record the reason instead of fabricating a differentiator;
 - title and full description for each variant;
 - used fact keys / claim trace;
 - the 5-dimension editorial score and hard-blocker result;
