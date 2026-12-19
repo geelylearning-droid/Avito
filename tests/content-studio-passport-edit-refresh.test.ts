@@ -209,3 +209,27 @@ test("Avito export refuses unsaved text edits until the exact version is re-revi
   assert.ok(reviewHandler.includes('card.setAttribute("data-export-saved-title",title)'), "successful re-review must advance the saved title baseline");
   assert.ok(reviewHandler.includes('card.setAttribute("data-export-saved-description",description)'), "successful re-review must advance the saved description baseline");
 });
+
+
+test("passport-backed export blocks every copy action after its source passport becomes stale", () => {
+  const rendererStart = source.indexOf("function passportRenderCopyVariant");
+  const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes('data-passport-source-current="true"'), "newly generated cards must start with an explicitly current source");
+  const refreshStart = source.indexOf("function passportRefreshExportReviewStatus");
+  const refreshEnd = source.indexOf("function renderVersions", refreshStart);
+  const refresh = source.slice(refreshStart, refreshEnd);
+  assert.ok(refresh.includes("version.passportSourceCurrent===false"), "refresh must detect a superseded source passport");
+  assert.ok(refresh.includes('card.setAttribute("data-passport-source-current",sourceStale?"false":"true")'), "refresh must bind freshness to the exact export card");
+  assert.ok(refresh.includes('button.disabled=sourceStale'), "all copy controls must be disabled when the source is stale");
+  const copyStart = source.indexOf('const copyButton=target?.closest("button[data-copy-passport]")');
+  const copyEnd = source.indexOf('const button=target?.closest("button[data-passport-edit-review]")', copyStart);
+  const copyHandler = source.slice(copyStart, copyEnd);
+  assert.ok(copyHandler.includes('card?.getAttribute("data-passport-source-current")==="false"'), "the delegated copy handler must independently reject stale cards");
+  assert.ok(copyHandler.includes("Копирование заголовка, описания и характеристик заблокировано"), "the operator must be told why every export format is blocked");
+  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-passport-source-current="\'');
+  assert.ok(historyStart>=0, "reopened history cards must restore the source freshness flag");
+  const reviewStart = source.indexOf('card.setAttribute("data-version-id",data.versionId)');
+  const reviewHandler = source.slice(reviewStart, reviewStart+700);
+  assert.ok(reviewHandler.includes('card.setAttribute("data-passport-source-current","true")'), "a successful re-review against the current passport must restore export availability");
+});
