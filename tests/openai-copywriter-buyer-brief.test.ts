@@ -181,6 +181,50 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
 });
 
 
+test("owner research can produce a separately labelled, source-linked buyer hypothesis without Buyer Brief", async () => {
+  const originalFetch = globalThis.fetch;
+  let request: { instructions: string; input: string } | undefined;
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    return new Response(JSON.stringify({ output_text: JSON.stringify({ variants: [{
+      angle: "FACT_FIRST",
+      title: "Квартира с подтверждёнными параметрами",
+      description: "Проверенные характеристики квартиры помогут сравнить варианты. Напишите в чат, чтобы получить подробности.",
+      usedFactKeys: ["areaM2"],
+      strategyMap: {
+        buyerNeed: null,
+        primaryArgument: "Сопоставить подтверждённые параметры квартиры",
+        supportingFactKeys: ["areaM2"],
+        objectionAddressed: null,
+        narrativeLogic: "Сначала показать объект и его измеримые параметры",
+        buyerHypothesis: { statement: "Покупатель может сравнивать несколько квартир перед выбором", evidenceReferences: ["research-voronezh", "areaM2"], confidence: "LOW" },
+      },
+    }] }) }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    const variants = await model.generate({
+      allowedFacts: { areaM2: 42.6 },
+      requiredAngles: ["FACT_FIRST"],
+      ownerContext: [{
+        artifactId: "artifact-1", sourceId: "research-voronezh", sourceTitle: "Исследование рынка",
+        sourceKind: "RESEARCH", sourceAuthority: "OWNER_SUPPLIED", evidenceClass: "EDITORIAL_REFERENCE",
+        capturedAt: "2026-12-19T10:00:00.000Z", sha256: "a".repeat(64), text: "Материал о сравнении предложений.", truncated: false,
+      }],
+    });
+    assert.deepEqual(variants[0]?.strategyMap?.buyerHypothesis, {
+      statement: "Покупатель может сравнивать несколько квартир перед выбором",
+      evidenceReferences: ["research-voronezh", "areaM2"],
+      confidence: "LOW",
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.ok(request);
+  assert.match(request!.instructions, /separate buyerHypothesis/i);
+  assert.match(request!.instructions, /must never appear as a factual public claim/i);
+});
+
 test("OpenAI copywriter rejects incomplete required angle sets", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async () => new Response(JSON.stringify({

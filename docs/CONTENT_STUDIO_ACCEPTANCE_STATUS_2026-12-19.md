@@ -462,3 +462,8 @@ The DOCX review UI now recognizes a conservative set of common labels in simple 
 ## Owner-context lineage on generated versions — 2026-12-20
 
 The generated content version records source/artifact IDs, source title, SHA-256, capture time, excerpt character count and truncation status for every owner-supplied DOCX context material used in that generation. Raw document text is deliberately not copied into content history. The copywriter prompt-version label is advanced to identify this lineage contract. Focused regression coverage verifies the persisted references and absence of raw source text; this does not establish live model quality or browser acceptance.
+
+
+## Buyer hypothesis is separate from buyer-reported need — 2026-12-20
+
+The copywriter strategy map now supports an explicitly provisional `buyerHypothesis` separate from `buyerNeed`. A hypothesis must cite exact owner-context source IDs and/or allowed fact keys and carry LOW/MEDIUM confidence; invalid or untraceable references are rejected by the model adapter. The confirmed `buyerNeed` remains constrained to exact Buyer Brief entries, so inferred needs cannot masquerade as buyer statements or public claims. When no defensible hypothesis exists, the model may return null and remain factual. Focused OpenAI-adapter coverage added. Live model quality remains unverified.

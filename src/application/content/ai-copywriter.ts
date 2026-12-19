@@ -40,6 +40,8 @@ export interface CopyVariantStrategyMap {
   objectionAddressed: string | null;
   /** Short explanation of the order in which the copy develops the argument. */
   narrativeLogic: string;
+  /** Explicitly provisional buyer-task hypothesis; never a reported buyer need or public claim. */
+  buyerHypothesis?: { statement: string; evidenceReferences: string[]; confidence: "LOW" | "MEDIUM" } | null;
 }
 
 export interface CopyVariant {
@@ -142,7 +144,7 @@ export function variantToContentVersion(
     sellingPoints: [],
     claims,
     generator: {
-      promptVersion: "copywriter-v7-owner-context-lineage",
+      promptVersion: "copywriter-v8-buyer-hypothesis-lineage",
       ...(input.ownerContext?.length ? { ownerContextSources: input.ownerContext.map(({ artifactId, sourceId, sourceTitle, sha256, capturedAt, text, truncated }) => ({ artifactId, sourceId, sourceTitle, sha256, capturedAt, excerptCharacters: text.length, truncated })) } : {}),
       ...(variant.strategyMap ? { strategyMap: variant.strategyMap } : {}),
       ...(input.leadMagnetAssets?.length ? {
