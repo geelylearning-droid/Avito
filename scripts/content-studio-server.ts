@@ -1427,7 +1427,7 @@ async function passportSaveApplicability(payload){
   const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/applicability",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,expectedVersion})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить связь применимости");
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
-  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";document.getElementById("passport-approve-version").disabled=passportWorkspaceState.status!=="DRAFT";
+  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";document.getElementById("passport-approve-version").disabled=passportWorkspaceState.status!=="DRAFT";passportWorkspaceState.status=data.version.status||"DRAFT";document.getElementById("passport-approve-version").disabled=passportWorkspaceState.status!=="DRAFT";
   document.getElementById("passport-app-rationale").value="";
   passportRenderApplicability();await passportRefreshFactRegistry();if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==data.version.version)return;passportStatus.textContent="Связь применимости сохранена в новой DRAFT-версии v"+data.version.version+".";
   await passportRefreshVersions();
@@ -1474,7 +1474,7 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
  try{
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId),{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось открыть паспорт");
-  passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version};
+  passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-approve-version").disabled=data.version.status!=="DRAFT";document.getElementById("passport-approval-status").textContent=data.version.status==="APPROVED"?"Текущая версия уже утверждена менеджером.":"Проверьте факты и источники перед утверждением.";
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
   passportRenderReviewCards(data.passport.facts||[]);
   passportRenderApplicability();
