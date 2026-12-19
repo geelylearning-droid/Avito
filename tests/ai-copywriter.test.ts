@@ -765,7 +765,7 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
       assert.ok(acceptance.hardBlockers.length > 0, scenario.name + ": publication blockers must remain visible");
       assert.equal(item.critique.intelligence.quality.dimensions.length, 7, scenario.name);
       assert.ok(item.critique.angleConformance, scenario.name + ": missing angle-specific diagnosis");
-      assert.equal(item.critique.angleConformance?.checks.length, item.angle === "INVESTMENT" ? 3 : 2, scenario.name);
+      assert.equal(item.critique.angleConformance?.checks.length, item.angle === "INVESTMENT" ? 4 : 2, scenario.name);
     }
 
     assert.deepEqual(
@@ -882,4 +882,90 @@ test("lifestyle conformance requires a functional fact and its practical explana
     "Кухня-гостиная площадью 19,6 м² позволяет организовать общую зону для еды и отдыха.",
   );
   assert.equal(groundedExplanation.angleConformance?.status, "PASS");
+});
+
+
+test("FACT_FIRST requires complex, area and floor in the opening; room count cannot substitute", async () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  const facts = [
+    { key: "complexName", value: "ЖК Северный парк", provenance },
+    { key: "rooms", value: 2, provenance },
+    { key: "areaM2", value: 61.4, provenance },
+    { key: "floor", value: 5, provenance },
+  ];
+  const [base] = await createReviewedVariants({
+    async generate() {
+      return [{
+        angle: "FACT_FIRST" as const,
+        title: "Квартира",
+        description: "ЖК Северный парк — двухкомнатная квартира площадью 61,4 м². Пятый этаж. Напишите в чат.",
+        usedFactKeys: ["complexName", "rooms", "areaM2", "floor"],
+      }];
+    },
+  }, { property, facts });
+  const missingFloor = critiqueCopy(
+    { ...base!.content, description: "ЖК Северный парк — двухкомнатная квартира площадью 61,4 м². Напишите в чат." },
+    facts,
+    undefined,
+    { angle: "FACT_FIRST" },
+  );
+  assert.equal(missingFloor.angleConformance?.status, "REVIEW");
+  assert.ok(missingFloor.angleConformance?.checks
+    .some((check) => check.id === "CORE_FACTS_IN_OPENING" && !check.passed));
+
+  const missingComplex = critiqueCopy(
+    { ...base!.content, description: "Двухкомнатная квартира площадью 61,4 м² на 5 этаже. ЖК Северный парк." },
+    facts,
+    undefined,
+    { angle: "FACT_FIRST" },
+  );
+  assert.equal(missingComplex.angleConformance?.status, "REVIEW");
+
+  const correctOpening = critiqueCopy(
+    { ...base!.content, description: "ЖК Северный парк — двухкомнатная квартира площадью 61,4 м² на 5 этаже. Напишите в чат." },
+    facts,
+    undefined,
+    { angle: "FACT_FIRST" },
+  );
+  assert.equal(correctOpening.angleConformance?.status, "PASS");
+});
+
+test("INVESTMENT requires financial context beyond merely repeating the entry price", async () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  const facts = [{ key: "priceRubles", value: 6450000, provenance }];
+  const [base] = await createReviewedVariants({
+    async generate() {
+      return [{
+        angle: "INVESTMENT" as const,
+        title: "Цена 6,45 млн ₽",
+        description: "Цена квартиры — 6 450 000 ₽. Напишите в чат, чтобы обсудить объект.",
+        usedFactKeys: ["priceRubles"],
+      }];
+    },
+  }, { property, facts });
+  const priceOnly = critiqueCopy(
+    base!.content,
+    facts,
+    undefined,
+    { angle: "INVESTMENT" },
+  );
+  assert.equal(priceOnly.angleConformance?.status, "REVIEW");
+  assert.ok(priceOnly.angleConformance?.checks
+    .some((check) => check.id === "FINANCIAL_CONTEXT" && !check.passed));
+
+  const honestGap = critiqueCopy(
+    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде и эксплуатационных расходах нет, поэтому доходность без отдельного расчёта оценить нельзя." },
+    facts,
+    undefined,
+    { angle: "INVESTMENT" },
+  );
+  assert.equal(honestGap.angleConformance?.status, "PASS");
 });
