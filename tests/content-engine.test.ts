@@ -51,6 +51,19 @@ test("verified derived facts may be used", () => {
 });
 
 
+test("no platform title limit is assumed when none is supplied", () => {
+  const longComplexName = "ЖК Жилой квартал с длинным названием для проверки отсутствия универсального лимита";
+  const facts = [
+    { key: "rooms", value: 2, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "areaM2", value: 61.4, provenance: { source: "property_system" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "complex", value: longComplexName, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+  const draft = buildDeterministicDraft({ property, facts });
+  assert.ok(draft.content.title.length > 50);
+  assert.ok(draft.content.title.includes(longComplexName));
+  assert.equal(validateContent(draft.content, facts).issues.includes("title_too_long"), false);
+});
+
 test("title truncation never cuts a trusted fact when a shorter complete candidate fits", () => {
   const facts = [
     { key: "rooms", value: 3, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
