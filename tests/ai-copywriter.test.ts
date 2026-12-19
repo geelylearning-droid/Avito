@@ -975,7 +975,7 @@ test("shared pipeline flags repeated strategy arguments even when copy text diff
   const shared = {
     buyerNeed: "Сравнить варианты покупки",
     primaryArgument: "Стоимость квартиры помогает сравнить варианты входа",
-    supportingFactKeys: ["priceRubles"],
+    supportingFactKeys: [],
     objectionAddressed: null,
     narrativeLogic: "Сначала назвать цену, затем объяснить её роль при сравнении",
   };
@@ -986,7 +986,7 @@ test("shared pipeline flags repeated strategy arguments even when copy text diff
           angle: "FACT_FIRST",
           title: "Квартира 42 м²",
           description: "Площадь и планировка собраны в одном решении. Здесь удобно сопоставить основные параметры объекта перед выбором.",
-          usedFactKeys: ["priceRubles"],
+          usedFactKeys: [],
           strategyMap: shared,
         },
         {
@@ -999,12 +999,7 @@ test("shared pipeline flags repeated strategy arguments even when copy text diff
       ];
     },
   };
-  const facts = [{
-    key: "priceRubles",
-    value: 6450000,
-    provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" },
-  }];
-  const reviewed = await createReviewedVariants(model, { property, facts });
+  const reviewed = await createReviewedVariants(model, { property, facts: [] });
   for (const variant of reviewed) {
     assert.ok(variant.critique.issues.some((issue) => issue.code === "variant_strategy_reuse"));
     assert.equal(variant.content.complianceStatus, "REVIEW");
