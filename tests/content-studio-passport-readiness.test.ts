@@ -52,7 +52,7 @@ test("editing a generated variant refreshes its saved acceptance report instead 
   assert.ok(source.includes("<details data-new-build-acceptance"), "acceptance details must have a replaceable UI boundary");
   assert.ok(source.includes('acceptance.outerHTML=passportRenderNewBuildAcceptance(data.newBuildAcceptance,data.critique?.angleConformance)'), "successful re-review must replace the old acceptance report");
   assert.ok(source.includes("Результат повторной проверки · "), "the manager must see the latest critic result");
-  assert.ok(source.includes("автоматические проверки пройдены, требуется решение менеджера"), "automatic acceptance must remain distinct from operator approval");
+  assert.ok(source.includes("Требуется отдельное решение менеджера."), "automatic acceptance must remain distinct from operator approval");
   assert.ok(source.includes("Исходная версия сохранена в истории."), "the edit flow must explain that the previous version remains preserved");
 });
 
