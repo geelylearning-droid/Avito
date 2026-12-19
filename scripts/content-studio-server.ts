@@ -3106,6 +3106,7 @@ const server = createServer(async (req, res) => {
           assignPage: ({ url }) => assignments.get(url),
           ...(raw.includeSeedPage === false ? {} : { seedPageAssignment: { scope: "COMPLEX" as const, subjectId: passport.complex.id } }),
           ...(raw.onlyAssignedPages === true ? { onlyAssignedPages: true } : {}),
+          ...(raw.skipSeedPage === true ? { skipSeedPage: true } : {}),
           maxHtmlPages: raw.maxHtmlPages === undefined ? undefined : Number(raw.maxHtmlPages),
           fetchOptions: {
             hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
