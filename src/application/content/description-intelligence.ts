@@ -461,6 +461,13 @@ function analyzeBuyerBrief(
   if (!brief) {
     return {
       supplied: false,
+      evidenceSeparation: {
+        reportedCount: 0,
+        observedCount: 0,
+        inferredCount: 0,
+        hypothesisCount: 0,
+        limitation: "Сведения о конкретном покупателе не предоставлены.",
+      },
       items: [],
       limitation: "Buyer Brief не задан. Используются только общие эвристики BuyerFit; они не описывают конкретного покупателя.",
     };
