@@ -1417,6 +1417,8 @@ passportCopyResults.addEventListener("click",async(event)=>{
    }
    card.setAttribute("data-export-approved","true");
   }catch(error){
+   card?.setAttribute("data-export-approved","false");
+   card?.querySelectorAll("button[data-copy-passport]").forEach(button=>{button.disabled=true;});
    const status=card?.querySelector("[data-version-export-status]")||card?.querySelector("[data-passport-edit-status]");
    if(status)status.textContent=error instanceof Error?error.message:"Не удалось проверить допуск к копированию.";
    return;

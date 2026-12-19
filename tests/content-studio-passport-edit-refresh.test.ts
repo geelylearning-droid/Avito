@@ -127,6 +127,10 @@ test("passport copy actions revalidate exact-version approval and source freshne
   assert.ok(handler.includes('acceptance?.status==="READY"') && handler.includes('acceptance.hardBlockers.length===0'),
     "copy must require current New Build Acceptance without blockers");
   assert.ok(handler.includes('latestVersion.complianceStatus==="PASSED"'), "copy must require a passing editorial review");
+  assert.ok(handler.includes('card?.setAttribute("data-export-approved","false")'),
+    "a network or server error must revoke any previously cached copy permission");
+  assert.ok(handler.includes('button.disabled=true'),
+    "a failed live check must leave every copy action disabled");
   const managerHandlerStart = source.indexOf('const managerButton=target?.closest("button[data-open-manager-review]")');
   const managerHandlerEnd = source.indexOf('const copyButton=target?.closest("button[data-copy-passport]")', managerHandlerStart);
   assert.ok(source.slice(managerHandlerStart, managerHandlerEnd).includes('const propertyId=managerButton.getAttribute("data-property-id");'),
