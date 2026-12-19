@@ -22,6 +22,13 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     assert.ok(scenario.fixture.leadMagnet.title!.length > 5);
     assert.ok(scenario.fixture.leadMagnet.deliverableSummary!.length > 15);
     assert.equal(scenario.fixture.leadMagnet.deliverySla, "в течение 15 минут");
+    const firstReply = scenario.fixture.firstReply;
+    assert.equal(firstReply.readiness, "SYNTHETIC_REPLY_ONLY");
+    assert.equal(firstReply.deliveredBeforeQualification, true);
+    assert.equal(firstReply.deliverable.status, "SIMULATED_IN_CHAT");
+    assert.ok(firstReply.message.includes(firstReply.deliverable.title));
+    assert.ok(firstReply.qualificationQuestionAfterDelivery.endsWith("?"));
+    assert.doesNotMatch(firstReply.message, /телефон|WhatsApp|Telegram/i);
     assert.deepEqual(scenario.variants.map((variant) => variant.angle), [
       "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
     ]);
@@ -59,6 +66,9 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(investor.variants[2]!.description, /900 м/);
   assert.match(investor.variants[2]!.description, /Данных об арендной ставке/);
   assert.doesNotMatch(investor.variants[2]!.description, /окупаемость составит|доходность гарантирована/i);
+  assert.ok(investor.fixture.firstReply.deliverable.contents.some((item) => item.label === "Не хватает данных"));
+  assert.match(investor.fixture.firstReply.message, /Доходность, окупаемость и инвестиционный результат не рассчитываются/);
+  assert.match(investor.fixture.firstReply.qualificationQuestionAfterDelivery, /арендную ставку/);
 
   for (const scenario of result.scenarios) {
     const investment = scenario.variants.find((variant) => variant.angle === "INVESTMENT")!;
