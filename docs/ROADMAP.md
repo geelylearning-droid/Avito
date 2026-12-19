@@ -843,7 +843,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.39 — Explicit buyer strategy map per generated variant
 
-**Status: IMPLEMENTED ON FEATURE BRANCH; CI / review pending.** This is an extension of the existing copywriter, not a second generator.
+**Status: MERGED TO `main` IN PR #310; repository sanity, TypeScript typecheck and full test suite passed (CI run `50476097681`: 1,071 passed, 1 skipped).** This is an extension of the existing copywriter, not a second generator.
 
 - Each OpenAI-generated variant must return a structured internal strategy map: exact Buyer Brief need, primary buyer-facing argument, supporting trusted fact keys, exact objection/concern addressed (or null), and narrative logic.
 - Validate that buyer need and objection are copied from the supplied Buyer Brief, not invented; supporting fact keys must be present in both allowed facts and the variant's declared usedFactKeys.
@@ -851,3 +851,17 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Persist the strategy map in existing ContentVersion generator metadata and expose it in the existing Content Studio variant review UI. No new table, registry, scoring system or publication gate.
 - Strategy metadata is internal editorial rationale, not a property claim, proof of buyer psychology, effectiveness, CTR or conversion. Human review remains necessary; no automatic winner selection.
 - Extend mocked Responses API and application regressions. No live OpenAI request or API spend.
+
+
+## P1.40 — Open-source intelligence audit for AI COPYWRITER
+
+**Status: AUDIT COMPLETED; selective adaptation documented; no external code/runtime dependency added.** See `docs/audits/OPEN_SOURCE_COPYWRITER_AUDIT.md`.
+
+- Audited five public repositories: PromoAgent, dahliasan/marketing-skills, CopySkills, ericosiu/ai-marketing-skills and GEPA.
+- Reuse the current unified AI COPYWRITER, Property Passport, Buyer Brief, Strategy Map, Copy Critic, Description Intelligence, acceptance gate and experiment/learning infrastructure. Do not create a second generator, evaluator, strategy engine or storage layer.
+- Recommended near-term adaptations: concrete line-level critique (excerpt → reason → exact fix → severity); route factual/strategy/structure/expression defects to the relevant existing stage; introduce a human-approved feedback-to-source loop for recurring skill/prompt defects.
+- Recommended later, after user-supplied verified materials: a buyer-language evidence library with verbatim source references, context, date, cohort and explicit separation of observed phrases from AI interpretation; a conservative Russian style lint derived from repeated human-reviewed issues.
+- GEPA-style prompt optimization is deferred until a representative benchmark, sealed holdout, evaluator contract, explicit cost ceiling and user approval for model calls exist.
+- Do not use simulated expert-panel averages as publication gates or A/B winners; do not infer conversion from phrase frequency; do not copy material from repositories without a usable license.
+- No code from external repositories was imported. No live API call, paid service, scraping, account mutation or publication was performed.
+- Audit is based on selected public source files and design review, not a full security/legal audit or evidence of real-world conversion lift.
