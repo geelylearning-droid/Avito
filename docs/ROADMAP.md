@@ -302,9 +302,9 @@ A real-estate sales manager can prepare and produce a high-quality, fact-grounde
 2. **Review facts and evidence.** Confirm source, value, scope (complex/building/exact lot), freshness and applicability. Unconfirmed facts remain unavailable to copy generation.
 3. **Choose the exact apartment and construction stage.** The selected lot is the only source of lot-specific facts.
 4. **Complete Buyer Brief/JTBD.** Capture buyer goal, hard requirements, preferences and concerns without turning buyer assumptions into property claims.
-5. **Generate three genuinely distinct listing angles** through the existing AI COPYWRITER, using the existing fact/provenance pipeline, Copy Critic and New Build Acceptance. No second generator or parallel critic.
+5. **Generate grounded copy through the existing AI COPYWRITER.** The system may create internal alternatives and use the existing fact/provenance pipeline, Copy Critic and New Build Acceptance. Do not make the manager compare variants or decide which marketing treatment should win.
 6. **Edit and re-review.** Every edit is a new immutable content version; the same passport snapshot, lot and stage are retained; all existing editorial checks run again.
-7. **Review history and choose the working version.** Manager decision belongs to the exact content version and is never inherited by its successor.
+7. **Review the recommended working draft and its facts.** The manager confirms factual correctness and makes the required decision on the exact content version; approval is never inherited by its successor. Editorial readiness is not a conversion winner.
 8. **Export a clean Avito-ready package:** title, description and structured characteristics, with a clear status. Copy/export is not publication; actual Avito placement remains manual and requires the manager's approval.
 
 ### MVP completion gates
@@ -312,7 +312,9 @@ A real-estate sales manager can prepare and produce a high-quality, fact-grounde
 - One obvious passport-first NEW_BUILD route; the generic draft form is not presented as an equal alternative for new-builds.
 - A deterministic synthetic fixture can traverse the complete workflow, including persistence/history, three variants, edit/re-review, manager decision and export. Use existing stores, tables, domain services and CI PostgreSQL; do not add infrastructure or duplicate models without a demonstrated need.
 - Critical safety rules remain fail-closed: no unsupported/inapplicable facts, no stale passport export, no export of unsaved edits, no approval of a version that has not passed the required checks.
-- UI states and operator actions are understandable as one journey; prioritize reducing navigation, repeated data entry and confusing status labels over adding more safeguards for already-covered edge cases.
+- UI states and operator actions are understandable as one journey; prioritize reducing navigation, repeated data entry, comparison burden and confusing status labels over adding more safeguards for already-covered edge cases.
+- The manager is not the A/B-test operator: no experiment setup, variant assignment, metric entry, statistical interpretation or winner selection in the primary workflow. The system owns experimentation and learning; the manager handles object facts and the required approval of the exact draft.
+- Until trustworthy performance evidence exists, any system-selected draft is only an editorially safe recommendation, never described as a proven conversion winner.
 - CI passes for the coherent delivery. CI is supporting evidence, not the product outcome.
 
 ### What is explicitly not required for this MVP
@@ -674,7 +676,7 @@ One evidence-aware optimization loop across structured title fields, title where
 1. **P1.20.1 — Prior-art and current-code audit: COMPLETE.** Both supplied branch files and current title, description, cover/gallery, generic learning and observational modules have been reviewed. Findings are recorded in `docs/audits/HEADLINE_AND_JTBD_RESEARCH_AUDIT.md` and `docs/audits/CREATIVE_EXPERIMENTS_PRIOR_ART_AUDIT.md`. Source research is integrated into subordinate references and the unified copywriting skill.
 2. **P1.20.2 — Common experiment read model: FIRST SLICE IMPLEMENTED IN CODE.** Added `src/application/experiments/creative-experiment-read-model.ts` with pure adapters for existing TITLE and DESCRIPTION records, preserving their different evidence semantics and always setting `causalClaimAllowed=false`. Added regression tests; run `50374831435` passed repository sanity, typecheck and tests. Added read-only `GET /api/creative-experiments` in Content Studio (commit `217e8d95b0866aa1f4ed092ab944fcc9372ef300`); CI run `50375000728` passed repository sanity, typecheck and tests. **Remaining in P1.20.2:** add generic-learning and media-proposal adapters, verify response contract against a migrated database, and build the unified operator panel. No unified UI panel yet; existing stores and APIs remain unchanged.
 3. **P1.20.3 — Versioned creative snapshots:** reuse ContentVersion and GalleryVersion; add only missing immutable component references/diffs for structured title fields, JTBD framing, CTA and lead-magnet deliverables. Keep property facts, media rights/provenance and deliverable readiness separate from copy variants.
-4. **P1.20.4 — Operator learning panel:** aggregate the read model; show hypothesis backlog, experiment readiness, control/variant, assignments, actual activation evidence, data completeness, statistical uncertainty, guardrails, KEEP/CHANGE/REMOVE/ADD/TEST NEXT feedback and audit history. Never flatten OBSERVATION_ONLY and statistically evaluated matched-listing results into one winner status.
+4. **P1.20.4 — System-managed learning (DEFERRED):** if/when authorized delivery and outcome evidence becomes available, the system—not the listing manager—will orchestrate experiments, evaluate results and maintain reusable winning patterns. Do not build a manager-facing experiment dashboard or require managers to create plans, assign variants, enter metrics, interpret statistics or select winners. Preserve evidence classes and never label observational results as causal winners.
 5. **P1.20.5 — Feedback and delivery evidence:** integrate authorized Avito Stats and CRM qualification/rejection/viewing/deal outcomes; establish what proves actual platform delivery/exposure. Until authoritative delivery evidence exists, controlled causal eligibility remains blocked. Missing CRM/financial coverage stays UNKNOWN.
 6. **P1.20.6 — Controlled pilot:** reuse the existing title-only and description workflows first; then one cover experiment once media activation and metrics are persisted; CTA/JTBD tests only after exact isolated component snapshots and deliverable invariance exist. One variable at a time. No automatic publication or mutation.
 7. **P1.20.7 — Validated knowledge:** require repeatable, scoped experimental evidence and economic guardrails before a pattern becomes a reusable rule. Keep observational signals labelled as hypotheses.
@@ -1477,13 +1479,15 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 **Next MVP priority:** complete the deterministic lifecycle fixture with a legitimate, passport-bound lead magnet so the exact READY path is proven end-to-end in disposable PostgreSQL. Then return to the largest remaining operator-facing friction in the passport-first journey. Do not weaken Acceptance or imply actual Avito placement.
 
-## MVP operator UX update — choosing among generated variants (2026-12-19)
+## MVP UX correction — experimentation is not a manager task (2026-12-19)
 
-- Reviewed the existing passport-first variant comparison and kept it as the single comparison surface; no parallel scoring model or new workflow was introduced.
-- The comparison now presents manager-facing angle names and explains each variant's buyer task, primary argument and narrative logic, alongside its existing Acceptance score, strengths, weaknesses and blockers.
-- Clarified that the automated ordering is only a technical ordering by readiness and editorial checks. It is not a prediction of conversion and must not be presented as an automatic winner.
-- The manager is explicitly directed to read all variants, verify fit with the real buyer and make the existing exact-version selection/approval decision.
-- Added a focused regression for the comparison's manager-facing guidance and the separation between automated ordering and human choice.
-- Browser usability and live operator acceptance remain deferred; no claim is made that this source-level change proves the actual screen is intuitive.
+The owner clarified the responsibility boundary: A/B testing of titles, descriptions, CTAs and lead magnets belongs to the product/system, not to the listing manager. The manager should not be asked to compare marketing variants, set up experiments, assign versions, enter metrics, interpret statistical results or choose a conversion winner.
 
-**Next MVP gap:** complete browser/operator acceptance when a runtime is available, then address only friction demonstrated in the real passport → compare → edit/re-review → choose → manager-decision → export journey. Do not add more score dimensions or parallel review surfaces.
+- Removed the manager-facing generated-variant comparison/ranking panel. The existing variant cards and their fact, compliance and review details remain; no new generator or scoring model was added.
+- The primary manager task remains simple: confirm the object facts, review the recommended draft, correct factual issues if needed, and make the required decision on the exact immutable version.
+- The system may learn from controlled tests and recommend reusable content patterns only when actual delivery, exposure and outcome evidence support the conclusion. Editorial acceptance scores are not conversion evidence.
+- Until an evidence-backed recommendation exists, the system must not invent a winner. It may identify an editorially safe draft, clearly distinguished from a proven conversion winner.
+- Existing title/description experiment modules are retained as implementation assets, but their current operator-managed workflow is not the target manager experience. No manager-facing learning dashboard is planned.
+- CTA and lead-magnet experiments remain future work until exact component versions, deliverable readiness and trustworthy outcome attribution can be established. No new experiment engine or Avito/CRM integration is authorized by this decision.
+
+The removal is source-level only. Browser acceptance and live experiment delivery remain unverified; no conversion lift is claimed.
