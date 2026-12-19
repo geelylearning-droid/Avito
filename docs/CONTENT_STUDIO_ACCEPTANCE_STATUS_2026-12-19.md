@@ -23,6 +23,7 @@ This document separates implemented functionality from a completed manager accep
 - PR #338 was merged as `261bea91fbac418631ca0a376f81b0e7a816afd5`; its CI reported 1091 passed, 0 failed, 1 skipped.
 - PR #339 was merged as `1e3c84ecba50f22c0c442d57fe443db5c791ae91`; [CI run 50489798452](https://github.com/geelylearning-droid/Avito/actions/runs/50489798452) completed successfully.
 - The HTTP smoke test starts Content Studio without `DATABASE_URL` and without `OPENAI_API_KEY`, then exercises the synthetic demo and its edit/re-review endpoint. This proves that the deterministic demo HTTP surface responds; it does not exercise passport persistence, PostgreSQL history, or manager review persistence.
+- The PostgreSQL migration-chain integration test now also defines a successful passport-backed HTTP edit/re-review scenario: it prepares a current approved passport with a fresh lot-availability check, records approval on the source content version, edits through `POST /api/property-passport/review-edit`, and asserts immutable source history plus a persisted successor with no inherited manager decision and exact passport/lot/stage lineage. This scenario is conditional on `TEST_DATABASE_URL`; it is not evidence of a completed browser/operator acceptance.
 - The smoke test explicitly expects the synthetic demo variants to be BLOCKED and the edited variant to return NEEDS_DATA. These are safe guardrail outcomes, not a successful publishable-copy acceptance.
 
 ## Not yet accepted end-to-end
