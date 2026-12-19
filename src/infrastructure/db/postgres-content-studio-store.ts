@@ -139,50 +139,66 @@ export class PostgresContentStudioStore {
     rationale: string;
     reviewerLabel: string;
   }): Promise<NonNullable<ContentVersion["operatorReview"]>> {
-    const version = await this.db.query(
-      "SELECT compliance_status,generator FROM content_versions WHERE id=$1",
-      [input.contentVersionId],
-    );
-    const row = version.rows[0];
-    if (!row) throw new Error("Версия объявления не найдена.");
-    if (input.decision === "APPROVED") {
-      const generator = (row.generator ?? {}) as Record<string,unknown>;
-      const acceptance = generator.newBuildAcceptance as {status?:unknown;hardBlockers?:unknown} | undefined;
-      if (row.compliance_status !== "PASSED") {
-        throw new Error("Нельзя принять объявление: редакторская проверка должна иметь статус PASSED.");
-      }
-      if (acceptance?.status !== "READY" || !Array.isArray(acceptance.hardBlockers) || acceptance.hardBlockers.length > 0) {
-        throw new Error("Нельзя принять объявление: New Build Acceptance должен иметь статус READY без блокеров.");
-      }
-      const passportId = generator.passportId;
-      const passportVersion = generator.passportVersion;
-      if (passportId !== undefined || passportVersion !== undefined) {
-        if (typeof passportId !== "string" || !passportId.trim() ||
-            !Number.isSafeInteger(passportVersion) || Number(passportVersion) < 1) {
-          throw new Error("Нельзя принять объявление: связь с исходной версией паспорта неполная.");
+    const client = await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      const version = await client.query(
+        "SELECT compliance_status,generator FROM content_versions WHERE id=$1 FOR UPDATE",
+        [input.contentVersionId],
+      );
+      const row = version.rows[0];
+      if (!row) throw new Error("Версия объявления не найдена.");
+      if (input.decision === "APPROVED") {
+        const generator = (row.generator ?? {}) as Record<string,unknown>;
+        const acceptance = generator.newBuildAcceptance as {status?:unknown;hardBlockers?:unknown} | undefined;
+        if (row.compliance_status !== "PASSED") {
+          throw new Error("Нельзя принять объявление: редакторская проверка должна иметь статус PASSED.");
         }
-        const latestPassport = await this.db.query(
-          "SELECT MAX(version) AS latest_version FROM property_passport_versions WHERE passport_id=$1",
-          [passportId],
-        );
-        const latestVersion = Number(latestPassport.rows[0]?.latest_version);
-        if (!Number.isSafeInteger(latestVersion) || latestVersion !== Number(passportVersion)) {
-          throw new Error("Нельзя принять объявление: после генерации изменилась версия паспорта ЖК. Повторно сформируйте и проверьте текст по актуальному паспорту.");
+        if (acceptance?.status !== "READY" || !Array.isArray(acceptance.hardBlockers) || acceptance.hardBlockers.length > 0) {
+          throw new Error("Нельзя принять объявление: New Build Acceptance должен иметь статус READY без блокеров.");
+        }
+        const passportId = generator.passportId;
+        const passportVersion = generator.passportVersion;
+        if (passportId !== undefined || passportVersion !== undefined) {
+          if (typeof passportId !== "string" || !passportId.trim() ||
+              !Number.isSafeInteger(passportVersion) || Number(passportVersion) < 1) {
+            throw new Error("Нельзя принять объявление: связь с исходной версией паспорта неполная.");
+          }
+          // The passport store takes this same transaction-scoped lock before appending a version.
+          // Whichever operation acquires it first defines a consistent approval/version order.
+          await client.query(
+            "SELECT pg_advisory_xact_lock(hashtext('avito-passport-version'), hashtext($1))",
+            [passportId],
+          );
+          const latestPassport = await client.query(
+            "SELECT MAX(version) AS latest_version FROM property_passport_versions WHERE passport_id=$1",
+            [passportId],
+          );
+          const latestVersion = Number(latestPassport.rows[0]?.latest_version);
+          if (!Number.isSafeInteger(latestVersion) || latestVersion !== Number(passportVersion)) {
+            throw new Error("Нельзя принять объявление: после генерации изменилась версия паспорта ЖК. Повторно сформируйте и проверьте текст по актуальному паспорту.");
+          }
         }
       }
+      const record = {
+        decision:input.decision,
+        rationale:input.rationale,
+        reviewerLabel:input.reviewerLabel,
+        recordedAt:new Date().toISOString(),
+      };
+      await client.query(
+        `INSERT INTO content_operator_reviews(id,content_version_id,decision,rationale,reviewer_label,recorded_at)
+         VALUES($1,$2,$3,$4,$5,$6)`,
+        [randomUUID(),input.contentVersionId,record.decision,record.rationale,record.reviewerLabel,record.recordedAt],
+      );
+      await client.query("COMMIT");
+      return record;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
     }
-    const record = {
-      decision:input.decision,
-      rationale:input.rationale,
-      reviewerLabel:input.reviewerLabel,
-      recordedAt:new Date().toISOString(),
-    };
-    await this.db.query(
-      `INSERT INTO content_operator_reviews(id,content_version_id,decision,rationale,reviewer_label,recorded_at)
-       VALUES($1,$2,$3,$4,$5,$6)`,
-      [randomUUID(),input.contentVersionId,record.decision,record.rationale,record.reviewerLabel,record.recordedAt],
-    );
-    return record;
   }
 
   async selectVersion(propertyId: string, versionId: string): Promise<boolean> {
