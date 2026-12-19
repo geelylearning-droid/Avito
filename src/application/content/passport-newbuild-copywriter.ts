@@ -140,9 +140,9 @@ function stringFact(facts: readonly VerifiedPropertyFact[], key: string): string
 
 function formatDisplayedCharacteristicValue(value: string | number): string {
   const raw = String(value).trim();
-  const numeric = Number(raw.replace(/[\\s\\u00a0]/g, "").replace(",", "."));
+  const numeric = Number(raw.replace(/[\s\u00a0]/g, "").replace(",", "."));
   return raw && Number.isFinite(numeric)
-    ? new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(numeric).replace(/\\u00a0/g, " ")
+    ? new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(numeric).replace(/\u00a0/g, " ")
     : raw;
 }
 
