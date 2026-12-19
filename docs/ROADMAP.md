@@ -1291,3 +1291,13 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Extended the PostgreSQL migration-chain integration scenario: after approving an original version, its edited successor must have no manager decision in history; attempting to approve that raw successor is rejected until its own editorial checks pass; the original APPROVED decision remains unchanged.
 - This exercises the real PostgreSQL persistence/read path, not only a mocked store. It confirms the intended lifecycle: edit creates REVIEW successor; re-review is required; only that exact checked successor can receive its own manager decision.
 - Test commit `6e95b18e38d6a76a46653f59d06b16e07d3b720e`; CI run #4768 pending. Assertion correction for P1.70 is in `73c86c99e2fb09b263806bbd4033d676017d9efd`; CI #4767 pending.
+
+
+## P1.72 — Preserve the passport intake review gate during edited-copy re-review (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+
+- Initial passport generation already downgrades an otherwise passing copy to REVIEW when the passport-to-new-build intake status is not READY. The edit/re-review route previously omitted this same guard, allowing a manually edited copy to become PASSED despite unresolved intake review issues.
+- The edit/re-review route now applies the same fail-closed rule before persisting the successor version: if `prepared.intakeStatus !== READY`, a would-be PASSED copy remains REVIEW. New Build Acceptance may still be displayed, but manager approval remains blocked by the editorial status gate.
+- Added a focused regression assertion to the existing passport edit/re-review contract test.
+- Implementation commit `630e58c14d5b78db383492baec3419edc79011f4`; regression commit `ae6450ac89ff53c9d387a70dc2c04940decc9fa8`. CI run pending.
