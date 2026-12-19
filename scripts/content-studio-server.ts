@@ -929,7 +929,7 @@ function passportRenderNewBuildAcceptance(report,angleReport){
   (angleReport?'<p><strong>Соответствие углу продажи: '+esc(angleReport.angle)+' · '+esc(angleReport.status)+'</strong></p>'+(angleReport.checks||[]).map(check=>'<p>'+(check.passed?'✓ ':'! ')+esc(check.id)+' — '+(check.evidence||[]).map(esc).join(', ')+(check.passed?'':'<br>'+esc(check.failure||'Требуется проверка'))+'</p>').join('')+'<p class="muted">'+esc(angleReport.limitation||'')+'</p>':'')+
   '<p class="muted">Автоматическая редакционная проверка не заменяет проверку сотрудника.</p></details>';
 }
-async function passportRenderCopyVariant(variant,saved){
+function passportRenderCopyVariant(variant,saved){
  const strategy=variant.strategyMap||{};
  const facts=variant.usedFacts||[];
  const supportKeys=strategy.supportingFactKeys||[];
