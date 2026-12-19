@@ -256,6 +256,20 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       assert.equal(operatorReview.decision, "APPROVED");
       const historyWithOperatorReview = await store.listVersions(propertyId);
       assert.equal(historyWithOperatorReview.find(v => v.id === approvalVersion.id)?.operatorReview?.decision, "APPROVED");
+      assert.equal(historyWithOperatorReview.find(v => v.id === editedApprovalId)?.operatorReview, undefined,
+        "the original version's manager decision must not appear on its edited successor");
+      await assert.rejects(
+        () => store.recordOperatorReview({
+          contentVersionId: editedApprovalId, decision: "APPROVED",
+          rationale: "Raw edited successor has not been rechecked.",
+          reviewerLabel: "Synthetic manager",
+        }),
+        /PASSED/i,
+        "the edited successor must require its own successful editorial review before manager approval",
+      );
+      const historyAfterRejectedSuccessorApproval = await store.listVersions(propertyId);
+      assert.equal(historyAfterRejectedSuccessorApproval.find(v => v.id === approvalVersion.id)?.operatorReview?.decision, "APPROVED");
+      assert.equal(historyAfterRejectedSuccessorApproval.find(v => v.id === editedApprovalId)?.operatorReview, undefined);
 
       const feedback = await store.recordCriticFeedback({
         contentVersionId: selectedId,
