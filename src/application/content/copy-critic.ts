@@ -50,7 +50,7 @@ function excerptForIssue(code: string, message: string, description: string): st
     code.includes(":") ? code.slice(code.indexOf(":") + 1) : undefined,
   ].filter((value): value is string => !!value && value.length > 1);
   for (const candidate of candidates) {
-    const exact = description.match(new RegExp(candidate.replace(/[.*+?^${}()|[\]\\]/g, "\\function isTrustedAngleFact(fact: VerifiedPropertyFact): boolean {"), "i"))?.[0];
+    const exact = description.match(new RegExp(candidate.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"))?.[0];
     if (exact) return exact;
   }
   const sentences = description.split(/(?<=[.!?])\\s+/u).filter(Boolean);
