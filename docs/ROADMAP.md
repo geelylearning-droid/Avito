@@ -1069,7 +1069,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.53 — Preserve source passport and lot context during content edits (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI NOT YET VERIFIED.**
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED in run `50508318895` (TypeScript, tests and repository sanity passed).**
 
 - Each generated passport-backed variant card now retains the exact passport ID, passport version, selected lot ID and construction stage returned by the generation endpoint.
 - Edit/re-review submits those immutable source-context values from the card instead of reading the currently selected passport, lot or construction stage from the workspace controls.
@@ -1091,7 +1091,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ### P1.55 — Complete export summary when reopening a saved version (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI PENDING.**
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED in run `50508318895` (TypeScript, tests and repository sanity passed).**
 
 - Reopening a saved passport version now restores one coherent export surface: editable title and description, the structured characteristics saved on that exact version, and a complete copy action.
 - The same surface displays the exact version ID, automated-check result, manager decision, approval for manual publication, and the fact that actual Avito placement remains manual.
