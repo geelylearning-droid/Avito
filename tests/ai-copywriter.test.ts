@@ -774,3 +774,34 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
     );
   }
 });
+
+
+test("Copy Critic returns actionable routed feedback for a buyer-angle mismatch", async () => {
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "INVESTMENT",
+        title: "Квартира для покупки",
+        description: "Цена объекта — 6 490 000 ₽. Это инвестиция с гарантированной доходностью. Напишите в чат, чтобы получить расчёт.",
+        usedFactKeys: ["priceRubles"],
+      }];
+    },
+  };
+  const facts = [{
+    key: "priceRubles",
+    value: 6490000,
+    provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" },
+  }];
+  const [reviewed] = await createReviewedVariants(model, {
+    property,
+    facts,
+    buyerBrief: { primaryGoal: "Купить первое жильё для себя", audienceContext: "Покупатель выбирает квартиру для собственного проживания" },
+  });
+
+  const issue = reviewed?.critique.issues.find((item) => item.code === "angle_buyer_goal_supports_investment_angle");
+  assert.ok(issue, "buyer-angle mismatch should be represented as a critic issue");
+  assert.equal(issue.route, "BUYER_STRATEGY");
+  assert.match(issue.reason, /Buyer Brief/);
+  assert.match(issue.suggestedAction, /задаче из Buyer Brief/);
+  assert.equal(issue.severity, "REVIEW");
+});

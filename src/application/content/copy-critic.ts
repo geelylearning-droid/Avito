@@ -5,10 +5,19 @@ import { analyzeDescriptionIntelligence, type BuyerBriefInput, type DescriptionI
 import { evaluateNewBuildCopyAcceptance, type NewBuildCopyAcceptanceReport } from "./newbuild-copy-acceptance.js";
 import { isVerifiedFactExpressedInText } from "./semantic-intelligence.js";
 
+export type CritiqueRoute = "FACT" | "BUYER_STRATEGY" | "STRUCTURE" | "EXPRESSION" | "COMPLIANCE";
+
 export interface CritiqueIssue {
   code: string;
   severity: "INFO" | "REVIEW" | "BLOCK";
   message: string;
+  /** Exact source text when a deterministic match can be located; never synthesized. */
+  excerpt?: string;
+  /** Why this issue matters, retained separately for UI/API consumers. */
+  reason: string;
+  /** A concrete repair instruction; this does not rewrite or auto-approve the copy. */
+  suggestedAction: string;
+  route: CritiqueRoute;
 }
 
 export type CopyAngle = "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT";
@@ -25,6 +34,64 @@ export interface CritiqueResult {
   intelligence: DescriptionIntelligenceReport;
   angleConformance?: AngleConformanceReport;
   newBuildAcceptance?: NewBuildCopyAcceptanceReport;
+}
+
+function routeForIssue(code: string): CritiqueRoute {
+  if (/unsupported_declared_fact|unmatched_numeric_claim|contradictory_verified_fact|unverified_descriptor_claim|unsupported_semantic_terms|ungrounded_semantic_claim/.test(code)) return "FACT";
+  if (/angle_(?:known_entry_parameter|no_unsupported_return_promise|grounded_feature)/.test(code)) return "FACT";
+  if (/buyer_goal_supports_investment|angle_buyer_goal/.test(code)) return "BUYER_STRATEGY";
+  if (/angle_/.test(code)) return "STRUCTURE";
+  if (/lead_magnet|compliance|contact|prohibited/.test(code)) return "COMPLIANCE";
+  if (/hook_|cta_|multiple_cta|characteristics_description_overlap|semantic_stuffing|description_thin|long_paragraphs/.test(code)) return "STRUCTURE";
+  return "EXPRESSION";
+}
+
+function excerptForIssue(code: string, message: string, description: string): string | undefined {
+  const candidates = [
+    message.match(/«([^»]+)»/)?.[1],
+    code.includes(":") ? code.slice(code.indexOf(":") + 1) : undefined,
+  ].filter((value): value is string => !!value && value.length > 1);
+  for (const candidate of candidates) {
+    const exact = description.match(new RegExp(candidate.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"))?.[0];
+    if (exact) return exact;
+  }
+  const sentences = description.split(/(?<=[.!?])\s+/u).filter(Boolean);
+  if (/hook_/.test(code)) return sentences[0]?.slice(0, 240);
+  if (/cta_|multiple_cta/.test(code)) return sentences.find((sentence) => /(?:напиш|позвон|получ|уточн|спрос|запиш|свяж)/i.test(sentence))?.slice(0, 240);
+  if (/filler_language|empty_adjective_density|long_sentences|average_sentence_length|excessive_exclamations/.test(code)) {
+    return sentences.find((sentence) => sentence.length > 80 || /(?:уникальн|идеальн|прекрасн|комфортн|престижн|современ|выгодн)/i.test(sentence))?.slice(0, 240);
+  }
+  return undefined;
+}
+
+function repairForIssue(code: string, route: CritiqueRoute): string {
+  if (/unsupported_declared_fact|unverified_descriptor_claim|unsupported_semantic_terms/.test(code)) return "Удалите утверждение либо подтвердите его фактом нужного объекта и scope; не заменяйте его догадкой.";
+  if (/unmatched_numeric_claim|contradictory_verified_fact/.test(code)) return "Сверьте значение с подтверждённым фактом того же типа; исправьте текст или отправьте исходный факт на перепроверку.";
+  if (/buyer_goal_supports_investment|angle_/.test(code)) return "Верните аргументацию к задаче из Buyer Brief; не меняйте цель покупателя ради выбранного творческого угла.";
+  if (/characteristics_description_overlap/.test(code)) return "Уберите механический повтор характеристики; оставьте только дополнительное практическое объяснение, подтверждённое паспортом.";
+  if (/hook_/.test(code)) return "Начните с конкретного подтверждённого отличия, которое добавляет смысл к заголовку и характеристикам.";
+  if (/cta_missing|cta_generic/.test(code)) return "Сформулируйте одно конкретное действие в чате Авито, связанное с задачей покупателя; не обещайте отсутствующий материал.";
+  if (/multiple_cta/.test(code)) return "Оставьте один основной следующий шаг и уберите конкурирующие просьбы.";
+  if (/cta_not_final/.test(code)) return "Перенесите единственный основной призыв в конец описания.";
+  if (/lead_magnet/.test(code)) return "Не обещайте недоступный материал; используйте только реально подготовленный и разрешённый к выдаче актив.";
+  if (/semantic_stuffing/.test(code)) return "Оставьте поисковые формулировки только там, где они естественно помогают понять объект.";
+  if (route === "EXPRESSION") return "Перепишите только отмеченный фрагмент простым естественным русским языком, сохранив факты и смысл.";
+  if (route === "STRUCTURE") return "Перестройте порядок или разбивку текста, не добавляя новых характеристик.";
+  return "Исправьте проблему на соответствующем этапе и повторно выполните существующую проверку.";
+}
+
+type RawCritiqueIssue = Pick<CritiqueIssue, "code" | "severity" | "message">;
+
+function makeActionableIssue(issue: RawCritiqueIssue, description: string): CritiqueIssue {
+  const route = routeForIssue(issue.code);
+  const excerpt = excerptForIssue(issue.code, issue.message, description);
+  return {
+    ...issue,
+    ...(excerpt ? { excerpt } : {}),
+    reason: issue.message,
+    suggestedAction: repairForIssue(issue.code, route),
+    route,
+  };
 }
 
 function isTrustedAngleFact(fact: VerifiedPropertyFact): boolean {
@@ -135,7 +202,7 @@ export function critiqueCopy(
   const newBuildAcceptance = options.newBuild
     ? evaluateNewBuildCopyAcceptance({ content, facts, ...(options.buyerBrief ? { buyerBrief: options.buyerBrief } : {}), ...(options.leadMagnetAssets ? { leadMagnetAssets: options.leadMagnetAssets } : {}) })
     : undefined;
-  const issues: CritiqueIssue[] = validation.issues.map((code) => ({
+  const issues: RawCritiqueIssue[] = validation.issues.map((code) => ({
     code,
     severity: validation.status === "BLOCKED" ? "BLOCK" : "REVIEW",
     message: code,
@@ -161,9 +228,21 @@ export function critiqueCopy(
     });
   }
 
-  const verdict = issues.some((x) => x.severity === "BLOCK")
-    ? "BLOCK"
-    : issues.some((x) => x.severity === "REVIEW") ? "REVIEW" : "PASS";
+  // Convert angle-check failures into routed editorial issues. This keeps the
+  // diagnosis visible in the same critic contract without adding a second gate.
+  for (const check of angleConformance?.checks ?? []) {
+    if (!check.passed) {
+      const code = "angle_" + check.id.toLowerCase();
+      if (!issues.some((issue) => issue.code === code)) {
+        issues.push({ code, severity: "REVIEW", message: check.failure });
+      }
+    }
+  }
 
-  return { verdict, issues, intelligence, ...(angleConformance ? { angleConformance } : {}), ...(newBuildAcceptance ? { newBuildAcceptance } : {}) };
+  const actionableIssues = issues.map((issue) => makeActionableIssue(issue, content.description));
+  const verdict = actionableIssues.some((x) => x.severity === "BLOCK")
+    ? "BLOCK"
+    : actionableIssues.some((x) => x.severity === "REVIEW") ? "REVIEW" : "PASS";
+
+  return { verdict, issues: actionableIssues, intelligence, ...(angleConformance ? { angleConformance } : {}), ...(newBuildAcceptance ? { newBuildAcceptance } : {}) };
 }
