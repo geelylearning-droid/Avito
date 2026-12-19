@@ -170,9 +170,9 @@ test("reopened passport version restores a complete export and review summary", 
   assert.ok(historyCard.includes('data-copy-passport="structured"'), "reopened versions must offer a separate copy action for their own structured characteristics");
   assert.ok(historyCard.includes("meta.displayedCharacteristics||[]"), "reopened versions must export their own saved structured characteristics");
   const decisionContext = source.slice(historyStart - 1000, historyStart);
-  assert.ok(decisionContext.includes('version.operatorReview?.decision||"NOT_REVIEWED"'), "the reopened status must derive the manager decision from the exact version");
-  assert.ok(historyCard.includes("savedDecisionLabel"), "the reopened export must display that version's manager decision");
-  assert.ok(historyCard.includes('savedAutomated&&savedDecision==="APPROVED"'), "manual publication permission must require both automated readiness and manager approval");
+  assert.ok(decisionContext.includes("passportPublicationStatus(version)"), "the reopened status must derive from the shared exact-version publication rule");
+  assert.ok(historyCard.includes("publicationStatus.text"), "the reopened export must display the shared manager and publication decision");
+  assert.ok(source.includes('automated&&decision==="APPROVED"&&sourceCurrent'), "manual publication permission must require automated readiness, manager approval, and a current passport source");
   assert.ok(historyCard.includes("размещение на Avito: вручную."), "the export must keep actual placement distinct from permission");
   const handlerStart = source.indexOf('const exportStatus=card.querySelector("[data-version-export-status]")');
   const handler = source.slice(handlerStart, handlerStart + 650);
