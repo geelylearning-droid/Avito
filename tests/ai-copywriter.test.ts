@@ -1205,6 +1205,51 @@ test("shared pipeline accepts a variant-specific Buyer Brief requirement as its 
   ), false);
 });
 
+test("shared pipeline reviews a buyer strategy whose supporting facts do not support its selected need", async () => {
+  const facts = [
+    {
+      key: "bedroomAreaM2",
+      value: 12.4,
+      provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" },
+    },
+    {
+      key: "priceRubles",
+      value: 8950000,
+      provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" },
+    },
+  ];
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "LIFESTYLE",
+        title: "Квартира с отдельной спальней",
+        description: "Отдельная спальня площадью 12,4 м². Стоимость квартиры — 8 950 000 ₽.",
+        usedFactKeys: ["bedroomAreaM2", "priceRubles"],
+        strategyMap: {
+          buyerNeed: "Отдельная спальня",
+          primaryArgument: "Стоимость квартиры помогает оценить бюджет покупки",
+          supportingFactKeys: ["priceRubles"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала назвать цену, затем связать её с выбором квартиры",
+        },
+      }];
+    },
+  };
+  const [reviewed] = await createReviewedVariants(model, {
+    property,
+    facts,
+    buyerBrief: {
+      primaryGoal: "Подобрать квартиру для первой покупки",
+      hardRequirements: ["Отдельная спальня"],
+    },
+  });
+  assert.ok(reviewed?.critique.issues.some((issue) =>
+    issue.code === "variant_strategy_evidence_mismatch" &&
+    issue.reason.includes("не подтверждают выбранную задачу покупателя"),
+  ));
+  assert.equal(reviewed?.content.complianceStatus, "REVIEW");
+});
+
 test("shared pipeline checks strategy map against Buyer Brief and used fact trace", async () => {
   const model: CopywriterModel = {
     async generate() {
