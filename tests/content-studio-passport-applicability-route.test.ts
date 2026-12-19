@@ -179,7 +179,7 @@ test("stored DOCX extraction endpoint rehydrates only artifacts belonging to the
   const start = source.indexOf("const passportArtifactExtractionMatch");
   const end = source.indexOf("const passportArtifactMatch", start);
   const route = source.slice(start, end);
-  assert.ok(route.includes("/artifacts/([A-Za-z0-9_-]+)/extract"), "stored extraction must have a dedicated read-only route");
+  assert.ok(route.includes("\\/artifacts\\/([A-Za-z0-9_-]+)\\/extract"), "stored extraction must have a dedicated read-only route");
   assert.ok(route.includes("^\\/api\\/property-passport"), "the extraction route must use a valid escaped-slash URL matcher");
   assert.ok(route.includes("getLatestVersion(passportId)"), "the endpoint must load the latest passport snapshot");
   assert.ok(route.includes("latest.snapshot.artifacts.find"), "the artifact must belong to that passport snapshot");
