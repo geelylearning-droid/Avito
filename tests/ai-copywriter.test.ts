@@ -1448,9 +1448,10 @@ test("primary draft ranking chooses the strongest reviewed result, never a block
   const blockedDespiteScore = make("INVESTMENT", "PASS", 10, 2, ["unsupported_claim"], 0);
   const ranked = rankReviewedVariants([weakerFirst, blockedDespiteScore, strongerSecond]);
 
-  assert.deepEqual(ranked.map((item) => item.angle), ["LIFESTYLE", "FACT_FIRST", "INVESTMENT"]);
-  assert.equal(ranked[0], strongerSecond);
-  assert.equal(ranked[2], blockedDespiteScore);
+  assert.deepEqual(ranked.map((item) => item.angle), ["LIFESTYLE", "INVESTMENT", "FACT_FIRST"]);
+  assert.equal(ranked[0], strongerSecond, "a safe reviewed draft must outrank every draft with a hard blocker");
+  assert.equal(ranked[1], blockedDespiteScore);
+  assert.equal(ranked[2], weakerFirst);
 });
 
 test("primary draft ranking uses a stable editorial tie-break instead of model return order", () => {
