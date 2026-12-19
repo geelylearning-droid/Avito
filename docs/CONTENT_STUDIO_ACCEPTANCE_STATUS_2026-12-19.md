@@ -280,3 +280,10 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Mapping UI now requires a concrete target subject for each field: exact complex, building or lot ID. It no longer assigns every building/lot fact to the first object by default.
 - Candidate adapter deduplicates by canonical fact key, document locator, scope and subject to avoid duplicate semantic facts from equivalent field aliases.
 - Focused source and adapter regressions added. CI run `50514183703` (run 4747) passed TypeScript, all tests and repository sanity.
+
+
+## Generic draft approval contract — 2026-12-19
+
+- The generic `POST /api/draft` route now returns `copyChecksPassed` as an automated editorial signal, `managerDecision: NOT_REVIEWED`, and `publicationReady: false`. Automated PASS cannot approve a draft for publication.
+- Regression coverage asserts that this route never derives publication readiness from an automated PASS.
+- Initial CI runs #4745 and #4746 exposed a TypeScript error in a DOCX mapping test assertion from the preceding source snapshot; the malformed assertion is absent from the current main file. Fresh CI verification is pending.
