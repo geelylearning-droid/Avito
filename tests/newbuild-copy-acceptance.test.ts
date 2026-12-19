@@ -79,6 +79,9 @@ test("complete evidence-backed new-build draft can pass the 9-of-10 publication 
   }));
   assert.ok(report.score >= 9);
   assert.equal(report.hardBlockers.length, 0);
+  assert.ok(report.editorialDiagnosis.strongestElement.startsWith("HOOK:"));
+  assert.equal(report.editorialDiagnosis.weakestElement, "По текущим проверкам явного слабого места не выявлено.");
+  assert.match(report.editorialDiagnosis.nextEdit, /Не требуется/);
 });
 
 test("new-build first screen stays readable with the ЖК, room count, area and segment proof without forcing the floor", () => {
@@ -267,4 +270,19 @@ test("payment calculation lead magnet is blocked without bank, rate, down paymen
     }],
   });
   assert.ok(report.hardBlockers.includes("monthly_payment_missing_required_inputs"));
+});
+
+
+test("editorial diagnosis identifies a concrete highest-priority edit from existing failed checks", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("Ищете квартиру мечты? ЖК Метрополь, 42,6 м². Позвоните нам."),
+    facts: completeFacts,
+    buyerBrief,
+    leadMagnetAssets,
+  });
+  assert.equal(report.editorialDiagnosis.basis[1], "weakest:H2_SEGMENT_HOOK");
+  assert.match(report.editorialDiagnosis.weakestElement, /HOOK:/);
+  assert.match(report.editorialDiagnosis.nextEdit, /подтверждённый факт/);
+  assert.ok(report.hardBlockers.includes("rhetorical_question_in_hook"));
+  assert.ok(report.hardBlockers.includes("phone_solicitation"));
 });
