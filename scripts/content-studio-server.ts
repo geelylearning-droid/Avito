@@ -1328,7 +1328,7 @@ async function passportSaveApplicability(payload){
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
   passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;
   document.getElementById("passport-app-rationale").value="";
-  passportRenderApplicability();await passportRefreshFactRegistry();passportStatus.textContent="Связь применимости сохранена в новой DRAFT-версии v"+data.version.version+".";
+  passportRenderApplicability();await passportRefreshFactRegistry();if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==data.version.version)return;passportStatus.textContent="Связь применимости сохранена в новой DRAFT-версии v"+data.version.version+".";
   await passportRefreshVersions();
  }catch(error){if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)passportStatus.textContent=error.message;}
  finally{button.disabled=false;}
@@ -1455,6 +1455,7 @@ document.getElementById("passport-candidate-results").addEventListener("click",a
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
   passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;
   passportRenderApplicability();await passportRefreshFactRegistry();
+  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==data.version.version)return;
   if(action==="RECHECK"){
    card.querySelector(".verdict").textContent="CANDIDATE · актуальность проверена";
    card.querySelectorAll("[data-fact-action='RECHECK']").forEach(el=>el.remove());
