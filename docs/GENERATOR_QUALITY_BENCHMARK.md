@@ -195,3 +195,43 @@ Do not average the seven diagnostic dimensions into a new score or convert heuri
 - The review is a deterministic editorial baseline for the fixture texts only. It is not a real A/B test, a live model assessment, a CTR forecast or publication approval.
 
 **P1.28 disposition:** the regression is CI-verified and this fixture-level editorial diagnosis is recorded. P1.28 can be closed as an offline diagnostic-coverage milestone, while live-model quality and operator acceptance remain explicitly deferred until the owner supplies/approves real material and an authorized model path. No API spend is authorized.
+
+## P1.31 — Human-edited target examples for the nine synthetic buyer/angle combinations (2026-12-19)
+
+**Purpose:** translate the nine documented weaknesses into concise reference copy for future editorial comparison. These are human-authored examples based only on the fictional facts above. They are not outputs from the fake model, live model generations, proof of performance, or publication-ready listings. Structured characteristics (price, area, floor, room count and finish) are assumed to be displayed separately and are not repeated mechanically below.
+
+### Case A — first home
+
+- **FACT_FIRST — reference description:** «Кухня-гостиная и отдельная спальня разделяют общую и спальную зоны: место для сна не приходится совмещать с кухонным пространством.»  
+  **CTA:** «Напишите в чат, чтобы уточнить, какие работы входят в черновую отделку.»
+- **LIFESTYLE — reference description:** «Кухня-гостиная остаётся общей зоной для приготовления еды и общения, а отдельная спальня — самостоятельным пространством для сна.»  
+  **CTA:** «Напишите в чат, чтобы уточнить состав черновой отделки.»
+- **INVESTMENT label with a first-home Buyer Brief — reference description:** «При выборе первой квартиры полезно отдельно оценить два сценария: где проходит повседневная жизнь и где организовано место для сна. Здесь для них предусмотрены кухня-гостиная и отдельная спальня.»  
+  **CTA:** «Задайте в чате вопрос о том, что входит в черновую отделку.»  
+  **Editorial rule:** this is a buyer-task reframing, not an investment argument. Do not claim affordability or calculate a mortgage payment.
+
+### Case B — family
+
+- **FACT_FIRST — reference description:** «Две отдельные спальни решают задачу разделения личного пространства, а кухня-гостиная остаётся общей зоной семьи.»  
+  **CTA:** «Напишите в чат, чтобы уточнить, что именно входит в отделку white-box.»
+- **LIFESTYLE — reference description:** «Спальни можно использовать как отдельные личные комнаты, а кухню-гостиную — как общее пространство для времени вместе.»  
+  **CTA:** «Перед выбором стоит отдельно проверить пеший маршрут до школы; задайте этот вопрос в чате.»
+- **INVESTMENT label with a family Buyer Brief — reference description:** «При переезде из однокомнатной квартиры важно не просто получить больше пространства, а разделить спальни и сохранить общую зону. Планировка предусматривает обе части.»  
+  **CTA:** «Напишите в чат, чтобы уточнить состав отделки white-box.»  
+  **Editorial rule:** price remains a comparison parameter only. Do not invent investor intent, return, affordability or child-suitability claims.
+
+### Case C — genuine investor brief
+
+- **FACT_FIRST — reference description:** «В материалах комплекса университет указан на расстоянии 900 м. Это точный ориентир для проверки расположения, но само расстояние не подтверждает арендный спрос.»  
+  **CTA:** «Напишите в чат и спросите, есть ли подтверждённые данные по аренде и эксплуатационным расходам.»
+- **LIFESTYLE — NOT ASSESSABLE / do not force a public variant:** the only relevant location fact is a stated 900 m distance. No route, travel time or other daily-use context is supplied. Turning this into «удобно добираться», «рядом» or a lifestyle benefit would overstate the evidence.
+- **INVESTMENT — reference description:** «Университет указан в материалах комплекса на расстоянии 900 м — это один из факторов для самостоятельной проверки локации, но не доказательство спроса на аренду. Для оценки доходности также нужны подтверждённые ставка аренды, простой и расходы.»  
+  **CTA:** «Напишите в чат, чтобы уточнить, какие подтверждённые данные по аренде и расходам доступны.»
+
+### Editorial acceptance notes
+
+- The Buyer Brief has priority over the creative-angle label. The first-home and family INVESTMENT-labelled variants above deliberately retain the buyer's actual job and must not be presented as investor copy.
+- The incomplete-investor LIFESTYLE variant is intentionally withheld rather than padded with an unsupported benefit. Three requested angles do not require three publishable texts when one has no relevant evidence.
+- CTA examples ask for clarification of a stated concern; they do not promise a calculation, presentation, checklist, verified route, response time or other unregistered deliverable.
+- These examples are reference targets for human review only. The current offline tests verify prompt-policy presence and diagnostic wiring; they do not verify that a live model will produce these texts. No live API call or spend is authorized.
+
