@@ -166,3 +166,15 @@ Measure the real task time and the number of manual corrections during operator 
 - The reviewer label is explicitly described as an entered label, not identity verification. The server-side append-only record and approval gates are unchanged.
 - The embedded browser script was syntax-parsed after the change. This is a narrow static check only; it does not count as a browser acceptance run.
 - Remaining acceptance is still real browser use against a configured PostgreSQL-backed Content Studio. No live OpenAI request, external service deployment, or Avito publication was performed.
+
+
+## Operating-policy addendum — no owner-side environment (2026-12-19)
+
+The owner has no computer or local development environment and does not want paid or expiring hosting. This is a hard operating constraint, not a temporary setup task.
+
+- Render and other paid/trial hosting are not prerequisites and must not be reintroduced unless the owner explicitly changes this decision.
+- Do not ask the owner to run local commands, provision PostgreSQL, configure secrets, or perform technical acceptance.
+- The implementation items above that are already present in the repository remain code-level implementation; browser usability, durable PostgreSQL persistence, live OpenAI output and real listing acceptance remain explicitly unverified and deferred.
+- Continue with work that can be delivered and checked in the repository and its existing GitHub Actions: simplify the manager journey, improve deterministic synthetic examples without weakening factual gates, improve copy/export, strengthen fact-to-claim traceability, and fix concrete defects.
+- Do not treat deferred runtime verification as a reason to stop product development or as the next action assigned to the owner.
+- Existing direct-main commits do not automatically imply CI success. Use a CI run when available and report its actual state; never infer success from the absence of a run.
