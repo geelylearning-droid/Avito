@@ -148,7 +148,7 @@ test("AI variant cannot smuggle an unsupported fact key into claims", async () =
 });
 
 
-test("new-build variants are blocked by publication acceptance when mandatory intake and lead magnet are missing", async () => {
+test("new-build variants remain blocked by missing mandatory intake without inventing a lead magnet", async () => {
   const model: CopywriterModel = {
     async generate() {
       return [{
@@ -166,7 +166,8 @@ test("new-build variants are blocked by publication acceptance when mandatory in
   });
   assert.equal(reviewed?.newBuildAcceptance?.status, "NEEDS_DATA");
   assert.equal(reviewed?.content.complianceStatus, "BLOCKED");
-  assert.ok(reviewed?.newBuildAcceptance?.hardBlockers.includes("ready_lead_magnet_missing"));
+  assert.ok(!reviewed?.newBuildAcceptance?.hardBlockers.includes("ready_lead_magnet_missing"));
+  assert.ok(reviewed?.newBuildAcceptance?.hardBlockers.includes("mandatory_field_missing:developer"));
   assert.notEqual(reviewed?.critique.verdict, "BLOCK");
   assert.ok(!reviewed?.critique.issues.some((issue) => issue.code === "newbuild_copy_acceptance_failed"));
 });

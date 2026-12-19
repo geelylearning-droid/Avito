@@ -177,6 +177,9 @@ export function evaluateNewBuildCopyAcceptance(input: {
     description.toLocaleLowerCase("ru").includes(selectedAsset.deliverySla.toLocaleLowerCase("ru"));
   const ctaDescribesValue = !!selectedAsset?.deliverableSummary &&
     description.toLocaleLowerCase("ru").includes(selectedAsset.deliverableSummary.toLocaleLowerCase("ru"));
+  // A ready lead magnet is optional. Without one, a truthful specific chat CTA
+  // is valid; promising an unready or unbound deliverable remains a hard failure.
+  const unverifiedLeadMagnetPromise = !selectedAsset && intelligence.quality.leadMagnet.proposed;
   const servicePhrases = SERVICE_TEXT.test(description);
   const phoneSolicitation = PHONE_SOLICITATION.test(description);
   const genericHeading = GENERIC_HEADINGS.test(description);
@@ -256,16 +259,22 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "L1_READY_LEAD_MAGNET",
       criterion: "LEAD_MAGNET",
-      passed: !!selectedAsset,
-      evidence: selectedAsset ? [selectedAsset.kind, selectedAsset.title] : [],
-      failure: "Нет одного готового, одобренного и реально доставляемого лид-магнита из меню: презентация, расчёт платежа или видеопоказ.",
+      passed: !!selectedAsset || !unverifiedLeadMagnetPromise,
+      evidence: selectedAsset
+        ? [selectedAsset.kind, selectedAsset.title]
+        : unverifiedLeadMagnetPromise ? [] : ["no unsupported material promise; a truthful Avito-chat next step is used"],
+      failure: "Если объявление обещает материал, он должен быть готов, одобрен и привязан к текущему паспорту. Без такого материала используйте честный CTA без обещания файла.",
     },
     {
       id: "L2_VALUE_AND_SLA",
       criterion: "LEAD_MAGNET",
-      passed: !!selectedAsset && ctaDescribesValue && slaInCopy && ctaExactlyOne && ctaSpecific,
-      evidence: selectedAsset ? [selectedAsset.deliverableSummary ?? "", selectedAsset.deliverySla ?? ""] : [],
-      failure: "Единственный CTA должен назвать пользу/состав материала и подтверждённый срок его предоставления.",
+      passed: selectedAsset
+        ? ctaDescribesValue && slaInCopy && ctaExactlyOne && ctaSpecific
+        : ctaExactlyOne && ctaSpecific && !unverifiedLeadMagnetPromise,
+      evidence: selectedAsset
+        ? [selectedAsset.deliverableSummary ?? "", selectedAsset.deliverySla ?? ""]
+        : ctaExactlyOne && ctaSpecific ? ["one specific Avito-chat action; no unverified deliverable promised"] : [],
+      failure: "При наличии готового материала назовите его точное содержимое и подтверждённый срок. Без материала оставьте один конкретный и выполнимый CTA в чате Avito.",
     },
     {
       id: "C1_CLAIMS_AND_LANGUAGE",
@@ -314,7 +323,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (genericHeading) blockers.push("generic_section_heading");
   if (ctaActionCount !== 1) blockers.push("cta_count_must_equal_one");
   if (!ctaSpecific) blockers.push("cta_not_specific");
-  if (!selectedAsset) blockers.push("ready_lead_magnet_missing");
+  if (unverifiedLeadMagnetPromise) blockers.push("unverified_lead_magnet_promise");
   if (selectedAsset && (!ctaDescribesValue || !slaInCopy)) blockers.push("lead_magnet_value_or_sla_missing");
   if (distanceOnlyClaims.length) blockers.push("distance_without_walking_time");
   if (!factIntegrityPass) blockers.push("fact_integrity_not_pass");

@@ -478,3 +478,8 @@ A route audit found that the generic version-history copy action trusted the car
 ## Primary journey guidance — 2026-12-20
 
 The opening screen now states the minimum start path (create/open passport and upload available materials) and explicitly identifies developer-site collection, manual fact entry and Buyer Brief as optional enrichment. The navigation label for the final step now correctly describes content-version history rather than passport history. This reduces the chance that the owner interprets optional tooling as mandatory work. Covered by the focused primary-workflow UI contract test; browser/operator usability remains unverified.
+
+
+## Lead-magnet acceptance correction — 2026-12-20
+
+A ready, approved and deliverable lead-magnet asset is optional for the first-release listing. When present, it must remain bound to the exact approved passport version and the copy must name its exact deliverable and confirmed SLA. When absent, a single specific and truthful Avito-chat CTA is acceptable; absence alone is not a hard blocker. A promise to send an unready, unapproved or unbound presentation, calculation, video or other material remains blocked. Focused acceptance coverage distinguishes the two cases. This corrects the former mismatch between the copywriter prompt (which forbids inventing assets) and the publication gate (which required an asset in every case).
