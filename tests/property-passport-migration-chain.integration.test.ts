@@ -297,7 +297,18 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         const feedbackHistoryResponse = await fetch(studioUrl + "/api/versions/" + selectedId + "/critic-feedback");
         assert.equal(feedbackHistoryResponse.status, 200);
         const feedbackHistory = await feedbackHistoryResponse.json() as { feedback: Array<{ decision: string }> };
+
         assert.equal(feedbackHistory.feedback.length, 2, "store and HTTP feedback events must both be retained");
+        await assert.rejects(
+          () => pool.query("UPDATE content_critic_feedback SET rationale='tampered rationale' WHERE id=$1", [feedbackBody.feedback.id]),
+          /append-only/i,
+          "critic feedback decisions must reject UPDATE",
+        );
+        await assert.rejects(
+          () => pool.query("DELETE FROM content_critic_feedback WHERE id=$1", [feedbackBody.feedback.id]),
+          /append-only/i,
+          "critic feedback decisions must reject DELETE",
+        );
 
         const editResponse = await fetch(studioUrl + "/api/versions/" + editedId, {
           method: "PUT",
