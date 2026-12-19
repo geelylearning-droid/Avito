@@ -153,7 +153,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <div class="twocol">
           <div class="field"><label for="passport-facts-version">Версия паспорта</label><select id="passport-facts-version"><option value="">Последняя версия</option></select></div>
           <div class="field"><label for="passport-facts-scope">Уровень объекта</label><select id="passport-facts-scope"><option value="">Все уровни</option><option value="COMPLEX">ЖК</option><option value="BUILDING">Корпус</option><option value="LOT">Квартира</option></select></div>
-          <div class="field"><label for="passport-facts-status">Статус</label><select id="passport-facts-status"><option value="">Все статусы</option><option>CANDIDATE</option><option>VERIFIED</option><option>OPERATOR_CONFIRMED</option><option>CONFLICTED</option><option>STALE</option><option>REJECTED</option><option>UNKNOWN</option></select></div>
+          <div class="field"><label for="passport-facts-status">Статус</label><select id="passport-facts-status"><option value="">Все статусы</option><option value="CANDIDATE">Требует проверки</option><option value="VERIFIED">Проверен по источнику</option><option value="OPERATOR_CONFIRMED">Подтверждён менеджером</option><option value="CONFLICTED">Есть противоречие</option><option value="STALE">Устарел</option><option value="REJECTED">Отклонён</option><option value="UNKNOWN">Не подтверждён</option></select></div>
         </div>
         <p class="hint" id="passport-facts-meta" aria-live="polite">Реестр ещё не загружен.</p>
         <div id="passport-facts-list" class="facts"></div>
