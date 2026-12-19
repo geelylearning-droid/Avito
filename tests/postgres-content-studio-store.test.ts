@@ -83,6 +83,48 @@ test("content studio returns a saved object's version history", async () => {
 });
 
 
+test("content studio refuses manager approval when automated checks are not ready", async () => {
+  const calls: string[] = [];
+  const db = {
+    async query(sql:string) {
+      calls.push(sql);
+      if (sql.includes("SELECT compliance_status,generator")) return {rows:[{
+        compliance_status:"REVIEW",
+        generator:{newBuildAcceptance:{status:"READY",hardBlockers:[]}},
+      }],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresContentStudioStore(db);
+  await assert.rejects(
+    store.recordOperatorReview({contentVersionId:"version-id",decision:"APPROVED",rationale:"Проверено менеджером",reviewerLabel:"Менеджер"}),
+    /статус PASSED/,
+  );
+  assert.equal(calls.some(sql=>sql.includes("INSERT INTO content_operator_reviews")),false);
+});
+
+test("content studio records manager approval only for PASSED and READY versions without blockers", async () => {
+  const calls: string[] = [];
+  const db = {
+    async query(sql:string) {
+      calls.push(sql);
+      if (sql.includes("SELECT compliance_status,generator")) return {rows:[{
+        compliance_status:"PASSED",
+        generator:{newBuildAcceptance:{status:"READY",hardBlockers:[]}},
+      }],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresContentStudioStore(db);
+  const review = await store.recordOperatorReview({
+    contentVersionId:"version-id",decision:"APPROVED",rationale:"Проверено менеджером",reviewerLabel:"Менеджер",
+  });
+  assert.equal(review.decision,"APPROVED");
+  assert.ok(calls.some(sql=>sql.includes("INSERT INTO content_operator_reviews")));
+});
+
 test("content studio selects exactly one version for an object", async () => {
   const calls: Array<{sql:string;params?:unknown[]}> = [];
   const client = {
