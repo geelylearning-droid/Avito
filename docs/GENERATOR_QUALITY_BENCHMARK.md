@@ -263,3 +263,16 @@ A price fact is an entry parameter, not proof that the buyer has an investment t
 - Preserved the exact Buyer Brief primary goal and fact-key trace. Explicitly supplied strategy arguments and narrative logic remain intact.
 - Regression now checks that all three variants in each of the three scenarios have distinct primary arguments and distinct narrative logic, and that supporting fact keys are a subset of the facts actually used in the copy.
 - Scope: deterministic fictional demo metadata only. The live OpenAI adapter still owns strategy-map generation for live model output; this change does not establish that a live model will follow the same editorial rules. Synthetic demo lead magnets and readiness remain non-publishable.
+
+
+## P1.37 — Cross-variant text differentiation guardrail (2026-12-19)
+
+**Status: IMPLEMENTED; CI verification pending.**
+
+- The existing `createReviewedVariants` pipeline now compares the actual descriptions returned by any copywriter, not only the model's `strategyMap` metadata or opening sentence.
+- A deterministic word-bigram Dice similarity check compares the explanatory body of each pair. A shared final Avito-chat CTA is excluded from the comparison.
+- Strong phrase reuse (similarity >= 0.72 with enough body evidence) adds a `variant_text_similarity` editorial issue to both affected variants and routes them to `REVIEW`. It does not silently rewrite, discard, or approve copy.
+- The check applies to all `CopywriterModel` implementations because it lives in the shared application pipeline, not only the OpenAI adapter.
+- Offline tests cover near-identical descriptions, distinct buyer arguments and shared CTA exclusion.
+- **Limitation:** lexical overlap is a conservative detector for copied or lightly edited wording, not semantic understanding. It cannot reliably catch synonym-only paraphrases or judge persuasion. Live-model quality and semantic differentiation still require separately authorized human review; no live OpenAI calls were made.
+- Publication acceptance remains independent. This new editorial review does not turn synthetic or incomplete content into publishable output.
