@@ -700,7 +700,24 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.26 — Distinct copy-angle strategy and output contract (2026-12-19)
 
-**Status: IMPLEMENTED IN BRANCH; CI PENDING.**
+**Status: MERGED TO `main`; repository sanity, typecheck and full test suite passed in CI run `50464949043` (PR #282).**
+
+- The OpenAI prompt now defines separate buyer arguments and information order for FACT_FIRST, LIFESTYLE and INVESTMENT; title variation alone is not considered sufficient.
+- FACT_FIRST prioritizes concrete unit facts and comparison; LIFESTYLE explains the everyday use of a supplied feature without unsupported emotional or suitability claims; INVESTMENT frames known entry parameters and due-diligence gaps without inventing rent, yield or returns.
+- The model adapter rejects missing required angles, duplicate angle labels and variants with identical normalized opening sentences.
+- The benchmark adds an explicit differentiation rubric. Tests use an offline mocked response and make no live OpenAI requests.
+- This is a minimum deterministic guard, not a semantic proof that all three variants are persuasive. Human editorial scoring against the 9/10 rubric remains necessary.
+
+### P1.27 — Angle-aware editorial evaluation (next)
+
+**Status: EXISTING PER-VARIANT EVALUATION CONFIRMED; angle-specific quality diagnosis NOT YET IMPLEMENTED.**
+
+- `createReviewedVariants` already converts and critiques each generated variant independently. Each `ReviewedContent` carries its own `critique` and, for new-build copy, its own `newBuildAcceptance` report.
+- The existing five-criterion report (HOOK, BUYER_PAIN, JTBD, LEAD_MAGNET, COMPLIANCE), checks, score and hard blockers are already rendered for each variant in Content Studio. Do not build a second evaluator or duplicate score storage.
+- The remaining gap is not per-variant scoring. It is whether the copy actually executes its declared angle: FACT_FIRST should lead with concrete unit facts; LIFESTYLE should explain the practical use of a supplied feature; INVESTMENT should frame known entry parameters and due-diligence gaps without unsupported return claims.
+- Next implementation should add a small angle-conformance diagnostic to the existing critique/report path, reusing current fact-integrity and Buyer Brief evidence. It must not replace or weaken the five-criterion score, publication hard blockers, or human approval.
+- Evaluate all three variants independently on the same input and facts. Do not award points merely for having a different title/opening; report concrete evidence and a specific failure reason. A weak variant must remain weak.
+- Keep synthetic/offline fixtures and fake model boundaries. No live OpenAI API, new database, evaluator service, or production publication changes.
 
 - The OpenAI prompt now defines separate buyer arguments and information order for FACT_FIRST, LIFESTYLE and INVESTMENT; title variation alone is not considered sufficient.
 - FACT_FIRST prioritizes concrete unit facts and comparison; LIFESTYLE explains the everyday use of a supplied feature without unsupported emotional or suitability claims; INVESTMENT frames known entry parameters and due-diligence gaps without inventing rent, yield or returns.
