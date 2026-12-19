@@ -168,3 +168,12 @@ test("reopened passport version restores a complete export and review summary", 
   assert.ok(handler.includes("допуск к ручной публикации: не одобрен"), "a newly edited version must reset manager approval without implying an automated publication block");
   assert.ok(handler.includes("размещение на Avito: вручную."), "the edited export status must keep manual placement explicit");
 });
+
+
+test("re-reviewed passport versions preserve the original version's structured Avito characteristics", () => {
+  const routeStart = source.indexOf('req.url === "/api/property-passport/review-edit"');
+  const routeEnd = source.indexOf('req.url === "/api/synthetic-demo"', routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(route.includes("displayedCharacteristics: original.generator?.displayedCharacteristics ?? []"), "an edited successor version must retain the exact source version's structured characteristics");
+  assert.ok(route.includes("editedFromVersionId: original.id"), "the structured characteristics must remain attached to the version lineage");
+});
