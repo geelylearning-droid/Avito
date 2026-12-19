@@ -14,6 +14,24 @@
 6. **No test theatre.** Add a test only when it protects a meaningful product behavior or catches a concrete defect. The goal is a usable product, not test/PR volume.
 7. **No unapproved spend or live integrations.** Do not call live OpenAI APIs, incur API cost, connect Avito/CRM accounts, or publish listings without separate approval.
 
+## Development operating method — complete scenarios over commit volume
+
+The development process is optimized for the fastest reliable path to a usable product, not for the number of commits, pull requests, tests, or isolated code changes.
+
+1. **Start from the roadmap and the user journey.** At the beginning of each work cycle, check the current roadmap, latest CI state, and the most important unfinished canonical user scenario. Do not invent parallel workstreams while a core journey remains incomplete.
+2. **Choose one end-to-end scenario as the unit of progress.** Prefer completing a full journey (UI → API → domain rules → persistence/version lineage → export/review) over polishing isolated components. Define what “done” means from the operator's perspective before changing code.
+3. **Trace data and state before patching symptoms.** Follow the exact passport, lot, construction stage, content version, structured facts, review decision, and export payload across the whole journey. Fix the root cause and adjacent gaps within that same scenario; do not create duplicate generators, critics, workflows, or scoring layers.
+4. **Batch cohesive work into one logical delivery.** Related implementation, focused regression coverage, and documentation belong to the same delivery unit. Avoid separate commits for trivial fragments; keep changes reviewable and commit directly to `main` under the repository's existing workflow.
+5. **Use risk-based verification.** Prioritize protections against wrong-object/version data, invented or inapplicable facts, lost structured characteristics, stale state, bypassed manager approval, and exporting unreviewed text. Add tests only for meaningful behavior or a demonstrated defect. Do not run tests for volume or appearance.
+6. **Keep CI as a quality gate, not the product goal.** Run the existing relevant CI after a coherent change set. Diagnose failures to their actual failing tests/steps, fix regressions before declaring completion, and never describe queued/in-progress/failed CI as passing. Avoid rerunning unchanged suites without a reason.
+7. **Measure progress by scenario completion.** A feature is complete only when the intended user journey is implemented across its relevant layers, protected by proportionate checks, and accurately documented with evidence status. A button, endpoint, passing isolated test, or commit alone is not completion.
+8. **Separate immediate work from blocked acceptance.** Implement everything possible in the repository now. Put browser, hosted runtime, PostgreSQL/live account, real OpenAI quality, and business-impact acceptance into a concise deferred list when those require unavailable infrastructure or approval. Such blockers must not stop unrelated repository work or become owner-side setup requests.
+9. **Protect focus.** Do not expand CRM, analytics/ROMI, publishing automation, hosting, or other secondary scope until the canonical Content Studio journey is coherent, unless the roadmap or owner explicitly reprioritizes it.
+
+**Default work cycle:** roadmap/CI review → select one high-value unfinished scenario → trace its complete data/state path → implement the cohesive fix → add only necessary regression coverage → run and inspect CI → update roadmap/evidence → move to the next scenario.
+
+**Progress metric:** number and importance of canonical operator journeys completed and verified, with runtime limitations stated honestly. Commit/PR/test counts are not success metrics.
+
 ## Current product scope
 
 **Build now:** Content Studio / AI Copywriter for new-build listings: property passport, evidence and fact applicability, selected apartment, Buyer Brief/JTBD, copy strategy, headline and description generation, Copy Critic, New Build Acceptance, editing/re-review, version history, operator decision UX, and clean copy/export output.
