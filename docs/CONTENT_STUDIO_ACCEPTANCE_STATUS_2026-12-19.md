@@ -238,16 +238,17 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Feature commits 389ca17bbf6615168326a8ef0528f891258e59ee, ae7f04b3d2c7e5dd1da249fcc19e397759c2fcca and a8c95e234e15b73702ed2b29f7e30f7a1f21c843; regression commits 71772bc232637b6746afaeac1b8d0dd8c1a52812, aad516134babf70aeb791208aaf2675ec9a296cb and aa2c52b3630c43fb5ed3a722359b92056240f210.
 - CI run 50512220357 (run 4713) passed TypeScript, the full test suite and repository sanity; follow-up docs run 50512269446 (run 4714) also passed. Browser/clipboard acceptance remains deferred.
 
-
-## Passport history refresh race protection — 2026-12-19
-
-- Each history refresh now has a monotonic request sequence and captures the passport ID that initiated it.
-- Late responses and errors are ignored if a newer refresh has started or the manager has opened another passport. In particular, an old response cannot restore copy eligibility for a stale source version.
-- Feature commit 529da5b1201bc2060680dcf192f45c8fffae587b; regression commit f7d11999262fbbecb2702d21fa93c8fa1ed1f3bd.
-- CI verification pending; browser-level race acceptance remains deferred.
-
 ## Passport history refresh race protection — 2026-12-19
 
 - Passport version-history requests now capture the initiating passport ID and use a monotonic request sequence. Responses and errors from an earlier request or previously opened passport cannot overwrite the current workspace or invalidate export cards for the wrong passport.
 - The first CI attempts exposed one stale source-level assertion that still expected the pre-guard workspace-state expression. The assertion was corrected to require the captured `requestedPassportId`; the implementation itself was not weakened.
-- CI verification of the corrected test and race-protection change is pending. Browser-level concurrent-switch acceptance remains deferred.
+- Feature commit `529da5b1201bc2060680dcf192f45c8fffae587b`; focused regression `f7d11999262fbbecb2702d21fa93c8fa1ed1f3bd`; stale assertion correction `f5b01a5c72db93443671a4d5af45c5086f16b0a5`.
+- CI run `50512790954` (run 4723) passed TypeScript, the full test suite and repository sanity. Browser-level concurrent-switch acceptance remains deferred.
+
+
+## Passport workspace switch readiness reset — 2026-12-19
+
+- Opening an existing passport through the primary workspace control and creating a new passport now both rebuild the apartment selector and refresh the shared fail-closed readiness panel.
+- This prevents a previously selected apartment or a READY result from the prior passport from remaining visible or enabling generation after the workspace changes.
+- Feature commit `8d2a781cde21ded3c9b75a78ce622683848013e6`; focused regression `0c2a694d775491b707a5a2da80a51ffc9d0b2e22`.
+- CI verification is pending. Browser-level workspace-switch acceptance remains deferred.
