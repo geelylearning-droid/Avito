@@ -26,6 +26,7 @@ export interface IngestDeveloperSiteInput {
   versionNumber: number;
   createdBy: string;
   assignPage: DeveloperCollectorOptions["assignPage"];
+  seedPageAssignment?: DeveloperCollectorOptions["seedPageAssignment"];
   createId: DeveloperCollectorOptions["createId"];
   maxHtmlPages?: number;
   fetchOptions?: DeveloperCollectorOptions["fetchOptions"];
@@ -68,6 +69,7 @@ export async function ingestDeveloperSiteIntoPassport(
     source: registeredSource,
     observedAt: input.observedAt,
     assignPage: input.assignPage,
+    ...(input.seedPageAssignment ? { seedPageAssignment: input.seedPageAssignment } : {}),
     createId: input.createId,
     ...(input.maxHtmlPages !== undefined ? { maxHtmlPages: input.maxHtmlPages } : {}),
     ...(input.fetchOptions ? { fetchOptions: input.fetchOptions } : {}),
