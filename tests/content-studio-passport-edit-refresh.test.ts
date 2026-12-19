@@ -291,3 +291,22 @@ test("fact review and applicability writes cannot replace a different or advance
   assert.ok(review.includes("passportWorkspaceState?.version!==data.version.version)return;"), "post-refresh fact-review UI updates must remain bound to the version created by that request");
   assert.ok(review.includes("passportWorkspaceState?.version===expectedVersion)passportStatus.textContent=error.message"), "late fact-decision errors must not overwrite current workspace status");
 });
+
+
+test("DOCX upload and mapping stay bound to the initiating passport, version and artifact", () => {
+  const uploadStart = source.indexOf('passportUploadButton.addEventListener("click"');
+  const mapStart = source.indexOf('passportMapButton.addEventListener("click"');
+  const upload = source.slice(uploadStart, mapStart);
+  assert.ok(upload.includes("const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version"), "DOCX upload must capture passport ID and version before reading the file");
+  assert.ok(upload.includes('encodeURIComponent(requestedPassportId)+\'/docx\''), "DOCX upload must target the captured passport");
+  assert.ok(upload.includes("contentBase64,expectedVersion"), "DOCX upload must send the captured expected version");
+  assert.ok(upload.includes("passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion"), "late upload responses must not replace a switched or advanced passport");
+  assert.ok(upload.includes("passportWorkspaceState?.version!==data.version.version)return;"), "post-extraction UI updates must remain bound to the created version");
+  assert.ok(upload.includes("encodeURIComponent(requestedPassportId)+\'/artifacts/\'+encodeURIComponent(data.artifactId)"), "download link must retain the uploaded artifact's passport and ID");
+
+  const mapping = source.slice(mapStart, source.indexOf('document.getElementById("passport-refresh-versions")', mapStart));
+  assert.ok(mapping.includes("const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version,requestedArtifactId=passportArtifactId"), "mapping must capture passport, version and artifact before awaiting");
+  assert.ok(mapping.includes("encodeURIComponent(requestedPassportId)+\'/artifacts/\'+encodeURIComponent(requestedArtifactId)"), "mapping must target the captured artifact");
+  assert.ok(mapping.includes("body:JSON.stringify({mappings,expectedVersion})"), "mapping must send the expected passport version");
+  assert.ok(mapping.includes("passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion||passportArtifactId!==requestedArtifactId"), "late mapping responses must not overwrite a different workspace or artifact");
+});

@@ -1218,3 +1218,15 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Server-side expected-version checks remain authoritative; this UI guard prevents a valid response for a prior workspace from repainting the new one.
 - Added focused regression coverage for review and applicability mutation response isolation.
 - Browser-level switch-during-write acceptance remains deferred.
+
+
+## P1.67 — Bind DOCX upload and fact mapping to the initiating passport snapshot (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+
+- DOCX upload captures the passport ID and expected version before reading file bytes; the request and download link use the captured passport/artifact identity.
+- Upload API rejects a stale expected passport version with HTTP 409 instead of silently ingesting into a newer snapshot.
+- DOCX fact mapping captures passport ID, expected version and artifact ID; both the mapping request and subsequent passport reload use those captured identifiers.
+- Mapping API rejects a stale expected version. Late responses/errors cannot repaint a different passport or artifact workspace.
+- Added focused UI source regressions for upload/mapping isolation.
+- Browser-level switch-during-upload/mapping acceptance remains deferred.

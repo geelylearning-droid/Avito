@@ -265,3 +265,10 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 
 - Manager fact-review and applicability create/revoke operations now capture the initiating passport ID and expected version. A response is applied only while that same passport/version remains active; stale errors do not overwrite the new workspace status.
 - Server expected-version checks remain authoritative. Focused source-level regression coverage added. CI verification pending; browser-level switch-during-write acceptance remains deferred.
+
+
+## DOCX upload and mapping snapshot isolation — 2026-12-19
+
+- DOCX upload and mapping now bind to the passport ID, version and artifact selected when the operator initiated the action. Server routes reject stale expected versions with HTTP 409; UI ignores late responses after a workspace switch.
+- Upload download links use the returned artifact identity and captured passport ID.
+- Focused source regression coverage added. CI verification pending; browser-level switch-during-upload/mapping acceptance remains deferred.

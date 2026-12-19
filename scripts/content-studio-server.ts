@@ -1392,6 +1392,7 @@ passportCreateButton.addEventListener("click",async()=>{
 });
 passportUploadButton.addEventListener("click",async()=>{
  if(!passportWorkspaceState){passportStatus.textContent="Сначала создайте паспорт.";return;}
+ const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
  const file=document.getElementById("passport-docx-file").files?.[0];
  if(!file){passportStatus.textContent="Выберите DOCX-файл.";return;}
  if(file.size<1||file.size>5*1024*1024){passportStatus.textContent="Размер DOCX должен быть не более 5 МБ.";return;}
@@ -1400,23 +1401,26 @@ passportUploadButton.addEventListener("click",async()=>{
   const bytes=new Uint8Array(await file.arrayBuffer());let binary="";
   for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
   const contentBase64=btoa(binary);
-  const response=await fetch('/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/docx',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:file.name,contentBase64})});
+  const response=await fetch('/api/property-passport/'+encodeURIComponent(requestedPassportId)+'/docx',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:file.name,contentBase64,expectedVersion})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось обработать DOCX");
+  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
   passportArtifactId=data.artifactId;passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;
   passportDocumentBlocks=data.extraction.blocks||[];
   passportRenderMappingRows(passportDocumentBlocks);
   passportReviewFields.hidden=false;
   await passportRefreshFactRegistry();
+  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==data.version.version)return;
   passportStatus.textContent="Оригинал сохранён. SHA-256: "+(data.artifact?.sha256||"вычислен сервером")+". Извлечено блоков: "+(data.extraction.diagnostics?.blockCount||0)+". Все значения требуют ручного сопоставления и проверки.";
   document.getElementById("passport-extraction-meta").textContent=(data.extraction.diagnostics?.blockCount||0)+" блоков · "+(data.extraction.diagnostics?.tableCount||0)+" таблиц · "+(data.extraction.diagnostics?.cellCount||0)+" ячеек";
-  document.getElementById("passport-download-original").href='/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/artifacts/'+encodeURIComponent(passportArtifactId);
+  document.getElementById("passport-download-original").href='/api/property-passport/'+encodeURIComponent(requestedPassportId)+'/artifacts/'+encodeURIComponent(data.artifactId);
   if(data.extraction.warnings?.length)passportCandidateResults.innerHTML='<article class="result"><strong>Замечания парсера</strong><ul class="issues">'+data.extraction.warnings.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></article>';
   await passportRefreshVersions();
- }catch(error){passportStatus.textContent=error.message;}
+ }catch(error){if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)passportStatus.textContent=error.message;}
  finally{passportUploadButton.disabled=false;}
 });
 passportMapButton.addEventListener("click",async()=>{
  if(!passportWorkspaceState||!passportArtifactId)return;
+ const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version,requestedArtifactId=passportArtifactId;
  const mappings=[];
  passportMappingRows.querySelectorAll("[data-passport-mapping]").forEach(select=>{
   if(!select.value)return;
@@ -1427,16 +1431,20 @@ passportMapButton.addEventListener("click",async()=>{
  if(!mappings.length){passportStatus.textContent="Выберите хотя бы одно сопоставление.";return;}
  passportMapButton.disabled=true;passportStatus.textContent="Сохраняем выбранные характеристики как кандидаты…";
  try{
-  const response=await fetch('/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/artifacts/'+encodeURIComponent(passportArtifactId)+'/map',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mappings})});
+  const response=await fetch('/api/property-passport/'+encodeURIComponent(requestedPassportId)+'/artifacts/'+encodeURIComponent(requestedArtifactId)+'/map',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mappings,expectedVersion})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сопоставить факты");
-  const latestResponse=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId),{cache:"no-store"});const latestData=await latestResponse.json();if(!latestResponse.ok)throw new Error(latestData.error||"Не удалось обновить паспорт");passportWorkspaceState.passport=latestData.passport;passportWorkspaceState.version=latestData.version.version;
+  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion||passportArtifactId!==requestedArtifactId)return;
+  const latestResponse=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId),{cache:"no-store"});const latestData=await latestResponse.json();if(!latestResponse.ok)throw new Error(latestData.error||"Не удалось обновить паспорт");
+  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion||passportArtifactId!==requestedArtifactId)return;
+  passportWorkspaceState.passport=latestData.passport;passportWorkspaceState.version=latestData.version.version;
   passportCandidateResults.innerHTML=(data.factCandidates||[]).length?"":'<p class="muted">Ни одно сопоставление не прошло проверку. Проверьте локаторы и ключи.</p>';
   passportRenderReviewCards(data.factCandidates||[]);
   passportRenderApplicability();
   await passportRefreshFactRegistry();
+  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==latestData.version.version||passportArtifactId!==requestedArtifactId)return;
   passportStatus.textContent="Создана новая DRAFT-версия. Кандидатов: "+(data.factCandidates||[]).length+". Ничего не подтверждено автоматически.";
   await passportRefreshVersions();
- }catch(error){passportStatus.textContent=error.message;}
+ }catch(error){if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion&&passportArtifactId===requestedArtifactId)passportStatus.textContent=error.message;}
  finally{passportMapButton.disabled=false;}
 });
 document.getElementById("passport-refresh-versions").addEventListener("click",passportRefreshVersions);
@@ -2482,6 +2490,7 @@ const server = createServer(async (req, res) => {
       if (!pool) { sendJson(res, 503, { error: "Для загрузки DOCX настройте DATABASE_URL и примените миграции." }); return; }
       const raw = await readBody(req, 7_100_000);
       if (!isObject(raw) || typeof raw.fileName !== "string" || typeof raw.contentBase64 !== "string" ||
+          !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
           raw.contentBase64.length > 7_000_000 ||
           !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64)) {
         sendJson(res, 400, { error: "Передайте имя файла и корректный Base64 DOCX." }); return;
@@ -2493,6 +2502,7 @@ const server = createServer(async (req, res) => {
       const store = new PostgresPropertyPassportStore(pool);
       const latest = await store.getLatestVersion(passportUploadMatch[1]!);
       if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+      if (latest.version !== Number(raw.expectedVersion)) { sendJson(res, 409, { error: "Паспорт изменился после выбора файла. Обновите рабочее пространство и повторите загрузку." }); return; }
       const source = latest.snapshot.sources.find((item) =>
         item.kind === "OPERATOR" && item.authority === "OPERATOR_CONFIRMATION" && item.accessStatus === "ALLOWED");
       if (!source) { sendJson(res, 422, { error: "В паспорте не зарегистрирован разрешённый источник OPERATOR_CONFIRMATION." }); return; }
@@ -2559,6 +2569,8 @@ const server = createServer(async (req, res) => {
       const store = new PostgresPropertyPassportStore(pool);
       const latest = await store.getLatestVersion(passportMapMatch[1]!);
       if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+      if (!isObject(raw) || !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1) { sendJson(res, 400, { error: "Передайте expectedVersion исходного паспорта." }); return; }
+      if (latest.version !== Number(raw.expectedVersion)) { sendJson(res, 409, { error: "Паспорт изменился после подготовки сопоставления. Обновите данные и повторите действие." }); return; }
       try {
         const result = await mapStoredDocxIntoPassport({
           passport: latest.snapshot,
