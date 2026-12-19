@@ -166,7 +166,8 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <label for="passport-app-rationale">Основание применимости</label><textarea id="passport-app-rationale" class="field" rows="2" maxlength="1000" placeholder="На каком основании факт распространяется на выбранные объекты?"></textarea>
         <div class="result-actions"><button class="copy" type="button" id="passport-app-create">Создать связь</button></div>
         <div id="passport-app-existing" class="facts"></div>
-      </details>      <div class="result" style="margin-top:18px" id="passport-copy-generation">
+      </details>
+      <div class="result" style="margin-top:18px" id="passport-copy-generation">
         <h3>Создать объявление из паспорта</h3>
         <p class="hint">Генератор использует последнюю версию паспорта и только подтверждённые факты выбранной квартиры. Факты ЖК/корпуса учитываются лишь при явной связи применимости.</p>
         <div class="twocol">
