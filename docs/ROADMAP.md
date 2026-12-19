@@ -88,3 +88,7 @@ These are staged product capabilities, not reasons to build disconnected scaffol
 - [Content Studio acceptance evidence](CONTENT_STUDIO_ACCEPTANCE_STATUS_2026-12-19.md)
 - [Historical product audit snapshot](CONTENT_STUDIO_PRODUCT_AUDIT_2026-12-19.md)
 - [Archived pre-consolidation roadmap](archive/ROADMAP_HISTORY_2026-12-19.md)
+
+
+- The passport copywriter may read existing persisted conversion observations and use only exact-segment, threshold-qualified observational hypotheses as an internal editorial tie-breaker. This does not create causal claims, manager A/B tasks, publication actions or a new learning store.
+- Closed-deal / contribution-margin attribution remains separate and is not inferred from view-to-contact observations. Do not declare a validated ICP from listing conversion signals alone.

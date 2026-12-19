@@ -8,6 +8,8 @@ import { loadPassportOwnerContext } from "../property/passport-owner-context.js"
 import type { NewBuildConstructionStage } from "./newbuild-intake.js";
 import { toNewBuildIntakeProfile } from "../../integrations/property-collector/passport-newbuild-intake-adapter.js";
 import { readyLeadMagnetsFromPassportVersion } from "../property/passport-lead-magnet.js";
+import type { ListingConversionObservation } from "./listing-conversion-intelligence.js";
+import { buildCopywriterPerformanceContext } from "./copywriter-performance-context.js";
 
 export interface PassportCopywriterPreparation {
   status: "READY_TO_GENERATE" | "BLOCKED";
@@ -35,6 +37,7 @@ export interface GeneratePassportNewBuildCopyResult extends PassportCopywriterPr
 
 const FACT_KEY_ALIASES: Readonly<Record<string, string>> = {
   "complex.name": "complex",
+  "lot.property_type": "propertyType",
   "complex.developer": "developer",
   "complex.city": "city",
   "complex.district": "district",
@@ -49,7 +52,7 @@ const FACT_KEY_ALIASES: Readonly<Record<string, string>> = {
 };
 
 const COPYWRITER_FACT_KEYS = new Set([
-  "developer", "developerName", "city", "district", "microLocation", "complex", "complexName",
+  "developer", "developerName", "city", "district", "microLocation", "complex", "complexName", "propertyType",
   "rooms", "roomCount", "roomFormatConfirmed", "avitoRoomFormat", "areaM2", "floor", "floorsTotal",
   "availability", "lotAvailability", "availabilityStatus", "lot.availability", "priceRubles", "price",
   "priceValidityDate", "priceCheckedAt", "delivery", "deliveryDate", "handoverDate", "dealScheme",
@@ -240,7 +243,7 @@ export function preparePassportNewBuildCopywriterInput(
     id: input.selectedLotId,
     ...(stringFact(facts, "complex") ? { complex: stringFact(facts, "complex") } : {}),
     ...(stringFact(facts, "address") ? { address: stringFact(facts, "address") } : {}),
-    propertyType: "UNKNOWN",
+    propertyType: stringFact(facts, "propertyType") ?? "UNKNOWN",
     ...(numericFact(facts, "rooms") !== undefined ? { rooms: numericFact(facts, "rooms") } : {}),
     ...(numericFact(facts, "areaM2") !== undefined ? { areaM2: numericFact(facts, "areaM2") } : {}),
     ...(numericFact(facts, "floor") !== undefined ? { floor: numericFact(facts, "floor") } : {}),
@@ -287,6 +290,7 @@ export async function generateNewBuildVariantsFromLatestPassport(
   },
   model: CopywriterModel,
   input: Omit<GeneratePassportNewBuildCopyInput, "version"> & { passportId: string },
+  performanceObservations: readonly ListingConversionObservation[] = [],
 ): Promise<GeneratePassportNewBuildCopyResult> {
   const version = await store.getLatestVersion(input.passportId);
   if (!version) throw new Error("Property passport not found.");
@@ -297,6 +301,8 @@ export async function generateNewBuildVariantsFromLatestPassport(
   const ownerContext = await loadPassportOwnerContext(version, store);
   prepared.issues.push(...ownerContext.issues);
   if (ownerContext.materials.length) prepared.input = { ...prepared.input, ownerContext: ownerContext.materials };
+  const performanceContext = buildCopywriterPerformanceContext(prepared.input.property, performanceObservations);
+  if (performanceContext) prepared.input = { ...prepared.input, performanceContext };
   const variants = await createReviewedVariants(model, prepared.input);
   const requiredAngles = ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as const;
   const returnedAngles = new Set(variants.map((variant) => variant.angle));

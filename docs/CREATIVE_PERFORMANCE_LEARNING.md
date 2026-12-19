@@ -190,3 +190,10 @@ The first read-only aggregation slice is implemented in `src/application/experim
 Content Studio now exposes `GET /api/creative-experiments`, which reads the existing stores and returns a unified summary; it does not create or mutate experiments. The adapter tests passed CI run `50374831435` (repository sanity, typecheck and tests). API integration commit `217e8d95b0866aa1f4ed092ab944fcc9372ef300` passed CI run `50375000728` (repository sanity, typecheck and tests). Live database/API verification remains open.
 
 This is not yet a unified operator panel. Generic decision-learning and media-proposal adapters, panel UI, authorized source integration and live database migration verification remain open. No new experiment store or database migration was introduced.
+
+
+## Runtime bridge to copy generation
+
+The daily agent persists version-aligned listing conversion observations in `listing_conversion_feature_snapshots`. The passport-backed copywriter now reads those existing observations and passes a bounded context only when there is a sufficiently supported, exact segment match (property type, room count, area band and residential complex). It reuses the existing matched-strata analysis and its conservative gate: at least 30 independent listings, at least 10 per arm, and at least three matched price cohorts.
+
+These signals are labelled `OBSERVATIONAL_HYPOTHESIS`, never causal or validated knowledge. They can act only as a weak internal editorial tie-breaker; they cannot substantiate property claims, create public performance promises, override the Buyer Brief or trigger automatic publication. Unknown property type or insufficient/mismatched history means no performance context is supplied. The manager does not configure or interpret this process.

@@ -12,6 +12,15 @@ const STOP_WORDS=new Set(["и","в","во","на","с","со","из","для","�
 function tokens(text:string):string[]{return text.toLowerCase().replace(/[^a-zа-яё0-9]+/gi," ").split(/\s+/).map(x=>x.trim()).filter(x=>x.length>=3&&!STOP_WORDS.has(x));}
 function median(values:readonly number[]):number|undefined{if(!values.length)return undefined;const sorted=[...values].sort((a,b)=>a-b);const m=Math.floor(sorted.length/2);return sorted.length%2?sorted[m]:((sorted[m-1]!+sorted[m]!)/2);}
 
+export function listingConversionMarketSegmentBaseKey(property: Pick<Property,"propertyType"|"rooms"|"areaM2"|"complex">):string|undefined {
+ const propertyType=String(property.propertyType??"").trim().toLowerCase();
+ if(!propertyType||propertyType==="unknown")return undefined;
+ const roomsBand=property.rooms===undefined?"rooms-unknown":`rooms-${property.rooms}`;
+ const area=property.areaM2===undefined?undefined:Number(property.areaM2);
+ const areaBand=area===undefined?"area-unknown":area<35?"area-under-35":area<50?"area-35-49":area<70?"area-50-69":area<90?"area-70-89":"area-90-plus";
+ return [propertyType,roomsBand,areaBand,property.complex?.trim().toLowerCase()||"complex-unknown"].join("|");
+}
+
 export function extractListingConversionFeatures(input:{listingId:string;content:ContentVersion;property?:Property;facts?:readonly VerifiedPropertyFact[];media?:readonly ListingMediaCandidate[];leads?:readonly LeadEvent[]}):ListingConversionFeatures{
  const titleTokens=tokens(input.content.title), descriptionTokens=tokens(input.content.description), uniqueSemantic=new Set([...titleTokens,...descriptionTokens]);
  const paragraphs=input.content.description.split(/\n{2,}|\n(?=[A-ZА-ЯЁ][^\n]{0,50}:)/u).map(x=>x.trim()).filter(Boolean);
@@ -28,11 +37,9 @@ export function extractListingConversionFeatures(input:{listingId:string;content
  const response=median((input.leads??[]).filter(x=>x.listingId===input.listingId&&x.source==="crm"&&x.stage==="CONTACT"&&x.firstResponseSeconds!==undefined&&Number.isFinite(x.firstResponseSeconds)&&x.firstResponseSeconds>=0).map(x=>x.firstResponseSeconds!));
  const featureFlags:Record<ConversionFeatureKey,boolean|undefined>={TITLE_HAS_NUMERIC_DETAIL:hasNumericTitleDetail,TITLE_HAS_LOCATION_SIGNAL:/(?:район|центр|метро|улиц|просп|шоссе|мкр|жк\b|комплекс)/i.test(input.content.title),DESCRIPTION_HAS_CTA:hasCta,DESCRIPTION_HAS_HOOK:hasHook,DESCRIPTION_HAS_STRUCTURE:hasStructure,SEMANTIC_DIVERSITY_HIGH:uniqueSemantic.size>=18,VERIFIED_FACT_COVERAGE_HIGH:factCoverage===undefined?undefined:factCoverage>=0.6,COVER_STRONG:currentCover===undefined?undefined:currentCover.id===cover.currentCoverId&&!cover.shouldChange&&coverScore>=.65,PHOTO_COUNT_HIGH:photoCount>=8,FAST_RESPONSE:response===undefined?undefined:response<=300};
  const property=input.property;
- const roomsBand=property?.rooms===undefined?"rooms-unknown":`rooms-${property.rooms}`;
  const area=property?.areaM2===undefined?undefined:Number(property.areaM2);
- const areaBand=area===undefined?"area-unknown":area<35?"area-under-35":area<50?"area-35-49":area<70?"area-50-69":area<90?"area-70-89":"area-90-plus";
  const pricePerM2=property?.pricePerM2Kopecks!==undefined?Number(property.pricePerM2Kopecks):property?.priceKopecks!==undefined&&area!==undefined&&area>0?Number(property.priceKopecks)/area:undefined;
- const marketSegmentBaseKey=property?[String(property.propertyType).trim().toLowerCase(),roomsBand,areaBand,property.complex?.trim().toLowerCase()||"complex-unknown"].join("|"):undefined;
+ const marketSegmentBaseKey=property?listingConversionMarketSegmentBaseKey(property):undefined;
  return {listingId:input.listingId,contentVersionId:input.content.id,titleLength:input.content.title.length,titleTokenCount:titleTokens.length,descriptionLength:input.content.description.length,descriptionTokenCount:descriptionTokens.length,semanticTokenCount:uniqueSemantic.size,descriptionParagraphs:paragraphs.length,hasCta,hasHook,hasStructure,hasNumericTitleDetail,hasLocationSignal,mediaCount:media.length,coverStrong:featureFlags.COVER_STRONG??false,photoCountHigh:featureFlags.PHOTO_COUNT_HIGH??false,...(response===undefined?{}:{medianFirstResponseSeconds:response}),...(marketSegmentBaseKey?{marketSegmentBaseKey}:{}),...(pricePerM2!==undefined&&Number.isFinite(pricePerM2)&&pricePerM2>0?{pricePerM2Kopecks:pricePerM2}:{}),featureFlags,source:"observed"};
 }
 

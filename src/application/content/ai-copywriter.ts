@@ -15,6 +15,20 @@ export interface OwnerContextSourceReference {
   artifactId: string; sourceId: string; sourceTitle: string; sha256: string;
   capturedAt: string; excerptCharacters: number; truncated: boolean;
 }
+export interface CopywriterPerformanceContext {
+  scope: string;
+  evidence: "OBSERVATIONAL_HYPOTHESIS";
+  sampleSize: number;
+  matchedCohorts: number;
+  capturedThrough: string;
+  hypotheses: Array<{
+    feature: string;
+    direction: "PRESENT_ASSOCIATED_WITH_HIGHER_CONVERSION" | "ABSENCE_ASSOCIATED_WITH_HIGHER_CONVERSION";
+    adjustedDeltaPercentagePoints: number;
+    sampleSize: number;
+    confidence: "LOW" | "MEDIUM";
+  }>;
+}
 export interface CopyVariantStrategyMap {
   /** Exact primary goal or a variant-specific requirement, preference, or concern from Buyer Brief; null when no brief was supplied. */
   buyerNeed: string | null;
@@ -53,6 +67,8 @@ export interface CopywriterInput {
   displayedCharacteristics?: readonly string[];
   /** Owner-supplied research and prior material; context only, never admissible property evidence. */
   ownerContext?: readonly OwnerContextMaterial[];
+  /** Segment-matched historical conversion hypotheses; observational only, never property evidence. */
+  performanceContext?: CopywriterPerformanceContext;
 }
 
 export interface CopywriterModel {
@@ -68,6 +84,7 @@ export interface CopywriterModel {
     /** Exact values shown in structured listing characteristics for overlap review. */
     displayedCharacteristics?: readonly string[];
     ownerContext?: readonly OwnerContextMaterial[];
+    performanceContext?: CopywriterPerformanceContext;
   }): Promise<CopyVariant[]>;
 }
 
@@ -95,6 +112,7 @@ export async function generateCopyVariants(
     ...(input.leadMagnetAssets?.length ? { leadMagnetAssets: input.leadMagnetAssets.map(({ kind, title, ready, approved, deliverable, deliverySla, deliverableSummary }) => ({ kind, title, ready, approved, deliverable, ...(deliverySla ? { deliverySla } : {}), ...(deliverableSummary ? { deliverableSummary } : {}) })) } : {}),
     ...(input.displayedCharacteristics?.length ? { displayedCharacteristics: input.displayedCharacteristics } : {}),
     ...(input.ownerContext?.length ? { ownerContext: input.ownerContext } : {}),
+    ...(input.performanceContext ? { performanceContext: input.performanceContext } : {}),
   });
 }
 
@@ -124,7 +142,7 @@ export function variantToContentVersion(
     sellingPoints: [],
     claims,
     generator: {
-      promptVersion: "copywriter-v5-buyer-synthesis",
+      promptVersion: "copywriter-v6-performance-context",
       ...(input.ownerContext?.length ? { ownerContextSources: input.ownerContext.map(({ artifactId, sourceId, sourceTitle, sha256, capturedAt, text, truncated }) => ({ artifactId, sourceId, sourceTitle, sha256, capturedAt, excerptCharacters: text.length, truncated })) } : {}),
       ...(variant.strategyMap ? { strategyMap: variant.strategyMap } : {}),
       ...(input.leadMagnetAssets?.length ? {

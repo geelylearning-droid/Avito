@@ -29,6 +29,7 @@ import { buildCreativeExperimentReadModel } from "../src/application/experiments
 import { planDescriptionExperiment, type DescriptionExperimentCandidate } from "../src/application/experiments/description-experiment.js";
 import { evaluateDescriptionExperiment, isDescriptionMetricSource, type DescriptionExperimentMetricSnapshot } from "../src/application/experiments/description-experiment-evaluation.js";
 import { PostgresDescriptionExperimentStore, type DescriptionConfounder } from "../src/infrastructure/db/postgres-description-experiment-store.js";
+import { PostgresListingConversionIntelligenceStore } from "../src/infrastructure/db/postgres-listing-conversion-intelligence-store.js";
 import { PostgresMetricSourceArtifactStore } from "../src/infrastructure/db/postgres-metric-source-artifact-store.js";
 import { PostgresPromotionRankObservationStore } from "../src/infrastructure/db/postgres-promotion-rank-observation-store.js";
 import { PostgresVasPriceSnapshotStore } from "../src/infrastructure/db/postgres-vas-price-snapshot-store.js";
@@ -79,6 +80,7 @@ const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
 const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) : undefined;
 const titleExperimentStore = pool ? new PostgresTitleExperimentStore(pool) : undefined;
 const descriptionExperimentStore = pool ? new PostgresDescriptionExperimentStore(pool) : undefined;
+const listingConversionIntelligenceStore = pool ? new PostgresListingConversionIntelligenceStore(pool) : undefined;
 const metricSourceArtifactStore = pool ? new PostgresMetricSourceArtifactStore(pool) : undefined;
 const competitorStore = pool ? new PostgresCompetitorObservationStore(pool) : undefined;
 const promotionRankStore = pool ? new PostgresPromotionRankObservationStore(pool) : undefined;
@@ -3414,12 +3416,26 @@ const server = createServer(async (req, res) => {
         const latestPassport = await store.getLatestVersion(raw.passportId);
         if (!latestPassport || latestPassport.version!==Number(raw.expectedPassportVersion)) { sendJson(res,409,{error:"Паспорт изменился. Обновите рабочее пространство перед генерацией.",status:"PASSPORT_VERSION_STALE"});return; }
         const model = new OpenAICopywriterModel(apiKey, modelName);
+        let performanceObservations = [];
+        let performanceContextUnavailable = false;
+        try {
+          performanceObservations = listingConversionIntelligenceStore
+            ? [...await listingConversionIntelligenceStore.loadRecent(5000)]
+            : [];
+        } catch {
+          performanceContextUnavailable = true;
+        }
         const result = await generateNewBuildVariantsFromLatestPassport(store, model, {
           passportId: raw.passportId,
           selectedLotId: raw.selectedLotId,
           constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
           ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
           ...(buyerBrief ? { buyerBrief } : {}),
+        }, performanceObservations);
+        if (performanceContextUnavailable) result.issues.push({
+          code: "copywriter_performance_context_unavailable",
+          severity: "REVIEW",
+          message: "Исторические наблюдения конверсии временно недоступны; генерация продолжена без них.",
         });
         if (result.status === "BLOCKED") {
           sendJson(res, 422, {

@@ -113,3 +113,8 @@ When documents conflict, use this precedence:
 7. Archived roadmaps and legacy UI descriptions are historical only.
 
 Do not read chronological history or all documentation by default. Open a specialist document only when the chosen task depends on it.
+
+
+### Historical conversion context in generation
+
+Passport-backed generation can now consume the existing persisted listing-conversion observations. Context is supplied only for an exact match on property type, room count, area band and residential complex, and only after the existing conservative observational-hypothesis thresholds pass. The model receives no individual listing identities; it receives only aggregated hypothesis metadata. This is not causal evidence and never becomes a property fact or public claim. Missing data, unknown property type or weak samples leave generation unchanged.
