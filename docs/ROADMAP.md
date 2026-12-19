@@ -832,7 +832,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.38 — AI COPYWRITER: buyer psychology and editorial quality integration
 
-**Status: IMPLEMENTED ON FEATURE BRANCH; CI / review pending.** See `docs/audits/SKILLS_SH_MARKETING_INTEGRATION.md` and `skills/avito-real-estate-copywriting/references/BUYER_PSYCHOLOGY_AND_EDITORIAL_QUALITY.md`.
+**Status: MERGED TO `main` in PR #309 (merge commit `29e29485293e7734fb329860a6171d9afbc819b8`).** The PR's typecheck passed. Its full test job reproduced four pre-existing new-build acceptance failures already present on base `main` commit `09dd290276df8140abfd60140bd0eee14b4eff33`; the same four tests failed on the base commit, and PR #309 changed documentation/skills only. See `docs/audits/SKILLS_SH_MARKETING_INTEGRATION.md` and `skills/avito-real-estate-copywriting/references/BUYER_PSYCHOLOGY_AND_EDITORIAL_QUALITY.md`.
 
 - Keep the existing unified `avito-real-estate-copywriting` skill as the single copywriting entrypoint; do not merge all specialist references into one oversized file or create a parallel generator.
 - Audit selected MIT-licensed `coreyhaines31/marketingskills` methods against current capabilities. Buyer JTBD, claim ledger, headline strategy, lead-magnet workflow, creative performance learning and attribution already exist in project-specific form; reuse them rather than duplicate them.
@@ -840,3 +840,14 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Prohibit fabricated scarcity, urgency, social proof, demand, outcomes and fear-based persuasion. Existing provenance, subject scope, acceptance and publication gates remain authoritative.
 - No new numeric score, evaluator, experiment engine, storage, live model call or API spend.
 - Synthetic instruction-level acceptance cases are documented; they do not prove live model adherence or conversion lift.
+
+## P1.39 — Explicit buyer strategy map per generated variant
+
+**Status: IMPLEMENTED ON FEATURE BRANCH; CI / review pending.** This is an extension of the existing copywriter, not a second generator.
+
+- Each OpenAI-generated variant must return a structured internal strategy map: exact Buyer Brief need, primary buyer-facing argument, supporting trusted fact keys, exact objection/concern addressed (or null), and narrative logic.
+- Validate that buyer need and objection are copied from the supplied Buyer Brief, not invented; supporting fact keys must be present in both allowed facts and the variant's declared usedFactKeys.
+- Require distinct normalized primary arguments and narrative logic across the returned angle set, in addition to the existing distinct-opening check. This catches exact duplicates, not semantic synonym rewrites; the strategy map makes the reasoning inspectable by the operator.
+- Persist the strategy map in existing ContentVersion generator metadata and expose it in the existing Content Studio variant review UI. No new table, registry, scoring system or publication gate.
+- Strategy metadata is internal editorial rationale, not a property claim, proof of buyer psychology, effectiveness, CTR or conversion. Human review remains necessary; no automatic winner selection.
+- Extend mocked Responses API and application regressions. No live OpenAI request or API spend.
