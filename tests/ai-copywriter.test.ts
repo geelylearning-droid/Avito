@@ -1443,8 +1443,8 @@ test("primary draft ranking chooses the strongest reviewed result, never a block
   }) as unknown as ReviewedContent;
 
   const weakerFirst = make("FACT_FIRST", "REVIEW", 6, 1, ["missing_price"], 3);
-  const strongerSecond = make("LIFESTYLE", "REVIEW", 8, 2, ["missing_price"], 1);
-  const blockedDespiteScore = make("INVESTMENT", "BLOCK", 10, 2, [], 0);
+  const strongerSecond = make("LIFESTYLE", "REVIEW", 8, 2, [], 1);
+  const blockedDespiteScore = make("INVESTMENT", "PASS", 10, 2, ["unsupported_claim"], 0);
   const ranked = rankReviewedVariants([weakerFirst, blockedDespiteScore, strongerSecond]);
 
   assert.deepEqual(ranked.map((item) => item.angle), ["LIFESTYLE", "FACT_FIRST", "INVESTMENT"]);

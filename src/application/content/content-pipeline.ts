@@ -34,18 +34,21 @@ export function rankReviewedVariants(variants: readonly ReviewedContent[]): Revi
     return criteria.length ? Math.min(...criteria.map((criterion) => criterion.score)) : 0;
   };
   return [...variants].sort((a, b) => {
+    // A hard blocker is an absolute disqualifier for the primary slot, not a late tie-break.
+    const aBlocked = (a.newBuildAcceptance?.hardBlockers.length ?? 0) > 0 ||
+      a.content.complianceStatus === "BLOCKED";
+    const bBlocked = (b.newBuildAcceptance?.hardBlockers.length ?? 0) > 0 ||
+      b.content.complianceStatus === "BLOCKED";
+    if (aBlocked !== bBlocked) return Number(aBlocked) - Number(bBlocked);
+    const readiness = acceptanceRank(b.newBuildAcceptance?.status ?? "NEEDS_DATA") -
+      acceptanceRank(a.newBuildAcceptance?.status ?? "NEEDS_DATA");
+    if (readiness) return readiness;
     const safety = verdictRank(b.critique.verdict) - verdictRank(a.critique.verdict);
     if (safety) return safety;
-    const acceptance = acceptanceRank(b.newBuildAcceptance?.status ?? "NEEDS_DATA") -
-      acceptanceRank(a.newBuildAcceptance?.status ?? "NEEDS_DATA");
-    if (acceptance) return acceptance;
     const balance = minimumCriterionScore(b) - minimumCriterionScore(a);
     if (balance) return balance;
     const score = (b.newBuildAcceptance?.score ?? 0) - (a.newBuildAcceptance?.score ?? 0);
     if (score) return score;
-    const blockers = (a.newBuildAcceptance?.hardBlockers.length ?? 0) -
-      (b.newBuildAcceptance?.hardBlockers.length ?? 0);
-    if (blockers) return blockers;
     const issues = a.critique.issues.length - b.critique.issues.length;
     if (issues) return issues;
     return angleRank[b.angle] - angleRank[a.angle];
