@@ -145,8 +145,9 @@ Measure the real task time and the number of manual corrections during operator 
 
 ### Remaining next steps
 
-1. Ensure the saved edited revision can be reopened from history and its status is visible without conflating editorial PASS with human publication approval.
-2. Complete browser/operator acceptance in a configured environment; record real blockers rather than adding speculative modules.
+1. Complete browser/operator acceptance in a configured environment: create/open a passport, confirm facts, generate from a selected lot, edit/re-review, reopen the saved revision, and record a manager decision.
+2. Verify migration 0059 on the actual Content Studio database and confirm that the history and operator-decision states survive a server restart.
+3. Record only observed usability or workflow blockers; do not expand into analytics, CRM, bulk publishing, or speculative modules.
 
 
 ## Version reopening and operator acceptance — implementation
@@ -157,3 +158,11 @@ Measure the real task time and the number of manual corrections during operator 
 - Human decisions are append-only records in `content_operator_reviews`. Approval is rejected server-side unless editorial compliance is `PASSED` and New Build Acceptance is `READY` with no hard blockers. `REJECTED` and `NEEDS_CHANGES` decisions remain available for any version.
 - Migration required: `migrations/0059_content_operator_reviews.sql`. Existing deployments must apply it before loading history or saving operator decisions.
 - This remains an implementation change, not browser/operator acceptance. No live OpenAI request or publication was performed.
+
+
+## Operator review usability refinement
+
+- Replaced sequential browser `prompt()` dialogs for manager decisions with an inline review form inside the selected history card. The form shows the chosen decision, collects a reason and reviewer label together, validates the same minimum lengths as the API, and can be cancelled before saving.
+- The reviewer label is explicitly described as an entered label, not identity verification. The server-side append-only record and approval gates are unchanged.
+- The embedded browser script was syntax-parsed after the change. This is a narrow static check only; it does not count as a browser acceptance run.
+- Remaining acceptance is still real browser use against a configured PostgreSQL-backed Content Studio. No live OpenAI request, external service deployment, or Avito publication was performed.
