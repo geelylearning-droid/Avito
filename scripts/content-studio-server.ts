@@ -1013,7 +1013,7 @@ document.getElementById("passport-docx-artifact").addEventListener("change",asyn
  catch(error){passportStatus.textContent=error instanceof Error?error.message:"Не удалось восстановить документ";}
 });
 function passportSuggestDocxFact(label){
- const normalized=String(label||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[²]/g,"2").replace(/[.,:;()№]/g," ").replace(/\\s+/g," ").trim();
+ const normalized=String(label||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[²]/g,"2").replace(/[.,:;()№]/g," ").replace(/\s+/g," ").trim();
  const rules=[
   {aliases:["площадь","общая площадь","площадь квартиры","общая площадь квартиры","площадь м2","площадь м 2"],scope:"LOT",fieldKey:"property.area",label:"Площадь квартиры"},
   {aliases:["количество комнат","число комнат","комнатность","комнаты"],scope:"LOT",fieldKey:"property.rooms",label:"Количество комнат"},
