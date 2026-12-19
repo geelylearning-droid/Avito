@@ -363,3 +363,18 @@ test("reopening a passport restores stored DOCX extraction and allows selecting 
   const selectHandler = source.slice(selectStart, selectEnd);
   assert.ok(selectHandler.includes("passportLoadStoredDocxExtraction(artifactId)"), "switching documents must restore that document's fragments");
 });
+
+
+test("primary new-build navigation points to passport history and keeps generic history secondary", () => {
+  const workflowStart = source.indexOf('id="newbuild-workflow-intro"');
+  const passportWorkspace = source.indexOf('id="passport-workspace"');
+  const primaryHistoryLink = source.indexOf('href="#passport-version-history"');
+  const genericHistoryLink = source.indexOf('href="#content-version-history"');
+  const advancedTools = source.indexOf('id="advanced-tools"');
+  const genericHistory = source.indexOf('id="content-version-history"');
+  assert.ok(workflowStart >= 0 && passportWorkspace > workflowStart, "the passport workspace must remain the primary first workflow");
+  assert.ok(primaryHistoryLink > workflowStart && primaryHistoryLink < passportWorkspace, "the fifth primary step must navigate to passport-bound history");
+  assert.equal(genericHistoryLink, -1, "the primary journey must not route managers to generic draft history");
+  assert.ok(advancedTools > passportWorkspace && genericHistory > advancedTools, "generic listing history must remain available only in secondary tools");
+  assert.ok(source.includes("Для объявления из паспорта ЖК используйте историю версий внутри рабочего пространства паспорта"), "the alternative history must explain where passport-backed decisions live");
+});
