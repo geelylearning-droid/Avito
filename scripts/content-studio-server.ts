@@ -53,6 +53,9 @@ import { mapStoredDocxIntoPassport } from "../src/application/property/map-store
 import { extractDocxDocument } from "../src/integrations/property-collector/docx-document-extractor.js";
 import { reviewPassportFact, type PassportFactDecision } from "../src/application/property/review-passport-fact.js";
 import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
+import { registerPassportMedia } from "../src/application/property/register-passport-media.js";
+import { buildPassportLeadMagnetAttestation } from "../src/application/content/passport-lead-magnet.js";
+import type { ReadyLeadMagnet } from "../src/application/content/description-intelligence.js";
 import { updatePassportFactApplicability, type ApplicabilityDecision } from "../src/application/property/update-passport-fact-applicability.js";
 import { persistPassportApplicabilityDecision } from "../src/application/property/persist-passport-applicability-decision.js";
 import type { DocxPassportMapping } from "../src/integrations/property-collector/docx-passport-candidate-adapter.js";
@@ -199,6 +202,20 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <div class="result-actions"><button class="copy" type="button" id="passport-app-create">Создать связь</button></div>
         <div id="passport-app-existing" class="facts"></div>
       </details>
+      <div class="result" style="margin-top:18px" id="passport-media-tools">
+        <h3>Материалы паспорта</h3>
+        <p class="hint">Свяжите уже загруженный файл с ЖК, корпусом или квартирой. Подтверждение прав — отдельное решение менеджера, которое сохраняется в новой версии паспорта.</p>
+        <div class="field"><label for="passport-media-artifact">Файл из реестра паспорта</label><select id="passport-media-artifact"><option value="">Сначала загрузите документ или материал</option></select></div>
+        <div class="twocol">
+          <div class="field"><label for="passport-media-kind">Тип материала</label><select id="passport-media-kind"><option value="PRESENTATION">Презентация</option><option value="VIDEO">Видео</option><option value="UNIT_PLAN">Планировка квартиры</option><option value="MASTER_PLAN">Генплан</option><option value="REAL_PHOTO">Реальное фото</option><option value="VISUALIZATION">Визуализация</option><option value="CONSTRUCTION_PROGRESS">Ход строительства</option><option value="DOCUMENT">Документ</option><option value="OTHER">Другое</option></select></div>
+          <div class="field"><label for="passport-media-scope">К чему относится</label><select id="passport-media-scope"><option value="COMPLEX">ЖК</option><option value="BUILDING">Корпус</option><option value="LOT">Квартира</option></select></div>
+        </div>
+        <div class="field"><label for="passport-media-subject">Конкретный объект</label><select id="passport-media-subject"></select></div>
+        <div class="field"><label for="passport-media-label">Название материала</label><input id="passport-media-label" maxlength="200" placeholder="Например: презентация ЖК с планировками"></div>
+        <label class="hint"><input type="checkbox" id="passport-media-rights"> Подтверждаю, что у нас есть право использовать этот материал в объявлении и отправлять его покупателю.</label>
+        <button class="copy" id="passport-media-register" type="button" disabled>Добавить материал в новую версию паспорта</button>
+        <p class="hint" id="passport-media-status" aria-live="polite">Откройте паспорт и выберите существующий файл.</p>
+      </div>
       <div class="result" style="margin-top:18px" id="passport-copy-generation">
         <h3>Создать объявление из паспорта</h3>
         <p class="hint">Генератор использует последнюю версию паспорта и только подтверждённые факты выбранной квартиры. Факты ЖК/корпуса учитываются лишь при явной связи применимости.</p>
@@ -216,6 +233,19 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
           <div class="field"><label for="passport-copy-buyer-hard">Обязательные требования — по одному на строку</label><textarea id="passport-copy-buyer-hard" maxlength="2400" placeholder="Что обязательно должно быть"></textarea></div>
           <div class="field"><label for="passport-copy-buyer-preferences">Предпочтения — по одному на строку</label><textarea id="passport-copy-buyer-preferences" maxlength="2400" placeholder="Что желательно, но не обязательно"></textarea></div>
           <div class="field"><label for="passport-copy-buyer-concerns">Опасения и возражения — по одному на строку</label><textarea id="passport-copy-buyer-concerns" maxlength="2400" placeholder="Что нужно проверить или прояснить"></textarea></div>
+        </details>
+        <details class="field" id="passport-copy-lead-magnet" style="border:1px solid #e7e9e3;border-radius:10px;padding:12px">
+          <summary style="cursor:pointer;font-size:13px;font-weight:700">Подготовленный лид-магнит (необязательно)</summary>
+          <p class="hint">Доступен только из утверждённой версии паспорта и только для материала с подтверждёнными правами. Если материал не выбран, генерация продолжится без него, а New Build Acceptance не засчитает лид-магнит.</p>
+          <div class="field"><label for="passport-copy-lead-media">Материал из утверждённого паспорта</label><select id="passport-copy-lead-media"><option value="">Нет готового материала</option></select></div>
+          <div class="field"><label for="passport-copy-lead-owner">Ответственный за отправку</label><input id="passport-copy-lead-owner" maxlength="160" placeholder="Имя или внутренний ID ответственного"></div>
+          <div class="field"><label for="passport-copy-lead-summary">Что именно получит покупатель</label><input id="passport-copy-lead-summary" maxlength="500" placeholder="Например: PDF-презентацию с планировками и условиями покупки"></div>
+          <div class="twocol">
+            <div class="field"><label for="passport-copy-lead-sla">Срок отправки</label><input id="passport-copy-lead-sla" maxlength="80" placeholder="15 минут"></div>
+            <div class="field"><label for="passport-copy-lead-valid">Материал действителен до</label><input id="passport-copy-lead-valid" type="date"></div>
+          </div>
+          <div class="field"><label for="passport-copy-lead-process">Подтверждённый процесс доставки</label><input id="passport-copy-lead-process" maxlength="240" placeholder="Например: ops/avito-chat/presentation-v1"></div>
+          <label class="hint"><input type="checkbox" id="passport-copy-lead-approved"> Подтверждаю, что материал готов, актуален и может быть отправлен покупателю в чате Avito.</label>
         </details>
         <button class="copy" id="passport-copy-generate" type="button" disabled>Сгенерировать варианты объявления</button>
         <p class="hint" id="passport-copy-status" aria-live="polite">Откройте сохранённый паспорт, чтобы продолжить.</p>
@@ -1062,7 +1092,33 @@ function passportRenderCopyLotOptions(){
  if(lots.some(lot=>lot.id===previous))select.value=previous;
  document.getElementById("passport-copy-generate").disabled=!passportWorkspaceState||lots.length===0;
  passportRefreshCopyReadiness();
+ passportRenderPassportMediaOptions();
 }
+function passportRenderPassportMediaOptions(){
+ if(!passportWorkspaceState)return;
+ const passport=passportWorkspaceState.passport||{};
+ const artifacts=passport.artifacts||[];
+ const artifactSelect=document.getElementById("passport-media-artifact");
+ const previousArtifact=artifactSelect.value;
+ artifactSelect.innerHTML=artifacts.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.mediaType||"файл")+' · '+esc(item.id)+'</option>').join("")||'<option value="">В паспорте пока нет файлов</option>';
+ if(artifacts.some(item=>item.id===previousArtifact))artifactSelect.value=previousArtifact;
+ const scope=document.getElementById("passport-media-scope").value;
+ const subjects=scope==="COMPLEX"?[passport.complex].filter(Boolean):scope==="BUILDING"?(passport.buildings||[]):(passport.lots||[]);
+ const subjectSelect=document.getElementById("passport-media-subject"),previousSubject=subjectSelect.value;
+ subjectSelect.innerHTML=subjects.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.name||item.unitReference||item.id)+'</option>').join("")||'<option value="">Нет объектов этого уровня</option>';
+ if(subjects.some(item=>item.id===previousSubject))subjectSelect.value=previousSubject;
+ const canRegister=!!artifactSelect.value&&!!subjectSelect.value;
+ document.getElementById("passport-media-register").disabled=!canRegister;
+ const mediaSelect=document.getElementById("passport-copy-lead-media");
+ const previousMedia=mediaSelect.value;
+ const eligible=(passport.media||[]).filter(media=>media.artifactId&&media.rightsStatus==="CONFIRMED"&&media.rightsConfirmedBy&&media.rightsConfirmedAt&&artifacts.some(a=>a.id===media.artifactId&&a.sourceId===media.sourceId));
+ mediaSelect.innerHTML=passportWorkspaceState.status==="APPROVED"&&eligible.length?'<option value="">Не использовать лид-магнит</option>'+eligible.map(media=>'<option value="'+esc(media.id)+'">'+esc(media.displayLabel||media.kind)+' · '+esc(media.kind)+'</option>').join(""):'<option value="">Нужен утверждённый паспорт с материалом и подтверждёнными правами</option>';
+ if(eligible.some(media=>media.id===previousMedia)&&passportWorkspaceState.status==="APPROVED")mediaSelect.value=previousMedia;
+ mediaSelect.disabled=passportWorkspaceState.status!=="APPROVED"||eligible.length===0;
+ document.getElementById("passport-copy-lead-magnet").querySelectorAll("input").forEach(input=>{input.disabled=mediaSelect.disabled;});
+ document.getElementById("passport-media-status").textContent=artifacts.length?"Файлов в паспорте: "+artifacts.length+". Добавление материала создаст новую DRAFT-версию.":"Сначала загрузите файл в паспорт; выдуманные или внешние ссылки не принимаются.";
+}
+document.getElementById("passport-media-scope").addEventListener("change",passportRenderPassportMediaOptions);
 async function passportRefreshCopyReadiness(){
  passportGenerationRequestSequence++;
  const requestId=++passportCopyReadinessRequest;
@@ -1198,12 +1254,16 @@ async function passportGenerateFromSelectedLot(){
  const requestedPassportId=passportWorkspaceState.passportId;
  const requestedPassportVersion=passportWorkspaceState.version;
  const requestedConstructionStage=document.getElementById("passport-copy-stage").value;
+ const requestedPassportVersion=passportWorkspaceState.version;
+ const leadMediaId=document.getElementById("passport-copy-lead-media").value;
+ const leadMagnetAttestation=leadMediaId?{mediaId:leadMediaId,ownerId:document.getElementById("passport-copy-lead-owner").value.trim(),deliverableSummary:document.getElementById("passport-copy-lead-summary").value.trim(),slaDuration:document.getElementById("passport-copy-lead-sla").value.trim(),validUntil:document.getElementById("passport-copy-lead-valid").value,slaProcessRef:document.getElementById("passport-copy-lead-process").value.trim(),approved:document.getElementById("passport-copy-lead-approved").checked}:undefined;
  const requestSequence=++passportGenerationRequestSequence;
  const button=document.getElementById("passport-copy-generate");button.disabled=true;status.textContent="Проверяем паспорт и готовим варианты…";results.innerHTML="";
  try{
   const response=await fetch("/api/property-passport/draft",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
-   passportId:requestedPassportId,selectedLotId,
+   passportId:requestedPassportId,expectedPassportVersion:requestedPassportVersion,selectedLotId,
    constructionStage:requestedConstructionStage,
+   ...(leadMagnetAttestation?{leadMagnetAttestation}:{}),
    audience:document.getElementById("passport-copy-audience").value.trim(),
    buyerAudienceContext:document.getElementById("passport-copy-buyer-context").value.trim(),
    buyerPrimaryGoal:document.getElementById("passport-copy-buyer-goal").value.trim(),
@@ -1382,6 +1442,25 @@ passportCopyResults.addEventListener("click",async(event)=>{
  finally{button.disabled=false;}
 });
 
+document.getElementById("passport-media-register").addEventListener("click",async()=>{
+ if(!passportWorkspaceState)return;
+ const passportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
+ const artifactId=document.getElementById("passport-media-artifact").value,kind=document.getElementById("passport-media-kind").value;
+ const subjectScope=document.getElementById("passport-media-scope").value,subjectId=document.getElementById("passport-media-subject").value;
+ const displayLabel=document.getElementById("passport-media-label").value.trim();
+ const confirmRights=document.getElementById("passport-media-rights").checked;
+ if(!artifactId||!subjectId||!displayLabel||!confirmRights){document.getElementById("passport-media-status").textContent="Выберите файл и объект, назовите материал и явно подтвердите права.";return;}
+ const button=document.getElementById("passport-media-register");button.disabled=true;
+ try{
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId)+"/media",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedVersion,artifactId,kind,subjectScope,subjectId,displayLabel,confirmRights:true})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось зарегистрировать материал.");
+  if(passportWorkspaceState?.passportId!==passportId||passportWorkspaceState?.version!==expectedVersion)return;
+  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status;
+  document.getElementById("passport-media-rights").checked=false;document.getElementById("passport-media-label").value="";
+  passportRenderPassportMediaOptions();document.getElementById("passport-media-status").textContent="Материал добавлен в DRAFT v"+data.version.version+". Теперь проверьте паспорт и утвердите новую версию, чтобы использовать его как лид-магнит.";
+  await passportRefreshVersions();await passportRefreshFactRegistry();
+ }catch(error){document.getElementById("passport-media-status").textContent=error instanceof Error?error.message:"Не удалось зарегистрировать материал.";}finally{button.disabled=false;}
+});
 document.getElementById("passport-copy-generate").addEventListener("click",passportGenerateFromSelectedLot);
 document.getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;passportRefreshCopyReadiness();});
 document.getElementById("passport-copy-stage").addEventListener("change",()=>{passportGenerationRequestSequence++;passportRefreshCopyReadiness();});
@@ -1610,7 +1689,7 @@ document.getElementById("passport-approve-version").addEventListener("click",asy
   const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/approve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedVersion,confirmApproval:true})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось утвердить паспорт.");
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
-  passportWorkspaceState.version=data.version.version;passportWorkspaceState.passport=data.passport;passportWorkspaceState.status=data.version.status;
+  passportWorkspaceState.version=data.version.version;passportWorkspaceState.passport=data.passport;passportWorkspaceState.status=data.version.status;passportRenderCopyLotOptions();
   status.textContent="Утверждена версия v"+data.version.version+" менеджером "+data.version.approvedBy+". Объявление по-прежнему требует отдельной проверки.";
   passportStatus.textContent=data.note;
   await passportRefreshVersions();await passportRefreshFactRegistry();
@@ -2525,6 +2604,31 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    const passportMediaMatch = req.method === "POST"
+      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)\\/media$/.exec(req.url ?? "")
+      : null;
+    if (passportMediaMatch) {
+      if (!pool) { sendJson(res,503,{error:"Хранилище паспорта недоступно."});return; }
+      const raw=await readBody(req,12_000);
+      const kinds=["UNIT_PLAN","MASTER_PLAN","REAL_PHOTO","VISUALIZATION","CONSTRUCTION_PROGRESS","VIDEO","PRESENTATION","DOCUMENT","OTHER"];
+      if(!isObject(raw)||!Number.isSafeInteger(raw.expectedVersion)||Number(raw.expectedVersion)<1||
+        typeof raw.artifactId!=="string"||!kinds.includes(String(raw.kind))||
+        !["COMPLEX","BUILDING","LOT"].includes(String(raw.subjectScope))||
+        typeof raw.subjectId!=="string"||typeof raw.displayLabel!=="string"||raw.confirmRights!==true){
+        sendJson(res,400,{error:"Укажите текущую версию, файл, тип материала, объект и явное подтверждение прав."});return;
+      }
+      const store=new PostgresPropertyPassportStore(pool);
+      const latest=await store.getLatestVersion(passportMediaMatch[1]!);
+      if(!latest){sendJson(res,404,{error:"Паспорт не найден."});return;}
+      if(latest.version!==Number(raw.expectedVersion)){sendJson(res,409,{error:"Паспорт изменился. Обновите рабочее пространство.",latestVersion:latest.version});return;}
+      try{
+        const result=registerPassportMedia({current:latest,artifactId:raw.artifactId,kind:raw.kind as import("../src/domain/property-passport.js").PassportMediaAsset["kind"],subjectScope:raw.subjectScope as import("../src/domain/property-passport.js").PassportScope,subjectId:raw.subjectId,displayLabel:raw.displayLabel,confirmRights:true,reviewerId:accessUsername,reviewedAt:new Date().toISOString(),createId:()=>randomUUID()});
+        const persistence=await store.saveVersion({version:result.version,rawArtifacts:[]});
+        sendJson(res,201,{version:{id:result.version.id,version:result.version.version,status:result.version.status},passport:result.version.snapshot,validation:result.validation,persistence,note:"Материал добавлен в новую DRAFT-версию. После проверки и утверждения её можно использовать как лид-магнит."});
+      }catch(error){sendJson(res,422,{error:error instanceof Error?error.message:"Не удалось зарегистрировать материал."});}
+      return;
+    }
+
     const passportApprovalMatch = req.method === "POST"
       ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/approve$/.exec(req.url ?? "")
       : null;
@@ -3168,6 +3272,8 @@ const server = createServer(async (req, res) => {
       if (!isObject(raw) ||
           typeof raw.passportId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.passportId) ||
           typeof raw.selectedLotId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.selectedLotId) ||
+          !Number.isSafeInteger(raw.expectedPassportVersion) || Number(raw.expectedPassportVersion)<1 ||
+          (raw.leadMagnetAttestation!==undefined&&!isObject(raw.leadMagnetAttestation)) ||
           !["PLANNED", "UNDER_CONSTRUCTION", "COMMISSIONED", "UNKNOWN"].includes(String(raw.constructionStage)) ||
           (raw.audience !== undefined && (typeof raw.audience !== "string" || raw.audience.length > 500))) {
         sendJson(res, 400, { error: "Укажите passportId, selectedLotId и допустимую constructionStage; audience необязателен." }); return;
@@ -3175,6 +3281,16 @@ const server = createServer(async (req, res) => {
       try {
         const buyerBrief = parseBuyerBriefInput(raw);
         const store = new PostgresPropertyPassportStore(pool);
+        const latestPassport = await store.getLatestVersion(raw.passportId);
+        if (!latestPassport || latestPassport.version!==Number(raw.expectedPassportVersion)) { sendJson(res,409,{error:"Паспорт изменился. Обновите рабочее пространство перед генерацией.",status:"PASSPORT_VERSION_STALE"});return; }
+        let leadMagnetAssets: ReadyLeadMagnet[] | undefined;
+        if (raw.leadMagnetAttestation!==undefined) {
+          const attestation=raw.leadMagnetAttestation;
+          if (!isObject(attestation) || typeof attestation.mediaId!=="string" || typeof attestation.ownerId!=="string" || typeof attestation.deliverableSummary!=="string" || typeof attestation.slaDuration!=="string" || typeof attestation.validUntil!=="string" || typeof attestation.slaProcessRef!=="string" || attestation.approved!==true) {
+            sendJson(res,400,{error:"Для лид-магнита подтвердите материал, ответственного, результат, срок доставки и готовность к отправке."});return;
+          }
+          leadMagnetAssets=[buildPassportLeadMagnetAttestation(latestPassport,{mediaId:attestation.mediaId,ownerId:attestation.ownerId,deliverableSummary:attestation.deliverableSummary,slaDuration:attestation.slaDuration,validUntil:attestation.validUntil,slaProcessRef:attestation.slaProcessRef,approved:true,confirmedBy:accessUsername,confirmedAt:new Date().toISOString()})];
+        }
         const model = new OpenAICopywriterModel(apiKey, modelName);
         const result = await generateNewBuildVariantsFromLatestPassport(store, model, {
           passportId: raw.passportId,
@@ -3182,6 +3298,7 @@ const server = createServer(async (req, res) => {
           constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
           ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
           ...(buyerBrief ? { buyerBrief } : {}),
+          ...(leadMagnetAssets?.length ? { leadMagnetAssets } : {}),
         });
         if (result.status === "BLOCKED") {
           sendJson(res, 422, {
@@ -3202,6 +3319,7 @@ const server = createServer(async (req, res) => {
                 selectedLotId: result.selectedLotId,
                 constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
                 displayedCharacteristics: [...(result.input?.displayedCharacteristics ?? [])],
+                leadMagnetAttestations: [...(result.input?.leadMagnetAssets ?? [])],
                 ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
                 ...(buyerBrief ? { buyerBrief } : {}),
                 ...(newBuildAcceptance ? { newBuildAcceptance } : {}) },
@@ -3215,6 +3333,7 @@ const server = createServer(async (req, res) => {
           intakeStatus: result.intakeStatus,
           issues: result.issues,
           displayedCharacteristics: result.input?.displayedCharacteristics ?? [],
+          leadMagnetReady: (result.input?.leadMagnetAssets ?? []).length>0,
           model: modelName,
           generatedAt: new Date().toISOString(),
           saved,
@@ -3285,6 +3404,7 @@ const server = createServer(async (req, res) => {
           ? stageValue as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN"
           : "UNKNOWN";
         const storedBrief = isObject(metadata.buyerBrief) ? metadata.buyerBrief : {};
+        const leadMagnetAssets = Array.isArray(metadata.leadMagnetAttestations) ? metadata.leadMagnetAttestations as ReadyLeadMagnet[] : undefined;
         const buyerBrief = parseBuyerBriefInput({
           buyerAudienceContext: storedBrief.audienceContext,
           buyerPrimaryGoal: storedBrief.primaryGoal,
@@ -3298,6 +3418,7 @@ const server = createServer(async (req, res) => {
           constructionStage: stage,
           ...(typeof metadata.audience === "string" && metadata.audience.trim() ? { audience: metadata.audience } : {}),
           ...(buyerBrief ? { buyerBrief } : {}),
+          ...(leadMagnetAssets?.length ? { leadMagnetAssets } : {}),
         });
         if (prepared.status === "BLOCKED" || !prepared.input) {
           sendJson(res, 422, { error: "Паспорт больше не проходит проверки для этой квартиры.", issues: prepared.issues, status: "BLOCKED" });
@@ -3341,6 +3462,7 @@ const server = createServer(async (req, res) => {
           ...(buyerBrief ? { buyerBrief } : {}),
           ...(result.newBuildAcceptance ? { newBuildAcceptance: result.newBuildAcceptance } : {}),
           displayedCharacteristics: original.generator?.displayedCharacteristics ?? [],
+          leadMagnetAttestations: [...(prepared.input.leadMagnetAssets ?? [])],
           editedFromVersionId: original.id,
         }) as NonNullable<typeof result.content.generator>;
         const saved = await contentStore.saveDraft(prepared.input.property, [result.content]);
