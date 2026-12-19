@@ -33,7 +33,7 @@ test("mapping-only collection persists only explicitly assigned pages and expose
   assert.ok(result.factCandidates.length > 0);
   assert.ok(result.factCandidates.every(fact => fact.scope === "BUILDING" && fact.subjectId === "building-1"));
   assert.equal(result.artifacts.length, 1);
-  assert.ok(result.artifacts[0]?.url.endsWith("/apartments"));
+  assert.equal(result.artifacts.map(artifact => artifact.url).join(""), `${origin}/apartments`);
   assert.ok(result.unassignedPages.some(page => page.url.endsWith("/building-1")));
   assert.ok(!result.unassignedPages.some(page => page.url === `${origin}/`));
 });
