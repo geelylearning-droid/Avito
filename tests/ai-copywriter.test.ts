@@ -1280,3 +1280,67 @@ test("shared pipeline checks strategy map against Buyer Brief and used fact trac
   ));
   assert.equal(reviewed?.content.complianceStatus, "REVIEW");
 });
+
+test("same apartment produces buyer-specific arguments when only Buyer Brief changes", async () => {
+  const facts = [{
+    key: "bedroomAreaM2",
+    value: 12.4,
+    provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" },
+  }];
+  const briefs = [
+    {
+      primaryGoal: "Найти первую квартиру с отдельным местом для сна",
+      hardRequirements: ["Отдельная спальня"],
+      concerns: ["Не хочу совмещать место для сна с кухней"],
+      reportedStatements: ["Важно, чтобы спальня была отдельной"],
+    },
+    {
+      primaryGoal: "Разделить личное и общее пространство при переезде",
+      hardRequirements: ["Самостоятельная спальня"],
+      concerns: ["Нужно сохранить отдельную личную зону"],
+      observedActions: ["Сравнивает планировки с отдельными спальнями"],
+    },
+  ] as const;
+  const model: CopywriterModel = {
+    async generate(input) {
+      const goal = input.buyerBrief?.primaryGoal;
+      const isFirstHome = goal === briefs[0].primaryGoal;
+      return [{
+        angle: "LIFESTYLE",
+        title: "Квартира с отдельной спальней",
+        description: isFirstHome
+          ? "Отдельная спальня 12,4 м² позволяет организовать место для сна вне общей кухонной зоны."
+          : "Спальня 12,4 м² формирует самостоятельную личную зону, отдельную от общего пространства квартиры.",
+        usedFactKeys: ["bedroomAreaM2"],
+        strategyMap: {
+          buyerNeed: goal ?? null,
+          primaryArgument: isFirstHome
+            ? "Отдельное место для сна не совмещено с кухонной зоной."
+            : "Планировка разделяет личную спальню и общее пространство.",
+          supportingFactKeys: ["bedroomAreaM2"],
+          objectionAddressed: input.buyerBrief?.concerns?.[0] ?? null,
+          narrativeLogic: isFirstHome
+            ? "Сначала показать отдельную спальню как решение задачи первой покупки, затем объяснить её отличие от общей зоны."
+            : "Сначала показать самостоятельную личную зону, затем связать её с задачей разделения пространства при переезде.",
+        },
+      }];
+    },
+  };
+
+  const [firstHome] = await createReviewedVariants(model, { property, facts, buyerBrief: briefs[0] });
+  const [movingFamily] = await createReviewedVariants(model, { property, facts, buyerBrief: briefs[1] });
+
+  assert.deepEqual(firstHome?.content.claims.map((claim) => claim.factKey), ["bedroomAreaM2"]);
+  assert.deepEqual(movingFamily?.content.claims.map((claim) => claim.factKey), ["bedroomAreaM2"]);
+  assert.equal(firstHome?.content.generator?.strategyMap?.buyerNeed, briefs[0].primaryGoal);
+  assert.equal(movingFamily?.content.generator?.strategyMap?.buyerNeed, briefs[1].primaryGoal);
+  assert.notEqual(firstHome?.content.description, movingFamily?.content.description);
+  assert.notEqual(
+    firstHome?.content.generator?.strategyMap?.primaryArgument,
+    movingFamily?.content.generator?.strategyMap?.primaryArgument,
+  );
+  assert.notEqual(
+    firstHome?.content.generator?.strategyMap?.narrativeLogic,
+    movingFamily?.content.generator?.strategyMap?.narrativeLogic,
+  );
+});
