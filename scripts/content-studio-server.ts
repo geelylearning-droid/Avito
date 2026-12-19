@@ -3749,6 +3749,7 @@ const server = createServer(async (req, res) => {
           typeof raw.originalVersionId !== "string" || !/^[0-9a-f-]{36}$/i.test(raw.originalVersionId) ||
           !Number.isSafeInteger(raw.passportVersion) || Number(raw.passportVersion) < 1 ||
           !["FACT_FIRST", "LIFESTYLE", "INVESTMENT"].includes(String(raw.angle)) ||
+          !["PLANNED", "UNDER_CONSTRUCTION", "COMMISSIONED", "UNKNOWN"].includes(String(raw.constructionStage)) ||
           typeof raw.title !== "string" || !raw.title.trim() || raw.title.length > 200 ||
           typeof raw.description !== "string" || !raw.description.trim() || raw.description.length > 20_000) {
         sendJson(res, 400, { error: "Передайте исходную версию, паспорт, квартиру, угол, заголовок и описание допустимой длины." }); return;
@@ -3768,16 +3769,12 @@ const server = createServer(async (req, res) => {
         const metadata = (original.generator ?? {}) as unknown as Record<string, unknown>;
         if (metadata.passportId !== raw.passportId ||
             Number(metadata.passportVersion) !== Number(raw.passportVersion) ||
-            (metadata.selectedLotId !== undefined && metadata.selectedLotId !== raw.selectedLotId) ||
+            metadata.selectedLotId !== raw.selectedLotId ||
+            metadata.constructionStage !== raw.constructionStage ||
             metadata.angle !== raw.angle) {
-          sendJson(res, 409, { error: "Исходная версия не связана с указанными паспортом, квартирой и редакционным углом." }); return;
+          sendJson(res, 409, { error: "Исходная версия не связана с точными паспортом, квартирой, стадией строительства и редакционным углом. Создайте новый вариант из актуального паспорта.", status: "CONTENT_SOURCE_LINEAGE_MISMATCH" }); return;
         }
-        const stageValue = ["PLANNED", "UNDER_CONSTRUCTION", "COMMISSIONED", "UNKNOWN"].includes(String(metadata.constructionStage))
-          ? String(metadata.constructionStage)
-          : String(raw.constructionStage ?? "UNKNOWN");
-        const stage = ["PLANNED", "UNDER_CONSTRUCTION", "COMMISSIONED", "UNKNOWN"].includes(stageValue)
-          ? stageValue as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN"
-          : "UNKNOWN";
+        const stage = raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN";
         const storedBrief = isObject(metadata.buyerBrief) ? metadata.buyerBrief : {};
         const buyerBrief = parseBuyerBriefInput({
           buyerAudienceContext: storedBrief.audienceContext,

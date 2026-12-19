@@ -376,6 +376,49 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           (version.generator as unknown as Record<string, unknown> | undefined)?.editedFromVersionId === staleEditOriginalId,
         ).length, 0, "a stale passport edit must not create a successor content version");
 
+        const missingLineageId = randomUUID();
+        const missingLineageVersion: ContentVersion = {
+          id: missingLineageId,
+          propertyId,
+          title: "Legacy version without exact lot and stage lineage",
+          description: "This legacy source must not be relabelled during edit.",
+          sellingPoints: [],
+          claims: [{ claim: "Area is 38.5 m²", provenance: claimProvenance }],
+          generator: {
+            provider: "test",
+            model: "fixture",
+            promptVersion: "legacy-lineage-v1",
+            passportId: staleEditPassportId,
+            passportVersion: 2,
+            angle: "FACT_FIRST",
+          },
+          complianceStatus: "REVIEW",
+          createdAt,
+        };
+        assert.equal(await store.saveDraft(property, [missingLineageVersion]), true);
+        const missingLineageResponse = await fetch(studioUrl + "/api/property-passport/review-edit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            passportId: staleEditPassportId,
+            passportVersion: 2,
+            selectedLotId: propertyId,
+            constructionStage: "UNDER_CONSTRUCTION",
+            originalVersionId: missingLineageId,
+            angle: "FACT_FIRST",
+            title: "Relabelled legacy content",
+            description: "A legacy version without a verified lot and stage must not be relabelled.",
+          }),
+        });
+        assert.equal(missingLineageResponse.status, 409,
+          "an edit must not fill missing source-lot or construction-stage lineage from request data");
+        const missingLineageBody = await missingLineageResponse.json() as { status?: string };
+        assert.equal(missingLineageBody.status, "CONTENT_SOURCE_LINEAGE_MISMATCH");
+        const missingLineageHistory = await store.listVersions(propertyId);
+        assert.equal(missingLineageHistory.filter(version =>
+          (version.generator as unknown as Record<string, unknown> | undefined)?.editedFromVersionId === missingLineageId,
+        ).length, 0, "a legacy source without exact lineage must not create an edited successor");
+
         const objectsResponse = await fetch(studioUrl + "/api/objects");
         assert.equal(objectsResponse.status, 200);
         const objectsBody = await objectsResponse.json() as { objects: Array<{ id: string }> };
