@@ -2515,7 +2515,7 @@ const server = createServer(async (req, res) => {
               generator: { ...content.generator, provider: "openai", model: modelName, angle,
                 passportId: result.passportId, passportVersion: result.passportVersion,
                 selectedLotId: result.selectedLotId,
-                constructionStage: raw.constructionStage,
+                constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
                 ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
                 ...(buyerBrief ? { buyerBrief } : {}),
                 ...(newBuildAcceptance ? { newBuildAcceptance } : {}) },
