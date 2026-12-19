@@ -1403,7 +1403,7 @@ function passportRenderReviewCards(facts){
    (evidence?.excerpt?'<blockquote>'+esc(evidence.excerpt)+'</blockquote>':'<p class="photo-feedback">Фрагмент доказательства не сохранён.</p>')+
    '<p class="photo-feedback">Наблюдение: '+esc(f.observedAt||"—")+' · повторная проверка: '+esc(f.checkedAt||"не проводилась")+'</p></div>'+
    '<div class="field"><label>Причина / источник решения</label><input data-review-rationale placeholder="Основание решения" maxlength="1000"></div><div class="field"><label>Исправленное значение (только для исправления)</label><input data-review-value placeholder="Новое значение"></div>'+
-   '<div class="result-actions"><button class="copy" type="button" data-fact-action="RECHECK">Проверить актуальность</button><button class="copy" type="button" data-fact-action="APPROVE">Подтвердить</button><button class="copy" type="button" data-fact-action="REJECT">Отклонить</button><button class="copy" type="button" data-fact-action="CORRECT">Исправить</button></div></article>';
+   '<div class="result-actions">'+((!f.checkedAt||f.status==="STALE")?'<button class="copy" type="button" data-fact-action="RECHECK">Проверить актуальность</button>':'')+'<button class="copy" type="button" data-fact-action="APPROVE">Подтвердить</button><button class="copy" type="button" data-fact-action="REJECT">Отклонить</button><button class="copy" type="button" data-fact-action="CORRECT">Исправить</button></div></article>';
  }).join("")||'<p class="muted">Нет фактов, ожидающих решения менеджера.</p>';
 }
 function passportRenderApplicability(){
@@ -1723,13 +1723,13 @@ document.getElementById("passport-candidate-results").addEventListener("click",a
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить решение");
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
   passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";document.getElementById("passport-approve-version").disabled=passportWorkspaceState.status!=="DRAFT";
-  passportRenderApplicability();await passportRefreshFactRegistry();
+  passportRenderReviewCards(data.passport.facts||[]);
+  passportRenderApplicability();
+  await passportRefreshFactRegistry();
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==data.version.version)return;
-  if(action==="RECHECK"){
-   card.querySelector(".verdict").textContent="CANDIDATE · актуальность проверена";
-   card.querySelectorAll("[data-fact-action='RECHECK']").forEach(el=>el.remove());
-  }else card.remove();
-  passportStatus.textContent=(action==="RECHECK"?"Актуальность перепроверена, факт остался кандидатом. ":"Решение сохранено. ")+"Создана DRAFT-версия v"+data.version.version+". Остальные факты нужно проверить отдельно.";
+  passportStatus.textContent=(action==="RECHECK"?"Актуальность перепроверена, факт остался кандидатом. ":action==="CORRECT"?"Исправление добавлено как отдельное наблюдение. ":"Решение сохранено. ")+"Создана DRAFT-версия v"+data.version.version+". Остальные факты нужно проверить отдельно.";
+  await passportRefreshCopyReadiness();
+  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==data.version.version)return;
   await passportRefreshVersions();
  }catch(error){if(typeof requestedPassportId==="string"&&passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)passportStatus.textContent=error.message;button.disabled=false;}
 });

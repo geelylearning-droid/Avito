@@ -1,5 +1,6 @@
 import {
   passportFactPolicyFor,
+  passportFactRequiresExplicitRecheck,
   type PassportFactPolicy,
 } from "../../domain/passport-fact-policy.js";
 import {
@@ -160,6 +161,7 @@ export function reviewPassportFact(input: ReviewPassportFactInput): ReviewPasspo
       locator: "manager-correction:" + original.id,
       excerpt: input.decision.rationale.trim(),
     }];
+    const requiresRecheck = passportFactRequiresExplicitRecheck(original.factKey);
     correctedFact = {
       id: factId,
       factKey: original.factKey,
@@ -170,12 +172,11 @@ export function reviewPassportFact(input: ReviewPassportFactInput): ReviewPasspo
       ...(input.decision.unit?.trim() ? { unit: input.decision.unit.trim() } : original.unit ? { unit: original.unit } : {}),
       sourceId: operatorSource.id,
       evidenceId,
-      status: "OPERATOR_CONFIRMED",
+      status: requiresRecheck ? "CANDIDATE" : "OPERATOR_CONFIRMED",
       extractionMethod: "MANUAL",
       confidence: 1,
       observedAt: reviewedAt,
-      reviewedBy: reviewerId,
-      reviewedAt,
+      ...(!requiresRecheck ? { reviewedBy: reviewerId, reviewedAt } : {}),
     };
     facts = [...facts, correctedFact];
   }

@@ -75,6 +75,14 @@ export function passportFactPolicyFor(factKey: string): PassportFactPolicy {
   return POLICIES.find((entry) => entry.matches(factKey))?.policy ?? DEFAULT_POLICY;
 }
 
+const VOLATILE_OFFER_FACT_KEYS = new Set(["price", "availability", "mortgage", "installment", "payment_terms", "promotion"]);
+
+/** Volatile offer facts need a distinct, evidence-linked currentness check before trusted hand-off. */
+export function passportFactRequiresExplicitRecheck(factKey: string): boolean {
+  const parts = factKey.toLowerCase().split(".");
+  return VOLATILE_OFFER_FACT_KEYS.has(parts[parts.length - 1] ?? "");
+}
+
 function ageInDays(observedAt: string, asOf: string): number | undefined {
   const observed = Date.parse(observedAt);
   const reference = Date.parse(asOf);
@@ -101,10 +109,7 @@ export function evaluatePassportFactPolicies(
     if (!source) continue;
 
     const policy = passportFactPolicyFor(fact.factKey);
-    const volatileKeys = new Set(["price", "availability", "mortgage", "installment", "payment_terms", "promotion"]);
-    const factKeyParts = fact.factKey.toLowerCase().split(".");
-    const isVolatileOfferFact = volatileKeys.has(factKeyParts[factKeyParts.length - 1] ?? "");
-    if (isVolatileOfferFact &&
+    if (passportFactRequiresExplicitRecheck(fact.factKey) &&
         (fact.status === "VERIFIED" || fact.status === "OPERATOR_CONFIRMED") &&
         (!fact.checkedAt || !fact.checkedBy || !fact.checkEvidenceId)) {
       issues.push({

@@ -415,3 +415,12 @@ A follow-up correction aligns the manual-entry allowlist with the exact `scope|f
 ## CI correction — manual fact route parsing
 
 The first CI run for manual fact entry caught a malformed regular-expression literal in the new POST route (the URL slashes were double-escaped in TypeScript source). The route now uses the same valid pathname pattern as the neighboring passport endpoints, with a focused regression assertion. The earlier failed run was caused by this syntax error; its two server-start integration failures were downstream effects of the same parse failure.
+
+
+## Manual fact review continuity — repository implementation
+
+The manager fact-decision flow now rebuilds the review queue from the returned immutable passport snapshot and refreshes the selected apartment's readiness after every decision. This prevents the workspace from retaining a stale generation gate after a candidate is confirmed, rejected or corrected. A completed recheck remains distinct from approval and is not offered repeatedly for the same current observation.
+
+Corrections to volatile offer facts (price, availability, mortgage, installment and related terms) now create a new CANDIDATE observation rather than prematurely marking it OPERATOR_CONFIRMED. The manager must perform a separate evidence-linked currentness recheck and then explicitly approve it. The volatile-fact policy is shared between validation and review decisions. Focused regression tests cover the correction → recheck → approval lifecycle and the UI readiness refresh.
+
+This is repository-level evidence only. Browser-driven manager acceptance and a persistent live PostgreSQL workflow remain deferred.

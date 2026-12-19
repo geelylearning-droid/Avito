@@ -118,6 +118,63 @@ test("correction rejects the old observation and appends a separately evidenced 
   assert.equal(result.validation.status, "VALID");
 });
 
+test("volatile offer correction stays candidate until a separate current recheck and approval", () => {
+  const input = passport();
+  input.facts[0] = {
+    ...input.facts[0]!,
+    factKey: "property.price",
+    scope: "LOT",
+    subjectId: "lot-1",
+    rawValue: 9_500_000,
+    normalizedValue: 9_500_000,
+    sourceId: "source-operator",
+    evidenceId: "evidence-operator",
+  };
+  input.evidence.push({
+    id: "evidence-operator",
+    sourceId: "source-operator",
+    locatorKind: "MANUAL_CONFIRMATION",
+    locator: "manager-entry:fact-1",
+    excerpt: "Цена сверена с актуальной карточкой квартиры.",
+  });
+
+  const corrected = reviewPassportFact({
+    passport: input,
+    factId: "fact-1",
+    decision: { action: "CORRECT", value: 9_600_000, rationale: "Исправлено по актуальной карточке квартиры." },
+    reviewerId: "manager-1",
+    reviewedAt: at,
+    createId: (kind) => kind === "fact" ? "fact-price-corrected" : "evidence-price-correction",
+  });
+  assert.equal(corrected.reviewedFact.status, "REJECTED");
+  assert.equal(corrected.correctedFact?.status, "CANDIDATE");
+  assert.equal(corrected.correctedFact?.reviewedBy, undefined);
+  assert.equal(corrected.validation.status, "NEEDS_REVIEW");
+
+  const rechecked = reviewPassportFact({
+    passport: corrected.passport,
+    factId: "fact-price-corrected",
+    decision: { action: "RECHECK", rationale: "Цена повторно сверена с доступным источником." },
+    reviewerId: "manager-1",
+    reviewedAt: at,
+    createId: () => "evidence-price-recheck",
+  });
+  assert.equal(rechecked.reviewedFact.status, "CANDIDATE");
+  assert.equal(rechecked.reviewedFact.checkedAt, at);
+
+  const approved = reviewPassportFact({
+    passport: rechecked.passport,
+    factId: "fact-price-corrected",
+    decision: { action: "APPROVE" },
+    reviewerId: "manager-1",
+    reviewedAt: at,
+    createId: () => "unused",
+  });
+  assert.equal(approved.reviewedFact.status, "OPERATOR_CONFIRMED");
+  assert.equal(approved.reviewedFact.checkEvidenceId, "evidence-price-recheck");
+  assert.equal(approved.validation.status, "VALID");
+});
+
 test("approval is blocked when the source authority cannot confirm the field", () => {
   const input = passport();
   input.sources = input.sources.map((source) => source.id === "source-project"
