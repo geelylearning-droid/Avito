@@ -167,6 +167,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
     }));
   const ctaActions = description.match(CTA_ACTION) ?? [];
   const ctaExactlyOne = ctaActions.length === 1 && intelligence.quality.cta.isFinal;
+  const ctaSpecific = !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
   const slaInCopy = !!selectedAsset?.deliverySla &&
     description.toLocaleLowerCase("ru").includes(selectedAsset.deliverySla.toLocaleLowerCase("ru"));
   const ctaDescribesValue = !!selectedAsset?.deliverableSummary &&
@@ -257,7 +258,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "L2_VALUE_AND_SLA",
       criterion: "LEAD_MAGNET",
-      passed: !!selectedAsset && ctaDescribesValue && slaInCopy && ctaExactlyOne,
+      passed: !!selectedAsset && ctaDescribesValue && slaInCopy && ctaExactlyOne && ctaSpecific,
       evidence: selectedAsset ? [selectedAsset.deliverableSummary ?? "", selectedAsset.deliverySla ?? ""] : [],
       failure: "Единственный CTA должен назвать пользу/состав материала и подтверждённый срок его предоставления.",
     },
@@ -279,7 +280,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "C2_MANDATORY_FIELDS_AND_CTA",
       criterion: "COMPLIANCE",
-      passed: blockers.length === 0 && deliveryExpressed && dealExpressed && finishExpressed && priceExpressed && locationExpressed && ctaExactlyOne,
+      passed: blockers.length === 0 && deliveryExpressed && dealExpressed && finishExpressed && priceExpressed && locationExpressed && ctaExactlyOne && ctaSpecific,
       evidence: [
         ...[...required.entries()].filter(([, fact]) => !!fact).map(([key]) => "mandatory:" + key),
         ...(deliveryExpressed ? ["delivery-in-copy"] : []),
@@ -288,8 +289,9 @@ export function evaluateNewBuildCopyAcceptance(input: {
         ...(priceExpressed ? ["price-in-copy"] : []),
         ...(locationExpressed ? ["location-in-copy"] : []),
         ...(ctaExactlyOne ? ["exactly-one-final-cta"] : []),
+        ...(ctaSpecific ? ["cta-specific"] : []),
       ],
-      failure: "Проверьте обязательные поля новостройки, наличие срока сдачи в тексте и ровно одного CTA.",
+      failure: "Проверьте обязательные поля новостройки, наличие срока сдачи в тексте и ровно одного конкретного CTA.",
     },
   ];
 
@@ -306,6 +308,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (servicePhrases) blockers.push("service_text_in_description");
   if (genericHeading) blockers.push("generic_section_heading");
   if (ctaActions.length !== 1) blockers.push("cta_count_must_equal_one");
+  if (!ctaSpecific) blockers.push("cta_not_specific");
   if (!selectedAsset) blockers.push("ready_lead_magnet_missing");
   if (selectedAsset && (!ctaDescribesValue || !slaInCopy)) blockers.push("lead_magnet_value_or_sla_missing");
   if (distanceOnlyClaims.length) blockers.push("distance_without_walking_time");
