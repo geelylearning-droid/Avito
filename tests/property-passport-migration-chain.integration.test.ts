@@ -298,7 +298,31 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(feedbackHistoryResponse.status, 200);
         const feedbackHistory = await feedbackHistoryResponse.json() as { feedback: Array<{ decision: string }> };
 
+
         assert.equal(feedbackHistory.feedback.length, 2, "store and HTTP feedback events must both be retained");
+        const secondVersionFeedbackResponse = await fetch(studioUrl + "/api/versions/" + editedId + "/critic-feedback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            issueCode: "angle_buyer_goal_supports_investment_angle",
+            route: "BUYER_STRATEGY",
+            severity: "REVIEW",
+            reason: "Инвестиционный угол расходится с задачей покупателя.",
+            suggestedAction: "Верните аргументацию к Buyer Brief.",
+            decision: "ACCEPTED",
+            rationale: "Согласен: у покупателя сценарий первого жилья.",
+            reviewerLabel: "Synthetic second operator",
+          }),
+        });
+        assert.equal(secondVersionFeedbackResponse.status, 201);
+        const patternsResponse = await fetch(studioUrl + "/api/critic-feedback/patterns");
+        assert.equal(patternsResponse.status, 200);
+        const patternsBody = await patternsResponse.json() as { patterns: Array<{ issueCode: string; totalCount: number; distinctContentVersions: number; patternStatus: string }> };
+        const repeatedPattern = patternsBody.patterns.find(item => item.issueCode === "angle_buyer_goal_supports_investment_angle");
+        assert.ok(repeatedPattern, "repeated feedback across content versions must surface for human review");
+        assert.equal(repeatedPattern.totalCount, 3);
+        assert.equal(repeatedPattern.distinctContentVersions, 2);
+        assert.equal(repeatedPattern.patternStatus, "REJECTED_PATTERN_CANDIDATE");
         await assert.rejects(
           () => pool.query("UPDATE content_critic_feedback SET rationale='tampered rationale' WHERE id=$1", [feedbackBody.feedback.id]),
           /append-only/i,
