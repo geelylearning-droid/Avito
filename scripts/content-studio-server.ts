@@ -106,7 +106,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 .hint{font-size:11px;color:#81877f;line-height:1.5;margin:12px 0 0}.results-head{display:flex;justify-content:space-between;align-items:center;margin:2px 0 14px}.results-head h2{font-size:17px;margin:0}.muted{font-size:12px;color:#858b82}
 .empty{border:1px dashed #cfd5ca;border-radius:18px;padding:54px 28px;text-align:center;color:#7b8278;background:#fafbf8}.empty strong{display:block;color:#424b40;font-size:16px;margin-bottom:8px}
 .cards{display:grid;gap:14px}.result{padding:20px}.result-top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}.angle{font-size:11px;font-weight:800;letter-spacing:.06em;color:#53694d}.verdict{font-size:11px;padding:6px 9px;border-radius:99px;background:#edf0e9;color:#53604e}.verdict.review{background:#fff2d9;color:#88601b}.verdict.block{background:#fde8e6;color:#a33d35}
-.result input,.result textarea{width:100%;border:1px solid #e5e8e1;border-radius:9px;padding:11px 12px;font:inherit;font-size:14px;margin-bottom:9px}.result input{font-weight:750;font-size:16px}.result textarea{min-height:155px;line-height:1.55;resize:vertical}.issues{font-size:12px;color:#866326;margin:2px 0 12px;padding-left:17px}.result-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}.copy{background:#edf1e9;color:#344a35}.facts{font-size:11px;color:#899087;margin-top:12px}.notice{display:none;padding:12px 14px;background:#fff1dc;border-radius:10px;color:#805b1b;font-size:13px;margin-bottom:14px}.photo-panel{margin-top:18px;background:#fff;border:1px solid #e7e9e3;border-radius:18px;padding:20px}.advanced-tools{margin:0 0 20px}.advanced-tools>summary{cursor:pointer;font-size:15px;font-weight:750;color:#354634;list-style:none}.advanced-tools>summary::-webkit-details-marker{display:none}.advanced-tools>summary:after{content:"＋";float:right;color:#71816b}.advanced-tools[open]>summary:after{content:"−"}.advanced-tools-content>.photo-panel{margin:0 0 16px}.advanced-tools-content>.photo-panel:last-child{margin-bottom:0}.manual-fallback{margin:18px 0}.manual-fallback>summary{cursor:pointer;font-size:15px;font-weight:750;color:#354634;list-style:none}.manual-fallback>summary::-webkit-details-marker{display:none}.manual-fallback>summary:after{content:"＋";float:right;color:#71816b}.manual-fallback[open]>summary:after{content:"−"}.photo-panel h2{font-size:17px;margin:0 0 8px}.photo-panel p{font-size:12px;color:#737b70;line-height:1.5}.photo-upload{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}.photo-upload input{max-width:100%;font-size:13px}.photo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}.photo-card{border:1px solid #e5e8e1;border-radius:12px;padding:12px;min-width:0}.photo-card img{width:100%;height:150px;object-fit:cover;border-radius:8px;background:#f1f2ef}.photo-card strong{display:block;font-size:13px;margin:10px 0 6px;overflow-wrap:anywhere}.photo-score{font-size:12px;color:#52694e;font-weight:700}.photo-feedback{font-size:12px;line-height:1.5;color:#5f665d}
+.result input,.result textarea{width:100%;border:1px solid #e5e8e1;border-radius:9px;padding:11px 12px;font:inherit;font-size:14px;margin-bottom:9px}.result input{font-weight:750;font-size:16px}.result textarea{min-height:155px;line-height:1.55;resize:vertical}.issues{font-size:12px;color:#866326;margin:2px 0 12px;padding-left:17px}.result-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}.copy{background:#edf1e9;color:#344a35}.facts{font-size:11px;color:#899087;margin-top:12px}.notice{display:none;padding:12px 14px;background:#fff1dc;border-radius:10px;color:#805b1b;font-size:13px;margin-bottom:14px}.photo-panel{margin-top:18px;background:#fff;border:1px solid #e7e9e3;border-radius:18px;padding:20px}.advanced-tools{margin:0 0 20px}.advanced-tools>summary{cursor:pointer;font-size:15px;font-weight:750;color:#354634;list-style:none}.advanced-tools>summary::-webkit-details-marker{display:none}.advanced-tools>summary:after{content:"＋";float:right;color:#71816b}.advanced-tools[open]>summary:after{content:"−"}.advanced-tools-content>.photo-panel{margin:0 0 16px}.advanced-tools-content>.photo-panel:last-child{margin-bottom:0}.manual-fallback{margin:18px 0}.manual-fallback>summary{cursor:pointer;font-size:15px;font-weight:750;color:#354634;list-style:none}.manual-fallback>summary::-webkit-details-marker{display:none}.manual-fallback>summary:after{content:"＋";float:right;color:#71816b}.manual-fallback[open]>summary:after{content:"−"}.photo-panel h2{font-size:17px;margin:0 0 8px}.photo-panel p{font-size:12px;color:#737b70;line-height:1.5}.photo-upload{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}.photo-upload input{max-width:100%;font-size:13px}.photo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}.photo-card{border:1px solid #e5e8e1;border-radius:12px;padding:12px;min-width:0}.photo-card img{width:100%;height:150px;object-fit:cover;border-radius:8px;background:#f1f2ef}.photo-card strong{display:block;font-size:13px;margin:10px 0 6px;overflow-wrap:anywhere}.photo-score{font-size:12px;color:#52694e;font-weight:700}.photo-feedback{font-size:12px;line-height:1.5;color:#5f665d}.analytics-panel{margin:22px 0;background:#fff;border:1px solid #e7e9e3;border-radius:18px;padding:20px}.analytics-panel>summary{cursor:pointer;font-weight:800;font-size:17px;color:#354634;list-style:none}.analytics-panel>summary::-webkit-details-marker{display:none}.analytics-panel>summary:after{content:"＋";float:right;color:#71816b}.analytics-panel[open]>summary:after{content:"−"}.analytics-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}.analytics-kpi{border:1px solid #e7e9e3;border-radius:12px;padding:13px}.analytics-kpi strong{display:block;font-size:22px;letter-spacing:-.03em}.analytics-kpi span{font-size:11px;color:#737b70}.analytics-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.analytics-filters .field{margin:0}.analytics-actions{display:flex;gap:8px;align-items:center;margin-top:14px}.analytics-result{margin-top:16px;border-top:1px solid #edf0e9;padding-top:14px}.analytics-signal{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #edf0e9}.analytics-signal:last-child{border-bottom:0}.analytics-signal small{display:block;color:#737b70;font-size:11px;margin-top:4px}.analytics-delta{font-weight:800;font-variant-numeric:tabular-nums}.analytics-note{font-size:12px;color:#737b70;line-height:1.55;background:#f7f8f5;border-radius:10px;padding:12px;margin-top:14px}.analytics-error{color:#a33d35;font-size:13px;margin-top:12px}@media(max-width:850px){.analytics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.analytics-grid,.analytics-filters{grid-template-columns:1fr}}
 @media(max-width:850px){.layout{grid-template-columns:1fr}.panel{position:static}.shell{padding:22px 14px 50px}h1{font-size:28px}header{margin-bottom:24px}}
 </style></head><body><main class="shell">
 <header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header>
@@ -119,7 +119,36 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     <a class="copy" href="#passport-copy-generation">3. Создание объявления</a>
     <a class="copy" href="#passport-copy-results">4. Проверка и экспорт</a>
     <a class="copy" href="#passport-version-history">5. История паспорта и решение менеджера</a>
+    <a class="copy" href="#listing-analytics">6. Аналитика объявлений</a>
   </nav>
+</section>
+<section id="listing-analytics" style="margin-top:24px">
+  <details class="analytics-panel">
+    <summary>Аналитика объявлений — сравнение сопоставимых объектов</summary>
+    <p class="hint">Выберите сегмент, чтобы система сравнила контентные признаки только среди близких по характеристикам объектов. Аналитика не объявляет победителя, если нет достаточного числа сопоставимых объявлений.</p>
+    <form id="listing-analytics-form">
+      <div class="analytics-filters">
+        <div class="field"><label for="analytics-complex">Жилой комплекс</label><input id="analytics-complex" maxlength="160" placeholder="Название ЖК"></div>
+        <div class="field"><label for="analytics-property-type">Тип недвижимости</label><select id="analytics-property-type"><option value="">Любой тип</option><option value="apartment">Квартира</option><option value="studio">Студия</option><option value="townhouse">Таунхаус</option><option value="house">Дом</option></select></div>
+        <div class="field"><label for="analytics-rooms">Количество комнат</label><select id="analytics-rooms" multiple size="4"><option value="0">Студия</option><option value="1">1 комната</option><option value="2">2 комнаты</option><option value="3">3 комнаты</option><option value="4">4 комнаты</option><option value="5">5+ комнат</option></select></div>
+        <div class="field"><label>Площадь, м²</label><div class="twocol"><input id="analytics-min-area" type="number" min="0" step="0.1" placeholder="От"><input id="analytics-max-area" type="number" min="0" step="0.1" placeholder="До"></div></div>
+        <div class="field"><label>Цена за м², ₽</label><div class="twocol"><input id="analytics-min-sqm" type="number" min="0" step="1000" placeholder="От"><input id="analytics-max-sqm" type="number" min="0" step="1000" placeholder="До"></div></div>
+        <div class="field"><label>Полная стоимость, ₽</label><div class="twocol"><input id="analytics-min-total" type="number" min="0" step="100000" placeholder="От"><input id="analytics-max-total" type="number" min="0" step="100000" placeholder="До"></div></div>
+      </div>
+      <div class="analytics-actions"><button class="primary" id="analytics-apply" type="submit" style="width:auto">Анализировать сегмент</button><button class="copy" id="analytics-reset" type="button">Сбросить</button></div>
+    </form>
+    <p id="analytics-status" class="hint" aria-live="polite">Задайте фильтры и запустите анализ. Без фильтров будет рассмотрена вся доступная выборка.</p>
+    <div id="analytics-output" hidden>
+      <div class="analytics-grid">
+        <div class="analytics-kpi"><strong id="analytics-loaded">—</strong><span>Наблюдений загружено</span></div>
+        <div class="analytics-kpi"><strong id="analytics-filtered">—</strong><span>Объявлений в сегменте</span></div>
+        <div class="analytics-kpi"><strong id="analytics-with-conversion">—</strong><span>С измеренной конверсией</span></div>
+      </div>
+      <div class="analytics-result"><h3 style="margin:0 0 8px">Сопоставленные контентные признаки</h3><p class="hint">Разница конверсии внутри сопоставимых групп по типу, ЖК, комнатности, площади, цене за м² и полной стоимости. Это ассоциация, а не доказанный эффект текста.</p><div id="analytics-adjusted-signals"></div></div>
+      <div class="analytics-note" id="analytics-evidence-note"></div>
+    </div>
+    <p id="analytics-error" class="analytics-error" role="alert"></p>
+  </details>
 </section>
 <section id="passport-workspace" style="margin:24px 0 0">
   <div class="results-head"><h2>Паспорт ЖК — загрузка и разбор документа</h2><span class="muted">Отдельный черновик паспорта</span></div>
@@ -1738,6 +1767,60 @@ document.getElementById("passport-candidate-results").addEventListener("click",a
 });
 
 
+
+const analyticsForm=document.getElementById("listing-analytics-form");
+if(analyticsForm){
+ const analyticsStatus=document.getElementById("analytics-status");
+ const analyticsError=document.getElementById("analytics-error");
+ const analyticsOutput=document.getElementById("analytics-output");
+ const analyticsText=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+ const analyticsNumber=id=>{const value=document.getElementById(id).value.trim();return value===""?undefined:Number(value);};
+ const analyticsPercent=value=>(value*100).toLocaleString("ru-RU",{maximumFractionDigits:2})+"%";
+ const analyticsFeatureNames={
+  TITLE_HAS_NUMERIC_DETAIL:"Числовая конкретика в заголовке",
+  TITLE_HAS_LOCATION_SIGNAL:"Указание локации в заголовке",
+  DESCRIPTION_HAS_CTA:"Призыв к действию в описании",
+  DESCRIPTION_HAS_HOOK:"Сильное начало описания",
+  DESCRIPTION_HAS_STRUCTURE:"Структура описания",
+  SEMANTIC_DIVERSITY_HIGH:"Семантическое разнообразие",
+  VERIFIED_FACT_COVERAGE_HIGH:"Покрытие подтверждёнными фактами",
+  COVER_STRONG:"Сильная обложка",
+  PHOTO_COUNT_HIGH:"Количество фотографий",
+  FAST_RESPONSE:"Быстрый ответ менеджера"
+ };
+ const runListingAnalytics=async()=>{
+  analyticsError.textContent="";analyticsOutput.hidden=true;analyticsStatus.textContent="Загружаем выборку и рассчитываем сопоставимые группы…";
+  const params=new URLSearchParams();
+  const complex=document.getElementById("analytics-complex").value.trim();
+  const propertyType=document.getElementById("analytics-property-type").value;
+  if(complex)params.set("complex",complex);
+  if(propertyType)params.set("propertyType",propertyType);
+  for(const option of document.getElementById("analytics-rooms").selectedOptions)params.append("rooms",option.value);
+  const fields=[["minAreaM2","analytics-min-area"],["maxAreaM2","analytics-max-area"],["minPricePerM2Rubles","analytics-min-sqm"],["maxPricePerM2Rubles","analytics-max-sqm"],["minTotalPriceRubles","analytics-min-total"],["maxTotalPriceRubles","analytics-max-total"]];
+  for(const [key,id] of fields){const value=analyticsNumber(id);if(value!==undefined){if(!Number.isFinite(value)||value<0)throw new Error("Проверьте числовые границы фильтров.");params.set(key,String(value));}}
+  const response=await fetch("/api/listing-conversion-intelligence?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить аналитику.");
+  document.getElementById("analytics-loaded").textContent=String(data.sample.loaded);
+  document.getElementById("analytics-filtered").textContent=String(data.sample.filtered);
+  document.getElementById("analytics-with-conversion").textContent=String(data.sample.withConversion);
+  const adjusted=(data.signals||[]).filter(signal=>typeof signal.adjustedDelta==="number");
+  const target=document.getElementById("analytics-adjusted-signals");
+  if(adjusted.length){
+   target.innerHTML=adjusted.map(signal=>{
+    const delta=signal.adjustedDelta,sign=delta>0?"+":"";
+    const direction=delta>0?"связано с более высокой конверсией":delta<0?"связано с более низкой конверсией":"разницы не обнаружено";
+    const sample=(signal.matchedListingsWithFeature||0)+(signal.matchedListingsWithoutFeature||0);
+    return '<div class="analytics-signal"><div><strong>'+analyticsText(analyticsFeatureNames[signal.feature]||signal.feature)+'</strong><small>'+direction+' · '+sample+' объявлений · '+signal.matchedCohorts+' сопоставленных групп</small></div><div class="analytics-delta">'+sign+analyticsPercent(delta)+'</div></div>';
+   }).join("");
+  }else{
+   target.innerHTML='<div class="empty" style="padding:24px"><strong>Пока недостаточно сопоставимых данных</strong>В этой выборке нет признаков, прошедших минимальные требования по числу объявлений и группам сравнения. Расширьте период или сегмент, не смешивая несопоставимые объекты.</div>';
+  }
+  document.getElementById("analytics-evidence-note").textContent="Загружено "+data.sample.loaded+" наблюдений; после фильтров осталось "+data.sample.filtered+"; измеренная view-to-contact конверсия есть у "+data.sample.withConversion+". Скорректированные различия показываются только при наличии всех шести характеристик и минимум двух сопоставленных групп. Даже такой результат остаётся наблюдательной ассоциацией: он не доказывает, что именно текст вызвал изменение конверсии. Не учитываются автоматически все возможные внешние факторы — продвижение, позиция в выдаче, сезонность и скорость обработки.";
+  analyticsOutput.hidden=false;analyticsStatus.textContent="Анализ завершён. Показываем только выводы, прошедшие правила сопоставимости.";
+ };
+ analyticsForm.addEventListener("submit",event=>{event.preventDefault();runListingAnalytics().catch(error=>{analyticsOutput.hidden=true;analyticsStatus.textContent="Анализ не выполнен.";analyticsError.textContent=error instanceof Error?error.message:"Неизвестная ошибка аналитики.";});});
+ document.getElementById("analytics-reset").addEventListener("click",()=>{analyticsForm.reset();analyticsError.textContent="";analyticsOutput.hidden=true;analyticsStatus.textContent="Фильтры сброшены. Запустите анализ, чтобы увидеть общую выборку.";});
+}
 </script></body></html>`;
 
 function sendJson(res: import("node:http").ServerResponse, status: number, value: unknown): void {

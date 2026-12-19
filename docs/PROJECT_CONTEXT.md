@@ -36,6 +36,7 @@ Implemented in the repository:
 - Edit/re-review, immutable content versions, history, version-bound manager decisions and Avito-ready export.
 - System-owned alternatives; one primary draft is the default manager experience.
 - Focused CI and disposable PostgreSQL integration coverage for selected repository workflows.
+- A collapsed, optional listing-analytics workspace is available in Content Studio. It calls the existing conversion-intelligence API, filters by complex/type/rooms/area/price per m²/total price, and displays only sufficiently supported matched associations; it is not a causal winner-ranking or live-data guarantee.
 
 Do not infer that all these capabilities have passed a real browser journey or live agency acceptance. CI proves only the checks actually executed.
 

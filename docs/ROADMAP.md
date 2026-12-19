@@ -64,6 +64,8 @@ Do not add another generator, critic, scoring layer, workflow, dashboard or subs
 
 ## 6. Staged north-star capabilities and explicit gates
 
+Owner-approved analytics extension: Content Studio now exposes the existing listing-conversion intelligence as an optional, collapsed workspace with segment filters (complex, property type, rooms, area, price per m² and total price). It reports only sufficiently supported matched associations and sample coverage; observational evidence is not causal lift. Live Avito/CRM availability and browser/operator acceptance remain unverified.
+
 These capabilities belong to the product vision, but are not all first-release blockers:
 
 - **Operational automation:** support a future responsible operator or unattended routine processing after the owner workflow is reliable.
