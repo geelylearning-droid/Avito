@@ -20,3 +20,18 @@ test("publication remains disabled instead of guessing an endpoint", () => {
     /not executable/,
   );
 });
+
+test("Messenger endpoints remain non-executable until real-estate account entitlement is verified", () => {
+  for (const operation of [
+    AVITO_OPERATIONS.messengerChats,
+    AVITO_OPERATIONS.messengerMessages,
+    AVITO_OPERATIONS.messengerSendText,
+    AVITO_OPERATIONS.messengerWebhookSubscribe,
+  ]) {
+    assert.equal(operation.evidence, "CONFIRMED_SCHEMA_AUDIT");
+    assert.equal(operation.executable, false);
+    assert.throws(() => requireExecutableOperation(operation), /not executable/);
+  }
+  assert.equal(AVITO_OPERATIONS.messengerSendText.mutation, true);
+  assert.equal(AVITO_OPERATIONS.messengerWebhookSubscribe.mutation, true);
+});
