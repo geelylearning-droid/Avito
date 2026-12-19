@@ -55,6 +55,12 @@ A manually recorded operator action must be labelled `OPERATOR_RECORDED`, not re
 - Do not use operator self-report or internal send intent as authoritative evidence for causal A/B claims.
 - A delivery receipt must not grant listing publication approval or change property-fact provenance.
 
+## Outbound-send approval boundary
+
+The repository already has an `ActionPlan` / `Approval` contract and `evaluateExecutionGate`. It validates the plan payload hash, plan/approval identity, authorized approval actor, expiry, idempotency key and execution policy. The Messenger integration should reuse this boundary rather than creating a separate send-approval store.
+
+For every API-backed outbound send, the plan must set `requiresApproval: true`, use a short expiry, include the exact artifact hash and passport/content versions plus the destination conversation reference in the approved payload, and require an authorized human actor. A changed artifact, message body or destination must produce a new payload hash and invalidate the old approval. The execution adapter must reconcile uncertain sends by message history before any retry. Approval confirms permission to attempt the send; it does not prove that the send was accepted, delivered or read.
+
 ## Implementation recommendation
 
 1. Keep P1.49's passport-bound readiness gate as a prerequisite.
