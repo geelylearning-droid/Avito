@@ -147,3 +147,13 @@ Measure the real task time and the number of manual corrections during operator 
 
 1. Ensure the saved edited revision can be reopened from history and its status is visible without conflating editorial PASS with human publication approval.
 2. Complete browser/operator acceptance in a configured environment; record real blockers rather than adding speculative modules.
+
+
+## Version reopening and operator acceptance — implementation
+
+- Saved passport-backed versions can be reopened in the passport editor only when their original passport version is still the current version and the linked lot still exists. The editor restores the selected lot and construction stage; edits are rechecked through the existing pipeline and saved as a new immutable content version.
+- Each saved version now exposes three distinct states: editorial compliance, New Build Acceptance, and human operator decision. Selecting a primary version or recording that it was applied to an Avito listing is not treated as human approval.
+- The New Build Acceptance report is persisted in the content version's generator metadata for both initial passport generation and passport re-review. A generic history edit invalidates the stored acceptance report because it has not rerun the critic.
+- Human decisions are append-only records in `content_operator_reviews`. Approval is rejected server-side unless editorial compliance is `PASSED` and New Build Acceptance is `READY` with no hard blockers. `REJECTED` and `NEEDS_CHANGES` decisions remain available for any version.
+- Migration required: `migrations/0059_content_operator_reviews.sql`. Existing deployments must apply it before loading history or saving operator decisions.
+- This remains an implementation change, not browser/operator acceptance. No live OpenAI request or publication was performed.
