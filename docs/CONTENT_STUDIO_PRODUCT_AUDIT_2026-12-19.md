@@ -178,3 +178,12 @@ The owner has no computer or local development environment and does not want pai
 - Continue with work that can be delivered and checked in the repository and its existing GitHub Actions: simplify the manager journey, improve deterministic synthetic examples without weakening factual gates, improve copy/export, strengthen fact-to-claim traceability, and fix concrete defects.
 - Do not treat deferred runtime verification as a reason to stop product development or as the next action assigned to the owner.
 - Existing direct-main commits do not automatically imply CI success. Use a CI run when available and report its actual state; never infer success from the absence of a run.
+
+
+## Pre-generation passport readiness — implementation
+
+- Added a read-only readiness endpoint that loads the latest passport version and reuses the same `preparePassportNewBuildCopywriterInput` preflight as generation.
+- The manager-facing panel refreshes when the selected apartment or construction stage changes. It shows the exact passport version, selected lot, count of trusted facts passed to the copywriter, intake status, blocking issues and review warnings.
+- A hard-blocked lot disables the generation action before an OpenAI request can be made. REVIEW warnings remain visible but do not silently become blockers.
+- The endpoint does not initialize or call the model and does not incur API usage. The generation endpoint still repeats the mandatory server-side checks; the panel is explanatory, not an authorization bypass.
+- Repository implementation only; browser rendering and PostgreSQL runtime behavior remain unverified under the current no-hosting constraint.
