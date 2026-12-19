@@ -127,16 +127,23 @@ function evaluateAngleConformance(
       { id: "CORE_FACTS_IN_OPENING", passed: coreCount >= 2, evidence: core.filter((fact) => expressed(fact, opening)).map((fact) => "fact:" + fact!.key), failure: "В первом экране должны быть минимум два факта из комнатности, площади и этажа." },
     ];
   } else if (angle === "LIFESTYLE") {
+    // Total apartment area alone is not a lifestyle feature. Require a
+    // functional/room-specific fact that can support an everyday-use explanation.
     const featureFacts = facts.filter((fact) =>
       isTrustedAngleFact(fact) &&
-      /(?:AreaM2|layout|storage|pantry|balcony|loggia|courtyard|yard|ceiling|window|terrace)/i.test(fact.key) &&
+      /(?:^kitchen(?:Living)?AreaM2$|^bedroom(?:One|Two)?AreaM2$|layout|storage|pantry|balcony|loggia|courtyard|yard|ceiling|window|terrace)/i.test(fact.key) &&
       isVerifiedFactExpressedInText(fact, text),
     );
-    const practicalExplanation = /(?:разделить|разместить|организовать|использовать|зона\s+для|место\s+для|предусмотрен[аоы]?\s+для|можно\s+выделить)/i.test(text);
+    const practicalPattern = /(?:разделить|разместить|организовать|использовать|зона\\s+для|место\\s+для|предусмотрен[аоы]?\\s+для|можно\\s+выделить)/i;
+    const sentences = text.split(/(?<=[.!?])\\s+/u);
+    const practicalSentences = featureFacts.flatMap((fact) =>
+      sentences.filter((sentence) => isVerifiedFactExpressedInText(fact, sentence) && practicalPattern.test(sentence)),
+    );
+    const practicalExplanation = practicalSentences.length > 0;
     hasAngleEvidence = featureFacts.length > 0;
     checks = [
-      { id: "GROUNDED_FEATURE", passed: featureFacts.length > 0, evidence: featureFacts.map((fact) => "fact:" + fact.key), failure: "В lifestyle-варианте не раскрыта конкретная подтверждённая особенность квартиры или комплекса." },
-      { id: "PRACTICAL_USE_EXPLANATION", passed: practicalExplanation, evidence: practicalExplanation ? ["practical-use explanation detected"] : [], failure: "После характеристики нужно объяснить её практическое использование, не приписывая неподтверждённые преимущества." },
+      { id: "GROUNDED_FEATURE", passed: featureFacts.length > 0, evidence: featureFacts.map((fact) => "fact:" + fact.key), failure: "В lifestyle-варианте нет подтверждённой функциональной особенности: одной общей площади квартиры недостаточно." },
+      { id: "PRACTICAL_USE_EXPLANATION", passed: practicalExplanation, evidence: practicalSentences.map((sentence) => "sentence:" + sentence.slice(0, 160)), failure: "В том же предложении, где названа подтверждённая особенность, объясните её практическое использование без неподтверждённых преимуществ." },
     ];
   } else {
     const entryFacts = facts.filter((fact) => {
