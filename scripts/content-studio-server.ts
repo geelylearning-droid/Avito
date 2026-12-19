@@ -1043,7 +1043,7 @@ function passportRenderCopyVariant(variant,saved){
   '<div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(variant.title)+'"></div>'+
   '<div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div>'+
   '<button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button>'+
-  '<p class="hint" data-version-export-status>Версия: '+esc(variant.id||"не сохранена")+' · автопроверки: '+(ready?"пройдены":"не пройдены")+' · решение менеджера: не принято · публикация: запрещена.</p>'+
+  '<p class="hint" data-version-export-status>Версия: '+esc(variant.id||"не сохранена")+' · автопроверки: '+(ready?"пройдены":"не пройдены")+' · решение менеджера: не принято · допуск к ручной публикации: не одобрен · размещение на Avito: вручную.</p>'+
   '<div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать объявление целиком</button>'+(saved&&variant.id?'<button class="copy" type="button" data-open-manager-review data-property-id="'+esc(variant.generator?.propertyId||"")+'">Перейти к решению менеджера</button>':"")+'</div>'+
   '<p class="hint" data-passport-edit-status>Изменения сохраняются отдельной версией только после повторной проверки.</p>'+
   '<section><h4>Аргумент для покупателя</h4><p>'+esc(strategy.primaryArgument||"Не задан — вариант требует редакторской проверки.")+'</p>'+
@@ -1082,7 +1082,7 @@ async function passportGenerateFromSelectedLot(){
    results.innerHTML=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
    return;
   }
-  status.textContent="Создано вариантов: "+data.variants.length+" · паспорт v"+data.passportVersion+" · сохранено: "+(data.saved?"да":"нет")+" · автопроверки пройдены: "+(data.automatedChecksPassed?"да, минимум у одного варианта":"нет")+" · решение менеджера: не принято · публикация: запрещена до одобрения.";
+  status.textContent="Создано вариантов: "+data.variants.length+" · паспорт v"+data.passportVersion+" · сохранено: "+(data.saved?"да":"нет")+" · автопроверки пройдены: "+(data.automatedChecksPassed?"да, минимум у одного варианта":"нет")+" · решение менеджера: не принято · допуск к ручной публикации: не одобрен · размещение на Avito: вручную.";
   const issueCards=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.severity)+' · '+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
   const structured=data.displayedCharacteristics||[];
   const structuredCard='<article class="result" data-structured-characteristics><h3>Характеристики для Avito</h3><p class="hint">Эти значения получены из подтверждённых фактов выбранной квартиры. Переносите их в структурированные поля объявления, а не дублируйте все значения в описании.</p><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>';
@@ -1203,7 +1203,7 @@ passportCopyResults.addEventListener("click",async(event)=>{
   const exportStatus=card.querySelector("[data-version-export-status]");
   if(exportStatus)exportStatus.textContent="Версия: "+data.versionId+" · автопроверки: "+(data.automatedChecksPassed?"пройдены":"не пройдены")+" · решение менеджера: не принято · публикация: запрещена.";
   const readiness=data.complianceStatus==="BLOCKED"?"Не готово: есть блокирующие условия.":ready?"Автоматические проверки пройдены. Требуется отдельное решение менеджера.":"Требуется редакторская проверка: есть замечания или недостающие данные.";
-  status.textContent="Сохранено как новая версия · "+data.complianceStatus+" · замечаний: "+issues.length+" · блокеров готовности: "+blockers.length+(data.automatedChecksPassed?" · автоматические проверки пройдены":" · автоматические проверки не пройдены")+" · решение менеджера: не принято · публикация: запрещена. Исходная версия сохранена в истории.";
+  status.textContent="Сохранено как новая версия · "+data.complianceStatus+" · замечаний: "+issues.length+" · блокеров готовности: "+blockers.length+(data.automatedChecksPassed?" · автоматические проверки пройдены":" · автоматические проверки не пройдены")+" · решение менеджера: не принято · допуск к ручной публикации: не одобрен · размещение на Avito: вручную. Исходная версия сохранена в истории.";
   const readinessNode=card.querySelector("[data-passport-edit-readiness]");
   if(readinessNode)readinessNode.innerHTML="<strong>Готовность:</strong> "+esc(readiness);
   const summaryNode=card.querySelector("[data-passport-edit-issue-summary]");
