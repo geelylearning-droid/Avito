@@ -138,6 +138,46 @@ function stringFact(facts: readonly VerifiedPropertyFact[], key: string): string
   return typeof fact?.value === "string" && fact.value.trim() ? fact.value.trim() : undefined;
 }
 
+function formatDisplayedCharacteristicValue(value: string | number): string {
+  const raw = String(value).trim();
+  const numeric = Number(raw.replace(/[\s\u00a0]/g, "").replace(",", "."));
+  return raw && Number.isFinite(numeric)
+    ? new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(numeric).replace(/\u00a0/g, " ")
+    : raw;
+}
+
+/**
+ * Builds the exact structured-field labels/values used by the new-build listing
+ * review surface. Only verified, lot-scoped facts supplied by the passport adapter
+ * can enter this list.
+ */
+export function buildDisplayedCharacteristics(
+  facts: readonly Pick<VerifiedPropertyFact, "key" | "value">[],
+): string[] {
+  const values = new Map(facts.map((fact) => [fact.key, fact.value]));
+  const result: string[] = [];
+  const rooms = values.get("rooms");
+  const area = values.get("areaM2");
+  const floor = values.get("floor");
+  const floorsTotal = values.get("floorsTotal");
+  const price = values.get("priceRubles");
+  const delivery = values.get("deliveryDate");
+  const finish = values.get("finishComposition");
+
+  if (rooms !== undefined) result.push("Количество комнат: " + formatDisplayedCharacteristicValue(rooms));
+  if (area !== undefined) result.push("Общая площадь: " + formatDisplayedCharacteristicValue(area) + " м²");
+  if (floor !== undefined) {
+    result.push("Этаж: " + formatDisplayedCharacteristicValue(floor) +
+      (floorsTotal !== undefined ? " из " + formatDisplayedCharacteristicValue(floorsTotal) : ""));
+  } else if (floorsTotal !== undefined) {
+    result.push("Этажность дома: " + formatDisplayedCharacteristicValue(floorsTotal));
+  }
+  if (price !== undefined) result.push("Цена: " + formatDisplayedCharacteristicValue(price) + " ₽");
+  if (delivery !== undefined) result.push("Срок сдачи: " + String(delivery).trim());
+  if (finish !== undefined) result.push("Отделка: " + String(finish).trim());
+  return result.filter((item) => item.length > 3);
+}
+
 export function preparePassportNewBuildCopywriterInput(
   input: GeneratePassportNewBuildCopyInput,
 ): PassportCopywriterPreparation {
@@ -221,6 +261,7 @@ export function preparePassportNewBuildCopywriterInput(
     facts,
     ...(input.audience ? { audience: input.audience } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
+    displayedCharacteristics: buildDisplayedCharacteristics(facts),
     maxTitleLength: input.maxTitleLength ?? 50,
     newBuild: true,
     ...(input.editorialGuidance?.length ? { editorialGuidance: input.editorialGuidance } : {}),

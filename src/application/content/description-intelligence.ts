@@ -176,7 +176,7 @@ function normalizeCharacteristicText(value: string): string {
     .replace(/ё/g, "е")
     .replace(/[–—−]/g, "-")
     .replace(/[^a-zа-я0-9.,%₽/ -]/gi, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 function analyzeCharacteristicsOverlap(

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { PropertyPassportDraft } from "../src/domain/property-passport.js";
 import { toNewBuildIntakeProfile } from "../src/integrations/property-collector/passport-newbuild-intake-adapter.js";
-import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
+import { buildDisplayedCharacteristics, generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
 import type { CopywriterModel } from "../src/application/content/ai-copywriter.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
@@ -1115,4 +1115,24 @@ test("LIVE ACCEPTANCE: compare two synthetic Buyer Briefs through the existing O
       );
     }
   }
+});
+
+
+test("passport copywriter passes verified lot characteristics to description overlap review", () => {
+  const displayed = buildDisplayedCharacteristics([
+    { key: "rooms", value: 1 },
+    { key: "areaM2", value: 33.2 },
+    { key: "floor", value: 22 },
+    { key: "floorsTotal", value: 24 },
+    { key: "priceRubles", value: 6490000 },
+    { key: "finishComposition", value: "Предчистовая отделка" },
+  ]);
+
+  assert.deepEqual(displayed, [
+    "Количество комнат: 1",
+    "Общая площадь: 33,2 м²",
+    "Этаж: 22 из 24",
+    "Цена: 6 490 000 ₽",
+    "Отделка: Предчистовая отделка",
+  ]);
 });

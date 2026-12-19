@@ -727,3 +727,13 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Keep hard blockers overriding the average. Synthetic data stays non-publishable and production readiness remains a separate gate.
 - No live API, new evaluator, database, experiment registry or analytics integration. Human editorial review is required to validate the 9/10 target; synthetic tests can only verify deterministic behavior.
 - After this stage, use a small owner-reviewed sample of real listing inputs only when the user can supply or approve the material and an authorized model path is available. Do not incur API spend without explicit approval.
+
+
+### P1.29 — Passport characteristics handoff to description review
+
+**Status: PR #290 OPEN; awaiting CI.**
+
+- The passport-backed generator now derives structured LOT characteristics only from facts already admitted as verified by the existing passport adapter.
+- Room count, area, floor/building floors, price, handover and finish are passed through the existing `CopywriterInput.displayedCharacteristics` contract into Description Intelligence.
+- A focused regression test checks deterministic Russian formatting and field selection.
+- No second analyzer, storage, live API request or publication action. Missing fields remain explicitly unverified by the overlap diagnostic; semantic paraphrases still require editorial judgment.
