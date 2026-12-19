@@ -81,6 +81,18 @@ test("complete evidence-backed new-build draft can pass the 9-of-10 publication 
   assert.equal(report.hardBlockers.length, 0);
 });
 
+test("new-build acceptance blocks a generic CTA even when the approved asset and SLA are present", () => {
+  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «Презентация», чтобы узнать подробнее: отправим планировку с размерами и условия сделки в течение 15 минут.";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content(description, "Пара, которой нужна отдельная спальня"),
+    facts: completeFacts,
+    buyerBrief,
+    leadMagnetAssets,
+  });
+  assert.equal(report.status, "NOT_READY");
+  assert.ok(report.hardBlockers.includes("cta_not_specific"));
+});
+
 test("new-build first screen stays readable with the ЖК, room count, area and segment proof without forcing the floor", () => {
   const description = "ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут.";
   const report = evaluateNewBuildCopyAcceptance({
