@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { shouldUseNewBuildWorkflow, validateNewBuildIntake, type NewBuildIntakeProfile } from "../src/application/content/newbuild-intake.js";
 
-const timestamp = "2026-12-18T12:00:00.000Z";
+const timestamp = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
 const base: NewBuildIntakeProfile = {
   marketType: "NEW_BUILD",
@@ -44,7 +44,7 @@ test("specific-lot publication blocks missing, stale, future-dated or unavailabl
     ...base,
     lots: [{ id: "lot-1", facts: [
       ...base.lots[0]!.facts.filter((fact) => fact.key !== "lot.availability"),
-      { key: "lot.availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: "2026-12-16T12:00:00.000Z", checkedBy: "manager-1", checkEvidenceReference: "inventory/lot-1/status" },
+      { key: "lot.availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: new Date(Date.parse(timestamp) - 2 * 86_400_000).toISOString(), checkedBy: "manager-1", checkEvidenceReference: "inventory/lot-1/status" },
     ] }],
   }, timestamp);
   assert.ok(stale.issues.some((issue) => issue.code === "lot_availability_unconfirmed"));
@@ -62,7 +62,7 @@ test("specific-lot publication blocks missing, stale, future-dated or unavailabl
     ...base,
     lots: [{ id: "lot-1", facts: [
       ...base.lots[0]!.facts.filter((fact) => fact.key !== "lot.availability"),
-      { key: "lot.availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: "2026-12-19T12:00:00.000Z", checkedBy: "manager-1", checkEvidenceReference: "inventory/lot-1/status" },
+      { key: "lot.availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: new Date(Date.parse(timestamp) + 60 * 60 * 1000).toISOString(), checkedBy: "manager-1", checkEvidenceReference: "inventory/lot-1/status" },
     ] }],
   }, timestamp);
   assert.ok(future.issues.some((issue) => issue.code === "lot_availability_unconfirmed"));

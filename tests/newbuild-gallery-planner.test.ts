@@ -3,6 +3,8 @@ import test from "node:test";
 import { planNewBuildGallery } from "../src/application/content/newbuild-gallery-planner.js";
 import type { NewBuildIntakeProfile } from "../src/application/content/newbuild-intake.js";
 
+const checkedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+
 const base: NewBuildIntakeProfile = {
   marketType: "NEW_BUILD",
   listingScope: "LOT",
@@ -11,7 +13,7 @@ const base: NewBuildIntakeProfile = {
   complexName: "Тестовый ЖК",
   lots: [{ id: "lot-1", facts: [
     { key: "area", value: 54, scope: "LOT", verified: true },
-    { key: "availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt: "2026-12-18T12:00:00.000Z", checkedBy: "manager-1", checkEvidenceReference: "inventory/lot-1/status" },
+    { key: "availability", value: "AVAILABLE", scope: "LOT", verified: true, checkedAt, checkedBy: "manager-1", checkEvidenceReference: "inventory/lot-1/status" },
   ] }],
   complexFacts: [{ key: "courtyard", value: "closed", scope: "COMPLEX", verified: true }],
   media: [
