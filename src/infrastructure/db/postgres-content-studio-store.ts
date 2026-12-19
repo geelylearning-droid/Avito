@@ -274,6 +274,9 @@ export class PostgresContentStudioStore {
         editedFromVersionId: id,
         editedAt: new Date().toISOString(),
       };
+      // A raw history edit has not rerun Copy Critic or New Build Acceptance.
+      // Never carry a previous automated acceptance result onto changed copy.
+      delete generator.newBuildAcceptance;
       await client.query(
         `INSERT INTO content_versions(id,property_id,listing_id,title,description,audience,selling_points,claims,generator,compliance_status,created_at,is_selected)
          VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,'REVIEW',NOW(),false)`,
