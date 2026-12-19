@@ -76,3 +76,14 @@ test("passport generation screen refreshes a manager-facing readiness summary on
   assert.ok(source.includes("ГЕНЕРАЦИЯ ЗАБЛОКИРОВАНА"), "blocking issues must be shown before generation");
   assert.ok(source.includes("После генерации варианты отдельно проходят Copy Critic и New Build Acceptance"), "preflight must be distinct from final copy review");
 });
+
+
+test("generic draft generation never treats automated PASS as publication approval", () => {
+  const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/draft")');
+  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/photo-assess")', routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(route.includes("copyChecksPassed: variants.some"), "generic generation may report automated copy checks separately");
+  assert.ok(route.includes('managerDecision: "NOT_REVIEWED"'), "generic generated drafts must remain unreviewed");
+  assert.ok(route.includes("publicationReady: false"), "automated PASS must never authorize publication");
+  assert.ok(!route.includes("publicationReady: variants.some"), "publication readiness must not be derived from an automated PASS");
+});
