@@ -929,7 +929,7 @@ function passportRenderNewBuildAcceptance(report,angleReport){
   (angleReport?'<p><strong>Соответствие углу продажи: '+esc(angleReport.angle)+' · '+esc(angleReport.status)+'</strong></p>'+(angleReport.checks||[]).map(check=>'<p>'+(check.passed?'✓ ':'! ')+esc(check.id)+' — '+(check.evidence||[]).map(esc).join(', ')+(check.passed?'':'<br>'+esc(check.failure||'Требуется проверка'))+'</p>').join('')+'<p class="muted">'+esc(angleReport.limitation||'')+'</p>':'')+
   '<p class="muted">Автоматическая редакционная проверка не заменяет проверку сотрудника.</p></details>';
 }
-async function passportRenderCopyVariant(variant){
+async function passportRenderCopyVariant(variant,saved){
  const strategy=variant.strategyMap||{};
  const facts=variant.usedFacts||[];
  const supportKeys=strategy.supportingFactKeys||[];
@@ -965,7 +965,7 @@ async function passportRenderCopyVariant(variant){
   issueSummary+
   '<details><summary>Все использованные факты и источники ('+facts.length+')</summary>'+
   facts.map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance?.source||"источник не указан")+' · '+esc(item.provenance?.sourceRecordId||item.provenance?.evidenceReference||"ссылка на источник не указана")+'</p>').join("")+'</details>'+
-  '<details'+(issues.length?' open':'')+'><summary>Замечания критика ('+issues.length+')</summary><ul class="issues">'+renderCriticIssues(variant.critique,data.saved)+'</ul></details>'+
+  '<details'+(issues.length?' open':'')+'><summary>Замечания критика ('+issues.length+')</summary><ul class="issues">'+renderCriticIssues(variant.critique,saved)+'</ul></details>'+
   passportRenderNewBuildAcceptance(variant.newBuildAcceptance,variant.critique?.angleConformance)+
   (blockers.length?'<p><strong>Блокеры:</strong> '+esc(blockers.join(" · "))+'</p>':'')+
   '</article>';
@@ -996,7 +996,7 @@ function passportGenerateFromSelectedLot(){
   const issueCards=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.severity)+' · '+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
   const structured=data.displayedCharacteristics||[];
   const structuredCard='<article class="result" data-structured-characteristics><h3>Характеристики для Avito</h3><p class="hint">Эти значения получены из подтверждённых фактов выбранной квартиры. Переносите их в структурированные поля объявления, а не дублируйте все значения в описании.</p><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>';
-  results.innerHTML=issueCards+structuredCard+(data.variants||[]).map(passportRenderCopyVariant).join("");
+  results.innerHTML=issueCards+structuredCard+(data.variants||[]).map(variant=>passportRenderCopyVariant(variant,data.saved)).join("");
  wireCriticFeedback(results);
  }catch(error){status.textContent=error.message||"Не удалось создать объявление.";}
  finally{button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0;}
