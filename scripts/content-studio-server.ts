@@ -7,7 +7,7 @@ import type { VerifiedPropertyFact } from "../src/application/content/content-en
 import { analyzeDescriptionIntelligence, type BuyerBriefInput } from "../src/application/content/description-intelligence.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
 import { runSyntheticContentStudioDemo, reviewSyntheticContentStudioEdit } from "../src/application/content/synthetic-content-studio-demo.js";
-import { generateNewBuildVariantsFromLatestPassport } from "../src/application/content/passport-newbuild-copywriter.js";
+import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
 import { preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
 import type { CopyVariant, CopywriterModel } from "../src/application/content/ai-copywriter.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
@@ -162,6 +162,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
           <div class="field"><label for="passport-copy-lot">Квартира</label><select id="passport-copy-lot"><option value="">Сначала откройте паспорт</option></select></div>
           <div class="field"><label for="passport-copy-stage">Стадия строительства</label><select id="passport-copy-stage"><option value="PLANNED">Планируется</option><option value="UNDER_CONSTRUCTION" selected>Строится</option><option value="COMMISSIONED">Введён в эксплуатацию</option><option value="UNKNOWN">Не подтверждена</option></select></div>
         </div>
+        <article class="photo-card" id="passport-copy-readiness" aria-live="polite"><strong>Проверка данных перед генерацией</strong><p class="hint">Откройте паспорт и выберите квартиру, чтобы увидеть, какие подтверждённые факты доступны генератору и что блокирует запуск.</p></article>
         <div class="field"><label for="passport-copy-audience">Целевая аудитория (необязательно)</label><input id="passport-copy-audience" maxlength="500" placeholder="Например: семья с одним ребёнком"></div>
         <details class="field" id="passport-copy-buyer-brief" style="border:1px solid #e7e9e3;border-radius:10px;padding:12px">
           <summary style="cursor:pointer;font-size:13px;font-weight:700">Профиль конкретного покупателя — Buyer Brief (необязательно)</summary>
@@ -916,6 +917,29 @@ function passportRenderCopyLotOptions(){
  select.innerHTML=lots.map(lot=>'<option value="'+esc(lot.id)+'">'+esc(lot.unitReference||lot.id)+'</option>').join("")||'<option value="">В паспорте нет квартир</option>';
  if(lots.some(lot=>lot.id===previous))select.value=previous;
  document.getElementById("passport-copy-generate").disabled=!passportWorkspaceState||lots.length===0;
+ passportRefreshCopyReadiness();
+}
+async function passportRefreshCopyReadiness(){
+ const panel=document.getElementById("passport-copy-readiness");
+ const button=document.getElementById("passport-copy-generate");
+ if(!passportWorkspaceState){panel.innerHTML="<strong>Проверка данных перед генерацией</strong><p>Сначала откройте паспорт.</p>";button.disabled=true;return;}
+ const lotId=document.getElementById("passport-copy-lot").value;
+ const constructionStage=document.getElementById("passport-copy-stage").value;
+ if(!lotId){panel.innerHTML="<strong>Проверка данных перед генерацией</strong><p>В паспорте пока нет выбранной квартиры.</p>";button.disabled=true;return;}
+ panel.innerHTML="<strong>Проверка данных перед генерацией</strong><p>Проверяем подтверждённые факты выбранной квартиры…</p>";
+ const query=new URLSearchParams({lotId,constructionStage});
+ try{
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId)+"/readiness?"+query.toString(),{cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось проверить готовность паспорта.");
+  const blocked=data.status==="BLOCKED";
+  const reviewIssues=(data.issues||[]).filter(issue=>issue.severity==="REVIEW");
+  const blockIssues=(data.issues||[]).filter(issue=>issue.severity==="BLOCK");
+  button.disabled=blocked;
+  panel.innerHTML='<div class="result-top"><strong>Проверка данных перед генерацией</strong><span class="verdict '+(blocked?"block":reviewIssues.length?"review":"ok")+'">'+(blocked?"ГЕНЕРАЦИЯ ЗАБЛОКИРОВАНА":reviewIssues.length?"МОЖНО ГЕНЕРИРОВАТЬ · ЕСТЬ ЗАМЕЧАНИЯ":"МОЖНО ГЕНЕРИРОВАТЬ")+'</span></div><p>Паспорт v'+esc(data.passportVersion)+' · квартира '+esc(lotId)+' · доступно подтверждённых фактов: '+esc(data.verifiedFactsCount)+' · статус входных данных: '+esc(data.intakeStatus)+'</p>'+(blockIssues.length?'<p><strong>Что блокирует запуск:</strong></p><ul class="issues">'+blockIssues.map(issue=>'<li>'+esc(issue.message)+'</li>').join("")+'</ul>':'')+(reviewIssues.length?'<p><strong>Что стоит проверить:</strong></p><ul class="issues">'+reviewIssues.map(issue=>'<li>'+esc(issue.message)+'</li>').join("")+'</ul>':'')+(!blockIssues.length&&!reviewIssues.length?'<p class="hint">Для выбранной квартиры найдены подтверждённые факты с необходимой доказательной связью. Это разрешает запустить генерацию, но не означает, что итоговый текст будет принят или готов к публикации.</p>':'')+(data.displayedCharacteristics?.length?'<p class="hint">Структурированные характеристики: '+esc(data.displayedCharacteristics.join(" · "))+'</p>':'')+'<p class="hint">Эта проверка не обращается к AI и не расходует API. После генерации варианты отдельно проходят Copy Critic и New Build Acceptance.</p>';
+ }catch(error){
+  button.disabled=false;
+  panel.innerHTML='<strong>Предварительная проверка недоступна</strong><p>'+esc(error.message||"Не удалось проверить данные.")+'</p><p class="hint">Серверная генерация всё равно повторно выполнит обязательные проверки и заблокирует неподходящий паспорт.</p>';
+ }
 }
 function passportRenderNewBuildAcceptance(report,angleReport){
  if(!report&&!angleReport)return "";
@@ -1134,6 +1158,8 @@ passportCopyResults.addEventListener("click",async(event)=>{
 });
 
 document.getElementById("passport-copy-generate").addEventListener("click",passportGenerateFromSelectedLot);
+document.getElementById("passport-copy-lot").addEventListener("change",passportRefreshCopyReadiness);
+document.getElementById("passport-copy-stage").addEventListener("change",passportRefreshCopyReadiness);
 document.getElementById("passport-facts-version").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-scope").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-status").addEventListener("change",passportRefreshFactRegistry);
@@ -2277,6 +2303,42 @@ const server = createServer(async (req, res) => {
       const latest = await new PostgresPropertyPassportStore(pool).getLatestVersion(passportLatestMatch[1]!);
       if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
       sendJson(res, 200, { version: latest, passport: latest.snapshot });
+      return;
+    }
+
+    const passportReadinessUrl = new URL(req.url ?? "/", "http://content-studio.local");
+    const passportReadinessMatch = req.method === "GET"
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/readiness$/.exec(passportReadinessUrl.pathname)
+      : null;
+    if (passportReadinessMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
+      const selectedLotId = passportReadinessUrl.searchParams.get("lotId") ?? "";
+      const constructionStage = passportReadinessUrl.searchParams.get("constructionStage") ?? "";
+      if (!/^[A-Za-z0-9_-]{1,160}$/.test(selectedLotId) ||
+          !["PLANNED", "UNDER_CONSTRUCTION", "COMMISSIONED", "UNKNOWN"].includes(constructionStage)) {
+        sendJson(res, 400, { error: "Укажите корректные lotId и constructionStage." }); return;
+      }
+      try {
+        const version = await new PostgresPropertyPassportStore(pool).getLatestVersion(passportReadinessMatch[1]!);
+        if (!version) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+        const prepared = preparePassportNewBuildCopywriterInput({
+          version,
+          selectedLotId,
+          constructionStage: constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
+        });
+        sendJson(res, 200, {
+          status: prepared.status,
+          passportId: prepared.passportId,
+          passportVersion: prepared.passportVersion,
+          selectedLotId: prepared.selectedLotId,
+          intakeStatus: prepared.intakeStatus,
+          verifiedFactsCount: prepared.input?.facts.length ?? 0,
+          displayedCharacteristics: prepared.input?.displayedCharacteristics ?? [],
+          issues: prepared.issues,
+        });
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось проверить готовность паспорта." });
+      }
       return;
     }
 
