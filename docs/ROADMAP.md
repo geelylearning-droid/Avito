@@ -1112,7 +1112,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.57 — Align new-build opening prompt with first-screen acceptance (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.** Source/prompt commit `2031da86bdd56229f2dff4c70528954c8b26df6f` triggered CI run `50510085413` (run 4676); at the time of this note `repository-sanity` passed and `typecheck-and-tests` was still running. A focused prompt-contract assertion was added in subsequent commit `c28be654a5c24c1ecbc40c3023250f28efee4904`; that test-file commit has no separate reported workflow run yet.
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED.** GitHub Actions run `50510088190` (run 4677) passed `repository-sanity`, TypeScript and the full test suite, including the prompt-contract assertions added in `c28be654a5c24c1ecbc40c3023250f28efee4904`.
 
 - The OpenAI copywriter instructions now explicitly require NEW_BUILD opening copy to identify the exact complex and include at least two available core unit parameters (room format/count, area, floor) in the first 200 characters; include all three when supplied and natural.
 - The hook must remain buyer-relevant and fact-grounded, never a rhetorical question. This opening is not permission to restate every structured characteristic or pad the description.
