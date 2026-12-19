@@ -2,56 +2,87 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { reviewSyntheticContentStudioEdit, runSyntheticContentStudioDemo } from "../src/application/content/synthetic-content-studio-demo.js";
 
-test("Content Studio synthetic demo reuses reviewed pipeline and never creates publishable drafts", async () => {
+test("Content Studio synthetic demo runs three buyer scenarios through the existing reviewed pipeline", async () => {
   const result = await runSyntheticContentStudioDemo();
 
-  assert.match(result.fixture.label, /СИНТЕТИЧЕСКИЕ ДАННЫЕ/);
   assert.equal(result.model, "deterministic-synthetic-demo");
   assert.equal(result.saved, false);
   assert.equal(result.published, false);
-  assert.equal(result.variants.length, 3);
-  assert.deepEqual(result.variants.map((variant) => variant.angle), [
-    "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
+  assert.equal(result.scenarios.length, 3);
+  assert.deepEqual(result.scenarios.map((scenario) => scenario.id), [
+    "first-home", "family", "investor-incomplete",
   ]);
 
-  assert.equal(result.fixture.buyerBrief.primaryGoal, "Найти компактную квартиру с отдельной спальней и понятным общим бюджетом.");
-  for (const variant of result.variants) {
-    assert.ok(variant.strategyMap);
-    assert.ok(variant.strategyMap.primaryArgument.length > 20);
-    assert.ok(variant.strategyMap.narrativeLogic.length > 20);
-    assert.equal(variant.strategyMap.buyerNeed, result.fixture.buyerBrief.primaryGoal);
-    assert.ok(!variant.description.includes("42,6 м²"), "description must not repeat the structured total area");
-    assert.ok(variant.usedFacts.length > 0);
-    assert.ok(variant.usedFacts.every((fact) =>
-      fact.source === "operator" && fact.sourceRecordId === "synthetic-demo-only"));
-    assert.equal(variant.newBuildAcceptance?.status, "NEEDS_DATA");
-    assert.equal(variant.complianceStatus, "BLOCKED");
+  const totalVariants = result.scenarios.flatMap((scenario) => scenario.variants);
+  assert.equal(totalVariants.length, 9);
+  for (const scenario of result.scenarios) {
+    assert.match(scenario.fixture.label, /СИНТЕТИЧЕСКИЕ ДАННЫЕ/);
+    assert.ok(scenario.fixture.buyerBrief.primaryGoal.length > 20);
+    assert.deepEqual(scenario.variants.map((variant) => variant.angle), [
+      "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
+    ]);
+    for (const variant of scenario.variants) {
+      assert.ok(variant.strategyMap);
+      assert.equal(variant.strategyMap.buyerNeed, scenario.fixture.buyerBrief.primaryGoal);
+      assert.ok(variant.strategyMap.primaryArgument.length > 20);
+      assert.ok(variant.strategyMap.narrativeLogic.length > 20);
+      assert.deepEqual(variant.strategyMap.supportingFactKeys, variant.usedFacts.map((fact) => fact.claim.split("=")[0]));
+      assert.ok(variant.usedFacts.length > 0);
+      assert.ok(variant.usedFacts.every((fact) =>
+        fact.source === "operator" && fact.sourceRecordId === "synthetic-demo-only"));
+      assert.equal(variant.newBuildAcceptance?.status, "NEEDS_DATA");
+      assert.equal(variant.complianceStatus, "BLOCKED");
+      assert.ok(variant.critique.intelligence.quality.dimensions.length === 7);
+    }
   }
-  const lifestyle = result.variants.find((variant) => variant.angle === "LIFESTYLE");
-  assert.match(lifestyle?.description ?? "", /18,2 м²/);
-  assert.match(lifestyle?.description ?? "", /13,1 м²/);
-  assert.ok(lifestyle?.critique.issues.every((issue) => issue.code !== "angle_buyer_goal_supports_investment_angle"));
-  const investment = result.variants.find((variant) => variant.angle === "INVESTMENT");
-  const buyerGoalCheck = investment?.critique.angleConformance?.checks
-    .find((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE");
-  assert.equal(buyerGoalCheck?.passed, false);
-  assert.ok(investment?.critique.issues.some((issue) =>
-    issue.code === "angle_buyer_goal_supports_investment_angle"));
+
+  const firstHome = result.scenarios.find((scenario) => scenario.id === "first-home")!;
+  const family = result.scenarios.find((scenario) => scenario.id === "family")!;
+  const investor = result.scenarios.find((scenario) => scenario.id === "investor-incomplete")!;
+  assert.match(firstHome.variants[1]!.description, /10,4 м²/);
+  assert.match(firstHome.variants[1]!.description, /16,8 м²/);
+  assert.match(family.variants[1]!.description, /14,2 м²/);
+  assert.match(family.variants[1]!.description, /11,8 м²/);
+  assert.match(investor.variants[2]!.description, /900 м/);
+  assert.match(investor.variants[2]!.description, /Данных об арендной ставке/);
+  assert.doesNotMatch(investor.variants[2]!.description, /окупаемость составит|доходность гарантирована/i);
+
+  for (const scenario of result.scenarios) {
+    const investment = scenario.variants.find((variant) => variant.angle === "INVESTMENT")!;
+    const goalCheck = investment.critique.angleConformance?.checks
+      .find((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE");
+    assert.equal(goalCheck?.passed, scenario.id === "investor-incomplete", scenario.id);
+  }
 });
 
-test("synthetic demo re-reviews an operator-edited description without saving it", async () => {
-  const edited = "Квартира с видом на парк. Напишите.";
+test("synthetic demo re-reviews an edit against the selected buyer scenario without saving it", async () => {
+  const edited = "Две отдельные спальни и общая кухня-гостиная. Напишите в чат, чтобы обсудить планировку.";
   const result = await reviewSyntheticContentStudioEdit({
+    scenarioId: "family",
     angle: "LIFESTYLE",
-    title: "Тестовый заголовок квартиры",
+    title: "Общая зона и две спальни",
     description: edited,
   });
 
+  assert.equal(result.scenarioId, "family");
   assert.equal(result.description, edited);
   assert.equal(result.saved, false);
   assert.equal(result.published, false);
   assert.equal(result.complianceStatus, "BLOCKED");
   assert.equal(result.newBuildAcceptance.status, "NEEDS_DATA");
   assert.ok(result.critique.issues.length > 0);
-  assert.ok(result.critique.issues.some((issue) => issue.code === "angle_buyer_goal_supports_investment_angle") === false);
+  assert.equal(result.critique.issues.some((issue) =>
+    issue.code === "angle_buyer_goal_supports_investment_angle"), false);
+});
+
+test("synthetic demo rejects an unknown scenario during re-review", async () => {
+  await assert.rejects(
+    () => reviewSyntheticContentStudioEdit({
+      scenarioId: "unknown",
+      angle: "FACT_FIRST",
+      title: "Квартира",
+      description: "Текст для проверки.",
+    }),
+    /Неизвестный синтетический сценарий/,
+  );
 });
