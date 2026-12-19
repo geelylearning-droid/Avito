@@ -36,6 +36,7 @@ function evaluateAngleConformance(
   angle: CopyAngle,
   content: ContentVersion,
   facts: readonly VerifiedPropertyFact[],
+  buyerBrief?: BuyerBriefInput,
 ): AngleConformanceReport {
   const text = content.description;
   const opening = text.slice(0, 200);
