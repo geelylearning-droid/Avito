@@ -12,13 +12,22 @@ import {
  */
 export function readyLeadMagnetsFromPassportVersion(
   version: PropertyPassportVersion,
+  selectedLotId: string,
   asOf = new Date().toISOString(),
 ): ReadyLeadMagnet[] {
   if (version.status !== "APPROVED") return [];
+  const selectedLot = version.snapshot.lots.find((lot) => lot.id === selectedLotId);
+  if (!selectedLot) return [];
   const artifacts = new Map(version.snapshot.artifacts.map((artifact) => [artifact.id, artifact]));
   const result: ReadyLeadMagnet[] = [];
 
   for (const media of version.snapshot.media) {
+    const appliesToSelectedLot = media.subjectScope === "COMPLEX"
+      ? media.subjectId === version.snapshot.complex.id
+      : media.subjectScope === "BUILDING"
+        ? media.subjectId === selectedLot.buildingId
+        : media.subjectId === selectedLotId;
+    if (!appliesToSelectedLot) continue;
     const attestation = media.leadMagnet;
     if (!attestation || !media.artifactId) continue;
     const artifact = artifacts.get(media.artifactId);
