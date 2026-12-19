@@ -52,6 +52,7 @@ import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-
 import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
 import { extractDocxDocument } from "../src/integrations/property-collector/docx-document-extractor.js";
 import { reviewPassportFact, type PassportFactDecision } from "../src/application/property/review-passport-fact.js";
+import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
 import { updatePassportFactApplicability, type ApplicabilityDecision } from "../src/application/property/update-passport-fact-applicability.js";
 import { persistPassportApplicabilityDecision } from "../src/application/property/persist-passport-applicability-decision.js";
 import type { DocxPassportMapping } from "../src/integrations/property-collector/docx-passport-candidate-adapter.js";
@@ -150,6 +151,12 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div id="passport-mapping-rows" class="cards"></div>
       <button class="primary" id="passport-map" type="button" style="margin-top:14px">Сохранить сопоставленные факты как кандидаты</button>
       <div id="passport-candidate-results" class="cards" style="margin-top:16px"></div>
+      <div class="result" style="margin-top:18px" id="passport-approval-panel">
+        <h3>Утверждение паспорта менеджером</h3>
+        <p class="hint">Утверждение создаёт новую неизменяемую версию. Оно доступно только если все факты, источники и связи прошли проверку без замечаний. Утверждение паспорта само по себе не означает готовность объявления к публикации.</p>
+        <button class="copy" id="passport-approve-version" type="button" disabled>Утвердить текущую версию паспорта</button>
+        <p class="hint" id="passport-approval-status" aria-live="polite">Откройте паспорт, чтобы проверить возможность утверждения.</p>
+      </div>
       <div class="result" style="margin-top:18px" id="passport-fact-registry">
         <div class="results-head"><h3>Реестр фактов и доказательств</h3><button class="copy" type="button" id="passport-facts-refresh">Обновить</button></div>
         <p class="hint">Реестр показывает факты выбранной версии паспорта. По умолчанию открывается последняя версия; исторические версии доступны только для чтения. Статус кандидата не означает подтверждение.</p>
@@ -1562,6 +1569,23 @@ passportMapButton.addEventListener("click",async()=>{
  finally{passportMapButton.disabled=false;}
 });
 document.getElementById("passport-refresh-versions").addEventListener("click",passportRefreshVersions);
+document.getElementById("passport-approve-version").addEventListener("click",async()=>{
+ if(!passportWorkspaceState)return;
+ const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
+ const button=document.getElementById("passport-approve-version"),status=document.getElementById("passport-approval-status");
+ if(!window.confirm("Утвердить текущую версию паспорта ЖК? Будет создана новая неизменяемая версия. Утверждение не разрешает публикацию объявления."))return;
+ button.disabled=true;status.textContent="Проверяем паспорт и сохраняем утверждённую версию…";
+ try{
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/approve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedVersion,confirmApproval:true})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось утвердить паспорт.");
+  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
+  passportWorkspaceState.version=data.version.version;passportWorkspaceState.passport=data.passport;passportWorkspaceState.status=data.version.status;
+  status.textContent="Утверждена версия v"+data.version.version+" менеджером "+data.version.approvedBy+". Объявление по-прежнему требует отдельной проверки.";
+  passportStatus.textContent=data.note;
+  await passportRefreshVersions();await passportRefreshFactRegistry();
+ }catch(error){if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)status.textContent=error instanceof Error?error.message:"Не удалось утвердить паспорт.";}
+ finally{button.disabled=false;}
+});
 document.getElementById("passport-candidate-results").addEventListener("click",async event=>{
  const button=event.target.closest("[data-fact-action]");if(!button||!passportWorkspaceState)return;
  const card=button.closest("[data-passport-fact]"),action=button.dataset.factAction;
@@ -2342,6 +2366,63 @@ const server = createServer(async (req, res) => {
         sendJson(res, 201, { passportId: passport.passportId, sourceId: passport.sources[0]?.id, subjectIds: { complexId, buildingId: buildingId || null, lotId: lotId || null }, version, passport, validation, persistence });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось создать паспорт." });
+      }
+      return;
+    }
+
+    const passportApprovalMatch = req.method === "POST"
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/approve$/.exec(req.url ?? "")
+      : null;
+    if (passportApprovalMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
+      const raw = await readBody(req, 4_000);
+      if (!isObject(raw) || raw.confirmApproval !== true ||
+          !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1) {
+        sendJson(res, 400, { error: "Подтвердите утверждение и передайте номер текущей версии паспорта." }); return;
+      }
+      const store = new PostgresPropertyPassportStore(pool);
+      const latest = await store.getLatestVersion(passportApprovalMatch[1]!);
+      if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+      if (latest.version !== Number(raw.expectedVersion)) {
+        sendJson(res, 409, { error: "Паспорт уже изменился. Обновите рабочее пространство перед утверждением.", latestVersion: latest.version }); return;
+      }
+      try {
+        const now = new Date().toISOString();
+        const approved = approvePropertyPassportVersion({
+          current: latest,
+          reviewerId: accessUsername,
+          approvedAt: now,
+          createId: () => randomUUID(),
+        });
+        const persistence = await store.saveVersion({ version: approved.version, rawArtifacts: [] });
+        sendJson(res, 201, {
+          version: {
+            id: approved.version.id,
+            passportId: approved.version.passportId,
+            version: approved.version.version,
+            status: approved.version.status,
+            createdAt: approved.version.createdAt,
+            createdBy: approved.version.createdBy,
+            approvedBy: approved.version.approvedBy,
+            approvedAt: approved.version.approvedAt,
+          },
+          passport: approved.version.snapshot,
+          validation: approved.validation,
+          persistence,
+          note: "Утверждена новая неизменяемая версия паспорта. Предыдущие версии сохранены без изменений.",
+        });
+      } catch (error) {
+        const code = typeof error === "object" && error !== null && "code" in error
+          ? String((error as { code?: unknown }).code)
+          : "";
+        if (code === "23505") {
+          sendJson(res, 409, { error: "Паспорт изменился во время утверждения. Обновите его и повторите действие.", status: "PASSPORT_VERSION_STALE" });
+          return;
+        }
+        sendJson(res, 422, {
+          error: error instanceof Error ? error.message : "Не удалось утвердить паспорт.",
+          status: "PASSPORT_APPROVAL_BLOCKED",
+        });
       }
       return;
     }
