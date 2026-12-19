@@ -124,6 +124,19 @@ export interface ContentCriticFeedback {
   recordedAt: ISODateTime;
 }
 
+export interface ContentCriticFeedbackPattern {
+  issueCode: string;
+  route: ContentCriticFeedback["route"];
+  totalCount: number;
+  acceptedCount: number;
+  rejectedCount: number;
+  distinctContentVersions: number;
+  latestRecordedAt: ISODateTime;
+  patternStatus: "ACCEPTED_PATTERN_CANDIDATE" | "REJECTED_PATTERN_CANDIDATE" | "MIXED_REVIEW_REQUIRED";
+  sampleRationales: string[];
+  suggestedAction: string;
+}
+
 export interface ContentVersion {
   id: UUID;
   propertyId: UUID;

@@ -887,3 +887,14 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Database UPDATE/DELETE are rejected. Corrections are new records.
 - Feedback is not a publication approval and does not change content readiness. Accepted findings do not mutate skills/prompts automatically; recurring patterns may later produce a human-approved change proposal with a regression fixture.
 - Add store, migration-chain and HTTP API regression coverage. Synthetic records validate persistence and routing only; no real buyer evidence, conversion claim, live API call or spend.
+
+## P1.43 — Read-only recurring Copy Critic feedback review
+
+**Status: IMPLEMENTED ON FEATURE BRANCH; CI / review pending.**
+
+- Reuse the P1.42 append-only feedback ledger; do not add another table, store, evaluator, score or model call.
+- Aggregate by issue code and route. Show a candidate only after at least three decisions across at least two distinct content versions.
+- Display accepted/rejected counts, distinct version count, recent rationales and the latest suggested repair. Label patterns as accepted-candidate, rejected-candidate or mixed/manual review.
+- Expose a read-only Content Studio API and a compact operator panel. No automatic skill/prompt mutation and no publication-readiness effect.
+- Pattern counts are editorial triage signals only; they do not prove critic correctness, buyer preference, persuasion or conversion.
+- Add store and PostgreSQL HTTP integration regressions using synthetic records. Do not seed the live ledger with synthetic feedback.

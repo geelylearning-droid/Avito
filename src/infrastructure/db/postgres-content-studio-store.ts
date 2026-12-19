@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ContentCriticFeedback, ContentVersion, Property } from "../../domain/model.js";
+import type { ContentCriticFeedback, ContentCriticFeedbackPattern, ContentVersion, Property } from "../../domain/model.js";
 
 interface QueryResult { rows: Record<string, unknown>[]; rowCount?: number | null }
 interface DbClient {
@@ -130,6 +130,51 @@ export class PostgresContentStudioStore {
        record.rationale,record.reviewerLabel,record.recordedAt],
     );
     return record;
+  }
+
+  async listCriticFeedbackPatterns(): Promise<ContentCriticFeedbackPattern[]> {
+    const result = await this.db.query(
+      `WITH grouped AS (
+        SELECT issue_code,route,COUNT(*)::int AS total_count,
+          COUNT(*) FILTER (WHERE decision='ACCEPTED')::int AS accepted_count,
+          COUNT(*) FILTER (WHERE decision='REJECTED')::int AS rejected_count,
+          COUNT(DISTINCT content_version_id)::int AS distinct_content_versions,
+          MAX(recorded_at) AS latest_recorded_at
+        FROM content_critic_feedback
+        GROUP BY issue_code,route
+        HAVING COUNT(*) >= 3 AND COUNT(DISTINCT content_version_id) >= 2
+      )
+      SELECT grouped.*,
+        ARRAY(
+          SELECT sample.rationale FROM content_critic_feedback sample
+          WHERE sample.issue_code=grouped.issue_code AND sample.route=grouped.route
+          ORDER BY sample.recorded_at DESC,sample.id LIMIT 3
+        ) AS sample_rationales,
+        (
+          SELECT latest.suggested_action FROM content_critic_feedback latest
+          WHERE latest.issue_code=grouped.issue_code AND latest.route=grouped.route
+          ORDER BY latest.recorded_at DESC,latest.id LIMIT 1
+        ) AS suggested_action
+      FROM grouped
+      ORDER BY total_count DESC,latest_recorded_at DESC`,
+    );
+    return result.rows.map(row => {
+      const acceptedCount = Number(row.accepted_count ?? 0);
+      const rejectedCount = Number(row.rejected_count ?? 0);
+      return {
+        issueCode:String(row.issue_code),
+        route:String(row.route) as ContentCriticFeedbackPattern["route"],
+        totalCount:Number(row.total_count ?? 0),
+        acceptedCount,
+        rejectedCount,
+        distinctContentVersions:Number(row.distinct_content_versions ?? 0),
+        latestRecordedAt:new Date(String(row.latest_recorded_at)).toISOString(),
+        patternStatus:acceptedCount > rejectedCount ? "ACCEPTED_PATTERN_CANDIDATE" :
+          rejectedCount > acceptedCount ? "REJECTED_PATTERN_CANDIDATE" : "MIXED_REVIEW_REQUIRED",
+        sampleRationales:Array.isArray(row.sample_rationales) ? row.sample_rationales.map(String) : [],
+        suggestedAction:String(row.suggested_action ?? ""),
+      };
+    });
   }
 
   async listCriticFeedback(contentVersionId: string): Promise<ContentCriticFeedback[]> {
