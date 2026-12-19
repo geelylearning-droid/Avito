@@ -14,6 +14,43 @@
 6. **No test theatre.** Add a test only when it protects a meaningful product behavior or catches a concrete defect. The goal is a usable product, not test/PR volume.
 7. **No unapproved spend or live integrations.** Do not call live OpenAI APIs, incur API cost, connect Avito/CRM accounts, or publish listings without separate approval.
 
+
+## Buyer research integration — ICP, JTBD and customer discovery (2026-12-19)
+
+Reviewed the new root research files `ICP в недвижимости единая методика.md`,
+`Кастдев как проводить правильно.md`, and the additional Voronezh high-ticket
+new-build ICP research supplied in chat.
+
+Adopted into the existing Buyer Brief/JTBD reference and the single copywriting
+entrypoint; no parallel ICP module, customer database, lead score, anti-ICP
+rejection rule or experiment engine was created.
+
+- Reuse the existing `BuyerBriefInput` fields for situation, trigger, goal,
+  financial context, decision progress, requirements, preferences, criteria,
+  concerns, alternatives, reported statements, observed actions, inferences,
+  hypotheses, evidence source and capture date.
+- Apply five qualification lenses only when relevant: purchase path/ability,
+  trigger/timing, JTBD, barriers/risks, and decision behaviour. Collect only
+  necessary information; do not infer income, creditworthiness, family roles or
+  motives from demographics.
+- Keep reported statements, observed actions, manager inferences and hypotheses
+  separate. These buyer-evidence classes do not replace or alter passport fact
+  statuses/provenance.
+- Adopt Mom Test and JTBD switch-interview practices: reconstruct recent real
+  behaviour, alternatives, barriers and decision evidence; obtain recording
+  consent and minimise personal data. Suggested interview/CRM sample sizes are
+  exploratory only, not statistical guarantees.
+- Voronezh-specific segments and market claims remain hypotheses until verified.
+  Market figures, mortgage rules, segment shares, traffic, finish preferences and
+  liquidity claims require dated, geographically relevant sources before use.
+- No automatic anti-ICP exclusion: low readiness, distant timing or an unmet
+  budget should inform a suitable next step/nurture path, not an unsupported
+  judgment about the person's value.
+
+**Scope:** research-informed Buyer Brief and copywriting guidance only. The
+current Content Studio MVP workflow, passport fact gates, copy acceptance,
+manager approval and publication controls remain unchanged.
+
 ## Development operating method — complete scenarios over commit volume
 
 The development process is optimized for the fastest reliable path to a usable product, not for the number of commits, pull requests, tests, or isolated code changes.
