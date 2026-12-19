@@ -35,6 +35,14 @@ test("passport readiness fails closed while checking, on errors, and for stale r
   assert.ok(source.includes("if(passportCopyReadinessBlocked){status.textContent="), "generation handler must enforce the same client-side gate");
 });
 
+test("editing a generated variant refreshes its saved acceptance report instead of leaving stale checks visible", () => {
+  assert.ok(source.includes("<details data-new-build-acceptance"), "acceptance details must have a replaceable UI boundary");
+  assert.ok(source.includes('acceptance.outerHTML=passportRenderNewBuildAcceptance(data.newBuildAcceptance,data.critique?.angleConformance)'), "successful re-review must replace the old acceptance report");
+  assert.ok(source.includes("Результат повторной проверки · "), "the manager must see the latest critic result");
+  assert.ok(source.includes("автоматические проверки пройдены, требуется решение менеджера"), "automatic acceptance must remain distinct from operator approval");
+  assert.ok(source.includes("Исходная версия сохранена в истории."), "the edit flow must explain that the previous version remains preserved");
+});
+
 test("passport generation screen refreshes a manager-facing readiness summary on lot and stage changes", () => {
   assert.ok(source.includes('id="passport-copy-readiness"'), "generation form must expose the readiness panel");
   assert.ok(source.includes('getElementById("passport-copy-lot").addEventListener("change",passportRefreshCopyReadiness)'), "changing lot must refresh readiness");
