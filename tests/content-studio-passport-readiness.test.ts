@@ -56,6 +56,19 @@ test("editing a generated variant refreshes its saved acceptance report instead 
   assert.ok(source.includes("Исходная версия сохранена в истории."), "the edit flow must explain that the previous version remains preserved");
 });
 
+test("opening or creating a passport refreshes the selected lot and readiness context", () => {
+  const openStart = source.indexOf('document.getElementById("passport-open").addEventListener("click"');
+  const openEnd = source.indexOf("passportCreateButton.addEventListener", openStart);
+  const openHandler = source.slice(openStart, openEnd);
+  assert.ok(openHandler.indexOf("passportRenderCopyLotOptions()") > openHandler.indexOf("passportRenderApplicability()"), "opening an existing passport must replace the lot selector and invalidate prior readiness");
+
+  const createStart = source.indexOf("passportCreateButton.addEventListener");
+  const createEnd = source.indexOf("passportUploadButton.addEventListener", createStart);
+  const createHandler = source.slice(createStart, createEnd);
+  assert.ok(createHandler.includes("passportRenderCopyLotOptions()"), "creating a passport must not leave the previous passport's lot selected");
+  assert.ok(createHandler.indexOf("passportRenderCopyLotOptions()") < createHandler.indexOf("passportRefreshVersions()"), "new passport lot/readiness context must refresh immediately after workspace replacement");
+});
+
 test("passport generation screen refreshes a manager-facing readiness summary on lot and stage changes", () => {
   assert.ok(source.includes('id="passport-copy-readiness"'), "generation form must expose the readiness panel");
   assert.ok(source.includes('getElementById("passport-copy-lot").addEventListener("change",passportRefreshCopyReadiness)'), "changing lot must refresh readiness");
