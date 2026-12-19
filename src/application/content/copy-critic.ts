@@ -138,8 +138,8 @@ function evaluateAngleConformance(
       /(?:^kitchen(?:Living)?AreaM2$|^bedroom(?:One|Two)?AreaM2$|layout|storage|pantry|balcony|loggia|courtyard|yard|ceiling|window|terrace)/i.test(fact.key) &&
       isVerifiedFactExpressedInText(fact, text),
     );
-    const practicalPattern = /(?:разделить|разместить|организовать|использовать|зона\\s+для|место\\s+для|предусмотрен[аоы]?\\s+для|можно\\s+выделить)/i;
-    const sentences = text.split(/(?<=[.!?])\\s+/u);
+    const practicalPattern = /(?:разделить|разместить|организовать|использовать|зона\s+для|место\s+для|предусмотрен[аоы]?\s+для|можно\s+выделить)/i;
+    const sentences = text.split(/(?<=[.!?])\s+/u);
     const practicalSentences = featureFacts.flatMap((fact) =>
       sentences.filter((sentence) => isVerifiedFactExpressedInText(fact, sentence) && practicalPattern.test(sentence)),
     );
@@ -163,14 +163,15 @@ function evaluateAngleConformance(
       const textDigits = text.replace(/\D/g, "");
       return textDigits.includes(digits);
     });
-    const unsupportedReturnLanguage = /(?:доходност[ьи]|окупаемост[ьи]|гарантированн[а-яё]*\s+(?:доход|доходност|прибыл)|пассивн[а-яё]*\s+доход|рост\s+стоимост[ьи]|арендн[а-яё]*\s+доход)/i.test(text) &&
+    const explicitFinancialGap = /(?:нет\s+(?:данных|информации)|данн[а-яё]*.{0,100}\s+нет|не\s+(?:указан[аоы]?|известн[аоы]?)|требу[ею]т\s+(?:отдельного\s+)?расч[её]та|нужно\s+(?:уточнить|рассчитать)|остальн[а-яё]*\s+(?:расход[а-яё]*|услови[а-яё]*).{0,80}(?:уточнить|рассчитать|сопоставить|требу[ею]т)|без\s+(?:данных|расч[её]та))/i.test(text);
+    const unsupportedReturnLanguage = !explicitFinancialGap &&
+      /(?:доходност[ьи]|окупаемост[ьи]|гарантированн[а-яё]*\s+(?:доход|доходност|прибыл)|пассивн[а-яё]*\s+доход|рост\s+стоимост[ьи]|арендн[а-яё]*\s+доход)/i.test(text) &&
       !facts.some((fact) => isTrustedAngleFact(fact) && /(?:rent|rental|yield|roi|return|income|priceGrowth)/i.test(fact.key) && isVerifiedFactExpressedInText(fact, text));
     const verifiedFinancialContext = facts.some((fact) =>
       isTrustedAngleFact(fact) &&
       /(?:rent|rental|yield|roi|return|income|priceGrowth|maintenance|utilities|mortgage|downPayment|payment|commission|tax|operatingCost)/i.test(fact.key) &&
       isVerifiedFactExpressedInText(fact, text),
     );
-    const explicitFinancialGap = /(?:нет\s+(?:данных|информации)|данн[а-яё]*.{0,100}\s+нет|не\s+(?:указан[аоы]?|известн[аоы]?)|требу[ею]т\s+(?:отдельного\s+)?расч[её]та|нужно\s+(?:уточнить|рассчитать)|остальн[а-яё]*\s+(?:расход[а-яё]*|услови[а-яё]*).{0,80}(?:уточнить|рассчитать|сопоставить|требу[ею]т)|без\s+(?:данных|расч[её]та))/i.test(text);
     hasAngleEvidence = entryFacts.length > 0 || unsupportedReturnLanguage;
     const buyerGoalText = [
       buyerBrief?.primaryGoal,
