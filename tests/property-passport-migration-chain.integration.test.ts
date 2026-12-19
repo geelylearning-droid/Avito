@@ -224,6 +224,17 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       assert.equal((edited.generator as unknown as Record<string, unknown> | undefined)?.editedFromVersionId, selectedId);
 
       assert.ok(afterEdit.some(v => v.id === selectedId), "original version must remain in history");
+      const editedApprovalId = await store.updateVersion(
+        approvalVersion.id,
+        "Changed approval-ready title",
+        "Changed approval-ready description",
+      );
+      assert.ok(editedApprovalId);
+      const editedApproval = (await store.listVersions(propertyId)).find(v => v.id === editedApprovalId);
+      assert.ok(editedApproval);
+      assert.equal(editedApproval.complianceStatus, "REVIEW");
+      assert.equal(editedApproval.generator?.newBuildAcceptance, undefined,
+        "a raw history edit must not inherit stale New Build Acceptance");
       await assert.rejects(
         () => store.recordOperatorReview({
           contentVersionId: selectedId, decision: "APPROVED",
