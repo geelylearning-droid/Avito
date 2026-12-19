@@ -209,3 +209,33 @@ test("content studio records and lists append-only critic feedback", async () =>
   assert.equal(listed[0]?.rationale,feedbackRow.rationale);
   assert.match(calls[1]?.sql ?? "",/ORDER BY recorded_at DESC/);
 });
+
+
+test("content studio only surfaces repeated critic feedback as human-review candidates", async () => {
+  const calls: Array<{sql:string;params?:unknown[]}> = [];
+  const db = {
+    async query(sql:string,params?:unknown[]) {
+      calls.push({sql,params});
+      return {rows:[{
+        issue_code:"angle_buyer_goal_supports_investment_angle",
+        route:"BUYER_STRATEGY",
+        total_count:3,
+        accepted_count:2,
+        rejected_count:1,
+        distinct_content_versions:2,
+        latest_recorded_at:new Date("2026-12-19T10:00:00.000Z"),
+        sample_rationales:["Сценарий покупателя — первое жильё.","Верно: аргумент не соответствует Buyer Brief."],
+        suggested_action:"Верните аргументацию к Buyer Brief.",
+      }],rowCount:1};
+    },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresContentStudioStore(db);
+  const patterns = await store.listCriticFeedbackPatterns();
+  assert.equal(patterns.length,1);
+  assert.equal(patterns[0]?.patternStatus,"ACCEPTED_PATTERN_CANDIDATE");
+  assert.equal(patterns[0]?.totalCount,3);
+  assert.equal(patterns[0]?.distinctContentVersions,2);
+  assert.equal(patterns[0]?.sampleRationales.length,2);
+  assert.match(calls[0]?.sql ?? "",/HAVING COUNT\(\*\) >= 3 AND COUNT\(DISTINCT content_version_id\) >= 2/);
+});
