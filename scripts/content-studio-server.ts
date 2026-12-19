@@ -60,6 +60,7 @@ import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres
 import { HostRateLimiter } from "../src/integrations/property-collector/host-rate-limiter.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
+const isLoopbackHost = host === "127.0.0.1" || host === "::1" || host === "localhost";
 const port = Number(process.env.PORT ?? process.env.CONTENT_STUDIO_PORT ?? 4173);
 const accessUsername = process.env.CONTENT_STUDIO_ACCESS_USER ?? "operator";
 const accessPassword = process.env.CONTENT_STUDIO_ACCESS_PASSWORD;
