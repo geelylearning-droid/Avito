@@ -450,3 +450,128 @@ test("copy critique receives the same Buyer Brief and ready lead-magnet assets a
   assert.equal(reviewed?.critique.intelligence.buyerBrief.supplied, true);
   assert.equal(reviewed?.critique.intelligence.quality.leadMagnet.readyAssetCount, 1);
 });
+
+
+test("three synthetic benchmark cases traverse the offline generator and retain the publication gate", async () => {
+  const cases = [
+    {
+      name: "first-home compact apartment",
+      buyerBrief: {
+        audienceContext: "Покупатель впервые приобретает собственную квартиру вместо аренды",
+        primaryGoal: "Найти компактную квартиру с отдельной спальней в пределах бюджета",
+        hardRequirements: ["Отдельная спальня", "Цена не выше 5,3 млн ₽"],
+        preferences: ["Лоджия", "Невысокий этаж"],
+        concerns: ["Состав черновой отделки", "Ежемесячный ипотечный платёж"],
+      },
+      facts: [
+        ["complexName", "ЖК Северный парк"], ["rooms", 1], ["areaM2", 33.2],
+        ["floor", 2], ["floorsTotal", 24], ["kitchenAreaM2", 16.8],
+        ["bedroomAreaM2", 10.4], ["loggia", "есть"], ["finish", "черновая"],
+        ["priceRubles", 5140000], ["delivery", "I квартал 2028 года"],
+      ] as const,
+      lifestyleKeys: ["kitchenAreaM2", "bedroomAreaM2"] as const,
+      lifestyleText: "Кухня-гостиная 16,8 м² и отдельная спальня 10,4 м².",
+    },
+    {
+      name: "family room separation",
+      buyerBrief: {
+        audienceContext: "Семья с одним ребёнком переезжает из однокомнатной квартиры",
+        primaryGoal: "Получить отдельные спальни и общее пространство",
+        hardRequirements: ["Две отдельные спальни", "Кухня-гостиная"],
+        preferences: ["Кладовая", "Двор без машин"],
+        concerns: ["Маршрут до школы", "Состав white-box отделки"],
+      },
+      facts: [
+        ["complexName", "ЖК Речной квартал"], ["rooms", 2], ["areaM2", 61.4],
+        ["floor", 5], ["floorsTotal", 17], ["kitchenAreaM2", 19.6],
+        ["bedroomOneAreaM2", 14.2], ["bedroomTwoAreaM2", 11.8],
+        ["storage", "есть"], ["courtyard", "двор без машин"],
+        ["finish", "white-box"], ["priceRubles", 12400000],
+        ["delivery", "IV квартал 2027 года"],
+      ] as const,
+      lifestyleKeys: ["bedroomOneAreaM2", "bedroomTwoAreaM2"] as const,
+      lifestyleText: "Спальни площадью 14,2 м² и 11,8 м².",
+    },
+    {
+      name: "incomplete investor intent",
+      buyerBrief: {
+        audienceContext: "Покупатель сравнивает небольшие квартиры для возможной сдачи в аренду",
+        primaryGoal: "Понять, достаточно ли исходных параметров для финансового анализа",
+        hardRequirements: ["Бюджет до 6,5 млн ₽"],
+        preferences: ["Близость к университету"],
+        concerns: ["Арендная ставка", "Вакантность", "Налоги и расходы на управление", "Окупаемость"],
+      },
+      facts: [
+        ["complexName", "ЖК Маяк"], ["areaM2", 26.8], ["floor", 14],
+        ["floorsTotal", 25], ["priceRubles", 6450000], ["universityDistanceM", 900],
+      ] as const,
+      lifestyleKeys: ["universityDistanceM"] as const,
+      lifestyleText: "Университет расположен на расстоянии 900 м.",
+    },
+  ];
+
+  for (const scenario of cases) {
+    const facts = scenario.facts.map(([key, value]) => ({
+      key,
+      value,
+      provenance: {
+        source: "operator" as const,
+        observedAt: "2026-12-19T00:00:00Z",
+        verifiedAt: "2026-12-19T00:00:00Z",
+      },
+    }));
+    const allowedFacts = Object.fromEntries(scenario.facts);
+    let received: Parameters<CopywriterModel["generate"]>[0] | undefined;
+    const model: CopywriterModel = {
+      async generate(input) {
+        received = input;
+        return [
+          {
+            angle: "FACT_FIRST",
+            title: `Квартира, ${allowedFacts.areaM2} м²`,
+            description: `${allowedFacts.complexName}. Площадь квартиры — ${allowedFacts.areaM2} м². Напишите в чат, чтобы обсудить планировку.`,
+            usedFactKeys: ["complexName", "areaM2"],
+          },
+          {
+            angle: "LIFESTYLE",
+            title: "Планировка с отдельными зонами",
+            description: `${scenario.lifestyleText} Напишите в чат, чтобы обсудить планировку.`,
+            usedFactKeys: [...scenario.lifestyleKeys],
+          },
+          {
+            angle: "INVESTMENT",
+            title: "Параметры для оценки покупки",
+            description: `Цена объекта — ${allowedFacts.priceRubles} ₽. Напишите в чат, чтобы обсудить параметры покупки.`,
+            usedFactKeys: ["priceRubles"],
+          },
+        ];
+      },
+    };
+
+    const reviewed = await createReviewedVariants(model, {
+      property,
+      facts,
+      buyerBrief: scenario.buyerBrief,
+      audience: scenario.buyerBrief.audienceContext,
+      newBuild: true,
+    });
+
+    assert.deepEqual(received?.buyerBrief, scenario.buyerBrief, scenario.name);
+    assert.deepEqual(received?.allowedFacts, allowedFacts, scenario.name);
+    assert.deepEqual(received?.requiredAngles, ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"], scenario.name);
+    assert.deepEqual(reviewed.map((item) => item.angle), ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"], scenario.name);
+    assert.equal(new Set(reviewed.map((item) => item.content.title)).size, 3, scenario.name);
+    assert.ok(reviewed.every((item) => item.newBuildAcceptance?.status === "NEEDS_DATA"), scenario.name);
+    assert.ok(reviewed.every((item) => item.content.complianceStatus === "BLOCKED"), scenario.name);
+    assert.ok(reviewed.every((item) => item.critique.verdict !== "BLOCK"), scenario.name);
+    assert.deepEqual(
+      reviewed.map((item) => item.content.claims.map((claim) => claim.claim)),
+      [
+        [`complexName=${allowedFacts.complexName}`, `areaM2=${allowedFacts.areaM2}`],
+        scenario.lifestyleKeys.map((key) => `${key}=${allowedFacts[key]}`),
+        [`priceRubles=${allowedFacts.priceRubles}`],
+      ],
+      scenario.name,
+    );
+  }
+});
