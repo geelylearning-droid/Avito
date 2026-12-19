@@ -689,6 +689,22 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
     assert.ok(reviewed.every((item) => item.newBuildAcceptance?.status === "NEEDS_DATA"), scenario.name);
     assert.ok(reviewed.every((item) => item.content.complianceStatus === "BLOCKED"), scenario.name);
     assert.ok(reviewed.every((item) => item.critique.verdict !== "BLOCK"), scenario.name);
+
+    // Reuse the production editorial and publication reports for each angle.
+    // These intentionally incomplete synthetic fixtures must remain below 9/10;
+    // a good angle-conformance result is not a publication approval.
+    for (const item of reviewed) {
+      const acceptance = item.newBuildAcceptance;
+      assert.ok(acceptance, scenario.name + ": missing new-build acceptance report");
+      assert.equal(acceptance.criteria.length, 5, scenario.name);
+      assert.equal(acceptance.maximumScore, 10, scenario.name);
+      assert.ok(acceptance.score < acceptance.threshold, scenario.name + ": incomplete fixture must not reach 9/10");
+      assert.ok(acceptance.hardBlockers.length > 0, scenario.name + ": publication blockers must remain visible");
+      assert.equal(item.critique.intelligence.quality.dimensions.length, 7, scenario.name);
+      assert.ok(item.critique.angleConformance, scenario.name + ": missing angle-specific diagnosis");
+      assert.equal(item.critique.angleConformance?.checks.length, 2, scenario.name);
+    }
+
     assert.deepEqual(
       reviewed.map((item) => item.content.claims.map((claim) => claim.claim)),
       [
