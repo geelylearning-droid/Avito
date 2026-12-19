@@ -41,6 +41,7 @@
 - [Master Prompt](docs/MASTER_PROMPT.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Description Intelligence](docs/DESCRIPTION_INTELLIGENCE.md)
+- [Content Studio product audit](docs/CONTENT_STUDIO_PRODUCT_AUDIT_2026-12-19.md)
 - [Product alignment audit](docs/PRODUCT_ALIGNMENT_AUDIT_2026-11-08.md)
 - [Avito capability matrix](docs/AVITO_CAPABILITY_MATRIX.md)
 - [CRM import contract](docs/CRM_IMPORT_CONTRACT.md)
