@@ -105,8 +105,8 @@ export function filterListingConversionObservations(
  const propertyType=filters.propertyType?.trim().toLowerCase();
  const complex=filters.complex?.trim().toLowerCase();
  return observations.filter(({features:f})=>{
-  if(propertyType&&f.propertyType!==propertyType)return false;
-  if(complex&&f.complex!==complex)return false;
+  if(propertyType&&f.propertyType?.trim().toLowerCase()!==propertyType)return false;
+  if(complex&&f.complex?.trim().toLowerCase()!==complex)return false;
   if(rooms&&!rooms.has(f.rooms!))return false;
   if(filters.minAreaM2!==undefined&&(f.areaM2===undefined||f.areaM2<filters.minAreaM2))return false;
   if(filters.maxAreaM2!==undefined&&(f.areaM2===undefined||f.areaM2>filters.maxAreaM2))return false;
