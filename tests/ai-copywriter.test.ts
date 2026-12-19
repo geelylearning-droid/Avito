@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
 import { analyzeDescriptionIntelligence } from "../src/application/content/description-intelligence.js";
+import { critiqueCopy } from "../src/application/content/copy-critic.js";
 import { generateCopyVariants, type CopywriterModel } from "../src/application/content/ai-copywriter.js";
 
 const property = {
@@ -540,10 +541,14 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
     };
     const reviewed = await createReviewedVariants(model, { property, facts: scenario.facts, buyerBrief });
     const expectedStatuses = scenario.name === "investor-incomplete"
-      ? ["PASS", "PASS", "PASS"]
+      ? ["PASS", "NOT_ASSESSABLE", "PASS"]
       : ["PASS", "PASS", "REVIEW"];
     assert.deepEqual(reviewed.map((item) => item.critique.angleConformance?.status), expectedStatuses, scenario.name);
     assert.deepEqual(reviewed.map((item) => item.critique.angleConformance?.angle), ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"], scenario.name);
+    if (scenario.name === "investor-incomplete") {
+      assert.equal(reviewed[1]?.content.complianceStatus, "REVIEW", "total area alone must not qualify as a lifestyle feature");
+      assert.ok(reviewed[1]?.critique.issues.some((issue) => issue.code === "angle_grounded_feature"));
+    }
     const investmentGoalCheck = reviewed[2]?.critique.angleConformance?.checks
       .find((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE");
     assert.equal(investmentGoalCheck?.passed, scenario.name === "investor-incomplete", scenario.name);
@@ -829,4 +834,52 @@ test("shared review pipeline routes near-duplicate variant descriptions to edito
     assert.ok(issue.suggestedAction.includes(variant.angle));
     assert.equal(variant.critique.verdict, "REVIEW");
   }
+});
+
+
+test("lifestyle conformance requires a functional fact and its practical explanation in the same sentence", async () => {
+  const provenance = {
+    source: "operator" as const,
+    observedAt: "2026-12-19T00:00:00Z",
+    verifiedAt: "2026-12-19T00:00:00Z",
+  };
+  const makeBase = async (fact: { key: string; value: number }, description: string) => {
+    const facts = [{ ...fact, provenance }];
+    const [base] = await createReviewedVariants({
+      async generate() {
+        return [{
+          angle: "FACT_FIRST" as const,
+          title: "Квартира",
+          description: "Квартира с подтверждёнными характеристиками. Напишите в чат, чтобы уточнить детали.",
+          usedFactKeys: [],
+        }];
+      },
+    }, { property, facts });
+    return critiqueCopy(
+      { ...base!.content, description },
+      facts,
+      undefined,
+      { angle: "LIFESTYLE" },
+    );
+  };
+
+  const totalAreaOnly = await makeBase(
+    { key: "areaM2", value: 26.8 },
+    "Площадь студии — 26,8 м². Это позволяет организовать зону для сна и отдыха.",
+  );
+  assert.equal(totalAreaOnly.angleConformance?.status, "NOT_ASSESSABLE");
+
+  const explanationDetachedFromFact = await makeBase(
+    { key: "kitchenLivingAreaM2", value: 19.6 },
+    "Кухня-гостиная — 19,6 м². Такое пространство позволяет организовать общую зону для еды и отдыха.",
+  );
+  assert.equal(explanationDetachedFromFact.angleConformance?.status, "REVIEW");
+  assert.ok(explanationDetachedFromFact.angleConformance?.checks
+    .some((check) => check.id === "PRACTICAL_USE_EXPLANATION" && !check.passed));
+
+  const groundedExplanation = await makeBase(
+    { key: "kitchenLivingAreaM2", value: 19.6 },
+    "Кухня-гостиная площадью 19,6 м² позволяет организовать общую зону для еды и отдыха.",
+  );
+  assert.equal(groundedExplanation.angleConformance?.status, "PASS");
 });
