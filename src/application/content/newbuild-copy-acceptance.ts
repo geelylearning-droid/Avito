@@ -1,4 +1,5 @@
 import type { ContentVersion } from "../../domain/model.js";
+import type { PropertyPassportVersion } from "../../domain/property-passport.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import {
   analyzeDescriptionIntelligence,
@@ -7,6 +8,7 @@ import {
   type BuyerBriefInput,
   type ReadyLeadMagnet,
   isOperationallyReadyLeadMagnet,
+  isLeadMagnetBoundToPassportVersion,
 } from "./description-intelligence.js";
 import { isVerifiedFactExpressedInText } from "./semantic-intelligence.js";
 
@@ -110,6 +112,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   asOf?: string;
   buyerBrief?: BuyerBriefInput;
   leadMagnetAssets?: readonly ReadyLeadMagnet[];
+  passportVersion?: PropertyPassportVersion;
 }): NewBuildCopyAcceptanceReport {
   const { content, facts } = input;
   const asOf = input.asOf ?? new Date().toISOString();
@@ -145,6 +148,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
     coreParametersInOpening >= 2 && !/[?？]/u.test(opening);
   const readyAssets = (input.leadMagnetAssets ?? []).filter((asset) =>
     isOperationallyReadyLeadMagnet(asset, asOf) &&
+    isLeadMagnetBoundToPassportVersion(asset, input.passportVersion) &&
     ["PRESENTATION", "PAYMENT_CALCULATION", "VIDEO"].includes(asset.kind));
   const selectedAsset = readyAssets.find((asset) => assetMatchesCopy(asset, description));
   // The SLA is verified against the configured lead-magnet asset below. Exclude

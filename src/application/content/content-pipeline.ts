@@ -27,6 +27,7 @@ export async function createReviewedVariants(
       newBuild: input.newBuild,
       ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
       ...(input.leadMagnetAssets ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
+      ...(input.passportVersion ? { passportVersion: input.passportVersion } : {}),
       ...(input.displayedCharacteristics ? { displayedCharacteristics: input.displayedCharacteristics } : {}),
       angle: variant.angle,
     });
@@ -39,6 +40,7 @@ export async function createReviewedVariants(
           facts: input.facts,
           ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
           ...(input.leadMagnetAssets ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
+          ...(input.passportVersion ? { passportVersion: input.passportVersion } : {}),
         })
       : undefined;
     if (newBuildAcceptance && newBuildAcceptance.status !== "READY") {

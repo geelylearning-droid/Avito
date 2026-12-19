@@ -953,7 +953,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.48 — Evidence-backed lead-magnet operational readiness
 
-**Status: IMPLEMENTED IN PR #326; CI pending.** The existing `ReadyLeadMagnet` contract now accepts an optional `operationalEvidence` attestation and the existing Description Intelligence / new-build acceptance paths require it for a promised asset.
+**Status: MERGED TO MAIN in PR #326; PR CI passed (1,080 passed, 0 failed, 1 skipped). Post-merge CI is tracked separately.** The existing `ReadyLeadMagnet` contract now accepts an optional `operationalEvidence` attestation and the existing Description Intelligence / new-build acceptance paths require it for a promised asset.
 
 - Evidence links to the existing passport `mediaId` and `artifactId`, plus a locator and SHA-256; no second asset registry or storage was added.
 - Production readiness fails closed unless a named owner, confirmed rights and sharing approval, unexpired validity, Avito-chat delivery capability, and an SLA with confirmer, timestamp and process reference are present.
@@ -961,3 +961,15 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Boolean `ready / approved / deliverable` declarations and a free-form SLA alone no longer qualify.
 - Delivery proof/event persistence remains deferred: the current repository audit did not establish an existing delivery event contract, and no new event store was introduced. A real send/recipient/time proof is required before claiming that fulfilment happened, but is not yet persisted by this change.
 - No live messaging, account action, API spend or publication. CI and operator acceptance remain separate.
+
+## P1.49 — Resolve lead-magnet evidence against the exact passport snapshot
+
+**Status: IMPLEMENTED IN PR; CI and production wiring review pending.** The lead-magnet readiness gate now requires the attestation to resolve against the exact immutable `PropertyPassportVersion` supplied to the copy run.
+
+- The attestation pins both `passportVersionId` and version number; the selected version must be APPROVED and its snapshot passport identity must match.
+- The exact media record and artifact must exist in that snapshot; media must reference that artifact, have CONFIRMED rights, and point to a subject present in the same snapshot.
+- The artifact source must match the media source; the SHA-256 must match; the locator must resolve to the artifact ID, storage reference or source URL.
+- The selected passport version is carried through the existing `CopywriterInput` → content pipeline → Copy Critic and acceptance path. No second registry or storage is introduced.
+- Missing snapshot, stale/wrong version, unapproved version, missing media/artifact, rights mismatch, locator mismatch or checksum mismatch fails closed.
+- The application caller must supply the selected approved version. Existing callers without it remain non-ready for a promised production lead magnet until wired to the passport read path.
+- This does not prove delivery occurred. Actual delivery evidence/event persistence remains separate, and browser/operator acceptance remains open.

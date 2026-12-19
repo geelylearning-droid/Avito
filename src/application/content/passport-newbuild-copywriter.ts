@@ -257,6 +257,7 @@ export function preparePassportNewBuildCopywriterInput(
   const copywriterInput: CopywriterInput = {
     property,
     facts,
+    passportVersion: version,
     ...(input.audience ? { audience: input.audience } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
     displayedCharacteristics: buildDisplayedCharacteristics(facts),
