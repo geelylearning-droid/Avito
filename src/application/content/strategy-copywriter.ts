@@ -33,7 +33,7 @@ export async function generateStrategyCopyVariants(input: {
   const variants = await input.model.generate({
     allowedFacts,
     ...(input.audience ? { audience: input.audience } : {}),
-    maxTitleLength: input.maxTitleLength ?? 50,
+    ...(input.maxTitleLength !== undefined ? { maxTitleLength: input.maxTitleLength } : {}),
     requiredAngles: ["FACT_FIRST","LIFESTYLE","INVESTMENT"],
   });
 

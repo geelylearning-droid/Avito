@@ -31,7 +31,7 @@ export interface CopywriterModel {
     allowedFacts: Readonly<Record<string, string | number>>;
     audience?: string;
     searchIntent?: string;
-    maxTitleLength: number;
+    maxTitleLength?: number;
     requiredAngles: CopyVariant["angle"][];
     editorialGuidance?: readonly CompetitorEditorialGuidanceItem[];
     buyerBrief?: BuyerBriefInput;
@@ -58,7 +58,7 @@ export async function generateCopyVariants(
     allowedFacts: allowedFacts(input.facts),
     ...(input.audience ? { audience: input.audience } : {}),
     ...(input.searchIntent ? { searchIntent: input.searchIntent } : {}),
-    maxTitleLength: input.maxTitleLength ?? 50,
+    ...(input.maxTitleLength !== undefined ? { maxTitleLength: input.maxTitleLength } : {}),
     requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
     ...(input.editorialGuidance?.length ? { editorialGuidance: input.editorialGuidance } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
@@ -72,7 +72,7 @@ export function variantToContentVersion(
   input: CopywriterInput,
 ): ContentVersion {
   const byKey = new Map(input.facts.map((fact) => [fact.key, fact]));
-  if (variant.title.length > (input.maxTitleLength ?? 50)) {
+  if (input.maxTitleLength !== undefined && variant.title.length > input.maxTitleLength) {
     throw new Error("Copy variant title exceeds maximum length");
   }
   const claims = variant.usedFactKeys.map((key) => {

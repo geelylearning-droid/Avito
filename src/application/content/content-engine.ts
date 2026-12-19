@@ -38,7 +38,7 @@ function text(value: string | number): string {
 
 export function buildDeterministicDraft(input: ContentDraftInput): ContentDraft {
   const facts = factMap(input.facts);
-  const maxTitle = input.maxTitleLength ?? 50;
+  const maxTitle = input.maxTitleLength;
   const rooms = facts.get("rooms");
   const area = facts.get("areaM2");
   const complex = facts.get("complex");
@@ -64,8 +64,10 @@ export function buildDeterministicDraft(input: ContentDraftInput): ContentDraft 
     titleParts[0]!,
   ].filter((candidate, index, all) => candidate.length > 0 && all.indexOf(candidate) === index);
 
-  const fittingTitles = candidates.filter((candidate) => candidate.length <= maxTitle);
-  if (fittingTitles.length === 0) {
+  const fittingTitles = maxTitle === undefined
+    ? candidates
+    : candidates.filter((candidate) => candidate.length <= maxTitle);
+  if (fittingTitles.length === 0 && maxTitle !== undefined) {
     throw new Error(`maxTitleLength ${maxTitle} is too short for a valid listing title`);
   }
   const title = fittingTitles.reduce((best, candidate) => candidate.length > best.length ? candidate : best);

@@ -260,7 +260,7 @@ export function preparePassportNewBuildCopywriterInput(
     ...(input.audience ? { audience: input.audience } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
     displayedCharacteristics: buildDisplayedCharacteristics(facts),
-    maxTitleLength: input.maxTitleLength ?? 50,
+    ...(input.maxTitleLength !== undefined ? { maxTitleLength: input.maxTitleLength } : {}),
     newBuild: true,
     ...(input.editorialGuidance?.length ? { editorialGuidance: input.editorialGuidance } : {}),
   };
