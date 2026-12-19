@@ -697,9 +697,9 @@ function wireCardActions(){
  }));
 }
 async function openPassportForHistory(passportId){
+ passportGenerationRequestSequence++;
  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId),{cache:"no-store"});
  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось открыть паспорт");
- passportGenerationRequestSequence++;
  passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version};
  const docx=(data.passport.artifacts||[]).find(a=>a.mediaType==="application/vnd.openxmlformats-officedocument.wordprocessingml.document");
  passportArtifactId=docx?.id||"";
@@ -1424,12 +1424,12 @@ async function passportRefreshVersions(){
 document.getElementById("passport-open").addEventListener("click",async()=>{
  const passportId=document.getElementById("passport-open-id").value.trim();
  if(!passportId){passportStatus.textContent="Введите ID паспорта.";return;}
+ passportGenerationRequestSequence++;
  const button=document.getElementById("passport-open");button.disabled=true;passportStatus.textContent="Загружаем паспорт…";
  try{
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId),{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось открыть паспорт");
-  passportGenerationRequestSequence++;
- passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version};
+  passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version};
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
   passportRenderReviewCards(data.passport.facts||[]);
   passportRenderApplicability();
@@ -1443,6 +1443,7 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
  finally{button.disabled=false;}
 });
 passportCreateButton.addEventListener("click",async()=>{
+ passportGenerationRequestSequence++;
  passportCreateButton.disabled=true;passportStatus.textContent="Создаём паспорт ЖК…";
  try{
   const payload={
@@ -1454,7 +1455,6 @@ passportCreateButton.addEventListener("click",async()=>{
   };
   const response=await fetch("/api/property-passport",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось создать паспорт");
-  passportGenerationRequestSequence++;
   passportWorkspaceState={passportId:data.passportId,sourceId:data.sourceId,passport:data.passport,version:data.version.version};
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;passportRenderDocxArtifactOptions();
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
