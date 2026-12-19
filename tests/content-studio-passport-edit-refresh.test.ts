@@ -222,6 +222,14 @@ test("passport-backed export blocks every copy action after its source passport 
   assert.ok(refresh.includes("version.passportSourceCurrent===false"), "refresh must detect a superseded source passport");
   assert.ok(refresh.includes('card.setAttribute("data-passport-source-current",sourceStale?"false":"true")'), "refresh must bind freshness to the exact export card");
   assert.ok(refresh.includes('button.disabled=sourceStale'), "all copy controls must be disabled when the source is stale");
+  const invalidatorStart = source.indexOf("function passportInvalidateExportCardsForPassport");
+  const invalidatorEnd = source.indexOf("function renderVersions", invalidatorStart);
+  const invalidator = source.slice(invalidatorStart, invalidatorEnd);
+  assert.ok(invalidator.includes('card.getAttribute("data-passport-id")!==passportId'), "passport refresh must only invalidate cards sourced from that exact passport");
+  assert.ok(invalidator.includes('sourceVersion!==Number(latestVersion)'), "passport refresh must compare each card's exact source version with the latest version");
+  const passportRefreshStart = source.indexOf("async function passportRefreshVersions()");
+  const passportRefreshEnd = source.indexOf('document.getElementById("passport-open")', passportRefreshStart);
+  assert.ok(source.slice(passportRefreshStart, passportRefreshEnd).includes("passportInvalidateExportCardsForPassport(passportWorkspaceState.passportId,data.version)"), "saving or refreshing a passport must immediately invalidate older open export cards");
   const copyStart = source.indexOf('const copyButton=target?.closest("button[data-copy-passport]")');
   const copyEnd = source.indexOf('const button=target?.closest("button[data-passport-edit-review]")', copyStart);
   const copyHandler = source.slice(copyStart, copyEnd);
