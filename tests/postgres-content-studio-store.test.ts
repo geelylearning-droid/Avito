@@ -39,7 +39,7 @@ test("content studio saves manual edits as a new REVIEW version and preserves th
       calls.push({sql,params});
       if (sql.includes("SELECT * FROM content_versions")) return {rows:[{
         id:"version-original",property_id:"property-id",listing_id:null,title:"Старый",description:"Старое описание",
-        audience:"Семья",selling_points:["светлая"],claims:[],generator:{angle:"FACT_FIRST",newBuildAcceptance:{status:"READY",hardBlockers:[]}},
+        audience:"Семья",selling_points:["светлая"],claims:[],generator:{angle:"FACT_FIRST",passportId:"passport-1",passportVersion:3,selectedLotId:"lot-7",displayedCharacteristics:["Площадь: 61 м²","Этаж: 8"],newBuildAcceptance:{status:"READY",hardBlockers:[]}},
       }],rowCount:1};
       return {rows:[],rowCount:1};
     },
@@ -58,6 +58,10 @@ test("content studio saves manual edits as a new REVIEW version and preserves th
   assert.equal(calls[2]?.params?.[3],"Новый заголовок");
   const nextGenerator = JSON.parse(String(calls[2]?.params?.[8])) as Record<string, unknown>;
   assert.equal(nextGenerator.editedFromVersionId, "version-original");
+  assert.deepEqual(nextGenerator.displayedCharacteristics, ["Площадь: 61 м²","Этаж: 8"], "manual history edits must preserve version-scoped structured characteristics");
+  assert.equal(nextGenerator.passportId, "passport-1");
+  assert.equal(nextGenerator.passportVersion, 3);
+  assert.equal(nextGenerator.selectedLotId, "lot-7");
   assert.equal(nextGenerator.newBuildAcceptance, undefined, "a changed draft must not inherit automated acceptance");
   assert.match(calls[2]?.sql ?? "", /is_selected\)/, "the edited version must not silently become the selected version");
   assert.equal(calls.some(call => call.sql.includes("content_operator_reviews")), false, "the original version's append-only manager decision must remain attached only to the original ID");
