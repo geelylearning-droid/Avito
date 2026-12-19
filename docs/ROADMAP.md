@@ -923,3 +923,15 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Investor copy may state only the known synthetic input parameters and explicit data gaps. It must not invent rent, vacancy, yield, payback or investment attractiveness.
 - All fixtures remain synthetic and intentionally incomplete; publication acceptance stays BLOCKED / NEEDS_DATA. No API calls, database persistence, external requests or publication.
 - This benchmark checks pipeline behavior and editorial alignment, not live model persuasion, buyer preference, conversion lift or commercial value. Browser/operator acceptance is still required.
+
+
+## P1.46 — Scenario-specific CTA and lead-magnet acceptance in synthetic benchmark
+
+**Status: IMPLEMENTED IN PR; CI validation pending; human/browser acceptance remains open.**
+
+- Replace generic "напишите, чтобы обсудить" endings in all nine synthetic variants with one buyer-relevant Avito-chat micro-commitment, a code word, a concrete scenario-specific deliverable and an explicitly labelled test SLA.
+- Reuse the existing `ReadyLeadMagnet` contract and pass the scenario's asset through generation, Copy Critic, Description Intelligence, new-build acceptance and edit/re-review. No new asset registry, CTA engine, evaluator or score.
+- First-home: dimensioned layout plus the stated finish type; family: dimensioned room layout; investor: a table of known input parameters and missing analysis inputs. The investor asset must make gaps visible and must not imply rent, yield, vacancy or payback data exists.
+- Mark every demo asset `SYNTHETIC_READY_FOR_TEST_ONLY`. The UI must explicitly state that the simulated readiness and 15-minute SLA do not establish a real deliverable, operator capacity or publication permission.
+- Regression checks assert one concrete codeword CTA, exact deliverable summary and SLA, no generic CTA / unavailable-asset critique, and passing L1/L2 lead-magnet checks across all nine variants and edit/re-review.
+- This remains a deterministic synthetic exercise. Production must use only a genuinely prepared, approved, deliverable asset with an owner, scope and measured/approved SLA. All listing publication gates remain blocked by missing source-backed property facts.
