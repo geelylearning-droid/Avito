@@ -65,7 +65,7 @@ const leadMagnetAssets = [{
     deliveryChannels: ["AVITO_CHAT"] as const,
     sla: {
       duration: "15 минут",
-      confirmedBy: "operator-1",
+      confirmedBy: "reviewer-1",
       confirmedAt: at,
       processRef: "ops/lead-magnet/avito-chat-v1",
     },
