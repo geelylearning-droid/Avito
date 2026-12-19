@@ -80,7 +80,8 @@ export class PostgresContentStudioStore {
         latest_review.decision AS operator_review_decision,
         latest_review.rationale AS operator_review_rationale,
         latest_review.reviewer_label AS operator_review_reviewer_label,
-        latest_review.recorded_at AS operator_review_recorded_at
+        latest_review.recorded_at AS operator_review_recorded_at,
+        COALESCE(review_history.entries, '[]'::json) AS operator_review_history
        FROM content_versions cv
        LEFT JOIN LATERAL (
          SELECT decision,rationale,reviewer_label,recorded_at
@@ -89,6 +90,13 @@ export class PostgresContentStudioStore {
          ORDER BY recorded_at DESC,id DESC
          LIMIT 1
        ) latest_review ON true
+       LEFT JOIN LATERAL (
+         SELECT json_agg(json_build_object(
+           'decision',decision,'rationale',rationale,'reviewerLabel',reviewer_label,'recordedAt',recorded_at
+         ) ORDER BY recorded_at ASC,id ASC) AS entries
+         FROM content_operator_reviews
+         WHERE content_version_id=cv.id
+       ) review_history ON true
        WHERE cv.property_id=$1
        ORDER BY cv.created_at DESC
        LIMIT 100`,
@@ -108,6 +116,15 @@ export class PostgresContentStudioStore {
           reviewerLabel:String(x.operator_review_reviewer_label ?? ""),
           recordedAt:new Date(String(x.operator_review_recorded_at)).toISOString(),
         }} : {}),
+        ...(Array.isArray(x.operator_review_history) ? {operatorReviewHistory:x.operator_review_history.map((item) => {
+          const review = item as Record<string,unknown>;
+          return {
+            decision:String(review.decision) as NonNullable<ContentVersion["operatorReview"]>["decision"],
+            rationale:String(review.rationale ?? ""),
+            reviewerLabel:String(review.reviewerLabel ?? ""),
+            recordedAt:new Date(String(review.recordedAt)).toISOString(),
+          };
+        })} : {}),
         complianceStatus:String(x.compliance_status) as ContentVersion["complianceStatus"],
         createdAt:new Date(String(x.created_at)).toISOString(),
         ...(typeof generator.angle === "string" ? {angle:generator.angle} : {}),
