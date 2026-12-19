@@ -389,6 +389,52 @@ test("synthetic Metropol acceptance produces three distinct grounded editorial a
 });
 
 
+test("each generated angle receives an independent conformance diagnosis and weak investment claims remain flagged", async () => {
+  const facts = [
+    { key: "complexName", value: "ЖК Северный парк", provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
+    { key: "rooms", value: 1, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
+    { key: "areaM2", value: 33.2, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
+    { key: "floor", value: 2, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
+    { key: "kitchenAreaM2", value: 16.8, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
+    { key: "priceRubles", value: 5140000, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
+  ];
+  const model: CopywriterModel = {
+    async generate() {
+      return [
+        {
+          angle: "FACT_FIRST",
+          title: "ЖК Северный парк, 1-комнатная, 33,2 м²",
+          description: "ЖК Северный парк — 1-комнатная квартира площадью 33,2 м² на 2 этаже. Напишите в чат, чтобы обсудить объект и условия покупки.",
+          usedFactKeys: ["complexName", "rooms", "areaM2", "floor"],
+        },
+        {
+          angle: "LIFESTYLE",
+          title: "Кухня-гостиная 16,8 м²",
+          description: "В квартире кухня-гостиная площадью 16,8 м² — её можно использовать как общую зону для приготовления еды и отдыха. Напишите в чат, чтобы обсудить планировку.",
+          usedFactKeys: ["kitchenAreaM2"],
+        },
+        {
+          angle: "INVESTMENT",
+          title: "Объект за 5,14 млн ₽",
+          description: "Цена объекта — 5 140 000 ₽. Окупаемость составит пять лет. Напишите в чат, чтобы обсудить параметры покупки.",
+          usedFactKeys: ["priceRubles"],
+        },
+      ];
+    },
+  };
+  const reviewed = await createReviewedVariants(model, { property, facts });
+  assert.equal(reviewed[0]?.critique.angleConformance?.angle, "FACT_FIRST");
+  assert.equal(reviewed[0]?.critique.angleConformance?.status, "PASS");
+  assert.equal(reviewed[1]?.critique.angleConformance?.angle, "LIFESTYLE");
+  assert.equal(reviewed[1]?.critique.angleConformance?.status, "PASS");
+  assert.equal(reviewed[2]?.critique.angleConformance?.angle, "INVESTMENT");
+  assert.equal(reviewed[2]?.critique.angleConformance?.status, "REVIEW");
+  assert.ok(reviewed[2]?.critique.angleConformance?.checks
+    .some((check) => check.id === "NO_UNSUPPORTED_RETURN_PROMISE" && !check.passed));
+  // Angle diagnosis is advisory and does not replace existing critique or publication acceptance.
+  assert.ok(reviewed.every((item) => item.critique.verdict !== "BLOCK"));
+});
+
 test("ready lead-magnet assets reach the copywriter model boundary", async () => {
   const asset = {
     kind: "FLOOR_PLAN" as const,
