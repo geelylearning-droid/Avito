@@ -87,7 +87,7 @@ test("owner context reaches the OpenAI request but remains separate from allowed
     request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
     return new Response(JSON.stringify({ output_text: JSON.stringify({ variants: [{
       angle: "FACT_FIRST", title: "Квартира 42 м²",
-      description: "Квартира площадью 42 м² в ЖК Пример. Напишите в чат.",
+      description: "Квартира площадью 42 м². Напишите в чат.",
       usedFactKeys: ["areaM2"],
       strategyMap: { buyerNeed: null, primaryArgument: "Подтверждённая площадь для сравнения",
         supportingFactKeys: ["areaM2"], objectionAddressed: null,
