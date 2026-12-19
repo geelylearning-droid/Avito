@@ -22,7 +22,9 @@ function observation(index: number, withNumericTitle: boolean, pricePerM2: numbe
       semanticTokenCount: 25, descriptionParagraphs: 3, hasCta: true, hasHook: true,
       hasStructure: true, hasNumericTitleDetail: withNumericTitle, hasLocationSignal: true,
       mediaCount: 6, coverStrong: true, photoCountHigh: false,
-      marketSegmentBaseKey: "apartment|rooms-2|area-50-69|жк пример",
+      marketSegmentBaseKey: "apartment|rooms-2|area-50-59|жк пример",
+      propertyType: "apartment", complex: "жк пример", rooms: 2, areaM2: 50,
+      priceKopecks: pricePerM2 * 50,
       pricePerM2Kopecks: pricePerM2,
       featureFlags: {
         TITLE_HAS_NUMERIC_DETAIL: withNumericTitle,
@@ -61,7 +63,7 @@ test("copywriter performance context requires a conservative exact-segment obser
 
 test("copywriter performance context does not cross residential-complex or property-type boundaries", () => {
   const rows = Array.from({ length: 36 }, (_, index) => observation(index, index % 2 === 0, [700_000, 1_000_000, 1_300_000][Math.floor(index / 12)]!))
-    .map((item) => ({ ...item, features: { ...item.features, marketSegmentBaseKey: "apartment|rooms-2|area-50-69|другой жк" } }));
+    .map((item) => ({ ...item, features: { ...item.features, marketSegmentBaseKey: "apartment|rooms-2|area-50-59|другой жк", complex: "другой жк" } }));
   assert.equal(buildCopywriterPerformanceContext(property, rows), undefined);
   assert.equal(buildCopywriterPerformanceContext({ ...property, propertyType: "UNKNOWN" }, rows), undefined);
 });

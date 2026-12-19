@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildConversionHypotheses, buildListingConversionObservation, compareConversionFeatures, compareConversionInteractions, extractListingConversionFeatures } from "../src/application/content/listing-conversion-intelligence.js";
+import { buildConversionHypotheses, buildListingConversionObservation, compareConversionFeatures, compareConversionInteractions, extractListingConversionFeatures, filterListingConversionObservations } from "../src/application/content/listing-conversion-intelligence.js";
 
 const content=(id:string,title:string,description:string)=>({id,propertyId:"property-1",listingId:"listing-1",title,description,sellingPoints:[],claims:[],complianceStatus:"PASSED",createdAt:"2026-10-01T00:00:00Z"} as any);
 const windowFor=(listingId:string,views:number,contacts:number)=>({id:"window-"+listingId,listingId,from:"2026-10-01T00:00:00Z",to:"2026-10-02T00:00:00Z",views,contacts,impressions:views*3,source:"avito",capturedAt:"2026-10-02T00:00:00Z"} as any);
@@ -201,7 +201,7 @@ test("partial impression coverage is not reported as a complete total",()=>{
 test("feature signal reports raw and property-segment-matched conversion separately",()=>{
  const make=(id:string,feature:boolean,rate:number,complex:string,price:number)=>({
   listingId:id,capturedAt:"2026-11-01T00:00:00Z",
-  features:{...extractListingConversionFeatures({listingId:id,content:content("content-"+id,feature?"2-комн. 50 м² центр":"Квартира","Преимущества: светлая. Покажем объект."),property:{id:"p-"+id,propertyType:"apartment",rooms:2,areaM2:50,pricePerM2Kopecks:price,complex,features:[],advantages:[],disadvantages:[],infrastructureFacts:[],transportFacts:[],targetAudiences:[],provenance:{},status:"AVAILABLE",createdAt:"2026-10-01T00:00:00Z",updatedAt:"2026-10-01T00:00:00Z"} as any}),featureFlags:{...extractListingConversionFeatures({listingId:id,content:content("content-"+id,feature?"2-комн. 50 м² центр":"Квартира","Преимущества: светлая. Покажем объект." )}).featureFlags,TITLE_HAS_NUMERIC_DETAIL:feature}},
+  features:{...extractListingConversionFeatures({listingId:id,content:content("content-"+id,feature?"2-комн. 50 м² центр":"Квартира","Преимущества: светлая. Покажем объект."),property:{id:"p-"+id,propertyType:"apartment",rooms:2,areaM2:50,pricePerM2Kopecks:price,priceKopecks:price*50,complex,features:[],advantages:[],disadvantages:[],infrastructureFacts:[],transportFacts:[],targetAudiences:[],provenance:{},status:"AVAILABLE",createdAt:"2026-10-01T00:00:00Z",updatedAt:"2026-10-01T00:00:00Z"} as any}),featureFlags:{...extractListingConversionFeatures({listingId:id,content:content("content-"+id,feature?"2-комн. 50 м² центр":"Квартира","Преимущества: светлая. Покажем объект." )}).featureFlags,TITLE_HAS_NUMERIC_DETAIL:feature}},
   performance:{viewToContactRate:rate,source:"avito+crm" as const},evidence:"OBSERVATIONAL" as const,
  });
  const rows=[
@@ -216,5 +216,32 @@ test("feature signal reports raw and property-segment-matched conversion separat
  assert.equal(signal.matchedListingsWithFeature,3);
  assert.equal(signal.matchedListingsWithoutFeature,3);
  assert.ok(signal.adjustedDelta!==undefined);
+ assert.deepEqual(signal.matchingDimensions,["propertyType","complex","rooms","areaM2","pricePerM2Kopecks","priceKopecks"]);
  assert.equal(signal.unmatchedListings,2);
+});
+
+
+test("incomplete property dimensions cannot produce an adjusted conversion estimate",()=>{
+ const row=buildListingConversionObservation({listingId:"missing-dimensions",content:content("content-missing","Квартира","Описание"),property:{id:"p",propertyType:"apartment",features:[],advantages:[],disadvantages:[],infrastructureFacts:[],transportFacts:[],targetAudiences:[],provenance:{},status:"AVAILABLE",createdAt:"2026-10-01T00:00:00Z",updatedAt:"2026-10-01T00:00:00Z"} as any,windows:[windowFor("missing-dimensions",100,10)],capturedAt:"2026-10-30T00:00:00Z"});
+ assert.equal(row.features.marketSegmentBaseKey,undefined);
+ const signal=compareConversionFeatures([row],1).find(x=>x.feature==="TITLE_HAS_NUMERIC_DETAIL")!;
+ assert.equal(signal.adjustedDelta,undefined);
+ assert.equal(signal.missingPropertyDimensions,1);
+});
+
+test("analytics filters support rooms, area, price per square metre and total price",()=>{
+ const make=(id:string,rooms:number,area:number,total:number,sqm:number)=>({
+  listingId:id,capturedAt:"2026-11-01T00:00:00Z",
+  features:{listingId:id,contentVersionId:"c-"+id,titleLength:10,titleTokenCount:2,descriptionLength:20,descriptionTokenCount:3,semanticTokenCount:4,descriptionParagraphs:1,hasCta:false,hasHook:false,hasStructure:false,hasNumericTitleDetail:false,hasLocationSignal:false,mediaCount:0,coverStrong:false,photoCountHigh:false,propertyType:"apartment",complex:"жк тест",rooms,areaM2:area,priceKopecks:total,pricePerM2Kopecks:sqm,marketSegmentBaseKey:`apartment|rooms-${rooms}|area-${Math.floor(area/10)*10}-${Math.floor(area/10)*10+9}|жк тест`,featureFlags:{TITLE_HAS_NUMERIC_DETAIL:false,TITLE_HAS_LOCATION_SIGNAL:false,DESCRIPTION_HAS_CTA:false,DESCRIPTION_HAS_HOOK:false,DESCRIPTION_HAS_STRUCTURE:false,SEMANTIC_DIVERSITY_HIGH:false,VERIFIED_FACT_COVERAGE_HIGH:false,COVER_STRONG:false,PHOTO_COUNT_HIGH:false,FAST_RESPONSE:false},source:"observed" as const},
+  performance:{viewToContactRate:.1,source:"avito+crm" as const},evidence:"OBSERVATIONAL" as const,
+ });
+ const rows=[
+  make("one",1,35,600_000_000,17_142_857),
+  make("three",3,85,1_100_000_000,12_941_176),
+  make("one-high",1,35,900_000_000,25_714_286),
+ ];
+ const filtered=filterListingConversionObservations(rows as any,{rooms:1,minAreaM2:30,maxAreaM2:40,minPriceKopecks:550_000_000,maxPriceKopecks:650_000_000,minPricePerM2Kopecks:15_000_000,maxPricePerM2Kopecks:18_000_000});
+ assert.deepEqual(filtered.map(x=>x.listingId),["one"]);
+ const byRoom=filterListingConversionObservations(rows as any,{rooms:[1,3]});
+ assert.equal(byRoom.length,3);
 });
