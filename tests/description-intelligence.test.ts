@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analyzeDescriptionIntelligence, countPrimaryCtaActions, extractCtaSentences } from "../src/application/content/description-intelligence.js";
+import { analyzeDescriptionIntelligence, countPrimaryCtaActions, extractCtaSentences, isOperationallyReadyLeadMagnet } from "../src/application/content/description-intelligence.js";
 import { analyzeSemanticCoverage } from "../src/application/content/semantic-intelligence.js";
 import type { ContentVersion } from "../src/domain/model.js";
 
@@ -574,4 +574,26 @@ test("readability flags sentences above 25 words without blocking otherwise revi
   assert.ok(result.quality.readability.longSentenceCount > 0);
   assert.ok(result.quality.issues.some((issue) => issue.code === "long_sentences" && issue.severity === "REVIEW"));
   assert.notEqual(result.verdict, "BLOCK");
+});
+
+
+test("production lead magnet readiness requires passport asset, rights, owner, current approval, Avito channel and confirmed SLA", () => {
+  const valid = {
+    kind: "PRESENTATION" as const, title: "Презентация", ready: true, approved: true, deliverable: true,
+    deliverySla: "в течение 15 минут", deliverableSummary: "планировку и условия сделки",
+    operationalEvidence: {
+      passportMediaId: "media-1", passportArtifactId: "artifact-1", assetLocator: "artifact:presentation-1",
+      sha256: "a".repeat(64), ownerId: "manager-1", rightsStatus: "CONFIRMED" as const,
+      approvalStatus: "APPROVED" as const, validUntil: "2027-01-01T00:00:00.000Z",
+      deliveryChannels: ["AVITO_CHAT"] as const,
+      sla: { duration: "15 минут", confirmedBy: "manager-1", confirmedAt: at, processRef: "ops/avito-chat/presentation-v1" },
+    },
+  };
+  assert.equal(isOperationallyReadyLeadMagnet(valid, at), true);
+  assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, syntheticOnly: true } }, at), false);
+  assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, ownerId: "" } }, at), false);
+  assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, rightsStatus: "PENDING" } }, at), false);
+  assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, deliveryChannels: ["EMAIL"] } }, at), false);
+  assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, validUntil: at } }, at), false);
+  assert.equal(isOperationallyReadyLeadMagnet({ ...valid, operationalEvidence: { ...valid.operationalEvidence, sla: { ...valid.operationalEvidence.sla, processRef: "" } } }, at), false);
 });
