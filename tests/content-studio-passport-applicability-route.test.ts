@@ -120,7 +120,7 @@ test("passport-backed generation exposes and forwards the existing Buyer Brief f
     "buyerObservedActions", "buyerInferences", "buyerHypotheses", "buyerEvidenceSource",
     "buyerEvidenceCapturedAt",
   ]) {
-    assert.ok(route.includes(field + ":document.getElementById"), "UI must send " + field);
+    assert.ok(source.includes(field + ":document.getElementById"), "UI must send " + field);
   }
   assert.ok(route.includes("parseBuyerBriefInput(raw)"), "HTTP route must validate and parse Buyer Brief");
   assert.ok(route.includes("buyerBrief ? { buyerBrief }"), "route must pass the parsed brief into the shared copywriter");
@@ -132,7 +132,9 @@ test("passport-backed generation exposes and forwards the existing Buyer Brief f
   ]) {
     assert.ok(parser.includes(field), "Buyer Brief parser must preserve " + field);
   }
-  const editRoute = source.slice(source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")'), source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/'));
+  const editRouteStart = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")');
+  const editRouteEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/', editRouteStart + 1);
+  const editRoute = source.slice(editRouteStart, editRouteEnd);
   for (const field of [
     "storedBrief.situation", "storedBrief.trigger", "storedBrief.financialContext",
     "storedBrief.decisionProgress", "storedBrief.decisionCriteria",
