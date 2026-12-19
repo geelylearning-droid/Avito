@@ -1203,7 +1203,7 @@ test("approved passport lead magnet reaches the existing copywriter and immutabl
         accessStatus: "ALLOWED" as const,
         registeredAt: timestamp,
       }],
-      artifacts: [{
+      artifacts: [...base.artifacts, {
         id: "artifact-lead-magnet",
         sourceId: "source-operator-upload",
         storageRef: "artifact:artifact-lead-magnet",
@@ -1290,6 +1290,6 @@ test("approved passport lead magnet reaches the existing copywriter and immutabl
 
   const firstVariant = result.variants[0];
   assert.ok(firstVariant, "copywriter must return the first requested variant");
-  const attestation = firstVariant.content.generator.leadMagnetAttestations?.[0];
+  const attestation = firstVariant.content.generator?.leadMagnetAttestations?.[0];
   assert.ok(attestation, "generated copy must retain the ready lead-magnet attestation");
 });
