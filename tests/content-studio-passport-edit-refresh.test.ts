@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
+import { readyLeadMagnetsFromPassportVersion } from "../src/application/property/passport-lead-magnet.js";
 
 const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
 
@@ -394,4 +396,55 @@ test("passport approval requires explicit manager confirmation and appends a val
   assert.ok(source.includes('window.confirm("Утвердить текущую версию паспорта ЖК?'), "the UI must request explicit manager confirmation");
   assert.ok(source.includes("confirmApproval:true"), "the UI must send the explicit approval confirmation");
   assert.ok(source.includes("Предыдущие версии сохранены без изменений"), "the manager must be told that approval preserves prior versions");
+});
+
+
+test("passport lead-magnet handoff requires an approved snapshot and exact bound artifact", () => {
+  const now = "2026-12-19T12:00:00.000Z";
+  const version: PropertyPassportVersion = {
+    id: "passport-v2-approved", passportId: "passport-1", version: 2, status: "APPROVED",
+    createdAt: now, createdBy: "manager-1", approvedBy: "manager-1", approvedAt: now,
+    snapshot: {
+      schemaVersion: "1.1", passportId: "passport-1", createdAt: now,
+      complex: { id: "complex-1", name: "ЖК Пример", city: "Воронеж" },
+      buildings: [{ id: "building-1", complexId: "complex-1", name: "Корпус 1" }],
+      lots: [{ id: "lot-1", buildingId: "building-1", unitReference: "1-101" }],
+      sources: [{ id: "source-1", kind: "PROJECT_DOCUMENT", authority: "OFFICIAL_PROJECT_DOCUMENT", evidenceClass: "A", title: "Buyer presentation source", url: "https://developer.example/presentation", accessStatus: "ALLOWED", registeredAt: now }],
+      artifacts: [{ id: "artifact-1", sourceId: "source-1", url: "https://cdn.example/presentation.pdf", mediaType: "application/pdf", sha256: "a".repeat(64), byteSize: 1024, capturedAt: now }],
+      evidence: [], facts: [], applicability: [],
+      media: [{
+        id: "media-1", subjectScope: "LOT", subjectId: "lot-1", kind: "PRESENTATION",
+        sourceId: "source-1", artifactId: "artifact-1", rightsStatus: "CONFIRMED",
+        rightsConfirmedBy: "manager-1", rightsConfirmedAt: now, displayLabel: "Презентация ЖК",
+        leadMagnet: {
+          ownerId: "sales-team", approvalStatus: "APPROVED", validUntil: "2099-12-31T23:59:59.000Z",
+          deliveryChannels: ["AVITO_CHAT"], deliverableSummary: "Презентация проекта с планировками и условиями покупки.",
+          sla: { duration: "30 минут", confirmedBy: "manager-1", confirmedAt: now, processRef: "SOP-AVITO-CHAT-01" },
+        },
+      }],
+    },
+  };
+  const assets = readyLeadMagnetsFromPassportVersion(version, now);
+  assert.equal(assets.length, 1);
+  assert.equal(assets[0]?.operationalEvidence?.passportVersionId, version.id);
+  assert.equal(assets[0]?.operationalEvidence?.passportArtifactId, "artifact-1");
+  assert.equal(assets[0]?.operationalEvidence?.deliveryChannels.includes("AVITO_CHAT"), true);
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion({ ...version, status: "DRAFT" }, now), []);
+  const expired = { ...version, snapshot: { ...version.snapshot, media: version.snapshot.media.map(item => item.leadMagnet ? { ...item, leadMagnet: { ...item.leadMagnet, validUntil: "2020-01-01T00:00:00.000Z" } } : item) } };
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion(expired, now), []);
+});
+
+test("lead-magnet attachment endpoint binds explicit rights, owner, validity and Avito-chat SLA to a new draft version", () => {
+  const routeStart = source.indexOf("const passportLeadMagnetMatch");
+  const routeEnd = source.indexOf("const passportApprovalMatch", routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(route.includes("raw.confirmRights !== true && raw.confirmApproval !== true") || route.includes("raw.confirmRights !== true || raw.confirmApproval !== true"));
+  assert.ok(route.includes('rightsStatus: "CONFIRMED"'));
+  assert.ok(route.includes("rightsConfirmedBy: accessUsername"));
+  assert.ok(route.includes('deliveryChannels: ["AVITO_CHAT"]'));
+  assert.ok(route.includes("slaProcessRef"));
+  assert.ok(route.includes('status: "DRAFT" as const'));
+  assert.ok(source.includes('id="passport-lead-magnet-save"'));
+  assert.ok(source.includes('confirmRights:true,confirmApproval:true'));
+  assert.ok(source.includes("readyLeadMagnetsFromPassportVersion"));
 });
