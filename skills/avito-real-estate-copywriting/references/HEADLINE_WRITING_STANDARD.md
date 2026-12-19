@@ -41,6 +41,8 @@ Avoid:
 
 The first description sentence is a separate creative surface. Lead with one material, verified differentiator; if none exists, use the clearest factual summary. Do not duplicate the title mechanically.
 
+The description is not a second characteristics block. Do not repeat or paraphrase area, floor, price, room count or finish merely because they are available in structured fields. Add a separate practical argument or explain a verified feature's use only when the passport supports it. A useful explanation may interpret a characteristic, but it should not echo its numeric value or field label without adding meaning. If there is no additional supported point, keep the description concise; never add filler to reach a length target.
+
 ## 3. Variant generation
 
 Generate multiple options only when the user asks for alternatives or an experiment is being planned. A useful test set can cover distinct hypotheses:

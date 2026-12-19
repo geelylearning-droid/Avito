@@ -67,6 +67,11 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /ANGLE STRATEGY/i);
     assert.match(request.instructions, /must differ in the buyer argument and information order/i);
     assert.match(request.instructions, /different opening argument/i);
+    assert.match(request.instructions, /FIELD SEPARATION/i);
+    assert.match(request.instructions, /Buyer Brief outranks the requested creative angle/i);
+    assert.match(request.instructions, /must not turn the offer into an investment thesis/i);
+    assert.match(request.instructions, /avoid empty CTAs such as/i);
+    assert.match(request.instructions, /first description sentence must add a distinct supported reason/i);
   }
 });
 
