@@ -71,7 +71,7 @@ export class OpenAICopywriterModel implements CopywriterModel {
       if(new Set(openingArguments).size !== openingArguments.length) {
         throw new Error("Copy variants must use distinct opening arguments");
       }
-      const normalizeStrategy = (value:string) => value.toLocaleLowerCase("ru").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+      const normalizeStrategy = (value:string) => value.toLocaleLowerCase("ru").replace(/[^\p{L}\p{N}]+/gu," ").trim();
       const primaryArguments = variants.map((variant) => normalizeStrategy(variant.strategyMap!.primaryArgument));
       const narrativeLogics = variants.map((variant) => normalizeStrategy(variant.strategyMap!.narrativeLogic));
       if(new Set(primaryArguments).size !== primaryArguments.length || new Set(narrativeLogics).size !== narrativeLogics.length) {
