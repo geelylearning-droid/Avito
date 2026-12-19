@@ -25,7 +25,7 @@ This document separates implemented functionality from a completed manager accep
 
 ## Not yet accepted end-to-end
 
-A PostgreSQL-backed browser acceptance run has not been completed. A read-only preflight command, `npm run content:doctor`, now checks the connection, migration ledger/checksums and required content-history tables without changing the database or printing connection details. It is a preflight only. The following remain unverified in a configured operator environment:
+A PostgreSQL-backed browser acceptance run has not been completed. This is explicitly deferred because the owner has no local computer/workstation and does not want paid or expiring hosting. No owner-side setup or deployment is required. The `npm run content:doctor` command is only an optional developer utility for a future environment; it is not an action for the owner. The following remain runtime-unverified and must not block repository-first development:
 
 1. Apply migration `0059_content_operator_reviews.sql` to the actual Content Studio database.
 2. Create/open a passport and review facts with their provenance and applicability.
@@ -39,5 +39,7 @@ A PostgreSQL-backed browser acceptance run has not been completed. A read-only p
 - Synthetic data can validate mechanics; it cannot establish real listing quality, conversion lift, or business impact.
 - No live OpenAI request or API spend without separate owner approval.
 - No Avito/CRM live integration or publication.
-- Render deployment remains parked; do not treat an old cloud-service description as evidence that an operator environment is currently available.
-- The next milestone is a successful manager run through the canonical passport workflow with durable PostgreSQL persistence. Do not expand analytics, test volume, or infrastructure before that milestone.
+- Render and other paid/trial hosting are out of scope unless the owner explicitly changes this decision.
+- Do not ask the owner to provision PostgreSQL, run commands, configure secrets, or perform technical acceptance.
+- Continue with repository-verifiable product work: close UX gaps, improve the deterministic fixture into a complete useful demo result where safe, strengthen fact-to-claim traceability, and make the output genuinely usable.
+- Runtime persistence and browser acceptance remain future evidence gates, not current blockers.
