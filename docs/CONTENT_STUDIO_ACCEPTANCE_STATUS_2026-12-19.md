@@ -126,3 +126,9 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - The status now separately displays automated checks, the manager's decision, approval for manual publication, and the fact that placement on Avito is manual.
 - Manual-publication approval requires the same exact version to have PASSED, READY, zero hard blockers, and an APPROVED manager decision. REJECTED, NEEDS_CHANGES, missing reviews, and failed checks remain unapproved.
 - Added regression assertions to prevent the interface from claiming that Avito placement occurred automatically.
+
+
+## Server-side manager approval guard — 2026-12-19
+
+- Manager approval is validated in the persistence layer, not only disabled in the browser: the exact content version must have `PASSED` and `newBuildAcceptance.status=READY` with an empty hard-blocker list.
+- Added persistence-level regression coverage for refusing approval when editorial checks are not PASSED and for recording approval only when both automated gates pass.
