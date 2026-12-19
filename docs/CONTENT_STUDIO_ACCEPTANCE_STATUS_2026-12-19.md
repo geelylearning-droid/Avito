@@ -279,4 +279,4 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 
 - Mapping UI now requires a concrete target subject for each field: exact complex, building or lot ID. It no longer assigns every building/lot fact to the first object by default.
 - Candidate adapter deduplicates by canonical fact key, document locator, scope and subject to avoid duplicate semantic facts from equivalent field aliases.
-- Focused source and adapter regressions added. CI verification pending.
+- Focused source and adapter regressions added. CI run `50514183703` (run 4747) passed TypeScript, all tests and repository sanity.

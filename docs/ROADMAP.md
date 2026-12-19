@@ -1234,7 +1234,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.68 — Require explicit DOCX mapping subject and deduplicate canonical facts (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED.** Feature commit `8d72d4e9cc1853517e01b5615a1a77cfa7f1bf18`; regression follow-up `c709479055553ae55f23c417bee8ba2ab025044c`. CI run `50514183703` (run 4747) passed TypeScript, all tests and repository sanity.
 
 - DOCX mapping choices enumerate every actual Complex, Building and Lot subject; each option visibly names its target and carries the exact subject ID.
 - Removed implicit first-building/first-lot selection. The submitted mapping contains the selected subject ID directly.
