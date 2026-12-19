@@ -285,6 +285,22 @@ test("a normal layout mention is not mistaken for a promised floor-plan asset", 
   assert.equal(result.quality.leadMagnet.issues.length, 0);
 });
 
+test("generic CTA wording is flagged while a concrete buyer question remains acceptable", () => {
+  const generic = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите в чат, чтобы узнать подробнее."),
+    facts,
+  });
+  assert.ok(generic.quality.issues.some((issue) => issue.code === "cta_generic"));
+  assert.equal(generic.quality.dimensions.find((item) => item.key === "CTA")?.status, "NEEDS_WORK");
+
+  const specific = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите в чат, чтобы уточнить, какие работы входят в черновую отделку."),
+    facts,
+  });
+  assert.equal(specific.quality.issues.some((issue) => issue.code === "cta_generic"), false);
+  assert.equal(specific.quality.dimensions.find((item) => item.key === "CTA")?.status, "GOOD");
+});
+
 test("CTA must be singular and placed at the end", () => {
   const multiple = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите или позвоните, чтобы договориться о просмотре."),
