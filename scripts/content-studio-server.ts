@@ -3118,7 +3118,7 @@ const server = createServer(async (req, res) => {
           sendJson(res, 400, { error: "URL в pageAssignments не должен повторяться." });
           return;
         }
-        if (parsed.origin !== new URL(source.url ?? "").origin) {
+        if (!source.url || new URL(normalizedUrl).origin !== new URL(source.url).origin) {
           sendJson(res, 400, { error: "Сопоставлять можно только страницы зарегистрированного сайта застройщика." });
           return;
         }
