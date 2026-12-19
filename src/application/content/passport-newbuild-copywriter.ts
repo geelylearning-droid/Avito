@@ -164,17 +164,15 @@ export function buildDisplayedCharacteristics(
   const delivery = values.get("deliveryDate");
   const finish = values.get("finishComposition");
 
-  if (rooms !== undefined) result.push("Количество комнат: " + formatDisplayedCharacteristicValue(rooms));
-  if (area !== undefined) result.push("Общая площадь: " + formatDisplayedCharacteristicValue(area) + " м²");
-  if (floor !== undefined) {
-    result.push("Этаж: " + formatDisplayedCharacteristicValue(floor) +
-      (floorsTotal !== undefined ? " из " + formatDisplayedCharacteristicValue(floorsTotal) : ""));
-  } else if (floorsTotal !== undefined) {
-    result.push("Этажность дома: " + formatDisplayedCharacteristicValue(floorsTotal));
-  }
-  if (price !== undefined) result.push("Цена: " + formatDisplayedCharacteristicValue(price) + " ₽");
-  if (delivery !== undefined) result.push("Срок сдачи: " + String(delivery).trim());
-  if (finish !== undefined) result.push("Отделка: " + String(finish).trim());
+  // Supply the values buyers see, not field labels: descriptions normally repeat
+  // "42,6 м²", not the UI label "Общая площадь: 42,6 м²".
+  if (rooms !== undefined) result.push(formatDisplayedCharacteristicValue(rooms) + "-комнатная");
+  if (area !== undefined) result.push(formatDisplayedCharacteristicValue(area) + " м²");
+  if (floor !== undefined) result.push(formatDisplayedCharacteristicValue(floor) + " этаж");
+  if (floorsTotal !== undefined) result.push(formatDisplayedCharacteristicValue(floorsTotal) + " этажей");
+  if (price !== undefined) result.push(formatDisplayedCharacteristicValue(price) + " ₽");
+  if (delivery !== undefined) result.push(String(delivery).trim());
+  if (finish !== undefined) result.push(String(finish).trim());
   return result.filter((item) => item.length > 3);
 }
 
