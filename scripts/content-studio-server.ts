@@ -135,11 +135,16 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <div class="field"><label>Название ЖК</label><input id="passport-complex-name" maxlength="200" placeholder="ЖК Северный парк" required></div>
         <div class="field"><label>Город</label><input id="passport-city" maxlength="120" placeholder="Воронеж" required></div>
       </div>
-      <div class="field"><label>Название источника</label><input id="passport-source-title" maxlength="255" value="Документ, предоставленный менеджером"></div>
-      <div class="twocol">
-        <div class="field"><label>Корпус (необязательно)</label><input id="passport-building-name" maxlength="200" placeholder="Корпус 1"></div>
-        <div class="field"><label>Номер квартиры / лота (необязательно)</label><input id="passport-lot-reference" maxlength="80" placeholder="Квартира 1204"></div>
-      </div>
+      <details class="result" style="margin:12px 0;padding:12px 16px">
+        <summary style="cursor:pointer;font-size:12px;font-weight:700">Дополнительные сведения — необязательно</summary>
+        <div style="padding-top:12px">
+          <div class="field"><label>Название источника</label><input id="passport-source-title" maxlength="255" value="Документ, предоставленный менеджером"></div>
+          <div class="twocol">
+            <div class="field"><label>Корпус (необязательно)</label><input id="passport-building-name" maxlength="200" placeholder="Корпус 1"></div>
+            <div class="field"><label>Номер квартиры / лота (необязательно)</label><input id="passport-lot-reference" maxlength="80" placeholder="Квартира 1204"></div>
+          </div>
+        </div>
+      </details>
       <button class="primary" id="passport-create" type="button">Создать паспорт</button>
     </div>
     <div id="passport-upload-fields" hidden style="margin-top:20px">
