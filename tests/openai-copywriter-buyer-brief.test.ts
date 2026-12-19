@@ -78,6 +78,9 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /must not turn the offer into an investment thesis/i);
     assert.match(request.instructions, /avoid empty CTAs such as/i);
     assert.match(request.instructions, /first description sentence must add a distinct supported reason/i);
+    assert.match(request.instructions, /first 200 characters identify the exact residential complex and include at least two available core unit parameters/i);
+    assert.match(request.instructions, /not a rhetorical question/i);
+    assert.match(request.instructions, /not permission to repeat every structured characteristic/i);
   }
 });
 
