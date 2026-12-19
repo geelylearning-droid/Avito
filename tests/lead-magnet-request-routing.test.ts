@@ -86,7 +86,7 @@ test("routes explicit Russian code words and normalizes Ё/Е", () => {
 
 test("does not match code words embedded inside another word", () => {
   const result = resolveLeadMagnetRequest({
-    message: "Мне нужен планировщик, а не ПЛАН",
+    message: "Мне нужен планировщик для квартиры.",
     candidates: [],
     asOf,
   });
