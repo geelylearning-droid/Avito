@@ -405,3 +405,8 @@ Focused regression coverage verifies the UI affordance, version-bound API contra
 The passport fact registry now has an operator form for adding an allowlisted fact to an exact complex/building/lot subject. The application layer validates the key/scope pairing, subject membership, value, manager provenance and registered OPERATOR_CONFIRMATION source. It appends a MANUAL_CONFIRMATION evidence record and a CANDIDATE observation, then the API persists an immutable successor DRAFT version with expected-version protection. The UI refreshes fact review, registry and version history. Manual entry never self-confirms a fact or bypasses existing source-authority/recheck policy.
 
 Focused tests cover domain validation/immutability and the UI/API version-bound contract. Browser and persistent PostgreSQL acceptance remain deferred.
+
+
+## Manual fact entry follow-up — reopened workspace and scope mapping
+
+A follow-up correction aligns the manual-entry allowlist with the exact `scope|factKey` values already used by the UI. This enables valid building-level and lot-level entries without weakening scope checks. Both passport reopen paths now initialize the form's subject choices, and adding a building/apartment refreshes those choices. Fact-entry completion also refreshes selected-lot readiness. Regression coverage protects each transition.

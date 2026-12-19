@@ -6,24 +6,24 @@ import {
 } from "../../domain/property-passport.js";
 
 const ALLOWED_MANUAL_FACTS: Readonly<Record<string, PassportScope>> = {
-  "property.name": "COMPLEX",
-  "property.description": "COMPLEX",
-  "property.city": "COMPLEX",
-  "property.street": "COMPLEX",
-  "property.postal_code": "COMPLEX",
-  "property.developer": "COMPLEX",
-  "property.name@building": "BUILDING",
-  "property.description@building": "BUILDING",
-  "property.city@building": "BUILDING",
-  "property.street@building": "BUILDING",
-  "property.name@lot": "LOT",
-  "property.description@lot": "LOT",
-  "property.price": "LOT",
-  "property.currency": "LOT",
-  "property.area": "LOT",
-  "property.rooms": "LOT",
-  "property.city@lot": "LOT",
-  "property.street@lot": "LOT",
+  "COMPLEX|property.name": "COMPLEX",
+  "COMPLEX|property.description": "COMPLEX",
+  "COMPLEX|property.city": "COMPLEX",
+  "COMPLEX|property.street": "COMPLEX",
+  "COMPLEX|property.postal_code": "COMPLEX",
+  "COMPLEX|property.developer": "COMPLEX",
+  "BUILDING|property.name": "BUILDING",
+  "BUILDING|property.description": "BUILDING",
+  "BUILDING|property.city": "BUILDING",
+  "BUILDING|property.street": "BUILDING",
+  "LOT|property.name": "LOT",
+  "LOT|property.description": "LOT",
+  "LOT|property.price": "LOT",
+  "LOT|property.currency": "LOT",
+  "LOT|property.area": "LOT",
+  "LOT|property.rooms": "LOT",
+  "LOT|property.city": "LOT",
+  "LOT|property.street": "LOT",
 };
 
 export interface AddPassportFactInput {
@@ -58,7 +58,7 @@ export function addPassportFact(input: AddPassportFactInput): AddPassportFactRes
   const reviewerId = input.reviewerId.trim();
   const rationale = input.rationale.trim();
   const value = typeof input.value === "string" ? input.value.trim() : input.value;
-  if (!factKey || ALLOWED_MANUAL_FACTS[factKey] !== input.scope) {
+  if (!factKey || ALLOWED_MANUAL_FACTS[input.scope + "|" + factKey] !== input.scope) {
     throw new Error("Эта характеристика недоступна для ручного ввода на выбранном уровне объекта.");
   }
   if (!subjectId || !subjectExists(input.passport, input.scope, subjectId)) {

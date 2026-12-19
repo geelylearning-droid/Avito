@@ -668,6 +668,7 @@ async function openPassportForHistory(passportId){
  passportRenderReviewCards(data.passport.facts||[]);
  passportRenderApplicability();
  passportRenderSubjectOptions();
+ passportRenderManualFactOptions();
  passportRenderCopyLotOptions();
  if(passportArtifactId)document.getElementById("passport-download-original").href="/api/property-passport/"+encodeURIComponent(passportId)+"/artifacts/"+encodeURIComponent(passportArtifactId);
  else document.getElementById("passport-download-original").removeAttribute("href");
@@ -1015,6 +1016,7 @@ document.getElementById("passport-subject-add").addEventListener("click",async()
   document.getElementById("passport-subject-lot-reference").value="";
   passportRenderSubjectOptions(data.buildingId);
   passportRenderApplicability();
+  passportRenderManualFactOptions();
   passportRenderCopyLotOptions();
   if(data.lotId){document.getElementById("passport-copy-lot").value=data.lotId;passportRefreshCopyReadiness();}
   await passportRefreshVersions();await passportRefreshFactRegistry();
@@ -1237,6 +1239,7 @@ document.getElementById("passport-manual-fact-save").addEventListener("click",as
   passportRenderReviewCards(data.passport.facts||[]);
   passportRenderApplicability();
   passportRenderManualFactOptions();
+  passportRefreshCopyReadiness();
   await passportRefreshVersions();
   await passportRefreshFactRegistry();
   status.textContent=data.note||"Факт сохранён как кандидат. Подтвердите его отдельно после проверки.";
@@ -1495,6 +1498,7 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
   passportRenderReviewCards(data.passport.facts||[]);
   passportRenderApplicability();
+  passportRenderManualFactOptions();
   passportRenderCopyLotOptions();
   passportRenderDocxArtifactOptions();passportRenderLeadMagnetChoices();
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;

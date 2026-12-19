@@ -28,3 +28,15 @@ test("manual fact API is version-bound and stores a candidate before manager rev
   assert.ok(route.includes('status: "CANDIDATE"') === false, "candidate status is set by the domain operation");
   assert.ok(route.includes('sendJson(res, 409'));
 });
+
+test("manual fact controls initialize for both passport reopen paths and refresh when inventory changes", () => {
+  const historyStart = source.indexOf("async function openPassportForHistory");
+  const historyEnd = source.indexOf("function passportPublicationStatus", historyStart);
+  assert.ok(source.slice(historyStart, historyEnd).includes("passportRenderManualFactOptions()"));
+  const directStart = source.indexOf('document.getElementById("passport-open").addEventListener');
+  const directEnd = source.indexOf('passportCreateButton.addEventListener', directStart);
+  assert.ok(source.slice(directStart, directEnd).includes("passportRenderManualFactOptions()"));
+  const subjectStart = source.indexOf('document.getElementById("passport-subject-add").addEventListener');
+  const subjectEnd = source.indexOf("function passportRenderCopyLotOptions()", subjectStart);
+  assert.ok(source.slice(subjectStart, subjectEnd).includes("passportRenderManualFactOptions()"));
+});

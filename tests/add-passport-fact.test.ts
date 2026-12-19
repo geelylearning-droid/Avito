@@ -38,3 +38,20 @@ test("requires provenance, valid values and a registered operator source", () =>
   const noSource = passport(); noSource.sources = [];
   assert.throws(() => addPassportFact({ passport: noSource, scope: "LOT", factKey: "property.area", subjectId: "lot-1", value: 42, rationale: "Источник", reviewerId: "manager-1", observedAt: at, createId: ids }), /источник ручного подтверждения/);
 });
+
+test("allows the same canonical fact key at its explicitly declared building and lot scopes", () => {
+  const building = addPassportFact({
+    passport: passport(), scope: "BUILDING", factKey: "property.name",
+    subjectId: "building-1", value: "Корпус 1А", rationale: "Сверено с документом застройщика.",
+    reviewerId: "manager-1", observedAt: at, createId: (kind) => kind + "-building",
+  });
+  assert.equal(building.fact.scope, "BUILDING");
+  assert.equal(building.fact.factKey, "property.name");
+  const lot = addPassportFact({
+    passport: passport(), scope: "LOT", factKey: "property.name",
+    subjectId: "lot-1", value: "Однокомнатная квартира", rationale: "Сверено с карточкой лота.",
+    reviewerId: "manager-1", observedAt: at, createId: (kind) => kind + "-lot",
+  });
+  assert.equal(lot.fact.scope, "LOT");
+  assert.equal(lot.fact.factKey, "property.name");
+});
