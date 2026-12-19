@@ -1,4 +1,5 @@
 import type { ContentVersion, Property, UUID } from "../../domain/model.js";
+import type { PropertyPassportVersion } from "../../domain/property-passport.js";
 import { validateContent } from "./content-validator.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import type { CompetitorEditorialGuidanceItem } from "./competitor-editorial-guidance.js";
@@ -36,6 +37,8 @@ export interface CopywriterInput {
   buyerBrief?: BuyerBriefInput;
   newBuild?: boolean;
   leadMagnetAssets?: readonly ReadyLeadMagnet[];
+  /** Exact immutable passport version selected for this listing/copy run. */
+  passportVersion?: PropertyPassportVersion;
   /** Exact values shown in the listing's structured characteristics section, when available. */
   displayedCharacteristics?: readonly string[];
 }
