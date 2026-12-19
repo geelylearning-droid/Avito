@@ -68,7 +68,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.doesNotMatch(investor.variants[2]!.description, /окупаемость составит|доходность гарантирована/i);
   assert.ok(investor.fixture.firstReply.deliverable.contents.some((item) => item.label === "Не хватает данных"));
   assert.match(investor.fixture.firstReply.message, /Доходность, окупаемость и инвестиционный результат не рассчитываются/);
-  assert.match(investor.fixture.firstReply.qualificationQuestionAfterDelivery, /арендную ставку/);
+  assert.match(investor.fixture.firstReply.qualificationQuestionAfterDelivery, /арендная ставка/);
 
   for (const scenario of result.scenarios) {
     const investment = scenario.variants.find((variant) => variant.angle === "INVESTMENT")!;
