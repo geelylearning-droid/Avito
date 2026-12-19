@@ -417,7 +417,7 @@ test("passport lead-magnet handoff requires an approved snapshot and exact bound
         sourceId: "source-1", artifactId: "artifact-1", rightsStatus: "CONFIRMED",
         rightsConfirmedBy: "manager-1", rightsConfirmedAt: now, displayLabel: "Презентация ЖК",
         leadMagnet: {
-          ownerId: "sales-team", approvalStatus: "APPROVED", validUntil: "2099-12-31T23:59:59.000Z",
+          ownerId: "sales-team", approvalStatus: "APPROVED", approvedBy: "manager-1", approvedAt: now, validUntil: "2099-12-31T23:59:59.000Z",
           deliveryChannels: ["AVITO_CHAT"], deliverableSummary: "Презентация проекта с планировками и условиями покупки.",
           sla: { duration: "30 минут", confirmedBy: "manager-1", confirmedAt: now, processRef: "SOP-AVITO-CHAT-01" },
         },
