@@ -38,6 +38,7 @@ export interface ExecutionStore {
   claimExecution(actionPlanId: UUID, claimedAt: ISODateTime, staleBefore?: ISODateTime): Promise<boolean>;
   appendFinancialEntry(entry: FinancialLedgerEntry): Promise<void>;
   appendAuditEvent(event: ExecutionAuditEvent): Promise<void>;
+  listAuditEvents?(eventTypes: readonly string[], limit?: number): Promise<ExecutionAuditEvent[]>;
   committedTodayKopecks(dayStart: ISODateTime, dayEnd: ISODateTime): Promise<number>;
   reserveBudget(input: {
     actionPlanId: UUID;

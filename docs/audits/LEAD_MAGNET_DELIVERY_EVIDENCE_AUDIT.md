@@ -7,7 +7,19 @@
 
 Do not treat an approved asset, an accepted CTA, a generated first reply, a CRM CONTACT event, or an operator's intention to send as proof that the buyer actually received the promised material.
 
-The repository currently has no established outbound-message delivery receipt contract that can prove delivery of a specific lead-magnet artifact to a specific Avito conversation. Do not add a parallel generic event store or overload the sales-funnel event model.
+The Avito Messenger API exposes outbound text/image sending and message history. The send response identifies the created outbound message, but does not itself prove delivery. The generated SDK models derived from Avito's OpenAPI schema also expose a `read` Unix timestamp on message records ("time the interlocutor read the message"). This is a stronger, message-specific signal when present, but it is a read receipt—not a separate delivered receipt. Account-level behavior and webhook payloads still require verification against an authorized test account. Do not add a parallel generic event store or overload the sales-funnel event model.
+
+## Avito Messenger API findings
+
+The public Avito Messenger API surface and generated client models derived from the Avito OpenAPI schema indicate:
+
+- Text send: `POST /messenger/v1/accounts/{user_id}/chats/{chat_id}/messages`; successful response contains an Avito message ID, creation time, outbound direction, type and content. This means **AVITO_ACCEPTED**, not delivered.
+- Message history: `GET /messenger/v3/accounts/{user_id}/chats/{chat_id}/messages/`. Message records expose `direction`, `id`, `is_read` and `read`; the schema describes `read` as the Unix timestamp when the interlocutor read the message.
+- Image delivery uses a separate upload-image and send-image path. The current text-send schema caps text at 1,000 characters. Do not promise arbitrary PDF/video/file attachments through this API until the official account documentation confirms support.
+- The Messenger API documentation says company chat methods operate for the company's main account; employee credentials have limitations for company listings. Account hierarchy and the exact eligible subscription for the user's Avito category must be verified in the account before implementation.
+- The generated model reference is [zlexdev/avitoapi messenger models](https://github.com/zlexdev/avitoapi/blob/main/avitoapi/models/messenger.py), which states it is generated from the Avito OpenAPI spec. The official entry point is [Avito Messenger API documentation](https://developers.avito.ru/api-catalog/messenger/documentation). The official documentation page was not directly readable in this audit session, so no account entitlement or live webhook payload is treated as verified.
+
+**Evidence semantics:** do not create a `DELIVERED` status from a successful HTTP response. Record `AVITO_ACCEPTED` with the exact returned message ID. Record `READ_CONFIRMED` only when the exact outbound message has an explicit Avito `read` timestamp. A missing read timestamp means `UNKNOWN / NOT READ CONFIRMED`, not failure and not delivery. A network timeout after a send request is also `UNKNOWN`; reconcile message history before any retry to avoid duplicate replies.
 
 ## Existing mechanisms inspected
 
@@ -28,7 +40,7 @@ Before the system can label a lead magnet as actually delivered, a future implem
 - exact immutable lead-magnet asset identity and passport version; artifact ID, SHA-256 and the asset actually sent;
 - destination channel and a stable, privacy-safe conversation/recipient reference;
 - send attempt ID, timestamp, actor/operator, and idempotency key;
-- outcome separated into `SENT_CONFIRMED`, `FAILED`, `UNKNOWN` and `OPERATOR_RECORDED`;
+- outcome separated into `SEND_ATTEMPTED`, `AVITO_ACCEPTED`, `READ_CONFIRMED`, `FAILED`, `UNKNOWN` and `OPERATOR_RECORDED`; do not use a generic `DELIVERED` state without a documented Avito receipt;
 - evidence source and external receipt/reference when the platform exposes one;
 - a link to the originating listing/content version and, where available, the buyer's codeword/request.
 
@@ -47,13 +59,15 @@ A manually recorded operator action must be labelled `OPERATOR_RECORDED`, not re
 
 1. Keep P1.49's passport-bound readiness gate as a prerequisite.
 2. Before adding storage, inspect the actual supported Avito messaging capability and the CRM/operator workflow that will own the send.
-3. If an official delivery receipt is available, extend the narrowest existing owned event boundary with an append-only, asset-linked receipt; do not create a second generic event platform.
-4. If no authoritative receipt is available, support a clearly labelled manual operator fulfilment record and keep it distinct from platform-confirmed delivery.
-5. Only after a real operator workflow and source contract exist, add integration and focused tests. No fake delivery events, no live messaging or account mutation in synthetic tests.
+3. Reuse the existing `execution_audit_log` via the typed `lead-magnet-delivery-evidence` application contract; no new event table/store is introduced. Migration 0059 makes this audit table immutable at the database layer.
+4. Record API send responses as `AVITO_ACCEPTED`, and exact outbound-message `read` timestamps as `READ_CONFIRMED`. Keep manual fulfilment as `OPERATOR_RECORDED`; never conflate these states.
+5. The persistence contract is implemented, but the Avito OAuth client, webhook endpoint/payload parser, account entitlement check and real chat send/read reconciliation are not. Implement them only after an authorized account owner provides a test account and approves the integration. No live messaging or account mutation in this phase.
 
 ## Current acceptance status
 
 - Passport-bound asset readiness: implemented in PR #327; PR CI passed.
 - Real asset delivery: **NOT IMPLEMENTED / NOT VERIFIED**.
-- Platform-confirmed delivery receipts: **NO SUPPORTED CONTRACT ESTABLISHED BY THIS AUDIT**.
+- Avito API send acceptance and message-read evidence: **SCHEMA-INDICATED; ACCOUNT-LEVEL VERIFICATION PENDING**.
+- Typed delivery evidence persistence through existing `execution_audit_log`: **IMPLEMENTED IN THIS CHANGE; NOT CONNECTED TO LIVE AVITO**.
+- Arbitrary file/PDF delivery through Messenger API: **NOT ESTABLISHED**; text and image are the currently supported implementation paths evidenced by the schema.
 - Browser/operator acceptance with real, rights-cleared materials: still pending.

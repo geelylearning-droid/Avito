@@ -977,11 +977,25 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.50 — Lead-magnet fulfilment and delivery evidence
 
-**Status: REPOSITORY AUDIT COMPLETE; NO RUNTIME CHANGES.** See [docs/audits/LEAD_MAGNET_DELIVERY_EVIDENCE_AUDIT.md](audits/LEAD_MAGNET_DELIVERY_EVIDENCE_AUDIT.md).
+**Status: TYPED EVIDENCE PERSISTENCE IMPLEMENTED IN PR; LIVE AVITO INTEGRATION NOT CONNECTED.** See [docs/audits/LEAD_MAGNET_DELIVERY_EVIDENCE_AUDIT.md](audits/LEAD_MAGNET_DELIVERY_EVIDENCE_AUDIT.md).
 
 - The existing `LeadEvent` / `lead_events` model is a sales-funnel record (CONTACT, QUALIFIED, VIEWING, RESERVATION, DEAL, LOST); it does not identify a sent lead-magnet artifact, Avito conversation, outbound attempt or provider delivery receipt.
 - CRM CONTACT, CTA acceptance, first-reply generation and asset readiness must never be treated as proof that a file or presentation was delivered.
-- No supported outbound-message delivery receipt contract or reusable generic operator-delivery event store was established by this repository audit. Do not overload CRM funnel stages or add a parallel generic event platform.
-- Before implementation, confirm the supported Avito messaging capability and the operator fulfilment workflow. Then choose the narrowest existing owned event boundary; if no authoritative provider receipt exists, record manual fulfilment separately as `OPERATOR_RECORDED`, never as platform-confirmed delivery.
-- Future records must bind the exact passport/content/asset versions and artifact hash, use a privacy-safe conversation reference, carry actor/time/idempotency and source evidence, and distinguish attempted / accepted / delivered / read.
-- No live messaging, account mutation, buyer PII collection, synthetic delivery proof or causal experiment claims. Browser/operator acceptance remains open.
+- Avito Messenger API supports outbound text/image message paths and message history. The generated OpenAPI client model exposes an exact `read` timestamp on messages; a successful send response is only `AVITO_ACCEPTED`, never delivery.
+- Typed evidence is persisted through the existing `execution_audit_log`; no parallel event store or CRM funnel-stage overload. Migration 0059 enforces append-only behavior at database level.
+- Events distinguish `SEND_ATTEMPTED`, `AVITO_ACCEPTED`, `READ_CONFIRMED`, `FAILED`, `UNKNOWN` and `OPERATOR_RECORDED`; no generic `DELIVERED` state is used. Conversation IDs are SHA-256 hashed; message bodies and phone numbers are not persisted.
+- The typed persistence layer is not connected to OAuth, a live Avito webhook, outbound sending or message-read reconciliation. Account-level API eligibility, exact webhook payload and operator acceptance remain pending.
+- No live messaging, account mutation, buyer PII collection, synthetic delivery proof or causal experiment claims.
+
+
+## P1.51 — Avito Messenger adapter and operator fulfilment workflow
+
+**Status: BLOCKED ON ACCOUNT-LEVEL CONTRACT VERIFICATION; no live integration.**
+
+- Before OAuth/webhook/send implementation, verify Messenger API entitlement, account hierarchy (company main account vs employee), exact real-estate category subscription requirements, scopes and webhook registration using an authorized test account.
+- Capture one inbound test message and one outbound text/image response; verify the exact webhook envelope, message IDs, `direction`, `created`, `read` timestamp behavior, retries and duplicate delivery semantics against the account. Do not infer the callback schema from third-party connectors.
+- Reconcile uncertain send outcomes against message history before retrying. Never auto-retry a timed-out send blindly.
+- Start with text and image lead magnets only. Do not promise PDF/video/file attachments through Messenger API until official capability is verified; use in-chat text or image output where appropriate.
+- The integration must require an explicit operator approval for each outbound send in the first release. No unattended auto-send. The operator must be able to inspect the exact artifact, passport version, content version and destination conversation before confirming.
+- Only after this acceptance should we add OAuth secret storage, webhook ingress, event ingestion, exact message-to-artifact correlation and a read-confirmation view. No API credentials, live send, webhook registration or account changes are performed by this milestone.
+

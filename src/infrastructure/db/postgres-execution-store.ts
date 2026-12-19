@@ -510,6 +510,39 @@ export class PostgresExecutionStore implements ExecutionStore {
     }
   }
 
+
+  async listAuditEvents(eventTypes: readonly string[], limit = 100): Promise<ExecutionAuditEvent[]> {
+    if (eventTypes.length === 0 || eventTypes.some((value) => !value.trim())) {
+      throw new Error("At least one audit event type is required");
+    }
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) {
+      throw new Error("Audit event limit must be between 1 and 1000");
+    }
+    const result = await this.pool.query<{
+      id: string;
+      action_plan_id: string | null;
+      event_type: string;
+      actor_type: ExecutionAuditEvent["actorType"];
+      occurred_at: string;
+      payload: Record<string, unknown>;
+    }>(
+      `SELECT id, action_plan_id, event_type, actor_type, occurred_at::text, payload
+       FROM execution_audit_log
+       WHERE event_type = ANY($1::text[])
+       ORDER BY occurred_at DESC, id DESC
+       LIMIT $2`,
+      [eventTypes, limit],
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      ...(row.action_plan_id ? { actionPlanId: row.action_plan_id } : {}),
+      eventType: row.event_type,
+      actorType: row.actor_type,
+      occurredAt: row.occurred_at,
+      payload: row.payload,
+    }));
+  }
+
   async reserveBudget(input: {
     actionPlanId: string;
     amountKopecks: number;
