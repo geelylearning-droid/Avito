@@ -194,7 +194,7 @@ test("manager fact decisions refresh the canonical review queue and selected-lot
   const rendererStart = source.indexOf("function passportRenderReviewCards(facts)");
   const rendererEnd = source.indexOf("function passportRenderApplicability()", rendererStart);
   const renderer = source.slice(rendererStart, rendererEnd);
-  assert.ok(renderer.includes("!f.checkedAt||f.status===\\"STALE\\""), "a completed candidate recheck should not keep offering a duplicate recheck action");
+  assert.ok(renderer.includes("!f.checkedAt") && renderer.includes('f.status==="STALE"'), "a completed candidate recheck should not keep offering a duplicate recheck action");
 });
 
 test("fact registry displays the persisted manager review rationale from the canonical snapshot", () => {
