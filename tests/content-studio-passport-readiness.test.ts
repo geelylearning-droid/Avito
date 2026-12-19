@@ -113,3 +113,19 @@ test("generic draft edits reload history for the originating property and preser
   assert.ok(handler.includes("if(!data.versionId||data.versionId===versionId)"), "the editor must require a distinct successor version ID");
   assert.ok(handler.includes('Правки сохранены отдельной версией со статусом REVIEW; исходная версия осталась в истории. Новая версия: "+data.versionId+". Решение менеджера не переносится на новую версию.'), "the saved successor version and non-inherited manager decision must be identified to the operator");
 });
+
+test("passport generation responses are bound to the initiating passport, lot and stage", () => {
+  const declaration = source.slice(source.indexOf("let passportWorkspaceState"), source.indexOf("const passportFactChoices"));
+  assert.ok(declaration.includes("passportGenerationRequestSequence=0"), "generation requests need a monotonic identity");
+  const generationStart = source.indexOf("async function passportGenerateFromSelectedLot");
+  const generationEnd = source.indexOf("function passportFormatValue", generationStart);
+  const generation = source.slice(generationStart, generationEnd);
+  assert.ok(generation.includes("const requestedPassportId=passportWorkspaceState.passportId"), "capture the initiating passport");
+  assert.ok(generation.includes("const requestedPassportVersion=passportWorkspaceState.version"), "capture the initiating passport version");
+  assert.ok(generation.includes("const requestSequence=++passportGenerationRequestSequence"), "each generation request needs a unique sequence");
+  assert.ok(generation.includes("passportWorkspaceState?.passportId!==requestedPassportId"), "ignore results after switching passports");
+  assert.ok(generation.includes("passportWorkspaceState?.version!==requestedPassportVersion"), "ignore results after the source version changes");
+  assert.ok(generation.includes('document.getElementById("passport-copy-lot").value!==selectedLotId'), "ignore results after selecting another lot");
+  assert.ok(generation.includes('document.getElementById("passport-copy-stage").value!==requestedConstructionStage'), "ignore results after changing construction stage");
+  assert.ok(generation.includes("requestSequence===passportGenerationRequestSequence"), "stale failures and finally handlers must not overwrite a newer request");
+});
