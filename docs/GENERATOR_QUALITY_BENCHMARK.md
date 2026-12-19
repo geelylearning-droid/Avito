@@ -356,3 +356,15 @@ A mismatch creates `variant_strategy_evidence_mismatch` and routes the variant t
 - Critic findings are surfaced with the reason and suggested correction, and are expanded automatically when present. New-build acceptance and hard blockers remain separate from editorial critique.
 - A passing automated state is explicitly described as awaiting a human employee's separate review; it is not publication approval. BLOCKED is visually distinguished from REVIEW.
 - This is a presentation improvement only. It does not claim browser/runtime acceptance, real OpenAI quality, or conversion lift; those remain deferred until a suitable environment and real materials are available.
+
+
+## P1.41 — Primary Buyer Brief goal is evidence-mapped (2026-12-19)
+
+**Status: implemented; CI/runtime verification pending.**
+
+- The primary goal was previously displayed as Buyer Brief metadata but was not included in the item-level evidence mapping. Only hard requirements, preferences and concerns received evidence status and follow-up questions.
+- The report now emits the primary goal as a distinct `PRIMARY_GOAL` item, using the existing fact-hint mapping and trusted-fact rules. Managers can see which facts may support the buyer's top-level job and which evidence keys remain missing or ambiguous.
+- The goal is not reclassified as a hard requirement. This preserves the distinction between the buyer's desired outcome and explicit must-have criteria.
+- The existing UI renders the item list generically, so no parallel UI or scoring system was added.
+- A focused synthetic regression checks that an unsupported work-zone goal is visible and marked `NEEDS_VERIFICATION`, rather than disappearing from evidence review.
+- This remains an editorial matching heuristic: keyword-to-fact mapping does not prove that the property satisfies the goal or that the buyer will be persuaded.
