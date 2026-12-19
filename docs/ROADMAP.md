@@ -1492,3 +1492,9 @@ The owner clarified the responsibility boundary: A/B testing of titles, descript
 - CTA and lead-magnet experiments remain future work until exact component versions, deliverable readiness and trustworthy outcome attribution can be established. No new experiment engine or Avito/CRM integration is authorized by this decision.
 
 The removal is source-level only. The title/description experiment API and persistence modules remain intact; only the manual manager UI was removed. Browser acceptance and live experiment delivery remain unverified; no conversion lift is claimed.
+
+### Passport creation form simplification
+
+- The first passport-creation action now asks only for the ЖК name and city. Source title, building and lot references remain available in a collapsed optional-details section; their input IDs and existing request handling are unchanged.
+- This reduces first-use cognitive load without removing data capture or changing passport semantics. A focused source-level regression protects both the primary fields and the preserved optional controls.
+- Browser usability and the live create/upload flow remain runtime-unverified under the no-hosting constraint.
