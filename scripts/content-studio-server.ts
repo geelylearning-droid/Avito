@@ -940,13 +940,16 @@ function passportRenderVariantComparison(variants){
  const rows=variants.map(variant=>{
   const report=variant.newBuildAcceptance||{};
   const criteria=report.criteria||[];
-  const strongest=criteria.filter(item=>item.score===Math.max(0,...criteria.map(x=>x.score)));
-  const weakest=criteria.filter(item=>item.score===Math.min(2,...criteria.map(x=>x.score)));
+  const hasScore=Number.isFinite(report.score)&&criteria.length>0&&criteria.every(item=>Number.isFinite(item.score));
+  const highest=hasScore?Math.max(...criteria.map(item=>item.score)):null;
+  const lowest=hasScore?Math.min(...criteria.map(item=>item.score)):null;
+  const strongest=hasScore?criteria.filter(item=>item.score===highest):[];
+  const weakest=hasScore?criteria.filter(item=>item.score===lowest):[];
   const blocked=variant.complianceStatus==="BLOCKED"||(report.hardBlockers||[]).length>0;
   const ready=variant.complianceStatus==="PASSED"&&report.status==="READY"&&!blocked;
-  const hasScore=Number.isFinite(report.score)&&criteria.length>0;
   const state=!hasScore?"Нет оценки":blocked?"Есть блокеры":ready?"Автопроверки пройдены":"Нужна доработка";
-  const firstFailed=(report.checks||[]).find(check=>!check.passed);
+  const failedChecks=(report.checks||[]).filter(check=>!check.passed);
+  const firstFailed=failedChecks.find(check=>weakest.some(item=>item.key===check.criterion))||failedChecks[0];
   return {variant,report,criteria,strongest,weakest,blocked,ready,state,firstFailed};
  });
  rows.sort((a,b)=>(Number(b.ready)-Number(a.ready))||(Number(a.blocked)-Number(b.blocked))||((b.report.score||0)-(a.report.score||0))||((a.report.hardBlockers||[]).length-(b.report.hardBlockers||[]).length));
