@@ -199,6 +199,22 @@ test("research-based title quality validator flags hype, price, contacts and key
   assert.ok(stuffed.issues.includes("title_repeated_keywords"));
 });
 
+test("copywriter applies title length only when an explicit verified limit is supplied", async () => {
+  const title = "2-комнатная квартира в жилом комплексе с длинным названием, 61 м²";
+  const model: CopywriterModel = {
+    async generate() {
+      return [{ angle: "FACT_FIRST", title, description: "Две комнаты и подтверждённая площадь. Напишите в чат, чтобы обсудить объект.", usedFactKeys: ["rooms", "areaM2"] }];
+    },
+  };
+  const facts = [
+    { key: "rooms", value: 2, provenance: { source: "crm" as const, observedAt: "2026-10-29T00:00:00Z" } },
+    { key: "areaM2", value: 61, provenance: { source: "property_system" as const, observedAt: "2026-10-29T00:00:00Z" } },
+  ];
+  const [unlimited] = await createReviewedVariants(model, { property, facts });
+  assert.equal(unlimited?.content.title, title);
+  await assert.rejects(() => createReviewedVariants(model, { property, facts, maxTitleLength: 50 }), /exceeds maximum length/);
+});
+
 test("clean factual real estate title remains valid", async () => {
   const { validateContent } = await import("../src/application/content/content-validator.js");
   const content = {
