@@ -678,20 +678,23 @@ async function openPassportForHistory(passportId){
  await passportRefreshVersions();await passportRefreshFactRegistry();
  return data.version.version;
 }
+function passportPublicationStatus(version){
+ const acceptance=version.generator?.newBuildAcceptance||null;
+ const automated=version.complianceStatus==="PASSED"&&acceptance?.status==="READY"&&Array.isArray(acceptance.hardBlockers)&&acceptance.hardBlockers.length===0;
+ const decision=version.operatorReview?.decision||"NOT_REVIEWED";
+ const sourceCurrent=version.passportSourceCurrent!==false;
+ const approved=automated&&decision==="APPROVED"&&sourceCurrent;
+ const decisionLabel=decision==="APPROVED"?"одобрено":decision==="REJECTED"?"отклонено":decision==="NEEDS_CHANGES"?"возвращено на доработку":"не принято";
+ const sourceLabel=version.passportSourceCurrent===false?"паспорт изменился после генерации — нужна новая версия":version.passportSourceCurrent===true?"источник паспорта актуален":"источник паспорта не применим";
+ return {automated,decision,sourceCurrent,approved,decisionLabel,sourceLabel,
+  text:"Версия: "+version.id+" · автопроверки: "+(automated?"пройдены":"не пройдены")+" · решение менеджера: "+decisionLabel+" · "+sourceLabel+" · допуск к ручной публикации: "+(approved?"одобрен":"не одобрен")+" · размещение на Avito: вручную."};
+}
 function passportRefreshExportReviewStatus(versions){
  const cards=document.querySelectorAll("#passport-copy-results article[data-version-id]");
  cards.forEach(card=>{
   const version=versions.find(item=>item.id===card.getAttribute("data-version-id"));
   const status=card.querySelector("[data-version-export-status]");
-  if(!version||!status)return;
-  const acceptance=version.generator?.newBuildAcceptance||null;
-  const automated=version.complianceStatus==="PASSED"&&acceptance?.status==="READY"&&Array.isArray(acceptance.hardBlockers)&&acceptance.hardBlockers.length===0;
-  const decision=version.operatorReview?.decision||"NOT_REVIEWED";
-  const sourceCurrent=version.passportSourceCurrent!==false;
-  const publicationApproved=automated&&decision==="APPROVED"&&sourceCurrent;
-  const decisionLabel=decision==="APPROVED"?"одобрено":decision==="REJECTED"?"отклонено":decision==="NEEDS_CHANGES"?"возвращено на доработку":"не принято";
-  const sourceLabel=version.passportSourceCurrent===false?"паспорт изменился после генерации — нужна новая версия":version.passportSourceCurrent===true?"источник паспорта актуален":"источник паспорта не применим";
-  status.textContent="Версия: "+version.id+" · автопроверки: "+(automated?"пройдены":"не пройдены")+" · решение менеджера: "+decisionLabel+" · "+sourceLabel+" · допуск к ручной публикации: "+(publicationApproved?"одобрен":"не одобрен")+" · размещение на Avito: вручную.";
+  if(version&&status)status.textContent=passportPublicationStatus(version).text;
  });
 }
 function renderVersions(versions){
@@ -701,11 +704,13 @@ function renderVersions(versions){
   const generator=v.generator||{},acceptance=generator.newBuildAcceptance||null,review=v.operatorReview||null;
   const acceptanceLabel=acceptance?.status||"НЕ СОХРАНЁН";
   const reviewLabel=review?.decision||"NOT_REVIEWED";
-  const canApprove=v.complianceStatus==="PASSED"&&acceptance?.status==="READY"&&Array.isArray(acceptance.hardBlockers)&&acceptance.hardBlockers.length===0&&v.passportSourceCurrent!==false;
+  const publicationStatus=passportPublicationStatus(v);
+  const canApprove=publicationStatus.automated&&publicationStatus.sourceCurrent;
   const passportButton=generator.passportId&&generator.passportVersion&&generator.selectedLotId
    ?'<button class="copy" type="button" data-open-passport-editor>Открыть в редакторе паспорта</button>':"";
   return '<article class="result" data-version-id="'+esc(v.id)+'"><div class="result-top"><span class="angle">'+esc(v.angle||"СОХРАНЁННАЯ ВЕРСИЯ")+'</span><span class="verdict '+(v.complianceStatus==="BLOCKED"?"block":v.complianceStatus==="REVIEW"?"review":"ok")+'">'+esc(v.complianceStatus)+'</span>'+(v.selected?" · ВЫБРАННЫЙ":"")+'</div>'+
    '<div class="facts"><strong>Редакторская проверка:</strong> '+esc(v.complianceStatus)+' · <strong>New Build Acceptance:</strong> '+esc(acceptanceLabel)+' · <strong>Решение менеджера:</strong> '+esc(reviewLabel)+'</div>'+
+   '<p class="hint" data-version-publication-status>'+esc(publicationStatus.text)+'</p>'+
    (acceptance?'<p class="hint">Оценка: '+esc(String(acceptance.score))+'/'+esc(String(acceptance.maximumScore))+' · блокеров: '+esc(String((acceptance.hardBlockers||[]).length))+(acceptance.hardBlockers?.length?' · '+esc(acceptance.hardBlockers.join("; ")):"")+'</p>':'<p class="hint">Отчёт New Build Acceptance не сохранён для этой версии. Решение о допуске к публикации недоступно.</p>')+
    (review?'<p class="hint">Решение: '+esc(review.decision)+' · '+esc(review.reviewerLabel)+' · '+esc(new Date(review.recordedAt).toLocaleString("ru-RU"))+'<br>'+esc(review.rationale)+'</p>':'<p class="hint">Менеджер ещё не зафиксировал решение. Выбор основного варианта не является одобрением публикации.</p>')+
    (v.passportSourceCurrent===false?'<p class="hint">Паспорт ЖК обновлён после создания этой версии. Прежнее решение менеджера сохраняется в истории, но допуск к ручной публикации недействителен до повторной генерации и проверки.</p>':"")+
@@ -780,11 +785,8 @@ cards.addEventListener("click",async(event)=>{
    document.getElementById("passport-copy-lot").value=meta.selectedLotId;
    document.getElementById("passport-copy-stage").value=meta.constructionStage||"UNKNOWN";
    const results=document.getElementById("passport-copy-results");
-   const savedAcceptance=meta.newBuildAcceptance||null;
-   const savedAutomated=version.complianceStatus==="PASSED"&&savedAcceptance?.status==="READY"&&Array.isArray(savedAcceptance.hardBlockers)&&savedAcceptance.hardBlockers.length===0;
-   const savedDecision=version.operatorReview?.decision||"NOT_REVIEWED";
-   const savedDecisionLabel=savedDecision==="APPROVED"?"одобрено":savedDecision==="REJECTED"?"отклонено":savedDecision==="NEEDS_CHANGES"?"возвращено на доработку":"не принято";
-   results.innerHTML='<article class="result" data-export-saved-title="'+esc(version.title)+'" data-export-saved-description="'+esc(version.description)+'" data-version-id="'+esc(version.id)+'" data-angle="'+esc(meta.angle||version.angle||"FACT_FIRST")+'" data-passport-id="'+esc(meta.passportId)+'" data-passport-version="'+esc(meta.passportVersion)+'" data-selected-lot-id="'+esc(meta.selectedLotId)+'" data-construction-stage="'+esc(meta.constructionStage||"UNKNOWN")+'"><div class="result-top"><strong>Открытая сохранённая версия</strong><span class="verdict '+(version.complianceStatus==="PASSED"?"ok":version.complianceStatus==="BLOCKED"?"block":"review")+'">'+esc(version.complianceStatus)+'</span></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(version.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(version.description)+'</textarea></div><details class="facts" open><summary>Характеристики для Avito ('+(meta.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(meta.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button><p class="hint" data-version-export-status>Версия: '+esc(version.id)+' · автопроверки: '+(savedAutomated?"пройдены":"не пройдены")+' · решение менеджера: '+savedDecisionLabel+' · допуск к ручной публикации: '+(savedAutomated&&savedDecision==="APPROVED"?"одобрен":"не одобрен")+' · размещение на Avito: вручную.</p><div class="result-actions"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать объявление целиком</button></div><button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button><p class="hint" data-passport-edit-status>Открыта версия '+esc(version.id)+'. Изменения будут сохранены отдельной версией после повторной проверки.</p></article>';
+   const publicationStatus=passportPublicationStatus(version);
+   results.innerHTML='<article class="result" data-export-saved-title="'+esc(version.title)+'" data-export-saved-description="'+esc(version.description)+'" data-version-id="'+esc(version.id)+'" data-angle="'+esc(meta.angle||version.angle||"FACT_FIRST")+'" data-passport-id="'+esc(meta.passportId)+'" data-passport-version="'+esc(meta.passportVersion)+'" data-selected-lot-id="'+esc(meta.selectedLotId)+'" data-construction-stage="'+esc(meta.constructionStage||"UNKNOWN")+'"><div class="result-top"><strong>Открытая сохранённая версия</strong><span class="verdict '+(version.complianceStatus==="PASSED"?"ok":version.complianceStatus==="BLOCKED"?"block":"review")+'">'+esc(version.complianceStatus)+'</span></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(version.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(version.description)+'</textarea></div><details class="facts" open><summary>Характеристики для Avito ('+(meta.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(meta.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button><p class="hint" data-version-export-status>'+esc(publicationStatus.text)+'</p><div class="result-actions"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать объявление целиком</button></div><button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button><p class="hint" data-passport-edit-status>Открыта версия '+esc(version.id)+'. Изменения будут сохранены отдельной версией после повторной проверки.</p></article>';
    document.getElementById("passport-copy-status").textContent="Редактируется сохранённая версия · квартира "+meta.selectedLotId+" · паспорт v"+meta.passportVersion+".";
    document.getElementById("passport-workspace").scrollIntoView({behavior:"smooth",block:"start"});
    historyStatus.textContent="Версия открыта в редакторе паспорта. Исходная версия сохранена в истории.";
