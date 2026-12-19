@@ -2,7 +2,7 @@
 
 **Role:** subordinate research reference for the unified `avito-real-estate-copywriting` workflow. It does not replace the Buyer Brief, property passport, claim ledger or publication gates.
 
-## 1. Buyer context: ICP as a qualification lens, not a persona classifier
+## Buyer context: ICP as a qualification lens, not a persona classifier
 
 Use the existing Buyer Brief contract; do not create a second ICP record, score, segment database or parallel evidence-status system. The current `BuyerBriefInput` already has fields for situation, trigger, primary goal, financial context, decision progress, hard requirements, preferences, decision criteria, concerns, alternatives, reported statements, observed actions, inferences, hypotheses, evidence source and capture date.
 
@@ -27,7 +27,7 @@ Keep four knowledge classes separate using the existing fields; do not add anoth
 
 Record `evidenceSource` and `evidenceCapturedAt` where available. A segment research document is evidence of a hypothesis, not proof about an individual buyer. Buyer evidence never becomes a property fact and cannot override passport provenance, scope, freshness or publication gates.
 
-## 2. Initial scenario library for high-consideration purchases
+## Initial scenario library for high-consideration purchases
 
 Use these as neutral starting hypotheses, not demographic personas or fixed Voronezh market shares:
 
@@ -38,7 +38,7 @@ Use these as neutral starting hypotheses, not demographic personas or fixed Voro
 
 The supplied Voronezh research also suggests hypotheses around finished vs shell/white-box fit, right/left-bank preference, traffic, primary-vs-secondary comparison, parking, courtyard environment and developer trust. These are useful Buyer Brief questions and research topics. They are not facts about every Voronezh buyer or every ЖК. Do not copy the research's age, occupation, income, segment-share, cycle-time or market-statistic claims into a listing or use them to classify a lead unless independently validated and relevant.
 
-## 3. Customer discovery: Mom Test and JTBD switch interviews
+## Customer discovery: Mom Test and JTBD switch interviews
 
 When validating a buyer hypothesis, ask about concrete past behaviour rather than hypothetical preferences or compliments:
 
@@ -51,7 +51,7 @@ When validating a buyer hypothesis, ask about concrete past behaviour rather tha
 
 A practical exploratory starting point may be 8–10 recent relevant interviews and a review of 20–30 recent CRM records, but these are not statistical thresholds, representative samples or guaranteed saturation. Select respondents for relevance and recency, document selection bias and missing data, look for contradictory cases, and validate themes against real actions (viewing, document request, reservation, offer or purchase) rather than stated enthusiasm alone.
 
-## 4. Local market intelligence: evidence before use
+## Local market intelligence: evidence before use
 
 For any regional market claim (price per square metre, deal volume, mortgage rule, share of finish types, district traffic, buyer-segment share or forecast), preserve the source, publication date, geography, definition, observation period and verification status. Prefer primary official sources for legal/program terms and reproducible market datasets for market statistics. Distinguish asking prices from transaction prices and citywide averages from a specific district, ЖК or lot.
 
