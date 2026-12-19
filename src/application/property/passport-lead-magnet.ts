@@ -1,0 +1,65 @@
+import type { PropertyPassportVersion } from "../../domain/property-passport.js";
+import {
+  isLeadMagnetBoundToPassportVersion,
+  isOperationallyReadyLeadMagnet,
+  type ReadyLeadMagnet,
+} from "../content/description-intelligence.js";
+
+/**
+ * Converts operator-attested media already stored in the exact immutable
+ * passport snapshot into the existing ReadyLeadMagnet contract. DRAFT and
+ * SUPERSEDED snapshots can never supply an operational lead magnet.
+ */
+export function readyLeadMagnetsFromPassportVersion(
+  version: PropertyPassportVersion,
+  asOf = new Date().toISOString(),
+): ReadyLeadMagnet[] {
+  if (version.status !== "APPROVED") return [];
+  const artifacts = new Map(version.snapshot.artifacts.map((artifact) => [artifact.id, artifact]));
+  const result: ReadyLeadMagnet[] = [];
+
+  for (const media of version.snapshot.media) {
+    const attestation = media.leadMagnet;
+    if (!attestation || !media.artifactId) continue;
+    const artifact = artifacts.get(media.artifactId);
+    if (!artifact) continue;
+    const assetLocator = artifact.storageRef ?? artifact.url ?? "artifact:" + artifact.id;
+    const kind: ReadyLeadMagnet["kind"] =
+      media.kind === "PRESENTATION" ? "PRESENTATION" :
+      media.kind === "VIDEO" ? "VIDEO" :
+      media.kind === "UNIT_PLAN" ? "FLOOR_PLAN" : "OTHER";
+    const asset: ReadyLeadMagnet = {
+      kind,
+      title: media.displayLabel?.trim() || "Материал для покупателя",
+      ready: true,
+      approved: attestation.approvalStatus === "APPROVED",
+      deliverable: true,
+      deliverySla: "В течение " + attestation.sla.duration,
+      deliverableSummary: attestation.deliverableSummary,
+      operationalEvidence: {
+        passportMediaId: media.id,
+        passportArtifactId: artifact.id,
+        passportVersionId: version.id,
+        passportVersion: version.version,
+        assetLocator,
+        sha256: artifact.sha256,
+        ownerId: attestation.ownerId,
+        rightsStatus: media.rightsStatus,
+        approvalStatus: attestation.approvalStatus,
+        validUntil: attestation.validUntil,
+        deliveryChannels: attestation.deliveryChannels,
+        sla: {
+          duration: attestation.sla.duration,
+          confirmedBy: attestation.sla.confirmedBy,
+          confirmedAt: attestation.sla.confirmedAt,
+          processRef: attestation.sla.processRef,
+        },
+      },
+    };
+    if (isOperationallyReadyLeadMagnet(asset, asOf) &&
+        isLeadMagnetBoundToPassportVersion(asset, version)) {
+      result.push(asset);
+    }
+  }
+  return result;
+}
