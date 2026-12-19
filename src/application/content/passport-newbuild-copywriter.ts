@@ -3,7 +3,7 @@ import type { PropertyPassportVersion } from "../../domain/property-passport.js"
 import type { CopywriterInput, CopywriterModel } from "./ai-copywriter.js";
 import { createReviewedVariants, type ReviewedContent } from "./content-pipeline.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
-import type { BuyerBriefInput } from "./description-intelligence.js";
+import { isLeadMagnetBoundToPassportVersion, isOperationallyReadyLeadMagnet, type BuyerBriefInput, type ReadyLeadMagnet } from "./description-intelligence.js";
 import type { NewBuildConstructionStage } from "./newbuild-intake.js";
 import { toNewBuildIntakeProfile } from "../../integrations/property-collector/passport-newbuild-intake-adapter.js";
 
@@ -23,6 +23,7 @@ export interface GeneratePassportNewBuildCopyInput {
   constructionStage: NewBuildConstructionStage;
   audience?: string;
   buyerBrief?: BuyerBriefInput;
+  leadMagnetAssets?: readonly ReadyLeadMagnet[];
   maxTitleLength?: number;
   editorialGuidance?: CopywriterInput["editorialGuidance"];
 }
@@ -221,6 +222,11 @@ export function preparePassportNewBuildCopywriterInput(
       recordId: input.selectedLotId,
     });
   }
+  for (const asset of input.leadMagnetAssets ?? []) {
+    if (!isOperationallyReadyLeadMagnet(asset) || !isLeadMagnetBoundToPassportVersion(asset, version)) {
+      issues.push({ code: "lead_magnet_attestation_invalid", severity: "BLOCK", message: "Лид-магнит не подтверждён или не связан с точной утверждённой версией паспорта." });
+    }
+  }
   const hasBlocker = issues.some((issue) => issue.severity === "BLOCK");
   if (hasBlocker) {
     return {
@@ -260,6 +266,7 @@ export function preparePassportNewBuildCopywriterInput(
     passportVersion: version,
     ...(input.audience ? { audience: input.audience } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
+    ...(input.leadMagnetAssets?.length ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
     displayedCharacteristics: buildDisplayedCharacteristics(facts),
     ...(input.maxTitleLength !== undefined ? { maxTitleLength: input.maxTitleLength } : {}),
     newBuild: true,
