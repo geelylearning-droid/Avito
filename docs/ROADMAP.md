@@ -1490,4 +1490,4 @@ The owner clarified the responsibility boundary: A/B testing of titles, descript
 - Existing title/description experiment modules are retained as implementation assets, but their current operator-managed workflow is not the target manager experience. No manager-facing learning dashboard is planned.
 - CTA and lead-magnet experiments remain future work until exact component versions, deliverable readiness and trustworthy outcome attribution can be established. No new experiment engine or Avito/CRM integration is authorized by this decision.
 
-The removal is source-level only. Browser acceptance and live experiment delivery remain unverified; no conversion lift is claimed.
+The removal is source-level only. The title/description experiment API and persistence modules remain intact; only the manual manager UI was removed. Browser acceptance and live experiment delivery remain unverified; no conversion lift is claimed.
