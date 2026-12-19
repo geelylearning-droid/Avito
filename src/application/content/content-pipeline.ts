@@ -139,5 +139,41 @@ export async function createReviewedVariants(
       if (affected.content.complianceStatus !== "BLOCKED") affected.content.complianceStatus = "REVIEW";
     }
   }
+  // Strategy maps are part of the shared CopywriterModel contract, not an
+  // OpenAI-adapter-only safeguard. Catch exact strategy reuse for every model.
+  const normalizeStrategy = (value: string): string =>
+    value.toLocaleLowerCase("ru").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+  for (let left = 0; left < variants.length; left += 1) {
+    for (let right = left + 1; right < variants.length; right += 1) {
+      const first = variants[left]!;
+      const second = variants[right]!;
+      if (!first.strategyMap || !second.strategyMap) continue;
+      const sameArgument =
+        normalizeStrategy(first.strategyMap.primaryArgument) === normalizeStrategy(second.strategyMap.primaryArgument);
+      const sameNarrative =
+        normalizeStrategy(first.strategyMap.narrativeLogic) === normalizeStrategy(second.strategyMap.narrativeLogic);
+      if (!sameArgument && !sameNarrative) continue;
+      const pair = [first.angle, second.angle] as const;
+      for (const angle of pair) {
+        const affected = reviewed.find((item) => item.angle === angle);
+        if (!affected) continue;
+        const code = "variant_strategy_reuse";
+        if (!affected.critique.issues.some((issue) => issue.code === code)) {
+          const repeated = sameArgument ? "центральный аргумент" : "логика раскрытия аргумента";
+          affected.critique.issues.push({
+            code,
+            severity: "REVIEW",
+            message: `Варианты ${pair[0]} и ${pair[1]} повторяют ${repeated}; разные названия углов не создают разные способы продажи.`,
+            excerpt: sameArgument ? first.strategyMap.primaryArgument : first.strategyMap.narrativeLogic,
+            reason: "Внутренняя карта стратегии показывает одинаковую аргументацию или одинаковый порядок её раскрытия.",
+            suggestedAction: `Для ${angle} выберите другой подтверждённый аргумент, связанный с задачей покупателя, и перестройте ход объяснения. Не подменяйте отличие синонимами и не добавляйте неподтверждённые факты.`,
+            route: "BUYER_STRATEGY",
+          });
+        }
+        if (affected.critique.verdict !== "BLOCK") affected.critique.verdict = "REVIEW";
+        if (affected.content.complianceStatus !== "BLOCKED") affected.content.complianceStatus = "REVIEW";
+      }
+    }
+  }
   return reviewed;
 }
