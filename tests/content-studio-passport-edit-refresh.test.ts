@@ -424,14 +424,15 @@ test("passport lead-magnet handoff requires an approved snapshot and exact bound
       }],
     },
   };
-  const assets = readyLeadMagnetsFromPassportVersion(version, now);
+  const assets = readyLeadMagnetsFromPassportVersion(version, "lot-1", now);
   assert.equal(assets.length, 1);
   assert.equal(assets[0]?.operationalEvidence?.passportVersionId, version.id);
   assert.equal(assets[0]?.operationalEvidence?.passportArtifactId, "artifact-1");
   assert.equal(assets[0]?.operationalEvidence?.deliveryChannels.includes("AVITO_CHAT"), true);
-  assert.deepEqual(readyLeadMagnetsFromPassportVersion({ ...version, status: "DRAFT" }, now), []);
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion({ ...version, status: "DRAFT" }, "lot-1", now), []);
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion(version, "lot-unknown", now), [], "assets cannot leak across selected lots");
   const expired = { ...version, snapshot: { ...version.snapshot, media: version.snapshot.media.map(item => item.leadMagnet ? { ...item, leadMagnet: { ...item.leadMagnet, validUntil: "2020-01-01T00:00:00.000Z" } } : item) } };
-  assert.deepEqual(readyLeadMagnetsFromPassportVersion(expired, now), []);
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion(expired, "lot-1", now), []);
   const invalidAttestation = {
     ...version,
     snapshot: {
