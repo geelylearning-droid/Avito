@@ -47,3 +47,13 @@ test("Content Studio refreshes persisted version history after manual edits", ()
   assert.ok(source.includes('const selected=savedObjects.value'),
     "refreshing the object list must preserve the currently selected object");
 });
+
+test("Content Studio keeps compliance status visible when a version is selected", () => {
+  const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+  assert.ok(source.includes('esc(v.complianceStatus))'),
+    "the saved version's compliance status must always be rendered");
+  assert.ok(source.includes('v.selected?\'<span class="angle">ВЫБРАННЫЙ</span>\':""'),
+    "selection must be displayed separately from compliance status");
+  assert.ok(source.includes('v.complianceStatus==="BLOCKED"?"block":v.complianceStatus==="REVIEW"?"review":"ok"'),
+    "the compliance badge must retain its status-specific visual state");
+});
