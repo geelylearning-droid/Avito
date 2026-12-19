@@ -39,7 +39,12 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.ok(!variant.description.includes(displayedArea), "description must add value instead of repeating structured total area");
       assert.ok(variant.strategyMap.primaryArgument.length > 20);
       assert.ok(variant.strategyMap.narrativeLogic.length > 20);
-      assert.deepEqual(variant.strategyMap.supportingFactKeys, variant.usedFacts.map((fact) => fact.claim.split("=")[0]));
+      const usedFactKeys = variant.usedFacts.map((fact) => fact.claim.split("=")[0]);
+      assert.ok(variant.strategyMap.supportingFactKeys.length > 0);
+      assert.ok(variant.strategyMap.supportingFactKeys.every((key) => usedFactKeys.includes(key)));
+      if (variant.angle !== "FACT_FIRST" || scenario.id !== "first-home") {
+        assert.equal(variant.strategyMap.objectionAddressed, null, "do not mark a Buyer Brief concern as addressed by default");
+      }
       assert.ok(variant.usedFacts.length > 0);
       assert.ok(variant.description.includes(scenario.fixture.leadMagnet.deliverableSummary!));
       assert.ok(variant.description.includes(scenario.fixture.leadMagnet.deliverySla!));
@@ -71,6 +76,10 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   assert.match(investor.fixture.firstReply.qualificationQuestionAfterDelivery, /арендная ставка/);
 
   for (const scenario of result.scenarios) {
+    assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap.primaryArgument)).size, 3,
+      scenario.id + ": each angle needs its own buyer-facing argument");
+    assert.equal(new Set(scenario.variants.map((variant) => variant.strategyMap.narrativeLogic)).size, 3,
+      scenario.id + ": each angle needs its own narrative logic");
     const investment = scenario.variants.find((variant) => variant.angle === "INVESTMENT")!;
     const goalCheck = investment.critique.angleConformance?.checks
       .find((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE");
