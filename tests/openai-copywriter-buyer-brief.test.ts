@@ -12,9 +12,9 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     return new Response(JSON.stringify({
       output_text: JSON.stringify({
         variants: [
-          { angle: "FACT_FIRST", title: "Квартира 42,6 м²", description: "Площадь квартиры — 42,6 м².", usedFactKeys: ["areaM2"] },
-          { angle: "LIFESTYLE", title: "Планировка 42,6 м²", description: "В ЖК Пример площадь квартиры составляет 42,6 м².", usedFactKeys: ["complex", "areaM2"] },
-          { angle: "INVESTMENT", title: "Объект 42,6 м²", description: "Для сравнения предложена квартира площадью 42,6 м².", usedFactKeys: ["areaM2"] },
+          { angle: "FACT_FIRST", title: "Квартира 42,6 м²", description: "Площадь квартиры — 42,6 м².", usedFactKeys: ["areaM2"], strategyMap: { buyerNeed: "Найти отдельное место для работы", primaryArgument: "Параметры квартиры позволяют быстро сравнить варианты", supportingFactKeys: ["areaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать параметр объекта, затем оставить его для сравнения" } },
+          { angle: "LIFESTYLE", title: "Планировка 42,6 м²", description: "В ЖК Пример площадь квартиры составляет 42,6 м².", usedFactKeys: ["complex", "areaM2"], strategyMap: { buyerNeed: "Нужна отдельная комната", primaryArgument: "Планировочное решение должно отвечать рабочему сценарию", supportingFactKeys: ["complex"], objectionAddressed: null, narrativeLogic: "Начать с потребности и связать её с подтверждённой особенностью" } },
+          { angle: "INVESTMENT", title: "Объект 42,6 м²", description: "Для сравнения предложена квартира площадью 42,6 м².", usedFactKeys: ["areaM2"], strategyMap: { buyerNeed: "Нужно проверить шумоизоляцию", primaryArgument: "Сначала определить достаточность исходных данных для анализа", supportingFactKeys: ["areaM2"], objectionAddressed: "Нужно проверить шумоизоляцию", narrativeLogic: "Отделить известный параметр от вопросов, требующих проверки" } },
         ],
       }),
     }), {
@@ -93,9 +93,9 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
     return new Response(JSON.stringify({
       output_text: JSON.stringify({
         variants: [
-          { angle: "FACT_FIRST", title: "Квартира 56 м²", description: "Площадь квартиры — 56 м².", usedFactKeys: ["areaM2"] },
-          { angle: "LIFESTYLE", title: "Планировка 56 м²", description: "В этой квартире предусмотрена площадь 56 м².", usedFactKeys: ["areaM2"] },
-          { angle: "INVESTMENT", title: "Объект 56 м²", description: "Для сравнения доступна квартира площадью 56 м².", usedFactKeys: ["areaM2"] },
+          { angle: "FACT_FIRST", title: "Квартира 56 м²", description: "Площадь квартиры — 56 м².", usedFactKeys: ["areaM2"], strategyMap: { buyerNeed: null, primaryArgument: "Фактическая площадь как параметр сравнения", supportingFactKeys: ["areaM2"], objectionAddressed: null, narrativeLogic: "Сначала дать измеримый параметр без интерпретаций" } },
+          { angle: "LIFESTYLE", title: "Планировка 56 м²", description: "В этой квартире предусмотрена площадь 56 м².", usedFactKeys: ["areaM2"], strategyMap: { buyerNeed: null, primaryArgument: "Площадь следует рассматривать через сценарий использования пространства", supportingFactKeys: ["areaM2"], objectionAddressed: null, narrativeLogic: "Начать с практического сценария и объяснить значение параметра" } },
+          { angle: "INVESTMENT", title: "Объект 56 м²", description: "Для сравнения доступна квартира площадью 56 м².", usedFactKeys: ["areaM2"], strategyMap: { buyerNeed: null, primaryArgument: "Известный параметр входа не заменяет финансовую проверку", supportingFactKeys: ["areaM2"], objectionAddressed: null, narrativeLogic: "Показать исходный параметр и обозначить границы вывода" } },
         ],
       }),
     }), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -135,6 +135,7 @@ test("OpenAI copywriter rejects incomplete required angle sets", async () => {
         title: "Квартира 42 м²",
         description: "Площадь квартиры — 42 м².",
         usedFactKeys: ["areaM2"],
+        strategyMap: { buyerNeed: null, primaryArgument: "Площадь для прямого сравнения", supportingFactKeys: ["areaM2"], objectionAddressed: null, narrativeLogic: "Сначала представить проверяемый параметр" },
       }],
     }),
   }), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
