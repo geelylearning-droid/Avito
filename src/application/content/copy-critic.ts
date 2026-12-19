@@ -37,8 +37,10 @@ export interface CritiqueResult {
 }
 
 function routeForIssue(code: string): CritiqueRoute {
-  if (/unsupported_declared_fact|unmatched_numeric_claim|contradictory_verified_fact|unverified_descriptor_claim|unsupported_semantic_terms/.test(code)) return "FACT";
-  if (/buyer_goal_supports_investment|angle_/.test(code)) return "BUYER_STRATEGY";
+  if (/unsupported_declared_fact|unmatched_numeric_claim|contradictory_verified_fact|unverified_descriptor_claim|unsupported_semantic_terms|ungrounded_semantic_claim/.test(code)) return "FACT";
+  if (/angle_(?:known_entry_parameter|no_unsupported_return_promise|grounded_feature)/.test(code)) return "FACT";
+  if (/buyer_goal_supports_investment|angle_buyer_goal/.test(code)) return "BUYER_STRATEGY";
+  if (/angle_/.test(code)) return "STRUCTURE";
   if (/lead_magnet|compliance|contact|prohibited/.test(code)) return "COMPLIANCE";
   if (/hook_|cta_|multiple_cta|characteristics_description_overlap|semantic_stuffing|description_thin|long_paragraphs/.test(code)) return "STRUCTURE";
   return "EXPRESSION";
