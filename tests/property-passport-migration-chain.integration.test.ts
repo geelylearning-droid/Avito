@@ -178,7 +178,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         description: "Synthetic description " + angle, audience: "first-time buyer",
         sellingPoints: ["synthetic advantage"],
         claims: [{ claim: "Area is 38.5 m²", provenance: claimProvenance }],
-        generator: { provider: "test", model: "fixture", promptVersion: "acceptance-v1" },
+        generator: { provider: "test", model: "fixture", promptVersion: "acceptance-v1", displayedCharacteristics: ["Комнат: 1", "Площадь: 38,5 м²", "Этаж: 4"] },
         complianceStatus: "REVIEW", createdAt,
       }));
       const store = new PostgresContentStudioStore(pool);
@@ -196,6 +196,9 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       assert.equal(persistedClaim?.provenance.sourceRecordId, "SYN-SUV-001");
       assert.equal(persistedClaim?.provenance.evidenceReference, "synthetic-evidence-area");
       assert.equal(persistedVersions[0]?.complianceStatus, "REVIEW");
+      assert.deepEqual(persistedVersions[0]?.generator?.displayedCharacteristics,
+        ["Комнат: 1", "Площадь: 38,5 м²", "Этаж: 4"],
+        "structured Avito characteristics must survive the PostgreSQL JSONB round-trip");
 
       const approvalVersion: ContentVersion = {
         id: randomUUID(), propertyId, title: "Approval-ready synthetic title",
