@@ -26,7 +26,7 @@ function approvedPassport(overrides: Record<string, unknown> = {}): PropertyPass
       }],
       media: [{
         id: "media-1", subjectScope: "COMPLEX", subjectId: "complex-1", kind: "PRESENTATION",
-        sourceId: "source-1", artifactId: "artifact-1", rightsStatus: "CONFIRMED", displayLabel: "Презентация ЖК",
+        sourceId: "source-1", artifactId: "artifact-1", rightsStatus: "CONFIRMED", rightsConfirmedBy: "manager", rightsConfirmedAt: confirmedAt, displayLabel: "Презентация ЖК",
       }],
       facts: [], evidence: [], applicability: [], schemaVersion: "1.1", createdAt: confirmedAt,
       ...overrides,
