@@ -532,6 +532,16 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(reloadedSuccessor?.operatorReview?.reviewerLabel, "Synthetic successor reviewer");
         assert.equal(reloadedSuccessor?.generator?.editedFromVersionId, approvedEditSourceId,
           "the approved successor must retain its immutable edit lineage");
+        assert.equal(reloadedSuccessor?.propertyId, lotOneId);
+        assert.equal(reloadedSuccessor?.complianceStatus, "PASSED");
+        assert.equal(reloadedSuccessor?.passportSourceCurrent, true);
+        assert.equal(reloadedSuccessor?.generator?.passportId, multiPhasePassportId);
+        assert.equal(reloadedSuccessor?.generator?.passportVersion, 6);
+        assert.equal(reloadedSuccessor?.generator?.selectedLotId, lotOneId);
+        assert.equal(reloadedSuccessor?.generator?.constructionStage, "UNDER_CONSTRUCTION");
+        assert.equal(reloadedSuccessor?.generator?.newBuildAcceptance?.status, "READY");
+        assert.deepEqual(reloadedSuccessor?.generator?.newBuildAcceptance?.hardBlockers, [],
+          "the persisted approved successor must satisfy every automated export prerequisite");
 
         const successorHistoryResponse = await fetch(studioUrl + "/api/objects/" + lotOneId + "/versions", { cache: "no-store" });
         assert.equal(successorHistoryResponse.status, 200);
