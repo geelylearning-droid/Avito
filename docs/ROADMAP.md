@@ -1129,3 +1129,24 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - REJECTED and NEEDS_CHANGES remain available for historical versions; the freshness gate applies to APPROVED only.
 - Added unit regressions for superseded and incomplete passport lineage, plus a PostgreSQL migration-chain scenario covering both stale-version rejection and current-version approval.
 - This is a source-level approval guard. Browser, configured database runtime outside CI, and manager acceptance remain deferred.
+
+
+## P1.59 — Serialize passport version writes with manager approval (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED.** GitHub Actions run 50510854054 (run 4690) passed repository sanity, TypeScript and the full test suite after the shared-lock implementation and focused regressions.
+
+- Passport version creation and manager approval now acquire the same transaction-scoped PostgreSQL advisory lock, keyed by passport ID.
+- Manager approval runs in one transaction: lock the exact content version, acquire the passport lock, compare the saved source version with the latest passport version, append the decision, and commit.
+- Passport version persistence acquires the same lock before inserting the immutable snapshot. This removes the time-of-check/time-of-use window between freshness validation and approval recording.
+- Any failed approval rolls back and releases the transaction lock. Non-approval decisions retain their existing ability to record review outcomes.
+- The lock is database-coordinated and requires no schema migration.
+
+## P1.60 — Revoke manual-publication eligibility when the source passport advances (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; FINAL CI VERIFICATION PENDING.** Store/UI changes and regression coverage are in commits ec31469db8d774e76e4de5da8a6dcb3eb7d7747b, ee83a0fc31c4d941d2ffa4a3e107c4d4314af0ce, 7ca1a786e03902d5bb725d9f178d53f77ea9ee08, and 887f5f0ac32ab10de458b7fafdc2d2fc70247ed0. Final CI run 50511001523 (run 4694) is pending.
+
+- Version history now compares each content version's stored passport ID/version with the latest persisted passport version and exposes passportSourceCurrent as a read-model field; immutable generator provenance is not modified.
+- If the passport advances after a manager has approved a copy, the historical decision remains visible, but approval for manual publication is no longer shown as valid.
+- The export status names the changed source explicitly. The manager-approval control is also disabled for stale source versions; the server remains the authoritative guard.
+- Added unit and PostgreSQL migration-chain coverage for stale versus current source status.
+- Browser/runtime acceptance remains deferred.
