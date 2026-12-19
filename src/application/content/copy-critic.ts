@@ -170,7 +170,7 @@ function evaluateAngleConformance(
       /(?:rent|rental|yield|roi|return|income|priceGrowth|maintenance|utilities|mortgage|downPayment|payment|commission|tax|operatingCost)/i.test(fact.key) &&
       isVerifiedFactExpressedInText(fact, text),
     );
-    const explicitFinancialGap = /(?:нет\s+(?:данных|информации)|не\s+(?:указан[аоы]?|известн[аоы]?)|требует\s+(?:отдельного\s+)?расч[её]та|нужно\s+(?:уточнить|рассчитать)|остальн[а-яё]*\s+(?:расход[а-яё]*|услови[а-яё]*).{0,80}(?:уточнить|рассчитать|сопоставить)|без\s+(?:данных|расч[её]та))/i.test(text);
+    const explicitFinancialGap = /(?:нет\s+(?:данных|информации)|данн[а-яё]*.{0,100}\s+нет|не\s+(?:указан[аоы]?|известн[аоы]?)|требу[ею]т\s+(?:отдельного\s+)?расч[её]та|нужно\s+(?:уточнить|рассчитать)|остальн[а-яё]*\s+(?:расход[а-яё]*|услови[а-яё]*).{0,80}(?:уточнить|рассчитать|сопоставить|требу[ею]т)|без\s+(?:данных|расч[её]та))/i.test(text);
     hasAngleEvidence = entryFacts.length > 0 || unsupportedReturnLanguage;
     const buyerGoalText = [
       buyerBrief?.primaryGoal,
