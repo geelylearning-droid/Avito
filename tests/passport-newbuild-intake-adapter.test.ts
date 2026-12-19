@@ -687,6 +687,7 @@ test("passport copywriter preparation uses only approved selected-lot facts and 
   });
   assert.equal(result.status, "READY_TO_GENERATE");
   assert.ok(result.input);
+  assert.equal(result.input?.passportVersion, version, "the exact immutable version selected for intake must reach copy acceptance");
   assert.deepEqual(result.input?.facts.map((fact) => fact.key).sort(), ["areaM2", "availability", "complex"]);
   const area = result.input?.facts.find((fact) => fact.key === "areaM2");
   assert.equal(area?.value, 42.6);
