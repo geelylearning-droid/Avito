@@ -667,9 +667,10 @@ test("copy critique receives the same Buyer Brief and ready lead-magnet assets a
   assert.equal(reviewed?.critique.intelligence.quality.leadMagnet.readyAssetCount, 1);
   const goal = reviewed?.critique.intelligence.buyerBrief.items.find((item) => item.classification === "PRIMARY_GOAL");
   assert.equal(goal?.statement, buyerBrief.primaryGoal);
-  assert.deepEqual(goal?.evidenceFactKeys, []);
+  assert.deepEqual(goal?.evidenceFactKeys, ["areaM2"]);
   assert.ok(goal?.evidenceGaps.includes("layout"));
-  assert.equal(goal?.evidenceStatus, "NEEDS_VERIFICATION");
+  assert.equal(goal?.evidenceStatus, "GROUNDED");
+  assert.match(goal?.groundedCopyDirection ?? "", /не обещая, что они автоматически решают задачу покупателя/);
 });
 
 
