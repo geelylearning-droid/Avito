@@ -111,6 +111,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     <a class="copy" href="#passport-workspace">1. Паспорт объекта</a>
     <a class="copy" href="#passport-fact-registry">2. Проверка фактов</a>
     <a class="copy" href="#passport-copy-generation">3. Создание объявления</a>
+    <a class="copy" href="#passport-copy-results">4. Проверка и экспорт</a>
   </nav>
 </section>
 <section id="passport-workspace" style="margin:24px 0 0">
@@ -156,7 +157,16 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <p class="hint" id="passport-facts-meta" aria-live="polite">Реестр ещё не загружен.</p>
         <div id="passport-facts-list" class="facts"></div>
       </div>
-      <div class="result" style="margin-top:18px" id="passport-copy-generation">
+      <details class="result" id="passport-applicability-tools" style="margin-top:18px;padding:18px">
+        <summary style="cursor:pointer;font-weight:700">Применимость фактов — только если сведения ЖК или корпуса относятся к выбранной квартире</summary>
+        <p class="hint">Явно укажите, на какие конкретные корпуса или квартиры распространяется подтверждённый факт. Связи можно отозвать; старые версии сохраняются.</p>
+        <label for="passport-app-fact">Исходный факт</label><select id="passport-app-fact" class="field"></select>
+        <label for="passport-app-scope">Уровень объектов</label><select id="passport-app-scope" class="field"><option value="BUILDING">Корпуса</option><option value="LOT">Квартиры</option></select>
+        <label for="passport-app-targets">Конкретные объекты (можно выбрать несколько)</label><select id="passport-app-targets" class="field" multiple size="4"></select>
+        <label for="passport-app-rationale">Основание применимости</label><textarea id="passport-app-rationale" class="field" rows="2" maxlength="1000" placeholder="На каком основании факт распространяется на выбранные объекты?"></textarea>
+        <div class="result-actions"><button class="copy" type="button" id="passport-app-create">Создать связь</button></div>
+        <div id="passport-app-existing" class="facts"></div>
+      </details>      <div class="result" style="margin-top:18px" id="passport-copy-generation">
         <h3>Создать объявление из паспорта</h3>
         <p class="hint">Генератор использует последнюю версию паспорта и только подтверждённые факты выбранной квартиры. Факты ЖК/корпуса учитываются лишь при явной связи применимости.</p>
         <div class="twocol">
@@ -177,16 +187,6 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <button class="copy" id="passport-copy-generate" type="button" disabled>Сгенерировать варианты объявления</button>
         <p class="hint" id="passport-copy-status" aria-live="polite">Откройте сохранённый паспорт, чтобы продолжить.</p>
         <div id="passport-copy-results" class="facts"></div>
-      </div>
-      <div class="result" style="margin-top:18px">
-        <h3>Применимость фактов</h3>
-        <p class="hint">Явно укажите, на какие конкретные корпуса или квартиры распространяется подтверждённый факт. Связи можно отозвать; старые версии сохраняются.</p>
-        <label for="passport-app-fact">Исходный факт</label><select id="passport-app-fact" class="field"></select>
-        <label for="passport-app-scope">Уровень объектов</label><select id="passport-app-scope" class="field"><option value="BUILDING">Корпуса</option><option value="LOT">Квартиры</option></select>
-        <label for="passport-app-targets">Конкретные объекты (можно выбрать несколько)</label><select id="passport-app-targets" class="field" multiple size="4"></select>
-        <label for="passport-app-rationale">Основание применимости</label><textarea id="passport-app-rationale" class="field" rows="2" maxlength="1000" placeholder="На каком основании факт распространяется на выбранные объекты?"></textarea>
-        <div class="result-actions"><button class="copy" type="button" id="passport-app-create">Создать связь</button></div>
-        <div id="passport-app-existing" class="facts"></div>
       </div>
       <div class="result-actions" style="margin-top:14px">
         <a id="passport-download-original" class="copy" href="#" target="_blank" rel="noopener">Скачать исходный DOCX</a>
