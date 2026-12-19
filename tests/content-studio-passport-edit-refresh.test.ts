@@ -110,6 +110,29 @@ test("successful passport edit review refreshes all visible readiness signals", 
 });
 
 
+test("passport copy actions revalidate exact-version approval and source freshness on the server", () => {
+  const rendererStart = source.indexOf("function passportRenderCopyVariant");
+  const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes(`data-property-id="'+esc(context.selectedLotId||"")+'`),
+    "manager review must be bound to the card's selected lot");
+  const handlerStart = source.indexOf('const copyButton=target?.closest("button[data-copy-passport]")');
+  const handlerEnd = source.indexOf('const button=target?.closest("button[data-passport-edit-review]")', handlerStart);
+  const handler = source.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes('fetch("/api/objects/"+encodeURIComponent(propertyId)+"/versions",{cache:"no-store"})'),
+    "copy must fetch fresh server-side version state immediately before export");
+  assert.ok(handler.includes('item.id===versionId'), "fresh approval must match the exact content version ID");
+  assert.ok(handler.includes('latestVersion.passportSourceCurrent===true'), "missing or stale passport lineage must fail closed");
+  assert.ok(handler.includes('latestVersion.operatorReview?.decision==="APPROVED"'), "copy must require a persisted manager approval for this version");
+  assert.ok(handler.includes('acceptance?.status==="READY"') && handler.includes('acceptance.hardBlockers.length===0'),
+    "copy must require current New Build Acceptance without blockers");
+  assert.ok(handler.includes('latestVersion.complianceStatus==="PASSED"'), "copy must require a passing editorial review");
+  const managerHandlerStart = source.indexOf('const managerButton=target?.closest("button[data-open-manager-review]")');
+  const managerHandlerEnd = source.indexOf('const copyButton=target?.closest("button[data-copy-passport]")', managerHandlerStart);
+  assert.ok(source.slice(managerHandlerStart, managerHandlerEnd).includes('const propertyId=managerButton.getAttribute("data-property-id");'),
+    "manager review must not fall back to whichever lot is currently selected in the workspace");
+});
+
 test("passport edits stay bound to the exact source passport snapshot and lot", () => {
   const rendererStart = source.indexOf("function passportRenderCopyVariant");
   const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);

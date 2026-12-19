@@ -1176,7 +1176,7 @@ function passportRenderCopyVariant(variant,saved,context={}){
   '<div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div>'+
   '<button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button>'+
   '<p class="hint" data-version-export-status>Версия: '+esc(variant.id||"не сохранена")+' · автопроверки: '+(ready?"пройдены":"не пройдены")+' · решение менеджера: не принято · допуск к ручной публикации: не одобрен · размещение на Avito: вручную.</p>'+
-  '<div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title" disabled>Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description" disabled>Скопировать описание</button><button class="copy" type="button" data-copy-passport="all" disabled>Скопировать объявление целиком</button>'+(saved&&variant.id?'<button class="copy" type="button" data-open-manager-review data-property-id="'+esc(variant.generator?.propertyId||"")+'">Перейти к решению менеджера</button>':"")+'</div>'+
+  '<div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title" disabled>Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description" disabled>Скопировать описание</button><button class="copy" type="button" data-copy-passport="all" disabled>Скопировать объявление целиком</button>'+(saved&&variant.id?'<button class="copy" type="button" data-open-manager-review data-property-id="'+esc(context.selectedLotId||"")+'">Перейти к решению менеджера</button>':"")+'</div>'+
   '<details class="facts"><summary>Характеристики для Avito ('+(context.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(context.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details>'+
   '<p class="hint" data-passport-edit-status>Изменения сохраняются отдельной версией только после повторной проверки.</p>'+
   '<section><h4>Аргумент для покупателя</h4><p>'+esc(strategy.primaryArgument||"Не задан — вариант требует редакторской проверки.")+'</p>'+
@@ -1361,7 +1361,7 @@ passportCopyResults.addEventListener("click",async(event)=>{
  const target=event.target instanceof Element?event.target:null;
  const managerButton=target?.closest("button[data-open-manager-review]");
  if(managerButton){
-  const propertyId=managerButton.getAttribute("data-property-id")||document.getElementById("passport-copy-lot").value;
+  const propertyId=managerButton.getAttribute("data-property-id");
   const versionId=managerButton.closest("article[data-version-id]")?.getAttribute("data-version-id");
   if(!propertyId||!versionId)return;
   managerButton.disabled=true;
@@ -1387,11 +1387,40 @@ passportCopyResults.addEventListener("click",async(event)=>{
    if(status)status.textContent="Паспорт ЖК обновлён после создания этой версии. Копирование заголовка, описания и характеристик заблокировано до повторной генерации по актуальному паспорту.";
    return;
   }
-  if(card?.getAttribute("data-export-approved")!=="true"){
+  const propertyId=card?.getAttribute("data-selected-lot-id");
+  const versionId=card?.getAttribute("data-version-id");
+  if(!propertyId||!versionId){
    const status=card?.querySelector("[data-version-export-status]")||card?.querySelector("[data-passport-edit-status]");
-   if(status)status.textContent="Копирование для Avito закрыто. Сначала сохраните версию после повторной проверки и получите отдельное одобрение менеджера именно этой версии.";
+   if(status)status.textContent="Не удалось подтвердить объект и версию. Откройте сохранённую версию из истории.";
    return;
   }
+  copyButton.disabled=true;
+  try{
+   const latestResponse=await fetch("/api/objects/"+encodeURIComponent(propertyId)+"/versions",{cache:"no-store"});
+   const latestData=await latestResponse.json();
+   if(!latestResponse.ok)throw new Error(latestData.error||"Не удалось проверить актуальность версии перед копированием.");
+   const latestVersion=(latestData.versions||[]).find(item=>item.id===versionId);
+   const acceptance=latestVersion?.generator?.newBuildAcceptance;
+   const fresh=!!latestVersion&&latestVersion.passportSourceCurrent===true&&
+    latestVersion.generator?.passportId===card.getAttribute("data-passport-id")&&
+    Number(latestVersion.generator?.passportVersion)===Number(card.getAttribute("data-passport-version"))&&
+    latestVersion.complianceStatus==="PASSED"&&acceptance?.status==="READY"&&
+    Array.isArray(acceptance.hardBlockers)&&acceptance.hardBlockers.length===0&&
+    latestVersion.operatorReview?.decision==="APPROVED";
+   if(!fresh){
+    card.setAttribute("data-passport-source-current",latestVersion?.passportSourceCurrent===false?"false":"true");
+    card.setAttribute("data-export-approved","false");
+    card.querySelectorAll("button[data-copy-passport]").forEach(button=>{button.disabled=true;});
+    const status=card.querySelector("[data-version-export-status]")||card.querySelector("[data-passport-edit-status]");
+    if(status)status.textContent="Копирование заблокировано: сервер не подтвердил актуальность паспорта, успешные проверки и одобрение именно этой версии. Обновите историю и пройдите проверку заново.";
+    return;
+   }
+   card.setAttribute("data-export-approved","true");
+  }catch(error){
+   const status=card?.querySelector("[data-version-export-status]")||card?.querySelector("[data-passport-edit-status]");
+   if(status)status.textContent=error instanceof Error?error.message:"Не удалось проверить допуск к копированию.";
+   return;
+  }finally{copyButton.disabled=card?.getAttribute("data-export-approved")!=="true";}
   const value=kind==="title"?card?.querySelector("[data-passport-edit-title]")?.value:
    kind==="description"?card?.querySelector("[data-passport-edit-description]")?.value:
    kind==="structured"?[...(card?.querySelectorAll("[data-structured-values] li")||[])].map(item=>item.textContent||"").join("\n"):
