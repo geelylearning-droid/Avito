@@ -481,7 +481,7 @@ test("manager UI does not expose experiment setup, metric entry or variant ranki
   }
   assert.ok(source.includes("/api/title-experiments/plan"), "existing title experiment backend is retained for future system orchestration");
   assert.ok(source.includes("/api/description-experiments/plan"), "existing description experiment backend is retained for future system orchestration");
-  assert.ok(source.includes("(data.variants||[]).map(variant=>passportRenderCopyVariant"), "the current grounded generation and review path remains intact");
+  assert.ok(source.includes("const renderVariant=variant=>passportRenderCopyVariant"), "the current grounded generation and review path remains intact");
 });
 
 
