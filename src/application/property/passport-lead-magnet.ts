@@ -46,6 +46,8 @@ export function readyLeadMagnetsFromPassportVersion(
         ownerId: attestation.ownerId,
         rightsStatus: media.rightsStatus,
         approvalStatus: attestation.approvalStatus,
+        approvedBy: attestation.sla.confirmedBy,
+        approvedAt: attestation.sla.confirmedAt,
         validUntil: attestation.validUntil,
         deliveryChannels: attestation.deliveryChannels,
         sla: {
