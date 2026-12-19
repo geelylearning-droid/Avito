@@ -707,6 +707,7 @@ function passportRenderNewBuildAcceptance(report,angleReport){
   (criteria?'<p><strong>Критерии</strong></p><ul>'+criteria+'</ul>':'')+
   (blockers?'<p><strong>Блокирующие пробелы</strong></p><ul>'+blockers+'</ul>':'')+
   (questions?'<p><strong>Что уточнить</strong></p><ul>'+questions+'</ul>':'')+
+  (report?.editorialDiagnosis?'<section><p><strong>Редакторская диагностика</strong></p><p><strong>Сильная сторона:</strong> '+esc(report.editorialDiagnosis.strongestElement)+'</p><p><strong>Слабое место:</strong> '+esc(report.editorialDiagnosis.weakestElement)+'</p><p><strong>Следующая правка:</strong> '+esc(report.editorialDiagnosis.nextEdit)+'</p></section>':'')+
   (angleReport?'<p><strong>Соответствие углу продажи: '+esc(angleReport.angle)+' · '+esc(angleReport.status)+'</strong></p>'+(angleReport.checks||[]).map(check=>'<p>'+(check.passed?'✓ ':'! ')+esc(check.id)+' — '+(check.evidence||[]).map(esc).join(', ')+(check.passed?'':'<br>'+esc(check.failure||'Требуется проверка'))+'</p>').join('')+'<p class="muted">'+esc(angleReport.limitation||'')+'</p>':'')+
   '<p class="muted">Автоматическая редакционная проверка не заменяет проверку сотрудника.</p></details>';
 }
