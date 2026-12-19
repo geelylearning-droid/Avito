@@ -71,7 +71,8 @@ test("financial-policy approval also binds the actual action payload", () => {
   assert.equal(gate.allowed, false);
   assert.ok(gate.reasons.includes("action_payload_hash_mismatch"));
 });
-\ntest("daily cap blocks otherwise approved action", () => {
+
+test("daily cap blocks otherwise approved action", () => {
   const gate = evaluateExecutionGate({
     plan, preflightStatus: "READY", autonomyLevel: "L2", committedTodayKopecks: 9500,
     now: "2026-10-29T12:00:00Z",
