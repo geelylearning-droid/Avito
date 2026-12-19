@@ -162,10 +162,22 @@ export interface ContentVersion {
     audience?: string;
     buyerBrief?: {
       audienceContext?: string;
+      situation?: string;
+      trigger?: string;
       primaryGoal?: string;
+      financialContext?: string;
+      decisionProgress?: string;
       hardRequirements?: readonly string[];
       preferences?: readonly string[];
+      decisionCriteria?: readonly string[];
       concerns?: readonly string[];
+      alternativesConsidered?: readonly string[];
+      reportedStatements?: readonly string[];
+      observedActions?: readonly string[];
+      inferences?: readonly string[];
+      hypotheses?: readonly string[];
+      evidenceSource?: "BUYER_INTERVIEW" | "CRM_RECORD" | "AVITO_CHAT" | "CALL" | "VIEWING_FEEDBACK" | "MANAGER_NOTE" | "SEGMENT_RESEARCH" | "MULTIPLE" | "UNSPECIFIED";
+      evidenceCapturedAt?: string;
     };
     newBuildAcceptance?: {
       status: "READY" | "NOT_READY" | "NEEDS_DATA";
