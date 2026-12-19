@@ -468,3 +468,8 @@ The generated content version records source/artifact IDs, source title, SHA-256
 ## Buyer hypothesis is separate from buyer-reported need — 2026-12-20
 
 The copywriter strategy map now supports an explicitly provisional `buyerHypothesis` separate from `buyerNeed`. A hypothesis must cite exact owner-context source IDs and/or allowed fact keys and carry LOW/MEDIUM confidence; invalid or untraceable references are rejected by the model adapter. The confirmed `buyerNeed` remains constrained to exact Buyer Brief entries, so inferred needs cannot masquerade as buyer statements or public claims. When no defensible hypothesis exists, the model may return null and remain factual. Focused OpenAI-adapter coverage added. Live model quality remains unverified.
+
+
+## Exact-version generic history export revalidation — 2026-12-20
+
+A route audit found that the generic version-history copy action trusted the card's previously rendered approval state. A passport could advance after history was loaded, or an operator could alter the title/description in the editable fields without saving, while the stale card still appeared approved. Passport-backed history copy now fetches the exact object's persisted versions immediately before copying and requires the exact version, current passport lineage, PASSED compliance, READY acceptance without blockers, APPROVED manager decision, and an exact match between the saved title/description and the visible fields. Generic non-passport drafts retain their prior behavior. A focused regression test covers the server refresh and unsaved-edit rejection. This is repository-level evidence; CI and browser/operator acceptance remain unverified for this change.

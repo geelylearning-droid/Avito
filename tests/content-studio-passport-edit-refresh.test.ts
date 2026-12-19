@@ -607,7 +607,7 @@ test("generic history copy revalidates the saved passport version and rejects un
     "unsaved text edits must not be copied under an approval for the old content");
   assert.ok(actions.includes('acceptance?.status==="READY"') && actions.includes('acceptance.hardBlockers.length===0'),
     "history copy must require current acceptance without blockers");
-  assert.ok(source.includes('data-property-id="'+esc(v.propertyId)+'"'), "history cards must carry their exact owning property ID");
+  assert.ok(source.includes('data-property-id="\'+esc(v.propertyId)+\'"'), "history cards must carry their exact owning property ID");
 });
 
 test("passport-bound generic history copy cannot bypass the exact-version Avito export gate", () => {
