@@ -49,7 +49,7 @@ test("Buyer Brief preserves operator priorities and only maps trusted, unambiguo
   assert.deepEqual(result.buyerBrief.items[1]?.evidenceFactKeys, ["priceRubles"]);
   assert.equal(result.buyerBrief.items[1]?.evidenceStatus, "GROUNDED");
   assert.equal(result.buyerBrief.items[2]?.evidenceStatus, "GROUNDED");
-  assert.deepEqual(result.buyerBrief.items[2]?.evidenceFactKeys, ["layout"]);
+  assert.deepEqual(result.buyerBrief.items[2]?.evidenceFactKeys, ["rooms", "areaM2", "layout"]);
   assert.equal(result.buyerBrief.items[3]?.evidenceStatus, "AMBIGUOUS");
   assert.deepEqual(result.buyerBrief.items[3]?.evidenceFactKeys, []);
   assert.ok(result.buyerBrief.items[3]?.followUpQuestion);
