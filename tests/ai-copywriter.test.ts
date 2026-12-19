@@ -969,3 +969,44 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
   );
   assert.equal(honestGap.angleConformance?.status, "PASS");
 });
+
+
+test("shared pipeline flags repeated strategy arguments even when copy text differs", async () => {
+  const shared = {
+    buyerNeed: "Сравнить варианты покупки",
+    primaryArgument: "Стоимость квартиры помогает сравнить варианты входа",
+    supportingFactKeys: ["priceRubles"],
+    objectionAddressed: null,
+    narrativeLogic: "Сначала назвать цену, затем объяснить её роль при сравнении",
+  };
+  const model: CopywriterModel = {
+    async generate() {
+      return [
+        {
+          angle: "FACT_FIRST",
+          title: "Квартира 42 м²",
+          description: "Площадь и планировка собраны в одном решении. Здесь удобно сопоставить основные параметры объекта перед выбором.",
+          usedFactKeys: ["priceRubles"],
+          strategyMap: shared,
+        },
+        {
+          angle: "INVESTMENT",
+          title: "Параметры покупки",
+          description: "Для финансового решения важно отдельно оценить расходы владения и будущие поступления. Одной стоимости недостаточно для вывода.",
+          usedFactKeys: ["priceRubles"],
+          strategyMap: { ...shared, narrativeLogic: "Сначала назвать цену, затем объяснить её роль при сравнении" },
+        },
+      ];
+    },
+  };
+  const facts = [{
+    key: "priceRubles",
+    value: 6450000,
+    provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" },
+  }];
+  const reviewed = await createReviewedVariants(model, { property, facts });
+  for (const variant of reviewed) {
+    assert.ok(variant.critique.issues.some((issue) => issue.code === "variant_strategy_reuse"));
+    assert.equal(variant.content.complianceStatus, "REVIEW");
+  }
+});
