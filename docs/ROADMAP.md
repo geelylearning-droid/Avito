@@ -828,3 +828,15 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Keep synthetic fixtures for engineering regressions only. A commercial pilot requires owner-supplied verified object/media materials, an authorized model path and human publication approval.
 - Do not expand bulk automation or new creative experiment components until the pilot identifies a measured bottleneck and shows that quality is preserved.
 - No live Avito/CRM access, API spend, publication, budget mutation or financial ROI claim is authorized by this milestone.
+
+
+## P1.38 — AI COPYWRITER: buyer psychology and editorial quality integration
+
+**Status: IMPLEMENTED ON FEATURE BRANCH; CI / review pending.** See `docs/audits/SKILLS_SH_MARKETING_INTEGRATION.md` and `skills/avito-real-estate-copywriting/references/BUYER_PSYCHOLOGY_AND_EDITORIAL_QUALITY.md`.
+
+- Keep the existing unified `avito-real-estate-copywriting` skill as the single copywriting entrypoint; do not merge all specialist references into one oversized file or create a parallel generator.
+- Audit selected MIT-licensed `coreyhaines31/marketingskills` methods against current capabilities. Buyer JTBD, claim ledger, headline strategy, lead-magnet workflow, creative performance learning and attribution already exist in project-specific form; reuse them rather than duplicate them.
+- Add an adapted buyer-psychology and editorial-quality reference: models are analytical prompts, never evidence of a buyer's feelings; preserve a strong supplied draft's angle/voice; remove generic AI-style filler without inventing human traits.
+- Prohibit fabricated scarcity, urgency, social proof, demand, outcomes and fear-based persuasion. Existing provenance, subject scope, acceptance and publication gates remain authoritative.
+- No new numeric score, evaluator, experiment engine, storage, live model call or API spend.
+- Synthetic instruction-level acceptance cases are documented; they do not prove live model adherence or conversion lift.
