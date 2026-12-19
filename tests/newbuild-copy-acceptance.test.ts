@@ -75,11 +75,12 @@ const passportVersion: PropertyPassportVersion = {
   snapshot: {
     schemaVersion: "1.1", passportId: "passport-metropol", createdAt: at,
     complex: { id: "complex-metropol", name: "ЖК Метрополь", city: "Воронеж" },
-    buildings: [], lots: [],
+    buildings: [{ id: "building-metropol-1", complexId: "complex-metropol", name: "Корпус 1" }],
+    lots: [{ id: "lot-metropol-1", buildingId: "building-metropol-1", unitReference: "Квартира 12" }],
     sources: [{ id: "source-presentation", kind: "PROJECT_DOCUMENT", authority: "OFFICIAL_PROJECT_DOCUMENT", evidenceClass: "A", title: "Презентация", url: "https://developer.example/presentation", accessStatus: "ALLOWED", registeredAt: at }],
     artifacts: [{ id: "artifact-presentation-1", sourceId: "source-presentation", storageRef: "artifact:presentation-1", mediaType: "application/pdf", sha256: "a".repeat(64), byteSize: 1024, capturedAt: at }],
     evidence: [], facts: [], applicability: [],
-    media: [{ id: "media-presentation-1", subjectScope: "COMPLEX", subjectId: "complex-metropol", kind: "PRESENTATION", sourceId: "source-presentation", artifactId: "artifact-presentation-1", rightsStatus: "CONFIRMED", capturedAt: at }],
+    media: [{ id: "media-presentation-1", subjectScope: "COMPLEX", subjectId: "complex-metropol", kind: "PRESENTATION", sourceId: "source-presentation", artifactId: "artifact-presentation-1", rightsStatus: "CONFIRMED", rightsConfirmedBy: "reviewer-1", rightsConfirmedAt: at, capturedAt: at, displayLabel: "Презентация ЖК", leadMagnet: { ownerId: "operator-1", approvalStatus: "APPROVED", validUntil: "2027-01-18T10:00:00.000Z", deliveryChannels: ["AVITO_CHAT"], deliverableSummary: "планировку с размерами и условия сделки", sla: { duration: "15 минут", confirmedBy: "reviewer-1", confirmedAt: at, processRef: "ops/lead-magnet/avito-chat-v1" } } }],
   },
 };
 function content(description: string, audience = "Покупатель первой квартиры"): ContentVersion {
