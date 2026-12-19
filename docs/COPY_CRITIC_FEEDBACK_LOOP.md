@@ -40,3 +40,14 @@ Each record preserves:
 ## Next bounded step
 
 After real operator usage is explicitly available, review recurring patterns by issue code and route. Produce a small human-readable change proposal for one source file at a time; do not auto-edit skills or prompts. Every approved proposal must add a regression case and retain a rollback path.
+
+## Repeated-pattern review
+
+The Content Studio read-only summary groups feedback by issue code and route. A pattern is shown only after at least three decisions across at least two distinct content versions. It reports accepted/rejected counts, the latest suggested repair and up to three recent rationales.
+
+Pattern labels are deliberately narrow:
+- ACCEPTED_PATTERN_CANDIDATE — accepted decisions outnumber rejected decisions;
+- REJECTED_PATTERN_CANDIDATE — rejected decisions outnumber accepted decisions;
+- MIXED_REVIEW_REQUIRED — counts are tied.
+
+These labels are triage aids, not truth or quality scores. They do not prove that the critic is correct, that a skill should change, or that a copy pattern converts better. A human must inspect the examples and rationales before proposing any source change. No automatic skill or prompt mutation exists.
