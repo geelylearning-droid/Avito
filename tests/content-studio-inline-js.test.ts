@@ -50,7 +50,7 @@ test("Content Studio refreshes persisted version history after manual edits", ()
 
 test("Content Studio keeps compliance status visible when a version is selected", () => {
   const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
-  assert.ok(source.includes('esc(v.complianceStatus))'),
+  assert.ok(source.includes('esc(v.complianceStatus)+\'</span>\''),
     "the saved version's compliance status must always be rendered");
   assert.ok(source.includes('v.selected?" · ВЫБРАННЫЙ":""'),
     "selection must be displayed separately from compliance status");
