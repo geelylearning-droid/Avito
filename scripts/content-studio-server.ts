@@ -1023,7 +1023,7 @@ function passportRenderCopyVariant(variant,saved){
   :'<p><strong>Слабые места:</strong> критик не обнаружил замечаний; это не подтверждает качество реальной конверсией.</p>';
  return '<article class="result" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'">'+
   '<div class="result-top"><strong>'+esc(variant.angle)+'</strong><span class="verdict '+statusClass+'">'+esc(variant.complianceStatus)+'</span></div>'+
-  '<p><strong>Готовность:</strong> '+esc(readiness)+'</p>'+
+  '<p data-passport-edit-readiness><strong>Готовность:</strong> '+esc(readiness)+'</p>'+
   '<div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(variant.title)+'"></div>'+
   '<div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div>'+
   '<button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button>'+
@@ -1034,7 +1034,7 @@ function passportRenderCopyVariant(variant,saved){
   '<p><strong>Возражение:</strong> '+esc(strategy.objectionAddressed||"не выбрано")+'</p>'+
   '<p><strong>Логика подачи:</strong> '+esc(strategy.narrativeLogic||"не описана")+'</p>'+
   (supportingFacts?'<p><strong>Факты, на которых держится аргумент:</strong></p><ul>'+supportingFacts+'</ul>':'<p><strong>Факты, на которых держится аргумент:</strong> не указаны. Требуется проверка.</p>')+'</section>'+
-  issueSummary+
+  '<div data-passport-edit-issue-summary>'+issueSummary+'</div>'+
   '<details><summary>Все использованные факты и источники ('+facts.length+')</summary>'+
   facts.map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance?.source||"источник не указан")+' · '+esc(item.provenance?.sourceRecordId||item.provenance?.evidenceReference||"ссылка на источник не указана")+'</p>').join("")+'</details>'+
   '<details'+(issues.length?' open':'')+'><summary>Замечания критика ('+issues.length+')</summary><ul class="issues">'+renderCriticIssues(variant.critique,saved)+'</ul></details>'+
@@ -1158,7 +1158,13 @@ passportCopyResults.addEventListener("click",async(event)=>{
   card.setAttribute("data-version-id",data.versionId);
   const verdict=card.querySelector(".verdict");if(verdict){verdict.textContent=data.complianceStatus;verdict.className="verdict "+(data.complianceStatus==="PASSED"?"ok":data.complianceStatus==="BLOCKED"?"block":"review");}
   const issues=data.critique?.issues||[],blockers=data.newBuildAcceptance?.hardBlockers||[];
-  status.textContent="Сохранено как новая версия · "+data.complianceStatus+" · замечаний: "+issues.length+" · блокеров готовности: "+blockers.length+(data.publicationReady?" · автоматические проверки пройдены, требуется решение менеджера":" · не готово к публикации")+". Исходная версия сохранена в истории.";
+  const ready=data.complianceStatus==="PASSED"&&data.newBuildAcceptance?.status==="READY"&&blockers.length===0;
+  const readiness=data.complianceStatus==="BLOCKED"?"Не готово: есть блокирующие условия.":ready?"Автоматические проверки пройдены. Требуется отдельное решение менеджера.":"Требуется редакторская проверка: есть замечания или недостающие данные.";
+  status.textContent="Сохранено как новая версия · "+data.complianceStatus+" · замечаний: "+issues.length+" · блокеров готовности: "+blockers.length+(ready?" · можно передать на решение менеджера":" · не готово к публикации")+". Исходная версия сохранена в истории.";
+  const readinessNode=card.querySelector("[data-passport-edit-readiness]");
+  if(readinessNode)readinessNode.innerHTML="<strong>Готовность:</strong> "+esc(readiness);
+  const summaryNode=card.querySelector("[data-passport-edit-issue-summary]");
+  if(summaryNode)summaryNode.innerHTML=issues.length?'<p><strong>Что требует внимания:</strong> '+issues.length+' замечаний критика. '+esc(issues.slice(0,2).map(item=>item.reason||item.message).join(" · "))+'</p>':'<p><strong>Слабые места:</strong> критик не обнаружил замечаний; это не подтверждает качество реальной конверсией.</p>';
   const acceptance=card.querySelector("[data-new-build-acceptance]");
   if(acceptance)acceptance.outerHTML=passportRenderNewBuildAcceptance(data.newBuildAcceptance,data.critique?.angleConformance);
   const issueDetails=document.createElement("details");issueDetails.open=issues.length>0;issueDetails.innerHTML="<summary>Результат повторной проверки · "+issues.length+" замечаний</summary>"+(issues.length?'<ul class="issues">'+issues.map(x=>"<li>"+esc(x.route+" / "+x.severity+" / "+(x.reason||x.message))+"</li>").join("")+"</ul>":"<p>Редакторских замечаний нет.</p>")+"<p>"+esc(blockers.length?"Блокеры: "+blockers.join(", "):"Блокеров готовности нет.")+"</p>";
