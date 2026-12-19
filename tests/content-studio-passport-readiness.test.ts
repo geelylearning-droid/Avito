@@ -111,5 +111,5 @@ test("generic draft edits reload history for the originating property and preser
   assert.ok(handler.includes("savedObjects.value=propertyId"), "the history selector must follow the originating property after save");
   assert.ok(handler.includes('encodeURIComponent(propertyId)+"/versions"'), "the refreshed history must be loaded for the originating property");
   assert.ok(handler.includes("if(!data.versionId||data.versionId===versionId)"), "the editor must require a distinct successor version ID");
-  assert.ok(handler.includes('Правки сохранены новой версией "+data.versionId'), "the saved successor version must be identified to the operator");
+  assert.ok(handler.includes('Правки сохранены отдельной версией со статусом REVIEW; исходная версия осталась в истории. Новая версия: "+data.versionId+". Решение менеджера не переносится на новую версию.'), "the saved successor version and non-inherited manager decision must be identified to the operator");
 });
