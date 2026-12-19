@@ -504,7 +504,7 @@ export class PostgresExecutionStore implements ExecutionStore {
       );
       const row=existing.rows[0];
       if(!row||row.action_plan_id!==(e.actionPlanId??null)||row.event_type!==e.eventType||row.actor_type!==e.actorType||
-         Date.parse(row.occurred_at)!==Date.parse(e.occurredAt)||JSON.stringify(row.payload)!==payload) {
+         Date.parse(row.occurred_at)!==Date.parse(e.occurredAt)||!jsonEqual(row.payload,e.payload)) {
         throw new Error("Audit event record mismatch");
       }
     }
