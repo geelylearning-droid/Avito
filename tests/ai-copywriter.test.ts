@@ -805,3 +805,24 @@ test("Copy Critic returns actionable routed feedback for a buyer-angle mismatch"
   assert.match(issue.suggestedAction, /задаче из Buyer Brief/);
   assert.equal(issue.severity, "REVIEW");
 });
+
+
+test("shared review pipeline routes near-duplicate variant descriptions to editorial review", async () => {
+  const first = "Планировка объединяет кухню-гостиную и отдельную спальню. Общая зона подходит для приготовления еды и отдыха, а отдельная комната остается пространством для сна. Такое распределение помогает понять, как использовать каждую часть квартиры в повседневной жизни. Напишите в чат «ПЛАН», чтобы получить схему.";
+  const lightlyEdited = "Планировка объединяет кухню-гостиную и отдельную спальню. Общая зона подходит для приготовления еды и отдыха, а отдельная комната остается пространством для сна. Такое распределение позволяет понять, как использовать каждую часть квартиры в повседневной жизни. Напишите в чат «ПЛАН», чтобы получить схему.";
+  const model: CopywriterModel = {
+    async generate() {
+      return [
+        { angle: "FACT_FIRST", title: "Квартира с отдельной спальней", description: first, usedFactKeys: [] },
+        { angle: "LIFESTYLE", title: "Общая зона и отдельная спальня", description: lightlyEdited, usedFactKeys: [] },
+      ];
+    },
+  };
+  const reviewed = await createReviewedVariants(model, { property, facts: [] });
+  assert.equal(reviewed.length, 2);
+  for (const variant of reviewed) {
+    assert.equal(variant.content.complianceStatus, "REVIEW");
+    assert.ok(variant.critique.issues.some((issue) => issue.code === "variant_text_similarity"));
+    assert.equal(variant.critique.verdict, "REVIEW");
+  }
+});
