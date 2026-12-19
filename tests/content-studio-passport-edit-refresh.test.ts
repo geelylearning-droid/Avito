@@ -157,6 +157,7 @@ test("reopened passport version restores a complete export and review summary", 
   const historyCard = source.slice(historyStart, historyEnd);
   assert.ok(historyCard.includes("data-version-export-status"), "reopened versions must show their export status");
   assert.ok(historyCard.includes('data-copy-passport="all"'), "reopened versions must offer a complete copy action");
+  assert.ok(historyCard.includes('data-copy-passport="structured"'), "reopened versions must offer a separate copy action for their own structured characteristics");
   assert.ok(historyCard.includes("meta.displayedCharacteristics||[]"), "reopened versions must export their own saved structured characteristics");
   const decisionContext = source.slice(historyStart - 1000, historyStart);
   assert.ok(decisionContext.includes('version.operatorReview?.decision||"NOT_REVIEWED"'), "the reopened status must derive the manager decision from the exact version");
