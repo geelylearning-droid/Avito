@@ -8,6 +8,8 @@ import { analyzeDescriptionIntelligence, type BuyerBriefInput } from "../src/app
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
 import { runSyntheticContentStudioDemo, reviewSyntheticContentStudioEdit } from "../src/application/content/synthetic-content-studio-demo.js";
 import { generateNewBuildVariantsFromLatestPassport } from "../src/application/content/passport-newbuild-copywriter.js";
+import { preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";
+import type { CopyVariant, CopywriterModel } from "../src/application/content/ai-copywriter.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { exactPhotoHash, findExactDuplicates } from "../src/application/media/photo-intelligence.js";
@@ -841,7 +843,7 @@ async function passportGenerateFromSelectedLot(){
   }
   status.textContent="Создано вариантов: "+data.variants.length+" · паспорт v"+data.passportVersion+" · сохранено: "+(data.saved?"да":"нет")+" · проверка текста пройдена: "+(data.publicationReady?"да":"нет")+" · публикация требует отдельного подтверждения сотрудника.";
   const issueCards=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.severity)+' · '+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
-  results.innerHTML=issueCards+(data.variants||[]).map(variant=>'<article class="result" data-version-id="'+esc(variant.id||"")+'"><div class="result-top"><strong>'+esc(variant.angle)+'</strong><span class="verdict '+(variant.complianceStatus==="PASSED"?"ok":"review")+'">'+esc(variant.complianceStatus)+'</span></div><h4>'+esc(variant.title)+'</h4><p>'+esc(variant.description)+'</p>'+(variant.strategyMap?'<details><summary>Стратегия продажи</summary><p><strong>Задача покупателя:</strong> '+esc(variant.strategyMap.buyerNeed||"не задана")+'</p><p><strong>Основной аргумент:</strong> '+esc(variant.strategyMap.primaryArgument)+'</p><p><strong>Подтверждающие факты:</strong> '+esc((variant.strategyMap.supportingFactKeys||[]).join(", "))+'</p><p><strong>Возражение:</strong> '+esc(variant.strategyMap.objectionAddressed||"не выбрано")+'</p><p><strong>Логика текста:</strong> '+esc(variant.strategyMap.narrativeLogic)+'</p></details>':"")+'<details><summary>Факты и источники ('+variant.usedFacts.length+')</summary>'+(variant.usedFacts||[]).map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance.sourceRecordId||"")+' · '+esc(item.provenance.evidenceReference||"")+'</p>').join("")+'</details>'+'<ul class="issues">'+renderCriticIssues(variant.critique,data.saved)+'</ul>'+passportRenderNewBuildAcceptance(variant.newBuildAcceptance,variant.critique?.angleConformance)+'</article>').join("");
+  results.innerHTML=issueCards+(data.variants||[]).map(variant=>'<article class="result" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'"><div class="result-top"><strong>'+esc(variant.angle)+'</strong><span class="verdict '+(variant.complianceStatus==="PASSED"?"ok":"review")+'">'+esc(variant.complianceStatus)+'</span></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(variant.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div><button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button><p class="hint" data-passport-edit-status>Изменения сохраняются отдельной версией только после повторной проверки.</p>'+(variant.strategyMap?'<details><summary>Стратегия продажи</summary><p><strong>Задача покупателя:</strong> '+esc(variant.strategyMap.buyerNeed||"не задана")+'</p><p><strong>Основной аргумент:</strong> '+esc(variant.strategyMap.primaryArgument)+'</p><p><strong>Подтверждающие факты:</strong> '+esc((variant.strategyMap.supportingFactKeys||[]).join(", "))+'</p><p><strong>Возражение:</strong> '+esc(variant.strategyMap.objectionAddressed||"не выбрано")+'</p><p><strong>Логика текста:</strong> '+esc(variant.strategyMap.narrativeLogic)+'</p></details>':"")+'<details><summary>Факты и источники ('+variant.usedFacts.length+')</summary>'+(variant.usedFacts||[]).map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance.sourceRecordId||"")+' · '+esc(item.provenance.evidenceReference||"")+'</p>').join("")+'</details>'+'<ul class="issues">'+renderCriticIssues(variant.critique,data.saved)+'</ul>'+passportRenderNewBuildAcceptance(variant.newBuildAcceptance,variant.critique?.angleConformance)+'</article>').join("");
  wireCriticFeedback(results);
  }catch(error){status.textContent=error.message||"Не удалось создать объявление.";}
  finally{button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0;}
@@ -886,6 +888,38 @@ async function passportRefreshFactRegistry(){
  }catch(error){meta.textContent=error.message;list.innerHTML="";}
 }
 document.getElementById("passport-facts-refresh").addEventListener("click",passportRefreshFactRegistry);
+
+const passportCopyResults=document.getElementById("passport-copy-results");
+passportCopyResults.addEventListener("click",async(event)=>{
+ const button=event.target instanceof Element?event.target.closest("button[data-passport-edit-review]"):null;
+ if(!button)return;
+ const card=button.closest("article[data-version-id]");
+ const status=card?.querySelector("[data-passport-edit-status]");
+ const title=card?.querySelector("[data-passport-edit-title]")?.value;
+ const description=card?.querySelector("[data-passport-edit-description]")?.value;
+ const originalVersionId=card?.getAttribute("data-version-id");
+ const angle=card?.getAttribute("data-angle");
+ if(!card||!status||!originalVersionId||!angle||typeof title!=="string"||typeof description!=="string")return;
+ if(!passportWorkspaceState){status.textContent="Сначала откройте паспорт.";return;}
+ button.disabled=true;status.textContent="Сохраняем новую редакцию и повторно запускаем проверки…";
+ try{
+  const response=await fetch("/api/property-passport/review-edit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
+   passportId:passportWorkspaceState.passportId,
+   passportVersion:passportWorkspaceState.version,
+   selectedLotId:document.getElementById("passport-copy-lot").value,
+   originalVersionId,angle,title,description
+  })});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Повторная проверка не выполнена.");
+  card.setAttribute("data-version-id",data.versionId);
+  const verdict=card.querySelector(".verdict");if(verdict){verdict.textContent=data.complianceStatus;verdict.className="verdict "+(data.complianceStatus==="PASSED"?"ok":data.complianceStatus==="BLOCKED"?"block":"review");}
+  const issues=data.critique?.issues||[],blockers=data.newBuildAcceptance?.hardBlockers||[];
+  status.textContent="Сохранено как новая версия · "+data.complianceStatus+" · замечаний: "+issues.length+" · блокеров готовности: "+blockers.length+(data.publicationReady?" · проверка готовности пройдена":" · не готово к публикации")+".";
+  const details=document.createElement("details");details.innerHTML="<summary>Результат повторной проверки</summary><p>"+esc(issues.length?issues.map(x=>x.route+" / "+x.severity+" / "+x.reason).join(" · "):"Редакторских замечаний нет.")+"</p><p>"+esc(blockers.length?blockers.join(", "):"Блокеров готовности нет.")+"</p>";
+  card.querySelector("[data-passport-edit-status]")?.after(details);
+ }catch(error){status.textContent=error instanceof Error?error.message:"Ошибка повторной проверки";}
+ finally{button.disabled=false;}
+});
+
 document.getElementById("passport-copy-generate").addEventListener("click",passportGenerateFromSelectedLot);
 document.getElementById("passport-facts-version").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-scope").addEventListener("change",passportRefreshFactRegistry);
@@ -2345,6 +2379,9 @@ const server = createServer(async (req, res) => {
               ...content,
               generator: { ...content.generator, provider: "openai", model: modelName, angle,
                 passportId: result.passportId, passportVersion: result.passportVersion,
+                selectedLotId: result.selectedLotId,
+                constructionStage: raw.constructionStage,
+                ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
                 ...(buyerBrief ? { buyerBrief } : {}) },
             })))
           : false;
@@ -2376,6 +2413,113 @@ const server = createServer(async (req, res) => {
         });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось создать объявление из паспорта." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/property-passport/review-edit") {
+      if (!pool || !contentStore) { sendJson(res, 503, { error: "Для повторной проверки и сохранения настройте DATABASE_URL и примените миграции." }); return; }
+      const raw = await readBody(req, 30_000);
+      if (!isObject(raw) ||
+          typeof raw.passportId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.passportId) ||
+          typeof raw.selectedLotId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.selectedLotId) ||
+          typeof raw.originalVersionId !== "string" || !/^[0-9a-f-]{36}$/i.test(raw.originalVersionId) ||
+          !Number.isSafeInteger(raw.passportVersion) || Number(raw.passportVersion) < 1 ||
+          !["FACT_FIRST", "LIFESTYLE", "INVESTMENT"].includes(String(raw.angle)) ||
+          typeof raw.title !== "string" || !raw.title.trim() || raw.title.length > 200 ||
+          typeof raw.description !== "string" || !raw.description.trim() || raw.description.length > 20_000) {
+        sendJson(res, 400, { error: "Передайте исходную версию, паспорт, квартиру, угол, заголовок и описание допустимой длины." }); return;
+      }
+      try {
+        const passportStore = new PostgresPropertyPassportStore(pool);
+        const passportVersion = await passportStore.getLatestVersion(raw.passportId);
+        if (!passportVersion || passportVersion.version !== Number(raw.passportVersion)) {
+          sendJson(res, 409, { error: "Версия паспорта изменилась. Обновите паспорт и создайте новый вариант, чтобы не проверять текст по устаревшим фактам.", status: "PASSPORT_VERSION_STALE" });
+          return;
+        }
+        const history = await contentStore.listVersions(raw.selectedLotId);
+        const original = history.find((item) => item.id === raw.originalVersionId);
+        if (!original || original.propertyId !== raw.selectedLotId) {
+          sendJson(res, 404, { error: "Исходная версия объявления не найдена для выбранной квартиры." }); return;
+        }
+        const metadata = (original.generator ?? {}) as unknown as Record<string, unknown>;
+        if (metadata.passportId !== raw.passportId ||
+            Number(metadata.passportVersion) !== Number(raw.passportVersion) ||
+            metadata.selectedLotId !== raw.selectedLotId ||
+            metadata.angle !== raw.angle) {
+          sendJson(res, 409, { error: "Исходная версия не связана с указанными паспортом, квартирой и редакционным углом." }); return;
+        }
+        const stage = ["PLANNED", "UNDER_CONSTRUCTION", "COMMISSIONED", "UNKNOWN"].includes(String(metadata.constructionStage))
+          ? String(metadata.constructionStage) as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN"
+          : "UNKNOWN";
+        const storedBrief = isObject(metadata.buyerBrief) ? metadata.buyerBrief : {};
+        const buyerBrief = parseBuyerBriefInput({
+          buyerAudienceContext: storedBrief.audienceContext,
+          buyerPrimaryGoal: storedBrief.primaryGoal,
+          buyerHardRequirements: Array.isArray(storedBrief.hardRequirements) ? storedBrief.hardRequirements.join("\n") : "",
+          buyerPreferences: Array.isArray(storedBrief.preferences) ? storedBrief.preferences.join("\n") : "",
+          buyerConcerns: Array.isArray(storedBrief.concerns) ? storedBrief.concerns.join("\n") : "",
+        });
+        const prepared = preparePassportNewBuildCopywriterInput({
+          version: passportVersion,
+          selectedLotId: raw.selectedLotId,
+          constructionStage: stage,
+          ...(typeof metadata.audience === "string" && metadata.audience.trim() ? { audience: metadata.audience } : {}),
+          ...(buyerBrief ? { buyerBrief } : {}),
+        });
+        if (prepared.status === "BLOCKED" || !prepared.input) {
+          sendJson(res, 422, { error: "Паспорт больше не проходит проверки для этой квартиры.", issues: prepared.issues, status: "BLOCKED" });
+          return;
+        }
+        const allowedKeys = new Set(prepared.input.facts.map((fact) => fact.key));
+        const usedFactKeys = [...new Set(original.claims.map((claim) => claim.claim.split("=", 1)[0]?.trim()).filter((key): key is string => !!key && allowedKeys.has(key)))];
+        if (!usedFactKeys.length) {
+          sendJson(res, 422, { error: "У исходного варианта нет подтверждённых связей с фактами паспорта. Создайте новый вариант из актуального паспорта.", status: "CLAIM_LINEAGE_MISSING" });
+          return;
+        }
+        const angle = raw.angle as CopyVariant["angle"];
+        const editedVariant: CopyVariant = {
+          angle,
+          title: raw.title.trim(),
+          description: raw.description.trim(),
+          usedFactKeys,
+          ...(original.generator?.strategyMap ? { strategyMap: original.generator.strategyMap } : {}),
+        };
+        const editModel: CopywriterModel = {
+          generate: async () => [editedVariant],
+        };
+        const reviewed = await createReviewedVariants(editModel, prepared.input);
+        const result = reviewed[0];
+        if (!result) throw new Error("Редакторская проверка не вернула результат.");
+        result.content.generator = {
+          ...result.content.generator,
+          provider: "operator-edit-review",
+          model: "existing-content-pipeline",
+          angle,
+          passportId: raw.passportId,
+          passportVersion: passportVersion.version,
+          selectedLotId: raw.selectedLotId,
+          constructionStage: stage,
+          ...(typeof metadata.audience === "string" ? { audience: metadata.audience } : {}),
+          ...(buyerBrief ? { buyerBrief } : {}),
+          editedFromVersionId: original.id,
+        };
+        const saved = await contentStore.saveDraft(prepared.input.property, [result.content]);
+        sendJson(res, 200, {
+          saved,
+          versionId: result.content.id,
+          passportId: raw.passportId,
+          passportVersion: passportVersion.version,
+          selectedLotId: raw.selectedLotId,
+          angle,
+          complianceStatus: result.content.complianceStatus,
+          critique: result.critique,
+          newBuildAcceptance: result.newBuildAcceptance,
+          publicationReady: result.content.complianceStatus === "PASSED" && result.newBuildAcceptance?.status === "READY",
+          note: "Редакция сохранена отдельной версией после повторного запуска существующих Copy Critic и New Build Acceptance. Публикация не выполняется.",
+        });
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось повторно проверить редакцию." });
       }
       return;
     }
