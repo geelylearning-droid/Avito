@@ -104,8 +104,44 @@ test("passport-backed generation exposes and forwards the existing Buyer Brief f
   assert.ok(source.includes("buyerHardRequirements:document.getElementById"), "UI must send hard requirements");
   assert.ok(source.includes("buyerPreferences:document.getElementById"), "UI must send preferences");
   assert.ok(source.includes("buyerConcerns:document.getElementById"), "UI must send concerns");
+  for (const id of [
+    "passport-copy-buyer-situation", "passport-copy-buyer-trigger",
+    "passport-copy-buyer-financial", "passport-copy-buyer-progress",
+    "passport-copy-buyer-criteria", "passport-copy-buyer-alternatives",
+    "passport-copy-buyer-reported", "passport-copy-buyer-observed",
+    "passport-copy-buyer-inferences", "passport-copy-buyer-hypotheses",
+    "passport-copy-buyer-evidence-source", "passport-copy-buyer-evidence-date",
+  ]) {
+    assert.ok(source.includes('id="' + id + '"'), "Buyer Brief must expose " + id);
+  }
+  for (const field of [
+    "buyerSituation", "buyerTrigger", "buyerFinancialContext", "buyerDecisionProgress",
+    "buyerDecisionCriteria", "buyerAlternativesConsidered", "buyerReportedStatements",
+    "buyerObservedActions", "buyerInferences", "buyerHypotheses", "buyerEvidenceSource",
+    "buyerEvidenceCapturedAt",
+  ]) {
+    assert.ok(route.includes(field + ":document.getElementById"), "UI must send " + field);
+  }
   assert.ok(route.includes("parseBuyerBriefInput(raw)"), "HTTP route must validate and parse Buyer Brief");
   assert.ok(route.includes("buyerBrief ? { buyerBrief }"), "route must pass the parsed brief into the shared copywriter");
+  const parser = source.slice(source.indexOf("function parseBuyerBriefInput"), source.indexOf("function makeInput"));
+  for (const field of [
+    "situation", "trigger", "financialContext", "decisionProgress", "decisionCriteria",
+    "alternativesConsidered", "reportedStatements", "observedActions", "inferences",
+    "hypotheses", "evidenceSource", "evidenceCapturedAt",
+  ]) {
+    assert.ok(parser.includes(field), "Buyer Brief parser must preserve " + field);
+  }
+  const editRoute = source.slice(source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")'), source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/'));
+  for (const field of [
+    "storedBrief.situation", "storedBrief.trigger", "storedBrief.financialContext",
+    "storedBrief.decisionProgress", "storedBrief.decisionCriteria",
+    "storedBrief.alternativesConsidered", "storedBrief.reportedStatements",
+    "storedBrief.observedActions", "storedBrief.inferences", "storedBrief.hypotheses",
+    "storedBrief.evidenceSource", "storedBrief.evidenceCapturedAt",
+  ]) {
+    assert.ok(editRoute.includes(field), "edit/re-review must preserve " + field);
+  }
 });
 
 test("manager fact-review endpoint is authenticated, version-checked and append-only", () => {
