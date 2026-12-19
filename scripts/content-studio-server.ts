@@ -3353,10 +3353,22 @@ const server = createServer(async (req, res) => {
         const storedBrief = isObject(metadata.buyerBrief) ? metadata.buyerBrief : {};
         const buyerBrief = parseBuyerBriefInput({
           buyerAudienceContext: storedBrief.audienceContext,
+          buyerSituation: storedBrief.situation,
+          buyerTrigger: storedBrief.trigger,
           buyerPrimaryGoal: storedBrief.primaryGoal,
+          buyerFinancialContext: storedBrief.financialContext,
+          buyerDecisionProgress: storedBrief.decisionProgress,
           buyerHardRequirements: Array.isArray(storedBrief.hardRequirements) ? storedBrief.hardRequirements.join("\n") : "",
           buyerPreferences: Array.isArray(storedBrief.preferences) ? storedBrief.preferences.join("\n") : "",
+          buyerDecisionCriteria: Array.isArray(storedBrief.decisionCriteria) ? storedBrief.decisionCriteria.join("\n") : "",
           buyerConcerns: Array.isArray(storedBrief.concerns) ? storedBrief.concerns.join("\n") : "",
+          buyerAlternativesConsidered: Array.isArray(storedBrief.alternativesConsidered) ? storedBrief.alternativesConsidered.join("\n") : "",
+          buyerReportedStatements: Array.isArray(storedBrief.reportedStatements) ? storedBrief.reportedStatements.join("\n") : "",
+          buyerObservedActions: Array.isArray(storedBrief.observedActions) ? storedBrief.observedActions.join("\n") : "",
+          buyerInferences: Array.isArray(storedBrief.inferences) ? storedBrief.inferences.join("\n") : "",
+          buyerHypotheses: Array.isArray(storedBrief.hypotheses) ? storedBrief.hypotheses.join("\n") : "",
+          buyerEvidenceSource: storedBrief.evidenceSource,
+          buyerEvidenceCapturedAt: typeof storedBrief.evidenceCapturedAt === "string" ? storedBrief.evidenceCapturedAt.slice(0, 10) : "",
         });
         const prepared = preparePassportNewBuildCopywriterInput({
           version: passportVersion,
