@@ -2,6 +2,7 @@ import type { ContentVersion } from "../../domain/model.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import {
   analyzeDescriptionIntelligence,
+  countPrimaryCtaActions,
   type BuyerBriefInput,
   type ReadyLeadMagnet,
 } from "./description-intelligence.js";
@@ -71,7 +72,6 @@ const REQUIRED_FIELDS: ReadonlyArray<{
 const PHONE_SOLICITATION = /(?:позвон[а-яё]*|звон[а-яё]*|набер[а-яё]*|свяжитесь\s+по\s+телефону)/i;
 const SERVICE_TEXT = /(?:тестов[а-яё]*|перед\s+публикацией|необходимо\s+подтвердить|уточнить\s+у\s+менеджера|проверить\s+перед\s+публикацией|для\s+внутреннего\s+использования|\bTODO\b|\[[^\]]+\])/i;
 const GENERIC_HEADINGS = /(?:^|\n)\s*(?:о\s+квартире|о\s+жилом\s+комплексе)\s*(?:\n|$)/i;
-const CTA_ACTION = /(?:^|[^а-яё])(?:напиш[а-яё]*|позвон[а-яё]*|набер[а-яё]*|свяж[а-яё]*|зада[а-яё]*\s+вопрос|запиш[а-яё]*|приходите|получ[а-яё]*|уточн[а-яё]*|спрос[а-яё]*)(?=$|[^а-яё])/gi;
 const WALKING_DISTANCE_ONLY = /[^.!?\n]*(?:до\s+(?:школ[а-яё]*|сад[а-яё]*|останов[а-яё]*|метро|транспорт[а-яё]*)[^.!?\n]*\d[\d\s,\.]*\s*(?:метр(?:а|ов)?|м(?=\s|[,.;)]|$)))[^.!?\n]*/giu;
 
 function trusted(fact: VerifiedPropertyFact): boolean {
@@ -165,8 +165,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
       const fact = facts.find((candidate) => candidate.key === key && trusted(candidate));
       return factExpressed(fact, opening);
     }));
-  const ctaActions = description.match(CTA_ACTION) ?? [];
-  const ctaExactlyOne = ctaActions.length === 1 && intelligence.quality.cta.isFinal;
+  const ctaActionCount = countPrimaryCtaActions(description);
+  const ctaExactlyOne = ctaActionCount === 1 && intelligence.quality.cta.isFinal;
   const ctaSpecific = !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
   const slaInCopy = !!selectedAsset?.deliverySla &&
     description.toLocaleLowerCase("ru").includes(selectedAsset.deliverySla.toLocaleLowerCase("ru"));
@@ -307,7 +307,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (phoneSolicitation) blockers.push("phone_solicitation");
   if (servicePhrases) blockers.push("service_text_in_description");
   if (genericHeading) blockers.push("generic_section_heading");
-  if (ctaActions.length !== 1) blockers.push("cta_count_must_equal_one");
+  if (ctaActionCount !== 1) blockers.push("cta_count_must_equal_one");
   if (!ctaSpecific) blockers.push("cta_not_specific");
   if (!selectedAsset) blockers.push("ready_lead_magnet_missing");
   if (selectedAsset && (!ctaDescribesValue || !slaInCopy)) blockers.push("lead_magnet_value_or_sla_missing");
