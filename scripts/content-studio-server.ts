@@ -101,7 +101,97 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 .result input,.result textarea{width:100%;border:1px solid #e5e8e1;border-radius:9px;padding:11px 12px;font:inherit;font-size:14px;margin-bottom:9px}.result input{font-weight:750;font-size:16px}.result textarea{min-height:155px;line-height:1.55;resize:vertical}.issues{font-size:12px;color:#866326;margin:2px 0 12px;padding-left:17px}.result-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}.copy{background:#edf1e9;color:#344a35}.facts{font-size:11px;color:#899087;margin-top:12px}.notice{display:none;padding:12px 14px;background:#fff1dc;border-radius:10px;color:#805b1b;font-size:13px;margin-bottom:14px}.photo-panel{margin-top:18px;background:#fff;border:1px solid #e7e9e3;border-radius:18px;padding:20px}.photo-panel h2{font-size:17px;margin:0 0 8px}.photo-panel p{font-size:12px;color:#737b70;line-height:1.5}.photo-upload{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}.photo-upload input{max-width:100%;font-size:13px}.photo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}.photo-card{border:1px solid #e5e8e1;border-radius:12px;padding:12px;min-width:0}.photo-card img{width:100%;height:150px;object-fit:cover;border-radius:8px;background:#f1f2ef}.photo-card strong{display:block;font-size:13px;margin:10px 0 6px;overflow-wrap:anywhere}.photo-score{font-size:12px;color:#52694e;font-weight:700}.photo-feedback{font-size:12px;line-height:1.5;color:#5f665d}
 @media(max-width:850px){.layout{grid-template-columns:1fr}.panel{position:static}.shell{padding:22px 14px 50px}h1{font-size:28px}header{margin-bottom:24px}}
 </style></head><body><main class="shell">
-<header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header><section class="photo-panel" style="margin:0 0 20px"><h2>Сохранённые объекты и история</h2><p id="history-status">История версий сохраняется в PostgreSQL при настроенном DATABASE_URL.</p><div class="photo-upload"><select id="saved-objects" style="min-width:240px;max-width:100%;padding:11px;border:1px solid #dfe3da;border-radius:9px"><option value="">Выберите сохранённый объект</option></select><button class="copy" id="load-history" type="button">Открыть историю</button></div><div id="compare-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 10px">Сравнение вариантов</h3><div class="photo-upload"><label>Вариант A <select id="compare-a"></select></label><label>Вариант B <select id="compare-b"></select></label><button class="copy" id="compare-now" type="button">Сравнить</button></div><div id="compare-output" class="photo-grid"></div></div><div id="assignment-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 6px">Связь версии с объявлением и результатами</h3><p>Фиксируйте версию только после того, как сотрудник подтвердил её фактическое размещение. Эта операция записывает историю в нашей системе, но не меняет объявление на Avito.</p><div class="photo-upload"><label>Объявление Avito <select id="assignment-listing"><option value="">Сначала выберите объект</option></select></label></div><p id="assignment-status" class="muted">Выберите объект и объявление, чтобы посмотреть периоды и метрики.</p><div id="assignment-performance" class="photo-grid"></div></div></section>
+<header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header>
+<section id="newbuild-workflow-intro" class="photo-panel" style="margin:0 0 16px">
+  <h1 style="margin:0 0 8px">Подготовка объявления о новостройке</h1>
+  <p class="sub" style="margin:0 0 14px">Основной рабочий процесс: паспорт объекта → проверка фактов → генерация и редактура объявления. Используйте подтверждённые сведения; неподтверждённые факты не попадут в текст.</p>
+  <nav aria-label="Этапы подготовки объявления" style="display:flex;flex-wrap:wrap;gap:8px">
+    <a class="copy" href="#passport-workspace">1. Паспорт объекта</a>
+    <a class="copy" href="#passport-fact-registry">2. Проверка фактов</a>
+    <a class="copy" href="#passport-copy-generation">3. Создание объявления</a>
+  </nav>
+</section>
+<section id="passport-workspace" style="margin:24px 0 0">
+  <div class="results-head"><h2>Паспорт ЖК — загрузка и разбор документа</h2><span class="muted">Отдельный черновик паспорта</span></div>
+  <div class="panel" style="position:static;max-width:none">
+    <p class="hint" style="margin-top:0">Создайте паспорт, загрузите DOCX до 5 МБ и вручную сопоставьте фрагменты с характеристиками. Ничего не подтверждается автоматически.</p>
+    <div class="twocol" style="margin-bottom:16px">
+      <div class="field"><label for="passport-open-id">Открыть существующий паспорт по ID</label><input id="passport-open-id" maxlength="160" placeholder="ID паспорта"></div>
+      <div class="field" style="display:flex;align-items:end"><button class="copy" id="passport-open" type="button" style="width:100%">Открыть паспорт</button></div>
+    </div>
+    <div id="passport-create-fields">
+      <div class="twocol">
+        <div class="field"><label>Название ЖК</label><input id="passport-complex-name" maxlength="200" placeholder="ЖК Северный парк" required></div>
+        <div class="field"><label>Город</label><input id="passport-city" maxlength="120" placeholder="Воронеж" required></div>
+      </div>
+      <div class="field"><label>Название источника</label><input id="passport-source-title" maxlength="255" value="Документ, предоставленный менеджером"></div>
+      <div class="twocol">
+        <div class="field"><label>Корпус (необязательно)</label><input id="passport-building-name" maxlength="200" placeholder="Корпус 1"></div>
+        <div class="field"><label>Номер квартиры / лота (необязательно)</label><input id="passport-lot-reference" maxlength="80" placeholder="Квартира 1204"></div>
+      </div>
+      <button class="primary" id="passport-create" type="button">Создать паспорт</button>
+    </div>
+    <div id="passport-upload-fields" hidden style="margin-top:20px">
+      <div class="field"><label>Паспорт объекта в формате DOCX</label><input id="passport-docx-file" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
+      <button class="primary" id="passport-upload" type="button">Загрузить и извлечь структуру</button>
+    </div>
+    <p class="hint" id="passport-workspace-status" aria-live="polite">Сначала создайте паспорт ЖК.</p>
+    <div id="passport-review-fields" hidden style="margin-top:20px">
+      <div class="results-head"><h2>Фрагменты документа</h2><span class="muted" id="passport-extraction-meta"></span></div>
+      <p class="hint">Для каждого фрагмента выберите, к какой характеристике и уровню объекта он относится. Не относящиеся к делу фрагменты оставьте без сопоставления.</p>
+      <div id="passport-mapping-rows" class="cards"></div>
+      <button class="primary" id="passport-map" type="button" style="margin-top:14px">Сохранить сопоставленные факты как кандидаты</button>
+      <div id="passport-candidate-results" class="cards" style="margin-top:16px"></div>
+      <div class="result" style="margin-top:18px" id="passport-fact-registry">
+        <div class="results-head"><h3>Реестр фактов и доказательств</h3><button class="copy" type="button" id="passport-facts-refresh">Обновить</button></div>
+        <p class="hint">Реестр показывает факты выбранной версии паспорта. По умолчанию открывается последняя версия; исторические версии доступны только для чтения. Статус кандидата не означает подтверждение.</p>
+        <div class="twocol">
+          <div class="field"><label for="passport-facts-version">Версия паспорта</label><select id="passport-facts-version"><option value="">Последняя версия</option></select></div>
+          <div class="field"><label for="passport-facts-scope">Уровень объекта</label><select id="passport-facts-scope"><option value="">Все уровни</option><option value="COMPLEX">ЖК</option><option value="BUILDING">Корпус</option><option value="LOT">Квартира</option></select></div>
+          <div class="field"><label for="passport-facts-status">Статус</label><select id="passport-facts-status"><option value="">Все статусы</option><option>CANDIDATE</option><option>VERIFIED</option><option>OPERATOR_CONFIRMED</option><option>CONFLICTED</option><option>STALE</option><option>REJECTED</option><option>UNKNOWN</option></select></div>
+        </div>
+        <p class="hint" id="passport-facts-meta" aria-live="polite">Реестр ещё не загружен.</p>
+        <div id="passport-facts-list" class="facts"></div>
+      </div>
+      <div class="result" style="margin-top:18px" id="passport-copy-generation">
+        <h3>Создать объявление из паспорта</h3>
+        <p class="hint">Генератор использует последнюю версию паспорта и только подтверждённые факты выбранной квартиры. Факты ЖК/корпуса учитываются лишь при явной связи применимости.</p>
+        <div class="twocol">
+          <div class="field"><label for="passport-copy-lot">Квартира</label><select id="passport-copy-lot"><option value="">Сначала откройте паспорт</option></select></div>
+          <div class="field"><label for="passport-copy-stage">Стадия строительства</label><select id="passport-copy-stage"><option value="PLANNED">Планируется</option><option value="UNDER_CONSTRUCTION" selected>Строится</option><option value="COMMISSIONED">Введён в эксплуатацию</option><option value="UNKNOWN">Не подтверждена</option></select></div>
+        </div>
+        <div class="field"><label for="passport-copy-audience">Целевая аудитория (необязательно)</label><input id="passport-copy-audience" maxlength="500" placeholder="Например: семья с одним ребёнком"></div>
+        <details class="field" id="passport-copy-buyer-brief" style="border:1px solid #e7e9e3;border-radius:10px;padding:12px">
+          <summary style="cursor:pointer;font-size:13px;font-weight:700">Профиль конкретного покупателя — Buyer Brief (необязательно)</summary>
+          <p class="hint">Заполняйте по реальному запросу. Обязательные требования, предпочтения и опасения передаются в тот же copywriter и учитываются при проверке вариантов.</p>
+          <div class="field"><label for="passport-copy-buyer-context">Контекст покупателя</label><input id="passport-copy-buyer-context" maxlength="240" placeholder="Например: работает из дома"></div>
+          <div class="field"><label for="passport-copy-buyer-goal">Главная задача</label><input id="passport-copy-buyer-goal" maxlength="240" placeholder="Например: найти квартиру с отдельным рабочим местом"></div>
+          <div class="field"><label for="passport-copy-buyer-hard">Обязательные требования — по одному на строку</label><textarea id="passport-copy-buyer-hard" maxlength="2400" placeholder="Что обязательно должно быть"></textarea></div>
+          <div class="field"><label for="passport-copy-buyer-preferences">Предпочтения — по одному на строку</label><textarea id="passport-copy-buyer-preferences" maxlength="2400" placeholder="Что желательно, но не обязательно"></textarea></div>
+          <div class="field"><label for="passport-copy-buyer-concerns">Опасения и возражения — по одному на строку</label><textarea id="passport-copy-buyer-concerns" maxlength="2400" placeholder="Что нужно проверить или прояснить"></textarea></div>
+        </details>
+        <button class="copy" id="passport-copy-generate" type="button" disabled>Сгенерировать варианты объявления</button>
+        <p class="hint" id="passport-copy-status" aria-live="polite">Откройте сохранённый паспорт, чтобы продолжить.</p>
+        <div id="passport-copy-results" class="facts"></div>
+      </div>
+      <div class="result" style="margin-top:18px">
+        <h3>Применимость фактов</h3>
+        <p class="hint">Явно укажите, на какие конкретные корпуса или квартиры распространяется подтверждённый факт. Связи можно отозвать; старые версии сохраняются.</p>
+        <label for="passport-app-fact">Исходный факт</label><select id="passport-app-fact" class="field"></select>
+        <label for="passport-app-scope">Уровень объектов</label><select id="passport-app-scope" class="field"><option value="BUILDING">Корпуса</option><option value="LOT">Квартиры</option></select>
+        <label for="passport-app-targets">Конкретные объекты (можно выбрать несколько)</label><select id="passport-app-targets" class="field" multiple size="4"></select>
+        <label for="passport-app-rationale">Основание применимости</label><textarea id="passport-app-rationale" class="field" rows="2" maxlength="1000" placeholder="На каком основании факт распространяется на выбранные объекты?"></textarea>
+        <div class="result-actions"><button class="copy" type="button" id="passport-app-create">Создать связь</button></div>
+        <div id="passport-app-existing" class="facts"></div>
+      </div>
+      <div class="result-actions" style="margin-top:14px">
+        <a id="passport-download-original" class="copy" href="#" target="_blank" rel="noopener">Скачать исходный DOCX</a>
+        <button id="passport-refresh-versions" class="copy" type="button">Обновить историю версий</button>
+      </div>
+      <div id="passport-version-history" class="facts"></div>
+    </div>
+  </div>
+</section><section class="photo-panel" style="margin:0 0 20px"><h2>Сохранённые объекты и история</h2><p id="history-status">История версий сохраняется в PostgreSQL при настроенном DATABASE_URL.</p><div class="photo-upload"><select id="saved-objects" style="min-width:240px;max-width:100%;padding:11px;border:1px solid #dfe3da;border-radius:9px"><option value="">Выберите сохранённый объект</option></select><button class="copy" id="load-history" type="button">Открыть историю</button></div><div id="compare-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 10px">Сравнение вариантов</h3><div class="photo-upload"><label>Вариант A <select id="compare-a"></select></label><label>Вариант B <select id="compare-b"></select></label><button class="copy" id="compare-now" type="button">Сравнить</button></div><div id="compare-output" class="photo-grid"></div></div><div id="assignment-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 6px">Связь версии с объявлением и результатами</h3><p>Фиксируйте версию только после того, как сотрудник подтвердил её фактическое размещение. Эта операция записывает историю в нашей системе, но не меняет объявление на Avito.</p><div class="photo-upload"><label>Объявление Avito <select id="assignment-listing"><option value="">Сначала выберите объект</option></select></label></div><p id="assignment-status" class="muted">Выберите объект и объявление, чтобы посмотреть периоды и метрики.</p><div id="assignment-performance" class="photo-grid"></div></div></section>
 <section class="photo-panel" id="title-experiment-panel" style="margin:0 0 20px">
 <h2>Центр экспериментов с заголовками</h2>
 <p>Создайте план на сопоставимых объявлениях. Сначала вручную примените нужные версии на Avito и зафиксируйте каждую в блоке «Связь версии с объявлением». Запуск сверит все активные назначения. Публикация и изменения на Avito отсюда не выполняются.</p>
@@ -221,7 +311,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <p class="hint">Для разных типов материалов загрузите отдельные партии файлов, меняя метаданные между партиями.</p></div>
 <div class="notice" id="photo-notice"></div><div id="photo-results" class="photo-grid"></div>
 </section>
-<h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
+<h1>Ручная форма — альтернативный сценарий</h1><p class="sub">Для новостроек рекомендуем основной процесс через паспорт объекта выше. Эта форма остаётся для вторичного рынка, аренды и случаев, когда паспортный сценарий пока неприменим.</p>
 <section class="panel" id="synthetic-demo-panel" style="margin:18px 0">
   <div class="results-head"><h2>Демонстрация без API и реальных данных</h2><span class="status">Локальный сценарий</span></div>
   <p class="hint">Запускает существующий конвейер генерации и редакторской проверки на вымышленной квартире. Не обращается к OpenAI, не сохраняет черновики и не публикует объявления.</p>
@@ -271,87 +361,6 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
   <div id="critic-feedback-patterns-output"><p class="muted">Сводка появится после накопления повторяющейся обратной связи.</p></div>
 </section>
 </main>
-<section id="passport-workspace" style="margin:24px 0 0">
-  <div class="results-head"><h2>Паспорт ЖК — загрузка и разбор документа</h2><span class="muted">Отдельный черновик паспорта</span></div>
-  <div class="panel" style="position:static;max-width:none">
-    <p class="hint" style="margin-top:0">Создайте паспорт, загрузите DOCX до 5 МБ и вручную сопоставьте фрагменты с характеристиками. Ничего не подтверждается автоматически.</p>
-    <div class="twocol" style="margin-bottom:16px">
-      <div class="field"><label for="passport-open-id">Открыть существующий паспорт по ID</label><input id="passport-open-id" maxlength="160" placeholder="ID паспорта"></div>
-      <div class="field" style="display:flex;align-items:end"><button class="copy" id="passport-open" type="button" style="width:100%">Открыть паспорт</button></div>
-    </div>
-    <div id="passport-create-fields">
-      <div class="twocol">
-        <div class="field"><label>Название ЖК</label><input id="passport-complex-name" maxlength="200" placeholder="ЖК Северный парк" required></div>
-        <div class="field"><label>Город</label><input id="passport-city" maxlength="120" placeholder="Воронеж" required></div>
-      </div>
-      <div class="field"><label>Название источника</label><input id="passport-source-title" maxlength="255" value="Документ, предоставленный менеджером"></div>
-      <div class="twocol">
-        <div class="field"><label>Корпус (необязательно)</label><input id="passport-building-name" maxlength="200" placeholder="Корпус 1"></div>
-        <div class="field"><label>Номер квартиры / лота (необязательно)</label><input id="passport-lot-reference" maxlength="80" placeholder="Квартира 1204"></div>
-      </div>
-      <button class="primary" id="passport-create" type="button">Создать паспорт</button>
-    </div>
-    <div id="passport-upload-fields" hidden style="margin-top:20px">
-      <div class="field"><label>Паспорт объекта в формате DOCX</label><input id="passport-docx-file" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
-      <button class="primary" id="passport-upload" type="button">Загрузить и извлечь структуру</button>
-    </div>
-    <p class="hint" id="passport-workspace-status" aria-live="polite">Сначала создайте паспорт ЖК.</p>
-    <div id="passport-review-fields" hidden style="margin-top:20px">
-      <div class="results-head"><h2>Фрагменты документа</h2><span class="muted" id="passport-extraction-meta"></span></div>
-      <p class="hint">Для каждого фрагмента выберите, к какой характеристике и уровню объекта он относится. Не относящиеся к делу фрагменты оставьте без сопоставления.</p>
-      <div id="passport-mapping-rows" class="cards"></div>
-      <button class="primary" id="passport-map" type="button" style="margin-top:14px">Сохранить сопоставленные факты как кандидаты</button>
-      <div id="passport-candidate-results" class="cards" style="margin-top:16px"></div>
-      <div class="result" style="margin-top:18px" id="passport-fact-registry">
-        <div class="results-head"><h3>Реестр фактов и доказательств</h3><button class="copy" type="button" id="passport-facts-refresh">Обновить</button></div>
-        <p class="hint">Реестр показывает факты выбранной версии паспорта. По умолчанию открывается последняя версия; исторические версии доступны только для чтения. Статус кандидата не означает подтверждение.</p>
-        <div class="twocol">
-          <div class="field"><label for="passport-facts-version">Версия паспорта</label><select id="passport-facts-version"><option value="">Последняя версия</option></select></div>
-          <div class="field"><label for="passport-facts-scope">Уровень объекта</label><select id="passport-facts-scope"><option value="">Все уровни</option><option value="COMPLEX">ЖК</option><option value="BUILDING">Корпус</option><option value="LOT">Квартира</option></select></div>
-          <div class="field"><label for="passport-facts-status">Статус</label><select id="passport-facts-status"><option value="">Все статусы</option><option>CANDIDATE</option><option>VERIFIED</option><option>OPERATOR_CONFIRMED</option><option>CONFLICTED</option><option>STALE</option><option>REJECTED</option><option>UNKNOWN</option></select></div>
-        </div>
-        <p class="hint" id="passport-facts-meta" aria-live="polite">Реестр ещё не загружен.</p>
-        <div id="passport-facts-list" class="facts"></div>
-      </div>
-      <div class="result" style="margin-top:18px" id="passport-copy-generation">
-        <h3>Создать объявление из паспорта</h3>
-        <p class="hint">Генератор использует последнюю версию паспорта и только подтверждённые факты выбранной квартиры. Факты ЖК/корпуса учитываются лишь при явной связи применимости.</p>
-        <div class="twocol">
-          <div class="field"><label for="passport-copy-lot">Квартира</label><select id="passport-copy-lot"><option value="">Сначала откройте паспорт</option></select></div>
-          <div class="field"><label for="passport-copy-stage">Стадия строительства</label><select id="passport-copy-stage"><option value="PLANNED">Планируется</option><option value="UNDER_CONSTRUCTION" selected>Строится</option><option value="COMMISSIONED">Введён в эксплуатацию</option><option value="UNKNOWN">Не подтверждена</option></select></div>
-        </div>
-        <div class="field"><label for="passport-copy-audience">Целевая аудитория (необязательно)</label><input id="passport-copy-audience" maxlength="500" placeholder="Например: семья с одним ребёнком"></div>
-        <details class="field" id="passport-copy-buyer-brief" style="border:1px solid #e7e9e3;border-radius:10px;padding:12px">
-          <summary style="cursor:pointer;font-size:13px;font-weight:700">Профиль конкретного покупателя — Buyer Brief (необязательно)</summary>
-          <p class="hint">Заполняйте по реальному запросу. Обязательные требования, предпочтения и опасения передаются в тот же copywriter и учитываются при проверке вариантов.</p>
-          <div class="field"><label for="passport-copy-buyer-context">Контекст покупателя</label><input id="passport-copy-buyer-context" maxlength="240" placeholder="Например: работает из дома"></div>
-          <div class="field"><label for="passport-copy-buyer-goal">Главная задача</label><input id="passport-copy-buyer-goal" maxlength="240" placeholder="Например: найти квартиру с отдельным рабочим местом"></div>
-          <div class="field"><label for="passport-copy-buyer-hard">Обязательные требования — по одному на строку</label><textarea id="passport-copy-buyer-hard" maxlength="2400" placeholder="Что обязательно должно быть"></textarea></div>
-          <div class="field"><label for="passport-copy-buyer-preferences">Предпочтения — по одному на строку</label><textarea id="passport-copy-buyer-preferences" maxlength="2400" placeholder="Что желательно, но не обязательно"></textarea></div>
-          <div class="field"><label for="passport-copy-buyer-concerns">Опасения и возражения — по одному на строку</label><textarea id="passport-copy-buyer-concerns" maxlength="2400" placeholder="Что нужно проверить или прояснить"></textarea></div>
-        </details>
-        <button class="copy" id="passport-copy-generate" type="button" disabled>Сгенерировать варианты объявления</button>
-        <p class="hint" id="passport-copy-status" aria-live="polite">Откройте сохранённый паспорт, чтобы продолжить.</p>
-        <div id="passport-copy-results" class="facts"></div>
-      </div>
-      <div class="result" style="margin-top:18px">
-        <h3>Применимость фактов</h3>
-        <p class="hint">Явно укажите, на какие конкретные корпуса или квартиры распространяется подтверждённый факт. Связи можно отозвать; старые версии сохраняются.</p>
-        <label for="passport-app-fact">Исходный факт</label><select id="passport-app-fact" class="field"></select>
-        <label for="passport-app-scope">Уровень объектов</label><select id="passport-app-scope" class="field"><option value="BUILDING">Корпуса</option><option value="LOT">Квартиры</option></select>
-        <label for="passport-app-targets">Конкретные объекты (можно выбрать несколько)</label><select id="passport-app-targets" class="field" multiple size="4"></select>
-        <label for="passport-app-rationale">Основание применимости</label><textarea id="passport-app-rationale" class="field" rows="2" maxlength="1000" placeholder="На каком основании факт распространяется на выбранные объекты?"></textarea>
-        <div class="result-actions"><button class="copy" type="button" id="passport-app-create">Создать связь</button></div>
-        <div id="passport-app-existing" class="facts"></div>
-      </div>
-      <div class="result-actions" style="margin-top:14px">
-        <a id="passport-download-original" class="copy" href="#" target="_blank" rel="noopener">Скачать исходный DOCX</a>
-        <button id="passport-refresh-versions" class="copy" type="button">Обновить историю версий</button>
-      </div>
-      <div id="passport-version-history" class="facts"></div>
-    </div>
-  </div>
-</section>
 <script>
 const form=document.getElementById("property-form"),button=document.getElementById("generate"),cards=document.getElementById("cards"),empty=document.getElementById("empty"),notice=document.getElementById("notice"),meta=document.getElementById("meta");
 let seriesDraftHistoryKey="",seriesDraftHistory=[];
