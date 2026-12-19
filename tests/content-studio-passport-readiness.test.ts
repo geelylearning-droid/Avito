@@ -71,8 +71,8 @@ test("opening or creating a passport refreshes the selected lot and readiness co
 
 test("passport generation screen refreshes a manager-facing readiness summary on lot and stage changes", () => {
   assert.ok(source.includes('id="passport-copy-readiness"'), "generation form must expose the readiness panel");
-  assert.ok(source.includes('getElementById("passport-copy-lot").addEventListener("change",passportRefreshCopyReadiness)'), "changing lot must refresh readiness");
-  assert.ok(source.includes('getElementById("passport-copy-stage").addEventListener("change",passportRefreshCopyReadiness)'), "changing construction stage must refresh readiness");
+  assert.ok(source.includes('getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;passportRefreshCopyReadiness();})'), "changing lot must invalidate pending generation and refresh readiness");
+  assert.ok(source.includes('getElementById("passport-copy-stage").addEventListener("change",()=>{passportGenerationRequestSequence++;passportRefreshCopyReadiness();})'), "changing construction stage must invalidate pending generation and refresh readiness");
   assert.ok(source.includes("ГЕНЕРАЦИЯ ЗАБЛОКИРОВАНА"), "blocking issues must be shown before generation");
   assert.ok(source.includes("После генерации варианты отдельно проходят Copy Critic и New Build Acceptance"), "preflight must be distinct from final copy review");
 });
