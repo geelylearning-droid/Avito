@@ -2,9 +2,15 @@
 
 **Purpose:** This is the short operational briefing for continuing work on the Avito Content Studio project. Read this first at the start of a development cycle. It is intentionally concise and contains only current decisions, state and next priorities.
 
-## Product objective
+## Product objective and owner decision — 2026-12-19
 
-Build a reliable Content Studio for real-estate managers preparing fact-grounded Avito listings for new-build properties. The MVP outcome is one coherent manager journey from a ЖК passport to an edited, re-reviewed, manager-approved draft and clean Avito export. It does not publish to Avito.
+**First user:** the agency owner, working hands-on. The next operating model may add a person responsible for this process or move toward full automation; do not assume a multi-tenant SaaS or a large team workflow is required for the first release.
+
+**First release outcome:** the owner supplies the available property/developer information and receives a fact-grounded, ready-to-publish Avito listing package: ЖК passport, exact lot characteristics, buyer/audience analysis, headline, description, CTA and a substantiated lead-magnet proposal. The system should do the collection, structuring, analysis and drafting itself wherever evidence and available integrations allow. Unknown facts and uncertain audience insights must remain visibly uncertain rather than being invented. "Ready" means content and structured fields are ready for placement; it does not mean the system has already published externally.
+
+**North-star product:** an autonomous real-estate advertising operating system. It ingests source materials, builds and refreshes property passports, analyzes ICP/JTBD/pains and lead magnets, creates and manages listings at scale, publishes them through authorized platform capabilities, measures the full conversion funnel, runs valid experiments, learns which creative and media work, and optimizes listings, photos, promotion and budget—including pausing or scaling campaigns when evidence and guardrails permit.
+
+The north-star is deliberately broader than the first release. Build it as staged, connected capabilities around the existing product core; do not collapse all future integrations and execution into the initial MVP.
 
 ## Canonical operator journey
 
@@ -45,9 +51,15 @@ Do not infer that all these capabilities have passed a real browser journey or l
 - The manager reviews facts and approves the exact draft; the system owns experiments and performance learning.
 - No live OpenAI/API spend, paid hosting, Render, Avito/CRM account access, autonomous publication or owner-side technical setup without explicit authorization.
 
-## Current priority
+## Product sequence and current priority
 
-Complete and simplify the canonical manager journey. Prefer the largest remaining user-visible gap over isolated technical hardening or new subsystems. Do not expand CRM, ROMI, analytics, budget optimization, publishing automation or hosting before the Content Studio MVP is coherent.
+1. **Ready-listing core (current priority):** owner uploads or supplies source material → system builds the passport and evidence map → selects/identifies the exact lot → derives an evidence-labelled buyer/ICP/JTBD brief → creates and checks a ready-to-publish listing package → owner can review the result and export it. Reduce repeated data entry; the system should derive from already supplied evidence.
+2. **Operational automation:** add an operator only if needed; make routine intake, passport refresh, listing preparation and quality checks repeatable without transferring technical work to the owner.
+3. **Platform execution:** connect authorized Avito capabilities for bulk creation, publication, updates and moderation-aware lifecycle management. Keep approval, permissions, audit trail and rollback for external mutations.
+4. **Performance learning:** integrate trustworthy listing-level funnel and qualified-lead outcomes; unify existing title/description/photo experiment capabilities; distinguish observation, matched comparisons and randomized experiments.
+5. **Autonomous optimization:** recommend and, within explicit limits, execute creative/media changes, promotion allocation, scaling and pausing. Financially material actions require budget caps, evidence thresholds, audit logs, rollback and configurable autonomy.
+
+**Current repository priority:** complete the ready-listing core as one coherent owner workflow. Existing analytics/experiment code is prior implementation to inspect and reuse—not permission to claim live data, causal proof or autonomous execution. Do not add parallel subsystems.
 
 Before selecting the next task:
 1. Read the current [Roadmap](ROADMAP.md).

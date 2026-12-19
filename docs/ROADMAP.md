@@ -4,11 +4,15 @@
 **Current product:** Avito Content Studio / AI Copywriter for new-build listings.  
 **Status:** substantial repository implementation; end-to-end browser/operator acceptance remains incomplete.
 
-## 1. Product outcome
+## 1. Product outcome and owner decision — 2026-12-19
 
-A real-estate manager can prepare a high-quality, fact-grounded new-build Avito listing through one clear workflow: property passport → trusted facts → exact apartment → Buyer Brief → primary draft → edit/re-review → manager decision → clean export.
+**First user:** the agency owner, initially operating the system personally. The product may later support a designated operator or a fully automated operating mode; the first release must not be burdened with premature multi-tenant/team administration.
 
-This is the active product priority. The wider agency analytics/ROMI vision is long-term context, not the current release target.
+**First release:** the owner supplies available source information and the system prepares a fact-grounded, ready-to-publish Avito listing package: structured ЖК passport, exact apartment characteristics, evidence-labelled ICP/JTBD and buyer-pain analysis, headline, description, CTA and a defensible lead-magnet offer. The system should derive and assemble information rather than make the owner re-enter facts already present in documents or the passport. "Ready" means ready for external placement after required review; it does not mean already published.
+
+**North-star:** an autonomous advertising operating system for the agency. It should ultimately ingest and refresh property data, analyze audience and buyer needs, create and publish listings at scale, manage creative and photo variants, measure conversion and qualified outcomes, run valid experiments, and optimize creative, promotion and budget—including scaling effective listings and stopping ineffective ones.
+
+The north-star is not the first-release scope. Delivery is staged so the core produces a reliable listing before external platform mutations and autonomous financial actions are enabled.
 
 ## 2. Canonical operator journey
 
@@ -55,17 +59,19 @@ Do not continue isolated race-condition/status hardening unless it blocks the jo
 
 Do not add another generator, critic, scoring layer, workflow, dashboard or subsystem when the existing implementation can be completed.
 
-## 6. Explicitly deferred
+## 6. Staged north-star capabilities and explicit gates
 
-Not current MVP blockers:
-- Render, paid/trial hosting and owner-side local setup.
-- Live OpenAI requests/API spend without explicit approval.
-- Avito/CRM account integrations and automatic publication.
-- CRM expansion, ROMI/financial analytics, budget optimization and autonomous execution.
-- Real-world conversion claims or measured business impact.
-- Browser/live database/operator acceptance that requires unavailable runtime access.
+These capabilities belong to the product vision, but are not all first-release blockers:
 
-Keep these as honest evidence gaps; do not ask the owner to provision an environment and do not let them block repository-verifiable work.
+- **Operational automation:** support a future responsible operator or unattended routine processing after the owner workflow is reliable.
+- **Avito execution:** bulk publication, listing updates, photo replacement, promotion changes and pausing require confirmed official/authorized interfaces, account access, permission checks, moderation handling, idempotency, audit logs and rollback.
+- **Performance analytics:** ingest trustworthy impressions, views, contacts, qualified leads and downstream outcomes with listing-version attribution and data-completeness checks. Existing repository analytics are not proof of a live connected data source.
+- **Experimentation:** reuse existing title/description/media experiment components; distinguish randomized tests from matched-listing and observational comparisons. Do not call an experiment causal without valid assignment and verified delivery/exposure.
+- **Autonomous optimization:** only after data quality, attribution, minimum evidence, budget caps, risk limits, owner-configured autonomy and rollback are established. Promotion and budget mutations must never be inferred from weak correlations.
+- **Hosting, live model calls and integrations:** no Render, paid/trial hosting, OpenAI API spend, Avito/CRM account access or external actions without explicit approval.
+- **Real-world conversion lift and business impact:** require live data and mature cohorts; never infer from synthetic fixtures or CI.
+
+These are staged product capabilities, not reasons to build disconnected scaffolding now. Keep the current work focused on the ready-listing core. Browser/live database/operator acceptance that requires unavailable runtime access remains an honest evidence gap, not a reason to ask the owner to provision infrastructure.
 
 ## 7. Related authoritative documents
 
