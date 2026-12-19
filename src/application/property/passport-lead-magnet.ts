@@ -15,7 +15,9 @@ export function readyLeadMagnetsFromPassportVersion(
   selectedLotId: string,
   asOf = new Date().toISOString(),
 ): ReadyLeadMagnet[] {
-  if (version.status !== "APPROVED") return [];
+  if (version.status !== "APPROVED" || !version.approvedBy?.trim() ||
+      !version.approvedAt || !Number.isFinite(Date.parse(version.approvedAt)) ||
+      Date.parse(version.approvedAt) > Date.parse(asOf)) return [];
   const selectedLot = version.snapshot.lots.find((lot) => lot.id === selectedLotId);
   if (!selectedLot) return [];
   const artifacts = new Map(version.snapshot.artifacts.map((artifact) => [artifact.id, artifact]));
@@ -27,7 +29,10 @@ export function readyLeadMagnetsFromPassportVersion(
       : media.subjectScope === "BUILDING"
         ? media.subjectId === selectedLot.buildingId
         : media.subjectId === selectedLotId;
-    if (!appliesToSelectedLot) continue;
+    if (!appliesToSelectedLot || media.rightsStatus !== "CONFIRMED" ||
+        !media.rightsConfirmedBy?.trim() || !media.rightsConfirmedAt ||
+        !Number.isFinite(Date.parse(media.rightsConfirmedAt)) ||
+        Date.parse(media.rightsConfirmedAt) > Date.parse(asOf)) continue;
     const attestation = media.leadMagnet;
     if (!attestation || !media.artifactId) continue;
     const artifact = artifacts.get(media.artifactId);
