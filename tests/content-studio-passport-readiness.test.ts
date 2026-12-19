@@ -168,5 +168,7 @@ test("passport fact registry uses manager-facing labels and collapses technical 
   const renderer = source.slice(registryStart, registryEnd);
   assert.ok(renderer.includes('<details class="hint"'), "technical provenance should be available on demand rather than crowding every fact card");
   assert.ok(renderer.includes("Подробности источника и проверки"), "the collapsed provenance section must be clearly labelled");
+  assert.ok(source.includes('<option value="OPERATOR_CONFIRMED">Подтверждён менеджером</option>'), "fact filters must use the same operator-facing status labels");
+  assert.ok(source.includes('<option value="CONFLICTED">Есть противоречие</option>'), "fact filters must explain conflicting records in Russian");
   assert.ok(!renderer.includes("· authority:"), "raw authority metadata must not dominate the default manager view");
 });
