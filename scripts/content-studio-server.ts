@@ -658,7 +658,97 @@ document.getElementById("load-critic-feedback-patterns").addEventListener("click
  finally{button.disabled=false;button.textContent="Обновить сводку";}
 });
 function wireCardActions(){cards.querySelectorAll("[data-copy]").forEach(btn=>btn.addEventListener("click",()=>{const card=btn.closest(".result");navigator.clipboard.writeText(card.querySelector("input").value+"\n\n"+card.querySelector("textarea").value).then(()=>btn.textContent="Скопировано").catch(()=>btn.textContent="Не удалось скопировать");}));cards.querySelectorAll("[data-save]").forEach(btn=>btn.addEventListener("click",async()=>{const card=btn.closest(".result");btn.disabled=true;try{const r=await fetch("/api/versions/"+encodeURIComponent(card.dataset.versionId),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:card.querySelector("input").value,description:card.querySelector("textarea").value})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось сохранить");const historyResponse=await fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/versions");const historyData=await historyResponse.json();if(!historyResponse.ok)throw new Error(historyData.error||"Не удалось обновить историю");renderVersions(historyData.versions||[]);await refreshObjects();historyStatus.textContent="Правки сохранены отдельной версией со статусом REVIEW; исходная версия осталась в истории.";}catch(e){btn.textContent=e.message;}finally{btn.disabled=false;}}));}
-function renderVersions(versions){activeHistory=versions;cards.innerHTML=versions.map(v=>'<article class="result" data-version-id="'+esc(v.id)+'"><div class="result-top"><span class="angle">'+esc(v.angle||"СОХРАНЁННАЯ ВЕРСИЯ")+'</span><span class="verdict '+(v.complianceStatus==="BLOCKED"?"block":v.complianceStatus==="REVIEW"?"review":"ok")+'">'+esc(v.complianceStatus)+'</span>'+(v.selected?" · ВЫБРАННЫЙ":"")+'</div><input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea><div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button><button class="copy" type="button" data-select>Выбрать основной</button><button class="copy" type="button" data-assign>Зафиксировать применение</button></div><div class="facts">Сохранено: '+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+'</div></article>').join("");comparePanel.style.display=versions.length>1?"block":"none";const opts=versions.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.angle||"Вариант")+" · "+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+(v.selected?" · выбран":"")+'</option>').join("");compareA.innerHTML=opts;compareB.innerHTML=opts;if(versions.length>1)compareB.selectedIndex=1;wireCardActions();wireAssignmentButtons();cards.querySelectorAll("[data-select]").forEach(btn=>btn.addEventListener("click",async()=>{const id=btn.closest(".result").dataset.versionId;btn.disabled=true;try{const r=await fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/versions/"+encodeURIComponent(id)+"/select",{method:"POST"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось выбрать вариант");historyStatus.textContent="Основной вариант сохранён. После появления метрик его можно будет связать с результатами объявления.";const refreshed=await fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/versions");const data=await refreshed.json();renderVersions(data.versions||[]);}catch(e){notice.textContent=e.message;notice.style.display="block";}finally{btn.disabled=false;}}));}
+async function openPassportForHistory(passportId){
+ const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId),{cache:"no-store"});
+ const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось открыть паспорт");
+ passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version};
+ const docx=(data.passport.artifacts||[]).find(a=>a.mediaType==="application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+ passportArtifactId=docx?.id||"";
+ passportUploadFields.hidden=false;passportReviewFields.hidden=false;
+ passportRenderReviewCards(data.passport.facts||[]);
+ passportRenderApplicability();
+ passportRenderCopyLotOptions();
+ if(passportArtifactId)document.getElementById("passport-download-original").href="/api/property-passport/"+encodeURIComponent(passportId)+"/artifacts/"+encodeURIComponent(passportArtifactId);
+ else document.getElementById("passport-download-original").removeAttribute("href");
+ passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+".";
+ await passportRefreshVersions();await passportRefreshFactRegistry();
+ return data.version.version;
+}
+function renderVersions(versions){
+ activeHistory=versions;
+ cards.innerHTML=versions.map(v=>{
+  const generator=v.generator||{},acceptance=generator.newBuildAcceptance||null,review=v.operatorReview||null;
+  const acceptanceLabel=acceptance?.status||"НЕ СОХРАНЁН";
+  const reviewLabel=review?.decision||"NOT_REVIEWED";
+  const canApprove=v.complianceStatus==="PASSED"&&acceptance?.status==="READY"&&Array.isArray(acceptance.hardBlockers)&&acceptance.hardBlockers.length===0;
+  const passportButton=generator.passportId&&generator.passportVersion&&generator.selectedLotId
+   ?'<button class="copy" type="button" data-open-passport-editor>Открыть в редакторе паспорта</button>':"";
+  return '<article class="result" data-version-id="'+esc(v.id)+'"><div class="result-top"><span class="angle">'+esc(v.angle||"СОХРАНЁННАЯ ВЕРСИЯ")+'</span><span class="verdict '+(v.complianceStatus==="BLOCKED"?"block":v.complianceStatus==="REVIEW"?"review":"ok")+'">'+esc(v.complianceStatus)+'</span>'+(v.selected?" · ВЫБРАННЫЙ":"")+'</div>'+
+   '<div class="facts"><strong>Редакторская проверка:</strong> '+esc(v.complianceStatus)+' · <strong>New Build Acceptance:</strong> '+esc(acceptanceLabel)+' · <strong>Решение менеджера:</strong> '+esc(reviewLabel)+'</div>'+
+   (acceptance?'<p class="hint">Оценка: '+esc(String(acceptance.score))+'/'+esc(String(acceptance.maximumScore))+' · блокеров: '+esc(String((acceptance.hardBlockers||[]).length))+(acceptance.hardBlockers?.length?' · '+esc(acceptance.hardBlockers.join("; ")):"")+'</p>':'<p class="hint">Отчёт New Build Acceptance не сохранён для этой версии. Решение о допуске к публикации недоступно.</p>')+
+   (review?'<p class="hint">Решение: '+esc(review.decision)+' · '+esc(review.reviewerLabel)+' · '+esc(new Date(review.recordedAt).toLocaleString("ru-RU"))+'<br>'+esc(review.rationale)+'</p>':'<p class="hint">Менеджер ещё не зафиксировал решение. Выбор основного варианта не является одобрением публикации.</p>')+
+   '<input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea>'+
+   '<div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button><button class="copy" type="button" data-select>Выбрать основной</button><button class="copy" type="button" data-assign>Зафиксировать применение</button>'+passportButton+'</div>'+
+   '<div class="result-actions"><button class="copy" type="button" data-operator-review="APPROVED" '+(canApprove?"":"disabled title=\"Для одобрения нужны PASSED и READY без блокеров\"")+'>Одобрить менеджером</button><button class="copy" type="button" data-operator-review="NEEDS_CHANGES">Вернуть на доработку</button><button class="copy" type="button" data-operator-review="REJECTED">Отклонить</button></div>'+
+   '<div class="facts">Сохранено: '+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+'</div></article>';
+ }).join("");
+ comparePanel.style.display=versions.length>1?"block":"none";
+ const opts=versions.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.angle||"Вариант")+" · "+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+(v.selected?" · выбран":"")+'</option>').join("");
+ compareA.innerHTML=opts;compareB.innerHTML=opts;if(versions.length>1)compareB.selectedIndex=1;
+ wireCardActions();wireAssignmentButtons();
+ cards.querySelectorAll("[data-select]").forEach(btn=>btn.addEventListener("click",async()=>{
+  const id=btn.closest(".result").dataset.versionId;btn.disabled=true;
+  try{
+   const r=await fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/versions/"+encodeURIComponent(id)+"/select",{method:"POST"});
+   const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось выбрать вариант");
+   historyStatus.textContent="Основной вариант выбран. Это не означает одобрение менеджером и не разрешает публикацию.";
+   const refreshed=await fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/versions"),data=await refreshed.json();
+   renderVersions(data.versions||[]);
+  }catch(e){notice.textContent=e.message;notice.style.display="block";}finally{btn.disabled=false;}
+ }));
+}
+cards.addEventListener("click",async(event)=>{
+ const target=event.target instanceof Element?event.target:null;if(!target)return;
+ const reviewButton=target.closest("button[data-operator-review]");
+ if(reviewButton){
+  const card=reviewButton.closest(".result"),versionId=card?.dataset.versionId,decision=reviewButton.dataset.operatorReview;
+  if(!versionId||!decision)return;
+  const rationale=window.prompt(decision==="APPROVED"?"Почему вы одобряете эту версию?":decision==="REJECTED"?"Почему версия отклонена?":"Что необходимо исправить?","");
+  if(rationale===null||rationale.trim().length<8){historyStatus.textContent="Для решения нужно пояснение минимум из 8 символов.";return;}
+  const reviewerLabel=window.prompt("Подпись проверяющего (не является проверкой личности):","Менеджер");
+  if(reviewerLabel===null||reviewerLabel.trim().length<2){historyStatus.textContent="Укажите подпись проверяющего.";return;}
+  reviewButton.disabled=true;historyStatus.textContent="Сохраняем решение менеджера…";
+  try{
+   const response=await fetch("/api/versions/"+encodeURIComponent(versionId)+"/operator-review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision,rationale:rationale.trim(),reviewerLabel:reviewerLabel.trim()})});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить решение");
+   const refreshed=await fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/versions"),historyData=await refreshed.json();
+   if(!refreshed.ok)throw new Error(historyData.error||"Не удалось обновить историю");
+   renderVersions(historyData.versions||[]);
+   historyStatus.textContent="Решение менеджера зафиксировано отдельно от автоматической проверки.";
+  }catch(error){historyStatus.textContent=error instanceof Error?error.message:"Ошибка сохранения решения";reviewButton.disabled=false;}
+  return;
+ }
+ const openButton=target.closest("button[data-open-passport-editor]");
+ if(openButton){
+  const card=openButton.closest(".result"),version=activeHistory.find(item=>item.id===card?.dataset.versionId),meta=version?.generator;
+  if(!version||!meta?.passportId||!meta.passportVersion||!meta.selectedLotId)return;
+  openButton.disabled=true;historyStatus.textContent="Открываем связанный паспорт и редактор…";
+  try{
+   const currentVersion=await openPassportForHistory(meta.passportId);
+   if(currentVersion!==meta.passportVersion)throw new Error("Версия паспорта для этого текста устарела. Текст доступен в истории, но повторная проверка возможна только по исходной актуальной версии паспорта.");
+   const lotExists=(passportWorkspaceState.passport.lots||[]).some(lot=>lot.id===meta.selectedLotId);
+   if(!lotExists)throw new Error("Выбранная квартира отсутствует в текущей версии паспорта.");
+   document.getElementById("passport-copy-lot").value=meta.selectedLotId;
+   document.getElementById("passport-copy-stage").value=meta.constructionStage||"UNKNOWN";
+   const results=document.getElementById("passport-copy-results");
+   results.innerHTML='<article class="result" data-version-id="'+esc(version.id)+'" data-angle="'+esc(meta.angle||version.angle||"FACT_FIRST")+'"><div class="result-top"><strong>Открытая сохранённая версия</strong><span class="verdict '+(version.complianceStatus==="PASSED"?"ok":version.complianceStatus==="BLOCKED"?"block":"review")+'">'+esc(version.complianceStatus)+'</span></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(version.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(version.description)+'</textarea></div><div class="result-actions"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button></div><button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button><p class="hint" data-passport-edit-status>Открыта версия '+esc(version.id)+'. Изменения будут сохранены отдельной версией после повторной проверки.</p></article>';
+   document.getElementById("passport-copy-status").textContent="Редактируется сохранённая версия · квартира "+meta.selectedLotId+" · паспорт v"+meta.passportVersion+".";
+   document.getElementById("passport-workspace").scrollIntoView({behavior:"smooth",block:"start"});
+   historyStatus.textContent="Версия открыта в редакторе паспорта. Исходная версия сохранена в истории.";
+  }catch(error){historyStatus.textContent=error instanceof Error?error.message:"Не удалось открыть версию";}
+  finally{openButton.disabled=false;}
+ }
+});
 function diffParts(a,b){let start=0;while(start<a.length&&start<b.length&&a[start]===b[start])start++;let endA=a.length,endB=b.length;while(endA>start&&endB>start&&a[endA-1]===b[endB-1]){endA--;endB--;}return {before:a.slice(start,endA),after:b.slice(start,endB),prefix:a.slice(0,start),suffix:a.slice(endA)};}
 function compareVersions(){const a=activeHistory.find(v=>v.id===compareA.value),b=activeHistory.find(v=>v.id===compareB.value);if(!a||!b||a.id===b.id){compareOutput.innerHTML="<p>Выберите два разных варианта.</p>";return;}const fields=[["Заголовок",a.title,b.title],["Описание",a.description,b.description]];compareOutput.innerHTML=fields.map(([label,left,right])=>{const d=diffParts(left,right);return '<article class="photo-card"><strong>'+label+'</strong><p class="photo-feedback"><b>Общее:</b> '+esc(d.prefix)+(d.suffix?" … "+esc(d.suffix):"")+'</p><p class="photo-feedback"><span style="color:#a33d35">Удалено из A: '+esc(d.before||"—")+'</span></p><p class="photo-feedback"><span style="color:#28734a">Добавлено в B: '+esc(d.after||"—")+'</span></p></article>';}).join("");}
 compareNow.addEventListener("click",compareVersions);
@@ -1590,6 +1680,30 @@ const server = createServer(async (req, res) => {
       sendJson(res, 200, { selected: true }); return;
     }
 
+    const operatorReviewMatch = /^\/api\/versions\/([0-9a-f-]{36})\/operator-review$/.exec(req.url ?? "");
+    if (operatorReviewMatch && req.method === "POST") {
+      if (!contentStore) { sendJson(res, 503, { error: "Для фиксации решения менеджера настройте DATABASE_URL и примените миграции, включая 0059_content_operator_reviews.sql." }); return; }
+      const raw = await readBody(req, 5_000);
+      if (!isObject(raw) ||
+          !["APPROVED", "REJECTED", "NEEDS_CHANGES"].includes(String(raw.decision)) ||
+          typeof raw.rationale !== "string" || raw.rationale.trim().length < 8 || raw.rationale.length > 1_500 ||
+          typeof raw.reviewerLabel !== "string" || raw.reviewerLabel.trim().length < 2 || raw.reviewerLabel.length > 120) {
+        sendJson(res, 400, { error: "Укажите решение, пояснение от 8 до 1500 символов и подпись проверяющего от 2 до 120 символов." }); return;
+      }
+      try {
+        const operatorReview = await contentStore.recordOperatorReview({
+          contentVersionId: operatorReviewMatch[1]!,
+          decision: raw.decision as "APPROVED" | "REJECTED" | "NEEDS_CHANGES",
+          rationale: raw.rationale.trim(),
+          reviewerLabel: raw.reviewerLabel.trim(),
+        });
+        sendJson(res, 201, { saved: true, operatorReview });
+      } catch (error) {
+        sendJson(res, 409, { error: error instanceof Error ? error.message : "Не удалось сохранить решение менеджера." });
+      }
+      return;
+    }
+
     const criticFeedbackMatch = /^\/api\/versions\/([0-9a-f-]{36})\/critic-feedback$/.exec(req.url ?? "");
     if (criticFeedbackMatch && req.method === "POST") {
       if (!contentStore) { sendJson(res, 503, { error: "Для сохранения обратной связи настройте DATABASE_URL и примените миграции." }); return; }
@@ -2396,14 +2510,15 @@ const server = createServer(async (req, res) => {
           return;
         }
         const saved = contentStore
-          ? await contentStore.saveDraft(result.input!.property, result.variants.map(({ angle, content }) => ({
+          ? await contentStore.saveDraft(result.input!.property, result.variants.map(({ angle, content, newBuildAcceptance }) => ({
               ...content,
               generator: { ...content.generator, provider: "openai", model: modelName, angle,
                 passportId: result.passportId, passportVersion: result.passportVersion,
                 selectedLotId: result.selectedLotId,
-                constructionStage: raw.constructionStage,
+                constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
                 ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
-                ...(buyerBrief ? { buyerBrief } : {}) },
+                ...(buyerBrief ? { buyerBrief } : {}),
+                ...(newBuildAcceptance ? { newBuildAcceptance } : {}) },
             })))
           : false;
         sendJson(res, 200, {
@@ -2527,6 +2642,7 @@ const server = createServer(async (req, res) => {
           constructionStage: stage,
           ...(typeof metadata.audience === "string" ? { audience: metadata.audience } : {}),
           ...(buyerBrief ? { buyerBrief } : {}),
+          ...(result.newBuildAcceptance ? { newBuildAcceptance: result.newBuildAcceptance } : {}),
           editedFromVersionId: original.id,
         }) as NonNullable<typeof result.content.generator>;
         const saved = await contentStore.saveDraft(prepared.input.property, [result.content]);

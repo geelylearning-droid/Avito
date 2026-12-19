@@ -75,7 +75,25 @@ export class PostgresContentStudioStore {
   }
 
   async listVersions(propertyId: string): Promise<Array<ContentVersion & {angle?:string;selected:boolean}>> {
-    const r = await this.db.query("SELECT * FROM content_versions WHERE property_id=$1 ORDER BY created_at DESC LIMIT 100",[propertyId]);
+    const r = await this.db.query(
+      `SELECT cv.*,
+        latest_review.decision AS operator_review_decision,
+        latest_review.rationale AS operator_review_rationale,
+        latest_review.reviewer_label AS operator_review_reviewer_label,
+        latest_review.recorded_at AS operator_review_recorded_at
+       FROM content_versions cv
+       LEFT JOIN LATERAL (
+         SELECT decision,rationale,reviewer_label,recorded_at
+         FROM content_operator_reviews
+         WHERE content_version_id=cv.id
+         ORDER BY recorded_at DESC,id DESC
+         LIMIT 1
+       ) latest_review ON true
+       WHERE cv.property_id=$1
+       ORDER BY cv.created_at DESC
+       LIMIT 100`,
+      [propertyId],
+    );
     return r.rows.map(x => {
       const generator = (x.generator ?? {}) as Record<string,unknown>;
       return {
@@ -84,12 +102,54 @@ export class PostgresContentStudioStore {
         sellingPoints:Array.isArray(x.selling_points) ? x.selling_points as string[] : [],
         claims:Array.isArray(x.claims) ? x.claims as ContentVersion["claims"] : [],
         ...(Object.keys(generator).length ? {generator:generator as ContentVersion["generator"]} : {}),
+        ...(typeof x.operator_review_decision === "string" ? {operatorReview:{
+          decision:x.operator_review_decision as NonNullable<ContentVersion["operatorReview"]>["decision"],
+          rationale:String(x.operator_review_rationale ?? ""),
+          reviewerLabel:String(x.operator_review_reviewer_label ?? ""),
+          recordedAt:new Date(String(x.operator_review_recorded_at)).toISOString(),
+        }} : {}),
         complianceStatus:String(x.compliance_status) as ContentVersion["complianceStatus"],
         createdAt:new Date(String(x.created_at)).toISOString(),
         ...(typeof generator.angle === "string" ? {angle:generator.angle} : {}),
         selected:x.is_selected === true,
       };
     });
+  }
+
+  async recordOperatorReview(input: {
+    contentVersionId: string;
+    decision: "APPROVED" | "REJECTED" | "NEEDS_CHANGES";
+    rationale: string;
+    reviewerLabel: string;
+  }): Promise<NonNullable<ContentVersion["operatorReview"]>> {
+    const version = await this.db.query(
+      "SELECT compliance_status,generator FROM content_versions WHERE id=$1",
+      [input.contentVersionId],
+    );
+    const row = version.rows[0];
+    if (!row) throw new Error("Версия объявления не найдена.");
+    if (input.decision === "APPROVED") {
+      const generator = (row.generator ?? {}) as Record<string,unknown>;
+      const acceptance = generator.newBuildAcceptance as {status?:unknown;hardBlockers?:unknown} | undefined;
+      if (row.compliance_status !== "PASSED") {
+        throw new Error("Нельзя принять объявление: редакторская проверка должна иметь статус PASSED.");
+      }
+      if (acceptance?.status !== "READY" || !Array.isArray(acceptance.hardBlockers) || acceptance.hardBlockers.length > 0) {
+        throw new Error("Нельзя принять объявление: New Build Acceptance должен иметь статус READY без блокеров.");
+      }
+    }
+    const record = {
+      decision:input.decision,
+      rationale:input.rationale,
+      reviewerLabel:input.reviewerLabel,
+      recordedAt:new Date().toISOString(),
+    };
+    await this.db.query(
+      `INSERT INTO content_operator_reviews(id,content_version_id,decision,rationale,reviewer_label,recorded_at)
+       VALUES($1,$2,$3,$4,$5,$6)`,
+      [randomUUID(),input.contentVersionId,record.decision,record.rationale,record.reviewerLabel,record.recordedAt],
+    );
+    return record;
   }
 
   async selectVersion(propertyId: string, versionId: string): Promise<boolean> {
@@ -209,11 +269,14 @@ export class PostgresContentStudioStore {
         return undefined;
       }
       const nextId = randomUUID();
-      const generator = {
+      const generator: Record<string,unknown> = {
         ...((previous.generator ?? {}) as Record<string,unknown>),
         editedFromVersionId: id,
         editedAt: new Date().toISOString(),
       };
+      // A raw history edit has not rerun Copy Critic or New Build Acceptance.
+      // Never carry a previous automated acceptance result onto changed copy.
+      delete generator.newBuildAcceptance;
       await client.query(
         `INSERT INTO content_versions(id,property_id,listing_id,title,description,audience,selling_points,claims,generator,compliance_status,created_at,is_selected)
          VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,'REVIEW',NOW(),false)`,
