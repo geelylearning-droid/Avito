@@ -251,7 +251,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="field"><label>Список лотов для серии (JSON; только для MULTI_LOT_SERIES)</label><textarea name="seriesLotsJson" rows="5" placeholder='[{"id":"lot-1","facts":[{"key":"rooms","value":2,"verified":true},{"key":"areaM2","value":54.2,"verified":true}]},{"id":"lot-2","facts":[{"key":"rooms","value":3,"verified":true},{"key":"areaM2","value":68.1,"verified":true}]}]'></textarea></div>
 <div class="field"><label>Ранее созданные объявления серии для сравнения (JSON, необязательно)</label><textarea name="seriesTextDraftsJson" rows="5" placeholder='[{"lotId":"lot-1","title":"Заголовок","description":"Полный текст объявления"},{"lotId":"lot-2","title":"Заголовок","description":"Полный текст объявления"}]'></textarea><p class="hint">Тексты, созданные в этой открытой сессии, сравниваются автоматически. Для сравнения с объявлениями из прошлых сессий вставьте их сюда. Проверяются буквальные совпадения фрагментов, не смысловая уникальность.</p></div>
 </details>
-<div class="field"><label>Лимит заголовка</label><select name="maxTitleLength"><option>50</option><option>45</option><option>40</option><option>60</option></select></div>
+<div class="field"><label>Подтверждённый лимит заголовка (необязательно)</label><select name="maxTitleLength"><option value="">Не задан — без ограничения</option><option value="40">40 символов</option><option value="45">45 символов</option><option value="50">50 символов</option><option value="60">60 символов</option></select><p class="hint">Указывайте лимит только если он подтверждён для конкретной площадки и категории. Иначе произвольное ограничение не применяется.</p></div>
 <button class="primary" id="generate" type="submit">Создать 3 варианта объявления</button>
 <p class="hint">Используются только введённые сведения. Неизвестные характеристики не додумываются. Результаты требуют проверки сотрудником перед публикацией.</p>
 </form></section>
@@ -1043,7 +1043,7 @@ function parseBuyerBriefInput(raw: Record<string, unknown>): BuyerBriefInput | u
     ...(concerns.length ? { concerns } : {}),
   };
 }
-function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyFact[]; audience: string; buyerBrief?: BuyerBriefInput; searchIntent?: string; maxTitleLength: number; city: string; district?: string } {
+function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyFact[]; audience: string; buyerBrief?: BuyerBriefInput; searchIntent?: string; maxTitleLength?: number; city: string; district?: string } {
   if (!isObject(raw)) throw new Error("Некорректная карточка объекта");
   const rooms = optionalNumber(raw.rooms, "Комнатность");
   const area = optionalNumber(raw.area, "Площадь");
@@ -1079,8 +1079,8 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
       : undefined;
   const searchIntent = optionalText(raw.searchIntent);
   if (searchIntent && searchIntent.length > 200) throw new Error("Поисковая фраза не должна превышать 200 символов");
-  const maxTitleLength = Number(raw.maxTitleLength ?? 50);
-  if (!Number.isInteger(maxTitleLength) || maxTitleLength < 10 || maxTitleLength > 100) throw new Error("Некорректный лимит заголовка");
+  const maxTitleLength = raw.maxTitleLength === undefined || raw.maxTitleLength === "" ? undefined : Number(raw.maxTitleLength);
+  if (maxTitleLength !== undefined && (!Number.isInteger(maxTitleLength) || maxTitleLength < 10 || maxTitleLength > 100)) throw new Error("Некорректный лимит заголовка");
   const observedAt = new Date().toISOString();
   const provenance: Provenance = { source: "operator", sourceRecordId: "content-studio-form", observedAt, verifiedAt: observedAt };
   const facts: VerifiedPropertyFact[] = [];
@@ -1108,7 +1108,7 @@ function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyF
     createdAt: observedAt, updatedAt: observedAt,
   };
   if (!facts.length) throw new Error("Добавьте хотя бы одну характеристику объекта");
-  return { property, facts, audience: String(raw.audience ?? ""), ...(buyerBrief ? { buyerBrief } : {}), city, ...(district ? { district } : {}), ...(searchIntent ? { searchIntent } : {}), maxTitleLength };
+  return { property, facts, audience: String(raw.audience ?? ""), ...(buyerBrief ? { buyerBrief } : {}), city, ...(district ? { district } : {}), ...(searchIntent ? { searchIntent } : {}), ...(maxTitleLength !== undefined ? { maxTitleLength } : {}) };
 }
 
 const server = createServer(async (req, res) => {
