@@ -910,3 +910,16 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Add a small, purpose-built regression for demo-mode isolation and verify that no network request to OpenAI, Avito or developer websites is made in demo mode.
 - This is UI/workflow acceptance only. It cannot establish live model quality, factual accuracy on real properties, publication readiness, buyer preference or conversion lift.
 - Do not deploy the demo publicly. Local loopback only; no external credentials, no account mutations, no publication and no API spend.
+
+
+## P1.45 — Buyer Brief-aware synthetic scenario benchmark
+
+**Status: IMPLEMENTED IN PR #323; CI validation pending; human/browser acceptance remains open.**
+
+- Extend the local deterministic Content Studio walkthrough to three distinct fictional Buyer Briefs: first purchase, family with a child, and an investor whose rental-economics evidence is intentionally incomplete.
+- Run all three existing editorial angles through the same `createReviewedVariants`, Copy Critic, Description Intelligence and new-build acceptance pipeline: nine reviewed variants, with no second generator, critic, score or storage layer.
+- Keep scenario-specific facts, structured characteristics and Buyer Briefs separate. The benchmark checks that descriptions do not repeat the structured total area and that strategy-map fact keys match the facts actually used.
+- Route in-place edit/re-review to the selected scenario so a family edit is not accidentally assessed against the first-home Buyer Brief.
+- Investor copy may state only the known synthetic input parameters and explicit data gaps. It must not invent rent, vacancy, yield, payback or investment attractiveness.
+- All fixtures remain synthetic and intentionally incomplete; publication acceptance stays BLOCKED / NEEDS_DATA. No API calls, database persistence, external requests or publication.
+- This benchmark checks pipeline behavior and editorial alignment, not live model persuasion, buyer preference, conversion lift or commercial value. Browser/operator acceptance is still required.
