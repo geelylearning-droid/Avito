@@ -4,6 +4,7 @@ import { generateCopyVariants, variantToContentVersion } from "./ai-copywriter.j
 import { critiqueCopy, type CritiqueResult } from "./copy-critic.js";
 import { evaluateNewBuildCopyAcceptance, type NewBuildCopyAcceptanceReport } from "./newbuild-copy-acceptance.js";
 import { isVerifiedFactExpressedInText } from "./semantic-intelligence.js";
+import { analyzeDescriptionIntelligence } from "./description-intelligence.js";
 
 export interface ReviewedContent {
   angle: CopyVariant["angle"];
@@ -245,7 +246,6 @@ export async function createReviewedVariants(
     if (input.buyerBrief) {
       const allowedBuyerNeeds = [
         input.buyerBrief.primaryGoal,
-        input.buyerBrief.audienceContext,
         ...(input.buyerBrief.hardRequirements ?? []),
         ...(input.buyerBrief.preferences ?? []),
         ...(input.buyerBrief.concerns ?? []),
@@ -261,6 +261,32 @@ export async function createReviewedVariants(
     }
     const usedKeys = new Set(variant.usedFactKeys);
     const declaredKeys = new Set(strategy.supportingFactKeys);
+    if (input.buyerBrief && strategy.buyerNeed) {
+      const variantContent = reviewed.find((item) => item.angle === variant.angle)?.content;
+      const briefItems = variantContent
+        ? analyzeDescriptionIntelligence({
+            content: variantContent,
+            facts: input.facts,
+            buyerBrief: input.buyerBrief,
+          }).buyerBrief.items
+        : [];
+      const selectedNeed = briefItems.find((item) =>
+        normalizeBuyerNeed(item.statement) === normalizeBuyerNeed(strategy.buyerNeed ?? ""),
+      );
+      if (!selectedNeed) {
+        problems.push("выбранная задача покупателя не найдена среди анализируемых элементов Buyer Brief");
+      } else {
+        const alignedSupport = selectedNeed.evidenceFactKeys.filter((key) => declaredKeys.has(key));
+        if (selectedNeed.evidenceStatus !== "GROUNDED" || alignedSupport.length === 0) {
+          problems.push(
+            "опорные факты стратегии не подтверждают выбранную задачу покупателя: " +
+            (selectedNeed.evidenceFactKeys.length
+              ? "доступные факты " + selectedNeed.evidenceFactKeys.join(", ") + " не выбраны в supportingFactKeys"
+              : "для этой задачи не найдено подтверждённых фактов"),
+          );
+        }
+      }
+    }
     const missingTrace = [...declaredKeys].filter((key) => !usedKeys.has(key));
     if (missingTrace.length) problems.push("опорные факты стратегии отсутствуют в usedFactKeys: " + missingTrace.join(", "));
     const trustedKeys = new Set(input.facts.filter((fact) =>
