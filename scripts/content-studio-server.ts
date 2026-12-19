@@ -1012,16 +1012,40 @@ document.getElementById("passport-docx-artifact").addEventListener("change",asyn
  try{await passportLoadStoredDocxExtraction(artifactId);if(artifactId)passportStatus.textContent="Структура сохранённого документа восстановлена. Можно сопоставить новые фрагменты.";}
  catch(error){passportStatus.textContent=error instanceof Error?error.message:"Не удалось восстановить документ";}
 });
+function passportSuggestDocxFact(label){
+ const normalized=String(label||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[²]/g,"2").replace(/[.,:;()№]/g," ").replace(/\\s+/g," ").trim();
+ const rules=[
+  {aliases:["площадь","общая площадь","площадь квартиры","общая площадь квартиры","площадь м2","площадь м 2"],scope:"LOT",fieldKey:"property.area",label:"Площадь квартиры"},
+  {aliases:["количество комнат","число комнат","комнатность","комнаты"],scope:"LOT",fieldKey:"property.rooms",label:"Количество комнат"},
+  {aliases:["цена","цена квартиры","стоимость","стоимость квартиры"],scope:"LOT",fieldKey:"property.price",label:"Цена квартиры"},
+  {aliases:["застройщик","девелопер"],scope:"COMPLEX",fieldKey:"property.developer",label:"Застройщик"},
+  {aliases:["название жк","жк","жилой комплекс","название жилого комплекса"],scope:"COMPLEX",fieldKey:"property.name",label:"Название ЖК"},
+  {aliases:["корпус","название корпуса","номер корпуса"],scope:"BUILDING",fieldKey:"property.name",label:"Название корпуса"}
+ ];
+ return rules.find(rule=>rule.aliases.some(alias=>normalized===alias||normalized.startsWith(alias+" ")));
+}
 function passportRenderMappingRows(blocks){
  const items=[];
  for(const block of blocks||[]){
   if(block.kind==="TABLE"){
-   for(const row of block.rows||[])for(const cell of row.cells||[])if(cell.text?.trim())items.push({locator:cell.locator,text:cell.text,kind:"Ячейка таблицы"});
+   for(const row of block.rows||[]){
+    const cells=(row.cells||[]).filter(cell=>cell.text?.trim());
+    for(const [index,cell] of cells.entries()){
+     const labelCell=cells.length===2&&index===1?cells[0]:undefined;
+     items.push({locator:cell.locator,text:cell.text,kind:"Ячейка таблицы",...(labelCell?{context:labelCell.text,suggestion:passportSuggestDocxFact(labelCell.text)}:{})});
+    }
+   }
   }else if(block.text?.trim())items.push({locator:block.locator,text:block.text,kind:block.kind});
  }
  passportDocumentBlocks=items;
  const choices=passportFactChoices.flatMap(choice=>passportSubjectsForScope(choice.scope).map(subject=>({value:choice.value+"|"+subject.id,label:choice.label+" — "+subject.label})));
- passportMappingRows.innerHTML=items.map((item,index)=>'<article class="result"><div class="result-top"><span class="angle">'+esc(item.kind)+'</span><span class="muted">'+esc(item.locator)+'</span></div><p style="white-space:pre-wrap">'+esc(item.text)+'</p><select class="field" data-passport-mapping="'+index+'" data-locator="'+esc(item.locator)+'"><option value="">Не сопоставлять</option>'+choices.map(choice=>'<option value="'+esc(choice.value)+'">'+esc(choice.label)+'</option>').join("")+'</select></article>').join("")||'<p class="muted">В документе не найдено текстовых фрагментов для сопоставления.</p>';
+ passportMappingRows.innerHTML=items.map((item,index)=>{
+  const suggestion=item.suggestion;
+  const matchingSubjects=suggestion?passportSubjectsForScope(suggestion.scope):[];
+  const suggestedChoice=suggestion&&matchingSubjects.length===1?choices.find(choice=>choice.value===suggestion.scope+"|"+suggestion.fieldKey+"|"+matchingSubjects[0].id):undefined;
+  const suggestionNote=suggestion?'<p class="hint">Предложение системы по подписи «'+esc(item.context)+'»: '+esc(suggestion.label)+'. '+(suggestedChoice?"Проверьте выбранное сопоставление перед сохранением.":"Выберите точный корпус или квартиру — система не угадывает объект.")+'</p>':(item.context?'<p class="hint">Подпись строки: '+esc(item.context)+'</p>':"");
+  return '<article class="result"><div class="result-top"><span class="angle">'+esc(item.kind)+'</span><span class="muted">'+esc(item.locator)+'</span></div>'+suggestionNote+'<p style="white-space:pre-wrap">'+esc(item.text)+'</p><select class="field" data-passport-mapping="'+index+'" data-locator="'+esc(item.locator)+'"><option value="">Не сопоставлять</option>'+choices.map(choice=>'<option value="'+esc(choice.value)+'" '+(suggestedChoice?.value===choice.value?"selected":"")+'>'+esc(choice.label)+'</option>').join("")+'</select></article>';
+ }).join("")||'<p class="muted">В документе не найдено текстовых фрагментов для сопоставления.</p>';
  passportMapButton.disabled=items.length===0||choices.length===0;
 }
 function passportRenderSubjectOptions(preferredBuildingId){

@@ -452,3 +452,8 @@ A final route audit found that the secondary generic version-history workspace h
 ## Construction-stage selection guard — 2026-12-20
 
 The passport-backed generator no longer defaults a new draft to UNDER_CONSTRUCTION. The operator must explicitly select PLANNED, UNDER_CONSTRUCTION, COMMISSIONED or UNKNOWN. Readiness and generation both fail closed while the selection is empty; UNKNOWN remains an explicit valid choice. This prevents a silent UI default from becoming a factual assertion in listing copy. Focused regression coverage added. Browser/operator acceptance remains deferred.
+
+
+## DOCX mapping friction reduction — 2026-12-20
+
+The DOCX review UI now recognizes a conservative set of common labels in simple two-cell table rows (area, rooms, price, developer, complex name, building name). It displays a field suggestion for the value cell and preselects it only when the corresponding scope has exactly one subject. Ambiguous building/lot targets remain unselected and require explicit selection. Suggestions never approve facts: all mappings still create CANDIDATE observations with source evidence and remain subject to the existing review workflow. Focused regression coverage added. Browser/operator acceptance remains deferred.
