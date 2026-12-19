@@ -1187,7 +1187,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.64 — Refresh selected lot and readiness when replacing the passport workspace (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.** Feature commit `8d2a781cde21ded3c9b75a78ce622683848013e6`; focused regression `0c2a694d775491b707a5a2da80a51ffc9d0b2e22`.
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED.** Feature commit `8d2a781cde21ded3c9b75a78ce622683848013e6`; focused regression `0c2a694d775491b707a5a2da80a51ffc9d0b2e22`. CI run `50513046735` (run 4728) passed TypeScript, the full test suite and repository sanity.
 
 - Opening an existing passport through the primary workspace control now rebuilds the apartment selector and invokes the shared fail-closed readiness refresh.
 - Creating a new passport does the same, so the prior passport's selected apartment and readiness result cannot remain visible or authorize generation in the new workspace.
