@@ -1194,9 +1194,18 @@ test("approved passport lead magnet reaches the existing copywriter and immutabl
     ...versionFromPassport({
       ...base,
       schemaVersion: "1.1",
+      sources: [...base.sources, {
+        id: "source-operator-upload",
+        kind: "OPERATOR" as const,
+        authority: "OPERATOR_CONFIRMATION" as const,
+        evidenceClass: "E" as const,
+        title: "Загрузка готовой презентации оператором",
+        accessStatus: "ALLOWED" as const,
+        registeredAt: timestamp,
+      }],
       artifacts: [{
         id: "artifact-lead-magnet",
-        sourceId: "source-1",
+        sourceId: "source-operator-upload",
         storageRef: "artifact:artifact-lead-magnet",
         mediaType: "application/pdf",
         sha256: "b".repeat(64),
@@ -1208,7 +1217,7 @@ test("approved passport lead magnet reaches the existing copywriter and immutabl
         subjectScope: "COMPLEX" as const,
         subjectId: "complex-1",
         kind: "PRESENTATION" as const,
-        sourceId: "source-1",
+        sourceId: "source-operator-upload",
         artifactId: "artifact-lead-magnet",
         rightsStatus: "CONFIRMED" as const,
         rightsConfirmedBy: "manager-1",
@@ -1279,6 +1288,8 @@ test("approved passport lead magnet reaches the existing copywriter and immutabl
   assert.equal(observed.operationalEvidence?.approvedBy, "manager-1");
   assert.equal(observed.operationalEvidence?.ownerId, "operator-1");
 
-  const attestation = result.variants[0]?.content.generator.leadMagnetAttestations?.[0];
+  const firstVariant = result.variants[0];
+  assert.ok(firstVariant, "copywriter must return the first requested variant");
+  const attestation = firstVariant.content.generator.leadMagnetAttestations?.[0];
   assert.ok(attestation, "generated copy must retain the ready lead-magnet attestation");
 });
