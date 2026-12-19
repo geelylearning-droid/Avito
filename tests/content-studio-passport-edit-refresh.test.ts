@@ -94,3 +94,23 @@ test("successful passport edit review refreshes all visible readiness signals", 
   assert.ok(handler.includes('passportRenderNewBuildAcceptance(data.newBuildAcceptance,data.critique?.angleConformance)'), "render the new acceptance result");
   assert.ok(handler.includes('data.complianceStatus==="PASSED"&&data.newBuildAcceptance?.status==="READY"'), "require both independent checks for ready state");
 });
+
+
+test("passport edits stay bound to the exact source passport snapshot and lot", () => {
+  const rendererStart = source.indexOf("function passportRenderCopyVariant");
+  const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  for (const attribute of ["data-passport-id", "data-passport-version", "data-selected-lot-id", "data-construction-stage"]) {
+    assert.ok(renderer.includes(attribute), "saved variant cards must retain " + attribute);
+  }
+  assert.ok(source.includes("constructionStage: raw.constructionStage"), "generation response must return the original construction stage");
+  assert.ok(source.includes("passportRenderCopyVariant(variant,data.saved,{passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:data.selectedLotId,constructionStage:data.constructionStage})"), "rendering must bind the card to the server-returned source context");
+  const handlerStart = source.indexOf('const button=target?.closest("button[data-passport-edit-review]")');
+  const handlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', handlerStart);
+  const handler = source.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes('passportId:card.getAttribute("data-passport-id")'), "edit must use the source card passport, not the currently open workspace");
+  assert.ok(handler.includes('passportVersion:Number(card.getAttribute("data-passport-version"))'), "edit must use the source card snapshot version");
+  assert.ok(handler.includes('selectedLotId:card.getAttribute("data-selected-lot-id")'), "edit must use the source card lot, not the currently selected lot");
+  assert.ok(handler.includes('constructionStage:card.getAttribute("data-construction-stage")'), "edit must use the source card construction stage");
+  assert.ok(!handler.includes("passportWorkspaceState.passportId") && !handler.includes('getElementById("passport-copy-lot").value'), "changing workspace selection must not silently retarget an existing draft");
+});
