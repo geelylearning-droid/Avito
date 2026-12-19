@@ -209,7 +209,7 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - A saved copy version now carries an approval-time freshness check against `property_passport_versions`.
 - Manager approval is refused if the latest passport version is newer than the one used to generate the copy, or if the stored passport ID/version metadata is incomplete.
 - This closes the gap where a previously passing listing could be approved after the source passport had changed.
-- Focused store tests passed in CI run `50510539231` (run 4683). The additional real-PostgreSQL migration-chain test in commit `3e1b0361286cde668020b4b7990cfad6d82ca001` is awaiting CI run `50510599675` (run 4684).
+- Focused store tests passed in CI run `50510539231` (run 4683). The additional real-PostgreSQL migration-chain test in commit `3e1b0361286cde668020b4b7990cfad6d82ca001` passed CI run `50510599675` (run 4684).
 - Browser/operator acceptance remains deferred.
 
 
@@ -236,4 +236,12 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Passport-backed cards now retain explicit source freshness. Refreshing a passport immediately compares its latest version with every open card for that passport; if the source has advanced, or lineage is incomplete, title, description, structured-characteristics and copy-all actions are disabled. History refresh also applies the persisted source-freshness read model.
 - The delegated copy handler checks freshness independently of button state. History cards restore their version-specific freshness; successful re-review creates a current successor and restores copy availability there.
 - Feature commits 389ca17bbf6615168326a8ef0528f891258e59ee, ae7f04b3d2c7e5dd1da249fcc19e397759c2fcca and a8c95e234e15b73702ed2b29f7e30f7a1f21c843; regression commits 71772bc232637b6746afaeac1b8d0dd8c1a52812, aad516134babf70aeb791208aaf2675ec9a296cb and aa2c52b3630c43fb5ed3a722359b92056240f210.
-- CI verification is pending. Browser/clipboard acceptance remains deferred.
+- CI run 50512220357 (run 4713) passed TypeScript, the full test suite and repository sanity; follow-up docs run 50512269446 (run 4714) also passed. Browser/clipboard acceptance remains deferred.
+
+
+## Passport history refresh race protection — 2026-12-19
+
+- Each history refresh now has a monotonic request sequence and captures the passport ID that initiated it.
+- Late responses and errors are ignored if a newer refresh has started or the manager has opened another passport. In particular, an old response cannot restore copy eligibility for a stale source version.
+- Feature commit 529da5b1201bc2060680dcf192f45c8fffae587b; regression commit f7d11999262fbbecb2702d21fa93c8fa1ed1f3bd.
+- CI verification pending; browser-level race acceptance remains deferred.
