@@ -67,3 +67,48 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /do not imply it is resolved and do not invent a feature/i);
   }
 });
+
+
+test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules", async () => {
+  const originalFetch = globalThis.fetch;
+  let request: { instructions: string; input: string } | undefined;
+  const asset = {
+    kind: "FLOOR_PLAN",
+    title: "Планировка с размерами",
+    ready: true,
+    approved: true,
+    deliverable: true,
+    deliverySla: "в течение 10 минут",
+    deliverableSummary: "планировку с размерами",
+  };
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    return new Response(JSON.stringify({
+      output_text: JSON.stringify({
+        variants: [{
+          angle: "FACT_FIRST",
+          title: "Квартира 56 м²",
+          description: "Площадь квартиры — 56 м².",
+          usedFactKeys: ["areaM2"],
+        }],
+      }),
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    await model.generate({
+      allowedFacts: { areaM2: 56 },
+      maxTitleLength: 50,
+      requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
+      leadMagnetAssets: [asset],
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.ok(request);
+  const payload = JSON.parse(request!.input) as { leadMagnetAssets: typeof asset[] };
+  assert.deepEqual(payload.leadMagnetAssets, [asset]);
+  assert.match(request!.instructions, /leadMagnetAssets is supplied/i);
+  assert.match(request!.instructions, /ready, approved and deliverable flags/i);
+  assert.doesNotMatch(request!.instructions, /this input currently contains no asset registry/i);
+});
