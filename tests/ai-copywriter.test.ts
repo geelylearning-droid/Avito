@@ -49,6 +49,8 @@ test("new-build variants are blocked by publication acceptance when mandatory in
   assert.equal(reviewed?.newBuildAcceptance?.status, "NEEDS_DATA");
   assert.equal(reviewed?.content.complianceStatus, "BLOCKED");
   assert.ok(reviewed?.newBuildAcceptance?.hardBlockers.includes("ready_lead_magnet_missing"));
+  assert.notEqual(reviewed?.critique.verdict, "BLOCK");
+  assert.ok(!reviewed?.critique.issues.some((issue) => issue.code === "newbuild_copy_acceptance_failed"));
 });
 
 test("reviewed variants preserve non-AI provenance", async () => {
