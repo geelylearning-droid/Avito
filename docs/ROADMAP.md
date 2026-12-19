@@ -28,7 +28,9 @@ rejection rule or experiment engine was created.
 - Reuse the existing `BuyerBriefInput` fields for situation, trigger, goal,
   financial context, decision progress, requirements, preferences, criteria,
   concerns, alternatives, reported statements, observed actions, inferences,
-  hypotheses, evidence source and capture date.
+  hypotheses, evidence source and capture date. The passport-first Buyer Brief UI
+  now exposes these fields; the draft endpoint parses them and edit/re-review
+  rehydrates the same evidence context from the immutable source version.
 - Apply five qualification lenses only when relevant: purchase path/ability,
   trigger/timing, JTBD, barriers/risks, and decision behaviour. Collect only
   necessary information; do not infer income, creditworthiness, family roles or
