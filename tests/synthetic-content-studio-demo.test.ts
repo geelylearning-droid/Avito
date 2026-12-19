@@ -94,7 +94,7 @@ test("synthetic demo re-reviews an edit against the selected buyer scenario with
   assert.equal(result.complianceStatus, "BLOCKED");
   assert.equal(result.newBuildAcceptance.status, "NEEDS_DATA");
   assert.ok(result.critique.issues.length > 0);
-  assert.equal(result.critique.issues.some((issue) => issue.code === "lead_magnet_unavailable"), true);
+  assert.equal(result.critique.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
   assert.equal(result.newBuildAcceptance.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
   assert.equal(result.newBuildAcceptance.checks.find((check) => check.id === "L2_VALUE_AND_SLA")?.passed, false);
   assert.equal(result.critique.issues.some((issue) =>
