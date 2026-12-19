@@ -80,7 +80,7 @@ function evaluateAngleConformance(
       const numericValue = Number(fact.value);
       if (!Number.isFinite(numericValue) || numericValue <= 0) return false;
       const digits = String(Math.round(numericValue));
-      const textDigits = text.replace(/\\D/g, "");
+      const textDigits = text.replace(/\D/g, "");
       return textDigits.includes(digits);
     });
     const unsupportedReturnLanguage = /(?:доходност[ьи]|окупаемост[ьи]|гарантированн[а-яё]*\s+(?:доход|доходност|прибыл)|пассивн[а-яё]*\s+доход|рост\s+стоимост[ьи]|арендн[а-яё]*\s+доход)/i.test(text) &&
