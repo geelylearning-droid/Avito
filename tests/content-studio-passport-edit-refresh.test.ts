@@ -563,3 +563,16 @@ test("passport-bound generic history copy cannot bypass the exact-version Avito 
   assert.ok(actions.includes('card?.dataset.passportBound==="true"&&card.dataset.exportApproved!=="true"'), "the generic clipboard handler must independently fail closed for passport-backed versions");
   assert.ok(actions.includes("получите одобрение менеджера именно этой версии"), "the operator must be told how to unlock export");
 });
+
+
+test("selecting a saved passport opens it directly without a second manual action", () => {
+  assert.ok(source.includes('<label for="passport-recent-list">Открыть сохранённый паспорт</label>'), "the primary control must clearly communicate that selecting a saved passport opens it");
+  const handlerStart = source.indexOf('document.getElementById("passport-recent-list").addEventListener("change"');
+  const handlerEnd = source.indexOf('document.getElementById("passport-open").addEventListener("click"', handlerStart);
+  const handler = source.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes('if(!passportId)return'), "the empty placeholder selection must not trigger an open request");
+  assert.ok(handler.includes('document.getElementById("passport-open-id").value=passportId'), "the selected passport ID must remain synchronized with the manual fallback");
+  assert.ok(handler.includes('document.getElementById("passport-open").click()'), "choosing a saved passport must invoke the existing guarded open flow immediately");
+  assert.ok(handler.indexOf('value=passportId') < handler.indexOf('passport-open").click()'), "the selected ID must be set before the open action starts");
+  assert.ok(source.includes('passportRefreshSavedList();'), "the saved passport list must continue to load automatically on workspace startup");
+});

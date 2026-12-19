@@ -132,7 +132,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <div class="field" style="display:flex;align-items:end"><button class="copy" id="passport-open" type="button" style="width:100%">Открыть паспорт</button></div>
       </div>
     </details><div class="twocol">
-      <div class="field"><label for="passport-recent-list">Недавние паспорта</label><select id="passport-recent-list" class="field"><option value="">Обновите список паспортов</option></select></div>
+      <div class="field"><label for="passport-recent-list">Открыть сохранённый паспорт</label><select id="passport-recent-list" class="field"><option value="">Загружаем список паспортов…</option></select></div>
       <div class="field" style="display:flex;align-items:end"><button class="copy" id="passport-refresh-list" type="button" style="width:100%">Обновить список</button></div>
     </div>
     <div id="passport-create-fields">
@@ -1532,7 +1532,9 @@ async function passportRefreshSavedList(){
 document.getElementById("passport-refresh-list").addEventListener("click",passportRefreshSavedList);
 document.getElementById("passport-recent-list").addEventListener("change",event=>{
  const passportId=event.target.value;
- if(passportId)document.getElementById("passport-open-id").value=passportId;
+ if(!passportId)return;
+ document.getElementById("passport-open-id").value=passportId;
+ document.getElementById("passport-open").click();
 });
 passportRefreshSavedList();
 document.getElementById("passport-open").addEventListener("click",async()=>{
