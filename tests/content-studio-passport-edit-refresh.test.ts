@@ -41,18 +41,28 @@ test("Avito export exposes separate fields, a full-copy action, and per-version 
   assert.ok(renderer.includes('допуск к ручной публикации: не одобрен · размещение на Avito: вручную.'), "the export status must distinguish manual-publication approval from actual Avito placement");
 });
 
-test("passport export status refreshes from the manager decision for the exact version", () => {
-  const helperStart = source.indexOf("function passportRefreshExportReviewStatus");
-  const helperEnd = source.indexOf("function renderVersions", helperStart);
+test("passport publication status is consistent across export, history, and reopened editor", () => {
+  const helperStart = source.indexOf("function passportPublicationStatus(version)");
+  const helperEnd = source.indexOf("function passportRefreshExportReviewStatus", helperStart);
   const helper = source.slice(helperStart, helperEnd);
-  assert.ok(helper.includes('card.getAttribute("data-version-id")'), "review status must be matched by exact content version ID");
-  assert.ok(helper.includes('version.operatorReview?.decision||"NOT_REVIEWED"'), "the visible status must use the persisted manager decision");
-  assert.ok(helper.includes('automated&&decision==="APPROVED"'), "publication approval must require both automated readiness and manager approval");
-  assert.ok(helper.includes('допуск к ручной публикации: "+(publicationApproved?"одобрен":"не одобрен")'), "the export must distinguish approval from actual publication");
-  assert.ok(helper.includes('размещение на Avito: вручную.'), "the export must not imply that Avito placement happened automatically");
+  assert.ok(helper.includes('version.operatorReview?.decision||"NOT_REVIEWED"'), "the shared status must use the persisted manager decision");
+  assert.ok(helper.includes('automated&&decision==="APPROVED"&&sourceCurrent'), "publication eligibility must require automated readiness, manager approval, and a current passport source");
+  assert.ok(helper.includes('version.passportSourceCurrent===false'), "the shared status must explicitly report a superseded passport");
+  assert.ok(helper.includes('допуск к ручной публикации: "+(approved?"одобрен":"не одобрен")'), "the shared status must distinguish approval from actual publication");
+  assert.ok(helper.includes('размещение на Avito: вручную.'), "the shared status must not imply automatic Avito placement");
+  const refreshStart = source.indexOf("function passportRefreshExportReviewStatus");
+  const refreshEnd = source.indexOf("function renderVersions", refreshStart);
+  assert.ok(source.slice(refreshStart, refreshEnd).includes('card.getAttribute("data-version-id")'), "export refresh must match the exact content version ID");
+  assert.ok(source.slice(refreshStart, refreshEnd).includes("passportPublicationStatus(version).text"), "export cards must use the shared publication status");
   const rendererStart = source.indexOf("function renderVersions(versions)");
   const rendererEnd = source.indexOf('cards.addEventListener("click"', rendererStart);
-  assert.ok(source.slice(rendererStart, rendererEnd).includes("passportRefreshExportReviewStatus(versions)"), "loading or refreshing version history must refresh the passport export status");
+  const historyRenderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(historyRenderer.includes("passportPublicationStatus(v)"), "history cards must use the shared publication status");
+  assert.ok(historyRenderer.includes("data-version-publication-status"), "history cards must visibly show manual-publication eligibility");
+  assert.ok(historyRenderer.includes("publicationStatus.automated&&publicationStatus.sourceCurrent"), "history approval controls must use the same readiness and source freshness gates");
+  const reopenStart = source.indexOf('const openButton=target.closest("button[data-open-passport-editor]")');
+  const reopenEnd = source.indexOf("function diffParts", reopenStart);
+  assert.ok(source.slice(reopenStart, reopenEnd).includes("passportPublicationStatus(version)"), "the reopened editor must use the shared publication status");
 });
 
 test("generated passport drafts provide a direct route to manager review for the exact saved version", () => {
