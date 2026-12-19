@@ -25,6 +25,16 @@ test("passport readiness endpoint reuses the exact generation preflight without 
   assert.ok(!body.includes("OpenAICopywriterModel"), "preflight must not initialize or call the model");
 });
 
+test("passport readiness fails closed while checking, on errors, and for stale responses", () => {
+  assert.ok(source.includes("let passportCopyReadinessBlocked=true,passportCopyReadinessRequest=0"), "readiness must start blocked");
+  assert.ok(source.includes("const requestId=++passportCopyReadinessRequest"), "each refresh must get a request sequence");
+  assert.ok(source.includes("if(requestId!==passportCopyReadinessRequest)return"), "stale responses must not overwrite the latest lot/stage state");
+  assert.ok(source.includes("const blocked=data.status!==\"READY_TO_GENERATE\""), "only an explicit READY_TO_GENERATE result may enable generation");
+  assert.ok(source.includes("passportCopyReadinessBlocked=true;\n  button.disabled=true;"), "a failed readiness request must keep generation disabled");
+  assert.ok(source.includes("||passportCopyReadinessBlocked;"), "generation completion must preserve the readiness gate");
+  assert.ok(source.includes("if(passportCopyReadinessBlocked){status.textContent="), "generation handler must enforce the same client-side gate");
+});
+
 test("passport generation screen refreshes a manager-facing readiness summary on lot and stage changes", () => {
   assert.ok(source.includes('id="passport-copy-readiness"'), "generation form must expose the readiness panel");
   assert.ok(source.includes('getElementById("passport-copy-lot").addEventListener("change",passportRefreshCopyReadiness)'), "changing lot must refresh readiness");
