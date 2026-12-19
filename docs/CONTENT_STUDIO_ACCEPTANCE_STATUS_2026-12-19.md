@@ -53,3 +53,12 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Kept the passport history and synthetic demo outside those collapsed secondary areas.
 - This is a source-level UI organization change. It has not been browser-accepted; no claim is made about mobile rendering or runtime behavior until a browser environment becomes available.
 - GitHub Actions run 50491270578 was triggered for the first progressive-disclosure commit; repository-sanity passed. Typecheck/tests were still running at the last observation. The subsequent manual-fallback wrapper commit did not have a separately confirmed run at the time of this note.
+
+
+## Pre-generation readiness panel — implementation
+
+- Added a read-only endpoint backed by the same passport-to-copywriter preparation function used by generation.
+- The UI displays selected lot/version, trusted fact count, intake state, hard blockers and review warnings before the manager starts generation.
+- Blocking preflight results disable the generation button; review-only warnings remain actionable and do not become automatic blockers.
+- This preflight does not call OpenAI. The actual generation route repeats the same checks server-side.
+- A focused repository regression protects route authentication, exact-lot scope, no-model behavior and UI refresh triggers. Browser and PostgreSQL runtime acceptance remain deferred.
