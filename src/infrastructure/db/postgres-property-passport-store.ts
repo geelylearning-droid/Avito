@@ -389,6 +389,11 @@ export class PostgresPropertyPassportStore {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
+      // Serialize passport version creation with manager approval of copies derived from this passport.
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtext('avito-passport-version'), hashtext($1))",
+        [version.passportId],
+      );
       await client.query(
         `INSERT INTO property_passport_versions
           (version_id, passport_id, version, status, snapshot, created_at, created_by, approved_by, approved_at)
