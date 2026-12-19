@@ -700,10 +700,10 @@ function passportRenderCopyLotOptions(){
 }
 function passportRenderNewBuildAcceptance(report,angleReport){
  if(!report&&!angleReport)return "";
- const criteria=(report.criteria||[]).map(item=>'<li>'+esc(item.key)+': '+esc(String(item.score))+'/'+esc(String(item.maximumScore))+'</li>').join("");
- const blockers=(report.hardBlockers||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
- const questions=(report.managerQuestions||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
- return '<details style="margin-top:10px"><summary>Проверка требований покупателя и качества: '+esc(String(report.score))+'/10 · '+esc(report.status)+'</summary>'+
+ const criteria=(report?.criteria||[]).map(item=>'<li>'+esc(item.key)+': '+esc(String(item.score))+'/'+esc(String(item.maximumScore))+'</li>').join("");
+ const blockers=(report?.hardBlockers||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
+ const questions=(report?.managerQuestions||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
+ return '<details style="margin-top:10px"><summary>'+(report?'Проверка требований покупателя и качества: '+esc(String(report.score))+'/10 · '+esc(report.status):'Диагностика угла продажи')+'</summary>'+
   (criteria?'<p><strong>Критерии</strong></p><ul>'+criteria+'</ul>':'')+
   (blockers?'<p><strong>Блокирующие пробелы</strong></p><ul>'+blockers+'</ul>':'')+
   (questions?'<p><strong>Что уточнить</strong></p><ul>'+questions+'</ul>':'')+
