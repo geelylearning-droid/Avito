@@ -841,6 +841,7 @@ test("approved passport facts produce three editorial variants with preserved cl
         areaM2: 42.6,
         availability: "AVAILABLE",
       });
+      assert.deepEqual(input.displayedCharacteristics, ["42,6 м²"]);
       return [
         {
           angle: "FACT_FIRST",
@@ -850,15 +851,15 @@ test("approved passport facts produce three editorial variants with preserved cl
         },
         {
           angle: "LIFESTYLE",
-          title: "Пространство 42,6 м² в ЖК Пример",
-          description: "В ЖК Пример доступна квартира площадью 42,6 м². Статус лота — в продаже.",
-          usedFactKeys: ["complex", "areaM2", "availability"],
+          title: "Лот в продаже в ЖК Пример",
+          description: "ЖК Пример. Лот в продаже. Напишите в чат, чтобы обсудить условия.",
+          usedFactKeys: ["complex", "availability"],
         },
         {
           angle: "INVESTMENT",
-          title: "Лот 42,6 м² в ЖК Пример",
-          description: "Квартира в ЖК Пример: общая площадь 42,6 м², статус — в продаже.",
-          usedFactKeys: ["complex", "areaM2", "availability"],
+          title: "Статус лота — в продаже",
+          description: "Лот в продаже.",
+          usedFactKeys: ["availability"],
         },
       ];
     },
@@ -885,15 +886,16 @@ test("approved passport facts produce three editorial variants with preserved cl
   assert.deepEqual(result.variants.map((variant) => variant.angle), [
     "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
   ]);
-  for (const variant of result.variants) {
-    assert.equal(variant.content.claims.length, 3);
-    const areaClaim = variant.content.claims.find((claim) => claim.claim === "areaM2=42.6");
-    assert.equal(areaClaim?.provenance.sourceRecordId, "fact-lot-1");
-    assert.equal(areaClaim?.provenance.passportId, "passport-1");
-    assert.equal(areaClaim?.provenance.passportVersion, 3);
-    assert.equal(areaClaim?.provenance.evidenceReference, "page:4/table:2/row:3");
-    assert.equal(areaClaim?.provenance.passportSubjectId, "lot-1");
-  }
+  assert.deepEqual(
+    result.variants.map((variant) => variant.critique.intelligence.characteristicsOverlap.status),
+    ["REVIEW", "PASS", "PASS"],
+  );
+  const areaClaim = result.variants[0]?.content.claims.find((claim) => claim.claim === "areaM2=42.6");
+  assert.equal(areaClaim?.provenance.sourceRecordId, "fact-lot-1");
+  assert.equal(areaClaim?.provenance.passportId, "passport-1");
+  assert.equal(areaClaim?.provenance.passportVersion, 3);
+  assert.equal(areaClaim?.provenance.evidenceReference, "page:4/table:2/row:3");
+  assert.equal(areaClaim?.provenance.passportSubjectId, "lot-1");
 });
 
 
@@ -1129,10 +1131,11 @@ test("passport copywriter passes verified lot characteristics to description ove
   ]);
 
   assert.deepEqual(displayed, [
-    "Количество комнат: 1",
-    "Общая площадь: 33,2 м²",
-    "Этаж: 22 из 24",
-    "Цена: 6 490 000 ₽",
-    "Отделка: Предчистовая отделка",
+    "1-комнатная",
+    "33,2 м²",
+    "22 этаж",
+    "24 этажей",
+    "6 490 000 ₽",
+    "Предчистовая отделка",
   ]);
 });
