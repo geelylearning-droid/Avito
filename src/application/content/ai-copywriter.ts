@@ -4,8 +4,22 @@ import type { VerifiedPropertyFact } from "./content-engine.js";
 import type { CompetitorEditorialGuidanceItem } from "./competitor-editorial-guidance.js";
 import type { BuyerBriefInput, ReadyLeadMagnet } from "./description-intelligence.js";
 
+export interface CopyVariantStrategyMap {
+  /** Exact Buyer Brief goal/need, or null when no brief was supplied. */
+  buyerNeed: string | null;
+  /** The variant's central buyer-facing argument; not a performance claim. */
+  primaryArgument: string;
+  /** Trusted fact keys that substantiate the argument and are also declared in usedFactKeys. */
+  supportingFactKeys: string[];
+  /** Exact concern from Buyer Brief, or null when no concern is addressed. */
+  objectionAddressed: string | null;
+  /** Short explanation of the order in which the copy develops the argument. */
+  narrativeLogic: string;
+}
+
 export interface CopyVariant {
   angle: "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT";
+  strategyMap?: CopyVariantStrategyMap;
   title: string;
   description: string;
   usedFactKeys: string[];
@@ -92,7 +106,10 @@ export function variantToContentVersion(
     ...(input.audience ? { audience: input.audience } : {}),
     sellingPoints: [],
     claims,
-    generator: { promptVersion: "copywriter-v2-real-estate-title-research" },
+    generator: {
+      promptVersion: "copywriter-v3-buyer-strategy-map",
+      ...(variant.strategyMap ? { strategyMap: variant.strategyMap } : {}),
+    },
     complianceStatus: "PENDING",
     createdAt: new Date().toISOString(),
   };
