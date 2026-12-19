@@ -483,3 +483,15 @@ test("manager UI does not expose experiment setup, metric entry or variant ranki
   assert.ok(source.includes("/api/description-experiments/plan"), "existing description experiment backend is retained for future system orchestration");
   assert.ok(source.includes("(data.variants||[]).map(variant=>passportRenderCopyVariant"), "the current grounded generation and review path remains intact");
 });
+
+
+test("passport generation presents one working draft first and keeps alternatives optional", () => {
+  const renderStart = source.indexOf("const renderVariant=variant=>passportRenderCopyVariant");
+  const renderEnd = source.indexOf("wireCriticFeedback(results)", renderStart);
+  const renderer = source.slice(renderStart, renderEnd);
+  assert.ok(renderStart >= 0, "generation results must use the single primary-draft renderer");
+  assert.ok(renderer.includes("variants.slice(0,1)"), "the first system-ordered draft is the default review surface");
+  assert.ok(renderer.includes("variants.slice(1)"), "additional editorial alternatives remain available");
+  assert.ok(renderer.includes("Дополнительные редакционные варианты — необязательно"), "alternatives are explicitly optional, not a manager A/B task");
+  assert.ok(renderer.includes("не нужно сравнивать"), "the manager is not instructed to compare variants");
+});
