@@ -678,8 +678,22 @@ async function openPassportForHistory(passportId){
  await passportRefreshVersions();await passportRefreshFactRegistry();
  return data.version.version;
 }
+function passportRefreshExportReviewStatus(versions){
+ const cards=document.querySelectorAll("#passport-copy-results article[data-version-id]");
+ cards.forEach(card=>{
+  const version=versions.find(item=>item.id===card.getAttribute("data-version-id"));
+  const status=card.querySelector("[data-version-export-status]");
+  if(!version||!status)return;
+  const acceptance=version.generator?.newBuildAcceptance||null;
+  const automated=version.complianceStatus==="PASSED"&&acceptance?.status==="READY"&&Array.isArray(acceptance.hardBlockers)&&acceptance.hardBlockers.length===0;
+  const decision=version.operatorReview?.decision||"NOT_REVIEWED";
+  const publicationApproved=automated&&decision==="APPROVED";
+  status.textContent="Версия: "+version.id+" · автопроверки: "+(automated?"пройдены":"не пройдены")+" · решение менеджера: "+(decision==="NOT_REVIEWED"?"не принято":decision)+" · публикация: "+(publicationApproved?"одобрена менеджером":"запрещена")+".";
+ });
+}
 function renderVersions(versions){
  activeHistory=versions;
+ passportRefreshExportReviewStatus(versions);
  cards.innerHTML=versions.map(v=>{
   const generator=v.generator||{},acceptance=generator.newBuildAcceptance||null,review=v.operatorReview||null;
   const acceptanceLabel=acceptance?.status||"НЕ СОХРАНЁН";
