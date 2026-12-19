@@ -117,7 +117,18 @@ export interface ContentVersion {
   audience?: string;
   sellingPoints: string[];
   claims: ClaimEvidence[];
-  generator?: { provider?: string; model?: string; promptVersion?: string };
+  generator?: {
+    provider?: string;
+    model?: string;
+    promptVersion?: string;
+    strategyMap?: {
+      buyerNeed: string | null;
+      primaryArgument: string;
+      supportingFactKeys: string[];
+      objectionAddressed: string | null;
+      narrativeLogic: string;
+    };
+  };
   complianceStatus: "PENDING" | "PASSED" | "REVIEW" | "BLOCKED";
   createdAt: ISODateTime;
 }

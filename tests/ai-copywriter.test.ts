@@ -11,6 +11,34 @@ const property = {
   createdAt: "2026-10-29T00:00:00Z", updatedAt: "2026-10-29T00:00:00Z",
 } as const;
 
+test("reviewed content persists the buyer strategy map alongside grounded claims", async () => {
+  const strategyMap = {
+    buyerNeed: "Найти квартиру с отдельной спальней",
+    primaryArgument: "Разделение общей и приватной зон отвечает главной задаче покупателя",
+    supportingFactKeys: ["bedroomAreaM2"],
+    objectionAddressed: "Нужно отдельное пространство для сна",
+    narrativeLogic: "Сначала показать отдельную спальню, затем объяснить её роль в планировке",
+  };
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "LIFESTYLE",
+        title: "Квартира с отдельной спальней",
+        description: "Отдельная спальня позволяет отделить место для сна от общей зоны.",
+        usedFactKeys: ["bedroomAreaM2"],
+        strategyMap,
+      }];
+    },
+  };
+  const facts = [{
+    key: "bedroomAreaM2",
+    value: 12.4,
+    provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" },
+  }];
+  const [reviewed] = await createReviewedVariants(model, { property, facts });
+  assert.deepEqual(reviewed?.content.generator?.strategyMap, strategyMap);
+});
+
 test("AI variant cannot smuggle an unsupported fact key into claims", async () => {
   const model: CopywriterModel = {
     async generate() {

@@ -63,6 +63,7 @@ test("complete evidence-backed new-build draft can pass the 9-of-10 publication 
   const report = evaluateNewBuildCopyAcceptance({
     content: content(description, "Пара, которой нужна отдельная спальня"),
     facts: completeFacts,
+    asOf: at,
     buyerBrief: {
       audienceContext: "Пара, которой нужна отдельная спальня",
       primaryGoal: "Подобрать квартиру с отдельной спальней и кухней-гостиной",
@@ -86,6 +87,7 @@ test("new-build acceptance blocks a generic CTA even when the approved asset and
   const report = evaluateNewBuildCopyAcceptance({
     content: content(description, "Пара, которой нужна отдельная спальня"),
     facts: completeFacts,
+    asOf: at,
     buyerBrief,
     leadMagnetAssets,
   });
@@ -98,6 +100,7 @@ test("new-build acceptance counts only CTA actions, not ordinary body wording", 
   const report = evaluateNewBuildCopyAcceptance({
     content: content(description, "Пара, которой нужна отдельная спальня"),
     facts: completeFacts,
+    asOf: at,
     buyerBrief,
   });
   assert.equal(report.hardBlockers.includes("cta_count_must_equal_one"), false);
@@ -108,6 +111,7 @@ test("new-build first screen stays readable with the ЖК, room count, area and 
   const report = evaluateNewBuildCopyAcceptance({
     content: content(description, "Пара, которой нужна отдельная спальня"),
     facts: completeFacts,
+    asOf: at,
     buyerBrief: {
       audienceContext: "Пара, которой нужна отдельная спальня",
       primaryGoal: "Подобрать квартиру с отдельной спальней и кухней-гостиной",
@@ -126,6 +130,7 @@ test("new-build acceptance blocks phone solicitation, service notes, generic hea
   const report = evaluateNewBuildCopyAcceptance({
     content: content("ЖК Метрополь, 12 этаж, 42,6 м². Позвоните нам. Сведения приведены по тестовому паспорту. Перед публикацией необходимо подтвердить срок.\nО квартире\nНапишите в чат."),
     facts: completeFacts,
+    asOf: at,
     buyerBrief,
     leadMagnetAssets,
   });
@@ -205,6 +210,7 @@ test("new-build acceptance flags distance in metres without a walking-time equiv
   const report = evaluateNewBuildCopyAcceptance({
     content: content("ЖК Метрополь, 12 этаж, 42,6 м². До школы 400 метров. Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут."),
     facts: completeFacts,
+    asOf: at,
     buyerBrief,
     leadMagnetAssets,
   });
@@ -215,6 +221,7 @@ test("new-build acceptance requires the ЖК and at least two core parameters in
   const report = evaluateNewBuildCopyAcceptance({
     content: content("Ищете квартиру, в которой будет комфортно жить? Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут."),
     facts: completeFacts,
+    asOf: at,
     buyerBrief,
     leadMagnetAssets,
   });
@@ -227,6 +234,7 @@ test("new-build acceptance does not pass a lead magnet without a real asset and 
   const report = evaluateNewBuildCopyAcceptance({
     content: content("ЖК Метрополь, 12 этаж, 42,6 м². Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут."),
     facts: completeFacts,
+    asOf: at,
     buyerBrief,
     leadMagnetAssets: [{
       kind: "PRESENTATION", title: "Презентация", ready: false,
@@ -277,6 +285,7 @@ test("payment calculation lead magnet is blocked without bank, rate, down paymen
   const report = evaluateNewBuildCopyAcceptance({
     content: content("ЖК Метрополь, 12 этаж, 42,6 м². Платёж — 45 000 ₽ в месяц. Напишите в чат «Расчёт» — подготовим индивидуальный расчёт платежа в течение 15 минут."),
     facts: completeFacts,
+    asOf: at,
     buyerBrief,
     leadMagnetAssets: [{
       kind: "PAYMENT_CALCULATION",

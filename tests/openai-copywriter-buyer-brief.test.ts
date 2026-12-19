@@ -9,12 +9,14 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
   globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body)) as { instructions: string; input: string };
     requests.push(body);
+    const payload = JSON.parse(body.input) as { buyerBrief: { primaryGoal: string } };
+    const buyerNeed = payload.buyerBrief.primaryGoal;
     return new Response(JSON.stringify({
       output_text: JSON.stringify({
         variants: [
-          { angle: "FACT_FIRST", title: "Квартира 42,6 м²", description: "Площадь квартиры — 42,6 м².", usedFactKeys: ["areaM2"] },
-          { angle: "LIFESTYLE", title: "Планировка 42,6 м²", description: "В ЖК Пример площадь квартиры составляет 42,6 м².", usedFactKeys: ["complex", "areaM2"] },
-          { angle: "INVESTMENT", title: "Объект 42,6 м²", description: "Для сравнения предложена квартира площадью 42,6 м².", usedFactKeys: ["areaM2"] },
+          { angle: "FACT_FIRST", title: "Квартира 42,6 м²", description: "Площадь квартиры — 42,6 м².", usedFactKeys: ["areaM2"], strategyMap: { buyerNeed, primaryArgument: "Параметры квартиры позволяют быстро сравнить варианты", supportingFactKeys: ["areaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать параметр объекта, затем оставить его для сравнения" } },
+          { angle: "LIFESTYLE", title: "Планировка 42,6 м²", description: "В ЖК Пример площадь квартиры составляет 42,6 м².", usedFactKeys: ["complex", "areaM2"], strategyMap: { buyerNeed, primaryArgument: "Планировочное решение следует раскрыть через повседневный сценарий", supportingFactKeys: ["complex"], objectionAddressed: null, narrativeLogic: "Начать с практического сценария и связать его с подтверждённой особенностью" } },
+          { angle: "INVESTMENT", title: "Объект 42,6 м²", description: "Для сравнения предложена квартира площадью 42,6 м².", usedFactKeys: ["areaM2"], strategyMap: { buyerNeed, primaryArgument: "Известные параметры не заменяют финансовую проверку", supportingFactKeys: ["areaM2"], objectionAddressed: null, narrativeLogic: "Показать известные параметры и обозначить границы вывода" } },
         ],
       }),
     }), {
@@ -45,8 +47,12 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
 
   try {
     const model = new OpenAICopywriterModel("test-api-key", "test-model");
-    await model.generate({ ...common, buyerBrief: firstBrief });
-    await model.generate({ ...common, buyerBrief: secondBrief });
+    const firstVariants = await model.generate({ ...common, buyerBrief: firstBrief });
+    const secondVariants = await model.generate({ ...common, buyerBrief: secondBrief });
+    assert.ok(firstVariants.every((variant) => variant.strategyMap?.buyerNeed === firstBrief.primaryGoal));
+    assert.ok(secondVariants.every((variant) => variant.strategyMap?.buyerNeed === secondBrief.primaryGoal));
+    assert.equal(new Set(firstVariants.map((variant) => variant.strategyMap?.primaryArgument)).size, 3);
+    assert.equal(new Set(firstVariants.map((variant) => variant.strategyMap?.narrativeLogic)).size, 3);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -93,9 +99,9 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
     return new Response(JSON.stringify({
       output_text: JSON.stringify({
         variants: [
-          { angle: "FACT_FIRST", title: "Квартира 56 м²", description: "Площадь квартиры — 56 м².", usedFactKeys: ["areaM2"] },
-          { angle: "LIFESTYLE", title: "Планировка 56 м²", description: "В этой квартире предусмотрена площадь 56 м².", usedFactKeys: ["areaM2"] },
-          { angle: "INVESTMENT", title: "Объект 56 м²", description: "Для сравнения доступна квартира площадью 56 м².", usedFactKeys: ["areaM2"] },
+          { angle: "FACT_FIRST", title: "Квартира 56 м²", description: "Площадь квартиры — 56 м².", usedFactKeys: ["areaM2"], strategyMap: { buyerNeed: null, primaryArgument: "Фактическая площадь как параметр сравнения", supportingFactKeys: ["areaM2"], objectionAddressed: null, narrativeLogic: "Сначала дать измеримый параметр без интерпретаций" } },
+          { angle: "LIFESTYLE", title: "Планировка 56 м²", description: "В этой квартире предусмотрена площадь 56 м².", usedFactKeys: ["areaM2"], strategyMap: { buyerNeed: null, primaryArgument: "Площадь следует рассматривать через сценарий использования пространства", supportingFactKeys: ["areaM2"], objectionAddressed: null, narrativeLogic: "Начать с практического сценария и объяснить значение параметра" } },
+          { angle: "INVESTMENT", title: "Объект 56 м²", description: "Для сравнения доступна квартира площадью 56 м².", usedFactKeys: ["areaM2"], strategyMap: { buyerNeed: null, primaryArgument: "Известный параметр входа не заменяет финансовую проверку", supportingFactKeys: ["areaM2"], objectionAddressed: null, narrativeLogic: "Показать исходный параметр и обозначить границы вывода" } },
         ],
       }),
     }), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -122,6 +128,9 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.match(request!.instructions, /short code word/i);
   assert.match(request!.instructions, /Do not make a viewing appointment the default CTA/i);
   assert.match(request!.instructions, /never request a phone number/i);
+  assert.match(request!.instructions, /internal strategyMap/i);
+  assert.match(request!.instructions, /supportingFactKeys/i);
+  assert.match(request!.instructions, /primaryArgument and narrativeLogic must be materially different/i);
   assert.doesNotMatch(request!.instructions, /this input currently contains no asset registry/i);
 });
 
@@ -135,6 +144,7 @@ test("OpenAI copywriter rejects incomplete required angle sets", async () => {
         title: "Квартира 42 м²",
         description: "Площадь квартиры — 42 м².",
         usedFactKeys: ["areaM2"],
+        strategyMap: { buyerNeed: null, primaryArgument: "Площадь для прямого сравнения", supportingFactKeys: ["areaM2"], objectionAddressed: null, narrativeLogic: "Сначала представить проверяемый параметр" },
       }],
     }),
   }), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
@@ -147,6 +157,40 @@ test("OpenAI copywriter rejects incomplete required angle sets", async () => {
         requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
       }),
       /Missing required copy angles: LIFESTYLE,INVESTMENT/,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("OpenAI copywriter rejects strategy maps that invent a buyer need", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({
+    output_text: JSON.stringify({
+      variants: [{
+        angle: "FACT_FIRST",
+        title: "Квартира 42 м²",
+        description: "Площадь квартиры — 42 м².",
+        usedFactKeys: ["areaM2"],
+        strategyMap: {
+          buyerNeed: "Покупателю нужна гарантированная доходность",
+          primaryArgument: "Площадь для сравнения",
+          supportingFactKeys: ["areaM2"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала показать параметр",
+        },
+      }],
+    }),
+  }), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    await assert.rejects(
+      model.generate({
+        allowedFacts: { areaM2: 42 },
+        requiredAngles: ["FACT_FIRST"],
+        buyerBrief: { primaryGoal: "Найти первую квартиру", hardRequirements: ["Отдельная спальня"] },
+      }),
+      /No grounded copy variants passed validation/,
     );
   } finally {
     globalThis.fetch = originalFetch;
