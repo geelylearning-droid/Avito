@@ -2348,6 +2348,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && req.url === "/api/synthetic-demo") {
+      if (!isLoopbackHost) { sendJson(res, 403, { error: "Синтетическая демонстрация доступна только на локальном loopback-сервере." }); return; }
       // Fixed deterministic fixture only: no API key, database, external request or persistence.
       await readBody(req, 1_000);
       const result = await runSyntheticContentStudioDemo();
