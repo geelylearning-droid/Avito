@@ -890,7 +890,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.43 — Read-only recurring Copy Critic feedback review
 
-**Status: IMPLEMENTED ON FEATURE BRANCH; CI / review pending.**
+**Status: MERGED TO `main` IN PR #315; repository sanity, TypeScript typecheck and full test suite passed (CI run `50478171770`: 1,074 passed, 1 skipped).**
 
 - Reuse the P1.42 append-only feedback ledger; do not add another table, store, evaluator, score or model call.
 - Aggregate by issue code and route. Show a candidate only after at least three decisions across at least two distinct content versions.
