@@ -1353,6 +1353,7 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
   passportRenderReviewCards(data.passport.facts||[]);
   passportRenderApplicability();
+  passportRenderCopyLotOptions();
   if(passportArtifactId)document.getElementById("passport-download-original").href="/api/property-passport/"+encodeURIComponent(passportId)+"/artifacts/"+encodeURIComponent(passportArtifactId);
   else document.getElementById("passport-download-original").removeAttribute("href");
   passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+" · фактов "+(data.passport.facts||[]).length+".";
@@ -1374,7 +1375,7 @@ passportCreateButton.addEventListener("click",async()=>{
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось создать паспорт");
   passportWorkspaceState={passportId:data.passportId,sourceId:data.sourceId,passport:data.passport,version:data.version.version};
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
-  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();
+  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderCopyLotOptions();
   passportStatus.textContent="Паспорт создан: "+data.passportId+". Теперь загрузите DOCX. Версия 1 сохранена как DRAFT.";
   await passportRefreshFactRegistry();
   await passportRefreshVersions();
