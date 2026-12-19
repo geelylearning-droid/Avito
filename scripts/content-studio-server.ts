@@ -687,9 +687,11 @@ function passportRefreshExportReviewStatus(versions){
   const acceptance=version.generator?.newBuildAcceptance||null;
   const automated=version.complianceStatus==="PASSED"&&acceptance?.status==="READY"&&Array.isArray(acceptance.hardBlockers)&&acceptance.hardBlockers.length===0;
   const decision=version.operatorReview?.decision||"NOT_REVIEWED";
-  const publicationApproved=automated&&decision==="APPROVED";
+  const sourceCurrent=version.passportSourceCurrent!==false;
+  const publicationApproved=automated&&decision==="APPROVED"&&sourceCurrent;
   const decisionLabel=decision==="APPROVED"?"одобрено":decision==="REJECTED"?"отклонено":decision==="NEEDS_CHANGES"?"возвращено на доработку":"не принято";
-  status.textContent="Версия: "+version.id+" · автопроверки: "+(automated?"пройдены":"не пройдены")+" · решение менеджера: "+decisionLabel+" · допуск к ручной публикации: "+(publicationApproved?"одобрен":"не одобрен")+" · размещение на Avito: вручную.";
+  const sourceLabel=version.passportSourceCurrent===false?"паспорт изменился после генерации — нужна новая версия":version.passportSourceCurrent===true?"источник паспорта актуален":"источник паспорта не применим";
+  status.textContent="Версия: "+version.id+" · автопроверки: "+(automated?"пройдены":"не пройдены")+" · решение менеджера: "+decisionLabel+" · "+sourceLabel+" · допуск к ручной публикации: "+(publicationApproved?"одобрен":"не одобрен")+" · размещение на Avito: вручную.";
  });
 }
 function renderVersions(versions){
@@ -699,13 +701,14 @@ function renderVersions(versions){
   const generator=v.generator||{},acceptance=generator.newBuildAcceptance||null,review=v.operatorReview||null;
   const acceptanceLabel=acceptance?.status||"НЕ СОХРАНЁН";
   const reviewLabel=review?.decision||"NOT_REVIEWED";
-  const canApprove=v.complianceStatus==="PASSED"&&acceptance?.status==="READY"&&Array.isArray(acceptance.hardBlockers)&&acceptance.hardBlockers.length===0;
+  const canApprove=v.complianceStatus==="PASSED"&&acceptance?.status==="READY"&&Array.isArray(acceptance.hardBlockers)&&acceptance.hardBlockers.length===0&&v.passportSourceCurrent!==false;
   const passportButton=generator.passportId&&generator.passportVersion&&generator.selectedLotId
    ?'<button class="copy" type="button" data-open-passport-editor>Открыть в редакторе паспорта</button>':"";
   return '<article class="result" data-version-id="'+esc(v.id)+'"><div class="result-top"><span class="angle">'+esc(v.angle||"СОХРАНЁННАЯ ВЕРСИЯ")+'</span><span class="verdict '+(v.complianceStatus==="BLOCKED"?"block":v.complianceStatus==="REVIEW"?"review":"ok")+'">'+esc(v.complianceStatus)+'</span>'+(v.selected?" · ВЫБРАННЫЙ":"")+'</div>'+
    '<div class="facts"><strong>Редакторская проверка:</strong> '+esc(v.complianceStatus)+' · <strong>New Build Acceptance:</strong> '+esc(acceptanceLabel)+' · <strong>Решение менеджера:</strong> '+esc(reviewLabel)+'</div>'+
    (acceptance?'<p class="hint">Оценка: '+esc(String(acceptance.score))+'/'+esc(String(acceptance.maximumScore))+' · блокеров: '+esc(String((acceptance.hardBlockers||[]).length))+(acceptance.hardBlockers?.length?' · '+esc(acceptance.hardBlockers.join("; ")):"")+'</p>':'<p class="hint">Отчёт New Build Acceptance не сохранён для этой версии. Решение о допуске к публикации недоступно.</p>')+
    (review?'<p class="hint">Решение: '+esc(review.decision)+' · '+esc(review.reviewerLabel)+' · '+esc(new Date(review.recordedAt).toLocaleString("ru-RU"))+'<br>'+esc(review.rationale)+'</p>':'<p class="hint">Менеджер ещё не зафиксировал решение. Выбор основного варианта не является одобрением публикации.</p>')+
+   (v.passportSourceCurrent===false?'<p class="hint">Паспорт ЖК обновлён после создания этой версии. Прежнее решение менеджера сохраняется в истории, но допуск к ручной публикации недействителен до повторной генерации и проверки.</p>':"")+
    (Array.isArray(v.operatorReviewHistory)&&v.operatorReviewHistory.length?'<details><summary>История решений менеджера ('+v.operatorReviewHistory.length+')</summary><ol>'+v.operatorReviewHistory.map(item=>'<li><strong>'+esc(item.decision)+'</strong> · '+esc(item.reviewerLabel)+' · '+esc(new Date(item.recordedAt).toLocaleString("ru-RU"))+'<p>'+esc(item.rationale)+'</p></li>').join("")+'</ol></details>':"")+
    '<input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea>'+
    '<div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button><button class="copy" type="button" data-select>Выбрать основной</button><button class="copy" type="button" data-assign>Зафиксировать применение</button>'+passportButton+'</div>'+
