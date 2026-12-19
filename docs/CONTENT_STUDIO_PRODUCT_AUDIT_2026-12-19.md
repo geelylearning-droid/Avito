@@ -131,3 +131,19 @@ Measure the real task time and the number of manual corrections during operator 
 5. Conduct browser/operator acceptance with a synthetic fixture first, then repeat with user-supplied verified material when available.
 
 **Definition of done:** the manager can complete and accept a usable draft in one coherent workflow. More analytics, automation or test coverage is not a substitute.
+
+
+## Implementation progress — 2026-12-19
+
+- The passport workspace was moved to the first screen immediately below the Content Studio header. A short three-step navigation now links to passport intake, fact review and passport-backed generation. The general listing form is explicitly presented as an alternative path, not the primary new-build workflow.
+- Passport-generated variants are now editable in place. The edit action submits the original version ID, exact passport version, selected lot and editorial angle.
+- The new `POST /api/property-passport/review-edit` path verifies the immutable passport version and source draft linkage, rebuilds the same verified-fact input, reruns the existing `createReviewedVariants` pipeline (Copy Critic + New Build Acceptance) without making a second model-generation request, and saves the result as a new content version. The prior version remains intact; publication is never triggered.
+- Initial passport-generated drafts now retain selected lot and construction-stage metadata needed for subsequent review. Existing drafts without the newer selected-lot metadata remain reviewable when their property ID and passport/version linkage match.
+- This is implementation progress, not operator acceptance. The new path still requires a configured database and a browser-level acceptance pass. No live OpenAI request was made.
+- GitHub Actions did not report a run for these direct main-branch commits. The linked GitHub integration creates commits with a token that does not trigger Actions; therefore typecheck/test status for these commits is **not verified**. Do not interpret absence of a run as success.
+
+### Remaining next steps
+
+1. Add clear copy/export controls for title, structured characteristics and description.
+2. Ensure the saved edited revision can be reopened from history and its status is visible without conflating editorial PASS with human publication approval.
+3. Complete browser/operator acceptance in a configured environment; record real blockers rather than adding speculative modules.
