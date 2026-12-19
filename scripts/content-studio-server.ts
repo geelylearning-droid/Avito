@@ -120,10 +120,13 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
   <div class="results-head"><h2>Паспорт ЖК — загрузка и разбор документа</h2><span class="muted">Отдельный черновик паспорта</span></div>
   <div class="panel" style="position:static;max-width:none">
     <p class="hint" style="margin-top:0">Создайте паспорт, загрузите DOCX до 5 МБ и вручную сопоставьте фрагменты с характеристиками. Ничего не подтверждается автоматически.</p>
-    <div class="twocol" style="margin-bottom:16px">
-      <div class="field"><label for="passport-open-id">Открыть существующий паспорт по ID</label><input id="passport-open-id" maxlength="160" placeholder="ID паспорта"></div>
-      <div class="field" style="display:flex;align-items:end"><button class="copy" id="passport-open" type="button" style="width:100%">Открыть паспорт</button></div>
-    </div>    <div class="twocol">
+    <details class="result" style="margin-bottom:16px;padding:12px 16px">
+      <summary style="cursor:pointer;font-size:12px;color:#66705f">Открыть паспорт по ID — ручной способ</summary>
+      <div class="twocol" style="margin-top:12px">
+        <div class="field"><label for="passport-open-id">ID паспорта</label><input id="passport-open-id" maxlength="160" placeholder="ID паспорта"></div>
+        <div class="field" style="display:flex;align-items:end"><button class="copy" id="passport-open" type="button" style="width:100%">Открыть паспорт</button></div>
+      </div>
+    </details><div class="twocol">
       <div class="field"><label for="passport-recent-list">Недавние паспорта</label><select id="passport-recent-list" class="field"><option value="">Обновите список паспортов</option></select></div>
       <div class="field" style="display:flex;align-items:end"><button class="copy" id="passport-refresh-list" type="button" style="width:100%">Обновить список</button></div>
     </div>
@@ -157,9 +160,9 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <button class="copy" id="passport-approve-version" type="button" disabled>Утвердить текущую версию паспорта</button>
         <p class="hint" id="passport-approval-status" aria-live="polite">Откройте паспорт, чтобы проверить возможность утверждения.</p>
       </div>
-      <div class="result" style="margin-top:18px" id="passport-lead-magnet-panel">
-        <h3>Материал для покупателя</h3>
-        <p class="hint">Привяжите уже существующий артефакт из паспорта. Потребуются подтверждённые права, ответственный за выдачу и реальный SLA ответа в чате Avito. После сохранения создаётся новая DRAFT-версия, которую нужно утвердить отдельно.</p>
+      <details class="result" style="margin-top:18px;padding:18px" id="passport-lead-magnet-panel">
+        <summary style="cursor:pointer;font-weight:700">Материал для покупателя — необязательно</summary>
+        <p class="hint">Откройте этот раздел, только если у вас уже есть готовый материал для отправки покупателю. Потребуются подтверждённые права, ответственный за выдачу и реальный SLA ответа в чате Avito. После сохранения создаётся новая DRAFT-версия, которую нужно утвердить отдельно.</p>
         <div class="field"><label for="passport-lead-magnet-artifact">Существующий артефакт</label><select id="passport-lead-magnet-artifact"><option value="">Откройте паспорт</option></select></div>
         <div class="field"><label for="passport-lead-magnet-subject">К какому объекту относится</label><select id="passport-lead-magnet-subject"><option value="">Откройте паспорт</option></select></div>
         <div class="twocol">
@@ -177,7 +180,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         </div>
         <button class="copy" id="passport-lead-magnet-save" type="button" disabled>Привязать материал к паспорту</button>
         <p class="hint" id="passport-lead-magnet-status" aria-live="polite">Откройте паспорт, чтобы выбрать артефакт.</p>
-      </div>
+      </details>
       <div class="result" style="margin-top:18px" id="passport-fact-registry">
         <div class="results-head"><h3>Реестр фактов и доказательств</h3><button class="copy" type="button" id="passport-facts-refresh">Обновить</button></div>
         <p class="hint">Реестр показывает факты выбранной версии паспорта. По умолчанию открывается последняя версия; исторические версии доступны только для чтения. Статус кандидата не означает подтверждение.</p>
