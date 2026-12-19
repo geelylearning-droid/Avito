@@ -187,3 +187,10 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Export now refuses to copy edited-but-unsaved title/description/full-list text. The comparison baseline is tied to the exact saved version and advances only after successful re-review; generated and history-restored cards both restore that baseline.
 - Full export reads structured characteristics from the same version card. Reopened history cards now also expose a separate characteristics-only copy action, using the same card-local source.
 - Browser clipboard behavior, PostgreSQL runtime persistence and operator acceptance remain deferred; CI success is repository-level evidence only.
+
+
+## Historical export actions — CI verification — 2026-12-19
+
+- GitHub Actions run `50508611023` passed both `repository-sanity` and `typecheck-and-tests` after adding the structured-characteristics copy action to reopened history cards.
+- The action is inside the exact history-version card and uses the existing card-scoped copy handler. The full-list action remains card-scoped as well.
+- This confirms repository-level typecheck and regression coverage; browser clipboard and PostgreSQL runtime acceptance remain deferred.
