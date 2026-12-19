@@ -48,7 +48,8 @@ test("passport export status refreshes from the manager decision for the exact v
   assert.ok(helper.includes('card.getAttribute("data-version-id")'), "review status must be matched by exact content version ID");
   assert.ok(helper.includes('version.operatorReview?.decision||"NOT_REVIEWED"'), "the visible status must use the persisted manager decision");
   assert.ok(helper.includes('automated&&decision==="APPROVED"'), "publication approval must require both automated readiness and manager approval");
-  assert.ok(helper.includes('публикация: "+(publicationApproved?"одобрена менеджером":"запрещена")'), "the export must visibly distinguish approved and prohibited publication");
+  assert.ok(helper.includes('допуск к ручной публикации: "+(publicationApproved?"одобрен":"не одобрен")'), "the export must distinguish approval from actual publication");
+  assert.ok(helper.includes('размещение на Avito: вручную.'), "the export must not imply that Avito placement happened automatically");
   const rendererStart = source.indexOf("function renderVersions(versions)");
   const rendererEnd = source.indexOf('cards.addEventListener("click"', rendererStart);
   assert.ok(source.slice(rendererStart, rendererEnd).includes("passportRefreshExportReviewStatus(versions)"), "loading or refreshing version history must refresh the passport export status");
