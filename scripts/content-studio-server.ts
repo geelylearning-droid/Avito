@@ -702,6 +702,20 @@ function passportRefreshExportReviewStatus(versions){
   }
  });
 }
+function passportInvalidateExportCardsForPassport(passportId,latestVersion){
+ const cards=document.querySelectorAll('#passport-copy-results article[data-passport-id]');
+ cards.forEach(card=>{
+  if(card.getAttribute("data-passport-id")!==passportId)return;
+  const sourceVersion=Number(card.getAttribute("data-passport-version"));
+  const sourceStale=!Number.isInteger(sourceVersion)||sourceVersion!==Number(latestVersion);
+  card.setAttribute("data-passport-source-current",sourceStale?"false":"true");
+  card.querySelectorAll("button[data-copy-passport]").forEach(button=>{button.disabled=sourceStale;});
+  if(sourceStale){
+   const status=card.querySelector("[data-version-export-status]")||card.querySelector("[data-passport-edit-status]");
+   if(status&&!status.textContent.includes("копирование заблокировано"))status.textContent+=" · Паспорт обновлён: копирование заблокировано до новой генерации.";
+  }
+ });
+}
 function renderVersions(versions){
  activeHistory=versions;
  passportRefreshExportReviewStatus(versions);
@@ -1316,6 +1330,7 @@ async function passportRefreshVersions(){
  try{
   const response=await fetch('/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/versions',{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить версии паспорта");
+  passportInvalidateExportCardsForPassport(passportWorkspaceState.passportId,data.version);
   const versionSelect=document.getElementById("passport-facts-version");
   versionSelect.innerHTML='<option value="">Последняя версия</option>'+(data.versions||[]).map(v=>'<option value="'+esc(String(v.version))+'">v'+esc(String(v.version))+' · '+esc(v.status)+' · '+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+'</option>').join("");
   versionSelect.value="";
