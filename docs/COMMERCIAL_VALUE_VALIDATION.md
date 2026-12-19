@@ -106,11 +106,11 @@ Already present in the repository:
 Not yet demonstrated:
 - real authorized Avito/CRM/accounting source coverage and reconciliation;
 - authoritative proof of which creative version was actually delivered;
-- actual operator active-time capture and loaded labor cost per task;
+- loaded labor cost per task and validation of operator time-capture accuracy;
 - a real manual-vs-system productivity comparison;
 - a mature pilot showing incremental qualified leads, deals or contribution margin.
 
-The most material newly identified measurement gap is **labor effort per listing**. Do not build another analytics engine. First reuse existing event/version history and add only the minimum operator time/cost capture needed to measure the stages above, once the baseline workflow is agreed.
+A first minimal capture mechanism now exists: Content Studio records server-timestamped operator work sessions by property and task category, with one active session per operator and per-task totals. It is manual active-time capture, not passive activity detection; accuracy depends on operators starting/stopping consistently. Do not build another analytics engine. The remaining gap is to validate the task taxonomy and timer discipline against a measured manual baseline, then add authoritative loaded labor costs only when agency accounting inputs are available.
 
 ## Explicit non-actions
 
