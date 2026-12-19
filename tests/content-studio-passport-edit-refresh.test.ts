@@ -241,3 +241,16 @@ test("passport-backed export blocks every copy action after its source passport 
   const reviewHandler = source.slice(reviewStart, reviewStart+700);
   assert.ok(reviewHandler.includes('card.setAttribute("data-passport-source-current","true")'), "a successful re-review against the current passport must restore export availability");
 });
+
+
+test("overlapping passport history refreshes cannot restore an older source freshness state", () => {
+  assert.ok(source.includes("passportVersionsRefreshSequence=0"), "passport history refreshes must have a monotonic request sequence");
+  const refreshStart = source.indexOf("async function passportRefreshVersions()");
+  const refreshEnd = source.indexOf('document.getElementById("passport-open").addEventListener', refreshStart);
+  const refresh = source.slice(refreshStart, refreshEnd);
+  assert.ok(refresh.includes("const requestSequence=++passportVersionsRefreshSequence"), "each refresh must receive a newer sequence");
+  assert.ok(refresh.includes("const requestedPassportId=passportWorkspaceState.passportId"), "each refresh must bind to the passport that initiated it");
+  assert.ok(refresh.includes("requestSequence!==passportVersionsRefreshSequence||passportWorkspaceState?.passportId!==requestedPassportId"), "late responses must be ignored after a newer request or passport switch");
+  assert.ok(refresh.indexOf("requestSequence!==passportVersionsRefreshSequence") < refresh.indexOf("passportInvalidateExportCardsForPassport"), "stale responses must be rejected before they can change export eligibility");
+  assert.ok(refresh.includes("if(requestSequence===passportVersionsRefreshSequence&&passportWorkspaceState?.passportId===requestedPassportId)"), "stale failures must not overwrite the current passport status");
+});
