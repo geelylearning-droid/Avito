@@ -2487,6 +2487,8 @@ const server = createServer(async (req, res) => {
         leadMagnet: {
           ownerId: raw.ownerId.trim(),
           approvalStatus: "APPROVED",
+          approvedBy: accessUsername,
+          approvedAt: now,
           validUntil: raw.validUntil,
           deliveryChannels: ["AVITO_CHAT"],
           deliverableSummary: raw.deliverableSummary.trim(),
