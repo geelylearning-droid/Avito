@@ -460,4 +460,6 @@ test("lead-magnet attachment endpoint binds explicit rights, owner, validity and
   assert.ok(source.includes('confirmRights:true,confirmApproval:true'));
   const copywriter = readFileSync(new URL("../src/application/content/passport-newbuild-copywriter.ts", import.meta.url), "utf8");
   assert.ok(copywriter.includes("readyLeadMagnetsFromPassportVersion"), "approved passport assets must enter the existing copywriter pipeline");
+  const aiCopywriter = readFileSync(new URL("../src/application/content/ai-copywriter.ts", import.meta.url), "utf8");
+  assert.ok(aiCopywriter.includes("leadMagnetAttestations"), "the generated content version must retain the exact operational asset evidence for re-review");
 });
