@@ -465,8 +465,11 @@ test("lead-magnet attachment endpoint binds explicit rights, owner, validity and
   assert.ok(aiCopywriter.includes("leadMagnetAttestations"), "the generated content version must retain the exact operational asset evidence for re-review");
 });
 
-test("passport generation does not ask the manager to compare or rank marketing variants", () => {
-  assert.ok(!source.includes("passportRenderVariantComparison"), "manager-facing variant comparison is intentionally absent");
-  assert.ok(!source.includes("data-variant-comparison"), "no variant-ranking panel should be rendered");
-  assert.ok(source.includes("(data.variants||[]).map(variant=>passportRenderCopyVariant"), "generated variants still pass through the existing copy and review cards");
+test("manager UI does not expose experiment setup, metric entry or variant ranking", () => {
+  for (const control of ["title-experiment-panel", "description-experiment-panel", "title-experiment-candidates", "description-experiment-snapshots", "description-metric-artifact-file", "passportRenderVariantComparison", "data-variant-comparison"]) {
+    assert.ok(!source.includes(control), "manager-facing UI must not expose " + control);
+  }
+  assert.ok(source.includes("/api/title-experiments/plan"), "existing title experiment backend is retained for future system orchestration");
+  assert.ok(source.includes("/api/description-experiments/plan"), "existing description experiment backend is retained for future system orchestration");
+  assert.ok(source.includes("(data.variants||[]).map(variant=>passportRenderCopyVariant"), "the current grounded generation and review path remains intact");
 });
