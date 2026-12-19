@@ -137,9 +137,9 @@ const CTA_SENTENCE_PATTERNS = [
   /(?:^|[^а-яё])приходите\s+на\s+просмотр/i,
   /(?:^|[^а-яё])получ[а-яё]*[^.!?\n]{0,60}(?:презентац|видеообзор|планировк)/i,
   /(?:^|[^а-яё])уточн[а-яё]*/i,
-  /(?:^|[^а-яё])спрос[а-яё]*/i,
+  /(?:^|[^а-яё])спроси[а-яё]*/i,
 ];
-const CTA_ACTIONS = /(?:^|[^а-яё])(?:напиш[а-яё]*|позвон[а-яё]*|свяж[а-яё]*|зада[а-яё]*|запиш[а-яё]*|приходите|получ[а-яё]*|уточн[а-яё]*|спрос[а-яё]*)(?=$|[^а-яё])/gi;
+const CTA_ACTIONS = /(?:^|[^а-яё])(?:напиш[а-яё]*|позвон[а-яё]*|свяж[а-яё]*|зада[а-яё]*|запиш[а-яё]*|приходите|получ[а-яё]*|уточн[а-яё]*|спроси[а-яё]*)(?=$|[^а-яё])/gi;
 
 /** Returns only sentences recognized as CTA candidates; body copy is not part of CTA counting. */
 export function extractCtaSentences(description: string): string[] {
@@ -716,9 +716,15 @@ function analyzeQuality(
   const ctaPresent = ctaSentences.length > 0;
   const ctaIsFinal = ctaPresent && CTA_SENTENCE_PATTERNS.some((pattern) => pattern.test(sentences.at(-1) ?? ""));
   const ctaExamples = ctaSentences.map((sentence) => sentence.slice(0, 180));
-  const proposedLeadMagnetKinds = LEAD_MAGNET_OFFERS
+  const detectedLeadMagnetKinds = LEAD_MAGNET_OFFERS
     .filter((item) => item.pattern.test(description) || item.reverse.test(description))
     .map((item) => item.kind);
+  // A floor-plan reference inside the contents of a requested presentation is
+  // a component of that presentation, not a second independently promised asset.
+  const presentationContainsFloorPlan = detectedLeadMagnetKinds.includes("PRESENTATION") &&
+    /презентац[а-яё]*[^.!?\n]{0,100}(?:планировк[а-яё]*|схем[а-яё]* квартиры)/i.test(description);
+  const proposedLeadMagnetKinds = detectedLeadMagnetKinds.filter((kind) =>
+    !(kind === "FLOOR_PLAN" && presentationContainsFloorPlan));
   const readyAssets = assets.filter((asset) => asset.ready && asset.approved && asset.deliverable);
   const leadMagnetIssues = proposedLeadMagnetKinds
     .filter((kind) => !readyAssets.some((asset) => asset.kind === kind))

@@ -1,5 +1,6 @@
 import type { Property } from "../../domain/model.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
+import type { ReadyLeadMagnet } from "./description-intelligence.js";
 import type { CopyVariant, CopywriterModel } from "./ai-copywriter.js";
 import { createReviewedVariants } from "./content-pipeline.js";
 import { critiqueCopy } from "./copy-critic.js";
@@ -27,6 +28,7 @@ type Scenario = {
   property: Property;
   facts: VerifiedPropertyFact[];
   displayedCharacteristics: string[];
+  leadMagnetAssets: ReadyLeadMagnet[];
   variants: CopyVariant[];
 };
 
@@ -42,6 +44,7 @@ function makeScenario(input: {
   buyerBrief: Scenario["buyerBrief"];
   factValues: Array<[string, string | number]>;
   displayedCharacteristics: string[];
+  leadMagnetAsset: ReadyLeadMagnet;
   variants: CopyVariant[];
 }): Scenario {
   return {
@@ -70,6 +73,7 @@ function makeScenario(input: {
     },
     facts: input.factValues.map(([key, value]) => ({ key, value, provenance })),
     displayedCharacteristics: input.displayedCharacteristics,
+    leadMagnetAssets: [input.leadMagnetAsset],
     variants: input.variants.map((variant) => ({
       ...variant,
       strategyMap: {
@@ -100,6 +104,7 @@ const scenarios: Scenario[] = [
       preferences: ["Лоджия", "Невысокий этаж"],
       concerns: ["Что входит в черновую отделку?", "Какой будет ежемесячный ипотечный платёж?"],
     },
+    leadMagnetAsset: { kind: "PRESENTATION", title: "Планировка и сведения об отделке", ready: true, approved: true, deliverable: true, deliverySla: "в течение 15 минут", deliverableSummary: "планировку с размерами и типом отделки" },
     factValues: [
       ["rooms", 1], ["areaM2", 33.2], ["floor", 2], ["floorsTotal", 24],
       ["kitchenAreaM2", 16.8], ["bedroomAreaM2", 10.4], ["loggia", "есть"],
@@ -111,20 +116,20 @@ const scenarios: Scenario[] = [
       {
         angle: "FACT_FIRST",
         title: "ЖК Северный парк: 1-комнатная квартира",
-        description: "Кухня-гостиная 16,8 м² и отдельная спальня 10,4 м² дают два самостоятельных пространства вместо одной общей комнаты. Напишите в чат, если хотите обсудить планировку и условия покупки.",
+        description: "Кухня-гостиная 16,8 м² и отдельная спальня 10,4 м² дают два самостоятельных пространства вместо одной общей комнаты. Напишите в чат «ПЛАН», чтобы получить презентацию: планировку с размерами и типом отделки, в течение 15 минут.",
         usedFactKeys: ["complexName", "rooms", "kitchenAreaM2", "bedroomAreaM2"],
         strategyMap: { buyerNeed: null, primaryArgument: "Отдельная спальня отвечает обязательному требованию первой покупки.", supportingFactKeys: ["kitchenAreaM2", "bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать разделение зон, затем предложить обсудить планировку." },
       },
       {
         angle: "LIFESTYLE",
         title: "Отдельная спальня и своя общая зона",
-        description: "Кухня-гостиная 16,8 м² подходит для приготовления еды и отдыха, а отдельная спальня 10,4 м² остаётся самостоятельным местом для сна. Такое разделение особенно важно, когда покупатель переезжает из аренды и выбирает первое собственное жильё. Напишите в чат, чтобы обсудить планировку.",
+        description: "Кухня-гостиная 16,8 м² подходит для приготовления еды и отдыха, а отдельная спальня 10,4 м² остаётся самостоятельным местом для сна. Такое разделение особенно важно, когда покупатель переезжает из аренды и выбирает первое собственное жильё. Напишите в чат «ПЛАН», чтобы получить презентацию: планировку с размерами и типом отделки, в течение 15 минут.",
         usedFactKeys: ["kitchenAreaM2", "bedroomAreaM2"],
       },
       {
         angle: "INVESTMENT",
         title: "Параметры покупки в ЖК Северный парк",
-        description: "Для оценки покупки можно начать с планировки: отдельная спальня 10,4 м² и кухня-гостиная 16,8 м². До финансового решения отдельно сопоставьте первоначальный взнос, ипотечный платёж и остальные расходы. Напишите в чат, чтобы обсудить известные параметры.",
+        description: "Для оценки покупки можно начать с планировки: отдельная спальня 10,4 м² и кухня-гостиная 16,8 м². До финансового решения отдельно сопоставьте первоначальный взнос, ипотечный платёж и остальные расходы. Напишите в чат «ПЛАН», чтобы получить презентацию: планировку с размерами и типом отделки, в течение 15 минут.",
         usedFactKeys: ["bedroomAreaM2", "kitchenAreaM2"],
       },
     ],
@@ -145,6 +150,7 @@ const scenarios: Scenario[] = [
       preferences: ["Кладовая", "Двор без машин"],
       concerns: ["Как проходит маршрут до школы?", "Что входит в white-box отделку?"],
     },
+    leadMagnetAsset: { kind: "PRESENTATION", title: "Схема семейной планировки", ready: true, approved: true, deliverable: true, deliverySla: "в течение 15 минут", deliverableSummary: "схему планировки с размерами и распределением комнат" },
     factValues: [
       ["complexName", "ЖК Речной квартал"], ["rooms", 2], ["areaM2", 61.4],
       ["floor", 5], ["floorsTotal", 17], ["kitchenLivingAreaM2", 19.6],
@@ -157,19 +163,19 @@ const scenarios: Scenario[] = [
       {
         angle: "FACT_FIRST",
         title: "ЖК Речной квартал: две отдельные спальни",
-        description: "Планировка предусматривает две спальни и общую кухню-гостиную. Это позволяет не превращать общую комнату в единственное пространство для всех домашних сценариев. Напишите в чат, чтобы обсудить планировку.",
+        description: "Планировка предусматривает две спальни и общую кухню-гостиную. Это позволяет не превращать общую комнату в единственное пространство для всех домашних сценариев. Напишите в чат «ПЛАН», чтобы получить презентацию: схему планировки с размерами и распределением комнат, в течение 15 минут.",
         usedFactKeys: ["complexName", "rooms", "kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"],
       },
       {
         angle: "LIFESTYLE",
         title: "Общая зона и две отдельные комнаты",
-        description: "Кухня-гостиная 19,6 м² может стать общей зоной для еды и отдыха. Спальни 14,2 м² и 11,8 м² остаются отдельными комнатами — у каждого сценария есть своё пространство. Напишите в чат, чтобы обсудить планировку.",
+        description: "Кухня-гостиная 19,6 м² может стать общей зоной для еды и отдыха. Спальни 14,2 м² и 11,8 м² остаются отдельными комнатами — у каждого сценария есть своё пространство. Напишите в чат «ПЛАН», чтобы получить презентацию: схему планировки с размерами и распределением комнат, в течение 15 минут.",
         usedFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"],
       },
       {
         angle: "INVESTMENT",
         title: "Сопоставьте параметры семейной покупки",
-        description: "Перед финансовым решением важно отдельно оценить цену, расходы на сделку и условия финансирования. По самой планировке подтверждены две отдельные спальни и общая кухня-гостиная; данных об инвестиционной доходности нет. Напишите в чат, чтобы обсудить параметры покупки.",
+        description: "Перед финансовым решением важно отдельно оценить цену, расходы на сделку и условия финансирования. По самой планировке подтверждены две отдельные спальни и общая кухня-гостиная; данных об инвестиционной доходности нет. Напишите в чат «ПЛАН», чтобы получить презентацию: схему планировки с размерами и распределением комнат, в течение 15 минут.",
         usedFactKeys: ["bedroomOneAreaM2", "bedroomTwoAreaM2", "kitchenLivingAreaM2"],
       },
     ],
@@ -190,6 +196,7 @@ const scenarios: Scenario[] = [
       preferences: ["Близость к университету"],
       concerns: ["Арендная ставка", "Вакантность", "Налоги и расходы на управление", "Окупаемость"],
     },
+    leadMagnetAsset: { kind: "PRESENTATION", title: "Таблица параметров для инвестиционного анализа", ready: true, approved: true, deliverable: true, deliverySla: "в течение 15 минут", deliverableSummary: "таблицу исходных параметров и недостающих показателей для анализа" },
     factValues: [
       ["complexName", "ЖК Маяк"], ["areaM2", 26.8], ["floor", 14],
       ["floorsTotal", 25], ["priceRubles", 6450000], ["universityDistanceM", 900],
@@ -199,19 +206,19 @@ const scenarios: Scenario[] = [
       {
         angle: "FACT_FIRST",
         title: "ЖК Маяк: студия с параметрами для сравнения",
-        description: "Университет указан на расстоянии 900 м от комплекса. Это один из исходных параметров для дальнейшего сравнения локации; время в пути и арендный спрос не подтверждены. Напишите в чат, чтобы обсудить известные характеристики.",
+        description: "Университет указан на расстоянии 900 м от комплекса. Это один из исходных параметров для дальнейшего сравнения локации; время в пути и арендный спрос не подтверждены. Напишите в чат «СРАВНЕНИЕ», чтобы получить презентацию: таблицу исходных параметров и недостающих показателей для анализа, в течение 15 минут.",
         usedFactKeys: ["complexName", "areaM2", "floor", "universityDistanceM"],
       },
       {
         angle: "LIFESTYLE",
         title: "Компактный формат рядом с университетом",
-        description: "Расстояние до университета в исходных данных — 900 м. Этого недостаточно, чтобы утверждать конкретное время пешего пути или удобство маршрута, но параметр можно включить в сравнение локаций. Напишите в чат, чтобы обсудить объект.",
+        description: "Расстояние до университета в исходных данных — 900 м. Этого недостаточно, чтобы утверждать конкретное время пешего пути или удобство маршрута, но параметр можно включить в сравнение локаций. Напишите в чат «СРАВНЕНИЕ», чтобы получить презентацию: таблицу исходных параметров и недостающих показателей для анализа, в течение 15 минут.",
         usedFactKeys: ["universityDistanceM"],
       },
       {
         angle: "INVESTMENT",
         title: "Цена входа известна, доходность — нет",
-        description: "Для предварительного анализа известны цена объекта и расстояние до университета — 900 м. Данных об арендной ставке, вакантности, налогах, управлении и расходах пока нет, поэтому вывод об окупаемости делать рано. Напишите в чат, чтобы обсудить исходные параметры.",
+        description: "Для предварительного анализа известны цена объекта и расстояние до университета — 900 м. Данных об арендной ставке, вакантности, налогах, управлении и расходах пока нет, поэтому вывод об окупаемости делать рано. Напишите в чат «СРАВНЕНИЕ», чтобы получить презентацию: таблицу исходных параметров и недостающих показателей для анализа, в течение 15 минут.",
         usedFactKeys: ["priceRubles", "universityDistanceM"],
       },
     ],
@@ -245,6 +252,7 @@ async function reviewScenario(scenario: Scenario) {
     facts: scenario.facts,
     newBuild: true,
     buyerBrief: scenario.buyerBrief,
+    leadMagnetAssets: scenario.leadMagnetAssets,
     displayedCharacteristics: scenario.displayedCharacteristics,
   });
   return {
@@ -254,6 +262,12 @@ async function reviewScenario(scenario: Scenario) {
       name: scenario.name + " — " + scenario.property.complex,
       label: "СИНТЕТИЧЕСКИЕ ДАННЫЕ · НЕ ДЛЯ ПУБЛИКАЦИИ",
       buyerBrief: scenario.buyerBrief,
+      leadMagnet: {
+        title: scenario.leadMagnetAssets[0]?.title,
+        deliverableSummary: scenario.leadMagnetAssets[0]?.deliverableSummary,
+        deliverySla: scenario.leadMagnetAssets[0]?.deliverySla,
+        readiness: "SYNTHETIC_READY_FOR_TEST_ONLY",
+      },
       property: {
         rooms: scenario.property.rooms,
         areaM2: scenario.property.areaM2,
@@ -311,6 +325,7 @@ export async function reviewSyntheticContentStudioEdit(input: {
     facts: scenario.facts,
     newBuild: true,
     buyerBrief: scenario.buyerBrief,
+    leadMagnetAssets: scenario.leadMagnetAssets,
     displayedCharacteristics: scenario.displayedCharacteristics,
   });
   const selected = generated.find((item) => item.angle === input.angle);
@@ -322,12 +337,14 @@ export async function reviewSyntheticContentStudioEdit(input: {
     newBuild: true,
     angle: input.angle,
     buyerBrief: scenario.buyerBrief,
+    leadMagnetAssets: scenario.leadMagnetAssets,
     displayedCharacteristics: scenario.displayedCharacteristics,
   });
   const newBuildAcceptance = evaluateNewBuildCopyAcceptance({
     content,
     facts: scenario.facts,
     buyerBrief: scenario.buyerBrief,
+    leadMagnetAssets: scenario.leadMagnetAssets,
   });
   content.complianceStatus =
     critique.verdict === "BLOCK" ? "BLOCKED" :

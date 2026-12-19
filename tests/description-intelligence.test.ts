@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analyzeDescriptionIntelligence } from "../src/application/content/description-intelligence.js";
+import { analyzeDescriptionIntelligence, countPrimaryCtaActions, extractCtaSentences } from "../src/application/content/description-intelligence.js";
 import { analyzeSemanticCoverage } from "../src/application/content/semantic-intelligence.js";
 import type { ContentVersion } from "../src/domain/model.js";
 
@@ -11,6 +11,12 @@ const facts = [
   { key: "layout", value: "кухня-гостиная 18 м²", provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
   { key: "transport", value: "12 минут пешком до метро", provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
 ];
+test("CTA detection does not mistake the noun арендный спрос for a buyer action", () => {
+  const description = "Это исходный параметр для сравнения локации; арендный спрос пока не подтверждён. Спросите менеджера в чате о составе расчёта.";
+  assert.deepEqual(extractCtaSentences(description), ["Спросите менеджера в чате о составе расчёта"]);
+  assert.equal(countPrimaryCtaActions(description), 1);
+});
+
 function content(description: string, claims: ContentVersion["claims"] = []): ContentVersion {
   return { id: "c1", propertyId: "p1", title: "2-комнатная квартира, 56 м²", description, sellingPoints: [], claims, complianceStatus: "PENDING", createdAt: at };
 }
