@@ -266,6 +266,6 @@ test("analytics filters support rooms, area, price per square metre and total pr
  assert.deepEqual(filtered.map(x=>x.listingId),["one"]);
  const byRoom=filterListingConversionObservations(rows as any,{rooms:[1,3]});
  assert.equal(byRoom.length,3);
- const normalized={...rows[0],features:{...rows[0].features,propertyType:"APARTMENT",complex:"ЖК ТЕСТ"}};
+ const normalized={...rows[0]!,features:{...rows[0]!.features,propertyType:"APARTMENT",complex:"ЖК ТЕСТ"}};
  assert.equal(filterListingConversionObservations([normalized] as any,{propertyType:"apartment",complex:"жк тест"}).length,1);
 });
