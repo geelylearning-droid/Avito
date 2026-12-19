@@ -928,7 +928,7 @@ test("approved passport facts produce three editorial variants with preserved cl
     },
   );
 
-  assert.equal(result.status, "READY_TO_GENERATE");
+  assert.equal(result.status, "READY_TO_GENERATE", JSON.stringify(result.issues));
   assert.equal(result.variants.length, 3);
   assert.deepEqual(result.variants.map((variant) => variant.angle), [
     "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
