@@ -118,3 +118,11 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - The export indicates manager-approved publication only when that same version has `APPROVED`, `PASSED`, `READY`, and zero hard blockers; all other states remain publication-prohibited.
 - Regression coverage added for version lineage, removal of stale acceptance, preservation of the old review record, and live export-status refresh.
 - Browser/database end-to-end acceptance remains deferred; CI is the available automated verification.
+
+
+## Approval is not Avito placement — 2026-12-19
+
+- Corrected the passport export status so manager approval is described as approval for manual publication, not as evidence that the listing has already been published.
+- The status now separately displays automated checks, the manager's decision, approval for manual publication, and the fact that placement on Avito is manual.
+- Manual-publication approval requires the same exact version to have PASSED, READY, zero hard blockers, and an APPROVED manager decision. REJECTED, NEEDS_CHANGES, missing reviews, and failed checks remain unapproved.
+- Added regression assertions to prevent the interface from claiming that Avito placement occurred automatically.
