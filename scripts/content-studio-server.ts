@@ -1165,6 +1165,8 @@ passportCopyResults.addEventListener("click",async(event)=>{
   const verdict=card.querySelector(".verdict");if(verdict){verdict.textContent=data.complianceStatus;verdict.className="verdict "+(data.complianceStatus==="PASSED"?"ok":data.complianceStatus==="BLOCKED"?"block":"review");}
   const issues=data.critique?.issues||[],blockers=data.newBuildAcceptance?.hardBlockers||[];
   const ready=data.complianceStatus==="PASSED"&&data.newBuildAcceptance?.status==="READY"&&blockers.length===0;
+  const exportStatus=card.querySelector("[data-version-export-status]");
+  if(exportStatus)exportStatus.textContent="Версия: "+data.versionId+" · автопроверки: "+(data.automatedChecksPassed?"пройдены":"не пройдены")+" · решение менеджера: не принято · публикация: запрещена.";
   const readiness=data.complianceStatus==="BLOCKED"?"Не готово: есть блокирующие условия.":ready?"Автоматические проверки пройдены. Требуется отдельное решение менеджера.":"Требуется редакторская проверка: есть замечания или недостающие данные.";
   status.textContent="Сохранено как новая версия · "+data.complianceStatus+" · замечаний: "+issues.length+" · блокеров готовности: "+blockers.length+(data.automatedChecksPassed?" · автоматические проверки пройдены":" · автоматические проверки не пройдены")+" · решение менеджера: не принято · публикация: запрещена. Исходная версия сохранена в истории.";
   const readinessNode=card.querySelector("[data-passport-edit-readiness]");
