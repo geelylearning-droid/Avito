@@ -57,7 +57,7 @@ test("passport publication status is consistent across export, history, and reop
   const refreshStart = source.indexOf("function passportRefreshExportReviewStatus");
   const refreshEnd = source.indexOf("function renderVersions", refreshStart);
   assert.ok(source.slice(refreshStart, refreshEnd).includes('card.getAttribute("data-version-id")'), "export refresh must match the exact content version ID");
-  assert.ok(source.slice(refreshStart, refreshEnd).includes("passportPublicationStatus(version).text"), "export cards must use the shared publication status");
+  assert.ok(source.slice(refreshStart, refreshEnd).includes("publication.text"), "export cards must use the shared publication status");
   const rendererStart = source.indexOf("function renderVersions(versions)");
   const rendererEnd = source.indexOf('cards.addEventListener("click"', rendererStart);
   const historyRenderer = source.slice(rendererStart, rendererEnd);
@@ -223,9 +223,10 @@ test("passport-backed export blocks every copy action after its source passport 
   const refreshStart = source.indexOf("function passportRefreshExportReviewStatus");
   const refreshEnd = source.indexOf("function renderVersions", refreshStart);
   const refresh = source.slice(refreshStart, refreshEnd);
-  assert.ok(refresh.includes("version.passportSourceCurrent===false"), "refresh must detect a superseded source passport");
+  assert.ok(refresh.includes("const publication=passportPublicationStatus(version)"), "refresh must derive freshness from the shared exact-version publication status");
+  assert.ok(refresh.includes("publication.sourceCurrent"), "refresh must carry source freshness into the export card");
   assert.ok(refresh.includes('card.setAttribute("data-passport-source-current",sourceStale?"false":"true")'), "refresh must bind freshness to the exact export card");
-  assert.ok(refresh.includes('button.disabled=sourceStale'), "all copy controls must be disabled when the source is stale");
+  assert.ok(refresh.includes("button.disabled=!exportAllowed"), "all copy controls must be disabled unless the exact version is approved and current");
   const invalidatorStart = source.indexOf("function passportInvalidateExportCardsForPassport");
   const invalidatorEnd = source.indexOf("function renderVersions", invalidatorStart);
   const invalidator = source.slice(invalidatorStart, invalidatorEnd);
