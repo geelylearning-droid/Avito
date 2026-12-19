@@ -690,7 +690,7 @@ export function validatePropertyPassportDraft(
     if (media.leadMagnet) {
       const asset = media.leadMagnet;
       const sla = asset.sla;
-      const durationValid = /^(?:в течение\\s+)?\\d+\\s*(?:минут[а-яё]*|час[а-яё]*|рабочих?\\s+дн[а-яё]*)$/i.test(sla.duration);
+      const durationValid = /^(?:в течение\s+)?\d+\s*(?:минут[а-яё]*|час[а-яё]*|рабочих?\s+дн[а-яё]*)$/i.test(sla.duration);
       if (!media.artifactId || media.rightsStatus !== "CONFIRMED" ||
           !isNonEmpty(media.rightsConfirmedBy) || !isValidDate(media.rightsConfirmedAt) ||
           Date.parse(media.rightsConfirmedAt ?? "") > Date.parse(asOf) ||
