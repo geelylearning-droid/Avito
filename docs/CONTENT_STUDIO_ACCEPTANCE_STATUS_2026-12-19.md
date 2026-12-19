@@ -271,4 +271,5 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 
 - DOCX upload and mapping now bind to the passport ID, version and artifact selected when the operator initiated the action. Server routes reject stale expected versions with HTTP 409; UI ignores late responses after a workspace switch.
 - Upload download links use the returned artifact identity and captured passport ID.
-- Focused source regression coverage added. CI verification pending; browser-level switch-during-upload/mapping acceptance remains deferred.
+- Feature commit `4164641a5a83091d8a88d3db7bf5ed2a3188abcb`; UI regression `1d997af5f6d5531f6744edb6e749e55088aa75d8`; API regression `ae45b419305c8c13f46227763d40e8f6e574e106`.
+- CI run `50513813964` (run 4741) passed `repository-sanity` and `typecheck-and-tests`. Browser-level switch-during-upload/mapping acceptance remains deferred.
