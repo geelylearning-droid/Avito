@@ -13,6 +13,45 @@ export interface ReviewedContent {
   newBuildAcceptance?: NewBuildCopyAcceptanceReport;
 }
 
+/**
+ * Ranks already-reviewed drafts for the operator's primary slot.
+ * Safety blockers always lose; among safe drafts, prefer balanced acceptance,
+ * then editorial critique, fewer unresolved issues, and a stable angle tie-break.
+ * This is a deterministic editorial choice, not a conversion-performance claim.
+ */
+export function rankReviewedVariants(variants: readonly ReviewedContent[]): ReviewedContent[] {
+  const verdictRank = (verdict: CritiqueResult["verdict"]): number =>
+    verdict === "PASS" ? 2 : verdict === "REVIEW" ? 1 : 0;
+  const acceptanceRank = (status: NewBuildCopyAcceptanceReport["status"]): number =>
+    status === "READY" ? 2 : status === "NOT_READY" ? 1 : 0;
+  const angleRank: Record<CopyVariant["angle"], number> = {
+    FACT_FIRST: 3,
+    LIFESTYLE: 2,
+    INVESTMENT: 1,
+  };
+  const minimumCriterionScore = (item: ReviewedContent): number => {
+    const criteria = item.newBuildAcceptance?.criteria ?? [];
+    return criteria.length ? Math.min(...criteria.map((criterion) => criterion.score)) : 0;
+  };
+  return [...variants].sort((a, b) => {
+    const safety = verdictRank(b.critique.verdict) - verdictRank(a.critique.verdict);
+    if (safety) return safety;
+    const acceptance = acceptanceRank(b.newBuildAcceptance?.status ?? "NEEDS_DATA") -
+      acceptanceRank(a.newBuildAcceptance?.status ?? "NEEDS_DATA");
+    if (acceptance) return acceptance;
+    const balance = minimumCriterionScore(b) - minimumCriterionScore(a);
+    if (balance) return balance;
+    const score = (b.newBuildAcceptance?.score ?? 0) - (a.newBuildAcceptance?.score ?? 0);
+    if (score) return score;
+    const blockers = (a.newBuildAcceptance?.hardBlockers.length ?? 0) -
+      (b.newBuildAcceptance?.hardBlockers.length ?? 0);
+    if (blockers) return blockers;
+    const issues = a.critique.issues.length - b.critique.issues.length;
+    if (issues) return issues;
+    return angleRank[b.angle] - angleRank[a.angle];
+  });
+}
+
 export interface VariantSimilarityFinding {
   firstAngle: CopyVariant["angle"];
   secondAngle: CopyVariant["angle"];
