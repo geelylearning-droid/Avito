@@ -11,6 +11,62 @@ export interface ReviewedContent {
   newBuildAcceptance?: NewBuildCopyAcceptanceReport;
 }
 
+export interface VariantSimilarityFinding {
+  firstAngle: CopyVariant["angle"];
+  secondAngle: CopyVariant["angle"];
+  similarity: number;
+}
+
+/**
+ * Conservative lexical guardrail for obvious copy reuse between variants.
+ * It deliberately reports REVIEW rather than claiming to understand semantics.
+ * Final CTA sentences are excluded because a shared Avito-chat action is expected.
+ */
+export function findNearDuplicateVariantDescriptions(
+  variants: readonly Pick<CopyVariant, "angle" | "description">[],
+): VariantSimilarityFinding[] {
+  const stopWords = new Set([
+    "и", "в", "во", "на", "с", "со", "по", "для", "из", "к", "ко", "от", "до",
+    "а", "но", "или", "что", "это", "как", "так", "при", "без", "за", "же",
+    "уже", "можно", "будет", "есть", "который", "которая", "которые", "этот",
+    "эта", "эти", "его", "ее", "их", "мы", "вы", "вам", "вас", "покупки",
+    "покупатель", "квартира", "объект",
+  ]);
+  const bigrams = (description: string): Set<string> => {
+    const body = description
+      .split(/(?<=[.!?])\\s+/u)
+      .filter((sentence) => !/(?:напишите|напишем|пишите)\\s+в\\s+чат|\\bчат\\b.*(?:план|расчет|сравнение)/iu.test(sentence))
+      .join(" ")
+      .toLocaleLowerCase("ru")
+      .match(/[\\p{L}\\p{N}]+/gu) ?? [];
+    const tokens = body.filter((token) => token.length > 2 && !stopWords.has(token));
+    const result = new Set<string>();
+    for (let index = 0; index < tokens.length - 1; index += 1) {
+      result.add(tokens[index] + " " + tokens[index + 1]);
+    }
+    return result;
+  };
+  const findings: VariantSimilarityFinding[] = [];
+  for (let left = 0; left < variants.length; left += 1) {
+    for (let right = left + 1; right < variants.length; right += 1) {
+      const a = bigrams(variants[left]!.description);
+      const b = bigrams(variants[right]!.description);
+      if (a.size < 8 || b.size < 8) continue;
+      let shared = 0;
+      for (const phrase of a) if (b.has(phrase)) shared += 1;
+      const similarity = (2 * shared) / (a.size + b.size);
+      if (similarity >= 0.72) {
+        findings.push({
+          firstAngle: variants[left]!.angle,
+          secondAngle: variants[right]!.angle,
+          similarity: Number(similarity.toFixed(3)),
+        });
+      }
+    }
+  }
+  return findings;
+}
+
 export async function createReviewedVariants(
   model: CopywriterModel,
   input: CopywriterInput,
@@ -21,7 +77,7 @@ export async function createReviewedVariants(
     throw new Error("Copywriter returned duplicate content angles");
   }
 
-  return variants.map((variant) => {
+  const reviewed = variants.map((variant) => {
     const content = variantToContentVersion(variant, input);
     const critique = critiqueCopy(content, input.facts, input.searchIntent, {
       newBuild: input.newBuild,
@@ -53,4 +109,28 @@ export async function createReviewedVariants(
       ...(newBuildAcceptance ? { newBuildAcceptance } : {}),
     };
   });
+
+  // Compare the actual descriptions, not just model-supplied strategy metadata.
+  // Shared CTA language is ignored; strong phrase reuse routes the pair to review.
+  const similarityFindings = findNearDuplicateVariantDescriptions(variants);
+  for (const finding of similarityFindings) {
+    for (const angle of [finding.firstAngle, finding.secondAngle]) {
+      const affected = reviewed.find((item) => item.angle === angle);
+      if (!affected) continue;
+      const code = "variant_text_similarity";
+      if (!affected.critique.issues.some((issue) => issue.code === code)) {
+        affected.critique.issues.push({
+          code,
+          severity: "REVIEW",
+          message: `Текст варианта ${finding.firstAngle} слишком близок к ${finding.secondAngle} по формулировкам (сходство фраз ${Math.round(finding.similarity * 100)}%). Разведите аргументы и порядок объяснения, сохранив факты.`,
+          reason: "Несколько вариантов должны давать покупателю разные аргументы, а не повторять один текст с другой маркировкой.",
+          suggestedAction: "Перепишите основную часть этого варианта вокруг отдельной задачи покупателя и другого подтверждённого факта. Общий CTA можно оставить.",
+          route: "BUYER_STRATEGY",
+        });
+      }
+      if (affected.critique.verdict !== "BLOCK") affected.critique.verdict = "REVIEW";
+      if (affected.content.complianceStatus !== "BLOCKED") affected.content.complianceStatus = "REVIEW";
+    }
+  }
+  return reviewed;
 }
