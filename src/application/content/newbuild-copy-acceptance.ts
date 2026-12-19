@@ -3,6 +3,7 @@ import type { VerifiedPropertyFact } from "./content-engine.js";
 import {
   analyzeDescriptionIntelligence,
   countPrimaryCtaActions,
+  extractCtaSentences,
   type BuyerBriefInput,
   type ReadyLeadMagnet,
 } from "./description-intelligence.js";
@@ -165,7 +166,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
       const fact = facts.find((candidate) => candidate.key === key && trusted(candidate));
       return factExpressed(fact, opening);
     }));
-  const ctaActionCount = countPrimaryCtaActions(description);
+  const ctaActionCount = countPrimaryCtaActions(extractCtaSentences(description).join(" "));
   const ctaExactlyOne = ctaActionCount === 1 && intelligence.quality.cta.isFinal;
   const ctaSpecific = !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
   const slaInCopy = !!selectedAsset?.deliverySla &&

@@ -141,6 +141,12 @@ const CTA_SENTENCE_PATTERNS = [
 ];
 const CTA_ACTIONS = /(?:^|[^а-яё])(?:напиш[а-яё]*|позвон[а-яё]*|свяж[а-яё]*|зада[а-яё]*|запиш[а-яё]*|приходите|получ[а-яё]*|уточн[а-яё]*|спрос[а-яё]*)(?=$|[^а-яё])/gi;
 
+/** Returns only sentences recognized as CTA candidates; body copy is not part of CTA counting. */
+export function extractCtaSentences(description: string): string[] {
+  const sentences = description.split(/[.!?]+/u).map((part) => part.trim()).filter(Boolean);
+  return sentences.filter((sentence) => CTA_SENTENCE_PATTERNS.some((pattern) => pattern.test(sentence)));
+}
+
 /** Counts primary buyer actions, not subordinate infinitives explaining how the action is fulfilled. */
 export function countPrimaryCtaActions(text: string): number {
   return [...text.matchAll(CTA_ACTIONS)].filter((match) => {
@@ -704,9 +710,9 @@ function analyzeQuality(
   const hookIsFactBased = trusted.some((fact) => isVerifiedFactExpressedInText(fact, opening));
   const hookType = !opening ? "MISSING" : hookIsFactBased ? "FACTUAL" : "GENERIC";
 
-  const ctaSentences = sentences.filter((sentence) => CTA_SENTENCE_PATTERNS.some((pattern) => pattern.test(sentence)));
+  const ctaSentences = extractCtaSentences(description);
   const genericCta = ctaSentences.some((sentence) => GENERIC_CTA_PATTERNS.some((pattern) => pattern.test(sentence)));
-  const ctaActionCount = countPrimaryCtaActions(description);
+  const ctaActionCount = countPrimaryCtaActions(ctaSentences.join(" "));
   const ctaPresent = ctaSentences.length > 0;
   const ctaIsFinal = ctaPresent && CTA_SENTENCE_PATTERNS.some((pattern) => pattern.test(sentences.at(-1) ?? ""));
   const ctaExamples = ctaSentences.map((sentence) => sentence.slice(0, 180));

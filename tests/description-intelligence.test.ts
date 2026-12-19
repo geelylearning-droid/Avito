@@ -303,6 +303,15 @@ test("generic CTA wording is flagged while a concrete buyer question remains acc
   assert.equal(specific.quality.dimensions.find((item) => item.key === "CTA")?.status, "GOOD");
 });
 
+test("CTA action count ignores action verbs in non-CTA body sentences", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м² позволяет получить больше пространства для общей зоны. После регистрации собственник может получить ключи по акту. Напишите в чат, чтобы договориться о просмотре."),
+    facts,
+  });
+  assert.equal(result.quality.cta.count, 1);
+  assert.equal(result.quality.issues.some((issue) => issue.code === "multiple_cta"), false);
+});
+
 test("CTA must be singular and placed at the end", () => {
   const multiple = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите или позвоните, чтобы договориться о просмотре."),
