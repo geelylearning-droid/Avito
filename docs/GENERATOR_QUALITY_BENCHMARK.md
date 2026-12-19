@@ -251,3 +251,9 @@ Do not average the seven diagnostic dimensions into a new score or convert heuri
 ### Buyer Brief / investment-angle alignment
 
 A price fact is an entry parameter, not proof that the buyer has an investment task. The synthetic first-home and family briefs must not receive an investment-framed variant merely because price is known. A brief that explicitly asks for rental/investment evaluation or financial analysis may support the INVESTMENT angle, while missing rental, vacancy and operating-cost evidence remains visible as a due-diligence gap. “Buying instead of renting” describes a first-home purchase and is not, by itself, investment intent. The deterministic check is a conservative editorial diagnostic, not a conversion predictor.
+
+## Actionable critique and feedback-to-source
+
+The existing Copy Critic now routes each issue to one repair stage and supplies a recommended next action. Content Studio displays this beside the issue message. Routing is advisory and does not change severity or publication gates.
+
+The human-approved process for promoting repeated defects into prompt/skill/reference changes is documented in `docs/COPYWRITER_FEEDBACK_TO_SOURCE.md`. Synthetic examples may test deterministic behavior, but cannot be treated as buyer research or market performance evidence.
