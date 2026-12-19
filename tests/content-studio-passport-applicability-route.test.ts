@@ -114,13 +114,21 @@ test("passport-backed generation exposes and forwards the existing Buyer Brief f
   ]) {
     assert.ok(source.includes('id="' + id + '"'), "Buyer Brief must expose " + id);
   }
-  for (const field of [
-    "buyerSituation", "buyerTrigger", "buyerFinancialContext", "buyerDecisionProgress",
-    "buyerDecisionCriteria", "buyerAlternativesConsidered", "buyerReportedStatements",
-    "buyerObservedActions", "buyerInferences", "buyerHypotheses", "buyerEvidenceSource",
-    "buyerEvidenceCapturedAt",
-  ]) {
-    assert.ok(source.includes(field + ":document.getElementById"), "UI must send " + field);
+  for (const [field, inputId] of [
+    ["buyerSituation", "passport-copy-buyer-situation"],
+    ["buyerTrigger", "passport-copy-buyer-trigger"],
+    ["buyerFinancialContext", "passport-copy-buyer-financial"],
+    ["buyerDecisionProgress", "passport-copy-buyer-progress"],
+    ["buyerDecisionCriteria", "passport-copy-buyer-criteria"],
+    ["buyerAlternativesConsidered", "passport-copy-buyer-alternatives"],
+    ["buyerReportedStatements", "passport-copy-buyer-reported"],
+    ["buyerObservedActions", "passport-copy-buyer-observed"],
+    ["buyerInferences", "passport-copy-buyer-inferences"],
+    ["buyerHypotheses", "passport-copy-buyer-hypotheses"],
+    ["buyerEvidenceSource", "passport-copy-buyer-evidence-source"],
+    ["buyerEvidenceCapturedAt", "passport-copy-buyer-evidence-date"],
+  ] as const) {
+    assert.ok(source.includes(field + ":document.getElementById(\"" + inputId + "\")"), "UI must send " + field);
   }
   assert.ok(route.includes("parseBuyerBriefInput(raw)"), "HTTP route must validate and parse Buyer Brief");
   assert.ok(route.includes("buyerBrief ? { buyerBrief }"), "route must pass the parsed brief into the shared copywriter");
