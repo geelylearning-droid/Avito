@@ -772,9 +772,14 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Scope remains intentionally conservative: phrase-pattern checks catch known empty formulas, not every semantic mismatch. Buyer Brief priority remains a prompt/editorial responsibility; no heuristic claim of full semantic understanding.
 - Regression covers generic CTA rejection, concrete next-step acceptance, subordinate-action counting, and CTA diagnostics across buyer/angle fixtures. No live model call or API spend.
 
-- Reuse the existing seven-dimension Description Intelligence report; do not add a new score or evaluator.
-- Detect a narrow set of explicitly generic CTA phrases (for example, «узнать подробнее», «обсудить объект», «уточнить детали») and mark the existing CTA dimension NEEDS_WORK.
-- Keep concrete buyer-relevant questions/actions valid (for example, asking what work is included in the stated finish); do not require a lead magnet where the property type/profile does not require one.
-- Make the existing new-build publication gate reject a generic CTA even if a ready asset/SLA is otherwise present.
-- Scope is intentionally conservative: phrase-pattern checks catch known empty formulas, not every semantic mismatch. Buyer Brief priority remains a prompt/editorial responsibility; no heuristic claim of full semantic understanding.
-- Regression covers both sides: generic CTA fails, concrete next step passes. No live model call or API spend.
+
+### P1.33 — Scope CTA counting to actual CTA sentences
+
+**Status: MERGED TO `main` in PR #302; repository sanity, TypeScript typecheck and full test suite passed (CI run `50471591038`).**
+
+- Reuse the existing CTA sentence detector when counting primary actions in both Description Intelligence and the new-build acceptance gate.
+- Ordinary description sentences containing verbs such as «получить» no longer inflate the CTA count unless the sentence is itself classified as a CTA candidate.
+- Preserve the single-primary-action rule and ignore subordinate infinitives introduced by «чтобы» / «для».
+- Regression covers ordinary body wording («получить больше пространства», «получить ключи») alongside one real chat CTA.
+- This is a deterministic phrase/sentence heuristic, not semantic proof that a CTA is useful or buyer-specific. P1.32 generic-CTA checks remain separate.
+- No new evaluator, score, storage, live model call, API spend or publication action.
