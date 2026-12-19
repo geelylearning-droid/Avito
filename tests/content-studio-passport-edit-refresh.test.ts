@@ -254,3 +254,19 @@ test("overlapping passport history refreshes cannot restore an older source fres
   assert.ok(refresh.indexOf("requestSequence!==passportVersionsRefreshSequence") < refresh.indexOf("passportInvalidateExportCardsForPassport"), "stale responses must be rejected before they can change export eligibility");
   assert.ok(refresh.includes("if(requestSequence===passportVersionsRefreshSequence&&passportWorkspaceState?.passportId===requestedPassportId)"), "stale failures must not overwrite the current passport status");
 });
+
+
+test("overlapping passport fact-registry requests cannot overwrite the newly opened passport", () => {
+  assert.ok(source.includes("passportFactRegistryRequestSequence=0"), "fact-registry requests must have an independent monotonic sequence");
+  const refreshStart = source.indexOf("async function passportRefreshFactRegistry()");
+  const refreshEnd = source.indexOf('document.getElementById("passport-facts-refresh")', refreshStart);
+  const refresh = source.slice(refreshStart, refreshEnd);
+  assert.ok(refresh.includes("const requestSequence=++passportFactRegistryRequestSequence"), "each fact-registry request must receive a newer sequence");
+  assert.ok(refresh.includes("const requestedPassportId=passportWorkspaceState.passportId"), "the request must capture the passport that initiated it");
+  assert.ok(refresh.includes('encodeURIComponent(requestedPassportId)+"/facts?"'), "the facts endpoint must use the captured passport ID");
+  assert.ok(refresh.includes("requestSequence!==passportFactRegistryRequestSequence||passportWorkspaceState?.passportId!==requestedPassportId"), "late responses must be ignored after a newer request or passport switch");
+  assert.ok(refresh.indexOf("requestSequence!==passportFactRegistryRequestSequence") < refresh.indexOf("list.innerHTML="), "stale responses must be rejected before rendering facts");
+  assert.ok(refresh.includes("const requestedPassportVersion=passportWorkspaceState.version"), "the response must retain the initiating passport version");
+  assert.ok(refresh.includes("requestedPassportFacts.find(item=>item.id===f.factId)"), "snapshot evidence must be resolved from the initiating passport snapshot, not the current workspace");
+  assert.ok(refresh.includes("if(requestSequence===passportFactRegistryRequestSequence&&passportWorkspaceState?.passportId===requestedPassportId)"), "stale failures must not clear or overwrite the current fact registry");
+});

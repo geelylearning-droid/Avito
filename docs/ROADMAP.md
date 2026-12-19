@@ -1194,3 +1194,15 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - The history-reopen path already used the same lot-option renderer and remains unchanged.
 - No separate readiness state machine or new generation path was added; the existing request sequence, lot/stage listeners and server-side preflight remain authoritative.
 - Browser acceptance remains deferred.
+
+
+## P1.65 — Bind fact-registry refreshes to the initiating passport (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+
+- Fact-registry requests capture the initiating passport ID, version and fact snapshot before awaiting the API.
+- A monotonic request sequence and passport-ID check reject late responses before they can replace the visible fact list for a different passport.
+- Late failures are ignored as well, so an earlier request cannot clear the current passport's registry or replace its status message.
+- Snapshot-specific review rationale is resolved against the captured passport snapshot, not whichever passport happens to be open when the response arrives.
+- Added focused source-level regression coverage for overlapping requests, passport switching and stale error handling.
+- Browser-level concurrent-switch acceptance remains deferred.

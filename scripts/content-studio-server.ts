@@ -913,7 +913,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
 const passportCreateButton=document.getElementById("passport-create"),passportUploadButton=document.getElementById("passport-upload"),passportMapButton=document.getElementById("passport-map");
 const passportStatus=document.getElementById("passport-workspace-status"),passportUploadFields=document.getElementById("passport-upload-fields"),passportReviewFields=document.getElementById("passport-review-fields");
 const passportMappingRows=document.getElementById("passport-mapping-rows"),passportCandidateResults=document.getElementById("passport-candidate-results"),passportVersionHistory=document.getElementById("passport-version-history");
-let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0;
+let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0,passportFactRegistryRequestSequence=0;
 let passportCopyReadinessBlocked=true,passportCopyReadinessRequest=0;
 const passportFactChoices=[
  {value:"COMPLEX|property.name",label:"Название ЖК",scope:"COMPLEX"},
@@ -1131,6 +1131,10 @@ function passportSafeSourceUrl(value){
 }
 async function passportRefreshFactRegistry(){
  if(!passportWorkspaceState)return;
+ const requestSequence=++passportFactRegistryRequestSequence;
+ const requestedPassportId=passportWorkspaceState.passportId;
+ const requestedPassportVersion=passportWorkspaceState.version;
+ const requestedPassportFacts=[...(passportWorkspaceState.passport?.facts||[])];
  passportRenderCopyLotOptions();
  const meta=document.getElementById("passport-facts-meta"),list=document.getElementById("passport-facts-list");
  meta.textContent="Загружаем факты из PostgreSQL…";
@@ -1139,12 +1143,13 @@ async function passportRefreshFactRegistry(){
  const scope=document.getElementById("passport-facts-scope").value,status=document.getElementById("passport-facts-status").value;
  if(version)query.set("version",version);if(scope)query.set("scope",scope);if(status)query.set("status",status);
  try{
-  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId)+"/facts?"+query.toString(),{cache:"no-store"});
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/facts?"+query.toString(),{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить реестр фактов");
-  meta.textContent="Фактов: "+data.facts.length+" из "+data.total+" · версия "+(version||data.facts[0]?.version||passportWorkspaceState.version);
+  if(requestSequence!==passportFactRegistryRequestSequence||passportWorkspaceState?.passportId!==requestedPassportId)return;
+  meta.textContent="Фактов: "+data.facts.length+" из "+data.total+" · версия "+(version||data.facts[0]?.version||requestedPassportVersion);
   list.innerHTML=(data.facts||[]).map(f=>{
    const url=passportSafeSourceUrl(f.source?.url);
-   const snapshotFact=Number(f.version)===passportWorkspaceState.version?(passportWorkspaceState?.passport?.facts||[]).find(item=>item.id===f.factId):null;
+   const snapshotFact=Number(f.version)===requestedPassportVersion?requestedPassportFacts.find(item=>item.id===f.factId):null;
    const sourceTitle=esc(f.source?.title||f.source?.id||"Источник не указан");
    const sourceLink=url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+sourceTitle+'</a>':sourceTitle;
    return '<article class="result"><div class="result-top"><strong>'+esc(f.factKey)+'</strong><span class="verdict review">'+esc(f.status)+'</span></div>'+
@@ -1157,7 +1162,7 @@ async function passportRefreshFactRegistry(){
     (snapshotFact?.reviewRationale?'<p class="muted"><strong>Основание решения:</strong> '+esc(snapshotFact.reviewRationale)+'</p>':'')+
     '<p class="muted">Наблюдение: '+esc(f.observedAt)+' · проверил: '+esc(f.checkedBy||f.reviewedBy||"—")+' · дата: '+esc(f.checkedAt||f.reviewedAt||"—")+' · версия '+esc(String(f.version))+'</p></article>';
   }).join("")||'<p class="muted">По выбранным фильтрам фактов нет.</p>';
- }catch(error){meta.textContent=error.message;list.innerHTML="";}
+ }catch(error){if(requestSequence===passportFactRegistryRequestSequence&&passportWorkspaceState?.passportId===requestedPassportId){meta.textContent=error.message;list.innerHTML="";}}
 }
 document.getElementById("passport-facts-refresh").addEventListener("click",passportRefreshFactRegistry);
 

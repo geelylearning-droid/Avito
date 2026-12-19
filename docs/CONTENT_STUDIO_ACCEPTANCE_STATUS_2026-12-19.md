@@ -252,3 +252,10 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - This prevents a previously selected apartment or a READY result from the prior passport from remaining visible or enabling generation after the workspace changes.
 - Feature commit `8d2a781cde21ded3c9b75a78ce622683848013e6`; focused regression `0c2a694d775491b707a5a2da80a51ffc9d0b2e22`.
 - CI verification is pending. Browser-level workspace-switch acceptance remains deferred.
+
+
+## Passport fact-registry refresh race protection — 2026-12-19
+
+- Fact-registry requests bind to the passport ID, version and fact snapshot that initiated them. A monotonic sequence and current-passport check prevent delayed responses or errors from an earlier passport from overwriting the visible registry for the newly opened passport.
+- Snapshot review rationale is resolved against the initiating snapshot rather than mutable workspace state.
+- Regression coverage added for stale response rejection, captured passport context and stale error handling. CI verification pending; browser-level concurrent-switch acceptance remains deferred.
