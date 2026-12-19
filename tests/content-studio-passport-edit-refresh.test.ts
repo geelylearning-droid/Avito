@@ -504,5 +504,5 @@ test("developer page mapping is optional, scope-bound and does not repeat the se
   assert.ok(source.includes("pageAssignments,includeSeedPage:false,onlyAssignedPages:true,skipSeedPage:true"), "mapping-only collection must not reassign the seed page or duplicate its facts");
   assert.ok(source.includes("latestPassportVersion.version + 1 !== Number(raw.versionNumber)"), "page mapping must reject stale passport versions");
   assert.ok(source.includes("Выбранный корпус или лот не принадлежит этому ЖК."), "server must reject subject IDs outside the current complex");
-  assert.ok(source.includes("parsed.origin !== new URL(source.url ?? '').origin"), "page mappings must stay on the registered developer website origin");
+  assert.ok(source.includes("new URL(normalizedUrl).origin !== new URL(source.url).origin"), "page mappings must stay on the registered developer website origin");
 });
