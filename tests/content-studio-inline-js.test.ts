@@ -69,5 +69,5 @@ test("Content Studio exposes explicit operator work-time tracking without auto-p
   assert.ok(source.includes('workLogStore.start({operatorId:accessUsername'));
   assert.ok(source.includes('workLogStore.stop(accessUsername)'));
   assert.ok(source.includes("refreshWorkLog();"));
-  assert.ok(source.includes("publication and changes on Avito"));
+  assert.ok(source.includes("Черновики · без публикации"));
 });
