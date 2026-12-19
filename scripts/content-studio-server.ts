@@ -935,7 +935,7 @@ async function passportRefreshCopyReadiness(){
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId)+"/readiness?"+query.toString(),{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось проверить готовность паспорта.");
   if(requestId!==passportCopyReadinessRequest)return;
-  const blocked=data.status==="BLOCKED";
+  const blocked=data.status!=="READY_TO_GENERATE";
   passportCopyReadinessBlocked=blocked;
   const reviewIssues=(data.issues||[]).filter(issue=>issue.severity==="REVIEW");
   const blockIssues=(data.issues||[]).filter(issue=>issue.severity==="BLOCK");
