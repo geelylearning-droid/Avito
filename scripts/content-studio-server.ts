@@ -1028,7 +1028,7 @@ function passportRenderCopyVariant(variant,saved){
   '<div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div>'+
   '<button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button>'+
   '<p class="hint" data-version-export-status>Версия: '+esc(variant.id||"не сохранена")+' · автопроверки: '+(ready?"пройдены":"не пройдены")+' · решение менеджера: не принято · публикация: запрещена.</p>'+
-  '<div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать объявление целиком</button></div>'+
+  '<div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать объявление целиком</button>'+(saved&&variant.id?'<button class="copy" type="button" data-open-manager-review data-property-id="'+esc(variant.generator?.propertyId||"")+'">Перейти к решению менеджера</button>':"")+'</div>'+
   '<p class="hint" data-passport-edit-status>Изменения сохраняются отдельной версией только после повторной проверки.</p>'+
   '<section><h4>Аргумент для покупателя</h4><p>'+esc(strategy.primaryArgument||"Не задан — вариант требует редакторской проверки.")+'</p>'+
   '<p><strong>Задача покупателя:</strong> '+esc(strategy.buyerNeed||"не указана")+'</p>'+
@@ -1119,6 +1119,25 @@ document.getElementById("passport-facts-refresh").addEventListener("click",passp
 const passportCopyResults=document.getElementById("passport-copy-results");
 passportCopyResults.addEventListener("click",async(event)=>{
  const target=event.target instanceof Element?event.target:null;
+ const managerButton=target?.closest("button[data-open-manager-review]");
+ if(managerButton){
+  const propertyId=managerButton.getAttribute("data-property-id")||document.getElementById("passport-copy-lot").value;
+  const versionId=managerButton.closest("article[data-version-id]")?.getAttribute("data-version-id");
+  if(!propertyId||!versionId)return;
+  managerButton.disabled=true;
+  try{
+   await refreshObjects();
+   savedObjects.value=propertyId;
+   const response=await fetch("/api/objects/"+encodeURIComponent(propertyId)+"/versions",{cache:"no-store"});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось открыть историю версий");
+   renderVersions(data.versions||[]);
+   const targetCard=[...cards.querySelectorAll("article[data-version-id]")].find(item=>item.getAttribute("data-version-id")===versionId);
+   if(targetCard){targetCard.scrollIntoView({behavior:"smooth",block:"center"});targetCard.classList.add("review");}
+   historyStatus.textContent="Открыта конкретная версия объявления. Здесь можно зафиксировать отдельное решение менеджера.";
+  }catch(error){historyStatus.textContent=error instanceof Error?error.message:"Не удалось открыть решение менеджера";}
+  finally{managerButton.disabled=false;}
+  return;
+ }
  const copyButton=target?.closest("button[data-copy-passport]");
  if(copyButton){
   const kind=copyButton.getAttribute("data-copy-passport");
