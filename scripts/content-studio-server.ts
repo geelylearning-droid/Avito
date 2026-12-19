@@ -1376,7 +1376,7 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
  try{
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId),{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось открыть паспорт");
-  passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-approve-version").disabled=data.version.status!=="DRAFT";document.getElementById("passport-approval-status").textContent=data.version.status==="APPROVED"?"Текущая версия уже утверждена менеджером.":"Проверьте факты и источники перед утверждением.";
+  passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-developer-collection-panel").hidden=!(data.passport.sources||[]).some(source=>source.kind==="DEVELOPER_WEBSITE"&&source.authority==="OFFICIAL_DEVELOPER"&&source.accessStatus==="ALLOWED"&&source.url);document.getElementById("passport-approve-version").disabled=data.version.status!=="DRAFT";document.getElementById("passport-approval-status").textContent=data.version.status==="APPROVED"?"Текущая версия уже утверждена менеджером.":"Проверьте факты и источники перед утверждением.";
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
   passportRenderReviewCards(data.passport.facts||[]);
   passportRenderApplicability();
