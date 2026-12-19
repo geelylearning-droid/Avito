@@ -710,18 +710,20 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ### P1.27 — Angle-aware editorial evaluation
 
-**Status: MERGED TO `main` in PR #285; repository sanity, typecheck and full test suite passed in CI run `50466623368`.**
+**Status: MERGED TO `main` in PR #285 (evaluator) and PR #286 (Content Studio UI).** CI run `50466623368` passed the full test suite for PR #285; CI run `50466872988` passed the full test suite for PR #286.
 
-- `createReviewedVariants` already converts and critiques each generated variant independently. Each `ReviewedContent` carries its own `critique` and, for new-build copy, its own `newBuildAcceptance` report.
-- The existing five-criterion report (HOOK, BUYER_PAIN, JTBD, LEAD_MAGNET, COMPLIANCE), checks, score and hard blockers are already rendered for each variant in Content Studio. Do not build a second evaluator or duplicate score storage.
-- Angle conformance is now evaluated independently for each variant. FACT_FIRST checks the ЖК and core unit facts in the opening; LIFESTYLE checks a grounded feature and practical explanation; INVESTMENT checks a known entry parameter and unsupported return language.
-- `NOT_ASSESSABLE` now depends on evidence relevant to the declared angle, not merely the presence of any trusted fact. Synthetic coverage spans first-home, family and incomplete-investor scenarios. No live OpenAI calls.
-- Next implementation should add a small angle-conformance diagnostic to the existing critique/report path, reusing current fact-integrity and Buyer Brief evidence. It must not replace or weaken the five-criterion score, publication hard blockers, or human approval.
-- Evaluate all three variants independently on the same input and facts. Do not award points merely for having a different title/opening; report concrete evidence and a specific failure reason. A weak variant must remain weak.
-- Keep synthetic/offline fixtures and fake model boundaries. No live OpenAI API, new database, evaluator service, or production publication changes.
+- Each generated variant is evaluated independently against its declared angle: FACT_FIRST, LIFESTYLE or INVESTMENT.
+- `NOT_ASSESSABLE` depends on relevant evidence for that angle, not merely the presence of any trusted fact. Offline coverage includes first-home, family and incomplete-investor scenarios.
+- Content Studio now displays angle status, checks, supporting evidence and failure reasons alongside the existing five-criterion score and hard blockers.
+- The five-criterion model, publication hard blockers and human approval remain unchanged. No live OpenAI calls, new database or second evaluator.
 
-- The OpenAI prompt now defines separate buyer arguments and information order for FACT_FIRST, LIFESTYLE and INVESTMENT; title variation alone is not considered sufficient.
-- FACT_FIRST prioritizes concrete unit facts and comparison; LIFESTYLE explains the everyday use of a supplied feature without unsupported emotional or suitability claims; INVESTMENT frames known entry parameters and due-diligence gaps without inventing rent, yield or returns.
-- The model adapter now rejects missing required angles, duplicate angle labels and variants with identical normalized opening sentences.
-- The benchmark adds an explicit differentiation rubric. Tests use an offline mocked response and make no live OpenAI requests.
-- This is a minimum deterministic guard, not a semantic proof that all three variants are persuasive. Human editorial scoring against the 9/10 rubric remains necessary.
+### P1.28 — Editorial quality benchmark and improvement loop
+
+**Status: NEXT. Priority: prove usefulness and improve the copy, not add another scoring system.**
+
+- Reuse the existing five-criterion score (HOOK, BUYER_PAIN, JTBD, LEAD_MAGNET, COMPLIANCE), seven Description Intelligence dimensions, Buyer Brief report, fact integrity and angle diagnostics.
+- For each variant, present a concise editorial diagnosis: strongest element, weakest element, one highest-impact concrete revision. Preserve criterion-level evidence; do not turn heuristic statuses into claims of persuasion or conversion.
+- Run the three synthetic buyer scenarios across all three angles. A variant must be allowed to score below 9/10 or fail; never tune fixtures or rules merely to make every variant PASS.
+- Keep hard blockers overriding the average. Synthetic data stays non-publishable and production readiness remains a separate gate.
+- No live API, new evaluator, database, experiment registry or analytics integration. Human editorial review is required to validate the 9/10 target; synthetic tests can only verify deterministic behavior.
+- After this stage, use a small owner-reviewed sample of real listing inputs only when the user can supply or approve the material and an authorized model path is available. Do not incur API spend without explicit approval.
