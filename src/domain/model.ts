@@ -155,6 +155,8 @@ export interface ContentVersion {
     passportVersion?: number;
     selectedLotId?: string;
     constructionStage?: "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN";
+    /** Version-scoped structured fields prepared for Avito export. */
+    displayedCharacteristics?: string[];
     audience?: string;
     buyerBrief?: {
       audienceContext?: string;
