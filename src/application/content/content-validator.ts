@@ -14,7 +14,9 @@ export function validateContent(
   const issues: string[] = [];
   if (!content.title.trim()) issues.push("title_empty");
   if (maxTitleLength !== undefined && content.title.length > maxTitleLength) issues.push("title_too_long");
-  if (/https?:\/\/|www\.|@/i.test(content.description)) issues.push("external_contact_or_url");
+  if (/https?:\/\/|www\.|@|(?:\\+?7|8)[\\s(.-]*\\d{3}[\\s).-]*\\d{3}[\\s.-]*\\d{2}[\\s.-]*\\d{2}|\\b(?:whats?app|telegram|телеграм[а-яё]*|вайбер|viber)\\b|\\bпозвон[а-яё]*\\b|\\bтелефон[а-яё]*\\b/i.test(content.description)) {
+    issues.push("external_contact_or_url");
+  }
   if (/\b(скидка|акция|выгодно)\b/i.test(content.title)) issues.push("unverified_promotional_title");
   const titleLetters = content.title.match(/[А-ЯЁA-Z]/gi) ?? [];
   const uppercaseTitleLetters = titleLetters.filter((letter) => letter === letter.toLocaleUpperCase("ru"));
@@ -70,7 +72,7 @@ export function validateContent(
   }
 
   return {
-    status: issues.some((x) => x.startsWith("unsupported_claim") || x.startsWith("ai_as_fact_source"))
+    status: issues.some((x) => x === "external_contact_or_url" || x.startsWith("unsupported_claim") || x.startsWith("ai_as_fact_source"))
       ? "BLOCKED"
       : issues.length > 0 ? "REVIEW" : "PASSED",
     issues,
