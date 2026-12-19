@@ -1127,7 +1127,8 @@ function passportRenderNewBuildAcceptance(report,angleReport){
 }
 function passportRenderVariantComparison(variants){
  if(!Array.isArray(variants)||variants.length<2)return "";
- const labels={HOOK:"Первый экран",BUYER_PAIN:"Потребность покупателя",JTBD:"Задача покупки",LEAD_MAGNET:"Лид-магнит",COMPLIANCE:"Достоверность и правила"};
+ const angleLabels={FACT_FIRST:"Факты и параметры",LIFESTYLE:"Сценарий жизни",INVESTMENT:"Рациональный выбор"};
+ const criterionLabels={HOOK:"Первый экран",BUYER_PAIN:"Потребность покупателя",JTBD:"Задача покупки",LEAD_MAGNET:"Лид-магнит",COMPLIANCE:"Достоверность и правила"};
  const rows=variants.map(variant=>{
   const report=variant.newBuildAcceptance||{};
   const criteria=report.criteria||[];
@@ -1141,25 +1142,30 @@ function passportRenderVariantComparison(variants){
   const state=!hasScore?"Нет оценки":blocked?"Есть блокеры":ready?"Автопроверки пройдены":"Нужна доработка";
   const failedChecks=(report.checks||[]).filter(check=>!check.passed);
   const firstFailed=failedChecks.find(check=>weakest.some(item=>item.key===check.criterion))||failedChecks[0];
-  return {variant,report,criteria,strongest,weakest,blocked,ready,state,firstFailed};
+  const strategy=variant.strategyMap||{};
+  return {variant,report,criteria,strongest,weakest,blocked,ready,state,firstFailed,strategy};
  });
  rows.sort((a,b)=>(Number(b.ready)-Number(a.ready))||(Number(a.blocked)-Number(b.blocked))||((b.report.score||0)-(a.report.score||0))||((a.report.hardBlockers||[]).length-(b.report.hardBlockers||[]).length));
  const top=rows[0], second=rows[1];
  const tied=top.ready===second.ready&&top.blocked===second.blocked&&(top.report.score||0)===(second.report.score||0)&&(top.report.hardBlockers||[]).length===(second.report.hardBlockers||[]).length;
  return '<article class="result" data-variant-comparison><h3>Сравнение вариантов</h3>'+
-  '<p class="hint">Сопоставление по существующей проверке 10 критериев и блокерам. Это редакционная диагностика, не прогноз откликов или продаж.</p>'+
+  '<p class="hint">Сначала сравните, какую задачу покупателя решает каждый текст и на каких фактах строится аргумент. Оценка показывает результат редакционных проверок, а не вероятность отклика или продажи.</p>'+
   '<ol>'+rows.map((item,index)=>{
-   const best=item.strongest.map(x=>labels[x.key]||x.key).join(", ")||"нет данных";
-   const weak=item.weakest.map(x=>labels[x.key]||x.key).join(", ")||"нет данных";
-   const recommendation=item.firstFailed?.failure||(item.report.checks?.length?"Проверки по критериям пройдены; требуется человеческая редактура.":"Нет данных для редакционной диагностики.");
-   return '<li><strong>'+esc(item.variant.angle)+'</strong> · '+esc(item.report.score===undefined?'нет оценки':String(item.report.score)+'/10')+' · '+esc(item.state)+
-    '<p>Сильнее всего: '+esc(best)+'. Слабее всего: '+esc(weak)+'.</p>'+
-    '<p>Следующее улучшение: '+esc(recommendation)+'</p>'+
+   const best=item.strongest.map(x=>criterionLabels[x.key]||x.key).join(", ")||"нет данных";
+   const weak=item.weakest.map(x=>criterionLabels[x.key]||x.key).join(", ")||"нет данных";
+   const recommendation=item.firstFailed?.failure||(item.report.checks?.length?"Проверки по критериям пройдены; прочитайте текст и проверьте соответствие задаче покупателя.":"Нет данных для редакционной диагностики.");
+   const angle=angleLabels[item.variant.angle]||item.variant.angle;
+   return '<li><strong>'+esc(angle)+'</strong> · '+esc(item.report.score===undefined?'нет оценки':String(item.report.score)+'/10')+' · '+esc(item.state)+
+    (item.strategy.buyerNeed?'<p><strong>Для какой задачи:</strong> '+esc(item.strategy.buyerNeed)+'</p>':'')+
+    (item.strategy.primaryArgument?'<p><strong>Главный аргумент:</strong> '+esc(item.strategy.primaryArgument)+'</p>':'')+
+    (item.strategy.narrativeLogic?'<p><strong>Логика подачи:</strong> '+esc(item.strategy.narrativeLogic)+'</p>':'')+
+    '<p>Сильнее всего: '+esc(best)+'. Зона внимания: '+esc(weak)+'.</p>'+
+    '<p><strong>Что проверить при выборе:</strong> '+esc(recommendation)+'</p>'+
     ((item.report.hardBlockers||[]).length?'<p><strong>Блокеры:</strong> '+esc(item.report.hardBlockers.join(" · "))+'</p>':'')+
-    (index===0?'<p><strong>Позиция:</strong> '+(tied?"Лидер не определён — варианты равны по текущим проверкам.":"Выше остальных по текущей совокупности готовности и редакционных проверок.")+'</p>':"")+
+    (index===0?'<p><strong>По автоматическим проверкам:</strong> '+(tied?"Лидер не определён — варианты равны по текущим проверкам.":"Этот вариант выше в технической сортировке готовности и редакционной оценки. Это не рекомендация выбирать его без чтения текста.")+'</p>':"")+
     '</li>';
   }).join("")+'</ol>'+
-  '<p class="hint">Порядок не отменяет обязательную проверку фактов, материалов и подтверждение сотрудника перед публикацией.</p></article>';
+  '<p class="hint">Выбирайте основной вариант после чтения всех текстов и проверки соответствия реальному покупателю. Автоматический порядок не заменяет решение сотрудника и не одобряет публикацию.</p></article>';
 }
 function passportRenderCopyVariant(variant,saved,context={}){
  const strategy=variant.strategyMap||{};
