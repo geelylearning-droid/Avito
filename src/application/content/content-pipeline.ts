@@ -34,11 +34,11 @@ export function findNearDuplicateVariantDescriptions(
   ]);
   const bigrams = (description: string): Set<string> => {
     const body = description
-      .split(/(?<=[.!?])\\s+/u)
-      .filter((sentence) => !/(?:напишите|напишем|пишите)\\s+в\\s+чат|\\bчат\\b.*(?:план|расчет|сравнение)/iu.test(sentence))
+      .split(/(?<=[.!?])\s+/u)
+      .filter((sentence) => !/(?:напишите|напишем|пишите)\s+в\s+чат|\bчат\b.*(?:план|расчет|сравнение)/iu.test(sentence))
       .join(" ")
       .toLocaleLowerCase("ru")
-      .match(/[\\p{L}\\p{N}]+/gu) ?? [];
+      .match(/[\p{L}\p{N}]+/gu) ?? [];
     const tokens = body.filter((token) => token.length > 2 && !stopWords.has(token));
     const result = new Set<string>();
     for (let index = 0; index < tokens.length - 1; index += 1) {
