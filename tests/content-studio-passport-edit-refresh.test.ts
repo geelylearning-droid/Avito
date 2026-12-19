@@ -465,6 +465,13 @@ test("lead-magnet attachment endpoint binds explicit rights, owner, validity and
   assert.ok(aiCopywriter.includes("leadMagnetAttestations"), "the generated content version must retain the exact operational asset evidence for re-review");
 });
 
+test("optional passport operations stay collapsed until the manager needs them", () => {
+  const workspace = source.slice(source.indexOf('id="passport-workspace"'), source.indexOf('id="passport-fact-registry"'));
+  assert.match(workspace, /<details[^>]*>[\s\S]*Открыть паспорт по ID — ручной способ[\s\S]*<\/details>/, "manual ID lookup must not compete with the recent-passport primary path");
+  assert.match(workspace, /<details[^>]*id="passport-lead-magnet-panel"[\s\S]*Материал для покупателя — необязательно[\s\S]*<\/details>/, "lead-magnet setup must be optional and collapsed by default");
+  assert.ok(workspace.includes("passport-recent-list"), "recent passports remain the primary reopen path");
+});
+
 test("manager UI does not expose experiment setup, metric entry or variant ranking", () => {
   for (const control of ["title-experiment-panel", "description-experiment-panel", "title-experiment-candidates", "description-experiment-snapshots", "description-metric-artifact-file", "passportRenderVariantComparison", "data-variant-comparison"]) {
     assert.ok(!source.includes(control), "manager-facing UI must not expose " + control);
