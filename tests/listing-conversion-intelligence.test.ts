@@ -212,6 +212,7 @@ test("feature signal reports raw and property-segment-matched conversion separat
  const signal=compareConversionFeatures(rows as any,2).find(x=>x.feature==="TITLE_HAS_NUMERIC_DETAIL")!;
  assert.equal(signal.evidence,"OBSERVATIONAL");
  assert.ok(signal.delta!==undefined);
+ assert.equal(signal.rawDelta,signal.delta);
  assert.equal(signal.matchedCohorts,2);
  assert.equal(signal.matchedListingsWithFeature,3);
  assert.equal(signal.matchedListingsWithoutFeature,3);

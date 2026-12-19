@@ -18,7 +18,7 @@ export interface ListingConversionFilters {
  maxPriceKopecks?:number;
 }
 
-export interface ConversionFeatureSignal { feature:ConversionFeatureKey; listingsWithFeature:number; listingsWithoutFeature:number; withRate?:number; withoutRate?:number; delta?:number; adjustedDelta?:number; matchedCohorts?:number; matchedListingsWithFeature?:number; matchedListingsWithoutFeature?:number; unmatchedListings?:number; missingPropertyDimensions?:number; matchingDimensions?:readonly ("propertyType"|"complex"|"rooms"|"areaM2"|"pricePerM2Kopecks"|"priceKopecks")[]; evidence:"OBSERVATIONAL"|"INSUFFICIENT_DATA"; causalClaimAllowed:false; }
+export interface ConversionFeatureSignal { feature:ConversionFeatureKey; listingsWithFeature:number; listingsWithoutFeature:number; withRate?:number; withoutRate?:number; delta?:number; rawDelta?:number; adjustedDelta?:number; matchedCohorts?:number; matchedListingsWithFeature?:number; matchedListingsWithoutFeature?:number; unmatchedListings?:number; missingPropertyDimensions?:number; matchingDimensions?:readonly ("propertyType"|"complex"|"rooms"|"areaM2"|"pricePerM2Kopecks"|"priceKopecks")[]; evidence:"OBSERVATIONAL"|"INSUFFICIENT_DATA"; causalClaimAllowed:false; }
 export interface ConversionInteractionSignal { features:[ConversionFeatureKey,ConversionFeatureKey]; listingsWithInteraction:number; listingsWithoutInteraction:number; withRate?:number; withoutRate?:number; delta?:number; evidence:"OBSERVATIONAL"|"INSUFFICIENT_DATA"; causalClaimAllowed:false; }
 const STOP_WORDS=new Set(["и","в","во","на","с","со","из","для","по","к","у","от","до","не","за","под","над","это","как","что","или","а","но","же","дом","квартира","квартиру","продается"]);
 function tokens(text:string):string[]{return text.toLowerCase().replace(/[^a-zа-яё0-9]+/gi," ").split(/\s+/).map(x=>x.trim()).filter(x=>x.length>=3&&!STOP_WORDS.has(x));}
@@ -174,14 +174,14 @@ export function compareConversionFeatures(observations:readonly ListingConversio
   signals.push({
    feature,listingsWithFeature:withFeature.length,listingsWithoutFeature:withoutFeature.length,
    ...(withRate===undefined?{}:{withRate}),...(withoutRate===undefined?{}:{withoutRate}),
-   ...(withRate!==undefined&&withoutRate!==undefined?{delta:withRate-withoutRate}:{}),
+   ...(withRate!==undefined&&withoutRate!==undefined?{delta:withRate-withoutRate,rawDelta:withRate-withoutRate}:{}),
    ...(matchedCohorts>0?{matchedCohorts,matchedListingsWithFeature,matchedListingsWithoutFeature,unmatchedListings:known.length-matchedListingsWithFeature-matchedListingsWithoutFeature}:{}),
    ...(missingPropertyDimensions>0?{missingPropertyDimensions}:{}),
    ...(adjustedEnough?{adjustedDelta:weightedDelta/totalWeight,matchingDimensions:["propertyType","complex","rooms","areaM2","pricePerM2Kopecks","priceKopecks"] as const}:{}),
    evidence:enough?"OBSERVATIONAL":"INSUFFICIENT_DATA",causalClaimAllowed:false,
   });
  }
- return signals.sort((a,b)=>Math.abs(b.adjustedDelta??b.delta??0)-Math.abs(a.adjustedDelta??a.delta??0));
+ return signals.sort((a,b)=>Number(b.adjustedDelta!==undefined)-Number(a.adjustedDelta!==undefined)||Math.abs(b.adjustedDelta??0)-Math.abs(a.adjustedDelta??0));
 }
 export function compareConversionInteractions(observations:readonly ListingConversionObservation[],minListingsPerArm=10,filters:ListingConversionFilters={}):ConversionInteractionSignal[]{
  const comparable=latestObservationPerListing(filterListingConversionObservations(observations,filters)), keys=Object.keys(comparable[0]?.features.featureFlags??{}) as ConversionFeatureKey[], signals:ConversionInteractionSignal[]=[];
