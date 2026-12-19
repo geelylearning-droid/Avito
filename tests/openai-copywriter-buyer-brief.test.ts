@@ -119,3 +119,31 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.match(request!.instructions, /never request a phone number/i);
   assert.doesNotMatch(request!.instructions, /this input currently contains no asset registry/i);
 });
+
+
+test("OpenAI copywriter rejects incomplete required angle sets", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({
+    output_text: JSON.stringify({
+      variants: [{
+        angle: "FACT_FIRST",
+        title: "Квартира 42 м²",
+        description: "Площадь квартиры — 42 м².",
+        usedFactKeys: ["areaM2"],
+      }],
+    }),
+  }), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    await assert.rejects(
+      model.generate({
+        allowedFacts: { areaM2: 42 },
+        maxTitleLength: 50,
+        requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
+      }),
+      /Missing required copy angles: LIFESTYLE,INVESTMENT/,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
