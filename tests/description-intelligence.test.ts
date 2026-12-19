@@ -225,7 +225,7 @@ test("quality is an explainable seven-dimension rubric, not a business KPI", () 
 test("clean factual Metropol-style draft receives dimension-level evidence without a synthetic KPI score", () => {
   const result = analyzeDescriptionIntelligence({
     content: {
-      ...content("2-комнатная квартира площадью 56 м². Кухня-гостиная 18 м². До метро 12 минут пешком. Напишите нам.", [
+      ...content("2-комнатная квартира площадью 56 м². Кухня-гостиная 18 м². До метро 12 минут пешком. Напишите в чат Авито, чтобы договориться о просмотре.", [
         { claim: "rooms=2", provenance: { source: "operator" as const, observedAt: at } },
         { claim: "areaM2=56", provenance: { source: "operator" as const, observedAt: at } },
         { claim: "transport=12 минут пешком до метро", provenance: { source: "operator" as const, observedAt: at } },
@@ -283,6 +283,22 @@ test("a normal layout mention is not mistaken for a promised floor-plan asset", 
   });
   assert.equal(result.quality.leadMagnet.proposed, false);
   assert.equal(result.quality.leadMagnet.issues.length, 0);
+});
+
+test("CTA must name a useful next step instead of a generic contact request", () => {
+  const generic = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите в чат, чтобы обсудить объект."),
+    facts,
+  });
+  assert.ok(generic.quality.issues.some((issue) => issue.code === "cta_generic"));
+  assert.equal(generic.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
+
+  const specific = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите в чат, чтобы договориться о просмотре."),
+    facts,
+  });
+  assert.equal(specific.quality.issues.some((issue) => issue.code === "cta_generic"), false);
+  assert.equal(specific.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "GOOD");
 });
 
 test("CTA must be singular and placed at the end", () => {
