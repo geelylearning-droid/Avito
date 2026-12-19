@@ -65,7 +65,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /hardRequirements are non-negotiable/i);
     assert.match(request.instructions, /do not imply it is resolved and do not invent a feature/i);
     assert.match(request.instructions, /ANGLE STRATEGY/i);
-    assert.match(request.instructions, /different in the buyer argument and information order/i);
+    assert.match(request.instructions, /must differ in the buyer argument and information order/i);
     assert.match(request.instructions, /different opening argument/i);
   }
 });
