@@ -913,7 +913,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
 const passportCreateButton=document.getElementById("passport-create"),passportUploadButton=document.getElementById("passport-upload"),passportMapButton=document.getElementById("passport-map");
 const passportStatus=document.getElementById("passport-workspace-status"),passportUploadFields=document.getElementById("passport-upload-fields"),passportReviewFields=document.getElementById("passport-review-fields");
 const passportMappingRows=document.getElementById("passport-mapping-rows"),passportCandidateResults=document.getElementById("passport-candidate-results"),passportVersionHistory=document.getElementById("passport-version-history");
-let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[];
+let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0;
 let passportCopyReadinessBlocked=true,passportCopyReadinessRequest=0;
 const passportFactChoices=[
  {value:"COMPLEX|property.name",label:"Название ЖК",scope:"COMPLEX"},
@@ -1327,15 +1327,18 @@ async function passportSaveApplicability(payload){
 }
 async function passportRefreshVersions(){
  if(!passportWorkspaceState)return;
+ const requestSequence=++passportVersionsRefreshSequence;
+ const requestedPassportId=passportWorkspaceState.passportId;
  try{
-  const response=await fetch('/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/versions',{cache:"no-store"});
+  const response=await fetch('/api/property-passport/'+encodeURIComponent(requestedPassportId)+'/versions',{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить версии паспорта");
-  passportInvalidateExportCardsForPassport(passportWorkspaceState.passportId,(data.versions||[])[0]?.version);
+  if(requestSequence!==passportVersionsRefreshSequence||passportWorkspaceState?.passportId!==requestedPassportId)return;
+  passportInvalidateExportCardsForPassport(requestedPassportId,(data.versions||[])[0]?.version);
   const versionSelect=document.getElementById("passport-facts-version");
   versionSelect.innerHTML='<option value="">Последняя версия</option>'+(data.versions||[]).map(v=>'<option value="'+esc(String(v.version))+'">v'+esc(String(v.version))+' · '+esc(v.status)+' · '+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+'</option>').join("");
   versionSelect.value="";
   passportVersionHistory.textContent="Версии: "+(data.versions||[]).map(v=>'v'+v.version+' · '+v.status+' · '+new Date(v.createdAt).toLocaleString("ru-RU")).join(" | ");
- }catch(error){passportVersionHistory.textContent=error.message;}
+ }catch(error){if(requestSequence===passportVersionsRefreshSequence&&passportWorkspaceState?.passportId===requestedPassportId)passportVersionHistory.textContent=error.message;}
 }
 document.getElementById("passport-open").addEventListener("click",async()=>{
  const passportId=document.getElementById("passport-open-id").value.trim();
