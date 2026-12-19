@@ -70,11 +70,19 @@ function evaluateAngleConformance(
       { id: "PRACTICAL_USE_EXPLANATION", passed: practicalExplanation, evidence: practicalExplanation ? ["practical-use explanation detected"] : [], failure: "После характеристики нужно объяснить её практическое использование, не приписывая неподтверждённые преимущества." },
     ];
   } else {
-    const entryFacts = facts.filter((fact) =>
-      isTrustedAngleFact(fact) &&
-      /^(?:priceRubles|price|pricePerM2|purchaseCost|downPayment|equityContribution)$/i.test(fact.key) &&
-      isVerifiedFactExpressedInText(fact, text),
-    );
+    const entryFacts = facts.filter((fact) => {
+      if (!isTrustedAngleFact(fact) ||
+        !/^(?:priceRubles|price|pricePerM2|purchaseCost|downPayment|equityContribution)$/i.test(fact.key)) return false;
+      if (isVerifiedFactExpressedInText(fact, text)) return true;
+      // Prices are commonly formatted with spaces or non-breaking spaces
+      // (e.g. 5 140 000 ₽), while passport values are stored as integers.
+      // Compare the complete digit sequence only for numeric entry parameters.
+      const numericValue = Number(fact.value);
+      if (!Number.isFinite(numericValue) || numericValue <= 0) return false;
+      const digits = String(Math.round(numericValue));
+      const groupedDigits = digits.replace(/\\B(?=(\\d{3})+(?!\\d))/g, "[\\\\s\\\\u00a0]*");
+      return new RegExp("(?<!\\\\d)" + groupedDigits + "(?!\\\\d)").test(text);
+    });
     const unsupportedReturnLanguage = /(?:доходност[ьи]|окупаемост[ьи]|гарантированн[а-яё]*\s+(?:доход|доходност|прибыл)|пассивн[а-яё]*\s+доход|рост\s+стоимост[ьи]|арендн[а-яё]*\s+доход)/i.test(text) &&
       !facts.some((fact) => isTrustedAngleFact(fact) && /(?:rent|rental|yield|roi|return|income|priceGrowth)/i.test(fact.key) && isVerifiedFactExpressedInText(fact, text));
     hasAngleEvidence = entryFacts.length > 0 || unsupportedReturnLanguage;
