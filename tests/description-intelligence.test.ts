@@ -139,6 +139,34 @@ test("description quality requires a fact-based hook and one clear CTA", () => {
   assert.ok(result.quality.issues.some((issue) => issue.code === "hook_not_grounded"));
 });
 
+test("description avoids repeating facts already shown in structured characteristics", () => {
+  const clean = analyzeDescriptionIntelligence({
+    content: content("Ниша в прихожей позволяет организовать встроенное хранение и не занимать полезную площадь комнаты. Напишите в чат."),
+    facts,
+    displayedCharacteristics: ["33,2 м²", "22/24 этаж", "6 490 000 ₽", "Предчистовая отделка"],
+  });
+  assert.equal(clean.characteristicsOverlap.status, "PASS");
+  assert.equal(clean.quality.issues.some((issue) => issue.code === "characteristics_description_overlap"), false);
+
+  const repeated = analyzeDescriptionIntelligence({
+    content: content("Квартира площадью 33,2 м² расположена на 22/24 этаже. Цена — 6 490 000 ₽. Напишите в чат."),
+    facts,
+    displayedCharacteristics: ["33,2 м²", "22/24 этаж", "6 490 000 ₽"],
+  });
+  assert.equal(repeated.characteristicsOverlap.status, "REVIEW");
+  assert.deepEqual(repeated.characteristicsOverlap.repeatedCharacteristics, ["33,2 м²", "22/24 этаж", "6 490 000 ₽"]);
+  assert.ok(repeated.quality.issues.some((issue) => issue.code === "characteristics_description_overlap"));
+  assert.equal(repeated.verdict, "REVIEW");
+});
+
+test("characteristics overlap is explicitly not checked when the structured section is absent", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Планировка позволяет организовать удобное хранение. Напишите в чат."),
+    facts,
+  });
+  assert.equal(result.characteristicsOverlap.status, "NOT_CHECKED");
+});
+
 test("ready lead magnet is optional, but a promised unavailable asset blocks the draft", () => {
   const promised = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите «Видео» — отправлю видеообзор квартиры."),
