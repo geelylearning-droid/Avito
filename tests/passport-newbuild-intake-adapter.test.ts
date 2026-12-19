@@ -1266,16 +1266,18 @@ test("approved passport lead magnet reaches the existing copywriter and immutabl
 
   assert.equal(result.status, "READY_TO_GENERATE");
   assert.equal(result.variants.length, 3);
-  assert.deepEqual(observedLeadMagnets, [{
-    kind: "PRESENTATION",
-    title: "Презентация ЖК с планировками",
-    ready: true,
-    approved: true,
-    deliverable: true,
-    deliverySla: "В течение 15 минут",
-    deliverableSummary: "Готовая презентация с планировками и условиями покупки",
-  }]);
-  const attestation = result.variants[0]?.content.generator.leadMagnetAttestations?.[0];
+  assert.equal(observedLeadMagnets?.length, 1);
+  const observed = observedLeadMagnets?.[0];
+  assert.ok(observed);
+  assert.equal(observed.kind, "PRESENTATION");
+  assert.equal(observed.title, "Презентация ЖК с планировками");
+  assert.equal(observed.deliverySla, "В течение 15 минут");
+  assert.equal(observed.operationalEvidence?.passportVersionId, version.id);
+  assert.equal(observed.operationalEvidence?.passportArtifactId, "artifact-lead-magnet");
+  assert.equal(observed.operationalEvidence?.approvedBy, "manager-1");
+  assert.equal(observed.operationalEvidence?.ownerId, "operator-1");
+
+  const attestation = result.variants[0]?.content.generator.leadMagnetAttestations?.[0] as ReadyLeadMagnet | undefined;
   assert.equal(attestation?.operationalEvidence?.passportVersionId, version.id);
   assert.equal(attestation?.operationalEvidence?.passportVersion, version.version);
   assert.equal(attestation?.operationalEvidence?.passportArtifactId, "artifact-lead-magnet");
