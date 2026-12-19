@@ -1401,9 +1401,12 @@ passportCopyResults.addEventListener("click",async(event)=>{
    if(!latestResponse.ok)throw new Error(latestData.error||"Не удалось проверить актуальность версии перед копированием.");
    const latestVersion=(latestData.versions||[]).find(item=>item.id===versionId);
    const acceptance=latestVersion?.generator?.newBuildAcceptance;
-   const fresh=!!latestVersion&&latestVersion.passportSourceCurrent===true&&
+   const fresh=!!latestVersion&&latestVersion.propertyId===propertyId&&
+    latestVersion.passportSourceCurrent===true&&
     latestVersion.generator?.passportId===card.getAttribute("data-passport-id")&&
     Number(latestVersion.generator?.passportVersion)===Number(card.getAttribute("data-passport-version"))&&
+    latestVersion.generator?.selectedLotId===card.getAttribute("data-selected-lot-id")&&
+    (latestVersion.generator?.constructionStage||"UNKNOWN")===(card.getAttribute("data-construction-stage")||"UNKNOWN")&&
     latestVersion.complianceStatus==="PASSED"&&acceptance?.status==="READY"&&
     Array.isArray(acceptance.hardBlockers)&&acceptance.hardBlockers.length===0&&
     latestVersion.operatorReview?.decision==="APPROVED";

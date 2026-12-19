@@ -122,6 +122,9 @@ test("passport copy actions revalidate exact-version approval and source freshne
   assert.ok(handler.includes('fetch("/api/objects/"+encodeURIComponent(propertyId)+"/versions",{cache:"no-store"})'),
     "copy must fetch fresh server-side version state immediately before export");
   assert.ok(handler.includes('item.id===versionId'), "fresh approval must match the exact content version ID");
+  assert.ok(handler.includes('latestVersion.propertyId===propertyId'), "the selected object route must return the exact owning property");
+  assert.ok(handler.includes('latestVersion.generator?.selectedLotId===card.getAttribute("data-selected-lot-id")'), "export must match the exact apartment lot, not only the passport");
+  assert.ok(handler.includes('(latestVersion.generator?.constructionStage||"UNKNOWN")===(card.getAttribute("data-construction-stage")||"UNKNOWN")'), "export must match the construction stage used by the reviewed version");
   assert.ok(handler.includes('latestVersion.passportSourceCurrent===true'), "missing or stale passport lineage must fail closed");
   assert.ok(handler.includes('latestVersion.operatorReview?.decision==="APPROVED"'), "copy must require a persisted manager approval for this version");
   assert.ok(handler.includes('acceptance?.status==="READY"') && handler.includes('acceptance.hardBlockers.length===0'),
