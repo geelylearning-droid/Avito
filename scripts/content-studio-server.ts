@@ -907,6 +907,7 @@ passportCopyResults.addEventListener("click",async(event)=>{
    passportId:passportWorkspaceState.passportId,
    passportVersion:passportWorkspaceState.version,
    selectedLotId:document.getElementById("passport-copy-lot").value,
+   constructionStage:document.getElementById("passport-copy-stage").value,
    originalVersionId,angle,title,description
   })});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Повторная проверка не выполнена.");
@@ -2445,12 +2446,15 @@ const server = createServer(async (req, res) => {
         const metadata = (original.generator ?? {}) as unknown as Record<string, unknown>;
         if (metadata.passportId !== raw.passportId ||
             Number(metadata.passportVersion) !== Number(raw.passportVersion) ||
-            metadata.selectedLotId !== raw.selectedLotId ||
+            (metadata.selectedLotId !== undefined && metadata.selectedLotId !== raw.selectedLotId) ||
             metadata.angle !== raw.angle) {
           sendJson(res, 409, { error: "Исходная версия не связана с указанными паспортом, квартирой и редакционным углом." }); return;
         }
-        const stage = ["PLANNED", "UNDER_CONSTRUCTION", "COMMISSIONED", "UNKNOWN"].includes(String(metadata.constructionStage))
-          ? String(metadata.constructionStage) as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN"
+        const stageValue = ["PLANNED", "UNDER_CONSTRUCTION", "COMMISSIONED", "UNKNOWN"].includes(String(metadata.constructionStage))
+          ? String(metadata.constructionStage)
+          : String(raw.constructionStage ?? "UNKNOWN");
+        const stage = ["PLANNED", "UNDER_CONSTRUCTION", "COMMISSIONED", "UNKNOWN"].includes(stageValue)
+          ? stageValue as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN"
           : "UNKNOWN";
         const storedBrief = isObject(metadata.buyerBrief) ? metadata.buyerBrief : {};
         const buyerBrief = parseBuyerBriefInput({
