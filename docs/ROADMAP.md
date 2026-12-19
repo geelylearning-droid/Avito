@@ -719,7 +719,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ### P1.28 — Editorial quality benchmark and improvement loop
 
-**Status: IN PROGRESS — synthetic 3-scenario × 3-angle evaluation is wired through the existing reports; owner-facing editorial diagnosis remains to be reviewed.**
+**Status: OFFLINE DIAGNOSTIC MILESTONE COMPLETE; CI VERIFIED (run `50469090789`) and fixture-level editorial review documented. LIVE MODEL QUALITY / OPERATOR ACCEPTANCE DEFERRED.**
 
 - Reuse the existing five-criterion score (HOOK, BUYER_PAIN, JTBD, LEAD_MAGNET, COMPLIANCE), seven Description Intelligence dimensions, Buyer Brief report, fact integrity and angle diagnostics.
 - For each variant, present a concise editorial diagnosis: strongest element, weakest element, one highest-impact concrete revision. Preserve criterion-level evidence; do not turn heuristic statuses into claims of persuasion or conversion.
@@ -727,6 +727,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Keep hard blockers overriding the average. Synthetic data stays non-publishable and production readiness remains a separate gate.
 - No live API, new evaluator, database, experiment registry or analytics integration. Human editorial review is required to validate the 9/10 target; synthetic tests can only verify deterministic behavior.
 - After this stage, use a small owner-reviewed sample of real listing inputs only when the user can supply or approve the material and an authorized model path is available. Do not incur API spend without explicit approval.
+- Completed the owner editorial diagnosis of the exact nine fake-model fixture outputs (three buyer scenarios × three angles) in `docs/GENERATOR_QUALITY_BENCHMARK.md`. The stubs are intentionally skeletal: factual restraint is present, but buyer-specific argumentation, angle differentiation and practical explanation remain weak. This closes offline diagnostic coverage only; it does not validate live model persuasion, conversion or publication readiness.
 
 
 ### P1.29 — Passport characteristics handoff to description review
