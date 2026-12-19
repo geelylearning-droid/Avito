@@ -269,7 +269,7 @@ export class PostgresContentStudioStore {
         return undefined;
       }
       const nextId = randomUUID();
-      const generator = {
+      const generator: Record<string,unknown> = {
         ...((previous.generator ?? {}) as Record<string,unknown>),
         editedFromVersionId: id,
         editedAt: new Date().toISOString(),
