@@ -4,7 +4,7 @@
 
 The repository contains a substantial technical foundation for a new-build AI copywriting workflow. It is not yet a proven, frictionless manager-facing product. The main gap is not another generator or another critic: it is the continuity and usability of the operator journey.
 
-**Product objective for the next slice:** a manager can open one property passport, confirm the facts that matter, generate a grounded listing, understand and resolve review issues, edit the text, rerun the same checks, and export/copy a clearly marked draft — without switching to a second intake flow or navigating unrelated analytics.
+**Product objective for the next slice:** a manager can open one property passport, confirm the facts that matter, review a system-prepared grounded draft, resolve factual issues, edit only when needed, rerun the same checks, and export/copy a clearly marked draft — without switching intake flows or taking responsibility for marketing experiments.
 
 No claim of live model quality, publication readiness, conversion lift or time savings is justified until operator acceptance with representative source-backed material.
 
@@ -19,7 +19,7 @@ No claim of live model quality, publication readiness, conversion lift or time s
    - `generateNewBuildVariantsFromLatestPassport` reuses `createReviewedVariants`.
    - The pipeline generates variants, runs Copy Critic and the new-build acceptance gate, and binds claims to provenance.
    - Buyer Brief is already passed into the same copywriter path.
-   - The Content Studio UI can display the generated variants, strategy, used facts, critique and acceptance report.
+   - The Content Studio UI can display generated variants, strategy, used facts, critique and acceptance report. Internal alternatives are generation material, not a manager A/B-testing assignment; the manager should not be asked to rank them by expected conversion.
 
 3. **Supporting capabilities**
    - Photo Intelligence, new-build gallery planning, duplicate detection, media rights metadata, lead-magnet readiness checks, draft history and experiment infrastructure exist in varying degrees.
@@ -99,7 +99,8 @@ Lead magnets, CTA and media planning should influence the listing only when thei
 
 - New ROMI/financial analytics modules.
 - New CRM/Avito integrations and autonomous publication.
-- New experiment engines or experiment dashboards.
+- New experiment engines or manager-facing experiment dashboards.
+- Manager-led A/B-test setup, variant assignment, manual metric entry, statistical interpretation or conversion-winner selection.
 - New lead-magnet registries, presentation generation or media storage systems.
 - New abstractions that do not close a named operator workflow gap.
 
@@ -112,13 +113,15 @@ A manager must be able to complete the following with one representative, source
 - Open the correct passport and select the intended lot.
 - See verified facts, candidate facts, conflicts and missing critical data without confusing their statuses.
 - Understand why generation is available or blocked.
-- Generate variants using only facts allowed for that lot and its explicit applicability relations.
+- Generate grounded candidate copy using only facts allowed for that lot and its explicit applicability relations.
+- Present a clear system-prepared draft for manager review without requiring the manager to compare or rank marketing variants. Any editorial recommendation must be distinguished from measured conversion performance.
 - See each material claim's provenance and meaningful critique findings.
 - Edit a title or description and rerun the actual critic and acceptance gate.
 - See the edited revision marked REVIEW until it passes the recheck.
 - Save and reopen the resulting revision without losing its passport/version/lot linkage.
 - Copy/export the title, structured characteristics and description separately.
 - Understand that accepted content is still a draft and requires the responsible employee's publication approval.
+- Complete the manager task without opening experiment setup, metric-entry or variant-ranking interfaces.
 
 Measure the real task time and the number of manual corrections during operator acceptance. Do not substitute unit-test count or synthetic fixture score for these outcomes.
 
