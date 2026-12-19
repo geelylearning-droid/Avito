@@ -97,3 +97,19 @@ test("generic generated cards visibly separate automated checks from manager app
   assert.ok(renderer.includes("Решение менеджера:</strong> не принято"), "generated cards must show that no manager decision exists yet");
   assert.ok(renderer.includes("Публикация:</strong> не разрешена"), "generated cards must not imply publication permission");
 });
+
+
+test("generic draft edits reload history for the originating property and preserve successor version identity", () => {
+  const renderStart = source.indexOf('cards.innerHTML=bbHtml');
+  const renderEnd = source.indexOf('}).join("\");wireCriticFeedback(cards)', renderStart);
+  const renderer = source.slice(renderStart, renderEnd);
+  assert.ok(renderer.includes('data-property-id="\'+esc(result.propertyId||"")'), "each generic result card must retain its originating property ID");
+  const handlerStart = source.indexOf("function wireCardActions()");
+  const handlerEnd = source.indexOf("async function openPassportForHistory", handlerStart);
+  const handler = source.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes("propertyId=card?.dataset.propertyId"), "saving must use the property bound to the edited card, not the current history selector");
+  assert.ok(handler.includes("savedObjects.value=propertyId"), "the history selector must follow the originating property after save");
+  assert.ok(handler.includes('encodeURIComponent(propertyId)+"/versions"'), "the refreshed history must be loaded for the originating property");
+  assert.ok(handler.includes("if(!data.versionId||data.versionId===versionId)"), "the editor must require a distinct successor version ID");
+  assert.ok(handler.includes("Правки сохранены новой версией "+"data.versionId"), "the saved successor version must be identified to the operator");
+});
