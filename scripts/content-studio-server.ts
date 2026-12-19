@@ -42,7 +42,7 @@ import { buildPromotionDoseLearningReport } from "../src/application/experiments
 import { loadAvitoConfig } from "../src/integrations/avito/config.js";
 import { AvitoReadOnlyApi } from "../src/integrations/avito/read-only-api.js";
 import { AvitoIntegrationError } from "../src/integrations/avito/types.js";
-import { isValidBasicAuth } from "../src/integrations/content-studio/basic-auth.js";
+import { isValidBasicAuth, requiresContentStudioAuth } from "../src/integrations/content-studio/basic-auth.js";
 import { buildNewBuildStudioReview } from "../src/application/content/newbuild-content-studio.js";
 import { checkNewBuildClaimMedia } from "../src/application/content/newbuild-claim-media-check.js";
 import { reviewNewBuildSeriesDifferentiation } from "../src/application/content/newbuild-series-differentiation.js";
@@ -64,9 +64,7 @@ const port = Number(process.env.PORT ?? process.env.CONTENT_STUDIO_PORT ?? 4173)
 const accessUsername = process.env.CONTENT_STUDIO_ACCESS_USER ?? "operator";
 const accessPassword = process.env.CONTENT_STUDIO_ACCESS_PASSWORD;
 const authConfigured = !!accessPassword;
-const isLoopbackHost = host === "127.0.0.1" || host === "::1" || host === "localhost";
-const isProduction = process.env.NODE_ENV === "production";
-if ((isProduction || !isLoopbackHost) && (!accessPassword || accessPassword.length < 16)) {
+if (requiresContentStudioAuth(host, process.env.NODE_ENV) && (!accessPassword || accessPassword.length < 16)) {
   throw new Error("Production или публичный Content Studio требует CONTENT_STUDIO_ACCESS_PASSWORD длиной не менее 16 символов");
 }
 const apiKey = process.env.OPENAI_API_KEY;
