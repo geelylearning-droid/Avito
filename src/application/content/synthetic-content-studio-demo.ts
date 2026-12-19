@@ -5,6 +5,7 @@ import type { CopyVariant, CopywriterModel } from "./ai-copywriter.js";
 import { createReviewedVariants } from "./content-pipeline.js";
 import { critiqueCopy } from "./copy-critic.js";
 import { evaluateNewBuildCopyAcceptance } from "./newbuild-copy-acceptance.js";
+import { buildSyntheticFirstReply } from "./synthetic-first-reply.js";
 
 const observedAt = "2026-12-19T00:00:00.000Z";
 const provenance = {
@@ -268,6 +269,11 @@ async function reviewScenario(scenario: Scenario) {
         deliverySla: scenario.leadMagnetAssets[0]?.deliverySla,
         readiness: "SYNTHETIC_READY_FOR_TEST_ONLY",
       },
+      firstReply: buildSyntheticFirstReply({
+        scenarioId: scenario.id,
+        leadMagnetTitle: scenario.leadMagnetAssets[0]!.title,
+        facts: scenario.facts,
+      }),
       property: {
         rooms: scenario.property.rooms,
         areaM2: scenario.property.areaM2,

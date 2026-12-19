@@ -927,7 +927,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.46 — Scenario-specific CTA and lead-magnet acceptance in synthetic benchmark
 
-**Status: IMPLEMENTED IN PR; CI validation pending; human/browser acceptance remains open.**
+**Status: MERGED TO `main` in PR #324; PR CI passed (1,079 passed, 1 skipped); post-merge CI pending; human/browser acceptance remains open.**
 
 - Replace generic "напишите, чтобы обсудить" endings in all nine synthetic variants with one buyer-relevant Avito-chat micro-commitment, a code word, a concrete scenario-specific deliverable and an explicitly labelled test SLA.
 - Reuse the existing `ReadyLeadMagnet` contract and pass the scenario's asset through generation, Copy Critic, Description Intelligence, new-build acceptance and edit/re-review. No new asset registry, CTA engine, evaluator or score.
@@ -935,3 +935,17 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Mark every demo asset `SYNTHETIC_READY_FOR_TEST_ONLY`. The UI must explicitly state that the simulated readiness and 15-minute SLA do not establish a real deliverable, operator capacity or publication permission.
 - Regression checks assert one concrete codeword CTA, exact deliverable summary and SLA, no generic CTA / unavailable-asset critique, and passing L1/L2 lead-magnet checks across all nine variants and edit/re-review.
 - This remains a deterministic synthetic exercise. Production must use only a genuinely prepared, approved, deliverable asset with an owner, scope and measured/approved SLA. All listing publication gates remain blocked by missing source-backed property facts.
+
+
+## P1.47 — Buyer-specific first manager reply and fulfilment-before-qualification
+
+**Status: IMPLEMENTED IN PR; CI validation pending; human/browser acceptance remains open.**
+
+- Extend the existing synthetic Content Studio scenarios with a deterministic first-response package tied to the exact codeword and ReadyLeadMagnet already used in the listing CTA.
+- The first reply acknowledges the buyer's request and provides the promised in-chat result before asking any qualification question. The optional question is explicitly separated and comes after the deliverable.
+- First-home: show the synthetic room-zone values and finish type; disclose that the exact finish composition is not available in the fixture.
+- Family: show the synthetic room areas and finish; do not imply furniture fit or dimensions beyond supplied facts.
+- Investor: show only known entry parameters and explicit missing rent, vacancy, tax and operating-cost inputs; do not calculate or imply yield, payback or investment outcome.
+- Render the synthetic first reply in the existing Content Studio walkthrough. Label it as simulated content, not a real file, approved asset or proof of operator capacity.
+- No phone/contact request before fulfilment; no external messenger or channel handoff; no new generator, storage, live model call, API spend or publication.
+- This milestone verifies deterministic response structure only. Real acceptance requires an owner-approved asset, confirmed in-chat delivery process, actual SLA and a human operator test using verified lot materials.
