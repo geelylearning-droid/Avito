@@ -41,7 +41,7 @@ The passport generation section renders generated text and diagnostics, but the 
 
 ### P0 — The page is organized around accumulated features, not the manager's task
 
-The page starts with saved objects/history and experiment panels, while the passport workspace and passport-based generation appear much further down. Photo analysis, title experiments, analytics and feedback panels add further cognitive load.
+The page starts with saved objects/history and experiment panels, while the passport workspace and passport-based generation appear much further down. Photo analysis, manual title/description experiment controls, analytics and feedback panels add further cognitive load. Experiment setup and metric entry are system responsibilities, not manager tasks.
 
 **Decision:** reorganize the existing UI around one primary path:
 1. Select/create passport.
@@ -139,6 +139,7 @@ Measure the real task time and the number of manual corrections during operator 
 ## Implementation progress — 2026-12-19
 
 - The passport workspace was moved to the first screen immediately below the Content Studio header. A short three-step navigation now links to passport intake, fact review and passport-backed generation. The general listing form is explicitly presented as an alternative path, not the primary new-build workflow.
+- Removed the manager-facing title/description experiment consoles, JSON candidate/metric entry and generated-variant comparison panel from the UI. Existing experiment APIs and stores remain in the codebase for future system-managed orchestration; they are not a manager workflow.
 - Passport-generated variants are now editable in place. The edit action submits the original version ID, exact passport version, selected lot and editorial angle.
 - The generation response now exposes verified structured characteristics separately from free text. The result view provides independent copy controls for structured characteristics, title and description, so managers do not have to reconstruct the Avito fields from one combined text block.
 - The new `POST /api/property-passport/review-edit` path verifies the immutable passport version and source draft linkage, rebuilds the same verified-fact input, reruns the existing `createReviewedVariants` pipeline (Copy Critic + New Build Acceptance) without making a second model-generation request, and saves the result as a new content version. The prior version remains intact; publication is never triggered.
