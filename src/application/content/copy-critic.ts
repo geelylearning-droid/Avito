@@ -186,12 +186,14 @@ function evaluateAngleConformance(
       { id: "KNOWN_ENTRY_PARAMETER", passed: entryFacts.length > 0, evidence: entryFacts.map((fact) => "fact:" + fact.key), failure: "Инвестиционный угол должен опираться хотя бы на один известный параметр входа: цену, стоимость за м² или подтверждённый взнос." },
       { id: "NO_UNSUPPORTED_RETURN_PROMISE", passed: !unsupportedReturnLanguage, evidence: unsupportedReturnLanguage ? [] : ["no unsupported rent/yield/return promise detected"], failure: "Уберите неподтверждённые обещания дохода, аренды, окупаемости или роста стоимости." },
       { id: "FINANCIAL_CONTEXT", passed: verifiedFinancialContext || explicitFinancialGap, evidence: verifiedFinancialContext ? ["verified financial facts are expressed in the copy"] : explicitFinancialGap ? ["copy explicitly identifies missing financial inputs or the need for a separate calculation"] : [], failure: "Цена сама по себе не даёт финансовой оценки. Покажите подтверждённый финансовый параметр или прямо обозначьте, какие данные отсутствуют и что требует расчёта." },
-      ...(buyerBrief ? [{
+      {
         id: "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE",
-        passed: buyerGoalSupportsInvestment,
+        passed: !!buyerBrief && buyerGoalSupportsInvestment,
         evidence: buyerGoalSupportsInvestment ? ["buyer brief contains an explicit investment or financial-analysis goal"] : [],
-        failure: "Инвестиционный угол не подтверждён задачей покупателя из Buyer Brief. Не подменяйте его основной сценарий инвестиционной аргументацией.",
-      }] : []),
+        failure: buyerBrief
+          ? "Инвестиционный угол не подтверждён задачей покупателя из Buyer Brief. Не подменяйте его основной сценарий инвестиционной аргументацией."
+          : "Для оценки инвестиционного угла заполните Buyer Brief: без описания задачи покупателя нельзя считать инвестиционную подачу уместной.",
+      },
     ];
   }
   const passed = checks.every((check) => check.passed);
