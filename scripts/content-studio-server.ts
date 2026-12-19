@@ -919,7 +919,11 @@ function passportRenderCopyLotOptions(){
 }
 function passportRenderNewBuildAcceptance(report,angleReport){
  if(!report&&!angleReport)return "";
- const criteria=(report?.criteria||[]).map(item=>'<li>'+esc(item.key)+': '+esc(String(item.score))+'/'+esc(String(item.maximumScore))+'</li>').join("");
+ const criteria=(report?.criteria||[]).map(item=>{
+  const checks=(report.checks||[]).filter(check=>check.criterion===item.key);
+  return '<li><strong>'+esc(item.key)+': '+esc(String(item.score))+'/'+esc(String(item.maximumScore))+'</strong>'+
+   (checks.length?'<ul>'+checks.map(check=>'<li>'+(check.passed?'✓ ':'! ')+esc(check.id)+(check.evidence?.length?' · '+esc(check.evidence.join(", ")):"")+(check.passed?'':'<br>'+esc(check.failure||"Требуется доработка"))+'</li>').join("")+'</ul>':"")+'</li>';
+ }).join("");
  const blockers=(report?.hardBlockers||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
  const questions=(report?.managerQuestions||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
  return '<details style="margin-top:10px"><summary>'+(report?'Проверка требований покупателя и качества: '+esc(String(report.score))+'/10 · '+esc(report.status):'Диагностика угла продажи')+'</summary>'+
@@ -1028,7 +1032,7 @@ function passportGenerateFromSelectedLot(){
   const issueCards=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.severity)+' · '+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
   const structured=data.displayedCharacteristics||[];
   const structuredCard='<article class="result" data-structured-characteristics><h3>Характеристики для Avito</h3><p class="hint">Эти значения получены из подтверждённых фактов выбранной квартиры. Переносите их в структурированные поля объявления, а не дублируйте все значения в описании.</p><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>';
-  results.innerHTML=issueCards+structuredCard+passportRenderVariantComparison(data.variants||"")+(data.variants||[]).map(variant=>passportRenderCopyVariant(variant,data.saved)).join("");
+  results.innerHTML=issueCards+structuredCard+passportRenderVariantComparison(data.variants||[])+(data.variants||[]).map(variant=>passportRenderCopyVariant(variant,data.saved)).join("");
  wireCriticFeedback(results);
  }catch(error){status.textContent=error.message||"Не удалось создать объявление.";}
  finally{button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0;}
