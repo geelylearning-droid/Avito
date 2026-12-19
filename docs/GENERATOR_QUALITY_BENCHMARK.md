@@ -148,3 +148,21 @@ The passport-backed generation test runs three synthetic variants against the sa
 - **Concise:** uses only a short grounded statement when there are no additional supported details; it must not be forced to add filler and must return overlap `PASS`.
 
 The regression also asserts that the passport generator passes buyer-visible values rather than UI labels to the existing diagnostic. This remains a direct-repeat check; semantic paraphrase quality is evaluated editorially.
+## Offline editorial evaluation coverage
+
+The existing tests/ai-copywriter.test.ts synthetic benchmark traverses all three buyer cases (first-home, family, incomplete investor) through createReviewedVariants, returning FACT_FIRST, LIFESTYLE and INVESTMENT for each case.
+
+For each of the nine reviewed variants, the regression now requires:
+- the existing five-criterion new-build score (maximum 10, target 9);
+- all seven Description Intelligence dimensions;
+- an angle-specific conformance report with its evidence and failed checks;
+- a separate new-build acceptance report with at least one hard blocker, and a score below 9/10 for these deliberately incomplete inputs.
+
+This is a wiring and separation-of-gates check, not a claim that the fake model produced persuasive copy. A PASS angle diagnosis means only that the angle's limited structural heuristics were met. It does not imply a strong headline, buyer persuasion, or publication readiness.
+
+Editorial diagnosis for a human reviewer must be concise and evidence-led:
+1. strongest element — the criterion/dimension with the clearest positive evidence;
+2. weakest element — the failed criterion or highest-priority evidence gap;
+3. one highest-impact revision — a concrete change that addresses that gap without adding unsupported facts.
+
+Do not average the seven diagnostic dimensions into a new score or convert heuristic labels into CTR/conversion predictions. A real A/B experiment requires actual exposure, outcome and cohort data; these synthetic fixtures provide none.
