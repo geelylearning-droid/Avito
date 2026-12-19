@@ -36,8 +36,26 @@ test("reviewed content persists the buyer strategy map alongside grounded claims
     value: 12.4,
     provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" },
   }];
-  const [reviewed] = await createReviewedVariants(model, { property, facts });
+  const buyerBrief = {
+    audienceContext: "Покупатель работает из дома",
+    situation: "Сравнивает варианты для переезда",
+    trigger: "Текущий формат жилья перестал подходить",
+    primaryGoal: "Найти квартиру с отдельным рабочим местом",
+    hardRequirements: ["Нужна отдельная комната"],
+    preferences: ["Желательна лоджия"],
+    decisionCriteria: ["Функциональность планировки"],
+    concerns: ["Беспокоит состояние ремонта"],
+    alternativesConsidered: ["Квартира с кухней-гостиной"],
+    reportedStatements: ["Важно разделить работу и отдых"],
+    observedActions: ["Запросил планировки"],
+    inferences: ["Вероятно, работает из дома"],
+    hypotheses: ["Может рассматривать несколько сценариев переезда"],
+    evidenceSource: "AVITO_CHAT" as const,
+    evidenceCapturedAt: "2026-12-19T12:00:00.000Z",
+  };
+  const [reviewed] = await createReviewedVariants(model, { property, facts, buyerBrief });
   assert.deepEqual(reviewed?.content.generator?.strategyMap, strategyMap);
+  assert.deepEqual(reviewed?.content.generator?.buyerBrief, buyerBrief);
 });
 
 test("reviewed passport copy preserves owner research source lineage without storing raw document text", async () => {
