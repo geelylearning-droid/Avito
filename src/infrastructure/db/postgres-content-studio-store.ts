@@ -154,6 +154,22 @@ export class PostgresContentStudioStore {
       if (acceptance?.status !== "READY" || !Array.isArray(acceptance.hardBlockers) || acceptance.hardBlockers.length > 0) {
         throw new Error("Нельзя принять объявление: New Build Acceptance должен иметь статус READY без блокеров.");
       }
+      const passportId = generator.passportId;
+      const passportVersion = generator.passportVersion;
+      if (passportId !== undefined || passportVersion !== undefined) {
+        if (typeof passportId !== "string" || !passportId.trim() ||
+            !Number.isSafeInteger(passportVersion) || Number(passportVersion) < 1) {
+          throw new Error("Нельзя принять объявление: связь с исходной версией паспорта неполная.");
+        }
+        const latestPassport = await this.db.query(
+          "SELECT MAX(version) AS latest_version FROM property_passport_versions WHERE passport_id=$1",
+          [passportId],
+        );
+        const latestVersion = Number(latestPassport.rows[0]?.latest_version);
+        if (!Number.isSafeInteger(latestVersion) || latestVersion !== Number(passportVersion)) {
+          throw new Error("Нельзя принять объявление: после генерации изменилась версия паспорта ЖК. Повторно сформируйте и проверьте текст по актуальному паспорту.");
+        }
+      }
     }
     const record = {
       decision:input.decision,
