@@ -4,6 +4,12 @@ import test from "node:test";
 
 const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
 
+test("passport readiness preflight has one unambiguous module import", () => {
+  const importLine = 'import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";';
+  assert.equal(source.split(importLine).length - 1, 1, "the shared preflight helper must be imported exactly once");
+  assert.ok(!source.includes('import { preparePassportNewBuildCopywriterInput }'), "do not add a duplicate named import");
+});
+
 test("passport readiness endpoint reuses the exact generation preflight without calling the model", () => {
   const authGate = source.indexOf("if (authConfigured && !isValidBasicAuth");
   const route = source.indexOf("const passportReadinessMatch");
