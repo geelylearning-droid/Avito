@@ -929,7 +929,48 @@ function passportRenderNewBuildAcceptance(report,angleReport){
   (angleReport?'<p><strong>Соответствие углу продажи: '+esc(angleReport.angle)+' · '+esc(angleReport.status)+'</strong></p>'+(angleReport.checks||[]).map(check=>'<p>'+(check.passed?'✓ ':'! ')+esc(check.id)+' — '+(check.evidence||[]).map(esc).join(', ')+(check.passed?'':'<br>'+esc(check.failure||'Требуется проверка'))+'</p>').join('')+'<p class="muted">'+esc(angleReport.limitation||'')+'</p>':'')+
   '<p class="muted">Автоматическая редакционная проверка не заменяет проверку сотрудника.</p></details>';
 }
-async function passportGenerateFromSelectedLot(){
+async function passportRenderCopyVariant(variant){
+ const strategy=variant.strategyMap||{};
+ const facts=variant.usedFacts||[];
+ const supportKeys=strategy.supportingFactKeys||[];
+ const supportingFacts=supportKeys.map(key=>{
+  const fact=facts.find(item=>String(item.claim||"").startsWith(key+"="));
+  return '<li><strong>'+esc(key)+'</strong>'+(fact?': '+esc(fact.claim)+' <span class="muted">· '+esc(fact.provenance?.source||"источник не указан")+' · '+esc(fact.provenance?.sourceRecordId||fact.provenance?.evidenceReference||"ссылка на источник не указана")+'</span>':': факт не найден среди использованных подтверждённых фактов')+'</li>';
+ }).join("");
+ const issues=variant.critique?.issues||[];
+ const blockers=variant.newBuildAcceptance?.hardBlockers||[];
+ const ready=variant.complianceStatus==="PASSED"&&variant.newBuildAcceptance?.status==="READY"&&blockers.length===0;
+ const statusClass=variant.complianceStatus==="PASSED"?"ok":variant.complianceStatus==="BLOCKED"?"block":"review";
+ const readiness=ready
+  ?"Автоматические проверки пройдены. Нужна отдельная проверка и фиксация решения сотрудника."
+  :variant.complianceStatus==="BLOCKED"
+   ?"Не готов к публикации: есть блокирующие условия."
+   :"Требует редакторской проверки: есть замечания или недостающие данные.";
+ const issueSummary=issues.length
+  ?'<p><strong>Что требует внимания:</strong> '+issues.length+' замечаний критика. '+esc(issues.slice(0,2).map(item=>item.reason||item.message).join(" · "))+'</p>'
+  :'<p><strong>Слабые места:</strong> критик не обнаружил замечаний; это не подтверждает качество реальной конверсией.</p>';
+ return '<article class="result" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'">'+
+  '<div class="result-top"><strong>'+esc(variant.angle)+'</strong><span class="verdict '+statusClass+'">'+esc(variant.complianceStatus)+'</span></div>'+
+  '<p><strong>Готовность:</strong> '+esc(readiness)+'</p>'+
+  '<div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(variant.title)+'"></div>'+
+  '<div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div>'+
+  '<button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button>'+
+  '<div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button></div>'+
+  '<p class="hint" data-passport-edit-status>Изменения сохраняются отдельной версией только после повторной проверки.</p>'+
+  '<section><h4>Аргумент для покупателя</h4><p>'+esc(strategy.primaryArgument||"Не задан — вариант требует редакторской проверки.")+'</p>'+
+  '<p><strong>Задача покупателя:</strong> '+esc(strategy.buyerNeed||"не указана")+'</p>'+
+  '<p><strong>Возражение:</strong> '+esc(strategy.objectionAddressed||"не выбрано")+'</p>'+
+  '<p><strong>Логика подачи:</strong> '+esc(strategy.narrativeLogic||"не описана")+'</p>'+
+  (supportingFacts?'<p><strong>Факты, на которых держится аргумент:</strong></p><ul>'+supportingFacts+'</ul>':'<p><strong>Факты, на которых держится аргумент:</strong> не указаны. Требуется проверка.</p>')+'</section>'+
+  issueSummary+
+  '<details><summary>Все использованные факты и источники ('+facts.length+')</summary>'+
+  facts.map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance?.source||"источник не указан")+' · '+esc(item.provenance?.sourceRecordId||item.provenance?.evidenceReference||"ссылка на источник не указана")+'</p>').join("")+'</details>'+
+  '<details'+(issues.length?' open':'')+'><summary>Замечания критика ('+issues.length+')</summary><ul class="issues">'+renderCriticIssues(variant.critique,data.saved)+'</ul></details>'+
+  passportRenderNewBuildAcceptance(variant.newBuildAcceptance,variant.critique?.angleConformance)+
+  (blockers.length?'<p><strong>Блокеры:</strong> '+esc(blockers.join(" · "))+'</p>':'')+
+  '</article>';
+}
+function passportGenerateFromSelectedLot(){
  const status=document.getElementById("passport-copy-status"),results=document.getElementById("passport-copy-results");
  if(!passportWorkspaceState){status.textContent="Сначала откройте паспорт.";return;}
  const selectedLotId=document.getElementById("passport-copy-lot").value;
@@ -955,7 +996,7 @@ async function passportGenerateFromSelectedLot(){
   const issueCards=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.severity)+' · '+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
   const structured=data.displayedCharacteristics||[];
   const structuredCard='<article class="result" data-structured-characteristics><h3>Характеристики для Avito</h3><p class="hint">Эти значения получены из подтверждённых фактов выбранной квартиры. Переносите их в структурированные поля объявления, а не дублируйте все значения в описании.</p><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>';
-  results.innerHTML=issueCards+structuredCard+(data.variants||[]).map(variant=>'<article class="result" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'"><div class="result-top"><strong>'+esc(variant.angle)+'</strong><span class="verdict '+(variant.complianceStatus==="PASSED"?"ok":"review")+'">'+esc(variant.complianceStatus)+'</span></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(variant.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div><button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button><div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button></div><p class="hint" data-passport-edit-status>Изменения сохраняются отдельной версией только после повторной проверки.</p>'+(variant.strategyMap?'<details><summary>Стратегия продажи</summary><p><strong>Задача покупателя:</strong> '+esc(variant.strategyMap.buyerNeed||"не задана")+'</p><p><strong>Основной аргумент:</strong> '+esc(variant.strategyMap.primaryArgument)+'</p><p><strong>Подтверждающие факты:</strong> '+esc((variant.strategyMap.supportingFactKeys||[]).join(", "))+'</p><p><strong>Возражение:</strong> '+esc(variant.strategyMap.objectionAddressed||"не выбрано")+'</p><p><strong>Логика текста:</strong> '+esc(variant.strategyMap.narrativeLogic)+'</p></details>':"")+'<details><summary>Факты и источники ('+variant.usedFacts.length+')</summary>'+(variant.usedFacts||[]).map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance.sourceRecordId||"")+' · '+esc(item.provenance.evidenceReference||"")+'</p>').join("")+'</details>'+'<ul class="issues">'+renderCriticIssues(variant.critique,data.saved)+'</ul>'+passportRenderNewBuildAcceptance(variant.newBuildAcceptance,variant.critique?.angleConformance)+'</article>').join("");
+  results.innerHTML=issueCards+structuredCard+(data.variants||[]).map(passportRenderCopyVariant).join("");
  wireCriticFeedback(results);
  }catch(error){status.textContent=error.message||"Не удалось создать объявление.";}
  finally{button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0;}
