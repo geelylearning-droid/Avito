@@ -1,7 +1,7 @@
 import type { Property, Provenance } from "../../domain/model.js";
 import type { PropertyPassportVersion } from "../../domain/property-passport.js";
 import type { CopywriterInput, CopywriterModel } from "./ai-copywriter.js";
-import { createReviewedVariants, type ReviewedContent } from "./content-pipeline.js";
+import { createReviewedVariants, rankReviewedVariants, type ReviewedContent } from "./content-pipeline.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import type { BuyerBriefInput } from "./description-intelligence.js";
 import { loadPassportOwnerContext } from "../property/passport-owner-context.js";
@@ -303,7 +303,7 @@ export async function generateNewBuildVariantsFromLatestPassport(
   if (ownerContext.materials.length) prepared.input = { ...prepared.input, ownerContext: ownerContext.materials };
   const performanceContext = buildCopywriterPerformanceContext(prepared.input.property, performanceObservations);
   if (performanceContext) prepared.input = { ...prepared.input, performanceContext };
-  const variants = await createReviewedVariants(model, prepared.input);
+  let variants = await createReviewedVariants(model, prepared.input);
   const requiredAngles = ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as const;
   const returnedAngles = new Set(variants.map((variant) => variant.angle));
   const missingAngles = requiredAngles.filter((angle) => !returnedAngles.has(angle));
@@ -322,5 +322,7 @@ export async function generateNewBuildVariantsFromLatestPassport(
       if (variant.content.complianceStatus === "PASSED") variant.content.complianceStatus = "REVIEW";
     }
   }
+  // Select the primary draft only after all three angles and source-readiness gates are applied.
+  variants = rankReviewedVariants(variants);
   return { ...prepared, variants };
 }

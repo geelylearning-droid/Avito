@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
+import { createReviewedVariants, rankReviewedVariants, type ReviewedContent } from "../src/application/content/content-pipeline.js";
 import { analyzeDescriptionIntelligence } from "../src/application/content/description-intelligence.js";
 import { critiqueCopy } from "../src/application/content/copy-critic.js";
 import { generateCopyVariants, type CopywriterModel } from "../src/application/content/ai-copywriter.js";
@@ -1416,4 +1416,53 @@ test("same apartment produces buyer-specific arguments when only Buyer Brief cha
     firstHome?.content.generator?.strategyMap?.narrativeLogic,
     movingFamily?.content.generator?.strategyMap?.narrativeLogic,
   );
+});
+
+
+test("primary draft ranking chooses the strongest reviewed result, never a blocked draft", () => {
+  const make = (
+    angle: "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT",
+    verdict: "PASS" | "REVIEW" | "BLOCK",
+    score: number,
+    minimumCriterionScore: number,
+    hardBlockers: string[] = [],
+    issueCount = 0,
+  ) => ({
+    angle,
+    critique: { verdict, issues: Array.from({ length: issueCount }, () => ({})) },
+    newBuildAcceptance: {
+      status: "NOT_READY",
+      score,
+      maximumScore: 10,
+      threshold: 9,
+      criteria: [{ key: "HOOK", score: minimumCriterionScore, maximumScore: 2 }],
+      checks: [],
+      hardBlockers,
+      managerQuestions: [],
+    },
+  }) as unknown as ReviewedContent;
+
+  const weakerFirst = make("FACT_FIRST", "REVIEW", 6, 1, ["missing_price"], 3);
+  const strongerSecond = make("LIFESTYLE", "REVIEW", 8, 2, ["missing_price"], 1);
+  const blockedDespiteScore = make("INVESTMENT", "BLOCK", 10, 2, [], 0);
+  const ranked = rankReviewedVariants([weakerFirst, blockedDespiteScore, strongerSecond]);
+
+  assert.deepEqual(ranked.map((item) => item.angle), ["LIFESTYLE", "FACT_FIRST", "INVESTMENT"]);
+  assert.equal(ranked[0], strongerSecond);
+  assert.equal(ranked[2], blockedDespiteScore);
+});
+
+test("primary draft ranking uses a stable editorial tie-break instead of model return order", () => {
+  const make = (angle: "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT") => ({
+    angle,
+    critique: { verdict: "REVIEW", issues: [] },
+    newBuildAcceptance: {
+      status: "NOT_READY",
+      score: 5,
+      criteria: [{ key: "HOOK", score: 1, maximumScore: 2 }],
+      hardBlockers: [],
+    },
+  }) as unknown as ReviewedContent;
+  const ranked = rankReviewedVariants([make("INVESTMENT"), make("LIFESTYLE"), make("FACT_FIRST")]);
+  assert.deepEqual(ranked.map((item) => item.angle), ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"]);
 });
