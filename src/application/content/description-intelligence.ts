@@ -23,8 +23,8 @@ export interface ReadyLeadMagnet {
   operationalEvidence?: {
     passportMediaId: string;
     passportArtifactId: string;
-    passportVersionId: string;
-    passportVersion: number;
+    passportVersionId?: string;
+    passportVersion?: number;
     assetLocator: string;
     sha256: string;
     ownerId: string;
