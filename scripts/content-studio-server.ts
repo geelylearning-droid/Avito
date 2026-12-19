@@ -157,6 +157,27 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <button class="copy" id="passport-approve-version" type="button" disabled>Утвердить текущую версию паспорта</button>
         <p class="hint" id="passport-approval-status" aria-live="polite">Откройте паспорт, чтобы проверить возможность утверждения.</p>
       </div>
+      <div class="result" style="margin-top:18px" id="passport-lead-magnet-panel">
+        <h3>Материал для покупателя</h3>
+        <p class="hint">Привяжите уже существующий артефакт из паспорта. Потребуются подтверждённые права, ответственный за выдачу и реальный SLA ответа в чате Avito. После сохранения создаётся новая DRAFT-версия, которую нужно утвердить отдельно.</p>
+        <div class="field"><label for="passport-lead-magnet-artifact">Существующий артефакт</label><select id="passport-lead-magnet-artifact"><option value="">Откройте паспорт</option></select></div>
+        <div class="field"><label for="passport-lead-magnet-subject">К какому объекту относится</label><select id="passport-lead-magnet-subject"><option value="">Откройте паспорт</option></select></div>
+        <div class="twocol">
+          <div class="field"><label for="passport-lead-magnet-kind">Тип материала</label><select id="passport-lead-magnet-kind"><option value="PRESENTATION">Презентация</option><option value="UNIT_PLAN">Планировка</option><option value="VIDEO">Видео</option><option value="DOCUMENT">Документ</option><option value="OTHER">Другое</option></select></div>
+          <div class="field"><label for="passport-lead-magnet-title">Название</label><input id="passport-lead-magnet-title" maxlength="200" placeholder="Например, презентация ЖК"></div>
+        </div>
+        <div class="twocol">
+          <div class="field"><label for="passport-lead-magnet-owner">Ответственный за выдачу</label><input id="passport-lead-magnet-owner" maxlength="160" placeholder="ID или роль ответственного"></div>
+          <div class="field"><label for="passport-lead-magnet-valid-until">Действует до</label><input id="passport-lead-magnet-valid-until" type="date"></div>
+        </div>
+        <div class="field"><label for="passport-lead-magnet-summary">Что именно получит покупатель</label><textarea id="passport-lead-magnet-summary" maxlength="1000" placeholder="Конкретное содержимое и практическая польза"></textarea></div>
+        <div class="twocol">
+          <div class="field"><label for="passport-lead-magnet-sla">Подтверждённый срок выдачи</label><input id="passport-lead-magnet-sla" maxlength="80" placeholder="30 минут"></div>
+          <div class="field"><label for="passport-lead-magnet-process">Регламент / процесс</label><input id="passport-lead-magnet-process" maxlength="300" placeholder="Ссылка на внутренний регламент или ID процесса"></div>
+        </div>
+        <button class="copy" id="passport-lead-magnet-save" type="button" disabled>Привязать материал к паспорту</button>
+        <p class="hint" id="passport-lead-magnet-status" aria-live="polite">Откройте паспорт, чтобы выбрать артефакт.</p>
+      </div>
       <div class="result" style="margin-top:18px" id="passport-fact-registry">
         <div class="results-head"><h3>Реестр фактов и доказательств</h3><button class="copy" type="button" id="passport-facts-refresh">Обновить</button></div>
         <p class="hint">Реестр показывает факты выбранной версии паспорта. По умолчанию открывается последняя версия; исторические версии доступны только для чтения. Статус кандидата не означает подтверждение.</p>
@@ -1479,7 +1500,7 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
   passportRenderReviewCards(data.passport.facts||[]);
   passportRenderApplicability();
   passportRenderCopyLotOptions();
-  passportRenderDocxArtifactOptions();
+  passportRenderDocxArtifactOptions();passportRenderLeadMagnetChoices();
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;
   passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+" · фактов "+(data.passport.facts||[]).length+".";
   if(passportArtifactId){try{await passportLoadStoredDocxExtraction(passportArtifactId);}catch(error){passportStatus.textContent="Паспорт открыт, но структуру DOCX восстановить не удалось: "+(error instanceof Error?error.message:"ошибка чтения документа");}}
@@ -1503,7 +1524,7 @@ passportCreateButton.addEventListener("click",async()=>{
   passportWorkspaceState={passportId:data.passportId,sourceId:data.sourceId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-approve-version").disabled=data.version.status!=="DRAFT";document.getElementById("passport-approval-status").textContent="Проверьте факты и источники перед утверждением.";
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;passportRenderDocxArtifactOptions();
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
-  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderCopyLotOptions();
+  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderCopyLotOptions();passportRenderLeadMagnetChoices();
   passportStatus.textContent="Паспорт создан: "+data.passportId+". Теперь загрузите DOCX. Версия 1 сохранена как DRAFT.";
   await passportRefreshFactRegistry();
   await passportRefreshVersions();
@@ -1569,6 +1590,16 @@ passportMapButton.addEventListener("click",async()=>{
  finally{passportMapButton.disabled=false;}
 });
 document.getElementById("passport-refresh-versions").addEventListener("click",passportRefreshVersions);
+function passportRenderLeadMagnetChoices(){
+ const passport=passportWorkspaceState?.passport,artifactSelect=document.getElementById("passport-lead-magnet-artifact"),subjectSelect=document.getElementById("passport-lead-magnet-subject"),saveButton=document.getElementById("passport-lead-magnet-save");
+ if(!passport){artifactSelect.innerHTML='<option value="">Откройте паспорт</option>';subjectSelect.innerHTML='<option value="">Откройте паспорт</option>';saveButton.disabled=true;return;}
+ const used=new Set((passport.media||[]).filter(item=>item.leadMagnet&&item.artifactId).map(item=>item.artifactId));
+ const artifacts=(passport.artifacts||[]).filter(item=>!used.has(item.id));
+ artifactSelect.innerHTML='<option value="">Выберите артефакт</option>'+artifacts.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.mediaType)+' · '+esc(item.id)+'</option>').join("");
+ const subjects=[{scope:"COMPLEX",id:passport.complex.id,label:"ЖК · "+passport.complex.name},...(passport.buildings||[]).map(item=>({scope:"BUILDING",id:item.id,label:"Корпус · "+item.name})),...(passport.lots||[]).map(item=>({scope:"LOT",id:item.id,label:"Квартира · "+item.unitReference}))];
+ subjectSelect.innerHTML='<option value="">Выберите объект</option>'+subjects.map(item=>'<option value="'+esc(item.scope+"|"+item.id)+'">'+esc(item.label)+'</option>').join("");
+ saveButton.disabled=passportWorkspaceState.status!=="DRAFT"||artifacts.length===0;
+}
 document.getElementById("passport-approve-version").addEventListener("click",async()=>{
  if(!passportWorkspaceState)return;
  const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
@@ -1585,6 +1616,36 @@ document.getElementById("passport-approve-version").addEventListener("click",asy
   await passportRefreshVersions();await passportRefreshFactRegistry();
  }catch(error){if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)status.textContent=error instanceof Error?error.message:"Не удалось утвердить паспорт.";}
  finally{button.disabled=passportWorkspaceState?.status==="APPROVED";}
+});
+document.getElementById("passport-lead-magnet-save").addEventListener("click",async()=>{
+ if(!passportWorkspaceState)return;
+ const artifactId=document.getElementById("passport-lead-magnet-artifact").value;
+ const [subjectScope,subjectId]=document.getElementById("passport-lead-magnet-subject").value.split("|");
+ const payload={
+  expectedVersion:passportWorkspaceState.version,artifactId,subjectScope,subjectId,
+  kind:document.getElementById("passport-lead-magnet-kind").value,
+  title:document.getElementById("passport-lead-magnet-title").value.trim(),
+  ownerId:document.getElementById("passport-lead-magnet-owner").value.trim(),
+  validUntil:document.getElementById("passport-lead-magnet-valid-until").value,
+  deliverableSummary:document.getElementById("passport-lead-magnet-summary").value.trim(),
+  slaDuration:document.getElementById("passport-lead-magnet-sla").value.trim(),
+  slaProcessRef:document.getElementById("passport-lead-magnet-process").value.trim(),
+  confirmRights:true,confirmApproval:true,
+ };
+ if(!artifactId||!subjectScope||!subjectId||!payload.title||!payload.ownerId||!payload.validUntil||!payload.deliverableSummary||!payload.slaDuration||!payload.slaProcessRef){document.getElementById("passport-lead-magnet-status").textContent="Заполните все поля и выберите существующий артефакт и объект.";return;}
+ if(!window.confirm("Подтверждаете права на этот материал, его готовность к выдаче покупателю и SLA ответа в чате Avito? Будет создана новая DRAFT-версия паспорта."))return;
+ const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version,button=document.getElementById("passport-lead-magnet-save"),status=document.getElementById("passport-lead-magnet-status");
+ button.disabled=true;status.textContent="Проверяем артефакт и сохраняем аттестацию…";
+ try{
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/lead-magnet",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось привязать материал.");
+  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
+  passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status;passportWorkspaceState.passport=data.passport;
+  status.textContent=data.note;passportStatus.textContent="Создана новая DRAFT-версия v"+data.version.version+". Утвердите её отдельно для использования лид-магнита.";
+  document.getElementById("passport-approve-version").disabled=false;
+  passportRenderLeadMagnetChoices();await passportRefreshVersions();await passportRefreshFactRegistry();
+ }catch(error){if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)status.textContent=error instanceof Error?error.message:"Не удалось привязать материал.";}
+ finally{button.disabled=passportWorkspaceState?.status!=="DRAFT";}
 });
 document.getElementById("passport-candidate-results").addEventListener("click",async event=>{
  const button=event.target.closest("[data-fact-action]");if(!button||!passportWorkspaceState)return;
