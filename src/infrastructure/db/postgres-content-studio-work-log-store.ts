@@ -67,8 +67,8 @@ export class PostgresContentStudioWorkLogStore {
 
   async stop(operatorId: string): Promise<WorkSession | undefined> {
     const result = await this.db.query(
-      "UPDATE content_studio_work_sessions SET ended_at=NOW() " +
-      "WHERE operator_id=$1 AND ended_at IS NULL AND NOW()>started_at " +
+      "UPDATE content_studio_work_sessions SET ended_at=GREATEST(NOW(),started_at+INTERVAL '1 millisecond') " +
+      "WHERE operator_id=$1 AND ended_at IS NULL " +
       "RETURNING *,FLOOR(EXTRACT(EPOCH FROM (ended_at-started_at)))::int AS duration_seconds",
       [operatorId],
     );
