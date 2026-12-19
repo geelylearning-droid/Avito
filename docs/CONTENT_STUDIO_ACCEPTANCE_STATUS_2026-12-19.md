@@ -1,0 +1,43 @@
+# Content Studio — acceptance status
+
+Updated: 2026-12-19
+
+This document separates implemented functionality from a completed manager acceptance run. It does not claim that Content Studio is production-ready.
+
+## Implemented
+
+- Passport-backed NEW_BUILD intake is the canonical workflow; the generic manual form remains an alternative path.
+- Passport-backed generation uses a selected lot and eligible facts from the exact passport version.
+- Generated title and description can be edited in place.
+- `POST /api/property-passport/review-edit` verifies passport/version/lot linkage, reruns the existing Copy Critic + New Build Acceptance pipeline without a second model-generation request, and saves a new content version.
+- Saved passport-backed versions can be reopened when their passport version is still current and the selected lot remains available.
+- Version history distinguishes editorial compliance, New Build Acceptance, and human operator decision.
+- Operator decisions are append-only. Server-side approval requires editorial compliance PASS and New Build Acceptance READY with no hard blockers.
+- Manager decisions use an inline history-card form. The reviewer label is an entered label, not identity verification.
+- Structured characteristics, title, and description have separate copy actions.
+
+## Code-level verification
+
+- PR #338 was merged as `261bea91fbac418631ca0a376f81b0e7a816afd5`; its CI reported 1091 passed, 0 failed, 1 skipped.
+- PR #339 was merged as `1e3c84ecba50f22c0c442d57fe443db5c791ae91`; [CI run 50489798452](https://github.com/geelylearning-droid/Avito/actions/runs/50489798452) completed successfully.
+- The HTTP smoke test starts Content Studio without `DATABASE_URL` and without `OPENAI_API_KEY`, then exercises the synthetic demo and its edit/re-review endpoint. This proves that the deterministic demo HTTP surface responds; it does not exercise passport persistence, PostgreSQL history, or manager review persistence.
+- The smoke test explicitly expects the synthetic demo variants to be BLOCKED and the edited variant to return NEEDS_DATA. These are safe guardrail outcomes, not a successful publishable-copy acceptance.
+
+## Not yet accepted end-to-end
+
+A PostgreSQL-backed browser acceptance run has not been completed. The following remain unverified in a configured operator environment:
+
+1. Apply migration `0059_content_operator_reviews.sql` to the actual Content Studio database.
+2. Create/open a passport and review facts with their provenance and applicability.
+3. Generate from a selected lot, edit the content, rerun review, and save the revision.
+4. Reopen the saved revision and verify passport/version/lot linkage.
+5. Record a manager decision, restart the server, and confirm history and decision persistence.
+6. Copy the structured characteristics, title, and description and verify the resulting Avito-ready fields.
+
+## Constraints and next milestone
+
+- Synthetic data can validate mechanics; it cannot establish real listing quality, conversion lift, or business impact.
+- No live OpenAI request or API spend without separate owner approval.
+- No Avito/CRM live integration or publication.
+- Render deployment remains parked; do not treat an old cloud-service description as evidence that an operator environment is currently available.
+- The next milestone is a successful manager run through the canonical passport workflow with durable PostgreSQL persistence. Do not expand analytics, test volume, or infrastructure before that milestone.
