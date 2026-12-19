@@ -179,3 +179,15 @@ test("passport fact registry uses manager-facing labels and collapses technical 
   assert.ok(source.includes('<option value="CONFLICTED">Есть противоречие</option>'), "fact filters must explain conflicting records in Russian");
   assert.ok(!renderer.includes("· authority:"), "raw authority metadata must not dominate the default manager view");
 });
+
+test("audience and buyer profile are optional enrichment, not a required step in the primary generation flow", () => {
+  const generationStart = source.indexOf('id="passport-copy-generation"');
+  const generationEnd = source.indexOf('id="passport-copy-results"', generationStart);
+  const generation = source.slice(generationStart, generationEnd);
+  const audience = generation.indexOf('id="passport-copy-audience"');
+  const buyerBrief = generation.indexOf('id="passport-copy-buyer-brief"');
+  assert.ok(buyerBrief >= 0 && audience > buyerBrief, "audience context must live inside the collapsed optional buyer context section");
+  assert.ok(generation.includes("Система автоматически использует паспорт и загруженные исследования."), "the UI must explain that context is assembled automatically");
+  assert.ok(generation.includes("профиль покупателя не обязателен"), "the manager must not be assigned buyer research as a required task");
+  assert.ok(!generation.includes("Например: семья с одним ребёнком"), "the UI must not prompt unsupported demographic stereotypes");
+});

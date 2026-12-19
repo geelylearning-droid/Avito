@@ -248,10 +248,10 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
           <div class="field"><label for="passport-copy-stage">Стадия строительства</label><select id="passport-copy-stage"><option value="" selected>Выберите стадию</option><option value="PLANNED">Планируется</option><option value="UNDER_CONSTRUCTION">Строится</option><option value="COMMISSIONED">Введён в эксплуатацию</option><option value="UNKNOWN">Не подтверждена</option></select></div>
         </div>
         <article class="photo-card" id="passport-copy-readiness" aria-live="polite"><strong>Проверка данных перед генерацией</strong><p class="hint">Откройте паспорт и выберите квартиру, чтобы увидеть, какие подтверждённые факты доступны генератору и что блокирует запуск.</p></article>
-        <div class="field"><label for="passport-copy-audience">Целевая аудитория (необязательно)</label><input id="passport-copy-audience" maxlength="500" placeholder="Например: семья с одним ребёнком"></div>
         <details class="field" id="passport-copy-buyer-brief" style="border:1px solid #e7e9e3;border-radius:10px;padding:12px">
           <summary style="cursor:pointer;font-size:13px;font-weight:700">Профиль конкретного покупателя — Buyer Brief (необязательно)</summary>
-          <p class="hint">Заполняйте по реальному запросу. Обязательные требования, предпочтения и опасения передаются в тот же copywriter и учитываются при проверке вариантов.</p>
+          <p class="hint">Система автоматически использует паспорт и загруженные исследования. Заполняйте эти поля только если есть конкретное уточнение, которого нет в материалах; профиль покупателя не обязателен.</p>
+          <div class="field"><label for="passport-copy-audience">Дополнительный контекст аудитории (необязательно)</label><input id="passport-copy-audience" maxlength="500" placeholder="Уточнение к уже загруженным материалам, если оно есть"></div>
           <div class="field"><label for="passport-copy-buyer-context">Контекст покупателя</label><input id="passport-copy-buyer-context" maxlength="240" placeholder="Например: работает из дома"></div>
           <div class="field"><label for="passport-copy-buyer-goal">Главная задача</label><input id="passport-copy-buyer-goal" maxlength="240" placeholder="Например: найти квартиру с отдельным рабочим местом"></div>
           <div class="field"><label for="passport-copy-buyer-hard">Обязательные требования — по одному на строку</label><textarea id="passport-copy-buyer-hard" maxlength="2400" placeholder="Что обязательно должно быть"></textarea></div>
