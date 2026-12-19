@@ -211,3 +211,12 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - This closes the gap where a previously passing listing could be approved after the source passport had changed.
 - Focused store tests passed in CI run `50510539231` (run 4683). The additional real-PostgreSQL migration-chain test in commit `3e1b0361286cde668020b4b7990cfad6d82ca001` is awaiting CI run `50510599675` (run 4684).
 - Browser/operator acceptance remains deferred.
+
+
+## Transactional passport freshness and post-approval invalidation — 2026-12-19
+
+- CI run 50510854054 (run 4690) passed the shared advisory-lock implementation, TypeScript, unit tests and repository sanity.
+- Both passport version creation and manager approval use the same transaction-scoped advisory lock keyed by passport ID. Approval now compares freshness and appends the manager decision in one transaction.
+- A further read-model/UI guard is implemented: version history compares the exact source passport version with the current latest version. If the passport advances after approval, the historical approval remains auditable but manual-publication eligibility is withdrawn.
+- Unit and PostgreSQL migration-chain regressions cover the current/stale history state. Final CI run 50511001523 (run 4694) is pending.
+- No browser acceptance or external Avito publication is claimed.
