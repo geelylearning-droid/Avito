@@ -41,6 +41,19 @@ test("Avito export exposes separate fields, a full-copy action, and per-version 
   assert.ok(renderer.includes('публикация: запрещена'), "the export status must not imply publication permission");
 });
 
+test("passport export status refreshes from the manager decision for the exact version", () => {
+  const helperStart = source.indexOf("function passportRefreshExportReviewStatus");
+  const helperEnd = source.indexOf("function renderVersions", helperStart);
+  const helper = source.slice(helperStart, helperEnd);
+  assert.ok(helper.includes('card.getAttribute("data-version-id")'), "review status must be matched by exact content version ID");
+  assert.ok(helper.includes('version.operatorReview?.decision||"NOT_REVIEWED"'), "the visible status must use the persisted manager decision");
+  assert.ok(helper.includes('automated&&decision==="APPROVED"'), "publication approval must require both automated readiness and manager approval");
+  assert.ok(helper.includes('publication: "+(publicationApproved?"одобрена менеджером":"запрещена")'), "the export must visibly distinguish approved and prohibited publication");
+  const rendererStart = source.indexOf("function renderVersions(versions)");
+  const rendererEnd = source.indexOf('cards.addEventListener("click"', rendererStart);
+  assert.ok(source.slice(rendererStart, rendererEnd).includes("passportRefreshExportReviewStatus(versions)"), "loading or refreshing version history must refresh the passport export status");
+});
+
 test("generated passport drafts provide a direct route to manager review for the exact saved version", () => {
   const rendererStart = source.indexOf("function passportRenderCopyVariant");
   const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
