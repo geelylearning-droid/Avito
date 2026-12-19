@@ -410,3 +410,8 @@ Focused tests cover domain validation/immutability and the UI/API version-bound 
 ## Manual fact entry follow-up — reopened workspace and scope mapping
 
 A follow-up correction aligns the manual-entry allowlist with the exact `scope|factKey` values already used by the UI. This enables valid building-level and lot-level entries without weakening scope checks. Both passport reopen paths now initialize the form's subject choices, and adding a building/apartment refreshes those choices. Fact-entry completion also refreshes selected-lot readiness. Regression coverage protects each transition.
+
+
+## CI correction — manual fact route parsing
+
+The first CI run for manual fact entry caught a malformed regular-expression literal in the new POST route (the URL slashes were double-escaped in TypeScript source). The route now uses the same valid pathname pattern as the neighboring passport endpoints, with a focused regression assertion. The earlier failed run was caused by this syntax error; its two server-start integration failures were downstream effects of the same parse failure.

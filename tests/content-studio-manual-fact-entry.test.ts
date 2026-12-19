@@ -40,3 +40,11 @@ test("manual fact controls initialize for both passport reopen paths and refresh
   const subjectEnd = source.indexOf("function passportRenderCopyLotOptions()", subjectStart);
   assert.ok(source.slice(subjectStart, subjectEnd).includes("passportRenderManualFactOptions()"));
 });
+
+test("manual fact endpoint uses a valid pathname regular expression", () => {
+  const start = source.indexOf('const passportManualFactMatch = req.method === "POST"');
+  const end = source.indexOf("if (passportManualFactMatch)", start);
+  const route = source.slice(start, end);
+  assert.ok(route.includes('? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)\\/facts$/.exec'));
+  assert.ok(!route.includes('^\\\\/api'), "route regex must not escape its delimiter twice");
+});

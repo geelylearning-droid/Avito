@@ -2737,7 +2737,7 @@ const server = createServer(async (req, res) => {
     }
 
     const passportManualFactMatch = req.method === "POST"
-      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)\\/facts$/.exec(req.url ?? "")
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/facts$/.exec(req.url ?? "")
       : null;
     if (passportManualFactMatch) {
       if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
