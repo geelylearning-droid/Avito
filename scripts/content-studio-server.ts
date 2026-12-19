@@ -919,9 +919,10 @@ function passportRenderCopyLotOptions(){
 }
 function passportRenderNewBuildAcceptance(report,angleReport){
  if(!report&&!angleReport)return "";
+ const labels={HOOK:"Первый экран",BUYER_PAIN:"Потребность покупателя",JTBD:"Задача покупки",LEAD_MAGNET:"Лид-магнит",COMPLIANCE:"Достоверность и правила"};
  const criteria=(report?.criteria||[]).map(item=>{
   const checks=(report.checks||[]).filter(check=>check.criterion===item.key);
-  return '<li><strong>'+esc(item.key)+': '+esc(String(item.score))+'/'+esc(String(item.maximumScore))+'</strong>'+
+  return '<li><strong>'+esc(labels[item.key]||item.key)+': '+esc(String(item.score))+'/'+esc(String(item.maximumScore))+'</strong>'+
    (checks.length?'<ul>'+checks.map(check=>'<li>'+(check.passed?'✓ ':'! ')+esc(check.id)+(check.evidence?.length?' · '+esc(check.evidence.join(", ")):"")+(check.passed?'':'<br>'+esc(check.failure||"Требуется доработка"))+'</li>').join("")+'</ul>':"")+'</li>';
  }).join("");
  const blockers=(report?.hardBlockers||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
