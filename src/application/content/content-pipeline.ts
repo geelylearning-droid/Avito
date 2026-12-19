@@ -142,7 +142,7 @@ export async function createReviewedVariants(
   // Strategy maps are part of the shared CopywriterModel contract, not an
   // OpenAI-adapter-only safeguard. Catch exact strategy reuse for every model.
   const normalizeStrategy = (value: string): string =>
-    value.toLocaleLowerCase("ru").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+    value.toLocaleLowerCase("ru").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   for (let left = 0; left < variants.length; left += 1) {
     for (let right = left + 1; right < variants.length; right += 1) {
       const first = variants[left]!;
