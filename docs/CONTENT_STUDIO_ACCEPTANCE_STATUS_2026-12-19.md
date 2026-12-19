@@ -70,3 +70,13 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - The readiness sentence requires both editorial compliance PASS and New Build Acceptance READY with zero hard blockers; a prior version's stale summary is no longer left visible.
 - Added a focused source-level regression for the refresh targets and combined ready condition.
 - This is repository-level implementation only. No browser/PostgreSQL runtime acceptance or live model request was performed.
+
+
+## Passport draft publication-state contract — 2026-12-19
+
+- Passport generation no longer derives publicationReady from a single variant's editorial PASSED status.
+- The API reports automatedChecksPassed separately; this requires at least one variant with editorial compliance PASSED, New Build Acceptance READY, and zero hard blockers.
+- A newly generated draft reports managerDecision: NOT_REVIEWED and publicationReady: false. An automated check cannot substitute for the append-only manager decision.
+- The manager-facing status explicitly says that publication remains unavailable until approval.
+- Added a focused regression to protect the API contract and visible status wording.
+- Repository-level implementation only; runtime PostgreSQL and browser acceptance remain deferred.
