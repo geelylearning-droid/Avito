@@ -208,7 +208,7 @@ test("owner research can produce a separately labelled, source-linked buyer hypo
       requiredAngles: ["FACT_FIRST"],
       ownerContext: [{
         artifactId: "artifact-1", sourceId: "research-voronezh", sourceTitle: "Исследование рынка",
-        sourceKind: "RESEARCH", sourceAuthority: "OWNER_SUPPLIED", evidenceClass: "EDITORIAL_REFERENCE",
+        sourceKind: "PROJECT_DOCUMENT", sourceAuthority: "OFFICIAL_PROJECT_DOCUMENT", evidenceClass: "B",
         capturedAt: "2026-12-19T10:00:00.000Z", sha256: "a".repeat(64), text: "Материал о сравнении предложений.", truncated: false,
       }],
     });
