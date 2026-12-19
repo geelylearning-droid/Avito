@@ -59,6 +59,8 @@ const leadMagnetAssets = [{
     ownerId: "operator-1",
     rightsStatus: "CONFIRMED" as const,
     approvalStatus: "APPROVED" as const,
+    approvedBy: "reviewer-1",
+    approvedAt: at,
     validUntil: "2027-01-18T10:00:00.000Z",
     deliveryChannels: ["AVITO_CHAT"] as const,
     sla: {
