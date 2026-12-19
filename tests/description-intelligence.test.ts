@@ -145,6 +145,16 @@ test("description quality requires a fact-based hook and one clear CTA", () => {
   assert.ok(result.quality.issues.some((issue) => issue.code === "hook_not_grounded"));
 });
 
+test("rhetorical-question hooks are reviewed even when they mention a verified fact", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Нужна ли вам кухня-гостиная 18 м²? Это общая зона для повседневных дел. Напишите в чат, чтобы договориться о просмотре."),
+    facts,
+  });
+  assert.ok(result.quality.issues.some((issue) => issue.code === "hook_rhetorical_question"));
+  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "HOOK_SPECIFICITY")?.status, "NEEDS_WORK");
+  assert.equal(result.verdict, "REVIEW");
+});
+
 test("description avoids repeating facts already shown in structured characteristics", () => {
   const clean = analyzeDescriptionIntelligence({
     content: content("Ниша в прихожей позволяет организовать встроенное хранение и не занимать полезную площадь комнаты. Напишите в чат."),
