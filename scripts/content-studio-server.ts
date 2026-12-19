@@ -688,7 +688,8 @@ function passportRefreshExportReviewStatus(versions){
   const automated=version.complianceStatus==="PASSED"&&acceptance?.status==="READY"&&Array.isArray(acceptance.hardBlockers)&&acceptance.hardBlockers.length===0;
   const decision=version.operatorReview?.decision||"NOT_REVIEWED";
   const publicationApproved=automated&&decision==="APPROVED";
-  status.textContent="Версия: "+version.id+" · автопроверки: "+(automated?"пройдены":"не пройдены")+" · решение менеджера: "+(decision==="NOT_REVIEWED"?"не принято":decision)+" · публикация: "+(publicationApproved?"одобрена менеджером":"запрещена")+".";
+  const decisionLabel=decision==="APPROVED"?"одобрено":decision==="REJECTED"?"отклонено":decision==="NEEDS_CHANGES"?"возвращено на доработку":"не принято";
+  status.textContent="Версия: "+version.id+" · автопроверки: "+(automated?"пройдены":"не пройдены")+" · решение менеджера: "+decisionLabel+" · допуск к ручной публикации: "+(publicationApproved?"одобрен":"не одобрен")+" · размещение на Avito: вручную.";
  });
 }
 function renderVersions(versions){
