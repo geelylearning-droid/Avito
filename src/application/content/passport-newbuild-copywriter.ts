@@ -281,7 +281,10 @@ export function preparePassportNewBuildCopywriterInput(
 }
 
 export async function generateNewBuildVariantsFromLatestPassport(
-  store: { getLatestVersion(passportId: string): Promise<PropertyPassportVersion | undefined> },
+  store: {
+    getLatestVersion(passportId: string): Promise<PropertyPassportVersion | undefined>;
+    getUploadArtifact?: (passportId: string, artifactId: string) => Promise<import("../../infrastructure/db/postgres-property-passport-store.js").StoredPassportUploadArtifact | undefined>;
+  },
   model: CopywriterModel,
   input: Omit<GeneratePassportNewBuildCopyInput, "version"> & { passportId: string },
 ): Promise<GeneratePassportNewBuildCopyResult> {

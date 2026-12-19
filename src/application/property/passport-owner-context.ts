@@ -14,7 +14,7 @@ export interface PassportOwnerContextResult {
   sources: OwnerContextSourceReference[];
   issues: Array<{ code: string; severity: "REVIEW"; message: string; recordId?: string }>;
 }
-type StorePort = Pick<PostgresPropertyPassportStore, "getUploadArtifact">;
+type StorePort = { getUploadArtifact?: PostgresPropertyPassportStore["getUploadArtifact"] };
 type Extractor = typeof extractDocxDocument;
 
 function documentText(extraction: Awaited<ReturnType<Extractor>>): string {
@@ -43,6 +43,14 @@ export async function loadPassportOwnerContext(
     .filter((artifact) => artifact.mediaType === DOCX_MEDIA_TYPE)
     .sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id));
   if (!documents.length) return result;
+  if (!store.getUploadArtifact) {
+    result.issues.push({
+      code: "owner_context_store_unavailable",
+      severity: "REVIEW",
+      message: "Хранилище не предоставляет чтение оригиналов DOCX; генерация продолжена без исследовательских материалов.",
+    });
+    return result;
+  }
   let remaining = MAX_CONTEXT_CHARACTERS;
   if (documents.length > MAX_DOCUMENTS) result.issues.push({
     code: "owner_context_document_limit", severity: "REVIEW",
