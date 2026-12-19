@@ -166,3 +166,32 @@ Editorial diagnosis for a human reviewer must be concise and evidence-led:
 3. one highest-impact revision — a concrete change that addresses that gap without adding unsupported facts.
 
 Do not average the seven diagnostic dimensions into a new score or convert heuristic labels into CTR/conversion predictions. A real A/B experiment requires actual exposure, outcome and cohort data; these synthetic fixtures provide none.
+
+
+## Owner editorial review of the nine offline fixture outputs (2026-12-19)
+
+**Scope:** this is a manual review of the exact canned texts returned by the fake `CopywriterModel` in `tests/ai-copywriter.test.ts`. These are test stubs, not live model generations and not evidence of real-world copy quality. The review does not assign a new score or reinterpret heuristic statuses.
+
+| Synthetic buyer case | Angle | Strongest grounded element | Weakest element | Highest-impact revision |
+|---|---|---|---|---|
+| First home | FACT_FIRST | ЖК name and total area are traceable to supplied facts. | The title is generic; the opening omits room format and floor, while the buyer's separate-bedroom/budget need is not surfaced. | Put the one-room format and floor into the title/opening where they add value; connect the separate-bedroom fact to the buyer's requirement without repeating fields already shown in structured characteristics. |
+| First home | LIFESTYLE | The kitchen-living room and separate-bedroom areas are both supplied and traceable. | The text merely lists areas; it does not explain how the two zones serve different everyday uses. | Explain the functional split between shared kitchen/living activity and a separate sleeping area, using no unsupported claims and avoiding redundant numeric repetition. |
+| First home | INVESTMENT | The stated purchase price is grounded. | This angle is weakly aligned with a first-home brief and says nothing useful about the buyer's affordability concern; mortgage inputs and a ready asset are absent. | Keep the buyer's first-purchase task primary: frame price only as a known comparison parameter, do not imply affordability or calculate a payment, and use a simple chat CTA. |
+| Family | FACT_FIRST | ЖК name and total area are grounded. | The opening omits the two-room format, floor and the main room-separation argument. | Lead with the two-bedroom configuration and use the floor/area in the title only where they help comparison; avoid duplicating structured characteristics in the description. |
+| Family | LIFESTYLE | The two separate bedroom areas are grounded. | The copy lists bedroom areas but omits the shared kitchen-living area and does not explain how private rooms and shared space work together. | Explain the practical division between separate bedrooms and the shared kitchen-living area; do not infer safety, child-friendliness or school access. |
+| Family | INVESTMENT | The stated purchase price is grounded. | The investor framing does not serve the family's stated room-separation job and provides no distinct family-relevant argument. | Treat price as a comparison parameter, not an investment thesis; retain the family's primary goal and avoid invented return or affordability claims. |
+| Incomplete investor | FACT_FIRST | ЖК name and total area are grounded. | The title is generic and the opening omits the supplied floor; the text does not foreground the known location signal. | Use the known studio format, area and floor in the title/opening where appropriate; keep the university distance exact and never convert it into walking time. |
+| Incomplete investor | LIFESTYLE | The 900 m university distance is present in the supplied facts and text. | The text gives a bare distance, not a practical everyday explanation. The current angle heuristic does not recognize `universityDistanceM` as a lifestyle feature, so this angle may be `NOT_ASSESSABLE` rather than a meaningful PASS/REVIEW. | Do not force a lifestyle claim from distance alone. Either record the angle as not assessable, or extend the existing evidence mapping only if location-proximity facts are intentionally supported; never infer convenience or travel time. |
+| Incomplete investor | INVESTMENT | The entry price is grounded and the copy does not invent rent or yield. | The known university-distance fact is omitted, and the text does not make the limits of the investment evidence useful to the buyer. | Include the exact 900 m fact if relevant, without converting it to minutes; keep rent, vacancy, operating costs and payback unknown and avoid an investment conclusion. |
+
+### Cross-variant findings
+
+- All nine fixture outputs are deliberately skeletal. Their existence proves that the pipeline returns structured diagnostics; it does **not** show that the drafts meet the 9/10 editorial target.
+- The strongest common property is factual restraint: the stubs use only declared facts and do not invent rent, mortgage payments, walking times or ready lead magnets.
+- The recurring weakness is missing buyer-specific argumentation. FACT_FIRST stubs mostly name the complex and area; LIFESTYLE stubs list facts without explaining practical use; INVESTMENT stubs state price without adapting the argument to the buyer's primary job.
+- The titles for LIFESTYLE and INVESTMENT are generic and reused across cases. Angle labels alone do not create meaningful differentiation.
+- The current fixture CTAs are low-friction Avito-chat prompts, but they offer no concrete asset because no ready asset is supplied. Do not manufacture a lead magnet to improve the score.
+- The incomplete-investor LIFESTYLE case exposes a narrow heuristic coverage gap: `universityDistanceM` is a location signal, but the current lifestyle feature-key matcher does not include it. This should remain NOT_ASSESSABLE unless the evidence mapping is deliberately expanded; no new scoring system is warranted.
+- The review is a deterministic editorial baseline for the fixture texts only. It is not a real A/B test, a live model assessment, a CTR forecast or publication approval.
+
+**P1.28 disposition:** the regression is CI-verified and this fixture-level editorial diagnosis is recorded. P1.28 can be closed as an offline diagnostic-coverage milestone, while live-model quality and operator acceptance remain explicitly deferred until the owner supplies/approves real material and an authorized model path. No API spend is authorized.
