@@ -295,3 +295,10 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Opening or creating another passport clears the previous document's fragments and selected artifact before loading new content.
 - The extraction endpoint verifies latest passport membership and stored artifact metadata/hash before parsing.
 - Focused UI and route regressions added. CI verification pending; live PostgreSQL/browser acceptance remains deferred.
+
+
+## Generic draft result-card status — 2026-12-19
+
+- Immediately after generic generation, each result card displays its automated text-check status separately from manager approval and publication permission: manager decision not made; publication not permitted.
+- Persisted manager-review controls remain in saved-version history and remain tied to exact content version IDs.
+- Feature commit `4c362c620e3a93ed59b40bcca65f2770bb8c93f3`; regression commit `4865cd7234cb6ea3c16bdb6a7b613068e53a8ae0`. CI #4751 pending.
