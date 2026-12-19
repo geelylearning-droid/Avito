@@ -1,0 +1,133 @@
+# Content Studio product audit — 2026-12-19
+
+## Executive conclusion
+
+The repository contains a substantial technical foundation for a new-build AI copywriting workflow. It is not yet a proven, frictionless manager-facing product. The main gap is not another generator or another critic: it is the continuity and usability of the operator journey.
+
+**Product objective for the next slice:** a manager can open one property passport, confirm the facts that matter, generate a grounded listing, understand and resolve review issues, edit the text, rerun the same checks, and export/copy a clearly marked draft — without switching to a second intake flow or navigating unrelated analytics.
+
+No claim of live model quality, publication readiness, conversion lift or time savings is justified until operator acceptance with representative source-backed material.
+
+## What already exists
+
+1. **Passport intake and evidence workflow**
+   - Create/open a passport, upload DOCX, extract document fragments, map fragments to subjects/fact keys, preserve them as candidates, review facts and evidence, maintain immutable versions and explicit applicability relations.
+   - The collector can ingest registered developer sources into a draft passport; extraction does not itself verify facts.
+   - Passport-backed generation loads the latest version and selected lot, and passes only eligible facts into the existing copywriting path.
+
+2. **Existing copywriting and review pipeline**
+   - `generateNewBuildVariantsFromLatestPassport` reuses `createReviewedVariants`.
+   - The pipeline generates variants, runs Copy Critic and the new-build acceptance gate, and binds claims to provenance.
+   - Buyer Brief is already passed into the same copywriter path.
+   - The Content Studio UI can display the generated variants, strategy, used facts, critique and acceptance report.
+
+3. **Supporting capabilities**
+   - Photo Intelligence, new-build gallery planning, duplicate detection, media rights metadata, lead-magnet readiness checks, draft history and experiment infrastructure exist in varying degrees.
+   - These are useful supporting capabilities, but they should not compete with the primary listing workflow in the initial operator experience.
+
+## Product gaps found in the current implementation
+
+### P0 — The main workflow is split across two intake paths
+
+The UI exposes a general manual listing form routed through `POST /api/draft`, and a separate passport-backed generation flow routed through `POST /api/property-passport/draft`. The latter is the stronger path for new-builds because it uses the versioned passport and selected lot. The two paths coexist in one large page and make it unclear which is canonical.
+
+**Decision:** for NEW_BUILD, the passport-backed flow is the canonical path. Keep the general form only for market types that do not yet have an equivalent passport workflow, or clearly label it as a limited/manual fallback. Do not build another intake or generator.
+
+### P0 — Generation result is not yet a complete editing loop
+
+The passport generation section renders generated text and diagnostics, but the documented workflow does not provide a complete production-grade cycle of edit → rerun the real critic/acceptance pipeline → compare before/after → save the accepted revision. The generic manual editing path creates REVIEW and explicitly does not automatically re-run all checks. A synthetic-only edit-review endpoint is not a substitute for this live passport-backed loop.
+
+**Decision:** make edit/review/revision the next implementation slice. Every edited text must be rechecked against the same immutable passport version and selected lot. An edit invalidates the previous PASS result until re-review succeeds.
+
+### P0 — The page is organized around accumulated features, not the manager's task
+
+The page starts with saved objects/history and experiment panels, while the passport workspace and passport-based generation appear much further down. Photo analysis, title experiments, analytics and feedback panels add further cognitive load.
+
+**Decision:** reorganize the existing UI around one primary path:
+1. Select/create passport.
+2. Review facts and missing evidence.
+3. Select lot and buyer brief.
+4. Generate.
+5. Review and edit.
+6. Recheck and accept draft.
+7. Copy/export.
+
+Move experiments, financial analytics, history details and advanced media tools behind secondary sections. Do not remove working capabilities merely to simplify the first screen.
+
+### P1 — Persistence and model execution are environment-dependent
+
+- Passport creation, passport-backed generation and durable history require PostgreSQL.
+- Generation requires a server-side OpenAI API key.
+- The current project has not completed browser/operator acceptance in a configured environment.
+- Live OpenAI output has not been evaluated in this project turn.
+
+**Decision:** distinguish a configured operator environment from a deterministic local demo. Do not call the product end-to-end operational until the manager can complete the journey in the actual configured environment. No live API request or paid model usage is authorized by this audit.
+
+### P1 — Input coverage is intentionally incomplete
+
+The current documented document path supports DOCX; PDF/OCR and XLSX extraction are not implemented. Uploaded media is processed in the current session and is not a durable media archive.
+
+**Decision:** do not expand ingestion formats yet. First make the DOCX/manual fact-review path reliable and usable. Add formats only when they remove a demonstrated blocker in the operator workflow.
+
+### P1 — Supporting features need stricter placement
+
+Lead magnets, CTA and media planning should influence the listing only when their evidence and operational readiness are real. Synthetic fixtures and boolean declarations are not proof that a deliverable exists or can be sent. The existing operational lead-magnet contract is a useful control, but it should not become a second asset registry or distract from the core copy workflow.
+
+**Decision:** show a CTA/lead magnet only when the existing evidence contract proves the asset, rights, owner, validity and Avito-chat delivery readiness. Otherwise generate a compliant CTA without promising a nonexistent artifact.
+
+## Product priority reset
+
+### Build now
+
+1. Canonical passport-backed NEW_BUILD flow.
+2. One clear manager-facing page and primary navigation.
+3. Fact review/readiness summary that explains exactly why generation is blocked.
+4. Generate three genuinely distinct variants through the existing pipeline.
+5. Edit → re-review → save revision against the same passport version.
+6. Clear final states: draft, needs review, blocked, accepted by operator. A software PASS is not publication approval.
+7. Copy/export the accepted listing fields in a format ready for manual transfer to Avito.
+
+### Keep, but do not expand now
+
+- Passport provenance and applicability.
+- Existing copywriting skills, Buyer Brief, Copy Critic and acceptance.
+- Photo Intelligence and gallery planning, available as a secondary step.
+- Existing persistence and draft history.
+- Security and approval guardrails.
+
+### Freeze for this product slice
+
+- New ROMI/financial analytics modules.
+- New CRM/Avito integrations and autonomous publication.
+- New experiment engines or experiment dashboards.
+- New lead-magnet registries, presentation generation or media storage systems.
+- New abstractions that do not close a named operator workflow gap.
+
+Existing capabilities remain in the repository; this is a sequencing decision, not a deletion plan.
+
+## Acceptance criteria for the next product milestone
+
+A manager must be able to complete the following with one representative, source-backed new-build lot:
+
+- Open the correct passport and select the intended lot.
+- See verified facts, candidate facts, conflicts and missing critical data without confusing their statuses.
+- Understand why generation is available or blocked.
+- Generate variants using only facts allowed for that lot and its explicit applicability relations.
+- See each material claim's provenance and meaningful critique findings.
+- Edit a title or description and rerun the actual critic and acceptance gate.
+- See the edited revision marked REVIEW until it passes the recheck.
+- Save and reopen the resulting revision without losing its passport/version/lot linkage.
+- Copy/export the title, structured characteristics and description separately.
+- Understand that accepted content is still a draft and requires the responsible employee's publication approval.
+
+Measure the real task time and the number of manual corrections during operator acceptance. Do not substitute unit-test count or synthetic fixture score for these outcomes.
+
+## Next implementation sequence
+
+1. Audit and simplify the existing Content Studio screen without changing domain logic.
+2. Connect passport generation output to an editable, persisted revision and a real re-review action.
+3. Ensure review always references the exact passport version and selected lot used for generation.
+4. Add a final copy/export view that separates structured characteristics from free description and prevents accidental characteristic duplication.
+5. Conduct browser/operator acceptance with a synthetic fixture first, then repeat with user-supplied verified material when available.
+
+**Definition of done:** the manager can complete and accept a usable draft in one coherent workflow. More analytics, automation or test coverage is not a substitute.
