@@ -1446,9 +1446,9 @@ document.getElementById("passport-candidate-results").addEventListener("click",a
  const rationale=card.querySelector("[data-review-rationale]").value.trim(),value=card.querySelector("[data-review-value]").value.trim();
  if(action!=="APPROVE"&&!rationale){passportStatus.textContent="Укажите основание решения.";return;}
  if(action==="CORRECT"&&!value){passportStatus.textContent="Укажите исправленное значение.";return;}
+ const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
  button.disabled=true;passportStatus.textContent="Сохраняем решение менеджера в новую версию…";
  try{
-  const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
   const payload={expectedVersion,factId:card.dataset.passportFact,action,...(action!=="APPROVE"?{rationale}:{}),...(action==="CORRECT"?{value}: {})};
   const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить решение");
