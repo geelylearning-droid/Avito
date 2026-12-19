@@ -251,3 +251,15 @@ Do not average the seven diagnostic dimensions into a new score or convert heuri
 ### Buyer Brief / investment-angle alignment
 
 A price fact is an entry parameter, not proof that the buyer has an investment task. The synthetic first-home and family briefs must not receive an investment-framed variant merely because price is known. A brief that explicitly asks for rental/investment evaluation or financial analysis may support the INVESTMENT angle, while missing rental, vacancy and operating-cost evidence remains visible as a due-diligence gap. “Buying instead of renting” describes a first-home purchase and is not, by itself, investment intent. The deterministic check is a conservative editorial diagnostic, not a conversion predictor.
+
+
+## P1.36 — Strategy metadata must describe the actual variant (2026-12-19)
+
+**Status: IMPLEMENTED IN THE DETERMINISTIC SYNTHETIC DEMO; CI verification pending. This does not claim live-model quality.**
+
+- Removed the generic fallback argument and narrative explanation that previously appeared on multiple demo variants despite their different copy angles.
+- When a fixture does not supply an explicit primary argument, the strategy map now uses that variant's actual opening sentence. The narrative fallback is angle-specific: factual comparison, practical use of space, or separation of known entry parameters from unresolved decision data.
+- The demo no longer marks the first Buyer Brief concern as addressed merely because it exists. An objection is recorded only when the fixture explicitly declares it.
+- Preserved the exact Buyer Brief primary goal and fact-key trace. Explicitly supplied strategy arguments and narrative logic remain intact.
+- Regression now checks that all three variants in each of the three scenarios have distinct primary arguments and distinct narrative logic, and that supporting fact keys are a subset of the facts actually used in the copy.
+- Scope: deterministic fictional demo metadata only. The live OpenAI adapter still owns strategy-map generation for live model output; this change does not establish that a live model will follow the same editorial rules. Synthetic demo lead magnets and readiness remain non-publishable.
