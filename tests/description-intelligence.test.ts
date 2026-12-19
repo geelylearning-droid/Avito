@@ -293,6 +293,12 @@ test("CTA must name a useful next step instead of a generic contact request", ()
   assert.ok(generic.quality.issues.some((issue) => issue.code === "cta_generic"));
   assert.equal(generic.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
 
+  const genericLayout = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите, чтобы обсудить планировку."),
+    facts,
+  });
+  assert.ok(genericLayout.quality.issues.some((issue) => issue.code === "cta_generic"));
+
   const specific = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите в чат, чтобы договориться о просмотре."),
     facts,
