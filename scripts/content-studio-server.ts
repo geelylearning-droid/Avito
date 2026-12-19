@@ -30,6 +30,7 @@ import { planDescriptionExperiment, type DescriptionExperimentCandidate } from "
 import { evaluateDescriptionExperiment, isDescriptionMetricSource, type DescriptionExperimentMetricSnapshot } from "../src/application/experiments/description-experiment-evaluation.js";
 import { PostgresDescriptionExperimentStore, type DescriptionConfounder } from "../src/infrastructure/db/postgres-description-experiment-store.js";
 import { PostgresListingConversionIntelligenceStore } from "../src/infrastructure/db/postgres-listing-conversion-intelligence-store.js";
+import { buildConversionHypotheses, compareConversionFeatures, compareConversionInteractions, filterListingConversionObservations, type ListingConversionFilters } from "../src/application/content/listing-conversion-intelligence.js";
 import { PostgresMetricSourceArtifactStore } from "../src/infrastructure/db/postgres-metric-source-artifact-store.js";
 import { PostgresPromotionRankObservationStore } from "../src/infrastructure/db/postgres-promotion-rank-observation-store.js";
 import { PostgresVasPriceSnapshotStore } from "../src/infrastructure/db/postgres-vas-price-snapshot-store.js";
@@ -2088,6 +2089,69 @@ const server = createServer(async (req, res) => {
       if(!experiment){sendJson(res,404,{error:"Эксперимент не найден"});return;}
       const history=await descriptionExperimentStore.evaluationHistory(id);
       sendJson(res,200,{experimentId:id,history});return;
+    }
+
+    const listingConversionUrl=new URL(req.url??"/","http://content-studio.local");
+    if(req.method==="GET"&&listingConversionUrl.pathname==="/api/listing-conversion-intelligence"){
+      if(!listingConversionIntelligenceStore){sendJson(res,503,{error:"Для аналитики конверсии настройте DATABASE_URL и примените миграции."});return;}
+      try{
+        const numeric=(name:string):number|undefined=>{
+          const raw=listingConversionUrl.searchParams.get(name);
+          if(raw===null||raw.trim()==="")return undefined;
+          const value=Number(raw);
+          if(!Number.isFinite(value)||value<0)throw new Error("Некорректный фильтр "+name);
+          return value;
+        };
+        const propertyType=listingConversionUrl.searchParams.get("propertyType")?.trim();
+        const complex=listingConversionUrl.searchParams.get("complex")?.trim();
+        if((propertyType&&propertyType.length>100)||(complex&&complex.length>160))throw new Error("Слишком длинное значение фильтра");
+        const roomValues=listingConversionUrl.searchParams.getAll("rooms");
+        if(roomValues.length>10)throw new Error("Можно указать не более 10 значений комнатности");
+        const rooms=roomValues.map(value=>Number(value));
+        if(rooms.some(value=>!Number.isSafeInteger(value)||value<0||value>10))throw new Error("Некорректный фильтр rooms");
+        const minAreaM2=numeric("minAreaM2"),maxAreaM2=numeric("maxAreaM2");
+        const minPricePerM2Rubles=numeric("minPricePerM2Rubles"),maxPricePerM2Rubles=numeric("maxPricePerM2Rubles");
+        const minTotalPriceRubles=numeric("minTotalPriceRubles"),maxTotalPriceRubles=numeric("maxTotalPriceRubles");
+        if(minAreaM2!==undefined&&maxAreaM2!==undefined&&minAreaM2>maxAreaM2)throw new Error("minAreaM2 больше maxAreaM2");
+        if(minPricePerM2Rubles!==undefined&&maxPricePerM2Rubles!==undefined&&minPricePerM2Rubles>maxPricePerM2Rubles)throw new Error("Минимальная цена за м² больше максимальной");
+        if(minTotalPriceRubles!==undefined&&maxTotalPriceRubles!==undefined&&minTotalPriceRubles>maxTotalPriceRubles)throw new Error("Минимальная общая цена больше максимальной");
+        const toKopecks=(value:number|undefined):number|undefined=>{
+          if(value===undefined)return undefined;
+          const kopecks=Math.round(value*100);
+          if(!Number.isSafeInteger(kopecks))throw new Error("Слишком большое значение цены");
+          return kopecks;
+        };
+        const minPricePerM2Kopecks=toKopecks(minPricePerM2Rubles),maxPricePerM2Kopecks=toKopecks(maxPricePerM2Rubles);
+        const minPriceKopecks=toKopecks(minTotalPriceRubles),maxPriceKopecks=toKopecks(maxTotalPriceRubles);
+        const filters:ListingConversionFilters={
+          ...(propertyType?{propertyType}:{}),...(complex?{complex}:{}),
+          ...(rooms.length===1?{rooms:rooms[0]!}:rooms.length?{rooms}:{}),
+          ...(minAreaM2===undefined?{}:{minAreaM2}),...(maxAreaM2===undefined?{}:{maxAreaM2}),
+          ...(minPricePerM2Kopecks===undefined?{}:{minPricePerM2Kopecks}),
+          ...(maxPricePerM2Kopecks===undefined?{}:{maxPricePerM2Kopecks}),
+          ...(minPriceKopecks===undefined?{}:{minPriceKopecks}),
+          ...(maxPriceKopecks===undefined?{}:{maxPriceKopecks}),
+        };
+        let observations:Awaited<ReturnType<PostgresListingConversionIntelligenceStore["loadRecent"]>>;
+        try{observations=await listingConversionIntelligenceStore.loadRecent(5000);}
+        catch(error){sendJson(res,503,{error:error instanceof Error?error.message:"Не удалось загрузить аналитику конверсии"});return;}
+        const filtered=filterListingConversionObservations(observations,filters);
+        const signals=compareConversionFeatures(observations,10,filters);
+        const interactions=compareConversionInteractions(observations,10,filters);
+        const hypotheses=buildConversionHypotheses(signals);
+        sendJson(res,200,{
+          filters:{...(propertyType?{propertyType}:{}),...(complex?{complex}:{}),...(rooms.length?{rooms}:{}),
+            ...(minAreaM2===undefined?{}:{minAreaM2}),...(maxAreaM2===undefined?{}:{maxAreaM2}),
+            ...(minPricePerM2Rubles===undefined?{}:{minPricePerM2Rubles}),...(maxPricePerM2Rubles===undefined?{}:{maxPricePerM2Rubles}),
+            ...(minTotalPriceRubles===undefined?{}:{minTotalPriceRubles}),...(maxTotalPriceRubles===undefined?{}:{maxTotalPriceRubles})},
+          sample:{loaded:observations.length,filtered:filtered.length,withConversion:filtered.filter(item=>item.performance.viewToContactRate!==undefined).length},
+          signals,interactions,hypotheses,
+          evidencePolicy:{causalClaimsAllowed:false,rawDeltaIsDescriptiveOnly:true,adjustedRequiresAllPropertyDimensions:true,interactionsAreUnadjustedDescriptiveOnly:true},
+        });
+      }catch(error){
+        sendJson(res,400,{error:error instanceof Error?error.message:"Некорректные фильтры аналитики"});
+      }
+      return;
     }
 
     if(req.method==="GET"&&req.url==="/api/creative-experiments"){
