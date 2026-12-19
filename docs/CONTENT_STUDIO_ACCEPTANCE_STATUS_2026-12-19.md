@@ -346,3 +346,12 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Default cards prioritize the fact, its status, scope, normalized value and source. Detailed extraction/provenance metadata remains available in an expandable section; no evidence or policy fields were removed.
 - Presentation-only change; the underlying fact validation and copywriter eligibility rules are unchanged.
 - Implementation `2cafff0eef183853ac984aeda9db6aa6569be0a0`; regression `d06083e6fbe20f1691073935490b87ae99c0d7ce`; filter-label refinement `628ddc908f282a1fe919ca04e692212f0114dcf9`; filter regression `e132d457b6f776ea4473e4000dd8f1f8967ebab7`. GitHub Actions run `50517114340` (run #4795) passed repository sanity, TypeScript and the full test suite.
+
+
+## Deterministic passport-backed PostgreSQL lifecycle — 2026-12-19
+
+- Commit `3a8efd2df8dbc3c02be4956447da2a4d24f059dc` extends the existing disposable-PostgreSQL migration test to invoke the existing passport copywriter pipeline with a deterministic model, persist all three angles, edit and actually re-review a successor, record a version-specific manager decision, and read back history/export fields.
+- CI run #4832 (`50523906906`) passed repository sanity, TypeScript and the full test suite. Security scan #22 (`50523906895`) also passed.
+- This is verified against a disposable PostgreSQL database in CI, not a deployed database or browser session.
+- The fixture deliberately does **not** create a fake operational lead magnet. Acceptance correctly returns `NEEDS_DATA` / `ready_lead_magnet_missing`; the edited version remains `BLOCKED`; the manager records `NEEDS_CHANGES`; publication readiness remains false.
+- Remaining functional gap: `preparePassportNewBuildCopywriterInput` does not currently pass an operational `leadMagnetAssets` collection into the reviewed-copy pipeline. A real, version-bound, rights/approval/SLA-backed asset input is required before a passport-backed listing can legitimately pass the lead-magnet gate. Do not mark the MVP publish-ready or weaken that gate.
