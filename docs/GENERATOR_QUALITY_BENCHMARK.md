@@ -305,3 +305,10 @@ A price fact is an entry parameter, not proof that the buyer has an investment t
 - The existing prohibition on unsupported yield, rent, payback and price-growth promises remains unchanged. These angle checks produce editorial REVIEW, not a new hard publication blocker.
 - Added regression cases for missing floor, ЖК mentioned only later, a correct opening, price-only investment copy and an honest financial-data limitation. Existing synthetic buyer scenarios remain the reference for complete/incomplete evidence.
 - Deterministic heuristics only; no live model/API calls. They check fact grounding and explicit decision context, not actual investment attractiveness.
+
+
+## Cross-model strategy-map integrity
+
+The shared `createReviewedVariants` pipeline now checks strategy-map reuse for every `CopywriterModel`, not only the live OpenAI adapter. If two angles repeat the same normalized primary argument or the same narrative logic, both receive `variant_strategy_reuse` with `REVIEW`. The issue explains which strategic element is repeated and asks for a different buyer-relevant argument supported by existing facts.
+
+This is deliberately an exact-duplicate guardrail. It does not claim semantic understanding: paraphrased arguments can still require editorial review. Different supporting fact keys are not forced when the object has too few suitable facts; factual integrity takes priority over artificial variety. Existing lexical body-similarity detection remains a separate signal.
