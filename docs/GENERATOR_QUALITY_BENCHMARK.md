@@ -379,3 +379,13 @@ A mismatch creates `variant_strategy_evidence_mismatch` and routes the variant t
 - The UI distinguishes a fact selected as a strategy support, a relevant fact that was not selected, and a need with no grounded supporting fact. Missing evidence keys remain visible.
 - This is a traceability view, not a quality score or proof that the buyer's need is satisfied. It relies on the existing pipeline checks that supporting keys are trusted, used, and expressed in the variant.
 - The previous top-level Buyer Brief report remains for compatibility; the per-variant report is the actionable comparison.
+
+## P1.43 — Variant-specific Buyer Brief task selection (2026-12-19)
+
+**Status: implemented; CI/runtime verification pending.**
+
+- Corrected a contract mismatch: the OpenAI prompt already allowed `buyerNeed` to identify the primary goal, a hard requirement, a preference, or a concern from Buyer Brief, but the shared pipeline incorrectly accepted only the primary goal.
+- The shared pipeline now validates `buyerNeed` against the exact set of supplied Buyer Brief items (including the audience context); an invented or unrelated need still routes the variant to REVIEW. If no Buyer Brief is supplied, `buyerNeed` must remain null.
+- This preserves one common primary goal for the whole buyer profile while allowing each variant to explain which specific subtask it addresses. The manager view already displays this field as the variant's buyer task, so no parallel UI or scoring system was added.
+- Added a focused regression showing that a variant may select a hard requirement as its task when it is explicitly present in Buyer Brief; retained coverage that an unrelated need is rejected.
+- This validates metadata consistency only. It does not prove that the selected need is persuasive, adequately resolved, or supported by enough evidence; existing fact-trace and per-variant Buyer Brief evidence checks remain separate.
