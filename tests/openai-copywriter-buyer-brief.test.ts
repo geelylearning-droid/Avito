@@ -169,6 +169,9 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.match(request!.instructions, /leadMagnetAssets is supplied/i);
   assert.match(request!.instructions, /ready, approved and deliverable flags/i);
   assert.match(request!.instructions, /CTA POLICY \(Avito-first\)/i);
+  assert.match(request!.instructions, /Owner-defined hierarchy/i);
+  assert.match(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
+  assert.match(request!.instructions, /never guarantee bank approval/i);
   assert.match(request!.instructions, /built-in Avito chat/i);
   assert.match(request!.instructions, /WhatsApp\/Telegram\/another messenger/i);
   assert.match(request!.instructions, /short code word/i);
