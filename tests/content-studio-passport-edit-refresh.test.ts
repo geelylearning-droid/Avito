@@ -506,3 +506,43 @@ test("developer page mapping is optional, scope-bound and does not repeat the se
   assert.ok(source.includes("Выбранный корпус или лот не принадлежит этому ЖК."), "server must reject subject IDs outside the current complex");
   assert.ok(source.includes("new URL(normalizedUrl).origin !== new URL(source.url).origin"), "page mappings must stay on the registered developer website origin");
 });
+
+
+test("Avito copy/export stays locked until the exact saved version is approved by the manager", () => {
+  const refreshStart = source.indexOf("function passportRefreshExportReviewStatus");
+  const refreshEnd = source.indexOf("function passportInvalidateExportCardsForPassport", refreshStart);
+  const refresh = source.slice(refreshStart, refreshEnd);
+  assert.ok(refresh.includes("publication.approved"), "export availability must derive from the persisted exact-version decision");
+  assert.ok(refresh.includes('setAttribute("data-export-approved",exportAllowed?"true":"false")'));
+  assert.ok(refresh.includes("button.disabled=!exportAllowed"), "all copy controls must follow approval state");
+
+  const rendererStart = source.indexOf("function passportRenderCopyVariant");
+  const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes('data-export-approved="false"'), "newly generated drafts must start unapproved");
+  assert.ok(renderer.includes('data-copy-passport="title" disabled'));
+  assert.ok(renderer.includes('data-copy-passport="description" disabled'));
+  assert.ok(renderer.includes('data-copy-passport="all" disabled'));
+
+  const generationStart = source.indexOf("async function passportGenerateFromSelectedLot");
+  const generationEnd = source.indexOf("function passportFormatValue", generationStart);
+  const generation = source.slice(generationStart, generationEnd);
+  assert.ok(generation.includes("primaryVersionId"), "structured characteristics must be bound to the exact primary content version");
+  assert.ok(generation.includes('data-version-id="') && generation.includes('data-copy-passport="structured" disabled'));
+
+  const clickStart = source.indexOf('const copyButton=target?.closest("button[data-copy-passport]")');
+  const clickEnd = source.indexOf('const button=target?.closest("button[data-passport-edit-review]")', clickStart);
+  const clickHandler = source.slice(clickStart, clickEnd);
+  assert.ok(clickHandler.includes('getAttribute("data-export-approved")!=="true"'), "clipboard handler must fail closed even if a disabled control is triggered");
+
+  const editStart = source.indexOf('const response=await fetch("/api/property-passport/review-edit"');
+  const editEnd = source.indexOf('}catch(error){status.textContent=error instanceof Error?error.message:"Ошибка повторной проверки";}', editStart);
+  const editHandler = source.slice(editStart, editEnd);
+  assert.ok(editHandler.includes('setAttribute("data-export-approved","false")'));
+  assert.ok(editHandler.includes('copy.disabled=true'), "a successor version must require a new manager decision");
+
+  const reviewStart = source.indexOf('const submitReview=target.closest("button[data-submit-operator-review]")');
+  const reviewEnd = source.indexOf('const openButton=target.closest("button[data-open-passport-editor]")', reviewStart);
+  const reviewHandler = source.slice(reviewStart, reviewEnd);
+  assert.ok(reviewHandler.includes("renderVersions(historyData.versions||[])"), "saving the exact-version decision must refresh the export gate");
+});

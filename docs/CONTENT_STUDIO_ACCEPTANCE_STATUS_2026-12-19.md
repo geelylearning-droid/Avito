@@ -431,3 +431,14 @@ This is repository-level evidence only. Browser-driven manager acceptance and a 
 - Updated the passport-backed generation action to say “Создать основной черновик” rather than “Сгенерировать варианты объявления”. The adjacent explanation makes clear that the system retains additional editorial variants for internal evaluation; the manager is not expected to compare them or select a winner.
 - The existing behavior is unchanged: generation still produces the system-side variants, presents one primary working draft, and keeps alternatives collapsed under an optional section.
 - Added a focused UI contract regression. This is repository-level evidence; browser/operator usability remains deferred.
+
+
+## Exact-version Avito export gate — implementation added (2026-12-20)
+
+- Copy controls for title, description and structured characteristics now remain disabled for newly generated drafts and for every version without an explicit manager approval.
+- The clipboard handler independently checks the exact card's approval state and fails closed; disabled UI controls are not the only protection.
+- Approval state is refreshed from persisted content-version history after the manager records a decision. A NEEDS_CHANGES or REJECTED decision leaves export closed.
+- Editing and re-review creates a successor version, resets its approval state and keeps all copy controls disabled until that successor is separately approved.
+- Passport changes invalidate export for versions tied to the previous passport snapshot. Structured-characteristic copying is bound to the exact primary content version rather than being an unversioned side card.
+- Added focused regression coverage for initial lock, exact-version approval refresh, stale passport state, clipboard guard and successor-version invalidation.
+- This is repository-level UI/contract evidence. CI and browser/operator acceptance must be reported separately; Avito placement remains manual.
