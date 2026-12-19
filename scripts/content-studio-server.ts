@@ -6,6 +6,7 @@ import type { Property, Provenance } from "../src/domain/model.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 import { analyzeDescriptionIntelligence, type BuyerBriefInput } from "../src/application/content/description-intelligence.js";
 import { createReviewedVariants } from "../src/application/content/content-pipeline.js";
+import { runSyntheticContentStudioDemo } from "../src/application/content/synthetic-content-studio-demo.js";
 import { generateNewBuildVariantsFromLatestPassport } from "../src/application/content/passport-newbuild-copywriter.js";
 import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywriter-model.js";
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
@@ -221,6 +222,13 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <div class="notice" id="photo-notice"></div><div id="photo-results" class="photo-grid"></div>
 </section>
 <h1>Создание объявления</h1><p class="sub">Заполните характеристики объекта. AI подготовит три разных варианта текста, проверит опору на факты и покажет замечания редактора.</p>
+<section class="panel" id="synthetic-demo-panel" style="margin:18px 0">
+  <div class="results-head"><h2>Демонстрация без API и реальных данных</h2><span class="status">Локальный сценарий</span></div>
+  <p class="hint">Запускает существующий конвейер генерации и редакторской проверки на вымышленной квартире. Не обращается к OpenAI, не сохраняет черновики и не публикует объявления.</p>
+  <button class="copy" id="run-synthetic-demo" type="button">Запустить синтетическую демонстрацию</button>
+  <p class="hint" id="synthetic-demo-status" aria-live="polite">Данные: ЖК «Метрополь», квартира 248 — полностью вымышленный fixture.</p>
+  <div id="synthetic-demo-results" class="cards"></div>
+</section>
 <div class="layout"><section class="panel"><h2>Карточка объекта</h2>
 <form id="property-form"><input type="hidden" name="propertyId" value=""><div class="field"><label>Тип объекта по рынку</label><select name="marketType" id="market-type"><option value="RESALE" selected>Вторичная недвижимость</option><option value="RENTAL">Аренда</option><option value="NEW_BUILD">Новостройка</option></select></div>
 <div class="twocol"><div class="field"><label>Город (для точного сравнения)</label><input name="city" maxlength="120" placeholder="Казань"></div><div class="field"><label>Район (если известен)</label><input name="district" maxlength="120" placeholder="Центр"></div></div><div class="twocol"><div class="field"><label>Комнат</label><input name="rooms" type="number" min="0" max="20" placeholder="2"></div><div class="field"><label>Площадь, м²</label><input name="area" type="number" min="1" step=".1" placeholder="61.4"></div></div>
@@ -359,6 +367,28 @@ const financialCenterRefresh=document.getElementById("refresh-financial-center")
 let activeHistory=[];
 const labels={FACT_FIRST:"ФАКТЫ НА ПЕРВОМ МЕСТЕ",LIFESTYLE:"ОБРАЗ ЖИЗНИ",INVESTMENT:"ИНВЕСТИЦИОННЫЙ УГОЛ"};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+const syntheticDemoButton=document.getElementById("run-synthetic-demo");
+const syntheticDemoStatus=document.getElementById("synthetic-demo-status");
+const syntheticDemoResults=document.getElementById("synthetic-demo-results");
+syntheticDemoButton.addEventListener("click",async()=>{
+  syntheticDemoButton.disabled=true;
+  syntheticDemoStatus.textContent="Прогоняем фиктивные данные через существующие проверки…";
+  syntheticDemoResults.innerHTML="";
+  try{
+    const response=await fetch("/api/synthetic-demo",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||"Демонстрация не выполнена");
+    syntheticDemoStatus.textContent=result.fixture.label+" · "+result.fixture.name+" · Черновики не сохранены, публикации нет.";
+    syntheticDemoResults.innerHTML=result.variants.map(v=>{
+      const blockers=v.newBuildAcceptance?.hardBlockers||[];
+      const issues=v.critique?.issues||[];
+      return '<article class="result"><div class="results-head"><h3>'+esc(labels[v.angle]||v.angle)+'</h3><span class="status">'+esc(v.complianceStatus)+'</span></div><h3>'+esc(v.title)+'</h3><p>'+esc(v.description)+'</p><p class="hint">Strategy map: '+esc(v.strategyMap?.primaryArgument||"не задан")+'</p><p class="hint">Факты: '+esc((v.usedFacts||[]).map(x=>x.claim).join(" · "))+'</p><p class="hint">Замечания критика: '+esc(issues.length?issues.map(x=>x.route+" / "+x.severity+" / "+x.reason).join(" | "):"нет")+'</p><p class="hint">Acceptance: '+esc(v.newBuildAcceptance?.status||"не применялся")+(blockers.length?" · блокеры: "+esc(blockers.join(", ")):"")+'</p></article>';
+    }).join("");
+  }catch(error){syntheticDemoStatus.textContent=error instanceof Error?error.message:"Ошибка демонстрации";}
+  finally{syntheticDemoButton.disabled=false;}
+});
+
 
 
 function rubles(kopecks){return new Intl.NumberFormat("ru-RU",{style:"currency",currency:"RUB",maximumFractionDigits:0}).format(kopecks/100)}
@@ -2314,6 +2344,14 @@ const server = createServer(async (req, res) => {
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось создать объявление из паспорта." });
       }
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/synthetic-demo") {
+      // Fixed deterministic fixture only: no API key, database, external request or persistence.
+      await readBody(req, 1_000);
+      const result = await runSyntheticContentStudioDemo();
+      sendJson(res, 200, result);
       return;
     }
 
