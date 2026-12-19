@@ -795,3 +795,22 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Use explicit Cyrillic ranges in Russian intent patterns; JavaScript `\\w` does not match Cyrillic letters.
 - The check diagnoses angle fit only. It does not block the entire listing, change the five-criterion score, override publication hard blockers, or predict conversion.
 - Offline synthetic regression only; no live model, API spend, account connection or publication action.
+
+
+### P1.35 — Propagate buyer-angle mismatch into variant review status
+
+**Status: MERGED TO `main` in PR #305; repository sanity, TypeScript typecheck and full test suite passed (CI run `50472697362`).**
+
+- When the independent angle-conformance diagnostic is REVIEW, the affected variant's `complianceStatus` is also REVIEW. A BLOCK verdict retains BLOCKED precedence.
+- This is a per-variant editorial review state; it does not turn an angle mismatch into a whole-listing publication blocker.
+- The Buyer Brief remains authoritative. A selected variant must not acquire PASSED merely because it was selected.
+- Synthetic regression covers first-home/family mismatch and an investor brief. The investor scenario is evaluated with its independent editorial verdict rather than assuming angle fit alone guarantees PASSED.
+
+### P1.36 — Keep saved-version compliance status visible after selection
+
+**Status: IMPLEMENTED IN PR #306; CI PENDING.**
+
+- Render the saved version's compliance status (PASSED / REVIEW / BLOCKED) independently from its selected marker.
+- Selecting a version must not visually conceal an outstanding review or blocker.
+- Reuse existing version history and selection persistence; no schema or new status model.
+- Regression checks the inline browser script and the separate status/selection rendering contract.
