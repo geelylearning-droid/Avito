@@ -381,7 +381,7 @@ function suggestedCopyForFact(fact: VerifiedPropertyFact): string {
 }
 
 const BUYER_BRIEF_FACT_HINTS: readonly { pattern: RegExp; keys: readonly string[]; practicalQuestion: string }[] = [
-  { pattern: /планировк|комнат|зон|пространств/i, keys: ["layout", "rooms", "areaM2", "kitchenAreaM2"], practicalQuestion: "Как подтверждённые характеристики помогают оценить организацию пространства?" },
+  { pattern: /планировк|комнат|зон|пространств|спальн/i, keys: ["layout", "rooms", "areaM2", "kitchenAreaM2", "bedroomAreaM2"], practicalQuestion: "Как подтверждённые характеристики помогают оценить организацию пространства?" },
   { pattern: /площад|метраж|квадрат/i, keys: ["areaM2", "kitchenAreaM2"], practicalQuestion: "Соответствует ли подтверждённая площадь запросу покупателя?" },
   { pattern: /цен|стоим|бюджет|платеж/i, keys: ["priceRubles", "price"], practicalQuestion: "Какова актуальная подтверждённая стоимость объекта?" },
   { pattern: /ремонт|отделк|состояни|готовност/i, keys: ["renovation", "finish", "condition"], practicalQuestion: "Какое состояние объекта подтверждено осмотром или документами?" },
