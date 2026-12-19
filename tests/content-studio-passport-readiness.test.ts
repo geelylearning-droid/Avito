@@ -154,3 +154,19 @@ test("passport generation is invalidated as soon as a workspace switch is reques
   const create = source.slice(createStart, source.indexOf('passportUploadButton.addEventListener', createStart));
   assert.ok(create.indexOf("passportGenerationRequestSequence++") < create.indexOf('fetch("/api/property-passport"'), "creating a passport must invalidate pending generation before posting it");
 });
+
+test("passport fact registry uses manager-facing labels and collapses technical provenance", () => {
+  const helperStart = source.indexOf("function passportFactStatusLabel");
+  const helperEnd = source.indexOf("async function passportRefreshFactRegistry", helperStart);
+  const helpers = source.slice(helperStart, helperEnd);
+  assert.ok(helpers.includes('OPERATOR_CONFIRMED:"Подтверждён менеджером"'), "manager-confirmed facts need a readable Russian label");
+  assert.ok(helpers.includes('CONFLICTED:"Есть противоречие"'), "conflicting facts must be obvious to the operator");
+  assert.ok(helpers.includes('CANDIDATE:"Требует проверки"'), "candidate facts must not look confirmed");
+  assert.ok(helpers.includes('COMPLEX:"ЖК"') && helpers.includes('BUILDING:"Корпус"') && helpers.includes('LOT:"Квартира"'), "fact scopes must be translated into operator language");
+  const registryStart = source.indexOf("async function passportRefreshFactRegistry");
+  const registryEnd = source.indexOf('document.getElementById("passport-facts-refresh")', registryStart);
+  const renderer = source.slice(registryStart, registryEnd);
+  assert.ok(renderer.includes('<details class="hint"'), "technical provenance should be available on demand rather than crowding every fact card");
+  assert.ok(renderer.includes("Подробности источника и проверки"), "the collapsed provenance section must be clearly labelled");
+  assert.ok(!renderer.includes("· authority:"), "raw authority metadata must not dominate the default manager view");
+});
