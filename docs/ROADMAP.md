@@ -868,7 +868,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.41 — Actionable, routed Copy Critic feedback
 
-**Status: IMPLEMENTED ON FEATURE BRANCH; CI / review pending.**
+**Status: MERGED TO `main` IN PR #313; repository sanity, TypeScript typecheck and full test suite passed (CI run `50477047393`: 1,072 passed, 1 skipped).**
 
 - Extend the existing Copy Critic issue contract with an exact source excerpt when deterministic matching is possible, a separate reason, one concrete repair instruction, severity and a repair route: FACT / BUYER_STRATEGY / STRUCTURE / EXPRESSION / COMPLIANCE.
 - Route fact integrity defects back to evidence/fact review; Buyer Brief and angle mismatches to strategy; hook/CTA/overlap issues to structure; style/readability defects to expression; unavailable promised assets and compliance defects to compliance.
