@@ -110,5 +110,11 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.deepEqual(payload.leadMagnetAssets, [asset]);
   assert.match(request!.instructions, /leadMagnetAssets is supplied/i);
   assert.match(request!.instructions, /ready, approved and deliverable flags/i);
+  assert.match(request!.instructions, /CTA POLICY \(Avito-first\)/i);
+  assert.match(request!.instructions, /built-in Avito chat/i);
+  assert.match(request!.instructions, /WhatsApp\/Telegram\/another messenger/i);
+  assert.match(request!.instructions, /short code word/i);
+  assert.match(request!.instructions, /Do not make a viewing appointment the default CTA/i);
+  assert.match(request!.instructions, /never request a phone number/i);
   assert.doesNotMatch(request!.instructions, /this input currently contains no asset registry/i);
 });
