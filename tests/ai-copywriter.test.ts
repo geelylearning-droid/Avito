@@ -1005,3 +1005,35 @@ test("shared pipeline flags repeated strategy arguments even when copy text diff
     assert.equal(variant.content.complianceStatus, "REVIEW");
   }
 });
+
+
+test("shared pipeline checks strategy map against Buyer Brief and used fact trace", async () => {
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира с параметрами",
+        description: "Вариант для оценки объекта по известным параметрам. Напишите в чат, чтобы обсудить детали и доступные сведения.",
+        usedFactKeys: [],
+        strategyMap: {
+          buyerNeed: "Найти квартиру для семьи",
+          primaryArgument: "Известные параметры помогают сравнить объект",
+          supportingFactKeys: ["priceRubles"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала показать параметры, затем объяснить их роль при сравнении",
+        },
+      }];
+    },
+  };
+  const [reviewed] = await createReviewedVariants(model, {
+    property,
+    facts: [],
+    buyerBrief: { primaryGoal: "Оценить вариант для сдачи в аренду" },
+  });
+  assert.ok(reviewed?.critique.issues.some((issue) =>
+    issue.code === "variant_strategy_evidence_mismatch" &&
+    issue.reason.includes("Buyer Brief") &&
+    issue.reason.includes("priceRubles"),
+  ));
+  assert.equal(reviewed?.content.complianceStatus, "REVIEW");
+});
