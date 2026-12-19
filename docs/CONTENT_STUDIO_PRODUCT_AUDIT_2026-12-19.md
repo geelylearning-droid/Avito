@@ -214,3 +214,7 @@ The core product capabilities already exist in the repository: passport create/o
 **Current product status: substantial implementation, MVP operator usability not yet accepted.** The next development cycle must audit and simplify the actual manager-facing journey against the eight-step roadmap flow, identify the single largest user-visible friction or missing transition, and fix that as one coherent slice. Do not continue adding race-condition/status guards unless they close a concrete MVP blocker or prevent a high-impact data/approval/export error.
 
 Repository CI and disposable PostgreSQL integration are useful verification. They do not prove browser usability, live model quality or real-world operator acceptance. Those remain explicitly deferred; they do not justify adding hosting or asking the owner to provision an environment.
+
+## Saved passport discovery — operator journey
+
+The primary passport workspace now includes a recent saved-passport selector backed by a read-only list API. Managers can reopen an existing ЖК by its name/city and latest version rather than retaining a UUID. The API reads only the latest immutable snapshot per passport and has bounded pagination; the existing ID input remains a fallback. The change is repository-level until browser and live PostgreSQL acceptance become available.
