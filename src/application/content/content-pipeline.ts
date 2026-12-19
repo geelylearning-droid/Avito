@@ -15,6 +15,7 @@ export interface VariantSimilarityFinding {
   firstAngle: CopyVariant["angle"];
   secondAngle: CopyVariant["angle"];
   similarity: number;
+  sharedPhrases: string[];
 }
 
 /**
@@ -56,10 +57,15 @@ export function findNearDuplicateVariantDescriptions(
       for (const phrase of a) if (b.has(phrase)) shared += 1;
       const similarity = (2 * shared) / (a.size + b.size);
       if (similarity >= 0.72) {
+        const sharedPhrases = [...a]
+          .filter((phrase) => b.has(phrase))
+          .sort((first, second) => second.length - first.length)
+          .slice(0, 4);
         findings.push({
           firstAngle: variants[left]!.angle,
           secondAngle: variants[right]!.angle,
           similarity: Number(similarity.toFixed(3)),
+          sharedPhrases,
         });
       }
     }
@@ -122,9 +128,10 @@ export async function createReviewedVariants(
         affected.critique.issues.push({
           code,
           severity: "REVIEW",
-          message: `Текст варианта ${finding.firstAngle} слишком близок к ${finding.secondAngle} по формулировкам (сходство фраз ${Math.round(finding.similarity * 100)}%). Разведите аргументы и порядок объяснения, сохранив факты.`,
-          reason: "Несколько вариантов должны давать покупателю разные аргументы, а не повторять один текст с другой маркировкой.",
-          suggestedAction: "Перепишите основную часть этого варианта вокруг отдельной задачи покупателя и другого подтверждённого факта. Общий CTA можно оставить.",
+          message: `Варианты ${finding.firstAngle} и ${finding.secondAngle} используют одинаковые фрагменты основного текста (лексическое сходство ${Math.round(finding.similarity * 100)}%).`,
+          excerpt: finding.sharedPhrases.map((phrase) => `«${phrase}»`).join(" · "),
+          reason: `Совпадающие формулировки: ${finding.sharedPhrases.join("; ")}. Повторяется не только CTA, но и аргументация описания.`,
+          suggestedAction: `Для варианта ${angle}: сохраните подтверждённые характеристики, но замените предложения с повторяющимися формулировками. Выберите другой мотив покупателя и объясните пользу через другой подтверждённый факт. Не меняйте только заголовок; общий призыв в чат можно оставить.`,
           route: "BUYER_STRATEGY",
         });
       }
