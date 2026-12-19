@@ -3021,6 +3021,11 @@ const server = createServer(async (req, res) => {
         const reviewed = await createReviewedVariants(editModel, prepared.input);
         const result = reviewed[0];
         if (!result) throw new Error("Редакторская проверка не вернула результат.");
+        // Match initial generation: an intake that still needs operator review
+        // must never become approval-ready merely because the text was edited.
+        if (prepared.intakeStatus !== "READY" && result.content.complianceStatus === "PASSED") {
+          result.content.complianceStatus = "REVIEW";
+        }
         result.content.generator = ({
           ...result.content.generator,
           provider: "operator-edit-review",
