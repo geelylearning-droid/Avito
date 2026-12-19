@@ -1222,7 +1222,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.67 — Bind DOCX upload and fact mapping to the initiating passport snapshot (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED.** Feature commit `4164641a5a83091d8a88d3db7bf5ed2a3188abcb`; UI regression `1d997af5f6d5531f6744edb6e749e55088aa75d8`; focused API regression `ae45b419305c8c13f46227763d40e8f6e574e106`. CI run `50513813964` (run 4741) passed TypeScript, the full test suite and repository sanity.
 
 - DOCX upload captures the passport ID and expected version before reading file bytes; the request and download link use the captured passport/artifact identity.
 - Upload API rejects a stale expected passport version with HTTP 409 instead of silently ingesting into a newer snapshot.
