@@ -1283,13 +1283,14 @@ test("approved passport lead magnet reaches the existing copywriter and immutabl
   assert.equal(observed.kind, "PRESENTATION");
   assert.equal(observed.title, "Презентация ЖК с планировками");
   assert.equal(observed.deliverySla, "В течение 15 минут");
-  assert.equal(observed.operationalEvidence?.passportVersionId, version.id);
-  assert.equal(observed.operationalEvidence?.passportArtifactId, "artifact-lead-magnet");
-  assert.equal(observed.operationalEvidence?.approvedBy, "manager-1");
-  assert.equal(observed.operationalEvidence?.ownerId, "operator-1");
+  assert.equal("operationalEvidence" in observed, false, "internal asset evidence must not be sent to the language model");
 
   const firstVariant = result.variants[0];
   assert.ok(firstVariant, "copywriter must return the first requested variant");
   const attestation = firstVariant.content.generator?.leadMagnetAttestations?.[0];
   assert.ok(attestation, "generated copy must retain the ready lead-magnet attestation");
+  assert.equal(attestation.operationalEvidence?.passportVersionId, version.id);
+  assert.equal(attestation.operationalEvidence?.passportArtifactId, "artifact-lead-magnet");
+  assert.equal(attestation.operationalEvidence?.approvedBy, "manager-1");
+  assert.equal(attestation.operationalEvidence?.ownerId, "operator-1");
 });
