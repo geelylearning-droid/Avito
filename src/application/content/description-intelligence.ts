@@ -87,7 +87,18 @@ export function isLeadMagnetBoundToPassportVersion(
 
   const media = version.snapshot.media.find((item) => item.id === evidence.passportMediaId);
   const artifact = version.snapshot.artifacts.find((item) => item.id === evidence.passportArtifactId);
-  if (!media || !artifact || media.artifactId !== artifact.id ||
+  const attestation = media?.leadMagnet;
+  if (!media || !artifact || !attestation || media.artifactId !== artifact.id ||
+      attestation.approvalStatus !== evidence.approvalStatus ||
+      attestation.approvedBy !== evidence.approvedBy ||
+      attestation.approvedAt !== evidence.approvedAt ||
+      attestation.ownerId !== evidence.ownerId ||
+      attestation.validUntil !== evidence.validUntil ||
+      JSON.stringify([...attestation.deliveryChannels].sort()) !== JSON.stringify([...evidence.deliveryChannels].sort()) ||
+      attestation.sla.duration !== evidence.sla.duration ||
+      attestation.sla.confirmedBy !== evidence.sla.confirmedBy ||
+      attestation.sla.confirmedAt !== evidence.sla.confirmedAt ||
+      attestation.sla.processRef !== evidence.sla.processRef ||
       media.rightsStatus !== "CONFIRMED" ||
       !media.rightsConfirmedBy?.trim() || !media.rightsConfirmedAt ||
       !Number.isFinite(Date.parse(media.rightsConfirmedAt)) ||
