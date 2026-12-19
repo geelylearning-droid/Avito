@@ -69,6 +69,16 @@ test("generated passport drafts provide a direct route to manager review for the
   assert.ok(handler.includes("renderVersions(data.versions||[])"), "the existing manager decision controls must be reused");
 });
 
+test("manager version history displays the full append-only decision sequence", () => {
+  const rendererStart = source.indexOf("function renderVersions(versions)");
+  const rendererEnd = source.indexOf('cards.addEventListener("click"', rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes("v.operatorReviewHistory"), "version cards must consume the complete persisted review history");
+  assert.ok(renderer.includes("История решений менеджера ("), "the operator must be able to expand prior decisions");
+  assert.ok(renderer.includes("item.rationale"), "each historical decision must retain its rationale");
+  assert.ok(renderer.includes("item.recordedAt"), "each historical decision must retain its timestamp");
+});
+
 test("successful passport edit review refreshes all visible readiness signals", () => {
   const handlerStart = source.indexOf('const passportCopyResults=document.getElementById("passport-copy-results")');
   const handlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', handlerStart);
