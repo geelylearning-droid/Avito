@@ -1476,3 +1476,14 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - This is an operator-attested/manual-delivery workflow, not an automated Avito chat sender or proof that a buyer has received the file. Browser acceptance and live operator delivery remain deferred; no OpenAI API call was made for this work.
 
 **Next MVP priority:** complete the deterministic lifecycle fixture with a legitimate, passport-bound lead magnet so the exact READY path is proven end-to-end in disposable PostgreSQL. Then return to the largest remaining operator-facing friction in the passport-first journey. Do not weaken Acceptance or imply actual Avito placement.
+
+## MVP operator UX update — choosing among generated variants (2026-12-19)
+
+- Reviewed the existing passport-first variant comparison and kept it as the single comparison surface; no parallel scoring model or new workflow was introduced.
+- The comparison now presents manager-facing angle names and explains each variant's buyer task, primary argument and narrative logic, alongside its existing Acceptance score, strengths, weaknesses and blockers.
+- Clarified that the automated ordering is only a technical ordering by readiness and editorial checks. It is not a prediction of conversion and must not be presented as an automatic winner.
+- The manager is explicitly directed to read all variants, verify fit with the real buyer and make the existing exact-version selection/approval decision.
+- Added a focused regression for the comparison's manager-facing guidance and the separation between automated ordering and human choice.
+- Browser usability and live operator acceptance remain deferred; no claim is made that this source-level change proves the actual screen is intuitive.
+
+**Next MVP gap:** complete browser/operator acceptance when a runtime is available, then address only friction demonstrated in the real passport → compare → edit/re-review → choose → manager-decision → export journey. Do not add more score dimensions or parallel review surfaces.
