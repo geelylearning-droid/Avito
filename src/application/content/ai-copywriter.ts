@@ -124,7 +124,7 @@ export function variantToContentVersion(
     sellingPoints: [],
     claims,
     generator: {
-      promptVersion: "copywriter-v4-owner-context",
+      promptVersion: "copywriter-v5-buyer-synthesis",
       ...(input.ownerContext?.length ? { ownerContextSources: input.ownerContext.map(({ artifactId, sourceId, sourceTitle, sha256, capturedAt, text, truncated }) => ({ artifactId, sourceId, sourceTitle, sha256, capturedAt, excerptCharacters: text.length, truncated })) } : {}),
       ...(variant.strategyMap ? { strategyMap: variant.strategyMap } : {}),
       ...(input.leadMagnetAssets?.length ? {
