@@ -377,7 +377,7 @@ syntheticDemoResults.addEventListener("click",async(event)=>{
   if(!reviewButton)return;
   const angle=reviewButton.getAttribute("data-review-angle");
   const descriptionField=syntheticDemoResults.querySelector('textarea[data-demo-description="'+angle+'"]');
-  const titleField=reviewButton.parentElement?.querySelector("h3:nth-of-type(2)");
+  const titleField=reviewButton.parentElement?.querySelector("h3[data-demo-title]");
   const status=document.getElementById("demo-review-"+angle);
   if(!angle||!descriptionField||!titleField||!status)return;
   reviewButton.disabled=true;status.textContent="Повторно проверяем отредактированный текст…";
@@ -402,7 +402,7 @@ syntheticDemoButton.addEventListener("click",async()=>{
     syntheticDemoResults.innerHTML=result.variants.map(v=>{
       const blockers=v.newBuildAcceptance?.hardBlockers||[];
       const issues=v.critique?.issues||[];
-      return '<article class="result"><div class="results-head"><h3>'+esc(labels[v.angle]||v.angle)+'</h3><span class="status">'+esc(v.complianceStatus)+'</span></div><h3>'+esc(v.title)+'</h3><textarea data-demo-description="'+esc(v.angle)+'" rows="6" style="width:100%">'+esc(v.description)+'</textarea><button class="copy" type="button" data-review-angle="'+esc(v.angle)+'">Повторно проверить после правки</button><p class="hint" id="demo-review-'+esc(v.angle)+'">Текст можно отредактировать прямо здесь. Изменения не сохраняются.</p><p class="hint">Strategy map: '+esc(v.strategyMap?.primaryArgument||"не задан")+'</p><p class="hint">Факты: '+esc((v.usedFacts||[]).map(x=>x.claim).join(" · "))+'</p><p class="hint">Замечания критика: '+esc(issues.length?issues.map(x=>x.route+" / "+x.severity+" / "+x.reason).join(" | "):"нет")+'</p><p class="hint">Acceptance: '+esc(v.newBuildAcceptance?.status||"не применялся")+(blockers.length?" · блокеры: "+esc(blockers.join(", ")):"")+'</p></article>';
+      return '<article class="result"><div class="results-head"><h3>'+esc(labels[v.angle]||v.angle)+'</h3><span class="status">'+esc(v.complianceStatus)+'</span></div><h3 data-demo-title="true">'+esc(v.title)+'</h3><textarea data-demo-description="'+esc(v.angle)+'" rows="6" style="width:100%">'+esc(v.description)+'</textarea><button class="copy" type="button" data-review-angle="'+esc(v.angle)+'">Повторно проверить после правки</button><p class="hint" id="demo-review-'+esc(v.angle)+'">Текст можно отредактировать прямо здесь. Изменения не сохраняются.</p><p class="hint">Strategy map: '+esc(v.strategyMap?.primaryArgument||"не задан")+'</p><p class="hint">Факты: '+esc((v.usedFacts||[]).map(x=>x.claim).join(" · "))+'</p><p class="hint">Замечания критика: '+esc(issues.length?issues.map(x=>x.route+" / "+x.severity+" / "+x.reason).join(" | "):"нет")+'</p><p class="hint">Acceptance: '+esc(v.newBuildAcceptance?.status||"не применялся")+(blockers.length?" · блокеры: "+esc(blockers.join(", ")):"")+'</p></article>';
     }).join("");
   }catch(error){syntheticDemoStatus.textContent=error instanceof Error?error.message:"Ошибка демонстрации";}
   finally{syntheticDemoButton.disabled=false;}
