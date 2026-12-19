@@ -1019,3 +1019,11 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - The integration must reuse the existing ActionPlan/Approval and `evaluateExecutionGate` contract rather than invent a second approval subsystem. Every outbound send plan must set `requiresApproval: true`, bind the exact artifact, passport/content versions and destination conversation into the payload hash, carry an idempotency key and short expiry, and require an authorized human actor. No unattended auto-send. The operator must inspect the exact content and destination before approving; a stale or changed payload invalidates the approval.
 - Only after this acceptance should we add OAuth secret storage, webhook ingress, event ingestion, exact message-to-artifact correlation and a read-confirmation view. No API credentials, live send, webhook registration or account changes are performed by this milestone.
 
+
+
+## Content Studio — pre-generation readiness
+
+- Added a manager-facing preflight for the selected apartment and construction stage.
+- The read-only endpoint reuses the same preparation logic as the generation route, so the preview cannot invent a separate definition of a usable passport.
+- Hard blockers are shown before model invocation and disable generation; review-only issues remain visible as warnings.
+- This is repository implementation, not browser/PostgreSQL runtime acceptance. No OpenAI API request was made.
