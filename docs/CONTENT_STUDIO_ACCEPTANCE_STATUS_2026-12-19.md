@@ -354,7 +354,7 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - CI run #4832 (`50523906906`) passed repository sanity, TypeScript and the full test suite. Security scan #22 (`50523906895`) also passed.
 - This is verified against a disposable PostgreSQL database in CI, not a deployed database or browser session.
 - The fixture deliberately does **not** create a fake operational lead magnet. Acceptance correctly returns `NEEDS_DATA` / `ready_lead_magnet_missing`; the edited version remains `BLOCKED`; the manager records `NEEDS_CHANGES`; publication readiness remains false.
-- Remaining functional gap: `preparePassportNewBuildCopywriterInput` does not currently pass an operational `leadMagnetAssets` collection into the reviewed-copy pipeline. Passport-version approval is now implemented (see below); the operator still cannot attach/attest an existing deliverable asset from the UI or derive a version-bound `ReadyLeadMagnet`. Do not mark the MVP publish-ready or weaken that gate.
+- **Historical gap — closed in P1.75 below:** the passport-backed copywriter now derives operational ReadyLeadMagnet evidence from a rights-confirmed, manager-approved media/artifact in the exact approved snapshot. The workflow remains manual-delivery only; this does not prove a buyer received the asset or authorize Avito publication.
 
 ## Explicit manager approval of passport versions — implementation added
 
@@ -363,3 +363,13 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Added a primary-workspace manager action with an explicit confirmation prompt. Passport approval is explicitly separate from copy approval and actual Avito placement.
 - Coverage: pure fail-closed approval tests, server route/UI contract test, and PostgreSQL migration-chain persistence/read-back assertion. CI run #4851 (`50524983957`) passed repository sanity, TypeScript and the full test suite; security scan #41 (`50524983945`) passed. The PostgreSQL test uses a disposable CI database; browser/operator acceptance and a deployed runtime are not claimed.
 - Next: attach a pre-existing, rights-cleared deliverable artifact to a passport media record with confirmed owner, approval, validity, Avito-chat channel and delivery SLA, then derive and pass a version-bound `ReadyLeadMagnet` into the existing pipeline.
+
+## Passport-bound lead-magnet handoff — implemented (2026-12-19)
+
+- Added the passport workspace action and authenticated POST /api/property-passport/:id/lead-magnet route. The operator selects an existing passport artifact and an exact ЖК/building/lot subject, then records title, responsible owner, validity, deliverable description, Avito-chat delivery channel and a concrete SLA/process reference.
+- The route requires explicit rights and delivery-readiness confirmations, checks the exact expected DRAFT version, verifies the artifact/source/subject relationship, rejects duplicate attachments and expired assets, and appends a new immutable DRAFT snapshot. Rights and operational approval are attributed to the authenticated manager.
+- The manager separately approves the resulting passport version through the existing approval route. Only an APPROVED snapshot with valid provenance can supply a lead magnet.
+- readyLeadMagnetsFromPassportVersion derives the existing ReadyLeadMagnet contract for the selected lot. It checks subject applicability, exact media/artifact/source linkage, SHA-256, rights confirmation, manager approval, validity, Avito-chat channel, responsible owner and confirmed SLA. The existing passport copywriter automatically passes this evidence into the reviewed-copy pipeline; no client-supplied lead-magnet evidence is accepted.
+- Generated content versions retain the exact attestation in generator metadata. Re-review reconstructs the evidence from the exact current approved passport snapshot, and stale passport versions remain blocked by existing lineage rules.
+- Regression coverage: endpoint/UI contract, passport-version binding, DRAFT/expired/unconfirmed-rights rejection, and acceptance fixtures with both asset and passport approval provenance. CI run #4907 (50526266584) passed repository sanity, TypeScript and the full test suite.
+- Scope boundary: this is a manager-attested operational promise for manual delivery in Avito chat. It does not send files automatically, verify buyer receipt, or publish listings. Browser acceptance and real operator delivery remain deferred.
