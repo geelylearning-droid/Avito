@@ -310,3 +310,9 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - The client requires a distinct successor version ID from the API and reports it; the original version remains in history, and manager review remains attached to its exact version ID.
 - A raw text edit creates a REVIEW successor and drops prior New Build Acceptance. The previous automated acceptance and manager decision are not inherited.
 - Feature commit `8220ae9a2daf516c759b883e9e14a755fd766e5d`; regression commit `dc72d62c77195bd48d35723b40e418f87044c01e`. CI #4760 found stale assertions and a status-copy regression; fixes are in `8f9fe161c7d1e6cdd6b6f83c345799b351f50b41` and `0977134fe2f7475b7cb4dab8fe1227a6cd4ef51a`. Current CI #4764 pending.
+
+
+## Version-scoped manager decision regression — 2026-12-19
+
+- PostgreSQL migration-chain integration now verifies that approval on an original version does not appear on an edited successor, the raw edited successor remains unapprovable while status is REVIEW, and the original approval remains intact after the rejected successor approval attempt.
+- Test commit `6e95b18e38d6a76a46653f59d06b16e07d3b720e`; CI #4768 pending. P1.70 status assertion fix is in `73c86c99e2fb09b263806bbd4033d676017d9efd`; CI #4767 pending.
