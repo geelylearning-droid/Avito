@@ -61,6 +61,17 @@ export interface PassportVersionSummary {
   createdBy: string;
 }
 
+export interface PassportListItem {
+  passportId: string;
+  version: number;
+  status: "DRAFT" | "APPROVED" | "SUPERSEDED";
+  createdAt: string;
+  createdBy: string;
+  complexName: string;
+  city: string;
+  buildingCount: number;
+  lotCount: number;
+}
 export interface NormalizedPassportFactRecord {
   factId: string; factKey: string; scope: "COMPLEX" | "BUILDING" | "LOT";
   subjectId: string; subjectName: string; rawValue: unknown; normalizedValue: unknown;
@@ -210,6 +221,31 @@ export class PostgresPropertyPassportStore {
   }
 
 
+  async listLatestPassports(limit = 50, offset = 0): Promise<PassportListItem[]> {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) {
+      throw new Error("Passport list pagination is invalid.");
+    }
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query(
+        "SELECT passport_id, version, status, created_at, created_by, " +
+        "snapshot->'complex'->>'name' AS complex_name, snapshot->'complex'->>'city' AS city, " +
+        "jsonb_array_length(COALESCE(snapshot->'buildings', '[]'::jsonb)) AS building_count, " +
+        "jsonb_array_length(COALESCE(snapshot->'lots', '[]'::jsonb)) AS lot_count " +
+        "FROM (SELECT DISTINCT ON (passport_id) passport_id, version, status, created_at, created_by, snapshot " +
+        "FROM property_passport_versions ORDER BY passport_id, version DESC) latest " +
+        "ORDER BY created_at DESC, passport_id ASC LIMIT $1 OFFSET $2",
+        [limit, offset],
+      );
+      return result.rows.map((row) => ({
+        passportId: String(row.passport_id), version: Number(row.version),
+        status: String(row.status) as PassportListItem["status"],
+        createdAt: new Date(String(row.created_at)).toISOString(), createdBy: String(row.created_by),
+        complexName: String(row.complex_name ?? "ЖК без названия"), city: String(row.city ?? ""),
+        buildingCount: Number(row.building_count ?? 0), lotCount: Number(row.lot_count ?? 0),
+      }));
+    } finally { client.release(); }
+  }
   async listNormalizedFacts(passportId: string, filters: {
     version?: number; scope?: "COMPLEX" | "BUILDING" | "LOT"; subjectId?: string; status?: string; limit?: number; offset?: number;
   } = {}): Promise<NormalizedPassportFactPage> {
