@@ -34,8 +34,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.ok(variant.strategyMap.narrativeLogic.length > 20);
       assert.deepEqual(variant.strategyMap.supportingFactKeys, variant.usedFacts.map((fact) => fact.claim.split("=")[0]));
       assert.ok(variant.usedFacts.length > 0);
-      assert.ok(variant.description.includes(scenario.fixture.leadMagnet.deliverableSummary));
-      assert.ok(variant.description.includes(scenario.fixture.leadMagnet.deliverySla));
+      assert.ok(variant.description.includes(scenario.fixture.leadMagnet.deliverableSummary!));
+      assert.ok(variant.description.includes(scenario.fixture.leadMagnet.deliverySla!));
       assert.match(variant.description, /Напишите в чат «(?:ПЛАН|СРАВНЕНИЕ)»/);
       assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "cta_generic"), false);
       assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
