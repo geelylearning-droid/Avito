@@ -708,13 +708,14 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - The benchmark adds an explicit differentiation rubric. Tests use an offline mocked response and make no live OpenAI requests.
 - This is a minimum deterministic guard, not a semantic proof that all three variants are persuasive. Human editorial scoring against the 9/10 rubric remains necessary.
 
-### P1.27 — Angle-aware editorial evaluation (next)
+### P1.27 — Angle-aware editorial evaluation
 
-**Status: EXISTING PER-VARIANT EVALUATION CONFIRMED; angle-specific quality diagnosis NOT YET IMPLEMENTED.**
+**Status: MERGED TO `main` in PR #285; repository sanity, typecheck and full test suite passed in CI run `50466623368`.**
 
 - `createReviewedVariants` already converts and critiques each generated variant independently. Each `ReviewedContent` carries its own `critique` and, for new-build copy, its own `newBuildAcceptance` report.
 - The existing five-criterion report (HOOK, BUYER_PAIN, JTBD, LEAD_MAGNET, COMPLIANCE), checks, score and hard blockers are already rendered for each variant in Content Studio. Do not build a second evaluator or duplicate score storage.
-- The remaining gap is not per-variant scoring. It is whether the copy actually executes its declared angle: FACT_FIRST should lead with concrete unit facts; LIFESTYLE should explain the practical use of a supplied feature; INVESTMENT should frame known entry parameters and due-diligence gaps without unsupported return claims.
+- Angle conformance is now evaluated independently for each variant. FACT_FIRST checks the ЖК and core unit facts in the opening; LIFESTYLE checks a grounded feature and practical explanation; INVESTMENT checks a known entry parameter and unsupported return language.
+- `NOT_ASSESSABLE` now depends on evidence relevant to the declared angle, not merely the presence of any trusted fact. Synthetic coverage spans first-home, family and incomplete-investor scenarios. No live OpenAI calls.
 - Next implementation should add a small angle-conformance diagnostic to the existing critique/report path, reusing current fact-integrity and Buyer Brief evidence. It must not replace or weaken the five-criterion score, publication hard blockers, or human approval.
 - Evaluate all three variants independently on the same input and facts. Do not award points merely for having a different title/opening; report concrete evidence and a specific failure reason. A weak variant must remain weak.
 - Keep synthetic/offline fixtures and fake model boundaries. No live OpenAI API, new database, evaluator service, or production publication changes.
