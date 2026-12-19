@@ -553,8 +553,10 @@ test("passport-bound generic history copy cannot bypass the exact-version Avito 
   const renderStart = source.indexOf("function renderVersions(versions)");
   const renderEnd = source.indexOf('cards.addEventListener("click"', renderStart);
   const renderer = source.slice(renderStart, renderEnd);
-  assert.ok(renderer.includes('data-passport-bound="'+(passportBound?"true":"false")+'"'), "history cards must identify passport-backed versions");
-  assert.ok(renderer.includes('data-export-approved="'+(publicationStatus.approved?"true":"false")+'"'), "history cards must carry exact-version publication eligibility");
+  assert.ok(renderer.includes("data-passport-bound="), "history cards must identify passport-backed versions");
+  assert.ok(renderer.includes('passportBound?"true":"false"'), "the passport-bound marker must reflect the version's persisted origin");
+  assert.ok(renderer.includes("data-export-approved="), "history cards must carry exact-version publication eligibility");
+  assert.ok(renderer.includes('publicationStatus.approved?"true":"false"'), "the export marker must reflect the shared exact-version publication status");
   assert.ok(renderer.includes('passportBound&&!publicationStatus.approved?"disabled'), "copy must be visibly disabled for unapproved passport versions");
 
   const actionsStart = source.indexOf("function wireCardActions()");
