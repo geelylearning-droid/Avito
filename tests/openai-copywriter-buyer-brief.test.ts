@@ -36,6 +36,18 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     hardRequirements: ["Нужна отдельная комната"],
     preferences: ["Желательна лоджия"],
     concerns: ["Нужно проверить шумоизоляцию"],
+    situation: "Работает из дома и ищет отдельное рабочее пространство",
+    trigger: "Текущая квартира не позволяет разделить работу и отдых",
+    financialContext: "Способ оплаты пока не уточнён",
+    decisionProgress: "Изучил планировки двух жилых комплексов",
+    decisionCriteria: ["Отдельная комната", "Тихая зона для работы"],
+    alternativesConsidered: ["Остаться в текущей квартире", "Рассмотреть вторичный рынок"],
+    reportedStatements: ["Мне важно закрывать дверь во время рабочих звонков"],
+    observedActions: ["Запросил планировки с изолированными комнатами"],
+    inferences: ["Возможно, важна возможность работать из дома без бытовых отвлечений"],
+    hypotheses: ["Отдельная комната может быть важнее лоджии"],
+    evidenceSource: "AVITO_CHAT" as const,
+    evidenceCapturedAt: "2026-12-19T10:00:00.000Z",
   };
   const secondBrief = {
     audienceContext: "Семья с ребёнком",
@@ -43,6 +55,18 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     hardRequirements: ["Нужны две изолированные комнаты"],
     preferences: ["Важна близость школы"],
     concerns: ["Беспокоит срок сдачи дома"],
+    situation: "Текущая квартира стала тесной для семьи",
+    trigger: "Нужно больше пространства для повседневной жизни",
+    financialContext: "Планирует покупку после оценки текущей квартиры",
+    decisionProgress: "Сравнивает планировки и сроки сдачи",
+    decisionCriteria: ["Две изолированные комнаты", "Понятный срок получения ключей"],
+    alternativesConsidered: ["Покупка вторичной квартиры", "Остаться в текущем жилье"],
+    reportedStatements: ["Не хочу принимать решение, пока не понимаю срок сдачи"],
+    observedActions: ["Сравнил планировки и запросил информацию о сроках"],
+    inferences: ["Срок переезда может быть важнее дополнительных опций"],
+    hypotheses: ["Возможна зависимость покупки от продажи текущей квартиры"],
+    evidenceSource: "BUYER_INTERVIEW" as const,
+    evidenceCapturedAt: "2026-12-18T10:00:00.000Z",
   };
 
   try {
@@ -68,6 +92,11 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
   assert.notEqual(requests[0]!.input, requests[1]!.input);
 
   for (const request of requests) {
+    assert.match(request.instructions, /Use the full Buyer Brief as context, not merely as a label/i);
+    assert.match(request.instructions, /reported statements and observed actions more weight than unsupported inference or segment hypotheses/i);
+    assert.match(request.instructions, /same real buyer context but explore materially different evidence-backed ways/i);
+    assert.match(request.instructions, /Do not copy sensitive or unnecessary personal details into public copy/i);
+    assert.match(request.instructions, /inferences explicitly as manager interpretations and hypotheses explicitly unverified/i);
     assert.match(request.instructions, /hardRequirements are non-negotiable/i);
     assert.match(request.instructions, /do not imply it is resolved and do not invent a feature/i);
     assert.match(request.instructions, /ANGLE STRATEGY/i);
