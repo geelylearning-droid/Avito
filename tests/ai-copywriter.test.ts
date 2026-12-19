@@ -823,12 +823,7 @@ test("shared review pipeline routes near-duplicate variant descriptions to edito
       ];
     },
   };
-  const strategyFacts = [{
-    key: "priceRubles",
-    value: 6450000,
-    provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" },
-  }];
-  const reviewed = await createReviewedVariants(model, { property, facts: strategyFacts });
+  const reviewed = await createReviewedVariants(model, { property, facts: [] });
   assert.equal(reviewed.length, 2);
   for (const variant of reviewed) {
     assert.equal(variant.content.complianceStatus, "REVIEW");
@@ -1004,7 +999,12 @@ test("shared pipeline flags repeated strategy arguments even when copy text diff
       ];
     },
   };
-  const reviewed = await createReviewedVariants(model, { property, facts: [] });
+  const strategyFacts = [{
+    key: "priceRubles",
+    value: 6450000,
+    provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" },
+  }];
+  const reviewed = await createReviewedVariants(model, { property, facts: strategyFacts });
   for (const variant of reviewed) {
     assert.ok(variant.critique.issues.some((issue) => issue.code === "variant_strategy_reuse"));
     assert.equal(variant.content.complianceStatus, "REVIEW");
