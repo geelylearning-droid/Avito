@@ -18,6 +18,10 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   for (const scenario of result.scenarios) {
     assert.match(scenario.fixture.label, /СИНТЕТИЧЕСКИЕ ДАННЫЕ/);
     assert.ok(scenario.fixture.buyerBrief.primaryGoal.length > 20);
+    assert.equal(scenario.fixture.leadMagnet.readiness, "SYNTHETIC_READY_FOR_TEST_ONLY");
+    assert.ok(scenario.fixture.leadMagnet.title.length > 5);
+    assert.ok(scenario.fixture.leadMagnet.deliverableSummary.length > 15);
+    assert.equal(scenario.fixture.leadMagnet.deliverySla, "в течение 15 минут");
     assert.deepEqual(scenario.variants.map((variant) => variant.angle), [
       "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
     ]);
@@ -30,6 +34,13 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.ok(variant.strategyMap.narrativeLogic.length > 20);
       assert.deepEqual(variant.strategyMap.supportingFactKeys, variant.usedFacts.map((fact) => fact.claim.split("=")[0]));
       assert.ok(variant.usedFacts.length > 0);
+      assert.ok(variant.description.includes(scenario.fixture.leadMagnet.deliverableSummary));
+      assert.ok(variant.description.includes(scenario.fixture.leadMagnet.deliverySla));
+      assert.match(variant.description, /Напишите в чат «(?:ПЛАН|СРАВНЕНИЕ)»/);
+      assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "cta_generic"), false);
+      assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
+      assert.equal(variant.newBuildAcceptance?.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, true);
+      assert.equal(variant.newBuildAcceptance?.checks.find((check) => check.id === "L2_VALUE_AND_SLA")?.passed, true);
       assert.ok(variant.usedFacts.every((fact) =>
         fact.source === "operator" && fact.sourceRecordId === "synthetic-demo-only"));
       assert.equal(variant.newBuildAcceptance?.status, "NEEDS_DATA");
@@ -58,7 +69,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
 });
 
 test("synthetic demo re-reviews an edit against the selected buyer scenario without saving it", async () => {
-  const edited = "Две отдельные спальни и общая кухня-гостиная. Напишите в чат, чтобы обсудить планировку.";
+  const edited = "Две отдельные спальни и общая кухня-гостиная. Напишите в чат «ПЛАН» — отправлю презентацию: схему планировки с размерами и распределением комнат, в течение 15 минут.";
   const result = await reviewSyntheticContentStudioEdit({
     scenarioId: "family",
     angle: "LIFESTYLE",
@@ -73,6 +84,9 @@ test("synthetic demo re-reviews an edit against the selected buyer scenario with
   assert.equal(result.complianceStatus, "BLOCKED");
   assert.equal(result.newBuildAcceptance.status, "NEEDS_DATA");
   assert.ok(result.critique.issues.length > 0);
+  assert.equal(result.critique.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
+  assert.equal(result.newBuildAcceptance.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, true);
+  assert.equal(result.newBuildAcceptance.checks.find((check) => check.id === "L2_VALUE_AND_SLA")?.passed, true);
   assert.equal(result.critique.issues.some((issue) =>
     issue.code === "angle_buyer_goal_supports_investment_angle"), false);
 });
