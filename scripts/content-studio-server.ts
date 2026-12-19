@@ -656,13 +656,40 @@ document.getElementById("load-critic-feedback-patterns").addEventListener("click
  finally{button.disabled=false;button.textContent="Обновить сводку";}
 });
 function wireCardActions(){
- cards.querySelectorAll("[data-copy]").forEach(btn=>btn.addEventListener("click",()=>{
+ cards.querySelectorAll("[data-copy]").forEach(btn=>btn.addEventListener("click",async()=>{
   const card=btn.closest(".result");
-  if(card?.dataset.passportBound==="true"&&card.dataset.exportApproved!=="true"){
-   historyStatus.textContent="Копирование объявления из паспорта ЖК закрыто. Сначала пройдите автопроверки и получите одобрение менеджера именно этой версии.";
-   return;
+  if(!card)return;
+  const title=card.querySelector("input")?.value||"";
+  const description=card.querySelector("textarea")?.value||"";
+  if(card.dataset.passportBound==="true"){
+   const propertyId=card.dataset.propertyId,versionId=card.dataset.versionId;
+   btn.disabled=true;
+   try{
+    if(!propertyId||!versionId)throw new Error("Не удалось подтвердить объект и версию. Обновите историю.");
+    const response=await fetch("/api/objects/"+encodeURIComponent(propertyId)+"/versions",{cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"Не удалось проверить актуальность версии.");
+    const current=(data.versions||[]).find(item=>item.id===versionId);
+    const acceptance=current?.generator?.newBuildAcceptance;
+    const approved=!!current&&current.propertyId===propertyId&&current.passportSourceCurrent===true&&
+     current.complianceStatus==="PASSED"&&acceptance?.status==="READY"&&
+     Array.isArray(acceptance.hardBlockers)&&acceptance.hardBlockers.length===0&&
+     current.operatorReview?.decision==="APPROVED"&&current.title===title&&current.description===description;
+    if(!approved){
+     card.dataset.exportApproved="false";
+     btn.disabled=true;
+     historyStatus.textContent="Копирование заблокировано: одобрение, актуальность паспорта и точное совпадение текста с сохранённой версией должны быть подтверждены сервером. Сохраните правки как новую версию и пройдите проверку заново.";
+     return;
+    }
+   }catch(error){
+    card.dataset.exportApproved="false";
+    btn.disabled=true;
+    historyStatus.textContent=error instanceof Error?error.message:"Не удалось подтвердить допуск к копированию.";
+    return;
+   }
+   finally{if(card.dataset.exportApproved!=="false")btn.disabled=false;}
   }
-  navigator.clipboard.writeText(card.querySelector("input").value+"\\n\\n"+card.querySelector("textarea").value)
+  navigator.clipboard.writeText(title+"\\n\\n"+description)
    .then(()=>btn.textContent="Скопировано").catch(()=>btn.textContent="Не удалось скопировать");
  }));
  cards.querySelectorAll("[data-save]").forEach(btn=>btn.addEventListener("click",async()=>{
@@ -767,7 +794,7 @@ function renderVersions(versions){
   const passportButton=generator.passportId&&generator.passportVersion&&generator.selectedLotId
    ?'<button class="copy" type="button" data-open-passport-editor>Открыть в редакторе паспорта</button>':"";
   const passportBound=!!(generator.passportId&&generator.passportVersion);
-  return '<article class="result" data-version-id="'+esc(v.id)+'" data-passport-bound="'+(passportBound?"true":"false")+'" data-export-approved="'+(publicationStatus.approved?"true":"false")+'"><div class="result-top"><span class="angle">'+esc(v.angle||"СОХРАНЁННАЯ ВЕРСИЯ")+'</span><span class="verdict '+(v.complianceStatus==="BLOCKED"?"block":v.complianceStatus==="REVIEW"?"review":"ok")+'">'+esc(v.complianceStatus)+'</span>'+(v.selected?" · ВЫБРАННЫЙ":"")+'</div>'+
+  return '<article class="result" data-version-id="'+esc(v.id)+'" data-property-id="'+esc(v.propertyId)+'" data-passport-bound="'+(passportBound?"true":"false")+'" data-export-approved="'+(publicationStatus.approved?"true":"false")+'"><div class="result-top"><span class="angle">'+esc(v.angle||"СОХРАНЁННАЯ ВЕРСИЯ")+'</span><span class="verdict '+(v.complianceStatus==="BLOCKED"?"block":v.complianceStatus==="REVIEW"?"review":"ok")+'">'+esc(v.complianceStatus)+'</span>'+(v.selected?" · ВЫБРАННЫЙ":"")+'</div>'+
    '<div class="facts"><strong>Редакторская проверка:</strong> '+esc(v.complianceStatus)+' · <strong>New Build Acceptance:</strong> '+esc(acceptanceLabel)+' · <strong>Решение менеджера:</strong> '+esc(reviewLabel)+'</div>'+
    '<p class="hint" data-version-publication-status>'+esc(publicationStatus.text)+'</p>'+
    (acceptance?'<p class="hint">Оценка: '+esc(String(acceptance.score))+'/'+esc(String(acceptance.maximumScore))+' · блокеров: '+esc(String((acceptance.hardBlockers||[]).length))+(acceptance.hardBlockers?.length?' · '+esc(acceptance.hardBlockers.join("; ")):"")+'</p>':'<p class="hint">Отчёт New Build Acceptance не сохранён для этой версии. Решение о допуске к публикации недоступно.</p>')+

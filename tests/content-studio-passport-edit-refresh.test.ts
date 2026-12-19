@@ -595,6 +595,21 @@ test("Avito copy/export stays locked until the exact saved version is approved b
 });
 
 
+test("generic history copy revalidates the saved passport version and rejects unsaved text edits", () => {
+  const actionsStart = source.indexOf("function wireCardActions()");
+  const actionsEnd = source.indexOf("async function openPassportForHistory", actionsStart);
+  const actions = source.slice(actionsStart, actionsEnd);
+  assert.ok(actions.includes('fetch("/api/objects/"+encodeURIComponent(propertyId)+"/versions",{cache:"no-store"})'),
+    "history copy must fetch current server state immediately before copying");
+  assert.ok(actions.includes('current.passportSourceCurrent===true'), "history copy must require confirmed current passport lineage");
+  assert.ok(actions.includes('current.operatorReview?.decision==="APPROVED"'), "history copy must require approval for the exact saved version");
+  assert.ok(actions.includes('current.title===title&&current.description===description'),
+    "unsaved text edits must not be copied under an approval for the old content");
+  assert.ok(actions.includes('acceptance?.status==="READY"') && actions.includes('acceptance.hardBlockers.length===0'),
+    "history copy must require current acceptance without blockers");
+  assert.ok(source.includes('data-property-id="'+esc(v.propertyId)+'"'), "history cards must carry their exact owning property ID");
+});
+
 test("passport-bound generic history copy cannot bypass the exact-version Avito export gate", () => {
   const renderStart = source.indexOf("function renderVersions(versions)");
   const renderEnd = source.indexOf('cards.addEventListener("click"', renderStart);
