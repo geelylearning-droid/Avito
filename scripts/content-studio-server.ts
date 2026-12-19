@@ -2200,6 +2200,7 @@ const server = createServer(async (req, res) => {
             title: content.title,
             description: content.description,
             complianceStatus: content.complianceStatus,
+            strategyMap: content.generator?.strategyMap,
             critique,
             newBuildAcceptance,
             usedFacts: content.claims.map((claim) => ({
@@ -2378,6 +2379,7 @@ const server = createServer(async (req, res) => {
         variants: variants.map(({ angle, content, critique }) => ({
           id: content.id, angle, title: content.title, description: content.description,
           complianceStatus: content.complianceStatus, critique,
+          strategyMap: content.generator?.strategyMap,
           usedFacts: content.claims.map(claim => claim.claim),
         })),
         publicationReady: variants.some(v => v.content.complianceStatus === "PASSED"),
