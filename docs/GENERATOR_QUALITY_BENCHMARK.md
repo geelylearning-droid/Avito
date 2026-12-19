@@ -366,5 +366,5 @@ A mismatch creates `variant_strategy_evidence_mismatch` and routes the variant t
 - The report now emits the primary goal as a distinct `PRIMARY_GOAL` item, using the existing fact-hint mapping and trusted-fact rules. Managers can see which facts may support the buyer's top-level job and which evidence keys remain missing or ambiguous.
 - The goal is not reclassified as a hard requirement. This preserves the distinction between the buyer's desired outcome and explicit must-have criteria.
 - The existing UI renders the item list generically, so no parallel UI or scoring system was added.
-- A focused synthetic regression checks that an unsupported work-zone goal is visible and marked `NEEDS_VERIFICATION`, rather than disappearing from evidence review.
+- A focused synthetic regression checks that a work-zone goal is visible, that a generic area fact is not overstated as proof of a separate work zone, and that the missing layout evidence remains visible.
 - This remains an editorial matching heuristic: keyword-to-fact mapping does not prove that the property satisfies the goal or that the buyer will be persuaded.
