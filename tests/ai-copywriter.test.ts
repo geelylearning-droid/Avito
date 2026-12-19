@@ -709,7 +709,7 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
       assert.ok(acceptance.hardBlockers.length > 0, scenario.name + ": publication blockers must remain visible");
       assert.equal(item.critique.intelligence.quality.dimensions.length, 7, scenario.name);
       assert.ok(item.critique.angleConformance, scenario.name + ": missing angle-specific diagnosis");
-      assert.equal(item.critique.angleConformance?.checks.length, 2, scenario.name);
+      assert.equal(item.critique.angleConformance?.checks.length, item.angle === "INVESTMENT" ? 3 : 2, scenario.name);
     }
 
     assert.deepEqual(
