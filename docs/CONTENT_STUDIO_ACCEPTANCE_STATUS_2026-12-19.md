@@ -316,3 +316,10 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 
 - PostgreSQL migration-chain integration now verifies that approval on an original version does not appear on an edited successor, the raw edited successor remains unapprovable while status is REVIEW, and the original approval remains intact after the rejected successor approval attempt.
 - Test commit `6e95b18e38d6a76a46653f59d06b16e07d3b720e`; CI #4768 pending. P1.70 status assertion fix is in `73c86c99e2fb09b263806bbd4033d676017d9efd`; CI #4767 pending.
+
+
+## Edited-copy passport intake gate — 2026-12-19
+
+- Re-review now preserves the initial-generation rule: when the selected passport's intake status is not READY, an otherwise PASSED edited copy is downgraded to REVIEW and cannot be manager-approved.
+- This closes a path where editing could weaken the original passport readiness requirements. Focused regression added in `tests/content-studio-passport-edit-refresh.test.ts`.
+- Implementation `630e58c14d5b78db383492baec3419edc79011f4`; test `ae6450ac89ff53c9d387a70dc2c04940decc9fa8`; CI verification pending.
