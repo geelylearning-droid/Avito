@@ -502,20 +502,23 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
 
   for (const scenario of scenarios) {
     const model: CopywriterModel = { async generate() { return scenario.variants; } };
-    const reviewed = await createReviewedVariants(model, {
-      property,
-      facts: scenario.facts,
-      buyerBrief: {
-        audienceContext: scenario.name === "first-home" ? "Покупает первое жильё вместо аренды" :
-          scenario.name === "family" ? "Семья с ребёнком переезжает из однокомнатной квартиры" :
-            "Сравнивает компактные объекты для возможной аренды",
-        primaryGoal: scenario.name === "first-home" ? "Найти доступную квартиру с отдельной спальней" :
-          scenario.name === "family" ? "Получить отдельные спальни и общую семейную зону" :
-            "Оценить цену входа и достаточность данных для финансового анализа",
-      },
-    });
-    assert.deepEqual(reviewed.map((item) => item.critique.angleConformance?.status), ["PASS", "PASS", "PASS"], scenario.name);
+    const buyerBrief = {
+      audienceContext: scenario.name === "first-home" ? "Покупает первое жильё вместо аренды" :
+        scenario.name === "family" ? "Семья с ребёнком переезжает из однокомнатной квартиры" :
+          "Сравнивает компактные объекты для возможной аренды",
+      primaryGoal: scenario.name === "first-home" ? "Найти доступную квартиру с отдельной спальней" :
+        scenario.name === "family" ? "Получить отдельные спальни и общую семейную зону" :
+          "Оценить цену входа и достаточность данных для финансового анализа",
+    };
+    const reviewed = await createReviewedVariants(model, { property, facts: scenario.facts, buyerBrief });
+    const expectedStatuses = scenario.name === "investor-incomplete"
+      ? ["PASS", "PASS", "PASS"]
+      : ["PASS", "PASS", "REVIEW"];
+    assert.deepEqual(reviewed.map((item) => item.critique.angleConformance?.status), expectedStatuses, scenario.name);
     assert.deepEqual(reviewed.map((item) => item.critique.angleConformance?.angle), ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"], scenario.name);
+    const investmentGoalCheck = reviewed[2]?.critique.angleConformance?.checks
+      .find((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE");
+    assert.equal(investmentGoalCheck?.passed, scenario.name === "investor-incomplete", scenario.name);
   }
 
   const { critiqueCopy } = await import("../src/application/content/copy-critic.js");
@@ -719,7 +722,7 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
       assert.ok(acceptance.hardBlockers.length > 0, scenario.name + ": publication blockers must remain visible");
       assert.equal(item.critique.intelligence.quality.dimensions.length, 7, scenario.name);
       assert.ok(item.critique.angleConformance, scenario.name + ": missing angle-specific diagnosis");
-      assert.equal(item.critique.angleConformance?.checks.length, 2, scenario.name);
+      assert.equal(item.critique.angleConformance?.checks.length, item.angle === "INVESTMENT" ? 3 : 2, scenario.name);
     }
 
     assert.deepEqual(
