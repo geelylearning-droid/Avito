@@ -398,7 +398,7 @@ syntheticDemoButton.addEventListener("click",async()=>{
     const response=await fetch("/api/synthetic-demo",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
     const result=await response.json();
     if(!response.ok)throw new Error(result.error||"Демонстрация не выполнена");
-    syntheticDemoStatus.textContent=result.fixture.label+" · "+result.fixture.name+" · Черновики не сохранены, публикации нет.";
+    syntheticDemoStatus.textContent=result.fixture.label+" · "+result.fixture.name+" · Задача покупателя: "+(result.fixture.buyerBrief?.primaryGoal||"не задана")+" · Черновики не сохранены, публикации нет.";
     syntheticDemoResults.innerHTML=result.variants.map(v=>{
       const blockers=v.newBuildAcceptance?.hardBlockers||[];
       const issues=v.critique?.issues||[];
