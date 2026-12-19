@@ -1143,7 +1143,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.60 — Revoke manual-publication eligibility when the source passport advances (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; FINAL CI VERIFICATION PENDING.** Store/UI changes and regression coverage are in commits ec31469db8d774e76e4de5da8a6dcb3eb7d7747b, ee83a0fc31c4d941d2ffa4a3e107c4d4314af0ce, 7ca1a786e03902d5bb725d9f178d53f77ea9ee08, and 887f5f0ac32ab10de458b7fafdc2d2fc70247ed0. CI run 50511001523 (run 4694) passed repository sanity, TypeScript, unit tests and PostgreSQL migration-chain integration.
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED.** Store/UI changes and regression coverage are in commits ec31469db8d774e76e4de5da8a6dcb3eb7d7747b, ee83a0fc31c4d941d2ffa4a3e107c4d4314af0ce, 7ca1a786e03902d5bb725d9f178d53f77ea9ee08, and 887f5f0ac32ab10de458b7fafdc2d2fc70247ed0. CI run 50511001523 (run 4694) passed repository sanity, TypeScript, unit tests and PostgreSQL migration-chain integration.
 
 - Version history now compares each content version's stored passport ID/version with the latest persisted passport version and exposes passportSourceCurrent as a read-model field; immutable generator provenance is not modified.
 - If the passport advances after a manager has approved a copy, the historical decision remains visible, but approval for manual publication is no longer shown as valid.
@@ -1154,7 +1154,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.61 — Unify manager approval and manual-publication status across all views (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; FINAL CI VERIFICATION PENDING.** Feature commit `1723c48355bfb970997e1cf8108b1cfb3c6868ed`, focused contract test `5697be00b2346c2936c25852317d0a7efe7a8785`, and stale assertion correction `7532a72f55ca8f6086a7e51b2c33645c1b197ae4`. CI run `50511481453` (run 4699) is initializing its test job; repository-sanity passed.
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED.** Feature commit `1723c48355bfb970997e1cf8108b1cfb3c6868ed`, focused contract test `5697be00b2346c2936c25852317d0a7efe7a8785`, assertion corrections `7532a72f55ca8f6086a7e51b2c33645c1b197ae4` and `c7c0fe9516a2df0c78cd5225efb6c57601e7e6c1`. CI run `50511621555` (run 4702) passed TypeScript, the full test suite and repository sanity.
 
 - A single `passportPublicationStatus` rule now computes automated readiness, manager decision, passport freshness, and manual-publication eligibility.
 - Passport export cards, saved-version history cards, and the editor reopened from history render the same status from the same content version.
@@ -1162,3 +1162,14 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - History approval controls use the same automated-readiness and source-freshness gates; server-side approval remains authoritative.
 - Actual Avito placement remains manual and is never inferred from approval.
 - Browser acceptance remains deferred.
+
+
+## P1.62 — Block copying passport-backed exports after source passport changes (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.** Feature commit `389ca17bbf6615168326a8ef0528f891258e59ee`; focused regression `71772bc232637b6746afaeac1b8d0dd8c1a52812`.
+
+- Passport-backed export cards carry an explicit source-freshness state. When version history reports that the source passport has advanced or lineage is incomplete, all copy actions (title, description, structured characteristics and copy-all) are disabled.
+- The delegated copy handler independently rejects stale cards, so the protection does not rely only on a disabled button.
+- History cards restore their own freshness state. Newly generated cards begin current; successful re-review against the current passport restores copy availability on the successor version.
+- Copying is not publication, but stale facts should not be carried into an Avito listing accidentally.
+- Browser/clipboard acceptance remains deferred.
