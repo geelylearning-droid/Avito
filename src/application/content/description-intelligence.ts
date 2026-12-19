@@ -140,6 +140,14 @@ const CTA_SENTENCE_PATTERNS = [
   /(?:^|[^а-яё])спрос[а-яё]*/i,
 ];
 const CTA_ACTIONS = /(?:^|[^а-яё])(?:напиш[а-яё]*|позвон[а-яё]*|свяж[а-яё]*|зада[а-яё]*|запиш[а-яё]*|приходите|получ[а-яё]*|уточн[а-яё]*|спрос[а-яё]*)(?=$|[^а-яё])/gi;
+
+/** Counts primary buyer actions, not subordinate infinitives explaining how the action is fulfilled. */
+export function countPrimaryCtaActions(text: string): number {
+  return [...text.matchAll(CTA_ACTIONS)].filter((match) => {
+    const prefix = text.slice(0, match.index ?? 0);
+    return !/(?:чтобы|для)\s*$/i.test(prefix);
+  }).length;
+}
 const GENERIC_CTA_PATTERNS = [
   /узнать\s+(?:подробнее|подробности)/i,
   /обсудить\s+(?:объект|квартир[уы]|планировк[уы])/i,
@@ -698,7 +706,7 @@ function analyzeQuality(
 
   const ctaSentences = sentences.filter((sentence) => CTA_SENTENCE_PATTERNS.some((pattern) => pattern.test(sentence)));
   const genericCta = ctaSentences.some((sentence) => GENERIC_CTA_PATTERNS.some((pattern) => pattern.test(sentence)));
-  const ctaActions = [...description.matchAll(CTA_ACTIONS)].map((match) => match[0]);
+  const ctaActionCount = countPrimaryCtaActions(description);
   const ctaPresent = ctaSentences.length > 0;
   const ctaIsFinal = ctaPresent && CTA_SENTENCE_PATTERNS.some((pattern) => pattern.test(sentences.at(-1) ?? ""));
   const ctaExamples = ctaSentences.map((sentence) => sentence.slice(0, 180));
@@ -727,7 +735,7 @@ function analyzeQuality(
   if (!ctaPresent) {
     issues.push({ code: "cta_missing", severity: "REVIEW", message: "Добавьте один понятный следующий шаг: задать вопрос, запросить готовый материал или договориться о просмотре." });
   } else {
-    if (ctaSentences.length > 1 || ctaActions.length > 1) {
+    if (ctaSentences.length > 1 || ctaActionCount > 1) {
       issues.push({ code: "multiple_cta", severity: "REVIEW", message: "Оставьте один основной призыв к действию вместо нескольких конкурирующих просьб." });
     }
     if (!ctaIsFinal) {
@@ -778,7 +786,7 @@ function analyzeQuality(
     dimensions: [],
     issues,
     hook: { present: hookType !== "MISSING", type: hookType, opening },
-    cta: { present: ctaPresent, count: Math.max(ctaSentences.length, ctaActions.length), isFinal: ctaIsFinal, examples: ctaExamples },
+    cta: { present: ctaPresent, count: Math.max(ctaSentences.length, ctaActionCount), isFinal: ctaIsFinal, examples: ctaExamples },
     leadMagnet: { proposed: proposedLeadMagnetKinds.length > 0, readyAssetCount: readyAssets.length, issues: leadMagnetIssues },
     readability: { sentenceCount: sentences.length, averageSentenceWords, longSentenceCount, longParagraphCount },
   };
