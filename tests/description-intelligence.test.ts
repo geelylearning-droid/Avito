@@ -225,7 +225,7 @@ test("quality is an explainable seven-dimension rubric, not a business KPI", () 
 test("clean factual Metropol-style draft receives dimension-level evidence without a synthetic KPI score", () => {
   const result = analyzeDescriptionIntelligence({
     content: {
-      ...content("2-комнатная квартира площадью 56 м². Кухня-гостиная 18 м². До метро 12 минут пешком. Напишите нам.", [
+      ...content("2-комнатная квартира площадью 56 м². Кухня-гостиная 18 м². До метро 12 минут пешком. Напишите в чат, чтобы договориться о просмотре.", [
         { claim: "rooms=2", provenance: { source: "operator" as const, observedAt: at } },
         { claim: "areaM2=56", provenance: { source: "operator" as const, observedAt: at } },
         { claim: "transport=12 минут пешком до метро", provenance: { source: "operator" as const, observedAt: at } },
@@ -298,6 +298,8 @@ test("generic CTA wording is flagged while a concrete buyer question remains acc
     facts,
   });
   assert.equal(specific.quality.issues.some((issue) => issue.code === "cta_generic"), false);
+  assert.equal(specific.quality.issues.some((issue) => issue.code === "multiple_cta"), false);
+  assert.equal(specific.quality.cta.count, 1);
   assert.equal(specific.quality.dimensions.find((item) => item.key === "CTA")?.status, "GOOD");
 });
 
