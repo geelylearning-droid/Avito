@@ -101,7 +101,7 @@ export function isLeadMagnetBoundToPassportVersion(
   return locatorMatches;
 }
 
-export type BuyerBriefNeedType = "HARD_REQUIREMENT" | "PREFERENCE" | "CONCERN";
+export type BuyerBriefNeedType = "PRIMARY_GOAL" | "HARD_REQUIREMENT" | "PREFERENCE" | "CONCERN";
 export interface BuyerBriefInput {
   audienceContext?: string;
   primaryGoal?: string;
@@ -450,6 +450,9 @@ function analyzeBuyerBrief(
       items.push(result);
     }
   };
+  // The primary goal is the top-level job to be done; analyze it alongside
+  // requirements and concerns so the manager sees which supplied facts support it.
+  add(brief.primaryGoal ? [brief.primaryGoal] : undefined, "PRIMARY_GOAL");
   add(brief.hardRequirements, "HARD_REQUIREMENT");
   add(brief.preferences, "PREFERENCE");
   add(brief.concerns, "CONCERN");
