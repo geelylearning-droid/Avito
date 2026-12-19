@@ -112,6 +112,15 @@ export function variantToContentVersion(
     generator: {
       promptVersion: "copywriter-v3-buyer-strategy-map",
       ...(variant.strategyMap ? { strategyMap: variant.strategyMap } : {}),
+      ...(input.leadMagnetAssets?.length ? {
+        leadMagnetAttestations: input.leadMagnetAssets.map((asset) => ({
+          kind: asset.kind,
+          title: asset.title,
+          deliverableSummary: asset.deliverableSummary,
+          deliverySla: asset.deliverySla,
+          operationalEvidence: asset.operationalEvidence,
+        })),
+      } : {}),
     },
     complianceStatus: "PENDING",
     createdAt: new Date().toISOString(),
