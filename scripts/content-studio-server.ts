@@ -2495,7 +2495,7 @@ const server = createServer(async (req, res) => {
         const reviewed = await createReviewedVariants(editModel, prepared.input);
         const result = reviewed[0];
         if (!result) throw new Error("Редакторская проверка не вернула результат.");
-        result.content.generator = {
+        result.content.generator = ({
           ...result.content.generator,
           provider: "operator-edit-review",
           model: "existing-content-pipeline",
@@ -2507,7 +2507,7 @@ const server = createServer(async (req, res) => {
           ...(typeof metadata.audience === "string" ? { audience: metadata.audience } : {}),
           ...(buyerBrief ? { buyerBrief } : {}),
           editedFromVersionId: original.id,
-        };
+        }) as NonNullable<typeof result.content.generator>;
         const saved = await contentStore.saveDraft(prepared.input.property, [result.content]);
         sendJson(res, 200, {
           saved,
