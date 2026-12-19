@@ -14,16 +14,24 @@ test("Content Studio synthetic demo reuses reviewed pipeline and never creates p
     "FACT_FIRST", "LIFESTYLE", "INVESTMENT",
   ]);
 
+  assert.equal(result.fixture.buyerBrief.primaryGoal, "Найти компактную квартиру с отдельной спальней и понятным общим бюджетом.");
   for (const variant of result.variants) {
     assert.ok(variant.strategyMap);
     assert.ok(variant.strategyMap.primaryArgument.length > 20);
     assert.ok(variant.strategyMap.narrativeLogic.length > 20);
+    assert.equal(variant.strategyMap.buyerNeed, result.fixture.buyerBrief.primaryGoal);
     assert.ok(variant.usedFacts.length > 0);
     assert.ok(variant.usedFacts.every((fact) =>
       fact.source === "operator" && fact.sourceRecordId === "synthetic-demo-only"));
     assert.equal(variant.newBuildAcceptance?.status, "NEEDS_DATA");
     assert.equal(variant.complianceStatus, "BLOCKED");
   }
+  const investment = result.variants.find((variant) => variant.angle === "INVESTMENT");
+  const buyerGoalCheck = investment?.critique.angleConformance?.checks
+    .find((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE");
+  assert.equal(buyerGoalCheck?.passed, false);
+  assert.ok(investment?.critique.issues.some((issue) =>
+    issue.code === "angle_buyer_goal_supports_investment_angle"));
 });
 
 test("synthetic demo re-reviews an operator-edited description without saving it", async () => {
@@ -40,4 +48,5 @@ test("synthetic demo re-reviews an operator-edited description without saving it
   assert.equal(result.complianceStatus, "BLOCKED");
   assert.equal(result.newBuildAcceptance.status, "NEEDS_DATA");
   assert.ok(result.critique.issues.length > 0);
+  assert.ok(result.critique.issues.some((issue) => issue.code === "angle_buyer_goal_supports_investment_angle") === false);
 });
