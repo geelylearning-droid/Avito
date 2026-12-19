@@ -132,3 +132,10 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 
 - Manager approval is validated in the persistence layer, not only disabled in the browser: the exact content version must have `PASSED` and `newBuildAcceptance.status=READY` with an empty hard-blocker list.
 - Added persistence-level regression coverage for refusing approval when editorial checks are not PASSED and for recording approval only when both automated gates pass.
+
+
+## Full manager decision timeline — 2026-12-19
+
+- Version history now includes every append-only manager decision for the exact content version, ordered from oldest to newest, with decision, reviewer label, timestamp and rationale.
+- The latest decision remains the authoritative state for the export/manual-publication gate; earlier decisions are retained for audit and do not grant approval to a successor version.
+- Added regression coverage for store mapping and expandable UI history. Browser/PostgreSQL target-runtime acceptance remains deferred.
