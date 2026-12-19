@@ -162,7 +162,29 @@ export interface BuyerBriefNeedResult {
 export interface BuyerBriefReport {
   supplied: boolean;
   audienceContext?: string;
+  situation?: string;
+  trigger?: string;
   primaryGoal?: string;
+  financialContext?: string;
+  decisionProgress?: string;
+  hardRequirements?: readonly string[];
+  preferences?: readonly string[];
+  decisionCriteria?: readonly string[];
+  concerns?: readonly string[];
+  alternativesConsidered?: readonly string[];
+  reportedStatements?: readonly string[];
+  observedActions?: readonly string[];
+  inferences?: readonly string[];
+  hypotheses?: readonly string[];
+  evidenceSource?: BuyerEvidenceSource;
+  evidenceCapturedAt?: string;
+  evidenceSeparation: {
+    reportedCount: number;
+    observedCount: number;
+    inferredCount: number;
+    hypothesisCount: number;
+    limitation: string;
+  };
   items: BuyerBriefNeedResult[];
   limitation: string;
 }
