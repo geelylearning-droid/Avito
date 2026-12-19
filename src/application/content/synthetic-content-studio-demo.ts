@@ -76,7 +76,7 @@ function makeScenario(input: {
     displayedCharacteristics: input.displayedCharacteristics,
     leadMagnetAssets: [input.leadMagnetAsset],
     variants: input.variants.map((variant) => {
-      const openingArgument = (variant.description.split(/(?<=[.!?])\\s+/u)[0] ?? variant.description).trim();
+      const openingArgument = (variant.description.split(/(?<=[.!?])\s+/u)[0] ?? variant.description).trim();
       const narrativeLogic = variant.strategyMap?.narrativeLogic ?? (
         variant.angle === "FACT_FIRST"
           ? "Сначала представить конкретную конфигурацию объекта, затем объяснить её значение для задачи покупателя и завершить одним подтверждённым следующим шагом."
