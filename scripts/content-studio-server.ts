@@ -139,6 +139,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <summary style="cursor:pointer;font-size:12px;font-weight:700">Дополнительные сведения — необязательно</summary>
         <div style="padding-top:12px">
           <div class="field"><label>Название источника</label><input id="passport-source-title" maxlength="255" value="Документ, предоставленный менеджером"></div>
+          <div class="field"><label for="passport-developer-website">Официальный сайт застройщика — необязательно</label><input id="passport-developer-website" type="url" maxlength="2000" placeholder="https://developer.ru"><p class="hint">Сайт будет сохранён в реестре источников. Сбор можно запустить после создания паспорта.</p></div>
           <div class="twocol">
             <div class="field"><label>Корпус (необязательно)</label><input id="passport-building-name" maxlength="200" placeholder="Корпус 1"></div>
             <div class="field"><label>Номер квартиры / лота (необязательно)</label><input id="passport-lot-reference" maxlength="80" placeholder="Квартира 1204"></div>
@@ -152,6 +153,12 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <button class="primary" id="passport-upload" type="button">Загрузить и извлечь структуру</button>
     </div>
     <p class="hint" id="passport-workspace-status" aria-live="polite">Сначала создайте паспорт ЖК.</p>
+    <details class="result" id="passport-developer-collection-panel" style="margin-top:14px;padding:14px 18px" hidden>
+      <summary style="cursor:pointer;font-weight:700">Собрать сведения с сайта застройщика — необязательно</summary>
+      <p class="hint">Главная страница будет отнесена к ЖК. Найденные внутренние страницы сохранятся как доказательства, но останутся без привязки к корпусу или квартире до отдельного сопоставления. Все найденные факты — кандидаты, не подтверждённые сведения.</p>
+      <button class="copy" id="passport-developer-collect" type="button">Собрать сведения и сохранить новую версию</button>
+      <p class="hint" id="passport-developer-collection-status" aria-live="polite"></p>
+    </details>
     <div id="passport-review-fields" hidden style="margin-top:20px">
       <div class="results-head"><h2>Фрагменты документа</h2><span class="muted" id="passport-extraction-meta"></span></div>
       <div class="field"><label for="passport-docx-artifact">Документ для сопоставления</label><select id="passport-docx-artifact" class="field" disabled><option value="">Сначала загрузите DOCX</option></select></div>
@@ -629,7 +636,7 @@ async function openPassportForHistory(passportId){
  passportGenerationRequestSequence++;
  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId),{cache:"no-store"});
  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось открыть паспорт");
- passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-approve-version").disabled=data.version.status!=="DRAFT";document.getElementById("passport-approval-status").textContent=data.version.status==="APPROVED"?"Текущая версия уже утверждена менеджером.":"Текущая версия DRAFT может быть отправлена на утверждение после проверки всех фактов.";
+ passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-developer-collection-panel").hidden=!(data.passport.sources||[]).some(source=>source.kind==="DEVELOPER_WEBSITE"&&source.authority==="OFFICIAL_DEVELOPER"&&source.accessStatus==="ALLOWED"&&source.url);document.getElementById("passport-approve-version").disabled=data.version.status!=="DRAFT";document.getElementById("passport-approval-status").textContent=data.version.status==="APPROVED"?"Текущая версия уже утверждена менеджером.":"Текущая версия DRAFT может быть отправлена на утверждение после проверки всех фактов.";
  const docx=(data.passport.artifacts||[]).find(a=>a.mediaType==="application/vnd.openxmlformats-officedocument.wordprocessingml.document");
  passportArtifactId=docx?.id||"";
  passportUploadFields.hidden=false;passportReviewFields.hidden=false;
@@ -1391,11 +1398,12 @@ passportCreateButton.addEventListener("click",async()=>{
    city:document.getElementById("passport-city").value,
    sourceTitle:document.getElementById("passport-source-title").value,
    buildingName:document.getElementById("passport-building-name").value,
-   lotReference:document.getElementById("passport-lot-reference").value
+   lotReference:document.getElementById("passport-lot-reference").value,
+   developerWebsiteUrl:document.getElementById("passport-developer-website").value.trim()
   };
   const response=await fetch("/api/property-passport",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось создать паспорт");
-  passportWorkspaceState={passportId:data.passportId,sourceId:data.sourceId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-approve-version").disabled=data.version.status!=="DRAFT";document.getElementById("passport-approval-status").textContent="Проверьте факты и источники перед утверждением.";
+  passportWorkspaceState={passportId:data.passportId,sourceId:data.sourceId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-developer-collection-panel").hidden=!(data.passport.sources||[]).some(source=>source.kind==="DEVELOPER_WEBSITE"&&source.authority==="OFFICIAL_DEVELOPER"&&source.accessStatus==="ALLOWED"&&source.url);document.getElementById("passport-approve-version").disabled=data.version.status!=="DRAFT";document.getElementById("passport-approval-status").textContent="Проверьте факты и источники перед утверждением.";
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;passportRenderDocxArtifactOptions();
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
   passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderCopyLotOptions();passportRenderLeadMagnetChoices();
@@ -1405,6 +1413,25 @@ passportCreateButton.addEventListener("click",async()=>{
   await passportRefreshSavedList();
  }catch(error){passportStatus.textContent=error.message;}
  finally{passportCreateButton.disabled=false;}
+});
+document.getElementById("passport-developer-collect").addEventListener("click",async()=>{
+ const state=passportWorkspaceState,button=document.getElementById("passport-developer-collect"),status=document.getElementById("passport-developer-collection-status");
+ if(!state){status.textContent="Сначала откройте паспорт.";return;}
+ const source=(state.passport.sources||[]).find(item=>item.kind==="DEVELOPER_WEBSITE"&&item.authority==="OFFICIAL_DEVELOPER"&&item.accessStatus==="ALLOWED"&&item.url);
+ if(!source){status.textContent="В паспорте нет зарегистрированного официального сайта застройщика.";return;}
+ const requestedPassportId=state.passportId,expectedVersion=state.version;button.disabled=true;status.textContent="Собираем ограниченный набор публичных HTML-страниц…";
+ try{
+  const response=await fetch("/api/property-passport/collect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passport:state.passport,seedUrl:source.url,sourceId:source.id,versionNumber:expectedVersion+1,pageAssignments:[]})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось собрать сайт застройщика");
+  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
+  passportWorkspaceState={...state,passport:data.passport,version:data.persistence.version,status:"DRAFT"};
+  document.getElementById("passport-approve-version").disabled=true;
+  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderCopyLotOptions();passportRenderDocxArtifactOptions();passportRenderLeadMagnetChoices();
+  await passportRefreshVersions();await passportRefreshFactRegistry();
+  status.textContent="Сохранена версия v"+data.persistence.version+": кандидатов фактов "+(data.collection.factCandidates||[]).length+", страниц без привязки "+(data.collection.skipped||[]).length+". Проверьте кандидаты перед подтверждением.";
+  passportStatus.textContent="Сбор сайта завершён. Создана новая DRAFT-версия паспорта.";
+ }catch(error){status.textContent=error instanceof Error?error.message:"Ошибка сбора сайта";}
+ finally{button.disabled=false;}
 });
 passportUploadButton.addEventListener("click",async()=>{
  if(!passportWorkspaceState){passportStatus.textContent="Сначала создайте паспорт.";return;}
@@ -2295,6 +2322,14 @@ const server = createServer(async (req, res) => {
       if (lotReference && !buildingName) { sendJson(res, 400, { error: "Для номера квартиры сначала укажите корпус." }); return; }
       const buildingId = buildingName ? randomUUID() : "";
       const lotId = lotReference ? randomUUID() : "";
+      let developerWebsiteSource: PropertyPassportDraft["sources"][number] | undefined;
+      if (typeof raw.developerWebsiteUrl === "string" && raw.developerWebsiteUrl.trim()) {
+        try {
+          const website = new URL(raw.developerWebsiteUrl.trim());
+          if (!["http:", "https:"].includes(website.protocol) || website.username || website.password) throw new Error("invalid");
+          developerWebsiteSource = { id: randomUUID(), kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER", evidenceClass: "B", title: "Официальный сайт застройщика", url: website.toString(), accessStatus: "ALLOWED", registeredAt: now };
+        } catch { sendJson(res, 400, { error: "Укажите корректный публичный URL официального сайта застройщика (HTTP или HTTPS)." }); return; }
+      }
       const passport: PropertyPassportDraft = {
         schemaVersion: "1.1",
         passportId: randomUUID(),
@@ -2310,7 +2345,7 @@ const server = createServer(async (req, res) => {
           title: raw.sourceTitle.trim().slice(0, 255),
           accessStatus: "ALLOWED",
           registeredAt: now,
-        }],
+        }, ...(developerWebsiteSource ? [developerWebsiteSource] : [])],
         artifacts: [],
         evidence: [],
         facts: [],
@@ -2330,7 +2365,7 @@ const server = createServer(async (req, res) => {
       };
       try {
         const persistence = await new PostgresPropertyPassportStore(pool).saveVersion({ version, rawArtifacts: [] });
-        sendJson(res, 201, { passportId: passport.passportId, sourceId: passport.sources[0]?.id, subjectIds: { complexId, buildingId: buildingId || null, lotId: lotId || null }, version, passport, validation, persistence });
+        sendJson(res, 201, { passportId: passport.passportId, sourceId: passport.sources[0]?.id, developerWebsiteSourceId: developerWebsiteSource?.id ?? null, subjectIds: { complexId, buildingId: buildingId || null, lotId: lotId || null }, version, passport, validation, persistence });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось создать паспорт." });
       }
@@ -3046,6 +3081,7 @@ const server = createServer(async (req, res) => {
           createdBy: accessUsername,
           createId: () => randomUUID(),
           assignPage: ({ url }) => assignments.get(url),
+          seedPageAssignment: { scope: "COMPLEX", subjectId: passport.complex.id },
           maxHtmlPages: raw.maxHtmlPages === undefined ? undefined : Number(raw.maxHtmlPages),
           fetchOptions: {
             hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
