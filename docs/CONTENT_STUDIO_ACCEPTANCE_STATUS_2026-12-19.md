@@ -90,3 +90,12 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - The edit screen explicitly tells the operator that automated checks are not manager approval and do not authorize publication.
 - Added a focused regression covering version lineage, separate automated state, the unreviewed default, and exact-version decision routing.
 - Repository-level source checks only. Browser/PostgreSQL runtime acceptance remains deferred.
+
+
+## Avito-ready listing export — 2026-12-19
+
+- Passport-generated variants now expose separate copy actions for title and description, plus one full-listing action that composes title, description, and the confirmed structured characteristics for Avito.
+- Each variant displays its exact content version ID, automated-check state, manager decision state, and an explicit publication-prohibited state.
+- After re-review creates a new content version, the visible export status is refreshed to that new version ID and resets manager decision to NOT_REVIEWED.
+- Added source-level regression coverage for separate copy actions, full-listing composition, version-specific status, and publication prohibition.
+- Browser clipboard behavior and PostgreSQL-backed end-to-end execution remain deferred; no local runtime was available in this workflow.
