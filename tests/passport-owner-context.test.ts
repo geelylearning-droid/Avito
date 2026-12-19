@@ -113,3 +113,57 @@ test("owner context reaches the OpenAI request but remains separate from allowed
   assert.match(request!.instructions, /BUYER-JOURNEY AND LEAD-MAGNET METHOD/i);
   assert.match(request!.instructions, /HEADLINE \/ FIRST-SCREEN METHOD/i);
 });
+
+test("shares the context budget across the eight newest DOCX sources instead of starving later sources", async () => {
+  const sources = Array.from({ length: 8 }, (_, index) => ({
+    id: `source-${index}`, kind: "OPERATOR" as const, authority: "OPERATOR_CONFIRMATION" as const,
+    evidenceClass: "E" as const, title: `Research ${index}`, accessStatus: "ALLOWED" as const,
+    registeredAt: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
+  }));
+  const docs = sources.map((source, index) => {
+    const content = Buffer.from(`document-${index}`);
+    return {
+      source, content, sha256: createHash("sha256").update(content).digest("hex"),
+      capturedAt: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
+    };
+  });
+  const version = {
+    id: "version-8", passportId: "passport-8", version: 8, status: "DRAFT",
+    createdAt: "2026-02-01T10:00:00.000Z", createdBy: "manager",
+    snapshot: {
+      schemaVersion: "1.1", passportId: "passport-8", createdAt: "2026-02-01T09:00:00.000Z",
+      complex: { id: "complex-8", name: "ЖК Пример", city: "Воронеж" }, buildings: [], lots: [],
+      sources,
+      artifacts: docs.map((doc, index) => ({
+        id: `artifact-${index}`, sourceId: doc.source.id, storageRef: `artifact:artifact-${index}`,
+        mediaType: DOCX, sha256: doc.sha256, byteSize: doc.content.length, capturedAt: doc.capturedAt,
+      })),
+      evidence: [], facts: [], applicability: [], media: [],
+    },
+  } as unknown as PropertyPassportVersion;
+  const loaded = await loadPassportOwnerContext(version, {
+    async getUploadArtifact(passportId, artifactId) {
+      const index = Number(artifactId.replace("artifact-", ""));
+      const doc = docs[index]!;
+      return {
+        artifactId, passportId, sourceId: doc.source.id, fileName: `research-${index}.docx`,
+        mediaType: DOCX, byteSize: doc.content.length, sha256: doc.sha256,
+        uploadedBy: "manager", uploadedAt: doc.capturedAt, content: doc.content,
+      };
+    },
+  }, async (content) => {
+    const index = Number(Buffer.from(content).toString().replace("document-", ""));
+    return {
+      format: "DOCX",
+      blocks: [{ kind: "PARAGRAPH", locator: "paragraph[0]", text: String(index).repeat(6000) }],
+      warnings: [], diagnostics: { blockCount: 1, tableCount: 0, rowCount: 0, cellCount: 0, hyperlinkCount: 0 },
+    };
+  });
+  assert.equal(loaded.materials.length, 8);
+  assert.equal(loaded.materials[0]!.sourceTitle, "Research 7");
+  assert.equal(loaded.materials[7]!.sourceTitle, "Research 0");
+  assert.ok(loaded.materials.every((material) => material.text.length === 4000));
+  assert.equal(loaded.materials.reduce((total, material) => total + material.text.length, 0), 32_000);
+  assert.ok(loaded.materials.every((material) => material.truncated));
+  assert.equal(loaded.issues.filter((issue) => issue.code === "owner_context_document_truncated").length, 8);
+});

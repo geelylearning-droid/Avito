@@ -41,7 +41,7 @@ export async function loadPassportOwnerContext(
   const snapshot = version.snapshot;
   const documents = snapshot.artifacts
     .filter((artifact) => artifact.mediaType === DOCX_MEDIA_TYPE)
-    .sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id));
+    .sort((a, b) => b.capturedAt.localeCompare(a.capturedAt) || b.id.localeCompare(a.id));
   if (!documents.length) return result;
   if (!store.getUploadArtifact) {
     result.issues.push({
@@ -51,13 +51,16 @@ export async function loadPassportOwnerContext(
     });
     return result;
   }
+  const selectedDocuments = documents.slice(0, MAX_DOCUMENTS);
+  const perDocumentBudget = Math.min(MAX_DOCUMENT_CHARACTERS, Math.floor(MAX_CONTEXT_CHARACTERS / selectedDocuments.length));
   let remaining = MAX_CONTEXT_CHARACTERS;
   if (documents.length > MAX_DOCUMENTS) result.issues.push({
     code: "owner_context_document_limit", severity: "REVIEW",
-    message: "В паспорте " + documents.length + " DOCX-источников; в генерацию включены первые " + MAX_DOCUMENTS + " по времени загрузки.",
+    message: "В паспорте " + documents.length + " DOCX-источников; в генерацию включены " + MAX_DOCUMENTS + " самых новых по времени загрузки.",
   });
 
-  for (const metadata of documents.slice(0, MAX_DOCUMENTS)) {
+  // Give every selected source a fair share instead of letting old/large files consume the whole budget.
+  for (const metadata of selectedDocuments) {
     const source = snapshot.sources.find((item) => item.id === metadata.sourceId);
     if (!source || source.accessStatus !== "ALLOWED") {
       result.issues.push({ code: "owner_context_source_unavailable", severity: "REVIEW",
@@ -101,7 +104,7 @@ export async function loadPassportOwnerContext(
           message: "В DOCX не найден поддерживаемый текст; материал не передан модели.", recordId: metadata.id });
         continue;
       }
-      const limit = Math.min(MAX_DOCUMENT_CHARACTERS, remaining);
+      const limit = Math.min(perDocumentBudget, remaining);
       const truncated = fullText.length > limit;
       const text = truncated ? fullText.slice(0, limit).trimEnd() : fullText;
       result.materials.push({
