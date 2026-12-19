@@ -16,9 +16,17 @@ const identity = {
   passportVersion: 7,
   artifactId: "artifact-plan-001",
   artifactSha256: "a".repeat(64),
-  conversationRefHash: hashAvitoConversationReference("synthetic-chat-123"),
+  conversationRefHash: hashAvitoConversationReference("synthetic-chat-123", "test-only-hmac-key-which-is-at-least-32-chars"),
   occurredAt: "2026-12-19T10:00:00.000Z",
 };
+
+test("conversation references require a keyed HMAC and differ across keys", () => {
+  const first = hashAvitoConversationReference("12345", "first-test-key-which-is-at-least-32-characters");
+  const second = hashAvitoConversationReference("12345", "second-test-key-which-is-at-least-32-characters");
+  assert.match(first, /^[a-f0-9]{64}$/);
+  assert.notEqual(first, second);
+  assert.throws(() => hashAvitoConversationReference("12345", "short"), /at least 32 characters/);
+});
 
 test("send attempt is recorded without raw chat ID or message body", async () => {
   let saved: any;

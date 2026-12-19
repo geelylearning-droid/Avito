@@ -48,7 +48,7 @@ A manually recorded operator action must be labelled `OPERATOR_RECORDED`, not re
 
 ## Privacy and integrity constraints
 
-- Prefer a pseudonymous conversation reference; do not persist message bodies, phone numbers or unnecessary buyer personal data.
+- Prefer a pseudonymous conversation reference; derive it with HMAC-SHA-256 and a dedicated server-side key of at least 32 characters. Plain SHA-256 is insufficient for low-entropy or sequential chat IDs because they can be enumerated. Never store the HMAC key in event payloads or reuse the Avito OAuth client secret. Do not persist message bodies, phone numbers or unnecessary buyer personal data.
 - Keep delivery records append-only. Corrections should be compensating records, not silent edits.
 - Bind every record to the exact artifact and passport/content versions; never infer which asset was sent from the current asset name.
 - Separate "ready to deliver", "send attempted", "provider accepted", "delivered" and "read" states.
@@ -59,7 +59,7 @@ A manually recorded operator action must be labelled `OPERATOR_RECORDED`, not re
 
 1. Keep P1.49's passport-bound readiness gate as a prerequisite.
 2. Before adding storage, inspect the actual supported Avito messaging capability and the CRM/operator workflow that will own the send.
-3. Reuse the existing `execution_audit_log` via the typed `lead-magnet-delivery-evidence` application contract; no new event table/store is introduced. Migration 0059 makes this audit table immutable at the database layer.
+3. Reuse the existing `execution_audit_log` via the typed `lead-magnet-delivery-evidence` application contract; no new event table/store is introduced. Migration 0059 makes this audit table immutable at the database layer. Conversation references use keyed HMAC (not a reversible-by-enumeration plain hash); retry equality compares JSONB payloads canonically so key ordering cannot cause false idempotency conflicts.
 4. Record API send responses as `AVITO_ACCEPTED`, and exact outbound-message `read` timestamps as `READ_CONFIRMED`. Keep manual fulfilment as `OPERATOR_RECORDED`; never conflate these states.
 5. The persistence contract is implemented, but the Avito OAuth client, webhook endpoint/payload parser, account entitlement check and real chat send/read reconciliation are not. Implement them only after an authorized account owner provides a test account and approves the integration. No live messaging or account mutation in this phase.
 

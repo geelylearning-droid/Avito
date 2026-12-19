@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import type { ExecutionAuditEvent, ExecutionStore } from "../../infrastructure/db/execution-contracts.js";
 
 export type LeadMagnetDeliveryEventKind =
@@ -73,10 +73,15 @@ function deterministicUuid(value: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** Hash an Avito chat ID before it is written to the audit log. */
-export function hashAvitoConversationReference(chatId: string): string {
+/**
+ * HMAC the Avito chat ID before it is written to the audit log.
+ * A plain SHA-256 hash is not sufficient for low-entropy/sequential provider IDs.
+ * Keep the key in server-side secret storage; never put it in event payloads.
+ */
+export function hashAvitoConversationReference(chatId: string, hmacKey: string): string {
   required(chatId, "chat ID");
-  return createHash("sha256").update(chatId).digest("hex");
+  if (hmacKey.length < 32) throw new Error("Conversation reference HMAC key must contain at least 32 characters");
+  return createHmac("sha256", hmacKey).update(chatId).digest("hex");
 }
 
 /** Convert the Avito message 'read' Unix timestamp (seconds) to ISO-8601. */
