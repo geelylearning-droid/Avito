@@ -497,8 +497,8 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
             "Оценить цену входа и достаточность данных для финансового анализа",
       },
     });
-    assert.deepEqual(reviewed.map((item) => item.angleConformance?.status), ["PASS", "PASS", "PASS"], scenario.name);
-    assert.deepEqual(reviewed.map((item) => item.angleConformance?.angle), ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"], scenario.name);
+    assert.deepEqual(reviewed.map((item) => item.critique.angleConformance?.status), ["PASS", "PASS", "PASS"], scenario.name);
+    assert.deepEqual(reviewed.map((item) => item.critique.angleConformance?.angle), ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"], scenario.name);
   }
 
   const { critiqueCopy } = await import("../src/application/content/copy-critic.js");
