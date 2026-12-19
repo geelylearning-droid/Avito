@@ -129,3 +129,15 @@ test("passport generation responses are bound to the initiating passport, lot an
   assert.ok(generation.includes('document.getElementById("passport-copy-stage").value!==requestedConstructionStage'), "ignore results after changing construction stage");
   assert.ok(generation.includes("requestSequence===passportGenerationRequestSequence"), "stale failures and finally handlers must not overwrite a newer request");
 });
+
+test("passport generation is invalidated as soon as a workspace switch is requested", () => {
+  const historyStart = source.indexOf("async function openPassportForHistory");
+  const history = source.slice(historyStart, source.indexOf("\n}", historyStart) + 2);
+  assert.ok(history.indexOf("passportGenerationRequestSequence++") < history.indexOf('fetch("/api/property-passport/'), "history navigation must invalidate pending generation before its request");
+  const openStart = source.indexOf('document.getElementById("passport-open").addEventListener');
+  const open = source.slice(openStart, source.indexOf('passportCreateButton.addEventListener', openStart));
+  assert.ok(open.indexOf("passportGenerationRequestSequence++") < open.indexOf('fetch("/api/property-passport/'), "opening a passport must invalidate pending generation before fetching it");
+  const createStart = source.indexOf('passportCreateButton.addEventListener');
+  const create = source.slice(createStart, source.indexOf('passportUploadButton.addEventListener', createStart));
+  assert.ok(create.indexOf("passportGenerationRequestSequence++") < create.indexOf('fetch("/api/property-passport"'), "creating a passport must invalidate pending generation before posting it");
+});
