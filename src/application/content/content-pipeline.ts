@@ -175,6 +175,42 @@ export async function createReviewedVariants(
       }
     }
   }
+  // A pair of variants should not rely on the same evidence bundle when
+  // the property has enough facts to support different buyer-facing arguments.
+  // Sparse evidence is not penalized: the guard only activates for 2+ shared
+  // support facts and a high Jaccard overlap.
+  for (let left = 0; left < variants.length; left += 1) {
+    for (let right = left + 1; right < variants.length; right += 1) {
+      const first = variants[left]!;
+      const second = variants[right]!;
+      const firstKeys = new Set(first.strategyMap?.supportingFactKeys ?? []);
+      const secondKeys = new Set(second.strategyMap?.supportingFactKeys ?? []);
+      if (firstKeys.size < 2 || secondKeys.size < 2) continue;
+      const sharedKeys = [...firstKeys].filter((key) => secondKeys.has(key));
+      const unionSize = new Set([...firstKeys, ...secondKeys]).size;
+      const overlap = unionSize ? sharedKeys.length / unionSize : 0;
+      if (sharedKeys.length < 2 || overlap < 0.8) continue;
+      for (const angle of [first.angle, second.angle]) {
+        const affected = reviewed.find((item) => item.angle === angle);
+        if (!affected) continue;
+        const code = "variant_evidence_reuse";
+        if (!affected.critique.issues.some((issue) => issue.code === code)) {
+          affected.critique.issues.push({
+            code,
+            severity: "REVIEW",
+            message: `Варианты ${first.angle} и ${second.angle} опираются почти на один и тот же набор фактов; аргументы могут различаться только формулировкой.`,
+            excerpt: sharedKeys.join(", "),
+            reason: `Совпадающие опорные факты: ${sharedKeys.join(", ")}. Пересечение наборов — ${Math.round(overlap * 100)}%.`,
+            suggestedAction: `Для ${angle} найдите другой подтверждённый факт, который лучше раскрывает его задачу покупателя. Не добавляйте неподтверждённые характеристики. Если альтернативных фактов нет, передайте вариант на редакторскую оценку вместо искусственного отличия.`,
+            route: "BUYER_STRATEGY",
+          });
+        }
+        if (affected.critique.verdict !== "BLOCK") affected.critique.verdict = "REVIEW";
+        if (affected.content.complianceStatus !== "BLOCKED") affected.content.complianceStatus = "REVIEW";
+      }
+    }
+  }
+
   // Validate strategy metadata against the actual Buyer Brief and fact trace.
   // This is a REVIEW-only contract check; it never invents or rewrites copy.
   const normalizeBuyerNeed = (value: string): string =>
