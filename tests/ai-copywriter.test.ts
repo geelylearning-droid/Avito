@@ -1070,6 +1070,35 @@ test("shared pipeline flags variants that reuse the same evidence bundle", async
   }
 });
 
+test("shared evidence is not penalized when no alternative trusted facts exist", async () => {
+  const facts = [
+    { key: "areaM2", value: 56, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
+    { key: "rooms", value: 2, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
+  ];
+  const model: CopywriterModel = {
+    async generate() {
+      return [
+        {
+          angle: "FACT_FIRST",
+          title: "Двухкомнатная квартира, 56 м²",
+          description: "Площадь и число комнат помогают оценить состав квартиры. Этих подтверждённых параметров достаточно для первичного знакомства с объектом.",
+          usedFactKeys: ["areaM2", "rooms"],
+          strategyMap: { buyerNeed: null, primaryArgument: "Оценка состава квартиры", supportingFactKeys: ["areaM2", "rooms"], objectionAddressed: null, narrativeLogic: "Сначала площадь, затем число комнат" },
+        },
+        {
+          angle: "LIFESTYLE",
+          title: "Пространство для повседневных задач",
+          description: "Две комнаты в квартире площадью 56 м² задают основу планировки. Дополнительных подтверждённых особенностей в исходных данных нет.",
+          usedFactKeys: ["areaM2", "rooms"],
+          strategyMap: { buyerNeed: null, primaryArgument: "Понимание доступного пространства", supportingFactKeys: ["areaM2", "rooms"], objectionAddressed: null, narrativeLogic: "Сначала число комнат, затем площадь" },
+        },
+      ];
+    },
+  };
+  const reviewed = await createReviewedVariants(model, { property, facts });
+  assert.ok(reviewed.every((variant) => !variant.critique.issues.some((issue) => issue.code === "variant_evidence_reuse")));
+});
+
 test("shared pipeline checks strategy map against Buyer Brief and used fact trace", async () => {
   const model: CopywriterModel = {
     async generate() {
