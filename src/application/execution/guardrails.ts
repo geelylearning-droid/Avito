@@ -3,7 +3,6 @@ import type { ExecutionContext, ExecutionPolicy } from "./types.js";
 
 function stableJson(value: unknown): string {
   if (value === undefined) return "undefined";
-  if (typeof value === "number" && !Number.isFinite(value)) return JSON.stringify(String(value));
   if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
   if (value && typeof value === "object") {
     return "{" + Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))
