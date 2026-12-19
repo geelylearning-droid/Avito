@@ -45,6 +45,7 @@ function makeScenario(input: {
   factValues: Array<[string, string | number]>;
   displayedCharacteristics: string[];
   leadMagnetAsset: ReadyLeadMagnet;
+  supportingAsset: ReadyLeadMagnet;
   variants: CopyVariant[];
 }): Scenario {
   return {
@@ -73,7 +74,7 @@ function makeScenario(input: {
     },
     facts: input.factValues.map(([key, value]) => ({ key, value, provenance })),
     displayedCharacteristics: input.displayedCharacteristics,
-    leadMagnetAssets: [input.leadMagnetAsset],
+    leadMagnetAssets: [input.leadMagnetAsset, input.supportingAsset],
     variants: input.variants.map((variant) => ({
       ...variant,
       strategyMap: {
@@ -105,6 +106,7 @@ const scenarios: Scenario[] = [
       concerns: ["Что входит в черновую отделку?", "Какой будет ежемесячный ипотечный платёж?"],
     },
     leadMagnetAsset: { kind: "PRESENTATION", title: "Планировка и сведения об отделке", ready: true, approved: true, deliverable: true, deliverySla: "в течение 15 минут", deliverableSummary: "планировку с размерами и типом отделки" },
+    supportingAsset: { kind: "FLOOR_PLAN", title: "Схема планировки с размерами", ready: true, approved: true, deliverable: true, deliverySla: "в течение 15 минут", deliverableSummary: "схему планировки с размерами" },
     factValues: [
       ["rooms", 1], ["areaM2", 33.2], ["floor", 2], ["floorsTotal", 24],
       ["kitchenAreaM2", 16.8], ["bedroomAreaM2", 10.4], ["loggia", "есть"],
@@ -151,6 +153,7 @@ const scenarios: Scenario[] = [
       concerns: ["Как проходит маршрут до школы?", "Что входит в white-box отделку?"],
     },
     leadMagnetAsset: { kind: "PRESENTATION", title: "Схема семейной планировки", ready: true, approved: true, deliverable: true, deliverySla: "в течение 15 минут", deliverableSummary: "схему планировки с размерами и распределением комнат" },
+    supportingAsset: { kind: "FLOOR_PLAN", title: "Схема семейной планировки", ready: true, approved: true, deliverable: true, deliverySla: "в течение 15 минут", deliverableSummary: "схему планировки с размерами и распределением комнат" },
     factValues: [
       ["complexName", "ЖК Речной квартал"], ["rooms", 2], ["areaM2", 61.4],
       ["floor", 5], ["floorsTotal", 17], ["kitchenLivingAreaM2", 19.6],
@@ -197,6 +200,7 @@ const scenarios: Scenario[] = [
       concerns: ["Арендная ставка", "Вакантность", "Налоги и расходы на управление", "Окупаемость"],
     },
     leadMagnetAsset: { kind: "PRESENTATION", title: "Таблица параметров для инвестиционного анализа", ready: true, approved: true, deliverable: true, deliverySla: "в течение 15 минут", deliverableSummary: "таблицу исходных параметров и недостающих показателей для анализа" },
+    supportingAsset: { kind: "FLOOR_PLAN", title: "План-схема объекта", ready: true, approved: true, deliverable: true, deliverySla: "в течение 15 минут", deliverableSummary: "схему объекта для сверки исходных параметров" },
     factValues: [
       ["complexName", "ЖК Маяк"], ["areaM2", 26.8], ["floor", 14],
       ["floorsTotal", 25], ["priceRubles", 6450000], ["universityDistanceM", 900],
