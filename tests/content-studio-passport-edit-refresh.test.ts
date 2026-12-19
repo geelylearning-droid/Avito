@@ -229,7 +229,7 @@ test("passport-backed export blocks every copy action after its source passport 
   assert.ok(invalidator.includes('sourceVersion!==Number(latestVersion)'), "passport refresh must compare each card's exact source version with the latest version");
   const passportRefreshStart = source.indexOf("async function passportRefreshVersions()");
   const passportRefreshEnd = source.indexOf('document.getElementById("passport-open")', passportRefreshStart);
-  assert.ok(source.slice(passportRefreshStart, passportRefreshEnd).includes("passportInvalidateExportCardsForPassport(passportWorkspaceState.passportId,data.version)"), "saving or refreshing a passport must immediately invalidate older open export cards");
+  assert.ok(source.slice(passportRefreshStart, passportRefreshEnd).includes("passportInvalidateExportCardsForPassport(passportWorkspaceState.passportId,(data.versions||[])[0]?.version)"), "saving or refreshing a passport must immediately invalidate older open export cards");
   const copyStart = source.indexOf('const copyButton=target?.closest("button[data-copy-passport]")');
   const copyEnd = source.indexOf('const button=target?.closest("button[data-passport-edit-review]")', copyStart);
   const copyHandler = source.slice(copyStart, copyEnd);
