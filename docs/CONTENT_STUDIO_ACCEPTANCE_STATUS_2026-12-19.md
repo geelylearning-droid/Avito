@@ -139,3 +139,10 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Version history now includes every append-only manager decision for the exact content version, ordered from oldest to newest, with decision, reviewer label, timestamp and rationale.
 - The latest decision remains the authoritative state for the export/manual-publication gate; earlier decisions are retained for audit and do not grant approval to a successor version.
 - Added regression coverage for store mapping and expandable UI history. GitHub Actions run `50505877939` passed repository sanity, TypeScript and the full suite (1,123 passed, 0 failed). Browser/PostgreSQL target-runtime acceptance remains deferred.
+
+
+## Export-state wording consistency — 2026-12-19
+
+- Initial passport drafts, generation summary and edited revisions now use the same four-part distinction: automated checks, manager decision, approval for manual publication, and manual Avito placement.
+- This removes the remaining older wording that could be read as if the system itself publishes or blocks an automated publication action.
+- Added regression coverage for initial and edited export states; no publication integration or API call was introduced.
