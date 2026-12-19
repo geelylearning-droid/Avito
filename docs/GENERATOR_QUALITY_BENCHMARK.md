@@ -298,12 +298,13 @@ A price fact is an entry parameter, not proof that the buyer has an investment t
 
 ## P1.39 — FACT_FIRST opening and INVESTMENT context (2026-12-19)
 
-**Status: IMPLEMENTED; CI verification pending.**
+**Status: IMPLEMENTED; CI #4538 passed for the preceding correction. Latest Buyer Brief guard CI pending.**
 
 - FACT_FIRST now requires the ЖК name, apartment area and floor to be expressed in the first 200 characters. Room count is useful supporting information but cannot substitute for either area or floor. This aligns the opening with the minimum facts needed to identify the specific lot immediately.
-- INVESTMENT now requires more than a repeated entry price: the copy must either express a trusted, verified financial fact (for example rent, mortgage/payment, operating costs or another supported financial parameter), or explicitly state which financial inputs are missing / require a separate calculation.
+- INVESTMENT requires more than a repeated entry price: the copy must either express a trusted, verified financial fact (for example rent, mortgage/payment, operating costs or another supported financial parameter), or explicitly state which financial inputs are missing / require a separate calculation.
+- INVESTMENT also requires an explicit Buyer Brief goal supporting investment or financial analysis. If the brief is missing, or its goal is about buying a home for personal use, the angle receives REVIEW; a price and an honest financial-data disclaimer do not establish buyer intent.
 - The existing prohibition on unsupported yield, rent, payback and price-growth promises remains unchanged. These angle checks produce editorial REVIEW, not a new hard publication blocker.
-- Added regression cases for missing floor, ЖК mentioned only later, a correct opening, price-only investment copy and an honest financial-data limitation. Existing synthetic buyer scenarios remain the reference for complete/incomplete evidence.
+- Added regression coverage for missing Buyer Brief, a non-investment goal, price-only investment copy and an honest financial-data limitation with an investment-aligned brief.
 - Deterministic heuristics only; no live model/API calls. They check fact grounding and explicit decision context, not actual investment attractiveness.
 
 
