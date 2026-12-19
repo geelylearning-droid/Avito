@@ -161,6 +161,9 @@ export interface PassportMediaAsset {
   sourceId: string;
   artifactId?: string;
   rightsStatus: "CONFIRMED" | "PENDING" | "DENIED" | "UNKNOWN";
+  /** Operator attestation for the rights declaration; optional only for legacy snapshots. */
+  rightsConfirmedBy?: string;
+  rightsConfirmedAt?: string;
   capturedAt?: string;
   displayLabel?: string;
 }
