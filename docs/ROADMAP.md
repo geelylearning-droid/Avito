@@ -1361,10 +1361,10 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.73 — Make passport fact review readable for operators (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+**Status: IMPLEMENTED AND CI-VERIFIED ON MAIN.**
 
 - Replaced raw fact status codes with Russian manager-facing labels (candidate, source-verified, manager-confirmed, conflict, stale, rejected, unknown).
 - Replaced raw scope codes with ЖК / корпус / квартира labels.
 - Simplified the default fact card to show the fact, readable status, object scope, normalized value and source link. Technical provenance (raw value, extraction method/confidence, source authority/evidence class, locator, excerpt, observation/review timestamps and passport version) remains available in a collapsed details section.
 - No fact validation, source authority, applicability, or generation policy changed. This is a presentation-only simplification of the existing canonical fact registry.
-- Implementation `2cafff0eef183853ac984aeda9db6aa6569be0a0`; focused regression `d06083e6fbe20f1691073935490b87ae99c0d7ce`. CI verification pending.
+- Implementation `2cafff0eef183853ac984aeda9db6aa6569be0a0`; focused regression `d06083e6fbe20f1691073935490b87ae99c0d7ce`; Russian filter-label refinement `628ddc908f282a1fe919ca04e692212f0114dcf9`; regression `e132d457b6f776ea4473e4000dd8f1f8967ebab7`. GitHub Actions run `50517114340` (run #4795) passed repository sanity, TypeScript and the full test suite.
