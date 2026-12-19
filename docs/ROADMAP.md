@@ -314,6 +314,7 @@ A real-estate sales manager can prepare and produce a high-quality, fact-grounde
 - Critical safety rules remain fail-closed: no unsupported/inapplicable facts, no stale passport export, no export of unsaved edits, no approval of a version that has not passed the required checks.
 - UI states and operator actions are understandable as one journey; prioritize reducing navigation, repeated data entry, comparison burden and confusing status labels over adding more safeguards for already-covered edge cases.
 - The manager is not the A/B-test operator: no experiment setup, variant assignment, metric entry, statistical interpretation or winner selection in the primary workflow. The system owns experimentation and learning; the manager handles object facts and the required approval of the exact draft.
+- Keep optional operational tasks collapsed by default: manual passport-ID lookup is secondary to the recent-passport picker, and lead-magnet attachment is opened only when a ready, rights-cleared asset is available.
 - Until trustworthy performance evidence exists, any system-selected draft is only an editorially safe recommendation, never described as a proven conversion winner.
 - CI passes for the coherent delivery. CI is supporting evidence, not the product outcome.
 
