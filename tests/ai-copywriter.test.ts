@@ -665,6 +665,11 @@ test("copy critique receives the same Buyer Brief and ready lead-magnet assets a
   const [reviewed] = await createReviewedVariants(model, { property, facts, buyerBrief, leadMagnetAssets: [asset] });
   assert.equal(reviewed?.critique.intelligence.buyerBrief.supplied, true);
   assert.equal(reviewed?.critique.intelligence.quality.leadMagnet.readyAssetCount, 1);
+  const goal = reviewed?.critique.intelligence.buyerBrief.items.find((item) => item.classification === "PRIMARY_GOAL");
+  assert.equal(goal?.statement, buyerBrief.primaryGoal);
+  assert.deepEqual(goal?.evidenceFactKeys, []);
+  assert.ok(goal?.evidenceGaps.includes("layout"));
+  assert.equal(goal?.evidenceStatus, "NEEDS_VERIFICATION");
 });
 
 
