@@ -23,6 +23,8 @@ export interface DeveloperCollectorOptions {
   assignPage: (page: { url: string; title?: string; discovery?: DiscoveredPageCandidate }) => DeveloperPageAssignment | undefined;
   /** Explicit scope for the seed page only; discovered pages still require their own mapping. */
   seedPageAssignment?: DeveloperPageAssignment;
+  onlyAssignedPages?: boolean;
+  skipSeedPage?: boolean;
   createId: (kind: "artifact" | "evidence" | "fact") => string;
   maxHtmlPages?: number;
   fetchOptions?: SafeHtmlFetchOptions;
@@ -42,6 +44,7 @@ export interface DeveloperCollectionResult {
   evidence: PassportEvidence[];
   factCandidates: PassportFactObservation[];
   skipped: Array<{ url: string; reason: string }>;
+  unassignedPages: Array<{ url: string; title?: string; candidateCount: number }>;
 }
 
 /**
@@ -94,22 +97,11 @@ export async function collectDeveloperSiteCandidates(
   const rawArtifacts: DeveloperCollectionResult["rawArtifacts"] = [];
   const evidence: PassportEvidence[] = [];
   const factCandidates: PassportFactObservation[] = [];
+  const unassignedPages: DeveloperCollectionResult["unassignedPages"] = [];
 
   for (const page of fetched) {
     const extraction = extractStructuredPropertyPage(page.body, page.url);
     pages.push({ url: page.url, ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}), extraction });
-    const artifactId = options.createId("artifact");
-    artifacts.push({
-      id: artifactId,
-      sourceId: options.source.id,
-      url: page.url,
-      mediaType: page.contentType,
-      sha256: createHash("sha256").update(page.bodyBytes).digest("hex"),
-      byteSize: page.bodyBytes.byteLength,
-      capturedAt: options.observedAt,
-    });
-    rawArtifacts.push({ artifactId, content: page.bodyBytes });
-
     if (page.discovery === undefined && options.skipSeedPage) continue;
 
     const assignment = page.discovery === undefined && options.seedPageAssignment
@@ -121,8 +113,22 @@ export async function collectDeveloperSiteCandidates(
         });
     if (!assignment) {
       skipped.push({ url: page.url, reason: "No explicit passport subject/scope assignment was provided." });
-      continue;
+      unassignedPages.push({ url: page.url, ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}), candidateCount: extraction.candidates.length });
+      if (options.onlyAssignedPages) continue;
     }
+
+    const artifactId = options.createId("artifact");
+    artifacts.push({
+      id: artifactId,
+      sourceId: options.source.id,
+      url: page.url,
+      mediaType: page.contentType,
+      sha256: createHash("sha256").update(page.bodyBytes).digest("hex"),
+      byteSize: page.bodyBytes.byteLength,
+      capturedAt: options.observedAt,
+    });
+    rawArtifacts.push({ artifactId, content: page.bodyBytes });
+    if (!assignment) continue;
 
     for (const candidate of extraction.candidates) {
       try {
@@ -153,5 +159,5 @@ export async function collectDeveloperSiteCandidates(
     }
   }
 
-  return { pages, rawArtifacts, discoveredDocuments, artifacts, evidence, factCandidates, skipped };
+  return { pages, rawArtifacts, discoveredDocuments, artifacts, evidence, factCandidates, skipped, unassignedPages };
 }
