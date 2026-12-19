@@ -2499,7 +2499,7 @@ const server = createServer(async (req, res) => {
     }
 
     const passportArtifactExtractionMatch = req.method === "GET"
-      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)\\/artifacts\\/([A-Za-z0-9_-]+)\\/extract$/.exec(req.url ?? "")
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/artifacts\/([A-Za-z0-9_-]+)\/extract$/.exec(req.url ?? "")
       : null;
     if (passportArtifactExtractionMatch) {
       if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
