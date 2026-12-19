@@ -1301,3 +1301,14 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - The edit/re-review route now applies the same fail-closed rule before persisting the successor version: if `prepared.intakeStatus !== READY`, a would-be PASSED copy remains REVIEW. New Build Acceptance may still be displayed, but manager approval remains blocked by the editorial status gate.
 - Added a focused regression assertion to the existing passport edit/re-review contract test.
 - Implementation commit `630e58c14d5b78db383492baec3419edc79011f4`; regression commit `ae6450ac89ff53c9d387a70dc2c04940decc9fa8`. CI run pending.
+
+
+## P1.73 — Invalidate pending generation at workspace-switch intent (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+
+- Generation captures the exact passport ID/version, lot ID, construction stage, and monotonic request sequence. A response is ignored if any captured context no longer matches; stale errors and finally handlers cannot overwrite newer UI state.
+- Lot/stage changes invalidate pending generation immediately.
+- Workspace-switch actions (open from history, open by ID, create a passport) now invalidate pending generation at the start of the action, before awaiting the network response. This closes the interval where an old generation response could render while a passport switch was still loading.
+- Regression coverage checks response-context binding and invalidation on switch intent.
+- Implementation: `0548d4dacffa16455b2a0662f0477d6dfa36e21d`, `67faa1c8bc2a24969b7e1c6a63dcd0551d8ba1bb`; tests: `963b69e7ade0fd4a87e89516f3f9446f06d2d595`, `70e4a7ae209b3b412a8821d00f06994645db7e72`. CI verification pending.
