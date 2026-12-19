@@ -135,6 +135,57 @@ test("content studio records manager approval only for PASSED and READY versions
   assert.ok(calls.some(sql=>sql.includes("INSERT INTO content_operator_reviews")));
 });
 
+test("content studio blocks approval when a newer passport version supersedes the generated source", async () => {
+  const calls: Array<{sql:string;params?:unknown[]}> = [];
+  const db = {
+    async query(sql:string,params?:unknown[]) {
+      calls.push({sql,params});
+      if (sql.includes("SELECT compliance_status,generator")) return {rows:[{
+        compliance_status:"PASSED",
+        generator:{passportId:"passport-1",passportVersion:2,newBuildAcceptance:{status:"READY",hardBlockers:[]}},
+      }],rowCount:1};
+      if (sql.includes("SELECT MAX(version) AS latest_version")) return {rows:[{latest_version:3}],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresContentStudioStore(db);
+  await assert.rejects(
+    store.recordOperatorReview({
+      contentVersionId:"version-id",decision:"APPROVED",
+      rationale:"Проверено менеджером по исходному паспорту",reviewerLabel:"Менеджер",
+    }),
+    /изменилась версия паспорта/i,
+  );
+  assert.ok(calls.some(call=>call.sql.includes("SELECT MAX(version) AS latest_version") && call.params?.[0]==="passport-1"));
+  assert.equal(calls.some(call=>call.sql.includes("INSERT INTO content_operator_reviews")),false);
+});
+
+test("content studio blocks approval when passport lineage metadata is incomplete", async () => {
+  const calls: string[] = [];
+  const db = {
+    async query(sql:string) {
+      calls.push(sql);
+      if (sql.includes("SELECT compliance_status,generator")) return {rows:[{
+        compliance_status:"PASSED",
+        generator:{passportId:"passport-1",newBuildAcceptance:{status:"READY",hardBlockers:[]}},
+      }],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresContentStudioStore(db);
+  await assert.rejects(
+    store.recordOperatorReview({
+      contentVersionId:"version-id",decision:"APPROVED",
+      rationale:"Проверено менеджером по исходному паспорту",reviewerLabel:"Менеджер",
+    }),
+    /связь с исходной версией паспорта неполная/i,
+  );
+  assert.equal(calls.some(sql=>sql.includes("SELECT MAX(version) AS latest_version")),false);
+  assert.equal(calls.some(sql=>sql.includes("INSERT INTO content_operator_reviews")),false);
+});
+
 test("content studio selects exactly one version for an object", async () => {
   const calls: Array<{sql:string;params?:unknown[]}> = [];
   const client = {
