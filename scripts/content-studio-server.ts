@@ -1065,7 +1065,7 @@ async function passportGenerateFromSelectedLot(){
    results.innerHTML=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
    return;
   }
-  status.textContent="Создано вариантов: "+data.variants.length+" · паспорт v"+data.passportVersion+" · сохранено: "+(data.saved?"да":"нет")+" · проверка текста пройдена: "+(data.publicationReady?"да":"нет")+" · публикация требует отдельного подтверждения сотрудника.";
+  status.textContent="Создано вариантов: "+data.variants.length+" · паспорт v"+data.passportVersion+" · сохранено: "+(data.saved?"да":"нет")+" · автопроверки пройдены: "+(data.automatedChecksPassed?"да, минимум у одного варианта":"нет")+" · решение менеджера: не принято · публикация: запрещена до одобрения.";
   const issueCards=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.severity)+' · '+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
   const structured=data.displayedCharacteristics||[];
   const structuredCard='<article class="result" data-structured-characteristics><h3>Характеристики для Avito</h3><p class="hint">Эти значения получены из подтверждённых фактов выбранной квартиры. Переносите их в структурированные поля объявления, а не дублируйте все значения в описании.</p><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>';
@@ -2725,8 +2725,13 @@ const server = createServer(async (req, res) => {
               provenance: claim.provenance,
             })),
           })),
-          publicationReady: result.variants.some((variant) => variant.content.complianceStatus === "PASSED"),
-          note: "Черновики созданы из выбранной версии паспорта и не публикуются автоматически. Перед публикацией обязательна проверка сотрудником.",
+          automatedChecksPassed: result.variants.some((variant) =>
+            variant.content.complianceStatus === "PASSED" &&
+            variant.newBuildAcceptance?.status === "READY" &&
+            (variant.newBuildAcceptance.hardBlockers?.length ?? 0) === 0),
+          managerDecision: "NOT_REVIEWED",
+          publicationReady: false,
+          note: "Это сохранённые черновики. Даже успешные автоматические проверки не означают одобрение менеджером или разрешение на публикацию.",
         });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось создать объявление из паспорта." });
