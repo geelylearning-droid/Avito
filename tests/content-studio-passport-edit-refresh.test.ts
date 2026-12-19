@@ -470,6 +470,9 @@ test("optional passport operations stay collapsed until the manager needs them",
   assert.match(workspace, /<details[^>]*>[\s\S]*Открыть паспорт по ID — ручной способ[\s\S]*<\/details>/, "manual ID lookup must not compete with the recent-passport primary path");
   assert.match(workspace, /<details[^>]*id="passport-lead-magnet-panel"[\s\S]*Материал для покупателя — необязательно[\s\S]*<\/details>/, "lead-magnet setup must be optional and collapsed by default");
   assert.ok(workspace.includes("passport-recent-list"), "recent passports remain the primary reopen path");
+  const createFields = source.slice(source.indexOf('id="passport-create-fields"'), source.indexOf('id="passport-upload-fields"'));
+  assert.match(createFields, /<details[^>]*>[\\s\\S]*Дополнительные сведения — необязательно[\\s\\S]*passport-source-title[\\s\\S]*passport-building-name[\\s\\S]*passport-lot-reference[\\s\\S]*<\\/details>/, "optional source/building/lot metadata must stay available without crowding the primary passport creation action");
+  assert.ok(createFields.includes('id="passport-complex-name"') && createFields.includes('id="passport-city"'), "complex name and city remain the only primary creation inputs");
 });
 
 test("manager UI does not expose experiment setup, metric entry or variant ranking", () => {
