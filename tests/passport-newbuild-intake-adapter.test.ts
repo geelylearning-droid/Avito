@@ -812,6 +812,49 @@ test("synthetic-only Suvorov-City passport blocks runtime generation before call
   assert.equal(modelCalled, false, "unverified synthetic facts must never reach the model");
 });
 
+test("passport copywriter marks an incomplete three-angle set for review", async () => {
+  const snapshot = passport();
+  const version = versionFromPassport({
+    ...snapshot,
+    applicability: [{
+      id: "app-complex-name-lot-1",
+      factId: "fact-complex-1",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Подтверждена идентичность выбранного ЖК.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  });
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира 42,6 м² в ЖК Пример",
+        description: "Квартира площадью 42,6 м² в ЖК Пример. Напишите в чат, чтобы обсудить объект.",
+        usedFactKeys: ["complex", "areaM2"],
+      }];
+    },
+  };
+  const result = await generateNewBuildVariantsFromLatestPassport(
+    { async getLatestVersion() { return version; } },
+    model,
+    {
+      passportId: version.passportId,
+      selectedLotId: "lot-1",
+      constructionStage: "UNDER_CONSTRUCTION",
+    },
+  );
+  assert.equal(result.variants.length, 1);
+  assert.ok(result.issues.some((issue) =>
+    issue.code === "copy_variant_set_incomplete" &&
+    issue.message.includes("LIFESTYLE") &&
+    issue.message.includes("INVESTMENT"),
+  ));
+  assert.equal(result.variants[0]?.content.complianceStatus, "REVIEW");
+});
+
 test("approved passport facts produce three editorial variants with preserved claim provenance", async () => {
   const baseSnapshot = passport();
   const snapshot: PropertyPassportDraft = {
