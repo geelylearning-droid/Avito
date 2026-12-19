@@ -164,3 +164,48 @@ test("content studio persists passport version and claim evidence provenance wit
   assert.equal(insert.params?.[9], "REVIEW");
   assert.equal(calls.at(-1)?.sql, "COMMIT");
 });
+
+
+test("content studio records and lists append-only critic feedback", async () => {
+  const calls: Array<{sql:string;params?:unknown[]}> = [];
+  const feedbackRow = {
+    id:"33333333-3333-4333-8333-333333333333",
+    content_version_id:"22222222-2222-4222-8222-222222222222",
+    issue_code:"angle_buyer_goal_supports_investment_angle",
+    route:"BUYER_STRATEGY",severity:"REVIEW",excerpt:"Это инвестиция",
+    reason:"Угол не совпадает с задачей покупателя.",
+    suggested_action:"Верните аргументацию к Buyer Brief.",
+    decision:"REJECTED",rationale:"Покупатель ищет первое жильё, а не инвестиционный актив.",
+    reviewer_label:"Оператор",recorded_at:new Date("2026-12-19T10:00:00.000Z"),
+  };
+  const db = {
+    async query(sql:string,params?:unknown[]) {
+      calls.push({sql,params});
+      if (sql.includes("SELECT * FROM content_critic_feedback")) return {rows:[feedbackRow],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresContentStudioStore(db);
+  const created = await store.recordCriticFeedback({
+    contentVersionId:feedbackRow.content_version_id,
+    issueCode:feedbackRow.issue_code,
+    route:"BUYER_STRATEGY",
+    severity:"REVIEW",
+    excerpt:feedbackRow.excerpt,
+    reason:feedbackRow.reason,
+    suggestedAction:feedbackRow.suggested_action,
+    decision:"REJECTED",
+    rationale:feedbackRow.rationale,
+    reviewerLabel:"Оператор",
+  });
+  assert.match(created.id,/^[0-9a-f-]{36}$/);
+  assert.equal(created.contentVersionId,feedbackRow.content_version_id);
+  assert.match(calls[0]?.sql ?? "",/INSERT INTO content_critic_feedback/);
+  const listed = await store.listCriticFeedback(feedbackRow.content_version_id);
+  assert.equal(listed.length,1);
+  assert.equal(listed[0]?.decision,"REJECTED");
+  assert.equal(listed[0]?.route,"BUYER_STRATEGY");
+  assert.equal(listed[0]?.rationale,feedbackRow.rationale);
+  assert.match(calls[1]?.sql ?? "",/ORDER BY recorded_at DESC/);
+});

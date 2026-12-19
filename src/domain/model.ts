@@ -108,6 +108,22 @@ export interface ClaimEvidence {
   provenance: Provenance;
 }
 
+export interface ContentCriticFeedback {
+  id: UUID;
+  contentVersionId: UUID;
+  issueCode: string;
+  route: "FACT" | "BUYER_STRATEGY" | "STRUCTURE" | "EXPRESSION" | "COMPLIANCE";
+  severity: "INFO" | "REVIEW" | "BLOCK";
+  excerpt?: string;
+  reason: string;
+  suggestedAction: string;
+  decision: "ACCEPTED" | "REJECTED";
+  rationale: string;
+  /** Operator-entered label; not an authenticated identity assertion. */
+  reviewerLabel: string;
+  recordedAt: ISODateTime;
+}
+
 export interface ContentVersion {
   id: UUID;
   propertyId: UUID;
