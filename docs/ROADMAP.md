@@ -808,9 +808,23 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ### P1.36 — Keep saved-version compliance status visible after selection
 
-**Status: IMPLEMENTED IN PR #306; CI PENDING.**
+**Status: MERGED TO `main` IN PR #306; repository sanity, TypeScript typecheck and full test suite passed (CI run `50473513539`).**
 
 - Render the saved version's compliance status (PASSED / REVIEW / BLOCKED) independently from its selected marker.
 - Selecting a version must not visually conceal an outstanding review or blocker.
 - Reuse existing version history and selection persistence; no schema or new status model.
 - Regression checks the inline browser script and the separate status/selection rendering contract.
+
+
+## P1.37 — Commercial value proof: labor productivity + marketing economics
+
+**Status: SPECIFICATION ADDED; measurement/pilot not yet run.** See `docs/COMMERCIAL_VALUE_VALIDATION.md`.
+
+- Reframe the next product gate around measurable business value, not feature count or number of generated/published listings.
+- Measure two independent value streams: (1) active human minutes, rework and fully loaded cost per publish-ready listing; (2) qualified-lead, deal and mature contribution-margin economics by exact listing/content-version cohort.
+- Explicitly separate released capacity from realized payroll savings; do not double count saved labor and additional margin.
+- Reuse the existing Avito Stats, CRM, funnel, agency financial center, CPQL/ROMI and experiment systems. The newly identified minimum gap is operator time/cost capture per listing; no parallel analytics engine or CRM.
+- The initial 30–50 listing operational pilot, if real verified materials become available, is a workflow sample only. Statistical sample size and causal claims require baseline rates, power calculation and authoritative variant-delivery evidence.
+- Keep synthetic fixtures for engineering regressions only. A commercial pilot requires owner-supplied verified object/media materials, an authorized model path and human publication approval.
+- Do not expand bulk automation or new creative experiment components until the pilot identifies a measured bottleneck and shows that quality is preserved.
+- No live Avito/CRM access, API spend, publication, budget mutation or financial ROI claim is authorized by this milestone.
