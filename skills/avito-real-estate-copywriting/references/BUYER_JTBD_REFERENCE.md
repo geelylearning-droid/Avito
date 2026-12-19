@@ -2,6 +2,61 @@
 
 **Role:** subordinate research reference for the unified `avito-real-estate-copywriting` workflow. It does not replace the Buyer Brief, property passport, claim ledger or publication gates.
 
+## 1. Buyer context: ICP as a qualification lens, not a persona classifier
+
+Use the existing Buyer Brief contract; do not create a second ICP record, score, segment database or parallel evidence-status system. The current `BuyerBriefInput` already has fields for situation, trigger, primary goal, financial context, decision progress, hard requirements, preferences, decision criteria, concerns, alternatives, reported statements, observed actions, inferences, hypotheses, evidence source and capture date.
+
+Use five lenses when relevant:
+
+1. **Ability and purchase path:** own funds, mortgage/program route, sale of an existing home, trade-in or a combination. Ask only for information needed to establish feasible options; do not infer income, creditworthiness or affordability.
+2. **Trigger and timing:** what changed, why the search started, and when a decision is realistically needed.
+3. **Job to be done:** the progress the buyer wants in the current situation.
+4. **Barriers and risk:** payment uncertainty, renovation, delivery timing, developer/build quality, transport, resale or transaction concerns.
+5. **Decision behaviour:** what has already been researched, which alternatives are compared, who participates in the decision, and what next step is acceptable.
+
+Treat these as prompts, not mandatory interrogation fields. Record unknowns as unknown; avoid collecting sensitive or unnecessary personal details. Ask about decision participants directly rather than assuming roles from gender, age or family status.
+
+### Evidence separation in the existing Buyer Brief
+
+Keep four knowledge classes separate using the existing fields; do not add another enum or map them to property-passport fact statuses:
+
+- **Reported:** the buyer's own words and stated goals → `reportedStatements`, plus relevant `situation`, `trigger`, `primaryGoal`, `concerns`.
+- **Observed:** actions actually taken (viewed a property, requested documents, compared alternatives, made an offer) → `observedActions` and `decisionProgress`.
+- **Inferred:** a manager's interpretation of reported/observed evidence → `inferences`; state its basis.
+- **Hypothesis:** an unverified explanation or segment idea → `hypotheses`; never present it as a buyer fact.
+
+Record `evidenceSource` and `evidenceCapturedAt` where available. A segment research document is evidence of a hypothesis, not proof about an individual buyer. Buyer evidence never becomes a property fact and cannot override passport provenance, scope, freshness or publication gates.
+
+## 2. Initial scenario library for high-consideration purchases
+
+Use these as neutral starting hypotheses, not demographic personas or fixed Voronezh market shares:
+
+- **Capital placement:** the buyer is evaluating how to use available capital; clarify intended use, holding horizon, acceptable risk and what evidence they require.
+- **Housing upgrade:** the current home no longer fits; clarify the specific shortcoming, sale/chain dependencies, required changes and timing.
+- **Quality-of-life / time-saving purchase:** the buyer is comparing location, layout, building systems, parking and daily convenience; clarify which trade-offs matter.
+- **Relocation / return to the city:** the buyer needs to understand unfamiliar districts and daily routes; clarify destination points, local knowledge gaps and practical constraints.
+
+The supplied Voronezh research also suggests hypotheses around finished vs shell/white-box fit, right/left-bank preference, traffic, primary-vs-secondary comparison, parking, courtyard environment and developer trust. These are useful Buyer Brief questions and research topics. They are not facts about every Voronezh buyer or every ЖК. Do not copy the research's age, occupation, income, segment-share, cycle-time or market-statistic claims into a listing or use them to classify a lead unless independently validated and relevant.
+
+## 3. Customer discovery: Mom Test and JTBD switch interviews
+
+When validating a buyer hypothesis, ask about concrete past behaviour rather than hypothetical preferences or compliments:
+
+- Start from the last real purchase/search episode and reconstruct its timeline.
+- Ask what triggered the search, what alternatives were considered, what the buyer actually did, what nearly stopped the decision and what evidence changed their mind.
+- Explore Push (pressure from the current situation), Pull (attraction of the alternative), Anxiety (perceived risk) and Habit (reasons to delay or stay put).
+- Ask for examples, documents or actions where appropriate; do not lead the respondent toward the answer you want.
+- Separate direct quotes, observed behaviour, manager interpretation and hypothesis in notes.
+- Obtain consent before recording; minimise personal data and restrict access to raw interview material.
+
+A practical exploratory starting point may be 8–10 recent relevant interviews and a review of 20–30 recent CRM records, but these are not statistical thresholds, representative samples or guaranteed saturation. Select respondents for relevance and recency, document selection bias and missing data, look for contradictory cases, and validate themes against real actions (viewing, document request, reservation, offer or purchase) rather than stated enthusiasm alone.
+
+## 4. Local market intelligence: evidence before use
+
+For any regional market claim (price per square metre, deal volume, mortgage rule, share of finish types, district traffic, buyer-segment share or forecast), preserve the source, publication date, geography, definition, observation period and verification status. Prefer primary official sources for legal/program terms and reproducible market datasets for market statistics. Distinguish asking prices from transaction prices and citywide averages from a specific district, ЖК or lot.
+
+Until independently verified, label the claim as a research hypothesis and use it only to guide questions or further research. Never turn a market hypothesis into a public listing claim, forecast, guaranteed liquidity/return, "below-market" assertion or reason to reject a lead.
+
 ## 1. Define the job, not a demographic persona
 
 JTBD describes progress a person seeks in a concrete situation. Use:
