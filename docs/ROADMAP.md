@@ -1498,3 +1498,8 @@ The removal is source-level only. The title/description experiment API and persi
 - The first passport-creation action now asks only for the ЖК name and city. Source title, building and lot references remain available in a collapsed optional-details section; their input IDs and existing request handling are unchanged.
 - This reduces first-use cognitive load without removing data capture or changing passport semantics. A focused source-level regression protects both the primary fields and the preserved optional controls.
 - Browser usability and the live create/upload flow remain runtime-unverified under the no-hosting constraint.
+
+
+## MVP UX refinement — one working draft, optional alternatives (2026-12-19)
+
+**Implemented on main; CI verification pending.** Passport generation now presents the first system-ordered draft as the primary review surface. Remaining editorial variants stay available in a collapsed optional section. The manager is asked to review the working draft, not compare or rank three alternatives. This is only a default editorial workflow order; it is not a measured conversion winner, and no experiment or performance claim is implied. Existing generation, provenance, critique, acceptance, edit/re-review, versioning and export contracts are unchanged.
