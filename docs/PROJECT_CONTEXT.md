@@ -37,6 +37,7 @@ Implemented in the repository:
 - System-owned alternatives; one primary draft is the default manager experience.
 - Focused CI and disposable PostgreSQL integration coverage for selected repository workflows.
 - A collapsed, optional listing-analytics workspace is available in Content Studio. It calls the existing conversion-intelligence API, filters by complex/type/rooms/area/price per m²/total price, and displays only sufficiently supported matched associations; it is not a causal winner-ranking or live-data guarantee.
+- The analytics workspace now includes per-listing descriptive diagnostics for impressions→views and views→contacts. A listing is compared with at least four peers matched by property type, complex, rooms, area band and relative price bands; rates require at least 100 impressions or 30 views. Traffic volume is displayed but not treated as a performance diagnosis because exposure duration/promotion differs. CRM qualification, viewing, reservation, deal and margin stages are not inferred by this view.
 
 Do not infer that all these capabilities have passed a real browser journey or live agency acceptance. CI proves only the checks actually executed.
 
