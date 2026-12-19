@@ -129,7 +129,10 @@ test("manager review controls submit the current version and refresh the existin
   const handlerEnd = source.indexOf("</script></body></html>", handlerStart);
   const handler = source.slice(handlerStart, handlerEnd);
   assert.ok(handler.includes('"/review"'), "review controls must call the authenticated review endpoint");
-  assert.ok(handler.includes("expectedVersion:passportWorkspaceState.version"), "the UI must submit its current version");
+  assert.ok(handler.includes("const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version"), "the UI must capture the exact passport and version before sending a review");
+  assert.ok(handler.includes("const payload={expectedVersion,factId:card.dataset.passportFact,action"), "the UI must submit the captured expected version");
+  assert.ok(handler.includes("encodeURIComponent(requestedPassportId)+\"/review\""), "the UI must submit the decision to the captured passport");
+  assert.ok(handler.includes("passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion"), "late responses must not overwrite a switched or advanced passport workspace");
   assert.ok(handler.includes("passportWorkspaceState.version=data.version.version"), "the UI must adopt the new immutable version");
   assert.ok(handler.includes("passportRefreshVersions()"), "the UI must refresh version history after a decision");
   assert.ok(handler.includes('if(action==="RECHECK")'), "recheck must remain distinct from approval");
