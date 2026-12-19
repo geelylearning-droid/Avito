@@ -30,7 +30,7 @@ import { planDescriptionExperiment, type DescriptionExperimentCandidate } from "
 import { evaluateDescriptionExperiment, isDescriptionMetricSource, type DescriptionExperimentMetricSnapshot } from "../src/application/experiments/description-experiment-evaluation.js";
 import { PostgresDescriptionExperimentStore, type DescriptionConfounder } from "../src/infrastructure/db/postgres-description-experiment-store.js";
 import { PostgresListingConversionIntelligenceStore } from "../src/infrastructure/db/postgres-listing-conversion-intelligence-store.js";
-import { buildConversionHypotheses, compareConversionFeatures, compareConversionInteractions, filterListingConversionObservations, type ListingConversionFilters } from "../src/application/content/listing-conversion-intelligence.js";
+import { buildConversionHypotheses, compareConversionFeatures, compareConversionInteractions, filterListingConversionObservations, latestListingConversionObservations, type ListingConversionFilters } from "../src/application/content/listing-conversion-intelligence.js";
 import { PostgresMetricSourceArtifactStore } from "../src/infrastructure/db/postgres-metric-source-artifact-store.js";
 import { PostgresPromotionRankObservationStore } from "../src/infrastructure/db/postgres-promotion-rank-observation-store.js";
 import { PostgresVasPriceSnapshotStore } from "../src/infrastructure/db/postgres-vas-price-snapshot-store.js";
@@ -130,7 +130,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div class="analytics-filters">
         <div class="field"><label for="analytics-complex">Жилой комплекс</label><input id="analytics-complex" maxlength="160" placeholder="Название ЖК"></div>
         <div class="field"><label for="analytics-property-type">Тип недвижимости</label><select id="analytics-property-type"><option value="">Любой тип</option><option value="apartment">Квартира</option><option value="studio">Студия</option><option value="townhouse">Таунхаус</option><option value="house">Дом</option></select></div>
-        <div class="field"><label for="analytics-rooms">Количество комнат</label><select id="analytics-rooms" multiple size="4"><option value="0">Студия</option><option value="1">1 комната</option><option value="2">2 комнаты</option><option value="3">3 комнаты</option><option value="4">4 комнаты</option><option value="5">5+ комнат</option></select></div>
+        <div class="field"><label for="analytics-rooms">Количество комнат</label><select id="analytics-rooms" multiple size="4"><option value="0">Студия</option><option value="1">1 комната</option><option value="2">2 комнаты</option><option value="3">3 комнаты</option><option value="4">4 комнаты</option><option value="5">5 комнат</option></select></div>
         <div class="field"><label>Площадь, м²</label><div class="twocol"><input id="analytics-min-area" type="number" min="0" step="0.1" placeholder="От"><input id="analytics-max-area" type="number" min="0" step="0.1" placeholder="До"></div></div>
         <div class="field"><label>Цена за м², ₽</label><div class="twocol"><input id="analytics-min-sqm" type="number" min="0" step="1000" placeholder="От"><input id="analytics-max-sqm" type="number" min="0" step="1000" placeholder="До"></div></div>
         <div class="field"><label>Полная стоимость, ₽</label><div class="twocol"><input id="analytics-min-total" type="number" min="0" step="100000" placeholder="От"><input id="analytics-max-total" type="number" min="0" step="100000" placeholder="До"></div></div>
@@ -1786,7 +1786,6 @@ if(analyticsForm){
   VERIFIED_FACT_COVERAGE_HIGH:"Покрытие подтверждёнными фактами",
   COVER_STRONG:"Сильная обложка",
   PHOTO_COUNT_HIGH:"Количество фотографий",
-  FAST_RESPONSE:"Быстрый ответ менеджера"
  };
  const runListingAnalytics=async()=>{
   analyticsError.textContent="";analyticsOutput.hidden=true;analyticsStatus.textContent="Загружаем выборку и рассчитываем сопоставимые группы…";
@@ -1801,7 +1800,7 @@ if(analyticsForm){
   const response=await fetch("/api/listing-conversion-intelligence?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить аналитику.");
   document.getElementById("analytics-loaded").textContent=String(data.sample.loaded);
-  document.getElementById("analytics-filtered").textContent=String(data.sample.filtered);
+  document.getElementById("analytics-filtered").textContent=String(data.sample.filteredListings);
   document.getElementById("analytics-with-conversion").textContent=String(data.sample.withConversion);
   const adjusted=(data.signals||[]).filter(signal=>typeof signal.adjustedDelta==="number");
   const target=document.getElementById("analytics-adjusted-signals");
@@ -1815,7 +1814,7 @@ if(analyticsForm){
   }else{
    target.innerHTML='<div class="empty" style="padding:24px"><strong>Пока недостаточно сопоставимых данных</strong>В этой выборке нет признаков, прошедших минимальные требования по числу объявлений и группам сравнения. Расширьте период или сегмент, не смешивая несопоставимые объекты.</div>';
   }
-  document.getElementById("analytics-evidence-note").textContent="Загружено "+data.sample.loaded+" наблюдений; после фильтров осталось "+data.sample.filtered+"; измеренная view-to-contact конверсия есть у "+data.sample.withConversion+". Скорректированные различия показываются только при наличии всех шести характеристик и минимум двух сопоставленных групп. Даже такой результат остаётся наблюдательной ассоциацией: он не доказывает, что именно текст вызвал изменение конверсии. Не учитываются автоматически все возможные внешние факторы — продвижение, позиция в выдаче, сезонность и скорость обработки.";
+  document.getElementById("analytics-evidence-note").textContent="Загружено "+data.sample.loaded+" снимков; фильтрам соответствуют "+data.sample.filteredListings+" уникальных объявлений; измеренная view-to-contact конверсия есть у "+data.sample.withConversion+" объявлений.". Скорректированные различия показываются только при наличии всех шести характеристик и минимум двух сопоставленных групп. Даже такой результат остаётся наблюдательной ассоциацией: он не доказывает, что именно текст вызвал изменение конверсии. Не учитываются автоматически все возможные внешние факторы — продвижение, позиция в выдаче, сезонность и скорость обработки.";
   analyticsOutput.hidden=false;analyticsStatus.textContent="Анализ завершён. Показываем только выводы, прошедшие правила сопоставимости.";
  };
  analyticsForm.addEventListener("submit",event=>{event.preventDefault();runListingAnalytics().catch(error=>{analyticsOutput.hidden=true;analyticsStatus.textContent="Анализ не выполнен.";analyticsError.textContent=error instanceof Error?error.message:"Неизвестная ошибка аналитики.";});});
@@ -2227,7 +2226,7 @@ const server = createServer(async (req, res) => {
             ...(minAreaM2===undefined?{}:{minAreaM2}),...(maxAreaM2===undefined?{}:{maxAreaM2}),
             ...(minPricePerM2Rubles===undefined?{}:{minPricePerM2Rubles}),...(maxPricePerM2Rubles===undefined?{}:{maxPricePerM2Rubles}),
             ...(minTotalPriceRubles===undefined?{}:{minTotalPriceRubles}),...(maxTotalPriceRubles===undefined?{}:{maxTotalPriceRubles})},
-          sample:{loaded:observations.length,filtered:filtered.length,withConversion:filtered.filter(item=>item.performance.viewToContactRate!==undefined).length},
+          sample:{loaded:observations.length,filtered:filtered.length,filteredListings:latestListingConversionObservations(filtered).length,withConversion:latestListingConversionObservations(filtered).filter(item=>item.performance.viewToContactRate!==undefined).length},
           signals,interactions,hypotheses,
           evidencePolicy:{causalClaimsAllowed:false,rawDeltaIsDescriptiveOnly:true,adjustedRequiresAllPropertyDimensions:true,interactionsAreUnadjustedDescriptiveOnly:true},
         });
