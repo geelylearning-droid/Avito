@@ -1427,6 +1427,49 @@ const server = createServer(async (req, res) => {
       sendJson(res, 200, { selected: true }); return;
     }
 
+    const criticFeedbackMatch = /^\/api\/versions\/([0-9a-f-]{36})\/critic-feedback$/.exec(req.url ?? "");
+    if (criticFeedbackMatch && req.method === "POST") {
+      if (!contentStore) { sendJson(res, 503, { error: "Для сохранения обратной связи настройте DATABASE_URL и примените миграции." }); return; }
+      const raw = await readBody(req, 12_000);
+      const routes = ["FACT","BUYER_STRATEGY","STRUCTURE","EXPRESSION","COMPLIANCE"];
+      const severities = ["INFO","REVIEW","BLOCK"];
+      if (!isObject(raw) ||
+          typeof raw.issueCode !== "string" || !raw.issueCode.trim() || raw.issueCode.length > 160 ||
+          typeof raw.route !== "string" || !routes.includes(raw.route) ||
+          typeof raw.severity !== "string" || !severities.includes(raw.severity) ||
+          typeof raw.reason !== "string" || !raw.reason.trim() || raw.reason.length > 3000 ||
+          typeof raw.suggestedAction !== "string" || !raw.suggestedAction.trim() || raw.suggestedAction.length > 3000 ||
+          (raw.excerpt !== undefined && (typeof raw.excerpt !== "string" || raw.excerpt.length > 1200)) ||
+          !["ACCEPTED","REJECTED"].includes(String(raw.decision)) ||
+          typeof raw.rationale !== "string" || raw.rationale.trim().length < 8 || raw.rationale.length > 1500 ||
+          typeof raw.reviewerLabel !== "string" || raw.reviewerLabel.trim().length < 2 || raw.reviewerLabel.length > 120) {
+        sendJson(res, 400, { error: "Для фиксации обратной связи укажите замечание, маршрут, решение, пояснение (от 8 символов) и подпись проверяющего." }); return;
+      }
+      try {
+        const feedback = await contentStore.recordCriticFeedback({
+          contentVersionId: criticFeedbackMatch[1]!,
+          issueCode: raw.issueCode.trim(),
+          route: raw.route as "FACT" | "BUYER_STRATEGY" | "STRUCTURE" | "EXPRESSION" | "COMPLIANCE",
+          severity: raw.severity as "INFO" | "REVIEW" | "BLOCK",
+          ...(typeof raw.excerpt === "string" && raw.excerpt ? { excerpt: raw.excerpt } : {}),
+          reason: raw.reason.trim(),
+          suggestedAction: raw.suggestedAction.trim(),
+          decision: raw.decision as "ACCEPTED" | "REJECTED",
+          rationale: raw.rationale.trim(),
+          reviewerLabel: raw.reviewerLabel.trim(),
+        });
+        sendJson(res, 201, { saved: true, feedback });
+      } catch (error) {
+        sendJson(res, 404, { error: error instanceof Error ? error.message : "Не удалось сохранить обратную связь. Проверьте версию объявления и миграцию." });
+      }
+      return;
+    }
+    if (criticFeedbackMatch && req.method === "GET") {
+      if (!contentStore) { sendJson(res, 503, { error: "Для чтения обратной связи настройте DATABASE_URL и примените миграции." }); return; }
+      sendJson(res, 200, { feedback: await contentStore.listCriticFeedback(criticFeedbackMatch[1]!) });
+      return;
+    }
+
     const updateMatch = req.method === "PUT" ? /^\/api\/versions\/([0-9a-f-]+)$/.exec(req.url ?? "") : null;
     if (updateMatch) {
       if (!contentStore) { sendJson(res, 503, { error: "Для сохранения настройте DATABASE_URL" }); return; }
