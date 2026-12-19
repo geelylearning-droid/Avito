@@ -665,3 +665,14 @@ This is a testing-priority change, not permission to publish unverified informat
 ### Working rule
 
 For the current stage, when a choice arises between (a) deeper source verification and (b) proving or improving generator behavior on controlled inputs, choose (b), unless a source/data issue prevents the generator workflow itself from functioning. Resume the deeper verification work when real publication data and the operator acceptance stage are available.
+
+
+## P1.23 — Generator-first synthetic quality benchmark (2026-12-19)
+
+**Status: BENCHMARK SPECIFICATION ADDED; runtime multi-scenario acceptance NOT YET IMPLEMENTED.**
+
+- Added docs/GENERATOR_QUALITY_BENCHMARK.md with three fictional new-build cases: first-home compact unit, family layout, and intentionally incomplete investor-intent input.
+- Explicitly separated current-stage generator quality (hook, buyer need, JTBD, CTA/lead magnet, editorial compliance; target ≥9/10 with hard blockers) from deferred production readiness (source truth, freshness, exact-lot verification, rights and human publication approval).
+- Synthetic fixtures are expected to remain non-publishable; this must not prevent evaluation of copy behavior. The input-to-copy faithfulness rule remains: do not invent facts or transfer scope, even when supplied data itself is fictional.
+- Reuse the existing generator, createReviewedVariants, Description Intelligence and acceptance report. No second generator, scoring engine, storage, API integration or live OpenAI call.
+- Next: run the cases through the existing offline application boundary, identify any strict-gate/test-mode friction, then improve only demonstrated generator defects.
