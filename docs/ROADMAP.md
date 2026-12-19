@@ -1166,7 +1166,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.62 — Block copying passport-backed exports after source passport changes (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.** Feature commits `389ca17bbf6615168326a8ef0528f891258e59ee` and `ae7f04b3d2c7e5dd1da249fcc19e397759c2fcca`; focused regressions `71772bc232637b6746afaeac1b8d0dd8c1a52812` and `aad516134babf70aeb791208aaf2675ec9a296cb`.
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.** Feature commits `389ca17bbf6615168326a8ef0528f891258e59ee`, `ae7f04b3d2c7e5dd1da249fcc19e397759c2fcca`, and `a8c95e234e15b73702ed2b29f7e30f7a1f21c843`; focused regressions `71772bc232637b6746afaeac1b8d0dd8c1a52812`, `aad516134babf70aeb791208aaf2675ec9a296cb`, and `aa2c52b3630c43fb5ed3a722359b92056240f210`.
 
 - Passport-backed export cards carry an explicit source-freshness state. Refreshing the exact passport immediately compares its latest version with every open card for that passport; when the source has advanced, all copy actions (title, description, structured characteristics and copy-all) are disabled. Version-history refresh also applies the persisted source-freshness read model.
 - The delegated copy handler independently rejects stale cards, so the protection does not rely only on a disabled button.
