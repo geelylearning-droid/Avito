@@ -260,7 +260,7 @@ export function preparePassportNewBuildCopywriterInput(
     createdAt: version.snapshot.createdAt,
     updatedAt: version.createdAt,
   };
-  const leadMagnetAssets = readyLeadMagnetsFromPassportVersion(version);
+  const leadMagnetAssets = readyLeadMagnetsFromPassportVersion(version, input.selectedLotId);
   const copywriterInput: CopywriterInput = {
     property,
     facts,
