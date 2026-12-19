@@ -86,6 +86,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
     assert.ok(expectedFiles.includes("0055_property_passport_storage.sql"));
     assert.ok(expectedFiles.includes("0056_property_passport_upload_artifacts.sql"));
     assert.ok(expectedFiles.includes("0057_property_passport_fact_registry.sql"));
+    assert.ok(expectedFiles.includes("0058_content_critic_feedback.sql"));
 
     const first = await runMigrations(url);
     assert.equal(first.code, 0, "fresh-database migration run failed:\n" + first.output);
@@ -114,6 +115,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         "property_passport_applicability",
         "property_passport_applicability_targets",
         "property_passport_media",
+        "content_critic_feedback",
       ];
       const tables = await pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'",
@@ -140,6 +142,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         "property_passport_applicability",
         "property_passport_applicability_targets",
         "property_passport_media",
+        "content_critic_feedback",
       ];
       const triggerRows = await pool.query<{ event_object_table: string; trigger_name: string }>(
         "SELECT DISTINCT event_object_table, trigger_name FROM information_schema.triggers WHERE trigger_schema='public'",
@@ -201,7 +204,25 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       assert.ok(edited, "edited version must be readable after commit");
       assert.equal(edited.complianceStatus, "REVIEW");
       assert.equal((edited.generator as unknown as Record<string, unknown> | undefined)?.editedFromVersionId, selectedId);
+
       assert.ok(afterEdit.some(v => v.id === selectedId), "original version must remain in history");
+      const feedback = await store.recordCriticFeedback({
+        contentVersionId: selectedId,
+        issueCode: "angle_buyer_goal_supports_investment_angle",
+        route: "BUYER_STRATEGY",
+        severity: "REVIEW",
+        excerpt: "Это инвестиция",
+        reason: "Угол не совпадает с задачей покупателя.",
+        suggestedAction: "Верните аргументацию к Buyer Brief.",
+        decision: "REJECTED",
+        rationale: "Покупатель ищет первое жильё для себя.",
+        reviewerLabel: "Synthetic operator",
+      });
+      const storedFeedback = await store.listCriticFeedback(selectedId);
+      assert.equal(storedFeedback.length, 1);
+      assert.equal(storedFeedback[0]?.id, feedback.id);
+      assert.equal(storedFeedback[0]?.decision, "REJECTED");
+      assert.equal(storedFeedback[0]?.route, "BUYER_STRATEGY");
 
       // Exercise the real Content Studio HTTP routes against this same disposable
       // PostgreSQL database. This covers the server boundary, not only store methods.
@@ -249,8 +270,34 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         const versionsResponse = await fetch(studioUrl + "/api/objects/" + propertyId + "/versions");
         assert.equal(versionsResponse.status, 200);
         const versionsBody = await versionsResponse.json() as { versions: Array<{ id: string; complianceStatus: string }> };
+
         assert.ok(versionsBody.versions.some(version => version.id === editedId),
           "HTTP history must include the persisted edited version");
+
+        const feedbackResponse = await fetch(studioUrl + "/api/versions/" + selectedId + "/critic-feedback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            issueCode: "angle_buyer_goal_supports_investment_angle",
+            route: "BUYER_STRATEGY",
+            severity: "REVIEW",
+            excerpt: "Это инвестиция",
+            reason: "Угол не совпадает с задачей покупателя.",
+            suggestedAction: "Верните аргументацию к Buyer Brief.",
+            decision: "REJECTED",
+            rationale: "Покупатель ищет первое жильё для себя.",
+            reviewerLabel: "Synthetic HTTP operator",
+          }),
+        });
+        assert.equal(feedbackResponse.status, 201);
+        const feedbackBody = await feedbackResponse.json() as { saved: boolean; feedback: { decision: string; route: string } };
+        assert.equal(feedbackBody.saved, true);
+        assert.equal(feedbackBody.feedback.decision, "REJECTED");
+        assert.equal(feedbackBody.feedback.route, "BUYER_STRATEGY");
+        const feedbackHistoryResponse = await fetch(studioUrl + "/api/versions/" + selectedId + "/critic-feedback");
+        assert.equal(feedbackHistoryResponse.status, 200);
+        const feedbackHistory = await feedbackHistoryResponse.json() as { feedback: Array<{ decision: string }> };
+        assert.equal(feedbackHistory.feedback.length, 2, "store and HTTP feedback events must both be retained");
 
         const editResponse = await fetch(studioUrl + "/api/versions/" + editedId, {
           method: "PUT",
