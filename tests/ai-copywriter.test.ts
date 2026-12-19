@@ -232,6 +232,10 @@ test("research-based title quality validator flags hype, price, contacts and key
   assert.equal(externalMessenger.status, "BLOCKED");
   const phoneCall = validateContent({ ...base, description: "Позвоните, чтобы договориться о просмотре." }, []);
   assert.equal(phoneCall.status, "BLOCKED");
+  const russianMessenger = validateContent({ ...base, description: "Напишите в Телеграм для получения деталей." }, []);
+  assert.equal(russianMessenger.status, "BLOCKED");
+  const telephoneMention = validateContent({ ...base, description: "Уточнить по телефону." }, []);
+  assert.equal(telephoneMention.status, "BLOCKED");
   const stuffed = validateContent({ ...base, title: "Квартира квартира квартира квартира квартира" }, []);
   assert.ok(stuffed.issues.includes("title_repeated_keywords"));
 });
