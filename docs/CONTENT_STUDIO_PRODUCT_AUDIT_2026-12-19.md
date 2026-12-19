@@ -223,3 +223,7 @@ Repository CI and disposable PostgreSQL integration are useful verification. The
 ## Saved passport discovery — operator journey
 
 The primary passport workspace now includes a recent saved-passport selector backed by a read-only list API. Managers can reopen an existing ЖК by its name/city and latest version rather than retaining a UUID. The API reads only the latest immutable snapshot per passport and has bounded pagination; the existing ID input remains a fallback. The change is repository-level until browser and live PostgreSQL acceptance become available.
+
+## Passport-first intake refinement
+
+The initial create-passport action now presents only the two essential fields: ЖК name and city. Source title, building and lot references are preserved in a collapsed optional-details section, with the original field IDs and request wiring unchanged. This is a small usability reduction in the canonical NEW_BUILD path, not a change to passport validation or evidence rules. The source-level regression verifies that the optional fields remain available. Browser-level usability remains unverified.
