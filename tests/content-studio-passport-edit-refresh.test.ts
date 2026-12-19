@@ -21,6 +21,8 @@ test("a newly reviewed passport edit remains unapproved until a manager decision
   assert.ok(route.includes('managerDecision: "NOT_REVIEWED"'), "the new content version must start without manager approval");
   assert.ok(route.includes("publicationReady: false"), "a successful re-review must not authorize publication");
   assert.ok(route.includes('(result.newBuildAcceptance.hardBlockers?.length ?? 0) === 0'), "automated readiness must include the hard-blocker check");
+  assert.ok(route.includes('prepared.intakeStatus !== "READY" && result.content.complianceStatus === "PASSED"'), "a non-ready passport intake must keep a passing edited copy in REVIEW");
+  assert.ok(route.includes('result.content.complianceStatus = "REVIEW"'), "re-review must not weaken the initial generation intake gate");
   assert.ok(route.includes("saveDraft(prepared.input.property, [result.content])"), "the re-reviewed text must be persisted as its own content version");
   assert.ok(source.includes('"/api/versions/"+encodeURIComponent(versionId)+"/operator-review"'), "manager decisions must target the exact saved content version ID");
 });
