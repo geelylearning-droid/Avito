@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { evaluateNewBuildCopyAcceptance } from "../src/application/content/newbuild-copy-acceptance.js";
 import type { ContentVersion } from "../src/domain/model.js";
+import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 import type { VerifiedPropertyFact } from "../src/application/content/content-engine.js";
 
 const at = "2026-12-18T10:00:00.000Z";
@@ -51,6 +52,8 @@ const leadMagnetAssets = [{
   operationalEvidence: {
     passportMediaId: "media-presentation-1",
     passportArtifactId: "artifact-presentation-1",
+    passportVersionId: "passport-version-3",
+    passportVersion: 3,
     assetLocator: "artifact:presentation-1",
     sha256: "a".repeat(64),
     ownerId: "operator-1",
@@ -66,6 +69,19 @@ const leadMagnetAssets = [{
     },
   },
 }];
+const passportVersion: PropertyPassportVersion = {
+  id: "passport-version-3", passportId: "passport-metropol", version: 3, status: "APPROVED",
+  createdAt: at, createdBy: "operator-1", approvedBy: "reviewer-1", approvedAt: at,
+  snapshot: {
+    schemaVersion: "1.1", passportId: "passport-metropol", createdAt: at,
+    complex: { id: "complex-metropol", name: "ЖК Метрополь", city: "Воронеж" },
+    buildings: [], lots: [],
+    sources: [{ id: "source-presentation", kind: "PROJECT_DOCUMENT", authority: "OFFICIAL_PROJECT_DOCUMENT", evidenceClass: "A", title: "Презентация", url: "https://developer.example/presentation", accessStatus: "ALLOWED", registeredAt: at }],
+    artifacts: [{ id: "artifact-presentation-1", sourceId: "source-presentation", storageRef: "artifact:presentation-1", mediaType: "application/pdf", sha256: "a".repeat(64), byteSize: 1024, capturedAt: at }],
+    evidence: [], facts: [], applicability: [],
+    media: [{ id: "media-presentation-1", subjectScope: "COMPLEX", subjectId: "complex-metropol", kind: "PRESENTATION", sourceId: "source-presentation", artifactId: "artifact-presentation-1", rightsStatus: "CONFIRMED", capturedAt: at }],
+  },
+};
 function content(description: string, audience = "Покупатель первой квартиры"): ContentVersion {
   return {
     id: "c1", propertyId: "p1", title: "1-комнатная, 42,6 м², ЖК Метрополь",
@@ -91,6 +107,7 @@ test("complete evidence-backed new-build draft can pass the 9-of-10 publication 
       ],
     },
     leadMagnetAssets,
+    passportVersion,
   });
   assert.equal(report.status, "READY", JSON.stringify({
     score: report.score, checks: report.checks, blockers: report.hardBlockers,
@@ -107,11 +124,23 @@ test("new-build acceptance blocks a generic CTA even when the approved asset and
     asOf: at,
     buyerBrief,
     leadMagnetAssets,
+    passportVersion,
   });
   assert.equal(report.status, "NOT_READY");
   assert.ok(report.hardBlockers.includes("cta_not_specific"));
 });
 
+test("lead magnet must resolve to the exact approved passport version, media, artifact, rights and checksum", () => {
+  const description = "ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут.";
+  const withoutSnapshot = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets });
+  assert.ok(withoutSnapshot.hardBlockers.includes("ready_lead_magnet_missing"));
+  const wrongHashVersion = { ...passportVersion, snapshot: { ...passportVersion.snapshot, artifacts: passportVersion.snapshot.artifacts.map((item) => ({ ...item, sha256: "b".repeat(64) })) } };
+  const wrongHash = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets, passportVersion: wrongHashVersion });
+  assert.ok(wrongHash.hardBlockers.includes("ready_lead_magnet_missing"));
+  const pendingVersion = { ...passportVersion, status: "DRAFT" as const };
+  const unapproved = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets, passportVersion: pendingVersion });
+  assert.ok(unapproved.hardBlockers.includes("ready_lead_magnet_missing"));
+});
 test("new-build acceptance counts only CTA actions, not ordinary body wording", () => {
   const description = "ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня и кухня-гостиная. Получить ключи можно после подписания акта. Напишите в чат, чтобы договориться о просмотре.";
   const report = evaluateNewBuildCopyAcceptance({
