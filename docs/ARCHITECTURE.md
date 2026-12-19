@@ -465,3 +465,8 @@ The next integration layer should first read/adapt these existing records into a
 ## Avito listing analytics skill
 
 Исследование «Система аналитики объявлений и конверсий Авито» нормализовано в подчинённый `skills/avito-listing-analytics/SKILL.md`. Он использует существующие Avito Stats, KEY OS/CRM, Cohort Engine, Listing Conversion Intelligence и Creative Performance Learning для проверки данных, атрибуции, расчёта CPQL/цены встречи, когортной диагностики и рекомендаций. Это advisory-only методика: она не создаёт параллельную БД, collector, CRM, experiment store или исполнительный контур. Конкретные API, scopes, лимиты и числовые пороги требуют актуальной проверки; никакие финансовые или публикационные действия автоматически не выполняются. Архитектурное решение и ограничения: `docs/AVITO_NEWBUILD_OPERATIONS_SKILL.md`.
+
+
+### Characteristics-to-description overlap handoff
+
+The passport-backed new-build generator derives the structured LOT characteristics supplied to Description Intelligence from the same verified, lot-scoped facts admitted by the passport adapter. The handoff is centralized in `buildDisplayedCharacteristics` and currently covers room count, total area, floor/building floors, price, handover and finish. `createReviewedVariants` forwards these values to the existing overlap diagnostic. Missing structured characteristics remain `NOT_CHECKED`; the diagnostic does not claim semantic-paraphrase detection. Candidate, conflicted, stale, rejected and unknown passport observations remain excluded. This is a draft-quality diagnostic only and does not approve or publish an Avito listing.
