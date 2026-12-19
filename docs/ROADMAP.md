@@ -1381,7 +1381,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 - Added weekly Dependabot update checks for npm dependencies and GitHub Actions (.github/dependabot.yml).
 - Added a dedicated security workflow. The first Gitleaks run succeeded, but log inspection showed that the action scanned only the triggering commit (one commit), not the full repository history. That result is not evidence that historical commits are clean.
-- Corrected the workflow to fetch full Git history and run pinned Gitleaks CLI with --log-opts=\"--all\", scanning all commits reachable from fetched refs. The corrected full-history scan must complete successfully before claiming historical secret cleanliness.
+- Corrected the workflow to fetch full Git history and run pinned Gitleaks CLI with --log-opts=\"--all\", scanning all commits reachable from fetched refs. The corrected full-history scan completed successfully on the current main snapshot: Security scan run #26 (`50524172756`) passed, including the full-history Gitleaks step. This is evidence that the reachable history scanned by that run produced no unallowlisted findings; it is not a guarantee about secrets added after the scan or unreachable Git objects.
 - The repository currently has no npm/yarn/pnpm lockfile. Do not invent or hand-write one. Generate and review a lockfile in a controlled Node 22 environment, then commit it before relying on reproducible installs or npm audit as a repository quality gate.
 - No production credentials, database access, hosting, or paid API usage is required for these checks.
 
