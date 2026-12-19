@@ -140,6 +140,7 @@ const CTA_SENTENCE_PATTERNS = [
   /(?:^|[^а-яё])спрос[а-яё]*/i,
 ];
 const CTA_ACTIONS = /(?:^|[^а-яё])(?:напиш[а-яё]*|позвон[а-яё]*|свяж[а-яё]*|зада[а-яё]*|запиш[а-яё]*|приходите|получ[а-яё]*|уточн[а-яё]*|спрос[а-яё]*)(?=$|[^а-яё])/gi;
+const GENERIC_CTA_VALUE = /(?:обсудить\s+(?:объект|квартир[ауы]?|предложение)|узнать\s+(?:подробности|детали)|получить\s+(?:подробности|детали)|(?:^|\s)(?:напишите|свяжитесь|задайте\s+вопрос)(?:\s+(?:нам|в\s+чат))?[.!?]*$)/i;
 const LEAD_MAGNET_OFFERS = [
   {
     kind: "PRESENTATION",
@@ -692,6 +693,7 @@ function analyzeQuality(
   const ctaPresent = ctaSentences.length > 0;
   const ctaIsFinal = ctaPresent && CTA_SENTENCE_PATTERNS.some((pattern) => pattern.test(sentences.at(-1) ?? ""));
   const ctaExamples = ctaSentences.map((sentence) => sentence.slice(0, 180));
+  const ctaIsGeneric = ctaSentences.some((sentence) => GENERIC_CTA_VALUE.test(sentence));
   const proposedLeadMagnetKinds = LEAD_MAGNET_OFFERS
     .filter((item) => item.pattern.test(description) || item.reverse.test(description))
     .map((item) => item.kind);
@@ -723,6 +725,9 @@ function analyzeQuality(
     if (!ctaIsFinal) {
       issues.push({ code: "cta_not_final", severity: "REVIEW", message: "Перенесите основной призыв к действию в завершение описания." });
     }
+  }
+  if (ctaIsGeneric) {
+    issues.push({ code: "cta_generic", severity: "REVIEW", message: "CTA предлагает просто связаться, но не называет полезный следующий шаг. Привяжите действие к конкретному вопросу покупателя или реально готовому материалу." });
   }
   for (const message of leadMagnetIssues) {
     issues.push({ code: "lead_magnet_unavailable", severity: "BLOCK", message });
@@ -803,7 +808,7 @@ function buildQualityDimensions(
     quality.readability.sentenceCount === 0 ? "NOT_ENOUGH_DATA" :
     quality.readability.averageSentenceWords > 15 || quality.readability.longSentenceCount > 0 || quality.readability.longParagraphCount > 0 ? "NEEDS_WORK" : "GOOD";
   const ctaStatus: DescriptionQualityDimensionStatus =
-    !quality.cta.present || !quality.cta.isFinal || quality.cta.count > 1 ? "NEEDS_WORK" : "GOOD";
+    !quality.cta.present || !quality.cta.isFinal || quality.cta.count > 1 || quality.issues.some((issue) => issue.code === "cta_generic") ? "NEEDS_WORK" : "GOOD";
   return [
     {
       key: "FACTUAL_SUPPORT", label: "Фактическая достоверность", status: factStatus,
@@ -893,9 +898,10 @@ function buildQualityDimensions(
       explanation: !quality.cta.present ? "Явный следующий шаг для покупателя не найден." :
         !quality.cta.isFinal ? "Призыв найден, но не завершает описание." :
         quality.cta.count > 1 ? "Обнаружено несколько конкурирующих призывов." :
-        "Найден один понятный призыв в конце описания.",
+        quality.issues.some((issue) => issue.code === "cta_generic") ? "Призыв формально есть, но не называет полезный следующий шаг." :
+        "Найден один конкретный призыв в конце описания.",
       recommendation: ctaStatus === "GOOD" ? "Оставьте один конкретный и выполнимый следующий шаг." :
-        "Оставьте один основной CTA в конце: написать, задать вопрос или договориться о просмотре.",
+        "Оставьте один основной CTA в конце: назовите конкретный вопрос покупателя или реально готовый результат, который он получит в чате.",
       evidence: quality.cta.examples,
     },
   ];
