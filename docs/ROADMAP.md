@@ -951,6 +951,17 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - This milestone verifies deterministic response structure only. Real acceptance requires an owner-approved asset, confirmed in-chat delivery process, actual SLA and a human operator test using verified lot materials.
 
 
+## P1.48 — Evidence-backed lead-magnet operational readiness
+
+**Status: MERGED TO MAIN in PR #326; PR CI passed (1,080 passed, 0 failed, 1 skipped). Post-merge CI is tracked separately.** The existing `ReadyLeadMagnet` contract now accepts an optional `operationalEvidence` attestation and the existing Description Intelligence / new-build acceptance paths require it for a promised asset.
+
+- Evidence links to the existing passport `mediaId` and `artifactId`, plus a locator and SHA-256; no second asset registry or storage was added.
+- Production readiness fails closed unless a named owner, confirmed rights and sharing approval, unexpired validity, Avito-chat delivery capability, and an SLA with confirmer, timestamp and process reference are present.
+- `syntheticOnly` evidence is explicitly rejected by the production readiness helper. Existing synthetic demo fixtures remain demo-only and cannot satisfy this contract.
+- Boolean `ready / approved / deliverable` declarations and a free-form SLA alone no longer qualify.
+- Delivery proof/event persistence remains deferred: the current repository audit did not establish an existing delivery event contract, and no new event store was introduced. A real send/recipient/time proof is required before claiming that fulfilment happened, but is not yet persisted by this change.
+- No live messaging, account action, API spend or publication. CI and operator acceptance remain separate.
+
 ## P1.49 — Resolve lead-magnet evidence against the exact passport snapshot
 
 **Status: IMPLEMENTED IN PR; CI and production wiring review pending.** The lead-magnet readiness gate now requires the attestation to resolve against the exact immutable `PropertyPassportVersion` supplied to the copy run.
@@ -962,13 +973,3 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Missing snapshot, stale/wrong version, unapproved version, missing media/artifact, rights mismatch, locator mismatch or checksum mismatch fails closed.
 - The application caller must supply the selected approved version. Existing callers without it remain non-ready for a promised production lead magnet until wired to the passport read path.
 - This does not prove delivery occurred. Actual delivery evidence/event persistence remains separate, and browser/operator acceptance remains open.
-## P1.48 — Evidence-backed lead-magnet operational readiness
-
-**Status: MERGED TO MAIN in PR #326; PR CI passed (1,080 passed, 0 failed, 1 skipped). Post-merge CI is tracked separately.** The existing `ReadyLeadMagnet` contract now accepts an optional `operationalEvidence` attestation and the existing Description Intelligence / new-build acceptance paths require it for a promised asset.
-
-- Evidence links to the existing passport `mediaId` and `artifactId`, plus a locator and SHA-256; no second asset registry or storage was added.
-- Production readiness fails closed unless a named owner, confirmed rights and sharing approval, unexpired validity, Avito-chat delivery capability, and an SLA with confirmer, timestamp and process reference are present.
-- `syntheticOnly` evidence is explicitly rejected by the production readiness helper. Existing synthetic demo fixtures remain demo-only and cannot satisfy this contract.
-- Boolean `ready / approved / deliverable` declarations and a free-form SLA alone no longer qualify.
-- Delivery proof/event persistence remains deferred: the current repository audit did not establish an existing delivery event contract, and no new event store was introduced. A real send/recipient/time proof is required before claiming that fulfilment happened, but is not yet persisted by this change.
-- No live messaging, account action, API spend or publication. CI and operator acceptance remain separate.
