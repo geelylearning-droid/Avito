@@ -787,6 +787,7 @@ function analyzeQuality(
   const description = content.description.trim();
   const sentences = description.split(/[.!?]+/).map((part) => part.trim()).filter(Boolean);
   const firstSentence = sentences[0] ?? "";
+  const openingIsQuestion = /^[^.!?]*\\?/.test(description);
   const trusted = facts.filter(isTrusted);
   const opening = firstSentence.slice(0, 220);
   const hookIsFactBased = trusted.some((fact) => isVerifiedFactExpressedInText(fact, opening));
@@ -825,6 +826,9 @@ function analyzeQuality(
     issues.push({ code: "hook_missing", severity: "REVIEW", message: "Нет осмысленного первого предложения, которое объясняет, почему покупателю стоит читать дальше." });
   } else if (hookType === "GENERIC") {
     issues.push({ code: "hook_not_grounded", severity: "REVIEW", message: "Начало не содержит конкретного подтверждённого преимущества. Общая рекламная фраза не считается Hook." });
+  }
+  if (openingIsQuestion) {
+    issues.push({ code: "hook_rhetorical_question", severity: "REVIEW", message: "Первое предложение построено как риторический вопрос. Замените вопрос прямым утверждением о подтверждённом факте и его значении для покупателя." });
   }
   if (!ctaPresent) {
     issues.push({ code: "cta_missing", severity: "REVIEW", message: "Добавьте один понятный следующий шаг: задать вопрос, запросить готовый материал или договориться о просмотре." });
@@ -902,6 +906,7 @@ function buildQualityDimensions(
     buyerFit.status === "NOT_SET" || buyerFit.status === "NO_GROUNDED_EVIDENCE" ? "NOT_ENOUGH_DATA" :
     buyerFit.notExpressedFactKeys.length > 0 || hasHighPriorityEvidenceGaps ? "NEEDS_WORK" : "GOOD";
   const hookStatus: DescriptionQualityDimensionStatus =
+    quality.issues.some((issue) => issue.code === "hook_rhetorical_question") ? "NEEDS_WORK" :
     quality.hook.type === "MISSING" ? "NEEDS_WORK" :
     quality.hook.type === "GENERIC" && factIntegrity.verifiedFactKeys.length === 0 ? "NOT_ENOUGH_DATA" :
     quality.hook.type === "GENERIC" ? "NEEDS_WORK" : "GOOD";
@@ -957,11 +962,14 @@ function buildQualityDimensions(
     },
     {
       key: "HOOK_SPECIFICITY", label: "Конкретность первого предложения", status: hookStatus,
-      explanation: quality.hook.type === "FACTUAL" ? "Начало опирается на подтверждённую характеристику объекта." :
+      explanation: quality.issues.some((issue) => issue.code === "hook_rhetorical_question") ? "Первое предложение оформлено как риторический вопрос, а не как прямой аргумент." :
+        quality.hook.type === "FACTUAL" ? "Начало опирается на подтверждённую характеристику объекта." :
         quality.hook.type === "GENERIC" && factIntegrity.verifiedFactKeys.length === 0 ? "Нет подтверждённых фактов, чтобы определить, может ли начало опираться на реальное преимущество объекта." :
         quality.hook.type === "GENERIC" ? "Начало выглядит общим или оценочным и не опирается на конкретный подтверждённый факт." :
         "В описании нет содержательного первого предложения.",
-      recommendation: hookStatus === "GOOD" ? "Оставьте факт в начале и не усиливайте его неподтверждёнными обещаниями." :
+      recommendation: quality.issues.some((issue) => issue.code === "hook_rhetorical_question")
+        ? "Уберите риторический вопрос. Сразу назовите подтверждённое отличие квартиры и объясните его практическое значение."
+        : hookStatus === "GOOD" ? "Оставьте факт в начале и не усиливайте его неподтверждёнными обещаниями." :
         "Начните с конкретной характеристики, которая важна покупателю и подтверждена в паспорте.",
       evidence: [quality.hook.type, quality.hook.opening].filter(Boolean),
     },
