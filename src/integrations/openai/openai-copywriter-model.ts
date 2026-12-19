@@ -35,7 +35,6 @@ export class OpenAICopywriterModel implements CopywriterModel {
         if(strategy.supportingFactKeys.length===0 || strategy.supportingFactKeys.some(k=>!usedFactKeys.includes(k) || !(k in input.allowedFacts))) continue;
         const buyerNeedOptions = [
           input.buyerBrief?.primaryGoal,
-          input.buyerBrief?.audienceContext,
           ...(input.buyerBrief?.hardRequirements ?? []),
           ...(input.buyerBrief?.preferences ?? []),
           ...(input.buyerBrief?.concerns ?? []),
