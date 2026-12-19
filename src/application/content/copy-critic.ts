@@ -118,13 +118,17 @@ function evaluateAngleConformance(
   let hasAngleEvidence = false;
   if (angle === "FACT_FIRST") {
     const complex = findFact(["complex", "complexName"]);
-    const core = [findFact(["rooms", "roomCount"]), findFact(["areaM2"]), findFact(["floor"])];
-    const coreCount = core.filter((fact) => expressed(fact, opening)).length;
+    const rooms = findFact(["rooms", "roomCount"]);
+    const area = findFact(["areaM2"]);
+    const floor = findFact(["floor"]);
     const complexInOpening = expressed(complex, opening);
-    hasAngleEvidence = complexInOpening || coreCount > 0;
+    const areaInOpening = expressed(area, opening);
+    const floorInOpening = expressed(floor, opening);
+    const roomsInOpening = expressed(rooms, opening);
+    hasAngleEvidence = complexInOpening || areaInOpening || floorInOpening || roomsInOpening;
     checks = [
       { id: "COMPLEX_IN_OPENING", passed: complexInOpening, evidence: complexInOpening ? ["complex fact appears in first 200 characters"] : [], failure: "Вариант FACT_FIRST должен назвать ЖК в первом экране." },
-      { id: "CORE_FACTS_IN_OPENING", passed: coreCount >= 2, evidence: core.filter((fact) => expressed(fact, opening)).map((fact) => "fact:" + fact!.key), failure: "В первом экране должны быть минимум два факта из комнатности, площади и этажа." },
+      { id: "CORE_FACTS_IN_OPENING", passed: areaInOpening && floorInOpening, evidence: [areaInOpening ? "fact:areaM2" : "", floorInOpening ? "fact:floor" : "", roomsInOpening ? "fact:rooms" : ""].filter(Boolean), failure: "В первом экране обязательно должны быть площадь и этаж квартиры. Комнатность усиливает подачу, но не заменяет эти параметры." },
     ];
   } else if (angle === "LIFESTYLE") {
     // Total apartment area alone is not a lifestyle feature. Require a
@@ -161,6 +165,12 @@ function evaluateAngleConformance(
     });
     const unsupportedReturnLanguage = /(?:доходност[ьи]|окупаемост[ьи]|гарантированн[а-яё]*\s+(?:доход|доходност|прибыл)|пассивн[а-яё]*\s+доход|рост\s+стоимост[ьи]|арендн[а-яё]*\s+доход)/i.test(text) &&
       !facts.some((fact) => isTrustedAngleFact(fact) && /(?:rent|rental|yield|roi|return|income|priceGrowth)/i.test(fact.key) && isVerifiedFactExpressedInText(fact, text));
+    const verifiedFinancialContext = facts.some((fact) =>
+      isTrustedAngleFact(fact) &&
+      /(?:rent|rental|yield|roi|return|income|priceGrowth|maintenance|utilities|mortgage|downPayment|payment|commission|tax|operatingCost)/i.test(fact.key) &&
+      isVerifiedFactExpressedInText(fact, text),
+    );
+    const explicitFinancialGap = /(?:нет\s+(?:данных|информации)|не\s+(?:указан[аоы]?|известн[аоы]?)|требует\s+(?:отдельного\s+)?расч[её]та|нужно\s+(?:уточнить|рассчитать)|остальн[а-яё]*\s+(?:расход[а-яё]*|услови[а-яё]*).{0,80}(?:уточнить|рассчитать|сопоставить)|без\s+(?:данных|расч[её]та))/i.test(text);
     hasAngleEvidence = entryFacts.length > 0 || unsupportedReturnLanguage;
     const buyerGoalText = [
       buyerBrief?.primaryGoal,
@@ -174,6 +184,7 @@ function evaluateAngleConformance(
     checks = [
       { id: "KNOWN_ENTRY_PARAMETER", passed: entryFacts.length > 0, evidence: entryFacts.map((fact) => "fact:" + fact.key), failure: "Инвестиционный угол должен опираться хотя бы на один известный параметр входа: цену, стоимость за м² или подтверждённый взнос." },
       { id: "NO_UNSUPPORTED_RETURN_PROMISE", passed: !unsupportedReturnLanguage, evidence: unsupportedReturnLanguage ? [] : ["no unsupported rent/yield/return promise detected"], failure: "Уберите неподтверждённые обещания дохода, аренды, окупаемости или роста стоимости." },
+      { id: "FINANCIAL_CONTEXT", passed: verifiedFinancialContext || explicitFinancialGap, evidence: verifiedFinancialContext ? ["verified financial facts are expressed in the copy"] : explicitFinancialGap ? ["copy explicitly identifies missing financial inputs or the need for a separate calculation"] : [], failure: "Цена сама по себе не даёт финансовой оценки. Покажите подтверждённый финансовый параметр или прямо обозначьте, какие данные отсутствуют и что требует расчёта." },
       ...(buyerBrief ? [{
         id: "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE",
         passed: buyerGoalSupportsInvestment,
