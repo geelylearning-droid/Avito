@@ -112,6 +112,9 @@ test("owner context reaches the OpenAI request but remains separate from allowed
   assert.match(request!.instructions, /strategyMap buyerNeed and objectionAddressed remain null/i);
   assert.match(request!.instructions, /BUYER-JOURNEY AND LEAD-MAGNET METHOD/i);
   assert.match(request!.instructions, /HEADLINE \/ FIRST-SCREEN METHOD/i);
+  assert.match(request!.instructions, /OWNER BUSINESS \/ LOCAL MARKET CONTEXT/i);
+  assert.match(request!.instructions, /10–18 million RUB segment/i);
+  assert.match(request!.instructions, /Do not state these market figures, mortgage rules/i);
 });
 
 test("shares the context budget across the eight newest DOCX sources instead of starving later sources", async () => {

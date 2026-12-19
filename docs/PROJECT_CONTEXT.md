@@ -43,6 +43,10 @@ Do not infer that all these capabilities have passed a real browser journey or l
 
 The owner supplied three independent premium listing examples («Садовые кварталы», «Шагал», «Прайм Парк»). Their cross-reference synthesis is preserved in `skills/avito-real-estate-copywriting/references/PREMIUM_LISTING_DESCRIPTION_REFERENCE.md` and is required editorial guidance for classifying a property's value source, choosing evidence and argument order, translating layout into grounded use, separating lot/complex/location, stating limitations and offering an accountable next step. Reuse the method, never their facts or copy. These are editorial references, not conversion evidence. The «Садовые кварталы» source contains a 100/101 m² discrepancy, retained as a source-quality warning. New-build Avito copy must adapt the method to verified passport facts and a mobile-first CTA.
 
+## Owner-supplied local market context
+
+The dated Voronezh market research and its limitations are recorded in `docs/research/VORONEZH_MARKET_CONTEXT.md`. A compact version is injected into the live copywriter prompt as strategic context only; it is never property evidence or public listing copy. Treat the 10–18 million RUB segment as conditional on the selected lot's verified parameters, not a universal persona.
+
 ## Context synthesis contract
 
 The system must use the full relevant context supplied by the owner; it must not reduce the task to passport facts alone or discard useful research because it is not a property characteristic.
