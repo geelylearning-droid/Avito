@@ -1198,7 +1198,6 @@ async function passportGenerateFromSelectedLot(){
  const requestedPassportId=passportWorkspaceState.passportId;
  const requestedPassportVersion=passportWorkspaceState.version;
  const requestedConstructionStage=document.getElementById("passport-copy-stage").value;
- const requestedPassportVersion=passportWorkspaceState.version;
  const requestSequence=++passportGenerationRequestSequence;
  const button=document.getElementById("passport-copy-generate");button.disabled=true;status.textContent="Проверяем паспорт и готовим варианты…";results.innerHTML="";
  try{
