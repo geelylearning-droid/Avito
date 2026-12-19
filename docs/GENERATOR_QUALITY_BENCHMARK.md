@@ -403,3 +403,10 @@ A mismatch creates `variant_strategy_evidence_mismatch` and routes the variant t
 
 ### Manager explanation for Buyer Brief strategy alignment
 Each generated variant now explains its selected buyer task in plain language: which trusted facts can support it, which of those facts were actually selected in the strategy, and why a mismatch remains in REVIEW. Fact keys are shown with human-readable labels where known. The explanation is derived from the existing Buyer Brief analysis and strategy map; it adds no score and does not weaken any acceptance rule.
+
+
+## Prompt/acceptance alignment — first 200 characters (2026-12-19)
+
+The OpenAI copywriter prompt now explicitly mirrors the existing NEW_BUILD first-screen gate: identify the exact ЖК and include at least two available core unit parameters (room format/count, area, floor) in the first 200 characters; include all three when supplied and natural. The hook remains factual and buyer-relevant, not a rhetorical question. This compact orientation must not become a full repeat of the structured characteristics. A focused prompt-contract regression was added in `tests/openai-copywriter-buyer-brief.test.ts`.
+
+**Verification status:** the source/prompt commit triggered CI run `50510085413`; repository sanity passed while typecheck/tests were still running at documentation time. The later test-only commit `c28be654a5c24c1ecbc40c3023250f28efee4904` has no separate workflow result. Live OpenAI output and real editorial quality remain unverified.
