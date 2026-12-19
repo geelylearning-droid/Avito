@@ -196,3 +196,10 @@ The owner has no computer or local development environment and does not want pai
 - Unsaved title/description edits cannot be copied as reviewed output; the saved baseline advances only after successful re-review and a new content version is created. Manager approval is always version-specific and never inherited by a successor.
 - GitHub Actions run `50508318895` passed repository sanity, TypeScript and the full test suite for the history/edit/export continuity changes. Run `50508611023` also passed both CI jobs after the history characteristics copy action was added.
 - These are repository-level guarantees. Browser interaction, clipboard behavior, durable PostgreSQL round-trip/restart and operator acceptance remain unverified and deferred; no live OpenAI request or Avito publication was performed.
+
+
+## Status reconciliation — 2026-12-19
+
+The earlier P0 findings above describe the state at the time of the initial audit and are not all still open. The canonical passport-first NEW_BUILD flow, passport-backed edit/re-review with immutable source context, history restoration, version-specific manager decision, and separate/copy-all Avito export controls have since been implemented. Repository-level verification for source-context restoration and export continuity passed in CI runs `50508318895` and `50508611023`; the latest documentation reconciliation passed `50509806253`.
+
+The remaining definition-of-done gap is real operator acceptance in a configured environment: browser usability, PostgreSQL persistence across restart, and a manager completing the representative listing journey with source-backed material. No local or hosted runtime is available under the current operating constraints. Do not treat the absence of that runtime as a reason to expand scope or claim end-to-end acceptance.
