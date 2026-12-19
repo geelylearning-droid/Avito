@@ -48,8 +48,9 @@ export function isOperationallyReadyLeadMagnet(asset: ReadyLeadMagnet, asOf = ne
       !evidence || evidence.syntheticOnly === true ||
       !evidence.passportMediaId.trim() || !evidence.passportArtifactId.trim() ||
       !evidence.ownerId.trim() || !evidence.sla.confirmedBy.trim() ||
-      !/^(?:в течение\s+)?\d+\s*(?:минут[а-яё]*|час[а-яё]*|рабочих?\s+дн[а-яё]*)$/i.test(evidence.sla.duration)) {
-      !Number.isFinite(Date.parse(evidence.sla.confirmedAt)) || Date.parse(evidence.sla.confirmedAt) > Date.parse(asOf) ||
+      !evidence.sla.processRef.trim() ||
+      !Number.isFinite(Date.parse(evidence.sla.confirmedAt)) ||
+      Date.parse(evidence.sla.confirmedAt) > Date.parse(asOf) ||
       !Number.isFinite(Date.parse(evidence.validUntil)) ||
       Date.parse(evidence.validUntil) <= Date.parse(asOf) ||
       !/^[a-f0-9]{64}$/i.test(evidence.sha256) ||
