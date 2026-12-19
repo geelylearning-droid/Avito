@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isValidBasicAuth } from "../src/integrations/content-studio/basic-auth.js";
+import { isValidBasicAuth, requiresContentStudioAuth } from "../src/integrations/content-studio/basic-auth.js";
 
 const header = (username: string, password: string): string =>
   "Basic " + Buffer.from(username + ":" + password, "utf8").toString("base64");
@@ -23,4 +23,20 @@ test("rejects missing, malformed and non-Basic authorization headers", () => {
 
 test("supports colons inside the password", () => {
   assert.equal(isValidBasicAuth(header("operator", "part:two:three"), "operator", "part:two:three"), true);
+});
+
+test("requires authentication for production even on loopback behind a reverse proxy", () => {
+  assert.equal(requiresContentStudioAuth("127.0.0.1", "production"), true);
+  assert.equal(requiresContentStudioAuth("localhost", "production"), true);
+  assert.equal(requiresContentStudioAuth("::1", "production"), true);
+});
+
+test("requires authentication for non-loopback hosts in every environment", () => {
+  assert.equal(requiresContentStudioAuth("0.0.0.0", "development"), true);
+  assert.equal(requiresContentStudioAuth("192.0.2.10", undefined), true);
+});
+
+test("allows unauthenticated loopback only outside production", () => {
+  assert.equal(requiresContentStudioAuth("127.0.0.1", "development"), false);
+  assert.equal(requiresContentStudioAuth("localhost", "test"), false);
 });
