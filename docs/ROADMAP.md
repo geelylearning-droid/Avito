@@ -1059,3 +1059,13 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - The server continues to validate the original content version against passport ID/version, selected lot, and editorial angle, and rejects stale passport snapshots. The UI binding now avoids avoidable cross-selection conflicts before reaching that guard.
 - Added regression coverage for all four source-context attributes and for ensuring the edit handler does not read the currently selected workspace lot/passport.
 - This is source-level workflow protection. Browser/database operator acceptance remains deferred under the no-owner-environment policy.
+
+
+### P1.54 — Restore exact source context when reopening a saved version (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI NOT YET VERIFIED.**
+
+- The history-to-editor action now restores passport ID, passport version, selected lot ID and construction stage onto the reopened edit card.
+- The edit/re-review handler reads these values from that card. Without this fix, newly generated cards were source-bound but cards reopened from history were missing the attributes and could submit empty context.
+- Added a regression test covering restoration of all four source fields, including the UNKNOWN fallback for legacy records without a stored construction stage.
+- This closes the source-context handoff for both immediate editing and reopening from history. Browser/database acceptance remains deferred.
