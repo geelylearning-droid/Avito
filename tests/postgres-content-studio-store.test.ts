@@ -95,7 +95,7 @@ test("content studio returns a saved object's version history", async () => {
 
 test("content studio refuses manager approval when automated checks are not ready", async () => {
   const calls: string[] = [];
-  const db = {
+  const client = {
     async query(sql:string) {
       calls.push(sql);
       if (sql.includes("SELECT compliance_status,generator")) return {rows:[{
@@ -104,8 +104,9 @@ test("content studio refuses manager approval when automated checks are not read
       }],rowCount:1};
       return {rows:[],rowCount:1};
     },
-    async connect() { throw new Error("not used"); },
+    release() {},
   };
+  const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
   const store = new PostgresContentStudioStore(db);
   await assert.rejects(
     store.recordOperatorReview({contentVersionId:"version-id",decision:"APPROVED",rationale:"Проверено менеджером",reviewerLabel:"Менеджер"}),
@@ -116,28 +117,34 @@ test("content studio refuses manager approval when automated checks are not read
 
 test("content studio records manager approval only for PASSED and READY versions without blockers", async () => {
   const calls: string[] = [];
-  const db = {
-    async query(sql:string) {
+  const client = {
+    async query(sql:string,params?:unknown[]) {
       calls.push(sql);
       if (sql.includes("SELECT compliance_status,generator")) return {rows:[{
         compliance_status:"PASSED",
-        generator:{newBuildAcceptance:{status:"READY",hardBlockers:[]}},
+        generator:{passportId:"passport-1",passportVersion:2,newBuildAcceptance:{status:"READY",hardBlockers:[]}},
       }],rowCount:1};
+      if (sql.includes("SELECT MAX(version) AS latest_version")) return {rows:[{latest_version:2}],rowCount:1};
       return {rows:[],rowCount:1};
     },
-    async connect() { throw new Error("not used"); },
+    release() {},
   };
+  const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
   const store = new PostgresContentStudioStore(db);
   const review = await store.recordOperatorReview({
     contentVersionId:"version-id",decision:"APPROVED",rationale:"Проверено менеджером",reviewerLabel:"Менеджер",
   });
   assert.equal(review.decision,"APPROVED");
+  assert.ok(calls.some(sql=>sql.includes("pg_advisory_xact_lock")));
+  assert.ok(calls.some(sql=>sql.includes("SELECT MAX(version) AS latest_version")));
   assert.ok(calls.some(sql=>sql.includes("INSERT INTO content_operator_reviews")));
+  assert.equal(calls[0],"BEGIN");
+  assert.equal(calls.at(-1),"COMMIT");
 });
 
 test("content studio blocks approval when a newer passport version supersedes the generated source", async () => {
   const calls: Array<{sql:string;params?:unknown[]}> = [];
-  const db = {
+  const client = {
     async query(sql:string,params?:unknown[]) {
       calls.push({sql,params});
       if (sql.includes("SELECT compliance_status,generator")) return {rows:[{
@@ -147,8 +154,9 @@ test("content studio blocks approval when a newer passport version supersedes th
       if (sql.includes("SELECT MAX(version) AS latest_version")) return {rows:[{latest_version:3}],rowCount:1};
       return {rows:[],rowCount:1};
     },
-    async connect() { throw new Error("not used"); },
+    release() {},
   };
+  const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
   const store = new PostgresContentStudioStore(db);
   await assert.rejects(
     store.recordOperatorReview({
@@ -157,13 +165,15 @@ test("content studio blocks approval when a newer passport version supersedes th
     }),
     /изменилась версия паспорта/i,
   );
+  assert.ok(calls.some(call=>call.sql.includes("pg_advisory_xact_lock") && call.params?.[0]==="passport-1"));
   assert.ok(calls.some(call=>call.sql.includes("SELECT MAX(version) AS latest_version") && call.params?.[0]==="passport-1"));
   assert.equal(calls.some(call=>call.sql.includes("INSERT INTO content_operator_reviews")),false);
+  assert.equal(calls.at(-1)?.sql,"ROLLBACK");
 });
 
 test("content studio blocks approval when passport lineage metadata is incomplete", async () => {
   const calls: string[] = [];
-  const db = {
+  const client = {
     async query(sql:string) {
       calls.push(sql);
       if (sql.includes("SELECT compliance_status,generator")) return {rows:[{
@@ -172,8 +182,9 @@ test("content studio blocks approval when passport lineage metadata is incomplet
       }],rowCount:1};
       return {rows:[],rowCount:1};
     },
-    async connect() { throw new Error("not used"); },
+    release() {},
   };
+  const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
   const store = new PostgresContentStudioStore(db);
   await assert.rejects(
     store.recordOperatorReview({
