@@ -80,7 +80,9 @@ function repairForIssue(code: string, route: CritiqueRoute): string {
   return "Исправьте проблему на соответствующем этапе и повторно выполните существующую проверку.";
 }
 
-function makeActionableIssue(issue: Omit<CritiqueIssue, "excerpt" | "reason" | "suggestedAction" | "route">, description: string): CritiqueIssue {
+type RawCritiqueIssue = Pick<CritiqueIssue, "code" | "severity" | "message">;
+
+function makeActionableIssue(issue: RawCritiqueIssue, description: string): CritiqueIssue {
   const route = routeForIssue(issue.code);
   const excerpt = excerptForIssue(issue.code, issue.message, description);
   return {
@@ -200,7 +202,7 @@ export function critiqueCopy(
   const newBuildAcceptance = options.newBuild
     ? evaluateNewBuildCopyAcceptance({ content, facts, ...(options.buyerBrief ? { buyerBrief: options.buyerBrief } : {}), ...(options.leadMagnetAssets ? { leadMagnetAssets: options.leadMagnetAssets } : {}) })
     : undefined;
-  const issues: CritiqueIssue[] = validation.issues.map((code) => ({
+  const issues: RawCritiqueIssue[] = validation.issues.map((code) => ({
     code,
     severity: validation.status === "BLOCKED" ? "BLOCK" : "REVIEW",
     message: code,
