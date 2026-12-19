@@ -1346,3 +1346,14 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Workspace-switch actions (open from history, open by ID, create a passport) now invalidate pending generation at the start of the action, before awaiting the network response. This closes the interval where an old generation response could render while a passport switch was still loading.
 - Regression coverage checks response-context binding and invalidation on switch intent.
 - Implementation: `0548d4dacffa16455b2a0662f0477d6dfa36e21d`, `67faa1c8bc2a24969b7e1c6a63dcd0551d8ba1bb`; tests: `963b69e7ade0fd4a87e89516f3f9446f06d2d595`, `70e4a7ae209b3b412a8821d00f06994645db7e72`. CI verification pending.
+
+
+## P1.73 — Put fact applicability before generation and add direct workflow navigation (2026-12-19)
+
+**Status: IMPLEMENTED ON MAIN; latest CI #4791 pending at documentation time.**
+
+- The passport workspace sequence is now explicit: passport → fact review → optional fact applicability → generation → review/export → version history and manager decision.
+- Fact applicability remains the existing domain action and existing IDs/handlers; it is now presented as a collapsed optional section before generation, with copy explaining when it is needed (complex/building facts that must be explicitly linked to a selected lot). No domain rules or authorization gates changed.
+- Primary navigation now links directly to the result/export region and to saved version history/manager review. The history section has a stable anchor and clearer title.
+- Focused UI-contract regression checks enforce the order and navigation targets. CI #4788 passed TypeScript, full tests and repository sanity for the fact-review/applicability ordering. CI #4791 (latest navigation target) is pending; do not claim it green until complete.
+- This is a focused usability refinement, not operator acceptance. Browser rendering and real manager task completion remain deferred. Next work should continue with the largest remaining user-facing friction in the canonical journey, not add unrelated capabilities.
