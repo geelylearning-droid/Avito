@@ -1,9 +1,28 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildConversionHypotheses, buildListingConversionObservation, compareConversionFeatures, compareConversionInteractions, extractListingConversionFeatures, filterListingConversionObservations } from "../src/application/content/listing-conversion-intelligence.js";
+import { buildConversionHypotheses, buildListingConversionObservation, buildListingPerformanceDiagnostics, compareConversionFeatures, compareConversionInteractions, extractListingConversionFeatures, filterListingConversionObservations } from "../src/application/content/listing-conversion-intelligence.js";
 
 const content=(id:string,title:string,description:string)=>({id,propertyId:"property-1",listingId:"listing-1",title,description,sellingPoints:[],claims:[],complianceStatus:"PASSED",createdAt:"2026-10-01T00:00:00Z"} as any);
 const windowFor=(listingId:string,views:number,contacts:number)=>({id:"window-"+listingId,listingId,from:"2026-10-01T00:00:00Z",to:"2026-10-02T00:00:00Z",views,contacts,impressions:views*3,source:"avito",capturedAt:"2026-10-02T00:00:00Z"} as any);
+
+
+test("per-listing diagnostics compare conversion stages only with fully matched peers",()=>{
+ const make=(id:string,views:number,contacts:number)=>buildListingConversionObservation({
+  listingId:"listing-"+id,
+  content:content("content-"+id,"2-комн. 50 м² центр","Преимущества: светлая. Покажем объект."),
+  property:{id:"property-"+id,propertyType:"apartment",complex:"ЖК Тест",rooms:2,areaM2:55,priceKopecks:10_000_000_00,status:"AVAILABLE",features:[],advantages:[],disadvantages:[],infrastructureFacts:[],transportFacts:[],targetAudiences:[],provenance:{},createdAt:"2026-10-01T00:00:00Z",updatedAt:"2026-10-01T00:00:00Z"} as any,
+  windows:[windowFor("listing-"+id,views,contacts)],
+  capturedAt:"2026-10-30T00:00:00Z",
+ });
+ const rows=[make("a",100,5),make("b",100,6),make("c",100,5),make("d",100,6),make("e",100,1)];
+ const result=buildListingPerformanceDiagnostics(rows);
+ const weak=result.find(x=>x.listingId==="listing-e")!;
+ assert.equal(weak.evidence,"MATCHED_DESCRIPTIVE");
+ assert.equal(weak.weakestStage,"VIEW_TO_CONTACT");
+ assert.equal(weak.peerListings,4);
+ assert.equal(weak.causalClaimAllowed,false);
+ assert.equal(result.find(x=>x.listingId==="listing-a")!.weakestStage,"NO_CLEAR_GAP");
+});
 
 test("extracts deterministic conversion features without claiming SEO or causality",()=>{
  const f=extractListingConversionFeatures({listingId:"listing-1",content:content("content-1","2-комн. 54 м² в центре","Светлая квартира с панорамным видом. Покажем объект по записи.\nПреимущества:\nРядом метро."),media:[{id:"m1",position:0,kind:"PHOTO",qualityScore:.9,attractivenessScore:.9,informationScore:.9}],leads:[{listingId:"listing-1",stage:"CONTACT",firstResponseSeconds:120,id:"lead-1",personKey:"p1",occurredAt:"2026-10-01T01:00:00Z",source:"crm"} as any]});

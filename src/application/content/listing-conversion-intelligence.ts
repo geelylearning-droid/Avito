@@ -183,6 +183,80 @@ export function compareConversionFeatures(observations:readonly ListingConversio
  }
  return signals.sort((a,b)=>Number(b.adjustedDelta!==undefined)-Number(a.adjustedDelta!==undefined)||Math.abs(b.adjustedDelta??0)-Math.abs(a.adjustedDelta??0));
 }
+
+export interface ListingPerformanceDiagnostic {
+ listingId:string;
+ contentVersionId:string;
+ capturedAt:string;
+ evidence:"MATCHED_DESCRIPTIVE"|"INSUFFICIENT_DATA"|"UNMATCHED_SEGMENT";
+ peerListings:number;
+ impressions?:number;
+ views?:number;
+ contacts?:number;
+ impressionToViewRate?:number;
+ viewToContactRate?:number;
+ peerMedianImpressionToViewRate?:number;
+ peerMedianViewToContactRate?:number;
+ weakestStage:"IMPRESSION_TO_VIEW"|"VIEW_TO_CONTACT"|"NO_CLEAR_GAP"|"INSUFFICIENT_DATA";
+ gap?:number;
+ interpretation:string;
+ recommendation:string;
+ causalClaimAllowed:false;
+}
+function listingDiagnosticSegment(row:ListingConversionObservation,medians:{sqm:Map<string,number>;total:Map<string,number>}):string|undefined{
+ const f=row.features,base=f.marketSegmentBaseKey;
+ if(!base||f.propertyType===undefined||f.complex===undefined||f.rooms===undefined||f.areaM2===undefined||f.pricePerM2Kopecks===undefined||f.priceKopecks===undefined)return undefined;
+ const relativeBand=(value:number,center:number|undefined)=>center===undefined?undefined:value/center<.85?"below-median":value/center>1.15?"above-median":"near-median";
+ const sqmBand=relativeBand(f.pricePerM2Kopecks,medians.sqm.get(base));
+ const totalBand=relativeBand(f.priceKopecks,medians.total.get(base));
+ if(!sqmBand||!totalBand)return undefined;
+ return [base,sqmBand,totalBand].join("|");
+}
+export function buildListingPerformanceDiagnostics(observations:readonly ListingConversionObservation[],minimumPeers=4):ListingPerformanceDiagnostic[]{
+ const latest=latestListingConversionObservations(observations);
+ const sqmValues=new Map<string,number[]>(),totalValues=new Map<string,number[]>();
+ for(const row of latest){const f=row.features,base=f.marketSegmentBaseKey;if(!base)continue;
+  if(f.pricePerM2Kopecks!==undefined&&f.pricePerM2Kopecks>0){const v=sqmValues.get(base)??[];v.push(f.pricePerM2Kopecks);sqmValues.set(base,v);}
+  if(f.priceKopecks!==undefined&&f.priceKopecks>0){const v=totalValues.get(base)??[];v.push(f.priceKopecks);totalValues.set(base,v);}
+ }
+ const medians={sqm:new Map([...sqmValues].map(([k,v])=>[k,median(v)!])),total:new Map([...totalValues].map(([k,v])=>[k,median(v)!]))};
+ const groups=new Map<string,ListingConversionObservation[]>();
+ for(const row of latest){const key=listingDiagnosticSegment(row,medians);if(!key)continue;const group=groups.get(key)??[];group.push(row);groups.set(key,group);}
+ return latest.map(row=>{
+  const f=row.features,p=row.performance,key=listingDiagnosticSegment(row,medians),peers=key?(groups.get(key)??[]).filter(x=>x.listingId!==row.listingId):[];
+  const ctr=p.impressions!==undefined&&p.impressions>0&&p.views!==undefined?p.views/p.impressions:undefined;
+  const vtc=p.views!==undefined&&p.views>0&&p.contacts!==undefined?p.contacts/p.views:undefined;
+  const peerCtr=peers.map(x=>x.performance.impressions!==undefined&&x.performance.impressions>0&&x.performance.views!==undefined?x.performance.views/x.performance.impressions:undefined).filter((x):x is number=>x!==undefined&&Number.isFinite(x));
+  const peerVtc=peers.map(x=>x.performance.views!==undefined&&x.performance.views>0&&x.performance.contacts!==undefined?x.performance.contacts/x.performance.views:undefined).filter((x):x is number=>x!==undefined&&Number.isFinite(x));
+  const ctrMedian=peerCtr.length>=minimumPeers?median(peerCtr):undefined,vtcMedian=peerVtc.length>=minimumPeers?median(peerVtc):undefined;
+  const ctrGap=ctr!==undefined&&ctrMedian!==undefined?ctr-ctrMedian:undefined;
+  const vtcGap=vtc!==undefined&&vtcMedian!==undefined?vtc-vtcMedian:undefined;
+  let weakestStage:ListingPerformanceDiagnostic["weakestStage"]="INSUFFICIENT_DATA";
+  let interpretation="Недостаточно данных для надёжного сравнения с похожими объявлениями.";
+  let recommendation="Накопить измерения и проверить полноту характеристик объекта и рекламной статистики.";
+  let evidence:ListingPerformanceDiagnostic["evidence"]=!key?"UNMATCHED_SEGMENT":"INSUFFICIENT_DATA";
+  if(ctrGap!==undefined||vtcGap!==undefined){
+   evidence="MATCHED_DESCRIPTIVE";
+   if(ctrGap!==undefined&&ctrGap<0&&(vtcGap===undefined||ctrGap<vtcGap)){
+    weakestStage="IMPRESSION_TO_VIEW";interpretation="Доля просмотров от показов ниже медианы сопоставимых объявлений.";
+    recommendation="Проверить первое фото, заголовок, цену относительно аналогов, видимость и условия продвижения. Эти факторы пока не разделены экспериментально.";
+   }else if(vtcGap!==undefined&&vtcGap<0){
+    weakestStage="VIEW_TO_CONTACT";interpretation="Доля контактов от просмотров ниже медианы сопоставимых объявлений.";
+    recommendation="Проверить соответствие предложения спросу, конкурентность цены, ясность условий, полноту описания и конкретность следующего шага для покупателя.";
+   }else{
+    weakestStage="NO_CLEAR_GAP";interpretation="Измеренные конверсии не ниже медианы сопоставимой группы.";
+    recommendation="Не менять объявление только ради изменения. Продолжить наблюдение и проверить качество лидов и экономику, когда появится связанная CRM-атрибуция.";
+   }
+  }
+  const gap=weakestStage==="IMPRESSION_TO_VIEW"?ctrGap:weakestStage==="VIEW_TO_CONTACT"?vtcGap:undefined;
+  return {listingId:row.listingId,contentVersionId:f.contentVersionId,capturedAt:row.capturedAt,evidence,peerListings:peers.length,
+   ...(p.impressions===undefined?{}:{impressions:p.impressions}),...(p.views===undefined?{}:{views:p.views}),...(p.contacts===undefined?{}:{contacts:p.contacts}),
+   ...(ctr===undefined?{}:{impressionToViewRate:ctr}),...(vtc===undefined?{}:{viewToContactRate:vtc}),
+   ...(ctrMedian===undefined?{}:{peerMedianImpressionToViewRate:ctrMedian}),...(vtcMedian===undefined?{}:{peerMedianViewToContactRate:vtcMedian}),
+   weakestStage,...(gap===undefined?{}:{gap}),interpretation,recommendation,causalClaimAllowed:false as const};
+ });
+}
+
 export function compareConversionInteractions(observations:readonly ListingConversionObservation[],minListingsPerArm=10,filters:ListingConversionFilters={}):ConversionInteractionSignal[]{
  const comparable=latestListingConversionObservations(filterListingConversionObservations(observations,filters)), keys=Object.keys(comparable[0]?.features.featureFlags??{}) as ConversionFeatureKey[], signals:ConversionInteractionSignal[]=[];
  for(let i=0;i<keys.length;i++){for(let j=i+1;j<keys.length;j++){const pair:[ConversionFeatureKey,ConversionFeatureKey]=[keys[i]!,keys[j]!];const known=comparable.filter(x=>x.features.featureFlags[pair[0]]!==undefined&&x.features.featureFlags[pair[1]]!==undefined&&x.performance.viewToContactRate!==undefined);const withInteraction=known.filter(x=>x.features.featureFlags[pair[0]]===true&&x.features.featureFlags[pair[1]]===true);const withoutInteraction=known.filter(x=>!(x.features.featureFlags[pair[0]]===true&&x.features.featureFlags[pair[1]]===true));const enough=withInteraction.length>=minListingsPerArm&&withoutInteraction.length>=minListingsPerArm;const withRate=enough?withInteraction.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/withInteraction.length:undefined;const withoutRate=enough?withoutInteraction.reduce((s,x)=>s+x.performance.viewToContactRate!,0)/withoutInteraction.length:undefined;signals.push({features:pair,listingsWithInteraction:withInteraction.length,listingsWithoutInteraction:withoutInteraction.length,...(withRate===undefined?{}:{withRate}),...(withoutRate===undefined?{}:{withoutRate}),...(withRate!==undefined&&withoutRate!==undefined?{delta:withRate-withoutRate}:{}),evidence:enough?"OBSERVATIONAL":"INSUFFICIENT_DATA",causalClaimAllowed:false});}}
