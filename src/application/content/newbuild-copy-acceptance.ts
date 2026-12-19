@@ -6,6 +6,7 @@ import {
   extractCtaSentences,
   type BuyerBriefInput,
   type ReadyLeadMagnet,
+  isOperationallyReadyLeadMagnet,
 } from "./description-intelligence.js";
 import { isVerifiedFactExpressedInText } from "./semantic-intelligence.js";
 
@@ -143,8 +144,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const openingHasCoreFacts = factExpressed(complex, opening) &&
     coreParametersInOpening >= 2 && !/[?？]/u.test(opening);
   const readyAssets = (input.leadMagnetAssets ?? []).filter((asset) =>
-    asset.ready && asset.approved && asset.deliverable &&
-    !!asset.deliverySla?.trim() && !!asset.deliverableSummary?.trim() &&
+    isOperationallyReadyLeadMagnet(asset, asOf) &&
     ["PRESENTATION", "PAYMENT_CALCULATION", "VIDEO"].includes(asset.kind));
   const selectedAsset = readyAssets.find((asset) => assetMatchesCopy(asset, description));
   // The SLA is verified against the configured lead-magnet asset below. Exclude
