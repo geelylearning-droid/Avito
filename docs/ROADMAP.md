@@ -914,7 +914,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.45 — Buyer Brief-aware synthetic scenario benchmark
 
-**Status: IMPLEMENTED IN PR #323; CI validation pending; human/browser acceptance remains open.**
+**Status: MERGED TO `main` IN PR #323; repository sanity, TypeScript typecheck and full test suite passed (CI run `50481089930`: 1,078 passed, 1 skipped, 0 failed); human/browser acceptance remains open.**
 
 - Extend the local deterministic Content Studio walkthrough to three distinct fictional Buyer Briefs: first purchase, family with a child, and an investor whose rental-economics evidence is intentionally incomplete.
 - Run all three existing editorial angles through the same `createReviewedVariants`, Copy Critic, Description Intelligence and new-build acceptance pipeline: nine reviewed variants, with no second generator, critic, score or storage layer.
