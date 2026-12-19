@@ -191,7 +191,7 @@ test("ready lead magnet is optional, but a promised unavailable asset blocks the
     facts,
     leadMagnetAssets: [{ kind: "VIDEO", title: "Видеообзор", ready: true, approved: true, deliverable: true }],
   });
-  assert.equal(available.verdict, "BLOCK", "boolean readiness flags without passport/operational evidence must not authorize a promised asset");
+  assert.equal(available.verdict, "REVIEW", "Description Intelligence is diagnostic; boolean flags do not establish production readiness");
   const noOffer = analyzeDescriptionIntelligence({ content: content("Кухня-гостиная 18 м². Напишите, чтобы договориться о просмотре."), facts });
   assert.equal(noOffer.quality.leadMagnet.proposed, false);
 });
