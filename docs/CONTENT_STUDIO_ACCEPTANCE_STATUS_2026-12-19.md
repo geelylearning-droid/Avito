@@ -43,3 +43,13 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Do not ask the owner to provision PostgreSQL, run commands, configure secrets, or perform technical acceptance.
 - Continue with repository-verifiable product work: close UX gaps, improve the deterministic fixture into a complete useful demo result where safe, strengthen fact-to-claim traceability, and make the output genuinely usable.
 - Runtime persistence and browser acceptance remain future evidence gates, not current blockers.
+
+
+## Interface simplification — 2026-12-19
+
+- Kept the passport-backed NEW_BUILD workflow at the top as the primary route.
+- Grouped the title/description experiment panels, financial center, competitor research and promotion-cost tools under one collapsed “Дополнительные инструменты” disclosure. Their existing DOM IDs and underlying handlers remain in place; this is progressive disclosure, not feature removal.
+- Grouped the generic manual intake and critic-feedback summary under a separate collapsed fallback disclosure. The fallback remains available for resale, rental and cases where the passport flow does not apply.
+- Kept the passport history and synthetic demo outside those collapsed secondary areas.
+- This is a source-level UI organization change. It has not been browser-accepted; no claim is made about mobile rendering or runtime behavior until a browser environment becomes available.
+- GitHub Actions run 50491270578 was triggered for the first progressive-disclosure commit; repository-sanity passed. Typecheck/tests were still running at the last observation. The subsequent manual-fallback wrapper commit did not have a separately confirmed run at the time of this note.
