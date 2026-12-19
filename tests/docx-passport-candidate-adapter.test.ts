@@ -61,3 +61,20 @@ test("rejects scope mismatches, missing locators, invalid confidence and duplica
   assert.match(result.skipped[2]?.reason ?? "", /confidence/i);
   assert.match(result.skipped[3]?.reason ?? "", /duplicate/i);
 });
+
+
+test("deduplicates equivalent field aliases by canonical fact key", () => {
+  const result = mapDocxToPassportCandidates(extraction, [
+    { locator: "block[0]", fieldKey: "property.name", scope: "COMPLEX", subjectId: "complex-1" },
+    { locator: "block[0]", fieldKey: "complex.name", scope: "COMPLEX", subjectId: "complex-1" },
+  ], {
+    sourceId: "source-doc",
+    artifactId: "artifact-doc",
+    observedAt: "2026-12-18T10:00:00.000Z",
+    createId: (kind) => kind,
+  });
+  assert.equal(result.factCandidates.length, 1);
+  assert.equal(result.factCandidates[0]?.factKey, "complex.name");
+  assert.equal(result.skipped.length, 1);
+  assert.match(result.skipped[0]?.reason ?? "", /duplicate/i);
+});

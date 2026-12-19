@@ -273,3 +273,10 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Upload download links use the returned artifact identity and captured passport ID.
 - Feature commit `4164641a5a83091d8a88d3db7bf5ed2a3188abcb`; UI regression `1d997af5f6d5531f6744edb6e749e55088aa75d8`; API regression `ae45b419305c8c13f46227763d40e8f6e574e106`.
 - CI run `50513813964` (run 4741) passed `repository-sanity` and `typecheck-and-tests`. Browser-level switch-during-upload/mapping acceptance remains deferred.
+
+
+## DOCX mapping subject integrity — 2026-12-19
+
+- Mapping UI now requires a concrete target subject for each field: exact complex, building or lot ID. It no longer assigns every building/lot fact to the first object by default.
+- Candidate adapter deduplicates by canonical fact key, document locator, scope and subject to avoid duplicate semantic facts from equivalent field aliases.
+- Focused source and adapter regressions added. CI verification pending.

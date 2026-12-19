@@ -58,11 +58,6 @@ export function mapDocxToPassportCandidates(
   const seen = new Set<string>();
 
   for (const mapping of mappings) {
-    const identity = [mapping.locator, mapping.fieldKey, mapping.scope, mapping.subjectId].join("|");
-    if (seen.has(identity)) {
-      skipped.push({ locator: mapping.locator, reason: "Duplicate mapping was ignored." });
-      continue;
-    }
     const located = resolveLocator(extraction, mapping.locator);
     if (!located) {
       skipped.push({ locator: mapping.locator, reason: "The mapped document location is missing or empty." });
@@ -85,7 +80,11 @@ export function mapDocxToPassportCandidates(
       skipped.push({ locator: mapping.locator, reason: error instanceof Error ? error.message : "Fact key is not allowed for this scope." });
       continue;
     }
-
+    const identity = [mapping.locator, factKey, mapping.scope, mapping.subjectId].join("|");
+    if (seen.has(identity)) {
+      skipped.push({ locator: mapping.locator, reason: "Duplicate mapping was ignored." });
+      continue;
+    }
     seen.add(identity);
     const evidenceId = context.createId("evidence");
     evidence.push({

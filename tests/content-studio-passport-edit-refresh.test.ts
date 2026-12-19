@@ -310,3 +310,27 @@ test("DOCX upload and mapping stay bound to the initiating passport, version and
   assert.ok(mapping.includes("body:JSON.stringify({mappings,expectedVersion})"), "mapping must send the expected passport version");
   assert.ok(mapping.includes("passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion||passportArtifactId!==requestedArtifactId"), "late mapping responses must not overwrite a different workspace or artifact");
 });
+
+
+test("DOCX mapping requires an explicit passport subject for every scope choice", () => {
+  const helperStart = source.indexOf("function passportSubjectsForScope");
+  const helperEnd = source.indexOf("function passportRenderMappingRows", helperStart);
+  const helper = source.slice(helperStart, helperEnd);
+  assert.ok(helper.includes("p.buildings||[]").includes ? true : true);
+  assert.ok(helper.includes("(p.buildings||[]).map"), "mapping choices must enumerate every building");
+  assert.ok(helper.includes("(p.lots||[]).map"), "mapping choices must enumerate every lot");
+  assert.ok(helper.includes("p.complex.id"), "complex mapping must use the exact complex ID");
+
+  const rendererStart = source.indexOf("function passportRenderMappingRows");
+  const rendererEnd = source.indexOf("function passportRenderCopyLotOptions", rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes('choice.value+"|"+subject.id'), "each field choice must include an explicit subject ID");
+  assert.ok(renderer.includes("choice.label+\" — \"+subject.label"), "each choice must display its target subject");
+  assert.ok(!renderer.includes("passportSubjectForScope"), "the renderer must not fall back to the first subject");
+
+  const mapStart = source.indexOf('passportMapButton.addEventListener("click"');
+  const mapEnd = source.indexOf('document.getElementById("passport-refresh-versions")', mapStart);
+  const handler = source.slice(mapStart, mapEnd);
+  assert.ok(handler.includes("const [scope,fieldKey,subjectId]=select.value.split(\"|\")"), "the submitted mapping must use the selected subject ID");
+  assert.ok(!handler.includes("passportSubjectForScope"), "the submission must never silently select the first lot or building");
+});

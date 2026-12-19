@@ -935,12 +935,13 @@ const passportFactChoices=[
  {value:"LOT|property.city",label:"Город квартиры",scope:"LOT"},
  {value:"LOT|property.street",label:"Адрес квартиры",scope:"LOT"}
 ];
-function passportSubjectForScope(scope){
- if(!passportWorkspaceState)return "";
- if(scope==="COMPLEX")return passportWorkspaceState.passport.complex.id;
- if(scope==="BUILDING")return passportWorkspaceState.passport.buildings[0]?.id||"";
- if(scope==="LOT")return passportWorkspaceState.passport.lots[0]?.id||"";
- return "";
+function passportSubjectsForScope(scope){
+ if(!passportWorkspaceState)return [];
+ const p=passportWorkspaceState.passport;
+ if(scope==="COMPLEX")return [{id:p.complex.id,label:p.complex.name||p.complex.id}];
+ if(scope==="BUILDING")return (p.buildings||[]).map(item=>({id:item.id,label:item.name||item.id}));
+ if(scope==="LOT")return (p.lots||[]).map(item=>({id:item.id,label:item.unitReference||item.name||item.id}));
+ return [];
 }
 function passportRenderMappingRows(blocks){
  const items=[];
@@ -950,7 +951,7 @@ function passportRenderMappingRows(blocks){
   }else if(block.text?.trim())items.push({locator:block.locator,text:block.text,kind:block.kind});
  }
  passportDocumentBlocks=items;
- const choices=passportFactChoices.filter(choice=>!!passportSubjectForScope(choice.scope));
+ const choices=passportFactChoices.flatMap(choice=>passportSubjectsForScope(choice.scope).map(subject=>({value:choice.value+"|"+subject.id,label:choice.label+" — "+subject.label})));
  passportMappingRows.innerHTML=items.map((item,index)=>'<article class="result"><div class="result-top"><span class="angle">'+esc(item.kind)+'</span><span class="muted">'+esc(item.locator)+'</span></div><p style="white-space:pre-wrap">'+esc(item.text)+'</p><select class="field" data-passport-mapping="'+index+'" data-locator="'+esc(item.locator)+'"><option value="">Не сопоставлять</option>'+choices.map(choice=>'<option value="'+esc(choice.value)+'">'+esc(choice.label)+'</option>').join("")+'</select></article>').join("")||'<p class="muted">В документе не найдено текстовых фрагментов для сопоставления.</p>';
  passportMapButton.disabled=items.length===0||choices.length===0;
 }
@@ -1424,9 +1425,8 @@ passportMapButton.addEventListener("click",async()=>{
  const mappings=[];
  passportMappingRows.querySelectorAll("[data-passport-mapping]").forEach(select=>{
   if(!select.value)return;
-  const [scope,fieldKey]=select.value.split("|");
-  const subjectId=passportSubjectForScope(scope);
-  if(subjectId)mappings.push({locator:select.dataset.locator,fieldKey,scope,subjectId});
+  const [scope,fieldKey,subjectId]=select.value.split("|");
+  if(scope&&fieldKey&&subjectId)mappings.push({locator:select.dataset.locator,fieldKey,scope,subjectId});
  });
  if(!mappings.length){passportStatus.textContent="Выберите хотя бы одно сопоставление.";return;}
  passportMapButton.disabled=true;passportStatus.textContent="Сохраняем выбранные характеристики как кандидаты…";

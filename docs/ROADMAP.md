@@ -1230,3 +1230,14 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Mapping API rejects a stale expected version. Late responses/errors cannot repaint a different passport or artifact workspace.
 - Added focused UI source regressions for upload/mapping isolation.
 - Browser-level switch-during-upload/mapping acceptance remains deferred.
+
+
+## P1.68 — Require explicit DOCX mapping subject and deduplicate canonical facts (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+
+- DOCX mapping choices enumerate every actual Complex, Building and Lot subject; each option visibly names its target and carries the exact subject ID.
+- Removed implicit first-building/first-lot selection. The submitted mapping contains the selected subject ID directly.
+- DOCX candidate adapter deduplicates by canonical fact key, locator, scope and subject, so aliases cannot create duplicate facts/evidence for the same source location.
+- Added focused UI and adapter regression coverage.
+- This prevents a document value from silently being attached to the wrong apartment in multi-lot passports.
