@@ -1,4 +1,5 @@
 import type { ContentVersion } from "../../domain/model.js";
+import type { PropertyPassportVersion } from "../../domain/property-passport.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import { validateContent } from "./content-validator.js";
 import {
@@ -22,6 +23,8 @@ export interface ReadyLeadMagnet {
   operationalEvidence?: {
     passportMediaId: string;
     passportArtifactId: string;
+    passportVersionId: string;
+    passportVersion: number;
     assetLocator: string;
     sha256: string;
     ownerId: string;
@@ -63,6 +66,41 @@ export function isOperationallyReadyLeadMagnet(asset: ReadyLeadMagnet, asOf = ne
   }
   return true;
 }
+/**
+ * Confirms that the attested media and artifact exist in the exact immutable,
+ * approved passport version selected for this copy run.
+ */
+export function isLeadMagnetBoundToPassportVersion(
+  asset: ReadyLeadMagnet,
+  version: PropertyPassportVersion | undefined,
+): boolean {
+  const evidence = asset.operationalEvidence;
+  if (!version || !evidence || version.status !== "APPROVED" ||
+      version.id !== evidence.passportVersionId ||
+      version.version !== evidence.passportVersion ||
+      version.snapshot.passportId !== version.passportId) return false;
+
+  const media = version.snapshot.media.find((item) => item.id === evidence.passportMediaId);
+  const artifact = version.snapshot.artifacts.find((item) => item.id === evidence.passportArtifactId);
+  if (!media || !artifact || media.artifactId !== artifact.id ||
+      media.rightsStatus !== "CONFIRMED" ||
+      evidence.rightsStatus !== media.rightsStatus ||
+      media.sourceId !== artifact.sourceId ||
+      !version.snapshot.sources.some((source) => source.id === artifact.sourceId)) return false;
+
+  const subjectExists = media.subjectScope === "COMPLEX"
+    ? version.snapshot.complex.id === media.subjectId
+    : media.subjectScope === "BUILDING"
+      ? version.snapshot.buildings.some((item) => item.id === media.subjectId)
+      : version.snapshot.lots.some((item) => item.id === media.subjectId);
+  if (!subjectExists || artifact.sha256.toLowerCase() !== evidence.sha256.toLowerCase()) return false;
+
+  const locatorMatches = evidence.assetLocator === "artifact:" + artifact.id ||
+    (artifact.storageRef !== undefined && evidence.assetLocator === artifact.storageRef) ||
+    (artifact.url !== undefined && evidence.assetLocator === artifact.url);
+  return locatorMatches;
+}
+
 export type BuyerBriefNeedType = "HARD_REQUIREMENT" | "PREFERENCE" | "CONCERN";
 export interface BuyerBriefInput {
   audienceContext?: string;
