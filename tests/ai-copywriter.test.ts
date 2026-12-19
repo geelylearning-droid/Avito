@@ -1429,6 +1429,7 @@ test("primary draft ranking chooses the strongest reviewed result, never a block
     issueCount = 0,
   ) => ({
     angle,
+    content: { complianceStatus: "REVIEW" },
     critique: { verdict, issues: Array.from({ length: issueCount }, () => ({})) },
     newBuildAcceptance: {
       status: "NOT_READY",
@@ -1455,6 +1456,7 @@ test("primary draft ranking chooses the strongest reviewed result, never a block
 test("primary draft ranking uses a stable editorial tie-break instead of model return order", () => {
   const make = (angle: "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT") => ({
     angle,
+    content: { complianceStatus: "REVIEW" },
     critique: { verdict: "REVIEW", issues: [] },
     newBuildAcceptance: {
       status: "NOT_READY",
