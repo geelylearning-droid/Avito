@@ -1108,3 +1108,12 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - The structured-characteristics action reads only the `data-structured-values` list inside the clicked version card; it cannot pull facts from another history entry or the active workspace.
 - The existing full-copy action remains scoped to that same card and composes its saved title, description and characteristics. Text edits still require save plus re-review before title/description/full-list export; characteristics-only copy is independent.
 - Added a focused regression assertion for the history-card characteristics action. Browser clipboard and database runtime acceptance remain deferred.
+
+
+## P1.57 — Align new-build opening prompt with first-screen acceptance (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.** Source/prompt commit `2031da86bdd56229f2dff4c70528954c8b26df6f` triggered CI run `50510085413` (run 4676); at the time of this note `repository-sanity` passed and `typecheck-and-tests` was still running. A focused prompt-contract assertion was added in subsequent commit `c28be654a5c24c1ecbc40c3023250f28efee4904`; that test-file commit has no separate reported workflow run yet.
+
+- The OpenAI copywriter instructions now explicitly require NEW_BUILD opening copy to identify the exact complex and include at least two available core unit parameters (room format/count, area, floor) in the first 200 characters; include all three when supplied and natural.
+- The hook must remain buyer-relevant and fact-grounded, never a rhetorical question. This opening is not permission to restate every structured characteristic or pad the description.
+- The rule aligns the generation prompt with the existing new-build acceptance check. No live OpenAI request was made; model output quality remains unverified.
