@@ -172,3 +172,10 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - The approval state is reconstructed from the saved version's own manager decision and acceptance data; no decision is inherited by a newly edited successor version.
 - After re-review, the status resets to NOT_REVIEWED and uses the consistent wording “approval for manual publication: not approved · Avito placement: manual”.
 - Added a focused source-level regression. Browser clipboard behavior and PostgreSQL-backed end-to-end acceptance remain deferred.
+
+
+## Structured characteristics survive edit/re-review — 2026-12-19
+
+- Fixed a version-lineage gap: a newly re-reviewed version now carries forward the structured Avito characteristics from the exact original content version's generator metadata.
+- Reopening an edited successor therefore restores its own saved characteristics, and copy-all continues to read them from that same version card.
+- Added a focused regression assertion for the review-edit persistence contract. This is repository-level verification; PostgreSQL/browser runtime acceptance remains deferred.
