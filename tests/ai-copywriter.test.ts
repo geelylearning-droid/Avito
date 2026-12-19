@@ -466,7 +466,7 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
       facts: [
         ["complexName", "ЖК Северный парк"], ["rooms", 1], ["areaM2", 33.2],
         ["floor", 2], ["floorsTotal", 24], ["kitchenAreaM2", 16.8],
-        ["bedroomAreaM2", 10.4], ["loggia", true], ["finish", "черновая"],
+        ["bedroomAreaM2", 10.4], ["loggia", "есть"], ["finish", "черновая"],
         ["priceRubles", 5140000], ["delivery", "I квартал 2028 года"],
       ] as const,
       lifestyleKeys: ["kitchenAreaM2", "bedroomAreaM2"] as const,
@@ -485,7 +485,7 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
         ["complexName", "ЖК Речной квартал"], ["rooms", 2], ["areaM2", 61.4],
         ["floor", 5], ["floorsTotal", 17], ["kitchenAreaM2", 19.6],
         ["bedroomOneAreaM2", 14.2], ["bedroomTwoAreaM2", 11.8],
-        ["storage", true], ["courtyard", "двор без машин"],
+        ["storage", "есть"], ["courtyard", "двор без машин"],
         ["finish", "white-box"], ["priceRubles", 12400000],
         ["delivery", "IV квартал 2027 года"],
       ] as const,
