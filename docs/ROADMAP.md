@@ -787,7 +787,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ### P1.34 — Buyer Brief alignment for creative copy angles
 
-**Status: IMPLEMENTED IN PR #304; CI PENDING.**
+**Status: MERGED TO `main` in PR #304; repository sanity, TypeScript typecheck and full test suite passed (CI run `50472344071`).**
 
 - A verified price/entry parameter alone does not make an INVESTMENT angle appropriate for every buyer. The supplied Buyer Brief must establish an investment or financial-analysis task.
 - First-home and family briefs therefore receive REVIEW for an INVESTMENT-labelled variant; an explicit rental/investment/financial-analysis brief may pass when the other angle checks pass.
