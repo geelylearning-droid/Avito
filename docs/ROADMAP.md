@@ -1069,3 +1069,14 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - The edit/re-review handler reads these values from that card. Without this fix, newly generated cards were source-bound but cards reopened from history were missing the attributes and could submit empty context.
 - Added a regression test covering restoration of all four source fields, including the UNKNOWN fallback for legacy records without a stored construction stage.
 - This closes the source-context handoff for both immediate editing and reopening from history. Browser/database acceptance remains deferred.
+
+
+### P1.55 — Complete export summary when reopening a saved version (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI PENDING.**
+
+- Reopening a saved passport version now restores one coherent export surface: editable title and description, the structured characteristics saved on that exact version, and a complete copy action.
+- The same surface displays the exact version ID, automated-check result, manager decision, approval for manual publication, and the fact that actual Avito placement remains manual.
+- Historical manager approval is read from the exact saved version. A new edit creates a successor version and resets its manager decision to NOT_REVIEWED and manual-publication approval to not approved.
+- The edit/re-review status now uses the same four-part vocabulary as generated exports; it no longer falls back to the ambiguous phrase “publication prohibited”.
+- Added a focused regression test for reopened export completeness and version-bound approval state. Browser clipboard and PostgreSQL runtime acceptance remain deferred.
