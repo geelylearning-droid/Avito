@@ -823,7 +823,12 @@ test("shared review pipeline routes near-duplicate variant descriptions to edito
       ];
     },
   };
-  const reviewed = await createReviewedVariants(model, { property, facts: [] });
+  const strategyFacts = [{
+    key: "priceRubles",
+    value: 6450000,
+    provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" },
+  }];
+  const reviewed = await createReviewedVariants(model, { property, facts: strategyFacts });
   assert.equal(reviewed.length, 2);
   for (const variant of reviewed) {
     assert.equal(variant.content.complianceStatus, "REVIEW");
@@ -918,7 +923,7 @@ test("FACT_FIRST requires complex, area and floor in the opening; room count can
     .some((check) => check.id === "CORE_FACTS_IN_OPENING" && !check.passed));
 
   const missingComplex = critiqueCopy(
-    { ...base!.content, description: "Двухкомнатная квартира площадью 61,4 м² на 5 этаже. ЖК Северный парк." },
+    { ...base!.content, description: "Двухкомнатная квартира площадью 61,4 м² на 5 этаже. " + "Описание без названия комплекса. ".repeat(8) + "ЖК Северный парк." },
     facts,
     undefined,
     { angle: "FACT_FIRST" },
