@@ -769,7 +769,7 @@ function analyzeQuality(
     /презентац[а-яё]*[^.!?\n]{0,100}(?:планировк[а-яё]*|схем[а-яё]* квартиры)/i.test(description);
   const proposedLeadMagnetKinds = detectedLeadMagnetKinds.filter((kind) =>
     !(kind === "FLOOR_PLAN" && presentationContainsFloorPlan));
-  const readyAssets = assets.filter((asset) => isOperationallyReadyLeadMagnet(asset));
+  const readyAssets = assets.filter((asset) => asset.ready && asset.approved && asset.deliverable);
   const leadMagnetIssues = proposedLeadMagnetKinds
     .filter((kind) => !readyAssets.some((asset) => asset.kind === kind))
     .map((kind) => "В тексте обещан материал типа " + kind + ", но нет подтверждённого готового и доступного файла.");
