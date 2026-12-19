@@ -11,12 +11,11 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     requests.push(body);
     return new Response(JSON.stringify({
       output_text: JSON.stringify({
-        variants: [{
-          angle: "FACT_FIRST",
-          title: "Квартира 42,6 м²",
-          description: "Площадь квартиры — 42,6 м².",
-          usedFactKeys: ["areaM2"],
-        }],
+        variants: [
+          { angle: "FACT_FIRST", title: "Квартира 42,6 м²", description: "Площадь квартиры — 42,6 м².", usedFactKeys: ["areaM2"] },
+          { angle: "LIFESTYLE", title: "Планировка 42,6 м²", description: "В ЖК Пример площадь квартиры составляет 42,6 м².", usedFactKeys: ["complex", "areaM2"] },
+          { angle: "INVESTMENT", title: "Объект 42,6 м²", description: "Для сравнения предложена квартира площадью 42,6 м².", usedFactKeys: ["areaM2"] },
+        ],
       }),
     }), {
       status: 200,
@@ -65,6 +64,9 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
   for (const request of requests) {
     assert.match(request.instructions, /hardRequirements are non-negotiable/i);
     assert.match(request.instructions, /do not imply it is resolved and do not invent a feature/i);
+    assert.match(request.instructions, /ANGLE STRATEGY/i);
+    assert.match(request.instructions, /different in the buyer argument and information order/i);
+    assert.match(request.instructions, /different opening argument/i);
   }
 });
 
@@ -85,12 +87,11 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
     request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
     return new Response(JSON.stringify({
       output_text: JSON.stringify({
-        variants: [{
-          angle: "FACT_FIRST",
-          title: "Квартира 56 м²",
-          description: "Площадь квартиры — 56 м².",
-          usedFactKeys: ["areaM2"],
-        }],
+        variants: [
+          { angle: "FACT_FIRST", title: "Квартира 56 м²", description: "Площадь квартиры — 56 м².", usedFactKeys: ["areaM2"] },
+          { angle: "LIFESTYLE", title: "Планировка 56 м²", description: "В этой квартире предусмотрена площадь 56 м².", usedFactKeys: ["areaM2"] },
+          { angle: "INVESTMENT", title: "Объект 56 м²", description: "Для сравнения доступна квартира площадью 56 м².", usedFactKeys: ["areaM2"] },
+        ],
       }),
     }), { status: 200, headers: { "Content-Type": "application/json" } });
   }) as typeof fetch;
