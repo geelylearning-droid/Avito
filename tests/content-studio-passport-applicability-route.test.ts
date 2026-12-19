@@ -71,12 +71,13 @@ test("passport-backed draft endpoint is authenticated and uses only the latest s
   assert.ok(body.includes('sendJson(res, 422'), "blocked passports must not generate a draft");
   assert.ok(body.includes("contentStore.saveDraft"), "generated variants must enter the existing draft store");
   assert.ok(body.includes("provenance: claim.provenance"), "response must preserve claim evidence lineage");
-  assert.ok(body.includes("не публикуются автоматически"), "generation must never publish automatically");
+  assert.ok(body.includes("managerDecision: \"NOT_REVIEWED\""), "generation must leave manager decision unreviewed");
+  assert.ok(body.includes("publicationReady: false"), "generation must never mark a draft publication-ready");
 });
 
 test("Content Studio distinguishes copy checks from employee publication approval", () => {
-  assert.ok(source.includes("проверка текста пройдена"), "UI must describe the computed status as a text check");
-  assert.ok(source.includes("публикация требует отдельного подтверждения сотрудника"), "UI must make the human publication gate explicit");
+  assert.ok(source.includes("автопроверки пройдены:"), "UI must describe automated checks separately");
+  assert.ok(source.includes("решение менеджера: не принято"), "UI must make the missing human decision explicit");
   assert.ok(!source.includes("к публикации готово:"), "UI must not imply that copy validation authorizes publication");
 });
 
