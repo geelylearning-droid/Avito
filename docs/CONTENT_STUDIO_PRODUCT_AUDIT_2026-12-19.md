@@ -227,3 +227,8 @@ The primary passport workspace now includes a recent saved-passport selector bac
 ## Passport-first intake refinement
 
 The initial create-passport action now presents only the two essential fields: ЖК name and city. Source title, building and lot references are preserved in a collapsed optional-details section, with the original field IDs and request wiring unchanged. This is a small usability reduction in the canonical NEW_BUILD path, not a change to passport validation or evidence rules. The source-level regression verifies that the optional fields remain available. Browser-level usability remains unverified.
+
+
+## Latest manager-flow simplification — default to one working draft (2026-12-19)
+
+The generation result previously expanded all three editorial variants into equal-weight cards. That forced the manager to process several alternatives even though marketing experimentation and winner selection belong to the system. The UI now puts the first system-ordered draft under **Черновик для проверки** and moves the remaining editorial alternatives into a collapsed optional section. The manager can continue by reviewing the working draft; opening or comparing the alternatives is not required. This is a presentation default only, not a conversion winner or evidence of better performance. All existing copy cards remain available, and no fact, acceptance, approval, version or export rule was relaxed. CI verification is pending.
