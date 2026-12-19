@@ -45,6 +45,10 @@ export function evaluateExecutionGate(
   if(Number.isFinite(planCreatedMs)&&Number.isFinite(nowMs)&&planCreatedMs>nowMs) reasons.push("action_plan_not_yet_valid");
   if(!context.plan.id.trim()) reasons.push("missing_action_plan_id");
   if(!context.plan.payloadHash.trim()) reasons.push("missing_payload_hash");
+  else if (context.plan.requiresApproval &&
+      computeActionPayloadHash(context.plan.payload) !== context.plan.payloadHash.toLowerCase()) {
+    reasons.push("action_payload_hash_mismatch");
+  }
 
   if (!validMoney(commitment)) reasons.push("invalid_action_commitment");
   if (!validMoney(context.committedTodayKopecks)) reasons.push("invalid_committed_today");
