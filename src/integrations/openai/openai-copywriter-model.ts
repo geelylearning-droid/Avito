@@ -25,13 +25,14 @@ export class OpenAICopywriterModel implements CopywriterModel {
         const v=item as Record<string,unknown>;
         if(!["FACT_FIRST","LIFESTYLE","INVESTMENT"].includes(String(v.angle)) || typeof v.title!=="string" || typeof v.description!=="string" || !Array.isArray(v.usedFactKeys) || !v.usedFactKeys.every(k=>typeof k==="string")) continue;
         if((input.maxTitleLength !== undefined && v.title.length>input.maxTitleLength) || v.title.trim().length===0 || v.description.trim().length===0) continue;
-        if(v.usedFactKeys.some(k=>!(k in input.allowedFacts))) continue;
+        const usedFactKeys = v.usedFactKeys as string[];
+        if(usedFactKeys.some(k=>!(k in input.allowedFacts))) continue;
         if(!v.strategyMap || typeof v.strategyMap!=="object") continue;
         const strategy = v.strategyMap as Record<string, unknown>;
         if(typeof strategy.primaryArgument!=="string" || !strategy.primaryArgument.trim() || typeof strategy.narrativeLogic!=="string" || !strategy.narrativeLogic.trim()) continue;
         if(!(strategy.buyerNeed===null || typeof strategy.buyerNeed==="string") || !(strategy.objectionAddressed===null || typeof strategy.objectionAddressed==="string")) continue;
         if(!Array.isArray(strategy.supportingFactKeys) || !strategy.supportingFactKeys.every(k=>typeof k==="string")) continue;
-        if(strategy.supportingFactKeys.length===0 || strategy.supportingFactKeys.some(k=>!v.usedFactKeys.includes(k) || !(k in input.allowedFacts))) continue;
+        if(strategy.supportingFactKeys.length===0 || strategy.supportingFactKeys.some(k=>!usedFactKeys.includes(k) || !(k in input.allowedFacts))) continue;
         const buyerNeedOptions = [
           input.buyerBrief?.primaryGoal,
           input.buyerBrief?.audienceContext,
@@ -49,7 +50,7 @@ export class OpenAICopywriterModel implements CopywriterModel {
           angle:v.angle as CopyVariant["angle"],
           title:v.title.trim(),
           description:v.description.trim(),
-          usedFactKeys:v.usedFactKeys as string[],
+          usedFactKeys,
           strategyMap:{
             buyerNeed,
             primaryArgument:strategy.primaryArgument.trim(),
