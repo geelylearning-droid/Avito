@@ -1245,7 +1245,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.68 — Keep generic draft generation separate from publication approval (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+**Status: IMPLEMENTED AND CI VERIFIED (run #4751).**
 
 - The generic `POST /api/draft` response now reports automated `copyChecksPassed` separately, sets `managerDecision: "NOT_REVIEWED"`, and always returns `publicationReady: false` for newly generated drafts.
 - Added regression coverage to prevent an automated `PASSED` result from authorizing publication.
@@ -1271,4 +1271,14 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 - The generic `POST /api/draft` result cards now visibly show the individual variant's automated text-check status, `Решение менеджера: не принято`, and `Публикация: не разрешена` immediately after generation.
 - This closes the UI gap where the API contract was safe but the immediate result cards did not visibly communicate the separate manager decision and publication prohibition. Saved-version history continues to provide the persisted manager-review controls.
-- Feature commit `4c362c620e3a93ed59b40bcca65f2770bb8c93f3`; regression commit `4865cd7234cb6ea3c16bdb6a7b613068e53a8ae0`. CI run #4751 pending.
+- Feature commit `4c362c620e3a93ed59b40bcca65f2770bb8c93f3`; regression commit `4865cd7234cb6ea3c16bdb6a7b613068e53a8ae0`. CI run #4751 passed repository sanity, TypeScript and the full test suite.
+
+
+## P1.70 — Bind generic edit saves to the originating object and successor version (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+
+- Generic generated cards now retain their originating `propertyId`; edit-save no longer relies on whichever object happens to be selected in the separate history selector.
+- After the server creates an immutable successor version, the UI requires a distinct returned `versionId`, refreshes the history for the originating property, selects that property, and identifies the new version to the operator.
+- This prevents a successful save from refreshing the wrong object's history or silently leaving the editor bound to the predecessor version. Existing store behavior remains: successor version is REVIEW, original version and its append-only manager decision remain attached to the original ID, and New Build Acceptance is not inherited.
+- Feature commit `8220ae9a2daf516c759b883e9e14a755fd766e5d`; regression commit `dc72d62c77195bd48d35723b40e418f87044c01e`. CI run #4760 pending.
