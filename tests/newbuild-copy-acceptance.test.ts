@@ -119,7 +119,7 @@ test("complete evidence-backed new-build draft can pass the 9-of-10 publication 
   assert.equal(report.hardBlockers.length, 0);
 });
 
-test("new-build acceptance allows a truthful specific CTA when no ready lead magnet exists", () => {
+test("new-build acceptance blocks a generic CTA when no primary lead magnet is ready", () => {
   const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат, чтобы уточнить, подходит ли IV квартал 2027 для вашего плана переезда.";
   const report = evaluateNewBuildCopyAcceptance({
     content: content(description, "Пара, которой нужна отдельная спальня"),
@@ -133,11 +133,11 @@ test("new-build acceptance allows a truthful specific CTA when no ready lead mag
     leadMagnetAssets: [],
     passportVersion,
   });
-  assert.equal(report.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, true);
-  assert.equal(report.checks.find((check) => check.id === "L2_VALUE_AND_SLA")?.passed, true);
-  assert.equal(report.hardBlockers.includes("ready_lead_magnet_missing"), false);
+  assert.equal(report.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
+  assert.equal(report.checks.find((check) => check.id === "L2_VALUE_AND_SLA")?.passed, false);
+  assert.equal(report.hardBlockers.includes("primary_lead_magnet_missing"), true);
   assert.equal(report.hardBlockers.includes("unverified_lead_magnet_promise"), false);
-  assert.equal(report.status, "READY", JSON.stringify({ score: report.score, checks: report.checks, blockers: report.hardBlockers }));
+  assert.equal(report.status, "NOT_READY", JSON.stringify({ score: report.score, checks: report.checks, blockers: report.hardBlockers }));
 });
 
 test("new-build acceptance blocks a generic CTA even when the approved asset and SLA are present", () => {
@@ -347,6 +347,7 @@ test("Metropol reference case stays non-publishable when core passport evidence 
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:delivery"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:deal"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:finish"));
+  assert.ok(report.hardBlockers.includes("primary_lead_magnet_missing"));
   assert.ok(!report.hardBlockers.includes("unverified_lead_magnet_promise"));
   assert.ok(report.managerQuestions.some((question) => question.includes("срок сдачи")));
 });
