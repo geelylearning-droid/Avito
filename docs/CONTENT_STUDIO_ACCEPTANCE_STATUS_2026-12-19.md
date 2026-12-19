@@ -220,3 +220,12 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - A further read-model/UI guard is implemented: version history compares the exact source passport version with the current latest version. If the passport advances after approval, the historical approval remains auditable but manual-publication eligibility is withdrawn.
 - Unit and PostgreSQL migration-chain regressions cover the current/stale history state. Final CI run 50511001523 (run 4694) is pending.
 - No browser acceptance or external Avito publication is claimed.
+
+
+## Unified publication status across operator views — 2026-12-19
+
+- One shared client-side status function now drives the passport export card, saved-version history and reopened historical editor.
+- Manual-publication eligibility requires PASSED + New Build Acceptance READY with zero hard blockers + manager APPROVED + current source passport.
+- History explicitly renders the eligibility state; the approval button uses the same readiness and source freshness gates.
+- CI run 50511481453 (run 4699) is pending final TypeScript/test completion; repository-sanity passed.
+- Browser/operator acceptance and actual Avito placement remain deferred/manual.
