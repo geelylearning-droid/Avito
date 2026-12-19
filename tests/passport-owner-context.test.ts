@@ -91,12 +91,15 @@ test("owner context reaches the OpenAI request but remains separate from allowed
       usedFactKeys: ["areaM2"],
       strategyMap: { buyerNeed: null, primaryArgument: "Подтверждённая площадь для сравнения",
         supportingFactKeys: ["areaM2"], objectionAddressed: null,
-        narrativeLogic: "Сначала показать параметр объекта, затем оставить простой следующий шаг" },
+        narrativeLogic: "Сначала показать параметр объекта, затем оставить простой следующий шаг",
+        buyerHypothesis: { statement: "Возможно, покупатель сравнивает варианты по срокам сдачи и первоначальному взносу", evidenceReferences: ["source-owner"], confidence: "LOW" } },
     }] }) }), { status: 200, headers: { "Content-Type": "application/json" } });
   }) as typeof fetch;
   try {
     const model = new OpenAICopywriterModel("test-api-key", "test-model");
-    await model.generate({ allowedFacts: { areaM2: 42 }, requiredAngles: ["FACT_FIRST"], ownerContext });
+    const variants = await model.generate({ allowedFacts: { areaM2: 42 }, requiredAngles: ["FACT_FIRST"], ownerContext });
+    assert.equal(variants[0]?.strategyMap?.buyerHypothesis?.confidence, "LOW");
+    assert.deepEqual(variants[0]?.strategyMap?.buyerHypothesis?.evidenceReferences, ["source-owner"]);
   } finally { globalThis.fetch = originalFetch; }
   assert.ok(request);
   const payload = JSON.parse(request!.input) as { allowedFacts: Record<string, number>; ownerContext: typeof ownerContext };
