@@ -1185,3 +1185,98 @@ test("passport copywriter passes verified lot characteristics to description ove
     "Предчистовая отделка",
   ]);
 });
+
+
+test("approved passport lead magnet reaches the existing copywriter and immutable content provenance", async () => {
+  const base = passport();
+  const version = {
+    ...versionFromPassport({
+      ...base,
+      schemaVersion: "1.1",
+      artifacts: [{
+        id: "artifact-lead-magnet",
+        sourceId: "source-1",
+        storageRef: "artifact:artifact-lead-magnet",
+        mediaType: "application/pdf",
+        sha256: "b".repeat(64),
+        byteSize: 2048,
+        capturedAt: timestamp,
+      }],
+      media: [{
+        id: "media-lead-magnet",
+        subjectScope: "COMPLEX" as const,
+        subjectId: "complex-1",
+        kind: "PRESENTATION" as const,
+        sourceId: "source-1",
+        artifactId: "artifact-lead-magnet",
+        rightsStatus: "CONFIRMED" as const,
+        rightsConfirmedBy: "manager-1",
+        rightsConfirmedAt: timestamp,
+        displayLabel: "Презентация ЖК с планировками",
+        leadMagnet: {
+          ownerId: "operator-1",
+          approvalStatus: "APPROVED" as const,
+          approvedBy: "manager-1",
+          approvedAt: timestamp,
+          validUntil: "2027-01-31T23:59:59.999Z",
+          deliveryChannels: ["AVITO_CHAT"] as const,
+          deliverableSummary: "Готовая презентация с планировками и условиями покупки",
+          sla: {
+            duration: "15 минут",
+            confirmedBy: "manager-1",
+            confirmedAt: timestamp,
+            processRef: "ops/avito-chat/presentation-v1",
+          },
+        },
+      }],
+      applicability: [{
+        id: "app-complex-name-lot-1",
+        factId: "fact-complex-1",
+        targetScope: "LOT" as const,
+        targetSubjectIds: ["lot-1"],
+        evidenceId: "evidence-1",
+        rationale: "Подтверждена идентичность выбранного ЖК.",
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+      }],
+    }),
+    status: "APPROVED" as const,
+    approvedBy: "manager-1",
+    approvedAt: timestamp,
+  } satisfies PropertyPassportVersion;
+
+  let observedLeadMagnets: unknown;
+  const model: CopywriterModel = {
+    async generate(input) {
+      observedLeadMagnets = input.leadMagnetAssets;
+      return [
+        { angle: "FACT_FIRST", title: "Квартира 42,6 м² в ЖК Пример", description: "ЖК Пример. Площадь — 42,6 м². Лот в продаже.", usedFactKeys: ["complex", "areaM2", "availability"] },
+        { angle: "LIFESTYLE", title: "Лот в ЖК Пример", description: "ЖК Пример. Лот в продаже.", usedFactKeys: ["complex", "availability"] },
+        { angle: "INVESTMENT", title: "Квартира в ЖК Пример", description: "Подтверждённый статус — в продаже.", usedFactKeys: ["availability"] },
+      ];
+    },
+  };
+
+  const result = await generateNewBuildVariantsFromLatestPassport(
+    { async getLatestVersion() { return version; } },
+    model,
+    { passportId: version.passportId, selectedLotId: "lot-1", constructionStage: "UNDER_CONSTRUCTION" },
+  );
+
+  assert.equal(result.status, "READY_TO_GENERATE");
+  assert.equal(result.variants.length, 3);
+  assert.deepEqual(observedLeadMagnets, [{
+    kind: "PRESENTATION",
+    title: "Презентация ЖК с планировками",
+    ready: true,
+    approved: true,
+    deliverable: true,
+    deliverySla: "В течение 15 минут",
+    deliverableSummary: "Готовая презентация с планировками и условиями покупки",
+  }]);
+  const attestation = result.variants[0]?.content.generator.leadMagnetAttestations?.[0];
+  assert.equal(attestation?.operationalEvidence?.passportVersionId, version.id);
+  assert.equal(attestation?.operationalEvidence?.passportVersion, version.version);
+  assert.equal(attestation?.operationalEvidence?.passportArtifactId, "artifact-lead-magnet");
+  assert.equal(attestation?.operationalEvidence?.ownerId, "operator-1");
+});
