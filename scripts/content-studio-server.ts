@@ -2605,7 +2605,7 @@ const server = createServer(async (req, res) => {
     }
 
     const passportMediaMatch = req.method === "POST"
-      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)\\/media$/.exec(req.url ?? "")
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/media$/.exec(req.url ?? "")
       : null;
     if (passportMediaMatch) {
       if (!pool) { sendJson(res,503,{error:"Хранилище паспорта недоступно."});return; }
