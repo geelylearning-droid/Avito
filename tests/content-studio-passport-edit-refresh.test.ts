@@ -127,7 +127,7 @@ test("passport edits stay bound to the exact source passport snapshot and lot", 
 
 
 test("reopening a saved passport version restores its source context onto the edit card", () => {
-  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-export-saved-title="\'+esc(version.title)');
+  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-passport-source-current="\'');
   assert.ok(historyStart >= 0, "history editor card must be rendered");
   const historyCard = source.slice(historyStart, historyStart + 1800);
   for (const [attribute, metadata] of [
@@ -150,7 +150,7 @@ test("full Avito export uses characteristics stored on the exact content version
   const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
   const renderer = source.slice(rendererStart, rendererEnd);
   assert.ok(renderer.includes("context.displayedCharacteristics||[]"), "generated variant export must render characteristics from its own source context");
-  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-export-saved-title="\'+esc(version.title)');
+  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-passport-source-current="\'');
   const historyCard = source.slice(historyStart, historyStart + 2200);
   assert.ok(historyCard.includes("meta.displayedCharacteristics||[]"), "reopened historical versions must restore their saved characteristics");
   const copyStart = source.indexOf('const value=kind==="title"');
@@ -162,7 +162,7 @@ test("full Avito export uses characteristics stored on the exact content version
 
 
 test("reopened passport version restores a complete export and review summary", () => {
-  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-export-saved-title="\'+esc(version.title)');
+  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-passport-source-current="\'');
   const historyEnd = source.indexOf('document.getElementById("passport-copy-status")', historyStart);
   const historyCard = source.slice(historyStart, historyEnd);
   assert.ok(historyCard.includes("data-version-export-status"), "reopened versions must show their export status");
@@ -196,7 +196,7 @@ test("Avito export refuses unsaved text edits until the exact version is re-revi
   const renderer = source.slice(rendererStart, rendererEnd);
   assert.ok(renderer.includes('data-export-saved-title='), "generated cards must retain the saved title baseline");
   assert.ok(renderer.includes('data-export-saved-description='), "generated cards must retain the saved description baseline");
-  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-export-saved-title="\'+esc(version.title)');
+  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-passport-source-current="\'');
   assert.ok(historyStart >= 0, "reopened history cards must restore their saved text baseline");
   const copyStart = source.indexOf('const value=kind==="title"');
   const copyEnd = source.indexOf('if(typeof value!=="string"', copyStart);
