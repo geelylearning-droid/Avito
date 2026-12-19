@@ -24,6 +24,8 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
     for (const variant of scenario.variants) {
       assert.ok(variant.strategyMap);
       assert.equal(variant.strategyMap.buyerNeed, scenario.fixture.buyerBrief.primaryGoal);
+      const displayedArea = String(scenario.fixture.property.areaM2).replace(".", ",") + " м²";
+      assert.ok(!variant.description.includes(displayedArea), "description must add value instead of repeating structured total area");
       assert.ok(variant.strategyMap.primaryArgument.length > 20);
       assert.ok(variant.strategyMap.narrativeLogic.length > 20);
       assert.deepEqual(variant.strategyMap.supportingFactKeys, variant.usedFacts.map((fact) => fact.claim.split("=")[0]));
