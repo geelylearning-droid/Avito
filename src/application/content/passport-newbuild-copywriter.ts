@@ -288,6 +288,19 @@ export async function generateNewBuildVariantsFromLatestPassport(
     return { ...prepared, variants: [] };
   }
   const variants = await createReviewedVariants(model, prepared.input);
+  const requiredAngles = ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"] as const;
+  const returnedAngles = new Set(variants.map((variant) => variant.angle));
+  const missingAngles = requiredAngles.filter((angle) => !returnedAngles.has(angle));
+  if (missingAngles.length > 0) {
+    prepared.issues.push({
+      code: "copy_variant_set_incomplete",
+      severity: "REVIEW",
+      message: "Генератор вернул не все три обязательных угла подачи. Отсутствуют: " + missingAngles.join(", ") + ". Набор нельзя считать полноценным результатом.",
+    });
+    for (const variant of variants) {
+      if (variant.content.complianceStatus === "PASSED") variant.content.complianceStatus = "REVIEW";
+    }
+  }
   if (prepared.intakeStatus !== "READY") {
     for (const variant of variants) {
       if (variant.content.complianceStatus === "PASSED") variant.content.complianceStatus = "REVIEW";
