@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
+
+test("passport readiness endpoint reuses the exact generation preflight without calling the model", () => {
+  const authGate = source.indexOf("if (authConfigured && !isValidBasicAuth");
+  const route = source.indexOf("const passportReadinessMatch");
+  const end = source.indexOf("const passportArtifactMatch", route);
+  const body = source.slice(route, end);
+  assert.ok(route > authGate, "readiness must remain behind the existing auth gate");
+  assert.ok(body.includes('req.method === "GET"'), "readiness must be read-only");
+  assert.ok(body.includes("getLatestVersion"), "readiness must use the latest persisted passport version");
+  assert.ok(body.includes("preparePassportNewBuildCopywriterInput"), "readiness must reuse the generation preflight");
+  assert.ok(body.includes("selectedLotId"), "readiness must target one selected lot");
+  assert.ok(body.includes("constructionStage"), "readiness must use the selected construction stage");
+  assert.ok(body.includes("verifiedFactsCount"), "response must show how many trusted facts reach the copywriter");
+  assert.ok(!body.includes("OpenAICopywriterModel"), "preflight must not initialize or call the model");
+});
+
+test("passport generation screen refreshes a manager-facing readiness summary on lot and stage changes", () => {
+  assert.ok(source.includes('id="passport-copy-readiness"'), "generation form must expose the readiness panel");
+  assert.ok(source.includes('id="passport-copy-lot").addEventListener("change",passportRefreshCopyReadiness)'), "changing lot must refresh readiness");
+  assert.ok(source.includes('id="passport-copy-stage").addEventListener("change",passportRefreshCopyReadiness)'), "changing construction stage must refresh readiness");
+  assert.ok(source.includes("ГЕНЕРАЦИЯ ЗАБЛОКИРОВАНА"), "blocking issues must be shown before generation");
+  assert.ok(source.includes("После генерации варианты отдельно проходят Copy Critic и New Build Acceptance"), "preflight must be distinct from final copy review");
+});
