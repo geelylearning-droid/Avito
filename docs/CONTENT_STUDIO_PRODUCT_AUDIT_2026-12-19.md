@@ -232,3 +232,12 @@ The initial create-passport action now presents only the two essential fields: �
 ## Latest manager-flow simplification — default to one working draft (2026-12-19)
 
 The generation result previously expanded all three editorial variants into equal-weight cards. That forced the manager to process several alternatives even though marketing experimentation and winner selection belong to the system. The UI now puts the first system-ordered draft under **Черновик для проверки** and moves the remaining editorial alternatives into a collapsed optional section. The manager can continue by reviewing the working draft; opening or comparing the alternatives is not required. This is a presentation default only, not a conversion winner or evidence of better performance. All existing copy cards remain available, and no fact, acceptance, approval, version or export rule was relaxed. CI verification is pending.
+
+
+## Developer website intake — first operator path
+
+The passport creation flow can now optionally register an official developer website as an `OFFICIAL_DEVELOPER` source. From an opened passport, the manager can run a collapsed optional collection action. It uses the existing bounded, same-origin collector and saves an immutable successor DRAFT with raw HTML evidence and extracted CANDIDATE facts.
+
+Scope is deliberately conservative: only the fetched seed page is assigned to the ЖК's Complex subject. This assignment survives a seed-page redirect. Discovered internal pages are retained as source artifacts but are not assigned to a building or lot without an explicit mapping. No extracted value is automatically verified, and collection does not approve the passport.
+
+Repository implementation is committed; CI for the latest code slice is running. Live PostgreSQL migration/application, browser usability, and a real authorized developer-site crawl remain unverified. The next useful increment is a concise mapping step for discovered pages, not more collection breadth.
