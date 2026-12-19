@@ -36,6 +36,7 @@ function evaluateAngleConformance(
   angle: CopyAngle,
   content: ContentVersion,
   facts: readonly VerifiedPropertyFact[],
+  buyerBrief?: BuyerBriefInput,
 ): AngleConformanceReport {
   const text = content.description;
   const opening = text.slice(0, 200);
@@ -86,9 +87,24 @@ function evaluateAngleConformance(
     const unsupportedReturnLanguage = /(?:доходност[ьи]|окупаемост[ьи]|гарантированн[а-яё]*\s+(?:доход|доходност|прибыл)|пассивн[а-яё]*\s+доход|рост\s+стоимост[ьи]|арендн[а-яё]*\s+доход)/i.test(text) &&
       !facts.some((fact) => isTrustedAngleFact(fact) && /(?:rent|rental|yield|roi|return|income|priceGrowth)/i.test(fact.key) && isVerifiedFactExpressedInText(fact, text));
     hasAngleEvidence = entryFacts.length > 0 || unsupportedReturnLanguage;
+    const buyerGoalText = [
+      buyerBrief?.primaryGoal,
+      buyerBrief?.audienceContext,
+      ...(buyerBrief?.hardRequirements ?? []),
+      ...(buyerBrief?.preferences ?? []),
+      ...(buyerBrief?.concerns ?? []),
+    ].filter(Boolean).join(" ");
+    // JavaScript \\w is ASCII-only; use explicit Cyrillic ranges for Russian buyer briefs.
+    const buyerGoalSupportsInvestment = /(?:инвестиц|инвестор|доходност|окупаемост|арендн[а-яё]*\s+доход|сдава[а-яё]*\s+в\s+аренд|для\s+сдач[а-яё]*\s+в\s+аренд|финансов[а-яё]*\s+анализ|цен[а-яё]*\s+входа|инвестиц[а-яё]*\s+цел)/i.test(buyerGoalText);
     checks = [
       { id: "KNOWN_ENTRY_PARAMETER", passed: entryFacts.length > 0, evidence: entryFacts.map((fact) => "fact:" + fact.key), failure: "Инвестиционный угол должен опираться хотя бы на один известный параметр входа: цену, стоимость за м² или подтверждённый взнос." },
       { id: "NO_UNSUPPORTED_RETURN_PROMISE", passed: !unsupportedReturnLanguage, evidence: unsupportedReturnLanguage ? [] : ["no unsupported rent/yield/return promise detected"], failure: "Уберите неподтверждённые обещания дохода, аренды, окупаемости или роста стоимости." },
+      ...(buyerBrief ? [{
+        id: "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE",
+        passed: buyerGoalSupportsInvestment,
+        evidence: buyerGoalSupportsInvestment ? ["buyer brief contains an explicit investment or financial-analysis goal"] : [],
+        failure: "Инвестиционный угол не подтверждён задачей покупателя из Buyer Brief. Не подменяйте его основной сценарий инвестиционной аргументацией.",
+      }] : []),
     ];
   }
   const passed = checks.every((check) => check.passed);
@@ -115,7 +131,7 @@ export function critiqueCopy(
     ...(options.leadMagnetAssets ? { leadMagnetAssets: options.leadMagnetAssets } : {}),
     ...(options.displayedCharacteristics ? { displayedCharacteristics: options.displayedCharacteristics } : {}),
   });
-  const angleConformance = options.angle ? evaluateAngleConformance(options.angle, content, facts) : undefined;
+  const angleConformance = options.angle ? evaluateAngleConformance(options.angle, content, facts, options.buyerBrief) : undefined;
   const newBuildAcceptance = options.newBuild
     ? evaluateNewBuildCopyAcceptance({ content, facts, ...(options.buyerBrief ? { buyerBrief: options.buyerBrief } : {}), ...(options.leadMagnetAssets ? { leadMagnetAssets: options.leadMagnetAssets } : {}) })
     : undefined;

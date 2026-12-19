@@ -783,3 +783,15 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Regression covers ordinary body wording («получить больше пространства», «получить ключи») alongside one real chat CTA.
 - This is a deterministic phrase/sentence heuristic, not semantic proof that a CTA is useful or buyer-specific. P1.32 generic-CTA checks remain separate.
 - No new evaluator, score, storage, live model call, API spend or publication action.
+
+
+### P1.34 — Buyer Brief alignment for creative copy angles
+
+**Status: IMPLEMENTED IN PR #304; CI PENDING.**
+
+- A verified price/entry parameter alone does not make an INVESTMENT angle appropriate for every buyer. The supplied Buyer Brief must establish an investment or financial-analysis task.
+- First-home and family briefs therefore receive REVIEW for an INVESTMENT-labelled variant; an explicit rental/investment/financial-analysis brief may pass when the other angle checks pass.
+- Distinguish “buying a first home instead of renting” from a buy-to-let or rental-income objective.
+- Use explicit Cyrillic ranges in Russian intent patterns; JavaScript `\\w` does not match Cyrillic letters.
+- The check diagnoses angle fit only. It does not block the entire listing, change the five-criterion score, override publication hard blockers, or predict conversion.
+- Offline synthetic regression only; no live model, API spend, account connection or publication action.

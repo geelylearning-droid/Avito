@@ -235,3 +235,8 @@ Do not average the seven diagnostic dimensions into a new score or convert heuri
 - CTA examples ask for clarification of a stated concern; they do not promise a calculation, presentation, checklist, verified route, response time or other unregistered deliverable.
 - These examples are reference targets for human review only. The current offline tests verify prompt-policy presence and diagnostic wiring; they do not verify that a live model will produce these texts. No live API call or spend is authorized.
 
+
+
+### Buyer Brief / investment-angle alignment
+
+A price fact is an entry parameter, not proof that the buyer has an investment task. The synthetic first-home and family briefs must not receive an investment-framed variant merely because price is known. A brief that explicitly asks for rental/investment evaluation or financial analysis may support the INVESTMENT angle, while missing rental, vacancy and operating-cost evidence remains visible as a due-diligence gap. “Buying instead of renting” describes a first-home purchase and is not, by itself, investment intent. The deterministic check is a conservative editorial diagnostic, not a conversion predictor.
