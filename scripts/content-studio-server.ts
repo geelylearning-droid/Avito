@@ -699,6 +699,7 @@ function wireCardActions(){
 async function openPassportForHistory(passportId){
  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId),{cache:"no-store"});
  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось открыть паспорт");
+ passportGenerationRequestSequence++;
  passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version};
  const docx=(data.passport.artifacts||[]).find(a=>a.mediaType==="application/vnd.openxmlformats-officedocument.wordprocessingml.document");
  passportArtifactId=docx?.id||"";
@@ -947,7 +948,7 @@ finally{button.disabled=false;button.textContent="Создать 3 вариан�
 const passportCreateButton=document.getElementById("passport-create"),passportUploadButton=document.getElementById("passport-upload"),passportMapButton=document.getElementById("passport-map");
 const passportStatus=document.getElementById("passport-workspace-status"),passportUploadFields=document.getElementById("passport-upload-fields"),passportReviewFields=document.getElementById("passport-review-fields");
 const passportMappingRows=document.getElementById("passport-mapping-rows"),passportCandidateResults=document.getElementById("passport-candidate-results"),passportVersionHistory=document.getElementById("passport-version-history");
-let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0,passportFactRegistryRequestSequence=0;
+let passportWorkspaceState=null,passportArtifactId="",passportDocumentBlocks=[],passportVersionsRefreshSequence=0,passportFactRegistryRequestSequence=0,passportGenerationRequestSequence=0;
 let passportCopyReadinessBlocked=true,passportCopyReadinessRequest=0;
 const passportFactChoices=[
  {value:"COMPLEX|property.name",label:"Название ЖК",scope:"COMPLEX"},
@@ -1160,11 +1161,15 @@ async function passportGenerateFromSelectedLot(){
  if(!passportWorkspaceState){status.textContent="Сначала откройте паспорт.";return;}
  const selectedLotId=document.getElementById("passport-copy-lot").value;
  if(!selectedLotId){status.textContent="Выберите квартиру.";return;}
+ const requestedPassportId=passportWorkspaceState.passportId;
+ const requestedPassportVersion=passportWorkspaceState.version;
+ const requestedConstructionStage=document.getElementById("passport-copy-stage").value;
+ const requestSequence=++passportGenerationRequestSequence;
  const button=document.getElementById("passport-copy-generate");button.disabled=true;status.textContent="Проверяем паспорт и готовим варианты…";results.innerHTML="";
  try{
   const response=await fetch("/api/property-passport/draft",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
-   passportId:passportWorkspaceState.passportId,selectedLotId,
-   constructionStage:document.getElementById("passport-copy-stage").value,
+   passportId:requestedPassportId,selectedLotId,
+   constructionStage:requestedConstructionStage,
    audience:document.getElementById("passport-copy-audience").value.trim(),
    buyerAudienceContext:document.getElementById("passport-copy-buyer-context").value.trim(),
    buyerPrimaryGoal:document.getElementById("passport-copy-buyer-goal").value.trim(),
@@ -1172,7 +1177,9 @@ async function passportGenerateFromSelectedLot(){
    buyerPreferences:document.getElementById("passport-copy-buyer-preferences").value,
    buyerConcerns:document.getElementById("passport-copy-buyer-concerns").value
   })});
-  const data=await response.json();if(!response.ok){
+  const data=await response.json();
+  if(requestSequence!==passportGenerationRequestSequence||passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==requestedPassportVersion||document.getElementById("passport-copy-lot").value!==selectedLotId||document.getElementById("passport-copy-stage").value!==requestedConstructionStage)return;
+  if(!response.ok){
    status.textContent=data.error||"Генерация заблокирована.";
    results.innerHTML=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
    return;
@@ -1183,8 +1190,8 @@ async function passportGenerateFromSelectedLot(){
   const structuredCard='<article class="result" data-structured-characteristics><h3>Характеристики для Avito</h3><p class="hint">Эти значения получены из подтверждённых фактов выбранной квартиры. Переносите их в структурированные поля объявления, а не дублируйте все значения в описании.</p><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>';
   results.innerHTML=issueCards+structuredCard+passportRenderVariantComparison(data.variants||[])+(data.variants||[]).map(variant=>passportRenderCopyVariant(variant,data.saved,{passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:data.selectedLotId,constructionStage:data.constructionStage,displayedCharacteristics:data.displayedCharacteristics||[]})).join("");
  wireCriticFeedback(results);
- }catch(error){status.textContent=error.message||"Не удалось создать объявление.";}
- finally{button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0||passportCopyReadinessBlocked;}
+ }catch(error){if(requestSequence===passportGenerationRequestSequence&&passportWorkspaceState?.passportId===requestedPassportId)status.textContent=error.message||"Не удалось создать объявление.";}
+ finally{if(requestSequence===passportGenerationRequestSequence)button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0||passportCopyReadinessBlocked;}
 }
 function passportFormatValue(value){
  if(value===null||value===undefined)return "—";
@@ -1327,8 +1334,8 @@ passportCopyResults.addEventListener("click",async(event)=>{
 });
 
 document.getElementById("passport-copy-generate").addEventListener("click",passportGenerateFromSelectedLot);
-document.getElementById("passport-copy-lot").addEventListener("change",passportRefreshCopyReadiness);
-document.getElementById("passport-copy-stage").addEventListener("change",passportRefreshCopyReadiness);
+document.getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;passportRefreshCopyReadiness();});
+document.getElementById("passport-copy-stage").addEventListener("change",()=>{passportGenerationRequestSequence++;passportRefreshCopyReadiness();});
 document.getElementById("passport-facts-version").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-scope").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-status").addEventListener("change",passportRefreshFactRegistry);
@@ -1421,7 +1428,8 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
  try{
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId),{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось открыть паспорт");
-  passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version};
+  passportGenerationRequestSequence++;
+ passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version};
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
   passportRenderReviewCards(data.passport.facts||[]);
   passportRenderApplicability();
@@ -1446,6 +1454,7 @@ passportCreateButton.addEventListener("click",async()=>{
   };
   const response=await fetch("/api/property-passport",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось создать паспорт");
+  passportGenerationRequestSequence++;
   passportWorkspaceState={passportId:data.passportId,sourceId:data.sourceId,passport:data.passport,version:data.version.version};
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;passportRenderDocxArtifactOptions();
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
