@@ -22,6 +22,8 @@ test("per-listing diagnostics compare conversion stages only with fully matched 
  assert.equal(weak.peerListings,4);
  assert.equal(weak.causalClaimAllowed,false);
  assert.equal(result.find(x=>x.listingId==="listing-a")!.weakestStage,"NO_CLEAR_GAP");
+ const lowVolume=buildListingPerformanceDiagnostics([make("low",10,1),...rows.slice(0,4)]).find(x=>x.listingId==="listing-low")!;
+ assert.equal(lowVolume.weakestStage,"INSUFFICIENT_DATA");
 });
 
 test("extracts deterministic conversion features without claiming SEO or causality",()=>{

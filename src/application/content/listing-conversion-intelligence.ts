@@ -212,7 +212,7 @@ function listingDiagnosticSegment(row:ListingConversionObservation,medians:{sqm:
  if(!sqmBand||!totalBand)return undefined;
  return [base,sqmBand,totalBand].join("|");
 }
-export function buildListingPerformanceDiagnostics(observations:readonly ListingConversionObservation[],minimumPeers=4):ListingPerformanceDiagnostic[]{
+export function buildListingPerformanceDiagnostics(observations:readonly ListingConversionObservation[],minimumPeers=4,minimumImpressions=100,minimumViews=30):ListingPerformanceDiagnostic[]{
  const latest=latestListingConversionObservations(observations);
  const sqmValues=new Map<string,number[]>(),totalValues=new Map<string,number[]>();
  for(const row of latest){const f=row.features,base=f.marketSegmentBaseKey;if(!base)continue;
@@ -224,10 +224,10 @@ export function buildListingPerformanceDiagnostics(observations:readonly Listing
  for(const row of latest){const key=listingDiagnosticSegment(row,medians);if(!key)continue;const group=groups.get(key)??[];group.push(row);groups.set(key,group);}
  return latest.map(row=>{
   const f=row.features,p=row.performance,key=listingDiagnosticSegment(row,medians),peers=key?(groups.get(key)??[]).filter(x=>x.listingId!==row.listingId):[];
-  const ctr=p.impressions!==undefined&&p.impressions>0&&p.views!==undefined?p.views/p.impressions:undefined;
-  const vtc=p.views!==undefined&&p.views>0&&p.contacts!==undefined?p.contacts/p.views:undefined;
-  const peerCtr=peers.map(x=>x.performance.impressions!==undefined&&x.performance.impressions>0&&x.performance.views!==undefined?x.performance.views/x.performance.impressions:undefined).filter((x):x is number=>x!==undefined&&Number.isFinite(x));
-  const peerVtc=peers.map(x=>x.performance.views!==undefined&&x.performance.views>0&&x.performance.contacts!==undefined?x.performance.contacts/x.performance.views:undefined).filter((x):x is number=>x!==undefined&&Number.isFinite(x));
+  const ctr=p.impressions!==undefined&&p.impressions>=minimumImpressions&&p.views!==undefined?p.views/p.impressions:undefined;
+  const vtc=p.views!==undefined&&p.views>=minimumViews&&p.contacts!==undefined?p.contacts/p.views:undefined;
+  const peerCtr=peers.map(x=>x.performance.impressions!==undefined&&x.performance.impressions>=minimumImpressions&&x.performance.views!==undefined?x.performance.views/x.performance.impressions:undefined).filter((x):x is number=>x!==undefined&&Number.isFinite(x));
+  const peerVtc=peers.map(x=>x.performance.views!==undefined&&x.performance.views>=minimumViews&&x.performance.contacts!==undefined?x.performance.contacts/x.performance.views:undefined).filter((x):x is number=>x!==undefined&&Number.isFinite(x));
   const ctrMedian=peerCtr.length>=minimumPeers?median(peerCtr):undefined,vtcMedian=peerVtc.length>=minimumPeers?median(peerVtc):undefined;
   const ctrGap=ctr!==undefined&&ctrMedian!==undefined?ctr-ctrMedian:undefined;
   const vtcGap=vtc!==undefined&&vtcMedian!==undefined?vtc-vtcMedian:undefined;
