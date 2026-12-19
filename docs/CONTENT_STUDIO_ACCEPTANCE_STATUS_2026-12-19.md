@@ -323,3 +323,11 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Re-review now preserves the initial-generation rule: when the selected passport's intake status is not READY, an otherwise PASSED edited copy is downgraded to REVIEW and cannot be manager-approved.
 - This closes a path where editing could weaken the original passport readiness requirements. Focused regression added in `tests/content-studio-passport-edit-refresh.test.ts`.
 - Implementation `630e58c14d5b78db383492baec3419edc79011f4`; test `ae6450ac89ff53c9d387a70dc2c04940decc9fa8`; CI verification pending.
+
+
+## Generation request context isolation — 2026-12-19
+
+- Generation results are accepted only while the initiating passport ID/version, lot, construction stage and request sequence remain current.
+- Pending generation is invalidated immediately when the operator changes lot/stage or initiates opening/creating another passport, before the workspace request resolves.
+- Stale responses, errors and cleanup handlers cannot overwrite the current workspace state. Focused source regressions cover both response matching and switch-intent invalidation.
+- Implementation commits: `0548d4dacffa16455b2a0662f0477d6dfa36e21d`, `67faa1c8bc2a24969b7e1c6a63dcd0551d8ba1bb`; test commits: `963b69e7ade0fd4a87e89516f3f9446f06d2d595`, `70e4a7ae209b3b412a8821d00f06994645db7e72`. CI verification pending.
