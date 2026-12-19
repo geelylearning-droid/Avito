@@ -14,7 +14,7 @@ test("per-listing diagnostics compare conversion stages only with fully matched 
   windows:[windowFor("listing-"+id,views,contacts)],
   capturedAt:"2026-10-30T00:00:00Z",
  });
- const rows=[make("a",100,5),make("b",100,6),make("c",100,5),make("d",100,6),make("e",100,1)];
+ const rows=[make("a",100,6),make("b",100,6),make("c",100,5),make("d",100,6),make("e",100,1)];
  const result=buildListingPerformanceDiagnostics(rows);
  const weak=result.find(x=>x.listingId==="listing-e")!;
  assert.equal(weak.evidence,"MATCHED_DESCRIPTIVE");
