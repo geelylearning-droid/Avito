@@ -1081,7 +1081,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ### P1.54 — Restore exact source context when reopening a saved version (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI NOT YET VERIFIED.**
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED in run `50508318895` (TypeScript, tests and repository sanity passed).**
 
 - The history-to-editor action now restores passport ID, passport version, selected lot ID and construction stage onto the reopened edit card.
 - The edit/re-review handler reads these values from that card. Without this fix, newly generated cards were source-bound but cards reopened from history were missing the attributes and could submit empty context.
