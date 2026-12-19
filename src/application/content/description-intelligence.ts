@@ -121,12 +121,33 @@ export function isLeadMagnetBoundToPassportVersion(
 }
 
 export type BuyerBriefNeedType = "PRIMARY_GOAL" | "HARD_REQUIREMENT" | "PREFERENCE" | "CONCERN";
+export type BuyerEvidenceSource =
+  | "BUYER_INTERVIEW" | "CRM_RECORD" | "AVITO_CHAT" | "CALL"
+  | "VIEWING_FEEDBACK" | "MANAGER_NOTE" | "SEGMENT_RESEARCH" | "MULTIPLE" | "UNSPECIFIED";
+
+/**
+ * Buyer context is deliberately split by evidence quality. Reported statements
+ * and observed actions are not the same as manager inferences or hypotheses.
+ * None of these fields becomes a property fact or overrides passport evidence.
+ */
 export interface BuyerBriefInput {
   audienceContext?: string;
+  situation?: string;
+  trigger?: string;
   primaryGoal?: string;
+  financialContext?: string;
+  decisionProgress?: string;
   hardRequirements?: readonly string[];
   preferences?: readonly string[];
+  decisionCriteria?: readonly string[];
   concerns?: readonly string[];
+  alternativesConsidered?: readonly string[];
+  reportedStatements?: readonly string[];
+  observedActions?: readonly string[];
+  inferences?: readonly string[];
+  hypotheses?: readonly string[];
+  evidenceSource?: BuyerEvidenceSource;
+  evidenceCapturedAt?: string;
 }
 export interface BuyerBriefNeedResult {
   statement: string;
