@@ -34,9 +34,9 @@ export class OpenAICopywriterModel implements CopywriterModel {
       if(missingAngles.length) throw new Error(`Missing required copy angles: ${missingAngles.join(",")}`);
       if(returnedAngles.size !== variants.length) throw new Error("Copywriter returned duplicate angle variants");
       const openingArguments = variants.map((variant) =>
-        (variant.description.split(/(?<=[.!?])\\s+/u)[0] ?? variant.description)
+        (variant.description.split(/(?<=[.!?])\s+/u)[0] ?? variant.description)
           .toLocaleLowerCase("ru")
-          .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+          .replace(/[^\p{L}\p{N}]+/gu, " ")
           .trim(),
       );
       if(new Set(openingArguments).size !== openingArguments.length) {
