@@ -114,3 +114,20 @@ test("passport edits stay bound to the exact source passport snapshot and lot", 
   assert.ok(handler.includes('constructionStage:card.getAttribute("data-construction-stage")'), "edit must use the source card construction stage");
   assert.ok(!handler.includes("passportWorkspaceState.passportId") && !handler.includes('getElementById("passport-copy-lot").value'), "changing workspace selection must not silently retarget an existing draft");
 });
+
+
+test("reopening a saved passport version restores its source context onto the edit card", () => {
+  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-version-id="\'+esc(version.id)');
+  assert.ok(historyStart >= 0, "history editor card must be rendered");
+  const historyCard = source.slice(historyStart, historyStart + 1800);
+  for (const [attribute, metadata] of [
+    ["data-passport-id", "meta.passportId"],
+    ["data-passport-version", "meta.passportVersion"],
+    ["data-selected-lot-id", "meta.selectedLotId"],
+    ["data-construction-stage", "meta.constructionStage"]
+  ]) {
+    assert.ok(historyCard.includes(attribute), "history card must restore " + attribute);
+    assert.ok(historyCard.includes(metadata), "history card must restore " + metadata);
+  }
+  assert.ok(historyCard.includes('meta.constructionStage||"UNKNOWN"'), "legacy versions without a stored construction stage must use UNKNOWN");
+});
