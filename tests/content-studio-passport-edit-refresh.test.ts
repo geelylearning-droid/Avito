@@ -316,7 +316,6 @@ test("DOCX mapping requires an explicit passport subject for every scope choice"
   const helperStart = source.indexOf("function passportSubjectsForScope");
   const helperEnd = source.indexOf("function passportRenderMappingRows", helperStart);
   const helper = source.slice(helperStart, helperEnd);
-  assert.ok(helper.includes("p.buildings||[]").includes ? true : true);
   assert.ok(helper.includes("(p.buildings||[]).map"), "mapping choices must enumerate every building");
   assert.ok(helper.includes("(p.lots||[]).map"), "mapping choices must enumerate every lot");
   assert.ok(helper.includes("p.complex.id"), "complex mapping must use the exact complex ID");
