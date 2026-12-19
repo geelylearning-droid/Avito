@@ -39,6 +39,10 @@ Implemented in the repository:
 
 Do not infer that all these capabilities have passed a real browser journey or live agency acceptance. CI proves only the checks actually executed.
 
+## Canonical editorial reference
+
+The owner supplied a detailed premium Cian resale-listing example («Садовые кварталы», Хамовники). It is preserved in `skills/avito-real-estate-copywriting/references/PREMIUM_LISTING_DESCRIPTION_REFERENCE.md` and is a required editorial reference for structure, specificity, restrained premium tone, clear lot/building/location layers, honest limitations and expert CTA. Reuse its method, not its facts or copy. It is not conversion evidence. The source contains a 100/101 m² discrepancy, which must remain a source-quality warning. New-build Avito copy must adapt the method to verified passport facts and mobile-first CTA.
+
 ## Context synthesis contract
 
 The system must use the full relevant context supplied by the owner; it must not reduce the task to passport facts alone or discard useful research because it is not a property characteristic.

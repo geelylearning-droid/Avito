@@ -540,3 +540,9 @@ new-build publication gate из `AVITO_COPYWRITING_SPEC.md` остаётся о�
 ## Separation between structured characteristics and description
 
 Treat the structured characteristics section and the free-text description as complementary, not repetitive. Do not restate values already displayed in characteristics merely to increase description length. Use the description to explain additional practical meaning, buyer scenarios, and grounded details that are not already visible in the structured fields. If there are too few additional facts, keep the description concise rather than padding it with repeated values or invented benefits. When the exact displayed characteristic values are available, pass them to Description Intelligence as `displayedCharacteristics`; direct or normalized repetition is flagged for editorial review. Semantic paraphrases still require human editorial judgment.
+
+## Обязательные редакционные референсы
+
+Перед созданием или аудитом объявления используй не только правила и чек-листы, но и редакционные референсы из каталога `references/`. В частности, `references/PREMIUM_LISTING_DESCRIPTION_REFERENCE.md` — предоставленный владельцем пример сильного описания премиальной квартиры на Циан. Извлекай из него структуру, плотность конкретики, разделение лота/дома/локации, спокойный тон, честное обозначение ограничений и содержательный комментарий эксперта. Это образец качества и композиции, а не шаблон для буквального копирования.
+
+Референс относится к вторичному жилью и другой площадке. При работе с новостройкой адаптируй его принципы к Avito и проверенным данным паспорта: не переносить факты, формулировки, инфраструктуру, отделку, комплектацию, цифры или CTA. Учитывай отдельно отмеченное в референсе расхождение площади 100/101 м²: даже хороший текст требует проверки. Не считай референс доказательством высокой конверсии — это editorial reference, пока нет данных по точной версии объявления и сопоставимым метрикам.
