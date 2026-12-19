@@ -20,6 +20,7 @@ test("Content Studio synthetic demo reuses reviewed pipeline and never creates p
     assert.ok(variant.strategyMap.primaryArgument.length > 20);
     assert.ok(variant.strategyMap.narrativeLogic.length > 20);
     assert.equal(variant.strategyMap.buyerNeed, result.fixture.buyerBrief.primaryGoal);
+    assert.ok(!variant.description.includes("42,6 м²"), "description must not repeat the structured total area");
     assert.ok(variant.usedFacts.length > 0);
     assert.ok(variant.usedFacts.every((fact) =>
       fact.source === "operator" && fact.sourceRecordId === "synthetic-demo-only"));
@@ -27,6 +28,8 @@ test("Content Studio synthetic demo reuses reviewed pipeline and never creates p
     assert.equal(variant.complianceStatus, "BLOCKED");
   }
   const lifestyle = result.variants.find((variant) => variant.angle === "LIFESTYLE");
+  assert.match(lifestyle?.description ?? "", /18,2 м²/);
+  assert.match(lifestyle?.description ?? "", /13,1 м²/);
   assert.ok(lifestyle?.critique.issues.every((issue) => issue.code !== "angle_buyer_goal_supports_investment_angle"));
   const investment = result.variants.find((variant) => variant.angle === "INVESTMENT");
   const buyerGoalCheck = investment?.critique.angleConformance?.checks
