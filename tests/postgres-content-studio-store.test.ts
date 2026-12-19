@@ -69,6 +69,10 @@ test("content studio returns a saved object's version history", async () => {
       if (sql.includes("FROM content_versions")) return { rows: [{
         id: "version-id", property_id: "property-id", title: "Заголовок", description: "Текст",
         selling_points: [], claims: [], generator: { angle: "FACT_FIRST" },
+        operator_review_history: [
+          {decision:"NEEDS_CHANGES",rationale:"Добавить подтверждение срока сдачи",reviewerLabel:"Менеджер",recordedAt:"2026-11-08T10:02:00.000Z"},
+          {decision:"APPROVED",rationale:"Проверено после исправления",reviewerLabel:"Старший менеджер",recordedAt:"2026-11-08T10:05:00.000Z"},
+        ],
         compliance_status: "PASSED", created_at: new Date("2026-11-08T10:00:00.000Z"),
       }], rowCount: 1 };
       return { rows: [], rowCount: 0 };
@@ -80,6 +84,8 @@ test("content studio returns a saved object's version history", async () => {
   assert.equal(versions.length, 1);
   assert.equal(versions[0]?.angle, "FACT_FIRST");
   assert.equal(versions[0]?.title, "Заголовок");
+  assert.deepEqual(versions[0]?.operatorReviewHistory?.map(item=>item.decision),["NEEDS_CHANGES","APPROVED"]);
+  assert.equal(versions[0]?.operatorReviewHistory?.[0]?.rationale,"Добавить подтверждение срока сдачи");
 });
 
 
