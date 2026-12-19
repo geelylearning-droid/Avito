@@ -130,6 +130,16 @@ Still required:
 **Status: SYNTHETIC OFFLINE REGRESSION CI-VERIFIED; live OpenAI generation and operator acceptance NOT VERIFIED.** The deterministic ЖК «Метрополь» fixture exercises the existing `createReviewedVariants` application pipeline with a fake copywriter model and checks three editorial angles, trusted fact keys and claim provenance. Specification and limitations: `docs/NEWBUILD_SYNTHETIC_ACCEPTANCE.md`. This deterministic regression passed GitHub Actions CI run `50303845542` (repository sanity, TypeScript typecheck and tests) on 2026-12-18. This is not evidence of live model quality, OCR accuracy, Avito ranking, conversion lift or real agency acceptance. Continue with rights-cleared real material when available; do not reopen Render/local-browser setup as a prerequisite.
 
 
+## P1.3.1 — Manager edit and re-review loop
+
+**Status: IMPLEMENTED IN THE PASSPORT-BACKED UI; current CI run pending; browser/PostgreSQL runtime acceptance deferred.**
+
+- Editing a generated variant still creates a new immutable draft version and re-runs the existing Content Critic / New Build Acceptance pipeline against the same passport-backed facts; the source version remains in history.
+- After a successful re-review, the manager screen now replaces the displayed New Build Acceptance report with the new response instead of leaving the original score and checks visible.
+- The latest critic issues and hard blockers are shown in a separate expandable result, and the UI explicitly distinguishes automated checks from the manager's approval decision.
+- Focused regression coverage protects the refresh behavior and the preserved-version/manager-approval wording.
+- This is not proof of browser behavior or PostgreSQL persistence in a live runtime. Those acceptance checks remain deferred under the repository-first operating rule.
+
 ## P1.4 — Universal real-estate copywriting skill quality pass
 
 **Status: SKILL REFACTORED; CI VERIFIED for the skill and CTA/lead-magnet documentation commits; operator acceptance with representative live listings remains open.**
