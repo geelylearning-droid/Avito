@@ -93,6 +93,33 @@ test("content studio returns a saved object's version history", async () => {
 });
 
 
+test("content studio marks approved history versions stale when their passport source advances", async () => {
+  const db = {
+    async query(sql:string) {
+      if (sql.includes("FROM content_versions")) return {rows:[
+        {
+          id:"stale-version",property_id:"property-id",title:"Устаревший",description:"Текст",
+          selling_points:[],claims:[],generator:{passportId:"passport-1",passportVersion:2},
+          compliance_status:"PASSED",created_at:new Date("2026-12-19T10:00:00.000Z"),
+          latest_passport_version:3,
+        },
+        {
+          id:"current-version",property_id:"property-id",title:"Актуальный",description:"Текст",
+          selling_points:[],claims:[],generator:{passportId:"passport-1",passportVersion:3},
+          compliance_status:"PASSED",created_at:new Date("2026-12-19T10:01:00.000Z"),
+          latest_passport_version:3,
+        },
+      ],rowCount:2};
+      return {rows:[],rowCount:0};
+    },
+    async connect() { throw new Error("not used"); },
+  };
+  const store = new PostgresContentStudioStore(db);
+  const versions = await store.listVersions("property-id");
+  assert.equal(versions.find(item=>item.id==="stale-version")?.passportSourceCurrent,false);
+  assert.equal(versions.find(item=>item.id==="current-version")?.passportSourceCurrent,true);
+});
+
 test("content studio refuses manager approval when automated checks are not ready", async () => {
   const calls: string[] = [];
   const client = {
