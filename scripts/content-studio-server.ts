@@ -1330,7 +1330,7 @@ async function passportRefreshVersions(){
  try{
   const response=await fetch('/api/property-passport/'+encodeURIComponent(passportWorkspaceState.passportId)+'/versions',{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить версии паспорта");
-  passportInvalidateExportCardsForPassport(passportWorkspaceState.passportId,data.version);
+  passportInvalidateExportCardsForPassport(passportWorkspaceState.passportId,(data.versions||[])[0]?.version);
   const versionSelect=document.getElementById("passport-facts-version");
   versionSelect.innerHTML='<option value="">Последняя версия</option>'+(data.versions||[]).map(v=>'<option value="'+esc(String(v.version))+'">v'+esc(String(v.version))+' · '+esc(v.status)+' · '+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+'</option>').join("");
   versionSelect.value="";
