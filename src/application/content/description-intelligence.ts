@@ -517,11 +517,34 @@ function analyzeBuyerBrief(
   add(brief.primaryGoal ? [brief.primaryGoal] : undefined, "PRIMARY_GOAL");
   add(brief.hardRequirements, "HARD_REQUIREMENT");
   add(brief.preferences, "PREFERENCE");
+  add(brief.decisionCriteria, "PREFERENCE");
   add(brief.concerns, "CONCERN");
   return {
     supplied: true,
     ...(brief.audienceContext?.trim() ? { audienceContext: brief.audienceContext.trim() } : {}),
+    ...(brief.situation?.trim() ? { situation: brief.situation.trim() } : {}),
+    ...(brief.trigger?.trim() ? { trigger: brief.trigger.trim() } : {}),
     ...(brief.primaryGoal?.trim() ? { primaryGoal: brief.primaryGoal.trim() } : {}),
+    ...(brief.financialContext?.trim() ? { financialContext: brief.financialContext.trim() } : {}),
+    ...(brief.decisionProgress?.trim() ? { decisionProgress: brief.decisionProgress.trim() } : {}),
+    ...(brief.hardRequirements?.length ? { hardRequirements: [...brief.hardRequirements] } : {}),
+    ...(brief.preferences?.length ? { preferences: [...brief.preferences] } : {}),
+    ...(brief.decisionCriteria?.length ? { decisionCriteria: [...brief.decisionCriteria] } : {}),
+    ...(brief.concerns?.length ? { concerns: [...brief.concerns] } : {}),
+    ...(brief.alternativesConsidered?.length ? { alternativesConsidered: [...brief.alternativesConsidered] } : {}),
+    ...(brief.reportedStatements?.length ? { reportedStatements: [...brief.reportedStatements] } : {}),
+    ...(brief.observedActions?.length ? { observedActions: [...brief.observedActions] } : {}),
+    ...(brief.inferences?.length ? { inferences: [...brief.inferences] } : {}),
+    ...(brief.hypotheses?.length ? { hypotheses: [...brief.hypotheses] } : {}),
+    ...(brief.evidenceSource ? { evidenceSource: brief.evidenceSource } : {}),
+    ...(brief.evidenceCapturedAt ? { evidenceCapturedAt: brief.evidenceCapturedAt } : {}),
+    evidenceSeparation: {
+      reportedCount: brief.reportedStatements?.length ?? 0,
+      observedCount: brief.observedActions?.length ?? 0,
+      inferredCount: brief.inferences?.length ?? 0,
+      hypothesisCount: brief.hypotheses?.length ?? 0,
+      limitation: "REPORTED и OBSERVED — сведения из указанного источника; INFERRED — интерпретация менеджера; HYPOTHESIS — непроверенное предположение. Ни одна категория не является фактом объекта и не заменяет проверку паспорта.",
+    },
     items,
     limitation: "Buyer Brief отражает ввод оператора. Сопоставление с фактами — редакционная подсказка, а не доказательство удовлетворённости покупателя или эффективности объявления.",
   };
