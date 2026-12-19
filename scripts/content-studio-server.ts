@@ -1125,48 +1125,6 @@ function passportRenderNewBuildAcceptance(report,angleReport){
   (angleReport?'<p><strong>Соответствие углу продажи: '+esc(angleReport.angle)+' · '+esc(angleReport.status)+'</strong></p>'+(angleReport.checks||[]).map(check=>'<p>'+(check.passed?'✓ ':'! ')+esc(check.id)+' — '+(check.evidence||[]).map(esc).join(', ')+(check.passed?'':'<br>'+esc(check.failure||'Требуется проверка'))+'</p>').join('')+'<p class="muted">'+esc(angleReport.limitation||'')+'</p>':'')+
   '<p class="muted">Автоматическая редакционная проверка не заменяет проверку сотрудника.</p></details>';
 }
-function passportRenderVariantComparison(variants){
- if(!Array.isArray(variants)||variants.length<2)return "";
- const angleLabels={FACT_FIRST:"Факты и параметры",LIFESTYLE:"Сценарий жизни",INVESTMENT:"Рациональный выбор"};
- const criterionLabels={HOOK:"Первый экран",BUYER_PAIN:"Потребность покупателя",JTBD:"Задача покупки",LEAD_MAGNET:"Лид-магнит",COMPLIANCE:"Достоверность и правила"};
- const rows=variants.map(variant=>{
-  const report=variant.newBuildAcceptance||{};
-  const criteria=report.criteria||[];
-  const hasScore=Number.isFinite(report.score)&&criteria.length>0&&criteria.every(item=>Number.isFinite(item.score));
-  const highest=hasScore?Math.max(...criteria.map(item=>item.score)):null;
-  const lowest=hasScore?Math.min(...criteria.map(item=>item.score)):null;
-  const strongest=hasScore?criteria.filter(item=>item.score===highest):[];
-  const weakest=hasScore?criteria.filter(item=>item.score===lowest):[];
-  const blocked=variant.complianceStatus==="BLOCKED"||(report.hardBlockers||[]).length>0;
-  const ready=variant.complianceStatus==="PASSED"&&report.status==="READY"&&!blocked;
-  const state=!hasScore?"Нет оценки":blocked?"Есть блокеры":ready?"Автопроверки пройдены":"Нужна доработка";
-  const failedChecks=(report.checks||[]).filter(check=>!check.passed);
-  const firstFailed=failedChecks.find(check=>weakest.some(item=>item.key===check.criterion))||failedChecks[0];
-  const strategy=variant.strategyMap||{};
-  return {variant,report,criteria,strongest,weakest,blocked,ready,state,firstFailed,strategy};
- });
- rows.sort((a,b)=>(Number(b.ready)-Number(a.ready))||(Number(a.blocked)-Number(b.blocked))||((b.report.score||0)-(a.report.score||0))||((a.report.hardBlockers||[]).length-(b.report.hardBlockers||[]).length));
- const top=rows[0], second=rows[1];
- const tied=top.ready===second.ready&&top.blocked===second.blocked&&(top.report.score||0)===(second.report.score||0)&&(top.report.hardBlockers||[]).length===(second.report.hardBlockers||[]).length;
- return '<article class="result" data-variant-comparison><h3>Сравнение вариантов</h3>'+
-  '<p class="hint">Сначала сравните, какую задачу покупателя решает каждый текст и на каких фактах строится аргумент. Оценка показывает результат редакционных проверок, а не вероятность отклика или продажи.</p>'+
-  '<ol>'+rows.map((item,index)=>{
-   const best=item.strongest.map(x=>criterionLabels[x.key]||x.key).join(", ")||"нет данных";
-   const weak=item.weakest.map(x=>criterionLabels[x.key]||x.key).join(", ")||"нет данных";
-   const recommendation=item.firstFailed?.failure||(item.report.checks?.length?"Проверки по критериям пройдены; прочитайте текст и проверьте соответствие задаче покупателя.":"Нет данных для редакционной диагностики.");
-   const angle=angleLabels[item.variant.angle]||item.variant.angle;
-   return '<li><strong>'+esc(angle)+'</strong> · '+esc(item.report.score===undefined?'нет оценки':String(item.report.score)+'/10')+' · '+esc(item.state)+
-    (item.strategy.buyerNeed?'<p><strong>Для какой задачи:</strong> '+esc(item.strategy.buyerNeed)+'</p>':'')+
-    (item.strategy.primaryArgument?'<p><strong>Главный аргумент:</strong> '+esc(item.strategy.primaryArgument)+'</p>':'')+
-    (item.strategy.narrativeLogic?'<p><strong>Логика подачи:</strong> '+esc(item.strategy.narrativeLogic)+'</p>':'')+
-    '<p>Сильнее всего: '+esc(best)+'. Зона внимания: '+esc(weak)+'.</p>'+
-    '<p><strong>Что проверить при выборе:</strong> '+esc(recommendation)+'</p>'+
-    ((item.report.hardBlockers||[]).length?'<p><strong>Блокеры:</strong> '+esc(item.report.hardBlockers.join(" · "))+'</p>':'')+
-    (index===0?'<p><strong>По автоматическим проверкам:</strong> '+(tied?"Лидер не определён — варианты равны по текущим проверкам.":"Этот вариант выше в технической сортировке готовности и редакционной оценки. Это не рекомендация выбирать его без чтения текста.")+'</p>':"")+
-    '</li>';
-  }).join("")+'</ol>'+
-  '<p class="hint">Выбирайте основной вариант после чтения всех текстов и проверки соответствия реальному покупателю. Автоматический порядок не заменяет решение сотрудника и не одобряет публикацию.</p></article>';
-}
 function passportRenderCopyVariant(variant,saved,context={}){
  const strategy=variant.strategyMap||{};
  const facts=variant.usedFacts||[];
@@ -1255,7 +1213,7 @@ async function passportGenerateFromSelectedLot(){
   const issueCards=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.severity)+' · '+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
   const structured=data.displayedCharacteristics||[];
   const structuredCard='<article class="result" data-structured-characteristics><h3>Характеристики для Avito</h3><p class="hint">Эти значения получены из подтверждённых фактов выбранной квартиры. Переносите их в структурированные поля объявления, а не дублируйте все значения в описании.</p><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>';
-  results.innerHTML=issueCards+structuredCard+passportRenderVariantComparison(data.variants||[])+(data.variants||[]).map(variant=>passportRenderCopyVariant(variant,data.saved,{passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:data.selectedLotId,constructionStage:data.constructionStage,displayedCharacteristics:data.displayedCharacteristics||[]})).join("");
+  results.innerHTML=issueCards+structuredCard+(data.variants||[]).map(variant=>passportRenderCopyVariant(variant,data.saved,{passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:data.selectedLotId,constructionStage:data.constructionStage,displayedCharacteristics:data.displayedCharacteristics||[]})).join("");
  wireCriticFeedback(results);
  }catch(error){if(requestSequence===passportGenerationRequestSequence&&passportWorkspaceState?.passportId===requestedPassportId)status.textContent=error.message||"Не удалось создать объявление.";}
  finally{if(requestSequence===passportGenerationRequestSequence)button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0||passportCopyReadinessBlocked;}
