@@ -15,7 +15,14 @@ export interface NewBuildCopyCheck {
   evidence: string[];
   failure?: string;
 }
+export interface EditorialDiagnosis {
+  strongestElement: string;
+  weakestElement: string;
+  nextEdit: string;
+  basis: string[];
+}
 export interface NewBuildCopyAcceptanceReport {
+  editorialDiagnosis: EditorialDiagnosis;
   status: "READY" | "NOT_READY" | "NEEDS_DATA";
   score: number;
   maximumScore: 10;
@@ -322,7 +329,35 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const noZeroCriterion = criteria.every((criterion) => criterion.score > 0);
   const status = score >= 9 && noZeroCriterion && blockers.length === 0 ? "READY" :
     questions.length > 0 ? "NEEDS_DATA" : "NOT_READY";
+  const priority = [
+    "H2_SEGMENT_HOOK", "H1_FIRST_SCREEN", "P2_MAIN_PAIN_PROOF", "P1_PAIN_MAP",
+    "J2_COPY_ALIGNS_WITH_JOB", "J1_SEGMENT_AND_JOB", "L2_VALUE_AND_SLA",
+    "L1_READY_LEAD_MAGNET", "C1_CLAIMS_AND_LANGUAGE", "C2_MANDATORY_FIELDS_AND_CTA",
+  ];
+  const failedChecks = priority
+    .map((id) => checks.find((check) => check.id === id))
+    .filter((check): check is NewBuildCopyCheck => !!check && !check.passed);
+  const passedChecks = checks.filter((check) => check.passed);
+  const strongestCheck = passedChecks[0];
+  const weakestCheck = failedChecks[0];
+  const editorialDiagnosis: EditorialDiagnosis = {
+    strongestElement: strongestCheck
+      ? strongestCheck.criterion + ": " + (strongestCheck.evidence[0] ?? "проверка пройдена")
+      : "Пока нет критерия с подтверждённым положительным результатом.",
+    weakestElement: weakestCheck
+      ? weakestCheck.criterion + ": " + weakestCheck.failure
+      : "По текущим проверкам явного слабого места не выявлено.",
+    nextEdit: weakestCheck
+      ? weakestCheck.failure ?? "Исправьте отмеченную проверку."
+      : "Не требуется при текущем наборе проверок; сохраните фактическую точность и перечитайте текст как покупатель.",
+    basis: [
+      ...(strongestCheck ? ["strongest:" + strongestCheck.id] : []),
+      ...(weakestCheck ? ["weakest:" + weakestCheck.id] : []),
+      ...blockers.map((blocker) => "hard-blocker:" + blocker),
+    ],
+  };
   return {
+    editorialDiagnosis,
     status,
     score,
     maximumScore: 10,
