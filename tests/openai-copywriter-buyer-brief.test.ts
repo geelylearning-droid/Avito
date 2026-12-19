@@ -9,19 +9,21 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
   globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body)) as { instructions: string; input: string };
     requests.push(body);
+    const payload = JSON.parse(body.input) as { buyerBrief: { primaryGoal: string } };
+    const buyerNeed = payload.buyerBrief.primaryGoal;
     return new Response(JSON.stringify({
       output_text: JSON.stringify({
         variants: [
-          { angle: "FACT_FIRST", title: "Квартира 42,6 м²", description: "Площадь квартиры — 42,6 м².", usedFactKeys: ["areaM2"], strategyMap: { buyerNeed: "Найти отдельное место для работы", primaryArgument: "Параметры квартиры позволяют быстро сравнить варианты", supportingFactKeys: ["areaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать параметр объекта, затем оставить его для сравнения" } },
-          { angle: "LIFESTYLE", title: "Планировка 42,6 м²", description: "В ЖК Пример площадь квартиры составляет 42,6 м².", usedFactKeys: ["complex", "areaM2"], strategyMap: { buyerNeed: "Нужна отдельная комната", primaryArgument: "Планировочное решение должно отвечать рабочему сценарию", supportingFactKeys: ["complex"], objectionAddressed: null, narrativeLogic: "Начать с потребности и связать её с подтверждённой особенностью" } },
-          { angle: "INVESTMENT", title: "Объект 42,6 м²", description: "Для сравнения предложена квартира площадью 42,6 м².", usedFactKeys: ["areaM2"], strategyMap: { buyerNeed: "Нужно проверить шумоизоляцию", primaryArgument: "Сначала определить достаточность исходных данных для анализа", supportingFactKeys: ["areaM2"], objectionAddressed: "Нужно проверить шумоизоляцию", narrativeLogic: "Отделить известный параметр от вопросов, требующих проверки" } },
+          { angle: "FACT_FIRST", title: "Квартира 42,6 м²", description: "Площадь квартиры — 42,6 м².", usedFactKeys: ["areaM2"], strategyMap: { buyerNeed, primaryArgument: "Параметры квартиры позволяют быстро сравнить варианты", supportingFactKeys: ["areaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать параметр объекта, затем оставить его для сравнения" } },
+          { angle: "LIFESTYLE", title: "Планировка 42,6 м²", description: "В ЖК Пример площадь квартиры составляет 42,6 м².", usedFactKeys: ["complex", "areaM2"], strategyMap: { buyerNeed, primaryArgument: "Планировочное решение следует раскрыть через повседневный сценарий", supportingFactKeys: ["complex"], objectionAddressed: null, narrativeLogic: "Начать с практического сценария и связать его с подтверждённой особенностью" } },
+          { angle: "INVESTMENT", title: "Объект 42,6 м²", description: "Для сравнения предложена квартира площадью 42,6 м².", usedFactKeys: ["areaM2"], strategyMap: { buyerNeed, primaryArgument: "Известные параметры не заменяют финансовую проверку", supportingFactKeys: ["areaM2"], objectionAddressed: null, narrativeLogic: "Показать известные параметры и обозначить границы вывода" } },
         ],
       }),
     }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
     });
-  }) as typeof fetch;
+
 
   const common = {
     allowedFacts: { complex: "ЖК Пример", areaM2: 42.6, availability: "AVAILABLE" },
