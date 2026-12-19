@@ -146,3 +146,12 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Initial passport drafts, generation summary and edited revisions now use the same four-part distinction: automated checks, manager decision, approval for manual publication, and manual Avito placement.
 - This removes the remaining older wording that could be read as if the system itself publishes or blocks an automated publication action.
 - Added regression coverage for initial and edited export states; no publication integration or API call was introduced.
+
+
+## Source-bound passport edit context — 2026-12-19
+
+- Passport-generated variant cards now retain the exact passport ID, immutable passport version, selected lot ID and construction stage returned by the server.
+- Saving an edit and rerunning review now sends those card-bound values. It no longer reads the currently selected workspace passport, lot or stage, so switching workspaces cannot silently retarget an existing draft.
+- The server still independently verifies that the original content version belongs to the supplied passport snapshot, lot and angle, and refuses stale passport versions.
+- Added a focused regression test for source-context rendering and edit request binding.
+- A prior CI run for the preceding wording change failed one stale assertion that still expected the old generic publication wording. The assertion has been aligned with the four-part manual-publication/Avito-placement contract; the new source-binding changes have not yet received a completed CI run.
