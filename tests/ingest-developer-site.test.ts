@@ -93,6 +93,35 @@ test("application workflow collects, merges and persists an immutable draft with
   assert.ok(result.collection.discoveredDocuments.some((item) => item.url.endsWith(".pdf")));
 });
 
+test("seed page assignment applies only to the root page while discovered pages remain unassigned", async () => {
+  const fixtures = new Map([
+    ["/", fixture("index.html")],
+    ["/apartments", fixture("apartments.html")],
+    ["/building-1", fixture("building-1.html")],
+  ]);
+  let id = 0;
+  const store: PropertyPassportVersionStore = {
+    async saveVersion(input) {
+      return { versionId: input.version.id, passportId: input.version.passportId, version: input.version.version, artifactCount: input.rawArtifacts.length, validation: { status: "NEEDS_REVIEW", issues: [] } };
+    },
+  };
+  const result = await ingestDeveloperSiteIntoPassport({
+    seedUrl: `${origin}/`, passport, source, observedAt: "2026-12-18T12:00:00.000Z",
+    versionId: "passport-version-seed-only", versionNumber: 2, createdBy: "manager-1",
+    createId: kind => `${kind}-seed-${++id}`,
+    seedPageAssignment: { scope: "COMPLEX", subjectId: "complex-1" },
+    assignPage: () => undefined,
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async url => ({ statusCode: fixtures.has(url.pathname) ? 200 : 404, headers: { "content-type": "text/html; charset=utf-8" }, body: fixtures.get(url.pathname) ?? "" }),
+    },
+  }, store);
+  assert.ok(result.collection.factCandidates.length > 0);
+  assert.ok(result.collection.factCandidates.every(fact => fact.scope === "COMPLEX" && fact.subjectId === "complex-1"));
+  assert.ok(result.collection.skipped.some(item => item.url.endsWith("/apartments")));
+  assert.ok(result.collection.skipped.some(item => item.url.endsWith("/building-1")));
+});
+
 test("rejects invalid version metadata before collecting any pages", async () => {
   let calls = 0;
   const store: PropertyPassportVersionStore = {
