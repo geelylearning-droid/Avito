@@ -14,7 +14,7 @@ export function validateContent(
   const issues: string[] = [];
   if (!content.title.trim()) issues.push("title_empty");
   if (maxTitleLength !== undefined && content.title.length > maxTitleLength) issues.push("title_too_long");
-  if (/https?:\/\/|www\.|@|(?:\+?7|8)[\s(.-]*\d{3}[\s).-]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2}|\b(?:whats?app|telegram|телеграм[а-яё]*|вайбер|viber)\b|\bпозвон[а-яё]*\b|\bтелефон[а-яё]*\b/i.test(content.description)) {
+  if (/https?:\/\/|www\.|@|(?:\+?7|8)[\s(.-]*\d{3}[\s).-]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2}|(?:^|[^а-яё])(?:whats?app|telegram|телеграм[а-яё]*|вайбер|viber)(?=$|[^а-яё])|(?:^|[^а-яё])(?:позвон[а-яё]*|телефон[а-яё]*)(?=$|[^а-яё])/i.test(content.description)) {
     issues.push("external_contact_or_url");
   }
   if (/\b(скидка|акция|выгодно)\b/i.test(content.title)) issues.push("unverified_promotional_title");
