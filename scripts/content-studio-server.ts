@@ -958,7 +958,7 @@ function passportRenderNewBuildAcceptance(report,angleReport){
  }).join("");
  const blockers=(report?.hardBlockers||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
  const questions=(report?.managerQuestions||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
- return '<details style="margin-top:10px"><summary>'+(report?'Проверка требований покупателя и качества: '+esc(String(report.score))+'/10 · '+esc(report.status):'Диагностика угла продажи')+'</summary>'+
+ return '<details data-new-build-acceptance style="margin-top:10px"><summary>'+(report?'Проверка требований покупателя и качества: '+esc(String(report.score))+'/10 · '+esc(report.status):'Диагностика угла продажи')+'</summary>'+
   (criteria?'<p><strong>Критерии</strong></p><ul>'+criteria+'</ul>':'')+
   (blockers?'<p><strong>Блокирующие пробелы</strong></p><ul>'+blockers+'</ul>':'')+
   (questions?'<p><strong>Что уточнить</strong></p><ul>'+questions+'</ul>':'')+
@@ -1158,9 +1158,11 @@ passportCopyResults.addEventListener("click",async(event)=>{
   card.setAttribute("data-version-id",data.versionId);
   const verdict=card.querySelector(".verdict");if(verdict){verdict.textContent=data.complianceStatus;verdict.className="verdict "+(data.complianceStatus==="PASSED"?"ok":data.complianceStatus==="BLOCKED"?"block":"review");}
   const issues=data.critique?.issues||[],blockers=data.newBuildAcceptance?.hardBlockers||[];
-  status.textContent="Сохранено как новая версия · "+data.complianceStatus+" · замечаний: "+issues.length+" · блокеров готовности: "+blockers.length+(data.publicationReady?" · проверка готовности пройдена":" · не готово к публикации")+".";
-  const details=document.createElement("details");details.innerHTML="<summary>Результат повторной проверки</summary><p>"+esc(issues.length?issues.map(x=>x.route+" / "+x.severity+" / "+x.reason).join(" · "):"Редакторских замечаний нет.")+"</p><p>"+esc(blockers.length?blockers.join(", "):"Блокеров готовности нет.")+"</p>";
-  card.querySelector("[data-passport-edit-status]")?.after(details);
+  status.textContent="Сохранено как новая версия · "+data.complianceStatus+" · замечаний: "+issues.length+" · блокеров готовности: "+blockers.length+(data.publicationReady?" · автоматические проверки пройдены, требуется решение менеджера":" · не готово к публикации")+". Исходная версия сохранена в истории.";
+  const acceptance=card.querySelector("[data-new-build-acceptance]");
+  if(acceptance)acceptance.outerHTML=passportRenderNewBuildAcceptance(data.newBuildAcceptance,data.critique?.angleConformance);
+  const issueDetails=document.createElement("details");issueDetails.open=issues.length>0;issueDetails.innerHTML="<summary>Результат повторной проверки · "+issues.length+" замечаний</summary>"+(issues.length?'<ul class="issues">'+issues.map(x=>"<li>"+esc(x.route+" / "+x.severity+" / "+(x.reason||x.message))+"</li>").join("")+"</ul>":"<p>Редакторских замечаний нет.</p>")+"<p>"+esc(blockers.length?"Блокеры: "+blockers.join(", "):"Блокеров готовности нет.")+"</p>";
+  card.querySelector("[data-passport-edit-status]")?.after(issueDetails);
  }catch(error){status.textContent=error instanceof Error?error.message:"Ошибка повторной проверки";}
  finally{button.disabled=false;}
 });
