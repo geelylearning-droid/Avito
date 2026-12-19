@@ -391,3 +391,10 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 ## System-owned variant presentation — 2026-12-19
 
 The synthetic operator walkthrough now follows the same low-cognitive-load rule as the passport-backed workflow: one primary draft is shown by default, while additional editorial variants remain available in a collapsed optional section. Editing and re-review still target the selected scenario and angle. The API continues to generate all three variants for system-side evaluation; the UI does not ask the manager to compare or select a conversion winner. This is presentation only, not a measured performance result. Synthetic lead-magnet evidence remains test-only and cannot satisfy production readiness.
+
+
+## Passport inventory extension — repository implementation
+
+The passport workspace now exposes an operator action to add another apartment to an existing building or add a new building (optionally with its first apartment). The API validates the exact expected passport version, accepts mutations only on the current DRAFT version, reuses the existing domain application function, and persists the structural change as an immutable successor version. The UI refreshes the selected-lot list, applicability controls, readiness and history from the returned snapshot.
+
+Focused regression coverage verifies the UI affordance, version-bound API contract, immutable successor persistence and workspace refresh. This is code-level evidence only; a real browser/PostgreSQL manager acceptance remains deferred.

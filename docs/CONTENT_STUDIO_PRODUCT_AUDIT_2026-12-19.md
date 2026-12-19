@@ -248,3 +248,8 @@ Repository implementation and focused source/fixture regressions are committed. 
 ## System-owned variant presentation — 2026-12-19
 
 The synthetic operator walkthrough now follows the same low-cognitive-load rule as the passport-backed workflow: one primary draft is shown by default, while additional editorial variants remain available in a collapsed optional section. Editing and re-review still target the selected scenario and angle. The API continues to generate all three variants for system-side evaluation; the UI does not ask the manager to compare or select a conversion winner. This is presentation only, not a measured performance result. Synthetic lead-magnet evidence remains test-only and cannot satisfy production readiness.
+
+
+## Passport inventory continuity — implementation update
+
+The earlier audit's manager journey concern included the fact that a ЖК passport needed to represent more than the single optional building/lot entered at creation. The existing domain operation for adding subjects was not connected to the Content Studio interface. The operator can now extend an open DRAFT passport with another lot or building; the action is version-bound and updates the same working context. This closes the missing structural transition at repository level, not yet through real browser/operator acceptance.

@@ -48,6 +48,7 @@ import { checkNewBuildClaimMedia } from "../src/application/content/newbuild-cla
 import { reviewNewBuildSeriesDifferentiation } from "../src/application/content/newbuild-series-differentiation.js";
 import { reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
 import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
+import { addPassportSubject } from "../src/application/property/add-passport-subject.js";
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
 import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
 import { extractDocxDocument } from "../src/integrations/property-collector/docx-document-extractor.js";
@@ -161,6 +162,15 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div id="passport-developer-page-mapping" hidden style="margin-top:14px"></div>
     </details>
     <div id="passport-review-fields" hidden style="margin-top:20px">
+      <details class="result" id="passport-subject-addition" style="margin-bottom:18px;padding:14px 18px">
+        <summary style="cursor:pointer;font-weight:700">Добавить корпус или квартиру</summary>
+        <p class="hint">Паспорт ЖК может содержать несколько корпусов и квартир. Добавляйте квартиру в существующий корпус или создайте новый корпус. Новая структура сохранится отдельной версией паспорта; факты для неё нужно внести и проверить отдельно.</p>
+        <div class="field"><label for="passport-subject-building">Корпус</label><select id="passport-subject-building" class="field"></select></div>
+        <div class="field" id="passport-subject-new-building-field" hidden><label for="passport-subject-new-building">Название нового корпуса</label><input id="passport-subject-new-building" maxlength="200" placeholder="Корпус 2"></div>
+        <div class="field"><label for="passport-subject-lot-reference">Номер квартиры / лота</label><input id="passport-subject-lot-reference" maxlength="80" placeholder="Квартира 1204"></div>
+        <button class="copy" id="passport-subject-add" type="button">Добавить в паспорт</button>
+        <p class="hint" id="passport-subject-status" aria-live="polite"></p>
+      </details>
       <div class="results-head"><h2>Фрагменты документа</h2><span class="muted" id="passport-extraction-meta"></span></div>
       <div class="field"><label for="passport-docx-artifact">Документ для сопоставления</label><select id="passport-docx-artifact" class="field" disabled><option value="">Сначала загрузите DOCX</option></select></div>
       <p class="hint">Для каждого фрагмента выберите, к какой характеристике и конкретному уровню объекта он относится. Не относящиеся к делу фрагменты оставьте без сопоставления.</p>
@@ -645,6 +655,7 @@ async function openPassportForHistory(passportId){
  passportUploadFields.hidden=false;passportReviewFields.hidden=false;
  passportRenderReviewCards(data.passport.facts||[]);
  passportRenderApplicability();
+ passportRenderSubjectOptions();
  passportRenderCopyLotOptions();
  if(passportArtifactId)document.getElementById("passport-download-original").href="/api/property-passport/"+encodeURIComponent(passportId)+"/artifacts/"+encodeURIComponent(passportArtifactId);
  else document.getElementById("passport-download-original").removeAttribute("href");
@@ -958,6 +969,49 @@ function passportRenderMappingRows(blocks){
  passportMappingRows.innerHTML=items.map((item,index)=>'<article class="result"><div class="result-top"><span class="angle">'+esc(item.kind)+'</span><span class="muted">'+esc(item.locator)+'</span></div><p style="white-space:pre-wrap">'+esc(item.text)+'</p><select class="field" data-passport-mapping="'+index+'" data-locator="'+esc(item.locator)+'"><option value="">Не сопоставлять</option>'+choices.map(choice=>'<option value="'+esc(choice.value)+'">'+esc(choice.label)+'</option>').join("")+'</select></article>').join("")||'<p class="muted">В документе не найдено текстовых фрагментов для сопоставления.</p>';
  passportMapButton.disabled=items.length===0||choices.length===0;
 }
+function passportRenderSubjectOptions(preferredBuildingId){
+ if(!passportWorkspaceState)return;
+ const select=document.getElementById("passport-subject-building");
+ const buildings=passportWorkspaceState.passport?.buildings||[];
+ const preferred=preferredBuildingId||select.value;
+ select.innerHTML=buildings.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.name||item.id)+'</option>').join("")+'<option value="__NEW__">＋ Новый корпус</option>';
+ if(preferred&&buildings.some(item=>item.id===preferred))select.value=preferred;
+ else if(!buildings.length)select.value="__NEW__";
+ else select.value=buildings[0].id;
+ document.getElementById("passport-subject-new-building-field").hidden=select.value!=="__NEW__";
+}
+document.getElementById("passport-subject-building").addEventListener("change",()=>{
+ document.getElementById("passport-subject-new-building-field").hidden=document.getElementById("passport-subject-building").value!=="__NEW__";
+});
+document.getElementById("passport-subject-add").addEventListener("click",async()=>{
+ if(!passportWorkspaceState)return;
+ const select=document.getElementById("passport-subject-building");
+ const buildingId=select.value==="__NEW__"?undefined:select.value;
+ const buildingName=select.value==="__NEW__"?document.getElementById("passport-subject-new-building").value.trim():undefined;
+ const lotReference=document.getElementById("passport-subject-lot-reference").value.trim();
+ const status=document.getElementById("passport-subject-status"),button=document.getElementById("passport-subject-add");
+ if(!buildingId&&!buildingName){status.textContent="Укажите название нового корпуса.";return;}
+ if(buildingId&&!lotReference){status.textContent="Для существующего корпуса укажите номер новой квартиры.";return;}
+ const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
+ button.disabled=true;status.textContent="Сохраняем новую структуру паспорта…";
+ try{
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/subjects",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedVersion,...(buildingId?{buildingId}:{}),...(buildingName?{buildingName}:{}),...(lotReference?{lotReference}:{})})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось добавить корпус или квартиру.");
+  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
+  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status;
+  document.getElementById("passport-subject-new-building").value="";
+  document.getElementById("passport-subject-lot-reference").value="";
+  passportRenderSubjectOptions(data.buildingId);
+  passportRenderApplicability();
+  passportRenderCopyLotOptions();
+  if(data.lotId){document.getElementById("passport-copy-lot").value=data.lotId;passportRefreshCopyReadiness();}
+  await passportRefreshVersions();await passportRefreshFactRegistry();
+  status.textContent=data.note||("Структура сохранена в версии v"+data.version.version+".");
+  passportStatus.textContent=status.textContent;
+ }catch(error){
+  if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)status.textContent=error instanceof Error?error.message:"Не удалось добавить корпус или квартиру.";
+ }finally{button.disabled=false;}
+});
 function passportRenderCopyLotOptions(){
  const select=document.getElementById("passport-copy-lot");
  const previous=select.value;
@@ -1409,7 +1463,7 @@ passportCreateButton.addEventListener("click",async()=>{
   passportWorkspaceState={passportId:data.passportId,sourceId:data.sourceId,passport:data.passport,version:data.version.version,status:data.version.status};passportRenderDeveloperPageMappings([]);document.getElementById("passport-developer-collection-panel").hidden=!(data.passport.sources||[]).some(source=>source.kind==="DEVELOPER_WEBSITE"&&source.authority==="OFFICIAL_DEVELOPER"&&source.accessStatus==="ALLOWED"&&source.url);document.getElementById("passport-approve-version").disabled=data.version.status!=="DRAFT";document.getElementById("passport-approval-status").textContent="Проверьте факты и источники перед утверждением.";
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;passportRenderDocxArtifactOptions();
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
-  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderCopyLotOptions();passportRenderLeadMagnetChoices();
+  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderSubjectOptions();passportRenderCopyLotOptions();passportRenderLeadMagnetChoices();
   passportStatus.textContent="Паспорт создан: "+data.passportId+". Теперь загрузите DOCX. Версия 1 сохранена как DRAFT.";
   await passportRefreshFactRegistry();
   await passportRefreshVersions();
@@ -2413,6 +2467,56 @@ const server = createServer(async (req, res) => {
         sendJson(res, 201, { passportId: passport.passportId, sourceId: passport.sources[0]?.id, developerWebsiteSourceId: developerWebsiteSource?.id ?? null, subjectIds: { complexId, buildingId: buildingId || null, lotId: lotId || null }, version, passport, validation, persistence });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось создать паспорт." });
+      }
+      return;
+    }
+
+    const passportSubjectsMatch = req.method === "POST"
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/subjects$/.exec(req.url ?? "")
+      : null;
+    if (passportSubjectsMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
+      const raw = await readBody(req, 12_000);
+      if (!isObject(raw) || !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
+          (raw.buildingId !== undefined && (typeof raw.buildingId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.buildingId))) ||
+          (raw.buildingName !== undefined && typeof raw.buildingName !== "string") ||
+          (raw.lotReference !== undefined && typeof raw.lotReference !== "string")) {
+        sendJson(res, 400, { error: "Передайте номер текущей версии и корпус или название нового корпуса." }); return;
+      }
+      const store = new PostgresPropertyPassportStore(pool);
+      const latest = await store.getLatestVersion(passportSubjectsMatch[1]!);
+      if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+      if (latest.version !== Number(raw.expectedVersion) || latest.status !== "DRAFT") {
+        sendJson(res, 409, { error: "Паспорт изменился или уже утверждён. Откройте актуальную DRAFT-версию.", latestVersion: latest.version }); return;
+      }
+      try {
+        const result = addPassportSubject({
+          passport: latest.snapshot,
+          ...(typeof raw.buildingId === "string" ? { buildingId: raw.buildingId } : {}),
+          ...(typeof raw.buildingName === "string" ? { buildingName: raw.buildingName } : {}),
+          ...(typeof raw.lotReference === "string" ? { lotReference: raw.lotReference } : {}),
+          createId: () => randomUUID(),
+        });
+        const now = new Date().toISOString();
+        const version = {
+          id: randomUUID(), passportId: latest.passportId, version: latest.version + 1,
+          status: "DRAFT" as const, snapshot: result.passport, createdAt: now, createdBy: accessUsername,
+        };
+        const persistence = await store.saveVersion({ version, rawArtifacts: [] });
+        sendJson(res, 201, {
+          version: { id: version.id, passportId: version.passportId, version: version.version, status: version.status },
+          passport: result.passport, buildingId: result.buildingId, lotId: result.lotId ?? null,
+          persistence, validation: validatePropertyPassportDraft(result.passport),
+          note: result.lotId
+            ? "Квартира добавлена в паспорт. Добавьте и проверьте факты именно для этого лота."
+            : "Корпус добавлен в паспорт. Добавьте квартиры, когда их номера станут известны.",
+        });
+      } catch (error) {
+        const code = isObject(error) && typeof error.code === "string" ? error.code : "";
+        if (code === "23505") {
+          sendJson(res, 409, { error: "Паспорт изменился во время добавления структуры. Обновите его и повторите действие." }); return;
+        }
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось добавить корпус или квартиру." });
       }
       return;
     }

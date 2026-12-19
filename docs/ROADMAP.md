@@ -26,6 +26,7 @@ This is the active product priority. The wider agency analytics/ROMI vision is l
 The MVP is complete only when all of the following hold:
 
 - One obvious passport-first NEW_BUILD route; generic draft intake is not presented as an equal alternative for new-build work.
+- An existing ЖК passport can be extended with additional buildings and apartments through a version-bound manager action; the selected-lot list and readiness refresh from the new snapshot.
 - A deterministic fixture traverses the complete workflow, including persistence/history, generation, edit/re-review, exact-version manager decision and export.
 - The primary manager journey is understandable without unnecessary navigation, repeated data entry, status overload or forced comparison of alternatives.
 - Fact provenance, scope, applicability and freshness are preserved end-to-end; no invented facts or cross-lot leakage.
