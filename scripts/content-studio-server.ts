@@ -65,8 +65,9 @@ const accessUsername = process.env.CONTENT_STUDIO_ACCESS_USER ?? "operator";
 const accessPassword = process.env.CONTENT_STUDIO_ACCESS_PASSWORD;
 const authConfigured = !!accessPassword;
 const isLoopbackHost = host === "127.0.0.1" || host === "::1" || host === "localhost";
-if (!isLoopbackHost && (!accessPassword || accessPassword.length < 16)) {
-  throw new Error("Публичный Content Studio требует CONTENT_STUDIO_ACCESS_PASSWORD длиной не менее 16 символов");
+const isProduction = process.env.NODE_ENV === "production";
+if ((isProduction || !isLoopbackHost) && (!accessPassword || accessPassword.length < 16)) {
+  throw new Error("Production или публичный Content Studio требует CONTENT_STUDIO_ACCESS_PASSWORD длиной не менее 16 символов");
 }
 const apiKey = process.env.OPENAI_API_KEY;
 const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
