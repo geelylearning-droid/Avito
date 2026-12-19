@@ -1590,6 +1590,30 @@ const server = createServer(async (req, res) => {
       sendJson(res, 200, { selected: true }); return;
     }
 
+    const operatorReviewMatch = /^\/api\/versions\/([0-9a-f-]{36})\/operator-review$/.exec(req.url ?? "");
+    if (operatorReviewMatch && req.method === "POST") {
+      if (!contentStore) { sendJson(res, 503, { error: "Для фиксации решения менеджера настройте DATABASE_URL и примените миграции, включая 0059_content_operator_reviews.sql." }); return; }
+      const raw = await readBody(req, 5_000);
+      if (!isObject(raw) ||
+          !["APPROVED", "REJECTED", "NEEDS_CHANGES"].includes(String(raw.decision)) ||
+          typeof raw.rationale !== "string" || raw.rationale.trim().length < 8 || raw.rationale.length > 1_500 ||
+          typeof raw.reviewerLabel !== "string" || raw.reviewerLabel.trim().length < 2 || raw.reviewerLabel.length > 120) {
+        sendJson(res, 400, { error: "Укажите решение, пояснение от 8 до 1500 символов и подпись проверяющего от 2 до 120 символов." }); return;
+      }
+      try {
+        const operatorReview = await contentStore.recordOperatorReview({
+          contentVersionId: operatorReviewMatch[1]!,
+          decision: raw.decision as "APPROVED" | "REJECTED" | "NEEDS_CHANGES",
+          rationale: raw.rationale.trim(),
+          reviewerLabel: raw.reviewerLabel.trim(),
+        });
+        sendJson(res, 201, { saved: true, operatorReview });
+      } catch (error) {
+        sendJson(res, 409, { error: error instanceof Error ? error.message : "Не удалось сохранить решение менеджера." });
+      }
+      return;
+    }
+
     const criticFeedbackMatch = /^\/api\/versions\/([0-9a-f-]{36})\/critic-feedback$/.exec(req.url ?? "");
     if (criticFeedbackMatch && req.method === "POST") {
       if (!contentStore) { sendJson(res, 503, { error: "Для сохранения обратной связи настройте DATABASE_URL и примените миграции." }); return; }
@@ -2396,14 +2420,15 @@ const server = createServer(async (req, res) => {
           return;
         }
         const saved = contentStore
-          ? await contentStore.saveDraft(result.input!.property, result.variants.map(({ angle, content }) => ({
+          ? await contentStore.saveDraft(result.input!.property, result.variants.map(({ angle, content, newBuildAcceptance }) => ({
               ...content,
               generator: { ...content.generator, provider: "openai", model: modelName, angle,
                 passportId: result.passportId, passportVersion: result.passportVersion,
                 selectedLotId: result.selectedLotId,
                 constructionStage: raw.constructionStage,
                 ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
-                ...(buyerBrief ? { buyerBrief } : {}) },
+                ...(buyerBrief ? { buyerBrief } : {}),
+                ...(newBuildAcceptance ? { newBuildAcceptance } : {}) },
             })))
           : false;
         sendJson(res, 200, {
@@ -2527,6 +2552,7 @@ const server = createServer(async (req, res) => {
           constructionStage: stage,
           ...(typeof metadata.audience === "string" ? { audience: metadata.audience } : {}),
           ...(buyerBrief ? { buyerBrief } : {}),
+          ...(result.newBuildAcceptance ? { newBuildAcceptance: result.newBuildAcceptance } : {}),
           editedFromVersionId: original.id,
         }) as NonNullable<typeof result.content.generator>;
         const saved = await contentStore.saveDraft(prepared.input.property, [result.content]);
