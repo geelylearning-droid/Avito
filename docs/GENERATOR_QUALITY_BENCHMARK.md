@@ -399,3 +399,7 @@ A mismatch creates `variant_strategy_evidence_mismatch` and routes the variant t
 - Added bedroom-related language to the Buyer Brief evidence hints so a requirement such as “Отдельная спальня” can map to `bedroomAreaM2` and relevant layout facts instead of being treated as an unclassified need.
 - Added a regression where the text truthfully mentions both bedroom area and price, but the strategy selects price as support for the separate-bedroom requirement. The variant must go to REVIEW because the chosen evidence does not support the selected need.
 - This is a conservative evidence-link check, not a semantic proof that the copy fully resolves a buyer's concern. When the brief has no mapped trusted fact, the correct result is REVIEW rather than fabricated relevance.
+
+
+### Manager explanation for Buyer Brief strategy alignment
+Each generated variant now explains its selected buyer task in plain language: which trusted facts can support it, which of those facts were actually selected in the strategy, and why a mismatch remains in REVIEW. Fact keys are shown with human-readable labels where known. The explanation is derived from the existing Buyer Brief analysis and strategy map; it adds no score and does not weaken any acceptance rule.
