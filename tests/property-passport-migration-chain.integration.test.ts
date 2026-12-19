@@ -354,6 +354,75 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         }
         assert.ok(ready, "Content Studio server did not start: " + studioOutput);
 
+        // Add a fresh, explicitly checked availability fact to a new immutable passport
+        // version so the successful edit route exercises the real lot-readiness contract.
+        const passportBeforeEdit = await passportStore.getLatestVersion(multiPhasePassportId);
+        assert.equal(passportBeforeEdit?.version, 4);
+        const availabilitySource = {
+          id: "source-availability",
+          kind: "AUTHORIZED_INVENTORY" as const,
+          authority: "AUTHORIZED_INVENTORY" as const,
+          evidenceClass: "C" as const,
+          title: "Synthetic current inventory",
+          url: "https://agency.example/inventory",
+          accessStatus: "ALLOWED" as const,
+          registeredAt: passportCreatedAt,
+        };
+        const availabilityEvidence = {
+          id: "evidence-availability",
+          sourceId: availabilitySource.id,
+          locatorKind: "TEXT_EXCERPT" as const,
+          locator: "inventory/lot-one/status",
+          excerpt: "Lot 1-101 — в продаже.",
+        };
+        const availabilityFact = {
+          id: "fact-availability-lot-one",
+          factKey: "lot.availability",
+          scope: "LOT" as const,
+          subjectId: lotOneId,
+          rawValue: "В продаже",
+          normalizedValue: "AVAILABLE",
+          sourceId: availabilitySource.id,
+          evidenceId: availabilityEvidence.id,
+          status: "VERIFIED" as const,
+          extractionMethod: "MANUAL" as const,
+          confidence: 1,
+          observedAt: reviewedAt,
+          reviewedBy: "manager-acceptance",
+          reviewedAt,
+          checkedAt: reviewedAt,
+          checkedBy: "manager-acceptance",
+          checkEvidenceId: availabilityEvidence.id,
+        };
+        const versionFive: PropertyPassportVersion = {
+          id: "multi-phase-version-5-" + randomUUID(),
+          passportId: multiPhasePassportId,
+          version: 5,
+          status: "DRAFT",
+          snapshot: {
+            ...passportBeforeEdit!.snapshot,
+            sources: [...passportBeforeEdit!.snapshot.sources, availabilitySource],
+            evidence: [...passportBeforeEdit!.snapshot.evidence, availabilityEvidence],
+            facts: [...passportBeforeEdit!.snapshot.facts, availabilityFact],
+          },
+          createdAt: new Date(Date.parse(passportCreatedAt) + 5).toISOString(),
+          createdBy: "manager-acceptance",
+        };
+        const savedVersionFive = await passportStore.saveVersion({ version: versionFive, rawArtifacts: [] });
+        assert.equal(savedVersionFive.validation.status, "VALID");
+        const approvedVersionSix = approvePropertyPassportVersion({
+          current: versionFive,
+          reviewerId: "manager-acceptance",
+          approvedAt: new Date().toISOString(),
+          createId: () => "manager-approved-edit-" + randomUUID(),
+        });
+        const savedVersionSix = await passportStore.saveVersion({
+          version: approvedVersionSix.version,
+          rawArtifacts: [],
+        });
+        assert.equal(savedVersionSix.validation.status, "VALID");
+        assert.equal((await passportStore.getLatestVersion(multiPhasePassportId))?.version, 6);
+
         // Successful HTTP edit/re-review against PostgreSQL: immutable source approval
         // remains attached to the original version and is never inherited by its successor.
         const editLotProperty: Property = {
@@ -372,13 +441,13 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           description: "Approved source description.",
           sellingPoints: [],
           claims: [{
-            claim: "lot.total_area=42.6 м²",
+            claim: "areaM2=42.6 м²",
             provenance: { source: "operator", sourceRecordId: "SYN-LOT-AREA",
               observedAt: createdAt, evidenceReference: "evidence-area" },
           }],
           generator: {
             provider: "test", model: "fixture", promptVersion: "http-edit-lineage-v1",
-            passportId: multiPhasePassportId, passportVersion: 4, selectedLotId: lotOneId,
+            passportId: multiPhasePassportId, passportVersion: 6, selectedLotId: lotOneId,
             angle: "FACT_FIRST", constructionStage: "UNDER_CONSTRUCTION",
             newBuildAcceptance: {
               status: "READY", score: 10, maximumScore: 10, threshold: 9,
@@ -401,7 +470,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            passportId: multiPhasePassportId, passportVersion: 4, selectedLotId: lotOneId,
+            passportId: multiPhasePassportId, passportVersion: 6, selectedLotId: lotOneId,
             constructionStage: "UNDER_CONSTRUCTION", originalVersionId: approvedEditSourceId,
             angle: "FACT_FIRST", title: "Re-reviewed successor title",
             description: "Re-reviewed successor description based on the verified lot area.",
@@ -427,7 +496,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           "a successor must never inherit the source manager decision");
         assert.equal(successor?.generator?.editedFromVersionId, approvedEditSourceId);
         assert.equal(successor?.generator?.passportId, multiPhasePassportId);
-        assert.equal(successor?.generator?.passportVersion, 4);
+        assert.equal(successor?.generator?.passportVersion, 6);
         assert.equal(successor?.generator?.selectedLotId, lotOneId);
         assert.equal(successor?.generator?.constructionStage, "UNDER_CONSTRUCTION");
         assert.equal(successor?.passportSourceCurrent, true);
