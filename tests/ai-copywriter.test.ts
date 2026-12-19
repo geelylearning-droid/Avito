@@ -86,7 +86,7 @@ test("reviewed passport copy preserves owner research source lineage without sto
     truncated: true,
   }]);
   assert.equal(JSON.stringify(reviewed?.content.generator).includes(ownerContext[0].text), false);
-  assert.equal(reviewed?.content.generator?.promptVersion, "copywriter-v7-owner-context-lineage");
+  assert.equal(reviewed?.content.generator?.promptVersion, "copywriter-v8-buyer-hypothesis-lineage");
 });
 
 test("new-build variants without a strategy map are sent to editorial review", async () => {
