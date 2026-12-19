@@ -506,3 +506,8 @@ new-build publication gate из `AVITO_COPYWRITING_SPEC.md` остаётся о�
 - Указывай тип доказательства: наблюдение, сопоставленная ассоциация, контролируемый эксперимент или причинное доказательство. Не выдавай observational pattern за A/B результат.
 - Отчёт по оптимизации должен отвечать: KEEP / CHANGE / REMOVE / ADD / TEST NEXT / DO NOT CONCLUDE и показывать выборку, ограничения, data coverage и следующий шаг.
 - Не активируй и не публикуй варианты автоматически. Все изменения проходят существующее человеческое утверждение и publication/execution gates.
+
+
+## Separation between structured characteristics and description
+
+Treat the structured characteristics section and the free-text description as complementary, not repetitive. Do not restate values already displayed in characteristics merely to increase description length. Use the description to explain additional practical meaning, buyer scenarios, and grounded details that are not already visible in the structured fields. If there are too few additional facts, keep the description concise rather than padding it with repeated values or invented benefits. When the exact displayed characteristic values are available, pass them to Description Intelligence as `displayedCharacteristics`; direct or normalized repetition is flagged for editorial review. Semantic paraphrases still require human editorial judgment.
