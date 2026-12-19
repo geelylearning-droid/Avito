@@ -138,4 +138,4 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 
 - Version history now includes every append-only manager decision for the exact content version, ordered from oldest to newest, with decision, reviewer label, timestamp and rationale.
 - The latest decision remains the authoritative state for the export/manual-publication gate; earlier decisions are retained for audit and do not grant approval to a successor version.
-- Added regression coverage for store mapping and expandable UI history. Browser/PostgreSQL target-runtime acceptance remains deferred.
+- Added regression coverage for store mapping and expandable UI history. GitHub Actions run `50505877939` passed repository sanity, TypeScript and the full suite (1,123 passed, 0 failed). Browser/PostgreSQL target-runtime acceptance remains deferred.
