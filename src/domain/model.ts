@@ -150,6 +150,27 @@ export interface ContentVersion {
     provider?: string;
     model?: string;
     promptVersion?: string;
+    angle?: "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT";
+    passportId?: string;
+    passportVersion?: number;
+    selectedLotId?: string;
+    constructionStage?: "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN";
+    audience?: string;
+    buyerBrief?: {
+      audienceContext?: string;
+      primaryGoal?: string;
+      hardRequirements?: string[];
+      preferences?: string[];
+      concerns?: string[];
+    };
+    newBuildAcceptance?: {
+      status: "READY" | "NOT_READY" | "NEEDS_DATA";
+      score: number;
+      maximumScore: number;
+      threshold: number;
+      hardBlockers: string[];
+      managerQuestions: string[];
+    };
     strategyMap?: {
       buyerNeed: string | null;
       primaryArgument: string;
@@ -157,6 +178,12 @@ export interface ContentVersion {
       objectionAddressed: string | null;
       narrativeLogic: string;
     };
+  };
+  operatorReview?: {
+    decision: "APPROVED" | "REJECTED" | "NEEDS_CHANGES";
+    rationale: string;
+    reviewerLabel: string;
+    recordedAt: ISODateTime;
   };
   complianceStatus: "PENDING" | "PASSED" | "REVIEW" | "BLOCKED";
   createdAt: ISODateTime;
