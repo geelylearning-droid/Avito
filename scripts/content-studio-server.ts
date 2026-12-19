@@ -2744,7 +2744,7 @@ const server = createServer(async (req, res) => {
                 passportId: result.passportId, passportVersion: result.passportVersion,
                 selectedLotId: result.selectedLotId,
                 constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
-                displayedCharacteristics: result.input?.displayedCharacteristics ?? [],
+                displayedCharacteristics: [...(result.input?.displayedCharacteristics ?? [])],
                 ...(typeof raw.audience === "string" && raw.audience.trim() ? { audience: raw.audience.trim() } : {}),
                 ...(buyerBrief ? { buyerBrief } : {}),
                 ...(newBuildAcceptance ? { newBuildAcceptance } : {}) },
