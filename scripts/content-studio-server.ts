@@ -1525,7 +1525,7 @@ passportUploadButton.addEventListener("click",async()=>{
   const response=await fetch('/api/property-passport/'+encodeURIComponent(requestedPassportId)+'/docx',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:file.name,contentBase64,expectedVersion})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось обработать DOCX");
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
-  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;
+  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";document.getElementById("passport-approve-version").disabled=passportWorkspaceState.status!=="DRAFT";
   passportRenderDocxArtifactOptions(data.artifactId);
   passportDocumentBlocks=data.extraction.blocks||[];
   passportRenderMappingRows(passportDocumentBlocks);
@@ -1599,7 +1599,7 @@ document.getElementById("passport-candidate-results").addEventListener("click",a
   const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить решение");
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
-  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;
+  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";document.getElementById("passport-approve-version").disabled=passportWorkspaceState.status!=="DRAFT";
   passportRenderApplicability();await passportRefreshFactRegistry();
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==data.version.version)return;
   if(action==="RECHECK"){
