@@ -25,7 +25,7 @@ This document separates implemented functionality from a completed manager accep
 
 ## Not yet accepted end-to-end
 
-A PostgreSQL-backed browser acceptance run has not been completed. The following remain unverified in a configured operator environment:
+A PostgreSQL-backed browser acceptance run has not been completed. A read-only preflight command, `npm run content:doctor`, now checks the connection, migration ledger/checksums and required content-history tables without changing the database or printing connection details. It is a preflight only. The following remain unverified in a configured operator environment:
 
 1. Apply migration `0059_content_operator_reviews.sql` to the actual Content Studio database.
 2. Create/open a passport and review facts with their provenance and applicability.
