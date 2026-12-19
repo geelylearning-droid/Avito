@@ -822,7 +822,11 @@ test("shared review pipeline routes near-duplicate variant descriptions to edito
   assert.equal(reviewed.length, 2);
   for (const variant of reviewed) {
     assert.equal(variant.content.complianceStatus, "REVIEW");
-    assert.ok(variant.critique.issues.some((issue) => issue.code === "variant_text_similarity"));
+    const issue = variant.critique.issues.find((item) => item.code === "variant_text_similarity");
+    assert.ok(issue);
+    assert.ok(issue.excerpt?.includes("отдельная спальня"));
+    assert.ok(issue.reason.includes("Совпадающие формулировки"));
+    assert.ok(issue.suggestedAction.includes(variant.angle));
     assert.equal(variant.critique.verdict, "REVIEW");
   }
 });
