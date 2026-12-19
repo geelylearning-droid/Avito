@@ -669,6 +669,11 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       });
       assert.equal(currentReview.decision, "APPROVED",
         "a listing tied to the latest passport version remains eligible for manager approval");
+      const passportBoundVersions = await store.listVersions(propertyId);
+      assert.equal(passportBoundVersions.find(item => item.id === stalePassportApproval.id)?.passportSourceCurrent, false,
+        "history must mark an approved-or-review version stale after its source passport advances");
+      assert.equal(passportBoundVersions.find(item => item.id === currentPassportApproval.id)?.passportSourceCurrent, true,
+        "history must mark a version based on the latest passport as current");
 
       const normalizedFacts = await passportStore.listNormalizedFacts(multiPhasePassportId, { limit: 20 });
       assert.equal(normalizedFacts.total, 3);
