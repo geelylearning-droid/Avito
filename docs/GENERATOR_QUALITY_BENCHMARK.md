@@ -389,3 +389,13 @@ A mismatch creates `variant_strategy_evidence_mismatch` and routes the variant t
 - This preserves one common primary goal for the whole buyer profile while allowing each variant to explain which specific subtask it addresses. The manager view already displays this field as the variant's buyer task, so no parallel UI or scoring system was added.
 - Added a focused regression showing that a variant may select a hard requirement as its task when it is explicitly present in Buyer Brief; retained coverage that an unrelated need is rejected.
 - This validates metadata consistency only. It does not prove that the selected need is persuasive, adequately resolved, or supported by enough evidence; existing fact-trace and per-variant Buyer Brief evidence checks remain separate.
+
+## P1.44 — Buyer-need-to-evidence alignment (2026-12-19)
+
+**Status: implemented; CI/runtime verification pending.**
+
+- A strategy can no longer pass merely because its `buyerNeed` is copied verbatim from Buyer Brief and its supporting facts are independently valid.
+- For each variant, the shared pipeline now analyzes the selected Buyer Brief item and requires at least one of that item's trusted evidence facts to appear in the variant's `supportingFactKeys`. Existing checks still require those facts to be traced in `usedFactKeys` and expressed in the description.
+- Added bedroom-related language to the Buyer Brief evidence hints so a requirement such as “Отдельная спальня” can map to `bedroomAreaM2` and relevant layout facts instead of being treated as an unclassified need.
+- Added a regression where the text truthfully mentions both bedroom area and price, but the strategy selects price as support for the separate-bedroom requirement. The variant must go to REVIEW because the chosen evidence does not support the selected need.
+- This is a conservative evidence-link check, not a semantic proof that the copy fully resolves a buyer's concern. When the brief has no mapped trusted fact, the correct result is REVIEW rather than fabricated relevance.
