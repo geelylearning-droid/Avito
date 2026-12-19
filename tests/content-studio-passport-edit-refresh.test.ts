@@ -378,3 +378,20 @@ test("primary new-build navigation points to passport history and keeps generic 
   assert.ok(advancedTools > passportWorkspace && genericHistory > advancedTools, "generic listing history must remain available only in secondary tools");
   assert.ok(source.includes("Для объявления из паспорта ЖК используйте историю версий внутри рабочего пространства паспорта"), "the alternative history must explain where passport-backed decisions live");
 });
+
+
+test("passport approval requires explicit manager confirmation and appends a validated immutable version", () => {
+  const routeStart = source.indexOf("const passportApprovalMatch");
+  const routeEnd = source.indexOf("const passportReviewMatch", routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(route.includes("raw.confirmApproval !== true"), "the approval endpoint must require an explicit confirmation flag");
+  assert.ok(route.includes("latest.version !== Number(raw.expectedVersion)"), "approval must reject a stale workspace version");
+  assert.ok(route.includes("approvePropertyPassportVersion("), "approval must use the domain/application validation contract");
+  assert.ok(route.includes("status: approved.version.status"), "the API must return the new immutable version status");
+  assert.ok(route.includes('code === "23505"'), "concurrent passport updates must fail as a conflict rather than overwrite history");
+  assert.ok(route.includes("store.saveVersion({ version: approved.version"), "approval must persist a new passport version through the existing store");
+  assert.ok(source.includes('id="passport-approve-version"'), "the manager action must be available in the passport workspace");
+  assert.ok(source.includes('window.confirm("Утвердить текущую версию паспорта ЖК?'), "the UI must request explicit manager confirmation");
+  assert.ok(source.includes("confirmApproval:true"), "the UI must send the explicit approval confirmation");
+  assert.ok(source.includes("Предыдущие версии сохранены без изменений"), "the manager must be told that approval preserves prior versions");
+});
