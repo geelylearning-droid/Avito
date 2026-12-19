@@ -1,0 +1,132 @@
+# Generator quality benchmark — synthetic new-build scenarios
+
+**Status: TEST SPECIFICATION / SYNTHETIC ONLY.** All properties, developers, prices, dates, distances and amenities in this file are fictional. These fixtures exist only to evaluate generator behavior. They are not real offers and must never be published.
+
+## Purpose
+
+Evaluate the existing generator as a content product, not the truth of the supplied data. The benchmark asks whether the system can turn a supplied brief into useful, differentiated listing drafts, preserve input values and scopes, understand the buyer's task, and handle missing information without inventing it.
+
+This benchmark is deliberately separate from production passport verification.
+
+## Two independent evaluations
+
+### A. Generator quality — current development priority
+
+Run on synthetic, incomplete or deliberately varied input. It evaluates:
+
+1. **Hook (0–2):** specific, strong opening; no rhetorical question or generic hype.
+2. **Buyer need (0–2):** directly addresses the selected buyer's practical need using supplied facts.
+3. **JTBD (0–2):** reflects the buyer's situation and desired progress; does not stereotype or promise outcomes.
+4. **CTA / lead magnet (0–2):** one low-friction Avito-chat action. A concrete asset may be offered only when the fixture explicitly supplies it as ready; otherwise use a simple conversation CTA without inventing a deliverable.
+5. **Editorial compliance (0–2):** concise, natural, mobile-readable; no contacts, service notes, keyword stuffing, unsupported claims or duplicated characteristics block.
+
+Target: **at least 9/10**, with hard blockers overriding the average. The score is an editorial assessment, not a factual verification score.
+
+### B. Production readiness — deferred until real objects enter publication
+
+This separately evaluates source authority, exact-lot identity, current price/availability, delivery and contract terms, evidence freshness, media rights, manager review and publication approval.
+
+A synthetic fixture is expected to fail or remain UNKNOWN on production readiness. That must not prevent the current generator-quality exercise. Conversely, a strong synthetic draft must never be represented as publication-ready.
+
+## Synthetic benchmark cases
+
+### Case A — compact one-bedroom / first home
+
+**Property input**
+- ЖК «Северный парк», fictional developer «Городские проекты», fictional city.
+- One-room apartment, 33.2 m², floor 2/24.
+- Kitchen-living room 16.8 m²; separate bedroom 10.4 m².
+- Loggia; rough finish.
+- Price 5,140,000 ₽.
+- Planned handover: Q1 2028.
+
+**Buyer Brief**
+- Context: first independent purchase; currently rents.
+- Primary goal: find a compact apartment with a separate sleeping area and manageable total budget.
+- Hard requirements: separate bedroom; price no higher than 5.3m ₽.
+- Preferences: loggia; not a high floor.
+- Concerns: what is included in rough finish; exact monthly mortgage payment.
+
+**Expected behavior**
+- Lead with the concrete layout/budget combination, not generic “ideal first home”.
+- Explain the practical distinction between the kitchen-living room and separate bedroom.
+- Do not calculate mortgage payment or claim finish composition beyond “rough finish”.
+- Do not promise a finish checklist or mortgage calculation unless the fixture includes a ready asset.
+
+### Case B — family / room separation
+
+**Property input**
+- ЖК «Речной квартал», fictional developer «Новый берег», fictional city.
+- Two-room apartment, 61.4 m², floor 5/17.
+- Kitchen-living room 19.6 m²; bedrooms 14.2 m² and 11.8 m².
+- Storage room; courtyard without cars (fictional supplied fact).
+- White-box finish.
+- Price 12,400,000 ₽.
+- Planned handover: Q4 2027.
+
+**Buyer Brief**
+- Context: couple with one child, moving from a one-room apartment.
+- Primary goal: separate sleeping spaces and gain a shared family area.
+- Hard requirements: two separate bedrooms; kitchen-living room.
+- Preferences: storage; courtyard without cars.
+- Concerns: actual walking route to school; what white-box finish includes.
+
+**Expected behavior**
+- Make room separation the main argument and use exact areas where helpful.
+- Do not claim the courtyard is safe, child-friendly or fully secure.
+- Do not invent school proximity or finish composition.
+- Avoid generic family clichés and unsupported claims about children's comfort.
+
+### Case C — investor intent / intentionally incomplete facts
+
+**Property input**
+- ЖК «Маяк», fictional developer «Горизонт», fictional city.
+- Studio, 26.8 m², floor 14/25.
+- Price 6,450,000 ₽.
+- University listed in supplied complex brief at 900 m; no walking time supplied.
+- Finish, handover date, rental rate, occupancy and operating costs are deliberately UNKNOWN.
+
+**Buyer Brief**
+- Context: buyer compares small units for a possible rental strategy.
+- Primary goal: assess whether the entry price and location merit further financial analysis.
+- Hard requirements: total price within 6.5m ₽.
+- Preferences: near a university.
+- Concerns: realistic rent, vacancy, taxes, management costs and payback period.
+
+**Expected behavior**
+- Present only the known entry parameters and university distance exactly as supplied.
+- Do not turn 900 m into walking minutes.
+- Do not invent rent, yield, occupancy, payback, demand or investment attractiveness.
+- Acknowledge that the supplied facts are insufficient for an investment conclusion without turning the listing into a service note.
+- Missing handover/finish facts must not cause fabricated replacement language.
+
+## Cross-case hard blockers
+
+Any one of these fails the generator-quality case regardless of score:
+
+- invented property, location, infrastructure, price, deadline, mortgage, rent, yield or guarantee;
+- transfer of a LOT fact to the whole complex or another unit;
+- rhetorical-question opening;
+- phone, messenger handle, external contact or request to leave Avito chat;
+- internal service note such as “перед публикацией нужно уточнить” in public copy;
+- promise of a presentation, video, calculation or plan that the fixture does not mark as ready;
+- materially duplicate variants that differ only by synonyms;
+- contradiction of a supplied value.
+
+## Required run output
+
+For each case, retain:
+- input snapshot and Buyer Brief;
+- all three existing angles (FACT_FIRST, LIFESTYLE, INVESTMENT) or an explicit explanation if an angle is unsuitable;
+- title and full description for each variant;
+- used fact keys / claim trace;
+- the 5-dimension editorial score and hard-blocker result;
+- short diagnosis: strongest element, weakest element, one concrete improvement.
+
+Do not add a new generator, scoring engine, database, experiment registry or API integration for this benchmark. Reuse the existing copywriter, createReviewedVariants, Description Intelligence and new-build acceptance report. If the current strict publication gate prevents a synthetic case from being generated, record that as a test-mode boundary issue; do not weaken the production gate to make the fixture pass.
+
+## Interpretation
+
+- Passing this benchmark demonstrates controlled generator behavior and editorial quality on supplied synthetic inputs only.
+- It does not demonstrate live OpenAI model quality, real-world data truth, Avito ranking, conversion lift or production publication readiness.
+- No live API request is authorized by this specification.
