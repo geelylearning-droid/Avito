@@ -368,3 +368,14 @@ A mismatch creates `variant_strategy_evidence_mismatch` and routes the variant t
 - The existing UI renders the item list generically, so no parallel UI or scoring system was added.
 - A focused synthetic regression checks that a work-zone goal is visible, that a generic area fact is not overstated as proof of a separate work zone, and that the missing layout evidence remains visible.
 - This remains an editorial matching heuristic: keyword-to-fact mapping does not prove that the property satisfies the goal or that the buyer will be persuaded.
+
+
+## P1.42 — Buyer Brief linkage is shown per variant (2026-12-19)
+
+**Status: implemented; CI/runtime verification pending.**
+
+- Each generated variant now carries its own Buyer Brief evidence report instead of relying only on the report for the first variant.
+- The manager view compares each need's trusted evidence keys with that variant's `strategyMap.supportingFactKeys`.
+- The UI distinguishes a fact selected as a strategy support, a relevant fact that was not selected, and a need with no grounded supporting fact. Missing evidence keys remain visible.
+- This is a traceability view, not a quality score or proof that the buyer's need is satisfied. It relies on the existing pipeline checks that supporting keys are trusted, used, and expressed in the variant.
+- The previous top-level Buyer Brief report remains for compatibility; the per-variant report is the actionable comparison.
