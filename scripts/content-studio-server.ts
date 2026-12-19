@@ -2878,6 +2878,7 @@ const server = createServer(async (req, res) => {
           ...(typeof metadata.audience === "string" ? { audience: metadata.audience } : {}),
           ...(buyerBrief ? { buyerBrief } : {}),
           ...(result.newBuildAcceptance ? { newBuildAcceptance: result.newBuildAcceptance } : {}),
+          displayedCharacteristics: original.generator?.displayedCharacteristics ?? [],
           editedFromVersionId: original.id,
         }) as NonNullable<typeof result.content.generator>;
         const saved = await contentStore.saveDraft(prepared.input.property, [result.content]);
