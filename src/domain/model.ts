@@ -159,9 +159,9 @@ export interface ContentVersion {
     buyerBrief?: {
       audienceContext?: string;
       primaryGoal?: string;
-      hardRequirements?: string[];
-      preferences?: string[];
-      concerns?: string[];
+      hardRequirements?: readonly string[];
+      preferences?: readonly string[];
+      concerns?: readonly string[];
     };
     newBuildAcceptance?: {
       status: "READY" | "NOT_READY" | "NEEDS_DATA";
