@@ -122,6 +122,9 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     <div class="twocol" style="margin-bottom:16px">
       <div class="field"><label for="passport-open-id">Открыть существующий паспорт по ID</label><input id="passport-open-id" maxlength="160" placeholder="ID паспорта"></div>
       <div class="field" style="display:flex;align-items:end"><button class="copy" id="passport-open" type="button" style="width:100%">Открыть паспорт</button></div>
+    </div>    <div class="twocol">
+      <div class="field"><label for="passport-recent-list">Недавние паспорта</label><select id="passport-recent-list" class="field"><option value="">Обновите список паспортов</option></select></div>
+      <div class="field" style="display:flex;align-items:end"><button class="copy" id="passport-refresh-list" type="button" style="width:100%">Обновить список</button></div>
     </div>
     <div id="passport-create-fields">
       <div class="twocol">
@@ -1439,6 +1442,23 @@ async function passportRefreshVersions(){
   passportVersionHistory.textContent="Версии: "+(data.versions||[]).map(v=>'v'+v.version+' · '+v.status+' · '+new Date(v.createdAt).toLocaleString("ru-RU")).join(" | ");
  }catch(error){if(requestSequence===passportVersionsRefreshSequence&&passportWorkspaceState?.passportId===requestedPassportId)passportVersionHistory.textContent=error.message;}
 }
+async function passportRefreshSavedList(){
+ const select=document.getElementById("passport-recent-list"),button=document.getElementById("passport-refresh-list");
+ button.disabled=true;select.innerHTML='<option value="">Загружаем паспорта…</option>';
+ try{
+  const response=await fetch("/api/property-passports?limit=50",{cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось загрузить список паспортов");
+  select.innerHTML='<option value="">Выберите ЖК</option>'+(data.items||[]).map(item=>'<option value="'+esc(item.passportId)+'">'+esc(item.complexName)+' · '+esc(item.city)+' · v'+esc(String(item.version))+' · квартир '+esc(String(item.lotCount))+'</option>').join("");
+  if(!(data.items||[]).length)select.innerHTML='<option value="">Сохранённых паспортов пока нет</option>';
+ }catch(error){select.innerHTML='<option value="">Список недоступен</option>';passportStatus.textContent=error instanceof Error?error.message:"Не удалось загрузить список паспортов";}
+ finally{button.disabled=false;}
+}
+document.getElementById("passport-refresh-list").addEventListener("click",passportRefreshSavedList);
+document.getElementById("passport-recent-list").addEventListener("change",event=>{
+ const passportId=event.target.value;
+ if(passportId)document.getElementById("passport-open-id").value=passportId;
+});
+passportRefreshSavedList();
 document.getElementById("passport-open").addEventListener("click",async()=>{
  const passportId=document.getElementById("passport-open-id").value.trim();
  if(!passportId){passportStatus.textContent="Введите ID паспорта.";return;}
@@ -1480,6 +1500,7 @@ passportCreateButton.addEventListener("click",async()=>{
   passportStatus.textContent="Паспорт создан: "+data.passportId+". Теперь загрузите DOCX. Версия 1 сохранена как DRAFT.";
   await passportRefreshFactRegistry();
   await passportRefreshVersions();
+  await passportRefreshSavedList();
  }catch(error){passportStatus.textContent=error.message;}
  finally{passportCreateButton.disabled=false;}
 });
@@ -2444,6 +2465,24 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    const passportCollectionUrl = new URL(req.url ?? "/", "http://content-studio.local");
+    if (req.method === "GET" && passportCollectionUrl.pathname === "/api/property-passports") {
+      if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
+      const limit = Number(passportCollectionUrl.searchParams.get("limit") ?? 50);
+      const offset = Number(passportCollectionUrl.searchParams.get("offset") ?? 0);
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) {
+        sendJson(res, 400, { error: "Некорректные параметры списка паспортов." }); return;
+      }
+      try {
+        const items = await new PostgresPropertyPassportStore(pool).listLatestPassports(limit, offset);
+        sendJson(res, 200, { items, limit, offset });
+      } catch (error) {
+        const dbCode = isObject(error) && typeof error.code === "string" ? error.code : "";
+        if (dbCode === "42P01") { sendJson(res, 503, { error: "Хранилище паспортов ещё не подготовлено: примените миграции 0055–0057." }); return; }
+        throw error;
+      }
+      return;
+    }
     const passportFactsUrl = new URL(req.url ?? "/", "http://content-studio.local");
     const passportFactsMatch = req.method === "GET"
       ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/facts$/.exec(passportFactsUrl.pathname)
