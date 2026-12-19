@@ -1099,6 +1099,38 @@ test("shared evidence is not penalized when no alternative trusted facts exist",
   assert.ok(reviewed.every((variant) => !variant.critique.issues.some((issue) => issue.code === "variant_evidence_reuse")));
 });
 
+test("shared pipeline requires strategy support facts to appear in the variant text", async () => {
+  const facts = [{
+    key: "areaM2",
+    value: 56,
+    provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" },
+  }];
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира с параметрами",
+        description: "Вариант для оценки объекта по известным параметрам. Напишите в чат, чтобы обсудить детали и доступные сведения.",
+        usedFactKeys: ["areaM2"],
+        strategyMap: {
+          buyerNeed: null,
+          primaryArgument: "Площадь помогает оценить пространство",
+          supportingFactKeys: ["areaM2"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала показать параметр, затем объяснить его значение",
+        },
+      }];
+    },
+  };
+  const [reviewed] = await createReviewedVariants(model, { property, facts });
+  assert.ok(reviewed?.critique.issues.some((issue) =>
+    issue.code === "variant_strategy_evidence_mismatch" &&
+    issue.reason.includes("не выражены в тексте") &&
+    issue.reason.includes("areaM2"),
+  ));
+  assert.equal(reviewed?.content.complianceStatus, "REVIEW");
+});
+
 test("shared pipeline checks strategy map against Buyer Brief and used fact trace", async () => {
   const model: CopywriterModel = {
     async generate() {
