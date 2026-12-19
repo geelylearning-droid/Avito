@@ -32,6 +32,7 @@ const collection: DeveloperCollectionResult = {
   rawArtifacts: [],
   discoveredDocuments: [],
   skipped: [],
+  unassignedPages: [],
   artifacts: [{
     id: "artifact-1",
     sourceId: "source-1",
