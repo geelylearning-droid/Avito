@@ -117,6 +117,28 @@ function fakePool(options: { failOnArtifact?: boolean; failOnUpload?: boolean; f
   return { pool, calls, wasReleased: () => released };
 }
 
+test("lists the latest passport snapshot per object with manager-facing labels", async () => {
+  const calls: Array<{ sql: string; params?: unknown[] }> = []; let released = false;
+  const pool = { async connect() { return {
+    async query(sql: string, params?: unknown[]) { calls.push({ sql, params }); return { rows: [{
+      passport_id: "passport-2", version: 3, status: "DRAFT", created_at: "2026-12-19T10:00:00.000Z", created_by: "manager",
+      complex_name: "ЖК Северный парк", city: "Воронеж", building_count: 2, lot_count: 14,
+    }] }; }, release() { released = true; },
+  }; } };
+  const items = await new PostgresPropertyPassportStore(pool).listLatestPassports(25, 5);
+  assert.deepEqual(items, [{ passportId: "passport-2", version: 3, status: "DRAFT",
+    createdAt: "2026-12-19T10:00:00.000Z", createdBy: "manager", complexName: "ЖК Северный парк",
+    city: "Воронеж", buildingCount: 2, lotCount: 14 }]);
+  assert.match(calls[0]?.sql ?? "", /DISTINCT ON \(passport_id\)/);
+  assert.match(calls[0]?.sql ?? "", /ORDER BY passport_id, version DESC/);
+  assert.deepEqual(calls[0]?.params, [25, 5]); assert.equal(released, true);
+});
+
+test("rejects unsafe passport list pagination before querying", async () => {
+  const fake = fakePool();
+  await assert.rejects(() => new PostgresPropertyPassportStore(fake.pool).listLatestPassports(101, 0), /pagination is invalid/);
+  assert.equal(fake.calls.length, 0);
+});
 test("saves immutable passport snapshot and raw HTML artifact in one transaction", async () => {
   const fake = fakePool();
   const store = new PostgresPropertyPassportStore(fake.pool);
