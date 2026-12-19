@@ -373,3 +373,14 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Generated content versions retain the exact attestation in generator metadata. Re-review reconstructs the evidence from the exact current approved passport snapshot, and stale passport versions remain blocked by existing lineage rules.
 - Regression coverage: endpoint/UI contract, passport-version binding, DRAFT/expired/unconfirmed-rights rejection, and acceptance fixtures with both asset and passport approval provenance. CI run #4911 (`50526392311`) passed repository sanity, TypeScript and the full test suite; security scan #101 (`50526392271`) passed. The final binding check compares the stored media attestation and derived operational evidence field-for-field, including separate approval and SLA actor/timestamp.
 - Scope boundary: this is a manager-attested operational promise for manual delivery in Avito chat. It does not send files automatically, verify buyer receipt, or publish listings. Browser acceptance and real operator delivery remain deferred.
+
+## Manager-facing comparison of generated variants — implemented in source (2026-12-19)
+
+- Reused the existing passport variant comparison; no new score or separate review workflow.
+- Each candidate now shows a human-readable angle, the Buyer Brief task it addresses, its primary argument and narrative logic, plus existing editorial strengths, weak areas and blockers.
+- The technical ordering is explicitly described as readiness/editorial ordering only, not a recommended content winner or a conversion forecast.
+- The manager remains responsible for reading all texts, choosing the primary variant and separately recording the exact-version manager decision.
+- Regression test protects these statements and the manager-facing angle labels.
+- Commit 9bb2745 contains the comparison renderer update; commit f0eb2a3 adds its regression.
+- CI for f0eb2a3 is the authoritative verification run: https://github.com/geelylearning-droid/Avito/actions/runs/50531028486
+- Browser/operator acceptance remains deferred. This implementation is source-level verified only; it does not prove that the rendered screen is intuitive or that any copy converts better.
