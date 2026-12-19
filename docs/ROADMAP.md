@@ -1376,3 +1376,11 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - The passport-first workspace now loads a recent-passport selector and reuses the existing exact-ID open flow when a manager chooses an item. Manual ID entry remains available as a fallback. The list refreshes after passport creation.
 - Focused store and route regressions cover latest-version selection, pagination, manager-facing labels and reuse of the existing open path.
 - This removes the need to retain/copy a passport UUID just to reopen an existing ЖК. Repository CI verification is required; live PostgreSQL/browser acceptance remains deferred under the no-hosting constraint.
+
+## Security baseline — secret scanning and dependency hygiene (2026-12-19)
+
+- Added weekly Dependabot update checks for npm dependencies and GitHub Actions (.github/dependabot.yml).
+- Added a dedicated security workflow. The first Gitleaks run succeeded, but log inspection showed that the action scanned only the triggering commit (one commit), not the full repository history. That result is not evidence that historical commits are clean.
+- Corrected the workflow to fetch full Git history and run pinned Gitleaks CLI with --log-opts=\"--all\", scanning all commits reachable from fetched refs. The corrected full-history scan must complete successfully before claiming historical secret cleanliness.
+- The repository currently has no npm/yarn/pnpm lockfile. Do not invent or hand-write one. Generate and review a lockfile in a controlled Node 22 environment, then commit it before relying on reproducible installs or npm audit as a repository quality gate.
+- No production credentials, database access, hosting, or paid API usage is required for these checks.
