@@ -79,7 +79,7 @@ export async function generateCopyVariants(
     requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
     ...(input.editorialGuidance?.length ? { editorialGuidance: input.editorialGuidance } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
-    ...(input.leadMagnetAssets?.length ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
+    ...(input.leadMagnetAssets?.length ? { leadMagnetAssets: input.leadMagnetAssets.map(({ kind, title, ready, approved, deliverable, deliverySla, deliverableSummary }) => ({ kind, title, ready, approved, deliverable, ...(deliverySla ? { deliverySla } : {}), ...(deliverableSummary ? { deliverableSummary } : {}) })) } : {}),
     ...(input.displayedCharacteristics?.length ? { displayedCharacteristics: input.displayedCharacteristics } : {}),
   });
 }
