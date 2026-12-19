@@ -87,3 +87,13 @@ test("generic draft generation never treats automated PASS as publication approv
   assert.ok(route.includes("publicationReady: false"), "automated PASS must never authorize publication");
   assert.ok(!route.includes("publicationReady: variants.some"), "publication readiness must not be derived from an automated PASS");
 });
+
+
+test("generic generated cards visibly separate automated checks from manager approval", () => {
+  const renderStart = source.indexOf('return \'<article class="result" data-version-id="\'+esc(v.id||"")');
+  const renderEnd = source.indexOf("}).join(\"\");wireCriticFeedback(cards)", renderStart);
+  const renderer = source.slice(renderStart, renderEnd);
+  assert.ok(renderer.includes("Автопроверка текста:"), "generated cards must show the automated text-check status");
+  assert.ok(renderer.includes("Решение менеджера:</strong> не принято"), "generated cards must show that no manager decision exists yet");
+  assert.ok(renderer.includes("Публикация:</strong> не разрешена"), "generated cards must not imply publication permission");
+});
