@@ -80,3 +80,13 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - The manager-facing status explicitly says that publication remains unavailable until approval.
 - Added a focused regression to protect the API contract and visible status wording.
 - Repository-level implementation only; runtime PostgreSQL and browser acceptance remain deferred.
+
+
+## Per-version manager approval for passport edits — 2026-12-19
+
+- A re-reviewed passport edit is saved as a new content version and retains `editedFromVersionId` lineage to the source version.
+- The new version reports automated checks separately, starts with `managerDecision: NOT_REVIEWED`, and always returns `publicationReady: false`.
+- The existing manager-review endpoint records decisions against the exact content version ID. Approval of an earlier version therefore does not transfer to its edited successor.
+- The edit screen explicitly tells the operator that automated checks are not manager approval and do not authorize publication.
+- Added a focused regression covering version lineage, separate automated state, the unreviewed default, and exact-version decision routing.
+- Repository-level source checks only. Browser/PostgreSQL runtime acceptance remains deferred.
