@@ -619,6 +619,7 @@ refreshCompetitors();
 refreshTitleExperiments();
 refreshDescriptionExperiments();
 refreshObjects();
+refreshWorkLog();
 refreshFinancialCenter();
 loadHistory.addEventListener("click",async()=>{if(!savedObjects.value)return;loadHistory.disabled=true;try{const id=savedObjects.value;const objectResponse=await fetch("/api/objects/"+encodeURIComponent(id));const objectData=await objectResponse.json();if(!objectResponse.ok)throw new Error(objectData.error||"Ошибка загрузки объекта");for(const [key,value] of Object.entries(objectData.object||{})){const field=form.elements.namedItem(key);if(field&&value!=null)field.value=Array.isArray(value)?value.join("\n"):String(value);}form.elements.namedItem("propertyId").value=id;await loadListingsForObject(id);const r=await fetch("/api/objects/"+encodeURIComponent(id)+"/versions");const d=await r.json();if(!r.ok)throw new Error(d.error||"Ошибка загрузки");renderVersions(d.versions||[]);empty.style.display="none";meta.textContent=(d.versions||[]).length+" сохранённых версий · карточка загружена";}catch(e){notice.textContent=e.message;notice.style.display="block";}finally{loadHistory.disabled=false;}});
 
