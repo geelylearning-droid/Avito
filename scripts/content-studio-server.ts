@@ -1027,7 +1027,8 @@ function passportRenderCopyVariant(variant,saved){
   '<div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(variant.title)+'"></div>'+
   '<div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div>'+
   '<button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button>'+
-  '<div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button></div>'+
+  '<p class="hint" data-version-export-status>Версия: '+esc(variant.id||"не сохранена")+' · автопроверки: '+(ready?"пройдены":"не пройдены")+' · решение менеджера: не принято · публикация: запрещена.</p>'+
+  '<div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать объявление целиком</button></div>'+
   '<p class="hint" data-passport-edit-status>Изменения сохраняются отдельной версией только после повторной проверки.</p>'+
   '<section><h4>Аргумент для покупателя</h4><p>'+esc(strategy.primaryArgument||"Не задан — вариант требует редакторской проверки.")+'</p>'+
   '<p><strong>Задача покупателя:</strong> '+esc(strategy.buyerNeed||"не указана")+'</p>'+
@@ -1124,7 +1125,12 @@ passportCopyResults.addEventListener("click",async(event)=>{
   const card=copyButton.closest("article");
   const value=kind==="title"?card?.querySelector("[data-passport-edit-title]")?.value:
    kind==="description"?card?.querySelector("[data-passport-edit-description]")?.value:
-   kind==="structured"?[...(card?.querySelectorAll("[data-structured-values] li")||[])].map(item=>item.textContent||"").join("\n"):null;
+   kind==="structured"?[...(card?.querySelectorAll("[data-structured-values] li")||[])].map(item=>item.textContent||"").join("\n"):
+   kind==="all"?[
+    card?.querySelector("[data-passport-edit-title]")?.value||"",
+    card?.querySelector("[data-passport-edit-description]")?.value||"",
+    [...(passportCopyResults.querySelectorAll("[data-structured-values] li")||[])].map(item=>item.textContent||"").join("\n")
+   ].filter(Boolean).join("\n\n"):null;
   if(typeof value!=="string"||!value.trim())return;
   try{
    await navigator.clipboard.writeText(value.trim());
