@@ -7,6 +7,36 @@ import type { RawHttpResponse } from "../src/integrations/property-collector/saf
 const origin = "https://developer-fixture.example.org";
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/developer-site/${name}`, import.meta.url), "utf8");
 
+test("mapping-only collection persists only explicitly assigned pages and exposes remaining pages", async () => {
+  const fixtures = new Map([
+    ["/", fixture("index.html")],
+    ["/apartments", fixture("apartments.html")],
+    ["/building-1", fixture("building-1.html")],
+  ]);
+  let id = 0;
+  const result = await collectDeveloperSiteCandidates(`${origin}/`, {
+    source: {
+      id: "mapping-source", kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A", title: "Synthetic official developer site", url: origin,
+      accessStatus: "ALLOWED", registeredAt: "2026-12-18T12:00:00.000Z",
+    },
+    observedAt: "2026-12-18T12:00:00.000Z",
+    onlyAssignedPages: true,
+    skipSeedPage: true,
+    assignPage: ({ url }) => url.endsWith("/apartments") ? { scope: "BUILDING", subjectId: "building-1" } : undefined,
+    createId: kind => `${kind}-mapping-${++id}`,
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async url => ({ statusCode: fixtures.has(url.pathname) ? 200 : 404, headers: { "content-type": "text/html; charset=utf-8" }, body: fixtures.get(url.pathname) ?? "" }),
+    },
+  });
+  assert.ok(result.factCandidates.length > 0);
+  assert.ok(result.factCandidates.every(fact => fact.scope === "BUILDING" && fact.subjectId === "building-1"));
+  assert.equal(result.artifacts.length, 1);
+  assert.ok(result.artifacts[0]?.url.endsWith("/apartments"));
+  assert.ok(result.unassignedPages.some(page => page.url.endsWith("/building-1")));
+  assert.ok(!result.unassignedPages.some(page => page.url === `${origin}/`));
+});
 test("collects sourced CANDIDATE facts with artifacts and evidence while requiring explicit scope assignment", async () => {
   const fixtures = new Map([
     ["/", fixture("index.html")],
