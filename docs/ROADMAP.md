@@ -1166,9 +1166,9 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.62 — Block copying passport-backed exports after source passport changes (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.** Feature commit `389ca17bbf6615168326a8ef0528f891258e59ee`; focused regression `71772bc232637b6746afaeac1b8d0dd8c1a52812`.
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.** Feature commits `389ca17bbf6615168326a8ef0528f891258e59ee` and `ae7f04b3d2c7e5dd1da249fcc19e397759c2fcca`; focused regressions `71772bc232637b6746afaeac1b8d0dd8c1a52812` and `aad516134babf70aeb791208aaf2675ec9a296cb`.
 
-- Passport-backed export cards carry an explicit source-freshness state. When version history reports that the source passport has advanced or lineage is incomplete, all copy actions (title, description, structured characteristics and copy-all) are disabled.
+- Passport-backed export cards carry an explicit source-freshness state. Refreshing the exact passport immediately compares its latest version with every open card for that passport; when the source has advanced, all copy actions (title, description, structured characteristics and copy-all) are disabled. Version-history refresh also applies the persisted source-freshness read model.
 - The delegated copy handler independently rejects stale cards, so the protection does not rely only on a disabled button.
 - History cards restore their own freshness state. Newly generated cards begin current; successful re-review against the current passport restores copy availability on the successor version.
 - Copying is not publication, but stale facts should not be carried into an Avito listing accidentally.
