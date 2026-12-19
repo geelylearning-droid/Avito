@@ -48,16 +48,16 @@ export function isOperationallyReadyLeadMagnet(asset: ReadyLeadMagnet, asOf = ne
       !evidence || evidence.syntheticOnly === true ||
       !evidence.passportMediaId.trim() || !evidence.passportArtifactId.trim() ||
       !evidence.ownerId.trim() || !evidence.sla.confirmedBy.trim() ||
-      !evidence.sla.processRef.trim() || !evidence.sla.duration.trim() ||
-      !Number.isFinite(Date.parse(evidence.sla.confirmedAt)) ||
+      !/^(?:в течение\s+)?\d+\s*(?:минут[а-яё]*|час[а-яё]*|рабочих?\s+дн[а-яё]*)$/i.test(evidence.sla.duration)) {
+      !Number.isFinite(Date.parse(evidence.sla.confirmedAt)) || Date.parse(evidence.sla.confirmedAt) > Date.parse(asOf) ||
       !Number.isFinite(Date.parse(evidence.validUntil)) ||
       Date.parse(evidence.validUntil) <= Date.parse(asOf) ||
       !/^[a-f0-9]{64}$/i.test(evidence.sha256) ||
-      !/^(?:https?:\\/\\/[^\\s]+|artifact:[A-Za-z0-9_-]{1,128})$/i.test(evidence.assetLocator) ||
+      !/^(?:https?:\/\/[^\s]+|artifact:[A-Za-z0-9_-]{1,128})$/i.test(evidence.assetLocator) ||
       evidence.rightsStatus !== "CONFIRMED" ||
       evidence.approvalStatus !== "APPROVED" ||
       !evidence.deliveryChannels.includes("AVITO_CHAT") ||
-      !/^(?:в течение\\s+)?\\d+\\s*(?:минут[а-яё]*|час[а-яё]*|рабочих?\\s+дн[а-яё]*)$/i.test(evidence.sla.duration)) {
+      !/^(?:в течение\s+)?\d+\s*(?:минут[а-яё]*|час[а-яё]*|рабочих?\s+дн[а-яё]*)$/i.test(evidence.sla.duration)) {
     return false;
   }
   return true;
