@@ -90,7 +90,7 @@ test("does not match code words embedded inside another word", () => {
     candidates: [],
     asOf,
   });
-  assert.equal(result.status, "NO_MATCHING_ASSET");
+  assert.equal(result.status, "NO_CODE_WORD");
 });
 
 test("requires exactly one explicit code word", () => {
