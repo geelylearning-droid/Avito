@@ -108,3 +108,13 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Unsaved variants do not expose the persisted manager-review action.
 - Added a focused source-level regression for the saved-only action, history loading, exact-version selection, and reuse of the existing review UI.
 - End-to-end browser/database acceptance remains deferred.
+
+
+## Version-bound manager approval and passport export refresh — 2026-12-19
+
+- Manual text edits create a new immutable content version with `REVIEW` status and `editedFromVersionId`; the prior version and its append-only manager review remain unchanged.
+- The new version does not inherit the previous `newBuildAcceptance` result and cannot be manager-approved until its own automated checks pass.
+- Passport export status now refreshes from the persisted manager review for the exact content version when version history is loaded or reloaded.
+- The export indicates manager-approved publication only when that same version has `APPROVED`, `PASSED`, `READY`, and zero hard blockers; all other states remain publication-prohibited.
+- Regression coverage added for version lineage, removal of stale acceptance, preservation of the old review record, and live export-status refresh.
+- Browser/database end-to-end acceptance remains deferred; CI is the available automated verification.
