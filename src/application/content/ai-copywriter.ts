@@ -6,7 +6,7 @@ import type { CompetitorEditorialGuidanceItem } from "./competitor-editorial-gui
 import type { BuyerBriefInput, ReadyLeadMagnet } from "./description-intelligence.js";
 
 export interface CopyVariantStrategyMap {
-  /** Exact Buyer Brief goal/need, or null when no brief was supplied. */
+  /** Exact primary goal or a variant-specific requirement, preference, or concern from Buyer Brief; null when no brief was supplied. */
   buyerNeed: string | null;
   /** The variant's central buyer-facing argument; not a performance claim. */
   primaryArgument: string;
