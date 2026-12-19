@@ -331,3 +331,10 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Pending generation is invalidated immediately when the operator changes lot/stage or initiates opening/creating another passport, before the workspace request resolves.
 - Stale responses, errors and cleanup handlers cannot overwrite the current workspace state. Focused source regressions cover both response matching and switch-intent invalidation.
 - Implementation commits: `0548d4dacffa16455b2a0662f0477d6dfa36e21d`, `67faa1c8bc2a24969b7e1c6a63dcd0551d8ba1bb`; test commits: `963b69e7ade0fd4a87e89516f3f9446f06d2d595`, `70e4a7ae209b3b412a8821d00f06994645db7e72`. CI verification pending.
+
+
+## Passport workflow navigation and fact applicability order — 2026-12-19
+
+- Fact applicability is now positioned after fact review and before generation, in a collapsed optional section. Existing handlers, fact IDs, and server-side applicability validation are unchanged.
+- Primary workflow navigation now includes review/export and saved history/manager decision destinations.
+- CI #4788 passed the ordering/navigation-independent part of the change (TypeScript, full suite, repository sanity). CI #4791 covers the final history navigation addition and is pending. Browser-level usability remains deferred.
