@@ -216,6 +216,21 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
           <div class="field"><label for="passport-copy-buyer-hard">Обязательные требования — по одному на строку</label><textarea id="passport-copy-buyer-hard" maxlength="2400" placeholder="Что обязательно должно быть"></textarea></div>
           <div class="field"><label for="passport-copy-buyer-preferences">Предпочтения — по одному на строку</label><textarea id="passport-copy-buyer-preferences" maxlength="2400" placeholder="Что желательно, но не обязательно"></textarea></div>
           <div class="field"><label for="passport-copy-buyer-concerns">Опасения и возражения — по одному на строку</label><textarea id="passport-copy-buyer-concerns" maxlength="2400" placeholder="Что нужно проверить или прояснить"></textarea></div>
+          <details style="margin-top:10px"><summary style="cursor:pointer">Ситуация, критерии выбора и свидетельства (необязательно)</summary>
+            <div class="field"><label for="passport-copy-buyer-situation">Текущая ситуация</label><textarea id="passport-copy-buyer-situation" maxlength="480" placeholder="Что происходит сейчас и что покупатель хочет изменить"></textarea></div>
+            <div class="field"><label for="passport-copy-buyer-trigger">Триггер и желаемый срок</label><textarea id="passport-copy-buyer-trigger" maxlength="480" placeholder="Что запустило поиск и когда нужен результат"></textarea></div>
+            <div class="field"><label for="passport-copy-buyer-financial">Финансовый сценарий (только необходимое)</label><textarea id="passport-copy-buyer-financial" maxlength="480" placeholder="Например: продажа текущей квартиры + доплата; ипотека — условия уточняются"></textarea></div>
+            <div class="field"><label for="passport-copy-buyer-progress">Что уже сделано при выборе</label><textarea id="passport-copy-buyer-progress" maxlength="480" placeholder="Какие ЖК изучены, были ли просмотры, запросы документов или предложения"></textarea></div>
+            <div class="field"><label for="passport-copy-buyer-criteria">Критерии выбора — по одному на строку</label><textarea id="passport-copy-buyer-criteria" maxlength="2400"></textarea></div>
+            <div class="field"><label for="passport-copy-buyer-alternatives">С чем сравнивает — по одному на строку</label><textarea id="passport-copy-buyer-alternatives" maxlength="2400"></textarea></div>
+            <div class="field"><label for="passport-copy-buyer-reported">Слова покупателя — по одному наблюдению на строку</label><textarea id="passport-copy-buyer-reported" maxlength="2400" placeholder="Дословные формулировки, без интерпретации"></textarea></div>
+            <div class="field"><label for="passport-copy-buyer-observed">Наблюдавшиеся действия — по одному на строку</label><textarea id="passport-copy-buyer-observed" maxlength="2400" placeholder="Например: запросил планировки, сравнил два ЖК"></textarea></div>
+            <div class="field"><label for="passport-copy-buyer-inferences">Выводы менеджера — по одному на строку</label><textarea id="passport-copy-buyer-inferences" maxlength="2400" placeholder="Интерпретации с указанием основания"></textarea></div>
+            <div class="field"><label for="passport-copy-buyer-hypotheses">Гипотезы для проверки — по одной на строку</label><textarea id="passport-copy-buyer-hypotheses" maxlength="2400"></textarea></div>
+            <div class="field"><label for="passport-copy-buyer-evidence-source">Источник сведений</label><select id="passport-copy-buyer-evidence-source"><option value="">Не указан</option><option value="BUYER_INTERVIEW">Интервью с покупателем</option><option value="CRM_RECORD">Запись CRM</option><option value="AVITO_CHAT">Чат Авито</option><option value="CALL">Звонок</option><option value="VIEWING_FEEDBACK">Обратная связь после просмотра</option><option value="MANAGER_NOTE">Заметка менеджера</option><option value="SEGMENT_RESEARCH">Исследование сегмента</option><option value="MULTIPLE">Несколько источников</option><option value="UNSPECIFIED">Неизвестно</option></select></div>
+            <div class="field"><label for="passport-copy-buyer-evidence-date">Дата фиксации сведений</label><input id="passport-copy-buyer-evidence-date" type="date"></div>
+            <p class="hint">Слова покупателя, реальные действия, выводы менеджера и гипотезы хранятся раздельно. Не записывайте лишние персональные или финансовые данные.</p>
+          </details>
         </details>
         <button class="copy" id="passport-copy-generate" type="button" disabled>Сгенерировать варианты объявления</button>
         <p class="hint" id="passport-copy-status" aria-live="polite">Откройте сохранённый паспорт, чтобы продолжить.</p>
@@ -1209,7 +1224,19 @@ async function passportGenerateFromSelectedLot(){
    buyerPrimaryGoal:document.getElementById("passport-copy-buyer-goal").value.trim(),
    buyerHardRequirements:document.getElementById("passport-copy-buyer-hard").value,
    buyerPreferences:document.getElementById("passport-copy-buyer-preferences").value,
-   buyerConcerns:document.getElementById("passport-copy-buyer-concerns").value
+   buyerConcerns:document.getElementById("passport-copy-buyer-concerns").value,
+   buyerSituation:document.getElementById("passport-copy-buyer-situation").value,
+   buyerTrigger:document.getElementById("passport-copy-buyer-trigger").value,
+   buyerFinancialContext:document.getElementById("passport-copy-buyer-financial").value,
+   buyerDecisionProgress:document.getElementById("passport-copy-buyer-progress").value,
+   buyerDecisionCriteria:document.getElementById("passport-copy-buyer-criteria").value,
+   buyerAlternativesConsidered:document.getElementById("passport-copy-buyer-alternatives").value,
+   buyerReportedStatements:document.getElementById("passport-copy-buyer-reported").value,
+   buyerObservedActions:document.getElementById("passport-copy-buyer-observed").value,
+   buyerInferences:document.getElementById("passport-copy-buyer-inferences").value,
+   buyerHypotheses:document.getElementById("passport-copy-buyer-hypotheses").value,
+   buyerEvidenceSource:document.getElementById("passport-copy-buyer-evidence-source").value,
+   buyerEvidenceCapturedAt:document.getElementById("passport-copy-buyer-evidence-date").value
   })});
   const data=await response.json();
   if(requestSequence!==passportGenerationRequestSequence||passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==requestedPassportVersion||document.getElementById("passport-copy-lot").value!==selectedLotId||document.getElementById("passport-copy-stage").value!==requestedConstructionStage)return;
@@ -1731,18 +1758,50 @@ function parseBuyerBriefInput(raw: Record<string, unknown>): BuyerBriefInput | u
   const hardRequirements = parseLines(raw.buyerHardRequirements, "Обязательные требования");
   const preferences = parseLines(raw.buyerPreferences, "Предпочтения");
   const concerns = parseLines(raw.buyerConcerns, "Опасения и возражения");
-  if ((audienceContext?.length ?? 0) > 240 || (primaryGoal?.length ?? 0) > 240) {
-    throw new Error("Контекст и цель покупателя не должны превышать 240 символов");
+  const situation = optionalText(raw.buyerSituation);
+  const trigger = optionalText(raw.buyerTrigger);
+  const financialContext = optionalText(raw.buyerFinancialContext);
+  const decisionProgress = optionalText(raw.buyerDecisionProgress);
+  const decisionCriteria = parseLines(raw.buyerDecisionCriteria, "Критерии выбора");
+  const alternativesConsidered = parseLines(raw.buyerAlternativesConsidered, "Альтернативы");
+  const reportedStatements = parseLines(raw.buyerReportedStatements, "Слова покупателя");
+  const observedActions = parseLines(raw.buyerObservedActions, "Наблюдавшиеся действия");
+  const inferences = parseLines(raw.buyerInferences, "Выводы менеджера");
+  const hypotheses = parseLines(raw.buyerHypotheses, "Гипотезы");
+  const evidenceSources = new Set(["BUYER_INTERVIEW", "CRM_RECORD", "AVITO_CHAT", "CALL", "VIEWING_FEEDBACK", "MANAGER_NOTE", "SEGMENT_RESEARCH", "MULTIPLE", "UNSPECIFIED"]);
+  const evidenceSource = typeof raw.buyerEvidenceSource === "string" && evidenceSources.has(raw.buyerEvidenceSource)
+    ? raw.buyerEvidenceSource as BuyerBriefInput["evidenceSource"] : undefined;
+  const rawEvidenceDate = optionalText(raw.buyerEvidenceCapturedAt);
+  const evidenceCapturedAt = rawEvidenceDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(rawEvidenceDate) &&
+    Number.isFinite(Date.parse(rawEvidenceDate + "T12:00:00.000Z"))
+    ? new Date(rawEvidenceDate + "T12:00:00.000Z").toISOString() : undefined;
+  const freeText = [audienceContext, primaryGoal, situation, trigger, financialContext, decisionProgress];
+  if (freeText.some((value) => (value?.length ?? 0) > 480)) {
+    throw new Error("Текстовые поля Buyer Brief не должны превышать 480 символов");
   }
-  if (!audienceContext && !primaryGoal && !hardRequirements.length && !preferences.length && !concerns.length) {
+  if (!freeText.some(Boolean) && !hardRequirements.length && !preferences.length && !concerns.length &&
+      !decisionCriteria.length && !alternativesConsidered.length && !reportedStatements.length &&
+      !observedActions.length && !inferences.length && !hypotheses.length && !evidenceSource) {
     return undefined;
   }
   return {
     ...(audienceContext ? { audienceContext } : {}),
+    ...(situation ? { situation } : {}),
+    ...(trigger ? { trigger } : {}),
     ...(primaryGoal ? { primaryGoal } : {}),
+    ...(financialContext ? { financialContext } : {}),
+    ...(decisionProgress ? { decisionProgress } : {}),
     ...(hardRequirements.length ? { hardRequirements } : {}),
     ...(preferences.length ? { preferences } : {}),
+    ...(decisionCriteria.length ? { decisionCriteria } : {}),
     ...(concerns.length ? { concerns } : {}),
+    ...(alternativesConsidered.length ? { alternativesConsidered } : {}),
+    ...(reportedStatements.length ? { reportedStatements } : {}),
+    ...(observedActions.length ? { observedActions } : {}),
+    ...(inferences.length ? { inferences } : {}),
+    ...(hypotheses.length ? { hypotheses } : {}),
+    ...(evidenceSource ? { evidenceSource } : {}),
+    ...(evidenceCapturedAt ? { evidenceCapturedAt } : {}),
   };
 }
 function makeInput(raw: unknown): { property: Property; facts: VerifiedPropertyFact[]; audience: string; buyerBrief?: BuyerBriefInput; searchIntent?: string; maxTitleLength?: number; city: string; district?: string } {
