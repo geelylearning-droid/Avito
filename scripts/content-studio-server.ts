@@ -943,20 +943,21 @@ function passportRenderVariantComparison(variants){
   const weakest=criteria.filter(item=>item.score===Math.min(2,...criteria.map(x=>x.score)));
   const blocked=variant.complianceStatus==="BLOCKED"||(report.hardBlockers||[]).length>0;
   const ready=variant.complianceStatus==="PASSED"&&report.status==="READY"&&!blocked;
-  const state=blocked?"Есть блокеры":ready?"Автопроверки пройдены":"Нужна доработка";
+  const hasScore=Number.isFinite(report.score)&&criteria.length>0;
+  const state=!hasScore?"Нет оценки":blocked?"Есть блокеры":ready?"Автопроверки пройдены":"Нужна доработка";
   const firstFailed=(report.checks||[]).find(check=>!check.passed);
   return {variant,report,criteria,strongest,weakest,blocked,ready,state,firstFailed};
  });
  rows.sort((a,b)=>(Number(b.ready)-Number(a.ready))||(Number(a.blocked)-Number(b.blocked))||((b.report.score||0)-(a.report.score||0))||((a.report.hardBlockers||[]).length-(b.report.hardBlockers||[]).length));
  const top=rows[0], second=rows[1];
  const tied=top.ready===second.ready&&top.blocked===second.blocked&&(top.report.score||0)===(second.report.score||0)&&(top.report.hardBlockers||[]).length===(second.report.hardBlockers||[]).length;
- return '<article class="result" data-variant-comparison><h3>Сравнение трёх вариантов</h3>'+
+ return '<article class="result" data-variant-comparison><h3>Сравнение вариантов</h3>'+
   '<p class="hint">Сопоставление по существующей проверке 10 критериев и блокерам. Это редакционная диагностика, не прогноз откликов или продаж.</p>'+
   '<ol>'+rows.map((item,index)=>{
    const best=item.strongest.map(x=>labels[x.key]||x.key).join(", ")||"нет данных";
    const weak=item.weakest.map(x=>labels[x.key]||x.key).join(", ")||"нет данных";
-   const recommendation=item.firstFailed?.failure||"Проверки по критериям пройдены; требуется человеческая редактура.";
-   return '<li><strong>'+esc(item.variant.angle)+'</strong> · '+esc(String(item.report.score??0))+'/10 · '+esc(item.state)+
+   const recommendation=item.firstFailed?.failure||(item.report.checks?.length?"Проверки по критериям пройдены; требуется человеческая редактура.":"Нет данных для редакционной диагностики.");
+   return '<li><strong>'+esc(item.variant.angle)+'</strong> · '+esc(item.report.score===undefined?'нет оценки':String(item.report.score)+'/10')+' · '+esc(item.state)+
     '<p>Сильнее всего: '+esc(best)+'. Слабее всего: '+esc(weak)+'.</p>'+
     '<p>Следующее улучшение: '+esc(recommendation)+'</p>'+
     ((item.report.hardBlockers||[]).length?'<p><strong>Блокеры:</strong> '+esc(item.report.hardBlockers.join(" · "))+'</p>':'')+
