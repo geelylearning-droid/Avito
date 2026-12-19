@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
+import { validatePropertyPassportVersion, type PropertyPassportVersion } from "../src/domain/property-passport.js";
 import { readyLeadMagnetsFromPassportVersion } from "../src/application/property/passport-lead-magnet.js";
 
 const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
@@ -432,6 +432,18 @@ test("passport lead-magnet handoff requires an approved snapshot and exact bound
   assert.deepEqual(readyLeadMagnetsFromPassportVersion({ ...version, status: "DRAFT" }, now), []);
   const expired = { ...version, snapshot: { ...version.snapshot, media: version.snapshot.media.map(item => item.leadMagnet ? { ...item, leadMagnet: { ...item.leadMagnet, validUntil: "2020-01-01T00:00:00.000Z" } } : item) } };
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(expired, now), []);
+  const invalidAttestation = {
+    ...version,
+    snapshot: {
+      ...version.snapshot,
+      media: version.snapshot.media.map(item => item.leadMagnet
+        ? { ...item, leadMagnet: { ...item.leadMagnet, approvalStatus: "PENDING" as const } }
+        : item),
+    },
+  };
+  const validation = validatePropertyPassportVersion(invalidAttestation, now);
+  assert.equal(validation.status, "BLOCKED");
+  assert.ok(validation.issues.some(issue => issue.code === "snapshot_lead_magnet_operational_attestation_invalid"));
 });
 
 test("lead-magnet attachment endpoint binds explicit rights, owner, validity and Avito-chat SLA to a new draft version", () => {
