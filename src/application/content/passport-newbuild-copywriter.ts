@@ -222,11 +222,6 @@ export function preparePassportNewBuildCopywriterInput(
       recordId: input.selectedLotId,
     });
   }
-  for (const asset of input.leadMagnetAssets ?? []) {
-    if (!isOperationallyReadyLeadMagnet(asset) || !isLeadMagnetBoundToPassportVersion(asset, version)) {
-      issues.push({ code: "lead_magnet_attestation_invalid", severity: "BLOCK", message: "Лид-магнит не подтверждён или не связан с точной утверждённой версией паспорта." });
-    }
-  }
   const hasBlocker = issues.some((issue) => issue.severity === "BLOCK");
   if (hasBlocker) {
     return {
