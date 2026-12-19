@@ -15,7 +15,7 @@ function passport(status: "DRAFT" | "APPROVED" = "APPROVED", mediaOverrides: Rec
       buildings: [{ id: "building-1", complexId: "complex-1", name: "Корпус 1" }],
       lots: [{ id: "lot-1", buildingId: "building-1", unitReference: "Квартира 1" }],
       sources: [{ id: "source-1", kind: "OPERATOR", authority: "OPERATOR_CONFIRMATION", evidenceClass: "C", title: "Материал", accessStatus: "ALLOWED", registeredAt: at }],
-      artifacts: [{ id: "artifact-1", sourceId: "source-1", storageRef: "internal/presentation.pdf", mediaType: "application/pdf", sha256: "a".repeat(64), byteSize: 1024, capturedAt: at }],
+      artifacts: [{ id: "artifact-1", sourceId: "source-1", storageRef: "artifact:artifact-1", mediaType: "application/pdf", sha256: "a".repeat(64), byteSize: 1024, capturedAt: at }],
       evidence: [], facts: [], applicability: [],
       media: [{
         id: "media-1", subjectScope: "COMPLEX", subjectId: "complex-1", kind: "PRESENTATION",
@@ -55,5 +55,5 @@ test("does not expose DRAFT, expired or unproven-rights media as ready", () => {
       deliveryChannels: ["AVITO_CHAT"], deliverableSummary: "Материал",
       sla: { duration: "15 минут", confirmedBy: "manager", confirmedAt: at, processRef: "ops/v1" },
     },
-  }), at), []);
+  }), "lot-1", at), []);
 });
