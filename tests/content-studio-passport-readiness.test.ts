@@ -86,6 +86,8 @@ test("passport generation presents one primary draft as the manager task, not va
   assert.ok(source.includes('id="passport-copy-generate" type="button" disabled>Создать основной черновик</button>'), "the primary action must describe the manager's actual task");
   assert.ok(source.includes("Сравнивать их или выбирать победителя не нужно."), "the manager must not be assigned variant comparison or winner selection");
   assert.ok(source.includes("const primaryVariant=variants.slice(0,1)"), "the first generated draft remains the single primary working draft");
+  assert.ok(source.includes("Система выбрала этот черновик по результатам проверок"), "the UI must explain that the primary draft is selected by the system");
+  assert.ok(source.includes("а не прогноз конверсии"), "editorial quality ranking must not be presented as proven conversion performance");
   assert.ok(source.includes("Дополнительные редакционные варианты — необязательно"), "additional variants remain available only on demand");
 });
 
