@@ -164,6 +164,7 @@ test("new-build first screen stays readable with the ЖК, room count, area and 
       concerns: ["Нужна отдельная спальня", "Размер общей зоны", "Ежедневные маршруты"],
     },
     leadMagnetAssets,
+    passportVersion,
   });
   assert.equal(report.status, "READY", JSON.stringify({
     score: report.score, checks: report.checks, blockers: report.hardBlockers,
