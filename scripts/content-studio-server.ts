@@ -1092,7 +1092,11 @@ async function passportGenerateFromSelectedLot(){
   const issueCards=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.severity)+' · '+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
   const structured=data.displayedCharacteristics||[];
   const structuredCard='<article class="result" data-structured-characteristics><h3>Характеристики для Avito</h3><p class="hint">Эти значения получены из подтверждённых фактов выбранной квартиры. Переносите их в структурированные поля объявления, а не дублируйте все значения в описании.</p><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>';
-  results.innerHTML=issueCards+structuredCard+(data.variants||[]).map(variant=>passportRenderCopyVariant(variant,data.saved,{passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:data.selectedLotId,constructionStage:data.constructionStage,displayedCharacteristics:data.displayedCharacteristics||[]})).join("");
+  const renderVariant=variant=>passportRenderCopyVariant(variant,data.saved,{passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:data.selectedLotId,constructionStage:data.constructionStage,displayedCharacteristics:data.displayedCharacteristics||[]});
+  const variants=data.variants||[];
+  const primaryVariant=variants.slice(0,1).map(renderVariant).join("");
+  const additionalVariants=variants.slice(1).map(renderVariant).join("");
+  results.innerHTML=issueCards+structuredCard+(primaryVariant?'<section><h3>Черновик для проверки</h3><p class="hint">Проверьте факты и текст основного черновика. Дополнительные варианты не нужно сравнивать, чтобы продолжить работу.</p>'+primaryVariant+'</section>':"")+(additionalVariants?'<details class="result" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Дополнительные редакционные варианты — необязательно ('+(variants.length-1)+')</summary>'+additionalVariants+'</details>':"");
  wireCriticFeedback(results);
  }catch(error){if(requestSequence===passportGenerationRequestSequence&&passportWorkspaceState?.passportId===requestedPassportId)status.textContent=error.message||"Не удалось создать объявление.";}
  finally{if(requestSequence===passportGenerationRequestSequence)button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0||passportCopyReadinessBlocked;}
