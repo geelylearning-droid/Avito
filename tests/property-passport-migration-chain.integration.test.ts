@@ -738,9 +738,10 @@ test("full migration chain installs cleanly and passport registry is immutable/i
 
         // Successful HTTP edit/re-review against PostgreSQL: immutable source approval
         // remains attached to the original version and is never inherited by its successor.
+        const editLotPropertyId = randomUUID();
         const editLotProperty: Property = {
           ...property,
-          id: lotOneId,
+          id: editLotPropertyId,
           complex: "Synthetic multi-phase complex",
           areaM2: 42.6,
           provenance: { area: { source: "operator", sourceRecordId: "SYN-LOT-AREA",
@@ -749,7 +750,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         const approvedEditSourceId = randomUUID();
         const approvedEditSource: ContentVersion = {
           id: approvedEditSourceId,
-          propertyId: lotOneId,
+          propertyId: editLotPropertyId,
           title: "Approved source title",
           description: "Approved source description.",
           sellingPoints: [],
@@ -809,7 +810,10 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(successor?.title, "Re-reviewed successor title");
         assert.equal(successor?.operatorReview, undefined,
           "a successor must never inherit the source manager decision");
-        assert.equal(successor?.generator?.editedFromVersionId, approvedEditSourceId);
+        assert.equal(
+          (successor?.generator as unknown as Record<string, unknown> | undefined)?.editedFromVersionId,
+          approvedEditSourceId,
+        );
         assert.equal(successor?.generator?.passportId, multiPhasePassportId);
         assert.equal(successor?.generator?.passportVersion, 6);
         assert.equal(successor?.generator?.selectedLotId, lotOneId);
@@ -845,7 +849,9 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(reloadedSuccessor?.operatorReview?.decision, "APPROVED",
           "a fresh store read must recover the successor's persisted approval");
         assert.equal(reloadedSuccessor?.operatorReview?.reviewerLabel, "Synthetic successor reviewer");
-        assert.equal(reloadedSuccessor?.generator?.editedFromVersionId, approvedEditSourceId,
+        assert.equal(
+          (reloadedSuccessor?.generator as unknown as Record<string, unknown> | undefined)?.editedFromVersionId,
+          approvedEditSourceId,
           "the approved successor must retain its immutable edit lineage");
         assert.equal(reloadedSuccessor?.propertyId, lotOneId);
         assert.equal(reloadedSuccessor?.complianceStatus, "PASSED");
