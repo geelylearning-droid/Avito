@@ -13,7 +13,9 @@ Test one title construction at a time on comparable agency listings. The first i
 - Each listing appears once. Duplicates, invalid records and unpaired leftovers are excluded.
 - At least 10 matched pairs are required before the plan is labelled READY.
 
-The planner produces assignments only. It does not publish, edit, or reassign any Avito listing. An operator must inspect the proposed titles and perform any approved change.
+The planner produces assignments only. It does not publish, edit, or reassign any Avito listing.
+
+**Product-direction note (2026-12-19):** this is the current legacy operator-managed implementation, not the target manager experience. The manager must not be responsible for planning A/B tests, assigning variants, entering metrics or choosing a conversion winner. The intended product direction is system-managed experimentation and learning; the manager's role is limited to object-fact confirmation and the required approval of a concrete listing change. Until authoritative variant-delivery and outcome evidence is available, no conversion winner may be claimed and this workflow must not be promoted as a manager task.
 
 ## Evaluation protocol
 
