@@ -606,7 +606,7 @@ test("DOCX mapping suggests known two-cell table fields without guessing multi-s
   assert.ok(suggestion.includes('fieldKey:"property.area"'), "area labels should map to the existing lot-area field");
   assert.ok(suggestion.includes('fieldKey:"property.rooms"'), "room labels should map to the existing room-count field");
   assert.ok(suggestion.includes('fieldKey:"property.price"'), "price labels should map to the existing lot-price field");
-  assert.ok(suggestion.includes("replace(/\\\\s+/g"), "label normalization must collapse ordinary whitespace");
+  assert.ok(suggestion.includes("replace(/\\s+/g"), "label normalization must collapse ordinary whitespace");
   assert.ok(renderer.includes('cells.length===2&&index===1'), "only a value cell in a simple label/value row receives a field suggestion");
   assert.ok(renderer.includes('matchingSubjects.length===1'), "a suggested selection may be prefilled only when the target scope has one subject");
   assert.ok(renderer.includes('система не угадывает объект'), "ambiguous lot/building targets must remain an explicit operator choice");
