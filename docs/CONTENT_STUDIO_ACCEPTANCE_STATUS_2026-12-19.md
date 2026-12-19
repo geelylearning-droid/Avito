@@ -218,7 +218,7 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - CI run 50510854054 (run 4690) passed the shared advisory-lock implementation, TypeScript, unit tests and repository sanity.
 - Both passport version creation and manager approval use the same transaction-scoped advisory lock keyed by passport ID. Approval now compares freshness and appends the manager decision in one transaction.
 - A further read-model/UI guard is implemented: version history compares the exact source passport version with the current latest version. If the passport advances after approval, the historical approval remains auditable but manual-publication eligibility is withdrawn.
-- Unit and PostgreSQL migration-chain regressions cover the current/stale history state. Final CI run 50511001523 (run 4694) is pending.
+- Unit and PostgreSQL migration-chain regressions cover the current/stale history state. CI run 50511001523 (run 4694) passed repository sanity, TypeScript, unit tests and PostgreSQL migration-chain integration.
 - No browser acceptance or external Avito publication is claimed.
 
 
@@ -227,5 +227,13 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - One shared client-side status function now drives the passport export card, saved-version history and reopened historical editor.
 - Manual-publication eligibility requires PASSED + New Build Acceptance READY with zero hard blockers + manager APPROVED + current source passport.
 - History explicitly renders the eligibility state; the approval button uses the same readiness and source freshness gates.
-- CI run 50511481453 (run 4699) is pending final TypeScript/test completion; repository-sanity passed.
+- CI run 50511621555 (run 4702) passed TypeScript, the full test suite and repository sanity.
 - Browser/operator acceptance and actual Avito placement remain deferred/manual.
+
+
+## Stale passport export protection — 2026-12-19
+
+- Passport-backed cards now retain explicit source freshness. If the exact source passport has advanced, or the source lineage is incomplete, title, description, structured-characteristics and copy-all actions are disabled.
+- The delegated copy handler checks freshness independently of button state. History cards restore their version-specific freshness; successful re-review creates a current successor and restores copy availability there.
+- Feature commit 389ca17bbf6615168326a8ef0528f891258e59ee; regression commit 71772bc232637b6746afaeac1b8d0dd8c1a52812.
+- CI verification is pending. Browser/clipboard acceptance remains deferred.
