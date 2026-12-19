@@ -26,6 +26,8 @@ test("Content Studio synthetic demo reuses reviewed pipeline and never creates p
     assert.equal(variant.newBuildAcceptance?.status, "NEEDS_DATA");
     assert.equal(variant.complianceStatus, "BLOCKED");
   }
+  const lifestyle = result.variants.find((variant) => variant.angle === "LIFESTYLE");
+  assert.ok(lifestyle?.critique.issues.every((issue) => issue.code !== "angle_buyer_goal_supports_investment_angle"));
   const investment = result.variants.find((variant) => variant.angle === "INVESTMENT");
   const buyerGoalCheck = investment?.critique.angleConformance?.checks
     .find((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE");
