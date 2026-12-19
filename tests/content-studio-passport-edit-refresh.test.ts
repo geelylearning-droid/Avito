@@ -149,3 +149,20 @@ test("full Avito export uses characteristics stored on the exact content version
   assert.ok(copyHandler.includes('card?.querySelectorAll("[data-structured-values] li")'), "copy-all must read characteristics from the same version card");
   assert.ok(!copyHandler.includes("passportCopyResults.querySelectorAll"), "copy-all must not pull characteristics from another version or workspace card");
 });
+
+
+test("reopened passport version restores a complete export and review summary", () => {
+  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-version-id="\'+esc(version.id)');
+  const historyEnd = source.indexOf('document.getElementById("passport-copy-status")', historyStart);
+  const historyCard = source.slice(historyStart, historyEnd);
+  assert.ok(historyCard.includes("data-version-export-status"), "reopened versions must show their export status");
+  assert.ok(historyCard.includes('data-copy-passport="all"'), "reopened versions must offer a complete copy action");
+  assert.ok(historyCard.includes("meta.displayedCharacteristics||[]"), "reopened versions must export their own saved structured characteristics");
+  assert.ok(historyCard.includes('version.operatorReview?.decision||"NOT_REVIEWED"'), "the reopened status must reflect the exact version's manager decision");
+  assert.ok(historyCard.includes('savedAutomated&&savedDecision==="APPROVED"'), "manual publication permission must require both automated readiness and manager approval");
+  assert.ok(historyCard.includes("размещение на Avito: вручную."), "the export must keep actual placement distinct from permission");
+  const handlerStart = source.indexOf('const exportStatus=card.querySelector("[data-version-export-status]")');
+  const handler = source.slice(handlerStart, handlerStart + 650);
+  assert.ok(handler.includes("допуск к ручной публикации: не одобрен"), "a newly edited version must reset manager approval without implying an automated publication block");
+  assert.ok(handler.includes("размещение на Avito: вручную."), "the edited export status must keep manual placement explicit");
+});
