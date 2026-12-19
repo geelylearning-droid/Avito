@@ -1772,7 +1772,7 @@ function parseBuyerBriefInput(raw: Record<string, unknown>): BuyerBriefInput | u
   const evidenceSource = typeof raw.buyerEvidenceSource === "string" && evidenceSources.has(raw.buyerEvidenceSource)
     ? raw.buyerEvidenceSource as BuyerBriefInput["evidenceSource"] : undefined;
   const rawEvidenceDate = optionalText(raw.buyerEvidenceCapturedAt);
-  const evidenceCapturedAt = rawEvidenceDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(rawEvidenceDate) &&
+  const evidenceCapturedAt = rawEvidenceDate && /^\d{4}-\d{2}-\d{2}$/.test(rawEvidenceDate) &&
     Number.isFinite(Date.parse(rawEvidenceDate + "T12:00:00.000Z"))
     ? new Date(rawEvidenceDate + "T12:00:00.000Z").toISOString() : undefined;
   const freeText = [audienceContext, primaryGoal, situation, trigger, financialContext, decisionProgress];
