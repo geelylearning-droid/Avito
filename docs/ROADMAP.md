@@ -1241,3 +1241,13 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - DOCX candidate adapter deduplicates by canonical fact key, locator, scope and subject, so aliases cannot create duplicate facts/evidence for the same source location.
 - Added focused UI and adapter regression coverage.
 - This prevents a document value from silently being attached to the wrong apartment in multi-lot passports.
+
+
+## P1.68 — Keep generic draft generation separate from publication approval (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+
+- The generic `POST /api/draft` response now reports automated `copyChecksPassed` separately, sets `managerDecision: "NOT_REVIEWED"`, and always returns `publicationReady: false` for newly generated drafts.
+- Added regression coverage to prevent an automated `PASSED` result from authorizing publication.
+- The first CI attempts checked out the preceding server commit, where a transient malformed assertion in the focused DOCX test caused TypeScript failure. The assertion has been removed in the current main version; a fresh CI run is required to verify the current tree.
+- This aligns generic generation with the passport-based workflow: automatic copy checks, manager decision, and actual Avito placement remain distinct states.
