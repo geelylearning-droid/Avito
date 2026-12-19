@@ -622,3 +622,12 @@ One evidence-aware optimization loop across structured title fields, title where
 - Explicitly retained price/contact, CPL, CPQL, cost/viewing and ROMI as UNKNOWN because spend is absent; marked CRM source linkage and active content-version evidence absent.
 - Diagnosis is SYNTHETIC_OBSERVATION only. The next step is to obtain rights-cleared real media and complete evidence; only then may one isolated cover hypothesis enter the existing Creative Performance Learning registry.
 - This is a manual method walkthrough, not runtime analytics, API/CRM integration, a real matched cohort, operator approval or business-impact evidence. No additional software test was added because no runtime code changed.
+
+
+### P1.15 — Metropol exact LOT identity refinement (2026-12-19)
+
+- Re-opened official developer card `flat-6994083`: one-room, 33.19 m², section 1, floor 2, apartment №1; displayed base price 6,854,841 ₽, special price 5,141,131 ₽ (-25%), and 154,900 ₽/m².
+- The card displays III quarter 2026 as handover/schedule text, which conflicts with the newer DOM.RF snapshot (10.12.2026: planned commissioning I quarter 2027; handover by 30.06.2027). Preserve both observations and do not use the stale developer value as current.
+- The 02.11.2023 declaration describes one multi-apartment building and references sections 1 and 2 in common-premises/equipment schedules. Added one BUILDING candidate for house ID 54532 and one LOT candidate from the official inventory card; section remains a LOT attribute, not a separate BUILDING.
+- The developer page describes several finish variants but does not identify which one is attached to this apartment. User-provided “черновая” remains an unverified LOT input pending unit-specific evidence.
+- Added the source, evidence, and candidate facts to the research JSON. All new records remain CANDIDATE. No production registry import, status promotion, publication, or operator approval. P1.15 real-LOT operator acceptance remains open.

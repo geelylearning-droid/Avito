@@ -7,8 +7,20 @@
     "name": "ЖК «Метрополь»",
     "city": "Воронеж"
   },
-  "buildings": [],
-  "lots": [],
+  "buildings": [
+    {
+      "id": "building-metropol-house-54532",
+      "complexId": "complex-metropol-voronezh",
+      "name": "Многоквартирный дом ЖК «Метрополь», дом ID 54532"
+    }
+  ],
+  "lots": [
+    {
+      "id": "lot-metropol-flat-6994083",
+      "buildingId": "building-metropol-house-54532",
+      "unitReference": "Квартира №1, секция 1; карточка застройщика flat-6994083"
+    }
+  ],
   "sources": [
     {
       "id": "src-metropol-declaration-2023",
@@ -29,6 +41,16 @@
       "url": "https://xn--80az8a.xn--d1aqf.xn--p1ai/%D0%BF%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%BA%D0%B0-%D0%BD%D0%BE%D0%B2%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B5%D0%BA/%D0%B6%D0%B8%D0%BB%D0%BE%D0%B9-%D0%BA%D0%BE%D0%BC%D0%BF%D0%BB%D0%B5%D0%BA%D1%81-%D0%BC%D0%B5%D1%82%D1%80%D0%BE%D0%BF%D0%BE%D0%BB%D1%8C-54532/",
       "accessStatus": "ALLOWED",
       "registeredAt": "2026-12-19T07:00:00Z"
+    },
+    {
+      "id": "src-metropol-developer-flat-6994083",
+      "kind": "AUTHORIZED_INVENTORY",
+      "authority": "OFFICIAL_DEVELOPER",
+      "evidenceClass": "A",
+      "title": "ГК «Развитие» — карточка квартиры flat-6994083",
+      "url": "https://rzv.ru/choice-flat/flat-6994083/",
+      "accessStatus": "ALLOWED",
+      "registeredAt": "2026-12-19T08:00:00Z"
     }
   ],
   "artifacts": [],
@@ -284,6 +306,41 @@
       "locatorKind": "TEXT_EXCERPT",
       "locator": "наш.дом.рф lines 140–146",
       "excerpt": "Документы"
+    },
+    {
+      "id": "ev-metropol-flat-identity",
+      "sourceId": "src-metropol-developer-flat-6994083",
+      "locatorKind": "TEXT_EXCERPT",
+      "locator": "Страница flat-6994083, заголовок и характеристики, строки «1-комнатная 33.19 м²», «Секция 1», «Этаж 2 этаж», «№ квартиры 1»",
+      "excerpt": "1-комнатная квартира 33,19 м²; секция 1; этаж 2; квартира №1."
+    },
+    {
+      "id": "ev-metropol-flat-price",
+      "sourceId": "src-metropol-developer-flat-6994083",
+      "locatorKind": "TEXT_EXCERPT",
+      "locator": "Страница flat-6994083, блок стоимости",
+      "excerpt": "Стоимость: 6 854 841 ₽; специальная цена: от 5 141 131 ₽; стоимость за м²: 154 900 ₽; указана специальная цена -25%."
+    },
+    {
+      "id": "ev-metropol-flat-schedule",
+      "sourceId": "src-metropol-developer-flat-6994083",
+      "locatorKind": "TEXT_EXCERPT",
+      "locator": "Страница flat-6994083, характеристики, строка «Срок сдачи III квартал 2026»",
+      "excerpt": "На карточке застройщика отображается срок сдачи III квартал 2026; значение расходится с более свежим снимком наш.дом.рф от 10.12.2026."
+    },
+    {
+      "id": "ev-metropol-building-declaration",
+      "sourceId": "src-metropol-declaration-2023",
+      "locatorKind": "PDF_PAGE",
+      "locator": "PDF page 21, section 9.1.1; PDF pages 57–61, schedules for common premises and engineering equipment",
+      "excerpt": "Редакция декларации 02.11.2023 указывает один многоквартирный дом; в таблицах общих помещений и оборудования встречаются секции 1 и 2."
+    },
+    {
+      "id": "ev-metropol-finish-options",
+      "sourceId": "src-metropol-developer-flat-6994083",
+      "locatorKind": "TEXT_EXCERPT",
+      "locator": "Страница flat-6994083, раздел «Варианты отделки», строки 234–377",
+      "excerpt": "На странице описаны несколько вариантов отделки; карточка не указывает, какой вариант закреплён за квартирой №1."
     }
   ],
   "facts": [
@@ -805,6 +862,132 @@
       "extractionMethod": "DOCUMENT_PARSE",
       "confidence": 0.99,
       "observedAt": "2026-12-19T07:00:00Z"
+    },
+    {
+      "id": "f-metropol-building-count-candidate",
+      "factKey": "complex.declaredBuildingCount",
+      "scope": "COMPLEX",
+      "subjectId": "complex-metropol-voronezh",
+      "rawValue": 1,
+      "normalizedValue": 1,
+      "sourceId": "src-metropol-declaration-2023",
+      "evidenceId": "ev-metropol-building-declaration",
+      "status": "CANDIDATE",
+      "extractionMethod": "FIELD_MAPPING",
+      "confidence": 0.99,
+      "observedAt": "2026-12-19T08:00:00Z"
+    },
+    {
+      "id": "f-metropol-lot-unit-number",
+      "factKey": "lot.unitNumber",
+      "scope": "LOT",
+      "subjectId": "lot-metropol-flat-6994083",
+      "rawValue": "1",
+      "normalizedValue": "1",
+      "sourceId": "src-metropol-developer-flat-6994083",
+      "evidenceId": "ev-metropol-flat-identity",
+      "status": "CANDIDATE",
+      "extractionMethod": "FIELD_MAPPING",
+      "confidence": 0.99,
+      "observedAt": "2026-12-19T08:00:00Z"
+    },
+    {
+      "id": "f-metropol-lot-section",
+      "factKey": "lot.section",
+      "scope": "LOT",
+      "subjectId": "lot-metropol-flat-6994083",
+      "rawValue": "1",
+      "normalizedValue": "1",
+      "sourceId": "src-metropol-developer-flat-6994083",
+      "evidenceId": "ev-metropol-flat-identity",
+      "status": "CANDIDATE",
+      "extractionMethod": "FIELD_MAPPING",
+      "confidence": 0.99,
+      "observedAt": "2026-12-19T08:00:00Z"
+    },
+    {
+      "id": "f-metropol-lot-rooms",
+      "factKey": "lot.rooms",
+      "scope": "LOT",
+      "subjectId": "lot-metropol-flat-6994083",
+      "rawValue": 1,
+      "normalizedValue": 1,
+      "sourceId": "src-metropol-developer-flat-6994083",
+      "evidenceId": "ev-metropol-flat-identity",
+      "status": "CANDIDATE",
+      "extractionMethod": "FIELD_MAPPING",
+      "confidence": 0.99,
+      "observedAt": "2026-12-19T08:00:00Z"
+    },
+    {
+      "id": "f-metropol-lot-area",
+      "factKey": "lot.area",
+      "scope": "LOT",
+      "subjectId": "lot-metropol-flat-6994083",
+      "rawValue": 33.19,
+      "normalizedValue": 33.19,
+      "sourceId": "src-metropol-developer-flat-6994083",
+      "evidenceId": "ev-metropol-flat-identity",
+      "status": "CANDIDATE",
+      "extractionMethod": "FIELD_MAPPING",
+      "confidence": 0.99,
+      "observedAt": "2026-12-19T08:00:00Z"
+    },
+    {
+      "id": "f-metropol-lot-floor",
+      "factKey": "lot.floor",
+      "scope": "LOT",
+      "subjectId": "lot-metropol-flat-6994083",
+      "rawValue": 2,
+      "normalizedValue": 2,
+      "sourceId": "src-metropol-developer-flat-6994083",
+      "evidenceId": "ev-metropol-flat-identity",
+      "status": "CANDIDATE",
+      "extractionMethod": "FIELD_MAPPING",
+      "confidence": 0.99,
+      "observedAt": "2026-12-19T08:00:00Z"
+    },
+    {
+      "id": "f-metropol-lot-price",
+      "factKey": "lot.price",
+      "scope": "LOT",
+      "subjectId": "lot-metropol-flat-6994083",
+      "rawValue": 5141131,
+      "normalizedValue": 5141131,
+      "sourceId": "src-metropol-developer-flat-6994083",
+      "evidenceId": "ev-metropol-flat-price",
+      "status": "CANDIDATE",
+      "extractionMethod": "FIELD_MAPPING",
+      "confidence": 0.99,
+      "observedAt": "2026-12-19T08:00:00Z"
+    },
+    {
+      "id": "f-metropol-lot-price-per-sqm",
+      "factKey": "lot.pricePerSquareMeter",
+      "scope": "LOT",
+      "subjectId": "lot-metropol-flat-6994083",
+      "rawValue": 154900,
+      "normalizedValue": 154900,
+      "sourceId": "src-metropol-developer-flat-6994083",
+      "evidenceId": "ev-metropol-flat-price",
+      "status": "CANDIDATE",
+      "extractionMethod": "FIELD_MAPPING",
+      "confidence": 0.99,
+      "observedAt": "2026-12-19T08:00:00Z"
+    },
+    {
+      "id": "f-metropol-lot-advertised-schedule",
+      "factKey": "lot.developerAdvertisedSchedule",
+      "scope": "LOT",
+      "subjectId": "lot-metropol-flat-6994083",
+      "rawValue": "III квартал 2026",
+      "normalizedValue": "III квартал 2026",
+      "sourceId": "src-metropol-developer-flat-6994083",
+      "evidenceId": "ev-metropol-flat-schedule",
+      "status": "CANDIDATE",
+      "extractionMethod": "FIELD_MAPPING",
+      "confidence": 0.99,
+      "observedAt": "2026-12-19T08:00:00Z"
     }
   ],
   "applicability": [],
