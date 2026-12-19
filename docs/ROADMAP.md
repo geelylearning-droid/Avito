@@ -876,3 +876,14 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Never synthesize an excerpt when no exact source span can be located. Never auto-rewrite or auto-approve from a critic recommendation.
 - Add an offline regression for a first-home Buyer Brief paired with an INVESTMENT angle, asserting the actionable issue route, reason, severity and repair instruction.
 - This is structured diagnosis and routing, not a second critic, aggregate score, autonomous skill mutation or proof of live-model persuasion. Human approval and regression remain mandatory before changing skills/prompts. No live API calls or spend.
+
+## P1.42 — Human-reviewed Copy Critic feedback ledger
+
+**Status: IMPLEMENTED ON FEATURE BRANCH; CI / review pending.** Specification: [docs/COPY_CRITIC_FEEDBACK_LOOP.md](COPY_CRITIC_FEEDBACK_LOOP.md).
+
+- Add a small append-only feedback ledger linked to the exact generated content version; preserve the original Critic issue snapshot, route, severity, excerpt, repair instruction, operator decision and rationale.
+- Content Studio allows an operator to accept or reject a finding. Both decisions require a rationale; the operator label is self-reported, not identity verification.
+- Reuse the existing Content Studio HTTP Basic Auth boundary and PostgreSQL; one table and one migration only, no second content store or experiment registry.
+- Database UPDATE/DELETE are rejected. Corrections are new records.
+- Feedback is not a publication approval and does not change content readiness. Accepted findings do not mutate skills/prompts automatically; recurring patterns may later produce a human-approved change proposal with a regression fixture.
+- Add store, migration-chain and HTTP API regression coverage. Synthetic records validate persistence and routing only; no real buyer evidence, conversion claim, live API call or spend.
