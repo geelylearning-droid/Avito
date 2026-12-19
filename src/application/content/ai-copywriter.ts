@@ -146,6 +146,18 @@ export function variantToContentVersion(
     generator: {
       promptVersion: "copywriter-v8-buyer-hypothesis-lineage",
       ...(input.ownerContext?.length ? { ownerContextSources: input.ownerContext.map(({ artifactId, sourceId, sourceTitle, sha256, capturedAt, text, truncated }) => ({ artifactId, sourceId, sourceTitle, sha256, capturedAt, excerptCharacters: text.length, truncated })) } : {}),
+      ...(input.buyerBrief ? { buyerBrief: {
+        ...input.buyerBrief,
+        ...(input.buyerBrief.hardRequirements ? { hardRequirements: [...input.buyerBrief.hardRequirements] } : {}),
+        ...(input.buyerBrief.preferences ? { preferences: [...input.buyerBrief.preferences] } : {}),
+        ...(input.buyerBrief.decisionCriteria ? { decisionCriteria: [...input.buyerBrief.decisionCriteria] } : {}),
+        ...(input.buyerBrief.concerns ? { concerns: [...input.buyerBrief.concerns] } : {}),
+        ...(input.buyerBrief.alternativesConsidered ? { alternativesConsidered: [...input.buyerBrief.alternativesConsidered] } : {}),
+        ...(input.buyerBrief.reportedStatements ? { reportedStatements: [...input.buyerBrief.reportedStatements] } : {}),
+        ...(input.buyerBrief.observedActions ? { observedActions: [...input.buyerBrief.observedActions] } : {}),
+        ...(input.buyerBrief.inferences ? { inferences: [...input.buyerBrief.inferences] } : {}),
+        ...(input.buyerBrief.hypotheses ? { hypotheses: [...input.buyerBrief.hypotheses] } : {}),
+      } } : {}),
       ...(variant.strategyMap ? { strategyMap: variant.strategyMap } : {}),
       ...(input.leadMagnetAssets?.length ? {
         leadMagnetAttestations: input.leadMagnetAssets.map((asset) => ({
