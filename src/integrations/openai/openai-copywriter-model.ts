@@ -40,7 +40,8 @@ export class OpenAICopywriterModel implements CopywriterModel {
           ...(input.buyerBrief?.concerns ?? []),
         ].filter((value): value is string => typeof value==="string" && value.trim().length>0);
         const concernOptions = input.buyerBrief?.concerns ?? [];
-        if(strategy.buyerNeed!==null && !buyerNeedOptions.includes(strategy.buyerNeed)) continue;
+        if(input.buyerBrief && (strategy.buyerNeed===null || !buyerNeedOptions.includes(strategy.buyerNeed))) continue;
+        if(!input.buyerBrief && strategy.buyerNeed!==null) continue;
         if(strategy.objectionAddressed!==null && !concernOptions.includes(strategy.objectionAddressed)) continue;
         variants.push({
           angle:v.angle as CopyVariant["angle"],
