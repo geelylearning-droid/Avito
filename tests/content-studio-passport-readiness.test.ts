@@ -69,6 +69,17 @@ test("opening or creating a passport refreshes the selected lot and readiness co
   assert.ok(createHandler.indexOf("passportRenderCopyLotOptions()") < createHandler.indexOf("passportRefreshVersions()"), "new passport lot/readiness context must refresh immediately after workspace replacement");
 });
 
+test("passport workflow presents facts and applicability before generation and exposes result navigation", () => {
+  const factRegistry = source.indexOf('id="passport-fact-registry"');
+  const applicability = source.indexOf('id="passport-applicability-tools"');
+  const generation = source.indexOf('id="passport-copy-generation"');
+  const results = source.indexOf('id="passport-copy-results"');
+  assert.ok(factRegistry >= 0 && applicability > factRegistry, "fact review must precede optional applicability settings");
+  assert.ok(applicability > factRegistry && generation > applicability, "applicability must be available before copy generation");
+  assert.ok(source.includes('href="#passport-copy-results">4. Проверка и экспорт</a>'), "the primary workflow navigation must lead to the generated result and export area");
+  assert.ok(results > generation, "the review/export destination must be inside the generation result flow");
+});
+
 test("passport generation screen refreshes a manager-facing readiness summary on lot and stage changes", () => {
   assert.ok(source.includes('id="passport-copy-readiness"'), "generation form must expose the readiness panel");
   assert.ok(source.includes('getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;passportRefreshCopyReadiness();})'), "changing lot must invalidate pending generation and refresh readiness");
