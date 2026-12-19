@@ -157,6 +157,13 @@ test("description avoids repeating facts already shown in structured characteris
   assert.deepEqual(repeated.characteristicsOverlap.repeatedCharacteristics, ["33,2 м²", "22/24 этаж", "6 490 000 ₽"]);
   assert.ok(repeated.quality.issues.some((issue) => issue.code === "characteristics_description_overlap"));
   assert.equal(repeated.verdict, "REVIEW");
+
+  const normalizedWhitespace = analyzeDescriptionIntelligence({
+    content: content("Общая площадь — 33,2 м². Напишите в чат."),
+    facts,
+    displayedCharacteristics: ["33,2   м²"],
+  });
+  assert.equal(normalizedWhitespace.characteristicsOverlap.status, "REVIEW");
 });
 
 test("characteristics overlap is explicitly not checked when the structured section is absent", () => {
