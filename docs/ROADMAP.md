@@ -731,9 +731,17 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ### P1.29 — Passport characteristics handoff to description review
 
-**Status: PR #290 OPEN; awaiting CI.**
+**Status: MERGED TO `main` in PR #291; CI passed.**
 
-- The passport-backed generator now derives structured LOT characteristics only from facts already admitted as verified by the existing passport adapter.
-- Room count, area, floor/building floors, price, handover and finish are passed through the existing `CopywriterInput.displayedCharacteristics` contract into Description Intelligence.
-- A focused regression test checks deterministic Russian formatting and field selection.
-- No second analyzer, storage, live API request or publication action. Missing fields remain explicitly unverified by the overlap diagnostic; semantic paraphrases still require editorial judgment.
+- The passport-backed generator derives structured LOT characteristics only from facts admitted as verified by the existing passport adapter.
+- Buyer-visible values (rather than field labels) are passed through the existing `CopywriterInput.displayedCharacteristics` contract into Description Intelligence.
+- Exact values such as `42,6 м²` are now detectable in ordinary description wording. Semantic paraphrases still require editorial judgment.
+- No second analyzer, storage, live API request or publication action. Missing fields remain `NOT_CHECKED`.
+
+### P1.30 — End-to-end overlap regression for passport generation
+
+**Status: IN PROGRESS in PR.**
+
+- Exercise three variants from the same synthetic passport facts through `generateNewBuildVariantsFromLatestPassport` and the existing reviewed-content pipeline.
+- Confirm a description that repeats the displayed area is `REVIEW`, a non-redundant description is `PASS`, and a concise description remains valid without invented filler.
+- Keep production acceptance separate: the synthetic test validates deterministic draft diagnostics, not publication readiness or live model quality.

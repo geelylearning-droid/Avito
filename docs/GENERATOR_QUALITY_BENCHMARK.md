@@ -138,3 +138,13 @@ Do not add a new generator, scoring engine, database, experiment registry or API
 - Passing this benchmark demonstrates controlled generator behavior and editorial quality on supplied synthetic inputs only.
 - It does not demonstrate live OpenAI model quality, real-world data truth, Avito ranking, conversion lift or production publication readiness.
 - No live API request is authorized by this specification.
+
+## Characteristics/description overlap regression
+
+The passport-backed generation test runs three synthetic variants against the same approved LOT facts and the same displayed-characteristic list:
+
+- **Redundant:** repeats the displayed total area (for example, `42,6 м²`) in the description and must return overlap `REVIEW`.
+- **Non-redundant:** explains a separate confirmed fact without repeating displayed characteristics and must return overlap `PASS`.
+- **Concise:** uses only a short grounded statement when there are no additional supported details; it must not be forced to add filler and must return overlap `PASS`.
+
+The regression also asserts that the passport generator passes buyer-visible values rather than UI labels to the existing diagnostic. This remains a direct-repeat check; semantic paraphrase quality is evaluated editorially.
