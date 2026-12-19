@@ -229,8 +229,8 @@ export function buildListingPerformanceDiagnostics(observations:readonly Listing
   const peerCtr=peers.map(x=>x.performance.impressions!==undefined&&x.performance.impressions>=minimumImpressions&&x.performance.views!==undefined?x.performance.views/x.performance.impressions:undefined).filter((x):x is number=>x!==undefined&&Number.isFinite(x));
   const peerVtc=peers.map(x=>x.performance.views!==undefined&&x.performance.views>=minimumViews&&x.performance.contacts!==undefined?x.performance.contacts/x.performance.views:undefined).filter((x):x is number=>x!==undefined&&Number.isFinite(x));
   const ctrMedian=peerCtr.length>=minimumPeers?median(peerCtr):undefined,vtcMedian=peerVtc.length>=minimumPeers?median(peerVtc):undefined;
-  const ctrGap=ctr!==undefined&&ctrMedian!==undefined?ctr-ctrMedian:undefined;
-  const vtcGap=vtc!==undefined&&vtcMedian!==undefined?vtc-vtcMedian:undefined;
+  const ctrGap=ctr!==undefined&&ctrMedian!==undefined&&ctrMedian>0?(ctr-ctrMedian)/ctrMedian:undefined;
+  const vtcGap=vtc!==undefined&&vtcMedian!==undefined&&vtcMedian>0?(vtc-vtcMedian)/vtcMedian:undefined;
   let weakestStage:ListingPerformanceDiagnostic["weakestStage"]="INSUFFICIENT_DATA";
   let interpretation="Недостаточно данных для надёжного сравнения с похожими объявлениями.";
   let recommendation="Накопить измерения и проверить полноту характеристик объекта и рекламной статистики.";
