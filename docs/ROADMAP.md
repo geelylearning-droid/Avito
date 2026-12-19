@@ -1117,3 +1117,15 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - The OpenAI copywriter instructions now explicitly require NEW_BUILD opening copy to identify the exact complex and include at least two available core unit parameters (room format/count, area, floor) in the first 200 characters; include all three when supplied and natural.
 - The hook must remain buyer-relevant and fact-grounded, never a rhetorical question. This opening is not permission to restate every structured characteristic or pad the description.
 - The rule aligns the generation prompt with the existing new-build acceptance check. No live OpenAI request was made; model output quality remains unverified.
+
+
+## P1.58 — Block manager approval when the source passport has advanced (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; FINAL CI VERIFICATION PENDING.** Store guard commit `3f9830c1fd4dc21094fef96fbf8dc09edf2fc3fb` and focused unit tests `c7d49f764951328c59851dd280822ec0c5df55ec` passed CI run `50510539231` (run 4683: repository sanity, TypeScript and full test suite). A PostgreSQL migration-chain regression was added in `3e1b0361286cde668020b4b7990cfad6d82ca001`; run `50510599675` (run 4684) is still initializing its test containers.
+
+- Approval now checks the exact source passport ID/version saved in the content version against the latest persisted passport version.
+- If the passport advanced, the old generated copy cannot be approved even if its editorial status is PASSED and New Build Acceptance is READY. The operator must regenerate and review against the current passport.
+- Partial/malformed passport lineage also blocks approval. Legacy/non-passport-backed content versions retain their existing behavior.
+- REJECTED and NEEDS_CHANGES remain available for historical versions; the freshness gate applies to APPROVED only.
+- Added unit regressions for superseded and incomplete passport lineage, plus a PostgreSQL migration-chain scenario covering both stale-version rejection and current-version approval.
+- This is a source-level approval guard. Browser, configured database runtime outside CI, and manager acceptance remain deferred.
