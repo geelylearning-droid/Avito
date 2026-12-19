@@ -312,3 +312,13 @@ A price fact is an entry parameter, not proof that the buyer has an investment t
 The shared `createReviewedVariants` pipeline now checks strategy-map reuse for every `CopywriterModel`, not only the live OpenAI adapter. If two angles repeat the same normalized primary argument or the same narrative logic, both receive `variant_strategy_reuse` with `REVIEW`. The issue explains which strategic element is repeated and asks for a different buyer-relevant argument supported by existing facts.
 
 This is deliberately an exact-duplicate guardrail. It does not claim semantic understanding: paraphrased arguments can still require editorial review. Different supporting fact keys are not forced when the object has too few suitable facts; factual integrity takes priority over artificial variety. Existing lexical body-similarity detection remains a separate signal.
+
+
+## Buyer Brief and strategy evidence contract
+
+The shared review pipeline now validates each supplied strategy map against the input:
+- when a Buyer Brief primary goal exists, the map's buyerNeed must match that goal after conservative text normalization;
+- every supportingFactKey must also appear in that variant's usedFactKeys;
+- every supportingFactKey must resolve to a trusted input fact (non-AI provenance; derived facts require verifiedAt).
+
+A mismatch creates `variant_strategy_evidence_mismatch` and routes the variant to `REVIEW`. It does not block generation, alter the public copy, or force distinct fact keys when the object lacks enough evidence. This verifies traceability and Buyer Brief alignment, not semantic persuasion or true buyer-fit.
