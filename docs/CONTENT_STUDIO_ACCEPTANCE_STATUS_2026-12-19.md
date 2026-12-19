@@ -457,3 +457,8 @@ The passport-backed generator no longer defaults a new draft to UNDER_CONSTRUCTI
 ## DOCX mapping friction reduction — 2026-12-20
 
 The DOCX review UI now recognizes a conservative set of common labels in simple two-cell table rows (area, rooms, price, developer, complex name, building name). It displays a field suggestion for the value cell and preselects it only when the corresponding scope has exactly one subject. Ambiguous building/lot targets remain unselected and require explicit selection. Suggestions never approve facts: all mappings still create CANDIDATE observations with source evidence and remain subject to the existing review workflow. Focused regression coverage added. Browser/operator acceptance remains deferred.
+
+
+## Owner-context lineage on generated versions — 2026-12-20
+
+The generated content version records source/artifact IDs, source title, SHA-256, capture time, excerpt character count and truncation status for every owner-supplied DOCX context material used in that generation. Raw document text is deliberately not copied into content history. The copywriter prompt-version label is advanced to identify this lineage contract. Focused regression coverage verifies the persisted references and absence of raw source text; this does not establish live model quality or browser acceptance.

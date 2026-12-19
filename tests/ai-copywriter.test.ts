@@ -40,6 +40,55 @@ test("reviewed content persists the buyer strategy map alongside grounded claims
   assert.deepEqual(reviewed?.content.generator?.strategyMap, strategyMap);
 });
 
+test("reviewed passport copy preserves owner research source lineage without storing raw document text", async () => {
+  const ownerContext = [{
+    artifactId: "artifact-market-research",
+    sourceId: "source-market-research",
+    sourceTitle: "Исследование рынка",
+    sourceKind: "RESEARCH",
+    sourceAuthority: "OWNER_SUPPLIED",
+    evidenceClass: "EDITORIAL_REFERENCE",
+    capturedAt: "2026-12-19T10:00:00.000Z",
+    sha256: "a".repeat(64),
+    text: "Сегмент покупателей и гипотезы позиционирования.",
+    truncated: true,
+  }] as const;
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира с подтверждёнными параметрами",
+        description: "Параметры квартиры можно сопоставить с другими предложениями. Напишите в чат, чтобы уточнить детали.",
+        usedFactKeys: ["bedroomAreaM2"],
+        strategyMap: {
+          buyerNeed: null,
+          primaryArgument: "Проверяемые параметры для сравнения",
+          supportingFactKeys: ["bedroomAreaM2"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала обозначить объект, затем дать основание для сравнения",
+        },
+      }];
+    },
+  };
+  const facts = [{
+    key: "bedroomAreaM2",
+    value: 12.4,
+    provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" },
+  }];
+  const [reviewed] = await createReviewedVariants(model, { property, facts, ownerContext });
+  assert.deepEqual(reviewed?.content.generator?.ownerContextSources, [{
+    artifactId: "artifact-market-research",
+    sourceId: "source-market-research",
+    sourceTitle: "Исследование рынка",
+    sha256: "a".repeat(64),
+    capturedAt: "2026-12-19T10:00:00.000Z",
+    excerptCharacters: ownerContext[0].text.length,
+    truncated: true,
+  }]);
+  assert.equal(JSON.stringify(reviewed?.content.generator).includes(ownerContext[0].text), false);
+  assert.equal(reviewed?.content.generator?.promptVersion, "copywriter-v7-owner-context-lineage");
+});
+
 test("new-build variants without a strategy map are sent to editorial review", async () => {
   const model: CopywriterModel = {
     async generate() {
