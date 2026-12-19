@@ -746,3 +746,15 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Exercise three variants from the same synthetic passport facts through `generateNewBuildVariantsFromLatestPassport` and the existing reviewed-content pipeline.
 - Confirm a description that repeats the displayed area is `REVIEW`, a non-redundant description is `PASS`, and a concise description remains valid without invented filler.
 - Keep production acceptance separate: the synthetic test validates deterministic draft diagnostics, not publication readiness or live model quality.
+
+
+### P1.31 — Buyer-relevant headline, first-screen and CTA refinement
+
+**Status: IN PROGRESS — prompt and reference-standard refinement; no live model calls.**
+
+- Tighten the existing OpenAI copywriter instructions so the first description sentence adds value beyond the title and structured characteristics; factual interpretation is allowed, mechanical repetition is not.
+- Make the Buyer Brief authoritative over a mismatched creative angle. In particular, an INVESTMENT-labelled variant must not invent an investor narrative for a first-home or family buyer; price remains a comparison parameter unless the brief establishes an investment task.
+- Require one useful, buyer-task-specific Avito-chat CTA when no ready lead-magnet asset exists. Generic «обсудить объект / узнать подробнее» prompts are not accepted as meaningful next steps; no invented deliverable, SLA or unknown purchase term.
+- Refine title guidance to identify the object, use one supported differentiator, and avoid mechanically duplicating the first description sentence. Platform title-field behavior remains subject to current category verification.
+- Regression checks inspect the actual prompt sent by the adapter. They verify policy presence only; they do not prove live model adherence, persuasion, conversion or publication readiness.
+- Reuse the current copywriter, Buyer Brief, CTA asset contract, Description Intelligence and acceptance gate. No new generator, score, storage, API spend or live account integration.
