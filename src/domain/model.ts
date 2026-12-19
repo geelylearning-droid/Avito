@@ -195,6 +195,12 @@ export interface ContentVersion {
       supportingFactKeys: string[];
       objectionAddressed: string | null;
       narrativeLogic: string;
+      /** Provisional buyer-task hypothesis with traceable source/fact references; never a reported buyer need. */
+      buyerHypothesis?: {
+        statement: string;
+        evidenceReferences: string[];
+        confidence: "LOW" | "MEDIUM";
+      } | null;
     };
   };
   operatorReviewHistory?: Array<{

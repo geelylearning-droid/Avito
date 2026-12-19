@@ -19,6 +19,11 @@ test("reviewed content persists the buyer strategy map alongside grounded claims
     supportingFactKeys: ["bedroomAreaM2"],
     objectionAddressed: "Нужно отдельное пространство для сна",
     narrativeLogic: "Сначала показать отдельную спальню, затем объяснить её роль в планировке",
+    buyerHypothesis: {
+      statement: "Покупатель может искать функциональное разделение приватной и общей зон",
+      evidenceReferences: ["bedroomAreaM2"],
+      confidence: "LOW" as const,
+    },
   };
   const model: CopywriterModel = {
     async generate() {
@@ -55,6 +60,7 @@ test("reviewed content persists the buyer strategy map alongside grounded claims
   };
   const [reviewed] = await createReviewedVariants(model, { property, facts, buyerBrief });
   assert.deepEqual(reviewed?.content.generator?.strategyMap, strategyMap);
+  assert.deepEqual(reviewed?.content.generator?.strategyMap?.buyerHypothesis, strategyMap.buyerHypothesis);
   assert.deepEqual(reviewed?.content.generator?.buyerBrief, buyerBrief);
 });
 
