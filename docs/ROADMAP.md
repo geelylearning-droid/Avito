@@ -840,3 +840,4 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - This is explicit operator start/stop tracking, not passive activity detection. Breaks and interruptions must be stopped manually; validate discipline before treating the measurements as authoritative.
 - No pay rates, payroll savings or financial ROI are inferred. Loaded labor cost remains an agency-supplied input for a later step.
 - Migration 0058; reuse Content Studio, property IDs and accessUsername. No new CRM, task tracker, analytics engine, API call or publication capability.
+- Pin `asOf` in new-build acceptance fixtures so freshness gates are tested against a deterministic reference time rather than the wall clock; this resolved four unrelated time-dependent CI failures without weakening the availability requirement.
