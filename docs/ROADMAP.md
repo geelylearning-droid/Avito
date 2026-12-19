@@ -1,8 +1,24 @@
 # Roadmap — value and evidence gates
 
-> **Product priority reset (2026-12-19):** the immediate product objective is to complete the canonical passport-backed Content Studio manager journey, not expand analytics or automation. See [Content Studio product audit](CONTENT_STUDIO_PRODUCT_AUDIT_2026-12-19.md) for verified current-state findings, build/freeze decisions and acceptance criteria.
+> **Operating decision (2026-12-19):** work must continue without requiring the owner to have a computer, local development environment, paid hosting, expiring trial infrastructure, or manual technical setup. Do not use Render or another paid/trial host as a prerequisite. Implement and verify what can be completed in the repository and GitHub Actions. Anything requiring unavailable runtime access, persistent external services, live accounts, or real-world operator observation stays explicitly deferred; never ask the owner to run commands or claim unverified acceptance. The owner provides product direction and evaluates deliverables, not infrastructure operations.
+>
+> **Immediate product objective:** make the strongest complete, repository-verifiable Content Studio experience possible, prioritizing the canonical passport-backed new-build listing workflow. See [Content Studio product audit](CONTENT_STUDIO_PRODUCT_AUDIT_2026-12-19.md).
 
-This roadmap distinguishes **code exists** from **live integration verified**, **shadow operation proven**, and **business impact measured**. Passing unit tests proves software behavior against fixtures; it does not prove account access or ROMI lift.
+## Operating rules
+
+1. **No owner-side setup.** No local commands, Docker, database provisioning, secrets, account credentials, or deployment steps as prerequisites for progress.
+2. **No paid or expiring infrastructure.** Render and trial hosting are out of scope unless the owner explicitly changes this decision.
+3. **Repository-first delivery.** Prefer product functionality, deterministic fixtures, documentation, static checks and focused GitHub Actions workflows that run in the repository's existing CI.
+4. **Honest evidence labels.** Distinguish implemented, repository-verified, runtime-unverified, and live/business-unverified. CI passing does not prove browser usability, real content quality, or conversion lift.
+5. **Defer blocked verification.** Keep a concise deferred list; do not make it the next owner action and do not stall unrelated work.
+6. **No test theatre.** Add a test only when it protects a meaningful product behavior or catches a concrete defect. The goal is a usable product, not test/PR volume.
+7. **No unapproved spend or live integrations.** Do not call live OpenAI APIs, incur API cost, connect Avito/CRM accounts, or publish listings without separate approval.
+
+## Current product scope
+
+**Build now:** Content Studio / AI Copywriter for new-build listings: property passport, evidence and fact applicability, selected apartment, Buyer Brief/JTBD, copy strategy, headline and description generation, Copy Critic, New Build Acceptance, editing/re-review, version history, operator decision UX, and clean copy/export output.
+
+**Defer:** PostgreSQL-backed persistence acceptance, browser acceptance in a hosted runtime, live OpenAI quality, real listing acceptance, Avito/CRM integrations, publishing, analytics/ROMI, budget optimization, autonomous execution, and measured business impact. These are not abandoned; they are not prerequisites for repository-first progress.
 
 ## Phase 0 — Foundation
 **Status: MOSTLY IMPLEMENTED; live source verification remains open.**
