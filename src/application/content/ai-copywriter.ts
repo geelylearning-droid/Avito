@@ -36,6 +36,8 @@ export interface CopywriterModel {
     editorialGuidance?: readonly CompetitorEditorialGuidanceItem[];
     buyerBrief?: BuyerBriefInput;
     leadMagnetAssets?: readonly ReadyLeadMagnet[];
+    /** Exact values shown in structured listing characteristics for overlap review. */
+    displayedCharacteristics?: readonly string[];
   }): Promise<CopyVariant[]>;
 }
 
@@ -61,6 +63,7 @@ export async function generateCopyVariants(
     ...(input.editorialGuidance?.length ? { editorialGuidance: input.editorialGuidance } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
     ...(input.leadMagnetAssets?.length ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
+    ...(input.displayedCharacteristics?.length ? { displayedCharacteristics: input.displayedCharacteristics } : {}),
   });
 }
 
