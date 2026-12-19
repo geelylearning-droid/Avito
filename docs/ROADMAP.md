@@ -1210,7 +1210,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.66 — Bind fact decisions and applicability writes to their initiating passport (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED.** Feature commit `28242a1eed64dd842d54f790234734931e465021`; follow-up scope and stale post-refresh UI guards `48103388500a8c94d4422e58f2afbd4b6753973b`, `1c99497209f999621102fb5c1ba2417d7d6966c0`; focused regressions `194eeaeb1b6596bda30f37935ff5b2ce17e5481d`, `1d997af5f6d5531f6744edb6e749e55088aa75d8`. CI run `50513563036` (run 4738) passed TypeScript, the full test suite and repository sanity.
 
 - Manager fact-review actions capture the passport ID and expected version before sending the write; responses are applied only if that exact passport and version remain active.
 - Applicability create/revoke writes use the same captured context and stale-response guard.
