@@ -41,6 +41,20 @@ test("Avito export exposes separate fields, a full-copy action, and per-version 
   assert.ok(handler.includes('publication: запрещена'), "the export status must not imply publication permission");
 });
 
+test("generated passport drafts provide a direct route to manager review for the exact saved version", () => {
+  const rendererStart = source.indexOf("function passportRenderCopyVariant");
+  const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes('data-open-manager-review'), "saved passport variants must expose the manager-review action");
+  assert.ok(renderer.includes('(saved&&variant.id?'), "manager review must not be offered as a persisted action for unsaved drafts");
+  const handlerStart = source.indexOf('const passportCopyResults=document.getElementById("passport-copy-results")');
+  const handlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', handlerStart);
+  const handler = source.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes('"/api/objects/"+encodeURIComponent(propertyId)+"/versions"'), "the action must load the saved object's version history");
+  assert.ok(handler.includes('item.getAttribute("data-version-id")===versionId'), "the manager review view must locate the exact generated version");
+  assert.ok(handler.includes("renderVersions(data.versions||[])"), "the existing manager decision controls must be reused");
+});
+
 test("successful passport edit review refreshes all visible readiness signals", () => {
   const handlerStart = source.indexOf('const passportCopyResults=document.getElementById("passport-copy-results")');
   const handlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', handlerStart);
