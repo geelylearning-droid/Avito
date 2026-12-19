@@ -11,6 +11,7 @@ import { OpenAICopywriterModel } from "../src/integrations/openai/openai-copywri
 import { OpenAIVisionMediaAnalyzer } from "../src/integrations/openai/openai-vision-media-analyzer.js";
 import { exactPhotoHash, findExactDuplicates } from "../src/application/media/photo-intelligence.js";
 import { PostgresContentStudioStore } from "../src/infrastructure/db/postgres-content-studio-store.js";
+import { PostgresContentStudioWorkLogStore, type WorkTaskType } from "../src/infrastructure/db/postgres-content-studio-work-log-store.js";
 import { PostgresListingContentAssignmentStore } from "../src/infrastructure/db/postgres-listing-content-assignment-store.js";
 import { buildCompetitorSnapshot } from "../src/application/competitive-intelligence/competitor-url.js";
 import { PostgresCompetitorObservationStore } from "../src/infrastructure/db/postgres-competitor-observation-store.js";
@@ -70,6 +71,7 @@ const modelName = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
 const databaseUrl = process.env.DATABASE_URL?.trim();
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 5 }) : undefined;
 const contentStore = pool ? new PostgresContentStudioStore(pool) : undefined;
+const workLogStore = pool ? new PostgresContentStudioWorkLogStore(pool) : undefined;
 const assignmentStore = pool ? new PostgresListingContentAssignmentStore(pool) : undefined;
 const titleExperimentStore = pool ? new PostgresTitleExperimentStore(pool) : undefined;
 const descriptionExperimentStore = pool ? new PostgresDescriptionExperimentStore(pool) : undefined;
@@ -101,6 +103,17 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 @media(max-width:850px){.layout{grid-template-columns:1fr}.panel{position:static}.shell{padding:22px 14px 50px}h1{font-size:28px}header{margin-bottom:24px}}
 </style></head><body><main class="shell">
 <header><div class="brand">AVITO <span>AI</span> / CONTENT STUDIO</div><div class="status">Черновики · без публикации</div></header><section class="photo-panel" style="margin:0 0 20px"><h2>Сохранённые объекты и история</h2><p id="history-status">История версий сохраняется в PostgreSQL при настроенном DATABASE_URL.</p><div class="photo-upload"><select id="saved-objects" style="min-width:240px;max-width:100%;padding:11px;border:1px solid #dfe3da;border-radius:9px"><option value="">Выберите сохранённый объект</option></select><button class="copy" id="load-history" type="button">Открыть историю</button></div><div id="compare-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 10px">Сравнение вариантов</h3><div class="photo-upload"><label>Вариант A <select id="compare-a"></select></label><label>Вариант B <select id="compare-b"></select></label><button class="copy" id="compare-now" type="button">Сравнить</button></div><div id="compare-output" class="photo-grid"></div></div><div id="assignment-panel" style="display:none;margin-top:16px;border-top:1px solid #e7e9e3;padding-top:16px"><h3 style="font-size:14px;margin:0 0 6px">Связь версии с объявлением и результатами</h3><p>Фиксируйте версию только после того, как сотрудник подтвердил её фактическое размещение. Эта операция записывает историю в нашей системе, но не меняет объявление на Avito.</p><div class="photo-upload"><label>Объявление Avito <select id="assignment-listing"><option value="">Сначала выберите объект</option></select></label></div><p id="assignment-status" class="muted">Выберите объект и объявление, чтобы посмотреть периоды и метрики.</p><div id="assignment-performance" class="photo-grid"></div></div></section>
+<section class="photo-panel" id="work-log-panel" style="margin:0 0 20px">
+<h2>Учёт времени на подготовку объекта</h2>
+<p>Запускайте таймер только на время фактической работы над выбранным объектом. Останавливайте его при перерывах и переключении на другую задачу. Это замер активного времени, а не автоматическое определение занятости.</p>
+<div class="photo-upload">
+<label>Этап <select id="work-log-task"><option value="DATA_INTAKE">Сбор и нормализация данных</option><option value="PASSPORT">Паспорт объекта</option><option value="COPY_REVIEW">Генерация и проверка текста</option><option value="PHOTO_SELECTION">Отбор и подготовка фото</option><option value="PUBLICATION_PREP">Подготовка к публикации</option><option value="REWORK">Исправления и переделки</option></select></label>
+<button class="copy" id="work-log-start" type="button">Начать замер</button>
+<button class="copy" id="work-log-stop" type="button" disabled>Завершить задачу</button>
+<span id="work-log-active" class="muted" aria-live="polite">Выберите объект в истории выше.</span>
+</div>
+<div id="work-log-summary" class="photo-grid"></div>
+</section>
 <section class="photo-panel" id="title-experiment-panel" style="margin:0 0 20px">
 <h2>Центр экспериментов с заголовками</h2>
 <p>Создайте план на сопоставимых объявлениях. Сначала вручную примените нужные версии на Avito и зафиксируйте каждую в блоке «Связь версии с объявлением». Запуск сверит все активные назначения. Публикация и изменения на Avito отсюда не выполняются.</p>
@@ -547,6 +560,15 @@ descriptionExperimentCreate.addEventListener("click",async()=>{
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось создать план");descriptionExperimentStatus.textContent="План сохранён. Проверьте и вручную примените назначения.";await refreshDescriptionExperiments();await loadDescriptionExperiment(d.experiment.id);
  }catch(e){descriptionExperimentStatus.textContent=e.message;}finally{descriptionExperimentCreate.disabled=false;}
 });
+const workLogTask=document.getElementById("work-log-task"),workLogStart=document.getElementById("work-log-start"),workLogStop=document.getElementById("work-log-stop"),workLogActive=document.getElementById("work-log-active"),workLogSummary=document.getElementById("work-log-summary");
+const workTaskLabels={DATA_INTAKE:"Сбор данных",PASSPORT:"Паспорт",COPY_REVIEW:"Текст",PHOTO_SELECTION:"Фото",PUBLICATION_PREP:"Подготовка публикации",REWORK:"Исправления"};
+let activeWorkSession=null;
+function workDuration(seconds){const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60),s=seconds%60;return h+" ч "+m+" мин "+s+" сек";}
+function renderWorkLog(data){const active=data.active;activeWorkSession=active||null;workLogStop.disabled=!active;workLogStart.disabled=!!active||!savedObjects.value;workLogActive.textContent=active?"Идёт задача «"+(workTaskLabels[active.taskType]||active.taskType)+"» с "+new Date(active.startedAt).toLocaleTimeString("ru-RU")+". Таймер общий для сотрудника; текущий объект: "+active.propertyId+".":"Нет активной задачи.";if(data.history){const total=workDuration(data.history.totalDurationSeconds||0);const totals=(data.history.totalsByTask||[]).map(x=>'<p class="photo-feedback">'+(workTaskLabels[x.taskType]||esc(x.taskType))+': '+workDuration(x.durationSeconds)+' · сессий '+x.sessions+'</p>').join("");const recent=(data.history.sessions||[]).slice(0,8).map(x=>'<p class="photo-feedback">'+esc(workTaskLabels[x.taskType]||x.taskType)+' · '+new Date(x.startedAt).toLocaleString("ru-RU")+' · '+workDuration(x.durationSeconds)+(x.endedAt?"":" · идёт")+'</p>').join("");workLogSummary.innerHTML='<article class="photo-card"><strong>Всего учтено: '+total+'</strong>'+totals+'<strong>Последние сессии</strong>'+(recent||'<p class="muted">Замеров пока нет.</p>')+'</article>';}}
+async function refreshWorkLog(){try{const [activeResponse,historyResponse]=await Promise.all([fetch("/api/work-log/active"),savedObjects.value?fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/work-log"):Promise.resolve(null)]);const activeData=await activeResponse.json();if(!activeResponse.ok)throw new Error(activeData.error||"Не удалось загрузить активную задачу");let history;if(historyResponse){history=await historyResponse.json();if(!historyResponse.ok)throw new Error(history.error||"Не удалось загрузить учёт времени");}renderWorkLog({active:activeData.active,history});}catch(e){workLogActive.textContent=e.message;}}
+workLogStart.addEventListener("click",async()=>{if(!savedObjects.value){workLogActive.textContent="Сначала выберите объект в истории.";return;}workLogStart.disabled=true;try{const r=await fetch("/api/work-log/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({propertyId:savedObjects.value,taskType:workLogTask.value})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось запустить замер");await refreshWorkLog();}catch(e){workLogActive.textContent=e.message;workLogStart.disabled=false;}});
+workLogStop.addEventListener("click",async()=>{workLogStop.disabled=true;try{const r=await fetch("/api/work-log/stop",{method:"POST"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось завершить замер");await refreshWorkLog();}catch(e){workLogActive.textContent=e.message;workLogStop.disabled=false;}});
+savedObjects.addEventListener("change",refreshWorkLog);
 async function refreshObjects(){const selected=savedObjects.value;try{const r=await fetch("/api/objects");const d=await r.json();savedObjects.innerHTML='<option value="">Выберите сохранённый объект</option>'+(d.objects||[]).map(o=>'<option value="'+esc(o.id)+'">'+esc(o.label)+' · '+o.versionsCount+' верс.</option>').join("");savedObjects.value=selected;historyStatus.textContent=d.enabled?"История сохраняется автоматически. Выберите объект, чтобы открыть все версии.":"История отключена: настройте DATABASE_URL и примените миграции.";}catch{historyStatus.textContent="Не удалось загрузить историю объектов.";}}
 function wireCardActions(){cards.querySelectorAll("[data-copy]").forEach(btn=>btn.addEventListener("click",()=>{const card=btn.closest(".result");navigator.clipboard.writeText(card.querySelector("input").value+"\n\n"+card.querySelector("textarea").value).then(()=>btn.textContent="Скопировано").catch(()=>btn.textContent="Не удалось скопировать");}));cards.querySelectorAll("[data-save]").forEach(btn=>btn.addEventListener("click",async()=>{const card=btn.closest(".result");btn.disabled=true;try{const r=await fetch("/api/versions/"+encodeURIComponent(card.dataset.versionId),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:card.querySelector("input").value,description:card.querySelector("textarea").value})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось сохранить");const historyResponse=await fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/versions");const historyData=await historyResponse.json();if(!historyResponse.ok)throw new Error(historyData.error||"Не удалось обновить историю");renderVersions(historyData.versions||[]);await refreshObjects();historyStatus.textContent="Правки сохранены отдельной версией со статусом REVIEW; исходная версия осталась в истории.";}catch(e){btn.textContent=e.message;}finally{btn.disabled=false;}}));}
 function renderVersions(versions){activeHistory=versions;cards.innerHTML=versions.map(v=>'<article class="result" data-version-id="'+esc(v.id)+'"><div class="result-top"><span class="angle">'+esc(v.angle||"СОХРАНЁННАЯ ВЕРСИЯ")+'</span><span class="verdict '+(v.complianceStatus==="BLOCKED"?"block":v.complianceStatus==="REVIEW"?"review":"ok")+'">'+esc(v.complianceStatus)+'</span>'+(v.selected?" · ВЫБРАННЫЙ":"")+'</div><input aria-label="Заголовок" value="'+esc(v.title)+'"><textarea aria-label="Описание">'+esc(v.description)+'</textarea><div class="result-actions"><button class="copy" type="button" data-copy>Копировать текст</button><button class="copy" type="button" data-save>Сохранить правки</button><button class="copy" type="button" data-select>Выбрать основной</button><button class="copy" type="button" data-assign>Зафиксировать применение</button></div><div class="facts">Сохранено: '+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+'</div></article>').join("");comparePanel.style.display=versions.length>1?"block":"none";const opts=versions.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.angle||"Вариант")+" · "+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+(v.selected?" · выбран":"")+'</option>').join("");compareA.innerHTML=opts;compareB.innerHTML=opts;if(versions.length>1)compareB.selectedIndex=1;wireCardActions();wireAssignmentButtons();cards.querySelectorAll("[data-select]").forEach(btn=>btn.addEventListener("click",async()=>{const id=btn.closest(".result").dataset.versionId;btn.disabled=true;try{const r=await fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/versions/"+encodeURIComponent(id)+"/select",{method:"POST"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Не удалось выбрать вариант");historyStatus.textContent="Основной вариант сохранён. После появления метрик его можно будет связать с результатами объявления.";const refreshed=await fetch("/api/objects/"+encodeURIComponent(savedObjects.value)+"/versions");const data=await refreshed.json();renderVersions(data.versions||[]);}catch(e){notice.textContent=e.message;notice.style.display="block";}finally{btn.disabled=false;}}));}
@@ -1381,6 +1403,40 @@ const server = createServer(async (req, res) => {
         sendJson(res,200,{experiment:saved,evaluation});
       }catch(error){sendJson(res,400,{error:error instanceof Error?error.message:"Не удалось оценить эксперимент"});}
       return;
+    }
+
+    if (req.method === "GET" && req.url === "/api/work-log/active") {
+      if (!workLogStore) { sendJson(res,503,{error:"Для учёта времени настройте DATABASE_URL и примените миграции"}); return; }
+      sendJson(res,200,{active:await workLogStore.getActive(accessUsername)}); return;
+    }
+    if (req.method === "POST" && req.url === "/api/work-log/start") {
+      if (!workLogStore) { sendJson(res,503,{error:"Для учёта времени настройте DATABASE_URL и примените миграции"}); return; }
+      const raw=await readBody(req,8_000);
+      if (!isObject(raw) || typeof raw.propertyId!=="string" || !/^[0-9a-f-]{36}$/i.test(raw.propertyId) ||
+          !["DATA_INTAKE","PASSPORT","COPY_REVIEW","PHOTO_SELECTION","PUBLICATION_PREP","REWORK"].includes(String(raw.taskType))) {
+        sendJson(res,400,{error:"Выберите сохранённый объект и корректный этап работы."}); return;
+      }
+      try {
+        const session=await workLogStore.start({operatorId:accessUsername,propertyId:raw.propertyId,taskType:raw.taskType as WorkTaskType});
+        sendJson(res,201,{session});
+      } catch(error) {
+        const code=isObject(error)&&typeof error.code==="string"?error.code:"";
+        if(code==="23505"){sendJson(res,409,{error:"У сотрудника уже запущен замер. Завершите текущую задачу."});return;}
+        if(code==="23503"){sendJson(res,404,{error:"Сохранённый объект не найден."});return;}
+        sendJson(res,409,{error:error instanceof Error?error.message:"Не удалось запустить замер."});
+      }
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/work-log/stop") {
+      if (!workLogStore) { sendJson(res,503,{error:"Для учёта времени настройте DATABASE_URL и примените миграции"}); return; }
+      const session=await workLogStore.stop(accessUsername);
+      if(!session){sendJson(res,409,{error:"Нет активной задачи для завершения."});return;}
+      sendJson(res,200,{session}); return;
+    }
+    const workLogHistoryMatch=req.method==="GET"?/^\/api\/objects\/([0-9a-f-]{36})\/work-log$/.exec(req.url??""):null;
+    if(workLogHistoryMatch){
+      if(!workLogStore){sendJson(res,503,{error:"Для учёта времени настройте DATABASE_URL и примените миграции"});return;}
+      sendJson(res,200,{history:await workLogStore.listForProperty(workLogHistoryMatch[1]!)});return;
     }
 
     if (req.method === "GET" && req.url === "/api/objects") {
