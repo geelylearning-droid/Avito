@@ -927,7 +927,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.46 — Scenario-specific CTA and lead-magnet acceptance in synthetic benchmark
 
-**Status: MERGED TO `main` in PR #324; PR CI passed (1,079 passed, 1 skipped); post-merge CI pending; human/browser acceptance remains open.**
+**Status: MERGED TO `main` in PR #324; PR CI passed (1,079 passed, 1 skipped); human/browser acceptance remains open.**
 
 - Replace generic "напишите, чтобы обсудить" endings in all nine synthetic variants with one buyer-relevant Avito-chat micro-commitment, a code word, a concrete scenario-specific deliverable and an explicitly labelled test SLA.
 - Reuse the existing `ReadyLeadMagnet` contract and pass the scenario's asset through generation, Copy Critic, Description Intelligence, new-build acceptance and edit/re-review. No new asset registry, CTA engine, evaluator or score.
@@ -939,7 +939,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.47 — Buyer-specific first manager reply and fulfilment-before-qualification
 
-**Status: IMPLEMENTED IN PR; CI validation pending; human/browser acceptance remains open.**
+**Status: MERGED TO `main` in PR #325 (merge commit `f8996da04e066222cda97dffb17a41fadad854ce`); CI run `50483129255` passed repository sanity, TypeScript and full tests (1,079 passed, 1 skipped, 0 failed); human/browser acceptance remains open.**
 
 - Extend the existing synthetic Content Studio scenarios with a deterministic first-response package tied to the exact codeword and ReadyLeadMagnet already used in the listing CTA.
 - The first reply acknowledges the buyer's request and provides the promised in-chat result before asking any qualification question. The optional question is explicitly separated and comes after the deliverable.
@@ -949,3 +949,16 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Render the synthetic first reply in the existing Content Studio walkthrough. Label it as simulated content, not a real file, approved asset or proof of operator capacity.
 - No phone/contact request before fulfilment; no external messenger or channel handoff; no new generator, storage, live model call, API spend or publication.
 - This milestone verifies deterministic response structure only. Real acceptance requires an owner-approved asset, confirmed in-chat delivery process, actual SLA and a human operator test using verified lot materials.
+
+
+## P1.48 — Evidence-backed lead-magnet operational readiness
+
+**Status: NEXT IMPLEMENTATION; contract audit completed on current `main`.**
+
+- Extend the existing `ReadyLeadMagnet` contract in place; do not create a second asset registry, delivery engine, event store or readiness model.
+- Current contract contains only `kind`, `title`, boolean `ready / approved / deliverable`, and optional `deliverySla / deliverableSummary`. These declarations do not prove that a concrete asset exists, is current, approved for sharing, assigned to an owner or deliverable through the promised channel.
+- Define production readiness as fail-closed and evidence-backed: concrete asset/file reference or an explicitly renderable in-chat artifact; accountable owner; approval/rights status; validity/expiry; permitted delivery channel (Avito chat first); and an SLA tied to an accountable, confirmed process.
+- Keep synthetic demo fixtures explicitly typed/labeled as synthetic-only; they must never satisfy production readiness or create a real delivery promise.
+- A delivery proof/event should identify the exact asset, recipient/conversation, channel and timestamp. Reuse an existing event/log if available; do not add persistence until the current delivery/event architecture has been checked.
+- Block asset-backed CTA promises when any required evidence or delivery capability is absent, expired, unapproved or unowned. Do not treat content review, listing approval or publication approval as asset-delivery approval.
+- Before implementation, inspect existing asset/file references, consent/rights, operator ownership, channel and event contracts across the repository; add only missing fields and checks. No live messaging, account action, API spend or publication.
