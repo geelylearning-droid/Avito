@@ -1047,3 +1047,15 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - The existing manager history card exposes the earlier decisions, reviewer labels, timestamps and rationales in an expandable timeline. It does not create a new review workflow or mutable review record.
 - Added PostgreSQL-store and UI regression coverage for preserving and displaying multiple decisions on one version.
 - This closes an auditability gap: previously the database retained every decision, but the history UI exposed only the latest one. Browser rendering and target-database acceptance remain deferred under the repository-first policy.
+
+
+## P1.53 — Preserve source passport and lot context during content edits (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI NOT YET VERIFIED.**
+
+- Each generated passport-backed variant card now retains the exact passport ID, passport version, selected lot ID and construction stage returned by the generation endpoint.
+- Edit/re-review submits those immutable source-context values from the card instead of reading the currently selected passport, lot or construction stage from the workspace controls.
+- The generation response now includes the construction stage so the edit card can preserve the full source context.
+- The server continues to validate the original content version against passport ID/version, selected lot, and editorial angle, and rejects stale passport snapshots. The UI binding now avoids avoidable cross-selection conflicts before reaching that guard.
+- Added regression coverage for all four source-context attributes and for ensuring the edit handler does not read the currently selected workspace lot/passport.
+- This is source-level workflow protection. Browser/database operator acceptance remains deferred under the no-owner-environment policy.
