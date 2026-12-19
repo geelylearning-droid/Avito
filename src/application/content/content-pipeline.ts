@@ -175,5 +175,42 @@ export async function createReviewedVariants(
       }
     }
   }
+  // Validate strategy metadata against the actual Buyer Brief and fact trace.
+  // This is a REVIEW-only contract check; it never invents or rewrites copy.
+  const normalizeBuyerNeed = (value: string): string =>
+    value.toLocaleLowerCase("ru").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  for (const variant of variants) {
+    const strategy = variant.strategyMap;
+    if (!strategy) continue;
+    const problems: string[] = [];
+    if (input.buyerBrief?.primaryGoal &&
+      normalizeBuyerNeed(strategy.buyerNeed ?? "") !== normalizeBuyerNeed(input.buyerBrief.primaryGoal)) {
+      problems.push("buyerNeed не совпадает с основной целью из Buyer Brief");
+    }
+    const usedKeys = new Set(variant.usedFactKeys);
+    const declaredKeys = new Set(strategy.supportingFactKeys);
+    const missingTrace = [...declaredKeys].filter((key) => !usedKeys.has(key));
+    if (missingTrace.length) problems.push("опорные факты стратегии отсутствуют в usedFactKeys: " + missingTrace.join(", "));
+    const trustedKeys = new Set(input.facts.filter((fact) =>
+      fact.provenance.source !== "ai" &&
+      (fact.provenance.source !== "derived" || !!fact.provenance.verifiedAt),
+    ).map((fact) => fact.key));
+    const unsupportedKeys = [...declaredKeys].filter((key) => !trustedKeys.has(key));
+    if (unsupportedKeys.length) problems.push("стратегия ссылается на неподтверждённые или отсутствующие факты: " + unsupportedKeys.join(", "));
+    if (!problems.length) continue;
+    const affected = reviewed.find((item) => item.angle === variant.angle);
+    if (!affected) continue;
+    affected.critique.issues.push({
+      code: "variant_strategy_evidence_mismatch",
+      severity: "REVIEW",
+      message: `Карта стратегии варианта ${variant.angle} не согласована с Buyer Brief или трассировкой фактов.`,
+      excerpt: problems.join("; "),
+      reason: problems.join("; "),
+      suggestedAction: "Сверьте основную задачу с Buyer Brief и оставьте в supportingFactKeys только подтверждённые факты, которые действительно указаны в usedFactKeys. Не добавляйте факты ради прохождения проверки.",
+      route: "BUYER_STRATEGY",
+    });
+    if (affected.critique.verdict !== "BLOCK") affected.critique.verdict = "REVIEW";
+    if (affected.content.complianceStatus !== "BLOCKED") affected.content.complianceStatus = "REVIEW";
+  }
   return reviewed;
 }
