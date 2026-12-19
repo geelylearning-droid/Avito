@@ -719,11 +719,11 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ### P1.28 — Editorial quality benchmark and improvement loop
 
-**Status: NEXT. Priority: prove usefulness and improve the copy, not add another scoring system.**
+**Status: IN PROGRESS — synthetic 3-scenario × 3-angle evaluation is wired through the existing reports; owner-facing editorial diagnosis remains to be reviewed.**
 
 - Reuse the existing five-criterion score (HOOK, BUYER_PAIN, JTBD, LEAD_MAGNET, COMPLIANCE), seven Description Intelligence dimensions, Buyer Brief report, fact integrity and angle diagnostics.
 - For each variant, present a concise editorial diagnosis: strongest element, weakest element, one highest-impact concrete revision. Preserve criterion-level evidence; do not turn heuristic statuses into claims of persuasion or conversion.
-- Run the three synthetic buyer scenarios across all three angles. A variant must be allowed to score below 9/10 or fail; never tune fixtures or rules merely to make every variant PASS.
+- Run the three synthetic buyer scenarios across all three angles. The offline regression now asserts that each of the nine variants receives the existing five-criterion score, seven Description Intelligence dimensions, angle-conformance report and separate publication blockers; incomplete fixtures must remain below 9/10. A variant must be allowed to score below 9/10 or fail; never tune fixtures or rules merely to make every variant PASS.
 - Keep hard blockers overriding the average. Synthetic data stays non-publishable and production readiness remains a separate gate.
 - No live API, new evaluator, database, experiment registry or analytics integration. Human editorial review is required to validate the 9/10 target; synthetic tests can only verify deterministic behavior.
 - After this stage, use a small owner-reviewed sample of real listing inputs only when the user can supply or approve the material and an authorized model path is available. Do not incur API spend without explicit approval.
@@ -740,7 +740,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ### P1.30 — End-to-end overlap regression for passport generation
 
-**Status: IN PROGRESS in PR.**
+**Status: MERGED TO `main` in PR #292; CI passed (run `50468825889`).**
 
 - Exercise three variants from the same synthetic passport facts through `generateNewBuildVariantsFromLatestPassport` and the existing reviewed-content pipeline.
 - Confirm a description that repeats the displayed area is `REVIEW`, a non-redundant description is `PASS`, and a concise description remains valid without invented filler.
