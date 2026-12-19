@@ -759,3 +759,15 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Regression checks inspect the actual prompt sent by the adapter. They verify policy presence only; they do not prove live model adherence, persuasion, conversion or publication readiness.
 - Added human-edited reference descriptions for the nine synthetic buyer/angle combinations in `docs/GENERATOR_QUALITY_BENCHMARK.md`. First-home/family INVESTMENT-labelled variants retain the Buyer Brief; incomplete-investor LIFESTYLE is explicitly NOT_ASSESSABLE rather than forced into unsupported copy.
 - Reuse the current copywriter, Buyer Brief, CTA asset contract, Description Intelligence and acceptance gate. No new generator, score, storage, API spend or live account integration.
+
+
+### P1.32 — Specificity of the final CTA
+
+**Status: IN PROGRESS — deterministic diagnostic and new-build acceptance integration.**
+
+- Reuse the existing seven-dimension Description Intelligence report; do not add a new score or evaluator.
+- Detect a narrow set of explicitly generic CTA phrases (for example, «узнать подробнее», «обсудить объект», «уточнить детали») and mark the existing CTA dimension NEEDS_WORK.
+- Keep concrete buyer-relevant questions/actions valid (for example, asking what work is included in the stated finish); do not require a lead magnet where the property type/profile does not require one.
+- Make the existing new-build publication gate reject a generic CTA even if a ready asset/SLA is otherwise present.
+- Scope is intentionally conservative: phrase-pattern checks catch known empty formulas, not every semantic mismatch. Buyer Brief priority remains a prompt/editorial responsibility; no heuristic claim of full semantic understanding.
+- Regression covers both sides: generic CTA fails, concrete next step passes. No live model call or API spend.
