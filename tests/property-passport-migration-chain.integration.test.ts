@@ -290,7 +290,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           }),
         });
         assert.equal(feedbackResponse.status, 201);
-        const feedbackBody = await feedbackResponse.json() as { saved: boolean; feedback: { decision: string; route: string } };
+        const feedbackBody = await feedbackResponse.json() as { saved: boolean; feedback: { id: string; decision: string; route: string } };
         assert.equal(feedbackBody.saved, true);
         assert.equal(feedbackBody.feedback.decision, "REJECTED");
         assert.equal(feedbackBody.feedback.route, "BUYER_STRATEGY");
