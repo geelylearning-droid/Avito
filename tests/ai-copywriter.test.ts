@@ -1020,6 +1020,52 @@ test("shared pipeline flags repeated strategy arguments even when copy text diff
 });
 
 
+test("shared pipeline flags variants that reuse the same evidence bundle", async () => {
+  const facts = [
+    { key: "areaM2", value: 56, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
+    { key: "rooms", value: 2, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
+    { key: "floor", value: 8, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
+    { key: "priceRubles", value: 6450000, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
+  ];
+  const model: CopywriterModel = {
+    async generate() {
+      return [
+        {
+          angle: "FACT_FIRST",
+          title: "Двухкомнатная квартира, 56 м²",
+          description: "Площадь 56 м² и две комнаты дают базу для оценки планировки. Сначала можно сопоставить метраж с привычным составом помещений, а затем изучить детали объекта.",
+          usedFactKeys: ["areaM2", "rooms"],
+          strategyMap: {
+            buyerNeed: null,
+            primaryArgument: "Метраж и число комнат помогают оценить состав пространства",
+            supportingFactKeys: ["areaM2", "rooms"],
+            objectionAddressed: null,
+            narrativeLogic: "Сначала площадь, затем число комнат и их совместная оценка",
+          },
+        },
+        {
+          angle: "INVESTMENT",
+          title: "Цена квартиры и параметры входа",
+          description: "Стоимость объекта составляет 6 450 000 рублей. Для финансового решения отдельно потребуется оценить расходы владения и сопоставить их с личным бюджетом.",
+          usedFactKeys: ["areaM2", "rooms"],
+          strategyMap: {
+            buyerNeed: null,
+            primaryArgument: "Финансовое решение начинается с оценки параметров объекта",
+            supportingFactKeys: ["areaM2", "rooms"],
+            objectionAddressed: null,
+            narrativeLogic: "Сначала обозначить параметры, затем перейти к проверке бюджета",
+          },
+        },
+      ];
+    },
+  };
+  const reviewed = await createReviewedVariants(model, { property, facts });
+  for (const variant of reviewed) {
+    assert.ok(variant.critique.issues.some((issue) => issue.code === "variant_evidence_reuse"));
+    assert.equal(variant.content.complianceStatus, "REVIEW");
+  }
+});
+
 test("shared pipeline checks strategy map against Buyer Brief and used fact trace", async () => {
   const model: CopywriterModel = {
     async generate() {
