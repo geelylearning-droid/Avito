@@ -29,6 +29,19 @@ export class OpenAICopywriterModel implements CopywriterModel {
         variants.push({angle:v.angle as CopyVariant["angle"],title:v.title.trim(),description:v.description.trim(),usedFactKeys:v.usedFactKeys as string[]});
       }
       if(!variants.length) throw new Error("No grounded copy variants passed validation");
+      const returnedAngles = new Set(variants.map((variant) => variant.angle));
+      const missingAngles = input.requiredAngles.filter((angle) => !returnedAngles.has(angle));
+      if(missingAngles.length) throw new Error(`Missing required copy angles: ${missingAngles.join(",")}`);
+      if(returnedAngles.size !== variants.length) throw new Error("Copywriter returned duplicate angle variants");
+      const openingArguments = variants.map((variant) =>
+        (variant.description.split(/(?<=[.!?])\\s+/u)[0] ?? variant.description)
+          .toLocaleLowerCase("ru")
+          .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+          .trim(),
+      );
+      if(new Set(openingArguments).size !== openingArguments.length) {
+        throw new Error("Copy variants must use distinct opening arguments");
+      }
       return variants;
     } finally { clearTimeout(timer); }
   }
