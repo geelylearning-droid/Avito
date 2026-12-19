@@ -62,3 +62,11 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Blocking preflight results disable the generation button; review-only warnings remain actionable and do not become automatic blockers.
 - This preflight does not call OpenAI. The actual generation route repeats the same checks server-side.
 - A focused repository regression protects route authentication, exact-lot scope, no-model behavior and UI refresh triggers. Browser and PostgreSQL runtime acceptance remain deferred.
+
+
+## Passport edit/re-review screen consistency — 2026-12-19
+
+- After an edited passport-backed draft is saved as a new version and re-reviewed, the visible card now refreshes its readiness sentence, critic summary, and New Build Acceptance report from the new response.
+- The readiness sentence requires both editorial compliance PASS and New Build Acceptance READY with zero hard blockers; a prior version's stale summary is no longer left visible.
+- Added a focused source-level regression for the refresh targets and combined ready condition.
+- This is repository-level implementation only. No browser/PostgreSQL runtime acceptance or live model request was performed.
