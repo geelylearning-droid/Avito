@@ -189,7 +189,12 @@ export async function createReviewedVariants(
       const sharedKeys = [...firstKeys].filter((key) => secondKeys.has(key));
       const unionSize = new Set([...firstKeys, ...secondKeys]).size;
       const overlap = unionSize ? sharedKeys.length / unionSize : 0;
-      if (sharedKeys.length < 2 || overlap < 0.8) continue;
+      const availableKeys = new Set(input.facts.filter((fact) =>
+        fact.provenance.source !== "ai" &&
+        (fact.provenance.source !== "derived" || !!fact.provenance.verifiedAt),
+      ).map((fact) => fact.key));
+      const alternativeEvidenceExists = [...availableKeys].some((key) => !sharedKeys.includes(key));
+      if (sharedKeys.length < 2 || overlap < 0.8 || !alternativeEvidenceExists) continue;
       for (const angle of [first.angle, second.angle]) {
         const affected = reviewed.find((item) => item.angle === angle);
         if (!affected) continue;
