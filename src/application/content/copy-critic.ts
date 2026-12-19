@@ -55,7 +55,7 @@ function excerptForIssue(code: string, message: string, description: string): st
     const exact = description.match(new RegExp(candidate.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"))?.[0];
     if (exact) return exact;
   }
-  const sentences = description.split(/(?<=[.!?])\\s+/u).filter(Boolean);
+  const sentences = description.split(/(?<=[.!?])\s+/u).filter(Boolean);
   if (/hook_/.test(code)) return sentences[0]?.slice(0, 240);
   if (/cta_|multiple_cta/.test(code)) return sentences.find((sentence) => /(?:напиш|позвон|получ|уточн|спрос|запиш|свяж)/i.test(sentence))?.slice(0, 240);
   if (/filler_language|empty_adjective_density|long_sentences|average_sentence_length|excessive_exclamations/.test(code)) {
