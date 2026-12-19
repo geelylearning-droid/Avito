@@ -163,3 +163,12 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - The existing edit/re-review handler therefore receives the same source context as it does for a card created directly after generation.
 - Added regression coverage for all four fields and the legacy UNKNOWN construction-stage fallback.
 - CI for the preceding export-copy assertion was known to fail on an outdated expected phrase; that assertion was corrected. New source-context changes and this follow-up have not yet been verified by a completed CI run.
+
+
+## Reopened historical version — complete Avito export surface — 2026-12-19
+
+- Reopening a saved version now restores the same complete export essentials as a newly generated variant: title, description, the version's own structured characteristics, and copy-all.
+- The reopened card displays the exact content version, automated-check state, that version's manager decision, manual-publication approval, and manual Avito placement as separate facts.
+- The approval state is reconstructed from the saved version's own manager decision and acceptance data; no decision is inherited by a newly edited successor version.
+- After re-review, the status resets to NOT_REVIEWED and uses the consistent wording “approval for manual publication: not approved · Avito placement: manual”.
+- Added a focused source-level regression. Browser clipboard behavior and PostgreSQL-backed end-to-end acceptance remain deferred.
