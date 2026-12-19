@@ -32,7 +32,7 @@ export async function createReviewedVariants(
     });
     content.complianceStatus =
       critique.verdict === "BLOCK" ? "BLOCKED" :
-      critique.verdict === "REVIEW" ? "REVIEW" : "PASSED";
+      critique.verdict === "REVIEW" || critique.angleConformance?.status === "REVIEW" ? "REVIEW" : "PASSED";
     const newBuildAcceptance = input.newBuild
       ? evaluateNewBuildCopyAcceptance({
           content,
