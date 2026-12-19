@@ -224,6 +224,14 @@ test("research-based title quality validator flags hype, price, contacts and key
   assert.ok(result.issues.includes("title_all_caps"));
   const contact = validateContent({ ...base, title: "Квартира +7 999 123-45-67" }, []);
   assert.ok(contact.issues.includes("title_contact_or_url"));
+  const descriptionPhone = validateContent({ ...base, description: "Звоните +7 999 123-45-67 для подробностей." }, []);
+  assert.ok(descriptionPhone.issues.includes("external_contact_or_url"));
+  assert.equal(descriptionPhone.status, "BLOCKED");
+  const externalMessenger = validateContent({ ...base, description: "Напишите в Telegram для получения деталей." }, []);
+  assert.ok(externalMessenger.issues.includes("external_contact_or_url"));
+  assert.equal(externalMessenger.status, "BLOCKED");
+  const phoneCall = validateContent({ ...base, description: "Позвоните, чтобы договориться о просмотре." }, []);
+  assert.equal(phoneCall.status, "BLOCKED");
   const stuffed = validateContent({ ...base, title: "Квартира квартира квартира квартира квартира" }, []);
   assert.ok(stuffed.issues.includes("title_repeated_keywords"));
 });
