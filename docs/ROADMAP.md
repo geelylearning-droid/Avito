@@ -840,3 +840,16 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Prohibit fabricated scarcity, urgency, social proof, demand, outcomes and fear-based persuasion. Existing provenance, subject scope, acceptance and publication gates remain authoritative.
 - No new numeric score, evaluator, experiment engine, storage, live model call or API spend.
 - Synthetic instruction-level acceptance cases are documented; they do not prove live model adherence or conversion lift.
+
+## P1.40 — Open-source intelligence audit for AI COPYWRITER
+
+**Status: AUDIT COMPLETED; selective adaptation approved as recommendations; no external code/runtime dependency added.** See `docs/audits/OPEN_SOURCE_COPYWRITER_AUDIT.md`.
+
+- Audited five public repositories: PromoAgent, dahliasan/marketing-skills, CopySkills, ericosiu/ai-marketing-skills and GEPA.
+- Reuse the current unified AI COPYWRITER, Property Passport, Buyer Brief, Strategy Map, Copy Critic, Description Intelligence, acceptance gate and experiment/learning infrastructure. Do not create a second generator, evaluator, strategy engine or storage layer.
+- Recommended near-term adaptations: concrete line-level critique (excerpt → reason → exact fix → severity); route factual/strategy/structure/expression defects to the relevant existing stage; introduce a human-approved feedback-to-source loop for recurring skill/prompt defects.
+- Recommended later, after user-supplied verified materials: a buyer-language evidence library with verbatim source references, context, date, cohort and explicit separation of observed phrases from AI interpretation; a conservative Russian style lint derived from repeated human-reviewed issues.
+- GEPA-style prompt optimization is deferred until a representative benchmark, sealed holdout, evaluator contract, explicit cost ceiling and user approval for model calls exist.
+- Do not use simulated expert-panel averages as publication gates or A/B winners; do not infer conversion from phrase frequency; do not copy material from repositories without a usable license.
+- No code from external repositories was imported. No live API call, paid service, scraping, account mutation or publication was performed.
+- Audit is based on selected public source files and design review, not a full security/legal audit or evidence of real-world conversion lift.
