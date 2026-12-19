@@ -89,6 +89,9 @@ export function isLeadMagnetBoundToPassportVersion(
   const artifact = version.snapshot.artifacts.find((item) => item.id === evidence.passportArtifactId);
   if (!media || !artifact || media.artifactId !== artifact.id ||
       media.rightsStatus !== "CONFIRMED" ||
+      !media.rightsConfirmedBy?.trim() || !media.rightsConfirmedAt ||
+      !Number.isFinite(Date.parse(media.rightsConfirmedAt)) ||
+      Date.parse(media.rightsConfirmedAt) > Date.parse(evidence.sla.confirmedAt) ||
       evidence.rightsStatus !== media.rightsStatus ||
       media.sourceId !== artifact.sourceId ||
       !version.snapshot.sources.some((source) => source.id === artifact.sourceId)) return false;
