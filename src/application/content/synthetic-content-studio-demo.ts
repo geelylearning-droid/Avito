@@ -45,44 +45,52 @@ const facts: VerifiedPropertyFact[] = [
   { key: "delivery", value: "IV квартал 2027 года", provenance },
 ];
 
+const buyerBrief = {
+  audienceContext: "Первая самостоятельная покупка; сейчас покупатель арендует жильё.",
+  primaryGoal: "Найти компактную квартиру с отдельной спальней и понятным общим бюджетом.",
+  hardRequirements: ["Отдельная спальня"],
+  preferences: ["Разделение общей и спальной зон"],
+  concerns: ["Что входит в предчистовую отделку?"],
+};
+
 const variants: CopyVariant[] = [
   {
     angle: "FACT_FIRST",
-    title: "1-комнатная квартира, 42,6 м²",
-    description: "В ЖК Метрополь заявлена однокомнатная квартира с общей площадью 42,6 м². Срок передачи в проекте указан как IV квартал 2027 года. Напишите в чат, если хотите уточнить состав документов по сроку сдачи.",
-    usedFactKeys: ["rooms", "areaM2", "complexName", "delivery"],
+    title: "1-комнатная квартира в ЖК Метрополь, 42,6 м²",
+    description: "Кухня-гостиная 18,2 м² и отдельная спальня 13,1 м² разделяют общую и спальную зоны. Это отвечает требованию отдельного места для сна, не совмещая его с общей комнатой. Напишите в чат, чтобы уточнить, что входит в предчистовую отделку.",
+    usedFactKeys: ["rooms", "areaM2", "complexName", "kitchenAreaM2", "bedroomAreaM2"],
     strategyMap: {
-      buyerNeed: null,
-      primaryArgument: "Сразу дать покупателю основные параметры конкретного предложения и заявленный срок проекта.",
-      supportingFactKeys: ["rooms", "areaM2", "complexName", "delivery"],
-      objectionAddressed: null,
-      narrativeLogic: "Сначала идентификация формата квартиры, затем проект и заявленный срок, после — предметный вопрос для уточнения.",
+      buyerNeed: buyerBrief.primaryGoal,
+      primaryArgument: "Отдельная спальня закрывает обязательное требование покупателя, а кухня-гостиная сохраняет самостоятельную общую зону.",
+      supportingFactKeys: ["rooms", "complexName", "kitchenAreaM2", "bedroomAreaM2"],
+      objectionAddressed: buyerBrief.concerns[0] ?? null,
+      narrativeLogic: "Сначала идентифицировать формат квартиры и комплекс, затем объяснить разделение общей и спальной зон и предложить уточнить состав отделки.",
     },
   },
   {
     angle: "LIFESTYLE",
-    title: "Кухня-гостиная и отдельная спальня",
-    description: "Планировка разделяет общую и приватную зоны: кухня-гостиная занимает 18,2 м², отдельная спальня — 13,1 м². Такое разделение позволяет не совмещать место для сна с общей комнатой. Напишите в чат, если хотите разобрать расположение этих зон по плану.",
+    title: "Общая зона отдельно, спальня отдельно",
+    description: "В кухне-гостиной 18,2 м² можно организовать общую часть повседневной жизни, а спальня 13,1 м² остаётся отдельной зоной для сна. Такое решение разделяет два сценария без необходимости совмещать их в одной комнате. Напишите в чат, чтобы уточнить состав предчистовой отделки.",
     usedFactKeys: ["kitchenAreaM2", "bedroomAreaM2"],
     strategyMap: {
-      buyerNeed: null,
-      primaryArgument: "Разделение общей зоны и спальни подтверждено отдельными площадями помещений.",
+      buyerNeed: buyerBrief.primaryGoal,
+      primaryArgument: "Две функционально разные зоны позволяют организовать общую часть квартиры отдельно от спальни.",
       supportingFactKeys: ["kitchenAreaM2", "bedroomAreaM2"],
-      objectionAddressed: null,
-      narrativeLogic: "Начать с планировочного решения, показать две функции помещений и предложить предметно разобрать план.",
+      objectionAddressed: buyerBrief.concerns[0] ?? null,
+      narrativeLogic: "Показать повседневное использование общей зоны, затем отдельное назначение спальни и связать выбор с уточнением отделки.",
     },
   },
   {
     angle: "INVESTMENT",
-    title: "Квартира в ЖК с плановым сроком сдачи",
-    description: "Для первичной оценки предложения доступны параметры самой квартиры и заявленный срок проекта: IV квартал 2027 года. Данных об аренде, расходах и будущей доходности в демонстрационном паспорте нет — их нельзя считать или предполагать. Напишите в чат, если хотите составить список параметров для проверки перед решением.",
-    usedFactKeys: ["areaM2", "complexName", "delivery"],
+    title: "Планировка с отдельной спальней",
+    description: "При первой самостоятельной покупке важно проверить, подходит ли планировка обязательным требованиям: кухня-гостиная 18,2 м² и отдельная спальня 13,1 м² разделяют общую и спальную зоны. До сравнения вариантов уточните, что входит в предчистовую отделку. Напишите в чат, чтобы задать этот вопрос.",
+    usedFactKeys: ["kitchenAreaM2", "bedroomAreaM2"],
     strategyMap: {
-      buyerNeed: null,
-      primaryArgument: "Для due diligence можно опереться только на известную площадь, проект и заявленный срок; доходность остаётся неизвестной.",
-      supportingFactKeys: ["areaM2", "complexName", "delivery"],
-      objectionAddressed: null,
-      narrativeLogic: "Отделить известные параметры от отсутствующих финансовых данных и обозначить следующий шаг проверки.",
+      buyerNeed: buyerBrief.primaryGoal,
+      primaryArgument: "Даже при инвестиционной маркировке варианта приоритет остаётся за первой покупкой: отдельная спальня отвечает обязательному требованию, а отделку нужно уточнить.",
+      supportingFactKeys: ["kitchenAreaM2", "bedroomAreaM2"],
+      objectionAddressed: buyerBrief.concerns[0] ?? null,
+      narrativeLogic: "Не строить инвестиционную гипотезу без соответствующей цели покупателя; вернуть текст к главной задаче, показать подтверждённое решение и обозначить конкретный вопрос.",
     },
   },
 ];
@@ -117,6 +125,7 @@ export async function reviewSyntheticContentStudioEdit(input: {
     property,
     facts,
     newBuild: true,
+    buyerBrief,
     displayedCharacteristics: ["1 комната", "42,6 м²", "12 этаж", "8 950 000 ₽", "предчистовая отделка"],
   });
   const selected = generated.find((item) => item.angle === input.angle);
@@ -127,9 +136,10 @@ export async function reviewSyntheticContentStudioEdit(input: {
   const critique = critiqueCopy(content, facts, undefined, {
     newBuild: true,
     angle: input.angle,
+    buyerBrief,
     displayedCharacteristics: ["1 комната", "42,6 м²", "12 этаж", "8 950 000 ₽", "предчистовая отделка"],
   });
-  const newBuildAcceptance = evaluateNewBuildCopyAcceptance({ content, facts });
+  const newBuildAcceptance = evaluateNewBuildCopyAcceptance({ content, facts, buyerBrief });
   content.complianceStatus =
     critique.verdict === "BLOCK" ? "BLOCKED" :
     critique.verdict === "REVIEW" || critique.angleConformance?.status === "REVIEW" ? "REVIEW" : "PASSED";
@@ -152,6 +162,7 @@ export async function runSyntheticContentStudioDemo() {
     property,
     facts,
     newBuild: true,
+    buyerBrief,
     displayedCharacteristics: ["1 комната", "42,6 м²", "12 этаж", "8 950 000 ₽", "предчистовая отделка"],
   });
 
@@ -159,6 +170,7 @@ export async function runSyntheticContentStudioDemo() {
     fixture: {
       name: "ЖК «Метрополь» — квартира 248",
       label: "СИНТЕТИЧЕСКИЕ ДАННЫЕ · НЕ ДЛЯ ПУБЛИКАЦИИ",
+      buyerBrief,
       property: {
         rooms: property.rooms,
         areaM2: property.areaM2,
