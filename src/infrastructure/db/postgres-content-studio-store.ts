@@ -74,9 +74,10 @@ export class PostgresContentStudioStore {
     }));
   }
 
-  async listVersions(propertyId: string): Promise<Array<ContentVersion & {angle?:string;selected:boolean}>> {
+  async listVersions(propertyId: string): Promise<Array<ContentVersion & {angle?:string;selected:boolean;passportSourceCurrent:boolean}>> {
     const r = await this.db.query(
       `SELECT cv.*,
+        passport_freshness.latest_version AS latest_passport_version,
         latest_review.decision AS operator_review_decision,
         latest_review.rationale AS operator_review_rationale,
         latest_review.reviewer_label AS operator_review_reviewer_label,
@@ -97,6 +98,11 @@ export class PostgresContentStudioStore {
          FROM content_operator_reviews
          WHERE content_version_id=cv.id
        ) review_history ON true
+       LEFT JOIN LATERAL (
+         SELECT MAX(passport_version.version) AS latest_version
+         FROM property_passport_versions passport_version
+         WHERE passport_version.passport_id=cv.generator->>'passportId'
+       ) passport_freshness ON true
        WHERE cv.property_id=$1
        ORDER BY cv.created_at DESC
        LIMIT 100`,
@@ -104,6 +110,13 @@ export class PostgresContentStudioStore {
     );
     return r.rows.map(x => {
       const generator = (x.generator ?? {}) as Record<string,unknown>;
+      const hasPassportLineage = generator.passportId !== undefined || generator.passportVersion !== undefined;
+      const passportSourceCurrent = !hasPassportLineage || (
+        typeof generator.passportId === "string" && !!generator.passportId.trim() &&
+        Number.isSafeInteger(generator.passportVersion) && Number(generator.passportVersion) > 0 &&
+        Number.isSafeInteger(Number(x.latest_passport_version)) &&
+        Number(x.latest_passport_version) === Number(generator.passportVersion)
+      );
       return {
         id:String(x.id),propertyId:String(x.property_id),...(x.listing_id ? {listingId:String(x.listing_id)} : {}),
         title:String(x.title),description:String(x.description),...(x.audience ? {audience:String(x.audience)} : {}),
@@ -129,6 +142,7 @@ export class PostgresContentStudioStore {
         createdAt:new Date(String(x.created_at)).toISOString(),
         ...(typeof generator.angle === "string" ? {angle:generator.angle} : {}),
         selected:x.is_selected === true,
+        passportSourceCurrent,
       };
     });
   }
