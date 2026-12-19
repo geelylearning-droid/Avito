@@ -276,3 +276,10 @@ A price fact is an entry parameter, not proof that the buyer has an investment t
 - Offline tests cover near-identical descriptions, distinct buyer arguments and shared CTA exclusion.
 - **Limitation:** lexical overlap is a conservative detector for copied or lightly edited wording, not semantic understanding. It cannot reliably catch synonym-only paraphrases or judge persuasion. Live-model quality and semantic differentiation still require separately authorized human review; no live OpenAI calls were made.
 - Publication acceptance remains independent. This new editorial review does not turn synthetic or incomplete content into publishable output.
+
+
+### P1.37 follow-up — actionable overlap evidence (2026-12-19)
+
+- Similarity findings now retain up to four exact shared word-bigram fragments from the explanatory body.
+- The Critic issue exposes those fragments through its existing `excerpt` field, identifies both affected angles and gives an angle-specific repair instruction. The current manager UI already renders the excerpt, reason and suggested action, so no separate UI control or new workflow is required.
+- Integration coverage verifies the evidence and repair guidance are present on both affected variants.
