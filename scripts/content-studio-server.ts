@@ -715,10 +715,10 @@ function passportPublicationStatus(version){
  const acceptance=version.generator?.newBuildAcceptance||null;
  const automated=version.complianceStatus==="PASSED"&&acceptance?.status==="READY"&&Array.isArray(acceptance.hardBlockers)&&acceptance.hardBlockers.length===0;
  const decision=version.operatorReview?.decision||"NOT_REVIEWED";
- const sourceCurrent=version.passportSourceCurrent!==false;
+ const sourceCurrent=version.passportSourceCurrent===true;
  const approved=automated&&decision==="APPROVED"&&sourceCurrent;
  const decisionLabel=decision==="APPROVED"?"одобрено":decision==="REJECTED"?"отклонено":decision==="NEEDS_CHANGES"?"возвращено на доработку":"не принято";
- const sourceLabel=version.passportSourceCurrent===false?"паспорт изменился после генерации — нужна новая версия":version.passportSourceCurrent===true?"источник паспорта актуален":"источник паспорта не применим";
+ const sourceLabel=version.passportSourceCurrent===false?"паспорт изменился после генерации — нужна новая версия":version.passportSourceCurrent===true?"источник паспорта актуален":"актуальность источника паспорта не подтверждена";
  return {automated,decision,sourceCurrent,approved,decisionLabel,sourceLabel,
   text:"Версия: "+version.id+" · автопроверки: "+(automated?"пройдены":"не пройдены")+" · решение менеджера: "+decisionLabel+" · "+sourceLabel+" · допуск к ручной публикации: "+(approved?"одобрен":"не одобрен")+" · размещение на Avito: вручную."};
 }

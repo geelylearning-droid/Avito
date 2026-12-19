@@ -51,7 +51,8 @@ test("passport publication status is consistent across export, history, and reop
   const helper = source.slice(helperStart, helperEnd);
   assert.ok(helper.includes('version.operatorReview?.decision||"NOT_REVIEWED"'), "the shared status must use the persisted manager decision");
   assert.ok(helper.includes('automated&&decision==="APPROVED"&&sourceCurrent'), "publication eligibility must require automated readiness, manager approval, and a current passport source");
-  assert.ok(helper.includes('version.passportSourceCurrent===false'), "the shared status must explicitly report a superseded passport");
+  assert.ok(helper.includes('version.passportSourceCurrent===true'), "missing passport lineage must not be treated as current");
+  assert.ok(helper.includes('актуальность источника паспорта не подтверждена'), "unknown passport freshness must be explained without implying approval");
   assert.ok(helper.includes('допуск к ручной публикации: "+(approved?"одобрен":"не одобрен")'), "the shared status must distinguish approval from actual publication");
   assert.ok(helper.includes('размещение на Avito: вручную.'), "the shared status must not imply automatic Avito placement");
   const refreshStart = source.indexOf("function passportRefreshExportReviewStatus");
