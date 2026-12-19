@@ -13,170 +13,253 @@ const provenance = {
   sourceRecordId: "synthetic-demo-only",
 };
 
-const property: Property = {
-  id: "synthetic-metropol-demo-lot-248",
-  complex: "ЖК «Метрополь»",
-  propertyType: "apartment",
-  rooms: 1,
-  areaM2: 42.6,
-  floor: 12,
-  floorsTotal: 17,
-  priceKopecks: 895000000,
-  status: "AVAILABLE",
-  features: [],
-  advantages: [],
-  disadvantages: [],
-  infrastructureFacts: [],
-  transportFacts: [],
-  targetAudiences: [],
-  provenance: {},
-  createdAt: observedAt,
-  updatedAt: observedAt,
+type ScenarioId = "first-home" | "family" | "investor-incomplete";
+type Scenario = {
+  id: ScenarioId;
+  name: string;
+  buyerBrief: {
+    audienceContext: string;
+    primaryGoal: string;
+    hardRequirements: string[];
+    preferences: string[];
+    concerns: string[];
+  };
+  property: Property;
+  facts: VerifiedPropertyFact[];
+  displayedCharacteristics: string[];
+  variants: CopyVariant[];
 };
 
-const facts: VerifiedPropertyFact[] = [
-  { key: "rooms", value: 1, provenance },
-  { key: "areaM2", value: 42.6, provenance },
-  { key: "floor", value: 12, provenance },
-  { key: "floorsTotal", value: 17, provenance },
-  { key: "kitchenAreaM2", value: 18.2, provenance },
-  { key: "bedroomAreaM2", value: 13.1, provenance },
-  { key: "complexName", value: "ЖК Метрополь", provenance },
-  { key: "delivery", value: "IV квартал 2027 года", provenance },
+function makeScenario(input: {
+  id: ScenarioId;
+  name: string;
+  complex: string;
+  rooms: number;
+  area: number;
+  floor: number;
+  floorsTotal: number;
+  priceRubles: number;
+  buyerBrief: Scenario["buyerBrief"];
+  factValues: Array<[string, string | number]>;
+  displayedCharacteristics: string[];
+  variants: CopyVariant[];
+}): Scenario {
+  return {
+    id: input.id,
+    name: input.name,
+    buyerBrief: input.buyerBrief,
+    property: {
+      id: "synthetic-" + input.id,
+      complex: input.complex,
+      propertyType: "apartment",
+      rooms: input.rooms,
+      areaM2: input.area,
+      floor: input.floor,
+      floorsTotal: input.floorsTotal,
+      priceKopecks: input.priceRubles * 100,
+      status: "AVAILABLE",
+      features: [],
+      advantages: [],
+      disadvantages: [],
+      infrastructureFacts: [],
+      transportFacts: [],
+      targetAudiences: [],
+      provenance: {},
+      createdAt: observedAt,
+      updatedAt: observedAt,
+    },
+    facts: input.factValues.map(([key, value]) => ({ key, value, provenance })),
+    displayedCharacteristics: input.displayedCharacteristics,
+    variants: input.variants.map((variant) => ({
+      ...variant,
+      strategyMap: {
+        buyerNeed: input.buyerBrief.primaryGoal,
+        primaryArgument: variant.strategyMap?.primaryArgument ?? "Связать подтверждённый параметр с задачей покупателя.",
+        supportingFactKeys: variant.usedFactKeys,
+        objectionAddressed: variant.strategyMap?.objectionAddressed ?? input.buyerBrief.concerns[0] ?? null,
+        narrativeLogic: variant.strategyMap?.narrativeLogic ?? "Показать подтверждённый факт, объяснить его значение для Buyer Brief и предложить один следующий шаг.",
+      },
+    })),
+  };
+}
+
+const scenarios: Scenario[] = [
+  makeScenario({
+    id: "first-home",
+    name: "Первая покупка",
+    complex: "ЖК «Северный парк»",
+    rooms: 1,
+    area: 33.2,
+    floor: 2,
+    floorsTotal: 24,
+    priceRubles: 5140000,
+    buyerBrief: {
+      audienceContext: "Первая самостоятельная покупка; сейчас покупатель арендует жильё.",
+      primaryGoal: "Найти компактную квартиру с отдельной спальней и понятным общим бюджетом.",
+      hardRequirements: ["Отдельная спальня", "Цена не выше 5,3 млн ₽"],
+      preferences: ["Лоджия", "Невысокий этаж"],
+      concerns: ["Что входит в черновую отделку?", "Какой будет ежемесячный ипотечный платёж?"],
+    },
+    factValues: [
+      ["rooms", 1], ["areaM2", 33.2], ["floor", 2], ["floorsTotal", 24],
+      ["kitchenAreaM2", 16.8], ["bedroomAreaM2", 10.4], ["loggia", "есть"],
+      ["finish", "черновая"], ["priceRubles", 5140000], ["delivery", "I квартал 2028 года"],
+      ["complexName", "ЖК Северный парк"],
+    ],
+    displayedCharacteristics: ["1 комната", "33,2 м²", "2 этаж", "5 140 000 ₽", "черновая отделка"],
+    variants: [
+      {
+        angle: "FACT_FIRST",
+        title: "ЖК Северный парк: 1-комнатная квартира",
+        description: "Кухня-гостиная 16,8 м² и отдельная спальня 10,4 м² дают два самостоятельных пространства вместо одной общей комнаты. Напишите в чат, если хотите обсудить планировку и условия покупки.",
+        usedFactKeys: ["complexName", "rooms", "kitchenAreaM2", "bedroomAreaM2"],
+        strategyMap: { buyerNeed: null, primaryArgument: "Отдельная спальня отвечает обязательному требованию первой покупки.", supportingFactKeys: ["kitchenAreaM2", "bedroomAreaM2"], objectionAddressed: null, narrativeLogic: "Сначала показать разделение зон, затем предложить обсудить планировку." },
+      },
+      {
+        angle: "LIFESTYLE",
+        title: "Отдельная спальня и своя общая зона",
+        description: "Кухня-гостиная подходит для приготовления еды и отдыха, а отдельная спальня остаётся самостоятельным местом для сна. Такое разделение особенно важно, когда покупатель переезжает из аренды и выбирает первое собственное жильё. Напишите в чат, чтобы обсудить планировку.",
+        usedFactKeys: ["kitchenAreaM2", "bedroomAreaM2"],
+      },
+      {
+        angle: "INVESTMENT",
+        title: "Параметры покупки в ЖК Северный парк",
+        description: "Для оценки покупки можно начать с планировки: отдельная спальня 10,4 м² и кухня-гостиная 16,8 м². До финансового решения отдельно сопоставьте первоначальный взнос, ипотечный платёж и остальные расходы. Напишите в чат, чтобы обсудить известные параметры.",
+        usedFactKeys: ["bedroomAreaM2", "kitchenAreaM2"],
+      },
+    ],
+  }),
+  makeScenario({
+    id: "family",
+    name: "Семья с ребёнком",
+    complex: "ЖК «Речной квартал»",
+    rooms: 2,
+    area: 61.4,
+    floor: 5,
+    floorsTotal: 17,
+    priceRubles: 12400000,
+    buyerBrief: {
+      audienceContext: "Семья с одним ребёнком переезжает из однокомнатной квартиры.",
+      primaryGoal: "Получить отдельные спальни и общее семейное пространство.",
+      hardRequirements: ["Две отдельные спальни", "Кухня-гостиная"],
+      preferences: ["Кладовая", "Двор без машин"],
+      concerns: ["Как проходит маршрут до школы?", "Что входит в white-box отделку?"],
+    },
+    factValues: [
+      ["complexName", "ЖК Речной квартал"], ["rooms", 2], ["areaM2", 61.4],
+      ["floor", 5], ["floorsTotal", 17], ["kitchenLivingAreaM2", 19.6],
+      ["bedroomOneAreaM2", 14.2], ["bedroomTwoAreaM2", 11.8],
+      ["storage", "есть"], ["courtyard", "двор без машин"], ["finish", "white-box"],
+      ["priceRubles", 12400000], ["delivery", "IV квартал 2027 года"],
+    ],
+    displayedCharacteristics: ["2 комнаты", "61,4 м²", "5 этаж", "12 400 000 ₽", "white-box"],
+    variants: [
+      {
+        angle: "FACT_FIRST",
+        title: "ЖК Речной квартал: две отдельные спальни",
+        description: "Планировка предусматривает две спальни и общую кухню-гостиную. Это позволяет не превращать общую комнату в единственное пространство для всех домашних сценариев. Напишите в чат, чтобы обсудить планировку.",
+        usedFactKeys: ["complexName", "rooms", "kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"],
+      },
+      {
+        angle: "LIFESTYLE",
+        title: "Общая зона и две отдельные комнаты",
+        description: "Кухня-гостиная 19,6 м² может стать общей зоной для еды и отдыха. Спальни 14,2 м² и 11,8 м² остаются отдельными комнатами — у каждого сценария есть своё пространство. Напишите в чат, чтобы обсудить планировку.",
+        usedFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"],
+      },
+      {
+        angle: "INVESTMENT",
+        title: "Сопоставьте параметры семейной покупки",
+        description: "Перед финансовым решением важно отдельно оценить цену, расходы на сделку и условия финансирования. По самой планировке подтверждены две отдельные спальни и общая кухня-гостиная; данных об инвестиционной доходности нет. Напишите в чат, чтобы обсудить параметры покупки.",
+        usedFactKeys: ["bedroomOneAreaM2", "bedroomTwoAreaM2", "kitchenLivingAreaM2"],
+      },
+    ],
+  }),
+  makeScenario({
+    id: "investor-incomplete",
+    name: "Инвестор: данных пока недостаточно",
+    complex: "ЖК «Маяк»",
+    rooms: 0,
+    area: 26.8,
+    floor: 14,
+    floorsTotal: 25,
+    priceRubles: 6450000,
+    buyerBrief: {
+      audienceContext: "Покупатель сравнивает небольшие объекты для возможной сдачи в аренду.",
+      primaryGoal: "Оценить цену входа и достаточность данных для финансового анализа.",
+      hardRequirements: ["Бюджет до 6,5 млн ₽"],
+      preferences: ["Близость к университету"],
+      concerns: ["Арендная ставка", "Вакантность", "Налоги и расходы на управление", "Окупаемость"],
+    },
+    factValues: [
+      ["complexName", "ЖК Маяк"], ["areaM2", 26.8], ["floor", 14],
+      ["floorsTotal", 25], ["priceRubles", 6450000], ["universityDistanceM", 900],
+    ],
+    displayedCharacteristics: ["Студия", "26,8 м²", "14 этаж", "6 450 000 ₽"],
+    variants: [
+      {
+        angle: "FACT_FIRST",
+        title: "ЖК Маяк: студия с параметрами для сравнения",
+        description: "Университет указан на расстоянии 900 м от комплекса. Это один из исходных параметров для дальнейшего сравнения локации; время в пути и арендный спрос не подтверждены. Напишите в чат, чтобы обсудить известные характеристики.",
+        usedFactKeys: ["complexName", "areaM2", "floor", "universityDistanceM"],
+      },
+      {
+        angle: "LIFESTYLE",
+        title: "Компактный формат рядом с университетом",
+        description: "Расстояние до университета в исходных данных — 900 м. Этого недостаточно, чтобы утверждать конкретное время пешего пути или удобство маршрута, но параметр можно включить в сравнение локаций. Напишите в чат, чтобы обсудить объект.",
+        usedFactKeys: ["universityDistanceM"],
+      },
+      {
+        angle: "INVESTMENT",
+        title: "Цена входа известна, доходность — нет",
+        description: "Для предварительного анализа известны цена объекта и расстояние до университета — 900 м. Данных об арендной ставке, вакантности, налогах, управлении и расходах пока нет, поэтому вывод об окупаемости делать рано. Напишите в чат, чтобы обсудить исходные параметры.",
+        usedFactKeys: ["priceRubles", "universityDistanceM"],
+      },
+    ],
+  }),
 ];
 
-const buyerBrief = {
-  audienceContext: "Первая самостоятельная покупка; сейчас покупатель арендует жильё.",
-  primaryGoal: "Найти компактную квартиру с отдельной спальней и понятным общим бюджетом.",
-  hardRequirements: ["Отдельная спальня"],
-  preferences: ["Разделение общей и спальной зон"],
-  concerns: ["Что входит в предчистовую отделку?"],
-};
-
-const variants: CopyVariant[] = [
-  {
-    angle: "FACT_FIRST",
-    title: "1-комнатная квартира в ЖК Метрополь, 42,6 м²",
-    description: "Кухня-гостиная 18,2 м² и отдельная спальня 13,1 м² разделяют общую и спальную зоны. Это отвечает требованию отдельного места для сна, не совмещая его с общей комнатой. Напишите в чат, чтобы уточнить, что входит в предчистовую отделку.",
-    usedFactKeys: ["rooms", "areaM2", "complexName", "kitchenAreaM2", "bedroomAreaM2"],
-    strategyMap: {
-      buyerNeed: buyerBrief.primaryGoal,
-      primaryArgument: "Отдельная спальня закрывает обязательное требование покупателя, а кухня-гостиная сохраняет самостоятельную общую зону.",
-      supportingFactKeys: ["rooms", "complexName", "kitchenAreaM2", "bedroomAreaM2"],
-      objectionAddressed: buyerBrief.concerns[0] ?? null,
-      narrativeLogic: "Сначала идентифицировать формат квартиры и комплекс, затем объяснить разделение общей и спальной зон и предложить уточнить состав отделки.",
-    },
-  },
-  {
-    angle: "LIFESTYLE",
-    title: "Общая зона отдельно, спальня отдельно",
-    description: "В кухне-гостиной 18,2 м² можно организовать общую часть повседневной жизни, а спальня 13,1 м² остаётся отдельной зоной для сна. Такое решение разделяет два сценария без необходимости совмещать их в одной комнате. Напишите в чат, чтобы уточнить состав предчистовой отделки.",
-    usedFactKeys: ["kitchenAreaM2", "bedroomAreaM2"],
-    strategyMap: {
-      buyerNeed: buyerBrief.primaryGoal,
-      primaryArgument: "Две функционально разные зоны позволяют организовать общую часть квартиры отдельно от спальни.",
-      supportingFactKeys: ["kitchenAreaM2", "bedroomAreaM2"],
-      objectionAddressed: buyerBrief.concerns[0] ?? null,
-      narrativeLogic: "Показать повседневное использование общей зоны, затем отдельное назначение спальни и связать выбор с уточнением отделки.",
-    },
-  },
-  {
-    angle: "INVESTMENT",
-    title: "Планировка с отдельной спальней",
-    description: "При первой самостоятельной покупке важно проверить, подходит ли планировка обязательным требованиям: кухня-гостиная 18,2 м² и отдельная спальня 13,1 м² разделяют общую и спальную зоны. До сравнения вариантов уточните, что входит в предчистовую отделку. Напишите в чат, чтобы задать этот вопрос.",
-    usedFactKeys: ["kitchenAreaM2", "bedroomAreaM2"],
-    strategyMap: {
-      buyerNeed: buyerBrief.primaryGoal,
-      primaryArgument: "Даже при инвестиционной маркировке варианта приоритет остаётся за первой покупкой: отдельная спальня отвечает обязательному требованию, а отделку нужно уточнить.",
-      supportingFactKeys: ["kitchenAreaM2", "bedroomAreaM2"],
-      objectionAddressed: buyerBrief.concerns[0] ?? null,
-      narrativeLogic: "Не строить инвестиционную гипотезу без соответствующей цели покупателя; вернуть текст к главной задаче, показать подтверждённое решение и обозначить конкретный вопрос.",
-    },
-  },
-];
+function scenarioById(id: string): Scenario {
+  const scenario = scenarios.find((item) => item.id === id);
+  if (!scenario) throw new Error("Неизвестный синтетический сценарий");
+  return scenario;
+}
 
 class DeterministicSyntheticCopywriter implements CopywriterModel {
+  constructor(private readonly scenario: Scenario) {}
   async generate(input: Parameters<CopywriterModel["generate"]>[0]): Promise<CopyVariant[]> {
-    const required = ["rooms", "areaM2", "floor", "floorsTotal", "kitchenAreaM2", "bedroomAreaM2", "complexName", "delivery"];
+    const required = this.scenario.facts.map((fact) => fact.key);
     if (required.some((key) => !(key in input.allowedFacts))) {
       throw new Error("Synthetic demo fixture is incomplete");
     }
     return input.requiredAngles.map((angle) => {
-      const variant = variants.find((item) => item.angle === angle);
+      const variant = this.scenario.variants.find((item) => item.angle === angle);
       if (!variant) throw new Error("Synthetic demo angle is not configured: " + angle);
       return structuredClone(variant);
     });
   }
 }
 
-/**
- * Runs the production editorial pipeline against a deterministic, fictional fixture.
- * It never calls a network model, persists content, or approves publication.
- */
-export async function reviewSyntheticContentStudioEdit(input: {
-  angle: CopyVariant["angle"];
-  title: string;
-  description: string;
-}) {
-  if (input.title.length > 180 || input.description.length > 5_000) {
-    throw new Error("Редакция слишком длинная для демонстрационного сценария");
-  }
-  const generated = await createReviewedVariants(new DeterministicSyntheticCopywriter(), {
-    property,
-    facts,
+async function reviewScenario(scenario: Scenario) {
+  const reviewed = await createReviewedVariants(new DeterministicSyntheticCopywriter(scenario), {
+    property: scenario.property,
+    facts: scenario.facts,
     newBuild: true,
-    buyerBrief,
-    displayedCharacteristics: ["1 комната", "42,6 м²", "12 этаж", "8 950 000 ₽", "предчистовая отделка"],
+    buyerBrief: scenario.buyerBrief,
+    displayedCharacteristics: scenario.displayedCharacteristics,
   });
-  const selected = generated.find((item) => item.angle === input.angle);
-  if (!selected) throw new Error("Неизвестный угол объявления");
-  const content = structuredClone(selected.content);
-  content.title = input.title;
-  content.description = input.description;
-  const critique = critiqueCopy(content, facts, undefined, {
-    newBuild: true,
-    angle: input.angle,
-    buyerBrief,
-    displayedCharacteristics: ["1 комната", "42,6 м²", "12 этаж", "8 950 000 ₽", "предчистовая отделка"],
-  });
-  const newBuildAcceptance = evaluateNewBuildCopyAcceptance({ content, facts, buyerBrief });
-  content.complianceStatus =
-    critique.verdict === "BLOCK" ? "BLOCKED" :
-    critique.verdict === "REVIEW" || critique.angleConformance?.status === "REVIEW" ? "REVIEW" : "PASSED";
-  if (newBuildAcceptance.status !== "READY") content.complianceStatus = "BLOCKED";
   return {
-    angle: input.angle,
-    title: content.title,
-    description: content.description,
-    complianceStatus: content.complianceStatus,
-    critique,
-    newBuildAcceptance,
-    saved: false,
-    published: false,
-    note: "Отредактированный текст повторно прошёл существующий Copy Critic и acceptance gate. Результат не сохраняется и не публикуется.",
-  };
-}
-
-export async function runSyntheticContentStudioDemo() {
-  const reviewed = await createReviewedVariants(new DeterministicSyntheticCopywriter(), {
-    property,
-    facts,
-    newBuild: true,
-    buyerBrief,
-    displayedCharacteristics: ["1 комната", "42,6 м²", "12 этаж", "8 950 000 ₽", "предчистовая отделка"],
-  });
-
-  return {
+    id: scenario.id,
+    name: scenario.name,
     fixture: {
-      name: "ЖК «Метрополь» — квартира 248",
+      name: scenario.name + " — " + scenario.property.complex,
       label: "СИНТЕТИЧЕСКИЕ ДАННЫЕ · НЕ ДЛЯ ПУБЛИКАЦИИ",
-      buyerBrief,
+      buyerBrief: scenario.buyerBrief,
       property: {
-        rooms: property.rooms,
-        areaM2: property.areaM2,
-        floor: property.floor,
-        floorsTotal: property.floorsTotal,
-        priceRub: property.priceKopecks! / 100,
+        rooms: scenario.property.rooms,
+        areaM2: scenario.property.areaM2,
+        floor: scenario.property.floor,
+        floorsTotal: scenario.property.floorsTotal,
+        priceRub: scenario.property.priceKopecks! / 100,
       },
     },
     variants: reviewed.map(({ angle, content, critique, newBuildAcceptance }) => ({
@@ -195,7 +278,71 @@ export async function runSyntheticContentStudioDemo() {
     })),
     saved: false,
     published: false,
+  };
+}
+
+/**
+ * Runs three deterministic, fictional buyer scenarios through the existing pipeline.
+ * It never calls a network model, persists content, or approves publication.
+ */
+export async function runSyntheticContentStudioDemo() {
+  const reviewedScenarios = await Promise.all(scenarios.map(reviewScenario));
+  const primary = reviewedScenarios[0]!;
+  return {
+    ...primary,
+    scenarios: reviewedScenarios,
     model: "deterministic-synthetic-demo",
-    note: "Это локальная демонстрация существующего конвейера проверки. Данные вымышлены; черновики не сохраняются и не публикуются. READY_FOR_COPY не означает READY_FOR_PUBLISH.",
+    note: "Три локальных сценария используют существующие генератор, Copy Critic и acceptance gate. Данные вымышлены; черновики не сохраняются и не публикуются. READY_FOR_COPY не означает READY_FOR_PUBLISH.",
+  };
+}
+
+export async function reviewSyntheticContentStudioEdit(input: {
+  scenarioId?: string;
+  angle: CopyVariant["angle"];
+  title: string;
+  description: string;
+}) {
+  if (input.title.length > 180 || input.description.length > 5_000) {
+    throw new Error("Редакция слишком длинная для демонстрационного сценария");
+  }
+  const scenario = scenarioById(input.scenarioId ?? "first-home");
+  const generated = await createReviewedVariants(new DeterministicSyntheticCopywriter(scenario), {
+    property: scenario.property,
+    facts: scenario.facts,
+    newBuild: true,
+    buyerBrief: scenario.buyerBrief,
+    displayedCharacteristics: scenario.displayedCharacteristics,
+  });
+  const selected = generated.find((item) => item.angle === input.angle);
+  if (!selected) throw new Error("Неизвестный угол объявления");
+  const content = structuredClone(selected.content);
+  content.title = input.title;
+  content.description = input.description;
+  const critique = critiqueCopy(content, scenario.facts, undefined, {
+    newBuild: true,
+    angle: input.angle,
+    buyerBrief: scenario.buyerBrief,
+    displayedCharacteristics: scenario.displayedCharacteristics,
+  });
+  const newBuildAcceptance = evaluateNewBuildCopyAcceptance({
+    content,
+    facts: scenario.facts,
+    buyerBrief: scenario.buyerBrief,
+  });
+  content.complianceStatus =
+    critique.verdict === "BLOCK" ? "BLOCKED" :
+    critique.verdict === "REVIEW" || critique.angleConformance?.status === "REVIEW" ? "REVIEW" : "PASSED";
+  if (newBuildAcceptance.status !== "READY") content.complianceStatus = "BLOCKED";
+  return {
+    scenarioId: scenario.id,
+    angle: input.angle,
+    title: content.title,
+    description: content.description,
+    complianceStatus: content.complianceStatus,
+    critique,
+    newBuildAcceptance,
+    saved: false,
+    published: false,
+    note: "Отредактированный текст повторно прошёл существующий Copy Critic и acceptance gate. Результат не сохраняется и не публикуется.",
   };
 }
