@@ -134,8 +134,10 @@ test("saves immutable passport snapshot and raw HTML artifact in one transaction
   });
   assert.equal(result.validation.status, "NEEDS_REVIEW");
   assert.equal(fake.calls[0]?.sql, "BEGIN");
+  assert.match(fake.calls[1]?.sql ?? "", /pg_advisory_xact_lock/);
+  assert.deepEqual(fake.calls[1]?.params, ["passport-1"]);
   assert.equal(fake.calls.at(-1)?.sql, "COMMIT");
-  assert.match(fake.calls[1]?.sql ?? "", /INSERT INTO property_passport_versions/);
+  assert.match(fake.calls[2]?.sql ?? "", /INSERT INTO property_passport_versions/);
   const factInsert = fake.calls.find((call) => call.sql.includes("INSERT INTO property_passport_facts"));
   const artifactInsert = fake.calls.find((call) => call.sql.includes("INSERT INTO property_source_artifacts"));
   assert.ok(factInsert);
