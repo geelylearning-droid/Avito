@@ -901,7 +901,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.44 — No-cost synthetic operator walkthrough
 
-**Status: IMPLEMENTED ON FEATURE BRANCH; CI / browser acceptance pending.** Added a deterministic local demo endpoint and UI entry point. The endpoint calls the existing `createReviewedVariants` pipeline through a fixed fake `CopywriterModel`, shows three editorial angles, strategy maps, critic feedback and strict new-build acceptance blockers. It does not call OpenAI, use PostgreSQL, save drafts or publish. A focused regression checks synthetic provenance and the non-publishable outcome.
+**Status: IMPLEMENTED; generation workflow CI-VERIFIED; manual edit/re-review follow-up in progress.** Added a deterministic local demo endpoint and UI entry point. The endpoint calls the existing `createReviewedVariants` pipeline through a fixed fake `CopywriterModel`, shows three editorial angles, strategy maps, critic feedback and strict new-build acceptance blockers. It does not call OpenAI, use PostgreSQL, save drafts or publish. The initial workflow and synthetic provenance regression passed CI run `50478984141`; manual edit/re-review is being added in a follow-up.
 
 - Add an explicit local-only demo mode using a deterministic fake CopywriterModel and a clearly labelled, fictional fixture. The mode must be opt-in, impossible to activate accidentally in production, and must never silently fall back from a real model error to synthetic output.
 - Reuse the existing createReviewedVariants, Description Intelligence, Copy Critic, strategy-map and acceptance pipeline. Do not create a second generator, evaluator, content store or scoring system.
