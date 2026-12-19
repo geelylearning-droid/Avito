@@ -1,0 +1,15 @@
+# Narrow false-positive allowlist for stable synthetic/property identifiers flagged by generic-api-key.
+# Exact values only; never allowlist entire files or directories.
+[allowlist]
+description = "Known non-secret property/template identifiers in fixtures and research snapshots"
+regexTarget = "secret"
+regexes = [
+  '''^complex\.constructionPermitExpiryIn2023Declaration$''',
+  '''^notion-inventory-100-fixture$''',
+  '''^AGENCY-OBJ-1001$''',
+  '''^agency-notion-properties-v1$''',
+  '''^apartment$''',
+  '''^property-idempotency-1$''',
+  '''^property-idempotency-2$''',
+  '''^property-idempotency-3$'''
+]
