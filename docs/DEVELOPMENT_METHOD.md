@@ -19,6 +19,19 @@ The owner provides product direction and evaluates outcomes. Do not turn the own
 6. **Verify once per coherent package.** Run relevant existing CI checks after the package is assembled. Add or run a narrower check earlier only when it materially reduces risk or shortens diagnosis. If CI fails, inspect the failing job/log, fix the root cause in the same package and rerun only checks needed to establish the result. Never report queued, running, cancelled or failed checks as passing.
 7. **Record evidence and continue.** Update the relevant roadmap/acceptance record with what changed and what the evidence proves. Explicitly label runtime/browser/database/live-model/business acceptance that remains unverified. Then choose the next scenario without asking the owner to perform technical steps.
 
+## 3. Resource-efficient execution
+
+Efficiency means removing repeated work and avoidable tool calls, not weakening product safeguards or reducing necessary verification.
+
+- **Read once, reuse within the cycle.** Fetch the project entry points, current main/CI state and only the files needed for the selected scenario. Reuse retrieved file contents and line ranges; do not fetch the same unchanged file again to rediscover information already in context. Re-fetch only after a relevant write, a changed head, or when missing context could change the decision.
+- **Batch independent reads.** Prefer one grouped request for the relevant files, metadata or workflow states over many serial calls. Use targeted ranges/search when the full file is unnecessary; fetch the full file when editing it or when surrounding contracts matter.
+- **Complete discovery before writing.** Trace the end-to-end contract and identify all directly related changes before the first repository write. Check edit anchors and expected file versions before creating the commit. Do not make a speculative partial commit and then use follow-up commits for issues that a coherent preflight could have caught.
+- **One assembled package.** Prepare related source, tests and required documentation together; review the assembled diff before committing. One logical package should normally produce one logical commit. A follow-up fix is appropriate for a genuinely discovered defect, not as a substitute for planning.
+- **Verify proportionately.** Run focused local/repository checks only when they materially reduce risk; run relevant CI once after the coherent package is ready. Do not repeat a full suite or poll an unchanged workflow status in rapid succession. Check again when a meaningful interval has passed or when another task requires its result. On failure, inspect the failing job and relevant log once, fix the root cause, and rerun only the checks needed to establish the corrected result.
+- **Keep documentation lean.** Update the canonical policy, roadmap, architecture or contributing guidance only where their authoritative meaning changes. Put implementation evidence in the existing acceptance/evidence record; do not duplicate the same narrative across multiple documents or create a new process document for a small rule.
+- **Use context economically.** Carry forward verified decisions and current repository state. Do not re-open archives, old audits or unrelated subsystems unless the chosen scenario depends on them.
+- **Keep communication outcome-focused.** Do not send progress narration for tool calls or intermediate edits. Report completed operator outcomes, material risks, verified CI/security results and explicitly deferred evidence. Never ask the owner to perform technical setup or checks.
+
 ## 3. Delivery and repository rules
 
 - **Default delivery target: main.** Work directly on the existing main branch using available GitHub tooling. Do not create parallel branches or PRs for routine work. If the branch head changes during a write, stop, refresh the head and reconcile; never overwrite another commit or force-push to bypass a conflict.

@@ -45,6 +45,10 @@ For detailed historical implementation evidence, see [Content Studio acceptance 
 
 ## 5. Immediate development priority
 
+Development follows the mandatory [Development method](DEVELOPMENT_METHOD.md), including its resource-efficient execution rules: batch relevant reads, reuse unchanged context, complete discovery before writes, assemble one coherent package, and verify proportionately. Efficiency must not weaken fact integrity, version lineage, security or fail-closed acceptance.
+
+
+
 At the start of each cycle, inspect the latest main/CI and reconcile the actual manager-facing journey against the eight steps above. Select the single largest remaining user-visible friction or missing transition and deliver it as one cohesive scenario package.
 
 Do not continue isolated race-condition/status hardening unless it blocks the journey or protects a high-impact boundary: wrong-object data, unsupported facts, lost versions, stale state, unauthorized approval or unsafe export.

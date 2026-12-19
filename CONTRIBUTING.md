@@ -12,6 +12,14 @@ This repository follows the mandatory [Development method](docs/DEVELOPMENT_METH
 6. Fix root causes, report CI truthfully, and update roadmap/evidence.
 7. Deliver routine work directly to main in one logical commit where practical. Do not create routine feature branches or PRs.
 
+## Efficient execution
+
+- Batch independent GitHub reads and reuse unchanged file contents within the work cycle.
+- Finish relevant UI/API/domain/persistence and version-lineage discovery before the first write.
+- Assemble and review source, focused regression coverage and required documentation as one coherent package before committing.
+- Run relevant CI once per completed package; avoid rapid repeated polling and redundant full-suite runs. Diagnose failures from the relevant job/log and rerun only what is needed.
+- Keep documentation and owner-facing updates concise; do not create process documents or status messages that add no operational value.
+
 ## Quality and safety
 
 - Tests must protect meaningful behavior or a demonstrated/high-impact risk; do not optimize for test count.
