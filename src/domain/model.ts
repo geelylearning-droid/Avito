@@ -179,6 +179,12 @@ export interface ContentVersion {
       narrativeLogic: string;
     };
   };
+  operatorReviewHistory?: Array<{
+    decision: "APPROVED" | "REJECTED" | "NEEDS_CHANGES";
+    rationale: string;
+    reviewerLabel: string;
+    recordedAt: ISODateTime;
+  }>;
   operatorReview?: {
     decision: "APPROVED" | "REJECTED" | "NEEDS_CHANGES";
     rationale: string;
