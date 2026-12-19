@@ -181,6 +181,11 @@ test("full Avito export uses characteristics stored on the exact content version
   const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
   const renderer = source.slice(rendererStart, rendererEnd);
   assert.ok(renderer.includes("context.displayedCharacteristics||[]"), "generated variant export must render characteristics from its own source context");
+  const structuredCardStart = source.indexOf('const structuredCard=\'<article class="result" data-structured-characteristics');
+  const structuredCardEnd = source.indexOf("const primaryVariant=", structuredCardStart);
+  const structuredCard = source.slice(structuredCardStart, structuredCardEnd);
+  assert.ok(structuredCard.includes('data-selected-lot-id="'+esc(data.selectedLotId)+'"') || structuredCard.includes('data-selected-lot-id="'+esc(data.selectedLotId)),
+    "the separate structured-characteristics export card must carry its own selected lot for live approval checks");
   const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-passport-source-current="\'');
   const historyCard = source.slice(historyStart, historyStart + 2200);
   assert.ok(historyCard.includes("meta.displayedCharacteristics||[]"), "reopened historical versions must restore their saved characteristics");
