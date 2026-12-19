@@ -746,3 +746,14 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Exercise three variants from the same synthetic passport facts through `generateNewBuildVariantsFromLatestPassport` and the existing reviewed-content pipeline.
 - Confirm a description that repeats the displayed area is `REVIEW`, a non-redundant description is `PASS`, and a concise description remains valid without invented filler.
 - Keep production acceptance separate: the synthetic test validates deterministic draft diagnostics, not publication readiness or live model quality.
+
+### P1.31 — Buyer Brief alignment for copy angles
+
+**Status: IMPLEMENTED ON FEATURE BRANCH; CI PENDING.**
+
+- The nine-variant review exposed that an INVESTMENT angle could receive `PASS` solely because a price was present, even when the buyer's primary task was buying a first home or finding family housing.
+- Extend the existing angle diagnostic with a conservative Buyer Brief check: a price fact alone does not establish investment intent; explicit investment or financial-analysis goals are required for an INVESTMENT angle to pass when a Buyer Brief is supplied.
+- Distinguish “buying instead of renting” from “buy-to-let / rental income” intent; do not treat the word “rent” alone as investment evidence.
+- Preserve the existing five-criterion score, seven Description Intelligence dimensions, and separate publication hard blockers. No new score, model, API call, database or experiment system.
+- Expected synthetic behavior: FACT_FIRST and LIFESTYLE remain assessable for all three cases; INVESTMENT receives REVIEW for first-home/family briefs and may PASS for the explicitly financial-analysis brief.
+- This is a conservative editorial diagnostic, not an automatic rejection of the whole listing or a prediction of buyer response.
