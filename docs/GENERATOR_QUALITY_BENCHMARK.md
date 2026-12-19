@@ -410,3 +410,25 @@ Each generated variant now explains its selected buyer task in plain language: w
 The OpenAI copywriter prompt now explicitly mirrors the existing NEW_BUILD first-screen gate: identify the exact ЖК and include at least two available core unit parameters (room format/count, area, floor) in the first 200 characters; include all three when supplied and natural. The hook remains factual and buyer-relevant, not a rhetorical question. This compact orientation must not become a full repeat of the structured characteristics. A focused prompt-contract regression was added in `tests/openai-copywriter-buyer-brief.test.ts`.
 
 **Repository verification:** CI run `50510088190` (run 4677) passed repository sanity, TypeScript and the full test suite, including the prompt-contract regression. Live OpenAI output and real editorial quality remain unverified.
+
+## Controlled Buyer Brief comparison — same property, different buyer task
+
+The offline suite now includes a paired control using the same apartment facts
+and the same available evidence for two different Buyer Briefs:
+
+- first-home buyer: wants a separate sleeping area and explicitly reports not
+  wanting to combine it with the kitchen;
+- moving buyer: wants to separate private and shared space and has observed
+  behaviour of comparing layouts with separate bedrooms.
+
+The deterministic model fixture receives each Buyer Brief through the existing
+copywriter pipeline and returns a distinct grounded argument, explanation and
+strategy map while declaring the same supporting property fact key. The test
+asserts that both outputs preserve the same fact lineage but differ in their
+buyer need, description, primary argument and narrative logic.
+
+**Interpretation limit:** this isolates and protects Buyer Brief data flow and
+variant strategy contracts. The fake model deliberately branches on the brief;
+it does not prove that the live OpenAI model will independently produce equally
+useful distinctions, nor does it measure persuasion, conversion or publication
+readiness. No live API call or spend is authorized.
