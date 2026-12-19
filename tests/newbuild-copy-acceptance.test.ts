@@ -93,6 +93,16 @@ test("new-build acceptance blocks a generic CTA even when the approved asset and
   assert.ok(report.hardBlockers.includes("cta_not_specific"));
 });
 
+test("new-build acceptance counts only CTA actions, not ordinary body wording", () => {
+  const description = "ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня и кухня-гостиная. Получить ключи можно после подписания акта. Напишите в чат, чтобы договориться о просмотре.";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content(description, "Пара, которой нужна отдельная спальня"),
+    facts: completeFacts,
+    buyerBrief,
+  });
+  assert.equal(report.hardBlockers.includes("cta_count_must_equal_one"), false);
+});
+
 test("new-build first screen stays readable with the ЖК, room count, area and segment proof without forcing the floor", () => {
   const description = "ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут.";
   const report = evaluateNewBuildCopyAcceptance({
