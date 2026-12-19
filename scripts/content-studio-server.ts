@@ -49,6 +49,7 @@ import { reviewNewBuildSeriesDifferentiation } from "../src/application/content/
 import { reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
 import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
 import { addPassportSubject } from "../src/application/property/add-passport-subject.js";
+import { addPassportFact } from "../src/application/property/add-passport-fact.js";
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
 import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
 import { extractDocxDocument } from "../src/integrations/property-collector/docx-document-extractor.js";
@@ -212,6 +213,17 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
           <div class="field"><label for="passport-facts-scope">Уровень объекта</label><select id="passport-facts-scope"><option value="">Все уровни</option><option value="COMPLEX">ЖК</option><option value="BUILDING">Корпус</option><option value="LOT">Квартира</option></select></div>
           <div class="field"><label for="passport-facts-status">Статус</label><select id="passport-facts-status"><option value="">Все статусы</option><option value="CANDIDATE">Требует проверки</option><option value="VERIFIED">Проверен по источнику</option><option value="OPERATOR_CONFIRMED">Подтверждён менеджером</option><option value="CONFLICTED">Есть противоречие</option><option value="STALE">Устарел</option><option value="REJECTED">Отклонён</option><option value="UNKNOWN">Не подтверждён</option></select></div>
         </div>
+        <details class="result" style="margin:12px 0;padding:14px" id="passport-manual-fact-panel">
+          <summary style="cursor:pointer;font-weight:700">Добавить факт вручную</summary>
+          <p class="hint">Внесите известное значение и укажите, откуда оно получено. Новый факт сохранится как кандидат и не попадёт в объявление до отдельной проверки. Ручной ввод не заменяет документ застройщика или актуальную выгрузку.</p>
+          <div class="field"><label for="passport-manual-fact-key">Характеристика</label><select id="passport-manual-fact-key" class="field"></select></div>
+          <div class="field"><label for="passport-manual-fact-subject">К какому объекту относится</label><select id="passport-manual-fact-subject" class="field"></select></div>
+          <div class="field"><label for="passport-manual-fact-value">Значение</label><input id="passport-manual-fact-value" maxlength="300" placeholder="Например, 42.6 или IV квартал 2027"></div>
+          <div class="field"><label for="passport-manual-fact-unit">Единица измерения (если нужна)</label><input id="passport-manual-fact-unit" maxlength="40" placeholder="м², ₽, этаж"></div>
+          <div class="field"><label for="passport-manual-fact-origin">Откуда известно значение</label><textarea id="passport-manual-fact-origin" maxlength="1000" placeholder="Например: сверено с актуальным прайсом отдела продаж от 19.12.2026"></textarea></div>
+          <button class="copy" id="passport-manual-fact-save" type="button">Сохранить как кандидат</button>
+          <p class="hint" id="passport-manual-fact-status" aria-live="polite"></p>
+        </details>
         <p class="hint" id="passport-facts-meta" aria-live="polite">Реестр ещё не загружен.</p>
         <div id="passport-facts-list" class="facts"></div>
       </div>
@@ -1187,6 +1199,52 @@ function passportScopeLabel(scope){
  const labels={COMPLEX:"ЖК",BUILDING:"Корпус",LOT:"Квартира"};
  return labels[scope]||"Объект";
 }
+function passportRenderManualFactOptions(){
+ if(!passportWorkspaceState)return;
+ const keySelect=document.getElementById("passport-manual-fact-key"),subjectSelect=document.getElementById("passport-manual-fact-subject");
+ const previous=keySelect.value;
+ keySelect.innerHTML=passportFactChoices.map(choice=>'<option value="'+esc(choice.value)+'">'+esc(choice.label)+'</option>').join("");
+ if(passportFactChoices.some(choice=>choice.value===previous))keySelect.value=previous;
+ const [scope]=keySelect.value.split("|");
+ const subjects=passportSubjectsForScope(scope);
+ const priorSubject=subjectSelect.value;
+ subjectSelect.innerHTML=subjects.map(subject=>'<option value="'+esc(subject.id)+'">'+esc(subject.label)+'</option>').join("");
+ if(subjects.some(subject=>subject.id===priorSubject))subjectSelect.value=priorSubject;
+}
+document.getElementById("passport-manual-fact-key").addEventListener("change",passportRenderManualFactOptions);
+document.getElementById("passport-manual-fact-save").addEventListener("click",async()=>{
+ if(!passportWorkspaceState)return;
+ const [scope,factKey]=document.getElementById("passport-manual-fact-key").value.split("|");
+ const subjectId=document.getElementById("passport-manual-fact-subject").value;
+ const rawValue=document.getElementById("passport-manual-fact-value").value.trim();
+ const unit=document.getElementById("passport-manual-fact-unit").value.trim();
+ const rationale=document.getElementById("passport-manual-fact-origin").value.trim();
+ const status=document.getElementById("passport-manual-fact-status"),button=document.getElementById("passport-manual-fact-save");
+ if(!scope||!factKey||!subjectId||!rawValue||!rationale){status.textContent="Выберите характеристику и объект, заполните значение и укажите его происхождение.";return;}
+ const numericValue=/^-?\\d+(?:[.,]\\d+)?$/.test(rawValue)?Number(rawValue.replace(",", ".")):rawValue;
+ if(typeof numericValue==="number"&&!Number.isFinite(numericValue)){status.textContent="Проверьте числовое значение.";return;}
+ const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
+ button.disabled=true;status.textContent="Сохраняем факт в новую версию паспорта…";
+ try{
+  const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/facts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedVersion,scope,factKey,subjectId,value:numericValue,...(unit?{unit}:{}),rationale})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось добавить факт.");
+  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
+  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";
+  document.getElementById("passport-manual-fact-value").value="";
+  document.getElementById("passport-manual-fact-unit").value="";
+  document.getElementById("passport-manual-fact-origin").value="";
+  document.getElementById("passport-approve-version").disabled=passportWorkspaceState.status!=="DRAFT";
+  passportRenderReviewCards(data.passport.facts||[]);
+  passportRenderApplicability();
+  passportRenderManualFactOptions();
+  await passportRefreshVersions();
+  await passportRefreshFactRegistry();
+  status.textContent=data.note||"Факт сохранён как кандидат. Подтвердите его отдельно после проверки.";
+  passportStatus.textContent="Добавлен кандидат "+factKey+" для выбранного объекта. Создана DRAFT-версия v"+data.version.version+".";
+ }catch(error){
+  if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)status.textContent=error instanceof Error?error.message:"Не удалось добавить факт.";
+ }finally{button.disabled=false;}
+});
 async function passportRefreshFactRegistry(){
  if(!passportWorkspaceState)return;
  const requestSequence=++passportFactRegistryRequestSequence;
@@ -1463,7 +1521,7 @@ passportCreateButton.addEventListener("click",async()=>{
   passportWorkspaceState={passportId:data.passportId,sourceId:data.sourceId,passport:data.passport,version:data.version.version,status:data.version.status};passportRenderDeveloperPageMappings([]);document.getElementById("passport-developer-collection-panel").hidden=!(data.passport.sources||[]).some(source=>source.kind==="DEVELOPER_WEBSITE"&&source.authority==="OFFICIAL_DEVELOPER"&&source.accessStatus==="ALLOWED"&&source.url);document.getElementById("passport-approve-version").disabled=data.version.status!=="DRAFT";document.getElementById("passport-approval-status").textContent="Проверьте факты и источники перед утверждением.";
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;passportRenderDocxArtifactOptions();
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
-  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderSubjectOptions();passportRenderCopyLotOptions();passportRenderLeadMagnetChoices();
+  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderSubjectOptions();passportRenderManualFactOptions();passportRenderCopyLotOptions();passportRenderLeadMagnetChoices();
   passportStatus.textContent="Паспорт создан: "+data.passportId+". Теперь загрузите DOCX. Версия 1 сохранена как DRAFT.";
   await passportRefreshFactRegistry();
   await passportRefreshVersions();
@@ -2670,6 +2728,60 @@ const server = createServer(async (req, res) => {
           error: error instanceof Error ? error.message : "Не удалось утвердить паспорт.",
           status: "PASSPORT_APPROVAL_BLOCKED",
         });
+      }
+      return;
+    }
+
+    const passportManualFactMatch = req.method === "POST"
+      ? /^\\/api\\/property-passport\\/([A-Za-z0-9_-]+)\\/facts$/.exec(req.url ?? "")
+      : null;
+    if (passportManualFactMatch) {
+      if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
+      const raw = await readBody(req, 12_000);
+      if (!isObject(raw) || !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
+          typeof raw.scope !== "string" || !["COMPLEX", "BUILDING", "LOT"].includes(raw.scope) ||
+          typeof raw.factKey !== "string" || typeof raw.subjectId !== "string" ||
+          (typeof raw.value !== "string" && typeof raw.value !== "number") ||
+          (typeof raw.value === "number" && !Number.isFinite(raw.value)) ||
+          (raw.unit !== undefined && typeof raw.unit !== "string") || typeof raw.rationale !== "string") {
+        sendJson(res, 400, { error: "Передайте версию, характеристику, уровень объекта, значение и происхождение факта." }); return;
+      }
+      const store = new PostgresPropertyPassportStore(pool);
+      const latest = await store.getLatestVersion(passportManualFactMatch[1]!);
+      if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+      if (latest.version !== Number(raw.expectedVersion) || latest.status !== "DRAFT") {
+        sendJson(res, 409, { error: "Паспорт изменился или уже утверждён. Откройте актуальную DRAFT-версию.", latestVersion: latest.version }); return;
+      }
+      try {
+        const result = addPassportFact({
+          passport: latest.snapshot,
+          scope: raw.scope as PassportScope,
+          factKey: raw.factKey,
+          subjectId: raw.subjectId,
+          value: raw.value,
+          ...(typeof raw.unit === "string" ? { unit: raw.unit } : {}),
+          rationale: raw.rationale,
+          reviewerId: accessUsername,
+          observedAt: new Date().toISOString(),
+          createId: (kind) => randomUUID(),
+        });
+        const now = new Date().toISOString();
+        const version = {
+          id: randomUUID(), passportId: latest.passportId, version: latest.version + 1,
+          status: "DRAFT" as const, snapshot: result.passport, createdAt: now, createdBy: accessUsername,
+        };
+        const persistence = await store.saveVersion({ version, rawArtifacts: [] });
+        sendJson(res, 201, {
+          version: { id: version.id, passportId: version.passportId, version: version.version, status: version.status },
+          passport: result.passport, fact: result.fact, validation: result.validation, persistence,
+          note: "Факт сохранён как CANDIDATE. Он не будет использоваться в объявлении до отдельной проверки и подтверждения.",
+        });
+      } catch (error) {
+        const code = isObject(error) && typeof error.code === "string" ? error.code : "";
+        if (code === "23505") {
+          sendJson(res, 409, { error: "Паспорт изменился во время добавления факта. Обновите его и повторите действие." }); return;
+        }
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось добавить факт." });
       }
       return;
     }

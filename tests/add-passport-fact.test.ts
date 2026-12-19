@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { PropertyPassportDraft } from "../src/domain/property-passport.js";
+import { addPassportFact } from "../src/application/property/add-passport-fact.js";
+
+const at = "2026-12-19T10:00:00.000Z";
+function passport(): PropertyPassportDraft {
+  return {
+    schemaVersion: "1.1", passportId: "passport-1", createdAt: at,
+    complex: { id: "complex-1", name: "ЖК Северный парк", city: "Воронеж" },
+    buildings: [{ id: "building-1", complexId: "complex-1", name: "Корпус 1" }],
+    lots: [{ id: "lot-1", buildingId: "building-1", unitReference: "101" }],
+    sources: [{ id: "source-operator", kind: "OPERATOR", authority: "OPERATOR_CONFIRMATION", evidenceClass: "C", title: "Подтверждение менеджера", accessStatus: "ALLOWED", registeredAt: at }],
+    artifacts: [], evidence: [], facts: [], applicability: [], media: [],
+  };
+}
+const ids = (kind: "fact" | "evidence") => kind + "-new";
+
+test("adds a manager-entered lot fact as a candidate with explicit source evidence", () => {
+  const result = addPassportFact({ passport: passport(), scope: "LOT", factKey: "property.area", subjectId: "lot-1", value: 42.6, unit: "м²", rationale: "Сверено с актуальной карточкой квартиры от 19.12.2026.", reviewerId: "manager-1", observedAt: at, createId: ids });
+  assert.equal(result.fact.status, "CANDIDATE");
+  assert.equal(result.fact.normalizedValue, 42.6);
+  assert.equal(result.fact.extractionMethod, "MANUAL");
+  assert.equal(result.fact.scope, "LOT");
+  assert.equal(result.passport.evidence.at(-1)?.locatorKind, "MANUAL_CONFIRMATION");
+  assert.match(result.passport.evidence.at(-1)?.excerpt ?? "", /карточкой квартиры/);
+  assert.equal(result.validation.status, "NEEDS_REVIEW");
+  assert.equal(passport().facts.length, 0, "source snapshot must remain immutable");
+});
+
+test("rejects cross-scope or unknown fact keys and subjects", () => {
+  assert.throws(() => addPassportFact({ passport: passport(), scope: "COMPLEX", factKey: "property.area", subjectId: "complex-1", value: 42, rationale: "Источник", reviewerId: "manager-1", observedAt: at, createId: ids }), /недоступна/);
+  assert.throws(() => addPassportFact({ passport: passport(), scope: "LOT", factKey: "property.area", subjectId: "building-1", value: 42, rationale: "Источник", reviewerId: "manager-1", observedAt: at, createId: ids }), /не найден/);
+});
+
+test("requires provenance, valid values and a registered operator source", () => {
+  assert.throws(() => addPassportFact({ passport: passport(), scope: "LOT", factKey: "property.area", subjectId: "lot-1", value: "", rationale: " ", reviewerId: "manager-1", observedAt: at, createId: ids }), /значение|происхождение/);
+  const noSource = passport(); noSource.sources = [];
+  assert.throws(() => addPassportFact({ passport: noSource, scope: "LOT", factKey: "property.area", subjectId: "lot-1", value: 42, rationale: "Источник", reviewerId: "manager-1", observedAt: at, createId: ids }), /источник ручного подтверждения/);
+});

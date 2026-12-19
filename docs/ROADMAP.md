@@ -13,7 +13,7 @@ This is the active product priority. The wider agency analytics/ROMI vision is l
 ## 2. Canonical operator journey
 
 1. **Passport:** create or reopen one ЖК passport; ingest available DOCX/source material or enter facts.
-2. **Evidence review:** confirm source, value, scope (complex/building/exact lot), freshness and applicability. Unconfirmed facts are not copy material.
+2. **Evidence review:** confirm source, value, scope (complex/building/exact lot), freshness and applicability. Managers can add allowlisted facts manually with a provenance note; these remain CANDIDATE until separately reviewed. Unconfirmed facts are not copy material.
 3. **Apartment:** select the exact lot and construction stage. Lot-specific facts must belong to that lot.
 4. **Buyer Brief/JTBD:** capture buyer situation, trigger, goal, financial context, decision progress, hard requirements, preferences, concerns, alternatives and evidence. Do not turn assumptions into facts.
 5. **Generation:** use the existing AI COPYWRITER, provenance pipeline, Copy Critic and New Build Acceptance. The system may retain editorial alternatives, but the manager sees one primary working draft by default and is not asked to compare variants or operate A/B tests.

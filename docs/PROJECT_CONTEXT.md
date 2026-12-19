@@ -23,7 +23,7 @@ Build a reliable Content Studio for real-estate managers preparing fact-grounded
 
 Implemented in the repository:
 - Passport create/open, recent passport discovery, DOCX fact intake and source/provenance handling. The manager can add further buildings and apartments to an existing DRAFT passport; each addition creates a successor passport version.
-- Fact review and applicability across complex/building/lot scopes.
+- Fact review and applicability across complex/building/lot scopes. Managers can add allowlisted facts manually with an explicit provenance note; new observations remain CANDIDATE until separately reviewed.
 - Developer-site collection with registered source, bounded same-origin crawl, explicit page-to-subject mapping and CANDIDATE facts; no automatic fact verification.
 - Selected-lot readiness and Buyer Brief/JTBD evidence separation.
 - Existing copywriter pipeline with Copy Critic and New Build Acceptance.

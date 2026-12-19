@@ -398,3 +398,10 @@ The synthetic operator walkthrough now follows the same low-cognitive-load rule 
 The passport workspace now exposes an operator action to add another apartment to an existing building or add a new building (optionally with its first apartment). The API validates the exact expected passport version, accepts mutations only on the current DRAFT version, reuses the existing domain application function, and persists the structural change as an immutable successor version. The UI refreshes the selected-lot list, applicability controls, readiness and history from the returned snapshot.
 
 Focused regression coverage verifies the UI affordance, version-bound API contract, immutable successor persistence and workspace refresh. This is code-level evidence only; a real browser/PostgreSQL manager acceptance remains deferred.
+
+
+## Manual passport fact entry — repository implementation
+
+The passport fact registry now has an operator form for adding an allowlisted fact to an exact complex/building/lot subject. The application layer validates the key/scope pairing, subject membership, value, manager provenance and registered OPERATOR_CONFIRMATION source. It appends a MANUAL_CONFIRMATION evidence record and a CANDIDATE observation, then the API persists an immutable successor DRAFT version with expected-version protection. The UI refreshes fact review, registry and version history. Manual entry never self-confirms a fact or bypasses existing source-authority/recheck policy.
+
+Focused tests cover domain validation/immutability and the UI/API version-bound contract. Browser and persistent PostgreSQL acceptance remain deferred.
