@@ -301,7 +301,7 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 
 - Immediately after generic generation, each result card displays its automated text-check status separately from manager approval and publication permission: manager decision not made; publication not permitted.
 - Persisted manager-review controls remain in saved-version history and remain tied to exact content version IDs.
-- Feature commit `4c362c620e3a93ed59b40bcca65f2770bb8c93f3`; regression commit `4865cd7234cb6ea3c16bdb6a7b613068e53a8ae0`. CI #4751 passed.
+- Original feature commit `4c362c620e3a93ed59b40bcca65f2770bb8c93f3`; later restoration commit `8f9fe161c7d1e6cdd6b6f83c345799b351f50b41`. Current combined verification is pending in CI #4764.
 
 
 ## Generic edit-save lineage — 2026-12-19
@@ -309,4 +309,4 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Generic generated cards retain the originating property ID. Save operations refresh that exact property's history instead of trusting the current history selector.
 - The client requires a distinct successor version ID from the API and reports it; the original version remains in history, and manager review remains attached to its exact version ID.
 - A raw text edit creates a REVIEW successor and drops prior New Build Acceptance. The previous automated acceptance and manager decision are not inherited.
-- Feature commit `8220ae9a2daf516c759b883e9e14a755fd766e5d`; regression commit `dc72d62c77195bd48d35723b40e418f87044c01e`. CI #4760 pending.
+- Feature commit `8220ae9a2daf516c759b883e9e14a755fd766e5d`; regression commit `dc72d62c77195bd48d35723b40e418f87044c01e`. CI #4760 found stale assertions and a status-copy regression; fixes are in `8f9fe161c7d1e6cdd6b6f83c345799b351f50b41` and `0977134fe2f7475b7cb4dab8fe1227a6cd4ef51a`. Current CI #4764 pending.
