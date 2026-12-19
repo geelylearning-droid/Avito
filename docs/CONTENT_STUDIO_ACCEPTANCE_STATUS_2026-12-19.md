@@ -99,3 +99,12 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - After re-review creates a new content version, the visible export status is refreshed to that new version ID and resets manager decision to NOT_REVIEWED.
 - Added source-level regression coverage for separate copy actions, full-listing composition, version-specific status, and publication prohibition.
 - Browser clipboard behavior and PostgreSQL-backed end-to-end execution remain deferred; no local runtime was available in this workflow.
+
+
+## Passport-to-manager-review handoff — 2026-12-19
+
+- Saved passport-generated variants now expose a direct action to open the existing manager-review history for the selected apartment.
+- The handoff reloads persisted versions, locates the exact generated version by its content version ID, and reuses the existing manager-decision controls; it does not create a parallel approval workflow.
+- Unsaved variants do not expose the persisted manager-review action.
+- Added a focused source-level regression for the saved-only action, history loading, exact-version selection, and reuse of the existing review UI.
+- End-to-end browser/database acceptance remains deferred.
