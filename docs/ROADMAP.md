@@ -1,5 +1,7 @@
 # Roadmap — value and evidence gates
 
+> **Product priority reset (2026-12-19):** the immediate product objective is to complete the canonical passport-backed Content Studio manager journey, not expand analytics or automation. See [Content Studio product audit](CONTENT_STUDIO_PRODUCT_AUDIT_2026-12-19.md) for verified current-state findings, build/freeze decisions and acceptance criteria.
+
 This roadmap distinguishes **code exists** from **live integration verified**, **shadow operation proven**, and **business impact measured**. Passing unit tests proves software behavior against fixtures; it does not prove account access or ROMI lift.
 
 ## Phase 0 — Foundation
