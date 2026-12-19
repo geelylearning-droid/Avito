@@ -676,3 +676,13 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Synthetic fixtures are expected to remain non-publishable; this must not prevent evaluation of copy behavior. The input-to-copy faithfulness rule remains: do not invent facts or transfer scope, even when supplied data itself is fictional.
 - Reuse the existing generator, createReviewedVariants, Description Intelligence and acceptance report. No second generator, scoring engine, storage, API integration or live OpenAI call.
 - Next: run the cases through the existing offline application boundary, identify any strict-gate/test-mode friction, then improve only demonstrated generator defects.
+
+## P1.24 — Separate generator critique from publication acceptance (2026-12-19)
+
+**Status: IMPLEMENTED IN BRANCH; CI PENDING.**
+
+- `critiqueCopy.verdict` now reflects generation/content diagnostics only: structural/editorial validation and Description Intelligence. A missing new-build intake field or lead magnet no longer injects a publication blocker into this verdict.
+- `newBuildAcceptance` remains a separate strict report. `createReviewedVariants` continues to set `content.complianceStatus = BLOCKED` whenever new-build acceptance is not READY.
+- Regression coverage asserts both sides at once: incomplete synthetic copy remains assessable (critique is not BLOCK solely because publication intake is incomplete) while publication status remains BLOCKED and the acceptance report remains NEEDS_DATA.
+- This is a boundary separation, not a relaxation of production checks. Unsupported factual claims and other genuine content-integrity hard blockers still block generation critique.
+- Next: CI, merge, then run the three documented synthetic cases through the offline application boundary. No live OpenAI calls.
