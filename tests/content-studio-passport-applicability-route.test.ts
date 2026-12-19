@@ -187,3 +187,15 @@ test("stored DOCX extraction endpoint rehydrates only artifacts belonging to the
   assert.ok(route.includes("metadata.sha256 !== artifact.sha256"), "the artifact hash must match passport metadata before extraction");
   assert.ok(route.includes("extractDocxDocument(artifact.content)"), "the original bytes must be re-extracted rather than trusting stale client blocks");
 });
+
+test("passport workspace offers a recent saved-passport picker backed by the authenticated list route", () => {
+  assert.ok(source.includes('id="passport-recent-list"'), "the primary passport workspace must expose a saved-passport selector");
+  assert.ok(source.includes('id="passport-refresh-list"'), "the operator must be able to refresh the saved-passport list");
+  assert.ok(source.includes('fetch("/api/property-passports?limit=50"'), "the selector must load real persisted passports");
+  assert.ok(source.includes('passport-open-id").value=passportId'), "choosing a saved passport must reuse the existing open flow");
+  const routeStart = source.indexOf('passportCollectionUrl.pathname === "/api/property-passports"');
+  const routeEnd = source.indexOf("const passportFactsUrl", routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(routeStart >= 0 && route.includes("listLatestPassports(limit, offset)"), "the list API must return latest stored passport snapshots");
+  assert.ok(route.includes("Number.isSafeInteger(limit)") && route.includes("Number.isSafeInteger(offset)"), "pagination must be validated");
+});
