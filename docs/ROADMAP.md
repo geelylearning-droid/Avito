@@ -1098,3 +1098,13 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Historical manager approval is read from the exact saved version. A new edit creates a successor version and resets its manager decision to NOT_REVIEWED and manual-publication approval to not approved.
 - The edit/re-review status now uses the same four-part vocabulary as generated exports; it no longer falls back to the ambiguous phrase “publication prohibited”.
 - Added a focused regression test for reopened export completeness and version-bound approval state. Browser clipboard and PostgreSQL runtime acceptance remain deferred.
+
+
+## P1.56 — Version-bound copy actions for reopened history cards (2026-12-19)
+
+**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+
+- Historical versions now expose the same separate copy actions as freshly generated variants: title, description, structured characteristics, and full listing.
+- The structured-characteristics action reads only the `data-structured-values` list inside the clicked version card; it cannot pull facts from another history entry or the active workspace.
+- The existing full-copy action remains scoped to that same card and composes its saved title, description and characteristics. Text edits still require save plus re-review before title/description/full-list export; characteristics-only copy is independent.
+- Added a focused regression assertion for the history-card characteristics action. Browser clipboard and database runtime acceptance remain deferred.
