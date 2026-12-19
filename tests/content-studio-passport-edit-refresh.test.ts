@@ -495,3 +495,14 @@ test("passport generation presents one working draft first and keeps alternative
   assert.ok(renderer.includes("Дополнительные редакционные варианты — необязательно"), "alternatives are explicitly optional, not a manager A/B task");
   assert.ok(renderer.includes("не нужно сравнивать"), "the manager is not instructed to compare variants");
 });
+
+test("developer page mapping is optional, scope-bound and does not repeat the seed facts", () => {
+  const workspace = source.slice(source.indexOf('id="passport-workspace"'), source.indexOf('id="passport-fact-registry"'));
+  assert.match(workspace, /<details[^>]*id="passport-developer-collection-panel"[^>]*hidden[\s\S]*Собрать сведения с сайта застройщика/);
+  assert.ok(source.includes("function passportRenderDeveloperPageMappings"), "unassigned pages must be presented for explicit mapping");
+  assert.ok(source.includes("data-developer-page-assignment"), "each discovered page must have its own mapping control");
+  assert.ok(source.includes("pageAssignments,includeSeedPage:false,onlyAssignedPages:true,skipSeedPage:true"), "mapping-only collection must not reassign the seed page or duplicate its facts");
+  assert.ok(source.includes("latestPassportVersion.version + 1 !== Number(raw.versionNumber)"), "page mapping must reject stale passport versions");
+  assert.ok(source.includes("Выбранный корпус или лот не принадлежит этому ЖК."), "server must reject subject IDs outside the current complex");
+  assert.ok(source.includes("parsed.origin !== new URL(source.url ?? '').origin"), "page mappings must stay on the registered developer website origin");
+});
