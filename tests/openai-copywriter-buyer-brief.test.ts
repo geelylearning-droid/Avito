@@ -23,7 +23,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
       status: 200,
       headers: { "Content-Type": "application/json" },
     });
-
+  }) as typeof fetch;
 
   const common = {
     allowedFacts: { complex: "ЖК Пример", areaM2: 42.6, availability: "AVAILABLE" },
