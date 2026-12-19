@@ -1198,7 +1198,7 @@ For the current stage, when a choice arises between (a) deeper source verificati
 
 ## P1.65 — Bind fact-registry refreshes to the initiating passport (2026-12-19)
 
-**Status: IMPLEMENTED IN MAIN; CI VERIFICATION PENDING.**
+**Status: IMPLEMENTED IN MAIN; CI VERIFIED.** Feature commit `ad54500dca05ba2d5ed5794d1b0bf85ed0f96e97`; focused regression in the same commit. CI run `50513188845` (run 4730) passed TypeScript, the full test suite and repository sanity.
 
 - Fact-registry requests capture the initiating passport ID, version and fact snapshot before awaiting the API.
 - A monotonic request sequence and passport-ID check reject late responses before they can replace the visible fact list for a different passport.
