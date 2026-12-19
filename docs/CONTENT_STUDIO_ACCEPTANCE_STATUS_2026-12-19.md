@@ -345,4 +345,4 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 - Fact statuses and object scopes are now displayed in Russian operator language instead of internal enum values.
 - Default cards prioritize the fact, its status, scope, normalized value and source. Detailed extraction/provenance metadata remains available in an expandable section; no evidence or policy fields were removed.
 - Presentation-only change; the underlying fact validation and copywriter eligibility rules are unchanged.
-- Implementation `2cafff0eef183853ac984aeda9db6aa6569be0a0`; regression `d06083e6fbe20f1691073935490b87ae99c0d7ce`; CI verification pending.
+- Implementation `2cafff0eef183853ac984aeda9db6aa6569be0a0`; regression `d06083e6fbe20f1691073935490b87ae99c0d7ce`; filter-label refinement `628ddc908f282a1fe919ca04e692212f0114dcf9`; filter regression `e132d457b6f776ea4473e4000dd8f1f8967ebab7`. GitHub Actions run `50517114340` (run #4795) passed repository sanity, TypeScript and the full test suite.
