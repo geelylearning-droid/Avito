@@ -39,7 +39,7 @@ test("content studio saves manual edits as a new REVIEW version and preserves th
       calls.push({sql,params});
       if (sql.includes("SELECT * FROM content_versions")) return {rows:[{
         id:"version-original",property_id:"property-id",listing_id:null,title:"Старый",description:"Старое описание",
-        audience:"Семья",selling_points:["светлая"],claims:[],generator:{angle:"FACT_FIRST"},
+        audience:"Семья",selling_points:["светлая"],claims:[],generator:{angle:"FACT_FIRST",newBuildAcceptance:{status:"READY",hardBlockers:[]}},
       }],rowCount:1};
       return {rows:[],rowCount:1};
     },
@@ -56,6 +56,11 @@ test("content studio saves manual edits as a new REVIEW version and preserves th
   assert.equal(calls[3]?.sql,"COMMIT");
   assert.equal(calls[2]?.params?.[1],"property-id");
   assert.equal(calls[2]?.params?.[3],"Новый заголовок");
+  const nextGenerator = JSON.parse(String(calls[2]?.params?.[8])) as Record<string, unknown>;
+  assert.equal(nextGenerator.editedFromVersionId, "version-original");
+  assert.equal(nextGenerator.newBuildAcceptance, undefined, "a changed draft must not inherit automated acceptance");
+  assert.match(calls[2]?.sql ?? "", /is_selected\)/, "the edited version must not silently become the selected version");
+  assert.equal(calls.some(call => call.sql.includes("content_operator_reviews")), false, "the original version's append-only manager decision must remain attached only to the original ID");
 });
 
 test("content studio returns a saved object's version history", async () => {
