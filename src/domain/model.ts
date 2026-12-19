@@ -155,6 +155,8 @@ export interface ContentVersion {
     passportVersion?: number;
     selectedLotId?: string;
     constructionStage?: "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN";
+    /** Immutable content-version lineage for an operator-edited successor. */
+    editedFromVersionId?: UUID;
     /** Version-scoped structured fields prepared for Avito export. */
     displayedCharacteristics?: string[];
     /** Source references for owner context used in this generation; raw document text is not copied into content history. */

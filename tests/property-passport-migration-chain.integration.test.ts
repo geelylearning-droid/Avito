@@ -351,7 +351,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       const complexId = "complex-" + randomUUID();
       const buildingOneId = "building-one-" + randomUUID();
       const buildingTwoId = "building-two-" + randomUUID();
-      const lotOneId = "lot-one-" + randomUUID();
+      const lotOneId = randomUUID();
       const lotTwoId = "lot-two-" + randomUUID();
       const sourceId = "source-" + randomUUID();
       const facts = [
@@ -738,10 +738,9 @@ test("full migration chain installs cleanly and passport registry is immutable/i
 
         // Successful HTTP edit/re-review against PostgreSQL: immutable source approval
         // remains attached to the original version and is never inherited by its successor.
-        const editLotPropertyId = randomUUID();
         const editLotProperty: Property = {
           ...property,
-          id: editLotPropertyId,
+          id: lotOneId,
           complex: "Synthetic multi-phase complex",
           areaM2: 42.6,
           provenance: { area: { source: "operator", sourceRecordId: "SYN-LOT-AREA",
@@ -750,7 +749,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         const approvedEditSourceId = randomUUID();
         const approvedEditSource: ContentVersion = {
           id: approvedEditSourceId,
-          propertyId: editLotPropertyId,
+          propertyId: lotOneId,
           title: "Approved source title",
           description: "Approved source description.",
           sellingPoints: [],
