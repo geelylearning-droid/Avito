@@ -3168,8 +3168,10 @@ const server = createServer(async (req, res) => {
             : undefined,
           usedFacts: content.claims.map(claim => claim.claim),
         })),
-        publicationReady: variants.some(v => v.content.complianceStatus === "PASSED"),
-        note: "Черновики не публикуются. Перед публикацией обязательна проверка сотрудником.",
+        copyChecksPassed: variants.some(v => v.content.complianceStatus === "PASSED"),
+        managerDecision: "NOT_REVIEWED",
+        publicationReady: false,
+        note: "Черновики не одобрены менеджером и не разрешены к публикации. Автоматические проверки не заменяют отдельное решение сотрудника.",
       });
       return;
     }
