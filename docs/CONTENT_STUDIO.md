@@ -1,4 +1,6 @@
-# Content Studio
+# Content Studio — legacy feature reference
+
+> This document contains earlier feature and setup descriptions. It is not the authoritative description of the current passport-first manager workflow; some sections describe legacy flows, including manual variant comparison and local OpenAI setup. For current scope and decisions, read [Project context](PROJECT_CONTEXT.md), [Roadmap](ROADMAP.md), and [New-build Listing & Gallery Standard](NEWBUILD_LISTING_AND_GALLERY_STANDARD.md). Do not use this document to override current manager UX decisions.
 
 ## Рабочий интерфейс подготовки объявлений
 

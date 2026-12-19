@@ -1,4 +1,6 @@
-# Content Studio — acceptance status
+# Content Studio — acceptance evidence log
+
+> **Historical/evidence document, not the live project brief or task queue.** It contains chronological implementation notes and CI references. Do not read it end-to-end at the start of each cycle. Current product state and priorities are in [Project context](PROJECT_CONTEXT.md) and [Roadmap](ROADMAP.md). Some early entries may describe intermediate UI states later superseded; use current code and authoritative product decisions when they conflict.
 
 Updated: 2026-12-19
 

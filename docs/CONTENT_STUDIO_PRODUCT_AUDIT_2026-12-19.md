@@ -1,4 +1,6 @@
-# Content Studio product audit — 2026-12-19
+# Content Studio product audit — historical snapshot (2026-12-19)
+
+> **Snapshot, not a live backlog.** This audit records findings at a point in time and includes earlier gaps that may since have been addressed. Do not treat every historical P0/P1 item as open. Current priorities and status are maintained in [Project context](PROJECT_CONTEXT.md) and [Roadmap](ROADMAP.md).
 
 ## Executive conclusion
 

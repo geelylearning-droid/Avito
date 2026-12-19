@@ -1,5 +1,7 @@
 # Architecture — AI-авитолог
 
+> **Current implementation boundary:** the active release is Content Studio MVP for passport-backed new-build listings. The Observe/Analyze/Decide/Act/Measure vision below describes the long-term agency platform, not the current scope or permission to build integrations/autonomous actions. For current scope and priorities, follow [Project context](PROJECT_CONTEXT.md) and [Roadmap](ROADMAP.md). For the mandatory delivery process, follow [Development method](DEVELOPMENT_METHOD.md).
+
 ## 1. Цель системы
 
 AI-авитолог — автономная система управления Avito как performance-каналом недвижимости, а не просто генератор объявлений.

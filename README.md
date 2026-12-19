@@ -2,6 +2,10 @@
 
 Репозиторий содержит backend и Content Studio для подготовки объявлений о недвижимости. Долгосрочная цель — агентский слой аналитики и принятия решений по Avito, но текущий продуктовый приоритет уже: **довести Content Studio до надёжного рабочего цикла менеджера для новостроек**.
 
+## С чего начинать
+
+Короткий актуальный контекст проекта находится в [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md). Карта документации — [docs/README.md](docs/README.md). Не нужно читать всю папку docs: открывай профильные документы только по задаче.
+
 ## Обязательный метод разработки
 
 Работа ведётся по единому обязательному [методу разработки](docs/DEVELOPMENT_METHOD.md): один законченный пользовательский сценарий за пакет, прямые изменения в main, связанные код/регрессии/документация вместе, проверка полного пакета и честная фиксация CI. Старые правила о ветке и PR на каждое изменение не применяются.
@@ -53,6 +57,7 @@
 - [Development method — mandatory](docs/DEVELOPMENT_METHOD.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Master Prompt](docs/MASTER_PROMPT.md)
+- [Project context](docs/PROJECT_CONTEXT.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Description Intelligence](docs/DESCRIPTION_INTELLIGENCE.md)
 - [Content Studio product audit](docs/CONTENT_STUDIO_PRODUCT_AUDIT_2026-12-19.md)
