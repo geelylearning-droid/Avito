@@ -162,3 +162,37 @@ test("OpenAI copywriter rejects incomplete required angle sets", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+test("OpenAI copywriter rejects strategy maps that invent a buyer need", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({
+    output_text: JSON.stringify({
+      variants: [{
+        angle: "FACT_FIRST",
+        title: "Квартира 42 м²",
+        description: "Площадь квартиры — 42 м².",
+        usedFactKeys: ["areaM2"],
+        strategyMap: {
+          buyerNeed: "Покупателю нужна гарантированная доходность",
+          primaryArgument: "Площадь для сравнения",
+          supportingFactKeys: ["areaM2"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала показать параметр",
+        },
+      }],
+    }),
+  }), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    await assert.rejects(
+      model.generate({
+        allowedFacts: { areaM2: 42 },
+        requiredAngles: ["FACT_FIRST"],
+        buyerBrief: { primaryGoal: "Найти первую квартиру", hardRequirements: ["Отдельная спальня"] },
+      }),
+      /No grounded copy variants passed validation/,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
