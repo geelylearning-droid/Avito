@@ -900,7 +900,7 @@ passportCopyResults.addEventListener("click",async(event)=>{
   const card=copyButton.closest("article");
   const value=kind==="title"?card?.querySelector("[data-passport-edit-title]")?.value:
    kind==="description"?card?.querySelector("[data-passport-edit-description]")?.value:
-   kind==="structured"?[...(card?.querySelectorAll("[data-structured-values] li")||[])].map(item=>item.textContent||"").join("\\n"):null;
+   kind==="structured"?[...(card?.querySelectorAll("[data-structured-values] li")||[])].map(item=>item.textContent||"").join("\n"):null;
   if(typeof value!=="string"||!value.trim())return;
   try{
    await navigator.clipboard.writeText(value.trim());
