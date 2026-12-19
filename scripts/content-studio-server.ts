@@ -1031,6 +1031,7 @@ function passportRenderCopyLotOptions(){
  passportRefreshCopyReadiness();
 }
 async function passportRefreshCopyReadiness(){
+ passportGenerationRequestSequence++;
  const requestId=++passportCopyReadinessRequest;
  const panel=document.getElementById("passport-copy-readiness");
  const button=document.getElementById("passport-copy-generate");
@@ -1334,8 +1335,8 @@ passportCopyResults.addEventListener("click",async(event)=>{
 });
 
 document.getElementById("passport-copy-generate").addEventListener("click",passportGenerateFromSelectedLot);
-document.getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;passportRefreshCopyReadiness();});
-document.getElementById("passport-copy-stage").addEventListener("change",()=>{passportGenerationRequestSequence++;passportRefreshCopyReadiness();});
+document.getElementById("passport-copy-lot").addEventListener("change",passportRefreshCopyReadiness);
+document.getElementById("passport-copy-stage").addEventListener("change",passportRefreshCopyReadiness);
 document.getElementById("passport-facts-version").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-scope").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-status").addEventListener("change",passportRefreshFactRegistry);
