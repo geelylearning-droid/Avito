@@ -1368,3 +1368,11 @@ For the current stage, when a choice arises between (a) deeper source verificati
 - Simplified the default fact card to show the fact, readable status, object scope, normalized value and source link. Technical provenance (raw value, extraction method/confidence, source authority/evidence class, locator, excerpt, observation/review timestamps and passport version) remains available in a collapsed details section.
 - No fact validation, source authority, applicability, or generation policy changed. This is a presentation-only simplification of the existing canonical fact registry.
 - Implementation `2cafff0eef183853ac984aeda9db6aa6569be0a0`; focused regression `d06083e6fbe20f1691073935490b87ae99c0d7ce`; Russian filter-label refinement `628ddc908f282a1fe919ca04e692212f0114dcf9`; regression `e132d457b6f776ea4473e4000dd8f1f8967ebab7`. GitHub Actions run `50517114340` (run #4795) passed repository sanity, TypeScript and the full test suite.
+
+## P1.74 — Discover and reopen saved passports from the primary workspace (2026-12-19)
+
+- Added a read-only authenticated `GET /api/property-passports` list route. It returns one latest immutable snapshot per passport, ordered by most recent update, with ЖК name, city, version, status and building/apartment counts. Pagination is bounded and validated.
+- Added `PostgresPropertyPassportStore.listLatestPassports`; the query selects the newest version per passport and never mutates passport history.
+- The passport-first workspace now loads a recent-passport selector and reuses the existing exact-ID open flow when a manager chooses an item. Manual ID entry remains available as a fallback. The list refreshes after passport creation.
+- Focused store and route regressions cover latest-version selection, pagination, manager-facing labels and reuse of the existing open path.
+- This removes the need to retain/copy a passport UUID just to reopen an existing ЖК. Repository CI verification is required; live PostgreSQL/browser acceptance remains deferred under the no-hosting constraint.
