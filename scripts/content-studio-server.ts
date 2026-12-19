@@ -375,14 +375,16 @@ syntheticDemoResults.addEventListener("click",async(event)=>{
   if(!(event.target instanceof Element))return;
   const reviewButton=event.target.closest("button[data-review-angle]");
   if(!reviewButton)return;
+  const card=reviewButton.closest("article[data-scenario-id]");
+  const scenarioId=card?.getAttribute("data-scenario-id");
   const angle=reviewButton.getAttribute("data-review-angle");
-  const descriptionField=syntheticDemoResults.querySelector('textarea[data-demo-description="'+angle+'"]');
-  const titleField=reviewButton.parentElement?.querySelector("h3[data-demo-title]");
-  const status=document.getElementById("demo-review-"+angle);
-  if(!angle||!descriptionField||!titleField||!status)return;
+  const descriptionField=card?.querySelector('textarea[data-demo-description="'+angle+'"]');
+  const titleField=card?.querySelector("h3[data-demo-title]");
+  const status=card?.querySelector("[data-demo-review-status]");
+  if(!scenarioId||!angle||!descriptionField||!titleField||!status)return;
   reviewButton.disabled=true;status.textContent="Повторно проверяем отредактированный текст…";
   try{
-    const response=await fetch("/api/synthetic-demo/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({angle,title:titleField.textContent||"",description:descriptionField.value})});
+    const response=await fetch("/api/synthetic-demo/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({scenarioId,angle,title:titleField.textContent||"",description:descriptionField.value})});
     const result=await response.json();if(!response.ok)throw new Error(result.error||"Повторная проверка не выполнена");
     const issues=result.critique?.issues||[];
     const blockers=result.newBuildAcceptance?.hardBlockers||[];
@@ -392,22 +394,25 @@ syntheticDemoResults.addEventListener("click",async(event)=>{
 });
 syntheticDemoButton.addEventListener("click",async()=>{
   syntheticDemoButton.disabled=true;
-  syntheticDemoStatus.textContent="Прогоняем фиктивные данные через существующие проверки…";
+  syntheticDemoStatus.textContent="Прогоняем три синтетических сценария через существующие проверки…";
   syntheticDemoResults.innerHTML="";
   try{
     const response=await fetch("/api/synthetic-demo",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
     const result=await response.json();
     if(!response.ok)throw new Error(result.error||"Демонстрация не выполнена");
-    syntheticDemoStatus.textContent=result.fixture.label+" · "+result.fixture.name+" · Задача покупателя: "+(result.fixture.buyerBrief?.primaryGoal||"не задана")+" · Черновики не сохранены, публикации нет.";
-    syntheticDemoResults.innerHTML=result.variants.map(v=>{
-      const blockers=v.newBuildAcceptance?.hardBlockers||[];
-      const issues=v.critique?.issues||[];
-      return '<article class="result"><div class="results-head"><h3>'+esc(labels[v.angle]||v.angle)+'</h3><span class="status">'+esc(v.complianceStatus)+'</span></div><h3 data-demo-title="true">'+esc(v.title)+'</h3><textarea data-demo-description="'+esc(v.angle)+'" rows="6" style="width:100%">'+esc(v.description)+'</textarea><button class="copy" type="button" data-review-angle="'+esc(v.angle)+'">Повторно проверить после правки</button><p class="hint" id="demo-review-'+esc(v.angle)+'">Текст можно отредактировать прямо здесь. Изменения не сохраняются.</p><p class="hint">Strategy map: '+esc(v.strategyMap?.primaryArgument||"не задан")+'</p><p class="hint">Факты: '+esc((v.usedFacts||[]).map(x=>x.claim).join(" · "))+'</p><p class="hint">Замечания критика: '+esc(issues.length?issues.map(x=>x.route+" / "+x.severity+" / "+x.reason).join(" | "):"нет")+'</p><p class="hint">Acceptance: '+esc(v.newBuildAcceptance?.status||"не применялся")+(blockers.length?" · блокеры: "+esc(blockers.join(", ")):"")+'</p></article>';
+    const cases=result.scenarios||[result];
+    syntheticDemoStatus.textContent="Проверено сценариев: "+cases.length+" · по три редакционных угла на каждый. Все данные вымышлены; черновики не сохраняются, публикации нет.";
+    syntheticDemoResults.innerHTML=cases.map(scenario=>{
+      const variants=scenario.variants.map(v=>{
+        const blockers=v.newBuildAcceptance?.hardBlockers||[];
+        const issues=v.critique?.issues||[];
+        return '<article class="result" data-scenario-id="'+esc(scenario.id)+'"><div class="results-head"><h3>'+esc(labels[v.angle]||v.angle)+'</h3><span class="status">'+esc(v.complianceStatus)+'</span></div><h3 data-demo-title="true">'+esc(v.title)+'</h3><textarea data-demo-description="'+esc(v.angle)+'" rows="6" style="width:100%">'+esc(v.description)+'</textarea><button class="copy" type="button" data-review-angle="'+esc(v.angle)+'">Повторно проверить после правки</button><p class="hint" data-demo-review-status>Текст можно отредактировать прямо здесь. Изменения не сохраняются.</p><p class="hint">Аргумент: '+esc(v.strategyMap?.primaryArgument||"не задан")+'</p><p class="hint">Факты: '+esc((v.usedFacts||[]).map(x=>x.claim).join(" · "))+'</p><p class="hint">Замечания критика: '+esc(issues.length?issues.map(x=>x.route+" / "+x.severity+" / "+x.reason).join(" | "):"нет")+'</p><p class="hint">Acceptance: '+esc(v.newBuildAcceptance?.status||"не применялся")+(blockers.length?" · блокеры: "+esc(blockers.join(", ")):"")+'</p></article>';
+      }).join("");
+      return '<section><h2 style="font-size:18px;margin:22px 0 6px">'+esc(scenario.name)+'</h2><p class="hint">Buyer Brief: '+esc(scenario.fixture.buyerBrief.primaryGoal)+'</p><div class="cards">'+variants+'</div></section>';
     }).join("");
   }catch(error){syntheticDemoStatus.textContent=error instanceof Error?error.message:"Ошибка демонстрации";}
   finally{syntheticDemoButton.disabled=false;}
 });
-
 
 
 function rubles(kopecks){return new Intl.NumberFormat("ru-RU",{style:"currency",currency:"RUB",maximumFractionDigits:0}).format(kopecks/100)}
@@ -2379,13 +2384,15 @@ const server = createServer(async (req, res) => {
       if (!isLoopbackHost) { sendJson(res, 403, { error: "Синтетическая демонстрация доступна только на локальном loopback-сервере." }); return; }
       const raw = await readBody(req, 10_000);
       if (!isObject(raw) ||
+          (raw.scenarioId !== undefined && !["first-home", "family", "investor-incomplete"].includes(String(raw.scenarioId))) ||
           !["FACT_FIRST", "LIFESTYLE", "INVESTMENT"].includes(String(raw.angle)) ||
           typeof raw.title !== "string" || !raw.title.trim() ||
           typeof raw.description !== "string" || !raw.description.trim()) {
-        sendJson(res, 400, { error: "Передайте угол, заголовок и текст для повторной проверки." }); return;
+        sendJson(res, 400, { error: "Передайте сценарий, угол, заголовок и текст для повторной проверки." }); return;
       }
       try {
         const result = await reviewSyntheticContentStudioEdit({
+          scenarioId: raw.scenarioId as "first-home" | "family" | "investor-incomplete" | undefined,
           angle: raw.angle as "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT",
           title: raw.title,
           description: raw.description,
