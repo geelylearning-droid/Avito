@@ -843,7 +843,9 @@ async function passportGenerateFromSelectedLot(){
   }
   status.textContent="Создано вариантов: "+data.variants.length+" · паспорт v"+data.passportVersion+" · сохранено: "+(data.saved?"да":"нет")+" · проверка текста пройдена: "+(data.publicationReady?"да":"нет")+" · публикация требует отдельного подтверждения сотрудника.";
   const issueCards=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.severity)+' · '+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
-  results.innerHTML=issueCards+(data.variants||[]).map(variant=>'<article class="result" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'"><div class="result-top"><strong>'+esc(variant.angle)+'</strong><span class="verdict '+(variant.complianceStatus==="PASSED"?"ok":"review")+'">'+esc(variant.complianceStatus)+'</span></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(variant.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div><button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button><p class="hint" data-passport-edit-status>Изменения сохраняются отдельной версией только после повторной проверки.</p>'+(variant.strategyMap?'<details><summary>Стратегия продажи</summary><p><strong>Задача покупателя:</strong> '+esc(variant.strategyMap.buyerNeed||"не задана")+'</p><p><strong>Основной аргумент:</strong> '+esc(variant.strategyMap.primaryArgument)+'</p><p><strong>Подтверждающие факты:</strong> '+esc((variant.strategyMap.supportingFactKeys||[]).join(", "))+'</p><p><strong>Возражение:</strong> '+esc(variant.strategyMap.objectionAddressed||"не выбрано")+'</p><p><strong>Логика текста:</strong> '+esc(variant.strategyMap.narrativeLogic)+'</p></details>':"")+'<details><summary>Факты и источники ('+variant.usedFacts.length+')</summary>'+(variant.usedFacts||[]).map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance.sourceRecordId||"")+' · '+esc(item.provenance.evidenceReference||"")+'</p>').join("")+'</details>'+'<ul class="issues">'+renderCriticIssues(variant.critique,data.saved)+'</ul>'+passportRenderNewBuildAcceptance(variant.newBuildAcceptance,variant.critique?.angleConformance)+'</article>').join("");
+  const structured=data.displayedCharacteristics||[];
+  const structuredCard='<article class="result" data-structured-characteristics><h3>Характеристики для Avito</h3><p class="hint">Эти значения получены из подтверждённых фактов выбранной квартиры. Переносите их в структурированные поля объявления, а не дублируйте все значения в описании.</p><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>';
+  results.innerHTML=issueCards+structuredCard+(data.variants||[]).map(variant=>'<article class="result" data-version-id="'+esc(variant.id||"")+'" data-angle="'+esc(variant.angle)+'"><div class="result-top"><strong>'+esc(variant.angle)+'</strong><span class="verdict '+(variant.complianceStatus==="PASSED"?"ok":"review")+'">'+esc(variant.complianceStatus)+'</span></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(variant.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div><button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button><div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button></div><p class="hint" data-passport-edit-status>Изменения сохраняются отдельной версией только после повторной проверки.</p>'+(variant.strategyMap?'<details><summary>Стратегия продажи</summary><p><strong>Задача покупателя:</strong> '+esc(variant.strategyMap.buyerNeed||"не задана")+'</p><p><strong>Основной аргумент:</strong> '+esc(variant.strategyMap.primaryArgument)+'</p><p><strong>Подтверждающие факты:</strong> '+esc((variant.strategyMap.supportingFactKeys||[]).join(", "))+'</p><p><strong>Возражение:</strong> '+esc(variant.strategyMap.objectionAddressed||"не выбрано")+'</p><p><strong>Логика текста:</strong> '+esc(variant.strategyMap.narrativeLogic)+'</p></details>':"")+'<details><summary>Факты и источники ('+variant.usedFacts.length+')</summary>'+(variant.usedFacts||[]).map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance.sourceRecordId||"")+' · '+esc(item.provenance.evidenceReference||"")+'</p>').join("")+'</details>'+'<ul class="issues">'+renderCriticIssues(variant.critique,data.saved)+'</ul>'+passportRenderNewBuildAcceptance(variant.newBuildAcceptance,variant.critique?.angleConformance)+'</article>').join("");
  wireCriticFeedback(results);
  }catch(error){status.textContent=error.message||"Не удалось создать объявление.";}
  finally{button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0;}
@@ -891,7 +893,25 @@ document.getElementById("passport-facts-refresh").addEventListener("click",passp
 
 const passportCopyResults=document.getElementById("passport-copy-results");
 passportCopyResults.addEventListener("click",async(event)=>{
- const button=event.target instanceof Element?event.target.closest("button[data-passport-edit-review]"):null;
+ const target=event.target instanceof Element?event.target:null;
+ const copyButton=target?.closest("button[data-copy-passport]");
+ if(copyButton){
+  const kind=copyButton.getAttribute("data-copy-passport");
+  const card=copyButton.closest("article");
+  const value=kind==="title"?card?.querySelector("[data-passport-edit-title]")?.value:
+   kind==="description"?card?.querySelector("[data-passport-edit-description]")?.value:
+   kind==="structured"?[...(card?.querySelectorAll("[data-structured-values] li")||[])].map(item=>item.textContent||"").join("\\n"):null;
+  if(typeof value!=="string"||!value.trim())return;
+  try{
+   await navigator.clipboard.writeText(value.trim());
+   const previous=copyButton.textContent;copyButton.textContent="Скопировано";setTimeout(()=>{copyButton.textContent=previous||"Скопировать";},1400);
+  }catch(error){
+   const status=card?.querySelector("[data-passport-edit-status]");
+   if(status)status.textContent="Не удалось скопировать автоматически. Выделите текст вручную.";
+  }
+  return;
+ }
+ const button=target?.closest("button[data-passport-edit-review]");
  if(!button)return;
  const card=button.closest("article[data-version-id]");
  const status=card?.querySelector("[data-passport-edit-status]");
@@ -2392,6 +2412,7 @@ const server = createServer(async (req, res) => {
           selectedLotId: result.selectedLotId,
           intakeStatus: result.intakeStatus,
           issues: result.issues,
+          displayedCharacteristics: result.input?.displayedCharacteristics ?? [],
           model: modelName,
           generatedAt: new Date().toISOString(),
           saved,
