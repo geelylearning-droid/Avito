@@ -5,10 +5,72 @@ import { analyzeDescriptionIntelligence, type BuyerBriefInput, type DescriptionI
 import { evaluateNewBuildCopyAcceptance, type NewBuildCopyAcceptanceReport } from "./newbuild-copy-acceptance.js";
 import { isVerifiedFactExpressedInText } from "./semantic-intelligence.js";
 
+export type CritiqueRepairStage =
+  | "FACTS_AND_PROVENANCE"
+  | "BUYER_STRATEGY"
+  | "OFFER_AND_CTA"
+  | "STRUCTURE"
+  | "LANGUAGE"
+  | "COMPLIANCE"
+  | "HUMAN_REVIEW";
+
 export interface CritiqueIssue {
   code: string;
   severity: "INFO" | "REVIEW" | "BLOCK";
   message: string;
+  repairStage: CritiqueRepairStage;
+  recommendedAction: string;
+}
+
+/**
+ * Routes an editorial finding to the part of the existing workflow that can
+ * actually fix it. This is diagnostic guidance, not an automatic mutation.
+ */
+export function routeCritiqueIssue(code: string): Pick<CritiqueIssue, "repairStage" | "recommendedAction"> {
+  if (/^(?:unsupported_|unmatched_numeric_claim|contradictory_verified_fact|unverified_descriptor_claim|unsupported_semantic_terms|ungrounded_semantic_claim|ai_as_fact_source|claim_not_mentioned)/.test(code)) {
+    return {
+      repairStage: "FACTS_AND_PROVENANCE",
+      recommendedAction: "Вернитесь к паспорту и claim ledger: проверьте scope, источник и точное значение. Удалите claim или запросите недостающее подтверждение; не исправляйте фактический пробел рекламной формулировкой.",
+    };
+  }
+  if (/^(?:hook_missing|hook_not_grounded|buyer_)/.test(code)) {
+    return {
+      repairStage: "BUYER_STRATEGY",
+      recommendedAction: "Пересмотрите Buyer Brief и Strategy Map: выберите одну подтверждённую потребность и аргумент, который действительно её поддерживает. Не придумывайте мотив покупателя.",
+    };
+  }
+  if (/^(?:cta_|lead_magnet_)/.test(code)) {
+    return {
+      repairStage: "OFFER_AND_CTA",
+      recommendedAction: "Проверьте доступный и одобренный deliverable. Оставьте одно конкретное действие в чате; не обещайте отсутствующий материал или срок отправки.",
+    };
+  }
+  if (/^(?:characteristics_description_overlap|long_sentences|long_paragraphs|average_sentence_length|multiple_cta)/.test(code)) {
+    return {
+      repairStage: "STRUCTURE",
+      recommendedAction: "Перестройте порядок и объём текста: уберите повтор характеристик, разделите перегруженные предложения и оставьте только самостоятельные аргументы.",
+    };
+  }
+  if (/^(?:semantic_stuffing|filler_language|empty_adjective_density|excessive_exclamations|title_promotional_or_empty_language|title_all_caps|title_repeated_keywords)/.test(code)) {
+    return {
+      repairStage: "LANGUAGE",
+      recommendedAction: "Отредактируйте формулировки: удалите пустые эпитеты, клише и искусственное усиление. Сохраните естественный голос и конкретные подтверждённые детали.",
+    };
+  }
+  if (/^(?:external_contact_or_url|title_contact_or_url|title_empty|title_too_long|title_price_should_use_price_field|unverified_promotional_title)/.test(code)) {
+    return {
+      repairStage: "COMPLIANCE",
+      recommendedAction: "Исправьте нарушение формата или площадочных ограничений. Не переносите контакты и цену в запрещённые поля; повторно проверьте карточку перед публикацией.",
+    };
+  }
+  return {
+    repairStage: "HUMAN_REVIEW",
+    recommendedAction: "Проведите ручную редакторскую диагностику. Не запускайте автоматическое переписывание, пока причина и правильный этап исправления не определены.",
+  };
+}
+
+function createCritiqueIssue(code: string, severity: CritiqueIssue["severity"], message: string): CritiqueIssue {
+  return { code, severity, message, ...routeCritiqueIssue(code) };
 }
 
 export type CopyAngle = "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT";
@@ -135,14 +197,12 @@ export function critiqueCopy(
   const newBuildAcceptance = options.newBuild
     ? evaluateNewBuildCopyAcceptance({ content, facts, ...(options.buyerBrief ? { buyerBrief: options.buyerBrief } : {}), ...(options.leadMagnetAssets ? { leadMagnetAssets: options.leadMagnetAssets } : {}) })
     : undefined;
-  const issues: CritiqueIssue[] = validation.issues.map((code) => ({
-    code,
-    severity: validation.status === "BLOCKED" ? "BLOCK" : "REVIEW",
-    message: code,
-  }));
+  const issues: CritiqueIssue[] = validation.issues.map((code) =>
+    createCritiqueIssue(code, validation.status === "BLOCKED" ? "BLOCK" : "REVIEW", code),
+  );
   for (const issue of intelligence.quality.issues) {
     if (!issues.some((existing) => existing.code === issue.code)) {
-      issues.push({ code: issue.code, severity: issue.severity, message: issue.message });
+      issues.push(createCritiqueIssue(issue.code, issue.severity, issue.message));
     }
   }
   for (const issue of intelligence.factIntegrity.issues) {
@@ -154,11 +214,11 @@ export function critiqueCopy(
   // generation critique: synthetic/incomplete inputs are valid for copy QA.
   // The content pipeline still applies this report as a hard publication gate.
   if (content.description.trim().length < 80) {
-    issues.push({
-      code: "description_thin",
-      severity: "REVIEW",
-      message: "Описание слишком короткое для полноценной карточки; требуется редакторская проверка.",
-    });
+    issues.push(createCritiqueIssue(
+      "description_thin",
+      "REVIEW",
+      "Описание слишком короткое для полноценной карточки; требуется редакторская проверка.",
+    ));
   }
 
   const verdict = issues.some((x) => x.severity === "BLOCK")
