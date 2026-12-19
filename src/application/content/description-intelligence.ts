@@ -30,6 +30,8 @@ export interface ReadyLeadMagnet {
     ownerId: string;
     rightsStatus: "CONFIRMED" | "PENDING" | "DENIED" | "UNKNOWN";
     approvalStatus: "APPROVED" | "PENDING" | "REJECTED";
+    approvedBy?: string;
+    approvedAt?: string;
     validUntil: string;
     deliveryChannels: readonly ("AVITO_CHAT" | "EMAIL" | "OTHER")[];
     sla: {
@@ -50,7 +52,10 @@ export function isOperationallyReadyLeadMagnet(asset: ReadyLeadMagnet, asOf = ne
       !asset.deliverySla?.trim() || !asset.deliverableSummary?.trim() ||
       !evidence || evidence.syntheticOnly === true ||
       !evidence.passportMediaId.trim() || !evidence.passportArtifactId.trim() ||
-      !evidence.ownerId.trim() || !evidence.sla.confirmedBy.trim() ||
+      !evidence.ownerId.trim() || !evidence.approvedBy?.trim() ||
+      !Number.isFinite(Date.parse(evidence.approvedAt ?? "")) ||
+      Date.parse(evidence.approvedAt ?? "") > Date.parse(asOf) ||
+      !evidence.sla.confirmedBy.trim() ||
       !evidence.sla.processRef.trim() ||
       !Number.isFinite(Date.parse(evidence.sla.confirmedAt)) ||
       Date.parse(evidence.sla.confirmedAt) > Date.parse(asOf) ||
