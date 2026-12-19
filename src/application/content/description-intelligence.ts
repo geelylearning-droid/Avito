@@ -787,7 +787,7 @@ function analyzeQuality(
   const description = content.description.trim();
   const sentences = description.split(/[.!?]+/).map((part) => part.trim()).filter(Boolean);
   const firstSentence = sentences[0] ?? "";
-  const openingIsQuestion = /^[^.!?]*\\?/.test(description);
+  const openingIsQuestion = /^[^.!?]*\?/.test(description);
   const trusted = facts.filter(isTrusted);
   const opening = firstSentence.slice(0, 220);
   const hookIsFactBased = trusted.some((fact) => isVerifiedFactExpressedInText(fact, opening));
