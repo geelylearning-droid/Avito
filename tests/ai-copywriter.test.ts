@@ -973,11 +973,24 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
   assert.ok(priceOnly.angleConformance?.checks
     .some((check) => check.id === "FINANCIAL_CONTEXT" && !check.passed));
 
-  const honestGap = critiqueCopy(
+  const missingBuyerBrief = critiqueCopy(
     { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде и эксплуатационных расходах нет, поэтому доходность без отдельного расчёта оценить нельзя." },
     facts,
     undefined,
     { angle: "INVESTMENT" },
+  );
+  assert.equal(missingBuyerBrief.angleConformance?.status, "REVIEW");
+  assert.ok(missingBuyerBrief.angleConformance?.checks
+    .some((check) => check.id === "BUYER_GOAL_SUPPORTS_INVESTMENT_ANGLE" && !check.passed));
+
+  const honestGap = critiqueCopy(
+    { ...base!.content, description: "Цена квартиры — 6 450 000 ₽. Данных об аренде и эксплуатационных расходах нет, поэтому доходность без отдельного расчёта оценить нельзя." },
+    facts,
+    undefined,
+    {
+      angle: "INVESTMENT",
+      buyerBrief: { primaryGoal: "Понять, достаточно ли исходных параметров для финансового анализа" },
+    },
   );
   assert.equal(honestGap.angleConformance?.status, "PASS");
 });
