@@ -237,6 +237,29 @@ test("surfaces media rights as an advisory owner decision", () => {
   assert.ok(report.issues.some((issue) => issue.code === "media_rights_not_confirmed" && issue.severity === "REVIEW"));
 });
 
+
+test("malformed optional media remains advisory and does not block the passport", () => {
+  const input = draft();
+  const report = validatePropertyPassportDraft({
+    ...input,
+    media: [{
+      id: "media-optional",
+      subjectScope: "LOT" as const,
+      subjectId: "missing-lot",
+      kind: "PRESENTATION" as const,
+      sourceId: "missing-source",
+      artifactId: "missing-artifact",
+      rightsStatus: "UNKNOWN" as const,
+      capturedAt: "not-a-date",
+      leadMagnet: { deliverableSummary: "Подробная презентация ЖК" },
+    }],
+  });
+  assert.equal(report.status, "NEEDS_REVIEW");
+  for (const code of ["media_scope_or_source_invalid", "media_artifact_missing", "media_rights_not_confirmed", "media_date_invalid"]) {
+    assert.ok(report.issues.some((issue) => issue.code === code && issue.severity === "REVIEW"), code);
+  }
+});
+
 test("allows an explicitly unknown fact without inventing a normalized value", () => {
   const input = draft();
   const report = validatePropertyPassportDraft({
