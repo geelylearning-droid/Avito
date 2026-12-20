@@ -35,7 +35,7 @@ test("downloads discovered same-origin DOCX documents as durable passport artifa
   assert.equal(artifact?.originUrl, `${origin}/documents/project-passport.docx`);
   assert.equal(artifact?.mediaType, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
   const raw = result.rawArtifacts.find(item => item.artifactId === artifact?.id);
-  assert.deepEqual(raw?.content, bytes);
+  assert.deepEqual(new Uint8Array(raw?.content ?? []), bytes);
   assert.equal(raw?.fileName, "project-passport.docx");
   assert.equal(raw?.uploadedBy, "manager-1");
 });
