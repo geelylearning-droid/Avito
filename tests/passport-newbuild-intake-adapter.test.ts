@@ -762,6 +762,16 @@ test("passport generation does not request investment copy for an owner-occupier
   const version = versionFromPassport({
     ...snapshot,
     schemaVersion: "1.1",
+    applicability: [{
+      id: "app-complex-name-lot-1",
+      factId: "fact-complex-1",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-1",
+      rationale: "Synthetic fixture: complex identity is explicitly linked to this lot.",
+      reviewedBy: "test-operator",
+      reviewedAt: timestamp,
+    }],
     evidence: [...snapshot.evidence, {
       id: "evidence-4",
       sourceId: "source-2",
