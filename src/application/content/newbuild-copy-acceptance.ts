@@ -183,13 +183,6 @@ export function evaluateNewBuildCopyAcceptance(input: {
       const fact = facts.find((candidate) => candidate.key === key && trusted(candidate));
       return factExpressed(fact, opening);
     }));
-  const availableLocationFact = ["school", "kindergarten", "stop"].some((key) => !!required.get(key));
-  const availableRequiredFieldsExpressed =
-    (!required.get("delivery") || deliveryExpressed) &&
-    (!required.get("deal") || dealExpressed) &&
-    (!required.get("finish") || finishExpressed) &&
-    (!required.get("price") || priceExpressed) &&
-    (!availableLocationFact || locationExpressed);
   const ctaText = extractCtaSentences(description).join(" ");
   const ctaActionCount = countPrimaryCtaActions(ctaText);
   const ctaExactlyOne = ctaActionCount === 1 && intelligence.quality.cta.isFinal;
@@ -211,6 +204,13 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const priceExpressed = factExpressed(required.get("price"), description);
   const locationExpressed = ["school", "kindergarten", "stop"]
     .some((key) => factExpressed(required.get(key), description));
+  const availableLocationFact = ["school", "kindergarten", "stop"].some((key) => !!required.get(key));
+  const availableRequiredFieldsExpressed =
+    (!required.get("delivery") || deliveryExpressed) &&
+    (!required.get("deal") || dealExpressed) &&
+    (!required.get("finish") || finishExpressed) &&
+    (!required.get("price") || priceExpressed) &&
+    (!availableLocationFact || locationExpressed);
   const monthlyPaymentFact = factByAliases(facts, ["monthlyPaymentRubles", "monthlyPayment", "paymentAmount", "mortgagePayment"]);
   const paymentClaimed = selectedAsset?.kind === "PAYMENT_CALCULATION" || /(?:плат[её]ж|ежемесячн[а-яё]*\s+плат[её]ж)[^.!?\n]{0,80}\d[^.!?\n]{0,40}(?:₽|руб)/i.test(description);
   const paymentInputs = ["bank", "mortgageBank", "rate", "interestRate", "downPayment", "downPaymentPercent", "loanTerm", "mortgageTerm", "loanAmount", "monthlyPaymentRubles", "monthlyPayment", "paymentAmount", "paymentType", "calculationDate"];
