@@ -13,6 +13,7 @@ test("passport variant cards keep editorial notes optional and collapsed", () =>
   assert.ok(!renderer.includes("data-passport-edit-readiness"), "the card must not expose a readiness state");
   assert.ok(renderer.includes("data-passport-edit-issue-summary"), "editorial notes retain a stable update target");
   assert.ok(renderer.includes("'<details><summary>Редакторские заметки"), "critic notes are collapsed by default");
+  assert.ok(renderer.includes('<details style="margin-top:10px"><summary>Логика подачи и аргументы</summary>'), "strategy reasoning remains available but collapsed by default");
 });
 
 

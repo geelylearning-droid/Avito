@@ -115,7 +115,7 @@ The existing deterministic copy pipeline remains the owner of generation:
 - generated claims must map to the selected LOT or explicitly allowed parent-scope facts;
 - existing new-build acceptance and seven-dimension Description Intelligence remain the quality gates.
 
-The operations skill does not generate another description, invent property fields or replace the acceptance report. A synthetic presentation asset in a test fixture is not evidence that a real presentation exists.
+The operations skill does not generate another description, invent property fields or replace editorial diagnostics. A synthetic presentation asset in a test fixture is not evidence that a real presentation exists.
 
 ### 2. Simulated card audit
 

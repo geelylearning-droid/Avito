@@ -1075,11 +1075,11 @@ function passportRenderCopyVariant(variant,saved,context={}){
   '<div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать всё для Avito</button>'+'</div>'+
   '<details class="facts"><summary>Характеристики для Avito ('+(context.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(context.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details>'+
   '<p class="hint" data-passport-edit-status>Изменения можно сохранить отдельной версией в любой момент.</p>'+
-  '<section><h4>Аргумент для покупателя</h4><p>'+esc(strategy.primaryArgument||"Не задано в стратегии исходного черновика.")+'</p>'+
+  '<details style="margin-top:10px"><summary>Логика подачи и аргументы</summary><section><h4>Аргумент для покупателя</h4><p>'+esc(strategy.primaryArgument||"Не задано в стратегии исходного черновика.")+'</p>'+
   '<p><strong>Задача покупателя:</strong> '+esc(strategy.buyerNeed||"не указана")+'</p>'+
   '<p><strong>Возражение:</strong> '+esc(strategy.objectionAddressed||"не выбрано")+'</p>'+
   '<p><strong>Логика подачи:</strong> '+esc(strategy.narrativeLogic||"не описана")+'</p>'+
-  (supportingFacts?'<p><strong>Факты, на которых держится аргумент:</strong></p><ul>'+supportingFacts+'</ul>':'<p><strong>Факты, на которых держится аргумент:</strong> не указаны в исходной стратегии.</p>')+'</section>'+
+  (supportingFacts?'<p><strong>Факты, на которых держится аргумент:</strong></p><ul>'+supportingFacts+'</ul>':'<p><strong>Факты, на которых держится аргумент:</strong> не указаны в исходной стратегии.</p>')+'</section></details>'+
   '<div data-passport-edit-issue-summary>'+issueSummary+'</div>'+
   '<details><summary>Все использованные факты и источники ('+facts.length+')</summary>'+
   facts.map(item=>'<p class="muted">'+esc(item.claim)+' · '+esc(item.provenance?.source||"источник не указан")+' · '+esc(item.provenance?.sourceRecordId||item.provenance?.evidenceReference||"ссылка на источник не указана")+'</p>').join("")+'</details>'+
