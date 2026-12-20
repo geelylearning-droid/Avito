@@ -12,7 +12,7 @@ test("passport generation never reports publication approval from automated chec
   assert.ok(route.includes('managerDecision: "NOT_REVIEWED"'), "a generated draft has no manager decision yet");
   assert.ok(route.includes("publicationReady: true"), "export availability must not be coupled to automated acceptance");
   assert.ok(route.includes("variant.content.complianceStatus === \"PASSED\""), "editorial quality remains separately reported");
-  assert.ok(source.includes("автопроверки пройдены: "), "the manager-facing status must use the accurate automated-check label");
+  assert.ok(source.includes("Система выбрала основной черновик"), "the operator sees the system-selected primary draft rather than an approval workflow");
   assert.ok(!source.includes("решение менеджера: не принято"), "the operator UI must not ask for a manager decision");
 });
 
