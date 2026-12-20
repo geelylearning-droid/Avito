@@ -21,12 +21,7 @@ A generic brochure or presentation is not automatically a strong magnet. The sys
 
 ### Current MVP selection rule — owner decision
 
-For NEW_BUILD, the system automatically selects one concrete buyer benefit in this order:
-1. Detailed ЖК presentation or an evidence-based catalogue of Voronezh developers.
-2. The best currently available mortgage comparison/calculation, once its live data is connected.
-3. Real viewing booking, once an actual schedule and fulfilment process is connected.
-
-The manager does not choose offers or run A/B tests. In the current MVP, a presentation attached to the exact passport scope with a concise buyer-benefit description is sufficient; no separate passport approval, rights-confirmation form, owner assignment or delivery SLA is required. The model may use attached project context to express why the presentation is useful, but must not invent its contents or promise a delivery time. If no qualifying offer is attached, omit the lead magnet or use a truthful ordinary chat CTA. Never block generation, editing, saving or export.
+For every selling NEW_BUILD listing, the primary and mandatory lead magnet is the detailed presentation of the advertised ЖК. The final copy must contain exactly one Avito-chat CTA offering that presentation, regardless of whether a file, approval, owner assignment or delivery SLA is attached. The owner is responsible for preparing and delivering it; the generator must not decide whether it exists, inspect readiness metadata, invent its contents or promise a delivery time. Mortgage calculation/approval and viewing are secondary offers only when their real data, process and availability are supplied; they never replace the presentation CTA. This is a copy requirement, not a generation/export gate.
 
 
 
@@ -61,13 +56,13 @@ Post-purchase material may be useful for nurture and service, but it is usually 
 
 ## Owner-defined default offer order for NEW_BUILD
 
-Use this hierarchy before consulting the broader buyer-outcome library below. It is the product owner's explicit choice, not a generic brainstorm:
+Use this owner-defined hierarchy. The primary offer is not selected by the generator:
 
-1. Detailed presentation of the advertised ЖК or a current, evidence-based Voronezh developer catalogue.
-2. Comparison/calculation of the best currently available mortgage offer for the buyer's evidenced situation.
-3. Real viewing booking, only with confirmed property access, a responsible person and an actual time slot.
+1. Detailed presentation of the advertised ЖК — mandatory in every selling NEW_BUILD listing, regardless of asset metadata.
+2. Mortgage comparison/calculation or approval — secondary, only when current data and a real fulfilment process exist.
+3. Viewing appointment — secondary, only when property access and an actual slot/process are confirmed.
 
-Select one offer only. The system chooses; the manager does not compare options or run A/B tests. The broader library below contains research candidates, not permission to invent extra default CTAs. A specific deliverable may be promised when its exact asset is attached to the passport and the buyer benefit is described. A delivery timeframe may be mentioned only if supplied. This is an optional offer-quality rule, not a prerequisite for creating or exporting the listing. Current MVP simplicity rule: a presentation is configured by attaching the exact passport artifact and describing what the buyer receives. No separate passport approval, owner confirmation, rights checklist or delivery SLA is required; the owner is responsible for choosing the asset. Catalogue, mortgage service and viewing booking remain future offers until their data/process sources are connected. Never guarantee mortgage approval or imply a viewing slot exists without confirmation.
+The manager does not choose offers or run A/B tests. The final listing contains exactly one CTA: offer the detailed ЖК presentation through Avito chat. Do not add competing actions. The owner prepares and delivers the presentation; do not invent its contents or timing. Optional secondary offers never replace the presentation. This is a copy requirement, not a generation, editing, saving or export gate.
 
 ## 4. Lead-magnet library by buyer outcome
 
@@ -247,7 +242,7 @@ A magnet is READY only when:
 - channel, delivery process and realistic SLA are confirmed;
 - material caveats and exclusions are visible.
 
-If the offer is not configured, omit that offer from the copy and use a truthful ordinary CTA or no CTA. A missing lead magnet may be noted as optional setup information, but it must never mark the listing NOT_READY or block generation, editing, saving or export. Do not promise the magnet as an available deliverable until its exact asset is attached.
+For NEW_BUILD, the detailed ЖК presentation CTA is mandatory even when no asset metadata is attached; its preparation and delivery belong to the owner. Do not invent its contents or timing. For all other optional magnets, omit unsupported deliverables and use only a truthful available next step. Missing optional assets never mark a draft NOT_READY or block generation, editing, saving or export.
 
 ## 7. Avito delivery profile
 
