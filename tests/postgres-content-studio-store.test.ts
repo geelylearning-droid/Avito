@@ -120,7 +120,7 @@ test("content studio marks approved history versions stale when their passport s
   assert.equal(versions.find(item=>item.id==="current-version")?.passportSourceCurrent,true);
 });
 
-test("content studio refuses manager approval when automated checks are not ready", async () => {
+test("owner decision can be recorded regardless of automated check status", async () => {
   const calls: string[] = [];
   const client = {
     async query(sql:string) {
@@ -135,14 +135,12 @@ test("content studio refuses manager approval when automated checks are not read
   };
   const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
   const store = new PostgresContentStudioStore(db);
-  await assert.rejects(
-    store.recordOperatorReview({contentVersionId:"version-id",decision:"APPROVED",rationale:"Проверено менеджером",reviewerLabel:"Менеджер"}),
-    /статус PASSED/,
-  );
-  assert.equal(calls.some(sql=>sql.includes("INSERT INTO content_operator_reviews")),false);
+  const review = await store.recordOperatorReview({contentVersionId:"version-id",decision:"APPROVED",rationale:"Проверено менеджером",reviewerLabel:"Менеджер"});
+  assert.equal(review.decision,"APPROVED");
+  assert.equal(calls.some(sql=>sql.includes("INSERT INTO content_operator_reviews")),true);
 });
 
-test("content studio records manager approval only for PASSED and READY versions without blockers", async () => {
+test("owner decision is stored without automated readiness or passport freshness gates", async () => {
   const calls: string[] = [];
   const client = {
     async query(sql:string,params?:unknown[]) {
@@ -162,14 +160,12 @@ test("content studio records manager approval only for PASSED and READY versions
     contentVersionId:"version-id",decision:"APPROVED",rationale:"Проверено менеджером",reviewerLabel:"Менеджер",
   });
   assert.equal(review.decision,"APPROVED");
-  assert.ok(calls.some(sql=>sql.includes("pg_advisory_xact_lock")));
-  assert.ok(calls.some(sql=>sql.includes("SELECT MAX(version) AS latest_version")));
   assert.ok(calls.some(sql=>sql.includes("INSERT INTO content_operator_reviews")));
   assert.equal(calls[0],"BEGIN");
   assert.equal(calls.at(-1),"COMMIT");
 });
 
-test("content studio blocks approval when a newer passport version supersedes the generated source", async () => {
+test("a newer passport version does not block the owner's decision", async () => {
   const calls: Array<{sql:string;params?:unknown[]}> = [];
   const client = {
     async query(sql:string,params?:unknown[]) {
@@ -185,20 +181,17 @@ test("content studio blocks approval when a newer passport version supersedes th
   };
   const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
   const store = new PostgresContentStudioStore(db);
-  await assert.rejects(
-    store.recordOperatorReview({
-      contentVersionId:"version-id",decision:"APPROVED",
-      rationale:"Проверено менеджером по исходному паспорту",reviewerLabel:"Менеджер",
-    }),
-    /изменилась версия паспорта/i,
-  );
-  assert.ok(calls.some(call=>call.sql.includes("pg_advisory_xact_lock") && call.params?.[0]==="passport-1"));
-  assert.ok(calls.some(call=>call.sql.includes("SELECT MAX(version) AS latest_version") && call.params?.[0]==="passport-1"));
-  assert.equal(calls.some(call=>call.sql.includes("INSERT INTO content_operator_reviews")),false);
-  assert.equal(calls.at(-1)?.sql,"ROLLBACK");
+  const review=await store.recordOperatorReview({
+    contentVersionId:"version-id",decision:"APPROVED",
+    rationale:"Проверено менеджером по исходному паспорту",reviewerLabel:"Менеджер",
+  });
+  assert.equal(review.decision,"APPROVED");
+  assert.equal(calls.some(call=>call.sql.includes("SELECT MAX(version) AS latest_version")),false);
+  assert.ok(calls.some(call=>call.sql.includes("INSERT INTO content_operator_reviews")));
+  assert.equal(calls.at(-1)?.sql,"COMMIT");
 });
 
-test("content studio blocks approval when passport lineage metadata is incomplete", async () => {
+test("owner decision does not require passport lineage metadata", async () => {
   const calls: string[] = [];
   const client = {
     async query(sql:string) {
@@ -213,15 +206,12 @@ test("content studio blocks approval when passport lineage metadata is incomplet
   };
   const db = { async query() { return {rows:[],rowCount:0}; }, async connect() { return client; } };
   const store = new PostgresContentStudioStore(db);
-  await assert.rejects(
-    store.recordOperatorReview({
-      contentVersionId:"version-id",decision:"APPROVED",
-      rationale:"Проверено менеджером по исходному паспорту",reviewerLabel:"Менеджер",
-    }),
-    /связь с исходной версией паспорта неполная/i,
-  );
-  assert.equal(calls.some(sql=>sql.includes("SELECT MAX(version) AS latest_version")),false);
-  assert.equal(calls.some(sql=>sql.includes("INSERT INTO content_operator_reviews")),false);
+  const review=await store.recordOperatorReview({
+    contentVersionId:"version-id",decision:"APPROVED",
+    rationale:"Проверено менеджером по исходному паспорту",reviewerLabel:"Менеджер",
+  });
+  assert.equal(review.decision,"APPROVED");
+  assert.ok(calls.some(sql=>sql.includes("INSERT INTO content_operator_reviews")));
 });
 
 test("content studio selects exactly one version for an object", async () => {

@@ -39,13 +39,13 @@ test("passport readiness endpoint reuses the exact generation preflight without 
 });
 
 test("passport readiness fails closed while checking, on errors, and for stale responses", () => {
-  assert.ok(source.includes("let passportCopyReadinessBlocked=true,passportCopyReadinessRequest=0"), "readiness must start blocked");
+  assert.ok(source.includes("let passportCopyReadinessBlocked=false,passportCopyReadinessRequest=0"), "preflight must start informational, not blocking");
   assert.ok(source.includes("const requestId=++passportCopyReadinessRequest"), "each refresh must get a request sequence");
   assert.ok(source.includes("if(requestId!==passportCopyReadinessRequest)return"), "stale responses must not overwrite the latest lot/stage state");
   assert.ok(source.includes("const blocked=data.status!==\"READY_TO_GENERATE\""), "only an explicit READY_TO_GENERATE result may enable generation");
-  assert.ok(source.includes("passportCopyReadinessBlocked=true;\n  button.disabled=true;"), "a failed readiness request must keep generation disabled");
-  assert.ok(source.includes("||passportCopyReadinessBlocked;"), "generation completion must preserve the readiness gate");
-  assert.ok(source.includes("if(passportCopyReadinessBlocked){status.textContent="), "generation handler must enforce the same client-side gate");
+  assert.ok(source.includes("passportCopyReadinessBlocked=false;"), "a failed preflight must not block generation");
+  assert.ok(!source.includes("||passportCopyReadinessBlocked;"), "generation completion must not depend on preflight");
+  assert.ok(!source.includes("if(passportCopyReadinessBlocked){status.textContent="), "generation handler must not enforce the preflight as a gate");
 });
 
 test("editing a generated variant refreshes its saved acceptance report instead of leaving stale checks visible", () => {

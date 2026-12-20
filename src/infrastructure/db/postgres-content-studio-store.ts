@@ -166,16 +166,8 @@ export class PostgresContentStudioStore {
         const generator = (row.generator ?? {}) as Record<string,unknown>;
         // The owner makes the publication decision. Automated scores do not
         // act as a permission system or prevent recording that decision.
-        const passportId = generator.passportId;
-        const passportVersion = generator.passportVersion;
-        if (passportId !== undefined || passportVersion !== undefined) {
-          if (typeof passportId !== "string" || !passportId.trim() ||
-              !Number.isSafeInteger(passportVersion) || Number(passportVersion) < 1) {
-            throw new Error("Нельзя принять объявление: связь с исходной версией паспорта неполная.");
-          }
-          // Keep the exact passport reference for history. A newer passport
-          // version must not prevent the owner from continuing with this draft.
-        }
+        // Passport lineage is retained in version metadata for traceability,
+        // but it is not an approval or export permission gate.
       }
       const record = {
         decision:input.decision,
