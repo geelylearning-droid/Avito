@@ -1,4 +1,5 @@
 import { HostRateLimiter } from "../src/integrations/property-collector/host-rate-limiter.js";
+import type { CachedPublicResponse } from "../src/infrastructure/db/postgres-property-research-store.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -238,7 +239,7 @@ test("stores a successful network response in the persistent cache", async () =>
   const now = new Date("2026-12-21T10:00:00.000Z");
   const store = {
     getFreshResponse: async () => null,
-    putResponse: async (value: Record<string, unknown>) => { saved = value; },
+    putResponse: async (value: CachedPublicResponse) => { saved = value as unknown as Record<string, unknown>; },
   };
   const result = await fetchPublicHtml("https://developer.example.org/project", {
     researchStore: store,
