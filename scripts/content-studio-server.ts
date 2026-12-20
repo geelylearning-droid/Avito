@@ -66,6 +66,7 @@ import { persistPassportApplicabilityDecision } from "../src/application/propert
 import type { DocxPassportMapping } from "../src/integrations/property-collector/docx-passport-candidate-adapter.js";
 import { validatePropertyPassportDraft, type PropertyPassportDraft, type PassportScope, type PassportMediaAsset } from "../src/domain/property-passport.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
+import { PostgresPropertyResearchStore } from "../src/infrastructure/db/postgres-property-research-store.js";
 import { HostRateLimiter } from "../src/integrations/property-collector/host-rate-limiter.js";
 import { fetchPublicHtml } from "../src/integrations/property-collector/safe-http-fetcher.js";
 import { extractStructuredPropertyPage } from "../src/integrations/property-collector/structured-page-extractor.js";
@@ -96,6 +97,7 @@ const vasPriceStore = pool ? new PostgresVasPriceSnapshotStore(pool) : undefined
 const cpxSnapshotStore = pool ? new PostgresCpxSnapshotStore(pool) : undefined;
 const economicSnapshotStore = pool ? new PostgresEconomicSnapshotStore(pool) : undefined;
 const learningStore = pool ? new PostgresLearningStore(pool) : undefined;
+const propertyResearchStore = pool ? new PostgresPropertyResearchStore(pool) : undefined;
 let avitoReadOnlyApi: AvitoReadOnlyApi | undefined;
 try { avitoReadOnlyApi = new AvitoReadOnlyApi(loadAvitoConfig()); } catch { /* Optional until Avito credentials are configured. */ }
 
@@ -2748,6 +2750,7 @@ const server = createServer(async (req, res) => {
           hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
           maxBytes: 2 * 1024 * 1024,
           maxRedirects: 4,
+          ...(propertyResearchStore ? { researchStore: propertyResearchStore, cacheTtlMs: 6 * 60 * 60 * 1000 } : {}),
         });
         const extraction = extractStructuredPropertyPage(seed.body, seed.finalUrl);
         const identity = resolveComplexSeedIdentity(extraction, seed.finalUrl);
@@ -2817,6 +2820,7 @@ const server = createServer(async (req, res) => {
             hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
             maxBytes: 2 * 1024 * 1024,
             maxRedirects: 4,
+            ...(propertyResearchStore ? { researchStore: propertyResearchStore, cacheTtlMs: 6 * 60 * 60 * 1000 } : {}),
           },
         }, new PostgresPropertyPassportStore(pool));
         sendJson(res, 201, {
@@ -3717,6 +3721,7 @@ const server = createServer(async (req, res) => {
           maxHtmlPages: raw.maxHtmlPages === undefined ? undefined : Number(raw.maxHtmlPages),
           fetchOptions: {
             hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
+            ...(propertyResearchStore ? { researchStore: propertyResearchStore, cacheTtlMs: 6 * 60 * 60 * 1000 } : {}),
           },
         }, passportStore);
         sendJson(res, 200, {
