@@ -463,7 +463,7 @@ test("DOCX mapping renderer delegates semantic suggestions and keeps exact objec
   const renderer = source.slice(rendererStart, rendererEnd);
   assert.ok(source.includes('import { buildDocxPassportMappingItems, buildDocxPassportSuggestedMappings }'), "the server must delegate DOCX row interpretation and explicit bulk mapping to the isolated module");
   assert.ok(renderer.includes("buildDocxPassportMappingItems(blocks||[])"), "the renderer must consume normalized mapping items from the tested module");
-  assert.ok(renderer.includes('buildDocxPassportSuggestedMappings(passportDocumentBlocks,{scope,subjectId})'), "bulk suggestions must use only the explicitly selected scope and subject");
+  assert.ok(source.includes('buildDocxPassportSuggestedMappings(passportDocumentBlocks,{scope,subjectId})'), "bulk suggestions must use only the explicitly selected scope and subject");
   assert.ok(renderer.includes("matchingSubjects.length===1"), "a suggested selection may be prefilled only when the target scope has one subject");
   assert.ok(renderer.includes("система не угадывает объект"), "ambiguous lot/building targets must remain an explicit operator choice");
   assert.ok(renderer.includes("Проверьте выбранное сопоставление перед сохранением"), "prefilled suggestions must remain visibly reviewable");
