@@ -32,7 +32,7 @@ jobs:
         run: wasm-pack build tools/rtf-wasm --target nodejs --release --out-dir ../../artifacts/rtf-wasm
       - name: Smoke-test WebAssembly package
         run: node tools/rtf-wasm/wasm-smoke.cjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rtf-wasm-node-package
           path: artifacts/rtf-wasm/
