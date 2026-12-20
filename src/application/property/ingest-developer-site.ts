@@ -36,6 +36,7 @@ export interface IngestDeveloperSiteInput {
   seedPageSnapshot?: Pick<SafeHtmlFetchResponse, "finalUrl" | "body" | "bodyBytes" | "contentType">;
   strictSubjectHints?: boolean;
   allowSecondarySource?: boolean;
+  beforePersist?: (details: { passportId: string; versionId: string; versionNumber: number }) => Promise<void>;
 }
 
 export interface IngestDeveloperSiteResult {
@@ -98,6 +99,11 @@ export async function ingestDeveloperSiteIntoPassport(
     createdAt: input.observedAt,
     createdBy: input.createdBy,
   };
+  await input.beforePersist?.({
+    passportId: version.passportId,
+    versionId: version.id,
+    versionNumber: version.version,
+  });
   const persistence = await store.saveVersion({
     version,
     rawArtifacts: collection.rawArtifacts,
