@@ -32,6 +32,8 @@ export interface IngestDeveloperSiteInput {
   createId: DeveloperCollectorOptions["createId"];
   maxHtmlPages?: number;
   fetchOptions?: DeveloperCollectorOptions["fetchOptions"];
+  seedPageSnapshot?: Pick<SafeHtmlFetchResponse, "finalUrl" | "body" | "bodyBytes" | "contentType">;
+  strictSubjectHints?: boolean;
 }
 
 export interface IngestDeveloperSiteResult {
@@ -76,6 +78,8 @@ export async function ingestDeveloperSiteIntoPassport(
     ...(input.skipSeedPage ? { skipSeedPage: true } : {}),
     createId: input.createId,
     artifactUploadedBy: input.createdBy,
+    ...(input.seedPageSnapshot ? { seedPageSnapshot: input.seedPageSnapshot } : {}),
+    ...(input.strictSubjectHints ? { strictSubjectHints: true } : {}),
     ...(input.maxHtmlPages !== undefined ? { maxHtmlPages: input.maxHtmlPages } : {}),
     ...(input.fetchOptions ? { fetchOptions: input.fetchOptions } : {}),
   });
