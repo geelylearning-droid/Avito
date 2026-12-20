@@ -501,14 +501,14 @@ test("owner-controlled passport export is independent of acceptance, manager dec
   assert.ok(!source.includes('const managerButton=target?.closest("button[data-open-manager-review]")'), "no manager review handler remains in the operator UI");
 });
 
-test("older passport-backed drafts reopen and re-review against the latest snapshot without rewriting source lineage", () => {
+  assert.ok(openHandler.includes(`data-passport-version="'+esc(currentVersion)+'"`), "the reopened editor must target the latest snapshot");
   const openStart = source.indexOf('const openButton=target.closest("button[data-open-passport-editor]")');
   const openEnd = source.indexOf("function diffParts", openStart);
   const openHandler = source.slice(openStart, openEnd);
   assert.ok(openHandler.includes("const sourcePassportVersion=Number(meta.passportVersion)"), "the original snapshot version must be retained");
   assert.ok(openHandler.includes("const passportWasUpdated=currentVersion!==sourcePassportVersion"), "a newer passport must be detected rather than blocking the editor");
-  assert.ok(openHandler.includes("data-source-passport-version=\\\"'+esc(sourcePassportVersion)+'\\\""), "the reopened editor must retain source snapshot lineage");
-  assert.ok(openHandler.includes("data-passport-version=\\\"'+esc(currentVersion)+'\\\""), "the reopened editor must target the latest snapshot");
+  assert.ok(openHandler.includes(`data-source-passport-version="'+esc(sourcePassportVersion)+'"`), "the reopened editor must retain source snapshot lineage");
+  assert.ok(openHandler.includes(`data-passport-version="'+esc(currentVersion)+'"`), "the reopened editor must target the latest snapshot");
   const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")');
   const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/synthetic-demo")', routeStart);
   const route = source.slice(routeStart, routeEnd);
