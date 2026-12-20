@@ -416,8 +416,8 @@ function suggestedCopyForFact(fact: VerifiedPropertyFact): string {
 
 const BUYER_BRIEF_FACT_HINTS: readonly { pattern: RegExp; keys: readonly string[]; practicalQuestion: string }[] = [
   { pattern: /планировк|комнат|зон|пространств|спальн/i, keys: ["layout", "rooms", "areaM2", "kitchenAreaM2", "bedroomAreaM2"], practicalQuestion: "Как подтверждённые характеристики помогают оценить организацию пространства?" },
-  { pattern: /площад|метраж|квадрат/i, keys: ["areaM2", "kitchenAreaM2"], practicalQuestion: "Соответствует ли подтверждённая площадь запросу покупателя?" },
   { pattern: /цен.{0,30}(?:за\s*(?:кв(?:адратн\w*)?\.?\s*)?м(?:етр)?|м²)|(?:за\s*(?:кв(?:адратн\w*)?\.?\s*)?м(?:етр)?|м²).{0,30}цен/i, keys: ["pricePerM2"], practicalQuestion: "Какова подтверждённая цена за квадратный метр и на какую общую стоимость она опирается?" },
+  { pattern: /площад|метраж|квадрат/i, keys: ["areaM2", "kitchenAreaM2"], practicalQuestion: "Соответствует ли подтверждённая площадь запросу покупателя?" },
   { pattern: /цен|стоим|бюджет|платеж/i, keys: ["priceRubles", "price"], practicalQuestion: "Какова актуальная подтверждённая стоимость объекта?" },
   { pattern: /ремонт|отделк|состояни|готовност/i, keys: ["renovation", "finish", "condition"], practicalQuestion: "Какое состояние объекта подтверждено осмотром или документами?" },
   { pattern: /транспорт|метро|дорог|маршрут|времени в пути/i, keys: ["transport", "metro", "distance"], practicalQuestion: "Какой маршрут и время в пути подтверждены и каким способом измерены?" },
@@ -454,7 +454,13 @@ function analyzeBuyerBrief(
       const statement = raw.trim();
       if (!statement) continue;
       const hint = BUYER_BRIEF_FACT_HINTS.find((entry) => entry.pattern.test(statement));
-      const candidateKeys = hint?.keys ?? [];
+      let candidateKeys = hint?.keys ?? [];
+      const normalizedStatement = statement.toLocaleLowerCase("ru");
+      if (/цен/.test(normalizedStatement) && /(?:за\s*(?:кв(?:адратн\w*)?\.?\s*)?м(?:етр)?|м²)/.test(normalizedStatement)) {
+        candidateKeys = ["pricePerM2"];
+      } else if (/(?:площад|метраж|квадрат)/.test(normalizedStatement) && /кухн/.test(normalizedStatement)) {
+        candidateKeys = ["kitchenAreaM2"];
+      }
       const matching = facts.filter((fact) => candidateKeys.includes(fact.key));
       const trustedByKey = new Map<string, VerifiedPropertyFact[]>();
       for (const fact of matching) {
