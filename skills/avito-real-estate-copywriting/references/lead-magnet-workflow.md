@@ -25,7 +25,7 @@ Do not collapse all conversion mechanics into one category.
 
 | Type | What it is | Examples | Additional control |
 |---|---|---|---|
-| Information asset | A prepared item that helps evaluate | Dimensioned plan, finish specification, project presentation, video, area map, cost checklist | File/version, scope, rights, freshness |
+| Information asset | A prepared item that helps evaluate | Dimensioned plan, finish specification, project presentation, video, area map, cost checklist | File/version and scope; the owner is responsible for rights and freshness, without a separate system approval step in the MVP |
 | Personalized result | Work performed for this buyer | Shortlist under budget, mortgage estimate, comparison, layout fit check | Inputs, data sources, calculation method, responsible operator |
 | Expert interaction | A bounded service or experience | Call with mortgage specialist, approved viewing, transaction-stage explanation | Availability, scope, consent, schedule, SLA |
 | Transaction incentive | A commercial condition that changes the deal | Reservation, price fixation, discount, trade-in benefit | Written current terms, eligibility, legal/financial approval; never imply availability without proof |
