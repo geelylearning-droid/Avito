@@ -93,6 +93,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
 
   for (const request of requests) {
     assert.match(request.instructions, /Use the full Buyer Brief as context, not merely as a label/i);
+    assert.match(request.instructions, /Return the response as valid JSON/i);
     assert.match(request.instructions, /reported statements and observed actions more weight than unsupported inference or segment hypotheses/i);
     assert.match(request.instructions, /same real buyer context but explore materially different evidence-backed ways/i);
     assert.match(request.instructions, /Do not copy sensitive or unnecessary personal details into public copy/i);
