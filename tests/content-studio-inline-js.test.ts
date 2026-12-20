@@ -48,12 +48,12 @@ test("Content Studio refreshes persisted version history after manual edits", ()
     "refreshing the object list must preserve the currently selected object");
 });
 
-test("Content Studio keeps compliance status visible when a version is selected", () => {
+test("Content Studio does not expose compliance verdicts as export permission", () => {
   const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
-  assert.ok(source.includes('esc(v.complianceStatus)+\'</span>\''),
-    "the saved version's compliance status must always be rendered");
-  assert.ok(source.includes('v.selected?" · ВЫБРАННЫЙ":""'),
-    "selection must be displayed separately from compliance status");
-  assert.ok(source.includes('v.complianceStatus==="BLOCKED"?"block":v.complianceStatus==="REVIEW"?"review":"ok"'),
-    "the compliance badge must retain its status-specific visual state");
+  assert.ok(!source.includes('esc(v.complianceStatus)+\'</span>\''),
+    "saved-version cards must not display a compliance permission badge");
+  assert.ok(source.includes('v.selected?"Основная · ":""'),
+    "selection is displayed independently from editorial diagnostics");
+  assert.ok(!source.includes('v.complianceStatus==="BLOCKED"?"block"'),
+    "a BLOCKED verdict must not be surfaced as an export state");
 });
