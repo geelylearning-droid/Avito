@@ -281,3 +281,10 @@ The detailed input/output contract and quality criteria are in [ЖК Passport Bu
 - diagnostics for missing characteristics, unmapped benefits and missing pedestrian metrics.
 
 Candidate owner-supplied facts with values remain usable as working inputs; rejected, unknown and conflicted facts are excluded. This does not independently audit or re-verify owner-supplied facts. Unmapped characteristics remain in the profile rather than being discarded. The module is pure and does not yet persist profiles, perform route lookups, generate rich model-written positioning, or feed Listing Studio. Focused deterministic tests cover these boundaries. Do not describe the overall Passport Builder as complete.
+
+
+### Versioned marketing profile consumed by Listing Studio — 2026-12-20
+
+The deterministic Complex Marketing Profile is now rebuilt from the exact immutable passport version and passed to the existing single-call copywriter. The profile includes only project-level facts, the selected lot's building facts and the selected lot's facts; other lots/buildings are excluded. It is editorial context only, while factual claims remain limited to the exact allowed facts. Regression coverage verifies version binding and cross-lot isolation. CI and Security Scan passed: [CI](https://github.com/geelylearning-droid/Avito/actions/runs/50653823736), [Security](https://github.com/geelylearning-droid/Avito/actions/runs/50653824063). No duplicate store, second model call or third-party dependency was added.
+
+**Next blocker:** the owner cannot yet inspect the generated marketing profile as a separate Passport Builder result. Next implement a read-only view derived from the active immutable snapshot, clearly distinguishing source facts, buyer-advantage interpretations and USP hypotheses. This does not require separate persistence or a new AI call.
