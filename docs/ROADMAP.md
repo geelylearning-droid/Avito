@@ -1,7 +1,7 @@
 # Roadmap — Content Studio MVP
 ## Current verified checkpoint — 2026-12-20
 
-Last fully verified code baseline: `2224447486cc2135744e150342a2ab632b45b6c9` ([commit](https://github.com/geelylearning-droid/Avito/commit/2224447486cc2135744e150342a2ab632b45b6c9)). CI run [50634977806](https://github.com/geelylearning-droid/Avito/actions/runs/50634977806) passed repository sanity, TypeScript and **1,269 tests passed, 1 skipped, 0 failed**. Security scan [50634977776](https://github.com/geelylearning-droid/Avito/actions/runs/50634977776) passed. RTF WebAssembly native fixtures and Node WASM smoke tests passed in [50625520304](https://github.com/geelylearning-droid/Avito/actions/runs/50625520304).
+Last fully verified code baseline: `fa928841902660edc1316d9047ab71224bb20bf1` ([commit](https://github.com/geelylearning-droid/Avito/commit/fa928841902660edc1316d9047ab71224bb20bf1)). CI run [50635849607](https://github.com/geelylearning-droid/Avito/actions/runs/50635849607) passed repository sanity, TypeScript and **1,270 tests passed, 1 skipped, 0 failed**. Security scan [50635849562](https://github.com/geelylearning-droid/Avito/actions/runs/50635849562) passed. RTF WebAssembly native fixtures and Node WASM smoke tests passed in [50625520304](https://github.com/geelylearning-droid/Avito/actions/runs/50625520304).
 
 The generation availability fix is verified: the UI requires an active passport, exact lot and explicit construction stage; selection changes and generation completion use one shared rule.
 
@@ -77,13 +77,14 @@ For detailed historical implementation evidence, see [Content Studio acceptance 
 
 ### Context-sensitive editorial variants — P1.45
 
-**Implemented; the latest Buyer Brief classification refinement is being verified in CI.** The previous angle-selection implementation passed TypeScript and 1,269 tests (1 skipped, 0 failed) in CI run [50634977806](https://github.com/geelylearning-droid/Avito/actions/runs/50634977806); security scan [50634977776](https://github.com/geelylearning-droid/Avito/actions/runs/50634977776) passed.
+**Implemented and verified.** CI run [50635849607](https://github.com/geelylearning-droid/Avito/actions/runs/50635849607) passed TypeScript and **1,270 tests (1 skipped, 0 failed)**; repository sanity passed and security scan [50635849562](https://github.com/geelylearning-droid/Avito/actions/runs/50635849562) passed.
 
 Passport-backed new-build generation now requests only angles that can add value for the selected lot and buyer task:
 - FACT_FIRST is the stable baseline.
 - LIFESTYLE is requested only when trusted facts include a functional/room-specific feature (not total area alone), including canonical passport keys such as `lot.kitchen_area`, `lot.layout` and `complex.courtyard`.
 - INVESTMENT is requested only when a trusted entry-price/financial parameter exists (including `lot.price`) and the Buyer Brief explicitly describes an investment or financial-analysis task.
 - Investment intent is read from the primary goal, buyer situation/trigger, financial context, decision progress, reported statements and observed actions. Concerns, preferences and hard requirements are not scanned for investor keywords; an explicit owner-occupier primary goal takes precedence. This prevents a statement such as «не хочу сдавать квартиру» from accidentally triggering an investment narrative.
+- Regression coverage runs the canonical passport adapter: `lot.price` and `lot.kitchen_area` are normalized into copywriter facts, current price evidence is required, and the same facts produce an investment angle only for an investment-oriented brief.
 - Generic/non-passport copywriting keeps its existing three-angle default.
 - Unexpected model angles are discarded at the shared copywriter boundary; missing requested angles remain a review issue. The UI continues to show one ranked primary draft, with relevant alternatives collapsed.
 
