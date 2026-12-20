@@ -814,15 +814,18 @@ cards.addEventListener("click",async(event)=>{
   openButton.disabled=true;historyStatus.textContent="Открываем связанный паспорт и редактор…";
   try{
    const currentVersion=await openPassportForHistory(meta.passportId);
-   if(currentVersion!==meta.passportVersion)throw new Error("Версия паспорта для этого текста устарела. Текст доступен в истории, но повторная проверка возможна только по исходной актуальной версии паспорта.");
+   const sourcePassportVersion=Number(meta.passportVersion);
+   if(!Number.isSafeInteger(sourcePassportVersion)||sourcePassportVersion<1)throw new Error("У исходной версии не сохранена информация о версии паспорта.");
+   const passportWasUpdated=currentVersion!==sourcePassportVersion;
    const lotExists=(passportWorkspaceState.passport.lots||[]).some(lot=>lot.id===meta.selectedLotId);
    if(!lotExists)throw new Error("Выбранная квартира отсутствует в текущей версии паспорта.");
    document.getElementById("passport-copy-lot").value=meta.selectedLotId;
    document.getElementById("passport-copy-stage").value=meta.constructionStage||"UNKNOWN";
    const results=document.getElementById("passport-copy-results");
    const publicationStatus=passportPublicationStatus(version);
-   results.innerHTML='<article class="result" data-passport-source-current="'+(version.passportSourceCurrent===false?"false":"true")+'" data-export-approved="'+(publicationStatus.approved?"true":"false")+'" data-export-saved-title="'+esc(version.title)+'" data-export-saved-description="'+esc(version.description)+'" data-version-id="'+esc(version.id)+'" data-angle="'+esc(meta.angle||version.angle||"FACT_FIRST")+'" data-passport-id="'+esc(meta.passportId)+'" data-passport-version="'+esc(meta.passportVersion)+'" data-selected-lot-id="'+esc(meta.selectedLotId)+'" data-construction-stage="'+esc(meta.constructionStage||"UNKNOWN")+'"><div class="result-top"><strong>Открытая сохранённая версия</strong><span class="verdict '+(version.complianceStatus==="PASSED"?"ok":version.complianceStatus==="BLOCKED"?"block":"review")+'">'+esc(version.complianceStatus)+'</span></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(version.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(version.description)+'</textarea></div><details class="facts" open><summary>Характеристики для Avito ('+(meta.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(meta.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details><button class="copy" type="button" data-copy-passport="structured" '+(publicationStatus.approved?"":"disabled")+'>Скопировать характеристики</button><p class="hint" data-version-export-status>'+esc(publicationStatus.text)+'</p><div class="result-actions"><button class="copy" type="button" data-copy-passport="title" '+(publicationStatus.approved?"":"disabled")+'>Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description" '+(publicationStatus.approved?"":"disabled")+'>Скопировать описание</button><button class="copy" type="button" data-copy-passport="all" '+(publicationStatus.approved?"":"disabled")+'>Скопировать объявление целиком</button></div><button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button><p class="hint" data-passport-edit-status>Открыта версия '+esc(version.id)+'. Изменения будут сохранены отдельной версией после повторной проверки.</p></article>';
-   document.getElementById("passport-copy-status").textContent="Редактируется сохранённая версия · квартира "+meta.selectedLotId+" · паспорт v"+meta.passportVersion+".";
+   results.innerHTML='<article class="result" data-passport-source-current="'+(version.passportSourceCurrent===false?"false":"true")+'" data-export-approved="'+(publicationStatus.approved?"true":"false")+'" data-export-saved-title="'+esc(version.title)+'" data-export-saved-description="'+esc(version.description)+'" data-version-id="'+esc(version.id)+'" data-angle="'+esc(meta.angle||version.angle||"FACT_FIRST")+'" data-passport-id="'+esc(meta.passportId)+'" data-passport-version="'+esc(currentVersion)+'" data-source-passport-version="'+esc(sourcePassportVersion)+'" data-selected-lot-id="'+esc(meta.selectedLotId)+'" data-construction-stage="'+esc(meta.constructionStage||"UNKNOWN")+'"><div class="result-top"><strong>Открытая сохранённая версия</strong><span class="verdict '+(version.complianceStatus==="PASSED"?"ok":version.complianceStatus==="BLOCKED"?"block":"review")+'">'+esc(version.complianceStatus)+'</span></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(version.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(version.description)+'</textarea></div><details class="facts" open><summary>Характеристики для Avito ('+(meta.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(meta.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details><button class="copy" type="button" data-copy-passport="structured" '+(publicationStatus.approved?"":"disabled")+'>Скопировать характеристики</button><p class="hint" data-version-export-status>'+esc(publicationStatus.text)+'</p><div class="result-actions"><button class="copy" type="button" data-copy-passport="title" '+(publicationStatus.approved?"":"disabled")+'>Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description" '+(publicationStatus.approved?"":"disabled")+'>Скопировать описание</button><button class="copy" type="button" data-copy-passport="all" '+(publicationStatus.approved?"":"disabled")+'>Скопировать объявление целиком</button></div><button class="copy" type="button" data-passport-edit-review>Сохранить правку и повторно проверить</button><p class="hint" data-passport-edit-status>Открыта версия '+esc(version.id)+'. Изменения будут сохранены отдельной версией после повторной проверки.</p></article>';
+   document.getElementById("passport-copy-status").textContent="Редактируется сохранённая версия · квартира "+meta.selectedLotId+" · исходный паспорт v"+sourcePassportVersion+" · актуальный паспорт v"+currentVersion+".";
+   if(passportWasUpdated){const note=results.querySelector("[data-passport-edit-status]");if(note)note.textContent="Паспорт обновлён. Новая редакция будет проверена по актуальным фактам; исходная версия и её связь с паспортом v"+sourcePassportVersion+" останутся в истории.";}
    document.getElementById("passport-workspace").scrollIntoView({behavior:"smooth",block:"start"});
    historyStatus.textContent="Версия открыта в редакторе паспорта. Исходная версия сохранена в истории.";
   }catch(error){historyStatus.textContent=error instanceof Error?error.message:"Не удалось открыть версию";}
@@ -1397,15 +1400,17 @@ passportCopyResults.addEventListener("click",async(event)=>{
   const response=await fetch("/api/property-passport/review-edit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
    passportId:card.getAttribute("data-passport-id"),
    passportVersion:Number(card.getAttribute("data-passport-version")),
+   sourcePassportVersion:Number(card.getAttribute("data-source-passport-version")||card.getAttribute("data-passport-version")),
    selectedLotId:card.getAttribute("data-selected-lot-id"),
    constructionStage:card.getAttribute("data-construction-stage"),
    originalVersionId,angle,title,description
   })});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Повторная проверка не выполнена.");
   card.setAttribute("data-version-id",data.versionId);
+  card.setAttribute("data-passport-version",String(data.passportVersion));
   card.setAttribute("data-passport-source-current","true");
-  card.setAttribute("data-export-approved","false");
-  card.querySelectorAll("button[data-copy-passport]").forEach(copy=>{copy.disabled=true;});
+  card.setAttribute("data-export-approved","true");
+  card.querySelectorAll("button[data-copy-passport]").forEach(copy=>{copy.disabled=false;});
   card.setAttribute("data-export-saved-title",title);
   card.setAttribute("data-export-saved-description",description);
   const verdict=card.querySelector(".verdict");if(verdict){verdict.textContent=data.complianceStatus;verdict.className="verdict "+(data.complianceStatus==="PASSED"?"ok":data.complianceStatus==="BLOCKED"?"block":"review");}
@@ -3681,6 +3686,7 @@ const server = createServer(async (req, res) => {
           typeof raw.selectedLotId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(raw.selectedLotId) ||
           typeof raw.originalVersionId !== "string" || !/^[0-9a-f-]{36}$/i.test(raw.originalVersionId) ||
           !Number.isSafeInteger(raw.passportVersion) || Number(raw.passportVersion) < 1 ||
+          !Number.isSafeInteger(raw.sourcePassportVersion) || Number(raw.sourcePassportVersion) < 1 ||
           !["FACT_FIRST", "LIFESTYLE", "INVESTMENT"].includes(String(raw.angle)) ||
           !["PLANNED", "UNDER_CONSTRUCTION", "COMMISSIONED", "UNKNOWN"].includes(String(raw.constructionStage)) ||
           typeof raw.title !== "string" || !raw.title.trim() || raw.title.length > 200 ||
@@ -3701,11 +3707,11 @@ const server = createServer(async (req, res) => {
         }
         const metadata = (original.generator ?? {}) as unknown as Record<string, unknown>;
         if (metadata.passportId !== raw.passportId ||
-            Number(metadata.passportVersion) !== Number(raw.passportVersion) ||
+            Number(metadata.passportVersion) !== Number(raw.sourcePassportVersion) ||
             metadata.selectedLotId !== raw.selectedLotId ||
             metadata.constructionStage !== raw.constructionStage ||
             metadata.angle !== raw.angle) {
-          sendJson(res, 409, { error: "Исходная версия не связана с точными паспортом, квартирой, стадией строительства и редакционным углом. Создайте новый вариант из актуального паспорта.", status: "CONTENT_SOURCE_LINEAGE_MISMATCH" }); return;
+          sendJson(res, 409, { error: "Исходная версия не связана с указанными паспортом, квартирой, исходной версией паспорта, стадией строительства и редакционным углом.", status: "CONTENT_SOURCE_LINEAGE_MISMATCH" }); return;
         }
         const stage = raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN";
         const storedBrief = isObject(metadata.buyerBrief) ? metadata.buyerBrief : {};
@@ -3767,6 +3773,7 @@ const server = createServer(async (req, res) => {
           angle,
           passportId: raw.passportId,
           passportVersion: passportVersion.version,
+          sourcePassportVersion: Number(raw.sourcePassportVersion),
           selectedLotId: raw.selectedLotId,
           constructionStage: stage,
           ...(typeof metadata.audience === "string" ? { audience: metadata.audience } : {}),
