@@ -949,6 +949,7 @@ document.getElementById("passport-docx-artifact").addEventListener("change",asyn
 function passportRenderMappingRows(blocks){
  const items=buildDocxPassportMappingItems(blocks||[]);
  passportDocumentBlocks=items;
+ passportRenderDocxTargetOptions();
  const choices=passportFactChoices.flatMap(choice=>passportSubjectsForScope(choice.scope).map(subject=>({value:choice.value+"|"+subject.id,label:choice.label+" — "+subject.label})));
  passportMappingRows.innerHTML=items.map((item,index)=>{
   const suggestion=item.suggestion;
@@ -960,6 +961,29 @@ function passportRenderMappingRows(blocks){
  }).join("")||'<p class="muted">В документе не найдено текстовых фрагментов для сопоставления.</p>';
  passportMapButton.disabled=items.length===0||choices.length===0;
 }
+function passportRenderDocxTargetOptions(){
+ const select=document.getElementById("passport-docx-target-subject");
+ const p=passportWorkspaceState?.passport;
+ const subjects=p?[{scope:"COMPLEX",id:p.complex.id,label:"ЖК · "+(p.complex.name||p.complex.id)},...(p.buildings||[]).map(item=>({scope:"BUILDING",id:item.id,label:"Корпус · "+(item.name||item.id)})),...(p.lots||[]).map(item=>({scope:"LOT",id:item.id,label:"Квартира · "+(item.unitReference||item.name||item.id)}))]:[];
+ select.innerHTML='<option value="">Выберите точный объект</option>'+subjects.map(item=>'<option value="'+esc(item.scope+"|"+item.id)+'">'+esc(item.label)+'</option>').join("");
+ select.disabled=subjects.length===0;
+ document.getElementById("passport-docx-apply-suggestions").disabled=subjects.length===0||!passportDocumentBlocks.some(item=>item.suggestion);
+}
+document.getElementById("passport-docx-apply-suggestions").addEventListener("click",()=>{
+ const target=document.getElementById("passport-docx-target-subject").value;
+ const [scope,subjectId]=target.split("|");
+ if(!["COMPLEX","BUILDING","LOT"].includes(scope)||!subjectId)return;
+ const mappings=buildDocxPassportSuggestedMappings(passportDocumentBlocks,{scope,subjectId});
+ const byLocator=new Map(mappings.map(item=>[item.locator,item]));
+ let applied=0;
+ passportMappingRows.querySelectorAll("[data-passport-mapping]").forEach(select=>{
+  const mapping=byLocator.get(select.dataset.locator);
+  if(!mapping)return;
+  const value=mapping.scope+"|"+mapping.fieldKey+"|"+mapping.subjectId;
+  if([...select.options].some(option=>option.value===value)){select.value=value;applied++;}
+ });
+ passportStatus.textContent="Автоматически заполнено сопоставлений: "+applied+". Проверьте значения и сохраните кандидатов.";
+});
 function passportRenderSubjectOptions(preferredBuildingId){
  if(!passportWorkspaceState)return;
  const select=document.getElementById("passport-subject-building");
