@@ -166,16 +166,17 @@ export interface PassportMediaAsset {
   rightsConfirmedAt?: string;
   capturedAt?: string;
   displayLabel?: string;
-  /** Manager-attested operational delivery contract for an existing buyer-facing asset. */
+  /** Optional owner-selected buyer offer. Attaching the exact asset is the declaration; no separate approval/SLA workflow is required. */
   leadMagnet?: {
-    ownerId: string;
-    approvalStatus: "APPROVED" | "PENDING" | "REJECTED";
-    approvedBy: string;
-    approvedAt: string;
-    validUntil: string;
-    deliveryChannels: readonly ("AVITO_CHAT" | "EMAIL" | "OTHER")[];
     deliverableSummary: string;
-    sla: {
+    /** Legacy optional metadata retained when reading older passport snapshots. */
+    ownerId?: string;
+    approvalStatus?: "APPROVED" | "PENDING" | "REJECTED";
+    approvedBy?: string;
+    approvedAt?: string;
+    validUntil?: string;
+    deliveryChannels?: readonly ("AVITO_CHAT" | "EMAIL" | "OTHER")[];
+    sla?: {
       duration: string;
       confirmedBy: string;
       confirmedAt: string;
