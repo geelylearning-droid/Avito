@@ -74,9 +74,14 @@ test("passport generation presents one primary draft as the manager task, not va
   assert.ok(source.includes('id="passport-copy-generate" type="button" disabled>Создать основной черновик</button>'), "the primary action must describe the manager's actual task");
   assert.ok(source.includes("Сравнивать их или выбирать победителя не нужно."), "the manager must not be assigned variant comparison or winner selection");
   assert.ok(source.includes("const primaryVariant=variants.slice(0,1)"), "the first generated draft remains the single primary working draft");
-  assert.ok(source.includes("Система выбрала этот черновик по результатам проверок"), "the UI must explain that the primary draft is selected by the system");
+  assert.ok(source.includes("Система выбрала основной вариант по полноте аргументации и редакторскому качеству"), "the UI must explain the system-selected primary draft without presenting a permission check");
+  assert.ok(source.includes("<h3>Основной черновик</h3>"), "the main result must be presented as the primary draft, not a draft awaiting approval");
+  assert.ok(source.includes("Замечания по исходным данным ("), "non-blocking intake notes must not displace the primary result");
+  assert.ok(source.includes("const issueDetails=issueCards?"), "non-blocking notes must be placed in a collapsed details section");
   assert.ok(source.includes("а не прогноз конверсии"), "editorial quality ranking must not be presented as proven conversion performance");
   assert.ok(source.includes("Дополнительные редакционные варианты — необязательно"), "additional variants remain available only on demand");
+  assert.ok(source.includes('status.textContent="Основной черновик создан · паспорт v"'), "the completion message must report the primary result, not make the manager process variant counts");
+  assert.ok(source.includes('status.textContent="Готовим основной черновик…"'), "generation progress must describe the work rather than a preflight check");
 });
 
 test("generic generated cards leave publication decisions to the owner", () => {

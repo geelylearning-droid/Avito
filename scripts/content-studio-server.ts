@@ -1134,7 +1134,6 @@ function passportRenderCopyVariant(variant,saved,context={}){
 }
 async function passportGenerateFromSelectedLot(){
  const status=document.getElementById("passport-copy-status"),results=document.getElementById("passport-copy-results");
- // Preflight is informational; it never blocks the owner's generation request.
  if(!passportWorkspaceState){status.textContent="Сначала откройте паспорт.";return;}
  const selectedLotId=document.getElementById("passport-copy-lot").value;
  if(!selectedLotId){status.textContent="Выберите квартиру.";return;}
@@ -1143,7 +1142,7 @@ async function passportGenerateFromSelectedLot(){
  const requestedPassportId=passportWorkspaceState.passportId;
  const requestedPassportVersion=passportWorkspaceState.version;
  const requestSequence=++passportGenerationRequestSequence;
- const button=document.getElementById("passport-copy-generate");button.disabled=true;status.textContent="Проверяем паспорт и готовим варианты…";results.innerHTML="";
+ const button=document.getElementById("passport-copy-generate");button.disabled=true;status.textContent="Готовим основной черновик…";results.innerHTML="";
  try{
   const response=await fetch("/api/property-passport/draft",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
    passportId:requestedPassportId,expectedPassportVersion:requestedPassportVersion,selectedLotId,
@@ -1174,7 +1173,7 @@ async function passportGenerateFromSelectedLot(){
    results.innerHTML=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
    return;
   }
-  status.textContent="Создано вариантов: "+data.variants.length+" · паспорт v"+data.passportVersion+" · сохранено: "+(data.saved?"да":"нет")+". Система выбрала основной черновик; дополнительные варианты доступны по желанию.";
+  status.textContent="Основной черновик создан · паспорт v"+data.passportVersion+" · сохранено: "+(data.saved?"да":"нет")+". Дополнительные варианты доступны по желанию.";
   const issueCards=(data.issues||[]).map(issue=>'<article class="result"><strong>'+esc(issue.severity)+' · '+esc(issue.code)+'</strong><p>'+esc(issue.message)+'</p></article>').join("");
   const structured=data.displayedCharacteristics||[];
   const renderVariant=variant=>passportRenderCopyVariant(variant,data.saved,{passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:data.selectedLotId,constructionStage:data.constructionStage,displayedCharacteristics:data.displayedCharacteristics||[]});
@@ -1183,7 +1182,8 @@ async function passportGenerateFromSelectedLot(){
   const structuredCard='<article class="result" data-structured-characteristics data-version-id="'+esc(primaryVersionId)+'" data-selected-lot-id="'+esc(data.selectedLotId)+'" data-passport-id="'+esc(data.passportId)+'" data-passport-version="'+esc(data.passportVersion)+'" data-passport-source-current="true" data-export-approved="false"><h3>Характеристики для Avito</h3><p class="hint">Эти значения получены из подтверждённых фактов выбранной квартиры. Переносите их в структурированные поля объявления, а не дублируйте все значения в описании.</p><ul data-structured-values>'+structured.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button></article>';
   const primaryVariant=variants.slice(0,1).map(renderVariant).join("");
   const additionalVariants=variants.slice(1).map(renderVariant).join("");
-  results.innerHTML=issueCards+structuredCard+(primaryVariant?'<section><h3>Черновик для проверки</h3><p class="hint">Система выбрала этот черновик по результатам проверок: сначала исключаются варианты с блокирующими ошибками, затем сравниваются сбалансированность оценки, общий балл и число замечаний. Это редакционный выбор, а не прогноз конверсии. Дополнительные варианты не нужно сравнивать вручную.</p>'+primaryVariant+'</section>':"")+(additionalVariants?'<details class="result" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Дополнительные редакционные варианты — необязательно ('+(variants.length-1)+')</summary>'+additionalVariants+'</details>':"");
+  const issueDetails=issueCards?'<details class="result" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Замечания по исходным данным ('+(data.issues||[]).length+')</summary>'+issueCards+'</details>':"";
+  results.innerHTML=structuredCard+(primaryVariant?'<section><h3>Основной черновик</h3><p class="hint">Система выбрала основной вариант по полноте аргументации и редакторскому качеству. Это не прогноз конверсии. Дополнительные варианты не нужно сравнивать вручную.</p>'+primaryVariant+'</section>':"")+issueDetails+(additionalVariants?'<details class="result" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Дополнительные редакционные варианты — необязательно ('+(variants.length-1)+')</summary>'+additionalVariants+'</details>':"");
  wireCriticFeedback(results);
  }catch(error){if(requestSequence===passportGenerationRequestSequence&&passportWorkspaceState?.passportId===requestedPassportId)status.textContent=error.message||"Не удалось создать объявление.";}
  finally{if(requestSequence===passportGenerationRequestSequence)button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0;}
