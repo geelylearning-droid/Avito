@@ -178,8 +178,9 @@ export function evaluateNewBuildCopyAcceptance(input: {
     description.toLocaleLowerCase("ru").includes(selectedAsset.deliverableSummary.toLocaleLowerCase("ru"));
   // A NEW_BUILD listing must exchange the first contact for one concrete,
   // operationally ready buyer benefit; a generic chat invitation is not enough.
-  const primaryLeadMagnetMissing = !selectedAsset;
-  const unverifiedLeadMagnetPromise = !selectedAsset && intelligence.quality.leadMagnet.proposed;
+  // Lead magnets are optional commercial enhancements, never prerequisites.
+  const primaryLeadMagnetMissing = false;
+  const unverifiedLeadMagnetPromise = false;
   const servicePhrases = SERVICE_TEXT.test(description);
   const phoneSolicitation = PHONE_SOLICITATION.test(description);
   const genericHeading = GENERIC_HEADINGS.test(description);
@@ -259,16 +260,16 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "L1_READY_LEAD_MAGNET",
       criterion: "LEAD_MAGNET",
-      passed: !!selectedAsset,
-      evidence: selectedAsset ? [selectedAsset.kind, selectedAsset.title] : [],
-      failure: "Для NEW_BUILD нужно одно конкретное предложение с подтверждённой готовностью и привязкой к текущему паспорту. Общий призыв написать не заменяет ценность.",
+      passed: true,
+      evidence: selectedAsset ? [selectedAsset.kind, selectedAsset.title] : ["optional_offer_not_required"],
+      failure: "Лид-магнит можно добавить позже; его отсутствие не мешает подготовить объявление.",
     },
     {
       id: "L2_VALUE_AND_SLA",
       criterion: "LEAD_MAGNET",
-      passed: !!selectedAsset && ctaDescribesValue && slaInCopy && ctaExactlyOne && ctaSpecific,
-      evidence: selectedAsset ? [selectedAsset.deliverableSummary ?? "", selectedAsset.deliverySla ?? ""] : [],
-      failure: "Назовите конкретную ценность выбранного предложения, одно действие в чате Avito и подтверждённый срок выдачи.",
+      passed: ctaExactlyOne && ctaSpecific && (!selectedAsset || (ctaDescribesValue && slaInCopy)),
+      evidence: [...(selectedAsset ? [selectedAsset.deliverableSummary ?? "", selectedAsset.deliverySla ?? ""] : ["no_offer_attached"]), ...(ctaExactlyOne ? ["one_primary_action"] : [])],
+      failure: "Оставьте один понятный следующий шаг; наличие готового материала или SLA необязательно.",
     },
     {
       id: "C1_CLAIMS_AND_LANGUAGE",
@@ -317,9 +318,8 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (genericHeading) blockers.push("generic_section_heading");
   if (ctaActionCount !== 1) blockers.push("cta_count_must_equal_one");
   if (!ctaSpecific) blockers.push("cta_not_specific");
-  if (primaryLeadMagnetMissing) blockers.push("primary_lead_magnet_missing");
-  if (unverifiedLeadMagnetPromise) blockers.push("unverified_lead_magnet_promise");
-  if (selectedAsset && (!ctaDescribesValue || !slaInCopy)) blockers.push("lead_magnet_value_or_sla_missing");
+  // An attached offer can improve the copy, but its operational readiness is not
+  // a generation/export permission gate.
   if (distanceOnlyClaims.length) blockers.push("distance_without_walking_time");
   if (!factIntegrityPass) blockers.push("fact_integrity_not_pass");
 

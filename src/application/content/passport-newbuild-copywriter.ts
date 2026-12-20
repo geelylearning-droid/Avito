@@ -318,12 +318,9 @@ export async function generateNewBuildVariantsFromLatestPassport(
       if (variant.content.complianceStatus === "PASSED") variant.content.complianceStatus = "REVIEW";
     }
   }
-  if (prepared.intakeStatus !== "READY") {
-    for (const variant of variants) {
-      if (variant.content.complianceStatus === "PASSED") variant.content.complianceStatus = "REVIEW";
-    }
-  }
-  // Select the primary draft only after all three angles and source-readiness gates are applied.
+  // Intake notes remain visible to the operator, but optional offer readiness
+  // and secondary intake status do not suppress a generated draft.
+  // Select the primary draft after editorial ranking.
   variants = rankReviewedVariants(variants);
   return { ...prepared, variants };
 }

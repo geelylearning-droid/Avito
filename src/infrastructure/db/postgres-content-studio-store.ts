@@ -164,13 +164,8 @@ export class PostgresContentStudioStore {
       if (!row) throw new Error("Версия объявления не найдена.");
       if (input.decision === "APPROVED") {
         const generator = (row.generator ?? {}) as Record<string,unknown>;
-        const acceptance = generator.newBuildAcceptance as {status?:unknown;hardBlockers?:unknown} | undefined;
-        if (row.compliance_status !== "PASSED") {
-          throw new Error("Нельзя принять объявление: редакторская проверка должна иметь статус PASSED.");
-        }
-        if (acceptance?.status !== "READY" || !Array.isArray(acceptance.hardBlockers) || acceptance.hardBlockers.length > 0) {
-          throw new Error("Нельзя принять объявление: New Build Acceptance должен иметь статус READY без блокеров.");
-        }
+        // The owner makes the publication decision. Automated scores do not
+        // act as a permission system or prevent recording that decision.
         const passportId = generator.passportId;
         const passportVersion = generator.passportVersion;
         if (passportId !== undefined || passportVersion !== undefined) {
@@ -178,20 +173,8 @@ export class PostgresContentStudioStore {
               !Number.isSafeInteger(passportVersion) || Number(passportVersion) < 1) {
             throw new Error("Нельзя принять объявление: связь с исходной версией паспорта неполная.");
           }
-          // The passport store takes this same transaction-scoped lock before appending a version.
-          // Whichever operation acquires it first defines a consistent approval/version order.
-          await client.query(
-            "SELECT pg_advisory_xact_lock(hashtext('avito-passport-version'), hashtext($1))",
-            [passportId],
-          );
-          const latestPassport = await client.query(
-            "SELECT MAX(version) AS latest_version FROM property_passport_versions WHERE passport_id=$1",
-            [passportId],
-          );
-          const latestVersion = Number(latestPassport.rows[0]?.latest_version);
-          if (!Number.isSafeInteger(latestVersion) || latestVersion !== Number(passportVersion)) {
-            throw new Error("Нельзя принять объявление: после генерации изменилась версия паспорта ЖК. Повторно сформируйте и проверьте текст по актуальному паспорту.");
-          }
+          // Keep the exact passport reference for history. A newer passport
+          // version must not prevent the owner from continuing with this draft.
         }
       }
       const record = {

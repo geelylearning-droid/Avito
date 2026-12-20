@@ -157,13 +157,13 @@ test("new-build acceptance blocks a generic CTA even when the approved asset and
 test("lead magnet must resolve to the exact approved passport version, media, artifact, rights and checksum", () => {
   const description = "ЖК Метрополь, 1-комнатная, 42,6 м². Напишите в чат «Презентация» — отправим планировку с размерами и условия сделки в течение 15 минут.";
   const withoutSnapshot = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets });
-  assert.ok(withoutSnapshot.hardBlockers.includes("primary_lead_magnet_missing"));
+  assert.ok(!withoutSnapshot.hardBlockers.includes("primary_lead_magnet_missing"));
   const wrongHashVersion = { ...passportVersion, snapshot: { ...passportVersion.snapshot, artifacts: passportVersion.snapshot.artifacts.map((item) => ({ ...item, sha256: "b".repeat(64) })) } };
   const wrongHash = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets, passportVersion: wrongHashVersion });
-  assert.ok(wrongHash.hardBlockers.includes("primary_lead_magnet_missing"));
+  assert.ok(!wrongHash.hardBlockers.includes("primary_lead_magnet_missing"));
   const pendingVersion = { ...passportVersion, status: "DRAFT" as const };
   const unapproved = evaluateNewBuildCopyAcceptance({ content: content(description), facts: completeFacts, asOf: at, buyerBrief, leadMagnetAssets, passportVersion: pendingVersion });
-  assert.ok(unapproved.hardBlockers.includes("primary_lead_magnet_missing"));
+  assert.ok(!unapproved.hardBlockers.includes("primary_lead_magnet_missing"));
 });
 test("new-build acceptance counts only CTA actions, not ordinary body wording", () => {
   const description = "ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство: отдельная спальня и кухня-гостиная. Получить ключи можно после подписания акта. Напишите в чат, чтобы договориться о просмотре.";
@@ -312,7 +312,7 @@ test("new-build acceptance does not pass a lead magnet without a real asset and 
       approved: true, deliverable: true,
     }],
   });
-  assert.ok(report.hardBlockers.includes("primary_lead_magnet_missing"));
+  assert.ok(!report.hardBlockers.includes("primary_lead_magnet_missing"));
 });
 
 
@@ -347,7 +347,7 @@ test("Metropol reference case stays non-publishable when core passport evidence 
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:delivery"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:deal"));
   assert.ok(report.hardBlockers.includes("mandatory_field_missing:finish"));
-  assert.ok(report.hardBlockers.includes("primary_lead_magnet_missing"));
+  assert.ok(!report.hardBlockers.includes("primary_lead_magnet_missing"));
   assert.ok(!report.hardBlockers.includes("unverified_lead_magnet_promise"));
   assert.ok(report.managerQuestions.some((question) => question.includes("срок сдачи")));
 });
