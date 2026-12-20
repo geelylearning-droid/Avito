@@ -27,7 +27,9 @@ This document separates implemented functionality from a completed manager accep
 
 ## Latest repository verification — 2026-12-20
 
-- Main commit `d30e52357602bd55771d3ee4019c974c351f524f` passed CI run [50619704345](https://github.com/geelylearning-droid/Avito/actions/runs/50619704345): repository sanity, TypeScript, **1,245 tests passed, 1 skipped, 0 failed**. Security scan [50619704413](https://github.com/geelylearning-droid/Avito/actions/runs/50619704413) also passed. This is repository-level evidence only; browser/operator and live PostgreSQL restart acceptance remain deferred.
+- Code commit `b2585473b4f1b24b696b5bb62ff7481c39031338` passed CI run [50644038074](https://github.com/geelylearning-droid/Avito/actions/runs/50644038074): repository sanity, TypeScript, **1,274 tests passed, 1 skipped, 0 failed**. Security scan [50644038065](https://github.com/geelylearning-droid/Avito/actions/runs/50644038065) also passed.
+- The disposable-PostgreSQL integration now stops the Content Studio process after a presentation-backed listing has been generated and edited, starts a fresh process against the same database, and reads the saved successor through the real history HTTP route. It verifies the title, description, exact passport/lot/stage lineage, presentation attestation and structured Avito characteristics after restart.
+- This is synthetic application-process restart evidence against a disposable PostgreSQL database. It does not establish production database operations, browser interaction, Android WebView clipboard behavior, live model quality, real offer fulfilment or commercial acceptance.
 
 ## Code-level verification
 
