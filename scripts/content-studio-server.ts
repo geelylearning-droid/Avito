@@ -2745,18 +2745,32 @@ const server = createServer(async (req, res) => {
         sendJson(res, 400, { error: "Передайте одну публичную ссылку на страницу проекта.", code: "SEED_URL_REQUIRED" }); return;
       }
       const seedUrl = raw.seedUrl.trim();
-      const recoveredRun = propertyResearchStore
-        ? await propertyResearchStore.claimRecoverableRunForInput(seedUrl, new Date(Date.now() - 2 * 60 * 1000))
+      const started = propertyResearchStore
+        ? await propertyResearchStore.startOrClaimRun({
+            runId: randomUUID(),
+            inputKind: "PUBLIC_URL",
+            inputValue: seedUrl,
+            status: "RUNNING",
+            checkpoint: { phase: "STARTED", seedUrl },
+            sourceCount: 0,
+            fetchCount: 0,
+            cacheHitCount: 0,
+          }, new Date(Date.now() - 2 * 60 * 1000))
         : null;
-      const claimedCheckpoint = recoveredRun?.checkpoint ?? {};
+      if (started?.disposition === "IN_PROGRESS") {
+        sendJson(res, 202, { runId: started.run.runId, status: "RUNNING", note: "Исследование этого URL уже выполняется." });
+        return;
+      }
+      const recoveredRun = started?.disposition === "RECOVERED" ? started.run : null;
+      const claimedCheckpoint = started?.run.checkpoint ?? {};
       const previousCheckpoint = claimedCheckpoint.lastSafeCheckpoint &&
         typeof claimedCheckpoint.lastSafeCheckpoint === "object" &&
         !Array.isArray(claimedCheckpoint.lastSafeCheckpoint)
           ? claimedCheckpoint.lastSafeCheckpoint as Record<string, unknown>
           : claimedCheckpoint;
-      const runId = recoveredRun?.runId ?? randomUUID();
-      let fetchCount = recoveredRun?.fetchCount ?? 0;
-      let cacheHitCount = recoveredRun?.cacheHitCount ?? 0;
+      const runId = started?.run.runId ?? randomUUID();
+      let fetchCount = started?.run.fetchCount ?? 0;
+      let cacheHitCount = started?.run.cacheHitCount ?? 0;
       let lastSafeCheckpoint: Record<string, unknown> = previousCheckpoint;
       const fetchMetrics = {
         onCacheHit: async () => {
@@ -2798,10 +2812,6 @@ const server = createServer(async (req, res) => {
             note: "Паспорт уже был сохранён до остановки процесса. Повторное создание не выполнялось.",
           });
           return;
-        }
-        if (propertyResearchStore) {
-          await propertyResearchStore.saveRun(researchRun);
-          lastSafeCheckpoint = researchRun.checkpoint;
         }
         const seed = await fetchPublicHtml(seedUrl, {
           hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
