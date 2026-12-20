@@ -37,8 +37,8 @@ export interface SafeHtmlFetchOptions {
   researchStore?: Pick<PostgresPropertyResearchStore, "getFreshResponse" | "putResponse">;
   cacheTtlMs?: number;
   now?: () => Date;
-  onCacheHit?: () => void;
-  onNetworkFetch?: () => void;
+  onCacheHit?: () => void | Promise<void>;
+  onNetworkFetch?: () => void | Promise<void>;
 }
 
 export interface RawHttpResponse {
@@ -251,7 +251,7 @@ export async function fetchPublicHtml(
       if (cached.statusCode === 200 && accepted.includes(cached.contentType.toLowerCase()) &&
           cached.body.byteLength <= maxBytes) {
         const bodyBytes = Buffer.from(cached.body);
-        options.onCacheHit?.();
+        await options.onCacheHit?.();
         return {
           finalUrl: cached.url,
           statusCode: cached.statusCode,
@@ -277,7 +277,7 @@ export async function fetchPublicHtml(
         throw new Error("DNS resolution did not produce only public addresses.");
       }
 
-      options.onNetworkFetch?.();
+      await options.onNetworkFetch?.();
       const response = await request(currentUrl, addresses, { timeoutMs, maxBytes });
       if (REDIRECT_CODES.has(response.statusCode)) {
         if (redirectCount >= maxRedirects) throw new Error("Public page exceeded the redirect limit.");
