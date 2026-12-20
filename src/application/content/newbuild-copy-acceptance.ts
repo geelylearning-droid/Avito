@@ -183,6 +183,13 @@ export function evaluateNewBuildCopyAcceptance(input: {
       const fact = facts.find((candidate) => candidate.key === key && trusted(candidate));
       return factExpressed(fact, opening);
     }));
+  const availableLocationFact = ["school", "kindergarten", "stop"].some((key) => !!required.get(key));
+  const availableRequiredFieldsExpressed =
+    (!required.get("delivery") || deliveryExpressed) &&
+    (!required.get("deal") || dealExpressed) &&
+    (!required.get("finish") || finishExpressed) &&
+    (!required.get("price") || priceExpressed) &&
+    (!availableLocationFact || locationExpressed);
   const ctaText = extractCtaSentences(description).join(" ");
   const ctaActionCount = countPrimaryCtaActions(ctaText);
   const ctaExactlyOne = ctaActionCount === 1 && intelligence.quality.cta.isFinal;
@@ -301,11 +308,11 @@ export function evaluateNewBuildCopyAcceptance(input: {
       failure: "Удалите неподтверждённые claims, телефонные призывы, служебные фразы, шаблонные заголовки и расстояния без времени пешком.",
     },
     {
-      id: "C2_MANDATORY_FIELDS_AND_CTA",
+      id: "C2_AVAILABLE_FIELDS_AND_CTA",
       criterion: "COMPLIANCE",
-      passed: blockers.length === 0 && deliveryExpressed && dealExpressed && finishExpressed && priceExpressed && locationExpressed && ctaExactlyOne && ctaSpecific,
+      passed: availableRequiredFieldsExpressed && ctaExactlyOne && ctaSpecific,
       evidence: [
-        ...[...required.entries()].filter(([, fact]) => !!fact).map(([key]) => "mandatory:" + key),
+        ...[...required.entries()].filter(([, fact]) => !!fact).map(([key]) => "available_required:" + key),
         ...(deliveryExpressed ? ["delivery-in-copy"] : []),
         ...(dealExpressed ? ["deal-in-copy"] : []),
         ...(finishExpressed ? ["finish-in-copy"] : []),
@@ -314,15 +321,15 @@ export function evaluateNewBuildCopyAcceptance(input: {
         ...(ctaExactlyOne ? ["exactly-one-final-cta"] : []),
         ...(ctaSpecific ? ["cta-specific"] : []),
       ],
-      failure: "Проверьте обязательные поля новостройки, наличие срока сдачи в тексте и ровно одного конкретного CTA.",
+      failure: "Укажите в тексте подтверждённые обязательные сведения, которые уже доступны в паспорте, и оставьте один конкретный финальный CTA.",
     },
   ];
 
-  if (!deliveryExpressed) blockers.push("delivery_missing_from_copy");
-  if (!dealExpressed) blockers.push("deal_missing_from_copy");
-  if (!finishExpressed) blockers.push("finish_missing_from_copy");
-  if (!priceExpressed) blockers.push("price_missing_from_copy");
-  if (!locationExpressed) blockers.push("walking_location_fact_missing_from_copy");
+  if (required.get("delivery") && !deliveryExpressed) blockers.push("delivery_missing_from_copy");
+  if (required.get("deal") && !dealExpressed) blockers.push("deal_missing_from_copy");
+  if (required.get("finish") && !finishExpressed) blockers.push("finish_missing_from_copy");
+  if (required.get("price") && !priceExpressed) blockers.push("price_missing_from_copy");
+  if (availableLocationFact && !locationExpressed) blockers.push("walking_location_fact_missing_from_copy");
   if (missingPaymentInputs.length) blockers.push("monthly_payment_missing_required_inputs");
   if (/[?？]/u.test(opening)) blockers.push("rhetorical_question_in_hook");
   if (coreParametersInOpening < 2) blockers.push("fewer_than_two_core_parameters_in_first_200_chars");

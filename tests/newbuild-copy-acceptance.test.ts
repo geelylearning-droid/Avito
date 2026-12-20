@@ -324,6 +324,38 @@ test("new-build acceptance requires delivery, transaction, finish and named walk
   assert.ok(report.managerQuestions.some((question) => question.includes("остановки")));
 });
 
+test("editorial score does not penalize unavailable mandatory passport facts", () => {
+  const availableFacts = [
+    fact("complex", "ЖК Метрополь"),
+    fact("rooms", 1),
+    fact("areaM2", 42.6),
+    fact("floor", 12),
+    fact("bedroomAreaM2", 13.1),
+  ];
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content("ЖК Метрополь: 1-комнатная квартира, 42,6 м², 12 этаж. Отдельная спальня — 13,1 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+    facts: availableFacts,
+    buyerBrief: {
+      audienceContext: "Покупатель ищет квартиру с отдельной спальней",
+      primaryGoal: "Найти квартиру с отдельной спальней",
+    },
+  });
+
+  assert.equal(report.status, "NEEDS_DATA");
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:delivery"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:deal"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:finish"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:price"));
+  assert.ok(report.hardBlockers.includes("mandatory_field_missing:school"));
+  assert.ok(report.checks.find((check) => check.id === "C2_AVAILABLE_FIELDS_AND_CTA")?.passed,
+    "missing facts remain publication blockers but do not lower editorial quality for facts the copy could not know");
+  assert.ok(!report.hardBlockers.includes("delivery_missing_from_copy"));
+  assert.ok(!report.hardBlockers.includes("deal_missing_from_copy"));
+  assert.ok(!report.hardBlockers.includes("finish_missing_from_copy"));
+  assert.ok(!report.hardBlockers.includes("price_missing_from_copy"));
+  assert.ok(!report.hardBlockers.includes("walking_location_fact_missing_from_copy"));
+});
+
 test("new-build acceptance flags distance in metres without a walking-time equivalent", () => {
   const report = evaluateNewBuildCopyAcceptance({
     content: content("ЖК Метрополь, 12 этаж, 42,6 м². До школы 400 метров. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
