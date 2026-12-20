@@ -2766,8 +2766,8 @@ const server = createServer(async (req, res) => {
           ? { ...previousCheckpoint, phase: "RESUMING", resumedFrom: previousCheckpoint.phase ?? "UNKNOWN", seedUrl }
           : { phase: "STARTED", seedUrl },
         sourceCount: 0,
-        fetchCount: 0,
-        cacheHitCount: 0,
+        fetchCount,
+        cacheHitCount,
       };
       try {
         const pendingVersionId = typeof previousCheckpoint.versionId === "string" ? previousCheckpoint.versionId : "";
