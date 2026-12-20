@@ -30,7 +30,7 @@ export function rankReviewedVariants(variants: readonly ReviewedContent[], buyer
     LIFESTYLE: 2,
     INVESTMENT: 1,
   };
-  const normalizeNeed = (value: string): string => value.toLocaleLowerCase("ru").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+  const normalizeNeed = (value: string): string => value.toLocaleLowerCase("ru").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const buyerNeedPriority = (item: ReviewedContent): number => {
     const need = item.content.generator?.strategyMap?.buyerNeed;
     if (!buyerBrief || !need?.trim()) return 0;
