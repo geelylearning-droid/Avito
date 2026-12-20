@@ -45,10 +45,10 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
         assert.equal(variant.strategyMap.objectionAddressed, null, "do not mark a Buyer Brief concern as addressed by default");
       }
       assert.ok(variant.usedFacts.length > 0);
-      const presentationCtas = variant.description.match(/Напишите в чат «(?:ПЛАН|СРАВНЕНИЕ)», чтобы получить подробную презентацию ЖК\\./gu) ?? [];
+      const presentationCtas = variant.description.match(/Напишите в чат «(?:ПЛАН|СРАВНЕНИЕ)», чтобы получить подробную презентацию ЖК\./gu) ?? [];
       assert.equal(presentationCtas.length, 1, "exactly one owner-managed presentation CTA");
       assert.ok(variant.description.trim().endsWith(presentationCtas[0]!));
-      assert.doesNotMatch(variant.description, /в течение \\d+ минут|планировку с размерами|распределением комнат|таблицу исходных параметров/iu,
+      assert.doesNotMatch(variant.description, /в течение \d+ минут|планировку с размерами|распределением комнат|таблицу исходных параметров/iu,
         "the generator must not invent presentation contents or delivery timing");
       assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "cta_generic"), false);
       assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
