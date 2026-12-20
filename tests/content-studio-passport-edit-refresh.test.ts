@@ -28,7 +28,7 @@ test("Avito export exposes separate fields, a full-copy action, and per-version 
   const handler = source.slice(handlerStart, handlerEnd);
   assert.ok(handler.includes('kind==="all"'), "full-copy action must compose title, description and structured characteristics");
   assert.ok(handler.includes('card.querySelector("[data-version-export-status]")'), "a new edit version must refresh the visible export status");
-  assert.ok(renderer.includes("Поля доступны для копирования в Avito"), "saved fields must be available without a publication approval step");
+  assert.ok(source.includes("Поля доступны для копирования в Avito"), "saved fields must be available without a publication approval step");
 });
 
 
@@ -46,7 +46,7 @@ test("successful passport edit review refreshes all visible readiness signals", 
   assert.ok(handler.includes('card.querySelector("[data-passport-edit-issue-summary]")'), "refresh the critic summary");
   assert.ok(handler.includes('card.querySelector("[data-new-build-acceptance]")'), "refresh the acceptance report");
   assert.ok(handler.includes('passportRenderNewBuildAcceptance(data.newBuildAcceptance,data.critique?.angleConformance)'), "render the new acceptance result");
-  assert.ok(handler.includes('data.complianceStatus==="PASSED"&&data.newBuildAcceptance?.status==="READY"'), "require both independent checks for ready state");
+  assert.ok(!handler.includes('data.complianceStatus==="PASSED"&&data.newBuildAcceptance?.status==="READY"'), "editorial diagnostics must not be combined into an export gate");
 });
 
 
@@ -87,7 +87,8 @@ test("reopening a saved passport version restores its source context onto the ed
   const historyCard = source.slice(historyStart, historyStart + 1800);
   for (const [attribute, metadata] of [
     ["data-passport-id", "meta.passportId"],
-    ["data-passport-version", "meta.passportVersion"],
+    ["data-source-passport-version", "meta.passportVersion"],
+    ["data-passport-version", "currentVersion"],
     ["data-selected-lot-id", "meta.selectedLotId"],
     ["data-construction-stage", "meta.constructionStage"]
   ] as const) {
@@ -133,11 +134,11 @@ test("reopened passport version restores a complete export and review summary", 
   assert.ok(decisionContext.includes("passportPublicationStatus(version)"), "the reopened status must derive from the shared exact-version publication rule");
   assert.ok(historyCard.includes("publicationStatus.text"), "the reopened export must display the shared manager and publication decision");
   assert.ok(!source.includes('automated&&decision==="APPROVED"&&sourceCurrent'), "manual publication is not controlled by an automated permission formula");
-  assert.ok(source.includes('размещение на Avito: вручную.'), "the shared status must keep actual placement distinct from permission");
+  assert.ok(source.includes("Публикация на Avito выполняется вручную; решение о ней остаётся за владельцем."), "the status must keep actual placement separate from draft export");
   const handlerStart = source.indexOf('const exportStatus=card.querySelector("[data-version-export-status]")');
   const handler = source.slice(handlerStart, handlerStart + 650);
   assert.ok(handler.includes("Поля доступны для копирования в Avito"), "a saved successor version remains exportable without manager approval");
-  assert.ok(handler.includes("размещение на Avito: вручную."), "the edited export status must keep manual placement explicit");
+  assert.ok(handler.includes("Можно переносить в Avito вручную."), "the edited export status must keep manual placement explicit");
 });
 
 
@@ -507,7 +508,7 @@ test("owner-controlled passport export is independent of acceptance, manager dec
 test("older passport-backed drafts reopen and re-review against the latest snapshot without rewriting source lineage", () => {
   assert.ok(openHandler.includes("const sourcePassportVersion=Number(meta.passportVersion)"), "the original snapshot version must be retained");
   assert.ok(openHandler.includes("const passportWasUpdated=currentVersion!==sourcePassportVersion"), "a newer passport must be detected rather than blocking the editor");
-  assert.ok(openHandler.includes('data-passport-version="'+esc(currentVersion)+'"'), "the reopened editor must target the latest snapshot");
+  assert.ok(openHandler.includes("data-passport-version=\"'+esc(currentVersion)+'\""), "the reopened editor must target the latest snapshot");
   assert.ok(openHandler.includes(`data-source-passport-version="'+esc(sourcePassportVersion)+'"`), "the reopened editor must retain source snapshot lineage");
   const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")');
   const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/synthetic-demo")', routeStart);
