@@ -11,12 +11,17 @@ This document separates implemented functionality from a completed manager accep
 - Passport-backed NEW_BUILD intake is the canonical workflow; the generic manual form remains an alternative path.
 - Passport-backed generation uses a selected lot and eligible facts from the exact passport version.
 - Generated title and description can be edited in place.
-- `POST /api/property-passport/review-edit` verifies passport/version/lot linkage, reruns the existing Copy Critic + New Build Acceptance pipeline without a second model-generation request, and saves a new content version.
+- `POST /api/property-passport/review-edit` verifies the source version and exact passport/lot context, then saves an immutable successor directly. It does not rerun Copy Critic or New Build Acceptance and does not require the passport to pass current readiness checks. Source claims, provenance and structured characteristics carry forward; stale diagnostics are cleared for the edited text.
 - Saved passport-backed versions can be reopened when their passport version is still current and the selected lot remains available.
 - Version history distinguishes editorial compliance, New Build Acceptance, and human operator decision.
 - Optional owner decisions are recorded against exact versions; they do not gate generation, saving or export.
 - Manager decisions use an inline history-card form. The reviewer label is an entered label, not identity verification.
 - Structured characteristics, title, and description have separate copy actions.
+
+## Current edit/save contract — 2026-12-20
+
+- The current `review-edit` route performs a direct immutable version save. The UI explicitly reports that automatic diagnostics were not run for the edited version; it removes prior-version diagnostic output so stale results are not presented as applying to the successor.
+- Focused regressions in `tests/content-studio-passport-readiness.test.ts` and `tests/content-studio-passport-edit-refresh.test.ts` protect the direct-save contract, preserved source lineage/characteristics and removal of stale acceptance metadata. Earlier chronological notes below describing mandatory re-review or manager approval are superseded by this current contract.
 
 ## Latest repository verification — 2026-12-20
 
@@ -26,7 +31,7 @@ This document separates implemented functionality from a completed manager accep
 
 - PR #338 was merged as `261bea91fbac418631ca0a376f81b0e7a816afd5`; its CI reported 1091 passed, 0 failed, 1 skipped.
 - PR #339 was merged as `1e3c84ecba50f22c0c442d57fe443db5c791ae91`; [CI run 50489798452](https://github.com/geelylearning-droid/Avito/actions/runs/50489798452) completed successfully.
-- The HTTP smoke test starts Content Studio without `DATABASE_URL` and without `OPENAI_API_KEY`, then exercises the synthetic demo and its edit/re-review endpoint. This proves that the deterministic demo HTTP surface responds; it does not exercise passport persistence, PostgreSQL history, or manager review persistence.
+- The HTTP smoke test starts Content Studio without `DATABASE_URL` and without `OPENAI_API_KEY`, then exercises the synthetic demo and its edit/re-review endpoint. This proves that the deterministic demo HTTP surface responds; it does not exercise passport persistence or PostgreSQL history. The current passport edit-save contract is covered separately by focused route/UI regressions and is a direct immutable save, not a re-review.
 - The PostgreSQL migration-chain integration test exercises passport-backed HTTP edit/re-review against a disposable PostgreSQL database. The source version has an earlier manager decision; the edited successor preserves exact passport/lot/stage lineage and does not inherit that decision. The fixture intentionally has no operational primary buyer offer, so its successor remains in REVIEW with acceptance blockers and `POST /api/versions/:id/operator-review` must reject APPROVED with HTTP 409. The test verifies that no decision is persisted or exposed in history for that blocked successor. This is a fail-closed integration check, not a successful publishable-copy scenario. A separate store-level path verifies that a current, PASSED, READY version can receive an exact manager decision. These tests are conditional on `TEST_DATABASE_URL`; they are not evidence of an actual browser clipboard action or completed browser/operator acceptance.
 - The smoke test explicitly expects the synthetic demo variants to be BLOCKED and the edited variant to return NEEDS_DATA. These are safe guardrail outcomes, not a successful publishable-copy acceptance.
 
@@ -36,9 +41,9 @@ A PostgreSQL-backed browser acceptance run has not been completed. This is expli
 
 1. Apply migration `0059_content_operator_reviews.sql` to the actual Content Studio database.
 2. Create/open a passport and review facts with their provenance and applicability.
-3. Generate from a selected lot, edit the content, rerun review, and save the revision.
-4. Reopen the saved revision and verify passport/version/lot linkage.
-5. Record a manager decision, restart the server, and confirm history and decision persistence.
+3. Generate from a selected lot, edit the content, and save an immutable successor without a mandatory diagnostic rerun.
+4. Reopen the saved revision and verify passport/version/lot lineage and preserved structured characteristics.
+5. Restart the server and confirm saved version history persists.
 6. Copy the structured characteristics, title, and description and verify the resulting Avito-ready fields.
 
 ## Constraints and next milestone
