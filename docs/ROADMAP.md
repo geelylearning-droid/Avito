@@ -255,3 +255,14 @@ The existing DOCX/RTF mapping flow now recognizes an exact supported label follo
 ### Three-column source-status rows — 2026-12-20
 
 The existing mapper now recognizes the synthetic three-column shape “field | value | source status”. It maps only the value cell when the field label is exact and the trailing cell begins with a known source-status marker such as “Подтверждено”, “Заявлено”, “Указан”, “Требует”, “РАСХОЖДЕНИЕ” or “Проверить”. The status is shown in the operator UI as context, never treated as a verified fact. Evidence retains the full source row, including its label and status. Unknown third-column content remains manual rather than guessed. “Название проекта” is recognized as the complex name field.
+
+
+## Owner clarification — ЖК passport as product and positioning intelligence (2026-12-20)
+
+The owner is responsible for completeness and factual correctness of supplied project information. Passport Builder must not default to re-auditing those inputs. Its core job is to structure the supplied material and transform it into a commercially useful ЖК passport: understand the product concept, translate characteristics into practical buyer advantages, map the surrounding infrastructure and pedestrian accessibility, and derive differentiated positioning / USP hypotheses for relevant audiences.
+
+This is a distinct workstream from Listing Studio. Passport Builder outputs the factual passport plus a versioned Complex Marketing Profile (product summary, positioning, characteristic → advantage → buyer relevance mappings, relevant nearby destinations and walking times, differentiators, audience/use-case hypotheses, USP hypotheses and their supporting fact references). Listing Studio consumes that structured output with the selected lot and buyer context; it does not re-parse raw developer documents or redo project-level positioning.
+
+Walking accessibility is its own location-enrichment task: use owner-supplied destination/time information as provided, or obtain a pedestrian-route result when location enrichment is explicitly required. Never convert straight-line distance into a claimed walking time. Do not infer missing distances or amenities.
+
+The detailed input/output contract and quality criteria are in [ЖК Passport Builder — product intelligence contract](COMPLEX_MARKETING_PROFILE.md). This is an owner-confirmed requirement; implementation and end-to-end acceptance remain pending. The Passport Builder and Listing Studio workstreams should advance in parallel using synthetic fixtures where necessary.
