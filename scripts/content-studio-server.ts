@@ -55,6 +55,7 @@ import { addPassportFact } from "../src/application/property/add-passport-fact.j
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
 import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
 import { extractDocxDocument } from "../src/integrations/property-collector/docx-document-extractor.js";
+import { suggestDocxPassportField } from "../src/integrations/property-collector/docx-passport-field-suggestion.js";
 import { reviewPassportFact, type PassportFactDecision } from "../src/application/property/review-passport-fact.js";
 import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
 import { updatePassportFactApplicability, type ApplicabilityDecision } from "../src/application/property/update-passport-fact-applicability.js";
@@ -942,31 +943,6 @@ document.getElementById("passport-docx-artifact").addEventListener("change",asyn
  try{await passportLoadStoredDocxExtraction(artifactId);if(artifactId)passportStatus.textContent="Структура сохранённого документа восстановлена. Можно сопоставить новые фрагменты.";}
  catch(error){passportStatus.textContent=error instanceof Error?error.message:"Не удалось восстановить документ";}
 });
-function passportSuggestDocxFact(label){
- const normalized=String(label||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[²]/g,"2").replace(/[.,:;()№]/g," ").replace(/\s+/g," ").trim();
- const rules=[
-  {aliases:["площадь","общая площадь","площадь квартиры","общая площадь квартиры","площадь м2","площадь м 2"],scope:"LOT",fieldKey:"property.area",label:"Площадь квартиры"},
-  {aliases:["количество комнат","число комнат","комнатность","комнаты"],scope:"LOT",fieldKey:"property.rooms",label:"Количество комнат"},
-  {aliases:["цена","цена квартиры","стоимость","стоимость квартиры"],scope:"LOT",fieldKey:"property.price",label:"Цена квартиры"},
-  {aliases:["валюта","валюта цены","валюта стоимости"],scope:"LOT",fieldKey:"property.currency",label:"Валюта цены"},
-  {aliases:["название квартиры","тип квартиры","тип помещения"],scope:"LOT",fieldKey:"property.name",label:"Название / тип квартиры"},
-  {aliases:["описание квартиры","описание лота"],scope:"LOT",fieldKey:"property.description",label:"Описание квартиры"},
-  {aliases:["город квартиры","город расположения квартиры"],scope:"LOT",fieldKey:"property.city",label:"Город квартиры"},
-  {aliases:["адрес квартиры","улица квартиры"],scope:"LOT",fieldKey:"property.street",label:"Адрес квартиры"},
-  {aliases:["застройщик","девелопер"],scope:"COMPLEX",fieldKey:"property.developer",label:"Застройщик"},
-  {aliases:["название жк","жк","жилой комплекс","название жилого комплекса"],scope:"COMPLEX",fieldKey:"property.name",label:"Название ЖК"},
-  {aliases:["описание жк","описание жилого комплекса","описание проекта"],scope:"COMPLEX",fieldKey:"property.description",label:"Описание ЖК"},
-  {aliases:["город жк","город расположения жк"],scope:"COMPLEX",fieldKey:"property.city",label:"Город ЖК"},
-  {aliases:["адрес жк","адрес жилого комплекса","улица жк"],scope:"COMPLEX",fieldKey:"property.street",label:"Адрес ЖК"},
-  {aliases:["индекс жк","почтовый индекс жк"],scope:"COMPLEX",fieldKey:"property.postal_code",label:"Индекс ЖК"},
-  {aliases:["корпус","название корпуса","номер корпуса"],scope:"BUILDING",fieldKey:"property.name",label:"Название корпуса"},
-  {aliases:["описание корпуса"],scope:"BUILDING",fieldKey:"property.description",label:"Описание корпуса"},
-  {aliases:["город корпуса"],scope:"BUILDING",fieldKey:"property.city",label:"Город корпуса"},
-  {aliases:["адрес корпуса","улица корпуса"],scope:"BUILDING",fieldKey:"property.street",label:"Адрес корпуса"}
- ];
- const exactOnlyAliases=new Set(["площадь","цена","стоимость","комнаты"]);
- return rules.find(rule=>rule.aliases.some(alias=>normalized===alias||(!exactOnlyAliases.has(alias)&&normalized.startsWith(alias+" "))));
-}
 function passportRenderMappingRows(blocks){
  const items=[];
  for(const block of blocks||[]){
@@ -977,7 +953,7 @@ function passportRenderMappingRows(blocks){
     const simpleLabelValueRow=rowCells.length===2&&rowCells.every(cell=>cell.text?.trim());
     for(const [index,cell] of cells.entries()){
      const labelCell=simpleLabelValueRow&&index===1?cells[0]:undefined;
-     items.push({locator:cell.locator,text:cell.text,kind:"Ячейка таблицы",...(labelCell?{context:labelCell.text,suggestion:passportSuggestDocxFact(labelCell.text)}:{})});
+     items.push({locator:cell.locator,text:cell.text,kind:"Ячейка таблицы",...(labelCell?{context:labelCell.text,suggestion:suggestDocxPassportField(labelCell.text)}:{})});
     }
    }
   }else if(block.text?.trim())items.push({locator:block.locator,text:block.text,kind:block.kind});
