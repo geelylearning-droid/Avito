@@ -108,7 +108,7 @@ test("research run can be saved and loaded with checkpoint and counters", async 
 });
 
 
-test("stale research runs are claimed atomically with a database lease", async () => {
+test("recoverable research runs are claimed atomically with a database lease", async () => {
   const pool = new FakePool();
   const store = new PostgresPropertyResearchStore(pool as never, () => new Date("2026-12-21T12:00:00Z"));
   pool.client.rows = [{
