@@ -1188,7 +1188,7 @@ test("passport copywriter passes verified lot characteristics to description ove
 });
 
 
-test("approved passport lead magnet reaches the existing copywriter and immutable content provenance", async () => {
+test("owner-attached presentation reaches the copywriter without approval workflow", async () => {
   const base = passport();
   const version = {
     ...versionFromPassport({
@@ -1219,24 +1219,10 @@ test("approved passport lead magnet reaches the existing copywriter and immutabl
         kind: "PRESENTATION" as const,
         sourceId: "source-operator-upload",
         artifactId: "artifact-lead-magnet",
-        rightsStatus: "CONFIRMED" as const,
-        rightsConfirmedBy: "manager-1",
-        rightsConfirmedAt: timestamp,
+        rightsStatus: "UNKNOWN" as const,
         displayLabel: "Презентация ЖК с планировками",
         leadMagnet: {
-          ownerId: "operator-1",
-          approvalStatus: "APPROVED" as const,
-          approvedBy: "manager-1",
-          approvedAt: timestamp,
-          validUntil: "2027-01-31T23:59:59.999Z",
-          deliveryChannels: ["AVITO_CHAT"] as const,
           deliverableSummary: "Готовая презентация с планировками и условиями покупки",
-          sla: {
-            duration: "15 минут",
-            confirmedBy: "manager-1",
-            confirmedAt: timestamp,
-            processRef: "ops/avito-chat/presentation-v1",
-          },
         },
       }],
       applicability: [{
@@ -1250,9 +1236,7 @@ test("approved passport lead magnet reaches the existing copywriter and immutabl
         reviewedAt: timestamp,
       }],
     }),
-    status: "APPROVED" as const,
-    approvedBy: "manager-1",
-    approvedAt: timestamp,
+    status: "DRAFT" as const,
   } satisfies PropertyPassportVersion;
 
   let observedLeadMagnets: readonly ReadyLeadMagnet[] | undefined;
@@ -1282,7 +1266,7 @@ test("approved passport lead magnet reaches the existing copywriter and immutabl
   assert.ok(observed);
   assert.equal(observed.kind, "PRESENTATION");
   assert.equal(observed.title, "Презентация ЖК с планировками");
-  assert.equal(observed.deliverySla, "В течение 15 минут");
+  assert.equal(observed.deliverySla, undefined, "delivery timing is optional");
   assert.equal("operationalEvidence" in observed, false, "internal asset evidence must not be sent to the language model");
 
   const firstVariant = result.variants[0];
