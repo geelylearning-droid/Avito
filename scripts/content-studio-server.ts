@@ -1021,6 +1021,7 @@ document.getElementById("passport-subject-add").addEventListener("click",async()
   passportRenderManualFactOptions();
   passportRenderCopyLotOptions();
   if(data.lotId){document.getElementById("passport-copy-lot").value=data.lotId;}
+  if(passportArtifactId)await passportLoadStoredDocxExtraction(passportArtifactId);
   await passportRefreshVersions();await passportRefreshFactRegistry();
   status.textContent=data.note||("Структура сохранена в версии v"+data.version.version+".");
   passportStatus.textContent=status.textContent;
