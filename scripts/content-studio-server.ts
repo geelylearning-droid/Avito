@@ -1031,7 +1031,8 @@ function passportRenderCopyLotOptions(resetSelection=false){
  const select=document.getElementById("passport-copy-lot");
  const previous=select.value;
  const lots=passportWorkspaceState?.passport?.lots||[];
- select.innerHTML='<option value="">Выберите квартиру</option>'+(lots.map(lot=>'<option value="'+esc(lot.id)+'">'+esc(lot.unitReference||lot.id)+'</option>').join("")||'<option value="" disabled>В паспорте нет квартир</option>');
+ const buildingsById=new Map((passportWorkspaceState?.passport?.buildings||[]).map(building=>[building.id,building]));
+ select.innerHTML='<option value="">Выберите квартиру</option>'+(lots.map(lot=>{const building=buildingsById.get(lot.buildingId);const label=building?building.name+" — "+(lot.unitReference||lot.id):(lot.unitReference||lot.id);return '<option value="'+esc(lot.id)+'">'+esc(label)+'</option>';}).join("")||'<option value="" disabled>В паспорте нет квартир</option>');
  if(!resetSelection&&lots.some(lot=>lot.id===previous))select.value=previous;
  else if(lots.length===1)select.value=lots[0].id;
  else select.value="";

@@ -294,3 +294,14 @@ test("switching or creating a passport clears stale generation results and const
       label + " must clear the previous generation status");
   }
 });
+
+
+test("lot selector identifies each apartment by its parent building", () => {
+  const rendererStart = source.indexOf("function passportRenderCopyLotOptions(");
+  const rendererEnd = source.indexOf("function passportRenderNewBuildAcceptance", rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes("const buildingsById=new Map("), "the selector resolves the parent building for each lot");
+  assert.ok(renderer.includes("buildingsById.get(lot.buildingId)"), "each lot label uses its exact parent building");
+  assert.ok(renderer.includes('building.name+" — "+(lot.unitReference||lot.id)'), "identical unit references in different buildings remain distinguishable");
+  assert.ok(renderer.includes('<option value="'+esc(lot.id)+'">'), "the selected value remains the exact lot ID");
+});
