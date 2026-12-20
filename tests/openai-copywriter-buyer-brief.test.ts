@@ -100,6 +100,14 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /hardRequirements are non-negotiable/i);
     assert.match(request.instructions, /do not imply it is resolved and do not invent a feature/i);
     assert.match(request.instructions, /REFERENCE-DRIVEN EDITORIAL LOGIC/i);
+
+    assert.match(request.instructions, /EDITORIAL REFERENCE LIBRARY — COMPILED FROM OWNER-SUPPLIED SOURCE EXAMPLES/i);
+    assert.match(request.instructions, /SADOVYE_KVARTALY — FINISHED PREMIUM APARTMENT/i);
+    assert.match(request.instructions, /SHAGAL — MULTI-LEVEL TOWNHOUSE WITH PRIVATE OUTDOOR SPACE/i);
+    assert.match(request.instructions, /PRIME_PARK — FINISHED PREMIUM APARTMENT WITH ENGINEERING AND EQUIPMENT/i);
+    assert.match(request.instructions, /select narrative depth from evidence density/i);
+    assert.match(request.instructions, /reference facts are NEVER property facts/i);
+    assert.match(request.instructions, /do not import any reference address, brand, dimension, amenity or claim/i);
     assert.match(request.instructions, /THREE-REFERENCE CROSS-PATTERN/i);
     assert.match(request.instructions, /finished interior — verified materials, workmanship, installed systems and equipment/i);
     assert.match(request.instructions, /unfinished\/white-box — verified dimensions, volume, layout and outdoor space/i);
