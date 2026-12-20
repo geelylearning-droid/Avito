@@ -1528,6 +1528,10 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
  finally{button.disabled=false;}
 });
 passportCreateButton.addEventListener("click",async()=>{
+ const complexName=document.getElementById("passport-complex-name"),city=document.getElementById("passport-city"),sourceTitle=document.getElementById("passport-source-title");
+ if(!complexName.value.trim()){passportStatus.textContent="Укажите название ЖК.";complexName.focus();return;}
+ if(!city.value.trim()){passportStatus.textContent="Укажите город.";city.focus();return;}
+ if(!sourceTitle.value.trim()){passportStatus.textContent="Укажите название документа или источника.";sourceTitle.focus();return;}
  passportGenerationRequestSequence++;
  passportCreateButton.disabled=true;passportStatus.textContent="Создаём паспорт ЖК…";
  try{

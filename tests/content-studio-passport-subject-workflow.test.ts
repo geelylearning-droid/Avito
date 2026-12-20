@@ -4,6 +4,16 @@ import test from "node:test";
 
 const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
 
+test("passport creation validates required fields before making a network request", () => {
+  const start = source.indexOf('passportCreateButton.addEventListener("click"');
+  const end = source.indexOf("function passportRenderDeveloperPageMappings", start);
+  const handler = source.slice(start, end);
+  assert.ok(handler.indexOf("if(!complexName.value.trim())") < handler.indexOf("fetch(\"/api/property-passport\""), "blank complex name is rejected before the request");
+  assert.ok(handler.indexOf("if(!city.value.trim())") < handler.indexOf("fetch(\"/api/property-passport\""), "blank city is rejected before the request");
+  assert.ok(handler.indexOf("if(!sourceTitle.value.trim())") < handler.indexOf("fetch(\"/api/property-passport\""), "blank source title is rejected before the request");
+  assert.ok(handler.includes("complexName.focus()") && handler.includes("city.focus()") && handler.includes("sourceTitle.focus()"), "the missing field receives focus");
+});
+
 test("passport workspace exposes an explicit multi-building and multi-lot addition flow", () => {
   assert.ok(source.includes('id="passport-subject-addition"'));
   assert.ok(source.includes('id="passport-subject-building"'));
