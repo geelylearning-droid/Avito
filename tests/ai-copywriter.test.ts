@@ -62,6 +62,26 @@ test("passport copy angles are limited to evidence-backed buyer-relevant alterna
   );
 });
 
+test("explicit new-build classification and displayed characteristics reach the model", async () => {
+  let received: { newBuild?: boolean; displayedCharacteristics?: readonly string[] } | undefined;
+  const model: CopywriterModel = {
+    async generate(input) {
+      received = input;
+      return [];
+    },
+  };
+  const displayedCharacteristics = ["42,6 м²", "4 этаж", "12 400 000 ₽"];
+  await generateCopyVariants(model, {
+    property,
+    facts: [],
+    newBuild: true,
+    displayedCharacteristics,
+    requiredAngles: ["FACT_FIRST"],
+  });
+  assert.equal(received?.newBuild, true);
+  assert.deepEqual(received?.displayedCharacteristics, displayedCharacteristics);
+});
+
 test("reviewed content persists the buyer strategy map alongside grounded claims", async () => {
   const strategyMap = {
     buyerNeed: "Найти квартиру с отдельной спальней",
