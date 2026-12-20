@@ -554,3 +554,7 @@ The history and editor screens no longer ask the manager to approve, reject or r
 - CI run [50613863435](https://github.com/geelylearning-droid/Avito/actions/runs/50613863435) completed successfully; security scan [50613863318](https://github.com/geelylearning-droid/Avito/actions/runs/50613863318) completed successfully.
 - Full suite: 1,224 passed, 1 skipped, 0 failed. TypeScript and repository sanity passed.
 - Simple DOCX label/value rows now treat the label cell as context only and expose a mapping control only for the value cell, preventing the field name from being accidentally saved as a property fact.
+
+- CI run [50615204578](https://github.com/geelylearning-droid/Avito/actions/runs/50615204578) (#5298) and security scan [50615204474](https://github.com/geelylearning-droid/Avito/actions/runs/50615204474) (#488) passed on code commit `c6fb8537c819b31b51b150249ee037ef09ce1fd8`.
+- Full suite: 1,229 passed, 1 skipped, 0 failed. TypeScript and repository sanity passed.
+- DOCX bulk suggestions now require an explicitly selected exact passport subject and apply only recognized suggestions matching its scope. The mapping workspace refreshes after a new building or apartment is added.
