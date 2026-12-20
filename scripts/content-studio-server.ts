@@ -1341,7 +1341,6 @@ passportCopyResults.addEventListener("click",async(event)=>{
     card?.querySelector("[data-passport-edit-description]")?.value||"",
     [...(card?.querySelectorAll("[data-structured-values] li")||[])].map(item=>item.textContent||"").join("\n")
    ].filter(Boolean).join("\n\n"):null;
-  if((kind==="title"||kind==="description"||kind==="all")&&(card?.querySelector("[data-passport-edit-title]")?.value!==card?.getAttribute("data-export-saved-title")||card?.querySelector("[data-passport-edit-description]")?.value!==card?.getAttribute("data-export-saved-description"))){const status=card?.querySelector("[data-passport-edit-status]");if(status)status.textContent="Текст изменён и ещё не сохранён с повторной проверкой. Сначала сохраните редакцию, затем копируйте её для Avito.";return;}
   if(typeof value!=="string"||!value.trim())return;
   try{
    await navigator.clipboard.writeText(value.trim());
