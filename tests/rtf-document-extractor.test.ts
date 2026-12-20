@@ -27,7 +27,7 @@ test("normalizes RTF paragraphs and table cells into stable locators", () => {
 });
 
 test("reports uncertain single-cell table rows and hyperlink fields", () => {
-  const bytes = Buffer.from("{\\rtf1\\ansi\\trowd\\row {\\field HYPERLINK \\"https://example.com\\"}}", "ascii");
+  const bytes = Buffer.from("{\\rtf1\\ansi\\trowd\\row {\\field HYPERLINK}}", "ascii");
   const result = normalizeRtfParserDocument({
     body: [{ part: "Body", text: "Одна ячейка\nСсылка\n" }],
   }, bytes);
