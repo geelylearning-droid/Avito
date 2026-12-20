@@ -1,4 +1,12 @@
 # Roadmap — Content Studio MVP
+## Current verified checkpoint — 2026-12-20
+
+The latest `main` commit is `27267987e6e5fcf6e16b91c8da77d83cc4a5eecd`. Its CI completed successfully: repository sanity passed; TypeScript and tests passed (**1,216 passed, 1 skipped, 0 failed**). The security scan for the same commit also passed.
+
+Recent commits complete the latest owner-flow simplification: passport approval is removed from the operator journey, the HTTP listing lifecycle is covered, and the navigation describes editing/export rather than approval. The project is in **late MVP implementation with repository-level verification**, not in accepted browser/operator release. Core passport-backed generation, editing, immutable version history and Avito export exist; real browser usability, live PostgreSQL restart persistence and real-material operator acceptance remain unverified.
+
+The next development cycle must still select one concrete user-visible friction from the current workflow and complete it as one coherent package. Passing CI is not a substitute for that outcome. Continue repository-verifiable work without asking the owner to provision infrastructure or perform technical setup.
+
 
 **Last consolidated:** 2026-12-19  
 **Current product:** Avito Content Studio / AI Copywriter for new-build listings.  
