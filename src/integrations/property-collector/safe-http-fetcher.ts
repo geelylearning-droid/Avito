@@ -18,6 +18,7 @@ export interface SafeHtmlFetchResponse {
   body: string;
   bodyBytes: Uint8Array;
   resolvedAddresses: string[];
+  fromCache?: boolean;
 }
 
 export interface SafeHtmlFetchOptions {
@@ -255,6 +256,7 @@ export async function fetchPublicHtml(
           body: bodyBytes.toString("utf8"),
           bodyBytes,
           resolvedAddresses: [],
+          fromCache: true,
         };
       }
     }
@@ -326,6 +328,7 @@ export async function fetchPublicHtml(
         body,
         bodyBytes,
         resolvedAddresses: addresses.map((item) => item.address),
+        fromCache: false,
       };
     }
   } finally {
