@@ -111,3 +111,8 @@ Basic technical protections against account compromise, cross-user data exposure
 ## Primary buyer offer — owner decision, 2026-12-20
 
 For NEW_BUILD, the system must select exactly one concrete buyer benefit rather than defaulting to a generic chat CTA. Owner-defined order: (1) detailed ЖК presentation or evidence-based Voronezh developer catalogue; (2) best currently available mortgage comparison/calculation; (3) real viewing booking. The system chooses; the manager does not choose offers or run A/B tests. In the current MVP, only the presentation is backed by an operational passport-media contract. It is selected automatically from the exact approved passport version, preferring LOT over BUILDING over COMPLEX scope. Video and generic files are not primary offers. Mortgage, catalogue and viewing must remain unavailable until their respective live evidence and fulfilment workflows are connected. If no qualifying offer exists, the system still generates and exports the listing; it may use a truthful ordinary CTA or omit the offer. Never guarantee mortgage approval or promise an unconfirmed viewing slot.
+
+
+## Operator simplification: direct generation — 2026-12-20
+
+The separate passport-readiness preflight panel, refresh requests and readiness endpoint are removed from the operator journey. Once the owner selects the exact apartment and construction stage (or `UNKNOWN`), generation starts directly. Do not reintroduce a pre-generation checklist or diagnostic approval step. The existing generation pipeline continues to use only verified, applicable facts; this is data grounding inside the work itself, not a manager-facing permission gate.
