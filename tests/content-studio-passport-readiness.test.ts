@@ -74,7 +74,7 @@ test("opening or creating a passport refreshes the selected lot without retainin
   const openStart = source.indexOf('document.getElementById("passport-open").addEventListener("click"');
   const openEnd = source.indexOf("passportCreateButton.addEventListener", openStart);
   const openHandler = source.slice(openStart, openEnd);
-  assert.ok(openHandler.indexOf("passportRenderCopyLotOptions()") > openHandler.indexOf("passportRenderApplicability()"), "opening an existing passport must replace the lot selector");
+  assert.ok(openHandler.indexOf("passportRenderCopyLotOptions(true)") > openHandler.indexOf("passportRenderApplicability()"), "opening an existing passport must reset the prior lot selection");
 
   const createStart = source.indexOf("passportCreateButton.addEventListener");
   const createEnd = source.indexOf("passportUploadButton.addEventListener", createStart);
