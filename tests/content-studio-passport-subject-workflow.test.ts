@@ -60,9 +60,9 @@ test("DOCX intake explains automatic exact suggestions and limits manual mapping
   assert.ok(handler.includes("Проверьте значения и сохраните кандидатов"), "automatic mapping still leaves fact review to the operator");
 });
 
-test("passport DOCX intake supports sequential multi-file upload with per-version concurrency and partial progress", () => {
-  assert.ok(source.includes('type="file" multiple accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"'), "the owner can select several source documents at once");
-  assert.ok(source.includes("не более 10 DOCX-файлов"), "the batch has a clear upper bound");
+test("passport document intake supports sequential DOCX/PDF multi-file upload with per-version concurrency and partial progress", () => {
+  assert.ok(source.includes('type="file" multiple accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf"'), "the owner can select several DOCX/PDF source documents at once");
+  assert.ok(source.includes("не более 10 файлов"), "the DOCX/PDF batch has a clear upper bound");
   assert.ok(source.includes("const files=Array.from(fileInput.files||[])"), "all selected files are processed, not only the first");
   assert.ok(source.includes("for(const file of files)"), "documents are uploaded sequentially");
   assert.ok(source.includes("const expectedVersion=uploaded?nextExpectedVersion:passportWorkspaceState.version"), "each upload uses the latest passport version");
