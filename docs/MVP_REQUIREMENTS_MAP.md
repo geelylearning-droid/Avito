@@ -1,7 +1,7 @@
 # Content Studio MVP — requirements and implementation map
 
 **Status:** working baseline for decomposition and targeted research.  
-**Repository checkpoint:** `06e57f54a141c5cb856d7a1636a855edce72f605` (main, integration checkpoint).  
+**Repository checkpoint:** reconciled against main parent `afc978791a30cc2542f6e27406a9d0a97e8045b1`; confirm the live main head at the start of each cycle.  
 **Purpose:** identify the minimum complete owner journey, map it to existing implementation, and commission GitHub research only where it can change an implementation decision.
 
 ## 1. Product outcome
@@ -54,7 +54,7 @@ Status meanings:
 |---|---|---|---|---|
 | A. Input and artifacts | Owner can supply relevant project materials without retyping everything | DOCX/RTF extractors, artifact storage, passport intake/mapping; manual fact entry | Implemented (repository) | Representative synthetic DOCX/RTF and manual inputs reach the correct passport subjects; ambiguous mappings stay explicit |
 | B. ЖК passport | Structured, versioned project/building/lot facts with provenance and scope | `property-passport` domain, PostgreSQL store, fact review/applicability, subject addition, immutable snapshots | Implemented (repository) | Owner can create/reopen/extend passport; no fact scope leakage; snapshot lineage survives restart fixture |
-| C. Complex Marketing Profile | Convert supplied facts into product understanding, advantages, positioning and USP hypotheses | `buildComplexMarketingProfile()` is rebuilt from the exact immutable passport snapshot and passed to the existing single-call copywriter as derived editorial context | Partial | Richer semantic profile and owner-facing visibility remain pending; nearby destination enrichment remains an optional location workstream |
+| C. Complex Marketing Profile | Convert supplied facts into product understanding, advantages, positioning and USP hypotheses | Version-bound deterministic profile is visible in Passport workspace and passed to the existing single-call copywriter; characteristics retain source references | Partial | Owner-visible preview and exact-snapshot handoff exist; expand useful characteristic-to-advantage mappings on representative fixtures while preserving scope and evidence; route enrichment remains optional |
 | D. Location/accessibility | Include relevant nearby parks, schools, kindergartens, healthcare, shops and transport with real pedestrian metrics | Builder accepts nearby destinations and route basis; no route lookup/persistence/UI integration demonstrated | Partial | Owner-provided walking data is structured as supplied; any calculated metric comes from a pedestrian route; no straight-line-to-walk-time conversion |
 | E. Buyer/JTBD synthesis | Infer a small, evidence-labelled set of buyer tasks, pains, objections and relevant arguments | Buyer Brief/JTBD types and copywriter context exist; canonical skills and market context exist | Partial | Useful buyer reasoning is generated without mandatory long form; hypotheses separated from observed statements; linked only to admissible property facts |
 | F. Listing generation | One commercially persuasive, fact-grounded new-build listing | Passport adapter, AI Copywriter, content pipeline, context-aware angle selection, editorial references | Implemented (repository); live model quality unverified | Representative fixtures produce a specific title/opening, one coherent buyer argument, no invented facts and one mandatory presentation CTA |
@@ -120,7 +120,7 @@ Previously identified open-source candidates (Docling, MarkItDown, Instructor, D
 
 Priority is based on dependencies and whether the work closes the owner journey:
 
-1. **C — Make the existing marketing profile useful and visible.** First expose a read-only profile preview for the active passport version, clearly separating source facts from interpretations/USP hypotheses. Then improve rules only against representative fixtures. Do not add a separate store or new model call until evidence requires it.
+1. **C — Improve the existing deterministic marketing profile.** The read-only preview, exact-snapshot rebuild and Listing Studio handoff already exist. Expand only clearly grounded characteristic-to-advantage mappings against synthetic fixtures; do not add another store, model call or route service without a demonstrated need.
 2. **E/F — Ensure Listing Studio consumes the versioned profile and produces a strong listing without asking the owner to repeat known project information.** Preserve exact lot facts and the mandatory presentation CTA.
 3. **J — Complete and verify the actual owner browser journey:** passport → supplied materials → facts/profile → exact lot/stage → generate → edit/save → export.
 4. **K/H/I — Close only material security, persistence, version and export defects discovered in that journey.**
@@ -144,26 +144,8 @@ Stop research when a decision can be made. Do not turn candidates into backlog b
 
 ## 9. Current next action
 
-The profile-to-copywriter handoff is implemented and CI/security checks passed in commit `06e57f54a141c5cb856d7a1636a855edce72f605`. The profile is rebuilt from the immutable selected passport snapshot, stamped with its exact version and scoped to project-level facts plus the selected lot's building/lot facts. It is passed to the existing single-call copywriter as editorial context; public claims remain limited to `allowedFacts`. A focused regression test verifies version binding and excludes another lot's facts.
+The owner-visible Complex Marketing Profile preview, version-bound rebuild and Listing Studio handoff are implemented. The remaining narrow gap is semantic breadth in the deterministic rules: some apartment-level facts are preserved as characteristics but do not yet produce useful buyer-advantage interpretations.
 
-The next concrete blocker is owner visibility: the current Passport workspace has intake, fact review, applicability and generation, but no readable Complex Marketing Profile preview. Add a lightweight read-only preview derived from the active snapshot, without separate persistence, route services or a second model call. Keep source facts, inferred buyer advantages and USP hypotheses visibly distinct. Only then assess whether semantic enrichment or pedestrian route integration is genuinely required.
+The current development slice expands only explicit, low-risk mappings (layout, room-specific areas, storage and balcony/loggia/terrace) and protects negative/unknown values from becoming advantages. Keep every interpretation linked to its exact source fact and preserve LOT/BUILDING/COMPLEX scope. Nearby pedestrian-route enrichment remains optional. No second model call, profile store, broad persona engine or routing service is justified for this slice.
 
-This map is the baseline, not a mandate to implement every row in sequence. The north-star product remains broader; the first-release objective stays narrow.
-
-
-### Profile-to-copywriter integration — 2026-12-20
-
-Commit `06e57f54a141c5cb856d7a1636a855edce72f605` connects the deterministic Complex Marketing Profile to the existing passport-backed Listing Studio input. It is rebuilt from the immutable selected passport snapshot, version-stamped, and scoped to complex + selected building + selected lot. The existing single-call copywriter receives it as editorial context, not factual evidence; public claims remain restricted to `allowedFacts`. Regression coverage verifies version binding and prevents cross-lot fact leakage. CI and Security Scan both passed. No duplicate profile persistence, extra model call, third-party library or additional API cost was introduced.
-
-### Next blocker: owner-visible marketing profile
-
-The current Passport workspace does not show the owner the derived product understanding, buyer advantages, positioning and USP hypotheses. The next MVP slice is a read-only profile preview derived from the active immutable passport snapshot. Present source-backed facts separately from analytical interpretations and USP hypotheses. No duplicate store or route integration is required for this first preview.
-
-
-### Owner-visible marketing profile preview — 2026-12-20
-
-Commit `698ac56b4a0a676e60180873628cc9714905f433` adds a read-only Complex Marketing Profile panel to the Passport workspace and a GET endpoint that derives the profile from the latest immutable passport snapshot. The preview separates source characteristics, practical advantages, positioning directions, USP hypotheses, nearby destinations and diagnostics. It displays source fact IDs and labels all positioning/USP statements as hypotheses. It introduces no separate profile persistence, additional model call, routing service or paid dependency.
-
-Commit `c73fd76c7bcff478a647281aaecbf8dd96890f65` centralizes profile refresh through the passport-version refresh path so new facts, corrections, applicability changes, document ingestion and other passport mutations refresh the preview. It also clears the previous profile while a new one loads and ignores stale responses. CI and Security Scan both passed for this follow-up commit.
-
-**Next targeted action:** improve the usefulness of the deterministic profile against representative synthetic ЖК facts. Current rules are intentionally narrow: unmatched characteristics remain traceable but do not produce buyer advantages, and the product summary is basic. Expand only mappings supported by clear practical buyer relevance; do not introduce a second model call or broad routing integration without a demonstrated requirement.
+After the focused regression and repository CI, continue to the next demonstrated obstacle in the passport → selected lot/stage → ready listing → edit/save → export journey. Browser/operator acceptance remains a separate evidence gap; do not claim it from source-level UI tests.

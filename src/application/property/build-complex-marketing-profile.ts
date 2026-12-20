@@ -104,10 +104,67 @@ function isExplicitlyNegative(value: string | number | boolean): boolean {
   return /(?:^|[^\p{L}\p{N}])(?:нет|отсутств[а-яё]*|не\s+предусмотрен(?:о|а|ы)?|не\s+имеется|не\s+будет|not available|unavailable)(?=$|[^\p{L}\p{N}])/iu.test(value.trim());
 }
 
+function hasPositiveValue(value: string | number | boolean): boolean {
+  if (isExplicitlyNegative(value)) return false;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return Number.isFinite(value) && value > 0;
+  const text = value.trim();
+  if (!text || /^(?:false|no|0)$/i.test(text)) return false;
+  const numeric = text.match(/^\s*(\d+(?:[.,]\d+)?)/);
+  return numeric ? Number(numeric[1]!.replace(",", ".")) > 0 : true;
+}
+
 function deriveAdvantage(characteristic: MarketingCharacteristic): Omit<BuyerAdvantage, "id" | "supportingCharacteristicIds" | "supportingFactIds"> | undefined {
   const key = characteristic.factKey.toLowerCase();
   const value = asText(characteristic.value).toLowerCase();
   if (isExplicitlyNegative(characteristic.value)) return undefined;
+  if (/bedroom_area|bedroomaream2/.test(key) && hasPositiveValue(characteristic.value)) {
+    const area = typeof characteristic.value === "number" ? `${characteristic.value} м²` : asText(characteristic.value);
+    return {
+      title: "Отдельная спальня с указанной площадью",
+      explanation: `Площадь отдельной спальни указана как ${area}.`,
+      buyerRelevance: "Помогает оценить размер приватной комнаты; размещение конкретной мебели следует сверять с планировкой.",
+      useCases: ["FAMILY_WITH_CHILDREN", "PRIVACY_AND_COMFORT"], strength: "DIRECT",
+    };
+  }
+  if (/kitchen_area|kitchenaream2/.test(key) && hasPositiveValue(characteristic.value)) {
+    const area = typeof characteristic.value === "number" ? `${characteristic.value} м²` : asText(characteristic.value);
+    return {
+      title: "Отдельно указан метраж кухонной зоны",
+      explanation: `Площадь кухни или кухни-гостиной указана как ${area}.`,
+      buyerRelevance: "Позволяет сопоставить размер кухонной зоны со своим сценарием использования; вместимость мебели без планировки не предполагается.",
+      useCases: ["DAILY_CONVENIENCE", "FAMILY_WITH_CHILDREN"], strength: "DIRECT",
+    };
+  }
+  if (/lot\.layout|^layout$/.test(key) && hasPositiveValue(characteristic.value)) {
+    if (/кухн[а-яё\s-]*гостин/iu.test(value)) return {
+      title: "Кухня-гостиная как единая общая зона",
+      explanation: "В описании планировки указана кухня-гостиная — кухонная и общая зоны объединены в одном пространстве.",
+      buyerRelevance: "Может быть важно тем, кто рассматривает общее пространство для приготовления еды и повседневной активности; конкретная расстановка зависит от плана.",
+      useCases: ["DAILY_CONVENIENCE", "FAMILY_WITH_CHILDREN"], strength: "DIRECT",
+    };
+    if (/изолированн/iu.test(value)) return {
+      title: "Изолированная конфигурация комнат",
+      explanation: "В описании планировки указаны изолированные комнаты, а не смежная конфигурация.",
+      buyerRelevance: "Может быть важно покупателям, которым требуется разделить использование комнат; точное назначение помещений зависит от планировки.",
+      useCases: ["FAMILY_WITH_CHILDREN", "PRIVACY_AND_COMFORT"], strength: "DIRECT",
+    };
+  }
+  if (/(?:lot\.)?(?:pantry|storage)|кладов|гардероб/iu.test(key) && hasPositiveValue(characteristic.value)) return {
+    title: "Предусмотрено отдельное место для хранения",
+    explanation: "В характеристиках квартиры указано отдельное место для хранения.",
+    buyerRelevance: "Может быть важно тем, кому нужно хранить вещи отдельно от основных жилых зон; точный формат определяется исходной характеристикой.",
+    useCases: ["DAILY_CONVENIENCE", "PRIVACY_AND_COMFORT"], strength: "CONTEXTUAL",
+  };
+  if (/(?:lot\.)?(?:balcony|loggia|terrace)/.test(key) && hasPositiveValue(characteristic.value)) {
+    const kind = /terrace/.test(key) ? "террасы" : /loggia/.test(key) ? "лоджии" : "балкона";
+    return {
+      title: `Наличие ${kind}`,
+      explanation: `В характеристиках квартиры указано наличие ${kind}.`,
+      buyerRelevance: "Позволяет отдельно оценить дополнительное пространство; его практическое использование зависит от площади, остекления и планировки.",
+      useCases: ["DAILY_CONVENIENCE", "PRIVACY_AND_COMFORT"], strength: "CONTEXTUAL",
+    };
+  }
   if (/courtyard|yard|двор/.test(key) && /без машин|безавтомобил|пешеход|закрыт|озелен|ландшафт/.test(value)) return {
     title: "Более комфортное внутреннее пространство",
     explanation: "Особенность двора задаёт сценарий его использования: пространство предназначено прежде всего для жителей и пешеходной активности.",

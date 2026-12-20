@@ -161,3 +161,56 @@ test("keeps characteristics even when no predefined benefit rule matches", () =>
   assert.equal(profile.advantages.length, 0);
   assert.ok(profile.diagnostics.some((item) => item.code === "marketing_profile_no_derived_advantages"));
 });
+
+
+test("derives grounded buyer advantages from apartment layout and functional characteristics", () => {
+  const input = passport();
+  const base = input.facts[0]!;
+  const lotFact = (id: string, factKey: string, value: string | number | boolean) => ({
+    ...base, id, factKey, scope: "LOT" as const, subjectId: "lot-1",
+    rawValue: value, normalizedValue: value, status: "OPERATOR_CONFIRMED" as const,
+  });
+  const profile = buildComplexMarketingProfile({
+    ...input,
+    facts: [
+      lotFact("fact-bedroom-area", "lot.bedroom_area", 12.4),
+      lotFact("fact-kitchen-area", "lot.kitchen_area", 18.2),
+      lotFact("fact-layout", "lot.layout", "Кухня-гостиная"),
+      lotFact("fact-loggia", "lot.loggia", true),
+      lotFact("fact-pantry", "lot.pantry", true),
+    ],
+  }, { passportVersion: 7 });
+
+  assert.equal(profile.passportVersion, 7);
+  assert.equal(profile.characteristics.length, 5);
+  assert.equal(profile.advantages.length, 5);
+  assert.ok(profile.advantages.some((item) => item.title === "Отдельная спальня с указанной площадью" && item.explanation.includes("12.4 м²") && item.supportingFactIds?.includes("fact-bedroom-area")));
+  assert.ok(profile.advantages.some((item) => item.title === "Отдельно указан метраж кухонной зоны" && item.explanation.includes("18.2 м²") && item.supportingFactIds?.includes("fact-kitchen-area")));
+  assert.ok(profile.advantages.some((item) => item.title === "Кухня-гостиная как единая общая зона" && item.supportingFactIds?.includes("fact-layout")));
+  assert.ok(profile.advantages.some((item) => item.title === "Наличие лоджии" && item.supportingFactIds?.includes("fact-loggia")));
+  assert.ok(profile.advantages.some((item) => item.title === "Предусмотрено отдельное место для хранения" && item.supportingFactIds?.includes("fact-pantry")));
+  assert.ok(profile.uspHypotheses.every((item) => item.qualification.includes("гипотеза")));
+});
+
+test("does not infer apartment benefits from absent or non-positive features", () => {
+  const input = passport();
+  const base = input.facts[0]!;
+  const lotFact = (id: string, factKey: string, value: string | number | boolean) => ({
+    ...base, id, factKey, scope: "LOT" as const, subjectId: "lot-1",
+    rawValue: value, normalizedValue: value, status: "OPERATOR_CONFIRMED" as const,
+  });
+  const profile = buildComplexMarketingProfile({
+    ...input,
+    facts: [
+      lotFact("fact-no-loggia", "lot.loggia", false),
+      lotFact("fact-no-pantry", "lot.pantry", "Нет"),
+      lotFact("fact-zero-bedroom", "lot.bedroom_area", 0),
+      lotFact("fact-unmapped-layout", "lot.layout", "Смежные комнаты"),
+    ],
+  });
+
+  assert.equal(profile.characteristics.length, 4);
+  assert.equal(profile.advantages.length, 0);
+  assert.equal(profile.positioning.length, 0);
+  assert.equal(profile.uspHypotheses.length, 0);
+});
