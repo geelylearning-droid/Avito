@@ -39,6 +39,16 @@ test("reopening a historical passport version never disables export based on pub
   assert.ok(handler.includes("Сохранённая версия доступна для копирования"), "historical version status must describe direct availability");
 });
 
+test("current and reopened listing cards can export the visible draft as editable DOCX", () => {
+  assert.equal((source.match(/data-export-docx>/g) ?? []).length, 2, "both generated and reopened version cards expose DOCX export");
+  assert.ok(source.includes('fetch("/api/property-passport/export-docx"'), "the export action calls the DOCX endpoint");
+  assert.ok(source.includes('link.download="avito-listing.docx"'), "the browser downloads a DOCX file");
+  assert.ok(source.includes('querySelector("[data-passport-edit-title]")?.value'), "DOCX uses the currently visible title, including unsaved edits");
+  assert.ok(source.includes('querySelector("[data-passport-edit-description]")?.value'), "DOCX uses the currently visible description, including unsaved edits");
+  assert.ok(source.includes('querySelectorAll("[data-structured-values] li")'), "DOCX uses characteristics from the same version card");
+  assert.ok(source.includes("Несохранённые правки также включены"), "the UI explains that file export does not implicitly save a new content version");
+});
+
 test("passport copy actions copy visible fields without checking saved history or review status", () => {
   const handlerStart = source.indexOf('const passportCopyResults=document.getElementById("passport-copy-results")');
   const handlerEnd = source.indexOf('const button=target?.closest("button[data-passport-edit-save]")', handlerStart);

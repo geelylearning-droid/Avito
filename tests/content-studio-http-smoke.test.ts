@@ -3,6 +3,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 import { once } from "node:events";
 import test from "node:test";
+import mammoth from "mammoth";
 
 async function reservePort(): Promise<number> {
   const probe = createServer();
@@ -108,6 +109,32 @@ test("Content Studio serves the synthetic generation and edit/re-review flow ove
     assert.equal(reviewed.published, false);
     assert.equal(reviewed.newBuildAcceptance.status, "NEEDS_DATA");
     assert.ok(reviewed.critique.issues.length > 0);
+
+    const docxResponse = await fetch(baseUrl + "/api/property-passport/export-docx", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        title: "Двухкомнатная квартира · 61,4 м²",
+        description: "Две отдельные спальни и кухня-гостиная.\nНапишите в чат за презентацией ЖК.",
+        displayedCharacteristics: ["Площадь: 61,4 м²", "Этаж: 8", "Срок сдачи: IV квартал 2027"],
+      }),
+    });
+    assert.equal(docxResponse.status, 200);
+    assert.ok((docxResponse.headers.get("content-type") ?? "").includes("application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
+    assert.ok((docxResponse.headers.get("content-disposition") ?? "").includes("avito-listing.docx"));
+    const docxBytes = Buffer.from(await docxResponse.arrayBuffer());
+    const extractedDocx = await mammoth.extractRawText({ buffer: docxBytes });
+    assert.match(extractedDocx.value, /Двухкомнатная квартира · 61,4 м²/);
+    assert.match(extractedDocx.value, /Две отдельные спальни и кухня-гостиная/);
+    assert.match(extractedDocx.value, /Площадь: 61,4 м²/);
+    assert.match(extractedDocx.value, /Срок сдачи: IV квартал 2027/);
+
+    const invalidDocx = await fetch(baseUrl + "/api/property-passport/export-docx", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "", description: "Описание", displayedCharacteristics: [] }),
+    });
+    assert.equal(invalidDocx.status, 400);
 
     const invalidReview = await fetch(baseUrl + "/api/synthetic-demo/review", {
       method: "POST",

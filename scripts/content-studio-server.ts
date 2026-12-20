@@ -66,6 +66,7 @@ import type { DocxPassportMapping } from "../src/integrations/property-collector
 import { validatePropertyPassportDraft, type PropertyPassportDraft, type PassportScope, type PassportMediaAsset } from "../src/domain/property-passport.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
 import { HostRateLimiter } from "../src/integrations/property-collector/host-rate-limiter.js";
+import { buildListingDocx } from "../src/integrations/content-export/docx-listing-export.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
 const isLoopbackHost = host === "127.0.0.1" || host === "::1" || host === "localhost";
@@ -780,7 +781,7 @@ cards.addEventListener("click",async(event)=>{
    lotSelect.value=meta.selectedLotId;
    document.getElementById("passport-copy-stage").value=meta.constructionStage||"UNKNOWN";
    const results=document.getElementById("passport-copy-results");
-   results.innerHTML='<article class="result"  data-export-saved-title="'+esc(version.title)+'" data-export-saved-description="'+esc(version.description)+'" data-version-id="'+esc(version.id)+'" data-angle="'+esc(meta.angle||version.angle||"FACT_FIRST")+'" data-passport-id="'+esc(meta.passportId)+'" data-passport-version="'+esc(currentVersion)+'" data-source-passport-version="'+esc(sourcePassportVersion)+'" data-selected-lot-id="'+esc(meta.selectedLotId)+'" data-construction-stage="'+esc(meta.constructionStage||"UNKNOWN")+'"><div class="result-top"><strong>Открытая сохранённая версия</strong></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(version.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(version.description)+'</textarea></div><details class="facts" open><summary>Характеристики для Avito ('+(meta.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(meta.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button><p class="hint" data-version-export-status>Сохранённая версия доступна для копирования. Решение о публикации остаётся за владельцем.</p><div class="result-actions"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать всё для Avito</button></div><button class="copy" type="button" data-passport-edit-save>Сохранить новую версию</button><p class="hint" data-passport-edit-status>Открыта версия '+esc(version.id)+'. Изменения можно сохранить отдельной версией в любой момент.</p></article>';
+   results.innerHTML='<article class="result"  data-export-saved-title="'+esc(version.title)+'" data-export-saved-description="'+esc(version.description)+'" data-version-id="'+esc(version.id)+'" data-angle="'+esc(meta.angle||version.angle||"FACT_FIRST")+'" data-passport-id="'+esc(meta.passportId)+'" data-passport-version="'+esc(currentVersion)+'" data-source-passport-version="'+esc(sourcePassportVersion)+'" data-selected-lot-id="'+esc(meta.selectedLotId)+'" data-construction-stage="'+esc(meta.constructionStage||"UNKNOWN")+'"><div class="result-top"><strong>Открытая сохранённая версия</strong></div><div class="field"><label>Заголовок</label><input data-passport-edit-title maxlength="200" value="'+esc(version.title)+'"></div><div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(version.description)+'</textarea></div><details class="facts" open><summary>Характеристики для Avito ('+(meta.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(meta.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details><button class="copy" type="button" data-copy-passport="structured">Скопировать характеристики</button><p class="hint" data-version-export-status>Сохранённая версия доступна для копирования. Решение о публикации остаётся за владельцем.</p><div class="result-actions"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать всё для Avito</button><button class="copy" type="button" data-export-docx>Скачать DOCX</button></div><button class="copy" type="button" data-passport-edit-save>Сохранить новую версию</button><p class="hint" data-passport-edit-status>Открыта версия '+esc(version.id)+'. Изменения можно сохранить отдельной версией в любой момент.</p></article>';
    document.getElementById("passport-copy-status").textContent="Редактируется сохранённая версия · квартира "+meta.selectedLotId+" · исходный паспорт v"+sourcePassportVersion+" · актуальный паспорт v"+currentVersion+".";
    if(passportWasUpdated){const note=results.querySelector("[data-passport-edit-status]");if(note)note.textContent="Паспорт обновлён после создания исходного объявления. Новая версия сохраняет исходный снимок паспорта v"+sourcePassportVersion+" останутся в истории.";}
    document.getElementById("passport-workspace").scrollIntoView({behavior:"smooth",block:"start"});
@@ -1138,7 +1139,7 @@ function passportRenderCopyVariant(variant,saved,context={}){
   '<div class="field"><label>Описание</label><textarea data-passport-edit-description maxlength="20000" rows="8">'+esc(variant.description)+'</textarea></div>'+
   '<button class="copy" type="button" data-passport-edit-save>Сохранить новую версию</button>'+
   '<p class="hint" data-version-export-status>Версия: '+esc(variant.id||"не сохранена")+'</p>'+
-  '<div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать всё для Avito</button>'+'</div>'+
+  '<div class="result-actions" style="margin-top:10px"><button class="copy" type="button" data-copy-passport="title">Скопировать заголовок</button><button class="copy" type="button" data-copy-passport="description">Скопировать описание</button><button class="copy" type="button" data-copy-passport="all">Скопировать всё для Avito</button><button class="copy" type="button" data-export-docx>Скачать DOCX</button>'+'</div>'+
   '<details class="facts"><summary>Характеристики для Avito ('+(context.displayedCharacteristics||[]).length+')</summary><ul data-structured-values>'+(context.displayedCharacteristics||[]).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></details>'+
   '<p class="hint" data-passport-edit-status>Изменения можно сохранить отдельной версией в любой момент.</p>'+
   '<details style="margin-top:10px"><summary>Логика подачи и аргументы</summary><section><h4>Аргумент для покупателя</h4><p>'+esc(strategy.primaryArgument||"Не задано в стратегии исходного черновика.")+'</p>'+
@@ -1340,6 +1341,29 @@ async function passportWriteClipboardText(value){
 const passportCopyResults=document.getElementById("passport-copy-results");
 passportCopyResults.addEventListener("click",async(event)=>{
  const target=event.target instanceof Element?event.target:null;
+ const exportDocxButton=target?.closest("button[data-export-docx]");
+ if(exportDocxButton){
+  const card=exportDocxButton.closest("article");
+  const title=card?.querySelector("[data-passport-edit-title]")?.value;
+  const description=card?.querySelector("[data-passport-edit-description]")?.value;
+  const displayedCharacteristics=[...(card?.querySelectorAll("[data-structured-values] li")||[])].map(item=>item.textContent||"");
+  const status=card?.querySelector("[data-passport-edit-status]");
+  if(typeof title!=="string"||typeof description!=="string"||!title.trim()||!description.trim())return;
+  exportDocxButton.disabled=true;
+  if(status)status.textContent="Формируем DOCX из текущего текста на экране…";
+  try{
+   const response=await fetch("/api/property-passport/export-docx",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title,description,displayedCharacteristics})});
+   if(!response.ok){let detail="Не удалось сформировать DOCX.";try{const body=await response.json();detail=body.error||detail;}catch{}throw new Error(detail);}
+   const blob=await response.blob();
+   const url=URL.createObjectURL(blob);
+   const link=document.createElement("a");link.href=url;link.download="avito-listing.docx";
+   document.body.appendChild(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+   if(status)status.textContent="DOCX сформирован из текущего текста и характеристик. Несохранённые правки также включены; сохранение версии выполняется отдельно.";
+  }catch(error){if(status)status.textContent=error instanceof Error?error.message:"Не удалось скачать DOCX.";}
+  finally{exportDocxButton.disabled=false;}
+  return;
+ }
  const copyButton=target?.closest("button[data-copy-passport]");
  if(copyButton){
   const kind=copyButton.getAttribute("data-copy-passport");
@@ -3735,6 +3759,35 @@ const server = createServer(async (req, res) => {
         });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось сохранить новую версию." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/property-passport/export-docx") {
+      const raw = await readBody(req, 30_000);
+      if (!isObject(raw) ||
+          typeof raw.title !== "string" || !raw.title.trim() || raw.title.length > 200 ||
+          typeof raw.description !== "string" || !raw.description.trim() || raw.description.length > 20_000 ||
+          !Array.isArray(raw.displayedCharacteristics) || raw.displayedCharacteristics.length > 100 ||
+          raw.displayedCharacteristics.some((item) => typeof item !== "string" || item.length > 500)) {
+        sendJson(res, 400, { error: "Передайте заголовок, описание и не более 100 характеристик допустимой длины." });
+        return;
+      }
+      try {
+        const document = buildListingDocx({
+          title: raw.title.trim(),
+          description: raw.description.trim(),
+          displayedCharacteristics: raw.displayedCharacteristics as string[],
+        });
+        res.writeHead(200, {
+          "content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "content-disposition": 'attachment; filename="avito-listing.docx"',
+          "content-length": String(document.length),
+          "cache-control": "no-store",
+        });
+        res.end(document);
+      } catch (error) {
+        sendJson(res, 400, { error: error instanceof Error ? error.message : "Не удалось сформировать DOCX." });
       }
       return;
     }

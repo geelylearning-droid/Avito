@@ -60,7 +60,7 @@ The MVP is complete only when all of the following hold:
 - Three owner-supplied premium listing examples («Садовые кварталы», «Шагал», «Прайм Парк») are synthesized in the canonical skill reference library and injected into the live copywriter prompt as a decision model for choosing argument order by property value source. Adapt patterns to the market/platform without copying facts or wording. All three are editorial references, not performance evidence.
 - Prior ad examples inform creative patterns without copying wording or facts. Conversion winners are labelled proven only when metrics are attributable to exact listing versions with valid denominators, cohort scope and dates; unmeasured examples remain editorial references/hypotheses.
 - Fact provenance, scope, applicability and freshness are preserved end-to-end; no invented facts or cross-lot leakage.
-- Preserve source context and immutable version history. The owner remains free to export the current saved draft; the system does not issue publication permissions.
+- Preserve source context and immutable version history. The owner remains free to copy or download the current visible draft as DOCX, including unsaved edits; the system does not issue publication permissions.
 - Structured characteristics survive edit, history restoration and export.
 - CI verifies the relevant repository behavior; CI is evidence, not the product outcome.
 - Browser/operator acceptance is recorded separately when an appropriate low-friction route becomes available. Do not claim it based on unit tests or synthetic fixtures.
@@ -68,6 +68,8 @@ The MVP is complete only when all of the following hold:
 ## 4. Current implementation summary
 
 Export is a straightforward content handoff: the owner can copy title, description and structured characteristics from the saved version without obtaining a system-issued approval. Direct edit-save creates a successor version and preserves history without rerunning automated diagnostics; structured characteristics remain bound to the same content version as the draft.
+
+The repository now also provides an editable DOCX download generated from the exact visible listing card (including unsaved edits), alongside clipboard handoff. DOCX export is repository-tested; actual browser download behavior remains unverified.
 
 The repository already contains substantial pieces of the canonical journey: passport creation/opening and recent-passport discovery (selecting a saved passport opens it directly); manual/DOCX/RTF fact intake; source registration and developer-site collection with explicit page mapping; provenance and applicability review; lot-specific readiness; Buyer Brief/JTBD; the existing copywriter/critic/acceptance pipeline; immutable edit-save versions; history; and Avito export.
 
@@ -300,3 +302,6 @@ The existing Complex Marketing Profile builder now derives a bounded set of buye
 
 ### Next repository-verifiable slice — synthetic generator quality
 The synthetic presentation CTA contract is implemented, and the OpenAI prompt now has one canonical NEW_BUILD policy instead of repeated/conflicting instructions. At `4fbe2be2ca2232b612d25ad1d3a5147f72c0aed1`, CI passed 1,294 tests (1 skipped) and Security scan passed. The prompt was reduced by 2,230 characters; mocked-request regressions verify the policy appears once and does not apply to resale/rental. Next, run the existing three-scenario benchmark against the approved quality rubric and select the first material weakness in headline/hook, buyer-specific argument, JTBD, fact integrity or readability. Improve only that weakness through the existing pipeline and add a focused regression. No new scoring engine, model call, browser framework, lead-magnet registry or paid service is justified. Browser/operator and clipboard acceptance remain deferred, not blockers for repository-first development.
+
+
+**Current next action — J (operator acceptance, deferred):** repository-level passport → lot → generation → edit/save/history → copy/DOCX export is covered by deterministic and disposable-PostgreSQL tests. Generator technical acceptance is provisionally PASSED; live-model copy quality remains PENDING VALIDATION and must be revisited before real use. Actual browser/Android WebView operation is still unverified and deferred until a low-friction review environment is available. Do not add a browser framework, paid hosting or live model calls merely to manufacture acceptance evidence.
