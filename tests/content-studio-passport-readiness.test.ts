@@ -51,7 +51,7 @@ test("editing a generated variant refreshes its saved acceptance report instead 
   assert.ok(source.includes("<details data-new-build-acceptance"), "acceptance details must have a replaceable UI boundary");
   assert.ok(source.includes('acceptance.outerHTML=passportRenderNewBuildAcceptance(data.newBuildAcceptance,data.critique?.angleConformance)'), "successful re-review must replace the old acceptance report");
   assert.ok(source.includes("Результат повторной проверки · "), "the manager must see the latest critic result");
-  assert.ok(source.includes("Требуется отдельное решение менеджера."), "automatic acceptance must remain distinct from operator approval");
+  assert.ok(!source.includes("Требуется отдельное решение менеджера."), "there is no manager approval step in the operator workflow");
   assert.ok(source.includes("Исходная версия сохранена в истории."), "the edit flow must explain that the previous version remains preserved");
 });
 
@@ -95,7 +95,8 @@ test("passport generation screen refreshes a manager-facing readiness summary on
   assert.ok(source.includes('id="passport-copy-readiness"'), "generation form must expose the readiness panel");
   assert.ok(source.includes('getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;passportRefreshCopyReadiness();})'), "changing lot must invalidate pending generation and refresh readiness");
   assert.ok(source.includes('getElementById("passport-copy-stage").addEventListener("change",()=>{passportGenerationRequestSequence++;passportRefreshCopyReadiness();})'), "changing construction stage must invalidate pending generation and refresh readiness");
-  assert.ok(source.includes("ГЕНЕРАЦИЯ ЗАБЛОКИРОВАНА"), "blocking issues must be shown before generation");
+  assert.ok(!source.includes("ГЕНЕРАЦИЯ ЗАБЛОКИРОВАНА"), "preflight findings must not block generation");
+  assert.ok(source.includes("Что стоит дополнить"), "preflight findings are advisory");
   assert.ok(source.includes("После генерации варианты отдельно проходят Copy Critic и New Build Acceptance"), "preflight must be distinct from final copy review");
 });
 
@@ -111,13 +112,8 @@ test("generic draft generation never treats automated PASS as publication approv
 });
 
 
-test("generic generated cards visibly separate automated checks from manager approval", () => {
-  const renderStart = source.indexOf('return \'<article class="result" data-version-id="\'+esc(v.id||"")');
-  const renderEnd = source.indexOf("}).join(\"\");wireCriticFeedback(cards)", renderStart);
-  const renderer = source.slice(renderStart, renderEnd);
-  assert.ok(renderer.includes("Автопроверка текста:"), "generated cards must show the automated text-check status");
-  assert.ok(renderer.includes("Решение менеджера:</strong> не принято"), "generated cards must show that no manager decision exists yet");
-  assert.ok(renderer.includes("Публикация:</strong> не разрешена"), "generated cards must not imply publication permission");
+test("generic generated cards leave publication decisions to the owner", () => {
+  assert.ok(!source.includes("Решение менеджера:</strong> не принято"), "generated cards do not request manager approval");
 });
 
 
@@ -192,4 +188,10 @@ test("audience and buyer profile are optional enrichment, not a required step in
   assert.ok(generation.includes("Система автоматически использует паспорт и загруженные исследования."), "the UI must explain that context is assembled automatically");
   assert.ok(generation.includes("профиль покупателя не обязателен"), "the manager must not be assigned buyer research as a required task");
   assert.ok(!generation.includes("Например: семья с одним ребёнком"), "the UI must not prompt unsupported demographic stereotypes");
+});
+
+test("passport preflight remains advisory when the intake readiness report contains blockers", () => {
+  assert.ok(source.includes("const blocked=false"), "preflight findings must not disable the generation action");
+  assert.ok(!source.includes("ГЕНЕРАЦИЯ ЗАБЛОКИРОВАНА"), "the interface must not describe diagnostic findings as a generation block");
+  assert.ok(source.includes("Что стоит дополнить"), "the interface frames missing information as optional improvement");
 });

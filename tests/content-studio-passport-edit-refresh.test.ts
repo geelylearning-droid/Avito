@@ -14,19 +14,6 @@ test("passport variant cards mark the readiness and critic summary as refreshabl
   assert.ok(renderer.includes("data-passport-edit-issue-summary"), "critic summary must have a stable update target");
 });
 
-test("a newly reviewed passport edit remains unapproved until a manager decision on its new version", () => {
-  const routeStart = source.indexOf('req.url === "/api/property-passport/review-edit"');
-  const routeEnd = source.indexOf('req.url === "/api/synthetic-demo"', routeStart);
-  const route = source.slice(routeStart, routeEnd);
-  assert.ok(route.includes("editedFromVersionId: original.id"), "the new draft must retain lineage to the edited version");
-  assert.ok(route.includes("automatedChecksPassed:"), "automated checks must be reported separately");
-  assert.ok(route.includes('managerDecision: "NOT_REVIEWED"'), "the new content version must start without manager approval");
-  assert.ok(route.includes("publicationReady: true"), "export must remain available without an automated publication gate");
-  assert.ok(route.includes("automatedChecksPassed: result.content.complianceStatus === \"PASSED\""), "editorial quality remains separately reported");
-  assert.ok(!route.includes('prepared.intakeStatus !== "READY" && result.content.complianceStatus === "PASSED"'), "intake state must not downgrade an edited draft");
-  assert.ok(route.includes("saveDraft(prepared.input.property, [result.content])"), "the re-reviewed text must be persisted as its own content version");
-  assert.ok(source.includes('"/api/versions/"+encodeURIComponent(versionId)+"/operator-review"'), "manager decisions must target the exact saved content version ID");
-});
 
 test("Avito export exposes separate fields, a full-copy action, and per-version publication status", () => {
   const rendererStart = source.indexOf("function passportRenderCopyVariant");
@@ -69,19 +56,6 @@ test("passport publication status is consistent across export, history, and reop
   assert.ok(source.slice(reopenStart, reopenEnd).includes("passportPublicationStatus(version)"), "the reopened editor must use the shared publication status");
 });
 
-test("generated passport drafts provide a direct route to manager review for the exact saved version", () => {
-  const rendererStart = source.indexOf("function passportRenderCopyVariant");
-  const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
-  const renderer = source.slice(rendererStart, rendererEnd);
-  assert.ok(renderer.includes('data-open-manager-review'), "saved passport variants must expose the manager-review action");
-  assert.ok(renderer.includes('(saved&&variant.id?'), "manager review must not be offered as a persisted action for unsaved drafts");
-  const handlerStart = source.indexOf('const passportCopyResults=document.getElementById("passport-copy-results")');
-  const handlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', handlerStart);
-  const handler = source.slice(handlerStart, handlerEnd);
-  assert.ok(handler.includes('"/api/objects/"+encodeURIComponent(propertyId)+"/versions"'), "the action must load the saved object's version history");
-  assert.ok(handler.includes('item.getAttribute("data-version-id")===versionId'), "the manager review view must locate the exact generated version");
-  assert.ok(handler.includes("renderVersions(data.versions||[])"), "the existing manager decision controls must be reused");
-});
 
 test("new and edited passport exports distinguish manual publication from manager approval", () => {
   assert.ok(source.includes('допуск к ручной публикации: не одобрен · размещение на Avito: вручную.'), "initial and edited drafts must not imply publication is an automated action");
@@ -110,33 +84,6 @@ test("successful passport edit review refreshes all visible readiness signals", 
 });
 
 
-test("passport copy actions revalidate exact-version approval and source freshness on the server", () => {
-  const rendererStart = source.indexOf("function passportRenderCopyVariant");
-  const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
-  const renderer = source.slice(rendererStart, rendererEnd);
-  assert.ok(renderer.includes(`data-property-id="'+esc(context.selectedLotId||"")+'`),
-    "manager review must be bound to the card's selected lot");
-  const handlerStart = source.indexOf('const copyButton=target?.closest("button[data-copy-passport]")');
-  const handlerEnd = source.indexOf('const button=target?.closest("button[data-passport-edit-review]")', handlerStart);
-  const handler = source.slice(handlerStart, handlerEnd);
-  assert.ok(handler.includes('fetch("/api/objects/"+encodeURIComponent(propertyId)+"/versions",{cache:"no-store"})'),
-    "copy must fetch fresh server-side version state immediately before export");
-  assert.ok(handler.includes('item.id===versionId'), "fresh approval must match the exact content version ID");
-  assert.ok(handler.includes('latestVersion.propertyId===propertyId'), "the selected object route must return the exact owning property");
-  assert.ok(handler.includes('latestVersion.propertyId===propertyId'), "export must remain attached to the saved object's version");
-  assert.ok(handler.includes("const fresh=!!latestVersion&&latestVersion.propertyId===propertyId"), "copy must resolve the saved version for the selected object");
-  assert.ok(!handler.includes('latestVersion.operatorReview?.decision==="APPROVED"'), "copy must not require manager approval");
-  assert.ok(!handler.includes('acceptance?.status==="READY"'), "copy must not require an acceptance score");
-  assert.ok(!handler.includes('latestVersion.complianceStatus==="PASSED"'), "copy must not require a passing editorial status");
-  assert.ok(handler.includes('card?.setAttribute("data-export-approved","false")'),
-    "a network or server error must revoke any previously cached copy permission");
-  assert.ok(handler.includes('button.disabled=true'),
-    "a failed live check must leave every copy action disabled");
-  const managerHandlerStart = source.indexOf('const managerButton=target?.closest("button[data-open-manager-review]")');
-  const managerHandlerEnd = source.indexOf('const copyButton=target?.closest("button[data-copy-passport]")', managerHandlerStart);
-  assert.ok(source.slice(managerHandlerStart, managerHandlerEnd).includes('const propertyId=managerButton.getAttribute("data-property-id");'),
-    "manager review must not fall back to whichever lot is currently selected in the workspace");
-});
 
 test("repeated passport re-reviews replace the previous result instead of stacking stale summaries", () => {
   const handlerStart = source.indexOf('const button=target?.closest("button[data-passport-edit-review]")');
@@ -258,37 +205,6 @@ test("Avito export refuses unsaved text edits until the exact version is re-revi
 });
 
 
-test("passport-backed export blocks every copy action after its source passport becomes stale", () => {
-  const rendererStart = source.indexOf("function passportRenderCopyVariant");
-  const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
-  const renderer = source.slice(rendererStart, rendererEnd);
-  assert.ok(renderer.includes('data-passport-source-current="true"'), "newly generated cards must start with an explicitly current source");
-  const refreshStart = source.indexOf("function passportRefreshExportReviewStatus");
-  const refreshEnd = source.indexOf("function renderVersions", refreshStart);
-  const refresh = source.slice(refreshStart, refreshEnd);
-  assert.ok(refresh.includes("const publication=passportPublicationStatus(version)"), "refresh must derive freshness from the shared exact-version publication status");
-  assert.ok(refresh.includes("publication.sourceCurrent"), "refresh must carry source freshness into the export card");
-  assert.ok(refresh.includes('card.setAttribute("data-passport-source-current",sourceStale?"false":"true")'), "refresh must bind freshness to the exact export card");
-  assert.ok(refresh.includes("button.disabled=!exportAllowed"), "all copy controls must be disabled unless the exact version is approved and current");
-  const invalidatorStart = source.indexOf("function passportInvalidateExportCardsForPassport");
-  const invalidatorEnd = source.indexOf("function renderVersions", invalidatorStart);
-  const invalidator = source.slice(invalidatorStart, invalidatorEnd);
-  assert.ok(invalidator.includes('card.getAttribute("data-passport-id")!==passportId'), "passport refresh must only invalidate cards sourced from that exact passport");
-  assert.ok(invalidator.includes('sourceVersion!==Number(latestVersion)'), "passport refresh must compare each card's exact source version with the latest version");
-  const passportRefreshStart = source.indexOf("async function passportRefreshVersions()");
-  const passportRefreshEnd = source.indexOf('document.getElementById("passport-open")', passportRefreshStart);
-  assert.ok(source.slice(passportRefreshStart, passportRefreshEnd).includes("passportInvalidateExportCardsForPassport(requestedPassportId,(data.versions||[])[0]?.version)"), "saving or refreshing a passport must immediately invalidate older open export cards");
-  const copyStart = source.indexOf('const copyButton=target?.closest("button[data-copy-passport]")');
-  const copyEnd = source.indexOf('const button=target?.closest("button[data-passport-edit-review]")', copyStart);
-  const copyHandler = source.slice(copyStart, copyEnd);
-  assert.ok(copyHandler.includes('card?.getAttribute("data-passport-source-current")==="false"'), "the delegated copy handler must independently reject stale cards");
-  assert.ok(copyHandler.includes("Копирование заголовка, описания и характеристик заблокировано"), "the operator must be told why every export format is blocked");
-  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-passport-source-current="\'');
-  assert.ok(historyStart>=0, "reopened history cards must restore the source freshness flag");
-  const reviewStart = source.indexOf('card.setAttribute("data-version-id",data.versionId)');
-  const reviewHandler = source.slice(reviewStart, reviewStart+700);
-  assert.ok(reviewHandler.includes('card.setAttribute("data-passport-source-current","true")'), "a successful re-review against the current passport must restore export availability");
-});
 
 
 test("overlapping passport history refreshes cannot restore an older source freshness state", () => {
@@ -552,78 +468,9 @@ test("developer page mapping is optional, scope-bound and does not repeat the se
 });
 
 
-test("Avito copy/export stays locked until the exact saved version is approved by the manager", () => {
-  const refreshStart = source.indexOf("function passportRefreshExportReviewStatus");
-  const refreshEnd = source.indexOf("function passportInvalidateExportCardsForPassport", refreshStart);
-  const refresh = source.slice(refreshStart, refreshEnd);
-  assert.ok(refresh.includes("publication.approved"), "export availability must derive from the persisted exact-version decision");
-  assert.ok(refresh.includes('setAttribute("data-export-approved",exportAllowed?"true":"false")'));
-  assert.ok(refresh.includes("button.disabled=!exportAllowed"), "all copy controls must follow approval state");
-
-  const rendererStart = source.indexOf("function passportRenderCopyVariant");
-  const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
-  const renderer = source.slice(rendererStart, rendererEnd);
-  assert.ok(renderer.includes('data-export-approved="false"'), "newly generated drafts must start unapproved");
-  assert.ok(renderer.includes('data-copy-passport="title" disabled'));
-  assert.ok(renderer.includes('data-copy-passport="description" disabled'));
-  assert.ok(renderer.includes('data-copy-passport="all" disabled'));
-
-  const generationStart = source.indexOf("async function passportGenerateFromSelectedLot");
-  const generationEnd = source.indexOf("function passportFormatValue", generationStart);
-  const generation = source.slice(generationStart, generationEnd);
-  assert.ok(generation.includes("primaryVersionId"), "structured characteristics must be bound to the exact primary content version");
-  assert.ok(generation.includes('data-version-id="') && generation.includes('data-copy-passport="structured" disabled'));
-
-  const clickStart = source.indexOf('const copyButton=target?.closest("button[data-copy-passport]")');
-  const clickEnd = source.indexOf('const button=target?.closest("button[data-passport-edit-review]")', clickStart);
-  const clickHandler = source.slice(clickStart, clickEnd);
-  assert.ok(clickHandler.includes('getAttribute("data-export-approved")!=="true"'), "clipboard handler must fail closed even if a disabled control is triggered");
-
-  const editStart = source.indexOf('const response=await fetch("/api/property-passport/review-edit"');
-  const editEnd = source.indexOf('}catch(error){status.textContent=error instanceof Error?error.message:"Ошибка повторной проверки";}', editStart);
-  const editHandler = source.slice(editStart, editEnd);
-  assert.ok(editHandler.includes('setAttribute("data-export-approved","false")'));
-  assert.ok(editHandler.includes('copy.disabled=true'), "a successor version must require a new manager decision");
-
-  const reviewStart = source.indexOf('const submitReview=target.closest("button[data-submit-operator-review]")');
-  const reviewEnd = source.indexOf('const openButton=target.closest("button[data-open-passport-editor]")', reviewStart);
-  const reviewHandler = source.slice(reviewStart, reviewEnd);
-  assert.ok(reviewHandler.includes("renderVersions(historyData.versions||[])"), "saving the exact-version decision must refresh the export gate");
-});
 
 
-test("generic history copy revalidates the saved passport version and rejects unsaved text edits", () => {
-  const actionsStart = source.indexOf("function wireCardActions()");
-  const actionsEnd = source.indexOf("async function openPassportForHistory", actionsStart);
-  const actions = source.slice(actionsStart, actionsEnd);
-  assert.ok(actions.includes('fetch("/api/objects/"+encodeURIComponent(propertyId)+"/versions",{cache:"no-store"})'),
-    "history copy must fetch current server state immediately before copying");
-  assert.ok(actions.includes('current.passportSourceCurrent===true'), "history copy must require confirmed current passport lineage");
-  assert.ok(actions.includes('current.operatorReview?.decision==="APPROVED"'), "history copy must require approval for the exact saved version");
-  assert.ok(actions.includes('current.title===title&&current.description===description'),
-    "unsaved text edits must not be copied under an approval for the old content");
-  assert.ok(actions.includes('acceptance?.status==="READY"') && actions.includes('acceptance.hardBlockers.length===0'),
-    "history copy must require current acceptance without blockers");
-  assert.ok(source.includes('data-property-id="\'+esc(v.propertyId)+\'"'), "history cards must carry their exact owning property ID");
-});
 
-test("passport-bound generic history copy cannot bypass the exact-version Avito export gate", () => {
-  const renderStart = source.indexOf("function renderVersions(versions)");
-  const renderEnd = source.indexOf('cards.addEventListener("click"', renderStart);
-  const renderer = source.slice(renderStart, renderEnd);
-  assert.ok(renderer.includes("data-passport-bound="), "history cards must identify passport-backed versions");
-  assert.ok(renderer.includes('passportBound?"true":"false"'), "the passport-bound marker must reflect the version's persisted origin");
-  assert.ok(renderer.includes("data-export-approved="), "history cards must carry exact-version publication eligibility");
-  assert.ok(renderer.includes('publicationStatus.approved?"true":"false"'), "the export marker must reflect the shared exact-version publication status");
-  assert.ok(renderer.includes('passportBound&&!publicationStatus.approved?"disabled'), "copy must be visibly disabled for unapproved passport versions");
-
-  const actionsStart = source.indexOf("function wireCardActions()");
-  const actionsEnd = source.indexOf("async function openPassportForHistory", actionsStart);
-  const actions = source.slice(actionsStart, actionsEnd);
-  assert.ok(actions.includes('if(card.dataset.passportBound==="true"){'), "the generic clipboard handler must independently fail closed for passport-backed versions");
-  assert.ok(actions.includes('acceptance?.status==="READY"') && actions.includes('current.operatorReview?.decision==="APPROVED"'), "the handler must revalidate automated acceptance and the exact-version manager decision before copying");
-  assert.ok(actions.includes("одобрите менеджером именно эту сохранённую версию"), "the operator must receive an explicit next step to unlock export");
-});
 
 
 test("selecting a saved passport opens it directly without a second manual action", () => {
@@ -670,4 +517,20 @@ test("DOCX mapping suggests known two-cell table fields without guessing multi-s
   assert.ok(renderer.includes('matchingSubjects.length===1'), "a suggested selection may be prefilled only when the target scope has one subject");
   assert.ok(renderer.includes('система не угадывает объект'), "ambiguous lot/building targets must remain an explicit operator choice");
   assert.ok(renderer.includes('Проверьте выбранное сопоставление перед сохранением'), "prefilled suggestions must remain visibly reviewable");
+});
+
+test("owner-controlled passport export is independent of acceptance, manager decisions and passport freshness", () => {
+  const helperStart = source.indexOf("function passportPublicationStatus(version)");
+  const helperEnd = source.indexOf("function passportRefreshExportReviewStatus", helperStart);
+  const helper = source.slice(helperStart, helperEnd);
+  assert.ok(!helper.includes("operatorReview"), "publication status must not depend on manager decisions");
+  assert.ok(!helper.includes("passportSourceCurrent"), "publication status must not depend on passport freshness");
+  assert.ok(helper.includes("доступны для копирования"), "saved fields remain exportable");
+  const renderStart = source.indexOf("function passportRenderCopyVariant");
+  const renderEnd = source.indexOf("async function passportGenerateFromSelectedLot", renderStart);
+  const renderer = source.slice(renderStart, renderEnd);
+  assert.ok(!renderer.includes("data-open-manager-review"), "manager approval is not an operator action");
+  assert.ok(!renderer.includes("допуск к ручной публикации"), "export has no publication permission state");
+  assert.ok(renderer.includes('data-copy-passport="all"'), "the primary draft can be copied");
+  assert.ok(!source.includes('const managerButton=target?.closest("button[data-open-manager-review]")'), "no manager review handler remains in the operator UI");
 });

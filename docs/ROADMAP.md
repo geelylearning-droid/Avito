@@ -46,9 +46,9 @@ The MVP is complete only when all of the following hold:
 
 Export is a straightforward content handoff: the owner can copy title, description and structured characteristics from the saved version without obtaining a system-issued approval. Re-review creates a successor version and preserves history; structured characteristics remain bound to the same content version as the draft.
 
-The repository already contains substantial pieces of the canonical journey: passport creation/opening and recent-passport discovery (selecting a saved passport opens it directly); manual/DOCX fact intake; source registration and developer-site collection with explicit page mapping; provenance and applicability review; lot-specific readiness; Buyer Brief/JTBD; the existing copywriter/critic/acceptance pipeline; immutable edit/re-review versions; history; exact-version manager decisions; and Avito export.
+The repository already contains substantial pieces of the canonical journey: passport creation/opening and recent-passport discovery (selecting a saved passport opens it directly); manual/DOCX fact intake; source registration and developer-site collection with explicit page mapping; provenance and applicability review; lot-specific readiness; Buyer Brief/JTBD; the existing copywriter/critic/acceptance pipeline; immutable edit/re-review versions; history; and Avito export.
 
-The negative synthetic PostgreSQL lifecycle, approved-presentation derivation and copywriter handoff have repository-level coverage. The complete positive READY → exact-version approval → export path is not yet demonstrated by one integrated fixture. This does not establish full browser usability, live model quality, real agency acceptance or production readiness.
+The next integration milestone is one positive deterministic lifecycle: exact passport and lot → generate the primary draft → persist provenance → edit into an immutable successor → export the saved title, description and structured characteristics. Missing presentation, acceptance status or manager decision must not appear in this path. This does not establish full browser usability, live model quality, real agency acceptance or production readiness.
 
 For detailed historical implementation evidence, see [Content Studio acceptance evidence](CONTENT_STUDIO_ACCEPTANCE_STATUS_2026-12-19.md). For the dated product assessment, see [Product audit snapshot](CONTENT_STUDIO_PRODUCT_AUDIT_2026-12-19.md). Neither document is the live task queue.
 
@@ -60,7 +60,7 @@ Development follows the mandatory [Development method](DEVELOPMENT_METHOD.md), i
 
 At the start of each cycle, inspect the latest main/CI and reconcile the actual manager-facing journey against the eight steps above. Select the single largest remaining user-visible friction or missing transition and deliver it as one cohesive scenario package.
 
-Do not continue isolated race-condition/status hardening unless it blocks the journey or protects a high-impact boundary: wrong-object data, unsupported facts, lost versions, stale state, unauthorized approval or unsafe export.
+Do not continue isolated race-condition/status hardening unless it blocks the journey or protects a high-impact boundary: wrong-object data, unsupported facts or lost versions.
 
 Do not add another generator, critic, scoring layer, workflow, dashboard or subsystem when the existing implementation can be completed.
 
