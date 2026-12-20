@@ -713,8 +713,12 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.ok(generated.variants[0]?.content.claims.every(claim =>
           claim.provenance.passportId === multiPhasePassportId &&
           claim.provenance.passportVersion === 6 &&
-          claim.provenance.passportSubjectId === lotOneId),
-          "each generated claim must preserve exact passport, version and lot provenance");
+          !!claim.provenance.sourceRecordId &&
+          !!claim.provenance.evidenceReference &&
+          (claim.provenance.passportScope === "LOT"
+            ? claim.provenance.passportSubjectId === lotOneId
+            : !!claim.provenance.applicabilityRelationId)),
+          "each generated claim must preserve its original passport scope and evidence, with explicit applicability for inherited facts");
 
         const editLotProperty: Property = {
           ...generated.input!.property,
