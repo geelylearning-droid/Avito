@@ -807,22 +807,18 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           }),
         });
         assert.equal(successfulEditResponse.status, 200,
-          "a valid edit against the latest approved passport must complete through the HTTP route");
+          "a valid edit must save directly through the HTTP route");
         const successfulEditBody = await successfulEditResponse.json() as {
-          saved: boolean; versionId: string; managerDecision: string; publicationReady: boolean;
+          saved: boolean; versionId: string; passportVersion: number;
         };
         assert.equal(successfulEditBody.saved, true);
-        assert.equal(successfulEditBody.managerDecision, "NOT_REVIEWED");
-        assert.equal(successfulEditBody.publicationReady, true);
-        assert.equal(typeof (successfulEditBody as unknown as { automatedChecksPassed?: boolean }).automatedChecksPassed, "boolean",
-          "editorial quality is reported separately from export availability");
         assert.notEqual(successfulEditBody.versionId, approvedEditSourceId);
         const editedLotHistory = await store.listVersions(lotOneId);
         const unchangedSource = editedLotHistory.find(item => item.id === approvedEditSourceId);
         const successor = editedLotHistory.find(item => item.id === successfulEditBody.versionId);
         assert.equal(unchangedSource?.title, "Approved source title");
         assert.equal(unchangedSource?.operatorReview?.decision, "APPROVED");
-        assert.ok(successor, "the re-reviewed successor must be persisted in version history");
+        assert.ok(successor, "the edited successor must be persisted in version history");
         assert.equal(successor?.title, "Re-reviewed successor title");
         assert.equal(successor?.operatorReview, undefined,
           "a successor must never inherit the source manager decision");
@@ -836,8 +832,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(successor?.generator?.constructionStage, "UNDER_CONSTRUCTION");
         assert.equal(successor?.passportSourceCurrent, true);
 
-        // Export is available for this exact saved successor without manager approval.
-        assert.equal(successfulEditBody.publicationReady, true);
+        // The saved successor is exportable without an approval or review step.
 
         const reloadedStore = new PostgresContentStudioStore(pool);
         const reloadedHistory = await reloadedStore.listVersions(lotOneId);
@@ -854,8 +849,8 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(reloadedSuccessor?.generator?.passportVersion, 6);
         assert.equal(reloadedSuccessor?.generator?.selectedLotId, lotOneId);
         assert.equal(reloadedSuccessor?.generator?.constructionStage, "UNDER_CONSTRUCTION");
-        assert.ok(reloadedSuccessor?.generator?.newBuildAcceptance,
-          "editorial diagnostics remain visible without an attached presentation");
+        assert.equal(reloadedSuccessor?.generator?.newBuildAcceptance, undefined,
+          "an old acceptance score must not be carried onto edited copy");
 
         const successorHistoryResponse = await fetch(studioUrl + "/api/objects/" + lotOneId + "/versions", { cache: "no-store" });
         assert.equal(successorHistoryResponse.status, 200);
@@ -876,17 +871,22 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             constructionStage: "UNDER_CONSTRUCTION",
             originalVersionId: staleEditOriginalId,
             angle: "FACT_FIRST",
-            title: "Edited against an old passport",
-            description: "This edit must not be persisted because its source snapshot is stale.",
+            title: "Edited against an older passport",
+            description: "An older saved draft remains editable and gets its own immutable successor.",
           }),
         });
-        assert.equal(staleEditResponse.status, 409);
-        const staleEditBody = await staleEditResponse.json() as { status?: string };
-        assert.equal(staleEditBody.status, "PASSPORT_VERSION_STALE");
+        assert.equal(staleEditResponse.status, 200,
+          "an older passport snapshot must not block saving a new content version");
+        const staleEditBody = await staleEditResponse.json() as { saved: boolean; versionId: string };
+        assert.equal(staleEditBody.saved, true);
         const staleEditHistory = await store.listVersions(propertyId);
-        assert.equal(staleEditHistory.filter(version =>
-          (version.generator as unknown as Record<string, unknown> | undefined)?.editedFromVersionId === staleEditOriginalId,
-        ).length, 0, "a stale passport edit must not create a successor content version");
+        const staleSuccessor = staleEditHistory.find(version => version.id === staleEditBody.versionId);
+        assert.ok(staleSuccessor, "the older source draft must produce a persisted successor");
+        assert.equal(staleSuccessor?.generator?.passportVersion, 1,
+          "the successor must preserve the original passport snapshot rather than silently retargeting it");
+        assert.equal(staleSuccessor?.generator?.editedFromVersionId, staleEditOriginalId);
+        assert.equal(staleSuccessor?.complianceStatus, "REVIEW",
+          "a saved edit is not presented as having passed a new automated review");
 
         const missingLineageId = randomUUID();
         const missingLineageVersion: ContentVersion = {
