@@ -775,8 +775,9 @@ test("passport copywriter maps verified complex university distance to the selec
     evidence: [...snapshot.evidence, {
       id: "evidence-4",
       sourceId: "source-1",
-      locatorKind: "TEXT_EXCERPT",
-      locator: "complex/nearby/university",
+      artifactId: "artifact-1",
+      locatorKind: "PDF_PAGE",
+      locator: "page:4/paragraph:12",
       excerpt: "Университет находится на расстоянии 900 м от ЖК.",
     }],
     facts: [...snapshot.facts, {
@@ -805,7 +806,7 @@ test("passport copywriter maps verified complex university distance to the selec
   });
 
   assert.equal(result.status, "READY_TO_GENERATE");
-  assert.equal(result.input?.facts.find((fact) => fact.key === "universityDistanceM")?.value, 900);
+  assert.equal(result.input?.facts.find((fact) => fact.key === "universityDistanceM")?.value, 900, JSON.stringify({ issues: result.issues, intakeStatus: result.intakeStatus }));
   assert.equal(result.issues.some((issue) => issue.code === "passport_fact_key_not_mapped"), false);
 });
 
