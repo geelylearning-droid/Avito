@@ -2954,7 +2954,7 @@ const server = createServer(async (req, res) => {
             if (await propertyResearchStore.hasPassportVersion(possiblyCommittedVersionId)) {
               await propertyResearchStore.saveRun({
                 ...researchRun,
-                passportId: typeof lastSafeCheckpoint.passportId === "string" ? lastSafeCheckpoint.passportId : undefined,
+                ...(typeof lastSafeCheckpoint.passportId === "string" ? { passportId: lastSafeCheckpoint.passportId } : {}),
                 status: "COMPLETED",
                 checkpoint: { ...lastSafeCheckpoint, phase: "RECOVERED_AFTER_COMMIT", recoveredAt: new Date().toISOString() },
                 fetchCount,
