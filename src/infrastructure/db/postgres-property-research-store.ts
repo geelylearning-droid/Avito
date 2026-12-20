@@ -53,6 +53,27 @@ function safeJson(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+export interface ResearchRunStartResult {
+  disposition: "STARTED" | "RECOVERED" | "IN_PROGRESS";
+  run: ResearchRunRecord;
+}
+
+function mapResearchRunRow(row: Record<string, unknown>): ResearchRunRecord {
+  return {
+    runId: String(row.run_id),
+    ...(row.passport_id ? { passportId: String(row.passport_id) } : {}),
+    inputKind: String(row.input_kind) as ResearchRunRecord["inputKind"],
+    inputValue: String(row.input_value),
+    status: String(row.status) as ResearchRunRecord["status"],
+    checkpoint: safeJson(row.checkpoint),
+    ...(row.resolved_complex_name ? { resolvedComplexName: String(row.resolved_complex_name) } : {}),
+    ...(row.resolved_city ? { resolvedCity: String(row.resolved_city) } : {}),
+    sourceCount: Number(row.source_count),
+    fetchCount: Number(row.fetch_count),
+    cacheHitCount: Number(row.cache_hit_count),
+  };
+}
+
 /**
  * PostgreSQL operational store for public-page response caching and resumable
  * research runs. Cache contents are never promoted to passport evidence here.
@@ -149,6 +170,77 @@ export class PostgresPropertyResearchStore {
           run.resolvedComplexName ?? null, run.resolvedCity ?? null, JSON.stringify(run.checkpoint),
           run.sourceCount, run.fetchCount, run.cacheHitCount, this.now(), completedAt],
       );
+    } finally { client.release(); }
+  }
+
+  /**
+   * Serialize intake starts per public URL. A live run is reused as IN_PROGRESS;
+   * abandoned RUNNING and checkpointed FAILED runs are reclaimed atomically.
+   */
+  async startOrClaimRun(
+    newRun: ResearchRunRecord,
+    staleBefore: Date,
+  ): Promise<ResearchRunStartResult> {
+    if (!newRun.runId.trim() || !newRun.inputValue.trim() ||
+        newRun.inputKind !== "PUBLIC_URL" || !Number.isFinite(staleBefore.getTime())) {
+      throw new Error("A valid public research run and stale cutoff are required.");
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtext('avito-property-research-run'), hashtext($1))",
+        [newRun.inputValue],
+      );
+      const selected = await client.query(
+        `SELECT run_id, passport_id, input_kind, input_value, status, checkpoint,
+                resolved_complex_name, resolved_city, source_count, fetch_count, cache_hit_count,
+                updated_at
+         FROM property_research_runs
+         WHERE input_kind='PUBLIC_URL' AND input_value=$1
+           AND (
+             status IN ('RUNNING','QUEUED')
+             OR (status='FAILED' AND checkpoint ? 'lastSafeCheckpoint')
+           )
+         ORDER BY updated_at DESC
+         LIMIT 1
+         FOR UPDATE`,
+        [newRun.inputValue],
+      );
+      const existing = selected.rows[0];
+      if (existing) {
+        const updatedAt = new Date(String(existing.updated_at));
+        const active = ["RUNNING", "QUEUED"].includes(String(existing.status)) &&
+          updatedAt.getTime() >= staleBefore.getTime();
+        if (active) {
+          await client.query("COMMIT");
+          return { disposition: "IN_PROGRESS", run: mapResearchRunRow(existing) };
+        }
+        await client.query(
+          "UPDATE property_research_runs SET status='RUNNING', updated_at=$2 WHERE run_id=$1",
+          [String(existing.run_id), this.now()],
+        );
+        await client.query("COMMIT");
+        return {
+          disposition: "RECOVERED",
+          run: { ...mapResearchRunRow(existing), status: "RUNNING" },
+        };
+      }
+
+      const now = this.now();
+      await client.query(
+        `INSERT INTO property_research_runs
+          (run_id, status, input_kind, input_value, checkpoint, source_count, fetch_count,
+           cache_hit_count, started_at, updated_at)
+         VALUES ($1,'RUNNING',$2,$3,$4::jsonb,$5,$6,$7,$8,$8)`,
+        [newRun.runId, newRun.inputKind, newRun.inputValue, JSON.stringify(newRun.checkpoint),
+          newRun.sourceCount, newRun.fetchCount, newRun.cacheHitCount, now],
+      );
+      await client.query("COMMIT");
+      return { disposition: "STARTED", run: newRun };
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
+      throw error;
     } finally { client.release(); }
   }
 
