@@ -170,3 +170,24 @@ test("does not infer a three-cell row when its trailing unit is unknown", async 
   assert.equal(items[1]?.suggestion, undefined);
   assert.equal(items[2]?.isUnitCell, undefined);
 });
+
+
+test("suggests exact inline paragraph label/value pairs and leaves partial labels unmapped", () => {
+  const items = buildDocxPassportMappingItems([
+    { kind: "PARAGRAPH", locator: "paragraph[1]", text: "Площадь квартиры: 42,6 м²" },
+    { kind: "PARAGRAPH", locator: "paragraph[2]", text: "Площадь кухни: 12,4 м²" },
+    { kind: "PARAGRAPH", locator: "paragraph[3]", text: "Стоимость квартиры：6 500 000 руб." },
+  ]);
+
+  assert.equal(items[0]?.text, "42,6 м²");
+  assert.equal(items[0]?.context, "Площадь квартиры");
+  assert.deepEqual(items[0]?.suggestion, {
+    scope: "LOT",
+    fieldKey: "property.area",
+    label: "Площадь квартиры",
+  });
+  assert.equal(items[1]?.text, "Площадь кухни: 12,4 м²");
+  assert.equal(items[1]?.suggestion, undefined);
+  assert.equal(items[2]?.text, "6 500 000 руб.");
+  assert.equal(items[2]?.suggestion?.fieldKey, "property.price");
+});

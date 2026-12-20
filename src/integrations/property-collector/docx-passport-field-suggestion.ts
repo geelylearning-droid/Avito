@@ -56,3 +56,25 @@ export function suggestDocxPassportField(label: string | null | undefined): Docx
   }
   return undefined;
 }
+
+
+export interface DocxPassportInlineLabelValue {
+  label: string;
+  value: string;
+  suggestion: DocxPassportFieldSuggestion;
+}
+
+/** Recognizes an exact supported label followed by a colon and a non-empty value. */
+export function parseDocxPassportInlineLabelValue(
+  text: string | null | undefined,
+): DocxPassportInlineLabelValue | undefined {
+  const source = String(text ?? "");
+  const separators = [source.indexOf(":"), source.indexOf("：")].filter((index) => index >= 0);
+  if (separators.length === 0) return undefined;
+  const separatorIndex = Math.min(...separators);
+  const label = source.slice(0, separatorIndex).trim();
+  const value = source.slice(separatorIndex + 1).trim();
+  if (!label || !value) return undefined;
+  const suggestion = suggestDocxPassportField(label);
+  return suggestion ? { label, value, suggestion } : undefined;
+}

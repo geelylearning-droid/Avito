@@ -5,6 +5,7 @@ import type {
 } from "../../domain/property-passport.js";
 import { mapPassportFactKey } from "./passport-candidate-adapter.js";
 import type { EditableDocumentBlock, EditableDocumentExtraction } from "./docx-document-extractor.js";
+import { parseDocxPassportInlineLabelValue } from "./docx-passport-field-suggestion.js";
 
 export interface DocxPassportMapping {
   locator: string;
@@ -67,6 +68,10 @@ export function mapDocxToPassportCandidates(
       skipped.push({ locator: mapping.locator, reason: "An explicit passport subject ID is required." });
       continue;
     }
+    const inline = located.tableCell ? undefined : parseDocxPassportInlineLabelValue(located.text);
+    const factValue = inline && inline.suggestion.fieldKey === mapping.fieldKey && inline.suggestion.scope === mapping.scope
+      ? inline.value
+      : located.text;
     const confidence = mapping.confidence ?? 0.7;
     if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
       skipped.push({ locator: mapping.locator, reason: "Confidence must be between 0 and 1." });
@@ -100,8 +105,8 @@ export function mapDocxToPassportCandidates(
       factKey,
       scope: mapping.scope,
       subjectId: mapping.subjectId,
-      rawValue: located.text,
-      normalizedValue: located.text,
+      rawValue: factValue,
+      normalizedValue: factValue,
       ...(mapping.unit ? { unit: mapping.unit } : {}),
       sourceId: context.sourceId,
       evidenceId,

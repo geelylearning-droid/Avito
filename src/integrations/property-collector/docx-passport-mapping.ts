@@ -1,5 +1,5 @@
 import type { EditableDocumentBlock } from "./docx-document-extractor.js";
-import { suggestDocxPassportField, type DocxPassportFieldScope, type DocxPassportFieldSuggestion } from "./docx-passport-field-suggestion.js";
+import { parseDocxPassportInlineLabelValue, suggestDocxPassportField, type DocxPassportFieldScope, type DocxPassportFieldSuggestion } from "./docx-passport-field-suggestion.js";
 
 export interface DocxPassportMappingItem {
   locator: string;
@@ -25,8 +25,9 @@ function isKnownUnit(fieldKey: string, value: string): boolean {
 
 /**
  * Converts extracted document blocks into value candidates.
- * Two-cell label/value rows and three-cell label/value/unit rows are supported
- * only when the label is exact and the trailing unit is recognized for that field.
+ * Exact inline paragraph label/value pairs, two-cell label/value rows and
+ * three-cell label/value/unit rows are supported only when labels are exact
+ * and any trailing unit is recognized for that field.
  */
 export function buildDocxPassportMappingItems(blocks: readonly EditableDocumentBlock[]): DocxPassportMappingItem[] {
   const items: DocxPassportMappingItem[] = [];
@@ -67,11 +68,13 @@ export function buildDocxPassportMappingItems(blocks: readonly EditableDocumentB
         }
       }
     } else if (block.text?.trim()) {
+      const inline = parseDocxPassportInlineLabelValue(block.text);
       items.push({
         locator: block.locator,
-        text: block.text,
+        text: inline?.value ?? block.text,
         kind: block.kind,
         isLabelCell: false,
+        ...(inline ? { context: inline.label, suggestion: inline.suggestion } : {}),
       });
     }
   }

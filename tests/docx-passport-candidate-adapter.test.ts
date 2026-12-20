@@ -78,3 +78,40 @@ test("deduplicates equivalent field aliases by canonical fact key", () => {
   assert.equal(result.skipped.length, 1);
   assert.match(result.skipped[0]?.reason ?? "", /duplicate/i);
 });
+
+
+test("uses an inline paragraph value only when the selected field matches its exact label", () => {
+  const inlineExtraction: EditableDocumentExtraction = {
+    format: "DOCX",
+    blocks: [{ kind: "PARAGRAPH", locator: "paragraph-inline", text: "Площадь квартиры: 42,6 м²" }],
+    warnings: [],
+    diagnostics: { blockCount: 1, tableCount: 0, rowCount: 0, cellCount: 0, hyperlinkCount: 0 },
+  };
+  const result = mapDocxToPassportCandidates(inlineExtraction, [{
+    locator: "paragraph-inline",
+    fieldKey: "property.area",
+    scope: "LOT",
+    subjectId: "lot-42",
+  }], {
+    sourceId: "source-inline",
+    artifactId: "artifact-inline",
+    observedAt: "2026-12-20T10:00:00.000Z",
+    createId: (kind) => "inline-" + kind,
+  });
+  assert.equal(result.factCandidates[0]?.rawValue, "42,6 м²");
+  assert.equal(result.evidence[0]?.excerpt, "Площадь квартиры: 42,6 м²");
+
+  const mismatchedField = mapDocxToPassportCandidates(inlineExtraction, [{
+    locator: "paragraph-inline",
+    fieldKey: "property.price",
+    scope: "LOT",
+    subjectId: "lot-42",
+  }], {
+    sourceId: "source-inline",
+    artifactId: "artifact-inline",
+    observedAt: "2026-12-20T10:00:00.000Z",
+    createId: (kind) => "mismatch-" + kind,
+  });
+  assert.equal(mismatchedField.factCandidates[0]?.rawValue, "Площадь квартиры: 42,6 м²",
+    "the label is stripped only when the chosen field and scope match the exact suggestion");
+});
