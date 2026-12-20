@@ -162,24 +162,32 @@ export function evaluateNewBuildCopyAcceptance(input: {
     ...(input.leadMagnetAssets ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
   });
   const relevantBriefItems = intelligence.buyerBrief.items;
+  const titleFactKeys = facts.filter((fact) =>
+    trusted(fact) && factExpressed(fact, content.title),
+  ).map((fact) => fact.key);
+  const titleHasBuyerProof = relevantBriefItems.length > 0
+    ? relevantBriefItems.some((item) =>
+      item.evidenceStatus === "GROUNDED" &&
+      item.evidenceFactKeys.some((key) => titleFactKeys.includes(key)))
+    : titleFactKeys.length >= 2;
+  const titleHasDistinctiveProof = titleFactKeys.length >= 2 && titleHasBuyerProof;
   const painFactInOpening = relevantBriefItems.some((item) =>
     item.evidenceStatus === "GROUNDED" &&
     item.evidenceFactKeys.some((key) => {
       const fact = facts.find((candidate) => candidate.key === key && trusted(candidate));
       return factExpressed(fact, opening);
     }));
-  const ctaActionCount = countPrimaryCtaActions(extractCtaSentences(description).join(" "));
-  const ctaExactlyOne = selectedAsset
-    ? ctaActionCount === 1 && intelligence.quality.cta.isFinal
-    : ctaActionCount <= 1 && (ctaActionCount === 0 || intelligence.quality.cta.isFinal);
-  const ctaSpecific = !selectedAsset || !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
-  const slaInCopy = !!selectedAsset?.deliverySla &&
-    description.toLocaleLowerCase("ru").includes(selectedAsset.deliverySla.toLocaleLowerCase("ru"));
-  const ctaDescribesValue = !!selectedAsset?.deliverableSummary &&
-    description.toLocaleLowerCase("ru").includes(selectedAsset.deliverableSummary.toLocaleLowerCase("ru"));
-  // A NEW_BUILD listing must exchange the first contact for one concrete,
-  // operationally ready buyer benefit; a generic chat invitation is not enough.
-  // Lead magnets are optional commercial enhancements, never prerequisites.
+  const ctaText = extractCtaSentences(description).join(" ");
+  const ctaActionCount = countPrimaryCtaActions(ctaText);
+  const ctaExactlyOne = ctaActionCount === 1 && intelligence.quality.cta.isFinal;
+  // The detailed ЖК presentation is the owner-defined primary lead magnet.
+  // Its preparation/delivery is the owner's responsibility, not generator readiness.
+  // Do not infer presentation contents, file attachment or delivery timing.
+  const presentationOfferPresent =
+    /(?:отправлю|отправим|пришлю|пришлём|вышлю|вышлем|направлю|получите|получить)[^.!?\\n]{0,80}подробн[а-яё]*\\s+презентац[а-яё]*\\s+(?:жк|жилого\\s+комплекса)|подробн[а-яё]*\\s+презентац[а-яё]*\\s+(?:жк|жилого\\s+комплекса)[^.!?\\n]{0,80}(?:отправлю|отправим|пришлю|пришлём|вышлю|вышлем|направлю|получите|получить)/i.test(ctaText);
+  const ctaSpecific = presentationOfferPresent &&
+    !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
+  const ctaDescribesValue = presentationOfferPresent;
   const servicePhrases = SERVICE_TEXT.test(description);
   const phoneSolicitation = PHONE_SOLICITATION.test(description);
   const genericHeading = GENERIC_HEADINGS.test(description);
@@ -213,13 +221,14 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "H1_FIRST_SCREEN",
       criterion: "HOOK",
-      passed: openingHasCoreFacts,
+      passed: openingHasCoreFacts && titleHasDistinctiveProof,
       evidence: [
         "opening_chars:" + opening.length,
+        ...(titleHasDistinctiveProof ? ["title_buyer_fact_keys:" + titleFactKeys.join(",")] : []),
         ...firstScreenFacts.map((fact) => "fact:" + fact.key),
         ...(opening.includes("?") ? ["opening_question"] : []),
       ],
-      failure: "В первых 200 знаках укажите ЖК и минимум два из трёх параметров: комнатность, площадь, этаж. Сильнейший аргумент для сегмента проверяется отдельно; не начинайте с вопроса.",
+      failure: "Заголовок должен содержать минимум два подтверждённых факта и один факт, связанный с задачей покупателя; первый экран — ЖК и минимум два из трёх параметров: комнатность, площадь, этаж. Не начинайте с вопроса.",
     },
     {
       id: "H2_SEGMENT_HOOK",
@@ -259,16 +268,16 @@ export function evaluateNewBuildCopyAcceptance(input: {
     {
       id: "L1_READY_LEAD_MAGNET",
       criterion: "LEAD_MAGNET",
-      passed: true,
-      evidence: selectedAsset ? [selectedAsset.kind, selectedAsset.title] : ["optional_offer_not_required"],
-      failure: "Лид-магнит можно добавить позже; его отсутствие не мешает подготовить объявление.",
+      passed: presentationOfferPresent,
+      evidence: presentationOfferPresent ? ["owner_managed_detailed_complex_presentation"] : ["mandatory_presentation_offer_missing"],
+      failure: "В каждом продающем объявлении обязательно предложите подробную презентацию ЖК; наличие файла и SLA не являются условием для CTA.",
     },
     {
       id: "L2_VALUE_AND_SLA",
       criterion: "LEAD_MAGNET",
-      passed: ctaExactlyOne && ctaSpecific && (!selectedAsset || (ctaDescribesValue && slaInCopy)),
-      evidence: [...(selectedAsset ? [selectedAsset.deliverableSummary ?? "", selectedAsset.deliverySla ?? ""] : ["no_offer_attached"]), ...(ctaExactlyOne ? ["one_primary_action"] : [])],
-      failure: "Если предложение прикреплено — назовите конкретный результат для покупателя; обычный CTA необязателен, а SLA указывается только при наличии.",
+      passed: ctaExactlyOne && ctaSpecific && ctaDescribesValue,
+      evidence: [...(presentationOfferPresent ? ["detailed_complex_presentation_offer"] : []), ...(ctaExactlyOne ? ["one_primary_action", "final_position"] : [])],
+      failure: "Обязателен один финальный CTA с конкретным предложением получить подробную презентацию ЖК; generic chat CTA, несколько действий или отсутствие CTA не принимаются.",
     },
     {
       id: "C1_CLAIMS_AND_LANGUAGE",
@@ -315,7 +324,9 @@ export function evaluateNewBuildCopyAcceptance(input: {
   if (phoneSolicitation) blockers.push("phone_solicitation");
   if (servicePhrases) blockers.push("service_text_in_description");
   if (genericHeading) blockers.push("generic_section_heading");
+  if (!titleHasDistinctiveProof) blockers.push("title_missing_buyer_relevant_distinction");
   if (!ctaExactlyOne) blockers.push("cta_count_must_equal_one");
+  if (!presentationOfferPresent) blockers.push("primary_lead_magnet_missing");
   if (!ctaSpecific) blockers.push("cta_not_specific");
   // An attached offer can improve the copy, but its operational readiness is not
   // a generation/export permission gate.
