@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { EditableDocumentBlock } from "../src/integrations/property-collector/pdf-document-extractor.js";
+import type { EditableDocumentBlock } from "../src/integrations/property-collector/docx-document-extractor.js";
 import { buildPdfPassportMappingItems } from "../src/integrations/property-collector/pdf-passport-mapping.js";
 
 function tableRow(label: string, value: string, rowIndex = 0): EditableDocumentBlock {

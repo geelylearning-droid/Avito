@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mapPdfToPassportCandidates } from "../src/integrations/property-collector/pdf-passport-candidate-adapter.js";
-import type { EditableDocumentExtraction } from "../src/integrations/property-collector/pdf-document-extractor.js";
+import type { EditableDocumentExtraction } from "../src/integrations/property-collector/docx-document-extractor.js";
 
 const extraction: EditableDocumentExtraction = {
   format: "PDF",
