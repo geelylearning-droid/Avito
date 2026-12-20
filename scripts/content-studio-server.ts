@@ -1027,6 +1027,19 @@ function passportUpdateGenerateAvailability(){
  const stage=document.getElementById("passport-copy-stage").value;
  document.getElementById("passport-copy-generate").disabled=!passportWorkspaceState||!lot||!stage;
 }
+
+function passportInvalidateGeneratedDraftForSelectionChange(){
+ passportGenerationRequestSequence++;
+ const results=document.getElementById("passport-copy-results");
+ const status=document.getElementById("passport-copy-status");
+ const hadGeneratedOutput=results.childElementCount>0;
+ const wasGenerating=status.textContent==="Готовим основной черновик…";
+ results.innerHTML="";
+ status.textContent=hadGeneratedOutput||wasGenerating
+  ?"Параметры изменены. Предыдущий результат скрыт; создайте новый черновик."
+  :"";
+ passportUpdateGenerateAvailability();
+}
 function passportRenderCopyLotOptions(resetSelection=false){
  const select=document.getElementById("passport-copy-lot");
  const previous=select.value;
@@ -1320,8 +1333,8 @@ passportCopyResults.addEventListener("click",async(event)=>{
 });
  
 document.getElementById("passport-copy-generate").addEventListener("click",passportGenerateFromSelectedLot);
-document.getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;passportUpdateGenerateAvailability();});
-document.getElementById("passport-copy-stage").addEventListener("change",()=>{passportGenerationRequestSequence++;passportUpdateGenerateAvailability();});
+document.getElementById("passport-copy-lot").addEventListener("change",passportInvalidateGeneratedDraftForSelectionChange);
+document.getElementById("passport-copy-stage").addEventListener("change",passportInvalidateGeneratedDraftForSelectionChange);
 document.getElementById("passport-facts-version").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-scope").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-status").addEventListener("change",passportRefreshFactRegistry);

@@ -296,6 +296,28 @@ test("switching or creating a passport clears stale generation results and const
 });
 
 
+
+
+test("changing lot or construction stage invalidates stale generation output and loading state", () => {
+  const helperStart = source.indexOf("function passportInvalidateGeneratedDraftForSelectionChange");
+  const helperEnd = source.indexOf("function passportRenderCopyLotOptions", helperStart);
+  const helper = source.slice(helperStart, helperEnd);
+  assert.ok(helper.includes("passportGenerationRequestSequence++"), "a pending response must become stale");
+  assert.ok(helper.includes('results.innerHTML=""'), "a listing for the previous selection must be hidden");
+  assert.ok(helper.includes("Предыдущий результат скрыт; создайте новый черновик"),
+    "the operator must be told why the previous result disappeared");
+  assert.ok(helper.includes('status.textContent=""'), "irrelevant old status messages must be cleared");
+  assert.ok(helper.includes("passportUpdateGenerateAvailability()"), "generation availability must refresh immediately");
+
+  for (const selector of ["passport-copy-lot", "passport-copy-stage"]) {
+    const handlerStart = source.indexOf('document.getElementById("' + selector + '").addEventListener("change"');
+    const handlerEnd = source.indexOf("\\n", handlerStart);
+    const handler = source.slice(handlerStart, handlerEnd);
+    assert.ok(handler.includes("passportInvalidateGeneratedDraftForSelectionChange"),
+      selector + " changes must invalidate the previous generation result");
+  }
+});
+
 test("lot selector identifies each apartment by its parent building", () => {
   const rendererStart = source.indexOf("function passportRenderCopyLotOptions(");
   const rendererEnd = source.indexOf("function passportRenderNewBuildAcceptance", rendererStart);
