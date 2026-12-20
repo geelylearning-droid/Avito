@@ -53,7 +53,7 @@ test("application workflow collects, merges and persists an immutable draft with
   let beforePersistCalled = false;
   const store: PropertyPassportVersionStore = {
     async saveVersion(input) {
-      assert.equal(beforePersistCalled, true, "checkpoint must be durable before version persistence");
+      assert.equal(beforePersistCalled, true, "pre-persistence checkpoint callback must run before version persistence");
       saved = input;
       return {
         versionId: input.version.id,
