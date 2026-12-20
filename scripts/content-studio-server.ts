@@ -171,7 +171,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     </div>
     </details>
     <div id="passport-upload-fields" hidden style="margin-top:20px">
-      <div class="field"><label>Материалы паспорта объекта (DOCX и RTF)</label><input id="passport-docx-file" type="file" multiple accept=".docx,.rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf,text/rtf"><p class="hint">Можно выбрать до 10 документов за раз. Каждый файл — до 5 МБ; оригиналы сохраняются в паспорте, а сопоставление доступно отдельно для каждого документа.</p></div>
+      <div class="field"><label>Материалы паспорта объекта (DOCX и RTF)</label><input id="passport-docx-file" type="file" multiple accept=".docx,.rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf,text/rtf"><p class="hint">Можно выбрать до 10 документов за раз. Каждый файл — до 5 МБ; оригиналы сохраняются в паспорте, а сопоставление доступно отдельно для каждого документа. Система автоматически предлагает поля для однозначных подписей; остальные фрагменты можно сопоставить вручную.</p></div>
       <button class="primary" id="passport-upload" type="button">Загрузить документы</button>
     </div>
     <p class="hint" id="passport-workspace-status" aria-live="polite">Сначала создайте паспорт ЖК.</p>
