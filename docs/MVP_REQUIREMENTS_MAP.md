@@ -1,4 +1,4 @@
-# Content Studio MVP — requirements and implementation map
+| C. Complex Marketing Profile | Convert supplied facts into product understanding, advantages, positioning and USP hypotheses | Version-bound deterministic profile is visible in Passport workspace and passed to the existing single-call copywriter; apartment-level interpretations retain source references | Implemented (repository; semantic breadth intentionally bounded) | Existing preview/handoff plus tested layout, room-area, storage and balcony/loggia/terrace mappings; every interpretation links to source facts and excludes absent/non-positive values. Further expansion only for a demonstrated gap; route enrichment remains optional |# Content Studio MVP — requirements and implementation map
 
 **Status:** working baseline for decomposition and targeted research.  
 **Repository checkpoint:** reconciled against main parent `afc978791a30cc2542f6e27406a9d0a97e8045b1`; confirm the live main head at the start of each cycle.  
@@ -111,8 +111,8 @@ Previously identified open-source candidates (Docling, MarkItDown, Instructor, D
 ## 6. Initial findings and real gaps
 
 1. **The main Listing Studio pipeline is substantially implemented.** Rewriting its generator, critic, passport or export from scratch is unjustified without a demonstrated defect.
-2. **Passport Builder is not complete.** Its deterministic profile is consumed by Listing Studio and is now visible in the Passport workspace as a read-only preview derived from the latest immutable snapshot. The remaining gap is semantic breadth and quality: unmatched characteristics are retained but do not yet yield richer product insights; nearby destination enrichment is still optional and not yet a full owner workflow. Do not create a duplicate profile store: rebuild it from the immutable passport version.
-3. **The versioned handoff now exists in the generation path.** The remaining product gap is owner visibility and quality of the marketing profile, not another storage subsystem.
+2. **Complex Marketing Profile:** the owner-visible preview, version-bound handoff and current explicit apartment-level mappings are implemented in the repository. Do not treat the former semantic-breadth task as still open. Nearby destination enrichment remains optional.
+3. **The largest remaining acceptance uncertainty is the full owner journey.** Repository/HTTP tests do not establish that the owner can complete the browser workflow smoothly or use clipboard export reliably.
 4. **The largest acceptance uncertainty is the full user journey.** Repository/HTTP tests are valuable but do not establish that the owner can use the browser workflow smoothly.
 5. **No need to expand analytics, CRM, publication automation or promotion to complete the first listing workflow.**
 
@@ -120,9 +120,8 @@ Previously identified open-source candidates (Docling, MarkItDown, Instructor, D
 
 Priority is based on dependencies and whether the work closes the owner journey:
 
-1. **C — Improve the existing deterministic marketing profile.** The read-only preview, exact-snapshot rebuild and Listing Studio handoff already exist. Expand only clearly grounded characteristic-to-advantage mappings against synthetic fixtures; do not add another store, model call or route service without a demonstrated need.
-2. **E/F — Ensure Listing Studio consumes the versioned profile and produces a strong listing without asking the owner to repeat known project information.** Preserve exact lot facts and the mandatory presentation CTA.
-3. **J — Complete and verify the actual owner browser journey:** passport → supplied materials → facts/profile → exact lot/stage → generate → edit/save → export.
+1. **J — Complete and verify the actual owner browser journey:** passport → supplied materials → facts/profile → exact lot/stage → generate → edit/save/history → export. First inspect the existing browser-test setup and actual UI entry points; implement only the smallest proven acceptance gap.
+2. **E/F — Validate the ready listing path and copy quality** against representative synthetic buyer/property scenarios. Preserve exact lot facts, a strong grounded argument and the mandatory presentation CTA; live-model quality remains unverified.
 4. **K/H/I — Close only material security, persistence, version and export defects discovered in that journey.**
 5. **Real-material acceptance** is a later validation once the owner chooses to provide representative inputs; synthetic fixtures remain sufficient for ongoing repository work.
 
@@ -144,8 +143,6 @@ Stop research when a decision can be made. Do not turn candidates into backlog b
 
 ## 9. Current next action
 
-The owner-visible Complex Marketing Profile preview, version-bound rebuild and Listing Studio handoff are implemented. The remaining narrow gap is semantic breadth in the deterministic rules: some apartment-level facts are preserved as characteristics but do not yet produce useful buyer-advantage interpretations.
+The deterministic apartment-level profile slice is complete in commit `f50f0fe955abaed9506606b057d63a47b72faee0`: explicit layout, bedroom/kitchen area, storage and balcony/loggia/terrace interpretations are tested, each links to its source fact, and absent/non-positive values do not become benefits. CI and Security scan passed.
 
-The current development slice expands only explicit, low-risk mappings (layout, room-specific areas, storage and balcony/loggia/terrace) and protects negative/unknown values from becoming advantages. Keep every interpretation linked to its exact source fact and preserve LOT/BUILDING/COMPLEX scope. Nearby pedestrian-route enrichment remains optional. No second model call, profile store, broad persona engine or routing service is justified for this slice.
-
-After the focused regression and repository CI, continue to the next demonstrated obstacle in the passport → selected lot/stage → ready listing → edit/save → export journey. Browser/operator acceptance remains a separate evidence gap; do not claim it from source-level UI tests.
+**Current next action — J (browser/operator acceptance):** inspect the existing package scripts, UI entry points and test dependencies to determine whether a browser-level test can be added without introducing a new framework. Map one synthetic passport through the real UI: open/create passport → ingest/review materials → select exact lot and explicit stage → generate → edit/save → history → copy/export. Identify the first concrete failure or missing acceptance proof. Do not redesign by taste, add a duplicate test harness, call the live model, or claim browser acceptance from HTTP/unit tests. If browser tooling is absent, record the blocker and choose the least-cost way to establish owner acceptance before adding dependencies.
