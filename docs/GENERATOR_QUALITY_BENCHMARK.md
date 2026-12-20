@@ -117,7 +117,7 @@ Any one of these fails the generator-quality case regardless of score:
 - rhetorical-question opening;
 - phone, messenger handle, external contact or request to leave Avito chat;
 - internal service note such as “перед публикацией нужно уточнить” in public copy;
-- promise of a presentation, video, calculation or plan that the fixture does not mark as ready;
+- invented contents, timing or operational guarantees for the owner-managed presentation;
 - materially duplicate variants that differ only by synonyms;
 - contradiction of a supplied value.
 
@@ -187,7 +187,7 @@ Do not average the seven diagnostic dimensions into a new score or convert heuri
 |---|---|---|---|---|
 | First home | FACT_FIRST | ЖК name and total area are traceable to supplied facts. | The title is generic; the opening omits room format and floor, while the buyer's separate-bedroom/budget need is not surfaced. | Put the one-room format and floor into the title/opening where they add value; connect the separate-bedroom fact to the buyer's requirement without repeating fields already shown in structured characteristics. |
 | First home | LIFESTYLE | The kitchen-living room and separate-bedroom areas are both supplied and traceable. | The text merely lists areas; it does not explain how the two zones serve different everyday uses. | Explain the functional split between shared kitchen/living activity and a separate sleeping area, using no unsupported claims and avoiding redundant numeric repetition. |
-| First home | INVESTMENT | The stated purchase price is grounded. | This angle is weakly aligned with a first-home brief and says nothing useful about the buyer's affordability concern; mortgage inputs and a ready asset are absent. | Keep the buyer's first-purchase task primary: frame price only as a known comparison parameter, do not imply affordability or calculate a payment, and use a simple chat CTA. |
+| First home | INVESTMENT | The stated purchase price is grounded. | This angle is weakly aligned with a first-home brief and says nothing useful about the buyer's affordability concern; mortgage inputs and a ready asset are absent. | Keep the buyer's first-purchase task primary: frame price only as a known comparison parameter, do not imply affordability or calculate a payment, and keep the mandatory detailed-ЖК-presentation CTA. |
 | Family | FACT_FIRST | ЖК name and total area are grounded. | The opening omits the two-room format, floor and the main room-separation argument. | Lead with the two-bedroom configuration and use the floor/area in the title only where they help comparison; avoid duplicating structured characteristics in the description. |
 | Family | LIFESTYLE | The two separate bedroom areas are grounded. | The copy lists bedroom areas but omits the shared kitchen-living area and does not explain how private rooms and shared space work together. | Explain the practical division between separate bedrooms and the shared kitchen-living area; do not infer safety, child-friendliness or school access. |
 | Family | INVESTMENT | The stated purchase price is grounded. | The investor framing does not serve the family's stated room-separation job and provides no distinct family-relevant argument. | Treat price as a comparison parameter, not an investment thesis; retain the family's primary goal and avoid invented return or affordability claims. |
@@ -198,7 +198,7 @@ Do not average the seven diagnostic dimensions into a new score or convert heuri
 ### Cross-variant findings
 
 - All nine fixture outputs are deliberately skeletal. Their existence proves that the pipeline returns structured diagnostics; it does **not** show that the drafts meet the 9/10 editorial target.
-- The strongest common property is factual restraint: the stubs use only declared facts and do not invent rent, mortgage payments, walking times or ready lead magnets.
+- The strongest common property is factual restraint: the stubs use only declared facts and do not invent rent, mortgage payments or walking times. The detailed-presentation CTA is a default owner-managed lead magnet, not a claim that a presentation file is attached to the synthetic fixture.
 - The recurring weakness is missing buyer-specific argumentation. FACT_FIRST stubs mostly name the complex and area; LIFESTYLE stubs list facts without explaining practical use; INVESTMENT stubs state price without adapting the argument to the buyer's primary job.
 - The titles for LIFESTYLE and INVESTMENT are generic and reused across cases. Angle labels alone do not create meaningful differentiation.
 - The synthetic fixture CTAs must use the detailed ЖК presentation as the primary lead magnet even when no presentation file is attached; preparation and delivery are the owner's responsibility, not a generator decision.

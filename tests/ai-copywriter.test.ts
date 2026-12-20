@@ -384,7 +384,7 @@ test("copywriter applies title length only when an explicit verified limit is su
   const title = "2-комнатная квартира в жилом комплексе с длинным названием, 61 м²";
   const model: CopywriterModel = {
     async generate() {
-      return [{ angle: "FACT_FIRST", title, description: "Две комнаты и подтверждённая площадь. Напишите в чат, чтобы обсудить объект.", usedFactKeys: ["rooms", "areaM2"] }];
+      return [{ angle: "FACT_FIRST", title, description: "Две комнаты и подтверждённая площадь. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["rooms", "areaM2"] }];
     },
   };
   const facts = [
@@ -448,7 +448,7 @@ test("passes only explicit competitor editorial hypotheses to the copywriter", a
       return [{
         angle: "FACT_FIRST",
         title: "2-комнатная квартира, 56 м²",
-        description: "Квартира площадью 56 м². Две комнаты. Напишите, чтобы договориться о просмотре.",
+        description: "Квартира площадью 56 м². Две комнаты. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
         usedFactKeys: ["rooms", "areaM2"],
       }];
     },
@@ -487,7 +487,7 @@ test("operator Buyer Brief reaches the copywriter with its priority classes inta
       return [{
         angle: "FACT_FIRST",
         title: "2-комнатная квартира, 56 м²",
-        description: "Две комнаты, площадь 56 м². Напишите, чтобы договориться о просмотре.",
+        description: "Две комнаты, площадь 56 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
         usedFactKeys: ["rooms", "areaM2"],
       }];
     },
@@ -525,19 +525,19 @@ test("synthetic Metropol acceptance produces three distinct grounded editorial a
         {
           angle: "FACT_FIRST",
           title: "1-комнатная квартира, 42,6 м²",
-          description: "Однокомнатная квартира площадью 42,6 м² на 12 этаже 17-этажного дома. ЖК Метрополь. Сдача заявлена на IV квартал 2027 года. Напишите, чтобы договориться о просмотре.",
+          description: "Однокомнатная квартира площадью 42,6 м² на 12 этаже 17-этажного дома. ЖК Метрополь. Сдача заявлена на IV квартал 2027 года. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
           usedFactKeys: ["rooms", "areaM2", "floor", "floorsTotal", "complexName", "delivery"],
         },
         {
           angle: "LIFESTYLE",
           title: "Кухня-гостиная 18,2 м² в ЖК Метрополь",
-          description: "Кухня-гостиная площадью 18,2 м² и отдельная спальня 13,1 м². Общая площадь квартиры — 42,6 м². Напишите, чтобы обсудить планировку.",
+          description: "Кухня-гостиная площадью 18,2 м² и отдельная спальня 13,1 м². Общая площадь квартиры — 42,6 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
           usedFactKeys: ["kitchenAreaM2", "bedroomAreaM2", "areaM2"],
         },
         {
           angle: "INVESTMENT",
           title: "Квартира 42,6 м² в строящемся ЖК",
-          description: "Площадь квартиры — 42,6 м². Проект ЖК Метрополь заявлен со сроком сдачи в IV квартале 2027 года. Уточните актуальные условия покупки и документы.",
+          description: "Площадь квартиры — 42,6 м². Проект ЖК Метрополь заявлен со сроком сдачи в IV квартале 2027 года. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
           usedFactKeys: ["areaM2", "complexName", "delivery"],
         },
       ];
@@ -602,19 +602,19 @@ test("each generated angle receives an independent conformance diagnosis and wea
         {
           angle: "FACT_FIRST",
           title: "ЖК Северный парк, 1-комнатная, 33,2 м²",
-          description: "ЖК Северный парк — 1-комнатная квартира площадью 33,2 м² на 2 этаже. Напишите в чат, чтобы обсудить объект и условия покупки.",
+          description: "ЖК Северный парк — 1-комнатная квартира площадью 33,2 м² на 2 этаже. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
           usedFactKeys: ["complexName", "rooms", "areaM2", "floor"],
         },
         {
           angle: "LIFESTYLE",
           title: "Кухня-гостиная 16,8 м²",
-          description: "В квартире кухня-гостиная площадью 16,8 м² — её можно использовать как общую зону для приготовления еды и отдыха. Напишите в чат, чтобы обсудить планировку.",
+          description: "В квартире кухня-гостиная площадью 16,8 м² — её можно использовать как общую зону для приготовления еды и отдыха. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
           usedFactKeys: ["kitchenAreaM2"],
         },
         {
           angle: "INVESTMENT",
           title: "Объект за 5,14 млн ₽",
-          description: "Цена объекта — 5 140 000 ₽. Окупаемость составит пять лет. Напишите в чат, чтобы обсудить параметры покупки.",
+          description: "Цена объекта — 5 140 000 ₽. Окупаемость составит пять лет. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
           usedFactKeys: ["priceRubles"],
         },
       ];
@@ -649,9 +649,9 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
         ["floor", 2], ["kitchenAreaM2", 16.8], ["bedroomAreaM2", 10.4], ["priceRubles", 5140000],
       ]),
       variants: [
-        { angle: "FACT_FIRST" as const, title: "ЖК Северный парк, 1-комн., 33,2 м²", description: "ЖК Северный парк — 1-комнатная квартира площадью 33,2 м² на 2 этаже. Напишите в чат, чтобы обсудить условия покупки.", usedFactKeys: ["complexName", "rooms", "areaM2", "floor"] },
-        { angle: "LIFESTYLE" as const, title: "Отдельная спальня 10,4 м²", description: "Отдельная спальня площадью 10,4 м² позволяет выделить место для сна отдельно от кухни-гостиной 16,8 м². Напишите в чат, чтобы обсудить планировку.", usedFactKeys: ["bedroomAreaM2", "kitchenAreaM2"] },
-        { angle: "INVESTMENT" as const, title: "Цена квартиры 5,14 млн ₽", description: "Цена квартиры — 5 140 000 ₽. Это известный параметр покупки; остальные финансовые условия можно отдельно сопоставить. Напишите в чат, чтобы обсудить объект.", usedFactKeys: ["priceRubles"] },
+        { angle: "FACT_FIRST" as const, title: "ЖК Северный парк, 1-комн., 33,2 м²", description: "ЖК Северный парк — 1-комнатная квартира площадью 33,2 м² на 2 этаже. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "rooms", "areaM2", "floor"] },
+        { angle: "LIFESTYLE" as const, title: "Отдельная спальня 10,4 м²", description: "Отдельная спальня площадью 10,4 м² позволяет выделить место для сна отдельно от кухни-гостиной 16,8 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["bedroomAreaM2", "kitchenAreaM2"] },
+        { angle: "INVESTMENT" as const, title: "Цена квартиры 5,14 млн ₽", description: "Цена квартиры — 5 140 000 ₽. Это известный параметр покупки; остальные финансовые условия можно отдельно сопоставить. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["priceRubles"] },
       ],
     },
     {
@@ -662,9 +662,9 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
         ["bedroomTwoAreaM2", 11.8], ["priceRubles", 12400000],
       ]),
       variants: [
-        { angle: "FACT_FIRST" as const, title: "ЖК Речной квартал, 2-комн., 61,4 м²", description: "ЖК Речной квартал — 2-комнатная квартира площадью 61,4 м² на 5 этаже. Напишите в чат, чтобы обсудить условия покупки.", usedFactKeys: ["complexName", "rooms", "areaM2", "floor"] },
-        { angle: "LIFESTYLE" as const, title: "Кухня-гостиная 19,6 м²", description: "Кухня-гостиная площадью 19,6 м² позволяет организовать общую зону для еды и отдыха, а отдельные спальни сохраняют разделение комнат. Напишите в чат, чтобы обсудить планировку.", usedFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"] },
-        { angle: "INVESTMENT" as const, title: "Цена квартиры 12,4 млн ₽", description: "Цена квартиры — 12 400 000 ₽. Это известный параметр входа; остальные расходы и условия сделки требуют отдельного расчёта. Напишите в чат, чтобы обсудить объект.", usedFactKeys: ["priceRubles"] },
+        { angle: "FACT_FIRST" as const, title: "ЖК Речной квартал, 2-комн., 61,4 м²", description: "ЖК Речной квартал — 2-комнатная квартира площадью 61,4 м² на 5 этаже. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "rooms", "areaM2", "floor"] },
+        { angle: "LIFESTYLE" as const, title: "Кухня-гостиная 19,6 м²", description: "Кухня-гостиная площадью 19,6 м² позволяет организовать общую зону для еды и отдыха, а отдельные спальни сохраняют разделение комнат. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["kitchenLivingAreaM2", "bedroomOneAreaM2", "bedroomTwoAreaM2"] },
+        { angle: "INVESTMENT" as const, title: "Цена квартиры 12,4 млн ₽", description: "Цена квартиры — 12 400 000 ₽. Это известный параметр входа; остальные расходы и условия сделки требуют отдельного расчёта. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["priceRubles"] },
       ],
     },
     {
@@ -674,8 +674,8 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
         ["floor", 14], ["priceRubles", 6450000], ["universityDistanceM", 900],
       ]),
       variants: [
-        { angle: "FACT_FIRST" as const, title: "ЖК Маяк, студия, 26,8 м²", description: "ЖК Маяк — студия площадью 26,8 м² на 14 этаже. Напишите в чат, чтобы обсудить условия покупки.", usedFactKeys: ["complexName", "areaM2", "floor"] },
-        { angle: "LIFESTYLE" as const, title: "Студия площадью 26,8 м²", description: "Площадь студии 26,8 м² позволяет организовать компактную зону для сна и отдыха. Напишите в чат, чтобы обсудить планировку.", usedFactKeys: ["areaM2"] },
+        { angle: "FACT_FIRST" as const, title: "ЖК Маяк, студия, 26,8 м²", description: "ЖК Маяк — студия площадью 26,8 м² на 14 этаже. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "areaM2", "floor"] },
+        { angle: "LIFESTYLE" as const, title: "Студия площадью 26,8 м²", description: "Площадь студии 26,8 м² позволяет организовать компактную зону для сна и отдыха. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["areaM2"] },
         { angle: "INVESTMENT" as const, title: "Цена студии 6,45 млн ₽", description: "Цена студии — 6 450 000 ₽. Университет находится в 900 м; данных об аренде и эксплуатационных расходах нет. Напишите в чат, чтобы обсудить известные параметры.", usedFactKeys: ["priceRubles", "universityDistanceM"] },
       ],
     },
@@ -692,6 +692,8 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
           "Оценить цену входа и достаточность данных для финансового анализа",
     };
     const reviewed = await createReviewedVariants(model, { property, facts: scenario.facts, buyerBrief });
+    assert.equal(reviewed.length, scenario.variants.length);
+    assert.ok(reviewed.every((item) => item.variant.description.trim().endsWith("Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.")));
     const expectedStatuses = scenario.name === "investor-incomplete"
       ? ["PASS", "NOT_ASSESSABLE", "PASS"]
       : ["PASS", "PASS", "REVIEW"];
@@ -720,7 +722,7 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
   const unrelatedFact = makeFacts([["floor", 3]]);
   const notAssessable = critiqueCopy(
     { ...((await createReviewedVariants({ async generate() { return [{
-      angle: "FACT_FIRST" as const, title: "Квартира", description: "Квартира на 3 этаже с характеристиками из исходных данных. Напишите в чат, чтобы обсудить объект.", usedFactKeys: ["floor"],
+      angle: "FACT_FIRST" as const, title: "Квартира", description: "Квартира на 3 этаже с характеристиками из исходных данных. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["floor"],
     }]; } }, { property, facts: unrelatedFact }))[0]!.content) },
     unrelatedFact,
     undefined,
@@ -887,19 +889,19 @@ test("three synthetic benchmark cases traverse the offline generator and retain 
           {
             angle: "FACT_FIRST",
             title: `Квартира, ${allowedFacts.areaM2} м²`,
-            description: `${allowedFacts.complexName}. Площадь квартиры — ${allowedFacts.areaM2} м². Напишите в чат, чтобы обсудить планировку.`,
+            description: `${allowedFacts.complexName}. Площадь квартиры — ${allowedFacts.areaM2} м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.`,
             usedFactKeys: ["complexName", "areaM2"],
           },
           {
             angle: "LIFESTYLE",
             title: "Планировка с отдельными зонами",
-            description: `${scenario.lifestyleText} Напишите в чат, чтобы обсудить планировку.`,
+            description: `${scenario.lifestyleText} Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.`,
             usedFactKeys: [...scenario.lifestyleKeys],
           },
           {
             angle: "INVESTMENT",
             title: "Параметры для оценки покупки",
-            description: `Цена объекта — ${allowedFacts.priceRubles} ₽. Напишите в чат, чтобы обсудить параметры покупки.`,
+            description: `Цена объекта — ${allowedFacts.priceRubles} ₽. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.`,
             usedFactKeys: ["priceRubles"],
           },
         ];
@@ -1116,7 +1118,7 @@ test("INVESTMENT requires financial context beyond merely repeating the entry pr
       return [{
         angle: "INVESTMENT" as const,
         title: "Цена 6,45 млн ₽",
-        description: "Цена квартиры — 6 450 000 ₽. Напишите в чат, чтобы обсудить объект.",
+        description: "Цена квартиры — 6 450 000 ₽. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.",
         usedFactKeys: ["priceRubles"],
       }];
     },
