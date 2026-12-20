@@ -212,7 +212,7 @@ test("loads RTF research materials into bounded owner context from immutable ori
   assert.equal(loaded.materials[0]?.artifactId, "artifact-rtf");
   assert.match(loaded.materials[0]!.text, /ЖК Пример/);
   assert.match(loaded.materials[0]!.text, /сроки сдачи и первоначальный взнос/);
-  assert.match(loaded.materials[0]!.text, /Параметр \\| Значение/);
+  assert.ok(loaded.materials[0]!.text.includes("Параметр | Значение"));
   assert.equal(loaded.sources[0]?.sha256, sha256);
   assert.equal(loaded.issues.length, 0);
 });
