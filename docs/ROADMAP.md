@@ -1,7 +1,7 @@
 # Roadmap — Content Studio MVP
 ## Current verified checkpoint — 2026-12-20
 
-Last fully verified code baseline: `3e30ea0132efc757c3e3ab520b0b5b633e992a49` ([commit](https://github.com/geelylearning-droid/Avito/commit/3e30ea0132efc757c3e3ab520b0b5b633e992a49)). CI run [50631495033](https://github.com/geelylearning-droid/Avito/actions/runs/50631495033) passed repository sanity, TypeScript and **1,265 tests passed, 1 skipped, 0 failed**. Security scan [50631494976](https://github.com/geelylearning-droid/Avito/actions/runs/50631494976) passed. RTF WebAssembly native fixtures and Node WASM smoke tests passed in [50625520304](https://github.com/geelylearning-droid/Avito/actions/runs/50625520304).
+Last fully verified code baseline: `6faa1621bb02c5686222f0190feb20659978949f` ([commit](https://github.com/geelylearning-droid/Avito/commit/6faa1621bb02c5686222f0190feb20659978949f)). CI run [50632174895](https://github.com/geelylearning-droid/Avito/actions/runs/50632174895) passed repository sanity, TypeScript and **1,266 tests passed, 1 skipped, 0 failed**. Security scan [50632174886](https://github.com/geelylearning-droid/Avito/actions/runs/50632174886) passed. RTF WebAssembly native fixtures and Node WASM smoke tests passed in [50625520304](https://github.com/geelylearning-droid/Avito/actions/runs/50625520304).
 
 The generation availability fix is verified: the UI requires an active passport, exact lot and explicit construction stage; selection changes and generation completion use one shared rule.
 
@@ -213,3 +213,7 @@ When multiple verified passport fact keys resolve to the same canonical copywrit
 ### Owner-context Unicode truncation — 2026-12-20
 
 Bounded document-context excerpts now truncate only at Unicode code-point boundaries. A UTF-16 surrogate pair is never split, so supplementary characters cannot be corrupted at the excerpt budget edge. Regression coverage verifies the exact boundary and retains the existing truncation diagnostic.
+
+### Generation selection changes invalidate stale output — 2026-12-20
+
+Changing the selected apartment or construction stage now invalidates any in-flight generation response, hides the prior listing so it cannot be mistaken for the new selection, clears stale loading/error status, and recalculates whether generation is available. The owner is told to generate a new draft for the changed inputs. Regression tests cover the shared handler and both selection controls. This does not alter saved historical listing versions.
