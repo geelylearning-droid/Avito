@@ -146,3 +146,14 @@ test("passport version existence can be checked before replaying a persistence c
   pool.client.rows = [];
   assert.equal(await store.hasPassportVersion("version-missing"), false);
 });
+
+
+test("run heartbeat refreshes updated_at only while the run is active", async () => {
+  const pool = new FakePool();
+  const now = new Date("2026-12-21T12:00:00Z");
+  const store = new PostgresPropertyResearchStore(pool as never, () => now);
+  await store.touchRun("run-active");
+  assert.match(pool.client.calls[0]?.sql ?? "", /status='RUNNING'/);
+  assert.match(pool.client.calls[0]?.sql ?? "", /updated_at=\$2/);
+  assert.deepEqual(pool.client.calls[0]?.params, ["run-active", now]);
+});
