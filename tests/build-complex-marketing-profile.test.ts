@@ -107,6 +107,32 @@ test("does not invent walking time for destinations without route metrics", () =
   assert.ok(profile.diagnostics.some((item) => item.code === "nearby_destination_missing_walk_metric"));
 });
 
+test("does not derive amenity advantages from explicit negative values", () => {
+  const input = passport();
+  const absentSchool = {
+    ...input.facts[1]!,
+    id: "fact-school-absent",
+    normalizedValue: false,
+    rawValue: false,
+  };
+  const absentPark = {
+    ...input.facts[2]!,
+    id: "fact-park-absent",
+    factKey: "complex.park",
+    normalizedValue: "Отсутствует",
+    rawValue: "Отсутствует",
+  };
+  const profile = buildComplexMarketingProfile({
+    ...input,
+    facts: [absentSchool, absentPark],
+  });
+
+  assert.equal(profile.characteristics.length, 2);
+  assert.equal(profile.advantages.length, 0);
+  assert.equal(profile.positioning.length, 0);
+  assert.equal(profile.uspHypotheses.length, 0);
+});
+
 test("keeps characteristics even when no predefined benefit rule matches", () => {
   const input = passport();
   const profile = buildComplexMarketingProfile({
