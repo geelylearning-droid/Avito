@@ -7,6 +7,39 @@ import type { RawHttpResponse } from "../src/integrations/property-collector/saf
 const origin = "https://developer-fixture.example.org";
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/developer-site/${name}`, import.meta.url), "utf8");
 
+test("downloads discovered same-origin DOCX documents as durable passport artifacts", async () => {
+  const html = '<a href="/documents/project-passport.docx">Документ DOCX</a>';
+  const bytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4]);
+  let id = 0;
+  const result = await collectDeveloperSiteCandidates(`${origin}/`, {
+    source: {
+      id: "docx-source", kind: "DEVELOPER_WEBSITE", authority: "OFFICIAL_DEVELOPER",
+      evidenceClass: "A", title: "Synthetic official developer site", url: origin,
+      accessStatus: "ALLOWED", registeredAt: "2026-12-18T12:00:00.000Z",
+    },
+    observedAt: "2026-12-18T12:00:00.000Z",
+    artifactUploadedBy: "manager-1",
+    createId: kind => `${kind}-download-${++id}`,
+    assignPage: () => ({ scope: "COMPLEX", subjectId: "complex-1" }),
+    fetchOptions: {
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      request: async url => url.pathname.endsWith(".docx")
+        ? { statusCode: 200, headers: { "content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }, body: bytes }
+        : { statusCode: 200, headers: { "content-type": "text/html" }, body: html },
+    },
+  });
+  assert.equal(result.downloadedDocuments.length, 1);
+  assert.equal(result.downloadedDocuments[0]?.fileName, "project-passport.docx");
+  const artifact = result.artifacts.find(item => item.id === result.downloadedDocuments[0]?.artifactId);
+  assert.equal(artifact?.storageRef, `artifact:${artifact?.id}`);
+  assert.equal(artifact?.originUrl, `${origin}/documents/project-passport.docx`);
+  assert.equal(artifact?.mediaType, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+  const raw = result.rawArtifacts.find(item => item.artifactId === artifact?.id);
+  assert.deepEqual(raw?.content, bytes);
+  assert.equal(raw?.fileName, "project-passport.docx");
+  assert.equal(raw?.uploadedBy, "manager-1");
+});
+
 test("mapping-only collection persists only explicitly assigned pages and exposes remaining pages", async () => {
   const fixtures = new Map([
     ["/", fixture("index.html")],

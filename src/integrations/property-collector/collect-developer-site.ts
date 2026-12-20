@@ -28,6 +28,7 @@ export interface DeveloperCollectorOptions {
   createId: (kind: "artifact" | "evidence" | "fact") => string;
   maxHtmlPages?: number;
   fetchOptions?: SafeHtmlFetchOptions;
+  artifactUploadedBy?: string;
 }
 
 export interface CollectedDeveloperPage {
@@ -38,8 +39,9 @@ export interface CollectedDeveloperPage {
 
 export interface DeveloperCollectionResult {
   pages: CollectedDeveloperPage[];
-  rawArtifacts: Array<{ artifactId: string; content: Uint8Array }>;
+  rawArtifacts: Array<{ artifactId: string; content: Uint8Array; fileName?: string; uploadedBy?: string }>;
   discoveredDocuments: DiscoveredPageCandidate[];
+  downloadedDocuments: Array<{ url: string; artifactId: string; fileName: string; byteSize: number }>;
   artifacts: PassportSourceArtifact[];
   evidence: PassportEvidence[];
   factCandidates: PassportFactObservation[];
@@ -79,6 +81,53 @@ export async function collectDeveloperSiteCandidates(
   const discoveredDocuments = discovered.filter((page) => page.kind === "DOCUMENT_CANDIDATE");
   const fetched = [{ url: seed.finalUrl, body: seed.body, bodyBytes: seed.bodyBytes, contentType: seed.contentType, discovery: undefined as DiscoveredPageCandidate | undefined }];
   const skipped: DeveloperCollectionResult["skipped"] = [];
+  const downloadedDocuments: DeveloperCollectionResult["downloadedDocuments"] = [];
+  const documentArtifacts: PassportSourceArtifact[] = [];
+  const documentRawArtifacts: DeveloperCollectionResult["rawArtifacts"] = [];
+  if (!options.onlyAssignedPages) {
+    const docxCandidates = discoveredDocuments.filter((item) => /\\.docx$/i.test(new URL(item.url).pathname)).slice(0, 3);
+    for (const candidate of docxCandidates) {
+      try {
+        const document = await fetchPublicHtml(candidate.url, {
+          ...fetchOptions,
+          maxBytes: 5 * 1024 * 1024,
+          acceptedContentTypes: [
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/octet-stream",
+            "application/zip",
+          ],
+        });
+        if (document.bodyBytes.byteLength < 4 || document.bodyBytes[0] !== 0x50 || document.bodyBytes[1] !== 0x4b) {
+          throw new Error("Downloaded DOCX does not have a valid ZIP container signature.");
+        }
+        const artifactId = options.createId("artifact");
+        const pathName = new URL(document.finalUrl).pathname.split("/").pop() || "";
+        let fileName = pathName;
+        try { fileName = decodeURIComponent(pathName); } catch { /* retain URL path segment */ }
+        fileName = fileName.replace(/[^\\p{L}\\p{N}._ -]/gu, "_").slice(0, 240);
+        if (!fileName.toLowerCase().endsWith(".docx")) fileName = "developer-document-" + downloadedDocuments.length + ".docx";
+        documentArtifacts.push({
+          id: artifactId,
+          sourceId: options.source.id,
+          storageRef: `artifact:${artifactId}`,
+          originUrl: document.finalUrl,
+          mediaType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          sha256: createHash("sha256").update(document.bodyBytes).digest("hex"),
+          byteSize: document.bodyBytes.byteLength,
+          capturedAt: options.observedAt,
+        });
+        documentRawArtifacts.push({
+          artifactId,
+          content: document.bodyBytes,
+          fileName,
+          uploadedBy: options.artifactUploadedBy ?? "content-studio",
+        });
+        downloadedDocuments.push({ url: document.finalUrl, artifactId, fileName, byteSize: document.bodyBytes.byteLength });
+      } catch (error) {
+        skipped.push({ url: candidate.url, reason: error instanceof Error ? error.message : "Document download failed." });
+      }
+    }
+  }
 
   for (const candidate of htmlPages) {
     try {
@@ -159,5 +208,7 @@ export async function collectDeveloperSiteCandidates(
     }
   }
 
-  return { pages, rawArtifacts, discoveredDocuments, artifacts, evidence, factCandidates, skipped, unassignedPages };
+  artifacts.push(...documentArtifacts);
+  rawArtifacts.push(...documentRawArtifacts);
+  return { pages, rawArtifacts, discoveredDocuments, downloadedDocuments, artifacts, evidence, factCandidates, skipped, unassignedPages };
 }

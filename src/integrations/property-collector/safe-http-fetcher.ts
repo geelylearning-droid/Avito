@@ -31,6 +31,7 @@ export interface SafeHtmlFetchOptions {
     addresses: readonly ResolvedPublicAddress[],
     options: { timeoutMs: number; maxBytes: number },
   ) => Promise<RawHttpResponse>;
+  acceptedContentTypes?: readonly string[];
 }
 
 export interface RawHttpResponse {
@@ -264,8 +265,9 @@ export async function fetchPublicHtml(
       }
 
       const contentType = (response.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
-      if (contentType !== "text/html" && contentType !== "application/xhtml+xml") {
-        throw new Error("Only HTML content types are accepted by this fetch adapter.");
+      const acceptedContentTypes = options.acceptedContentTypes ?? ["text/html", "application/xhtml+xml"];
+      if (!acceptedContentTypes.includes(contentType)) {
+        throw new Error("The public resource returned a content type outside the configured allowlist.");
       }
       const contentEncoding = response.headers["content-encoding"]?.trim().toLowerCase();
       if (contentEncoding && contentEncoding !== "identity") {

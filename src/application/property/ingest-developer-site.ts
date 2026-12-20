@@ -75,6 +75,7 @@ export async function ingestDeveloperSiteIntoPassport(
     ...(input.onlyAssignedPages ? { onlyAssignedPages: true } : {}),
     ...(input.skipSeedPage ? { skipSeedPage: true } : {}),
     createId: input.createId,
+    artifactUploadedBy: input.createdBy,
     ...(input.maxHtmlPages !== undefined ? { maxHtmlPages: input.maxHtmlPages } : {}),
     ...(input.fetchOptions ? { fetchOptions: input.fetchOptions } : {}),
   });

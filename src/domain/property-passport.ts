@@ -58,6 +58,7 @@ export interface PassportSourceArtifact {
   /** Public source URL or internal artifact storage reference; exactly one is required. */
   url?: string;
   storageRef?: string;
+  originUrl?: string;
   mediaType: string;
   sha256: string;
   byteSize: number;

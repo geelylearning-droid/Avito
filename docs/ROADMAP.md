@@ -170,3 +170,8 @@ When the passport contains multiple buildings or apartments, selecting the exact
 ### Batch DOCX intake — 2026-12-20
 
 The passport upload control accepts up to 10 DOCX files in one selection (each up to 5 MB) and stores them sequentially as immutable passport versions, using the latest returned version for each next upload. The most recently uploaded document opens for mapping; all uploaded documents remain selectable in the existing document picker. A failed later upload reports how many earlier documents were saved, preserving partial progress instead of hiding it. This removes repetitive file-picker cycles while retaining per-file extraction and source evidence.
+
+
+### Official developer DOCX collection — 2026-12-20
+
+The official-site collector downloads up to three discovered same-origin DOCX documents per run (5 MiB per file), validates their ZIP signature, and persists the original bytes as passport upload artifacts with source URL, SHA-256, filename and uploader metadata. The latest downloaded DOCX is selected and its existing extraction workflow is invoked automatically after collection. PDF and other document links remain discoverable but are not downloaded or parsed by this DOCX increment. Assignment-only follow-up runs do not redownload documents.
