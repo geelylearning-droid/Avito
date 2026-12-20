@@ -93,3 +93,34 @@ test("preserves non-table DOCX text blocks as independently mappable values", ()
     isLabelCell: false,
   }]);
 });
+
+
+test("bulk DOCX suggestions apply only to the explicitly selected subject and matching scope", async () => {
+  const { buildDocxPassportSuggestedMappings, buildDocxPassportMappingItems } =
+    await import("../src/integrations/property-collector/docx-passport-mapping.js");
+  const blocks = [{
+    kind: "TABLE" as const, locator: "table[0]",
+    rows: [
+      { rowIndex: 0, cells: [
+        { rowIndex: 0, cellIndex: 0, text: "Площадь квартиры", locator: "table[0]/row[0]/cell[0]" },
+        { rowIndex: 0, cellIndex: 1, text: "64,2", locator: "table[0]/row[0]/cell[1]" },
+      ] },
+      { rowIndex: 1, cells: [
+        { rowIndex: 1, cellIndex: 0, text: "Застройщик", locator: "table[0]/row[1]/cell[0]" },
+        { rowIndex: 1, cellIndex: 1, text: "Девелопер", locator: "table[0]/row[1]/cell[1]" },
+      ] },
+      { rowIndex: 2, cells: [
+        { rowIndex: 2, cellIndex: 0, text: "Цена за м²", locator: "table[0]/row[2]/cell[0]" },
+        { rowIndex: 2, cellIndex: 1, text: "150000", locator: "table[0]/row[2]/cell[1]" },
+      ] },
+    ],
+  }];
+  const items = buildDocxPassportMappingItems(blocks);
+  assert.deepEqual(buildDocxPassportSuggestedMappings(items, { scope: "LOT", subjectId: "lot-2" }), [
+    { locator: "table[0]/row[0]/cell[1]", fieldKey: "property.area", scope: "LOT", subjectId: "lot-2" },
+  ]);
+  assert.deepEqual(buildDocxPassportSuggestedMappings(items, { scope: "COMPLEX", subjectId: "complex-1" }), [
+    { locator: "table[0]/row[1]/cell[1]", fieldKey: "property.developer", scope: "COMPLEX", subjectId: "complex-1" },
+  ]);
+  assert.deepEqual(buildDocxPassportSuggestedMappings(items, { scope: "LOT", subjectId: "" }), []);
+});
