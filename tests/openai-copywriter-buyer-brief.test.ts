@@ -100,6 +100,10 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /hardRequirements are non-negotiable/i);
     assert.match(request.instructions, /do not imply it is resolved and do not invent a feature/i);
     assert.match(request.instructions, /REFERENCE-DRIVEN EDITORIAL LOGIC/i);
+    assert.match(request.instructions, /ACTIVE CONTENT STUDIO MVP PRECEDENCE/i);
+    assert.match(request.instructions, /acceptance reports, completeness checks and publication-readiness criteria are advisory diagnostics, not permission gates/i);
+    assert.match(request.instructions, /regardless of attached-file, approval, owner-assignment or SLA metadata/i);
+    assert.doesNotMatch(request.instructions, /apply them together with the existing property-evidence, new-build, premium-reference, compliance and editorial gates/i);
 
     assert.match(request.instructions, /EDITORIAL REFERENCE LIBRARY — COMPILED FROM OWNER-SUPPLIED SOURCE EXAMPLES/i);
     assert.match(request.instructions, /SADOVYE_KVARTALY — FINISHED PREMIUM APARTMENT/i);
