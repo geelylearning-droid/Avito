@@ -686,18 +686,21 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         const staleSubjectWriteBody = await staleSubjectWriteResponse.json() as { latestVersion: number };
         assert.equal(staleSubjectWriteBody.latestVersion, 3);
 
-        const subjectWorkflowHistory = await passportStore.listVersions(subjectWorkflowPassportId);
-        assert.deepEqual(subjectWorkflowHistory.map(item => item.version), [3, 2, 1],
+        const subjectWorkflowHistory = await pool.query<{ version: number; snapshot: PropertyPassportVersion["snapshot"] }>(
+          "SELECT version, snapshot FROM property_passport_versions WHERE passport_id=$1 ORDER BY version DESC",
+          [subjectWorkflowPassportId],
+        );
+        assert.deepEqual(subjectWorkflowHistory.rows.map(item => Number(item.version)), [3, 2, 1],
           "each successful subject addition must append an immutable passport version");
-        assert.equal(subjectWorkflowHistory[2]?.snapshot.buildings.length, 2,
+        assert.equal(subjectWorkflowHistory.rows[2]?.snapshot.buildings.length, 2,
           "the original snapshot must remain unchanged after adding a new building");
-        assert.equal(subjectWorkflowHistory[2]?.snapshot.lots.length, 2,
+        assert.equal(subjectWorkflowHistory.rows[2]?.snapshot.lots.length, 2,
           "the original apartment inventory must remain unchanged");
-        assert.equal(subjectWorkflowHistory[1]?.snapshot.buildings.length, 2);
-        assert.equal(subjectWorkflowHistory[1]?.snapshot.lots.length, 3,
+        assert.equal(subjectWorkflowHistory.rows[1]?.snapshot.buildings.length, 2);
+        assert.equal(subjectWorkflowHistory.rows[1]?.snapshot.lots.length, 3,
           "the second snapshot must contain only the apartment added to the existing building");
-        assert.equal(subjectWorkflowHistory[0]?.snapshot.buildings.length, 3);
-        assert.equal(subjectWorkflowHistory[0]?.snapshot.lots.length, 4,
+        assert.equal(subjectWorkflowHistory.rows[0]?.snapshot.buildings.length, 3);
+        assert.equal(subjectWorkflowHistory.rows[0]?.snapshot.lots.length, 4,
           "the latest snapshot must contain the new building and its first apartment");
         assert.equal((await passportStore.getLatestVersion(subjectWorkflowPassportId))?.version, 3);
 
