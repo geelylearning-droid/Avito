@@ -44,7 +44,7 @@ Possible assets:
 - neighborhood/infrastructure guide;
 - other genuinely useful property-specific material.
 
-The copy must name exactly what the buyer will receive and why it helps. The asset must exist, be approved, and be deliverable by the operator. Never promise a video, presentation, plan or other gift that has not been created. Never hide material listing facts behind a message request. Do not use a lead magnet merely to inflate message volume; later evaluation must distinguish total messages from qualified interest, viewings and deals.
+The copy must name exactly what the buyer will receive and why it helps. The exact asset must be attached to the current passport version with a buyer-benefit summary. No separate passport approval or delivery SLA is required; the owner is responsible for choosing the asset. Never promise a video, presentation, plan or other gift that has not been attached. Never hide material listing facts behind a message request. Do not use a lead magnet merely to inflate message volume; later evaluation must distinguish total messages from qualified interest, viewings and deals.
 
 ### 3. CTA
 
