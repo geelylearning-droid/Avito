@@ -99,10 +99,13 @@ test("Buyer Brief refuses ambiguous duplicate evidence and preserves custom audi
   assert.ok(result.buyerBrief.items[0]?.evidenceGaps.includes("priceRubles"));
 });
 
-test("explicit Buyer Brief priorities remain active when no broad audience label is supplied", () => {
+test("explicit Buyer Brief facts become relevant arguments even without a broad audience segment", () => {
   const result = analyzeDescriptionIntelligence({
-    content: content("Квартира. Напишите для просмотра."),
-    facts: [],
+    content: content("Пассажирский лифт в доме. Квартира. Напишите для просмотра."),
+    facts: [
+      { key: "elevator", value: "пассажирский лифт", provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+      { key: "renovation", value: "без отделки", provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+    ],
     buyerBrief: {
       hardRequirements: ["Обязателен лифт"],
       concerns: ["Беспокоит состояние ремонта"],
@@ -110,12 +113,14 @@ test("explicit Buyer Brief priorities remain active when no broad audience label
   });
   assert.equal(result.buyerFit.audience, undefined);
   assert.equal(result.buyerFit.segment, "GENERAL");
+  assert.ok(result.buyerFit.relevantFactKeys.includes("elevator"));
+  assert.ok(result.buyerFit.argumentHypotheses.some((item) => item.factKey === "elevator" && item.buyerNeed === "проверить наличие лифта"));
+  assert.ok(result.buyerFit.expressedFactKeys.includes("elevator"));
   const byKey = new Map(result.buyerFit.verificationQuestions.map((question) => [question.factKey, question]));
-  assert.equal(byKey.get("elevator")?.priority, "CRITICAL");
-  assert.equal(byKey.get("elevator")?.requirement, "HARD_REQUIREMENT");
+  assert.equal(byKey.has("elevator"), false);
   assert.equal(byKey.get("renovation")?.priority, "HIGH");
   assert.equal(byKey.get("renovation")?.requirement, "CONCERN");
-  assert.equal(result.buyerFit.verificationQuestions[0]?.factKey, "elevator");
+  assert.equal(result.buyerFit.verificationQuestions[0]?.factKey, "renovation");
 });
 
 test("missing Buyer Brief keeps the conservative existing BuyerFit behavior", () => {

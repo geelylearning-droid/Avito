@@ -680,7 +680,31 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
     const rank = { CRITICAL: 0, HIGH: 1, NORMAL: 2 };
     return rank[a.priority] - rank[b.priority];
   });
-  const relevant = facts.filter((fact) => isTrusted(fact) && patterns[segment].some((pattern) => pattern.test(fact.key)));
+  const buyerBriefStatements = [
+    buyerBrief?.primaryGoal,
+    ...(buyerBrief?.hardRequirements ?? []),
+    ...(buyerBrief?.preferences ?? []),
+    ...(buyerBrief?.decisionCriteria ?? []),
+    ...(buyerBrief?.concerns ?? []),
+  ].filter((value): value is string => !!value?.trim());
+  const buyerBriefFactKeys = new Set(buyerBriefStatements.flatMap((statement) => {
+    const hint = BUYER_BRIEF_FACT_HINTS.find((entry) => entry.pattern.test(statement));
+    let keys = hint?.keys ?? [];
+    // Keep broad evidence hints from turning into unrelated buyer priorities.
+    if (/лифт/.test(statement.toLocaleLowerCase("ru")) && !/этаж/.test(statement.toLocaleLowerCase("ru"))) keys = ["elevator"];
+    else if (/планировк/.test(statement.toLocaleLowerCase("ru"))) keys = ["layout"];
+    else if (/комнат/.test(statement.toLocaleLowerCase("ru"))) keys = ["rooms"];
+    else if (/(?:площад|метраж|квадрат)/.test(statement.toLocaleLowerCase("ru"))) {
+      keys = /кухн/.test(statement.toLocaleLowerCase("ru")) ? ["kitchenAreaM2"] : ["areaM2"];
+    }
+    return keys;
+  }));
+  const relevant = facts.filter((fact) =>
+    isTrusted(fact) && (
+      patterns[segment].some((pattern) => pattern.test(fact.key)) ||
+      buyerBriefFactKeys.has(fact.key)
+    )
+  );
   const expressed = relevant.filter((fact) => isVerifiedFactExpressedInText(fact, content.description));
   const relevantFactKeys = relevant.map((fact) => fact.key);
   const expressedFactKeys = expressed.map((fact) => fact.key);
@@ -740,6 +764,10 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
     school: { buyerNeed: "проверить доступность школы", editorialDirection: "Назовите только подтверждённую школу и проверенное расстояние/маршрут." },
     kindergarten: { buyerNeed: "проверить доступность детского сада", editorialDirection: "Назовите только подтверждённый детский сад и проверенное расстояние/маршрут." },
     park: { buyerNeed: "оценить доступность прогулочной зоны", editorialDirection: "Укажите конкретный подтверждённый парк; не называйте район зелёным без фактов." },
+    elevator: { buyerNeed: "проверить наличие лифта", editorialDirection: "Укажите только подтверждённое наличие и тип лифта; не обещайте его доступность или исправность без проверки." },
+    pantry: { buyerNeed: "оценить наличие отдельного хранения", editorialDirection: "Укажите наличие кладовой только при подтверждении её типа и принадлежности объекту." },
+    wardrobe: { buyerNeed: "оценить наличие места для хранения одежды", editorialDirection: "Укажите гардеробную только при подтверждении её наличия и конфигурации." },
+    storage: { buyerNeed: "оценить наличие отдельного хранения", editorialDirection: "Укажите конкретный подтверждённый формат хранения, не подменяя кладовую шкафом или нишей." },
   };
   const argumentHypotheses: BuyerArgumentHypothesis[] = relevant.flatMap((fact) => {
     const hint = guidance[segment]?.[fact.key] ?? genericGuidance[fact.key];
