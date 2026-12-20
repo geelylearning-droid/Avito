@@ -1319,7 +1319,7 @@ test("synthetic Buyer Brief comparison forwards two distinct buyer scenarios wit
 
   assert.equal(results.every((result) => result.status === "READY_TO_GENERATE"), true);
   assert.deepEqual(results.map((result) => result.variants.length), [1, 1]);
-  assert.equal(observed.length, 2);
+  assert.equal(observed.length, 3);
   assert.deepEqual(observed.map((entry) => entry.buyerBrief), briefs);
   assert.notDeepEqual(observed[0]?.buyerBrief, observed[1]?.buyerBrief);
   assert.deepEqual(observed[0]?.allowedFacts, {
@@ -1328,6 +1328,7 @@ test("synthetic Buyer Brief comparison forwards two distinct buyer scenarios wit
     availability: "AVAILABLE",
   });
   assert.deepEqual(observed[1]?.allowedFacts, observed[0]?.allowedFacts);
+  assert.deepEqual(observed[2]?.allowedFacts, observed[0]?.allowedFacts);
   const generatedDescriptions = results.map((result) =>
     result.variants.map((variant) => variant.content.description).join("\\n"),
   );
@@ -1346,7 +1347,7 @@ test("synthetic Buyer Brief comparison forwards two distinct buyer scenarios wit
 });
 
 
-test("LIVE ACCEPTANCE: compare two synthetic Buyer Briefs through the existing OpenAI passport generator", {
+test("LIVE ACCEPTANCE: compare three synthetic Buyer Briefs through the existing OpenAI passport generator", {
   skip: !process.env.OPENAI_API_KEY,
 }, async () => {
   const snapshot = passport();
@@ -1377,6 +1378,13 @@ test("LIVE ACCEPTANCE: compare two synthetic Buyer Briefs through the existing O
       hardRequirements: ["Площадь не более 45 м²", "Лот должен быть в продаже"],
       preferences: ["Важна простота выбора"],
       concerns: ["Не хочется выбрать слишком маленькую квартиру"],
+    },
+    {
+      audienceContext: "Семья с ребёнком переезжает из однокомнатной квартиры и рассматривает новостройку.",
+      primaryGoal: "Понять, позволяет ли конкретная квартира разделить личное пространство членов семьи.",
+      hardRequirements: ["Нужны отдельные спальные зоны", "Лот должен быть в продаже"],
+      preferences: ["Важно место для хранения"],
+      concerns: ["В исходных материалах пока недостаточно сведений о планировке"],
     },
   ] as const;
 
@@ -1434,15 +1442,18 @@ test("LIVE ACCEPTANCE: compare two synthetic Buyer Briefs through the existing O
         : undefined,
     })),
   }));
-  const firstText = summaries[0]!.variants.map((variant) => variant.description).join("\\n");
-  const secondText = summaries[1]!.variants.map((variant) => variant.description).join("\\n");
+  const scenarioTexts = summaries.map((summary) =>
+    summary.variants.map((variant) => variant.description).join("\\n"),
+  );
   const comparison = {
     sameApprovedFacts: true,
-    buyerBriefsDiffer: true,
-    generatedTextDiffers: firstText !== secondText,
+    buyerBriefsDiffer: new Set(briefs.map((brief) => brief.primaryGoal)).size === 3,
+    generatedTextDiffers: new Set(scenarioTexts).size === 3,
     scenarios: summaries,
   };
   console.log("BUYER_BRIEF_LIVE_ACCEPTANCE_RESULT=" + JSON.stringify(comparison));
+  assert.equal(comparison.buyerBriefsDiffer, true, "three buyer briefs must represent distinct buyer tasks");
+  assert.equal(comparison.generatedTextDiffers, true, "each buyer task should receive distinct editorial framing");
 
   for (const result of results) {
     for (const variant of result.variants) {
