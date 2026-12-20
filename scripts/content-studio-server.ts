@@ -50,6 +50,7 @@ import { checkNewBuildClaimMedia } from "../src/application/content/newbuild-cla
 import { reviewNewBuildSeriesDifferentiation } from "../src/application/content/newbuild-series-differentiation.js";
 import { reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
 import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
+import { resolveComplexSeedIdentity, isClearlyComplexScopedPage } from "../src/application/property/resolve-complex-seed.js";
 import { buildComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
 import { addPassportSubject } from "../src/application/property/add-passport-subject.js";
 import { addPassportFact } from "../src/application/property/add-passport-fact.js";
@@ -66,6 +67,8 @@ import type { DocxPassportMapping } from "../src/integrations/property-collector
 import { validatePropertyPassportDraft, type PropertyPassportDraft, type PassportScope, type PassportMediaAsset } from "../src/domain/property-passport.js";
 import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres-property-passport-store.js";
 import { HostRateLimiter } from "../src/integrations/property-collector/host-rate-limiter.js";
+import { fetchPublicHtml } from "../src/integrations/property-collector/safe-http-fetcher.js";
+import { extractStructuredPropertyPage } from "../src/integrations/property-collector/structured-page-extractor.js";
 import { buildListingDocx } from "../src/integrations/content-export/docx-listing-export.js";
 
 const host = process.env.CONTENT_STUDIO_HOST ?? "127.0.0.1";
@@ -140,6 +143,13 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div class="field"><label for="passport-recent-list">Открыть сохранённый паспорт</label><select id="passport-recent-list" class="field"><option value="">Загружаем список паспортов…</option></select></div>
       <div class="field" style="display:flex;align-items:end"><button class="copy" id="passport-refresh-list" type="button" style="width:100%">Обновить список</button></div>
     </div>
+    <section class="result" id="passport-autointake" style="margin:0 0 16px;padding:16px">
+      <div class="result-top"><strong>Автоматический сбор паспорта</strong><span class="verdict">Один ввод</span></div>
+      <p class="hint" style="margin:0 0 12px">Вставьте публичную ссылку на страницу ЖК. Система попробует определить название и город по структурированным данным, создаст паспорт и соберёт безопасно доступные страницы. Если идентичность не подтверждается однозначно, паспорт не будет создан.</p>
+      <div class="field"><label for="passport-auto-seed-url">Ссылка на страницу ЖК</label><input id="passport-auto-seed-url" type="url" maxlength="2000" placeholder="https://застройщик.рф/project/..." autocomplete="url"></div>
+      <button class="primary" id="passport-auto-intake-button" type="button">Найти данные и создать паспорт</button>
+      <p class="hint" id="passport-auto-intake-status" aria-live="polite"></p>
+    </section>
     <div id="passport-create-fields">
       <div class="twocol">
         <div class="field"><label>Название ЖК</label><input id="passport-complex-name" maxlength="200" placeholder="ЖК Северный парк" required></div>
@@ -1605,6 +1615,26 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
  }catch(error){passportStatus.textContent=error.message;}
  finally{button.disabled=false;}
 });
+document.getElementById("passport-auto-intake-button").addEventListener("click",async()=>{
+ const input=document.getElementById("passport-auto-seed-url"),button=document.getElementById("passport-auto-intake-button"),status=document.getElementById("passport-auto-intake-status");
+ const seedUrl=input.value.trim();
+ if(!seedUrl){status.textContent="Вставьте публичную ссылку на страницу ЖК.";input.focus();return;}
+ button.disabled=true;status.textContent="Проверяем страницу, определяем идентичность и собираем доступные сведения…";
+ try{
+  const response=await fetch("/api/property-passport/intake",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({seedUrl})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось автоматически создать паспорт");
+  passportWorkspaceState={passportId:data.passportId,sourceId:data.passport.sources?.[0]?.id,passport:data.passport,version:data.persistence.version,status:"DRAFT"};
+  document.getElementById("passport-copy-stage").value="";document.getElementById("passport-copy-results").innerHTML="";document.getElementById("passport-copy-status").textContent="";
+  passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;
+  passportUploadFields.hidden=false;passportReviewFields.hidden=false;
+  passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderSubjectOptions();passportRenderManualFactOptions();passportRenderCopyLotOptions(true);passportRenderLeadMagnetChoices();
+  passportRenderDeveloperPageMappings(data.collection?.unassignedPages||[]);
+  await passportRefreshFactRegistry();await passportRefreshVersions();await passportRefreshSavedList();
+  status.textContent="Создан DRAFT-паспорт «"+data.identity.name+"», "+data.identity.city+". Кандидатов фактов: "+(data.collection?.factCandidates||[]).length+". Страниц без безопасной привязки: "+(data.collection?.unassignedPages||[]).length+". Источник пока SECONDARY.";
+  passportStatus.textContent="Автоматический сбор завершён. Проверьте паспорт и исключения.";
+ }catch(error){status.textContent=error instanceof Error?error.message:"Ошибка автоматического сбора";}
+ finally{button.disabled=false;}
+});
 passportCreateButton.addEventListener("click",async()=>{
  const complexName=document.getElementById("passport-complex-name"),city=document.getElementById("passport-city"),sourceTitle=document.getElementById("passport-source-title");
  if(!complexName.value.trim()){passportStatus.textContent="Укажите название ЖК.";complexName.focus();return;}
@@ -2702,6 +2732,110 @@ const server = createServer(async (req, res) => {
       const snapshot = buildCompetitorSnapshot(raw);
       const result = await competitorStore.recordObservation(snapshot);
       sendJson(res, 200, { ...result, note: "Метрики просмотров и контактов не получены и не предполагаются." }); return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/property-passport/intake") {
+      if (!pool) { sendJson(res, 503, { error: "Для автоматического создания паспорта настройте DATABASE_URL и примените миграции." }); return; }
+      const raw = await readBody(req, 12_000);
+      if (!isObject(raw) || typeof raw.seedUrl !== "string" || !raw.seedUrl.trim() || raw.seedUrl.length > 2_000) {
+        sendJson(res, 400, { error: "Передайте одну публичную ссылку на страницу проекта.", code: "SEED_URL_REQUIRED" }); return;
+      }
+      try {
+        const seedUrl = raw.seedUrl.trim();
+        const seed = await fetchPublicHtml(seedUrl, {
+          hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
+          maxBytes: 2 * 1024 * 1024,
+          maxRedirects: 4,
+        });
+        const extraction = extractStructuredPropertyPage(seed.body, seed.finalUrl);
+        const identity = resolveComplexSeedIdentity(extraction, seed.finalUrl);
+        if (identity.status !== "RESOLVED") {
+          sendJson(res, 422, {
+            code: "IDENTITY_NOT_RESOLVED",
+            error: identity.reason,
+            missing: identity.missing,
+            diagnostics: extraction.diagnostics,
+            nextStep: "Нужна страница проекта с однозначной структурированной сущностью ApartmentComplex / ResidentialComplex и городом. Паспорт не создан, чтобы не записать ошибочную идентичность.",
+          });
+          return;
+        }
+
+        const now = new Date().toISOString();
+        const complexId = randomUUID();
+        const sourceId = randomUUID();
+        const sourceUrl = seed.finalUrl;
+        const source: PropertyPassportDraft["sources"][number] = {
+          id: sourceId,
+          kind: "SECONDARY",
+          authority: "SECONDARY",
+          evidenceClass: "D",
+          title: "Публичный источник (официальность не подтверждена): " + new URL(sourceUrl).hostname,
+          url: sourceUrl,
+          accessStatus: "ALLOWED",
+          registeredAt: now,
+        };
+        const passport: PropertyPassportDraft = {
+          schemaVersion: "1.1",
+          passportId: randomUUID(),
+          createdAt: now,
+          complex: { id: complexId, name: identity.identity.name, city: identity.identity.city },
+          buildings: [],
+          lots: [],
+          sources: [source],
+          artifacts: [],
+          evidence: [],
+          facts: [],
+          applicability: [],
+          media: [],
+        };
+        const result = await ingestDeveloperSiteIntoPassport({
+          seedUrl: sourceUrl,
+          passport,
+          source,
+          observedAt: now,
+          versionId: randomUUID(),
+          versionNumber: 1,
+          createdBy: accessUsername,
+          createId: () => randomUUID(),
+          seedPageAssignment: { scope: "COMPLEX", subjectId: complexId },
+          assignPage: ({ extraction: pageExtraction }) =>
+            pageExtraction && isClearlyComplexScopedPage(pageExtraction)
+              ? { scope: "COMPLEX", subjectId: complexId }
+              : undefined,
+          strictSubjectHints: true,
+          allowSecondarySource: true,
+          maxHtmlPages: 8,
+          seedPageSnapshot: {
+            finalUrl: seed.finalUrl,
+            body: seed.body,
+            bodyBytes: seed.bodyBytes,
+            contentType: seed.contentType,
+          },
+          fetchOptions: {
+            hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
+            maxBytes: 2 * 1024 * 1024,
+            maxRedirects: 4,
+          },
+        }, new PostgresPropertyPassportStore(pool));
+        sendJson(res, 201, {
+          passportId: result.passport.passportId,
+          passport: result.passport,
+          version: { id: randomUUID(), version: result.persistence.version, status: "DRAFT" },
+          persistence: result.persistence,
+          identity: identity.identity,
+          collection: {
+            pages: result.collection.pages.map((page) => ({ url: page.url, title: page.title, diagnostics: page.extraction.diagnostics })),
+            factCandidates: result.collection.factCandidates,
+            discoveredDocuments: result.collection.discoveredDocuments,
+            unassignedPages: result.collection.unassignedPages,
+            skipped: result.collection.skipped,
+          },
+          note: "Паспорт создан автоматически. Источник пока классифицирован как SECONDARY: его официальность не подтверждена. Все извлечённые сведения остаются CANDIDATE; страницы без явного структурированного scope не привязаны.",
+        });
+      } catch (error) {
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Автоматический сбор паспорта не выполнен.", code: "INTAKE_FAILED" });
+      }
+      return;
     }
 
     if (req.method === "POST" && req.url === "/api/property-passport") {
