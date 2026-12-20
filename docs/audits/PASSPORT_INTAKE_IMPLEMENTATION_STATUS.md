@@ -29,11 +29,11 @@
 
 ## Additional persistence foundation added in this branch
 
-Migration `0060_property_research_cache_and_runs.sql` now defines:
+Migration `0060_property_research_cache_and_runs.sql` defines:
 - `property_research_source_cache`: URL-keyed public-response cache with content hash, byte-size integrity check, expiry, ETag and Last-Modified metadata.
 - `property_research_runs`: durable run state and JSONB checkpoints, counters for fetches/cache hits, and resumable status values.
 
-This is schema groundwork only. The runtime does not yet read/write these tables, enforce cache policy, or resume a run. Do not describe persistent caching or durable resume as operational until the store, application workflow, tests and API integration are implemented.
+`src/infrastructure/db/postgres-property-research-store.ts` now implements the PostgreSQL persistence adapter for cache reads/writes and research-run save/load, including URL canonicalization, response SHA-256/byte-size verification, expiry checks, bounded payload size, and run checkpoint/counter persistence. The adapter is not yet wired into the HTTP fetcher or intake application workflow; no runtime cache hits, conditional revalidation, automatic resume, or incremental refresh should be claimed yet. Migration application and adapter tests/CI are still release gates.
 
 ## Not implemented yet
 
@@ -42,8 +42,8 @@ This is schema groundwork only. The runtime does not yet read/write these tables
 | Search by ЖК name | NOT_IMPLEMENTED | No runtime search adapter exists; no search scraping or paid provider has been added |
 | Official-source verification | NOT_IMPLEMENTED | A user-provided URL is not proof of domain ownership or developer authority |
 | Wider field extraction | PARTIAL | Current extractor covers JSON-LD and selected metadata; most real estate facts need source-specific parsers |
-| Source cache / content fingerprints | NOT_IMPLEMENTED | Existing artifacts have hashes, but there is no reusable source cache |
-| Durable research checkpoints / resume | NOT_IMPLEMENTED | Collector is a bounded synchronous run |
+| Source cache / content fingerprints | ADAPTER_IMPLEMENTED_NOT_WIRED | PostgreSQL cache adapter and migration exist; fetcher integration, cache policy tests and CI verification remain open |
+| Durable research checkpoints / resume | STORAGE_ADAPTER_ONLY | Run save/load and checkpoint persistence exist; orchestration/resume worker and API integration remain open |
 | Incremental diff refresh | NOT_IMPLEMENTED | No persisted source-to-fact dependency graph yet |
 | Buyer Intelligence collection | NOT_IMPLEMENTED | No CRM/review research connector is active in the runtime slice |
 | Walking-route enrichment | NOT_IMPLEMENTED | No route adapter wired into this workflow |
@@ -62,6 +62,6 @@ This is schema groundwork only. The runtime does not yet read/write these tables
 1. Close CI and fix every regression.
 2. Add fixture-driven end-to-end intake tests and real-site smoke acceptance.
 3. Add a no-cost search adapter strategy only after evaluating access policy and reliability; never silently scrape search engines or bypass blocks.
-4. Add persistent source cache and run checkpoints using existing PostgreSQL infrastructure.
+4. Wire the PostgreSQL cache adapter into safe fetching and the run store into intake orchestration; add tests for cache hit/miss/expiry/integrity and checkpoint resume.
 5. Add source-authority verification and incremental refresh.
 6. Replace page-level manual mapping with passport-level exception review.
