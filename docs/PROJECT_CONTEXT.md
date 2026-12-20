@@ -1,4 +1,13 @@
 # Project context — read this first
+## Verified repository checkpoint — 2026-12-20
+
+- Current `main`: `27267987e6e5fcf6e16b91c8da77d83cc4a5eecd` (`test: align passport navigation assertion with simplified workflow`).
+- Latest CI for this exact commit: **passed**. TypeScript check and test suite passed; repository-sanity job passed. Test summary: **1,216 passed, 1 skipped, 0 failed**.
+- Latest security scan for the same commit: **passed**; the secret scan completed successfully.
+- Recent workflow changes now keep passport approval out of the owner journey, exercise a complete HTTP listing lifecycle, and describe the final working stage as editing/export rather than approval.
+- Current stage: **late MVP implementation / repository verification**. The passport-first NEW_BUILD workflow, generation, primary-draft presentation, editing/versioning and Avito-field export are implemented in the repository. This is not yet browser/operator acceptance or production readiness.
+- Next work remains one user-visible workflow improvement at a time. Do not reopen approval gates, add another generator/critic, or expand CRM, publication automation, financial analytics or hosting. Browser/runtime evidence remains deferred under the existing no-owner-setup constraint.
+
 
 **Purpose:** This is the short operational briefing for continuing work on the Avito Content Studio project. Read this first at the start of a development cycle. It is intentionally concise and contains only current decisions, state and next priorities.
 
