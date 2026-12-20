@@ -1630,7 +1630,7 @@ passportUploadButton.addEventListener("click",async()=>{
  const invalid=files.find(file=>(!file.name.toLowerCase().endsWith(".docx")&&!file.name.toLowerCase().endsWith(".rtf"))||file.size<1||file.size>5*1024*1024);
  if(invalid){passportStatus.textContent="Проверьте файл "+invalid.name+": нужен DOCX или RTF размером от 1 байта до 5 МБ.";return;}
  passportUploadButton.disabled=true;
- let uploaded=0,lastData=null;
+ let uploaded=0,serverCommitted=0,lastData=null;
  try{
   for(const file of files){
    if(passportWorkspaceState?.passportId!==requestedPassportId)throw new Error("Паспорт изменился во время загрузки. Оставшиеся файлы не отправлены.");
@@ -1641,6 +1641,7 @@ passportUploadButton.addEventListener("click",async()=>{
    const contentBase64=btoa(binary);
    const response=await fetch('/api/property-passport/'+encodeURIComponent(requestedPassportId)+'/documents',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify((()=>{const requestBody={fileName:file.name,contentBase64,expectedVersion};if(uploaded)requestBody.expectedVersion=fileExpectedVersion;return requestBody;})())});
    const data=await response.json();if(!response.ok)throw new Error(data.error||("Не удалось обработать "+file.name));
+   serverCommitted++;
    if(!uploaded&&(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion))throw new Error("Паспорт изменился во время загрузки.");
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==fileExpectedVersion)throw new Error("Версия паспорта изменилась во время загрузки. Повторите загрузку оставшихся файлов.");
    passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;nextExpectedVersion=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";
@@ -1662,9 +1663,20 @@ passportUploadButton.addEventListener("click",async()=>{
   passportStatus.textContent="Загружено документов: "+uploaded+". Последний документ выбран для сопоставления; остальные доступны в списке документов. Однозначные поля предложены автоматически; проверьте их и вручную сопоставьте только оставшиеся фрагменты. Все значения остаются кандидатами до проверки.";
  }catch(error){
   if(passportWorkspaceState?.passportId===requestedPassportId){
-   if(uploaded)fileInput.value="";
-   try{if(uploaded){await passportRefreshFactRegistry();await passportRefreshVersions();}}catch{}
-   passportStatus.textContent=(uploaded?"Успешно загружено "+uploaded+" из "+files.length+" документов. Выберите только оставшиеся документы для повторной загрузки. ":"")+ (error instanceof Error?error.message:"Не удалось загрузить документы");
+   if(serverCommitted)fileInput.value="";
+   try{
+    if(serverCommitted){
+     const latestResponse=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId),{cache:"no-store"});
+     const latestData=await latestResponse.json();
+     if(latestResponse.ok&&passportWorkspaceState?.passportId===requestedPassportId){
+      passportWorkspaceState.passport=latestData.passport;passportWorkspaceState.version=latestData.version.version;passportWorkspaceState.status=latestData.version.status||"DRAFT";
+      passportRenderSubjectOptions();passportRenderApplicability();passportRenderManualFactOptions();passportRenderCopyLotOptions();passportRenderDocxArtifactOptions(lastData?.artifactId);
+      if(lastData?.artifactId)await passportLoadStoredDocxExtraction(lastData.artifactId);
+      await passportRefreshFactRegistry();await passportRefreshVersions();
+     }
+    }
+   }catch{}
+   passportStatus.textContent=(serverCommitted?"Сохранено документов: "+serverCommitted+" из "+files.length+". Состояние паспорта обновлено; выберите только оставшиеся документы для повторной загрузки. ":"")+ (error instanceof Error?error.message:"Не удалось загрузить документы");
   }
  }finally{passportUploadButton.disabled=false;}
 });
