@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { EditableDocumentBlock } from "../src/integrations/property-collector/docx-document-extractor.js";
-import { buildDocxPassportMappingItems } from "../src/integrations/property-collector/docx-passport-mapping.js";
+import { buildDocxPassportMappingItems, buildDocxPassportSuggestedMappings } from "../src/integrations/property-collector/docx-passport-mapping.js";
 
 function tableRow(label: string, value: string, rowIndex = 0): EditableDocumentBlock {
   return {
