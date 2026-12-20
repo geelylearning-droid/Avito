@@ -61,8 +61,8 @@ test("DOCX intake explains automatic exact suggestions and limits manual mapping
 });
 
 test("passport DOCX intake supports sequential multi-file upload with per-version concurrency and partial progress", () => {
-  assert.ok(source.includes('type="file" multiple accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"'), "the owner can select several source documents at once");
-  assert.ok(source.includes("не более 10 DOCX-файлов"), "the batch has a clear upper bound");
+  assert.ok(source.includes('type="file" multiple accept=".docx,.rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf,text/rtf"'), "the owner can select several source documents at once");
+  assert.ok(source.includes("не более 10 документов"), "the batch has a clear upper bound");
   assert.ok(source.includes("const files=Array.from(fileInput.files||[])"), "all selected files are processed, not only the first");
   assert.ok(source.includes("for(const file of files)"), "documents are uploaded sequentially");
   assert.ok(source.includes("const expectedVersion=uploaded?nextExpectedVersion:passportWorkspaceState.version"), "each upload uses the latest passport version");

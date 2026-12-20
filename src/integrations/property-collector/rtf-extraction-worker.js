@@ -13,6 +13,6 @@ async function main() {
 main().catch((error) => {
   parentPort?.postMessage({
     ok: false,
-    error: error instanceof Error ? error.message.slice(0, 300) : "RTF parsing failed.",
+    error: (error instanceof Error ? error.message : String(error)).slice(0, 300) || "RTF parsing failed",
   });
 }).finally(() => parentPort?.close());

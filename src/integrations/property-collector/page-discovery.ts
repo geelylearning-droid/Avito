@@ -19,7 +19,7 @@ const SIGNALS: Array<{ name: string; pattern: RegExp; score: number }> = [
   { name: "apartments", pattern: /квартир|апартамент|лот|помещен|выбрать квартиру|каталог квартир|apartments|units/i, score: 10 },
   { name: "layouts", pattern: /планиров|план квартир|план этажа|генплан|layout|floor.?plan/i, score: 9 },
   { name: "price_inventory", pattern: /цен|стоимост|наличи|выбрать лот|прайс|price|availability|inventory/i, score: 9 },
-  { name: "project_documents", pattern: /документ|декларац|разрешени|проектн.*документ|pdf|document/i, score: 8 },
+  { name: "project_documents", pattern: /документ|декларац|разрешени|проектн.*документ|pdf|rtf|document/i, score: 8 },
   { name: "construction", pattern: /ход строительств|этап строительств|готовност|срок сдач|строительств|construction|progress/i, score: 7 },
   { name: "mortgage_terms", pattern: /ипотек|рассроч|условия покуп|платеж|mortgage|payment|installment/i, score: 6 },
   { name: "location", pattern: /расположен|как добрат|инфраструктур|район|транспорт|локац|location|infrastructure/i, score: 5 },
