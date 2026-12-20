@@ -3152,42 +3152,6 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    const passportReadinessUrl = new URL(req.url ?? "/", "http://content-studio.local");
-    const passportReadinessMatch = req.method === "GET"
-      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/readiness$/.exec(passportReadinessUrl.pathname)
-      : null;
-    if (passportReadinessMatch) {
-      if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
-      const selectedLotId = passportReadinessUrl.searchParams.get("lotId") ?? "";
-      const constructionStage = passportReadinessUrl.searchParams.get("constructionStage") ?? "";
-      if (!/^[A-Za-z0-9_-]{1,160}$/.test(selectedLotId) ||
-          !["PLANNED", "UNDER_CONSTRUCTION", "COMMISSIONED", "UNKNOWN"].includes(constructionStage)) {
-        sendJson(res, 400, { error: "Укажите корректные lotId и constructionStage." }); return;
-      }
-      try {
-        const version = await new PostgresPropertyPassportStore(pool).getLatestVersion(passportReadinessMatch[1]!);
-        if (!version) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
-        const prepared = preparePassportNewBuildCopywriterInput({
-          version,
-          selectedLotId,
-          constructionStage: constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
-        });
-        sendJson(res, 200, {
-          status: prepared.status,
-          passportId: prepared.passportId,
-          passportVersion: prepared.passportVersion,
-          selectedLotId: prepared.selectedLotId,
-          intakeStatus: prepared.intakeStatus,
-          verifiedFactsCount: prepared.input?.facts.length ?? 0,
-          displayedCharacteristics: prepared.input?.displayedCharacteristics ?? [],
-          issues: prepared.issues,
-        });
-      } catch (error) {
-        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось проверить готовность паспорта." });
-      }
-      return;
-    }
-
     const passportArtifactExtractionMatch = req.method === "GET"
       ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/artifacts\/([A-Za-z0-9_-]+)\/extract$/.exec(req.url ?? "")
       : null;
