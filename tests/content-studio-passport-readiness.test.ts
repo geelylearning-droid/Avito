@@ -128,6 +128,7 @@ test("passport generation starts directly from the selected lot and stage withou
   const generation = source.slice(generationStart, generationEnd);
   assert.ok(generation.includes("if(!selectedLotId)"), "generation still requires an explicitly selected apartment");
   assert.ok(generation.includes("if(!requestedConstructionStage)"), "generation still requires an explicit stage or UNKNOWN");
+  assert.ok(generation.includes("finally{if(requestSequence===passportGenerationRequestSequence)passportUpdateGenerateAvailability();}"), "completion or failure restores availability using the same lot-and-stage rule");
 });
 
 test("passport generation presents one primary draft as the manager task, not variant selection", () => {

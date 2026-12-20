@@ -1148,7 +1148,7 @@ async function passportGenerateFromSelectedLot(){
   results.innerHTML=structuredCard+(primaryVariant?'<section><h3>Основной черновик</h3><p class="hint">Система выбрала основной вариант по полноте аргументации и редакторскому качеству. Это не прогноз конверсии. Дополнительные варианты не нужно сравнивать вручную.</p>'+primaryVariant+'</section>':"")+issueDetails+(additionalVariants?'<details class="result" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Дополнительные редакционные варианты — необязательно ('+(variants.length-1)+')</summary>'+additionalVariants+'</details>':"");
  wireCriticFeedback(results);
  }catch(error){if(requestSequence===passportGenerationRequestSequence&&passportWorkspaceState?.passportId===requestedPassportId)status.textContent=error.message||"Не удалось создать объявление.";}
- finally{if(requestSequence===passportGenerationRequestSequence)button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0;}
+ finally{if(requestSequence===passportGenerationRequestSequence)passportUpdateGenerateAvailability();}
 }
 function passportFormatValue(value){
  if(value===null||value===undefined)return "—";
