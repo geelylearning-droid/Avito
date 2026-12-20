@@ -6,13 +6,20 @@ test("maps exact DOCX labels to existing passport fields", () => {
   const cases = [
     ["Площадь квартиры, м²", "LOT", "property.area"],
     ["Общая площадь квартиры (м²)", "LOT", "property.area"],
+    ["Общая площадь, кв. м", "LOT", "property.area"],
+    ["Общая площадь, м²", "LOT", "property.area"],
     ["Стоимость квартиры, руб.", "LOT", "property.price"],
+    ["Цена за квартиру, руб.", "LOT", "property.price"],
+    ["Стоимость лота, руб.", "LOT", "property.price"],
     ["Количество комнат", "LOT", "property.rooms"],
     ["Валюта цены", "LOT", "property.currency"],
     ["Застройщик", "COMPLEX", "property.developer"],
+    ["Наименование застройщика", "COMPLEX", "property.developer"],
     ["Название жилого комплекса", "COMPLEX", "property.name"],
+    ["Наименование ЖК", "COMPLEX", "property.name"],
     ["Описание ЖК", "COMPLEX", "property.description"],
     ["Адрес корпуса", "BUILDING", "property.street"],
+    ["Наименование корпуса", "BUILDING", "property.name"],
     ["Индекс ЖК", "COMPLEX", "property.postal_code"],
   ] as const;
 
@@ -26,6 +33,7 @@ test("rejects ambiguous partial matches for area, price and room labels", () => 
   for (const label of [
     "Площадь кухни",
     "Общая площадь кухни, м²",
+    "Общая площадь кухни",
     "Цена за м²",
     "Стоимость квадратного метра",
     "Количество комнат в квартире",

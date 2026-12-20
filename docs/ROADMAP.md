@@ -163,6 +163,11 @@ Applicability fact choices now include the human-readable source subject (ЖК n
 The DOCX workspace now explains its actual automation: exact label/value suggestions are preselected when there is exactly one passport subject at the required scope. The operator reviews those suggestions and manually maps only ambiguous or unrecognized rows; multi-building and multi-lot targets are never guessed. Extracted values remain CANDIDATE until reviewed. This is a wording/workflow clarity improvement; it does not change mapping or fact-review rules.
 
 
+### DOCX label recognition — common developer wording — 2026-12-20
+
+The deterministic label mapper now recognizes additional exact, unambiguous variants commonly used in editable developer documents: total apartment area expressed as “общая площадь” with square-metre units, apartment/lot price, developer legal name, residential-complex name and building name. Similar-but-not-equivalent labels such as kitchen area remain unmapped. Suggestions still require an explicit exact target where scope contains multiple subjects, and every imported value remains CANDIDATE.
+
+
 ### DOCX mapping — remove the redundant apply click — 2026-12-20
 
 When the passport contains multiple buildings or apartments, selecting the exact target now immediately applies only the recognized suggestions for that subject and scope. The separate “fill mappings” button is removed. Unique-subject suggestions remain preselected on load; ambiguous targets are still never guessed, and imported facts remain candidates for review. This removes one unnecessary interaction without changing the mapping contract.
