@@ -104,7 +104,6 @@ test("explicit Buyer Brief facts become relevant arguments even without a broad 
     content: content("Пассажирский лифт в доме. Квартира. Напишите для просмотра."),
     facts: [
       { key: "elevator", value: "пассажирский лифт", provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
-      { key: "renovation", value: "без отделки", provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
     ],
     buyerBrief: {
       hardRequirements: ["Обязателен лифт"],
