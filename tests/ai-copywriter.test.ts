@@ -1527,3 +1527,38 @@ test("primary draft ranking orders hard requirements, preferences and concerns w
   assert.deepEqual(ranked.map((item) => item.angle), ["INVESTMENT", "LIFESTYLE", "FACT_FIRST"]);
 });
 
+test("shared pipeline accepts a context-only Buyer Brief without inventing a buyer need", async () => {
+  const facts = [{
+    key: "bedroomAreaM2",
+    value: 12.4,
+    provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" },
+  }];
+  const model: CopywriterModel = {
+    async generate() {
+      return [{
+        angle: "FACT_FIRST",
+        title: "Квартира с подтверждёнными параметрами",
+        description: "Площадь отдельной спальни — 12,4 м². Параметр можно сопоставить с планировкой квартиры.",
+        usedFactKeys: ["bedroomAreaM2"],
+        strategyMap: {
+          buyerNeed: null,
+          primaryArgument: "Подтверждённая площадь спальни для оценки планировки",
+          supportingFactKeys: ["bedroomAreaM2"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала показать параметр спальни, затем его роль в оценке планировки",
+        },
+      }];
+    },
+  };
+  const [reviewed] = await createReviewedVariants(model, {
+    property,
+    facts,
+    buyerBrief: { situation: "Покупатель сравнивает варианты перед переездом" },
+  });
+  assert.equal(reviewed?.critique.issues.some((issue) =>
+    issue.code === "variant_strategy_evidence_mismatch" &&
+    issue.reason.includes("buyerNeed"),
+  ), false);
+  assert.notEqual(reviewed?.content.complianceStatus, "BLOCKED");
+});
+

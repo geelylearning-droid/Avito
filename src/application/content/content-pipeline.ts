@@ -299,13 +299,13 @@ export async function createReviewedVariants(
       continue;
     }
     const problems: string[] = [];
-    if (input.buyerBrief) {
-      const allowedBuyerNeeds = [
-        input.buyerBrief.primaryGoal,
-        ...(input.buyerBrief.hardRequirements ?? []),
-        ...(input.buyerBrief.preferences ?? []),
-        ...(input.buyerBrief.concerns ?? []),
-      ].filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+    const allowedBuyerNeeds = input.buyerBrief ? [
+      input.buyerBrief.primaryGoal,
+      ...(input.buyerBrief.hardRequirements ?? []),
+      ...(input.buyerBrief.preferences ?? []),
+      ...(input.buyerBrief.concerns ?? []),
+    ].filter((value): value is string => typeof value === "string" && value.trim().length > 0) : [];
+    if (input.buyerBrief && allowedBuyerNeeds.length > 0) {
       const selectedNeed = strategy.buyerNeed;
       if (!selectedNeed || !allowedBuyerNeeds.some((need) =>
         normalizeBuyerNeed(need) === normalizeBuyerNeed(selectedNeed),
@@ -313,11 +313,11 @@ export async function createReviewedVariants(
         problems.push("buyerNeed не совпадает ни с одной целью, потребностью или опасением из Buyer Brief");
       }
     } else if (strategy.buyerNeed !== null) {
-      problems.push("buyerNeed должен быть null, если Buyer Brief не передан");
+      problems.push("buyerNeed должен быть null, если Buyer Brief не содержит явных целей, требований, предпочтений или опасений");
     }
     const usedKeys = new Set(variant.usedFactKeys);
     const declaredKeys = new Set(strategy.supportingFactKeys);
-    if (input.buyerBrief && strategy.buyerNeed) {
+    if (input.buyerBrief && allowedBuyerNeeds.length > 0 && strategy.buyerNeed) {
       const variantContent = reviewed.find((item) => item.angle === variant.angle)?.content;
       const briefItems = variantContent
         ? analyzeDescriptionIntelligence({
