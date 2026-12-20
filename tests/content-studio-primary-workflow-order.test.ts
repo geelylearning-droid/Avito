@@ -36,5 +36,5 @@ test("the owner workflow does not expose a manager passport-approval step", () =
   const leadMagnetStart = source.indexOf('id="passport-lead-magnet-panel"');
   const leadMagnetEnd = source.indexOf("</details>", leadMagnetStart);
   const leadMagnet = source.slice(leadMagnetStart, leadMagnetEnd);
-  assert.ok(leadMagnet.includes("Привязка материала необязательна"), "an optional buyer offer must not imply a separate passport approval requirement");
+  assert.ok(leadMagnet.includes("Это необязательно"), "an optional buyer offer must not imply a separate passport approval requirement");
 });
