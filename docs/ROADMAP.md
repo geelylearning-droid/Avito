@@ -1,7 +1,7 @@
 # Roadmap — Content Studio MVP
 ## Current verified checkpoint — 2026-12-20
 
-Last fully verified code baseline: `cbc91b865889abef90ad07b2139d695d86d824b8` ([commit](https://github.com/geelylearning-droid/Avito/commit/cbc91b865889abef90ad07b2139d695d86d824b8)). CI run [50634885155](https://github.com/geelylearning-droid/Avito/actions/runs/50634885155) passed repository sanity, TypeScript and **1,269 tests passed, 1 skipped, 0 failed**. Security scan [50634885162](https://github.com/geelylearning-droid/Avito/actions/runs/50634885162) passed. RTF WebAssembly native fixtures and Node WASM smoke tests passed in [50625520304](https://github.com/geelylearning-droid/Avito/actions/runs/50625520304).
+Last fully verified code baseline: `2224447486cc2135744e150342a2ab632b45b6c9` ([commit](https://github.com/geelylearning-droid/Avito/commit/2224447486cc2135744e150342a2ab632b45b6c9)). CI run [50634977806](https://github.com/geelylearning-droid/Avito/actions/runs/50634977806) passed repository sanity, TypeScript and **1,269 tests passed, 1 skipped, 0 failed**. Security scan [50634977776](https://github.com/geelylearning-droid/Avito/actions/runs/50634977776) passed. RTF WebAssembly native fixtures and Node WASM smoke tests passed in [50625520304](https://github.com/geelylearning-droid/Avito/actions/runs/50625520304).
 
 The generation availability fix is verified: the UI requires an active passport, exact lot and explicit construction stage; selection changes and generation completion use one shared rule.
 
@@ -77,7 +77,7 @@ For detailed historical implementation evidence, see [Content Studio acceptance 
 
 ### Context-sensitive editorial variants — P1.45
 
-**Implemented and verified.** CI run [50634885155](https://github.com/geelylearning-droid/Avito/actions/runs/50634885155) passed TypeScript and 1,269 tests (1 skipped, 0 failed); security scan [50634885162](https://github.com/geelylearning-droid/Avito/actions/runs/50634885162) passed.
+**Implemented and verified.** CI run [50634977806](https://github.com/geelylearning-droid/Avito/actions/runs/50634977806) passed TypeScript and 1,269 tests (1 skipped, 0 failed); security scan [50634977776](https://github.com/geelylearning-droid/Avito/actions/runs/50634977776) passed.
 
 Passport-backed new-build generation now requests only angles that can add value for the selected lot and buyer task:
 - FACT_FIRST is the stable baseline.
