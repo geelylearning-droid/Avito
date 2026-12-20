@@ -450,3 +450,25 @@ test("payment calculation lead magnet is blocked without bank, rate, down paymen
   });
   assert.ok(report.hardBlockers.includes("monthly_payment_missing_required_inputs"));
 });
+
+
+test("buyer-fit wording must explain a practical use, not merely attach a fact to podoydet", () => {
+  const description = "ЖК Метрополь от Развития, Воронеж: 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня — 13,1 м², кухня-гостиная — 18,2 м². Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка: стяжка пола и штукатурка стен. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре: цена — 8 950 000 ₽. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.";
+  const report = evaluateNewBuildCopyAcceptance({
+    content: content(description, "Пара, которой нужна отдельная спальня"),
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Подобрать квартиру с отдельной спальней и кухней-гостиной",
+      concerns: ["Нужна отдельная спальня", "Размер общей зоны", "Ежедневные маршруты"],
+    },
+    leadMagnetAssets,
+    passportVersion,
+  });
+  assert.equal(
+    report.checks.find((check) => check.id === "J2_COPY_ALIGNS_WITH_JOB")?.passed,
+    false,
+    "a grounded price alone must not count as an explanation of buyer value",
+  );
+});

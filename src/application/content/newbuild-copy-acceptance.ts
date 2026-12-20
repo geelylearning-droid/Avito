@@ -225,9 +225,14 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const fitSentence = description.split(/[.!?]+/u).find((sentence) =>
     /(?:подойд[её]т|для\s+(?:пары|тех|семьи|покупателя))/iu.test(sentence),
   );
-  const fitSentenceGrounded = !!fitSentence && facts.some((fact) =>
-    trusted(fact) && factExpressed(fact, fitSentence),
-  );
+  // A buyer-fit sentence must explain a practical relationship between the
+  // verified feature and the buyer's task; merely attaching a fact to "подойдёт"
+  // is not a value proposition.
+  const fitSentenceHasPracticalBridge = !!fitSentence &&
+    /(?:котор(?:ому|ой|ым)|важно|нужн[аоы]?|позволя|помога|чтобы|для\s+(?:оцен|сравн|раздел|хран|организ|переезд|план))/iu.test(fitSentence) &&
+    /(?:раздел|отдел|объедин|организ|размест|хран|сравн|оцен|планир|сопостав|провер|рассчит|переезд|использ|готов|отдых|работ|учеб)/iu.test(fitSentence);
+  const fitSentenceGrounded = !!fitSentence && fitSentenceHasPracticalBridge &&
+    facts.some((fact) => trusted(fact) && factExpressed(fact, fitSentence));
   const factIntegrityPass = intelligence.factIntegrity.status === "PASS";
 
   const checks: NewBuildCopyCheck[] = [
