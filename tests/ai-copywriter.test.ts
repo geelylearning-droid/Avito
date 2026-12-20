@@ -693,7 +693,7 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
     };
     const reviewed = await createReviewedVariants(model, { property, facts: scenario.facts, buyerBrief });
     assert.equal(reviewed.length, scenario.variants.length);
-    assert.ok(reviewed.every((item) => item.variant.description.trim().endsWith("Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.")));
+    assert.ok(reviewed.every((item) => item.content.description.trim().endsWith("Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.")));
     const expectedStatuses = scenario.name === "investor-incomplete"
       ? ["PASS", "NOT_ASSESSABLE", "PASS"]
       : ["PASS", "PASS", "REVIEW"];
