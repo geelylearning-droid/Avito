@@ -142,3 +142,6 @@ Before creating an applicability relation, the operator can now inspect the sele
 
 
 The complex-to-lot applicability picker groups eligible apartments under their exact building labels. This makes multi-building passports easier to navigate while preserving the existing hierarchy filter, current-link exclusion, bulk selection and explicit rationale/versioned save.
+
+
+Applicability fact choices now include the human-readable source subject (ЖК name, building name or apartment reference), not only the fact key and scope. The evidence preview uses the same resolved subject label. This disambiguates repeated characteristics across buildings and lots without changing their canonical IDs or applicability rules.

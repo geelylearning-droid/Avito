@@ -302,3 +302,15 @@ test("complex-to-lot applicability targets are grouped under their exact buildin
   assert.ok(renderer.includes('<optgroup label="'), "the multi-select must visually separate lots by building");
   assert.ok(renderer.includes('targets.innerHTML=fact?.scope==="COMPLEX"&&allowedScope==="LOT"'), "building grouping must not alter other applicability directions");
 });
+
+test("applicability fact choices identify the exact complex, building or lot by human-readable name", () => {
+  const rendererStart = source.indexOf("function passportRenderApplicability()");
+  const rendererEnd = source.indexOf('document.getElementById("passport-app-create").addEventListener', rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes("function factSubjectLabel(fact)"), "the fact's exact source subject must be resolved");
+  assert.ok(renderer.includes('if(fact.scope==="COMPLEX")return p.complex.name||fact.subjectId'), "complex facts must show the complex name");
+  assert.ok(renderer.includes('if(fact.scope==="BUILDING")return (p.buildings||[]).find(item=>item.id===fact.subjectId)?.name||fact.subjectId'), "building facts must show their exact building name");
+  assert.ok(renderer.includes('if(fact.scope==="LOT")return (p.lots||[]).find(item=>item.id===fact.subjectId)?.unitReference||fact.subjectId'), "lot facts must show their exact unit reference");
+  assert.ok(renderer.includes("passportScopeLabel(f.scope)+' · '+esc(factSubjectLabel(f))"), "fact options must show readable scope and subject identity");
+  assert.ok(renderer.includes("esc(factSubjectLabel(fact))"), "the evidence preview must use the same exact subject label");
+});

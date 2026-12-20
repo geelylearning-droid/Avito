@@ -1348,7 +1348,13 @@ function passportRenderApplicability(){
  if(!passportWorkspaceState)return;
  const p=passportWorkspaceState.passport,select=document.getElementById("passport-app-fact"),scope=document.getElementById("passport-app-scope"),targets=document.getElementById("passport-app-targets"),targetStatus=document.getElementById("passport-app-target-status"),factEvidence=document.getElementById("passport-app-fact-evidence");
  const facts=(p.facts||[]).filter(f=>f.scope!=="LOT"&&["VERIFIED","OPERATOR_CONFIRMED"].includes(f.status));
- select.innerHTML=facts.map(f=>'<option value="'+esc(f.id)+'">'+esc(f.factKey)+' · '+esc(String(f.normalizedValue??""))+' · '+esc(f.scope)+'</option>').join("")||'<option value="">Нет подтверждённых фактов ЖК/корпуса</option>';
+ function factSubjectLabel(fact){
+  if(fact.scope==="COMPLEX")return p.complex.name||fact.subjectId;
+  if(fact.scope==="BUILDING")return (p.buildings||[]).find(item=>item.id===fact.subjectId)?.name||fact.subjectId;
+  if(fact.scope==="LOT")return (p.lots||[]).find(item=>item.id===fact.subjectId)?.unitReference||fact.subjectId;
+  return fact.subjectId;
+ }
+ select.innerHTML=facts.map(f=>'<option value="'+esc(f.id)+'">'+esc(f.factKey)+' · '+esc(String(f.normalizedValue??""))+' · '+esc(passportScopeLabel(f.scope))+' · '+esc(factSubjectLabel(f))+'</option>').join("")||'<option value="">Нет подтверждённых фактов ЖК/корпуса</option>';
  const existing=p.applicability||[];
  function currentLinkedIds(factId,targetScope){
   const now=Date.now();
@@ -1387,7 +1393,7 @@ function passportRenderApplicability(){
   const sourceLabel=esc(source?.title||source?.id||"Источник не указан");
   const sourceLink=sourceUrl?'<a href="'+esc(sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+sourceLabel+'</a>':sourceLabel;
   factEvidence.innerHTML='<strong>'+esc(fact.factKey)+' · '+esc(String(fact.normalizedValue??fact.rawValue??""))+(fact.unit?' '+esc(fact.unit):"")+'</strong>'+
-   '<p class="photo-feedback">Объект-источник: '+esc(passportScopeLabel(fact.scope))+' · '+esc(fact.subjectId)+'</p>'+
+   '<p class="photo-feedback">Объект-источник: '+esc(passportScopeLabel(fact.scope))+' · '+esc(factSubjectLabel(fact))+'</p>'+
    '<p class="photo-feedback">Источник: '+sourceLink+' · authority: '+esc(source?.authority||"—")+' · класс: '+esc(source?.evidenceClass||"—")+'</p>'+
    '<p class="photo-feedback">Доказательство: '+esc(evidence?.locatorKind||"—")+' · '+esc(evidence?.locator||"—")+'</p>'+
    (evidence?.excerpt?'<blockquote>'+esc(evidence.excerpt)+'</blockquote>':'<p class="photo-feedback">Фрагмент доказательства не сохранён.</p>');
