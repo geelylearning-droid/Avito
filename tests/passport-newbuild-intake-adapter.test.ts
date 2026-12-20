@@ -834,9 +834,9 @@ test("passport generation does not request investment copy for an owner-occupier
       return [
         {
           angle: "FACT_FIRST",
-          title: "Квартира 42,6 м² в ЖК Пример",
-          description: "ЖК Пример. Площадь квартиры — 42,6 м². Лот в продаже.",
-          usedFactKeys: ["complex", "areaM2", "availability"],
+          title: "Квартира площадью 42,6 м²",
+          description: "Площадь квартиры — 42,6 м². Лот в продаже.",
+          usedFactKeys: ["areaM2", "availability"],
         },
         {
           angle: "LIFESTYLE",
