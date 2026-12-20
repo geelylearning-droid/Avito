@@ -1417,7 +1417,7 @@ test("LIVE ACCEPTANCE: compare three synthetic Buyer Briefs through the existing
 
   assert.equal(results.every((result) => result.status === "READY_TO_GENERATE"), true);
   assert.equal(results.every((result) => result.variants.length > 0), true);
-  assert.equal(observed.length, 2);
+  assert.equal(observed.length, 3);
   assert.deepEqual(observed.map((entry) => entry.buyerBrief), briefs);
   assert.deepEqual(observed[0]?.allowedFacts, {
     complex: "ЖК Пример",
@@ -1425,6 +1425,7 @@ test("LIVE ACCEPTANCE: compare three synthetic Buyer Briefs through the existing
     availability: "AVAILABLE",
   });
   assert.deepEqual(observed[1]?.allowedFacts, observed[0]?.allowedFacts);
+  assert.deepEqual(observed[2]?.allowedFacts, observed[0]?.allowedFacts);
 
   const summaries = results.map((result) => ({
     variants: result.variants.map((variant) => ({
