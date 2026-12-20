@@ -1,0 +1,266 @@
+import type { PropertyPassportDraft, PassportFactObservation, PassportSource } from "../../domain/property-passport.js";
+
+export type MarketingCharacteristicCategory =
+  | "PRODUCT_CONCEPT" | "ARCHITECTURE" | "COURTYARD" | "RESIDENTIAL_PRODUCT"
+  | "PARKING" | "ON_SITE_INFRASTRUCTURE" | "GREEN_SPACE" | "EDUCATION"
+  | "HEALTHCARE" | "RETAIL" | "TRANSPORT" | "OTHER";
+export type BuyerUseCase =
+  | "FAMILY_WITH_CHILDREN" | "ACTIVE_LIFESTYLE" | "DAILY_CONVENIENCE"
+  | "CAR_OWNER" | "COMMUTER" | "MOVE_IN_READY" | "PRIVACY_AND_COMFORT";
+
+export interface NearbyDestinationInput {
+  id: string;
+  name: string;
+  category: "PARK" | "SQUARE" | "SCHOOL" | "KINDERGARTEN" | "HEALTHCARE" | "PHARMACY" | "GROCERY" | "SHOPPING" | "PUBLIC_TRANSPORT" | "SPORTS" | "CULTURE" | "OTHER";
+  /** Distance along a pedestrian route, not a straight-line radius. */
+  walkingDistanceMeters?: number;
+  walkingMinutes?: number;
+  routeBasis: "OWNER_SUPPLIED" | "PEDESTRIAN_ROUTE";
+  sourceFactIds?: readonly string[];
+}
+export interface MarketingCharacteristic {
+  id: string;
+  factKey: string;
+  value: string | number | boolean;
+  category: MarketingCharacteristicCategory;
+  scope: "COMPLEX" | "BUILDING" | "LOT";
+  subjectId: string;
+  sourceFactId: string;
+  sourceId: string;
+  evidenceId: string;
+  sourceTitle: string;
+}
+export interface BuyerAdvantage {
+  id: string;
+  title: string;
+  explanation: string;
+  buyerRelevance: string;
+  useCases: readonly BuyerUseCase[];
+  supportingCharacteristicIds: readonly string[];
+  supportingFactIds?: readonly string[];
+  strength: "DIRECT" | "CONTEXTUAL";
+}
+export interface BuyerPositioning {
+  id: string;
+  audience: BuyerUseCase;
+  title: string;
+  valueProposition: string;
+  supportingAdvantageIds: readonly string[];
+  limitations: readonly string[];
+}
+export interface ComplexMarketingProfile {
+  passportId: string;
+  passportVersion: number;
+  complexId: string;
+  complexName: string;
+  city: string;
+  productSummary: string;
+  characteristics: readonly MarketingCharacteristic[];
+  advantages: readonly BuyerAdvantage[];
+  nearbyDestinations: readonly NearbyDestinationInput[];
+  positioning: readonly BuyerPositioning[];
+  uspHypotheses: readonly {
+    id: string;
+    audience: BuyerUseCase;
+    statement: string;
+    supportingAdvantageIds: readonly string[];
+    qualification: string;
+  }[];
+  diagnostics: readonly { code: string; message: string }[];
+}
+export interface BuildComplexMarketingProfileOptions {
+  nearbyDestinations?: readonly NearbyDestinationInput[];
+  /** Version of the immutable passport snapshot used to build this profile. */
+  passportVersion?: number;
+}
+
+const valueOf = (fact: PassportFactObservation): string | number | boolean | undefined =>
+  fact.normalizedValue ?? fact.rawValue ?? undefined;
+const usableFact = (fact: PassportFactObservation): boolean =>
+  valueOf(fact) !== undefined && valueOf(fact) !== null &&
+  fact.status !== "REJECTED" && fact.status !== "UNKNOWN" && fact.status !== "CONFLICTED";
+const asText = (value: string | number | boolean): string =>
+  typeof value === "string" ? value.trim() : String(value);
+
+function categoryFor(key: string): MarketingCharacteristicCategory {
+  const value = key.toLowerCase();
+  if (/parking|паркинг/.test(value)) return "PARKING";
+  if (/park|square|green|garden|парк|сквер|набережн|зелён|зелен/.test(value)) return "GREEN_SPACE";
+  if (/courtyard|yard|двор|благоустройств/.test(value)) return "COURTYARD";
+  if (/architecture|facade|архитектур|фасад|входн/.test(value)) return "ARCHITECTURE";
+  if (/school|kindergarten|education|школ|детсад|детск.*сад/.test(value)) return "EDUCATION";
+  if (/hospital|clinic|health|поликлиник|больниц|медицин/.test(value)) return "HEALTHCARE";
+  if (/transport|stop|metro|station|транспорт|останов|метро/.test(value)) return "TRANSPORT";
+  if (/shop|retail|grocery|магазин|торгов/.test(value)) return "RETAIL";
+  if (/amenity|infrastructure|commercial|инфраструктур|коммерческ/.test(value)) return "ON_SITE_INFRASTRUCTURE";
+  if (/concept|class|position|концепц|класс|позиционир/.test(value)) return "PRODUCT_CONCEPT";
+  if (/lot\.|building\.|finish|layout|area|floor|elevator|engineering|отделк|планиров|площад|этаж|инженер/.test(value)) return "RESIDENTIAL_PRODUCT";
+  return "OTHER";
+}
+
+function deriveAdvantage(characteristic: MarketingCharacteristic): Omit<BuyerAdvantage, "id" | "supportingCharacteristicIds" | "supportingFactIds"> | undefined {
+  const key = characteristic.factKey.toLowerCase();
+  const value = asText(characteristic.value).toLowerCase();
+  if (/courtyard|yard|двор/.test(key) && /без машин|безавтомобил|пешеход|закрыт|озелен|ландшафт/.test(value)) return {
+    title: "Более комфортное внутреннее пространство",
+    explanation: "Особенность двора задаёт сценарий его использования: пространство предназначено прежде всего для жителей и пешеходной активности.",
+    buyerRelevance: "Может быть важно тем, кто хочет проводить время во дворе, гулять с детьми или ценит более спокойную внутреннюю территорию.",
+    useCases: ["FAMILY_WITH_CHILDREN", "PRIVACY_AND_COMFORT"], strength: "DIRECT",
+  };
+  if (/park|square|green|garden|парк|сквер|набережн/.test(key) || characteristic.category === "GREEN_SPACE") return {
+    title: "Возможность проводить время на открытом воздухе рядом с домом",
+    explanation: "Зелёная зона или общественное пространство поблизости добавляет доступный сценарий прогулок и отдыха вне территории ЖК.",
+    buyerRelevance: "Может быть значимо для людей, которые регулярно гуляют, занимаются активным отдыхом или хотят иметь место для прогулок рядом.",
+    useCases: ["ACTIVE_LIFESTYLE", "FAMILY_WITH_CHILDREN"], strength: "DIRECT",
+  };
+  if (/school|kindergarten|education|школ|детсад|детск.*сад/.test(key) || characteristic.category === "EDUCATION") return {
+    title: "Образовательная инфраструктура в повседневной доступности",
+    explanation: "Наличие школы или детского сада в окружении может сократить часть регулярных бытовых поездок.",
+    buyerRelevance: "Особенно важно семьям с детьми и покупателям, планирующим семейный сценарий проживания.",
+    useCases: ["FAMILY_WITH_CHILDREN", "DAILY_CONVENIENCE"], strength: "DIRECT",
+  };
+  if (/hospital|clinic|health|поликлиник|больниц|медицин/.test(key) || characteristic.category === "HEALTHCARE") return {
+    title: "Медицинская инфраструктура поблизости",
+    explanation: "Медицинские учреждения в окружении расширяют доступность повседневных и плановых медицинских услуг.",
+    buyerRelevance: "Может быть полезно семьям, людям с регулярными медицинскими потребностями и тем, кто ценит доступность базовых услуг.",
+    useCases: ["DAILY_CONVENIENCE", "FAMILY_WITH_CHILDREN"], strength: "DIRECT",
+  };
+  if (/transport|stop|metro|station|транспорт|останов|метро/.test(key) || characteristic.category === "TRANSPORT") return {
+    title: "Транспортная доступность",
+    explanation: "Близость остановки или станции может упростить регулярные поездки по городу.",
+    buyerRelevance: "Может быть значимо тем, кто ежедневно ездит на работу, учёбу или часто перемещается по городу.",
+    useCases: ["COMMUTER", "DAILY_CONVENIENCE"], strength: "DIRECT",
+  };
+  if (/parking|паркинг/.test(key) || characteristic.category === "PARKING") return {
+    title: "Предусмотрено решение для хранения автомобиля",
+    explanation: "Паркинг или парковочные места дают отдельный сценарий размещения автомобиля, не сводя его к поиску места во дворе.",
+    buyerRelevance: "Может быть важно владельцам автомобилей; практическая ценность зависит от типа, доступности и условий паркинга.",
+    useCases: ["CAR_OWNER", "DAILY_CONVENIENCE"], strength: "CONTEXTUAL",
+  };
+  if (/finish|отделк/.test(key) && /чистов|готов|под ключ|white.?box|предчистов/.test(value)) return {
+    title: "Меньше работ до начала проживания",
+    explanation: "Наличие готовой или предчистовой отделки может сократить объём работ, которые покупателю нужно организовать после получения квартиры.",
+    buyerRelevance: "Может быть важно тем, кто хочет быстрее перейти к обустройству или не планирует самостоятельно выполнять весь цикл черновых работ.",
+    useCases: ["MOVE_IN_READY", "DAILY_CONVENIENCE"], strength: "CONTEXTUAL",
+  };
+  if (/elevator|лифт/.test(key) || /лифт/.test(value)) return {
+    title: "Вертикальная доступность здания",
+    explanation: "Лифтовое оборудование облегчает перемещение между этажами и доставку вещей.",
+    buyerRelevance: "Может быть полезно семьям с детьми, людям с ограниченной мобильностью и жителям верхних этажей.",
+    useCases: ["FAMILY_WITH_CHILDREN", "DAILY_CONVENIENCE"], strength: "CONTEXTUAL",
+  };
+  return undefined;
+}
+
+function destinationCategory(destination: NearbyDestinationInput): MarketingCharacteristicCategory {
+  switch (destination.category) {
+    case "PARK": case "SQUARE": return "GREEN_SPACE";
+    case "SCHOOL": case "KINDERGARTEN": return "EDUCATION";
+    case "HEALTHCARE": case "PHARMACY": return "HEALTHCARE";
+    case "GROCERY": case "SHOPPING": return "RETAIL";
+    case "PUBLIC_TRANSPORT": return "TRANSPORT";
+    default: return "OTHER";
+  }
+}
+function destinationAdvantage(destination: NearbyDestinationInput): BuyerAdvantage | undefined {
+  const metric = destination.walkingMinutes !== undefined
+    ? `примерно ${destination.walkingMinutes} мин пешком`
+    : destination.walkingDistanceMeters !== undefined ? `${destination.walkingDistanceMeters} м пешком` : undefined;
+  if (!metric) return undefined;
+  const category = destinationCategory(destination);
+  const label = category === "GREEN_SPACE" ? "Зелёная зона"
+    : category === "EDUCATION" ? "Образовательный объект"
+    : category === "HEALTHCARE" ? "Медицинский объект"
+    : category === "TRANSPORT" ? "Общественный транспорт"
+    : "Объект повседневной инфраструктуры";
+  const useCases: BuyerUseCase[] = category === "GREEN_SPACE" ? ["ACTIVE_LIFESTYLE", "FAMILY_WITH_CHILDREN"]
+    : category === "EDUCATION" ? ["FAMILY_WITH_CHILDREN", "DAILY_CONVENIENCE"]
+    : category === "HEALTHCARE" ? ["DAILY_CONVENIENCE", "FAMILY_WITH_CHILDREN"]
+    : category === "TRANSPORT" ? ["COMMUTER", "DAILY_CONVENIENCE"] : ["DAILY_CONVENIENCE"];
+  return {
+    id: `destination-${destination.id}`, title: `${label} в пешей доступности`,
+    explanation: `${destination.name} расположен(а) ${metric} от проекта.`,
+    buyerRelevance: "Близость может сократить время на регулярные прогулки, поездки или бытовые задачи — в зависимости от типа объекта.",
+    useCases, supportingCharacteristicIds: [], supportingFactIds: destination.sourceFactIds ?? [], strength: "DIRECT",
+  };
+}
+const unique = <T>(items: readonly T[]): T[] => [...new Set(items)];
+
+export function buildComplexMarketingProfile(
+  passport: PropertyPassportDraft,
+  options: BuildComplexMarketingProfileOptions = {},
+): ComplexMarketingProfile {
+  const sources = new Map<string, PassportSource>(passport.sources.map((source) => [source.id, source]));
+  const characteristics: MarketingCharacteristic[] = passport.facts.filter(usableFact).map((fact) => {
+    const source = sources.get(fact.sourceId);
+    return {
+      id: `characteristic-${fact.id}`, factKey: fact.factKey, value: valueOf(fact)!,
+      category: categoryFor(fact.factKey), scope: fact.scope, subjectId: fact.subjectId,
+      sourceFactId: fact.id, sourceId: fact.sourceId, evidenceId: fact.evidenceId,
+      sourceTitle: source?.title ?? "Источник паспорта",
+    };
+  });
+
+  const advantageMap = new Map<string, BuyerAdvantage>();
+  for (const characteristic of characteristics) {
+    const derived = deriveAdvantage(characteristic);
+    if (!derived) continue;
+    const key = [derived.title, derived.explanation].join("::");
+    const previous = advantageMap.get(key);
+    advantageMap.set(key, previous ? {
+      ...previous,
+      supportingCharacteristicIds: unique([...previous.supportingCharacteristicIds, characteristic.id]),
+      supportingFactIds: unique([...(previous.supportingFactIds ?? []), characteristic.sourceFactId]),
+      useCases: unique([...previous.useCases, ...derived.useCases]),
+    } : {
+      id: `advantage-${advantageMap.size + 1}`, ...derived,
+      supportingCharacteristicIds: [characteristic.id], supportingFactIds: [characteristic.sourceFactId],
+    });
+  }
+  const nearbyDestinations = [...(options.nearbyDestinations ?? [])];
+  for (const destination of nearbyDestinations) {
+    const advantage = destinationAdvantage(destination);
+    if (advantage) advantageMap.set(advantage.id, advantage);
+  }
+  const advantages = [...advantageMap.values()];
+  const audiences = unique(advantages.flatMap((advantage) => advantage.useCases));
+  const audienceTitles: Record<BuyerUseCase, string> = {
+    FAMILY_WITH_CHILDREN: "Семейный сценарий проживания",
+    ACTIVE_LIFESTYLE: "Жизнь рядом с зелёными зонами и местами для прогулок",
+    DAILY_CONVENIENCE: "Повседневное удобство",
+    CAR_OWNER: "Комфорт для владельцев автомобиля",
+    COMMUTER: "Удобство регулярных городских поездок",
+    MOVE_IN_READY: "Сценарий с меньшим объёмом ремонта",
+    PRIVACY_AND_COMFORT: "Приватность и комфорт внутренней среды",
+  };
+  const positioning = audiences.map((audience) => {
+    const matching = advantages.filter((advantage) => advantage.useCases.includes(audience));
+    return {
+      id: `positioning-${audience.toLowerCase()}`, audience, title: audienceTitles[audience],
+      valueProposition: matching.slice(0, 3).map((item) => item.title.toLowerCase()).join("; "),
+      supportingAdvantageIds: matching.map((item) => item.id),
+      limitations: ["Направление позиционирования является гипотезой и должно соотноситься с конкретной квартирой и задачей покупателя."],
+    };
+  });
+  const uspHypotheses = positioning.filter((item) => item.supportingAdvantageIds.length > 0).map((item) => ({
+    id: `usp-${item.audience.toLowerCase()}`, audience: item.audience,
+    statement: `${item.title}: ${item.valueProposition}.`,
+    supportingAdvantageIds: item.supportingAdvantageIds,
+    qualification: "Рабочая гипотеза УТП на основе характеристик паспорта; не является доказанным превосходством над конкурентами.",
+  }));
+  const diagnostics: ComplexMarketingProfile["diagnostics"][number][] = [];
+  if (!characteristics.length) diagnostics.push({ code: "marketing_profile_no_characteristics", message: "В паспорте пока нет пригодных для маркетингового профиля характеристик с заполненными значениями." });
+  if (!advantages.length) diagnostics.push({ code: "marketing_profile_no_derived_advantages", message: "Характеристики сохранены, но для них пока нет правил преобразования в покупательские преимущества." });
+  if (nearbyDestinations.some((item) => item.walkingMinutes === undefined && item.walkingDistanceMeters === undefined)) diagnostics.push({
+    code: "nearby_destination_missing_walk_metric", message: "Для части объектов окружения не передано расстояние или время пешком; система не стала придумывать эти значения.",
+  });
+  const summaryParts = [passport.complex.name, passport.complex.city,
+    characteristics.length ? `характеристик: ${characteristics.length}` : "",
+    advantages.length ? `выделено преимуществ: ${advantages.length}` : ""].filter(Boolean);
+  return {
+    passportId: passport.passportId, passportVersion: options.passportVersion ?? 1,
+    complexId: passport.complex.id, complexName: passport.complex.name, city: passport.complex.city,
+    productSummary: summaryParts.join(" · "), characteristics, advantages, nearbyDestinations,
+    positioning, uspHypotheses, diagnostics,
+  };
+}

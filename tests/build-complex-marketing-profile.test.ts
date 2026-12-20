@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
+import type { PropertyPassportDraft } from "../src/domain/property-passport.js";
+
+const timestamp = "2026-12-20T09:00:00.000Z";
+
+function passport(): PropertyPassportDraft {
+  return {
+    schemaVersion: "1.0",
+    passportId: "passport-test",
+    createdAt: timestamp,
+    complex: { id: "complex-1", name: "ЖК Сосновый", city: "Воронеж" },
+    buildings: [{ id: "building-1", complexId: "complex-1", name: "Корпус 1" }],
+    lots: [],
+    sources: [{
+      id: "source-owner",
+      kind: "OPERATOR",
+      authority: "OPERATOR_CONFIRMATION",
+      evidenceClass: "A",
+      title: "Материалы владельца",
+      accessStatus: "ALLOWED",
+      registeredAt: timestamp,
+    }],
+    artifacts: [],
+    evidence: [
+      { id: "evidence-1", sourceId: "source-owner", locatorKind: "MANUAL_CONFIRMATION", locator: "owner-input:1", excerpt: "Двор без машин" },
+      { id: "evidence-2", sourceId: "source-owner", locatorKind: "MANUAL_CONFIRMATION", locator: "owner-input:2", excerpt: "Школа в 6 минутах пешком" },
+      { id: "evidence-3", sourceId: "source-owner", locatorKind: "MANUAL_CONFIRMATION", locator: "owner-input:3", excerpt: "Парк в 8 минутах пешком" },
+    ],
+    facts: [
+      {
+        id: "fact-courtyard", factKey: "complex.courtyard", scope: "COMPLEX", subjectId: "complex-1",
+        rawValue: "Закрытый двор без машин с озеленением", normalizedValue: "Закрытый двор без машин с озеленением",
+        sourceId: "source-owner", evidenceId: "evidence-1", status: "OPERATOR_CONFIRMED",
+        extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp, reviewedBy: "owner", reviewedAt: timestamp,
+      },
+      {
+        id: "fact-school", factKey: "complex.school", scope: "COMPLEX", subjectId: "complex-1",
+        rawValue: "Школа", normalizedValue: "Школа в 6 минутах пешком",
+        sourceId: "source-owner", evidenceId: "evidence-2", status: "CANDIDATE",
+        extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp,
+      },
+      {
+        id: "fact-price", factKey: "lot.price", scope: "LOT", subjectId: "lot-1",
+        rawValue: 7000000, normalizedValue: 7000000,
+        sourceId: "source-owner", evidenceId: "evidence-1", status: "REJECTED",
+        extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp,
+      },
+    ],
+    media: [],
+  };
+}
+
+test("builds a marketing profile from supplied passport facts without re-auditing candidate inputs", () => {
+  const profile = buildComplexMarketingProfile(passport(), {
+    nearbyDestinations: [{
+      id: "park-1", name: "Парк Победы", category: "PARK",
+      walkingMinutes: 8, routeBasis: "OWNER_SUPPLIED", sourceFactIds: ["fact-school"],
+    }],
+  });
+
+  assert.equal(profile.passportId, "passport-test");
+  assert.equal(profile.complexName, "ЖК Сосновый");
+  assert.equal(profile.characteristics.length, 2);
+  assert.ok(profile.characteristics.some((item) => item.sourceFactId === "fact-school"));
+  assert.equal(profile.characteristics.some((item) => item.sourceFactId === "fact-price"), false);
+  assert.ok(profile.advantages.some((item) => item.title === "Более комфортное внутреннее пространство"));
+  assert.ok(profile.advantages.some((item) => item.title === "Зелёная зона в пешей доступности"));
+  assert.ok(profile.positioning.some((item) => item.audience === "FAMILY_WITH_CHILDREN"));
+  assert.ok(profile.uspHypotheses.length > 0);
+});
+
+test("does not invent walking time for destinations without route metrics", () => {
+  const profile = buildComplexMarketingProfile(passport(), {
+    nearbyDestinations: [{
+      id: "school-1", name: "Школа № 1", category: "SCHOOL", routeBasis: "OWNER_SUPPLIED",
+    }],
+  });
+
+  assert.equal(profile.nearbyDestinations[0]?.walkingMinutes, undefined);
+  assert.equal(profile.advantages.some((item) => item.explanation.includes("Школа № 1")), false);
+  assert.ok(profile.diagnostics.some((item) => item.code === "nearby_destination_missing_walk_metric"));
+});
+
+test("keeps characteristics even when no predefined benefit rule matches", () => {
+  const input = passport();
+  const profile = buildComplexMarketingProfile({
+    ...input,
+    facts: [{
+      ...input.facts[0]!,
+      id: "fact-architecture",
+      factKey: "complex.architecture_detail",
+      rawValue: "Фасады с клинкерной плиткой",
+      normalizedValue: "Фасады с клинкерной плиткой",
+    }],
+  });
+
+  assert.equal(profile.characteristics.length, 1);
+  assert.equal(profile.advantages.length, 0);
+  assert.ok(profile.diagnostics.some((item) => item.code === "marketing_profile_no_derived_advantages"));
+});

@@ -266,3 +266,16 @@ This is a distinct workstream from Listing Studio. Passport Builder outputs the 
 Walking accessibility is its own location-enrichment task: use owner-supplied destination/time information as provided, or obtain a pedestrian-route result when location enrichment is explicitly required. Never convert straight-line distance into a claimed walking time. Do not infer missing distances or amenities.
 
 The detailed input/output contract and quality criteria are in [ЖК Passport Builder — product intelligence contract](COMPLEX_MARKETING_PROFILE.md). This is an owner-confirmed requirement; implementation and end-to-end acceptance remain pending. The Passport Builder and Listing Studio workstreams should advance in parallel using synthetic fixtures where necessary.
+
+
+### Initial deterministic ЖК marketing-profile builder — 2026-12-20
+
+**Implemented in code; integration and quality expansion pending.** Added `buildComplexMarketingProfile()` as a separate Passport Builder application module. It consumes the canonical passport facts and produces:
+- source-linked project characteristics;
+- a first deterministic set of characteristic-to-advantage interpretations;
+- buyer-use-case and positioning hypotheses;
+- preliminary USP hypotheses explicitly qualified as hypotheses;
+- an optional nearby-destination input contract that preserves owner-supplied or pedestrian-route walking metrics and never invents missing times;
+- diagnostics for missing characteristics, unmapped benefits and missing pedestrian metrics.
+
+Candidate owner-supplied facts with values remain usable as working inputs; rejected, unknown and conflicted facts are excluded. This does not independently audit or re-verify owner-supplied facts. Unmapped characteristics remain in the profile rather than being discarded. The module is pure and does not yet persist profiles, perform route lookups, generate rich model-written positioning, or feed Listing Studio. Focused deterministic tests cover these boundaries. Do not describe the overall Passport Builder as complete.
