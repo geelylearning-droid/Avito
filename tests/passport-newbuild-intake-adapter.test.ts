@@ -757,6 +757,58 @@ test("passport aliases select only the editorial angles supported by the selecte
   assert.deepEqual(ownerOccupier.input?.requiredAngles, ["FACT_FIRST", "LIFESTYLE"]);
 });
 
+test("passport copywriter maps verified complex university distance to the selected lot", () => {
+  const snapshot = passport();
+  const version = versionFromPassport({
+    ...snapshot,
+    schemaVersion: "1.1",
+    applicability: [{
+      id: "app-university-distance-lot-1",
+      factId: "fact-complex-university-distance",
+      targetScope: "LOT",
+      targetSubjectIds: ["lot-1"],
+      evidenceId: "evidence-4",
+      rationale: "Synthetic fixture: the verified university distance applies to the selected lot through its complex.",
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+    evidence: [...snapshot.evidence, {
+      id: "evidence-4",
+      sourceId: "source-1",
+      locatorKind: "TEXT_EXCERPT",
+      locator: "complex/nearby/university",
+      excerpt: "Университет находится на расстоянии 900 м от ЖК.",
+    }],
+    facts: [...snapshot.facts, {
+      id: "fact-complex-university-distance",
+      factKey: "complex.university_distance_m",
+      scope: "COMPLEX",
+      subjectId: "complex-1",
+      rawValue: "900 м",
+      normalizedValue: 900,
+      unit: "m",
+      sourceId: "source-1",
+      evidenceId: "evidence-4",
+      status: "VERIFIED",
+      extractionMethod: "MANUAL",
+      confidence: 1,
+      observedAt: timestamp,
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  });
+
+  const result = preparePassportNewBuildCopywriterInput({
+    version,
+    selectedLotId: "lot-1",
+    constructionStage: "UNDER_CONSTRUCTION",
+  });
+
+  assert.equal(result.status, "READY_TO_GENERATE");
+  assert.equal(result.input?.facts.find((fact) => fact.key === "universityDistanceM")?.value, 900);
+  assert.equal(result.issues.some((issue) => issue.code === "passport_fact_key_not_mapped"), false);
+});
+
 test("passport generation does not request investment copy for an owner-occupier who rejects renting", async () => {
   const snapshot = passport();
   const version = versionFromPassport({

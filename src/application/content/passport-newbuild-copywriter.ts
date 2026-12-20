@@ -39,6 +39,7 @@ export interface GeneratePassportNewBuildCopyResult extends PassportCopywriterPr
 
 const FACT_KEY_ALIASES: Readonly<Record<string, string>> = {
   "complex.name": "complex",
+  "complex.university_distance_m": "universityDistanceM",
   "lot.property_type": "propertyType",
   "complex.developer": "developer",
   "complex.city": "city",
@@ -60,7 +61,7 @@ const COPYWRITER_FACT_KEYS = new Set([
   "availability", "lotAvailability", "availabilityStatus", "lot.availability", "priceRubles", "price",
   "priceValidityDate", "priceCheckedAt", "delivery", "deliveryDate", "handoverDate", "dealScheme",
   "transactionScheme", "contractType", "finishComposition", "finishDetails", "schoolWalkTime", "school",
-  "schoolDistance", "kindergartenWalkTime", "kindergarten", "kindergartenDistance", "stopWalkTime",
+  "schoolDistance", "kindergartenWalkTime", "kindergarten", "kindergartenDistance", "stopWalkTime", "universityDistanceM",
   "transportStop", "stop", "transport", "address", "view", "layout", "renovation",
   // Canonical passport keys used by editorial angle selection must remain model-visible.
   "complex.courtyard", "building.elevator", "building.elevators",
