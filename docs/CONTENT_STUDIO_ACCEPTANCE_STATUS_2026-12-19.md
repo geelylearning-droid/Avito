@@ -541,6 +541,8 @@ The history and editor screens no longer ask the manager to approve, reject or r
 - The attach action is treated as the owner's declaration that the selected presentation may be offered. The system preserves exact artifact/source/version linkage and the buyer-benefit summary; it does not invent a delivery timeframe.
 - An absent presentation remains optional. Generation, editing, saving and Avito-field export continue without it; the copywriter may use a truthful ordinary CTA or omit the CTA. A promise of an unavailable asset is an advisory finding, not a workflow blocker.
 - Passport media rights and lead-magnet metadata are advisory; malformed or unavailable optional media is not allowed to block the core listing workflow.
-- CI run [50612125113](https://github.com/geelylearning-droid/Avito/actions/runs/50612125113) completed successfully; security scan [50612125134](https://github.com/geelylearning-droid/Avito/actions/runs/50612125134) completed successfully.
+- CI run [50612685494](https://github.com/geelylearning-droid/Avito/actions/runs/50612685494) completed successfully; security scan [50612685590](https://github.com/geelylearning-droid/Avito/actions/runs/50612685590) completed successfully.
+- DOCX import now suggests a broader set of existing passport fields from unambiguous two-cell label/value rows. Generic area, price and room labels use exact matching to avoid misleading partial-label matches.
+- The full CI suite reports 1,220 passed, 1 skipped and 0 failed.
 - The disposable-PostgreSQL HTTP integration test covers the complete optional-offer path: attach a presentation to a DRAFT passport, generate from that same DRAFT version without approval, and verify that generated content history retains the exact presentation artifact, buyer-benefit summary and passport version.
 - This remains repository-level evidence. Actual browser/operator acceptance, live model quality and real offer fulfilment remain unverified.
