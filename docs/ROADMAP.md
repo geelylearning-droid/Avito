@@ -129,3 +129,8 @@ For NEW_BUILD, the system must select exactly one concrete buyer benefit rather 
 ## Operator simplification: direct generation — 2026-12-20
 
 The separate passport-readiness preflight panel, refresh requests and readiness endpoint are removed from the operator journey. Once the owner selects the exact apartment and construction stage (or `UNKNOWN`), generation starts directly. Do not reintroduce a pre-generation checklist or diagnostic approval step. The existing generation pipeline continues to use only verified, applicable facts; this is data grounding inside the work itself, not a manager-facing permission gate. The result surface leads with one system-selected primary draft; non-blocking intake notes are secondary and collapsed, while alternative drafts remain optional. Generation progress and completion copy describe the work, not an internal readiness check.
+
+
+### Applicability selection efficiency
+
+The existing passport applicability workspace now filters the target picker to descendants allowed by the selected fact's hierarchy and removes targets already covered by a current relation for that same fact and target scope. Expired and not-yet-effective relations do not suppress a target. The operator sees available, already-linked and selected counts; bulk-select applies only to the remaining eligible targets and still requires an explicit rationale plus the existing versioned create action. This reduces duplicate attempts and selection effort without inferring that a fact applies to every child or creating a relation automatically.

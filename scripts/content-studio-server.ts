@@ -229,7 +229,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <p class="hint">Явно укажите, на какие конкретные корпуса или квартиры распространяется подтверждённый факт. Связи можно отозвать; старые версии сохраняются.</p>
         <label for="passport-app-fact">Исходный факт</label><select id="passport-app-fact" class="field"></select>
         <label for="passport-app-scope">Уровень объектов</label><select id="passport-app-scope" class="field"><option value="BUILDING">Корпуса</option><option value="LOT">Квартиры</option></select>
-        <label for="passport-app-targets">Конкретные объекты (можно выбрать несколько)</label><select id="passport-app-targets" class="field" multiple size="4"></select><div class="result-actions"><button class="copy" type="button" id="passport-app-select-all">Выбрать все подходящие</button><button class="copy" type="button" id="passport-app-clear">Снять выбор</button></div><p class="hint">Кнопка выбирает только объекты текущего ЖК/корпуса. Связь сохранится после нажатия «Создать связь» с указанным основанием.</p>
+        <label for="passport-app-targets">Конкретные объекты (можно выбрать несколько)</label><select id="passport-app-targets" class="field" multiple size="4"></select><div class="result-actions"><button class="copy" type="button" id="passport-app-select-all">Выбрать все подходящие</button><button class="copy" type="button" id="passport-app-clear">Снять выбор</button></div><p class="hint">Кнопка выбирает только объекты текущего ЖК/корпуса. Связь сохранится после нажатия «Создать связь» с указанным основанием.</p><p class="hint" id="passport-app-target-status" aria-live="polite"></p>
         <label for="passport-app-rationale">Основание применимости</label><textarea id="passport-app-rationale" class="field" rows="2" maxlength="1000" placeholder="На каком основании факт распространяется на выбранные объекты?"></textarea>
         <div class="result-actions"><button class="copy" type="button" id="passport-app-create">Создать связь</button></div>
         <div id="passport-app-existing" class="facts"></div>
@@ -1346,20 +1346,38 @@ function passportRenderReviewCards(facts){
 }
 function passportRenderApplicability(){
  if(!passportWorkspaceState)return;
- const p=passportWorkspaceState.passport,select=document.getElementById("passport-app-fact"),scope=document.getElementById("passport-app-scope"),targets=document.getElementById("passport-app-targets");
+ const p=passportWorkspaceState.passport,select=document.getElementById("passport-app-fact"),scope=document.getElementById("passport-app-scope"),targets=document.getElementById("passport-app-targets"),targetStatus=document.getElementById("passport-app-target-status");
  const facts=(p.facts||[]).filter(f=>f.scope!=="LOT"&&["VERIFIED","OPERATOR_CONFIRMED"].includes(f.status));
  select.innerHTML=facts.map(f=>'<option value="'+esc(f.id)+'">'+esc(f.factKey)+' · '+esc(String(f.normalizedValue??""))+' · '+esc(f.scope)+'</option>').join("")||'<option value="">Нет подтверждённых фактов ЖК/корпуса</option>';
+ const existing=p.applicability||[];
+ function currentLinkedCount(factId,targetScope){
+  const now=Date.now();
+  return existing.filter(a=>a.factId===factId&&a.targetScope===targetScope&&(!a.effectiveAt||Date.parse(a.effectiveAt)<=now)&&(!a.expiresAt||Date.parse(a.expiresAt)>now)).reduce((count,a)=>count+a.targetSubjectIds.length,0);
+ }
+ function updateStatus(eligibleCount,linkedCount){
+  const selected=[...targets.selectedOptions].length;
+  targetStatus.textContent=eligibleCount===0&&linkedCount===0
+   ?"Для выбранного факта нет подходящих дочерних объектов."
+   :eligibleCount===0
+    ?"Все подходящие объекты уже связаны с этим фактом на выбранном уровне."
+    :eligibleCount+" доступно для новой связи; "+linkedCount+" уже связано; выбрано "+selected+".";
+ }
  function updateTargets(){
   const fact=facts.find(f=>f.id===select.value),allowedScope=fact?.scope==="BUILDING"?"LOT":scope.value;
   if(fact?.scope==="BUILDING"){scope.value="LOT";scope.disabled=true;}else{scope.disabled=false;}
   const rows=allowedScope==="BUILDING"?(p.buildings||[]):(p.lots||[]);
-  const eligible=rows.filter(x=>fact?.scope==="COMPLEX"?(allowedScope==="BUILDING"?x.complexId===fact.subjectId:(p.buildings||[]).some(b=>b.id===x.buildingId&&b.complexId===fact.subjectId)):x.buildingId===fact?.subjectId);
+  const hierarchyEligible=rows.filter(x=>fact?.scope==="COMPLEX"?(allowedScope==="BUILDING"?x.complexId===fact.subjectId:(p.buildings||[]).some(b=>b.id===x.buildingId&&b.complexId===fact.subjectId)):x.buildingId===fact?.subjectId);
+  const now=Date.now();
+  const linkedIds=new Set(existing.filter(a=>a.factId===fact?.id&&a.targetScope===allowedScope&&(!a.effectiveAt||Date.parse(a.effectiveAt)<=now)&&(!a.expiresAt||Date.parse(a.expiresAt)>now)).flatMap(a=>a.targetSubjectIds));
+  const eligible=hierarchyEligible.filter(x=>!linkedIds.has(x.id));
   targets.innerHTML=eligible.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name||x.unitReference||x.id)+'</option>').join("");
+  updateStatus(eligible.length,linkedIds.size);
  }
- select.onchange=updateTargets;scope.onchange=updateTargets;updateTargets();
-document.getElementById("passport-app-select-all").addEventListener("click",()=>{for(const option of targets.options)option.selected=true;});
-document.getElementById("passport-app-clear").addEventListener("click",()=>{for(const option of targets.options)option.selected=false;});
- const existing=p.applicability||[];
+ select.onchange=updateTargets;scope.onchange=updateTargets;
+ targets.onchange=()=>updateStatus(targets.options.length,currentLinkedCount(select.value,facts.find(f=>f.id===select.value)?.scope==="BUILDING"?"LOT":scope.value));
+ updateTargets();
+ document.getElementById("passport-app-select-all").onclick=()=>{for(const option of targets.options)option.selected=true;updateStatus(targets.options.length,currentLinkedCount(select.value,facts.find(f=>f.id===select.value)?.scope==="BUILDING"?"LOT":scope.value));};
+ document.getElementById("passport-app-clear").onclick=()=>{for(const option of targets.options)option.selected=false;updateStatus(targets.options.length,currentLinkedCount(select.value,facts.find(f=>f.id===select.value)?.scope==="BUILDING"?"LOT":scope.value));};
  document.getElementById("passport-app-existing").innerHTML=existing.map(a=>{
   const fact=(p.facts||[]).find(f=>f.id===a.factId);
   const names=a.targetSubjectIds.map(id=>(p.buildings||[]).find(x=>x.id===id)?.name||(p.lots||[]).find(x=>x.id===id)?.unitReference||id);
