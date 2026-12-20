@@ -705,7 +705,7 @@ test("passport copywriter preparation uses only approved selected-lot facts and 
   assert.equal(result.input?.facts.some((fact) => fact.value === 43.1), false, "candidate fact from another lot must never leak");
 });
 
-test("passport copywriter preparation blocks unavailable lots and unknown lot IDs", () => {
+test("passport copywriter keeps availability advisory but rejects unknown lot IDs", () => {
   const snapshot = passport();
   const unavailable = {
     ...snapshot,
@@ -718,8 +718,7 @@ test("passport copywriter preparation blocks unavailable lots and unknown lot ID
     selectedLotId: "lot-1",
     constructionStage: "UNDER_CONSTRUCTION",
   });
-  assert.equal(unavailableResult.status, "BLOCKED");
-  assert.ok(unavailableResult.issues.some((issue) => issue.code === "lot_not_available"));
+  assert.equal(unavailableResult.status, "READY_TO_GENERATE", "availability diagnostics must not block draft preparation");
 
   const missingLotResult = preparePassportNewBuildCopywriterInput({
     version: versionFromPassport(snapshot),
@@ -768,14 +767,14 @@ test("synthetic-only lot facts remain unverified and cannot enter copy generatio
     constructionStage: "UNDER_CONSTRUCTION",
   });
 
-  assert.equal(result.status, "BLOCKED");
-  assert.equal(result.input, undefined);
-  assert.ok(result.issues.some((issue) => issue.code === "no_verified_facts_for_copywriter"));
+  assert.equal(result.status, "READY_TO_GENERATE");
+  assert.ok(result.input);
+  assert.ok(result.input!.facts.every((fact) => !String(fact.value).startsWith("SYNTHETIC:")), "unverified synthetic facts must be excluded from model context");
   assert.equal(result.issues.some((issue) => issue.code === "passport_validation_blocked"), false);
 });
 
 
-test("synthetic-only Suvorov-City passport blocks runtime generation before calling the model", async () => {
+test("synthetic-only Suvorov-City facts stay out of runtime model context", async () => {
   const snapshot = passport();
   const syntheticFactKeys = new Set([
     "lot.total_area",
@@ -792,9 +791,11 @@ test("synthetic-only Suvorov-City passport blocks runtime generation before call
       : fact),
   };
   let modelCalled = false;
+  let receivedSyntheticFact = false;
   const model: CopywriterModel = {
-    async generate() {
+    async generate(input) {
       modelCalled = true;
+      receivedSyntheticFact = input.facts.some((fact) => String(fact.value).startsWith("SYNTHETIC:"));
       return [];
     },
   };
@@ -808,9 +809,9 @@ test("synthetic-only Suvorov-City passport blocks runtime generation before call
     },
   );
 
-  assert.equal(result.status, "BLOCKED");
-  assert.equal(result.variants.length, 0);
-  assert.equal(modelCalled, false, "unverified synthetic facts must never reach the model");
+  assert.equal(result.status, "READY_TO_GENERATE");
+  assert.equal(modelCalled, true, "the draft may still be generated from remaining verified facts");
+  assert.equal(receivedSyntheticFact, false, "unverified synthetic facts must never reach the model");
 });
 
 test("passport copywriter marks an incomplete three-angle set for review", async () => {
