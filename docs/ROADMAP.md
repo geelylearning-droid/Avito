@@ -147,3 +147,10 @@ The complex-to-lot applicability picker groups eligible apartments under their e
 
 
 Applicability fact choices now include the human-readable source subject (ЖК name, building name or apartment reference), not only the fact key and scope. The evidence preview uses the same resolved subject label. This disambiguates repeated characteristics across buildings and lots without changing their canonical IDs or applicability rules.
+
+## Generation action requires both lot and construction stage — 2026-12-20
+
+- The passport-backed generation button now has one shared availability rule: an active passport, an explicitly selected lot and an explicitly selected construction stage (including UNKNOWN) are all required before the action is enabled.
+- Changing either selection recalculates availability and still invalidates any in-flight generation. Adding a new lot may select it, but no longer bypasses the construction-stage choice.
+- The server-side generation handler continues to validate both values; this change aligns the UI with that existing contract and avoids a misleading enabled action.
+- Focused regression coverage updated in tests/content-studio-passport-readiness.test.ts. CI verification for this package is pending.

@@ -1020,7 +1020,7 @@ document.getElementById("passport-subject-add").addEventListener("click",async()
   passportRenderApplicability();
   passportRenderManualFactOptions();
   passportRenderCopyLotOptions();
-  if(data.lotId){document.getElementById("passport-copy-lot").value=data.lotId;document.getElementById("passport-copy-generate").disabled=false;}
+  if(data.lotId){document.getElementById("passport-copy-lot").value=data.lotId;passportUpdateGenerateAvailability();}
   if(passportArtifactId)await passportLoadStoredDocxExtraction(passportArtifactId);
   await passportRefreshVersions();await passportRefreshFactRegistry();
   status.textContent=data.note||("Структура сохранена в версии v"+data.version.version+".");
@@ -1029,6 +1029,11 @@ document.getElementById("passport-subject-add").addEventListener("click",async()
   if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)status.textContent=error instanceof Error?error.message:"Не удалось добавить корпус или квартиру.";
  }finally{button.disabled=false;}
 });
+function passportUpdateGenerateAvailability(){
+ const lot=document.getElementById("passport-copy-lot").value;
+ const stage=document.getElementById("passport-copy-stage").value;
+ document.getElementById("passport-copy-generate").disabled=!passportWorkspaceState||!lot||!stage;
+}
 function passportRenderCopyLotOptions(resetSelection=false){
  const select=document.getElementById("passport-copy-lot");
  const previous=select.value;
@@ -1036,7 +1041,7 @@ function passportRenderCopyLotOptions(resetSelection=false){
  select.innerHTML='<option value="">Выберите квартиру</option>'+(lots.map(lot=>'<option value="'+esc(lot.id)+'">'+esc(lot.unitReference||lot.id)+'</option>').join("")||'<option value="" disabled>В паспорте нет квартир</option>');
  if(!resetSelection&&lots.some(lot=>lot.id===previous))select.value=previous;
  else select.value="";
- document.getElementById("passport-copy-generate").disabled=!passportWorkspaceState||lots.length===0||!select.value;
+ passportUpdateGenerateAvailability();
 }
 function passportRenderNewBuildAcceptance(report,angleReport){
  if(!report&&!angleReport)return "";
@@ -1320,8 +1325,8 @@ passportCopyResults.addEventListener("click",async(event)=>{
 });
  
 document.getElementById("passport-copy-generate").addEventListener("click",passportGenerateFromSelectedLot);
-document.getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;document.getElementById("passport-copy-generate").disabled=!document.getElementById("passport-copy-lot").value;});
-document.getElementById("passport-copy-stage").addEventListener("change",()=>{passportGenerationRequestSequence++;});
+document.getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;passportUpdateGenerateAvailability();});
+document.getElementById("passport-copy-stage").addEventListener("change",()=>{passportGenerationRequestSequence++;passportUpdateGenerateAvailability();});
 document.getElementById("passport-facts-version").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-scope").addEventListener("change",passportRefreshFactRegistry);
 document.getElementById("passport-facts-status").addEventListener("change",passportRefreshFactRegistry);

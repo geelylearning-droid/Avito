@@ -91,13 +91,15 @@ test("passport generation requires an explicit lot choice and never defaults to 
   assert.ok(renderer.includes('<option value="">Выберите квартиру</option>'), "the lot selector must start with an explicit placeholder");
   assert.ok(renderer.includes("if(!resetSelection&&lots.some(lot=>lot.id===previous))select.value=previous"), "only an existing workspace may retain its valid selection");
   assert.ok(renderer.includes('else select.value=""'), "a new or switched passport must not inherit or default a lot");
-  assert.ok(renderer.includes("||!select.value"), "generation stays disabled until an exact lot is selected");
+  assert.ok(renderer.includes("passportUpdateGenerateAvailability()"), "lot rendering recalculates generation availability from all required selections");
+  assert.ok(source.includes('function passportUpdateGenerateAvailability(){'), "one shared helper owns the generation availability rule");
+  assert.ok(source.includes('disabled=!passportWorkspaceState||!lot||!stage'), "generation remains disabled until passport, exact lot and construction stage are selected");
   const changeStart = source.indexOf('document.getElementById("passport-copy-lot").addEventListener("change"');
   const changeEnd = source.indexOf('document.getElementById("passport-copy-stage").addEventListener("change"', changeStart);
   const change = source.slice(changeStart, changeEnd);
-  assert.ok(change.includes('disabled=!document.getElementById("passport-copy-lot").value'), "choosing or clearing a lot updates generation availability");
+  assert.ok(change.includes("passportUpdateGenerateAvailability()"), "choosing or clearing a lot recalculates generation availability");
   assert.ok(source.includes("passportRenderCopyLotOptions(true)"), "opening or creating a passport explicitly resets the prior lot choice");
-  assert.ok(source.includes('document.getElementById("passport-copy-generate").disabled=false'), "a newly added lot can be selected as the explicit next action");
+  assert.ok(source.includes('if(data.lotId){document.getElementById("passport-copy-lot").value=data.lotId;passportUpdateGenerateAvailability();}'), "a newly added lot is selected without bypassing the required construction-stage choice");
 });
 
 test("passport workflow presents facts and applicability before generation and exposes result navigation", () => {
@@ -119,8 +121,8 @@ test("passport generation starts directly from the selected lot and stage withou
   assert.ok(!source.includes("passportRefreshCopyReadiness"), "lot and stage changes must not trigger redundant preflight requests");
   assert.ok(!source.includes("/readiness"), "the operator journey must not call a readiness endpoint");
   assert.ok(source.includes('document.getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;'), "changing the lot still invalidates an in-flight generation");
-  assert.ok(source.includes('document.getElementById("passport-copy-generate").disabled=!document.getElementById("passport-copy-lot").value'), "changing the lot updates whether generation can start");
-  assert.ok(source.includes('document.getElementById("passport-copy-stage").addEventListener("change",()=>{passportGenerationRequestSequence++;});'), "changing the stage still invalidates an in-flight generation");
+  assert.ok(source.includes('document.getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;passportUpdateGenerateAvailability();});'), "changing the lot updates generation availability and invalidates in-flight work");
+  assert.ok(source.includes('document.getElementById("passport-copy-stage").addEventListener("change",()=>{passportGenerationRequestSequence++;passportUpdateGenerateAvailability();});'), "changing the stage updates generation availability and invalidates in-flight work");
   const generationStart = source.indexOf("async function passportGenerateFromSelectedLot");
   const generationEnd = source.indexOf("function passportFormatValue", generationStart);
   const generation = source.slice(generationStart, generationEnd);
