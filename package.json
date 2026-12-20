@@ -15,7 +15,7 @@
     "agent:check": "tsx scripts/check-agent-readiness.ts",
     "content:draft": "tsx scripts/draft-listing-content.ts",
     "content:studio": "tsx scripts/content-studio-server.ts",
-    "start": "tsx scripts/content-studio-server.ts",
+    "start": "yarn migrate && tsx scripts/content-studio-server.ts",
     "content:doctor": "tsx scripts/check-content-studio-db.ts"
   },
   "engines": {
