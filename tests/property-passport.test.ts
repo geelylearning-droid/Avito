@@ -219,7 +219,7 @@ test("requires a label for visualizations", () => {
   assert.ok(report.issues.some((issue) => issue.code === "visualization_label_missing"));
 });
 
-test("blocks media whose usage rights are denied", () => {
+test("surfaces media rights as an advisory owner decision", () => {
   const input = draft();
   const invalid = {
     ...input,
@@ -233,8 +233,8 @@ test("blocks media whose usage rights are denied", () => {
     }],
   };
   const report = validatePropertyPassportDraft(invalid);
-  assert.equal(report.status, "BLOCKED");
-  assert.ok(report.issues.some((issue) => issue.code === "media_rights_not_confirmed"));
+  assert.equal(report.status, "NEEDS_REVIEW");
+  assert.ok(report.issues.some((issue) => issue.code === "media_rights_not_confirmed" && issue.severity === "REVIEW"));
 });
 
 test("allows an explicitly unknown fact without inventing a normalized value", () => {
