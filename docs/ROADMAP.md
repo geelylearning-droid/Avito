@@ -13,7 +13,7 @@ The owner-selected presentation flow works from a DRAFT passport. Attaching the 
 
 The project remains in **late MVP implementation with repository-level verification**, not accepted browser/operator release. Core passport-backed generation, editing, immutable version history and Avito export exist; real browser usability, live PostgreSQL restart persistence and real-material operator acceptance remain unverified.
 
-The DOCX/RTF source-to-generation path is now repository-verified end to end: original artifact persistence, format-specific re-extraction, explicit candidate mapping and bounded research context. The next development cycle should focus on the remaining ready-listing journey friction, not add another document parser or duplicate subsystem. Avoid fragmenting related changes into a sequence of commits and overlapping CI runs.
+The DOCX/RTF source-to-generation path is now repository-verified end to end: original artifact persistence, format-specific re-extraction, explicit candidate mapping and bounded research context. The next development cycle should focus on the remaining ready-listing journey friction, not add another document parser or duplicate subsystem. Work follows the owner-confirmed efficiency contract in [Development method](DEVELOPMENT_METHOD.md): one demonstrated obstacle, the smallest complete change, focused risk-based coverage, one coherent package/commit and one proportionate CI verification. Do not fragment related work, poll unchanged CI, or add features merely because they are technically possible.
 
 **Last consolidated:** 2026-12-20  
 **Current product:** Avito Content Studio / AI Copywriter for new-build listings.  
@@ -69,11 +69,11 @@ For detailed historical implementation evidence, see [Content Studio acceptance 
 
 ## 5. Immediate development priority
 
-Development follows the mandatory [Development method](DEVELOPMENT_METHOD.md), including its resource-efficient execution rules: batch relevant reads, reuse unchanged context, complete discovery before writes, assemble one coherent package, and verify proportionately. Efficiency must preserve usable source context and version history without introducing publication-permission gates or extra manager steps.
+Development follows the mandatory [Development method](DEVELOPMENT_METHOD.md), including the owner-confirmed operating contract: optimize for completed operator outcomes, not code volume or arbitrary token targets. Batch relevant reads, reuse unchanged context, complete discovery before writes, assemble one coherent package, and verify proportionately. Never save time by weakening source provenance, version history, factual grounding, security or required regression coverage. Do not introduce publication-permission gates or extra manager steps.
 
 
 
-At the start of each cycle, inspect the latest main/CI and reconcile the actual manager-facing journey against the eight steps above. Select the single largest remaining user-visible friction or missing transition and deliver it as one cohesive scenario package.
+At the start of each cycle, inspect the latest main/CI and reconcile the actual operator journey against the eight steps above. Select the single largest remaining user-visible friction or missing transition and deliver it as one cohesive scenario package. Before editing, state internally the operator outcome and evidence that will prove completion; after implementation, update the roadmap only with what the checks actually establish.
 
 Do not continue isolated race-condition/status hardening unless it blocks the journey or protects a high-impact boundary: wrong-object data, unsupported facts or lost versions.
 

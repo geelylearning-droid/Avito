@@ -5,6 +5,16 @@ For the active Content Studio MVP, the owner workflow is preparation, editing, s
 
 The broader Compliance, Publication Lifecycle, Guardrails and Execution domains below describe future platform capabilities. They must not be interpreted as current MVP operator steps or as permission to add approval gates to the Content Studio workflow.
 
+## MVP delivery constraints — owner-confirmed 2026-12-20
+
+- Optimize implementation for the shortest reliable path from source materials to a fact-grounded, editable and exportable Avito listing.
+- Complete the existing passport → context synthesis → copywriter → immutable content version → export path before expanding secondary capabilities.
+- Reuse existing domain services, adapters and UI flows; add abstractions or subsystems only when a demonstrated requirement cannot be met cleanly with the current design.
+- Prefer one cohesive, reviewable implementation package. Test the changed behavior and affected boundaries; run full CI once after the package is assembled. Do not repeat unchanged CI checks or split related work into cosmetic commits.
+- Efficiency must not weaken factual provenance, exact lot/version lineage, stale-state isolation, persistence integrity, authorization or other high-impact safeguards.
+- A passing unit suite or endpoint is not proof of operator acceptance. Keep browser, live database, live-model and real-material evidence explicitly distinguished from repository-level verification.
+
+
 
 > **Current implementation boundary:** the active release is Content Studio MVP for passport-backed new-build listings. The Observe/Analyze/Decide/Act/Measure vision below describes the long-term agency platform, not the current scope or permission to build integrations/autonomous actions. For current scope and priorities, follow [Project context](PROJECT_CONTEXT.md) and [Roadmap](ROADMAP.md). For the mandatory delivery process, follow [Development method](DEVELOPMENT_METHOD.md).
 

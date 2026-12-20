@@ -15,15 +15,17 @@ This repository follows the mandatory [Development method](docs/DEVELOPMENT_METH
 ## Efficient execution
 
 - Batch independent GitHub reads and reuse unchanged file contents within the work cycle.
+- Select work by operator outcome; use the smallest complete change that removes a demonstrated obstacle or protects a high-impact boundary.
 - Finish relevant UI/API/domain/persistence and version-lineage discovery before the first write.
 - Assemble and review source, focused regression coverage and required documentation as one coherent package before committing.
 - Run relevant CI once per completed package; avoid rapid repeated polling and redundant full-suite runs. Diagnose failures from the relevant job/log and rerun only what is needed.
+- Do not reduce necessary regression coverage to save time; eliminate waste through batching, reuse and focused diagnosis instead.
 - Keep documentation and owner-facing updates concise; do not create process documents or status messages that add no operational value.
 
 ## Quality and safety
 
 - Tests must protect meaningful behavior or a demonstrated/high-impact risk; do not optimize for test count.
-- Preserve provenance, applicability, exact version lineage, stale-state isolation, fail-closed checks, manager approval and export safety.
+- Preserve provenance, applicability, exact version lineage, stale-state isolation, fail-closed data-integrity checks and export safety. Never reintroduce manager approval or publication-readiness gates into the MVP operator journey.
 - Do not create duplicate generators, critics, workflows or scoring layers when existing systems can be completed.
 - Do not require owner-side local commands, infrastructure setup, credentials or technical testing.
 - Do not incur unapproved API spend, paid hosting, live account access or publication.
