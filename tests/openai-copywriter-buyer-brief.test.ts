@@ -103,8 +103,8 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /ACTIVE CONTENT STUDIO MVP PRECEDENCE/i);
     assert.match(request.instructions, /acceptance reports, completeness checks and publication-readiness criteria are advisory diagnostics, not permission gates/i);
     assert.match(request.instructions, /mandatory presentation CTA never blocks generation, editing, saving or export/i);
-    assert.match(request.instructions, /CTA POLICY \\(Avito-first\\).*MANDATORY FOR NEW_BUILD SELLING LISTINGS/s);
-    assert.equal((request.instructions.match(/CTA POLICY \\(Avito-first\\)/g) ?? []).length, 1);
+    assert.match(request.instructions, /CTA POLICY \(Avito-first\).*MANDATORY FOR NEW_BUILD SELLING LISTINGS/s);
+    assert.equal((request.instructions.match(/CTA POLICY \(Avito-first\)/g) ?? []).length, 1);
     assert.doesNotMatch(request.instructions, /MANDATORY FOR EVERY SELLING LISTING/i);
     assert.doesNotMatch(request.instructions, /Do not treat a bare CTA as a lead magnet/i);
     assert.doesNotMatch(request.instructions, /apply them together with the existing property-evidence, new-build, premium-reference, compliance and editorial gates/i);
@@ -475,7 +475,7 @@ test("missing buyer offer does not stop or mark a new-build copy not ready", asy
   assert.match(request!.instructions, /mandatory presentation CTA never blocks generation, editing, saving or export/i);
   assert.match(request!.instructions, /Missing presentation file setup never blocks drafting, editing, saving or export/i);
   assert.match(request!.instructions, /exactly one clear, natural, specific CTA/i);
-  assert.equal((request!.instructions.match(/CTA POLICY \\(Avito-first\\)/g) ?? []).length, 1);
+  assert.equal((request!.instructions.match(/CTA POLICY \(Avito-first\)/g) ?? []).length, 1);
   assert.doesNotMatch(request!.instructions, /Do not treat a bare CTA as a lead magnet/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
 });
