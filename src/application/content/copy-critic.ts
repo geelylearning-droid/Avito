@@ -122,8 +122,7 @@ export function requiredNewBuildCopyAngles(
     isTrustedAngleFact(fact) && (
       /^(?:kitchen(?:Living)?AreaM2|bedroom(?:One|Two)?AreaM2|layout|storage|pantry|balcony|loggia|courtyard|yard|ceiling|window|terrace)$/i.test(fact.key) ||
       /^lot\.(?:kitchen_area|bedroom_area|layout|storage|pantry|balcony|loggia|terrace|ceiling_height|window_view)$/i.test(fact.key) ||
-      /^complex\.courtyard$/i.test(fact.key) ||
-      /^building\.elevators?$/i.test(fact.key)
+      /^complex\.courtyard$/i.test(fact.key)
     ),
   );
   if (hasLifestyleEvidence) angles.push("LIFESTYLE");
@@ -172,7 +171,11 @@ function evaluateAngleConformance(
     // functional/room-specific fact that can support an everyday-use explanation.
     const featureFacts = facts.filter((fact) =>
       isTrustedAngleFact(fact) &&
-      /(?:^kitchen(?:Living)?AreaM2$|^bedroom(?:One|Two)?AreaM2$|layout|storage|pantry|balcony|loggia|courtyard|yard|ceiling|window|terrace)/i.test(fact.key) &&
+      (
+        /(?:^kitchen(?:Living)?AreaM2$|^bedroom(?:One|Two)?AreaM2$|layout|storage|pantry|balcony|loggia|courtyard|yard|ceiling|window|terrace)/i.test(fact.key) ||
+        /^lot\.(?:kitchen_area|bedroom_area|layout|storage|pantry|balcony|loggia|terrace|ceiling_height|window_view)$/i.test(fact.key) ||
+        /^complex\.courtyard$/i.test(fact.key)
+      ) &&
       isVerifiedFactExpressedInText(fact, text),
     );
     const practicalPattern = /(?:разделить|разместить|организовать|использовать|зона\s+для|место\s+для|предусмотрен[аоы]?\s+для|можно\s+выделить)/i;
@@ -189,7 +192,8 @@ function evaluateAngleConformance(
   } else {
     const entryFacts = facts.filter((fact) => {
       if (!isTrustedAngleFact(fact) ||
-        !/^(?:priceRubles|price|pricePerM2|purchaseCost|downPayment|equityContribution)$/i.test(fact.key)) return false;
+        !/^(?:priceRubles|price|pricePerM2|purchaseCost|downPayment|equityContribution)$/i.test(fact.key) &&
+        !/^lot\.(?:price|price_per_m2|purchase_cost|down_payment|equity_contribution)$/i.test(fact.key)) return false;
       if (isVerifiedFactExpressedInText(fact, text)) return true;
       // Prices are commonly formatted with spaces or non-breaking spaces
       // (e.g. 5 140 000 ₽), while passport values are stored as integers.

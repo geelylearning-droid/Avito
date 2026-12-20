@@ -41,7 +41,7 @@ test("passport copy angles are limited to evidence-backed buyer-relevant alterna
     requiredNewBuildCopyAngles([
       { key: "lot.kitchen_area", value: 18.2, provenance },
       { key: "lot.price", value: 12400000, provenance },
-      { key: "building.elevator", value: "Два лифта", provenance },
+      { key: "lot.layout", value: "Кухня-гостиная", provenance },
     ], { primaryGoal: "Оценить инвестиционную доходность и аренду" }),
     ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
   );

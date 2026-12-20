@@ -751,9 +751,9 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(httpGenerationBody.selectedLotId, lotOneId);
         assert.equal(httpGenerationBody.constructionStage, "UNDER_CONSTRUCTION");
         assert.equal(httpGenerationBody.saved, true);
-        assert.equal(httpGenerationBody.variants.length, 2,
-          "the selected lot has a verified building elevator but no explicit investment buyer task");
-        assert.deepEqual(httpGenerationBody.variants.map(variant => variant.angle), ["FACT_FIRST", "LIFESTYLE"]);
+        assert.equal(httpGenerationBody.variants.length, 1,
+          "the selected lot has no room-specific lifestyle feature or explicit investment buyer task");
+        assert.deepEqual(httpGenerationBody.variants.map(variant => variant.angle), ["FACT_FIRST"]);
         assert.equal(httpGenerationBody.variants[0]?.angle, "FACT_FIRST");
         assert.ok(httpGenerationBody.displayedCharacteristics.length > 0,
           "the real generation route must return the selected lot's structured Avito characteristics");
@@ -777,9 +777,9 @@ test("full migration chain installs cleanly and passport registry is immutable/i
           "the exact structured characteristics returned for export must persist with the generated content version");
 
         assert.equal(generated.status, "READY_TO_GENERATE", JSON.stringify(generated.issues));
-        assert.equal(generated.variants.length, 2,
-          "the selected lot has a verified building elevator but no explicit investment buyer task");
-        assert.deepEqual(generated.variants.map(variant => variant.angle), ["FACT_FIRST", "LIFESTYLE"]);
+        assert.equal(generated.variants.length, 1,
+          "the selected lot has no room-specific lifestyle feature or explicit investment buyer task");
+        assert.deepEqual(generated.variants.map(variant => variant.angle), ["FACT_FIRST"]);
         assert.equal(generated.variants[0]?.angle, "FACT_FIRST");
         assert.ok(generated.variants[0]?.content.claims.length,
           "the generated primary draft must retain claims grounded in passport facts");

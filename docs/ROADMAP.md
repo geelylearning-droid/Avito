@@ -81,7 +81,7 @@ For detailed historical implementation evidence, see [Content Studio acceptance 
 
 Passport-backed new-build generation now requests only angles that can add value for the selected lot and buyer task:
 - FACT_FIRST is the stable baseline.
-- LIFESTYLE is requested only when trusted facts include a functional/room-specific feature (not total area alone), including canonical passport keys such as `lot.kitchen_area`, `lot.layout`, `complex.courtyard` and `building.elevator`.
+- LIFESTYLE is requested only when trusted facts include a functional/room-specific feature (not total area alone), including canonical passport keys such as `lot.kitchen_area`, `lot.layout` and `complex.courtyard`.
 - INVESTMENT is requested only when a trusted entry-price/financial parameter exists (including `lot.price`) and the Buyer Brief explicitly describes an investment or financial-analysis task.
 - Generic/non-passport copywriting keeps its existing three-angle default.
 - Unexpected model angles are discarded at the shared copywriter boundary; missing requested angles remain a review issue. The UI continues to show one ranked primary draft, with relevant alternatives collapsed.
