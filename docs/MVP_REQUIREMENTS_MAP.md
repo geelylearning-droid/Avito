@@ -61,7 +61,7 @@ Status meanings:
 | G. Editorial quality | Catch weak, generic, repetitive, contradictory or unsupported copy without blocking owner use | Copy Critic, New Build Acceptance, editorial skill/reference library | Implemented as diagnostics | Quality rubric catches material defects; diagnostics remain advisory and never gate editing/export |
 | H. Edit and version | Owner edits and saves without losing exact source/lot/stage context | Content Studio store, immutable content versions, edit-save/history | Implemented (repository) | Edited successor retains passport/lot/stage and structured characteristics; historical versions remain available |
 | I. Export | Transfer title, description and structured characteristics to Avito | Separate copy/export actions and version-bound structured characteristics | Implemented (repository); browser clipboard unverified | Owner can reliably copy all fields from current and historical versions; no approval/readiness permit |
-| J. Unified user journey | Clear passport-first flow from intake to ready listing and export | Single Content Studio server with inline HTML UI and routes; many workflow tests | Unverified end-to-end | Browser/operator can complete canonical path without developer help, repeated data entry or confusing alternative flows |
+| J. Unified user journey | Clear passport-first flow from intake to ready listing and export | Single Content Studio server with inline HTML UI and routes; HTTP/workflow tests exist, but package scripts/devDependencies show no browser automation harness | Unverified end-to-end | Browser/operator can complete canonical path without developer help, repeated data entry or confusing alternative flows; verify clipboard and historical-version export in a real browser |
 | K. Security and persistence | Protect data, credentials, authorization and immutable lineage | Basic auth, PostgreSQL stores, migrations, security scan, disposable PostgreSQL integration fixtures | Repository checks exist; production operations unverified | Relevant auth/isolation and data-integrity checks pass; no secret exposure; production/browser claims remain separately labelled |
 
 ## 4. Architecture boundary
@@ -121,8 +121,8 @@ Priority is based on dependencies and whether the work closes the owner journey:
 
 1. **J — Complete and verify the actual owner browser journey:** passport → supplied materials → facts/profile → exact lot/stage → generate → edit/save/history → export. First inspect the existing browser-test setup and actual UI entry points; implement only the smallest proven acceptance gap.
 2. **E/F — Validate the ready listing path and copy quality** against representative synthetic buyer/property scenarios. Preserve exact lot facts, a strong grounded argument and the mandatory presentation CTA; live-model quality remains unverified.
-4. **K/H/I — Close only material security, persistence, version and export defects discovered in that journey.**
-5. **Real-material acceptance** is a later validation once the owner chooses to provide representative inputs; synthetic fixtures remain sufficient for ongoing repository work.
+3. **K/H/I — Close only material security, persistence, version and export defects discovered in that journey.**
+4. **Real-material acceptance** is a later validation once the owner chooses to provide representative inputs; synthetic fixtures remain sufficient for ongoing repository work.
 
 ## 8. Development/research control
 
