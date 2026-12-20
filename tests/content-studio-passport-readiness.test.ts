@@ -26,6 +26,18 @@ test("copying a saved listing exports the visible text without a review or persi
   assert.ok(!handler.includes("newBuildAcceptance"), "editorial diagnostics must not participate in export");
 });
 
+test("passport copy actions copy visible fields without checking saved history or review status", () => {
+  const handlerStart = source.indexOf('const passportCopyResults=document.getElementById("passport-copy-results")');
+  const handlerEnd = source.indexOf('const button=target?.closest("button[data-passport-edit-save]")', handlerStart);
+  const handler = source.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes('navigator.clipboard.writeText(value.trim())'), "copy must use the visible field values");
+  assert.ok(handler.includes('kind==="structured"'), "structured apartment characteristics must remain directly copyable");
+  assert.ok(handler.includes('kind==="all"'), "the complete listing must remain directly copyable");
+  assert.ok(!handler.includes("fetch("), "copy must not perform a server round trip");
+  assert.ok(!handler.includes("data-export-approved"), "copy must not depend on export approval state");
+  assert.ok(!handler.includes("newBuildAcceptance"), "editorial diagnostics must not restrict copy actions");
+});
+
 test("passport copywriter preparation has one unambiguous module import", () => {
   const importLine = 'import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";';
   assert.equal(source.split(importLine).length - 1, 1, "the shared preflight helper must be imported exactly once");
