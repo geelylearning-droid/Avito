@@ -150,26 +150,21 @@ test("re-reviewed passport versions preserve the original version's structured A
 });
 
 
-test("Avito export refuses unsaved text edits until the exact version is re-reviewed", () => {
+test("Avito export copies the current visible text without an approval or re-review gate", () => {
   const rendererStart = source.indexOf("function passportRenderCopyVariant");
   const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
   const renderer = source.slice(rendererStart, rendererEnd);
-  assert.ok(renderer.includes('data-export-saved-title='), "generated cards must retain the saved title baseline");
-  assert.ok(renderer.includes('data-export-saved-description='), "generated cards must retain the saved description baseline");
-  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-passport-source-current="\'');
-  assert.ok(historyStart >= 0, "reopened history cards must restore their saved text baseline");
+  assert.ok(renderer.includes('data-passport-edit-title'), "generated cards must expose the current title field");
+  assert.ok(renderer.includes('data-passport-edit-description'), "generated cards must expose the current description field");
   const copyStart = source.indexOf('const value=kind==="title"');
   const copyEnd = source.indexOf('if(typeof value!=="string"', copyStart);
   const copyHandler = source.slice(copyStart, copyEnd);
-  assert.ok(copyHandler.includes('card?.getAttribute("data-export-saved-title")'), "copy must compare the current title with the saved version");
-  assert.ok(copyHandler.includes('card?.getAttribute("data-export-saved-description")'), "copy must compare the current description with the saved version");
-  assert.ok(copyHandler.includes("Текст изменён и ещё не сохранён с повторной проверкой"), "unsaved edits must be blocked from export");
-  const reviewStart = source.indexOf('card.setAttribute("data-version-id",data.versionId)');
-  const reviewHandler = source.slice(reviewStart, reviewStart + 500);
-  assert.ok(reviewHandler.includes('card.setAttribute("data-export-saved-title",title)'), "successful re-review must advance the saved title baseline");
-  assert.ok(reviewHandler.includes('card.setAttribute("data-export-saved-description",description)'), "successful re-review must advance the saved description baseline");
+  assert.ok(copyHandler.includes('card?.querySelector("[data-passport-edit-title]")?.value'), "copy must use the current visible title");
+  assert.ok(copyHandler.includes('card?.querySelector("[data-passport-edit-description]")?.value'), "copy must use the current visible description");
+  assert.ok(!copyHandler.includes("data-export-saved-title"), "export must not require a saved title baseline");
+  assert.ok(!copyHandler.includes("data-export-saved-description"), "export must not require a saved description baseline");
+  assert.ok(!copyHandler.includes("Текст изменён и ещё не сохранён"), "unsaved edits must not be blocked from manual export");
 });
-
 
 
 
