@@ -118,7 +118,8 @@ test("passport generation starts directly from the selected lot and stage withou
   assert.ok(!source.includes('id="passport-copy-readiness"'), "the operator journey must not include a separate readiness panel");
   assert.ok(!source.includes("passportRefreshCopyReadiness"), "lot and stage changes must not trigger redundant preflight requests");
   assert.ok(!source.includes("/readiness"), "the operator journey must not call a readiness endpoint");
-  assert.ok(source.includes('document.getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;});'), "changing the lot still invalidates an in-flight generation");
+  assert.ok(source.includes('document.getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;'), "changing the lot still invalidates an in-flight generation");
+  assert.ok(source.includes('document.getElementById("passport-copy-generate").disabled=!document.getElementById("passport-copy-lot").value'), "changing the lot updates whether generation can start");
   assert.ok(source.includes('document.getElementById("passport-copy-stage").addEventListener("change",()=>{passportGenerationRequestSequence++;});'), "changing the stage still invalidates an in-flight generation");
   const generationStart = source.indexOf("async function passportGenerateFromSelectedLot");
   const generationEnd = source.indexOf("function passportFormatValue", generationStart);
