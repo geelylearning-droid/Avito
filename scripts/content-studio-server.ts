@@ -2748,7 +2748,12 @@ const server = createServer(async (req, res) => {
       const recoveredRun = propertyResearchStore
         ? await propertyResearchStore.claimStaleRunForInput(seedUrl, new Date(Date.now() - 2 * 60 * 1000))
         : null;
-      const previousCheckpoint = recoveredRun?.checkpoint ?? {};
+      const claimedCheckpoint = recoveredRun?.checkpoint ?? {};
+      const previousCheckpoint = claimedCheckpoint.lastSafeCheckpoint &&
+        typeof claimedCheckpoint.lastSafeCheckpoint === "object" &&
+        !Array.isArray(claimedCheckpoint.lastSafeCheckpoint)
+          ? claimedCheckpoint.lastSafeCheckpoint as Record<string, unknown>
+          : claimedCheckpoint;
       const runId = recoveredRun?.runId ?? randomUUID();
       let fetchCount = recoveredRun?.fetchCount ?? 0;
       let cacheHitCount = recoveredRun?.cacheHitCount ?? 0;
@@ -2777,7 +2782,7 @@ const server = createServer(async (req, res) => {
       };
       try {
         const pendingVersionId = typeof previousCheckpoint.versionId === "string" ? previousCheckpoint.versionId : "";
-        if (recoveredRun && previousCheckpoint.phase === "PERSISTENCE_PENDING" && pendingVersionId &&
+        if (recoveredRun && ["PERSISTENCE_PENDING", "PASSPORT_DRAFT_SAVED"].includes(String(previousCheckpoint.phase)) && pendingVersionId &&
             propertyResearchStore && await propertyResearchStore.hasPassportVersion(pendingVersionId)) {
           await propertyResearchStore.saveRun({
             ...researchRun,
