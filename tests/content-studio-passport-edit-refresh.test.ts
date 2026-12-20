@@ -488,7 +488,7 @@ test("owner-controlled passport export is independent of acceptance, manager dec
   const openEnd = source.indexOf("function diffParts", openStart);
   const openHandler = source.slice(openStart, openEnd);
 test("historical listing editor keeps its source apartment even when it is absent from the latest passport", () => {
-  const handlerStart = source.indexOf('const openButton=target?.closest("button[data-open-passport-editor]")');
+  const handlerStart = source.indexOf('const openButton=target.closest("button[data-open-passport-editor]")');
   const handlerEnd = source.indexOf('function diffParts', handlerStart);
   const handler = source.slice(handlerStart, handlerEnd);
   assert.ok(handler.includes('historicalLotOption.value=meta.selectedLotId'), "the original apartment must remain selectable from saved listing lineage");
