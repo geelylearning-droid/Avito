@@ -59,3 +59,14 @@ test("DOCX intake explains automatic exact suggestions and limits manual mapping
   assert.ok(handler.includes("buildDocxPassportSuggestedMappings(passportDocumentBlocks,{scope,subjectId})"), "only suggestions for the selected exact subject are applied");
   assert.ok(handler.includes("Проверьте значения и сохраните кандидатов"), "automatic mapping still leaves fact review to the operator");
 });
+
+test("passport DOCX intake supports sequential multi-file upload with per-version concurrency and partial progress", () => {
+  assert.ok(source.includes('type="file" multiple accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"'), "the owner can select several source documents at once");
+  assert.ok(source.includes("не более 10 DOCX-файлов"), "the batch has a clear upper bound");
+  assert.ok(source.includes("const files=Array.from(fileInput.files||[])"), "all selected files are processed, not only the first");
+  assert.ok(source.includes("for(const file of files)"), "documents are uploaded sequentially");
+  assert.ok(source.includes("const expectedVersion=passportWorkspaceState.version"), "each upload uses the latest passport version");
+  assert.ok(source.includes("passportWorkspaceState.version!==expectedVersion"), "concurrent passport changes are detected between files");
+  assert.ok(source.includes('"Успешно загружено "+uploaded+" из "+files.length+" документов."'), "partial batches report completed uploads when a later file fails");
+  assert.ok(source.includes("fileInput.value=\"\""), "the file picker resets after a completed batch");
+});

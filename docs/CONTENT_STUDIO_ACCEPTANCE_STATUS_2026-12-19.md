@@ -591,3 +591,11 @@ The history and editor screens no longer ask the manager to approve, reject or r
 - Selecting an exact complex/building/lot in the DOCX mapping workspace now applies the matching recognized suggestions immediately; the redundant second “fill mappings” click is removed.
 - Suggestions remain constrained to the explicitly selected subject and matching scope. No multi-building/lot target is guessed, and all imported values remain CANDIDATE for review.
 - Added source-level regression coverage for automatic application on target selection. Browser/operator acceptance remains deferred.
+
+
+## Batch DOCX source intake — 2026-12-20
+
+- The passport workspace accepts up to 10 DOCX files per batch, each limited to 5 MB, and uploads sequentially against the latest passport version to avoid stale-version conflicts.
+- The latest upload is opened for mapping; earlier originals remain available through the existing document selector.
+- Partial failure reports the number of successfully saved files; prior uploads remain persisted. Added regression assertions for multi-select, sequential processing, version progression and partial-progress reporting.
+- Browser/operator acceptance remains deferred; repository CI is the current verification layer.

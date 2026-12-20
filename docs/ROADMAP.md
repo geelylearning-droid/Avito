@@ -165,3 +165,8 @@ The DOCX workspace now explains its actual automation: exact label/value suggest
 ### DOCX mapping — remove the redundant apply click — 2026-12-20
 
 When the passport contains multiple buildings or apartments, selecting the exact target now immediately applies only the recognized suggestions for that subject and scope. The separate “fill mappings” button is removed. Unique-subject suggestions remain preselected on load; ambiguous targets are still never guessed, and imported facts remain candidates for review. This removes one unnecessary interaction without changing the mapping contract.
+
+
+### Batch DOCX intake — 2026-12-20
+
+The passport upload control accepts up to 10 DOCX files in one selection (each up to 5 MB) and stores them sequentially as immutable passport versions, using the latest returned version for each next upload. The most recently uploaded document opens for mapping; all uploaded documents remain selectable in the existing document picker. A failed later upload reports how many earlier documents were saved, preserving partial progress instead of hiding it. This removes repetitive file-picker cycles while retaining per-file extraction and source evidence.
