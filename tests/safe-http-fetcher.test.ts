@@ -209,6 +209,7 @@ test("uses a fresh persistent cache entry without DNS or network access", async 
   const cachedBody = Buffer.from("<html>cached page</html>");
   let dnsCalls = 0;
   let requestCalls = 0;
+  let cacheHits = 0;
   const store = {
     getFreshResponse: async (url: string) => {
       assert.equal(url, "https://developer.example.org/project");
@@ -225,6 +226,8 @@ test("uses a fresh persistent cache entry without DNS or network access", async 
   };
   const result = await fetchPublicHtml("https://developer.example.org/project#section", {
     researchStore: store,
+    onCacheHit: () => { cacheHits += 1; },
+    onNetworkFetch: () => { requestCalls += 1; },
     resolveHost: async () => { dnsCalls += 1; return publicV4; },
     request: async () => { requestCalls += 1; return response(); },
   });
@@ -232,10 +235,12 @@ test("uses a fresh persistent cache entry without DNS or network access", async 
   assert.deepEqual(result.resolvedAddresses, []);
   assert.equal(dnsCalls, 0);
   assert.equal(requestCalls, 0);
+  assert.equal(cacheHits, 1);
 });
 
 test("stores a successful network response in the persistent cache", async () => {
   let saved: Record<string, unknown> | undefined;
+  let networkFetches = 0;
   const now = new Date("2026-12-21T10:00:00.000Z");
   const store = {
     getFreshResponse: async () => null,
@@ -243,6 +248,7 @@ test("stores a successful network response in the persistent cache", async () =>
   };
   const result = await fetchPublicHtml("https://developer.example.org/project", {
     researchStore: store,
+    onNetworkFetch: () => { networkFetches += 1; },
     cacheTtlMs: 60_000,
     now: () => now,
     resolveHost: async () => publicV4,
@@ -255,6 +261,7 @@ test("stores a successful network response in the persistent cache", async () =>
     }),
   });
   assert.equal(result.statusCode, 200);
+  assert.equal(networkFetches, 1);
   assert.equal(saved?.url, "https://developer.example.org/project");
   assert.equal(saved?.statusCode, 200);
   assert.equal(saved?.etag, '"release-1"');
