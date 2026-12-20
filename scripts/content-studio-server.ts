@@ -55,7 +55,7 @@ import { addPassportFact } from "../src/application/property/add-passport-fact.j
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
 import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
 import { extractDocxDocument } from "../src/integrations/property-collector/docx-document-extractor.js";
-import { buildDocxPassportMappingItems } from "../src/integrations/property-collector/docx-passport-mapping.js";
+import { buildDocxPassportMappingItems, buildDocxPassportSuggestedMappings } from "../src/integrations/property-collector/docx-passport-mapping.js";
 import { reviewPassportFact, type PassportFactDecision } from "../src/application/property/review-passport-fact.js";
 import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
 import { updatePassportFactApplicability, type ApplicabilityDecision } from "../src/application/property/update-passport-fact-applicability.js";
@@ -180,6 +180,9 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div class="results-head"><h2>Фрагменты документа</h2><span class="muted" id="passport-extraction-meta"></span></div>
       <div class="field"><label for="passport-docx-artifact">Документ для сопоставления</label><select id="passport-docx-artifact" class="field" disabled><option value="">Сначала загрузите DOCX</option></select></div>
       <p class="hint">Для каждого фрагмента выберите, к какой характеристике и конкретному уровню объекта он относится. Не относящиеся к делу фрагменты оставьте без сопоставления.</p>
+      <div class="field"><label for="passport-docx-target-subject">Применить однозначные подсказки к объекту</label><select id="passport-docx-target-subject" class="field" disabled><option value="">Выберите точный объект</option></select></div>
+      <button class="copy" id="passport-docx-apply-suggestions" type="button" disabled>Заполнить сопоставления по этому объекту</button>
+      <p class="hint">Заполняются только распознанные подписи с совпадающим уровнем объекта. Неоднозначные строки останутся без выбора.</p>
       <div id="passport-mapping-rows" class="cards"></div>
       <button class="primary" id="passport-map" type="button" style="margin-top:14px">Сохранить сопоставленные факты как кандидаты</button>
       <div id="passport-candidate-results" class="cards" style="margin-top:16px"></div>
