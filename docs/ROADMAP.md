@@ -1,7 +1,9 @@
 # Roadmap — Content Studio MVP
 ## Current verified checkpoint — 2026-12-20
 
-Current verified code baseline: `73b0e8940f2c58bd572fa425b1c109817b320c20`. CI passed: repository sanity, TypeScript and **1,220 tests passed, 1 skipped, 0 failed**. The security scan also passed.
+Current verified code baseline: `f2fad623fe0124126994a96719c2202920e85270`. CI passed: repository sanity, TypeScript and **1,220 tests passed, 1 skipped, 0 failed**. The security scan also passed.
+
+DOCX field suggestions are now limited to true two-cell label/value rows with both cells populated; multi-column or partially empty rows are not auto-interpreted. Exact building/lot targets are still never guessed.
 
 The owner-selected presentation flow works from a DRAFT passport. Attaching the exact asset and buyer-benefit description is sufficient; there is no separate passport approval, rights-confirmation form, manager assignment or delivery-SLA requirement. Missing presentation or offer metadata remains advisory and never blocks drafting, editing, saving or export.
 
