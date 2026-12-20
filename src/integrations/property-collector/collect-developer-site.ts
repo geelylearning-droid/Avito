@@ -33,6 +33,7 @@ export interface DeveloperCollectorOptions {
   seedPageSnapshot?: Pick<SafeHtmlFetchResponse, "finalUrl" | "body" | "bodyBytes" | "contentType">;
   /** In autonomous intake, accept only candidates whose structured entity type matches the assigned scope. */
   strictSubjectHints?: boolean;
+  allowSecondarySource?: boolean;
 }
 
 export interface CollectedDeveloperPage {
@@ -62,9 +63,11 @@ export async function collectDeveloperSiteCandidates(
   seedUrl: string,
   options: DeveloperCollectorOptions,
 ): Promise<DeveloperCollectionResult> {
+  const officialDeveloperSource = options.source.kind === "DEVELOPER_WEBSITE" && options.source.authority === "OFFICIAL_DEVELOPER";
+  const explicitlyAllowedSecondarySource = options.allowSecondarySource === true &&
+    options.source.kind === "SECONDARY" && options.source.authority === "SECONDARY";
   if (!options.source.id.trim() || options.source.accessStatus !== "ALLOWED" ||
-      options.source.kind !== "DEVELOPER_WEBSITE" ||
-      options.source.authority !== "OFFICIAL_DEVELOPER" ||
+      (!officialDeveloperSource && !explicitlyAllowedSecondarySource) ||
       !options.source.url || !Number.isFinite(Date.parse(options.observedAt))) {
     throw new Error("An allowed, registered official developer website source and valid observation timestamp are required.");
   }
