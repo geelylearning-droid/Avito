@@ -98,9 +98,16 @@ function categoryFor(key: string): MarketingCharacteristicCategory {
   return "OTHER";
 }
 
+function isExplicitlyNegative(value: string | number | boolean): boolean {
+  if (value === false) return true;
+  if (typeof value !== "string") return false;
+  return /(?:^|\\b)(?:нет|отсутствует|отсутствуют|не предусмотрен(?:о|а|ы)?|не имеется|не будет|not available|unavailable)(?:\\b|$)/i.test(value.trim());
+}
+
 function deriveAdvantage(characteristic: MarketingCharacteristic): Omit<BuyerAdvantage, "id" | "supportingCharacteristicIds" | "supportingFactIds"> | undefined {
   const key = characteristic.factKey.toLowerCase();
   const value = asText(characteristic.value).toLowerCase();
+  if (isExplicitlyNegative(characteristic.value)) return undefined;
   if (/courtyard|yard|двор/.test(key) && /без машин|безавтомобил|пешеход|закрыт|озелен|ландшафт/.test(value)) return {
     title: "Более комфортное внутреннее пространство",
     explanation: "Особенность двора задаёт сценарий его использования: пространство предназначено прежде всего для жителей и пешеходной активности.",
