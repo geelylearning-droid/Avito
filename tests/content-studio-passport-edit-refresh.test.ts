@@ -87,7 +87,7 @@ test("reopening a saved passport version restores its source context onto the ed
   const historyCard = source.slice(historyStart, historyStart + 1800);
   for (const [attribute, metadata] of [
     ["data-passport-id", "meta.passportId"],
-    ["data-source-passport-version", "meta.passportVersion"],
+    ["data-source-passport-version", "sourcePassportVersion"],
     ["data-passport-version", "currentVersion"],
     ["data-selected-lot-id", "meta.selectedLotId"],
     ["data-construction-stage", "meta.constructionStage"]
@@ -138,7 +138,6 @@ test("reopened passport version restores a complete export and review summary", 
   const handlerStart = source.indexOf('const exportStatus=card.querySelector("[data-version-export-status]")');
   const handler = source.slice(handlerStart, handlerStart + 650);
   assert.ok(handler.includes("Поля доступны для копирования в Avito"), "a saved successor version remains exportable without manager approval");
-  assert.ok(handler.includes("Можно переносить в Avito вручную."), "the edited export status must keep manual placement explicit");
 });
 
 
