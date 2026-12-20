@@ -22,12 +22,17 @@ test("passport copywriter preparation has one unambiguous module import", () => 
   assert.ok(!source.includes('import { preparePassportNewBuildCopywriterInput }'), "do not add a duplicate named import");
 });
 
-test("editing a generated variant refreshes its saved acceptance report instead of leaving stale checks visible", () => {
-  assert.ok(source.includes("<details data-new-build-acceptance"), "acceptance details must have a replaceable UI boundary");
-  assert.ok(source.includes('acceptance.outerHTML=passportRenderNewBuildAcceptance(data.newBuildAcceptance,data.critique?.angleConformance)'), "successful re-review must replace the old acceptance report");
-  assert.ok(source.includes("Результат повторной проверки · "), "the manager must see the latest critic result");
+test("saving an edited variant does not rerun or require automated acceptance", () => {
+  const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")');
+  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/synthetic-demo")', routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(route.includes("contentStore.updateVersion"), "edited text must be saved as an immutable successor");
+  assert.ok(!route.includes("createReviewedVariants"), "saving an edit must not run Copy Critic or New Build Acceptance");
+  assert.ok(!route.includes("preparePassportNewBuildCopywriterInput"), "saving an edit must not depend on passport readiness");
+  assert.ok(source.includes("Автоматическая диагностика не запускалась"), "the UI must describe the save honestly");
+  assert.ok(source.includes("Исходная версия осталась в истории."), "the edit flow must explain that the previous version remains preserved");
+  assert.ok(!source.includes("Результат повторной проверки · "), "the edit flow must not present a fresh review result it did not run");
   assert.ok(!source.includes("Требуется отдельное решение менеджера."), "there is no manager approval step in the operator workflow");
-  assert.ok(source.includes("Исходная версия сохранена в истории."), "the edit flow must explain that the previous version remains preserved");
 });
 
 test("opening or creating a passport refreshes the selected lot without retaining prior selections", () => {
