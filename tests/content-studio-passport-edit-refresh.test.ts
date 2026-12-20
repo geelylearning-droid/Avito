@@ -299,20 +299,17 @@ test("primary new-build navigation points to passport history and keeps generic 
 });
 
 
-test("passport approval requires explicit manager confirmation and appends a validated immutable version", () => {
+test("passport approval is not exposed as an operator step; legacy endpoint remains version-safe", () => {
   const routeStart = source.indexOf("const passportApprovalMatch");
   const routeEnd = source.indexOf("const passportReviewMatch", routeStart);
   const route = source.slice(routeStart, routeEnd);
-  assert.ok(route.includes("raw.confirmApproval !== true"), "the approval endpoint must require an explicit confirmation flag");
-  assert.ok(route.includes("latest.version !== Number(raw.expectedVersion)"), "approval must reject a stale workspace version");
-  assert.ok(route.includes("approvePropertyPassportVersion("), "approval must use the domain/application validation contract");
-  assert.ok(route.includes("status: approved.version.status"), "the API must return the new immutable version status");
-  assert.ok(route.includes('code === "23505"'), "concurrent passport updates must fail as a conflict rather than overwrite history");
-  assert.ok(route.includes("store.saveVersion({ version: approved.version"), "approval must persist a new passport version through the existing store");
-  assert.ok(source.includes('id="passport-approve-version"'), "the manager action must be available in the passport workspace");
-  assert.ok(source.includes('window.confirm("Утвердить текущую версию паспорта ЖК?'), "the UI must request explicit manager confirmation");
-  assert.ok(source.includes("confirmApproval:true"), "the UI must send the explicit approval confirmation");
-  assert.ok(source.includes("Предыдущие версии сохранены без изменений"), "the manager must be told that approval preserves prior versions");
+  assert.ok(route.includes("raw.confirmApproval !== true"), "the retained compatibility endpoint still requires explicit confirmation");
+  assert.ok(route.includes("latest.version !== Number(raw.expectedVersion)"), "the retained endpoint rejects stale versions");
+  assert.ok(route.includes("approvePropertyPassportVersion("), "the endpoint retains its domain validation contract");
+  assert.ok(route.includes("store.saveVersion({ version: approved.version"), "the endpoint persists an immutable version");
+  assert.ok(!source.includes('id="passport-approve-version"'), "the manager workspace must not expose a passport approval action");
+  assert.ok(!source.includes('id="passport-approval-panel"'), "the workspace must not present an approval panel");
+  assert.ok(!source.includes('document.getElementById("passport-approve-version").addEventListener'), "no approval confirmation workflow remains in the operator UI");
 });
 
 

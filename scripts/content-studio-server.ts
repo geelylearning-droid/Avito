@@ -186,12 +186,6 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div id="passport-mapping-rows" class="cards"></div>
       <button class="primary" id="passport-map" type="button" style="margin-top:14px">Сохранить сопоставленные факты как кандидаты</button>
       <div id="passport-candidate-results" class="cards" style="margin-top:16px"></div>
-      <div class="result" style="margin-top:18px" id="passport-approval-panel" hidden>
-        <h3>Утверждение паспорта менеджером</h3>
-        <p class="hint">Утверждение создаёт новую неизменяемую версию. Оно доступно только если все факты, источники и связи прошли проверку без замечаний. Утверждение паспорта само по себе не означает готовность объявления к публикации.</p>
-        <button class="copy" id="passport-approve-version" type="button" disabled>Утвердить текущую версию паспорта</button>
-        <p class="hint" id="passport-approval-status" aria-live="polite">Откройте паспорт, чтобы проверить возможность утверждения.</p>
-      </div>
       <details class="result" style="margin-top:18px;padding:18px" id="passport-lead-magnet-panel">
         <summary style="cursor:pointer;font-weight:700">Основное предложение покупателю</summary>
         <p class="hint">Если у вас есть готовая подробная презентация ЖК, привяжите её здесь: система сможет выбрать её как основное предложение покупателю. Это необязательно — отсутствие презентации не мешает создать, сохранить или экспортировать объявление. Ипотечное сравнение и запись на просмотр подключим отдельно, когда появятся актуальные программы и реальное расписание.</p>
@@ -688,7 +682,7 @@ async function openPassportForHistory(passportId){
  passportGenerationRequestSequence++;
  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId),{cache:"no-store"});
  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось открыть паспорт");
- passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-copy-stage").value="";document.getElementById("passport-copy-results").innerHTML="";document.getElementById("passport-copy-status").textContent="";passportRenderDeveloperPageMappings([]);document.getElementById("passport-developer-collection-panel").hidden=!(data.passport.sources||[]).some(source=>source.kind==="DEVELOPER_WEBSITE"&&source.authority==="OFFICIAL_DEVELOPER"&&source.accessStatus==="ALLOWED"&&source.url);document.getElementById("passport-approve-version").disabled=data.version.status!=="DRAFT";document.getElementById("passport-approval-status").textContent=data.version.status==="APPROVED"?"Текущая версия уже утверждена менеджером.":"Текущая версия DRAFT может быть отправлена на утверждение после проверки всех фактов.";
+ passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-copy-stage").value="";document.getElementById("passport-copy-results").innerHTML="";document.getElementById("passport-copy-status").textContent="";passportRenderDeveloperPageMappings([]);document.getElementById("passport-developer-collection-panel").hidden=!(data.passport.sources||[]).some(source=>source.kind==="DEVELOPER_WEBSITE"&&source.authority==="OFFICIAL_DEVELOPER"&&source.accessStatus==="ALLOWED"&&source.url);
  const editable=(data.passport.artifacts||[]).find(a=>a.mediaType==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||a.mediaType==="application/rtf"||a.mediaType==="text/rtf");
  passportArtifactId=editable?.id||"";
  passportUploadFields.hidden=false;passportReviewFields.hidden=false;
@@ -1206,7 +1200,7 @@ document.getElementById("passport-manual-fact-save").addEventListener("click",as
   document.getElementById("passport-manual-fact-value").value="";
   document.getElementById("passport-manual-fact-unit").value="";
   document.getElementById("passport-manual-fact-origin").value="";
-  document.getElementById("passport-approve-version").disabled=passportWorkspaceState.status!=="DRAFT";
+  
   passportRenderReviewCards(data.passport.facts||[]);
   passportRenderApplicability();
   passportRenderManualFactOptions();
@@ -1435,7 +1429,7 @@ async function passportSaveApplicability(payload){
   const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/applicability",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,expectedVersion})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить связь применимости");
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
-  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";document.getElementById("passport-approve-version").disabled=passportWorkspaceState.status!=="DRAFT";
+  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";
   document.getElementById("passport-app-rationale").value="";
   passportRenderApplicability();await passportRefreshFactRegistry();if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==data.version.version)return;passportStatus.textContent="Связь применимости сохранена в новой DRAFT-версии v"+data.version.version+".";
   await passportRefreshVersions();
@@ -1484,7 +1478,7 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
  try{
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId),{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось открыть паспорт");
-  passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-copy-stage").value="";document.getElementById("passport-copy-results").innerHTML="";document.getElementById("passport-copy-status").textContent="";passportRenderDeveloperPageMappings([]);document.getElementById("passport-developer-collection-panel").hidden=!(data.passport.sources||[]).some(source=>source.kind==="DEVELOPER_WEBSITE"&&source.authority==="OFFICIAL_DEVELOPER"&&source.accessStatus==="ALLOWED"&&source.url);document.getElementById("passport-approve-version").disabled=data.version.status!=="DRAFT";document.getElementById("passport-approval-status").textContent=data.version.status==="APPROVED"?"Текущая версия уже утверждена менеджером.":"Проверьте факты и источники перед утверждением.";
+  passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-copy-stage").value="";document.getElementById("passport-copy-results").innerHTML="";document.getElementById("passport-copy-status").textContent="";passportRenderDeveloperPageMappings([]);document.getElementById("passport-developer-collection-panel").hidden=!(data.passport.sources||[]).some(source=>source.kind==="DEVELOPER_WEBSITE"&&source.authority==="OFFICIAL_DEVELOPER"&&source.accessStatus==="ALLOWED"&&source.url);
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
   passportRenderReviewCards(data.passport.facts||[]);
   passportRenderApplicability();
@@ -1512,7 +1506,7 @@ passportCreateButton.addEventListener("click",async()=>{
   };
   const response=await fetch("/api/property-passport",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось создать паспорт");
-  passportWorkspaceState={passportId:data.passportId,sourceId:data.sourceId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-copy-stage").value="";document.getElementById("passport-copy-results").innerHTML="";document.getElementById("passport-copy-status").textContent="";passportRenderDeveloperPageMappings([]);document.getElementById("passport-developer-collection-panel").hidden=!(data.passport.sources||[]).some(source=>source.kind==="DEVELOPER_WEBSITE"&&source.authority==="OFFICIAL_DEVELOPER"&&source.accessStatus==="ALLOWED"&&source.url);document.getElementById("passport-approve-version").disabled=data.version.status!=="DRAFT";document.getElementById("passport-approval-status").textContent="Проверьте факты и источники перед утверждением.";
+  passportWorkspaceState={passportId:data.passportId,sourceId:data.sourceId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-copy-stage").value="";document.getElementById("passport-copy-results").innerHTML="";document.getElementById("passport-copy-status").textContent="";passportRenderDeveloperPageMappings([]);document.getElementById("passport-developer-collection-panel").hidden=!(data.passport.sources||[]).some(source=>source.kind==="DEVELOPER_WEBSITE"&&source.authority==="OFFICIAL_DEVELOPER"&&source.accessStatus==="ALLOWED"&&source.url);
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;passportRenderDocxArtifactOptions();
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
   passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderSubjectOptions();passportRenderManualFactOptions();passportRenderCopyLotOptions(true);passportRenderLeadMagnetChoices();
@@ -1555,7 +1549,7 @@ document.getElementById("passport-developer-page-mapping").addEventListener("cli
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить сопоставления");
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
   passportWorkspaceState={...state,passport:data.passport,version:data.persistence.version,status:"DRAFT"};
-  document.getElementById("passport-approve-version").disabled=true;
+  
   passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderCopyLotOptions();passportRenderDocxArtifactOptions();passportRenderLeadMagnetChoices();
   passportRenderDeveloperPageMappings(data.collection.unassignedPages||[]);
   await passportRefreshVersions();await passportRefreshFactRegistry();
@@ -1575,7 +1569,7 @@ document.getElementById("passport-developer-collect").addEventListener("click",a
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось собрать сайт застройщика");
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
   passportWorkspaceState={...state,passport:data.passport,version:data.persistence.version,status:"DRAFT"};
-  document.getElementById("passport-approve-version").disabled=true;
+  
   passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderCopyLotOptions();passportRenderDocxArtifactOptions(data.collection.downloadedDocuments?.[0]?.artifactId);passportRenderLeadMagnetChoices();
   await passportRefreshVersions();await passportRefreshFactRegistry();
   const collectedDocxId=data.collection.downloadedDocuments?.[0]?.artifactId;
@@ -1612,7 +1606,7 @@ passportUploadButton.addEventListener("click",async()=>{
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==fileExpectedVersion)throw new Error("Версия паспорта изменилась во время загрузки. Повторите загрузку оставшихся файлов.");
    passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;nextExpectedVersion=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";
    if(passportWorkspaceState?.version!==data.version.version)return;
-   document.getElementById("passport-approve-version").disabled=passportWorkspaceState.status!=="DRAFT";
+   
    passportRenderDocxArtifactOptions(data.artifactId);
    passportDocumentBlocks=data.extraction.blocks||[];
    passportRenderMappingRows(passportDocumentBlocks);
@@ -1673,23 +1667,6 @@ function passportRenderLeadMagnetChoices(){
  subjectSelect.innerHTML='<option value="">Выберите объект</option>'+subjects.map(item=>'<option value="'+esc(item.scope+"|"+item.id)+'">'+esc(item.label)+'</option>').join("");
  saveButton.disabled=artifacts.length===0;
 }
-document.getElementById("passport-approve-version").addEventListener("click",async()=>{
- if(!passportWorkspaceState)return;
- const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version;
- const button=document.getElementById("passport-approve-version"),status=document.getElementById("passport-approval-status");
- if(!window.confirm("Утвердить текущую версию паспорта ЖК? Будет создана новая неизменяемая версия. Утверждение не разрешает публикацию объявления."))return;
- button.disabled=true;status.textContent="Проверяем паспорт и сохраняем утверждённую версию…";
- try{
-  const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/approve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedVersion,confirmApproval:true})});
-  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось утвердить паспорт.");
-  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
-  passportWorkspaceState.version=data.version.version;passportWorkspaceState.passport=data.passport;passportWorkspaceState.status=data.version.status;passportRenderCopyLotOptions();
-  status.textContent="Утверждена версия v"+data.version.version+" менеджером "+data.version.approvedBy+". Объявление по-прежнему требует отдельной проверки.";
-  passportStatus.textContent=data.note;
-  passportRenderLeadMagnetChoices();await passportRefreshVersions();await passportRefreshFactRegistry();
- }catch(error){if(passportWorkspaceState?.passportId===requestedPassportId&&passportWorkspaceState?.version===expectedVersion)status.textContent=error instanceof Error?error.message:"Не удалось утвердить паспорт.";}
- finally{button.disabled=passportWorkspaceState?.status==="APPROVED";}
-});
 document.getElementById("passport-lead-magnet-save").addEventListener("click",async()=>{
  if(!passportWorkspaceState)return;
  const artifactId=document.getElementById("passport-lead-magnet-artifact").value;
@@ -1726,7 +1703,7 @@ document.getElementById("passport-candidate-results").addEventListener("click",a
   const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось сохранить решение");
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion)return;
-  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";document.getElementById("passport-approve-version").disabled=passportWorkspaceState.status!=="DRAFT";
+  passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";
   passportRenderReviewCards(data.passport.facts||[]);
   passportRenderApplicability();
   await passportRefreshFactRegistry();
