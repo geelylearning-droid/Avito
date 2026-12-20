@@ -50,3 +50,22 @@ export function buildDocxPassportMappingItems(blocks: readonly EditableDocumentB
 
   return items;
 }
+
+
+export interface DocxPassportSuggestedMapping {
+  locator: string;
+  fieldKey: string;
+  scope: DocxPassportFieldScope;
+  subjectId: string;
+}
+
+/** Applies an explicitly selected passport subject to unambiguous suggestions of the same scope. */
+export function buildDocxPassportSuggestedMappings(
+  items: readonly DocxPassportMappingItem[],
+  target: { scope: DocxPassportFieldScope; subjectId: string },
+): DocxPassportSuggestedMapping[] {
+  if (!target.subjectId.trim()) return [];
+  return items.flatMap((item) => item.suggestion && item.suggestion.scope === target.scope
+    ? [{ locator: item.locator, fieldKey: item.suggestion.fieldKey, scope: target.scope, subjectId: target.subjectId }]
+    : []);
+}
