@@ -19,7 +19,7 @@
     "content:doctor": "tsx scripts/check-content-studio-db.ts"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

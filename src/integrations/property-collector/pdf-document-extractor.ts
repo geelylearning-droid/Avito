@@ -114,7 +114,7 @@ function buildBlocks(pages: NonNullable<PdfWorkerResult["pages"]>): {
         blocks.push({
           kind: "PARAGRAPH",
           locator,
-          text: line.items.map((item) => item.text).join(" ").replace(/\\s+/g, " ").trim(),
+          text: line.items.map((item) => item.text).join(" ").replace(/\s+/g, " ").trim(),
         });
       }
     });
