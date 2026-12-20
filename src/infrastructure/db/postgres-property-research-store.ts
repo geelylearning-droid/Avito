@@ -1,0 +1,176 @@
+import { createHash } from "node:crypto";
+
+interface QueryResult {
+  rows: Array<Record<string, unknown>>;
+  rowCount?: number | null;
+}
+interface DbClient {
+  query(sql: string, params?: unknown[]): Promise<QueryResult>;
+  release(): void;
+}
+interface DbPool { connect(): Promise<DbClient>; }
+
+export interface CachedPublicResponse {
+  url: string;
+  statusCode: number;
+  contentType: string;
+  body: Uint8Array;
+  etag?: string;
+  lastModified?: string;
+  fetchedAt: string;
+  expiresAt: string;
+}
+export interface ResearchRunRecord {
+  runId: string;
+  passportId?: string;
+  inputKind: "PUBLIC_URL" | "COMPLEX_NAME";
+  inputValue: string;
+  status: "QUEUED" | "RUNNING" | "PAUSED" | "COMPLETED" | "FAILED" | "CANCELLED";
+  checkpoint: Record<string, unknown>;
+  resolvedComplexName?: string;
+  resolvedCity?: string;
+  sourceCount: number;
+  fetchCount: number;
+  cacheHitCount: number;
+}
+function sha256(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+function cacheKey(url: string): string {
+  return sha256(Buffer.from(url, "utf8"));
+}
+function safeJson(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return value as Record<string, unknown>;
+}
+
+/**
+ * PostgreSQL operational store for public-page response caching and resumable
+ * research runs. Cache contents are never promoted to passport evidence here.
+ */
+export class PostgresPropertyResearchStore {
+  constructor(private readonly pool: DbPool, private readonly now: () => Date = () => new Date()) {}
+
+  async getFreshResponse(url: string): Promise<CachedPublicResponse | null> {
+    const key = cacheKey(url);
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query(
+        `SELECT canonical_url, http_status, content_type, content_bytes, etag, last_modified,
+                fetched_at, expires_at, content_sha256, byte_size
+         FROM property_research_source_cache
+         WHERE cache_key=$1 AND expires_at > $2`,
+        [key, this.now()],
+      );
+      const row = result.rows[0];
+      if (!row) return null;
+      const body = Buffer.from(row.content_bytes as Uint8Array);
+      const digest = sha256(body);
+      if (digest !== String(row.content_sha256).trim().toLowerCase() ||
+          body.byteLength !== Number(row.byte_size)) {
+        throw new Error("Cached public response failed integrity validation.");
+      }
+      return {
+        url: String(row.canonical_url),
+        statusCode: Number(row.http_status),
+        contentType: String(row.content_type ?? ""),
+        body,
+        ...(row.etag ? { etag: String(row.etag) } : {}),
+        ...(row.last_modified ? { lastModified: String(row.last_modified) } : {}),
+        fetchedAt: new Date(String(row.fetched_at)).toISOString(),
+        expiresAt: new Date(String(row.expires_at)).toISOString(),
+      };
+    } finally { client.release(); }
+  }
+
+  async putResponse(input: CachedPublicResponse): Promise<void> {
+    const body = Buffer.from(input.body);
+    const digest = sha256(body);
+    const fetchedAt = new Date(input.fetchedAt);
+    const expiresAt = new Date(input.expiresAt);
+    if (!Number.isFinite(fetchedAt.getTime()) || !Number.isFinite(expiresAt.getTime()) ||
+        expiresAt <= fetchedAt || body.byteLength > 2 * 1024 * 1024 ||
+        input.statusCode < 100 || input.statusCode > 599) {
+      throw new Error("Cached response metadata is invalid.");
+    }
+    const canonical = new URL(input.url);
+    if (canonical.protocol !== "https:" && canonical.protocol !== "http:") {
+      throw new Error("Only public HTTP(S) responses may be cached.");
+    }
+    canonical.hash = "";
+    const client = await this.pool.connect();
+    try {
+      await client.query(
+        `INSERT INTO property_research_source_cache
+          (cache_key, canonical_url, origin, fetched_at, expires_at, http_status, content_type,
+           etag, last_modified, content_sha256, content_bytes, byte_size)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+         ON CONFLICT (cache_key) DO UPDATE SET
+           canonical_url=EXCLUDED.canonical_url, origin=EXCLUDED.origin,
+           fetched_at=EXCLUDED.fetched_at, expires_at=EXCLUDED.expires_at,
+           http_status=EXCLUDED.http_status, content_type=EXCLUDED.content_type,
+           etag=EXCLUDED.etag, last_modified=EXCLUDED.last_modified,
+           content_sha256=EXCLUDED.content_sha256, content_bytes=EXCLUDED.content_bytes,
+           byte_size=EXCLUDED.byte_size`,
+        [cacheKey(canonical.toString()), canonical.toString(), canonical.origin, fetchedAt, expiresAt,
+          input.statusCode, input.contentType, input.etag ?? null, input.lastModified ?? null,
+          digest, body, body.byteLength],
+      );
+    } finally { client.release(); }
+  }
+
+  async saveRun(run: ResearchRunRecord): Promise<void> {
+    if (!run.runId.trim() || !run.inputValue.trim() ||
+        !Number.isSafeInteger(run.sourceCount) || run.sourceCount < 0 ||
+        !Number.isSafeInteger(run.fetchCount) || run.fetchCount < 0 ||
+        !Number.isSafeInteger(run.cacheHitCount) || run.cacheHitCount < 0) {
+      throw new Error("Research run record is invalid.");
+    }
+    const completedAt = run.status === "COMPLETED" ? this.now() : null;
+    const client = await this.pool.connect();
+    try {
+      await client.query(
+        `INSERT INTO property_research_runs
+          (run_id, passport_id, status, input_kind, input_value, resolved_complex_name, resolved_city,
+           checkpoint, source_count, fetch_count, cache_hit_count, started_at, updated_at, completed_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$12,$13)
+         ON CONFLICT (run_id) DO UPDATE SET
+           passport_id=EXCLUDED.passport_id, status=EXCLUDED.status,
+           resolved_complex_name=EXCLUDED.resolved_complex_name, resolved_city=EXCLUDED.resolved_city,
+           checkpoint=EXCLUDED.checkpoint, source_count=EXCLUDED.source_count,
+           fetch_count=EXCLUDED.fetch_count, cache_hit_count=EXCLUDED.cache_hit_count,
+           updated_at=EXCLUDED.updated_at, completed_at=EXCLUDED.completed_at`,
+        [run.runId, run.passportId ?? null, run.status, run.inputKind, run.inputValue,
+          run.resolvedComplexName ?? null, run.resolvedCity ?? null, JSON.stringify(run.checkpoint),
+          run.sourceCount, run.fetchCount, run.cacheHitCount, this.now(), completedAt],
+      );
+    } finally { client.release(); }
+  }
+
+  async loadRun(runId: string): Promise<ResearchRunRecord | null> {
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query(
+        `SELECT run_id, passport_id, input_kind, input_value, status, checkpoint,
+                resolved_complex_name, resolved_city, source_count, fetch_count, cache_hit_count
+         FROM property_research_runs WHERE run_id=$1`,
+        [runId],
+      );
+      const row = result.rows[0];
+      if (!row) return null;
+      return {
+        runId: String(row.run_id),
+        ...(row.passport_id ? { passportId: String(row.passport_id) } : {}),
+        inputKind: String(row.input_kind) as ResearchRunRecord["inputKind"],
+        inputValue: String(row.input_value),
+        status: String(row.status) as ResearchRunRecord["status"],
+        checkpoint: safeJson(row.checkpoint),
+        ...(row.resolved_complex_name ? { resolvedComplexName: String(row.resolved_complex_name) } : {}),
+        ...(row.resolved_city ? { resolvedCity: String(row.resolved_city) } : {}),
+        sourceCount: Number(row.source_count),
+        fetchCount: Number(row.fetch_count),
+        cacheHitCount: Number(row.cache_hit_count),
+      };
+    } finally { client.release(); }
+  }
+}
