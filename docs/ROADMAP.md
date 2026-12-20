@@ -1,7 +1,7 @@
 # Roadmap — Content Studio MVP
 ## Current verified checkpoint — 2026-12-20
 
-Last fully verified code baseline: `6faa1621bb02c5686222f0190feb20659978949f` ([commit](https://github.com/geelylearning-droid/Avito/commit/6faa1621bb02c5686222f0190feb20659978949f)). CI run [50632174895](https://github.com/geelylearning-droid/Avito/actions/runs/50632174895) passed repository sanity, TypeScript and **1,266 tests passed, 1 skipped, 0 failed**. Security scan [50632174886](https://github.com/geelylearning-droid/Avito/actions/runs/50632174886) passed. RTF WebAssembly native fixtures and Node WASM smoke tests passed in [50625520304](https://github.com/geelylearning-droid/Avito/actions/runs/50625520304).
+Last fully verified code baseline: `dc8d1d9c7b23a56fe5b01baaf4f7da2695678c47` ([commit](https://github.com/geelylearning-droid/Avito/commit/dc8d1d9c7b23a56fe5b01baaf4f7da2695678c47)). CI run [50632527969](https://github.com/geelylearning-droid/Avito/actions/runs/50632527969) passed repository sanity, TypeScript and **1,266 tests passed, 1 skipped, 0 failed**. Security scan [50632527992](https://github.com/geelylearning-droid/Avito/actions/runs/50632527992) passed. RTF WebAssembly native fixtures and Node WASM smoke tests passed in [50625520304](https://github.com/geelylearning-droid/Avito/actions/runs/50625520304).
 
 The generation availability fix is verified: the UI requires an active passport, exact lot and explicit construction stage; selection changes and generation completion use one shared rule.
 
@@ -203,7 +203,7 @@ The official-site collector downloads up to three discovered same-origin DOCX or
 
 ### DOCX three-column label/value/unit tables — 2026-12-20
 
-The passport mapper now handles the common three-cell developer-table shape “label | value | unit” when the label exactly matches a supported field and the trailing unit is explicitly recognized for that field. The value cell alone is mappable; label and unit remain visible context, and the original unit is carried into the candidate fact. Unknown units and other multi-column rows remain manual rather than guessed. This removes a repetitive mapping step without weakening exact subject selection or candidate review.
+The passport mapper now handles the common three-cell developer-table shape “label | value | unit” when the label exactly matches a supported field and the trailing unit is explicitly recognized for that field. The value cell alone is mappable; label and unit remain visible context, and the original unit is carried into the candidate fact. Unknown units and other multi-column rows remain manual rather than guessed. This removes a repetitive mapping step without weakening exact subject selection or candidate review. A new RTF worker regression passes extracted three-cell rows through this same mapper and verifies the exact value-cell locator, recognized area field and preserved `м2` unit; RTF does not introduce a parallel mapping implementation.
 
 ### Ambiguous passport aliases at generation — 2026-12-20
 
