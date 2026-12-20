@@ -33,7 +33,7 @@ Migration `0060_property_research_cache_and_runs.sql` defines:
 - `property_research_source_cache`: URL-keyed public-response cache with content hash, byte-size integrity check, expiry, ETag and Last-Modified metadata.
 - `property_research_runs`: durable run state and JSONB checkpoints, counters for fetches/cache hits, and resumable status values.
 
-`src/infrastructure/db/postgres-property-research-store.ts` now implements the PostgreSQL persistence adapter for cache reads/writes and research-run save/load, including URL canonicalization, response SHA-256/byte-size verification, expiry checks, bounded payload size, and run checkpoint/counter persistence. The adapter is not yet wired into the HTTP fetcher or intake application workflow; no runtime cache hits, conditional revalidation, automatic resume, or incremental refresh should be claimed yet. Migration application and adapter tests/CI are still release gates.
+`src/infrastructure/db/postgres-property-research-store.ts` now implements the PostgreSQL persistence adapter for cache reads/writes and research-run save/load, including URL canonicalization, response SHA-256/byte-size verification, expiry checks, bounded payload size, and run checkpoint/counter persistence. The adapter is not yet wired into the HTTP fetcher or intake application workflow; no runtime cache hits, conditional revalidation, automatic resume, or incremental refresh should be claimed yet. `tests/postgres-property-research-store.test.ts` adds unit coverage for canonical URL lookup, expiry filtering, integrity failure, cache writes and run checkpoint persistence. These tests have not yet been executed by CI on the current PR head. Migration application remains a release gate.
 
 ## Not implemented yet
 
@@ -51,7 +51,7 @@ Migration `0060_property_research_cache_and_runs.sql` defines:
 
 ## Release gates
 
-1. Typecheck and all tests pass on the current PR head.
+1. Typecheck and all tests pass on the current PR head, including `tests/postgres-property-research-store.test.ts`.
 2. Run the intake against at least three real sites: structured-data-complete, incomplete metadata, and mixed complex/building/lot markup.
 3. Confirm no wrong identity, no scope leakage, no ungrounded VERIFIED status, and no duplicate seed fetch.
 4. Confirm failure is graceful when the source blocks access or identity cannot be resolved.
