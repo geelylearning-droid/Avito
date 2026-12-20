@@ -11,7 +11,7 @@ pub fn parse_rtf_bytes(bytes: &[u8]) -> Result<String, JsValue> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use rtf_parser_tt::RtfDocument;
 
     #[test]
     fn parses_windows_1251_bytes_without_loss() {
@@ -32,7 +32,7 @@ mod tests {
 
     #[test]
     fn rejects_malformed_rtf() {
-        assert!(RtfDocument::from_bytes(br"{\\rtf1\\ansi \\'zz}").is_err());
+        assert!(RtfDocument::from_bytes(br"{\rtf1\ansi \'zz}").is_err());
     }
 
     #[test]

@@ -25,5 +25,15 @@ jobs:
           targets: wasm32-unknown-unknown
       - name: Run parser fixtures
         run: cargo test --manifest-path tools/rtf-wasm/Cargo.toml
-      - name: Build WebAssembly adapter
-        run: cargo build --manifest-path tools/rtf-wasm/Cargo.toml --target wasm32-unknown-unknown --release
+      - name: Install wasm-pack
+        run: cargo install wasm-pack --locked
+      - name: Build Node.js WebAssembly package
+        run: wasm-pack build tools/rtf-wasm --target nodejs --release --out-dir ../../artifacts/rtf-wasm
+      - name: Smoke-test WebAssembly package
+        run: node tools/rtf-wasm/wasm-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rtf-wasm-node-package
+          path: artifacts/rtf-wasm/
+          if-no-files-found: error
+          retention-days: 7
