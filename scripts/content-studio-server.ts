@@ -696,7 +696,7 @@ async function openPassportForHistory(passportId){
  passportRenderApplicability();
  passportRenderSubjectOptions();
  passportRenderManualFactOptions();
- passportRenderCopyLotOptions();
+ passportRenderCopyLotOptions(true);
  if(passportArtifactId)document.getElementById("passport-download-original").href="/api/property-passport/"+encodeURIComponent(passportId)+"/artifacts/"+encodeURIComponent(passportArtifactId);
  else document.getElementById("passport-download-original").removeAttribute("href");
  passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+".";
