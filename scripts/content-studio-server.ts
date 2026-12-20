@@ -2754,8 +2754,14 @@ const server = createServer(async (req, res) => {
       let cacheHitCount = recoveredRun?.cacheHitCount ?? 0;
       let lastSafeCheckpoint: Record<string, unknown> = previousCheckpoint;
       const fetchMetrics = {
-        onCacheHit: () => { cacheHitCount += 1; },
-        onNetworkFetch: () => { fetchCount += 1; },
+        onCacheHit: async () => {
+          cacheHitCount += 1;
+          if (propertyResearchStore) await propertyResearchStore.touchRun(runId);
+        },
+        onNetworkFetch: async () => {
+          fetchCount += 1;
+          if (propertyResearchStore) await propertyResearchStore.touchRun(runId);
+        },
       };
       const researchRun = {
         runId,
