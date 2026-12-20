@@ -8,7 +8,7 @@ import type {
 } from "../../domain/property-passport.js";
 import { toPassportFactCandidate } from "./passport-candidate-adapter.js";
 import { discoverRelevantPages, type DiscoveredPageCandidate } from "./page-discovery.js";
-import { fetchPublicHtml, validatePublicHttpUrl, type SafeHtmlFetchOptions } from "./safe-http-fetcher.js";
+import { fetchPublicHtml, validatePublicHttpUrl, type SafeHtmlFetchOptions, type SafeHtmlFetchResponse } from "./safe-http-fetcher.js";
 import { extractStructuredPropertyPage, type StructuredPageExtraction } from "./structured-page-extractor.js";
 
 export interface DeveloperPageAssignment {
@@ -20,7 +20,7 @@ export interface DeveloperCollectorOptions {
   source: PassportSource;
   observedAt: string;
   /** Caller-controlled identity mapping. HTML hints and anchor labels never assign passport scope. */
-  assignPage: (page: { url: string; title?: string; discovery?: DiscoveredPageCandidate }) => DeveloperPageAssignment | undefined;
+  assignPage: (page: { url: string; title?: string; discovery?: DiscoveredPageCandidate; extraction?: StructuredPageExtraction }) => DeveloperPageAssignment | undefined;
   /** Explicit scope for the seed page only; discovered pages still require their own mapping. */
   seedPageAssignment?: DeveloperPageAssignment;
   onlyAssignedPages?: boolean;
@@ -29,6 +29,10 @@ export interface DeveloperCollectorOptions {
   maxHtmlPages?: number;
   fetchOptions?: SafeHtmlFetchOptions;
   artifactUploadedBy?: string;
+  /** Reuse an already safely fetched seed response to avoid fetching the same URL twice. */
+  seedPageSnapshot?: Pick<SafeHtmlFetchResponse, "finalUrl" | "body" | "bodyBytes" | "contentType">;
+  /** In autonomous intake, accept only candidates whose structured entity type matches the assigned scope. */
+  strictSubjectHints?: boolean;
 }
 
 export interface CollectedDeveloperPage {
@@ -75,7 +79,7 @@ export async function collectDeveloperSiteCandidates(
     throw new Error("Seed URL must belong to the registered developer source origin.");
   }
   const fetchOptions = { ...options.fetchOptions, allowedOrigins: [registeredOrigin] };
-  const seed = await fetchPublicHtml(seedUrl, fetchOptions);
+  const seed = options.seedPageSnapshot ?? await fetchPublicHtml(seedUrl, fetchOptions);
   const discovered = discoverRelevantPages(seed.body, seed.finalUrl, { maxCandidates: 40 });
   const htmlPages = discovered.filter((page) => page.kind === "HTML_PAGE").slice(0, maxHtmlPages);
   const discoveredDocuments = discovered.filter((page) => page.kind === "DOCUMENT_CANDIDATE");
@@ -163,6 +167,7 @@ export async function collectDeveloperSiteCandidates(
           url: page.url,
           ...(extraction.pageTitle ? { title: extraction.pageTitle } : {}),
           ...(page.discovery ? { discovery: page.discovery } : {}),
+          extraction,
         });
     if (!assignment) {
       skipped.push({ url: page.url, reason: "No explicit passport subject/scope assignment was provided." });
@@ -183,7 +188,10 @@ export async function collectDeveloperSiteCandidates(
     rawArtifacts.push({ artifactId, content: page.bodyBytes });
     if (!assignment) continue;
 
-    for (const candidate of extraction.candidates) {
+    const scopedCandidates = options.strictSubjectHints
+      ? extraction.candidates.filter((candidate) => candidate.subjectHint === assignment.scope)
+      : extraction.candidates;
+    for (const candidate of scopedCandidates) {
       try {
         const evidenceId = options.createId("evidence");
         const locatorKind = candidate.strategy === "JSON_LD" ? "JSON_PATH" : "CSS_SELECTOR";
