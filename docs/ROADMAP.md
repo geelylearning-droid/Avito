@@ -176,12 +176,9 @@ The passport upload control accepts up to 10 DOCX files in one selection (each u
 
 The official-site collector downloads up to three discovered same-origin DOCX documents per run (5 MiB per file), validates their ZIP signature, and persists the original bytes as passport upload artifacts with source URL, SHA-256, filename and uploader metadata. The latest downloaded DOCX is selected and its existing extraction workflow is invoked automatically after collection. PDF and other document links remain discoverable but are not downloaded or parsed by this DOCX increment. Assignment-only follow-up runs do not redownload documents.
 
+### Форматы документов в MVP — решение владельца, 2026-12-20
 
-## PDF passport ingestion — implementation checkpoint (2026-12-20)
-
-A PDF text-only path is now being connected to the existing passport document workflow. The implementation package adds isolated PDF.js extraction, page/line locators, explicit value-to-subject mapping, original-byte storage with SHA-256 metadata, stored-document re-extraction and DRAFT version persistence. DOCX and PDF share the passport UI controls; PDF uploads are limited to 10 MiB and 100 pages. Scanned pages are surfaced as requiring OCR; OCR is deliberately not included. All imported facts remain CANDIDATE.
-
-**Verification status:** implementation and regression tests are being committed; the previous parser-only CI run exposed a worker heap limit that is being increased. Do not mark PDF workflow accepted until the new CI run passes and a browser/PostgreSQL operator flow has been exercised. XLSX remains deferred.
-
-
-**Verified repository checkpoint — commit `8901a0f`:** GitHub Actions CI passed on 2026-12-20 (1,264 tests passed, 1 skipped, 0 failed; TypeScript and repository sanity passed). Security scan also passed. The PDF upload, stored-artifact re-extraction, explicit mapping and CANDIDATE persistence paths are covered by automated tests. Browser interaction with real materials and live PostgreSQL restart/persistence acceptance remain unverified; this is a repository-level verified implementation, not a production release claim.
+- DOCX остаётся основным редактируемым форматом входных материалов; существующий сбор с сайтов застройщиков и паспортный разбор DOCX сохраняются.
+- RTF — следующий формат для реализации. Он должен проходить тот же сквозной путь: загрузка оригинала, извлечение текста и таблиц, явное сопоставление фрагментов с объектом и полем, сохранение исходника и кандидатов фактов с происхождением.
+- PDF исключён из MVP. PDF-поддержка не должна присутствовать в интерфейсе, API или паспортном разборе до отдельного решения владельца. Возвращаться к ней имеет смысл только если реальные материалы застройщиков регулярно доступны исключительно в PDF; тогда рассматривать PDF как формат извлечения источника, а не редактируемый рабочий документ.
+- XLSX остаётся отложенным.

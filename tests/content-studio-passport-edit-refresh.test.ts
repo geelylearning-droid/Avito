@@ -219,7 +219,7 @@ test("DOCX upload and mapping stay bound to the initiating passport, version and
   const mapStart = source.indexOf('passportMapButton.addEventListener("click"');
   const upload = source.slice(uploadStart, mapStart);
   assert.ok(upload.includes("const requestedPassportId=passportWorkspaceState.passportId,expectedVersion=passportWorkspaceState.version"), "DOCX upload must capture passport ID and version before reading the file");
-  assert.ok(upload.includes("const endpoint=file.name.toLowerCase().endsWith(\'.pdf\')?\'pdf\':\'docx\'") && upload.includes("encodeURIComponent(requestedPassportId)+\'/\'+endpoint"), "DOCX/PDF upload must target the captured passport through its selected format endpoint");
+  assert.ok(upload.includes('encodeURIComponent(requestedPassportId)+\'/docx\''), "DOCX upload must target the captured passport");
   assert.ok(upload.includes("contentBase64,expectedVersion"), "DOCX upload must send the captured expected version");
   assert.ok(upload.includes("passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion"), "late upload responses must not replace a switched or advanced passport");
   assert.ok(upload.includes("passportWorkspaceState?.version!==data.version.version)return;"), "post-extraction UI updates must remain bound to the created version");

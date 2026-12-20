@@ -75,13 +75,3 @@
 5. Consider OCR only after measuring the proportion of scanned pages and the extraction failure rate on rights-cleared sample documents.
 
 **Current status:** audit only. No package was installed, no parser code was added, no PDF/XLSX file was ingested, and no production acceptance is claimed.
-
-
-## PDF implementation update — 2026-12-20
-
-The selected PDF.js approach has moved from design into the passport ingestion implementation. The current slice includes a dedicated Worker, bounded text extraction, page-addressable locators, original PDF artifact persistence, explicit field/scope/subject mapping, stored-artifact re-extraction and candidate-fact versioning. The operator UI/API accepts PDF alongside DOCX; scanned pages are identified but not OCR-processed. PDF bytes retain SHA-256 and original storage metadata. Every mapped value remains CANDIDATE.
-
-The first parser-only CI run passed TypeScript but exposed worker out-of-memory failures in two PDF extraction tests at the initial 160 MiB old-generation cap. The worker cap has been raised to 512 MiB (young generation 64 MiB), while page/item/text/time bounds remain in place. The follow-up CI run is the verification gate. This is not yet a browser/live-database acceptance claim. XLSX remains deferred pending its separate dependency and format-safety decision.
-
-
-**Verification result — 2026-12-20:** commit `8901a0f7ffabac3326fa4aeba26a20a7cbce6ea3` passed CI: TypeScript, repository sanity, 1,264 tests passed, 1 skipped, 0 failed. Security scan passed. PDF parser, PDF-to-passport ingestion, stored-PDF mapping and PDF field suggestions are covered by automated tests. Browser/operator acceptance with real developer PDFs and live PostgreSQL persistence remains outstanding. The 512 MiB worker old-generation cap resolved the earlier parser-worker OOM failures.
