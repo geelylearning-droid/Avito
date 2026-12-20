@@ -232,7 +232,7 @@ Asset lifecycle statuses are separate from passport fact statuses and publicatio
 
 ### Readiness gate
 
-A magnet is READY only when:
+For optional secondary magnets, READY means:
 - the target project/building/LOT identity is correct;
 - all factual claims are supported by usable facts within exact scope and freshness;
 - dynamic price, availability, mortgage and promotion data have current checks;
@@ -242,7 +242,7 @@ A magnet is READY only when:
 - channel, delivery process and realistic SLA are confirmed;
 - material caveats and exclusions are visible.
 
-For NEW_BUILD, the detailed ЖК presentation CTA is mandatory even when no asset metadata is attached; its preparation and delivery belong to the owner. Do not invent its contents or timing. For all other optional magnets, omit unsupported deliverables and use only a truthful available next step. Missing optional assets never mark a draft NOT_READY or block generation, editing, saving or export.
+The readiness checklist above applies only to optional secondary magnets. For every selling NEW_BUILD listing, the detailed ЖК presentation CTA is mandatory even when no asset metadata is attached; its preparation and delivery belong to the owner. The generator must not inspect presentation readiness, invent its contents or promise timing. For all other optional magnets, omit unsupported deliverables and use only a truthful available next step. Missing optional assets never mark a draft NOT_READY or block generation, editing, saving or export.
 
 ## 7. Avito delivery profile
 
