@@ -525,3 +525,11 @@ The history and editor screens no longer ask the manager to approve, reject or r
 - Regression coverage also verifies that historical reopening does not consult publication status to enable or disable export.
 - CI run [50608146044](https://github.com/geelylearning-droid/Avito/actions/runs/50608146044) completed successfully; security scan [50608146136](https://github.com/geelylearning-droid/Avito/actions/runs/50608146136) completed successfully.
 - This is repository-level HTTP, persistence and source-level UI evidence. It does not prove actual browser clipboard behavior, real Avito field placement, live model quality or operator acceptance; those remain explicitly unverified.
+
+## Owner workflow simplification — 2026-12-20
+
+- Removed passport-wide manager approval from the visible operator journey. The legacy panel remains hidden for compatibility; generation, edit/save and export continue without it.
+- Renamed the main result step from "review and export" to "edit and export". Optional buyer-offer attachment now explicitly states that it does not affect the ability to create, save or export a listing.
+- No fact-provenance behavior or source-backed claim handling was weakened; the change removes a redundant manager-facing approval step, not data grounding.
+- Regression coverage: primary workflow ordering and visibility assertions, plus existing passport generation and export suites.
+- CI run [50608791006](https://github.com/geelylearning-droid/Avito/actions/runs/50608791006) completed successfully (typecheck, 1,217 tests, repository sanity); security scan [50608791011](https://github.com/geelylearning-droid/Avito/actions/runs/50608791011) completed successfully.
