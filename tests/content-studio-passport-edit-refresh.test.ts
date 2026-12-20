@@ -487,6 +487,16 @@ test("owner-controlled passport export is independent of acceptance, manager dec
   const openStart = source.indexOf('const openButton=target.closest("button[data-open-passport-editor]")');
   const openEnd = source.indexOf("function diffParts", openStart);
   const openHandler = source.slice(openStart, openEnd);
+test("historical listing editor keeps its source apartment even when it is absent from the latest passport", () => {
+  const handlerStart = source.indexOf('const openButton=target?.closest("button[data-open-passport-editor]")');
+  const handlerEnd = source.indexOf('function diffParts', handlerStart);
+  const handler = source.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes('historicalLotOption.value=meta.selectedLotId'), "the original apartment must remain selectable from saved listing lineage");
+  assert.ok(handler.includes('historicalLotOption.textContent="Исходная квартира из сохранённой версии"'), "the fallback option must be clearly identified");
+  assert.ok(!handler.includes("lotExists"), "removing a lot from the latest passport must not block editing its historical listing");
+  assert.ok(!handler.includes("отсутствует в текущей версии паспорта"), "the editor must not reject a valid historical source");
+});
+
 test("older passport-backed drafts can be saved without a current-snapshot or readiness gate", () => {
   const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")');
   const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/synthetic-demo")', routeStart);
