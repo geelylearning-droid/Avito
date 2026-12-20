@@ -69,7 +69,7 @@ test("saving a new edit version clears stale diagnostics from the previous versi
 
 
 test("reopening a saved passport version restores its source context onto the edit card", () => {
-  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-passport-source-current="\'');
+  const historyStart = source.indexOf('results.innerHTML=\'<article class="result"  data-export-saved-title="\'');
   assert.ok(historyStart >= 0, "history editor card must be rendered");
   const historyCard = source.slice(historyStart, historyStart + 1800);
   for (const [attribute, metadata] of [
@@ -98,7 +98,7 @@ test("full Avito export uses characteristics stored on the exact content version
   const structuredCard = source.slice(structuredCardStart, structuredCardEnd);
   assert.ok(structuredCard.includes("data-selected-lot-id=") && structuredCard.includes("esc(data.selectedLotId)"),
     "the separate structured-characteristics export card must carry its own selected-lot context");
-  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-passport-source-current="\'');
+  const historyStart = source.indexOf('results.innerHTML=\'<article class="result"  data-export-saved-title="\'');
   const historyCard = source.slice(historyStart, historyStart + 2200);
   assert.ok(historyCard.includes("meta.displayedCharacteristics||[]"), "reopened historical versions must restore their saved characteristics");
   const copyStart = source.indexOf('const value=kind==="title"');
@@ -110,7 +110,7 @@ test("full Avito export uses characteristics stored on the exact content version
 
 
 test("reopened passport version restores a complete export and saved-version status", () => {
-  const historyStart = source.indexOf('results.innerHTML=\'<article class="result" data-passport-source-current="\'');
+  const historyStart = source.indexOf('results.innerHTML=\'<article class="result"  data-export-saved-title="\'');
   const historyEnd = source.indexOf('document.getElementById("passport-copy-status")', historyStart);
   const historyCard = source.slice(historyStart, historyEnd);
   assert.ok(historyCard.includes("data-version-export-status"), "reopened versions must show their export status");

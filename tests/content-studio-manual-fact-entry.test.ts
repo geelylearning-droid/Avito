@@ -31,7 +31,7 @@ test("manual fact API is version-bound and stores a candidate before manager rev
 
 test("manual fact controls initialize for both passport reopen paths and refresh when inventory changes", () => {
   const historyStart = source.indexOf("async function openPassportForHistory");
-  const historyEnd = source.indexOf("function passportPublicationStatus", historyStart);
+  const historyEnd = source.indexOf("function passportExportStatusText", historyStart);
   assert.ok(source.slice(historyStart, historyEnd).includes("passportRenderManualFactOptions()"));
   const directStart = source.indexOf('document.getElementById("passport-open").addEventListener');
   const directEnd = source.indexOf('passportCreateButton.addEventListener', directStart);
