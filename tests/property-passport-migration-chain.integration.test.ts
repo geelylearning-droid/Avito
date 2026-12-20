@@ -769,36 +769,17 @@ test("full migration chain installs cleanly and passport registry is immutable/i
             : !!claim.provenance.applicabilityRelationId)),
           "each generated claim must preserve its original passport scope and evidence, with explicit applicability for inherited facts");
 
-        const editLotProperty: Property = {
-          ...generated.input!.property,
-          id: lotOneId,
-          complex: "Synthetic multi-phase complex",
-          areaM2: 42.6,
-          provenance: { area: { source: "operator", sourceRecordId: "SYN-LOT-AREA",
-            observedAt: createdAt, evidenceReference: "evidence-area" } },
-        };
-        const approvedEditSourceId = randomUUID();
-        const approvedEditSource: ContentVersion = {
-          ...generated.variants[0]!.content,
-          id: approvedEditSourceId,
-          title: "Approved source title",
-          description: "Approved source description.",
-          generator: {
-            ...generated.variants[0]!.content.generator,
-            provider: "test", model: "fixture",
-            passportId: multiPhasePassportId, passportVersion: 6, selectedLotId: lotOneId,
-            angle: "FACT_FIRST", constructionStage: "UNDER_CONSTRUCTION",
-            displayedCharacteristics: [...(generated.input?.displayedCharacteristics ?? [])],
-          },
-          complianceStatus: "PASSED",
-          createdAt,
-        };
-        assert.equal(await store.saveDraft(editLotProperty, [approvedEditSource]), true);
+        // Continue the same HTTP-generated primary draft through the edit route:
+        // no synthetic replacement version or alternate persistence path is used.
+        const approvedEditSourceId = httpPrimaryDraft.id;
+        const persistedSourceBeforeEdit = (await store.listVersions(lotOneId))
+          .find(item => item.id === approvedEditSourceId);
+        assert.ok(persistedSourceBeforeEdit, "the HTTP-generated primary draft must be the edit source");
         const sourceDecision = await store.recordOperatorReview({
           contentVersionId: approvedEditSourceId,
           decision: "APPROVED",
-          rationale: "Исходная версия одобрена до редактирования.",
-          reviewerLabel: "Synthetic HTTP manager",
+          rationale: "Зафиксировано решение владельца для исходной версии.",
+          reviewerLabel: "Synthetic HTTP owner",
         });
         assert.equal(sourceDecision.decision, "APPROVED");
 
@@ -822,7 +803,8 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         const editedLotHistory = await store.listVersions(lotOneId);
         const unchangedSource = editedLotHistory.find(item => item.id === approvedEditSourceId);
         const successor = editedLotHistory.find(item => item.id === successfulEditBody.versionId);
-        assert.equal(unchangedSource?.title, "Approved source title");
+        assert.equal(unchangedSource?.title, httpPrimaryDraft.title);
+        assert.equal(unchangedSource?.description, httpPrimaryDraft.description);
         assert.equal(unchangedSource?.operatorReview?.decision, "APPROVED");
         assert.ok(successor, "the edited successor must be persisted in version history");
         assert.equal(successor?.title, "Re-reviewed successor title");
@@ -836,6 +818,8 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(successor?.generator?.passportVersion, 6);
         assert.equal(successor?.generator?.selectedLotId, lotOneId);
         assert.equal(successor?.generator?.constructionStage, "UNDER_CONSTRUCTION");
+        assert.deepEqual(successor?.generator?.displayedCharacteristics, httpGenerationBody.displayedCharacteristics,
+          "editing the HTTP-generated primary draft must preserve its exact structured Avito characteristics");
         assert.equal(successor?.passportSourceCurrent, true);
 
         // The saved successor is exportable without an approval or review step.
