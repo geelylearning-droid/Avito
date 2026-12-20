@@ -213,3 +213,36 @@ test("run heartbeat refreshes updated_at only while the run is active", async ()
   assert.match(pool.client.calls[0]?.sql ?? "", /updated_at=\$2/);
   assert.deepEqual(pool.client.calls[0]?.params, ["run-active", now]);
 });
+
+
+test("startOrClaimRun reclaims a RUNNING run only after its heartbeat expires", async () => {
+  const pool = new FakePool();
+  const store = new PostgresPropertyResearchStore(pool as never, () => new Date("2026-12-21T12:00:00Z"));
+  pool.client.rows = [{
+    run_id: "run-abandoned",
+    passport_id: null,
+    input_kind: "PUBLIC_URL",
+    input_value: "https://example.org/project",
+    status: "RUNNING",
+    checkpoint: { phase: "COLLECTING" },
+    resolved_complex_name: null,
+    resolved_city: null,
+    source_count: 1,
+    fetch_count: 3,
+    cache_hit_count: 1,
+    updated_at: "2026-12-21T11:50:00Z",
+  }];
+  const result = await store.startOrClaimRun({
+    runId: "run-new",
+    inputKind: "PUBLIC_URL",
+    inputValue: "https://example.org/project",
+    status: "RUNNING",
+    checkpoint: { phase: "STARTED" },
+    sourceCount: 0,
+    fetchCount: 0,
+    cacheHitCount: 0,
+  }, new Date("2026-12-21T11:58:00Z"));
+  assert.equal(result.disposition, "RECOVERED");
+  assert.equal(result.run.runId, "run-abandoned");
+  assert.equal(result.run.status, "RUNNING");
+});
