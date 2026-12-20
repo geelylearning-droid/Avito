@@ -1319,7 +1319,7 @@ test("synthetic Buyer Brief comparison forwards two distinct buyer scenarios wit
 
   assert.equal(results.every((result) => result.status === "READY_TO_GENERATE"), true);
   assert.deepEqual(results.map((result) => result.variants.length), [1, 1]);
-  assert.equal(observed.length, 3);
+  assert.equal(observed.length, 2);
   assert.deepEqual(observed.map((entry) => entry.buyerBrief), briefs);
   assert.notDeepEqual(observed[0]?.buyerBrief, observed[1]?.buyerBrief);
   assert.deepEqual(observed[0]?.allowedFacts, {
@@ -1328,7 +1328,6 @@ test("synthetic Buyer Brief comparison forwards two distinct buyer scenarios wit
     availability: "AVAILABLE",
   });
   assert.deepEqual(observed[1]?.allowedFacts, observed[0]?.allowedFacts);
-  assert.deepEqual(observed[2]?.allowedFacts, observed[0]?.allowedFacts);
   const generatedDescriptions = results.map((result) =>
     result.variants.map((variant) => variant.content.description).join("\\n"),
   );
