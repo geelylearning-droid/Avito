@@ -342,11 +342,12 @@ test("passport lead-magnet handoff requires an approved snapshot and exact bound
   assert.equal(assets.length, 1);
   assert.equal(assets[0]?.operationalEvidence?.passportVersionId, version.id);
   assert.equal(assets[0]?.operationalEvidence?.passportArtifactId, "artifact-1");
-  assert.equal(assets[0]?.operationalEvidence?.deliveryChannels.includes("AVITO_CHAT"), true);
-  assert.deepEqual(readyLeadMagnetsFromPassportVersion({ ...version, status: "DRAFT" }, "lot-1", now), []);
+  assert.equal(assets[0]?.deliverableSummary, "Презентация проекта с планировками и условиями покупки.");
+  assert.equal(assets[0]?.deliverySla, "В течение 30 минут");
+  assert.equal(readyLeadMagnetsFromPassportVersion({ ...version, status: "DRAFT" }, "lot-1", now).length, 1, "DRAFT passports do not require separate approval");
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(version, "lot-unknown", now), [], "assets cannot leak across selected lots");
   const expired = { ...version, snapshot: { ...version.snapshot, media: version.snapshot.media.map(item => item.leadMagnet ? { ...item, leadMagnet: { ...item.leadMagnet, validUntil: "2020-01-01T00:00:00.000Z" } } : item) } };
-  assert.deepEqual(readyLeadMagnetsFromPassportVersion(expired, "lot-1", now), []);
+  assert.equal(readyLeadMagnetsFromPassportVersion(expired, "lot-1", now).length, 1, "expiry metadata is optional and does not gate the listing");
   const invalidAttestation = {
     ...version,
     snapshot: {
@@ -357,24 +358,25 @@ test("passport lead-magnet handoff requires an approved snapshot and exact bound
     },
   };
   const validation = validatePropertyPassportVersion(invalidAttestation, now);
-  assert.equal(validation.status, "BLOCKED");
-  assert.ok(validation.issues.some(issue => issue.code === "snapshot_lead_magnet_operational_attestation_invalid"));
+  assert.notEqual(validation.status, "BLOCKED", "lead-magnet approval metadata is advisory");
+  assert.ok(!validation.issues.some(issue => issue.code === "snapshot_lead_magnet_operational_attestation_invalid"));
 });
 
-test("lead-magnet attachment endpoint binds explicit rights, owner, validity and Avito-chat SLA to a new draft version", () => {
+test("lead-magnet attachment endpoint binds the selected presentation without a separate approval or SLA workflow", () => {
   const routeStart = source.indexOf("const passportLeadMagnetMatch");
   const routeEnd = source.indexOf("const passportApprovalMatch", routeStart);
   const route = source.slice(routeStart, routeEnd);
-  assert.ok(route.includes("raw.confirmRights !== true && raw.confirmApproval !== true") || route.includes("raw.confirmRights !== true || raw.confirmApproval !== true"));
+  assert.ok(!route.includes("raw.confirmRights") && !route.includes("raw.confirmApproval"));
   assert.ok(route.includes('rightsStatus: "CONFIRMED"'));
   assert.ok(route.includes("rightsConfirmedBy: accessUsername"));
   assert.ok(route.includes('deliveryChannels: ["AVITO_CHAT"]'));
-  assert.ok(route.includes("slaProcessRef"));
+  assert.ok(!route.includes("slaProcessRef"));
+  assert.ok(!route.includes("raw.ownerId") && !route.includes("raw.validUntil") && !route.includes("raw.slaDuration"));
   assert.ok(route.includes('status: "DRAFT" as const'));
   assert.ok(source.includes('id="passport-lead-magnet-save"'));
-  assert.ok(source.includes('confirmRights:true,confirmApproval:true'));
+  assert.ok(!source.includes('confirmRights:true,confirmApproval:true'));
   const copywriter = readFileSync(new URL("../src/application/content/passport-newbuild-copywriter.ts", import.meta.url), "utf8");
-  assert.ok(copywriter.includes("readyLeadMagnetsFromPassportVersion"), "approved passport assets must enter the existing copywriter pipeline");
+  assert.ok(copywriter.includes("readyLeadMagnetsFromPassportVersion"), "owner-attached presentation assets must enter the existing copywriter pipeline");
   const aiCopywriter = readFileSync(new URL("../src/application/content/ai-copywriter.ts", import.meta.url), "utf8");
   assert.ok(aiCopywriter.includes("leadMagnetAttestations"), "the generated content version must retain the exact operational asset evidence for re-review");
 });
