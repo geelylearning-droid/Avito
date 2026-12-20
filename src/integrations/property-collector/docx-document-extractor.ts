@@ -26,7 +26,7 @@ export interface EditableDocumentBlock {
 }
 
 export interface EditableDocumentExtraction {
-  format: "DOCX" | "PDF";
+  format: "DOCX";
   blocks: EditableDocumentBlock[];
   warnings: string[];
   diagnostics: {

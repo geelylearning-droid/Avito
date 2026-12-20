@@ -1,7 +1,7 @@
 # Prior-art audit — editable document ingestion (DOCX / RTF)
 
-**Date:** 2026-12-18  
-**Decision:** DOCX was implemented first. RTF remains the next legacy editable-document candidate only after P1.12 manager acceptance. PDF and XLSX now have a separate prior-art/security review in `docs/audits/PDF_XLSX_EXTRACTION_PRIOR_ART_AUDIT.md`; they are not implemented. Do not implement a custom Office/RTF parser.
+**Date:** 2026-12-20  
+**Decision:** DOCX remains the implemented primary format. RTF is the next owner-approved editable format and must reuse the DOCX passport workflow. PDF is excluded from MVP by owner decision; no PDF parser is installed. XLSX remains deferred. Do not implement a custom Office/RTF parser.
 
 ## Requirements
 Preserve document order, heading hierarchy, paragraphs, lists, tables, hyperlinks and stable paragraph/table-cell locators. Extracted values remain CANDIDATE until reviewed. Importing creates observations linked to the uploaded artifact hash and never overwrites approved facts.
@@ -12,7 +12,7 @@ Selected: [mammoth.js](https://github.com/mwilliamson/mammoth.js) **1.13.1**, BS
 Guardrails: DOCX is a ZIP container, so bound compressed/uncompressed size, entry count and per-entry size; reject path traversal, encrypted/ZIP64 archives and excessive compression ratios before parsing. Mammoth runs in a worker with memory and wall-clock limits, `externalFileAccess: false`, embedded style maps disabled and image embedding suppressed. Its generated HTML is parsed with [parse5](https://github.com/inikulin/parse5) **8.1.1** (MIT); only text, table structure and HTTP(S) links are projected into application blocks. Raw HTML is never rendered. Table cells receive stable `table/row/cell` locators. Mammoth versions before 1.12.2 had a prototype-pollution advisory and versions before 1.12.3 had a style-map ReDoS advisory; 1.13.1 is beyond both fixed versions. parse5 versions before 8.1.1 had an uncaught-exception denial-of-service advisory; 8.1.1 is the patched release. Current-version scanners report no direct known vulnerabilities, but this is not a substitute for transitive dependency review.
 
 ## RTF — second priority
-Candidate: [rtf-parser](https://github.com/iarna/rtf-parser); exact release license and maintenance must be rechecked before adoption. Evaluate [rtf.js](https://github.com/tbluemel/rtf.js) only if the first candidate fails fixtures. Preserve paragraph/table boundaries where possible and surface unsupported controls or lossy structure as warnings. Bound input size and parsing time.
+Evaluation (2026-12-20): npm `rtf-parser@1.3.3` is ISC but last published in 2019, inactive, and explicitly does not support tables; rejected for the agency passport workflow. `rtf.js@3.0.9` is MIT and renders through a DOM-oriented API; it requires additional runtime integration and image-rendering features must remain disabled, so it is not selected for server-side extraction. The newer Rust `rtf-parser-tt` documents paragraph and table-cell separation and malformed-input errors, but it does not currently provide a maintained, ready-to-install Node/WASM package in the project runtime. Its upstream API/build integration must be validated before adoption. Do not silently flatten tables into plain text. No RTF dependency is installed yet.
 
 ## Integration decision
 1. DOCX first behind an application-owned `EditableDocumentExtractor` interface; parser-specific types stay outside the passport domain.
@@ -26,7 +26,7 @@ Candidate: [rtf-parser](https://github.com/iarna/rtf-parser); exact release lice
 9. PDF and XLSX are evaluated separately in `PDF_XLSX_EXTRACTION_PRIOR_ART_AUDIT.md`; no parser is installed by that audit. OCR remains deferred until scanned-page prevalence and text-extraction failures are measured. Do not add a new document database.
 
 ## Status
-Prior-art and architecture decision only. No package is installed and no DOCX/RTF runtime extraction is claimed yet.
+DOCX runtime extraction is implemented and CI-verified. RTF is owner-approved as the next format, but runtime implementation is not yet started because the evaluated Node packages either lack table support or require a DOM rendering stack. The next implementation step is to validate an isolated WASM build of the maintained table-aware parser against Russian text, Unicode escapes, paragraphs, tables, malformed files and unsupported binary controls. Do not mark RTF complete until upload, extraction, stored re-extraction, mapping and candidate persistence all pass.
 
 
 ## Cross-reference — PDF and XLSX
