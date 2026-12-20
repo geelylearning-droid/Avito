@@ -241,9 +241,6 @@ export async function fetchPublicHtml(
   if (allowedOrigins && !allowedOrigins.includes(currentUrl.origin)) {
     throw new Error("Requested URL is outside the configured allowed origins.");
   }
-  if (allowedOrigins && !allowedOrigins.includes(currentUrl.origin)) {
-    throw new Error("Requested URL is outside the configured allowed origins.");
-  }
   if (options.researchStore) {
     const cached = await options.researchStore.getFreshResponse(currentUrl.toString());
     if (cached) {
