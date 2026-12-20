@@ -44,6 +44,19 @@ test("derives a production lead magnet from an exact approved passport snapshot"
   assert.deepEqual(assets[0]?.operationalEvidence?.deliveryChannels, ["AVITO_CHAT"]);
 });
 
+test("does not expose video media as the primary NEW_BUILD offer", () => {
+  assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("APPROVED", { kind: "VIDEO" }), "lot-1", at), []);
+});
+
+test("prefers an exact-lot presentation over a complex-level presentation", () => {
+  const base = passport();
+  const complexMedia = base.snapshot.media[0]!;
+  const lotMedia = { ...complexMedia, id: "media-lot", subjectScope: "LOT" as const, subjectId: "lot-1", artifactId: "artifact-lot", displayLabel: "Презентация для конкретной квартиры" };
+  const version = { ...base, snapshot: { ...base.snapshot, media: [complexMedia, lotMedia], artifacts: [...base.snapshot.artifacts, { ...base.snapshot.artifacts[0]!, id: "artifact-lot", storageRef: "artifact:artifact-lot" }] } } as unknown as PropertyPassportVersion;
+  const assets = readyLeadMagnetsFromPassportVersion(version, "lot-1", at);
+  assert.equal(assets[0]?.operationalEvidence?.passportMediaId, "media-lot");
+});
+
 test("does not expose DRAFT, expired or unproven-rights media as ready", () => {
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("DRAFT"), "lot-1", at), []);
   assert.deepEqual(readyLeadMagnetsFromPassportVersion(passport("APPROVED", {

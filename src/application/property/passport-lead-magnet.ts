@@ -29,7 +29,7 @@ export function readyLeadMagnetsFromPassportVersion(
       : media.subjectScope === "BUILDING"
         ? media.subjectId === selectedLot.buildingId
         : media.subjectId === selectedLotId;
-    if (!appliesToSelectedLot || media.rightsStatus !== "CONFIRMED" ||
+    if (media.kind !== "PRESENTATION" || !appliesToSelectedLot || media.rightsStatus !== "CONFIRMED" ||
         !media.rightsConfirmedBy?.trim() || !media.rightsConfirmedAt ||
         !Number.isFinite(Date.parse(media.rightsConfirmedAt)) ||
         Date.parse(media.rightsConfirmedAt) > Date.parse(asOf)) continue;
@@ -77,5 +77,14 @@ export function readyLeadMagnetsFromPassportVersion(
       result.push(asset);
     }
   }
-  return result;
+  // Prefer the most specific applicable presentation: LOT, then BUILDING, then COMPLEX.
+  const scopePriority = (asset: ReadyLeadMagnet): number => {
+    const mediaId = asset.operationalEvidence?.passportMediaId;
+    const media = version.snapshot.media.find((item) => item.id === mediaId);
+    return media?.subjectScope === "LOT" ? 3 : media?.subjectScope === "BUILDING" ? 2 : 1;
+  };
+  return result.sort((left, right) =>
+    scopePriority(right) - scopePriority(left) ||
+    left.title.localeCompare(right.title, "ru") ||
+    (left.operationalEvidence?.passportMediaId ?? "").localeCompare(right.operationalEvidence?.passportMediaId ?? ""));
 }

@@ -102,7 +102,6 @@ function assetMatchesCopy(asset: ReadyLeadMagnet, description: string): boolean 
   const text = description.toLocaleLowerCase("ru");
   if (asset.kind === "PRESENTATION") return /презентац/i.test(text);
   if (asset.kind === "PAYMENT_CALCULATION") return /расч[её]т[^.!?\n]{0,40}(?:платеж|платёж)|расч[её]т платеж/i.test(text);
-  if (asset.kind === "VIDEO") return /видео(?:обзор|показ|тур)?/i.test(text);
   return false;
 }
 
@@ -149,7 +148,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const readyAssets = (input.leadMagnetAssets ?? []).filter((asset) =>
     isOperationallyReadyLeadMagnet(asset, asOf) &&
     isLeadMagnetBoundToPassportVersion(asset, input.passportVersion) &&
-    ["PRESENTATION", "PAYMENT_CALCULATION", "VIDEO"].includes(asset.kind));
+    ["PRESENTATION", "PAYMENT_CALCULATION"].includes(asset.kind));
   const selectedAsset = readyAssets.find((asset) => assetMatchesCopy(asset, description));
   // The SLA is verified against the configured lead-magnet asset below. Exclude
   // this operational promise from property-fact numeric matching so e.g. "15
