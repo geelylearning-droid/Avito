@@ -96,3 +96,8 @@ These are staged product capabilities, not reasons to build disconnected scaffol
 
 - The passport copywriter may read existing persisted conversion observations and use only exact-segment, threshold-qualified observational hypotheses as an internal editorial tie-breaker. This does not create causal claims, manager A/B tasks, publication actions or a new learning store.
 - Closed-deal / contribution-margin attribution remains separate and is not inferred from view-to-contact observations. Do not declare a validated ICP from listing conversion signals alone.
+
+
+## Primary buyer offer — owner decision, 2026-12-20
+
+For NEW_BUILD, the system must select exactly one concrete buyer benefit rather than defaulting to a generic chat CTA. Owner-defined order: (1) detailed ЖК presentation or evidence-based Voronezh developer catalogue; (2) best currently available mortgage comparison/calculation; (3) real viewing booking. The system chooses; the manager does not choose offers or run A/B tests. In the current MVP, only the presentation is backed by an operational passport-media contract. It is selected automatically from the exact approved passport version, preferring LOT over BUILDING over COMPLEX scope. Video and generic files are not primary offers. Mortgage, catalogue and viewing must remain unavailable until their respective live evidence and fulfilment workflows are connected. If no qualifying offer exists, the listing remains NOT_READY. Never guarantee mortgage approval or promise an unconfirmed viewing slot.

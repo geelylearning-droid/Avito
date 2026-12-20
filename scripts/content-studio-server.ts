@@ -189,12 +189,12 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <p class="hint" id="passport-approval-status" aria-live="polite">Откройте паспорт, чтобы проверить возможность утверждения.</p>
       </div>
       <details class="result" style="margin-top:18px;padding:18px" id="passport-lead-magnet-panel">
-        <summary style="cursor:pointer;font-weight:700">Материал для покупателя — необязательно</summary>
-        <p class="hint">Откройте этот раздел, только если у вас уже есть готовый материал для отправки покупателю. Потребуются подтверждённые права, ответственный за выдачу и реальный SLA ответа в чате Avito. После сохранения создаётся новая DRAFT-версия, которую нужно утвердить отдельно.</p>
+        <summary style="cursor:pointer;font-weight:700">Основное предложение покупателю</summary>
+        <p class="hint">Для объявления о новостройке нужен один конкретный результат для покупателя. В текущем MVP через паспорт можно подтвердить подробную презентацию ЖК: права, ответственного, срок действия и SLA выдачи. Система сама выберет наиболее подходящую презентацию. Ипотечное сравнение и запись на просмотр станут доступными только после подключения проверяемых актуальных программ и реального расписания. После привязки материала создаётся новая DRAFT-версия паспорта, которую нужно утвердить отдельно.</p>
         <div class="field"><label for="passport-lead-magnet-artifact">Существующий артефакт</label><select id="passport-lead-magnet-artifact"><option value="">Откройте паспорт</option></select></div>
         <div class="field"><label for="passport-lead-magnet-subject">К какому объекту относится</label><select id="passport-lead-magnet-subject"><option value="">Откройте паспорт</option></select></div>
         <div class="twocol">
-          <div class="field"><label for="passport-lead-magnet-kind">Тип материала</label><select id="passport-lead-magnet-kind"><option value="PRESENTATION">Презентация</option><option value="UNIT_PLAN">Планировка</option><option value="VIDEO">Видео</option><option value="DOCUMENT">Документ</option><option value="OTHER">Другое</option></select></div>
+          <div class="field"><label for="passport-lead-magnet-kind">Тип материала</label><select id="passport-lead-magnet-kind"><option value="PRESENTATION">Подробная презентация ЖК</option></select></div>
           <div class="field"><label for="passport-lead-magnet-title">Название</label><input id="passport-lead-magnet-title" maxlength="200" placeholder="Например, презентация ЖК"></div>
         </div>
         <div class="twocol">
