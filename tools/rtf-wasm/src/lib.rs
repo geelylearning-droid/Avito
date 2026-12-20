@@ -22,7 +22,7 @@ mod tests {
 
     #[test]
     fn preserves_unicode_and_table_cell_boundaries() {
-        let source = br"{\rtf1\ansi Заголовок\par\trowd\cellx1000\cellx2000\pard\intbl Цена\cell 12500000 руб.\cell\row\trowd\cellx1000\cellx2000\pard\intbl Площадь\cell 82 м2\cell\row}";
+        let source = "{\\rtf1\\ansi Заголовок\\par\\trowd\\cellx1000\\cellx2000\\pard\\intbl Цена\\cell 12500000 руб.\\cell\\row\\trowd\\cellx1000\\cellx2000\\pard\\intbl Площадь\\cell 82 м2\\cell\\row}".as_bytes();
         let document = RtfDocument::from_bytes(source).expect("valid UTF-8 RTF");
         let text = document.get_text();
         assert!(text.contains("Заголовок"));
