@@ -1439,7 +1439,7 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
   passportRenderReviewCards(data.passport.facts||[]);
   passportRenderApplicability();
   passportRenderManualFactOptions();
-  passportRenderCopyLotOptions();
+  passportRenderCopyLotOptions(true);
   passportRenderDocxArtifactOptions();passportRenderLeadMagnetChoices();
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;
   passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+" · фактов "+(data.passport.facts||[]).length+".";
