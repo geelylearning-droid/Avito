@@ -1268,6 +1268,25 @@ async function passportRefreshFactRegistry(){
 }
 document.getElementById("passport-facts-refresh").addEventListener("click",passportRefreshFactRegistry);
 
+async function passportWriteClipboardText(value){
+ if(navigator.clipboard&&typeof navigator.clipboard.writeText==="function"){
+  try{await navigator.clipboard.writeText(value);return true;}catch{}
+ }
+ const fallback=document.createElement("textarea");
+ fallback.value=value;
+ fallback.setAttribute("readonly","");
+ fallback.style.position="fixed";
+ fallback.style.top="0";
+ fallback.style.left="-9999px";
+ document.body.appendChild(fallback);
+ fallback.focus();
+ fallback.select();
+ fallback.setSelectionRange(0,fallback.value.length);
+ let copied=false;
+ try{copied=document.execCommand("copy");}catch{}
+ fallback.remove();
+ return copied;
+}
 const passportCopyResults=document.getElementById("passport-copy-results");
 passportCopyResults.addEventListener("click",async(event)=>{
  const target=event.target instanceof Element?event.target:null;
@@ -1286,7 +1305,7 @@ passportCopyResults.addEventListener("click",async(event)=>{
    ].filter(Boolean).join("\n\n"):null;
   if(typeof value!=="string"||!value.trim())return;
   try{
-   await navigator.clipboard.writeText(value.trim());
+   const copied=await passportWriteClipboardText(value.trim());if(!copied)throw new Error("clipboard_unavailable");
    const previous=copyButton.textContent;copyButton.textContent="Скопировано";setTimeout(()=>{copyButton.textContent=previous||"Скопировать";},1400);
   }catch(error){
    const status=card?.querySelector("[data-passport-edit-status]");

@@ -43,7 +43,9 @@ test("passport copy actions copy visible fields without checking saved history o
   const handlerStart = source.indexOf('const passportCopyResults=document.getElementById("passport-copy-results")');
   const handlerEnd = source.indexOf('const button=target?.closest("button[data-passport-edit-save]")', handlerStart);
   const handler = source.slice(handlerStart, handlerEnd);
-  assert.ok(handler.includes('navigator.clipboard.writeText(value.trim())'), "copy must use the visible field values");
+  assert.ok(source.includes("async function passportWriteClipboardText(value)"), "copy must provide a compatibility helper");
+  assert.ok(source.includes('document.execCommand("copy")'), "copy must fall back when the Clipboard API is unavailable or denied");
+  assert.ok(handler.includes("passportWriteClipboardText(value.trim())"), "copy must use the visible field values through the compatibility helper");
   assert.ok(handler.includes('kind==="structured"'), "structured apartment characteristics must remain directly copyable");
   assert.ok(handler.includes('kind==="all"'), "the complete listing must remain directly copyable");
   assert.ok(!handler.includes("fetch("), "copy must not perform a server round trip");
