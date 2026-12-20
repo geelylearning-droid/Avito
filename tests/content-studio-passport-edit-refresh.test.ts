@@ -313,7 +313,7 @@ test("passport approval requires explicit manager confirmation and appends a val
 });
 
 
-test("passport lead-magnet handoff requires an approved snapshot and exact bound artifact", () => {
+test("passport lead-magnet handoff uses the exact bound artifact without separate approval", () => {
   const now = "2026-12-19T12:00:00.000Z";
   const version: PropertyPassportVersion = {
     id: "passport-v2-approved", passportId: "passport-1", version: 2, status: "APPROVED",
