@@ -738,6 +738,12 @@ test("ready lead-magnet assets reach the copywriter model boundary", async () =>
     deliverable: true,
     deliverySla: "в течение 10 минут",
     deliverableSummary: "планировку с размерами",
+    operationalEvidence: {
+      passportMediaId: "media-floor-plan",
+      passportArtifactId: "artifact-floor-plan",
+      assetLocator: "artifact:artifact-floor-plan",
+      sha256: "c".repeat(64),
+    },
   };
   let received: unknown;
   const model: CopywriterModel = {

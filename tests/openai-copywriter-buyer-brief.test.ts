@@ -111,7 +111,7 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /sequence of buyer decisions, not a pile of property facts/i);
     assert.match(request.instructions, /named person accepts responsibility for this exact lot/i);
     assert.match(request.instructions, /tangible intermediate information product/i);
-    assert.match(request.instructions, /exact asset is attached to the current passport version and its deliverable summary is supplied/i);
+    assert.match(request.instructions, /Do not condition this CTA on an attached asset, passport version, approval flag or delivery SLA/i);
     assert.match(request.instructions, /exact lot → practical use → honest limitations → building\/complex → location/i);
     assert.match(request.instructions, /ANGLE STRATEGY/i);
     assert.match(request.instructions, /must differ in the buyer argument and information order/i);
@@ -166,15 +166,14 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.ok(request);
   const payload = JSON.parse(request!.input) as { leadMagnetAssets: typeof asset[] };
   assert.deepEqual(payload.leadMagnetAssets, [asset]);
-  assert.match(request!.instructions, /leadMagnetAssets is supplied/i);
-  assert.match(request!.instructions, /owner-attached entry/i);
+  assert.match(request!.instructions, /Do not require a leadMagnetAssets entry for the presentation CTA/i);
+  assert.match(request!.instructions, /Use attached asset metadata only to describe optional secondary services/i);
   assert.match(request!.instructions, /CTA POLICY \(Avito-first\)/i);
   assert.match(request!.instructions, /Owner-defined hierarchy/i);
-  assert.match(request!.instructions, /Name its exact deliverable/i);
-  assert.match(request!.instructions, /No separate passport approval or SLA is required/i);
-  assert.match(request!.instructions, /Mention a delivery timeframe only when deliverySla is explicitly supplied/i);
+  assert.match(request!.instructions, /the owner is responsible for preparing and delivering/i);
+  assert.match(request!.instructions, /Do not claim specific presentation contents or delivery timing unless supplied/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
-  assert.match(request!.instructions, /missing offer setup never marks the copy NOT_READY/i);
+  assert.match(request!.instructions, /Missing presentation file setup never blocks drafting, editing, saving or export/i);
   assert.match(request!.instructions, /never guarantee bank approval/i);
   assert.match(request!.instructions, /built-in Avito chat/i);
   assert.match(request!.instructions, /WhatsApp\/Telegram\/another messenger/i);
@@ -451,10 +450,9 @@ test("missing buyer offer does not stop or mark a new-build copy not ready", asy
   assert.ok(request);
   const payload = JSON.parse(request!.input) as Record<string, unknown>;
   assert.equal("leadMagnetAssets" in payload, false, "the no-offer case must reach the model without a fabricated asset");
-  assert.match(request!.instructions, /still produce a complete, usable property listing/i);
-  assert.match(request!.instructions, /missing offer setup is never a reason to stop generation/i);
-  assert.match(request!.instructions, /truthful ordinary CTA/i);
-  assert.match(request!.instructions, /must not block drafting, editing, saving or export/i);
+  assert.match(request!.instructions, /mandatory presentation CTA never blocks generation, editing, saving or export/i);
+  assert.match(request!.instructions, /Missing presentation file setup never blocks drafting, editing, saving or export/i);
+  assert.match(request!.instructions, /exactly one clear, natural, specific CTA/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
 });
 
