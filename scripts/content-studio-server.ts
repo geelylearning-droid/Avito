@@ -953,7 +953,7 @@ function passportRenderMappingRows(blocks){
     const simpleLabelValueRow=rowCells.length===2&&rowCells.every(cell=>cell.text?.trim());
     for(const [index,cell] of cells.entries()){
      const labelCell=simpleLabelValueRow&&index===1?cells[0]:undefined;
-     items.push({locator:cell.locator,text:cell.text,kind:"Ячейка таблицы",...(labelCell?{context:labelCell.text,suggestion:suggestDocxPassportField(labelCell.text)}:{})});
+     items.push({locator:cell.locator,text:cell.text,kind:"Ячейка таблицы",isLabelCell:simpleLabelValueRow&&index===0,...(labelCell?{context:labelCell.text,suggestion:suggestDocxPassportField(labelCell.text)}:{})});
     }
    }
   }else if(block.text?.trim())items.push({locator:block.locator,text:block.text,kind:block.kind});
@@ -965,7 +965,8 @@ function passportRenderMappingRows(blocks){
   const matchingSubjects=suggestion?passportSubjectsForScope(suggestion.scope):[];
   const suggestedChoice=suggestion&&matchingSubjects.length===1?choices.find(choice=>choice.value===suggestion.scope+"|"+suggestion.fieldKey+"|"+matchingSubjects[0].id):undefined;
   const suggestionNote=suggestion?'<p class="hint">Предложение системы по подписи «'+esc(item.context)+'»: '+esc(suggestion.label)+'. '+(suggestedChoice?"Проверьте выбранное сопоставление перед сохранением.":"Выберите точный корпус или квартиру — система не угадывает объект.")+'</p>':(item.context?'<p class="hint">Подпись строки: '+esc(item.context)+'</p>':"");
-  return '<article class="result"><div class="result-top"><span class="angle">'+esc(item.kind)+'</span><span class="muted">'+esc(item.locator)+'</span></div>'+suggestionNote+'<p style="white-space:pre-wrap">'+esc(item.text)+'</p><select class="field" data-passport-mapping="'+index+'" data-locator="'+esc(item.locator)+'"><option value="">Не сопоставлять</option>'+choices.map(choice=>'<option value="'+esc(choice.value)+'" '+(suggestedChoice?.value===choice.value?"selected":"")+'>'+esc(choice.label)+'</option>').join("")+'</select></article>';
+  const mappingControl=item.isLabelCell?'<p class="hint">Подпись поля — только контекст, сопоставлять нужно значение.</p>':'<select class="field" data-passport-mapping="'+index+'" data-locator="'+esc(item.locator)+'"><option value="">Не сопоставлять</option>'+choices.map(choice=>'<option value="'+esc(choice.value)+'" '+(suggestedChoice?.value===choice.value?"selected":"")+'>'+esc(choice.label)+'</option>').join("")+'</select>';
+  return '<article class="result"><div class="result-top"><span class="angle">'+esc(item.kind)+'</span><span class="muted">'+esc(item.locator)+'</span></div>'+suggestionNote+'<p style="white-space:pre-wrap">'+esc(item.text)+'</p>'+mappingControl+'</article>';
  }).join("")||'<p class="muted">В документе не найдено текстовых фрагментов для сопоставления.</p>';
  passportMapButton.disabled=items.length===0||choices.length===0;
 }
