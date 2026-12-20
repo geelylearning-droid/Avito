@@ -416,7 +416,7 @@ function suggestedCopyForFact(fact: VerifiedPropertyFact): string {
 
 const BUYER_BRIEF_FACT_HINTS: readonly { pattern: RegExp; keys: readonly string[]; practicalQuestion: string }[] = [
   { pattern: /планировк|комнат|зон|пространств|спальн/i, keys: ["layout", "rooms", "areaM2", "kitchenAreaM2", "bedroomAreaM2"], practicalQuestion: "Как подтверждённые характеристики помогают оценить организацию пространства?" },
-  { pattern: /цен.{0,30}(?:за\s*(?:кв(?:адратн\w*)?\.?\s*)?м(?:етр)?|м²)|(?:за\s*(?:кв(?:адратн\w*)?\.?\s*)?м(?:етр)?|м²).{0,30}цен/i, keys: ["pricePerM2"], practicalQuestion: "Какова подтверждённая цена за квадратный метр и на какую общую стоимость она опирается?" },
+  { pattern: /цен.{0,30}(?:за\s*(?:кв(?:адратн[а-яё]*)?\.?\s*)?м(?:етр)?|м²)|(?:за\s*(?:кв(?:адратн[а-яё]*)?\.?\s*)?м(?:етр)?|м²).{0,30}цен/i, keys: ["pricePerM2"], practicalQuestion: "Какова подтверждённая цена за квадратный метр и на какую общую стоимость она опирается?" },
   { pattern: /площад|метраж|квадрат/i, keys: ["areaM2", "kitchenAreaM2"], practicalQuestion: "Соответствует ли подтверждённая площадь запросу покупателя?" },
   { pattern: /цен|стоим|бюджет|платеж/i, keys: ["priceRubles", "price"], practicalQuestion: "Какова актуальная подтверждённая стоимость объекта?" },
   { pattern: /ремонт|отделк|состояни|готовност/i, keys: ["renovation", "finish", "condition"], practicalQuestion: "Какое состояние объекта подтверждено осмотром или документами?" },
@@ -456,7 +456,7 @@ function analyzeBuyerBrief(
       const hint = BUYER_BRIEF_FACT_HINTS.find((entry) => entry.pattern.test(statement));
       let candidateKeys = hint?.keys ?? [];
       const normalizedStatement = statement.toLocaleLowerCase("ru");
-      if (/цен/.test(normalizedStatement) && /(?:за\s*(?:кв(?:адратн\w*)?\.?\s*)?м(?:етр)?|м²)/.test(normalizedStatement)) {
+      if (/цен/.test(normalizedStatement) && /(?:за\s*(?:кв(?:адратн[а-яё]*)?\.?\s*)?м(?:етр)?|м²)/.test(normalizedStatement)) {
         candidateKeys = ["pricePerM2"];
       } else if (/(?:площад|метраж|квадрат)/.test(normalizedStatement) && /кухн/.test(normalizedStatement)) {
         candidateKeys = ["kitchenAreaM2"];
@@ -635,7 +635,7 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
       // Priority follows the operator's actual statement, not every loosely
       // related fact key used by the broader evidence-matching hint.
       if (/лифт/.test(normalized) && !/этаж/.test(normalized)) keys = ["elevator"];
-      else if (/цен/.test(normalized) && /(?:за\s*(?:кв(?:адратн\w*)?\.?\s*)?м(?:етр)?|м²)/.test(normalized)) keys = ["pricePerM2"];
+      else if (/цен/.test(normalized) && /(?:за\s*(?:кв(?:адратн[а-яё]*)?\.?\s*)?м(?:етр)?|м²)/.test(normalized)) keys = ["pricePerM2"];
       else if (/планировк/.test(normalized)) keys = ["layout"];
       else if (/комнат/.test(normalized)) keys = ["rooms"];
       else if (/(?:площад|метраж|квадрат)/.test(normalized)) {
@@ -701,7 +701,7 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
     let keys = hint?.keys ?? [];
     // Keep broad evidence hints from turning into unrelated buyer priorities.
     if (/лифт/.test(statement.toLocaleLowerCase("ru")) && !/этаж/.test(statement.toLocaleLowerCase("ru"))) keys = ["elevator"];
-    else if (/цен/.test(statement.toLocaleLowerCase("ru")) && /(?:за\s*(?:кв(?:адратн\w*)?\.?\s*)?м(?:етр)?|м²)/.test(statement.toLocaleLowerCase("ru"))) keys = ["pricePerM2"];
+    else if (/цен/.test(statement.toLocaleLowerCase("ru")) && /(?:за\s*(?:кв(?:адратн[а-яё]*)?\.?\s*)?м(?:етр)?|м²)/.test(statement.toLocaleLowerCase("ru"))) keys = ["pricePerM2"];
     else if (/планировк/.test(statement.toLocaleLowerCase("ru"))) keys = ["layout"];
     else if (/комнат/.test(statement.toLocaleLowerCase("ru"))) keys = ["rooms"];
     else if (/(?:площад|метраж|квадрат)/.test(statement.toLocaleLowerCase("ru"))) {
