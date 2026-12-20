@@ -41,7 +41,6 @@ test("passport readiness remains informational while stale responses are ignored
   assert.ok(source.includes("let passportCopyReadinessBlocked=false,passportCopyReadinessRequest=0"), "preflight must start informational, not blocking");
   assert.ok(source.includes("const requestId=++passportCopyReadinessRequest"), "each refresh must get a request sequence");
   assert.ok(source.includes("if(requestId!==passportCopyReadinessRequest)return"), "stale responses must not overwrite the latest lot/stage state");
-  assert.ok(lines.some((line) => line.includes("passportCopyReadinessBlocked=false;")), "diagnostic results never set a generation blocker");
   assert.ok(source.includes("passportCopyReadinessBlocked=false;"), "a failed preflight must not block generation");
   assert.ok(!source.includes("||passportCopyReadinessBlocked;"), "generation completion must not depend on preflight");
   assert.ok(!source.includes("if(passportCopyReadinessBlocked){status.textContent="), "generation handler must not enforce the preflight as a gate");
