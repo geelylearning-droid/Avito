@@ -12,6 +12,8 @@ import { PostgresPropertyPassportStore } from "../src/infrastructure/db/postgres
 import type { PropertyPassportVersion } from "../src/domain/property-passport.js";
 import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
 import type { ContentVersion, Property } from "../src/domain/model.js";
+import { generateNewBuildVariantsFromLatestPassport } from "../src/application/content/passport-newbuild-copywriter.js";
+import type { CopywriterModel } from "../src/application/content/ai-copywriter.js";
 
 const baseUrl = process.env.TEST_DATABASE_URL?.trim();
 
@@ -686,34 +688,53 @@ test("full migration chain installs cleanly and passport registry is immutable/i
 
         // Successful HTTP edit/re-review against PostgreSQL: immutable source approval
         // remains attached to the original version and is never inherited by its successor.
+        const deterministicModel: CopywriterModel = {
+          async generate(input) {
+            const usedFactKeys = Object.keys(input.allowedFacts).slice(0, 3);
+            assert.ok(usedFactKeys.length > 0, "the selected lot must contribute verified facts to generation");
+            return input.requiredAngles.map((angle) => ({
+              angle,
+              title: "Квартира в выбранном корпусе",
+              description: "Объявление сформировано из подтверждённых фактов выбранной квартиры.",
+              usedFactKeys,
+            }));
+          },
+        };
+        const generated = await generateNewBuildVariantsFromLatestPassport(
+          passportStore,
+          deterministicModel,
+          { passportId: multiPhasePassportId, selectedLotId: lotOneId, constructionStage: "UNDER_CONSTRUCTION" },
+        );
+        assert.equal(generated.status, "READY_TO_GENERATE", JSON.stringify(generated.issues));
+        assert.equal(generated.variants.length, 3);
+        assert.equal(generated.variants[0]?.angle, "FACT_FIRST");
+        assert.ok(generated.variants[0]?.content.claims.length,
+          "the generated primary draft must retain claims grounded in passport facts");
+        assert.ok(generated.variants[0]?.content.claims.every(claim =>
+          claim.provenance.passportId === multiPhasePassportId &&
+          claim.provenance.passportVersion === 6 &&
+          claim.provenance.passportSubjectId === lotOneId),
+          "each generated claim must preserve exact passport, version and lot provenance");
+
         const editLotProperty: Property = {
-          ...property,
+          ...generated.input!.property,
           id: lotOneId,
           complex: "Synthetic multi-phase complex",
           areaM2: 42.6,
           provenance: { area: { source: "operator", sourceRecordId: "SYN-LOT-AREA",
             observedAt: createdAt, evidenceReference: "evidence-area" } },
         };
-        const approvedEditSourceId = randomUUID();
+        const approvedEditSourceId = generated.variants[0]!.content.id;
         const approvedEditSource: ContentVersion = {
-          id: approvedEditSourceId,
-          propertyId: lotOneId,
+          ...generated.variants[0]!.content,
           title: "Approved source title",
           description: "Approved source description.",
-          sellingPoints: [],
-          claims: [{
-            claim: "areaM2=42.6 м²",
-            provenance: { source: "operator", sourceRecordId: "SYN-LOT-AREA",
-              observedAt: createdAt, evidenceReference: "evidence-area" },
-          }],
           generator: {
-            provider: "test", model: "fixture", promptVersion: "http-edit-lineage-v1",
+            ...generated.variants[0]!.content.generator,
+            provider: "test", model: "fixture",
             passportId: multiPhasePassportId, passportVersion: 6, selectedLotId: lotOneId,
             angle: "FACT_FIRST", constructionStage: "UNDER_CONSTRUCTION",
-            newBuildAcceptance: {
-              status: "READY", score: 10, maximumScore: 10, threshold: 9,
-              hardBlockers: [], managerQuestions: [],
-            },
+            displayedCharacteristics: [...(generated.input?.displayedCharacteristics ?? [])],
           },
           complianceStatus: "PASSED",
           createdAt,
