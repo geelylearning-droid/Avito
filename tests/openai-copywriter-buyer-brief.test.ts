@@ -232,6 +232,80 @@ test("owner research can produce a separately labelled, source-linked buyer hypo
   assert.match(request!.instructions, /must never appear as a factual public claim/i);
 });
 
+test("OpenAI copywriter accepts a contextual Buyer Brief without an explicit buyer need", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({
+    output_text: JSON.stringify({
+      variants: [{
+        angle: "FACT_FIRST",
+        title: "Квартира 42 м²",
+        description: "Площадь квартиры — 42 м².",
+        usedFactKeys: ["areaM2"],
+        strategyMap: {
+          buyerNeed: null,
+          primaryArgument: "Подтверждённая площадь как основа сравнения",
+          supportingFactKeys: ["areaM2"],
+          objectionAddressed: null,
+          narrativeLogic: "Сначала показать точную площадь, затем оставить её для сравнения",
+        },
+      }],
+    }),
+  }), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    const variants = await model.generate({
+      allowedFacts: { areaM2: 42 },
+      requiredAngles: ["FACT_FIRST"],
+      buyerBrief: {
+        audienceContext: "Покупатель работает из дома",
+        situation: "Сравнивает несколько вариантов",
+        reportedStatements: ["Важно не переплачивать за лишнюю площадь"],
+      },
+    });
+    assert.equal(variants.length, 1);
+    assert.equal(variants[0]?.strategyMap?.buyerNeed, null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("OpenAI copywriter normalizes buyer-need and concern matching while preserving operator wording", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({
+    output_text: JSON.stringify({
+      variants: [{
+        angle: "FACT_FIRST",
+        title: "Квартира 42 м²",
+        description: "Площадь квартиры — 42 м².",
+        usedFactKeys: ["areaM2"],
+        strategyMap: {
+          buyerNeed: "найти квартиру с отдельной спальней!!!",
+          primaryArgument: "Отдельная спальня отвечает главному запросу",
+          supportingFactKeys: ["areaM2"],
+          objectionAddressed: "нужно проверить шумоизоляцию?",
+          narrativeLogic: "Сначала показать подтверждённый параметр, затем обозначить вопрос для проверки",
+        },
+      }],
+    }),
+  }), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+  const buyerBrief = {
+    primaryGoal: "Найти квартиру с отдельной спальней",
+    concerns: ["Нужно проверить шумоизоляцию"],
+  };
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    const variants = await model.generate({
+      allowedFacts: { areaM2: 42 },
+      requiredAngles: ["FACT_FIRST"],
+      buyerBrief,
+    });
+    assert.equal(variants[0]?.strategyMap?.buyerNeed, buyerBrief.primaryGoal);
+    assert.equal(variants[0]?.strategyMap?.objectionAddressed, buyerBrief.concerns[0]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("OpenAI copywriter rejects incomplete required angle sets", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async () => new Response(JSON.stringify({

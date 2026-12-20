@@ -54,11 +54,21 @@ These distilled rules are the runtime application of the repository's canonical 
           ...(input.buyerBrief?.concerns ?? []),
         ].filter((value): value is string => typeof value==="string" && value.trim().length>0);
         const concernOptions = input.buyerBrief?.concerns ?? [];
-        const buyerNeed = strategy.buyerNeed as string|null;
-        const objectionAddressed = strategy.objectionAddressed as string|null;
-        if(input.buyerBrief && (buyerNeed===null || !buyerNeedOptions.includes(buyerNeed))) continue;
-        if(!input.buyerBrief && buyerNeed!==null) continue;
-        if(objectionAddressed!==null && !concernOptions.includes(objectionAddressed)) continue;
+        const normalizeBriefValue = (value: string): string =>
+          value.toLocaleLowerCase("ru").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+        const rawBuyerNeed = strategy.buyerNeed as string|null;
+        const rawObjectionAddressed = strategy.objectionAddressed as string|null;
+        // The model may return harmless casing/punctuation differences. Resolve
+        // accepted values back to the operator's exact wording for stable lineage.
+        const buyerNeed = rawBuyerNeed === null ? null : buyerNeedOptions.find((value) =>
+          normalizeBriefValue(value) === normalizeBriefValue(rawBuyerNeed),
+        ) ?? null;
+        const objectionAddressed = rawObjectionAddressed === null ? null : concernOptions.find((value) =>
+          normalizeBriefValue(value) === normalizeBriefValue(rawObjectionAddressed),
+        ) ?? null;
+        if(rawBuyerNeed !== null && buyerNeed === null) continue;
+        if(!input.buyerBrief && rawBuyerNeed !== null) continue;
+        if(rawObjectionAddressed !== null && objectionAddressed === null) continue;
         variants.push({
           angle:v.angle as CopyVariant["angle"],
           title:v.title.trim(),
