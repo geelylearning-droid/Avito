@@ -79,8 +79,8 @@ test("opening or creating a passport refreshes the selected lot without retainin
   const createStart = source.indexOf("passportCreateButton.addEventListener");
   const createEnd = source.indexOf("passportUploadButton.addEventListener", createStart);
   const createHandler = source.slice(createStart, createEnd);
-  assert.ok(createHandler.includes("passportRenderCopyLotOptions()"), "creating a passport must not leave the previous passport's lot selected");
-  assert.ok(createHandler.indexOf("passportRenderCopyLotOptions()") < createHandler.indexOf("passportRefreshVersions()"), "new passport lot options must refresh immediately after workspace replacement");
+  assert.ok(createHandler.includes("passportRenderCopyLotOptions(true)"), "creating a passport must reset the previous passport's lot selection");
+  assert.ok(createHandler.indexOf("passportRenderCopyLotOptions(true)") < createHandler.indexOf("passportRefreshVersions()"), "new passport lot options must refresh immediately after workspace replacement");
 });
 
 
