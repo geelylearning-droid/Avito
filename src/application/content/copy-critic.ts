@@ -119,13 +119,19 @@ export function requiredNewBuildCopyAngles(
 ): CopyAngle[] {
   const angles: CopyAngle[] = ["FACT_FIRST"];
   const hasLifestyleEvidence = facts.some((fact) =>
-    isTrustedAngleFact(fact) &&
-    /(?:^kitchen(?:Living)?AreaM2$|^bedroom(?:One|Two)?AreaM2$|layout|storage|pantry|balcony|loggia|courtyard|yard|ceiling|window|terrace)/i.test(fact.key),
+    isTrustedAngleFact(fact) && (
+      /^(?:kitchen(?:Living)?AreaM2|bedroom(?:One|Two)?AreaM2|layout|storage|pantry|balcony|loggia|courtyard|yard|ceiling|window|terrace)$/i.test(fact.key) ||
+      /^lot\.(?:kitchen_area|bedroom_area|layout|storage|pantry|balcony|loggia|terrace|ceiling_height|window_view)$/i.test(fact.key) ||
+      /^complex\.courtyard$/i.test(fact.key) ||
+      /^building\.elevators?$/i.test(fact.key)
+    ),
   );
   if (hasLifestyleEvidence) angles.push("LIFESTYLE");
   const hasEntryParameter = facts.some((fact) =>
-    isTrustedAngleFact(fact) &&
-    /^(?:priceRubles|price|pricePerM2|purchaseCost|downPayment|equityContribution)$/i.test(fact.key),
+    isTrustedAngleFact(fact) && (
+      /^(?:priceRubles|price|pricePerM2|purchaseCost|downPayment|equityContribution)$/i.test(fact.key) ||
+      /^lot\.(?:price|price_per_m2|purchase_cost|down_payment|equity_contribution)$/i.test(fact.key)
+    ),
   );
   if (hasEntryParameter && buyerBriefSupportsInvestment(buyerBrief)) angles.push("INVESTMENT");
   return angles;
