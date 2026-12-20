@@ -34,11 +34,9 @@ export function rankReviewedVariants(variants: readonly ReviewedContent[]): Revi
     return criteria.length ? Math.min(...criteria.map((criterion) => criterion.score)) : 0;
   };
   return [...variants].sort((a, b) => {
-    // A hard blocker is an absolute disqualifier for the primary slot, not a late tie-break.
-    const aBlocked = (a.newBuildAcceptance?.hardBlockers.length ?? 0) > 0 ||
-      a.content.complianceStatus === "BLOCKED";
-    const bBlocked = (b.newBuildAcceptance?.hardBlockers.length ?? 0) > 0 ||
-      b.content.complianceStatus === "BLOCKED";
+    // Diagnostic acceptance findings never disqualify a draft from the primary slot.
+    const aBlocked = a.content.complianceStatus === "BLOCKED";
+    const bBlocked = b.content.complianceStatus === "BLOCKED";
     if (aBlocked !== bBlocked) return Number(aBlocked) - Number(bBlocked);
     const readiness = acceptanceRank(b.newBuildAcceptance?.status ?? "NEEDS_DATA") -
       acceptanceRank(a.newBuildAcceptance?.status ?? "NEEDS_DATA");
@@ -149,9 +147,8 @@ export async function createReviewedVariants(
           ...(input.passportVersion ? { passportVersion: input.passportVersion } : {}),
         })
       : undefined;
-    if (newBuildAcceptance && newBuildAcceptance.status !== "READY") {
-      content.complianceStatus = "BLOCKED";
-    }
+    // New Build Acceptance is an editorial diagnostic, not a permission gate.
+    // Keep its findings visible without preventing draft creation or export.
     return {
       angle: variant.angle,
       content,

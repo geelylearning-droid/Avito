@@ -367,7 +367,7 @@ export async function reviewSyntheticContentStudioEdit(input: {
   content.complianceStatus =
     critique.verdict === "BLOCK" ? "BLOCKED" :
     critique.verdict === "REVIEW" || critique.angleConformance?.status === "REVIEW" ? "REVIEW" : "PASSED";
-  if (newBuildAcceptance.status !== "READY") content.complianceStatus = "BLOCKED";
+  // Acceptance findings are shown as editorial guidance, not a publication gate.
   return {
     scenarioId: scenario.id,
     angle: input.angle,
@@ -378,6 +378,6 @@ export async function reviewSyntheticContentStudioEdit(input: {
     newBuildAcceptance,
     saved: false,
     published: false,
-    note: "Отредактированный текст повторно прошёл существующий Copy Critic и acceptance gate. Результат не сохраняется и не публикуется.",
+    note: "Отредактированный текст повторно оценён редактором. Результат не сохраняется и не публикуется.",
   };
 }

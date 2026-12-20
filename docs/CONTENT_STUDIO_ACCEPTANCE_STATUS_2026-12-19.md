@@ -14,7 +14,7 @@ This document separates implemented functionality from a completed manager accep
 - `POST /api/property-passport/review-edit` verifies passport/version/lot linkage, reruns the existing Copy Critic + New Build Acceptance pipeline without a second model-generation request, and saves a new content version.
 - Saved passport-backed versions can be reopened when their passport version is still current and the selected lot remains available.
 - Version history distinguishes editorial compliance, New Build Acceptance, and human operator decision.
-- Operator decisions are append-only. Server-side approval requires editorial compliance PASS and New Build Acceptance READY with no hard blockers.
+- Optional owner decisions are recorded against exact versions; they do not gate generation, saving or export.
 - Manager decisions use an inline history-card form. The reviewer label is an entered label, not identity verification.
 - Structured characteristics, title, and description have separate copy actions.
 
@@ -505,3 +505,10 @@ Verification note for the primary-offer package: commits `05c46af` and `0283f55`
 - These are complementary proofs, not one end-to-end positive acceptance path. They do not yet prove that a complete passport with an operational presentation produces New Build Acceptance READY, persists the generated content and its evidence through PostgreSQL, survives edit/re-review, receives an APPROVED decision for that exact successor, and exposes the same version's Avito export fields.
 - CI for current main commit `ed87d3903b4652fe23b21a19356be55e6d457745` completed successfully: repository sanity, TypeScript/tests and security scan. This confirms the current tests, not the missing positive lifecycle or browser/operator acceptance.
 - Next focused task: extend the existing deterministic lifecycle fixture with a clearly synthetic but contract-complete presentation attestation and exercise the real existing application pipeline. Keep production acceptance strict; synthetic evidence must remain isolated to the test database and must never be described as real fulfilment or publication readiness.
+
+
+## Owner direction: publication checks are advisory only — 2026-12-20
+
+The previous lead-magnet and publication-readiness gate direction is superseded. The system must not decide whether a listing may be exported or published. Missing presentation, missing operational offer, intake readiness, acceptance score and manager approval must not block generation, editing, saving or export. These reports remain optional editorial guidance. The owner decides whether to place the listing on Avito; placement remains manual.
+
+The implementation package removes the New Build Acceptance-to-BLOCKED coupling, removes the corresponding ranking penalty, removes the re-review intake downgrade, removes publication checks from export and reports export availability independently from the automated score. Technical protections against data exposure and data loss remain invisible product infrastructure, not publication controls.

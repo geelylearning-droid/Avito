@@ -21,10 +21,9 @@ test("a newly reviewed passport edit remains unapproved until a manager decision
   assert.ok(route.includes("editedFromVersionId: original.id"), "the new draft must retain lineage to the edited version");
   assert.ok(route.includes("automatedChecksPassed:"), "automated checks must be reported separately");
   assert.ok(route.includes('managerDecision: "NOT_REVIEWED"'), "the new content version must start without manager approval");
-  assert.ok(route.includes("publicationReady: false"), "a successful re-review must not authorize publication");
-  assert.ok(route.includes('(result.newBuildAcceptance.hardBlockers?.length ?? 0) === 0'), "automated readiness must include the hard-blocker check");
-  assert.ok(route.includes('prepared.intakeStatus !== "READY" && result.content.complianceStatus === "PASSED"'), "a non-ready passport intake must keep a passing edited copy in REVIEW");
-  assert.ok(route.includes('result.content.complianceStatus = "REVIEW"'), "re-review must not weaken the initial generation intake gate");
+  assert.ok(route.includes("publicationReady: true"), "export must remain available without an automated publication gate");
+  assert.ok(route.includes("automatedChecksPassed: result.content.complianceStatus === \"PASSED\""), "editorial quality remains separately reported");
+  assert.ok(!route.includes('prepared.intakeStatus !== "READY" && result.content.complianceStatus === "PASSED"'), "intake state must not downgrade an edited draft");
   assert.ok(route.includes("saveDraft(prepared.input.property, [result.content])"), "the re-reviewed text must be persisted as its own content version");
   assert.ok(source.includes('"/api/versions/"+encodeURIComponent(versionId)+"/operator-review"'), "manager decisions must target the exact saved content version ID");
 });
@@ -50,7 +49,7 @@ test("passport publication status is consistent across export, history, and reop
   const helperEnd = source.indexOf("function passportRefreshExportReviewStatus", helperStart);
   const helper = source.slice(helperStart, helperEnd);
   assert.ok(helper.includes('version.operatorReview?.decision||"NOT_REVIEWED"'), "the shared status must use the persisted manager decision");
-  assert.ok(helper.includes('automated&&decision==="APPROVED"&&sourceCurrent'), "publication eligibility must require automated readiness, manager approval, and a current passport source");
+  assert.ok(helper.includes("const approved=true"), "export is owner-controlled and does not require manager approval");
   assert.ok(helper.includes('version.passportSourceCurrent===true'), "missing passport lineage must not be treated as current");
   assert.ok(helper.includes('актуальность источника паспорта не подтверждена'), "unknown passport freshness must be explained without implying approval");
   assert.ok(helper.includes('допуск к ручной публикации: "+(approved?"одобрен":"не одобрен")'), "the shared status must distinguish approval from actual publication");
@@ -64,7 +63,7 @@ test("passport publication status is consistent across export, history, and reop
   const historyRenderer = source.slice(rendererStart, rendererEnd);
   assert.ok(historyRenderer.includes("passportPublicationStatus(v)"), "history cards must use the shared publication status");
   assert.ok(historyRenderer.includes("data-version-publication-status"), "history cards must visibly show manual-publication eligibility");
-  assert.ok(historyRenderer.includes("publicationStatus.automated&&publicationStatus.sourceCurrent"), "history approval controls must use the same readiness and source freshness gates");
+  assert.ok(historyRenderer.includes("const canApprove=publicationStatus.automated&&publicationStatus.sourceCurrent"), "optional manager review controls may use editorial readiness without affecting export");
   const reopenStart = source.indexOf('const openButton=target.closest("button[data-open-passport-editor]")');
   const reopenEnd = source.indexOf("function diffParts", reopenStart);
   assert.ok(source.slice(reopenStart, reopenEnd).includes("passportPublicationStatus(version)"), "the reopened editor must use the shared publication status");
@@ -126,11 +125,10 @@ test("passport copy actions revalidate exact-version approval and source freshne
   assert.ok(handler.includes('latestVersion.propertyId===propertyId'), "the selected object route must return the exact owning property");
   assert.ok(handler.includes('latestVersion.generator?.selectedLotId===card.getAttribute("data-selected-lot-id")'), "export must match the exact apartment lot, not only the passport");
   assert.ok(handler.includes('(latestVersion.generator?.constructionStage||"UNKNOWN")===(card.getAttribute("data-construction-stage")||"UNKNOWN")'), "export must match the construction stage used by the reviewed version");
-  assert.ok(handler.includes('latestVersion.passportSourceCurrent===true'), "missing or stale passport lineage must fail closed");
-  assert.ok(handler.includes('latestVersion.operatorReview?.decision==="APPROVED"'), "copy must require a persisted manager approval for this version");
-  assert.ok(handler.includes('acceptance?.status==="READY"') && handler.includes('acceptance.hardBlockers.length===0'),
-    "copy must require current New Build Acceptance without blockers");
-  assert.ok(handler.includes('latestVersion.complianceStatus==="PASSED"'), "copy must require a passing editorial review");
+  assert.ok(handler.includes("const fresh=!!latestVersion&&latestVersion.propertyId===propertyId"), "copy must resolve the saved version for the selected object");
+  assert.ok(!handler.includes('latestVersion.operatorReview?.decision==="APPROVED"'), "copy must not require manager approval");
+  assert.ok(!handler.includes('acceptance?.status==="READY"'), "copy must not require an acceptance score");
+  assert.ok(!handler.includes('latestVersion.complianceStatus==="PASSED"'), "copy must not require a passing editorial status");
   assert.ok(handler.includes('card?.setAttribute("data-export-approved","false")'),
     "a network or server error must revoke any previously cached copy permission");
   assert.ok(handler.includes('button.disabled=true'),

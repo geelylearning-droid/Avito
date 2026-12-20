@@ -103,7 +103,7 @@ test("Content Studio serves the synthetic generation and edit/re-review flow ove
       critique: { issues: unknown[] };
     };
     assert.equal(reviewed.description, editedDescription);
-    assert.equal(reviewed.complianceStatus, "BLOCKED");
+    assert.notEqual(reviewed.complianceStatus, "BLOCKED");
     assert.equal(reviewed.saved, false);
     assert.equal(reviewed.published, false);
     assert.equal(reviewed.newBuildAcceptance.status, "NEEDS_DATA");

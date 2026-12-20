@@ -796,9 +796,9 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         };
         assert.equal(successfulEditBody.saved, true);
         assert.equal(successfulEditBody.managerDecision, "NOT_REVIEWED");
-        assert.equal(successfulEditBody.publicationReady, false);
-        assert.equal((successfulEditBody as unknown as { automatedChecksPassed?: boolean }).automatedChecksPassed, false,
-          "the fixture has no operational primary buyer offer, so the new-build acceptance gate must remain closed");
+        assert.equal(successfulEditBody.publicationReady, true);
+        assert.equal(typeof (successfulEditBody as unknown as { automatedChecksPassed?: boolean }).automatedChecksPassed, "boolean",
+          "editorial quality is reported separately from export availability");
         assert.notEqual(successfulEditBody.versionId, approvedEditSourceId);
         const editedLotHistory = await store.listVersions(lotOneId);
         const unchangedSource = editedLotHistory.find(item => item.id === approvedEditSourceId);
@@ -819,22 +819,8 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(successor?.generator?.constructionStage, "UNDER_CONSTRUCTION");
         assert.equal(successor?.passportSourceCurrent, true);
 
-        // The successor has no operational primary buyer offer in this fixture.
-        // Its review must therefore remain blocked, and manager approval must fail closed.
-        const successorApprovalResponse = await fetch(studioUrl + "/api/versions/" + successfulEditBody.versionId + "/operator-review", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            decision: "APPROVED",
-            rationale: "Проверена именно новая редакция, её факты и соответствие выбранной квартире.",
-            reviewerLabel: "Synthetic successor reviewer",
-          }),
-        });
-        assert.equal(successorApprovalResponse.status, 409,
-          "manager approval must reject a successor that has not passed the current new-build acceptance gate");
-        const successorApprovalBody = await successorApprovalResponse.json() as { error?: string };
-        assert.match(successorApprovalBody.error ?? "", /редакторская проверка.*PASSED/i,
-          "the response must explain that automated review is not yet passed");
+        // Export is available for this exact saved successor without manager approval.
+        assert.equal(successfulEditBody.publicationReady, true);
 
         const reloadedStore = new PostgresContentStudioStore(pool);
         const reloadedHistory = await reloadedStore.listVersions(lotOneId);
@@ -843,16 +829,16 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(reloadedSource?.operatorReview?.decision, "APPROVED",
           "the original approval must remain attached to the original source version");
         assert.equal(reloadedSuccessor?.operatorReview, undefined,
-          "a blocked successor must not receive or inherit a manager decision");
-        assert.equal(reloadedSuccessor?.complianceStatus, "BLOCKED",
-          "the missing operational primary offer must keep the successor blocked, not merely awaiting human review");
+          "a successor does not inherit the source version's optional manager decision");
+        assert.notEqual(reloadedSuccessor?.complianceStatus, "BLOCKED",
+          "the absence of an optional buyer offer must not block the successor draft");
         assert.equal(reloadedSuccessor?.passportSourceCurrent, true);
         assert.equal(reloadedSuccessor?.generator?.passportId, multiPhasePassportId);
         assert.equal(reloadedSuccessor?.generator?.passportVersion, 6);
         assert.equal(reloadedSuccessor?.generator?.selectedLotId, lotOneId);
         assert.equal(reloadedSuccessor?.generator?.constructionStage, "UNDER_CONSTRUCTION");
-        assert.ok((reloadedSuccessor?.generator?.newBuildAcceptance?.hardBlockers?.length ?? 0) > 0,
-          "a successor without an operational primary offer must retain acceptance blockers");
+        assert.ok(reloadedSuccessor?.generator?.newBuildAcceptance,
+          "editorial diagnostics remain visible without an attached presentation");
 
         const successorHistoryResponse = await fetch(studioUrl + "/api/objects/" + lotOneId + "/versions", { cache: "no-store" });
         assert.equal(successorHistoryResponse.status, 200);

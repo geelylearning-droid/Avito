@@ -54,7 +54,7 @@ For detailed historical implementation evidence, see [Content Studio acceptance 
 
 ## 5. Immediate development priority
 
-Development follows the mandatory [Development method](DEVELOPMENT_METHOD.md), including its resource-efficient execution rules: batch relevant reads, reuse unchanged context, complete discovery before writes, assemble one coherent package, and verify proportionately. Efficiency must not weaken fact integrity, version lineage, security or fail-closed acceptance.
+Development follows the mandatory [Development method](DEVELOPMENT_METHOD.md), including its resource-efficient execution rules: batch relevant reads, reuse unchanged context, complete discovery before writes, assemble one coherent package, and verify proportionately. Efficiency must preserve usable source context and version history without introducing publication-permission gates or extra manager steps.
 
 
 
@@ -79,6 +79,16 @@ These capabilities belong to the product vision, but are not all first-release b
 - **Real-world conversion lift and business impact:** require live data and mature cohorts; never infer from synthetic fixtures or CI.
 
 These are staged product capabilities, not reasons to build disconnected scaffolding now. Keep the current work focused on the ready-listing core. Browser/live database/operator acceptance that requires unavailable runtime access remains an honest evidence gap, not a reason to ask the owner to provision infrastructure.
+
+
+
+## Owner direction: remove publication gates — 2026-12-20
+
+Content Studio must accelerate work, not police whether the owner may publish. Missing presentation, mortgage offer, viewing slot, acceptance score, intake readiness or manager approval must not block drafting, editing, saving or exporting Avito fields. The owner is responsible for deciding whether materials are sufficient and whether to publish.
+
+New Build Acceptance, Copy Critic and passport intake findings remain available as editorial diagnostics and improvement suggestions. They do not act as permission checks. Export availability is independent of those reports; actual Avito placement remains a manual action by the owner. Do not add approval workflows, publication-readiness gates or preflight blockers to the operator journey.
+
+Basic technical protections against account compromise, cross-user data exposure or data loss remain invisible product infrastructure, not publication controls.
 
 ## 7. Related authoritative documents
 

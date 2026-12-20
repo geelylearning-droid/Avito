@@ -72,7 +72,7 @@ test("passport-backed draft endpoint is authenticated and uses only the latest s
   assert.ok(body.includes("contentStore.saveDraft"), "generated variants must enter the existing draft store");
   assert.ok(body.includes("provenance: claim.provenance"), "response must preserve claim evidence lineage");
   assert.ok(body.includes("managerDecision: \"NOT_REVIEWED\""), "generation must leave manager decision unreviewed");
-  assert.ok(body.includes("publicationReady: false"), "generation must never mark a draft publication-ready");
+  assert.ok(body.includes("publicationReady: true"), "generation must expose export without a publication-readiness gate");
 });
 
 test("Content Studio distinguishes copy checks from employee publication approval", () => {

@@ -10,9 +10,8 @@ test("passport generation never reports publication approval from automated chec
   const route = source.slice(routeStart, routeEnd);
   assert.ok(route.includes("automatedChecksPassed:"), "automated review status must be reported separately");
   assert.ok(route.includes('managerDecision: "NOT_REVIEWED"'), "a generated draft has no manager decision yet");
-  assert.ok(route.includes("publicationReady: false"), "draft generation must never grant publication readiness");
-  assert.ok(route.includes('variant.newBuildAcceptance?.status === "READY"'), "automated readiness requires New Build Acceptance READY");
-  assert.ok(route.includes('(variant.newBuildAcceptance.hardBlockers?.length ?? 0) === 0'), "automated readiness requires zero hard blockers");
+  assert.ok(route.includes("publicationReady: true"), "export availability must not be coupled to automated acceptance");
+  assert.ok(route.includes("variant.content.complianceStatus === \"PASSED\""), "editorial quality remains separately reported");
   assert.ok(source.includes("автопроверки пройдены: "), "the manager-facing status must use the accurate automated-check label");
   assert.ok(source.includes("решение менеджера: не принято"), "the UI must distinguish the missing human decision");
 });

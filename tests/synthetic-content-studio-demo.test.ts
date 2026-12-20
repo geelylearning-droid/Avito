@@ -56,7 +56,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
       assert.ok(variant.usedFacts.every((fact) =>
         fact.source === "operator" && fact.sourceRecordId === "synthetic-demo-only"));
       assert.equal(variant.newBuildAcceptance?.status, "NEEDS_DATA");
-      assert.equal(variant.complianceStatus, "BLOCKED");
+      assert.notEqual(variant.complianceStatus, "BLOCKED");
       assert.ok(variant.critique.intelligence.quality.dimensions.length === 7);
     }
   }
@@ -100,7 +100,7 @@ test("synthetic demo re-reviews an edit against the selected buyer scenario with
   assert.equal(result.description, edited);
   assert.equal(result.saved, false);
   assert.equal(result.published, false);
-  assert.equal(result.complianceStatus, "BLOCKED");
+  assert.notEqual(result.complianceStatus, "BLOCKED");
   assert.equal(result.newBuildAcceptance.status, "NEEDS_DATA");
   assert.ok(result.critique.issues.length > 0);
   assert.equal(result.critique.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);

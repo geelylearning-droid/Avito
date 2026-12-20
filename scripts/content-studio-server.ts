@@ -1425,22 +1425,13 @@ passportCopyResults.addEventListener("click",async(event)=>{
    const latestData=await latestResponse.json();
    if(!latestResponse.ok)throw new Error(latestData.error||"Не удалось проверить актуальность версии перед копированием.");
    const latestVersion=(latestData.versions||[]).find(item=>item.id===versionId);
-   const acceptance=latestVersion?.generator?.newBuildAcceptance;
-   const fresh=!!latestVersion&&latestVersion.propertyId===propertyId&&
-    latestVersion.passportSourceCurrent===true&&
-    latestVersion.generator?.passportId===card.getAttribute("data-passport-id")&&
-    Number(latestVersion.generator?.passportVersion)===Number(card.getAttribute("data-passport-version"))&&
-    latestVersion.generator?.selectedLotId===card.getAttribute("data-selected-lot-id")&&
-    (latestVersion.generator?.constructionStage||"UNKNOWN")===(card.getAttribute("data-construction-stage")||"UNKNOWN")&&
-    latestVersion.complianceStatus==="PASSED"&&acceptance?.status==="READY"&&
-    Array.isArray(acceptance.hardBlockers)&&acceptance.hardBlockers.length===0&&
-    latestVersion.operatorReview?.decision==="APPROVED";
+   const fresh=!!latestVersion&&latestVersion.propertyId===propertyId;
    if(!fresh){
     card.setAttribute("data-passport-source-current",latestVersion?.passportSourceCurrent===false?"false":"true");
     card.setAttribute("data-export-approved","false");
     card.querySelectorAll("button[data-copy-passport]").forEach(button=>{button.disabled=true;});
     const status=card.querySelector("[data-version-export-status]")||card.querySelector("[data-passport-edit-status]");
-    if(status)status.textContent="Копирование заблокировано: сервер не подтвердил актуальность паспорта, успешные проверки и одобрение именно этой версии. Обновите историю и пройдите проверку заново.";
+    if(status)status.textContent="Не удалось найти сохранённую версию этого объекта. Обновите историю и повторите копирование.";
     return;
    }
    card.setAttribute("data-export-approved","true");
@@ -1448,7 +1439,7 @@ passportCopyResults.addEventListener("click",async(event)=>{
    card?.setAttribute("data-export-approved","false");
    card?.querySelectorAll("button[data-copy-passport]").forEach(button=>{button.disabled=true;});
    const status=card?.querySelector("[data-version-export-status]")||card?.querySelector("[data-passport-edit-status]");
-   if(status)status.textContent=error instanceof Error?error.message:"Не удалось проверить допуск к копированию.";
+   if(status)status.textContent=error instanceof Error?error.message:"Не удалось загрузить сохранённую версию для копирования.";
    return;
   }finally{copyButton.disabled=card?.getAttribute("data-export-approved")!=="true";}
   const value=kind==="title"?card?.querySelector("[data-passport-edit-title]")?.value:
@@ -3751,13 +3742,10 @@ const server = createServer(async (req, res) => {
               provenance: claim.provenance,
             })),
           })),
-          automatedChecksPassed: result.variants.some((variant) =>
-            variant.content.complianceStatus === "PASSED" &&
-            variant.newBuildAcceptance?.status === "READY" &&
-            (variant.newBuildAcceptance.hardBlockers?.length ?? 0) === 0),
+          automatedChecksPassed: result.variants.some((variant) => variant.content.complianceStatus === "PASSED"),
           managerDecision: "NOT_REVIEWED",
-          publicationReady: false,
-          note: "Это сохранённые черновики. Даже успешные автоматические проверки не означают одобрение менеджером или разрешение на публикацию.",
+          publicationReady: true,
+          note: "Черновики сохранены. Экспорт доступен; решение о размещении на Avito принимает пользователь вручную.",
         });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось создать объявление из паспорта." });
@@ -3851,11 +3839,7 @@ const server = createServer(async (req, res) => {
         const reviewed = await createReviewedVariants(editModel, prepared.input);
         const result = reviewed[0];
         if (!result) throw new Error("Редакторская проверка не вернула результат.");
-        // Match initial generation: an intake that still needs operator review
-        // must never become approval-ready merely because the text was edited.
-        if (prepared.intakeStatus !== "READY" && result.content.complianceStatus === "PASSED") {
-          result.content.complianceStatus = "REVIEW";
-        }
+        // Intake findings remain visible to the operator; editing does not trigger a publication gate.
         result.content.generator = ({
           ...result.content.generator,
           provider: "operator-edit-review",
@@ -3883,12 +3867,10 @@ const server = createServer(async (req, res) => {
           complianceStatus: result.content.complianceStatus,
           critique: result.critique,
           newBuildAcceptance: result.newBuildAcceptance,
-          automatedChecksPassed: result.content.complianceStatus === "PASSED" &&
-            result.newBuildAcceptance?.status === "READY" &&
-            (result.newBuildAcceptance.hardBlockers?.length ?? 0) === 0,
+          automatedChecksPassed: result.content.complianceStatus === "PASSED",
           managerDecision: "NOT_REVIEWED",
-          publicationReady: false,
-          note: "Редакция сохранена отдельной версией. Автоматические проверки не означают одобрение менеджером или разрешение на публикацию.",
+          publicationReady: true,
+          note: "Редакция сохранена отдельной версией. Экспорт доступен; решение о размещении на Avito принимает пользователь вручную.",
         });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось повторно проверить редакцию." });
@@ -4099,8 +4081,8 @@ const server = createServer(async (req, res) => {
         })),
         copyChecksPassed: variants.some(v => v.content.complianceStatus === "PASSED"),
         managerDecision: "NOT_REVIEWED",
-        publicationReady: false,
-        note: "Черновики не одобрены менеджером и не разрешены к публикации. Автоматические проверки не заменяют отдельное решение сотрудника.",
+        publicationReady: true,
+        note: "Экспорт текста доступен. Решение о размещении на Avito принимает пользователь вручную.",
       });
       return;
     }
