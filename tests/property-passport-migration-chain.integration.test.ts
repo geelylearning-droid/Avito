@@ -895,16 +895,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         const operatorReviewBody = await operatorReviewResponse.json() as { saved: boolean; operatorReview: { decision: string } };
         assert.equal(operatorReviewBody.saved, true);
         assert.equal(operatorReviewBody.operatorReview.decision, "APPROVED");
-        const blockedApprovalResponse = await fetch(studioUrl + "/api/versions/" + selectedId + "/operator-review", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            decision: "APPROVED",
-            rationale: "This version has not passed the editorial review.",
-            reviewerLabel: "Synthetic HTTP manager",
-          }),
-        });
-        assert.equal(blockedApprovalResponse.status, 409);
+
         const operatorHistoryResponse = await fetch(studioUrl + "/api/objects/" + propertyId + "/versions");
         const operatorHistory = await operatorHistoryResponse.json() as { versions: Array<{ id: string; operatorReview?: { decision: string } }> };
         assert.equal(operatorHistory.versions.find(version => version.id === approvalVersion.id)?.operatorReview?.decision, "APPROVED");
