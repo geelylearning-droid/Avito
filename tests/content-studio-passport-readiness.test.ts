@@ -181,6 +181,7 @@ test("passport generation is invalidated as soon as a workspace switch is reques
   const historyStart = source.indexOf("async function openPassportForHistory");
   const history = source.slice(historyStart, source.indexOf("\n}", historyStart) + 2);
   assert.ok(history.indexOf("passportGenerationRequestSequence++") < history.indexOf('fetch("/api/property-passport/'), "history navigation must invalidate pending generation before its request");
+  assert.ok(history.includes("passportRenderCopyLotOptions(true)"), "opening a passport from history must clear the previous lot choice");
   const openStart = source.indexOf('document.getElementById("passport-open").addEventListener');
   const open = source.slice(openStart, source.indexOf('passportCreateButton.addEventListener', openStart));
   assert.ok(open.indexOf("passportGenerationRequestSequence++") < open.indexOf('fetch("/api/property-passport/'), "opening a passport must invalidate pending generation before fetching it");
