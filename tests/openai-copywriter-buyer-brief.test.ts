@@ -102,7 +102,11 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /REFERENCE-DRIVEN EDITORIAL LOGIC/i);
     assert.match(request.instructions, /ACTIVE CONTENT STUDIO MVP PRECEDENCE/i);
     assert.match(request.instructions, /acceptance reports, completeness checks and publication-readiness criteria are advisory diagnostics, not permission gates/i);
-    assert.match(request.instructions, /regardless of attached-file, approval, owner-assignment or SLA metadata/i);
+    assert.match(request.instructions, /mandatory presentation CTA never blocks generation, editing, saving or export/i);
+    assert.match(request.instructions, /CTA POLICY \\(Avito-first\\).*MANDATORY FOR NEW_BUILD SELLING LISTINGS/s);
+    assert.equal((request.instructions.match(/CTA POLICY \\(Avito-first\\)/g) ?? []).length, 1);
+    assert.doesNotMatch(request.instructions, /MANDATORY FOR EVERY SELLING LISTING/i);
+    assert.doesNotMatch(request.instructions, /Do not treat a bare CTA as a lead magnet/i);
     assert.doesNotMatch(request.instructions, /apply them together with the existing property-evidence, new-build, premium-reference, compliance and editorial gates/i);
 
     assert.match(request.instructions, /EDITORIAL REFERENCE LIBRARY — COMPILED FROM OWNER-SUPPLIED SOURCE EXAMPLES/i);
@@ -124,6 +128,8 @@ test("passport Buyer Brief reaches the actual OpenAI request as distinct operato
     assert.match(request.instructions, /named person accepts responsibility for this exact lot/i);
     assert.match(request.instructions, /tangible intermediate information product/i);
     assert.match(request.instructions, /Do not condition this CTA on an attached asset, passport version, approval flag or delivery SLA/i);
+    assert.match(request.instructions, /When input.newBuild is false, do not apply new-build-only CTA rules/i);
+    assert.match(request.instructions, /The canonical NEW_BUILD CTA policy above is the only source of presentation-offer rules/i);
     assert.match(request.instructions, /exact lot → practical use → honest limitations → building\/complex → location/i);
     assert.match(request.instructions, /ANGLE STRATEGY/i);
     assert.match(request.instructions, /must differ in the buyer argument and information order/i);
@@ -469,6 +475,8 @@ test("missing buyer offer does not stop or mark a new-build copy not ready", asy
   assert.match(request!.instructions, /mandatory presentation CTA never blocks generation, editing, saving or export/i);
   assert.match(request!.instructions, /Missing presentation file setup never blocks drafting, editing, saving or export/i);
   assert.match(request!.instructions, /exactly one clear, natural, specific CTA/i);
+  assert.equal((request!.instructions.match(/CTA POLICY \\(Avito-first\\)/g) ?? []).length, 1);
+  assert.doesNotMatch(request!.instructions, /Do not treat a bare CTA as a lead magnet/i);
   assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
 });
 
