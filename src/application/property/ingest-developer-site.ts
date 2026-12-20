@@ -4,6 +4,7 @@ import {
   type DeveloperCollectorOptions,
 } from "../../integrations/property-collector/collect-developer-site.js";
 import { mergeDeveloperCollectionIntoPassport } from "../../integrations/property-collector/merge-collection-into-passport.js";
+import type { SafeHtmlFetchResponse } from "../../integrations/property-collector/safe-http-fetcher.js";
 export interface PropertyPassportVersionStore {
   saveVersion(input: {
     version: PropertyPassportVersion;
