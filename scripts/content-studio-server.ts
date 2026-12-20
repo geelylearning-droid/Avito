@@ -1136,11 +1136,7 @@ function passportRenderCopyVariant(variant,saved,context={}){
  }).join("");
  const issues=variant.critique?.issues||[];
  const statusClass=variant.complianceStatus==="PASSED"?"ok":variant.complianceStatus==="BLOCKED"?"block":"review";
- const readiness=ready
-  ?"Автоматические проверки пройдены. Нужна отдельная проверка и фиксация решения сотрудника."
-  :variant.complianceStatus==="BLOCKED"
-   ?"Не готов к публикации: есть блокирующие условия."
-   :"Требует редакторской проверки: есть замечания или недостающие данные.";
+
  const issueSummary=issues.length
   ?'<p><strong>Что требует внимания:</strong> '+issues.length+' замечаний критика. '+esc(issues.slice(0,2).map(item=>item.reason||item.message).join(" · "))+'</p>'
   :'<p><strong>Слабые места:</strong> критик не обнаружил замечаний; это не подтверждает качество реальной конверсией.</p>';
