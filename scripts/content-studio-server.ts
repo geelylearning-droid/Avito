@@ -3327,6 +3327,17 @@ const server = createServer(async (req, res) => {
     }
 
     const passportCollectionUrl = new URL(req.url ?? "/", "http://content-studio.local");
+    const researchRunMatch = req.method === "GET"
+      ? /^\/api\/property-research-runs\/([A-Za-z0-9_-]{1,160})$/.exec(passportCollectionUrl.pathname)
+      : null;
+    if (researchRunMatch) {
+      if (!propertyResearchStore) { sendJson(res, 503, { error: "Хранилище исследований недоступно: настройте DATABASE_URL и примените миграцию 0060." }); return; }
+      const run = await propertyResearchStore.loadRun(researchRunMatch[1]!);
+      if (!run) { sendJson(res, 404, { error: "Исследование не найдено." }); return; }
+      sendJson(res, 200, { run });
+      return;
+    }
+
     if (req.method === "GET" && passportCollectionUrl.pathname === "/api/property-passports") {
       if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
       const limit = Number(passportCollectionUrl.searchParams.get("limit") ?? 50);
