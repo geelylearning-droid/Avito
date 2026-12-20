@@ -1095,12 +1095,12 @@ async function passportRefreshCopyReadiness(){
   const response=await fetch("/api/property-passport/"+encodeURIComponent(passportWorkspaceState.passportId)+"/readiness?"+query.toString(),{cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось проверить готовность паспорта.");
   if(requestId!==passportCopyReadinessRequest)return;
-  const blocked=false;
+  const hasAdvisories=(data.issues||[]).length>0;
   passportCopyReadinessBlocked=false;
   const reviewIssues=(data.issues||[]).filter(issue=>issue.severity==="REVIEW");
   const blockIssues=(data.issues||[]).filter(issue=>issue.severity==="BLOCK");
   button.disabled=!passportWorkspaceState||(passportWorkspaceState.passport?.lots||[]).length===0;
-  panel.innerHTML='<div class="result-top"><strong>Проверка данных перед генерацией</strong><span class="verdict '+(blocked?"block":reviewIssues.length?"review":"ok")+'">'+(reviewIssues.length?"ЕСТЬ ЧТО УТОЧНИТЬ":"ДАННЫХ ДОСТАТОЧНО")+'</span></div><p>Паспорт v'+esc(data.passportVersion)+' · квартира '+esc(lotId)+' · доступно подтверждённых фактов: '+esc(data.verifiedFactsCount)+' · статус входных данных: '+esc(data.intakeStatus)+'</p>'+(blockIssues.length?'<p><strong>Что стоит дополнить:</strong></p><ul class="issues">'+blockIssues.map(issue=>'<li>'+esc(issue.message)+'</li>').join("")+'</ul>':'')+(reviewIssues.length?'<p><strong>Что стоит проверить:</strong></p><ul class="issues">'+reviewIssues.map(issue=>'<li>'+esc(issue.message)+'</li>').join("")+'</ul>':'')+(!blockIssues.length&&!reviewIssues.length?'<p class="hint">Для выбранной квартиры найдены подтверждённые факты с необходимой доказательной связью. Это разрешает запустить генерацию, но не означает, что итоговый текст будет принят или готов к публикации.</p>':'')+(data.displayedCharacteristics?.length?'<p class="hint">Структурированные характеристики: '+esc(data.displayedCharacteristics.join(" · "))+'</p>':'')+'<p class="hint">Эта проверка не обращается к AI и не расходует API. После генерации варианты отдельно проходят Copy Critic и New Build Acceptance.</p>';
+  panel.innerHTML='<div class="result-top"><strong>Проверка данных перед генерацией</strong><span class="verdict '+(hasAdvisories?"review":"ok")+'">'+(hasAdvisories?"ЕСТЬ ЧТО УТОЧНИТЬ":"ДАННЫХ ДОСТАТОЧНО")+'</span></div><p>Паспорт v'+esc(data.passportVersion)+' · квартира '+esc(lotId)+' · доступно подтверждённых фактов: '+esc(data.verifiedFactsCount)+' · статус входных данных: '+esc(data.intakeStatus)+'</p>'+(blockIssues.length?'<p><strong>Что стоит дополнить:</strong></p><ul class="issues">'+blockIssues.map(issue=>'<li>'+esc(issue.message)+'</li>').join("")+'</ul>':'')+(reviewIssues.length?'<p><strong>Что стоит проверить:</strong></p><ul class="issues">'+reviewIssues.map(issue=>'<li>'+esc(issue.message)+'</li>').join("")+'</ul>':'')+(!blockIssues.length&&!reviewIssues.length?'<p class="hint">Для выбранной квартиры найдены подтверждённые факты с необходимой доказательной связью. Это разрешает запустить генерацию, но не означает, что итоговый текст будет принят или готов к публикации.</p>':'')+(data.displayedCharacteristics?.length?'<p class="hint">Структурированные характеристики: '+esc(data.displayedCharacteristics.join(" · "))+'</p>':'')+'<p class="hint">Эта проверка не обращается к AI и не расходует API. После генерации варианты отдельно проходят Copy Critic и New Build Acceptance.</p>';
  }catch(error){
   if(requestId!==passportCopyReadinessRequest)return;
   passportCopyReadinessBlocked=false;
@@ -1415,12 +1415,12 @@ passportCopyResults.addEventListener("click",async(event)=>{
   const readiness=issues.length?"Есть редакторские замечания — при желании их можно учесть.":"Новая версия сохранена.";
   status.textContent="Новая версия сохранена. Замечания редактора: "+issues.length+". Исходная версия сохранена в истории.";
   const readinessNode=card.querySelector("[data-passport-edit-readiness]");
-  if(readinessNode)readinessNode.innerHTML="<strong>Готовность:</strong> "+esc(readiness);
+  if(readinessNode)readinessNode.innerHTML="<strong>Черновик:</strong> "+esc(readiness);
   const summaryNode=card.querySelector("[data-passport-edit-issue-summary]");
   if(summaryNode)summaryNode.innerHTML=issues.length?'<p><strong>Что требует внимания:</strong> '+issues.length+' замечаний критика. '+esc(issues.slice(0,2).map(item=>item.reason||item.message).join(" · "))+'</p>':'<p><strong>Слабые места:</strong> критик не обнаружил замечаний; это не подтверждает качество реальной конверсией.</p>';
   const acceptance=card.querySelector("[data-new-build-acceptance]");
   if(acceptance)acceptance.outerHTML=passportRenderNewBuildAcceptance(data.newBuildAcceptance,data.critique?.angleConformance);
-  const issueDetails=document.createElement("details");issueDetails.setAttribute("data-passport-edit-review-result","true");issueDetails.open=issues.length>0;issueDetails.innerHTML="<summary>Результат повторной проверки · "+issues.length+" замечаний</summary>"+(issues.length?'<ul class="issues">'+issues.map(x=>"<li>"+esc(x.route+" / "+x.severity+" / "+(x.reason||x.message))+"</li>").join("")+"</ul>":"<p>Редакторских замечаний нет.</p>")+"<p>"+esc(blockers.length?"Блокеры: "+blockers.join(", "):"Блокеров готовности нет.")+"</p>";
+  const issueDetails=document.createElement("details");issueDetails.setAttribute("data-passport-edit-review-result","true");issueDetails.open=issues.length>0;issueDetails.innerHTML="<summary>Результат повторной проверки · "+issues.length+" замечаний</summary>"+(issues.length?'<ul class="issues">'+issues.map(x=>"<li>"+esc(x.route+" / "+x.severity+" / "+(x.reason||x.message))+"</li>").join("")+"</ul>":"<p>Редакторских замечаний нет.</p>")+"</p>";
   card.querySelector("[data-passport-edit-review-result]")?.remove();
   card.querySelector("[data-passport-edit-status]")?.after(issueDetails);
  }catch(error){status.textContent=error instanceof Error?error.message:"Ошибка повторной проверки";}
