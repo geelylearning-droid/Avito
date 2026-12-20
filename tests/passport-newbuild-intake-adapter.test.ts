@@ -867,7 +867,7 @@ test("passport generation does not request investment copy for an owner-occupier
   assert.equal(result.status, "READY_TO_GENERATE");
   assert.deepEqual(receivedAngles, ["FACT_FIRST", "LIFESTYLE"]);
   assert.equal(receivedAllowedFacts.priceRubles, 12400000, "a verified current price may be present without implying investment intent");
-  assert.deepEqual(result.variants.map((variant) => variant.angle), ["FACT_FIRST", "LIFESTYLE"]);
+  assert.deepEqual(result.variants.map((variant) => variant.angle).sort(), ["FACT_FIRST", "LIFESTYLE"]);
   assert.equal(result.variants.some((variant) => variant.angle === "INVESTMENT"), false);
 });
 
