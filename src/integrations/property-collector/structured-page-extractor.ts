@@ -93,7 +93,7 @@ function subjectHint(record: JsonRecord): PropertySubjectHint {
   const types = (Array.isArray(rawType) ? rawType : [rawType])
     .filter((item): item is string => typeof item === "string")
     .map((item) => item.toLowerCase());
-  if (types.some((type) => /apartmentcomplex|residentialcomplex|residentialdevelopment|place/.test(type))) return "COMPLEX";
+  if (types.some((type) => /apartmentcomplex|residentialcomplex|residentialdevelopment/.test(type))) return "COMPLEX";
   if (types.some((type) => /apartment|residence|singlefamily|house/.test(type))) return "LOT";
   if (types.some((type) => /organization|corporation|realestateagent/.test(type))) return "DEVELOPER";
   if (types.some((type) => /building/.test(type))) return "BUILDING";
