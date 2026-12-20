@@ -35,7 +35,7 @@ Do not use empty hype, false urgency, unsupported superlatives, clickbait, or ge
 
 ### 2. Lead magnet
 
-A lead magnet is an optional conversion aid, not a mandatory paragraph. Use it only when a real, ready-to-send asset exists and provides additional value beyond the basic listing facts.
+For NEW_BUILD, the owner-defined detailed ЖК presentation is the mandatory primary lead magnet and must be offered in the single final Avito-chat CTA, regardless of whether a file or readiness metadata is attached. Presentation preparation and delivery belong to the owner, not the generator. Do not invent its contents, delivery timing or guarantees. This is a copywriting requirement, not a publication/export gate. Other asset-based lead magnets remain optional and require real evidence.
 
 Possible assets:
 - property PDF/presentation;
@@ -44,7 +44,7 @@ Possible assets:
 - neighborhood/infrastructure guide;
 - other genuinely useful property-specific material.
 
-The copy must name exactly what the buyer will receive and why it helps. The exact asset must be attached to the current passport version with a buyer-benefit summary. No separate passport approval or delivery SLA is required; the owner is responsible for choosing the asset. Never promise a video, presentation, plan or other gift that has not been attached. Never hide material listing facts behind a message request. Do not use a lead magnet merely to inflate message volume; later evaluation must distinguish total messages from qualified interest, viewings and deals.
+The copy must name exactly what the buyer will receive and why it helps. The exact asset must be attached to the current passport version with a buyer-benefit summary. No separate passport approval or delivery SLA is required; the owner is responsible for choosing the asset. Never invent the contents or delivery timing of the owner-managed presentation. For other assets, never promise a video, plan or gift that has not been attached. Never hide material listing facts behind a message request. Do not use a lead magnet merely to inflate message volume; later evaluation must distinguish total messages from qualified interest, viewings and deals.
 
 ### 3. CTA
 

@@ -168,13 +168,14 @@ export function evaluateNewBuildCopyAcceptance(input: {
   const titleFactKeys = titleFacts.map((fact) => fact.key);
   const titleHasNumericProof = titleFacts.some((fact) =>
     /^\d+(?:[.,]\d+)?$/.test(String(fact.value).trim()));
-  const titleHasBuyerProof = relevantBriefItems.length > 0
-    ? relevantBriefItems.some((item) =>
-      item.evidenceStatus === "GROUNDED" &&
-      item.evidenceFactKeys.some((key) => titleFactKeys.includes(key)))
-    : titleFactKeys.some((key) => !new Set([
-      "rooms", "roomCount", "areaM2", "floor", "floorsTotal", "price", "priceRubles",
-    ]).has(key));
+  const baselineTitleFacts = new Set([
+    "rooms", "roomCount", "areaM2", "floor", "floorsTotal", "price", "priceRubles",
+  ]);
+  const titleHasBuyerProof = titleFactKeys.some((key) =>
+    !baselineTitleFacts.has(key) &&
+    (relevantBriefItems.length === 0 || relevantBriefItems.some((item) =>
+      item.evidenceStatus === "GROUNDED" && item.evidenceFactKeys.includes(key))),
+  );
   const titleHasDistinctiveProof = titleHasNumericProof && titleHasBuyerProof;
   const painFactInOpening = relevantBriefItems.some((item) =>
     item.evidenceStatus === "GROUNDED" &&

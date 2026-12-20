@@ -375,7 +375,7 @@ test("Metropol reference case stays non-publishable when core passport evidence 
     fact("kitchenAreaM2", 18.2),
   ];
   const report = evaluateNewBuildCopyAcceptance({
-    content: content("ЖК Метрополь, 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня 13,1 м² и кухня-гостиная 18,2 м²."),
+    content: content("ЖК Метрополь, 1-комнатная, 42,6 м², 12 этаж из 17. Цена — 8 950 000 ₽. Отдельная спальня 13,1 м² и кухня-гостиная 18,2 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
     facts: knownFacts,
     buyerBrief: {
       audienceContext: "Пара, которой нужна отдельная спальня",
