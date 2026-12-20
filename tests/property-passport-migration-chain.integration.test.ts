@@ -607,6 +607,26 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         }
         assert.ok(ready, "Content Studio server did not start: " + studioOutput);
 
+        // Smoke-test the actual operator page served by the live HTTP process before
+        // exercising the same passport → generation → edit → export API lifecycle.
+        const operatorPageResponse = await fetch(studioUrl + "/", { cache: "no-store" });
+        assert.equal(operatorPageResponse.status, 200, "the operator workspace must be served by the running application");
+        assert.match(operatorPageResponse.headers.get("content-type") || "", /text\/html/i);
+        const operatorPage = await operatorPageResponse.text();
+        for (const control of [
+          'id="passport-open-id"',
+          'id="passport-open"',
+          'id="passport-copy-lot"',
+          'id="passport-copy-stage"',
+          'id="passport-copy-generate"',
+          'id="passport-copy-results"',
+          'id="passport-version-history"',
+        ]) {
+          assert.ok(operatorPage.includes(control), "the live operator page is missing " + control);
+        }
+        assert.match(operatorPage, /Создать основной черновик/);
+        assert.match(operatorPage, /Поля доступны для копирования в Avito/);
+
         // Add a fresh, explicitly checked availability fact to a new immutable passport
         // version so the successful edit route exercises the real lot-readiness contract.
         const passportBeforeEdit = await passportStore.getLatestVersion(multiPhasePassportId);
