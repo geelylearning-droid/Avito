@@ -223,3 +223,34 @@ test("presentation attachment requires no separate rights, SLA or approval confi
   assert.ok(!route.includes("raw.slaDuration") && !route.includes("raw.validUntil"), "the API must not require SLA or expiry fields");
   assert.ok(!route.includes('latest.status !== "DRAFT"'), "a separate draft/approval state must not gate attaching an offer");
 });
+test("Avito export has no approval state and exposes separate characteristics copy", () => {
+  assert.ok(!source.includes("data-export-approved"), "export must not depend on an approval attribute");
+  assert.ok(!source.includes("data-passport-source-current"), "historical passport freshness must not gate export");
+
+  const statusStart = source.indexOf("function passportUpdateExportStatus");
+  const statusEnd = source.indexOf("function passportInvalidateExportCardsForPassport", statusStart);
+  const statusHandler = source.slice(statusStart, statusEnd);
+  assert.ok(statusHandler.includes("button.disabled=false"), "copy controls stay enabled");
+  assert.ok(!statusHandler.includes("button.disabled=true"), "missing history metadata must not disable copy");
+
+  const variantStart = source.indexOf("function passportRenderCopyVariant");
+  const variantEnd = source.indexOf("const passportCopyResults", variantStart);
+  const variantRenderer = source.slice(variantStart, variantEnd);
+  assert.ok(!variantRenderer.includes("variant.complianceStatus"), "the primary draft must not display a readiness verdict");
+  assert.ok(!variantRenderer.includes('class="verdict'), "no BLOCKED badge is shown on the draft");
+  assert.ok(variantRenderer.includes('data-copy-passport="all"'));
+  assert.ok(variantRenderer.includes("Скопировать всё для Avito"));
+
+  const structuredStart = source.indexOf("const structuredCard=");
+  const structuredEnd = source.indexOf("const primaryVariant=", structuredStart);
+  const structuredRenderer = source.slice(structuredStart, structuredEnd);
+  assert.ok(structuredRenderer.includes('data-copy-passport="structured"'));
+  assert.ok(structuredRenderer.includes("Скопировать характеристики"));
+
+  const acceptanceStart = source.indexOf("function passportRenderNewBuildAcceptance");
+  const acceptanceEnd = source.indexOf("function passportRenderCopyVariant", acceptanceStart);
+  const acceptanceRenderer = source.slice(acceptanceStart, acceptanceEnd);
+  assert.ok(acceptanceRenderer.includes("Редакторские подсказки (по желанию)"));
+  assert.ok(!acceptanceRenderer.includes("Блокирующие пробелы"));
+  assert.ok(!acceptanceRenderer.includes("report.status"));
+});
