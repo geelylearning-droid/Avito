@@ -963,9 +963,21 @@ function passportSuggestDocxFact(label){
   {aliases:["площадь","общая площадь","площадь квартиры","общая площадь квартиры","площадь м2","площадь м 2"],scope:"LOT",fieldKey:"property.area",label:"Площадь квартиры"},
   {aliases:["количество комнат","число комнат","комнатность","комнаты"],scope:"LOT",fieldKey:"property.rooms",label:"Количество комнат"},
   {aliases:["цена","цена квартиры","стоимость","стоимость квартиры"],scope:"LOT",fieldKey:"property.price",label:"Цена квартиры"},
+  {aliases:["валюта","валюта цены","валюта стоимости"],scope:"LOT",fieldKey:"property.currency",label:"Валюта цены"},
+  {aliases:["название квартиры","тип квартиры","тип помещения"],scope:"LOT",fieldKey:"property.name",label:"Название / тип квартиры"},
+  {aliases:["описание квартиры","описание лота"],scope:"LOT",fieldKey:"property.description",label:"Описание квартиры"},
+  {aliases:["город квартиры","город расположения квартиры"],scope:"LOT",fieldKey:"property.city",label:"Город квартиры"},
+  {aliases:["адрес квартиры","улица квартиры"],scope:"LOT",fieldKey:"property.street",label:"Адрес квартиры"},
   {aliases:["застройщик","девелопер"],scope:"COMPLEX",fieldKey:"property.developer",label:"Застройщик"},
   {aliases:["название жк","жк","жилой комплекс","название жилого комплекса"],scope:"COMPLEX",fieldKey:"property.name",label:"Название ЖК"},
-  {aliases:["корпус","название корпуса","номер корпуса"],scope:"BUILDING",fieldKey:"property.name",label:"Название корпуса"}
+  {aliases:["описание жк","описание жилого комплекса","описание проекта"],scope:"COMPLEX",fieldKey:"property.description",label:"Описание ЖК"},
+  {aliases:["город жк","город расположения жк"],scope:"COMPLEX",fieldKey:"property.city",label:"Город ЖК"},
+  {aliases:["адрес жк","адрес жилого комплекса","улица жк"],scope:"COMPLEX",fieldKey:"property.street",label:"Адрес ЖК"},
+  {aliases:["индекс жк","почтовый индекс жк"],scope:"COMPLEX",fieldKey:"property.postal_code",label:"Индекс ЖК"},
+  {aliases:["корпус","название корпуса","номер корпуса"],scope:"BUILDING",fieldKey:"property.name",label:"Название корпуса"},
+  {aliases:["описание корпуса"],scope:"BUILDING",fieldKey:"property.description",label:"Описание корпуса"},
+  {aliases:["город корпуса"],scope:"BUILDING",fieldKey:"property.city",label:"Город корпуса"},
+  {aliases:["адрес корпуса","улица корпуса"],scope:"BUILDING",fieldKey:"property.street",label:"Адрес корпуса"}
  ];
  return rules.find(rule=>rule.aliases.some(alias=>normalized===alias||normalized.startsWith(alias+" ")));
 }
