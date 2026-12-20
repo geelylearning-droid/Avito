@@ -97,7 +97,7 @@ test("passport generation requires an explicit lot choice and never defaults to 
   const changeStart = source.indexOf('document.getElementById("passport-copy-lot").addEventListener("change"');
   const changeEnd = source.indexOf('document.getElementById("passport-copy-stage").addEventListener("change"', changeStart);
   const change = source.slice(changeStart, changeEnd);
-  assert.ok(change.includes("passportUpdateGenerateAvailability()"), "choosing or clearing a lot recalculates generation availability");
+  assert.ok(change.includes("passportInvalidateGeneratedDraftForSelectionChange"), "choosing or clearing a lot uses the shared invalidation handler");
   assert.ok(source.includes("passportRenderCopyLotOptions(true)"), "opening or creating a passport explicitly resets the prior lot choice");
   assert.ok(source.includes('if(data.lotId){document.getElementById("passport-copy-lot").value=data.lotId;passportUpdateGenerateAvailability();}'), "a newly added lot is selected without bypassing the required construction-stage choice");
 });
