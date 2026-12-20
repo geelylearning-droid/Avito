@@ -160,3 +160,8 @@ Applicability fact choices now include the human-readable source subject (ЖК n
 ### DOCX intake friction reduction — 2026-12-20
 
 The DOCX workspace now explains its actual automation: exact label/value suggestions are preselected when there is exactly one passport subject at the required scope. The operator reviews those suggestions and manually maps only ambiguous or unrecognized rows; multi-building and multi-lot targets are never guessed. Extracted values remain CANDIDATE until reviewed. This is a wording/workflow clarity improvement; it does not change mapping or fact-review rules.
+
+
+### DOCX mapping — remove the redundant apply click — 2026-12-20
+
+When the passport contains multiple buildings or apartments, selecting the exact target now immediately applies only the recognized suggestions for that subject and scope. The separate “fill mappings” button is removed. Unique-subject suggestions remain preselected on load; ambiguous targets are still never guessed, and imported facts remain candidates for review. This removes one unnecessary interaction without changing the mapping contract.

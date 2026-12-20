@@ -584,3 +584,10 @@ The history and editor screens no longer ask the manager to approve, reject or r
 - Corrected the passport workspace instructions and post-upload status: exact field suggestions are already selected when there is exactly one subject at the required scope; only ambiguous/unrecognized rows need manual mapping.
 - The UI still requires review of proposed mappings and preserves all imported values as CANDIDATE. It never guesses among multiple buildings/lots or automatically confirms facts.
 - Added a focused source-level regression for the user-facing instructions and unique-subject rule. Browser/operator acceptance remains deferred.
+
+
+## DOCX target selection interaction — 2026-12-20
+
+- Selecting an exact complex/building/lot in the DOCX mapping workspace now applies the matching recognized suggestions immediately; the redundant second “fill mappings” click is removed.
+- Suggestions remain constrained to the explicitly selected subject and matching scope. No multi-building/lot target is guessed, and all imported values remain CANDIDATE for review.
+- Added source-level regression coverage for automatic application on target selection. Browser/operator acceptance remains deferred.

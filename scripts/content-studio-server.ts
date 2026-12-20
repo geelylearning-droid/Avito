@@ -180,9 +180,8 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <div class="results-head"><h2>Фрагменты документа</h2><span class="muted" id="passport-extraction-meta"></span></div>
       <div class="field"><label for="passport-docx-artifact">Документ для сопоставления</label><select id="passport-docx-artifact" class="field" disabled><option value="">Сначала загрузите DOCX</option></select></div>
       <p class="hint">Однозначные пары «подпись — значение» уже сопоставлены, если для их уровня найден ровно один объект. Проверьте предложения; для неоднозначных фрагментов выберите характеристику и точный корпус или квартиру вручную. Ненужные фрагменты оставьте без сопоставления.</p>
-      <div class="field"><label for="passport-docx-target-subject">Применить однозначные подсказки к объекту</label><select id="passport-docx-target-subject" class="field" disabled><option value="">Выберите точный объект</option></select></div>
-      <button class="copy" id="passport-docx-apply-suggestions" type="button" disabled>Заполнить сопоставления по этому объекту</button>
-      <p class="hint">Заполняются только распознанные подписи с совпадающим уровнем объекта. Неоднозначные строки останутся без выбора.</p>
+      <div class="field"><label for="passport-docx-target-subject">Для неоднозначных подсказок выберите точный объект</label><select id="passport-docx-target-subject" class="field" disabled><option value="">Выберите точный объект</option></select></div>
+      <p class="hint">После выбора объекта система автоматически заполнит подходящие распознанные сопоставления. Ничего не нужно нажимать дополнительно; неоднозначные строки останутся без выбора.</p>
       <div id="passport-mapping-rows" class="cards"></div>
       <button class="primary" id="passport-map" type="button" style="margin-top:14px">Сохранить сопоставленные факты как кандидаты</button>
       <div id="passport-candidate-results" class="cards" style="margin-top:16px"></div>
@@ -967,9 +966,8 @@ function passportRenderDocxTargetOptions(){
  const subjects=p?[{scope:"COMPLEX",id:p.complex.id,label:"ЖК · "+(p.complex.name||p.complex.id)},...(p.buildings||[]).map(item=>({scope:"BUILDING",id:item.id,label:"Корпус · "+(item.name||item.id)})),...(p.lots||[]).map(item=>({scope:"LOT",id:item.id,label:"Квартира · "+(item.unitReference||item.name||item.id)}))]:[];
  select.innerHTML='<option value="">Выберите точный объект</option>'+subjects.map(item=>'<option value="'+esc(item.scope+"|"+item.id)+'">'+esc(item.label)+'</option>').join("");
  select.disabled=subjects.length===0;
- document.getElementById("passport-docx-apply-suggestions").disabled=subjects.length===0||!passportDocumentBlocks.some(item=>item.suggestion);
 }
-document.getElementById("passport-docx-apply-suggestions").addEventListener("click",()=>{
+document.getElementById("passport-docx-target-subject").addEventListener("change",()=>{
  const target=document.getElementById("passport-docx-target-subject").value;
  const [scope,subjectId]=target.split("|");
  if(!["COMPLEX","BUILDING","LOT"].includes(scope)||!subjectId)return;

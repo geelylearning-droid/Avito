@@ -51,4 +51,11 @@ test("DOCX intake explains automatic exact suggestions and limits manual mapping
   assert.ok(source.includes("matchingSubjects.length===1"), "a suggestion is preselected only when exactly one subject exists at that scope");
   assert.ok(source.includes("Выберите точный корпус или квартиру — система не угадывает объект."), "ambiguous multi-subject mapping remains explicit rather than guessed");
   assert.ok(source.includes("Однозначные поля предложены автоматически; проверьте их и вручную сопоставьте только оставшиеся фрагменты."), "the upload result describes the actual next action");
+  assert.ok(source.includes('document.getElementById("passport-docx-target-subject").addEventListener("change"'), "choosing an exact subject automatically applies matching suggestions");
+  assert.ok(!source.includes("passport-docx-apply-suggestions"), "the operator should not need a second click to apply suggestions");
+  const handlerStart = source.indexOf('document.getElementById("passport-docx-target-subject").addEventListener("change"');
+  const handlerEnd = source.indexOf("function passportRenderSubjectOptions", handlerStart);
+  const handler = source.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes("buildDocxPassportSuggestedMappings(passportDocumentBlocks,{scope,subjectId})"), "only suggestions for the selected exact subject are applied");
+  assert.ok(handler.includes("Проверьте значения и сохраните кандидатов"), "automatic mapping still leaves fact review to the operator");
 });
