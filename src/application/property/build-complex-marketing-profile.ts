@@ -205,7 +205,7 @@ export function buildComplexMarketingProfile(
   for (const characteristic of characteristics) {
     const derived = deriveAdvantage(characteristic);
     if (!derived) continue;
-    const key = [derived.title, derived.explanation].join("::");
+    // Identical marketing language must not merge evidence from different passport subjects.\n    // A complex-level courtyard and a building-specific courtyard are separate claims.\n    const key = [characteristic.scope, characteristic.subjectId, derived.title, derived.explanation].join("::");
     const previous = advantageMap.get(key);
     advantageMap.set(key, previous ? {
       ...previous,
