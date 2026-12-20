@@ -1,8 +1,8 @@
 # Project context — read this first
 ## Verified repository checkpoint — 2026-12-20
 
-- Current verified main baseline: `878d07bfc2910fe1354f80415bf85174b709c637`.
-- CI run #5310 passed: repository sanity, TypeScript and **1,231 tests passed, 1 skipped, 0 failed**. Security scan #500 passed on the same verified code commit.
+- Current verified main baseline: `e0b2c62608d0685836b734cc3e6edeee09779890`.
+- CI run #5319 passed: repository sanity, TypeScript and **1,234 tests passed, 1 skipped, 0 failed**. Security scan #509 passed on the same verified code-and-documentation commit.
 - DOCX suggestions cover existing passport fields for area, rooms, price, currency, apartment name/description, city, address, developer, complex/building description and address, and postal code. DOCX field recognition and mapping-item construction live in separate modules with tests for exact labels, normalization, ambiguous labels, empty cells and ordinary text blocks. Batch application requires an explicitly selected passport subject and applies only matching-scope suggestions. The label cell is context only; only the value cell can be mapped. They apply only to true two-cell rows with both cells populated; generic area/price/room labels require exact matches, and ambiguous building/lot targets remain explicit.
 - Avito export is direct and owner-controlled: saved versions remain exportable after passport changes, and no compliance/readiness badge or approval state gates copy. Editorial notes are optional and collapsed; actual Avito placement remains manual.
 - The owner-selected presentation flow works from a DRAFT passport. Attaching the exact artifact and a concise buyer-benefit description is sufficient; no separate passport approval, rights-confirmation form, owner assignment or delivery SLA is required.

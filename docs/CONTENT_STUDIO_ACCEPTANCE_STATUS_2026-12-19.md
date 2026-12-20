@@ -562,3 +562,12 @@ The history and editor screens no longer ask the manager to approve, reject or r
 - CI run [50615204578](https://github.com/geelylearning-droid/Avito/actions/runs/50615204578) (#5298) and security scan [50615204474](https://github.com/geelylearning-droid/Avito/actions/runs/50615204474) (#488) passed on code commit `c6fb8537c819b31b51b150249ee037ef09ce1fd8`.
 - Full suite: 1,229 passed, 1 skipped, 0 failed. TypeScript and repository sanity passed.
 - DOCX bulk suggestions now require an explicitly selected exact passport subject and apply only recognized suggestions matching its scope. The mapping workspace refreshes after a new building or apartment is added.
+
+
+## Applicability workspace UX — 2026-12-20
+
+- The applicability picker now excludes targets already covered by a current relation for the selected fact and target scope; expired/not-yet-effective relations do not suppress a target. Available, linked and selected counts are displayed, and bulk selection applies only to the remaining hierarchy-eligible targets.
+- Before creating a relation, the operator can inspect the selected fact's exact source title, authority, evidence class, locator and excerpt. Fact choices identify the human-readable source subject (complex, building or lot), and complex-to-lot targets are grouped by their exact building.
+- These are selection and evidence-presentation aids only: they do not infer applicability, create relations automatically or bypass the existing explicit rationale and immutable versioned save.
+- Code commit [81327239](https://github.com/geelylearning-droid/Avito/commit/81327239c29ca5853a6f3e37f5fbbf16ef21d0e2) passed CI run [50616834918](https://github.com/geelylearning-droid/Avito/actions/runs/50616834918) (#5316): 1,234 passed, 1 skipped, 0 failed. Security scan [50616834952](https://github.com/geelylearning-droid/Avito/actions/runs/50616834952) passed.
+- The subsequent documentation reconciliation at [e0b2c626](https://github.com/geelylearning-droid/Avito/commit/e0b2c62608d0685836b734cc3e6edeee09779890) passed CI run [50616995346](https://github.com/geelylearning-droid/Avito/actions/runs/50616995346) (#5319): 1,234 passed, 1 skipped, 0 failed; Security scan #509 passed.

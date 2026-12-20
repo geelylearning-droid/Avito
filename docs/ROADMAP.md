@@ -1,7 +1,7 @@
 # Roadmap — Content Studio MVP
 ## Current verified checkpoint — 2026-12-20
 
-Current verified main baseline: `878d07bfc2910fe1354f80415bf85174b709c637`. CI run #5310 passed repository sanity, TypeScript and **1,231 tests passed, 1 skipped, 0 failed**. Security scan #500 passed on the same verified code commit.
+Current verified main baseline: `e0b2c62608d0685836b734cc3e6edeee09779890`. CI run #5319 passed repository sanity, TypeScript and **1,234 tests passed, 1 skipped, 0 failed**. Security scan #509 passed on the same verified code-and-documentation commit.
 
 DOCX field suggestions are limited to true two-cell label/value rows with both cells populated; multi-column or partially empty rows are not auto-interpreted. Suggestions cover the existing passport fields for area, rooms, price, currency, apartment name/description, city, address, developer, complex/building description and address, and postal code. DOCX import is split into focused modules: `docx-passport-field-suggestion.ts` recognizes exact field labels; `docx-passport-mapping.ts` builds mapping candidates and applies recognized suggestions. Unit tests cover exact matches, Russian normalization, ambiguous partial labels, empty cells, ordinary text blocks and explicit target selection. In simple two-cell rows, the label cell is context only and has no mapping control; only the value cell can be mapped. Batch application requires the operator to choose an exact passport subject; only suggestions with the same scope are applied, and Building/Lot targets are never guessed. Generic area/price/room labels require exact matches to avoid confusing total area/price with kitchen area or price per square metre. Exact building/lot targets are never guessed.
 
