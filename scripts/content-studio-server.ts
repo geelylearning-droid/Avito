@@ -2820,7 +2820,7 @@ const server = createServer(async (req, res) => {
         sendJson(res, 201, {
           passportId: result.passport.passportId,
           passport: result.passport,
-          version: { id: randomUUID(), version: result.persistence.version, status: "DRAFT" },
+          version: { id: result.persistence.versionId, version: result.persistence.version, status: "DRAFT" },
           persistence: result.persistence,
           identity: identity.identity,
           collection: {
