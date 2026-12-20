@@ -303,5 +303,5 @@ test("lot selector identifies each apartment by its parent building", () => {
   assert.ok(renderer.includes("const buildingsById=new Map("), "the selector resolves the parent building for each lot");
   assert.ok(renderer.includes("buildingsById.get(lot.buildingId)"), "each lot label uses its exact parent building");
   assert.ok(renderer.includes('building.name+" — "+(lot.unitReference||lot.id)'), "identical unit references in different buildings remain distinguishable");
-  assert.ok(renderer.includes('<option value="'), "the selected value remains the exact lot ID");
+  assert.ok(renderer.includes('<option value="'+esc(lot.id)+'">'), "the selected value remains the exact lot ID");
 });
