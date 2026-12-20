@@ -3508,7 +3508,8 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && req.url === "/api/property-passport/draft") {
-      if (!apiKey) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
+      const fixtureMode = process.env.CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE === "1" && process.env.NODE_ENV !== "production";
+      if (!apiKey && !fixtureMode) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
       if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
       const raw = await readBody(req, 100_000);
       if (!isObject(raw) ||
@@ -3524,8 +3525,6 @@ const server = createServer(async (req, res) => {
         const store = new PostgresPropertyPassportStore(pool);
         const latestPassport = await store.getLatestVersion(raw.passportId);
         if (!latestPassport || latestPassport.version!==Number(raw.expectedPassportVersion)) { sendJson(res,409,{error:"Паспорт изменился. Обновите рабочее пространство перед генерацией.",status:"PASSPORT_VERSION_STALE"});return; }
-        const fixtureMode = process.env.CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE === "1" && process.env.NODE_ENV !== "production";
-        if (!apiKey && !fixtureMode) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
         const model: CopywriterModel = fixtureMode ? {
           async generate(input) {
             const usedFactKeys = Object.keys(input.allowedFacts).slice(0, 3);
