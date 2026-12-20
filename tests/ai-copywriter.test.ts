@@ -1470,3 +1470,31 @@ test("primary draft ranking uses a stable editorial tie-break instead of model r
   const ranked = rankReviewedVariants([make("INVESTMENT"), make("LIFESTYLE"), make("FACT_FIRST")]);
   assert.deepEqual(ranked.map((item) => item.angle), ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"]);
 });
+
+
+test("primary draft ranking follows the explicit Buyer Brief goal when editorial quality is tied", () => {
+  const make = (angle: "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT", buyerNeed: string | null) => ({
+    angle,
+    content: {
+      complianceStatus: "REVIEW",
+      generator: { strategyMap: { buyerNeed } },
+    },
+    critique: { verdict: "REVIEW", issues: [] },
+    newBuildAcceptance: {
+      status: "NOT_READY",
+      score: 5,
+      criteria: [{ key: "HOOK", score: 1, maximumScore: 2 }],
+      hardBlockers: [],
+    },
+  }) as unknown as ReviewedContent;
+  const buyerBrief = {
+    primaryGoal: "Найти квартиру с отдельной спальней",
+    hardRequirements: ["Кухня-гостиная"],
+  };
+  const ranked = rankReviewedVariants([
+    make("FACT_FIRST", "Кухня-гостиная"),
+    make("INVESTMENT", null),
+    make("LIFESTYLE", "Найти квартиру с отдельной спальней"),
+  ], buyerBrief);
+  assert.deepEqual(ranked.map((item) => item.angle), ["LIFESTYLE", "FACT_FIRST", "INVESTMENT"]);
+});

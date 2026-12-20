@@ -1,5 +1,6 @@
 import type { ContentVersion } from "../../domain/model.js";
 import type { CopyVariant, CopywriterInput, CopywriterModel } from "./ai-copywriter.js";
+import type { BuyerBriefInput } from "./description-intelligence.js";
 import { generateCopyVariants, variantToContentVersion } from "./ai-copywriter.js";
 import { critiqueCopy, type CritiqueResult } from "./copy-critic.js";
 import { evaluateNewBuildCopyAcceptance, type NewBuildCopyAcceptanceReport } from "./newbuild-copy-acceptance.js";
@@ -19,7 +20,7 @@ export interface ReviewedContent {
  * then editorial critique, fewer unresolved issues, and a stable angle tie-break.
  * This is a deterministic editorial choice, not a conversion-performance claim.
  */
-export function rankReviewedVariants(variants: readonly ReviewedContent[]): ReviewedContent[] {
+export function rankReviewedVariants(variants: readonly ReviewedContent[], buyerBrief?: BuyerBriefInput): ReviewedContent[] {
   const verdictRank = (verdict: CritiqueResult["verdict"]): number =>
     verdict === "PASS" ? 2 : verdict === "REVIEW" ? 1 : 0;
   const acceptanceRank = (status: NewBuildCopyAcceptanceReport["status"]): number =>
@@ -28,6 +29,17 @@ export function rankReviewedVariants(variants: readonly ReviewedContent[]): Revi
     FACT_FIRST: 3,
     LIFESTYLE: 2,
     INVESTMENT: 1,
+  };
+  const normalizeNeed = (value: string): string => value.toLocaleLowerCase("ru").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+  const buyerNeedPriority = (item: ReviewedContent): number => {
+    const need = item.content.generator?.strategyMap?.buyerNeed;
+    if (!buyerBrief || !need?.trim()) return 0;
+    const normalizedNeed = normalizeNeed(need);
+    if (buyerBrief.primaryGoal && normalizedNeed === normalizeNeed(buyerBrief.primaryGoal)) return 4;
+    if (buyerBrief.hardRequirements?.some((value) => normalizedNeed === normalizeNeed(value))) return 3;
+    if (buyerBrief.preferences?.some((value) => normalizedNeed === normalizeNeed(value))) return 2;
+    if (buyerBrief.concerns?.some((value) => normalizedNeed === normalizeNeed(value))) return 1;
+    return 0;
   };
   const minimumCriterionScore = (item: ReviewedContent): number => {
     const criteria = item.newBuildAcceptance?.criteria ?? [];
@@ -47,6 +59,9 @@ export function rankReviewedVariants(variants: readonly ReviewedContent[]): Revi
     if (safety) return safety;
     const balance = minimumCriterionScore(b) - minimumCriterionScore(a);
     if (balance) return balance;
+    // When editorial balance is equal, respect the explicit Buyer Brief priority before the generic angle tie-break.
+    const buyerPriority = buyerNeedPriority(b) - buyerNeedPriority(a);
+    if (buyerPriority) return buyerPriority;
     const score = (b.newBuildAcceptance?.score ?? 0) - (a.newBuildAcceptance?.score ?? 0);
     if (score) return score;
     const issues = a.critique.issues.length - b.critique.issues.length;
