@@ -2744,10 +2744,15 @@ const server = createServer(async (req, res) => {
       if (!isObject(raw) || typeof raw.seedUrl !== "string" || !raw.seedUrl.trim() || raw.seedUrl.length > 2_000) {
         sendJson(res, 400, { error: "Передайте одну публичную ссылку на страницу проекта.", code: "SEED_URL_REQUIRED" }); return;
       }
-      const runId = randomUUID();
       const seedUrl = raw.seedUrl.trim();
-      let fetchCount = 0;
-      let cacheHitCount = 0;
+      const recoveredRun = propertyResearchStore
+        ? await propertyResearchStore.claimStaleRunForInput(seedUrl, new Date(Date.now() - 2 * 60 * 1000))
+        : null;
+      const previousCheckpoint = recoveredRun?.checkpoint ?? {};
+      const runId = recoveredRun?.runId ?? randomUUID();
+      let fetchCount = recoveredRun?.fetchCount ?? 0;
+      let cacheHitCount = recoveredRun?.cacheHitCount ?? 0;
+      let lastSafeCheckpoint: Record<string, unknown> = previousCheckpoint;
       const fetchMetrics = {
         onCacheHit: () => { cacheHitCount += 1; },
         onNetworkFetch: () => { fetchCount += 1; },
@@ -2757,13 +2762,36 @@ const server = createServer(async (req, res) => {
         inputKind: "PUBLIC_URL" as const,
         inputValue: seedUrl,
         status: "RUNNING" as const,
-        checkpoint: { phase: "STARTED", seedUrl },
+        checkpoint: recoveredRun
+          ? { ...previousCheckpoint, phase: "RESUMING", resumedFrom: previousCheckpoint.phase ?? "UNKNOWN", seedUrl }
+          : { phase: "STARTED", seedUrl },
         sourceCount: 0,
         fetchCount: 0,
         cacheHitCount: 0,
       };
       try {
-        if (propertyResearchStore) await propertyResearchStore.saveRun(researchRun);
+        const pendingVersionId = typeof previousCheckpoint.versionId === "string" ? previousCheckpoint.versionId : "";
+        if (recoveredRun && previousCheckpoint.phase === "PERSISTENCE_PENDING" && pendingVersionId &&
+            propertyResearchStore && await propertyResearchStore.hasPassportVersion(pendingVersionId)) {
+          await propertyResearchStore.saveRun({
+            ...researchRun,
+            passportId: typeof previousCheckpoint.passportId === "string" ? previousCheckpoint.passportId : recoveredRun.passportId,
+            status: "COMPLETED",
+            checkpoint: { ...previousCheckpoint, phase: "RECOVERED_AFTER_COMMIT", recoveredAt: new Date().toISOString() },
+          });
+          sendJson(res, 200, {
+            runId,
+            passportId: previousCheckpoint.passportId ?? recoveredRun.passportId,
+            versionId: pendingVersionId,
+            recovered: true,
+            note: "Паспорт уже был сохранён до остановки процесса. Повторное создание не выполнялось.",
+          });
+          return;
+        }
+        if (propertyResearchStore) {
+          await propertyResearchStore.saveRun(researchRun);
+          lastSafeCheckpoint = researchRun.checkpoint;
+        }
         const seed = await fetchPublicHtml(seedUrl, {
           hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
           maxBytes: 2 * 1024 * 1024,
@@ -2771,22 +2799,28 @@ const server = createServer(async (req, res) => {
           ...(propertyResearchStore ? { researchStore: propertyResearchStore, cacheTtlMs: 6 * 60 * 60 * 1000 } : {}),
           ...fetchMetrics,
         });
-        if (propertyResearchStore) await propertyResearchStore.saveRun({
-          ...researchRun,
-          checkpoint: { phase: "SEED_FETCHED", seedUrl, finalUrl: seed.finalUrl, contentType: seed.contentType },
-          fetchCount,
-          cacheHitCount,
-        });
-        const extraction = extractStructuredPropertyPage(seed.body, seed.finalUrl);
-        const identity = resolveComplexSeedIdentity(extraction, seed.finalUrl);
-        if (identity.status !== "RESOLVED") {
-          if (propertyResearchStore) await propertyResearchStore.saveRun({
+        if (propertyResearchStore) {
+          lastSafeCheckpoint = { phase: "SEED_FETCHED", seedUrl, finalUrl: seed.finalUrl, contentType: seed.contentType };
+          await propertyResearchStore.saveRun({
             ...researchRun,
-            status: "PAUSED",
-            checkpoint: { phase: "IDENTITY_REVIEW_REQUIRED", seedUrl, finalUrl: seed.finalUrl, missing: identity.missing, diagnostics: extraction.diagnostics },
+            checkpoint: lastSafeCheckpoint,
             fetchCount,
             cacheHitCount,
           });
+        }
+        const extraction = extractStructuredPropertyPage(seed.body, seed.finalUrl);
+        const identity = resolveComplexSeedIdentity(extraction, seed.finalUrl);
+        if (identity.status !== "RESOLVED") {
+          if (propertyResearchStore) {
+            lastSafeCheckpoint = { phase: "IDENTITY_REVIEW_REQUIRED", seedUrl, finalUrl: seed.finalUrl, missing: identity.missing, diagnostics: extraction.diagnostics };
+            await propertyResearchStore.saveRun({
+              ...researchRun,
+              status: "PAUSED",
+              checkpoint: lastSafeCheckpoint,
+              fetchCount,
+              cacheHitCount,
+            });
+          }
           sendJson(res, 422, {
             code: "IDENTITY_NOT_RESOLVED",
             runId,
@@ -2799,8 +2833,10 @@ const server = createServer(async (req, res) => {
         }
 
         const now = new Date().toISOString();
-        const complexId = randomUUID();
-        const sourceId = randomUUID();
+        const complexId = typeof previousCheckpoint.complexId === "string" ? previousCheckpoint.complexId : randomUUID();
+        const sourceId = typeof previousCheckpoint.sourceId === "string" ? previousCheckpoint.sourceId : randomUUID();
+        const passportId = typeof previousCheckpoint.passportId === "string" ? previousCheckpoint.passportId : randomUUID();
+        const versionId = typeof previousCheckpoint.versionId === "string" ? previousCheckpoint.versionId : randomUUID();
         const sourceUrl = seed.finalUrl;
         const source: PropertyPassportDraft["sources"][number] = {
           id: sourceId,
@@ -2814,7 +2850,7 @@ const server = createServer(async (req, res) => {
         };
         const passport: PropertyPassportDraft = {
           schemaVersion: "1.1",
-          passportId: randomUUID(),
+          passportId,
           createdAt: now,
           complex: { id: complexId, name: identity.identity.name, city: identity.identity.city },
           buildings: [],
@@ -2831,7 +2867,7 @@ const server = createServer(async (req, res) => {
           passport,
           source,
           observedAt: now,
-          versionId: randomUUID(),
+          versionId,
           versionNumber: 1,
           createdBy: accessUsername,
           createId: () => randomUUID(),
@@ -2849,6 +2885,30 @@ const server = createServer(async (req, res) => {
             bodyBytes: seed.bodyBytes,
             contentType: seed.contentType,
           },
+          beforePersist: async ({ passportId: persistedPassportId, versionId: persistedVersionId, versionNumber }) => {
+            if (!propertyResearchStore) return;
+            lastSafeCheckpoint = {
+              phase: "PERSISTENCE_PENDING",
+              seedUrl,
+              finalUrl: seed.finalUrl,
+              passportId: persistedPassportId,
+              complexId,
+              sourceId,
+              versionId: persistedVersionId,
+              versionNumber,
+              resolvedComplexName: identity.identity.name,
+              resolvedCity: identity.identity.city,
+            };
+            await propertyResearchStore.saveRun({
+              ...researchRun,
+              passportId: persistedPassportId,
+              resolvedComplexName: identity.identity.name,
+              resolvedCity: identity.identity.city,
+              checkpoint: lastSafeCheckpoint,
+              fetchCount,
+              cacheHitCount,
+            });
+          },
           fetchOptions: {
             hostLimiter: new HostRateLimiter({ minIntervalMs: 1_000, maxConcurrentPerHost: 1 }),
             maxBytes: 2 * 1024 * 1024,
@@ -2857,15 +2917,20 @@ const server = createServer(async (req, res) => {
             ...fetchMetrics,
           },
         }, new PostgresPropertyPassportStore(pool));
-        if (propertyResearchStore) await propertyResearchStore.saveRun({
-          ...researchRun,
-          passportId: result.passport.passportId,
-          status: "COMPLETED",
-          checkpoint: { phase: "PASSPORT_DRAFT_SAVED", seedUrl, finalUrl: seed.finalUrl, versionId: result.persistence.versionId, version: result.persistence.version, factCandidateCount: result.collection.factCandidates.length, unassignedPageCount: result.collection.unassignedPages.length },
-          sourceCount: result.collection.pages.length + 1,
-          fetchCount,
-          cacheHitCount,
-        });
+        if (propertyResearchStore) {
+          lastSafeCheckpoint = { phase: "PASSPORT_DRAFT_SAVED", seedUrl, finalUrl: seed.finalUrl, passportId: result.passport.passportId, versionId: result.persistence.versionId, version: result.persistence.version, factCandidateCount: result.collection.factCandidates.length, unassignedPageCount: result.collection.unassignedPages.length };
+          await propertyResearchStore.saveRun({
+            ...researchRun,
+            passportId: result.passport.passportId,
+            resolvedComplexName: identity.identity.name,
+            resolvedCity: identity.identity.city,
+            status: "COMPLETED",
+            checkpoint: lastSafeCheckpoint,
+            sourceCount: result.collection.pages.length + 1,
+            fetchCount,
+            cacheHitCount,
+          });
+        }
         sendJson(res, 201, {
           runId,
           passportId: result.passport.passportId,
@@ -2887,7 +2952,7 @@ const server = createServer(async (req, res) => {
           await propertyResearchStore.saveRun({
             ...researchRun,
             status: "FAILED",
-            checkpoint: { phase: "FAILED", seedUrl, message: error instanceof Error ? error.message : "Unknown intake failure" },
+            checkpoint: { phase: "FAILED", lastSafeCheckpoint, seedUrl, message: error instanceof Error ? error.message : "Unknown intake failure" },
             fetchCount,
             cacheHitCount,
           }).catch(() => undefined);
