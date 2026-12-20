@@ -3524,7 +3524,19 @@ const server = createServer(async (req, res) => {
         const store = new PostgresPropertyPassportStore(pool);
         const latestPassport = await store.getLatestVersion(raw.passportId);
         if (!latestPassport || latestPassport.version!==Number(raw.expectedPassportVersion)) { sendJson(res,409,{error:"Паспорт изменился. Обновите рабочее пространство перед генерацией.",status:"PASSPORT_VERSION_STALE"});return; }
-        const model = new OpenAICopywriterModel(apiKey, modelName);
+        const fixtureMode = process.env.CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE === "1" && process.env.NODE_ENV !== "production";
+        if (!apiKey && !fixtureMode) { sendJson(res, 503, { error: "На сервере не задан OPENAI_API_KEY" }); return; }
+        const model: CopywriterModel = fixtureMode ? {
+          async generate(input) {
+            const usedFactKeys = Object.keys(input.allowedFacts).slice(0, 3);
+            return input.requiredAngles.map((angle) => ({
+              angle,
+              title: "Квартира в выбранном корпусе",
+              description: "Объявление сформировано из подтверждённых фактов выбранной квартиры.",
+              usedFactKeys,
+            }));
+          },
+        } : new OpenAICopywriterModel(apiKey!, modelName);
         let performanceObservations:Awaited<ReturnType<PostgresListingConversionIntelligenceStore["loadRecent"]>> = [];
         let performanceContextUnavailable = false;
         try {
@@ -3560,7 +3572,7 @@ const server = createServer(async (req, res) => {
         const saved = contentStore
           ? await contentStore.saveDraft(result.input!.property, result.variants.map(({ angle, content, newBuildAcceptance }) => ({
               ...content,
-              generator: { ...content.generator, provider: "openai", model: modelName, angle,
+              generator: { ...content.generator, provider: fixtureMode ? "test" : "openai", model: fixtureMode ? "fixture" : modelName, angle,
                 passportId: result.passportId, passportVersion: result.passportVersion,
                 selectedLotId: result.selectedLotId,
                 constructionStage: raw.constructionStage as "PLANNED" | "UNDER_CONSTRUCTION" | "COMMISSIONED" | "UNKNOWN",
