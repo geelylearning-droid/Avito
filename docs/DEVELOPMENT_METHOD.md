@@ -27,10 +27,10 @@ Efficiency means removing repeated work and avoidable tool calls, not weakening 
 - **Batch independent reads.** Prefer one grouped request for the relevant files, metadata or workflow states over many serial calls. Use targeted ranges/search when the full file is unnecessary; fetch the full file when editing it or when surrounding contracts matter.
 - **Complete discovery before writing.** Trace the end-to-end contract and identify all directly related changes before the first repository write. Check edit anchors and expected file versions before creating the commit. Do not make a speculative partial commit and then use follow-up commits for issues that a coherent preflight could have caught.
 - **One assembled package.** Prepare related source, tests and required documentation together; review the assembled diff before committing. One logical package should normally produce one logical commit. A follow-up fix is appropriate for a genuinely discovered defect, not as a substitute for planning.
-- **Verify proportionately.** Run focused local/repository checks only when they materially reduce risk; run relevant CI once after the coherent package is ready. Do not repeat a full suite or poll an unchanged workflow status in rapid succession. Check again when a meaningful interval has passed or when another task requires its result. On failure, inspect the failing job and relevant log once, fix the root cause, and rerun only the checks needed to establish the corrected result.
+- **Verify proportionately.** Run focused repository checks only when they materially reduce risk; run relevant CI once after the coherent package is ready. Do not repeat a full suite or poll an unchanged workflow status in rapid succession. Prefer one batched status read for all jobs/workflows; check again only after meaningful work or elapsed time. On failure, inspect the failing job and relevant log once, fix the root cause in the same package, and rerun only the checks needed to establish the correction. Never spend multiple turns narrating CI while it is merely queued or initializing; continue useful repository work where safe, then report the final evidence once.
 - **Keep documentation lean.** Update the canonical policy, roadmap, architecture or contributing guidance only where their authoritative meaning changes. Put implementation evidence in the existing acceptance/evidence record; do not duplicate the same narrative across multiple documents or create a new process document for a small rule.
 - **Use context economically.** Carry forward verified decisions and current repository state. Do not re-open archives, old audits or unrelated subsystems unless the chosen scenario depends on them.
-- **Keep communication outcome-focused.** Do not send progress narration for tool calls or intermediate edits. Report completed operator outcomes, material risks, verified CI/security results and explicitly deferred evidence. Never ask the owner to perform technical setup or checks.
+- **Keep communication outcome-focused.** Do not send progress narration for tool calls or intermediate edits. Report completed operator outcomes, material risks, verified CI/security results and explicitly deferred evidence. Never ask the owner to perform technical setup or checks. Default to one concise report per completed work package, not one message per tool call.
 
 ## 3. Delivery and repository rules
 
@@ -50,12 +50,13 @@ Keep proportionate, risk-based protection for:
 - fact provenance, freshness, scope and applicability; no invented facts or cross-lot leakage;
 - stale request/state isolation and immutable successor versions;
 - preservation of structured characteristics through edit, history and export;
-- fail-closed acceptance and compliance blockers;
-- separation of automated checks from the manager's decision;
-- no export/publication eligibility for unsaved, stale or unreviewed content;
+- technical integrity of saved content, exact version lineage and data isolation;
+- truthful rendering of source facts and no cross-lot leakage;
 - security, secrets and authorization boundaries.
 
 When these risks are touched, focused regression tests are required. Do not trade these controls for fewer CI minutes or fewer commits.
+
+**Product-owner decision (2026-12-20):** Do not add manager approval steps, presentation/lead-magnet presence checks, publication-readiness gates, content acceptance gates, or pre-export permission blockers. The owner is responsible for checking presentation availability and deciding whether to publish. The product should help prepare, edit, save and export the listing with minimal friction. Retain only invisible technical protections required to prevent data loss, unauthorized access or incorrect cross-property/version data; these must not create new operator steps or approval workflows.
 
 ## 5. Definition of done
 
