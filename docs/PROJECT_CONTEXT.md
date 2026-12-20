@@ -12,6 +12,14 @@
 - Current stage: **late MVP implementation / repository verification**. Browser/operator acceptance, live PostgreSQL restart persistence and real-material operator acceptance remain unverified.
 - Continue one coherent user-visible improvement at a time. Do not reopen approval gates, add another generator/critic, or expand CRM, publication automation, financial analytics or hosting.
 
+## MVP evaluation-data policy — owner decision 2026-12-20
+
+Real developer documents and live property data are **not prerequisites** for MVP development or repeatable generator-quality evaluation. Use internally consistent, explicitly SYNTHETIC property/passport fixtures as the primary test corpus. Vary property type, room count, price/area bands, layouts, construction stages, fact completeness/conflicts and buyer tasks so regressions are reproducible. Measure copy quality against the supplied facts and scenario rubric; synthetic fixtures are never production evidence, buyer research or proof of conversion.
+
+Use public sources only when they materially improve a specific test need (for example, realistic document structure or publicly documented listing conventions). Label source, date and limitations; do not silently treat public discovery data as current verified lot inventory. Do not spend time collecting real properties merely to keep MVP work moving, and do not ask the owner for real materials to unblock repository-level development.
+
+Live OpenAI generation quality, browser usability, live database persistence, actual Avito placement and conversion impact remain separate later validations. They must be reported honestly, but they do not prevent continued work on synthetic, repository-verifiable scenarios.
+
 **Purpose:** This is the short operational briefing for continuing work on the Avito Content Studio project. Read this first at the start of a development cycle. It is intentionally concise and contains only current decisions, state and next priorities.
 
 ## Product objective and owner decision — 2026-12-19

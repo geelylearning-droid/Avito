@@ -15,6 +15,14 @@ The project remains in **late MVP implementation with repository-level verificat
 
 The DOCX/RTF source-to-generation path is now repository-verified end to end: original artifact persistence, format-specific re-extraction, explicit candidate mapping and bounded research context. The next development cycle should focus on the remaining ready-listing journey friction, not add another document parser or duplicate subsystem. Work follows the owner-confirmed efficiency contract in [Development method](DEVELOPMENT_METHOD.md): one demonstrated obstacle, the smallest complete change, focused risk-based coverage, one coherent package/commit and one proportionate CI verification. Do not fragment related work, poll unchanged CI, or add features merely because they are technically possible.
 
+## Owner decision — synthetic-first MVP validation (2026-12-20)
+
+Real developer documents and live property data are not required to continue MVP implementation or assess repeatable generator behavior. The primary validation corpus is internally consistent, explicitly SYNTHETIC property/passport fixtures. Expand scenario coverage only where it tests a meaningful product risk: different buyer tasks, price/area/room cohorts, layout and feature combinations, incomplete or conflicting facts, and missing optional offers. Evaluate the generated copy against the known fixture facts and editorial rubric. These tests establish deterministic pipeline behavior and bounded editorial safeguards—not real buyer truth, live model persuasion, conversion lift or publication readiness.
+
+Public sources may be used selectively when a concrete test needs realistic document structures or public listing conventions. Record source/date/limitations and keep those observations separate from exact-lot verified facts. Do not conduct broad real-property research or wait for owner-provided materials as a prerequisite to development.
+
+The following remain distinct later validations, not reasons to stop repository work: live OpenAI output quality, browser/operator usability, persistent production-database behavior, actual Avito placement and commercial impact. No paid API or external account access is implied.
+
 **Last consolidated:** 2026-12-20  
 **Current product:** Avito Content Studio / AI Copywriter for new-build listings.  
 **Status:** substantial repository implementation; end-to-end browser/operator acceptance remains incomplete.
