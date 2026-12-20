@@ -1155,6 +1155,7 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         const generatedWithOfferBody = await generatedWithOfferResponse.json() as {
           passportVersion: number;
           saved: boolean;
+          displayedCharacteristics: string[];
           variants: Array<{ id: string }>;
         };
         assert.equal(generatedWithOfferBody.passportVersion, 8);
@@ -1189,6 +1190,70 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(offerAttestations?.[0]?.operationalEvidence?.passportArtifactId, offerArtifact.id);
         assert.equal(offerAttestations?.[0]?.operationalEvidence?.approvedBy, undefined);
         assert.equal(offerAttestations?.[0]?.operationalEvidence?.ownerId, undefined);
+
+        // Continue the same presentation-backed version through the real immutable
+        // edit route. The successor must retain the exact offer attestation and
+        // version-scoped Avito characteristics without inheriting a review decision.
+        const offerPrimaryId = generatedWithOfferBody.variants[0]!.id;
+        const offerEditResponse = await fetch(studioUrl + "/api/property-passport/review-edit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            passportId: multiPhasePassportId,
+            passportVersion: 8,
+            sourcePassportVersion: 8,
+            selectedLotId: lotOneId,
+            constructionStage: "UNDER_CONSTRUCTION",
+            originalVersionId: offerPrimaryId,
+            angle: "FACT_FIRST",
+            title: "Сохранённая версия с презентацией",
+            description: "Отредактированное объявление. Подробная презентация ЖК содержит планировки, инфраструктуру и условия покупки.",
+          }),
+        });
+        assert.equal(offerEditResponse.status, 200,
+          "a presentation-backed draft must remain directly editable and exportable");
+        const offerEditBody = await offerEditResponse.json() as {
+          saved: boolean;
+          versionId: string;
+          passportVersion: number;
+        };
+        assert.equal(offerEditBody.saved, true);
+        assert.equal(offerEditBody.passportVersion, 8);
+        assert.notEqual(offerEditBody.versionId, offerPrimaryId);
+
+        const offerHistoryAfterEditResponse = await fetch(studioUrl + "/api/objects/" + lotOneId + "/versions", {
+          cache: "no-store",
+        });
+        assert.equal(offerHistoryAfterEditResponse.status, 200);
+        const offerHistoryAfterEdit = await offerHistoryAfterEditResponse.json() as {
+          versions: Array<{
+            id: string;
+            title: string;
+            description: string;
+            generator?: Record<string, unknown>;
+          }>;
+        };
+        const offerOriginalVersion = offerHistoryAfterEdit.versions.find(item => item.id === offerPrimaryId);
+        const offerSuccessorVersion = offerHistoryAfterEdit.versions.find(item => item.id === offerEditBody.versionId);
+        assert.ok(offerOriginalVersion, "the presentation-backed source version must remain in history");
+        assert.ok(offerSuccessorVersion, "the presentation-backed edit must create a persisted successor");
+        assert.equal(offerOriginalVersion?.title, "Квартира в выбранном корпусе");
+        assert.equal(offerSuccessorVersion?.title, "Сохранённая версия с презентацией");
+        assert.equal(offerSuccessorVersion?.description,
+          "Отредактированное объявление. Подробная презентация ЖК содержит планировки, инфраструктуру и условия покупки.");
+        assert.equal(offerSuccessorVersion?.generator?.passportId, multiPhasePassportId);
+        assert.equal(offerSuccessorVersion?.generator?.passportVersion, 8);
+        assert.equal(offerSuccessorVersion?.generator?.selectedLotId, lotOneId);
+        assert.equal(offerSuccessorVersion?.generator?.constructionStage, "UNDER_CONSTRUCTION");
+        assert.deepEqual(offerSuccessorVersion?.generator?.displayedCharacteristics,
+          generatedWithOfferBody.displayedCharacteristics,
+          "the edited successor must preserve the exact structured characteristics for Avito export");
+        assert.deepEqual(offerSuccessorVersion?.generator?.leadMagnetAttestations,
+          offerOriginalVersion?.generator?.leadMagnetAttestations,
+          "the edited successor must preserve the exact presentation attestation from its source version");
+        assert.equal(offerSuccessorVersion?.generator?.editedFromVersionId, offerPrimaryId);
+        assert.equal(offerSuccessorVersion?.generator?.newBuildAcceptance, undefined,
+          "editing must not carry stale automated diagnostics onto the successor");
 
       } finally {
         await stopChild(studio);
