@@ -44,3 +44,17 @@ test("assigns discovered page to complex only without building or lot entities",
   assert.equal(isClearlyComplexScopedPage(mixed), false);
   assert.equal(isClearlyComplexScopedPage(extractStructuredPropertyPage("<html><title>О проекте</title></html>", url)), false);
 });
+
+test("does not mistake administrative region for a city", () => {
+  const extraction = extractStructuredPropertyPage(`<script type="application/ld+json">
+  {"@type":"ApartmentComplex","name":"ЖК Северный","address":{"addressRegion":"Воронежская область"}}
+  </script>`, url);
+  assert.equal(resolveComplexSeedIdentity(extraction, url).status, "UNRESOLVED");
+});
+
+test("generic Place is not enough to resolve a residential complex", () => {
+  const extraction = extractStructuredPropertyPage(`<script type="application/ld+json">
+  {"@type":"Place","name":"Речной парк","address":{"addressLocality":"Воронеж"}}
+  </script>`, url);
+  assert.equal(resolveComplexSeedIdentity(extraction, url).status, "UNRESOLVED");
+});
