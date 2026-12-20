@@ -74,24 +74,24 @@ export function normalizeRtfParserDocument(
     if (tableRows.length === 0) return;
     blocks.push({
       kind: "TABLE",
-      locator: \`table[\${tableIndex}]\`,
+      locator: "table[" + tableIndex + "]",
       rows: tableRows,
     });
     tableIndex += 1;
     tableRows = [];
   };
 
-  for (const rawLine of body.split("\\n")) {
+  for (const rawLine of body.split("\n")) {
     const line = rawLine.trim();
     if (!line) continue;
 
-    if (line.includes("\\t")) {
+    if (line.includes("\t")) {
       const rowIndex = tableRows.length;
-      const cells = line.split("\\t").map((value, cellIndex) => ({
+      const cells = line.split("\t").map((value, cellIndex) => ({
         rowIndex,
         cellIndex,
         text: value.trim(),
-        locator: \`table[\${tableIndex}]/row[\${rowIndex}]/cell[\${cellIndex}]\`,
+        locator: "table[" + tableIndex + "]/row[" + rowIndex + "]/cell[" + cellIndex + "]",
       }));
       tableCellCount += cells.length;
       tableRowCount += 1;
@@ -102,7 +102,7 @@ export function normalizeRtfParserDocument(
     flushTable();
     blocks.push({
       kind: "PARAGRAPH",
-      locator: \`paragraph[\${paragraphIndex++}]\`,
+      locator: "paragraph[" + paragraphIndex++ + "]",
       text: line,
     });
   }
@@ -123,7 +123,7 @@ export function normalizeRtfParserDocument(
   if (blocks.length > MAX_BLOCKS) {
     throw new Error("RTF extraction exceeded the configured block limit.");
   }
-  if (body.includes("\\t")) {
+  if (body.includes("\t")) {
     warnings.push("Tabbed lines are interpreted as table rows; literal tabbed paragraphs may require manual review.");
   }
 
@@ -162,7 +162,7 @@ function runIsolatedParser(bytes: Uint8Array, timeoutMs: number): Promise<RtfWor
     worker.once("message", (message: RtfWorkerResult) => finish(() => resolve(message)));
     worker.once("error", (error) => finish(() => reject(error)));
     worker.once("exit", (code) => {
-      if (code !== 0) finish(() => reject(new Error(\`RTF parser worker exited with code \${code}.\`)));
+      if (code !== 0) finish(() => reject(new Error("RTF parser worker exited with code " + code + ".")));
       else finish(() => reject(new Error("RTF parser worker exited without a result.")));
     });
   });

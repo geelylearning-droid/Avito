@@ -3,7 +3,7 @@ import test from "node:test";
 import { normalizeRtfParserDocument } from "../src/integrations/property-collector/rtf-document-extractor.js";
 
 test("normalizes RTF paragraphs and table cells into stable locators", () => {
-  const bytes = Buffer.from(String.raw\`{\rtf1\ansi sample}\`, "ascii");
+  const bytes = Buffer.from("{\\rtf1\\ansi sample}", "ascii");
   const result = normalizeRtfParserDocument({
     body: [
       { part: "Body", text: "ЖК Пример\n" },
@@ -27,7 +27,7 @@ test("normalizes RTF paragraphs and table cells into stable locators", () => {
 });
 
 test("reports uncertain single-cell table rows and hyperlink fields", () => {
-  const bytes = Buffer.from(String.raw\`{\rtf1\ansi\ trowd\row {\field HYPERLINK "https://example.com"}}\`, "ascii");
+  const bytes = Buffer.from("{\\rtf1\\ansi\\trowd\\row {\\field HYPERLINK \\"https://example.com\\"}}", "ascii");
   const result = normalizeRtfParserDocument({
     body: [{ part: "Body", text: "Одна ячейка\nСсылка\n" }],
   }, bytes);
@@ -36,6 +36,6 @@ test("reports uncertain single-cell table rows and hyperlink fields", () => {
 });
 
 test("rejects malformed parser output and excessive text", () => {
-  assert.throws(() => normalizeRtfParserDocument({ body: "bad" }, Buffer.from("{\\\\rtf1}")), /invalid document body/i);
-  assert.throws(() => normalizeRtfParserDocument({ body: [{ text: "x".repeat(300_001) }] }, Buffer.from("{\\\\rtf1}")), /text output limit/i);
+  assert.throws(() => normalizeRtfParserDocument({ body: "bad" }, Buffer.from("{\\rtf1}")), /invalid document body/i);
+  assert.throws(() => normalizeRtfParserDocument({ body: [{ text: "x".repeat(300_001) }] }, Buffer.from("{\\rtf1}")), /text output limit/i);
 });
