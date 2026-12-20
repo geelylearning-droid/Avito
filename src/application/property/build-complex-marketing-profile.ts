@@ -101,7 +101,7 @@ function categoryFor(key: string): MarketingCharacteristicCategory {
 function isExplicitlyNegative(value: string | number | boolean): boolean {
   if (value === false) return true;
   if (typeof value !== "string") return false;
-  return /(?:^|\\b)(?:нет|отсутствует|отсутствуют|не предусмотрен(?:о|а|ы)?|не имеется|не будет|not available|unavailable)(?:\\b|$)/i.test(value.trim());
+  return /(?:^|\b)(?:нет|отсутствует|отсутствуют|не предусмотрен(?:о|а|ы)?|не имеется|не будет|not available|unavailable)(?:\b|$)/i.test(value.trim());
 }
 
 function deriveAdvantage(characteristic: MarketingCharacteristic): Omit<BuyerAdvantage, "id" | "supportingCharacteristicIds" | "supportingFactIds"> | undefined {
