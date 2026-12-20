@@ -21,7 +21,7 @@ The north-star is not the first-release scope. Delivery is staged so the core pr
 3. **Apartment:** select the exact lot and construction stage. Lot-specific facts must belong to that lot.
 4. **Context and buyer synthesis:** the system consumes the owner's supplied context, relevant research and canonical skills; derives a best-available ICP/JTBD, buyer tasks, pains, objections and purchase scenarios; and uses the existing Buyer Brief only as optional enrichment/correction. Do not require a long manual questionnaire. Keep reported statements, observed actions, manager inferences and system hypotheses separate.
 5. **Generation:** use the existing AI COPYWRITER, provenance pipeline, Copy Critic and New Build Acceptance. The system may retain editorial alternatives, but the manager sees one primary working draft by default and is not asked to compare variants or operate A/B tests.
-6. **Edit/re-review:** edits create immutable successor content versions. Preserve the exact passport snapshot, lot and stage; rerun the existing checks.
+6. **Edit/save:** edits create immutable successor content versions. Preserve the exact passport snapshot, lot and stage; saving does not rerun checks or require the latest passport snapshot.
 7. **Owner decision:** the owner decides whether the current draft is suitable for publication. The product may show editorial suggestions, but must not require a separate approval workflow.
 8. **Export:** provide title, description and structured characteristics for manual transfer to Avito. Export must remain available without a system-issued publication permit; placement remains manual.
 
@@ -44,9 +44,9 @@ The MVP is complete only when all of the following hold:
 
 ## 4. Current implementation summary
 
-Export is a straightforward content handoff: the owner can copy title, description and structured characteristics from the saved version without obtaining a system-issued approval. Re-review creates a successor version and preserves history; structured characteristics remain bound to the same content version as the draft.
+Export is a straightforward content handoff: the owner can copy title, description and structured characteristics from the saved version without obtaining a system-issued approval. Direct edit-save creates a successor version and preserves history without rerunning automated diagnostics; structured characteristics remain bound to the same content version as the draft.
 
-The repository already contains substantial pieces of the canonical journey: passport creation/opening and recent-passport discovery (selecting a saved passport opens it directly); manual/DOCX fact intake; source registration and developer-site collection with explicit page mapping; provenance and applicability review; lot-specific readiness; Buyer Brief/JTBD; the existing copywriter/critic/acceptance pipeline; immutable edit/re-review versions; history; and Avito export.
+The repository already contains substantial pieces of the canonical journey: passport creation/opening and recent-passport discovery (selecting a saved passport opens it directly); manual/DOCX fact intake; source registration and developer-site collection with explicit page mapping; provenance and applicability review; lot-specific readiness; Buyer Brief/JTBD; the existing copywriter/critic/acceptance pipeline; immutable edit-save versions; history; and Avito export.
 
 The next integration milestone is one positive deterministic lifecycle: exact passport and lot → generate the primary draft → persist provenance → edit into an immutable successor → export the saved title, description and structured characteristics. Missing presentation, acceptance status or manager decision must not appear in this path. This does not establish full browser usability, live model quality, real agency acceptance or production readiness.
 
