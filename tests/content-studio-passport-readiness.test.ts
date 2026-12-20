@@ -273,3 +273,21 @@ test("Avito export has no approval state and exposes separate characteristics co
   assert.ok(!acceptanceRenderer.includes("Блокирующие пробелы"));
   assert.ok(!acceptanceRenderer.includes("report.status"));
 });
+
+
+test("switching or creating a passport clears stale generation results and construction stage", () => {
+  const openStart = source.indexOf('document.getElementById("passport-open").addEventListener("click"');
+  const openEnd = source.indexOf("passportCreateButton.addEventListener", openStart);
+  const openHandler = source.slice(openStart, openEnd);
+  const createStart = source.indexOf("passportCreateButton.addEventListener");
+  const createEnd = source.indexOf("passportUploadButton.addEventListener", createStart);
+  const createHandler = source.slice(createStart, createEnd);
+  for (const [label, handler] of [["open", openHandler], ["create", createHandler]] as const) {
+    assert.ok(handler.includes('document.getElementById("passport-copy-stage").value=""'),
+      label + " must require a fresh construction-stage selection for the new passport");
+    assert.ok(handler.includes('document.getElementById("passport-copy-results").innerHTML=""'),
+      label + " must not leave the previous property's generated listing visible");
+    assert.ok(handler.includes('document.getElementById("passport-copy-status").textContent=""'),
+      label + " must clear the previous generation status");
+  }
+});

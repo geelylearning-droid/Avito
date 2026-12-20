@@ -130,6 +130,8 @@ For NEW_BUILD, the system must select exactly one concrete buyer benefit rather 
 
 The separate passport-readiness preflight panel, refresh requests and readiness endpoint are removed from the operator journey. Once the owner selects the exact apartment and construction stage (or `UNKNOWN`), generation starts directly. Do not reintroduce a pre-generation checklist or diagnostic approval step. The existing generation pipeline continues to use only verified, applicable facts; this is data grounding inside the work itself, not a manager-facing permission gate. The result surface leads with one system-selected primary draft; non-blocking intake notes are secondary and collapsed, while alternative drafts remain optional. Generation progress and completion copy describe the work, not an internal readiness check.
 
+When a different passport is opened or a new passport is created, clear the previous generated-result cards and generation status, and reset construction stage to unselected. This prevents a stale stage or prior property's draft from carrying into the next object; the exact lot and stage must be selected in the new passport context.
+
 
 ### Applicability selection efficiency
 

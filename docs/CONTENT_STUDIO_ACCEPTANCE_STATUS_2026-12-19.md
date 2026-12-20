@@ -20,6 +20,8 @@ This document separates implemented functionality from a completed manager accep
 
 ## Current edit/save contract — 2026-12-20
 
+- Switching to another passport or creating a new one now clears the prior generated listing cards/status and resets construction stage to unselected. The owner must explicitly choose a stage in the new object context; saved history remains available separately. Focused UI regression covers both open and create handlers.
+
 - The current `review-edit` route performs a direct immutable version save. The UI explicitly reports that automatic diagnostics were not run for the edited version; it removes prior-version diagnostic output so stale results are not presented as applying to the successor.
 - Focused regressions in `tests/content-studio-passport-readiness.test.ts` and `tests/content-studio-passport-edit-refresh.test.ts` protect the direct-save contract, preserved source lineage/characteristics and removal of stale acceptance metadata. Earlier chronological notes below describing mandatory re-review or manager approval are superseded by this current contract.
 
