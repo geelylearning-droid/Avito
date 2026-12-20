@@ -19,7 +19,7 @@ The north-star is deliberately broader than the first release. Build it as stage
 3. Select the exact apartment and construction stage.
 4. System synthesizes ICP/JTBD, buyer tasks, pains, objections and purchase scenarios from all supplied context and the canonical marketing skills. Buyer Brief is optional enrichment/correction, not a mandatory questionnaire.
 5. Generate through the existing copywriter. The system selects one primary working draft; alternatives remain optional. Copy Critic and New Build Acceptance may provide editorial diagnostics, but they do not decide whether the owner may use the draft.
-6. Edit when useful; saving creates an immutable successor version with the same passport/lot/stage lineage. Re-review is an optional improvement aid, never an export prerequisite.
+6. Edit when useful; saving creates an immutable successor version with the same passport/lot/stage lineage. Saving does not rerun automated checks or require the current passport snapshot.
 7. Export title, description and structured characteristics for manual Avito placement. Export does not require manager approval, an acceptance score or a publication permit.
 8. The owner decides what to publish and performs placement manually.
 
