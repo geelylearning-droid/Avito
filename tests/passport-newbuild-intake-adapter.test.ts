@@ -795,7 +795,7 @@ test("synthetic-only Suvorov-City facts stay out of runtime model context", asyn
   const model: CopywriterModel = {
     async generate(input) {
       modelCalled = true;
-      receivedSyntheticFact = input.facts.some((fact) => String(fact.value).startsWith("SYNTHETIC:"));
+      receivedSyntheticFact = Object.values(input.allowedFacts).some((value) => String(value).startsWith("SYNTHETIC:"));
       return [];
     },
   };
