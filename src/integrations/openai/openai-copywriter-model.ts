@@ -55,7 +55,7 @@ These distilled rules are the runtime application of the repository's canonical 
         ].filter((value): value is string => typeof value==="string" && value.trim().length>0);
         const concernOptions = input.buyerBrief?.concerns ?? [];
         const normalizeBriefValue = (value: string): string =>
-          value.toLocaleLowerCase("ru").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+          value.toLocaleLowerCase("ru").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
         const rawBuyerNeed = strategy.buyerNeed as string|null;
         const rawObjectionAddressed = strategy.objectionAddressed as string|null;
         // The model may return harmless casing/punctuation differences. Resolve
