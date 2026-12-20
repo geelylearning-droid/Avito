@@ -531,14 +531,17 @@ function analyzeBuyerBrief(
 
 function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedPropertyFact[], buyerBrief?: BuyerBriefInput): BuyerFitReport {
   const audience = content.audience?.trim();
-  if (!audience) {
+  if (!audience && !buyerBrief) {
     return {
       segment: "GENERAL", relevantFactKeys: [], expressedFactKeys: [], notExpressedFactKeys: [], argumentHypotheses: [], verificationQuestions: [],
       status: "NOT_SET",
-      limitation: "Целевая аудитория не задана; сегментная релевантность не оценивалась.",
+      limitation: "Целевая аудитория и Buyer Brief не заданы; сегментная релевантность не оценивалась.",
     };
   }
-  const normalized = audience.toLocaleLowerCase("ru");
+  // An explicit Buyer Brief must still drive fact-priority questions even when
+  // no broad audience label was supplied. In that case use GENERAL only as the
+  // neutral fallback; never infer a demographic segment from individual needs.
+  const normalized = [audience, buyerBrief?.audienceContext].filter(Boolean).join(" ").toLocaleLowerCase("ru");
   const segment: BuyerFitReport["segment"] =
     /семь|дет|родител|семейн/.test(normalized) ? "FAMILY" :
     /перв|молод|стартов/.test(normalized) ? "FIRST_HOME" :
@@ -758,7 +761,8 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
     }];
   });
   return {
-    audience, segment, relevantFactKeys, expressedFactKeys, notExpressedFactKeys, argumentHypotheses, verificationQuestions,
+    ...(audience ? { audience } : {}),
+    segment, relevantFactKeys, expressedFactKeys, notExpressedFactKeys, argumentHypotheses, verificationQuestions,
     status: relevant.length === 0 ? "NO_GROUNDED_EVIDENCE" :
       expressed.length > 0 ? "GROUNDED_ARGUMENTS_PRESENT" : "GROUNDED_FACTS_NOT_EXPRESSED",
     limitation: "Это эвристическая проверка фактов и потребностей выбранного сегмента. Вопросы проверки показывают пробелы в исходных данных, а не утверждают, что соответствующая характеристика у объекта есть; отчёт не прогнозирует конверсию.",

@@ -99,6 +99,25 @@ test("Buyer Brief refuses ambiguous duplicate evidence and preserves custom audi
   assert.ok(result.buyerBrief.items[0]?.evidenceGaps.includes("priceRubles"));
 });
 
+test("explicit Buyer Brief priorities remain active when no broad audience label is supplied", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Квартира. Напишите для просмотра."),
+    facts: [],
+    buyerBrief: {
+      hardRequirements: ["Обязателен лифт"],
+      concerns: ["Беспокоит состояние ремонта"],
+    },
+  });
+  assert.equal(result.buyerFit.audience, undefined);
+  assert.equal(result.buyerFit.segment, "GENERAL");
+  const byKey = new Map(result.buyerFit.verificationQuestions.map((question) => [question.factKey, question]));
+  assert.equal(byKey.get("elevator")?.priority, "CRITICAL");
+  assert.equal(byKey.get("elevator")?.requirement, "HARD_REQUIREMENT");
+  assert.equal(byKey.get("renovation")?.priority, "HIGH");
+  assert.equal(byKey.get("renovation")?.requirement, "CONCERN");
+  assert.equal(result.buyerFit.verificationQuestions[0]?.factKey, "elevator");
+});
+
 test("missing Buyer Brief keeps the conservative existing BuyerFit behavior", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м². Напишите для просмотра."),
