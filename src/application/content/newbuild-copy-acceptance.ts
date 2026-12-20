@@ -167,7 +167,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   );
   const titleFactKeys = titleFacts.map((fact) => fact.key);
   const titleHasNumericProof = titleFacts.some((fact) =>
-    /^\\d+(?:[.,]\\d+)?$/.test(String(fact.value).trim()));
+    /^\d+(?:[.,]\d+)?$/.test(String(fact.value).trim()));
   const titleHasBuyerProof = relevantBriefItems.length > 0
     ? relevantBriefItems.some((item) =>
       item.evidenceStatus === "GROUNDED" &&

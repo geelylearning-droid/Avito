@@ -575,8 +575,7 @@ test("synthetic Metropol acceptance produces three distinct grounded editorial a
     assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "FACTUAL_SUPPORT")?.status, "GOOD", JSON.stringify(report.factIntegrity));
     assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "HOOK_SPECIFICITY")?.status, "GOOD");
     assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "READABILITY")?.status, "GOOD");
-    assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status,
-      angle === "LIFESTYLE" ? "NEEDS_WORK" : "GOOD");
+    assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "GOOD");
     assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "BUYER_RELEVANCE")?.status, "NEEDS_WORK");
     assert.equal(report.quality.dimensions.find((dimension) => dimension.key === "SEMANTIC_COVERAGE")?.status, "NEEDS_WORK");
     assert.ok(report.quality.dimensions.find((dimension) => dimension.key === "BUYER_RELEVANCE")?.evidence
@@ -676,7 +675,7 @@ test("angle diagnostics cover all three synthetic buyer scenarios without reward
       variants: [
         { angle: "FACT_FIRST" as const, title: "ЖК Маяк, студия, 26,8 м²", description: "ЖК Маяк — студия площадью 26,8 м² на 14 этаже. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["complexName", "areaM2", "floor"] },
         { angle: "LIFESTYLE" as const, title: "Студия площадью 26,8 м²", description: "Площадь студии 26,8 м² позволяет организовать компактную зону для сна и отдыха. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["areaM2"] },
-        { angle: "INVESTMENT" as const, title: "Цена студии 6,45 млн ₽", description: "Цена студии — 6 450 000 ₽. Университет находится в 900 м; данных об аренде и эксплуатационных расходах нет. Напишите в чат, чтобы обсудить известные параметры.", usedFactKeys: ["priceRubles", "universityDistanceM"] },
+        { angle: "INVESTMENT" as const, title: "Цена студии 6,45 млн ₽", description: "Цена студии — 6 450 000 ₽. Университет находится в 900 м; данных об аренде и эксплуатационных расходах нет. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК.", usedFactKeys: ["priceRubles", "universityDistanceM"] },
       ],
     },
   ];
