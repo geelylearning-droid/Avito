@@ -83,6 +83,8 @@ export interface CopywriterModel {
     audience?: string;
     searchIntent?: string;
     maxTitleLength?: number;
+    /** Explicit market type from the application; NEW_BUILD CTA policy must not be inferred from sparse facts. */
+    newBuild?: boolean;
     requiredAngles: CopyVariant["angle"][];
     editorialGuidance?: readonly CompetitorEditorialGuidanceItem[];
     buyerBrief?: BuyerBriefInput;
@@ -116,6 +118,7 @@ export async function generateCopyVariants(
     ...(input.audience ? { audience: input.audience } : {}),
     ...(input.searchIntent ? { searchIntent: input.searchIntent } : {}),
     ...(input.maxTitleLength !== undefined ? { maxTitleLength: input.maxTitleLength } : {}),
+    ...(input.newBuild !== undefined ? { newBuild: input.newBuild } : {}),
     requiredAngles,
     ...(input.editorialGuidance?.length ? { editorialGuidance: input.editorialGuidance } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
