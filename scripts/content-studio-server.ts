@@ -132,7 +132,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <section id="passport-workspace" style="margin:24px 0 0">
   <div class="results-head"><h2>Паспорт ЖК — загрузка и разбор документа</h2><span class="muted">Отдельный черновик паспорта</span></div>
   <div class="panel" style="position:static;max-width:none">
-    <p class="hint" style="margin-top:0">Создайте паспорт и загрузите DOCX или RTF до 5 МБ. Система автоматически предлагает поля для однозначных подписей; остальные фрагменты можно сопоставить вручную. Все извлечённые значения остаются кандидатами до проверки.</p>
+    <p class="hint" style="margin-top:0">Основной сценарий — автоматический сбор по одной ссылке выше. Документы можно добавить позже для обогащения паспорта. Ручное создание оставлено только как резервный вариант.</p>
     <details class="result" style="margin-bottom:16px;padding:12px 16px">
       <summary style="cursor:pointer;font-size:12px;color:#66705f">Открыть паспорт по ID — ручной способ</summary>
       <div class="twocol" style="margin-top:12px">
@@ -150,7 +150,8 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <button class="primary" id="passport-auto-intake-button" type="button">Найти данные и создать паспорт</button>
       <p class="hint" id="passport-auto-intake-status" aria-live="polite"></p>
     </section>
-    <div id="passport-create-fields">
+    <details class="result" style="margin:0 0 16px;padding:14px 18px"><summary style="cursor:pointer;font-weight:700">Ручное создание паспорта — резервный вариант</summary>
+    <div id="passport-create-fields" style="margin-top:12px">
       <div class="twocol">
         <div class="field"><label>Название ЖК</label><input id="passport-complex-name" maxlength="200" placeholder="ЖК Северный парк" required></div>
         <div class="field"><label>Город</label><input id="passport-city" maxlength="120" placeholder="Воронеж" required></div>
@@ -166,8 +167,9 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
           </div>
         </div>
       </details>
-      <button class="primary" id="passport-create" type="button">Создать паспорт</button>
+      <button class="primary" id="passport-create" type="button">Создать паспорт вручную</button>
     </div>
+    </details>
     <div id="passport-upload-fields" hidden style="margin-top:20px">
       <div class="field"><label>Материалы паспорта объекта (DOCX и RTF)</label><input id="passport-docx-file" type="file" multiple accept=".docx,.rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf,text/rtf"><p class="hint">Можно выбрать до 10 документов за раз. Каждый файл — до 5 МБ; оригиналы сохраняются в паспорте, а сопоставление доступно отдельно для каждого документа.</p></div>
       <button class="primary" id="passport-upload" type="button">Загрузить документы</button>
