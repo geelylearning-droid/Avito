@@ -50,6 +50,7 @@ import { checkNewBuildClaimMedia } from "../src/application/content/newbuild-cla
 import { reviewNewBuildSeriesDifferentiation } from "../src/application/content/newbuild-series-differentiation.js";
 import { reviewNewBuildSeriesTextSimilarity, type NewBuildSeriesDraftText } from "../src/application/content/newbuild-series-text-similarity.js";
 import { ingestDeveloperSiteIntoPassport } from "../src/application/property/ingest-developer-site.js";
+import { buildComplexMarketingProfile } from "../src/application/property/build-complex-marketing-profile.js";
 import { addPassportSubject } from "../src/application/property/add-passport-subject.js";
 import { addPassportFact } from "../src/application/property/add-passport-fact.js";
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
@@ -196,6 +197,12 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <button class="copy" id="passport-lead-magnet-save" type="button" disabled>Привязать материал к паспорту</button>
         <p class="hint" id="passport-lead-magnet-status" aria-live="polite">Откройте паспорт, чтобы выбрать артефакт.</p>
       </details>
+      <section class="result" style="margin-top:18px;padding:18px" id="passport-marketing-profile">
+        <div class="results-head"><h3>Маркетинговый профиль ЖК</h3><button class="copy" type="button" id="passport-marketing-profile-refresh">Обновить профиль</button></div>
+        <p class="hint">Характеристики, практические преимущества и гипотезы позиционирования показаны отдельно. Гипотезы не являются доказанным превосходством над конкурентами.</p>
+        <p class="hint" id="passport-marketing-profile-status" aria-live="polite">Откройте паспорт, чтобы построить профиль.</p>
+        <div id="passport-marketing-profile-content"></div>
+      </section>
       <div class="result" style="margin-top:18px" id="passport-fact-registry">
         <div class="results-head"><h3>Реестр фактов и доказательств</h3><button class="copy" type="button" id="passport-facts-refresh">Обновить</button></div>
         <p class="hint">Реестр показывает факты выбранной версии паспорта. По умолчанию открывается последняя версия; исторические версии доступны только для чтения. Статус кандидата не означает подтверждение.</p>
@@ -694,6 +701,7 @@ async function openPassportForHistory(passportId){
  if(passportArtifactId)document.getElementById("passport-download-original").href="/api/property-passport/"+encodeURIComponent(passportId)+"/artifacts/"+encodeURIComponent(passportArtifactId);
  else document.getElementById("passport-download-original").removeAttribute("href");
  passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+".";
+  await passportRefreshMarketingProfile();
  await passportRefreshVersions();await passportRefreshFactRegistry();
  return data.version.version;
 }
@@ -901,6 +909,30 @@ const passportFactChoices=[
  {value:"LOT|property.city",label:"Город квартиры",scope:"LOT"},
  {value:"LOT|property.street",label:"Адрес квартиры",scope:"LOT"}
 ];
+const marketingAudienceLabels={FAMILY_WITH_CHILDREN:"Семьи с детьми",ACTIVE_LIFESTYLE:"Активный образ жизни",DAILY_CONVENIENCE:"Повседневное удобство",CAR_OWNER:"Владельцы автомобиля",COMMUTER:"Регулярные поездки по городу",MOVE_IN_READY:"Меньше работ до проживания",PRIVACY_AND_COMFORT:"Приватность и комфорт"};
+ const marketingScopeLabels={COMPLEX:"ЖК",BUILDING:"Корпус",LOT:"Квартира"};
+ const marketingCategoryLabels={PRODUCT_CONCEPT:"Концепция",ARCHITECTURE:"Архитектура",COURTYARD:"Двор",RESIDENTIAL_PRODUCT:"Жилой продукт",PARKING:"Паркинг",ON_SITE_INFRASTRUCTURE:"Инфраструктура ЖК",GREEN_SPACE:"Зелёные зоны",EDUCATION:"Образование",HEALTHCARE:"Медицина",RETAIL:"Торговля",TRANSPORT:"Транспорт",OTHER:"Другое"};
+ async function passportRefreshMarketingProfile(){
+  const state=passportWorkspaceState,status=document.getElementById("passport-marketing-profile-status"),content=document.getElementById("passport-marketing-profile-content"),button=document.getElementById("passport-marketing-profile-refresh");
+  if(!state){status.textContent="Откройте паспорт, чтобы построить профиль.";content.innerHTML="";return;}
+  button.disabled=true;status.textContent="Формируем профиль из версии v"+state.version+"…";
+  try{
+   const response=await fetch("/api/property-passport/"+encodeURIComponent(state.passportId)+"/marketing-profile",{cache:"no-store"}),data=await response.json();
+   if(!response.ok)throw new Error(data.error||"Не удалось построить профиль");
+   if(passportWorkspaceState?.passportId!==state.passportId||passportWorkspaceState?.version!==state.version)return;
+   const p=data.profile;
+   const facts=p.characteristics.map(x=>'<li><strong>'+esc(x.value)+'</strong> · '+esc(marketingCategoryLabels[x.category]||x.category)+' · '+esc(marketingScopeLabels[x.scope]||x.scope)+'<br><span class="photo-feedback">'+esc(x.factKey)+' · источник: '+esc(x.sourceTitle)+' · ID факта: '+esc(x.sourceFactId)+'</span></li>').join("");
+   const advantages=p.advantages.map(x=>'<article class="photo-card"><strong>'+esc(x.title)+'</strong><p>'+esc(x.explanation)+'</p><p>'+esc(x.buyerRelevance)+'</p><p class="photo-feedback">Кому может быть важно: '+esc(x.useCases.map(a=>marketingAudienceLabels[a]||a).join(", "))+' · основания: '+esc((x.supportingFactIds||[]).join(", "))+' · '+(x.strength==="DIRECT"?"прямое следствие":"контекстная интерпретация")+'</p></article>').join("");
+   const positioning=p.positioning.map(x=>'<article class="photo-card"><strong>'+esc(x.title)+'</strong><p>'+esc(x.valueProposition)+'</p><p class="photo-feedback">Аудитория: '+esc(marketingAudienceLabels[x.audience]||x.audience)+' · преимущества: '+esc(x.supportingAdvantageIds.join(", "))+'</p><p class="photo-feedback">'+esc(x.limitations.join(" "))+'</p></article>').join("");
+   const usps=p.uspHypotheses.map(x=>'<li><strong>'+esc(x.statement)+'</strong><br><span class="photo-feedback">'+esc(x.qualification)+'</span></li>').join("");
+   const destinations=p.nearbyDestinations.map(x=>'<li>'+esc(x.name)+' · '+esc(x.category)+(x.walkingMinutes!==undefined?' · '+esc(x.walkingMinutes)+' мин пешком':x.walkingDistanceMeters!==undefined?' · '+esc(x.walkingDistanceMeters)+' м пешком':' · расстояние не указано')+'</li>').join("");
+   const diagnostics=p.diagnostics.map(x=>'<li>'+esc(x.message)+'</li>').join("");
+   content.innerHTML='<p><strong>'+esc(p.complexName)+' · '+esc(p.city)+'</strong><br>'+esc(p.productSummary)+'</p><div class="photo-card"><strong>1. Исходные характеристики · '+p.characteristics.length+'</strong><ul>'+facts+'</ul></div><div class="photo-card"><strong>2. Практические преимущества · '+p.advantages.length+'</strong>'+(advantages||'<p>Пока нет выведенных преимуществ.</p>')+'</div><div class="photo-card"><strong>3. Направления позиционирования</strong>'+(positioning||'<p>Недостаточно оснований.</p>')+'</div><div class="photo-card"><strong>4. Гипотезы УТП</strong>'+(usps?'<ul>'+usps+'</ul>':'<p>Пока нет обоснованных гипотез.</p>')+'</div><div class="photo-card"><strong>5. Объекты окружения</strong>'+(destinations?'<ul>'+destinations+'</ul>':'<p>Данные пока не добавлены.</p>')+'</div>'+(diagnostics?'<div class="photo-card"><strong>Что ещё требуется</strong><ul>'+diagnostics+'</ul></div>':'');
+   status.textContent="Профиль построен из версии паспорта v"+p.passportVersion+". Аналитический результат, не отдельный источник фактов.";
+  }catch(error){status.textContent=error instanceof Error?error.message:"Не удалось построить профиль.";}
+  finally{button.disabled=false;}
+ }
+ document.getElementById("passport-marketing-profile-refresh").addEventListener("click",passportRefreshMarketingProfile);
 function passportSubjectsForScope(scope){
  if(!passportWorkspaceState)return [];
  const p=passportWorkspaceState.passport;
@@ -1522,6 +1554,7 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
   passportRenderDocxArtifactOptions();passportRenderLeadMagnetChoices();
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;
   passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+" · фактов "+(data.passport.facts||[]).length+".";
+   await passportRefreshMarketingProfile();
   if(passportArtifactId){try{await passportLoadStoredDocxExtraction(passportArtifactId);}catch(error){passportStatus.textContent="Паспорт открыт, но структуру документа восстановить не удалось: "+(error instanceof Error?error.message:"ошибка чтения документа");}}
   await passportRefreshVersions();await passportRefreshFactRegistry();
  }catch(error){passportStatus.textContent=error.message;}
@@ -3139,7 +3172,23 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    const passportLatestMatch = req.method === "GET"
+    const passportMarketingProfileMatch = req.method === "GET"
+       ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/marketing-profile$/.exec(new URL(req.url ?? "/", "http://content-studio.local").pathname)
+       : null;
+     if (passportMarketingProfileMatch) {
+       if (!pool) { sendJson(res, 503, { error: "Хранилище паспорта недоступно." }); return; }
+       try {
+         const latest = await new PostgresPropertyPassportStore(pool).getLatestVersion(passportMarketingProfileMatch[1]!);
+         if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
+         const profile = buildComplexMarketingProfile(latest.snapshot, { passportVersion: latest.version });
+         sendJson(res, 200, { profile });
+       } catch (error) {
+         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось построить маркетинговый профиль." });
+       }
+       return;
+     }
+
+     const passportLatestMatch = req.method === "GET"
       ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)$/.exec(req.url ?? "")
       : null;
     if (passportLatestMatch) {
