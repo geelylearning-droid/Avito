@@ -5,6 +5,8 @@
 
 ## Product rule
 
+The resulting passport is not a raw data dump. It must support the targeted buyer-led research and marketing profile defined in [Targeted ЖК Research Protocol](../skills/avito-property-passport/references/TARGETED_JK_RESEARCH_PROTOCOL.md) and [Complex Marketing Profile contract](COMPLEX_MARKETING_PROFILE.md). The goal is the full product path: ЖК query → useful passport + marketing profile → ready listing → authorized publication. The current intake slice does not itself implement listing publication.
+
 The default path to a ЖК passport must not require the operator to create a detailed draft, register a source, create building/lot subjects, assign pages, map document fragments, or type facts.
 
 The operator supplies one starting point:
