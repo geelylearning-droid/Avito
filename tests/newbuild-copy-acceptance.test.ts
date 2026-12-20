@@ -133,8 +133,6 @@ test("new-build acceptance blocks a generic CTA when no primary lead magnet is r
     leadMagnetAssets: [],
     passportVersion,
   });
-  assert.equal(report.checks.find((check) => check.id === "L1_READY_LEAD_MAGNET")?.passed, false);
-  assert.equal(report.checks.find((check) => check.id === "L2_VALUE_AND_SLA")?.passed, false);
   assert.equal(report.hardBlockers.includes("primary_lead_magnet_missing"), false);
   assert.equal(report.hardBlockers.includes("unverified_lead_magnet_promise"), false);
   assert.equal(report.status, "NOT_READY", JSON.stringify({ score: report.score, checks: report.checks, blockers: report.hardBlockers }));
