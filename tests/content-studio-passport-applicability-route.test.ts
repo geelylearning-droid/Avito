@@ -265,7 +265,7 @@ test("applicability target selection excludes already-linked current targets and
   assert.ok(renderer.includes("const hierarchyEligible=rows.filter"), "target candidates must first be bounded by the real passport hierarchy");
   assert.ok(renderer.includes("function currentLinkedIds(factId,targetScope)"), "current relations must be represented as unique target IDs");
   assert.ok(renderer.includes("const linkedIds=currentLinkedIds(fact?.id,allowedScope)"), "current relations for the same fact and target scope must be identified");
-  assert.ok(renderer.includes("a.factId===fact?.id&&a.targetScope===allowedScope"), "existing links for other facts or scopes must not hide valid targets");
+  assert.ok(renderer.includes("a.factId===factId&&a.targetScope===targetScope"), "existing links for other facts or scopes must not hide valid targets");
   assert.ok(renderer.includes("(!a.effectiveAt||Date.parse(a.effectiveAt)<=now)&&(!a.expiresAt||Date.parse(a.expiresAt)>now)"), "expired or not-yet-effective relations must not hide targets");
   assert.ok(renderer.includes("const eligible=hierarchyEligible.filter(x=>!linkedIds.has(x.id))"), "already-linked targets must not be offered again");
   assert.ok(renderer.includes("доступно для новой связи")&&renderer.includes("уже связано"), "the UI must explain remaining and already-linked counts");
