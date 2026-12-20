@@ -1283,36 +1283,7 @@ passportCopyResults.addEventListener("click",async(event)=>{
  if(copyButton){
   const kind=copyButton.getAttribute("data-copy-passport");
   const card=copyButton.closest("article");
-  const propertyId=card?.getAttribute("data-selected-lot-id");
-  const versionId=card?.getAttribute("data-version-id");
-  if(!propertyId||!versionId){
-   const status=card?.querySelector("[data-version-export-status]")||card?.querySelector("[data-passport-edit-status]");
-   if(status)status.textContent="Не удалось подтвердить объект и версию. Откройте сохранённую версию из истории.";
-   return;
-  }
-  copyButton.disabled=true;
-  try{
-   const latestResponse=await fetch("/api/objects/"+encodeURIComponent(propertyId)+"/versions",{cache:"no-store"});
-   const latestData=await latestResponse.json();
-   if(!latestResponse.ok)throw new Error(latestData.error||"Не удалось проверить актуальность версии перед копированием.");
-   const latestVersion=(latestData.versions||[]).find(item=>item.id===versionId);
-   const fresh=!!latestVersion&&latestVersion.propertyId===propertyId;
-   if(!fresh){
-    card.setAttribute("data-passport-source-current",latestVersion?.passportSourceCurrent===false?"false":"true");
-    card.setAttribute("data-export-approved","false");
-    card.querySelectorAll("button[data-copy-passport]").forEach(button=>{button.disabled=true;});
-    const status=card.querySelector("[data-version-export-status]")||card.querySelector("[data-passport-edit-status]");
-    if(status)status.textContent="Не удалось найти сохранённую версию этого объекта. Обновите историю и повторите копирование.";
-    return;
-   }
-   card.setAttribute("data-export-approved","true");
-  }catch(error){
-   card?.setAttribute("data-export-approved","false");
-   card?.querySelectorAll("button[data-copy-passport]").forEach(button=>{button.disabled=true;});
-   const status=card?.querySelector("[data-version-export-status]")||card?.querySelector("[data-passport-edit-status]");
-   if(status)status.textContent=error instanceof Error?error.message:"Не удалось загрузить сохранённую версию для копирования.";
-   return;
-  }finally{copyButton.disabled=card?.getAttribute("data-export-approved")!=="true";}
+  if(!card)return;
   const value=kind==="title"?card?.querySelector("[data-passport-edit-title]")?.value:
    kind==="description"?card?.querySelector("[data-passport-edit-description]")?.value:
    kind==="structured"?[...(card?.querySelectorAll("[data-structured-values] li")||[])].map(item=>item.textContent||"").join("\n"):
