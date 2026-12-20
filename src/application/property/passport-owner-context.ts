@@ -33,7 +33,7 @@ function documentText(extraction: Awaited<ReturnType<Extractor>>): string {
   }).filter(Boolean).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-/** Re-extract owner-supplied DOCX files from immutable stored bytes; never promotes them to allowedFacts. */
+/** Re-extract owner-supplied DOCX/RTF materials from immutable stored bytes; never promotes them to allowedFacts. */
 export async function loadPassportOwnerContext(
   version: PropertyPassportVersion,
   store: StorePort,

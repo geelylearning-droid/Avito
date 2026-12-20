@@ -178,7 +178,7 @@ test("shares the context budget across the eight newest DOCX sources instead of 
 
 test("loads RTF research materials into bounded owner context from immutable original bytes", async () => {
   const bytes = Buffer.from(
-    "{\\rtf1\\ansi\\ansicpg1251 ЖК Пример\\par Покупатели сравнивают сроки сдачи и первоначальный взнос.\\par\\trowd\\cellx1000\\cellx2000\\pard\\intbl Параметр\\cell Значение\\cell\\row}",
+    "{\\rtf1\\ansi\\ansi ЖК Пример\\par Покупатели сравнивают сроки сдачи и первоначальный взнос.\\par\\trowd\\cellx1000\\cellx2000\\pard\\intbl Параметр\\cell Значение\\cell\\row}",
     "utf8",
   );
   const sha256 = createHash("sha256").update(bytes).digest("hex");
