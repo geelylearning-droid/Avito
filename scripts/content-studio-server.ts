@@ -661,31 +661,6 @@ function wireCardActions(){
   if(!card)return;
   const title=card.querySelector("input")?.value||"";
   const description=card.querySelector("textarea")?.value||"";
-  if(card.dataset.passportBound==="true"){
-   const propertyId=card.dataset.propertyId,versionId=card.dataset.versionId;
-   btn.disabled=true;
-   try{
-    if(!propertyId||!versionId)throw new Error("Не удалось подтвердить объект и версию. Обновите историю.");
-    const response=await fetch("/api/objects/"+encodeURIComponent(propertyId)+"/versions",{cache:"no-store"});
-    const data=await response.json();
-    if(!response.ok)throw new Error(data.error||"Не удалось проверить актуальность версии.");
-    const current=(data.versions||[]).find(item=>item.id===versionId);
-    const acceptance=current?.generator?.newBuildAcceptance;
-    const savedVersionMatches=!!current&&current.propertyId===propertyId&&current.title===title&&current.description===description;
-    if(!savedVersionMatches){
-     card.dataset.exportApproved="false";
-     btn.disabled=true;
-     historyStatus.textContent="Сохранённая версия не совпадает с текущим текстом. Сохраните изменения как новую версию перед копированием.";
-     return;
-    }
-   }catch(error){
-    card.dataset.exportApproved="false";
-    btn.disabled=true;
-    historyStatus.textContent=error instanceof Error?error.message:"Не удалось подтвердить допуск к копированию.";
-    return;
-   }
-   finally{if(card.dataset.exportApproved!=="false")btn.disabled=false;}
-  }
   navigator.clipboard.writeText(title+"\\n\\n"+description)
    .then(()=>btn.textContent="Скопировано").catch(()=>btn.textContent="Не удалось скопировать");
  }));
