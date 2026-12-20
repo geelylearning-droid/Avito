@@ -166,13 +166,16 @@ export class PostgresPropertyResearchStore {
         `WITH candidate AS (
            SELECT run_id FROM property_research_runs
            WHERE input_kind='PUBLIC_URL' AND input_value=$1
-             AND status='RUNNING' AND updated_at < $2
+             AND (
+               (status='RUNNING' AND updated_at < $2)
+               OR (status='FAILED' AND checkpoint ? 'lastSafeCheckpoint')
+             )
            ORDER BY updated_at ASC
            FOR UPDATE SKIP LOCKED
            LIMIT 1
          )
          UPDATE property_research_runs AS run
-         SET updated_at=$3
+         SET status='RUNNING', updated_at=$3
          FROM candidate
          WHERE run.run_id=candidate.run_id
          RETURNING run.run_id, run.passport_id, run.input_kind, run.input_value, run.status,
