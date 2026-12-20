@@ -18,10 +18,9 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
   for (const scenario of result.scenarios) {
     assert.match(scenario.fixture.label, /СИНТЕТИЧЕСКИЕ ДАННЫЕ/);
     assert.ok(scenario.fixture.buyerBrief.primaryGoal.length > 20);
-    assert.equal(scenario.fixture.leadMagnet.readiness, "SYNTHETIC_READY_FOR_TEST_ONLY");
-    assert.ok(scenario.fixture.leadMagnet.title!.length > 5);
-    assert.ok(scenario.fixture.leadMagnet.deliverableSummary!.length > 15);
-    assert.equal(scenario.fixture.leadMagnet.deliverySla, "в течение 15 минут");
+    assert.equal(scenario.fixture.leadMagnet.readiness, "OWNER_MANAGED_PRESENTATION_CTA_ONLY");
+    assert.equal(scenario.fixture.leadMagnet.title, "Подробная презентация ЖК");
+    assert.deepEqual(Object.keys(scenario.fixture.leadMagnet).sort(), ["readiness", "title"]);
     const firstReply = scenario.fixture.firstReply;
     assert.equal(firstReply.readiness, "SYNTHETIC_REPLY_ONLY");
     assert.equal(firstReply.deliveredBeforeQualification, true);
@@ -46,9 +45,11 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
         assert.equal(variant.strategyMap.objectionAddressed, null, "do not mark a Buyer Brief concern as addressed by default");
       }
       assert.ok(variant.usedFacts.length > 0);
-      assert.ok(variant.description.includes(scenario.fixture.leadMagnet.deliverableSummary!));
-      assert.ok(variant.description.includes(scenario.fixture.leadMagnet.deliverySla!));
-      assert.match(variant.description, /Напишите в чат «(?:ПЛАН|СРАВНЕНИЕ)»/);
+      const presentationCtas = variant.description.match(/Напишите в чат «(?:ПЛАН|СРАВНЕНИЕ)», чтобы получить подробную презентацию ЖК\\./gu) ?? [];
+      assert.equal(presentationCtas.length, 1, "exactly one owner-managed presentation CTA");
+      assert.ok(variant.description.trim().endsWith(presentationCtas[0]!));
+      assert.doesNotMatch(variant.description, /в течение \\d+ минут|планировку с размерами|распределением комнат|таблицу исходных параметров/iu,
+        "the generator must not invent presentation contents or delivery timing");
       assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "cta_generic"), false);
       assert.equal(variant.critique.intelligence.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
       assert.ok(variant.usedFacts.every((fact) =>
@@ -86,7 +87,7 @@ test("Content Studio synthetic demo runs three buyer scenarios through the exist
 });
 
 test("synthetic demo re-reviews an edit against the selected buyer scenario without saving it", async () => {
-  const edited = "Две отдельные спальни и общая кухня-гостиная. Напишите в чат «ПЛАН» — отправлю презентацию: схему планировки с размерами и распределением комнат, в течение 15 минут.";
+  const edited = "Две отдельные спальни и общая кухня-гостиная. Напишите в чат «ПЛАН», чтобы получить подробную презентацию ЖК.";
   const result = await reviewSyntheticContentStudioEdit({
     scenarioId: "family",
     angle: "LIFESTYLE",
