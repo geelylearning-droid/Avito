@@ -61,7 +61,7 @@ Status meanings:
 | G. Editorial quality | Catch weak, generic, repetitive, contradictory or unsupported copy without blocking owner use | Copy Critic, New Build Acceptance, editorial skill/reference library | Implemented as diagnostics | Quality rubric catches material defects; diagnostics remain advisory and never gate editing/export |
 | H. Edit and version | Owner edits and saves without losing exact source/lot/stage context | Content Studio store, immutable content versions, edit-save/history | Implemented (repository) | Edited successor retains passport/lot/stage and structured characteristics; historical versions remain available |
 | I. Export | Transfer title, description and structured characteristics to Avito | Separate copy/export actions and version-bound structured characteristics | Implemented (repository); browser clipboard unverified | Owner can reliably copy all fields from current and historical versions; no approval/readiness permit |
-| J. Unified user journey | Clear passport-first flow from intake to ready listing and export | Single Content Studio server with inline HTML UI and routes; HTTP/workflow tests exist, but package scripts/devDependencies show no browser automation harness | Unverified end-to-end | Browser/operator can complete canonical path without developer help, repeated data entry or confusing alternative flows; verify clipboard and historical-version export in a real browser |
+| J. Unified user journey | Clear passport-first flow from intake to ready listing and export | Single Content Studio server with inline HTML UI and routes; HTTP/workflow tests exist, but no browser automation harness is installed | Unverified (deferred, not a repository blocker) | A low-friction owner-friendly browser review when an appropriate route becomes available; no owner setup, paid hosting or new browser dependency as a prerequisite |
 | K. Security and persistence | Protect data, credentials, authorization and immutable lineage | Basic auth, PostgreSQL stores, migrations, security scan, disposable PostgreSQL integration fixtures | Repository checks exist; production operations unverified | Relevant auth/isolation and data-integrity checks pass; no secret exposure; production/browser claims remain separately labelled |
 
 ## 4. Architecture boundary
@@ -112,17 +112,19 @@ Previously identified open-source candidates (Docling, MarkItDown, Instructor, D
 
 1. **The main Listing Studio pipeline is substantially implemented.** Rewriting its generator, critic, passport or export from scratch is unjustified without a demonstrated defect.
 2. **Complex Marketing Profile:** the owner-visible preview, version-bound handoff and current explicit apartment-level mappings are implemented in the repository. Do not treat the former semantic-breadth task as still open. Nearby destination enrichment remains optional.
-3. **The largest remaining acceptance uncertainty is the full owner journey.** Repository/HTTP tests do not establish that the owner can complete the browser workflow smoothly or use clipboard export reliably.
+3. **A demonstrated copy-contract mismatch remains in the synthetic demo.** Its variants still promise invented presentation contents and a 15-minute delivery SLA, despite the fixed owner decision that the generator offers only the detailed ЖК presentation and never invents its contents or delivery timing.
+4. **Browser/operator acceptance remains unverified but deferred, not blocking.** The owner has no local workstation and does not want paid or expiring hosting; do not ask for technical setup or add a browser framework merely to close this evidence gap.
 5. **No need to expand analytics, CRM, publication automation or promotion to complete the first listing workflow.**
 
 ## 7. Priority order
 
-Priority is based on dependencies and whether the work closes the owner journey:
+Priority is based on user-visible output quality and dependencies:
 
-1. **J — Complete and verify the actual owner browser journey:** passport → supplied materials → facts/profile → exact lot/stage → generate → edit/save/history → export. First inspect the existing browser-test setup and actual UI entry points; implement only the smallest proven acceptance gap.
-2. **E/F — Validate the ready listing path and copy quality** against representative synthetic buyer/property scenarios. Preserve exact lot facts, a strong grounded argument and the mandatory presentation CTA; live-model quality remains unverified.
-3. **K/H/I — Close only material security, persistence, version and export defects discovered in that journey.**
-4. **Real-material acceptance** is a later validation once the owner chooses to provide representative inputs; synthetic fixtures remain sufficient for ongoing repository work.
+1. **E/F — Validate the ready listing path and copy quality** against representative synthetic buyer/property scenarios. The immediate regression closes the synthetic demo's invented presentation contents/SLA and restores the owner-managed detailed-presentation CTA; then continue headline, buyer argument and factual quality work.
+2. **C/D — Advance Passport Builder product intelligence** only where a demonstrated buyer-relevant gap exists; keep nearby walking metrics source-backed and avoid unnecessary routing infrastructure.
+3. **J — Browser/operator acceptance is deferred, not a blocker** for repository-first development. Do not require owner setup, paid hosting or a new browser framework.
+4. **K/H/I — Close only material security, persistence, version and export defects demonstrated by repository evidence.**
+5. **Real-material acceptance** is a later validation once a low-friction path and representative inputs are available; synthetic fixtures remain sufficient for ongoing repository work.
 
 ## 8. Development/research control
 
@@ -144,4 +146,4 @@ Stop research when a decision can be made. Do not turn candidates into backlog b
 
 The deterministic apartment-level profile slice is complete in commit `f50f0fe955abaed9506606b057d63a47b72faee0`: explicit layout, bedroom/kitchen area, storage and balcony/loggia/terrace interpretations are tested, each links to its source fact, and absent/non-positive values do not become benefits. CI and Security scan passed.
 
-**Current next action — J (browser/operator acceptance):** inspect the existing package scripts, UI entry points and test dependencies to determine whether a browser-level test can be added without introducing a new framework. Map one synthetic passport through the real UI: open/create passport → ingest/review materials → select exact lot and explicit stage → generate → edit/save → history → copy/export. Identify the first concrete failure or missing acceptance proof. Do not redesign by taste, add a duplicate test harness, call the live model, or claim browser acceptance from HTTP/unit tests. If browser tooling is absent, record the blocker and choose the least-cost way to establish owner acceptance before adding dependencies.
+**Current next action — E/F (synthetic listing quality):** align the deterministic demo with the fixed owner-managed presentation contract. All nine variants must offer one final Avito-chat CTA for the detailed ЖК presentation, without inventing its contents, a delivery SLA or asset readiness. Keep the synthetic New Build Acceptance result at `NEEDS_DATA`; this fixture change must not fabricate production readiness. Run the existing demo and edit-review tests, then continue only to the next demonstrated headline/buyer-argument weakness. Do not add a browser framework, call the live model, or create a new lead-magnet subsystem.
