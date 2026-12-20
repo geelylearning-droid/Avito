@@ -763,7 +763,16 @@ test("ready lead-magnet assets reach the copywriter model boundary", async () =>
     { key: "areaM2", value: 56, provenance: { source: "operator" as const, observedAt: "2026-12-19T00:00:00Z", verifiedAt: "2026-12-19T00:00:00Z" } },
   ];
   await generateCopyVariants(model, { property, facts, leadMagnetAssets: [asset] });
-  assert.deepEqual(received, [asset]);
+  assert.deepEqual(received, [{
+    kind: "FLOOR_PLAN",
+    title: "Планировка с размерами",
+    ready: true,
+    approved: true,
+    deliverable: true,
+    deliverySla: "в течение 10 минут",
+    deliverableSummary: "планировку с размерами",
+  }]);
+  assert.equal("operationalEvidence" in (received as Array<Record<string, unknown>>)[0]!, false);
 });
 
 test("copy critique receives the same Buyer Brief and ready lead-magnet assets as generation", async () => {
