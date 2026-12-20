@@ -141,17 +141,15 @@ test("passport-backed generation exposes and forwards the existing Buyer Brief f
     assert.ok(parser.includes(field), "Buyer Brief parser must preserve " + field);
   }
   const editRouteStart = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")');
-  const editRouteEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/', editRouteStart + 1);
+  const editRouteEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/synthetic-demo")', editRouteStart);
   const editRoute = source.slice(editRouteStart, editRouteEnd);
-  for (const field of [
-    "storedBrief.situation", "storedBrief.trigger", "storedBrief.financialContext",
-    "storedBrief.decisionProgress", "storedBrief.decisionCriteria",
-    "storedBrief.alternativesConsidered", "storedBrief.reportedStatements",
-    "storedBrief.observedActions", "storedBrief.inferences", "storedBrief.hypotheses",
-    "storedBrief.evidenceSource", "storedBrief.evidenceCapturedAt",
-  ]) {
-    assert.ok(editRoute.includes(field), "edit/re-review must preserve " + field);
-  }
+  assert.ok(editRoute.includes("contentStore.updateVersion"), "saving an edit must preserve the original stored Buyer Brief as part of version metadata");
+  const storeSource = readFileSync(new URL("../src/infrastructure/db/postgres-content-studio-store.ts", import.meta.url), "utf8");
+  const updateStart = storeSource.indexOf("async updateVersion");
+  const updateEnd = storeSource.indexOf("\n  }", updateStart);
+  const update = storeSource.slice(updateStart, updateEnd);
+  assert.ok(update.includes("...((previous.generator ?? {}) as Record<string,unknown>)"), "all stored Buyer Brief fields must carry forward without rebuilding or rechecking them");
+  assert.ok(update.includes("editedFromVersionId: id"), "the saved edit must retain exact source-version lineage");
 });
 
 test("manager fact-review endpoint is authenticated, version-checked and append-only", () => {
