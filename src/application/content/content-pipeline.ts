@@ -38,9 +38,11 @@ export function rankReviewedVariants(variants: readonly ReviewedContent[]): Revi
     const aBlocked = a.content.complianceStatus === "BLOCKED";
     const bBlocked = b.content.complianceStatus === "BLOCKED";
     if (aBlocked !== bBlocked) return Number(aBlocked) - Number(bBlocked);
-    const readiness = acceptanceRank(b.newBuildAcceptance?.status ?? "NEEDS_DATA") -
-      acceptanceRank(a.newBuildAcceptance?.status ?? "NEEDS_DATA");
-    if (readiness) return readiness;
+    // Missing editorial/acceptance data is advisory, but unsupported factual claims
+    // should never outrank a grounded draft solely because their critique score is high.
+    const aHasHardBlockers = (a.newBuildAcceptance?.hardBlockers.length ?? 0) > 0;
+    const bHasHardBlockers = (b.newBuildAcceptance?.hardBlockers.length ?? 0) > 0;
+    if (aHasHardBlockers !== bHasHardBlockers) return Number(aHasHardBlockers) - Number(bHasHardBlockers);
     const safety = verdictRank(b.critique.verdict) - verdictRank(a.critique.verdict);
     if (safety) return safety;
     const balance = minimumCriterionScore(b) - minimumCriterionScore(a);
