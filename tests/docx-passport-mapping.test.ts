@@ -239,7 +239,7 @@ test("does not bulk-assign repeated fields from a multi-lot document to one sele
         { rowIndex: 0, cellIndex: 1, text: "42,6", locator: "table-multi-lot/row[0]/cell[1]" },
       ] },
       { rowIndex: 1, cells: [
-        { rowIndex: 1, cellIndex: 0, text: "Площадь квартиры", locator: "table-multi-lot/row[1]/cell[0]" },
+        { rowIndex: 1, cellIndex: 0, text: "Общая площадь", locator: "table-multi-lot/row[1]/cell[0]" },
         { rowIndex: 1, cellIndex: 1, text: "68,4", locator: "table-multi-lot/row[1]/cell[1]" },
       ] },
       { rowIndex: 2, cells: [
