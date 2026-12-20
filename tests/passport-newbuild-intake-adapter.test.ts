@@ -861,7 +861,7 @@ test("synthetic-only Suvorov-City facts stay out of runtime model context", asyn
   assert.equal(receivedSyntheticFact, false, "unverified synthetic facts must never reach the model");
 });
 
-test("passport copywriter marks an incomplete three-angle set for review", async () => {
+test("passport copywriter omits angles without relevant evidence or buyer intent", async () => {
   const snapshot = passport();
   const version = versionFromPassport({
     ...snapshot,

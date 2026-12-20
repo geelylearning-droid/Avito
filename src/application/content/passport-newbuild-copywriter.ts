@@ -61,6 +61,11 @@ const COPYWRITER_FACT_KEYS = new Set([
   "transactionScheme", "contractType", "finishComposition", "finishDetails", "schoolWalkTime", "school",
   "schoolDistance", "kindergartenWalkTime", "kindergarten", "kindergartenDistance", "stopWalkTime",
   "transportStop", "stop", "transport", "address", "view", "layout", "renovation",
+  // Canonical passport keys used by editorial angle selection must remain model-visible.
+  "complex.courtyard", "building.elevator", "building.elevators",
+  "lot.bedroom_area", "lot.layout", "lot.storage", "lot.pantry", "lot.balcony", "lot.loggia",
+  "lot.terrace", "lot.ceiling_height", "lot.window_view",
+  "lot.price_per_m2", "lot.purchase_cost", "lot.down_payment", "lot.equity_contribution",
   ...Array.from({ length: 20 }, (_, index) => "feature" + (index + 1)),
   ...Array.from({ length: 20 }, (_, index) => "transport" + (index + 1)),
 ]);
