@@ -210,14 +210,14 @@ test("description quality requires a fact-based hook and one clear CTA", () => {
   assert.ok(result.quality.issues.some((issue) => issue.code === "hook_not_grounded"));
 });
 
-test("missing CTA is neutral when no operational offer or concrete next step is attached", () => {
+test("missing CTA always requires work even when no operational asset is attached", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м² отделена от спальни и образует отдельную общую зону."),
     facts,
   });
   assert.equal(result.quality.cta.present, false);
-  assert.ok(!result.quality.issues.some((issue) => issue.code === "cta_missing"));
-  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NOT_ENOUGH_DATA");
+  assert.ok(result.quality.issues.some((issue) => issue.code === "cta_missing"));
+  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
 });
 
 test("missing CTA is reviewed when a ready buyer deliverable is attached", () => {
@@ -245,7 +245,7 @@ test("missing CTA is reviewed when a ready buyer deliverable is attached", () =>
   assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
 });
 
-test("synthetic lead magnet metadata does not make CTA mandatory", () => {
+test("presentation CTA is required independently of synthetic asset metadata", () => {
   const result = analyzeDescriptionIntelligence({
     content: content("Кухня-гостиная 18 м² отделена от спальни и образует отдельную общую зону."),
     facts,
@@ -265,8 +265,17 @@ test("synthetic lead magnet metadata does not make CTA mandatory", () => {
       },
     }],
   });
-  assert.ok(!result.quality.issues.some((issue) => issue.code === "cta_missing"));
-  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NOT_ENOUGH_DATA");
+  assert.ok(result.quality.issues.some((issue) => issue.code === "cta_missing"));
+  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
+});
+
+test("presentation offer does not require generator-side asset readiness evidence", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Кухня-гостиная 18 м². Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."),
+    facts,
+  });
+  assert.equal(result.quality.cta.present, true);
+  assert.equal(result.quality.issues.some((issue) => issue.code === "lead_magnet_unavailable"), false);
 });
 
 test("rhetorical-question hooks are reviewed even when they mention a verified fact", () => {

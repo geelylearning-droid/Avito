@@ -932,7 +932,11 @@ function analyzeQuality(
   const proposedLeadMagnetKinds = detectedLeadMagnetKinds.filter((kind) =>
     !(kind === "FLOOR_PLAN" && presentationContainsFloorPlan));
   const readyAssets = assets.filter((asset) => isOperationallyReadyLeadMagnet(asset));
-  const leadMagnetIssues = proposedLeadMagnetKinds
+  // The ЖК presentation is the owner's default lead magnet; its preparation and delivery
+  // are outside the generator's responsibility. Operational checks remain for other assets.
+  const operationallyCheckedLeadMagnetKinds = proposedLeadMagnetKinds
+    .filter((kind) => kind !== "PRESENTATION");
+  const leadMagnetIssues = operationallyCheckedLeadMagnetKinds
     .filter((kind) => !readyAssets.some((asset) => asset.kind === kind))
     .map((kind) => "В тексте обещан материал типа " + kind + ", но нет подтверждённого готового и доступного файла.");
 
@@ -953,9 +957,9 @@ function analyzeQuality(
   if (openingIsQuestion) {
     issues.push({ code: "hook_rhetorical_question", severity: "REVIEW", message: "Первое предложение построено как риторический вопрос. Замените вопрос прямым утверждением о подтверждённом факте и его значении для покупателя." });
   }
-  if (!ctaPresent && readyAssets.length > 0) {
-    issues.push({ code: "cta_missing", severity: "REVIEW", message: "Для прикреплённого готового предложения добавьте один понятный CTA, который называет конкретную пользу для покупателя." });
-  } else if (ctaPresent) {
+  if (!ctaPresent) {
+    issues.push({ code: "cta_missing", severity: "REVIEW", message: "В продающем объявлении обязателен один конкретный CTA с предложением получить подробную презентацию ЖК." });
+  } else {
     if (ctaSentences.length > 1 || ctaActionCount > 1) {
       issues.push({ code: "multiple_cta", severity: "REVIEW", message: "Оставьте один основной призыв к действию вместо нескольких конкурирующих просьб." });
     }
@@ -1047,8 +1051,7 @@ function buildQualityDimensions(
     quality.readability.averageSentenceWords > 15 || quality.readability.longSentenceCount > 0 || quality.readability.longParagraphCount > 0 ? "NEEDS_WORK" : "GOOD";
   const ctaGeneric = quality.issues.some((issue) => issue.code === "cta_generic");
   const ctaStatus: DescriptionQualityDimensionStatus =
-    !quality.cta.present ? "NOT_ENOUGH_DATA" :
-    !quality.cta.isFinal || quality.cta.count > 1 || ctaGeneric ? "NEEDS_WORK" : "GOOD";
+    !quality.cta.present || !quality.cta.isFinal || quality.cta.count > 1 || ctaGeneric ? "NEEDS_WORK" : "GOOD";
   return [
     {
       key: "FACTUAL_SUPPORT", label: "Фактическая достоверность", status: factStatus,

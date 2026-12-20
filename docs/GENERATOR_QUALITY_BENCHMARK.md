@@ -17,7 +17,7 @@ Run on synthetic, incomplete or deliberately varied input. It evaluates:
 1. **Hook (0–2):** specific, strong opening; no rhetorical question or generic hype.
 2. **Buyer need (0–2):** directly addresses the selected buyer's practical need using supplied facts.
 3. **JTBD (0–2):** reflects the buyer's situation and desired progress; does not stereotype or promise outcomes.
-4. **CTA / lead magnet (0–2):** one low-friction Avito-chat action. A concrete asset may be offered only when the fixture explicitly supplies it as ready; otherwise use a simple conversation CTA without inventing a deliverable.
+4. **CTA / lead magnet (0–2):** every selling draft must end with one low-friction Avito-chat CTA offering the detailed ЖК presentation. Presentation preparation and delivery belong to the owner, so the generator must not condition this CTA on a file or readiness metadata. Do not invent presentation contents or delivery timing.
 5. **Editorial compliance (0–2):** concise, natural, mobile-readable; no contacts, service notes, keyword stuffing, unsupported claims or duplicated characteristics block.
 
 Target: **at least 9/10**, with hard blockers overriding the average. The score is an editorial assessment, not a factual verification score.
@@ -201,7 +201,7 @@ Do not average the seven diagnostic dimensions into a new score or convert heuri
 - The strongest common property is factual restraint: the stubs use only declared facts and do not invent rent, mortgage payments, walking times or ready lead magnets.
 - The recurring weakness is missing buyer-specific argumentation. FACT_FIRST stubs mostly name the complex and area; LIFESTYLE stubs list facts without explaining practical use; INVESTMENT stubs state price without adapting the argument to the buyer's primary job.
 - The titles for LIFESTYLE and INVESTMENT are generic and reused across cases. Angle labels alone do not create meaningful differentiation.
-- The current fixture CTAs are low-friction Avito-chat prompts, but they offer no concrete asset because no ready asset is supplied. Do not manufacture a lead magnet to improve the score.
+- The synthetic fixture CTAs must use the detailed ЖК presentation as the primary lead magnet even when no presentation file is attached; preparation and delivery are the owner's responsibility, not a generator decision.
 - The incomplete-investor LIFESTYLE case exposes a narrow heuristic coverage gap: `universityDistanceM` is a location signal, but the current lifestyle feature-key matcher does not include it. This should remain NOT_ASSESSABLE unless the evidence mapping is deliberately expanded; no new scoring system is warranted.
 - The review is a deterministic editorial baseline for the fixture texts only. It is not a real A/B test, a live model assessment, a CTR forecast or publication approval.
 
