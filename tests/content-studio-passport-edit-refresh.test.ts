@@ -6,12 +6,13 @@ import { readyLeadMagnetsFromPassportVersion } from "../src/application/property
 
 const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
 
-test("passport variant cards mark the readiness and critic summary as refreshable", () => {
+test("passport variant cards keep editorial notes optional and collapsed", () => {
   const rendererStart = source.indexOf("function passportRenderCopyVariant");
   const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
   const renderer = source.slice(rendererStart, rendererEnd);
-  assert.ok(renderer.includes("data-passport-edit-readiness"), "readiness text must have a stable update target");
-  assert.ok(renderer.includes("data-passport-edit-issue-summary"), "critic summary must have a stable update target");
+  assert.ok(!renderer.includes("data-passport-edit-readiness"), "the card must not expose a readiness state");
+  assert.ok(renderer.includes("data-passport-edit-issue-summary"), "editorial notes retain a stable update target");
+  assert.ok(renderer.includes("'<details><summary>Редакторские заметки"), "critic notes are collapsed by default");
 });
 
 
@@ -121,9 +122,11 @@ test("reopened passport version restores a complete export and saved-version sta
   assert.ok(historyCard.includes("Сохранённая версия доступна для копирования"), "the reopened export must state direct availability without a permission check");
   assert.ok(!source.includes('automated&&decision==="APPROVED"&&sourceCurrent'), "manual publication is not controlled by an automated permission formula");
   assert.ok(source.includes("Публикация на Avito выполняется вручную; решение о ней остаётся за владельцем."), "the status must keep actual placement separate from draft export");
-  const handlerStart = source.indexOf('const exportStatus=card.querySelector("[data-version-export-status]")');
-  const handler = source.slice(handlerStart, handlerStart + 650);
-  assert.ok(handler.includes("Поля доступны для копирования в Avito"), "a saved successor version remains exportable without manager approval");
+  const handlerStart = source.indexOf("function passportUpdateExportStatus");
+  const handlerEnd = source.indexOf("function passportInvalidateExportCardsForPassport", handlerStart);
+  const handler = source.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes("button.disabled=false"), "saved successor versions remain exportable without manager approval");
+  assert.ok(!handler.includes("button.disabled=true"), "missing history metadata cannot disable export");
 });
 
 
@@ -476,8 +479,8 @@ test("DOCX mapping suggests known two-cell table fields without guessing multi-s
 });
 
 test("owner-controlled passport export is independent of acceptance, manager decisions and passport freshness", () => {
-  const helperStart = source.indexOf("function passportPublicationStatus(version)");
-  const helperEnd = source.indexOf("function passportRefreshExportReviewStatus", helperStart);
+  const helperStart = source.indexOf("function passportExportStatusText(version)");
+  const helperEnd = source.indexOf("function passportInvalidateExportCardsForPassport", helperStart);
   const helper = source.slice(helperStart, helperEnd);
   assert.ok(!helper.includes("operatorReview"), "publication status must not depend on manager decisions");
   assert.ok(!helper.includes("passportSourceCurrent"), "publication status must not depend on passport freshness");
