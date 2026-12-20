@@ -130,6 +130,8 @@ test("stale research runs are claimed atomically with a database lease", async (
   assert.equal(claimed?.checkpoint.phase, "SEED_FETCHED");
   assert.match(pool.client.calls[0]?.sql ?? "", /FOR UPDATE SKIP LOCKED/);
   assert.match(pool.client.calls[0]?.sql ?? "", /status='RUNNING'/);
+  assert.match(pool.client.calls[0]?.sql ?? "", /status='FAILED'/);
+  assert.match(pool.client.calls[0]?.sql ?? "", /SET status='RUNNING'/);
   assert.deepEqual(pool.client.calls[0]?.params, [
     "https://example.org/project",
     cutoff,
