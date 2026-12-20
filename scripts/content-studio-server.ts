@@ -979,7 +979,8 @@ function passportSuggestDocxFact(label){
   {aliases:["город корпуса"],scope:"BUILDING",fieldKey:"property.city",label:"Город корпуса"},
   {aliases:["адрес корпуса","улица корпуса"],scope:"BUILDING",fieldKey:"property.street",label:"Адрес корпуса"}
  ];
- return rules.find(rule=>rule.aliases.some(alias=>normalized===alias||normalized.startsWith(alias+" ")));
+ const exactOnlyAliases=new Set(["площадь","цена","стоимость","комнаты"]);
+ return rules.find(rule=>rule.aliases.some(alias=>normalized===alias||(!exactOnlyAliases.has(alias)&&normalized.startsWith(alias+" "))));
 }
 function passportRenderMappingRows(blocks){
  const items=[];
