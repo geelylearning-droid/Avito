@@ -31,6 +31,13 @@ This document separates implemented functionality from a completed manager accep
 - The disposable-PostgreSQL integration now stops the Content Studio process after a presentation-backed listing has been generated and edited, starts a fresh process against the same database, and reads the saved successor through the real history HTTP route. It verifies the title, description, exact passport/lot/stage lineage, presentation attestation and structured Avito characteristics after restart.
 - This is synthetic application-process restart evidence against a disposable PostgreSQL database. It does not establish production database operations, browser interaction, Android WebView clipboard behavior, live model quality, real offer fulfilment or commercial acceptance.
 
+## Synthetic presentation CTA contract — 2026-12-20
+
+- The deterministic demo no longer supplies fake `ReadyLeadMagnet` readiness, scenario-specific presentation contents or a 15-minute delivery SLA. It carries only the owner-managed presentation CTA label.
+- All nine scenario variants now offer one final Avito-chat action to request the detailed ЖК presentation. The fixture test rejects invented presentation contents and timing.
+- Synthetic New Build Acceptance remains `NEEDS_DATA`; the change does not manufacture production readiness, create an asset registry or alter the real passport lead-magnet path.
+- CI run [50661430553](https://github.com/geelylearning-droid/Avito/actions/runs/50661430553) passed repository sanity, TypeScript and the full test suite; Security scan [50661430549](https://github.com/geelylearning-droid/Avito/actions/runs/50661430549) passed. This is deterministic repository evidence, not live-model, browser or commercial acceptance.
+
 ## Code-level verification
 
 - PR #338 was merged as `261bea91fbac418631ca0a376f81b0e7a816afd5`; its CI reported 1091 passed, 0 failed, 1 skipped.

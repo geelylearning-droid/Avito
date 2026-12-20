@@ -1,7 +1,7 @@
 # Content Studio MVP — requirements and implementation map
 
 **Status:** working baseline for decomposition and targeted research.  
-**Repository checkpoint:** `f50f0fe955abaed9506606b057d63a47b72faee0` (CI and Security scan passed); confirm the live main head at the start of each cycle.  
+**Verified code checkpoint:** `ad45b89f1a375c081f65298e9a4087413a61487e` (CI run [50661430553](https://github.com/geelylearning-droid/Avito/actions/runs/50661430553) and Security scan [50661430549](https://github.com/geelylearning-droid/Avito/actions/runs/50661430549) passed); confirm the live main head at the start of each cycle.  
 **Purpose:** identify the minimum complete owner journey, map it to existing implementation, and commission GitHub research only where it can change an implementation decision.
 
 ## 1. Product outcome
@@ -112,7 +112,7 @@ Previously identified open-source candidates (Docling, MarkItDown, Instructor, D
 
 1. **The main Listing Studio pipeline is substantially implemented.** Rewriting its generator, critic, passport or export from scratch is unjustified without a demonstrated defect.
 2. **Complex Marketing Profile:** the owner-visible preview, version-bound handoff and current explicit apartment-level mappings are implemented in the repository. Do not treat the former semantic-breadth task as still open. Nearby destination enrichment remains optional.
-3. **A demonstrated copy-contract mismatch remains in the synthetic demo.** Its variants still promise invented presentation contents and a 15-minute delivery SLA, despite the fixed owner decision that the generator offers only the detailed ЖК presentation and never invents its contents or delivery timing.
+3. **The deterministic synthetic demo now follows the owner-managed presentation contract.** Its nine variants offer one final Avito-chat CTA for the detailed ЖК presentation, without fabricated presentation contents, delivery timing or fake asset-readiness metadata. Synthetic New Build Acceptance correctly remains `NEEDS_DATA`.
 4. **Browser/operator acceptance remains unverified but deferred, not blocking.** The owner has no local workstation and does not want paid or expiring hosting; do not ask for technical setup or add a browser framework merely to close this evidence gap.
 5. **No need to expand analytics, CRM, publication automation or promotion to complete the first listing workflow.**
 
@@ -120,7 +120,7 @@ Previously identified open-source candidates (Docling, MarkItDown, Instructor, D
 
 Priority is based on user-visible output quality and dependencies:
 
-1. **E/F — Validate the ready listing path and copy quality** against representative synthetic buyer/property scenarios. The immediate regression closes the synthetic demo's invented presentation contents/SLA and restores the owner-managed detailed-presentation CTA; then continue headline, buyer argument and factual quality work.
+1. **E/F — Audit the existing generator against the synthetic quality benchmark.** Check headline/hook specificity, buyer-specific value, JTBD, fact integrity, editorial clarity and the mandatory presentation CTA. Fix only the highest-impact demonstrated weakness using the existing pipeline.
 2. **C/D — Advance Passport Builder product intelligence** only where a demonstrated buyer-relevant gap exists; keep nearby walking metrics source-backed and avoid unnecessary routing infrastructure.
 3. **J — Browser/operator acceptance is deferred, not a blocker** for repository-first development. Do not require owner setup, paid hosting or a new browser framework.
 4. **K/H/I — Close only material security, persistence, version and export defects demonstrated by repository evidence.**
@@ -144,6 +144,6 @@ Stop research when a decision can be made. Do not turn candidates into backlog b
 
 ## 9. Current next action
 
-The deterministic apartment-level profile slice is complete in commit `f50f0fe955abaed9506606b057d63a47b72faee0`: explicit layout, bedroom/kitchen area, storage and balcony/loggia/terrace interpretations are tested, each links to its source fact, and absent/non-positive values do not become benefits. CI and Security scan passed.
+The deterministic apartment-level profile slice is complete and verified in `f50f0fe955abaed9506606b057d63a47b72faee0`. The synthetic presentation CTA contract is now aligned and verified in `ad45b89f1a375c081f65298e9a4087413a61487e`: all nine variants use one final detailed-ЖК-presentation CTA without invented contents, SLA or asset-readiness metadata; synthetic New Build Acceptance remains `NEEDS_DATA`.
 
-**Current next action — E/F (synthetic listing quality):** align the deterministic demo with the fixed owner-managed presentation contract. All nine variants must offer one final Avito-chat CTA for the detailed ЖК presentation, without inventing its contents, a delivery SLA or asset readiness. Keep the synthetic New Build Acceptance result at `NEEDS_DATA`; this fixture change must not fabricate production readiness. Run the existing demo and edit-review tests, then continue only to the next demonstrated headline/buyer-argument weakness. Do not add a browser framework, call the live model, or create a new lead-magnet subsystem.
+**Current next action — E/F (generator quality):** run the existing three-scenario synthetic benchmark against the approved rubric. Identify the first material weakness in headline/hook, buyer-specific argument, JTBD, factual integrity or readability; improve it through the existing pipeline and add a focused regression. Do not add a second scoring engine, browser framework, live model call or new lead-magnet subsystem.
