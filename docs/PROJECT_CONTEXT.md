@@ -1,9 +1,10 @@
 # Project context — read this first
 ## Verified repository checkpoint — 2026-12-20
 
-- Current verified code baseline: `e0725a819f8e9665409d1f508e83e1eccf31f423`.
-- CI passed: repository sanity, TypeScript and **1,220 tests passed, 1 skipped, 0 failed**. Security scan passed.
+- Current verified code baseline: `080ecd1a3629b5d9757db022fe01f6f3055b32a5`.
+- CI passed: repository sanity, TypeScript and **1,221 tests passed, 1 skipped, 0 failed**. Security scan passed.
 - DOCX suggestions cover existing passport fields for area, rooms, price, currency, apartment name/description, city, address, developer, complex/building description and address, and postal code. They apply only to true two-cell rows with both cells populated; generic area/price/room labels require exact matches, and ambiguous building/lot targets remain explicit.
+- Avito export is direct and owner-controlled: saved versions remain exportable after passport changes, and no compliance/readiness badge or approval state gates copy. Editorial notes are optional and collapsed; actual Avito placement remains manual.
 - The owner-selected presentation flow works from a DRAFT passport. Attaching the exact artifact and a concise buyer-benefit description is sufficient; no separate passport approval, rights-confirmation form, owner assignment or delivery SLA is required.
 - Missing offers and optional media metadata are advisory, not generation/export gates. A concrete attached asset and buyer benefit remain the minimum offer data.
 - Current stage: **late MVP implementation / repository verification**. Browser/operator acceptance, live PostgreSQL restart persistence and real-material operator acceptance remain unverified.

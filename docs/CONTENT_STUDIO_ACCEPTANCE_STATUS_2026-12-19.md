@@ -546,3 +546,7 @@ The history and editor screens no longer ask the manager to approve, reject or r
 - The full CI suite reports 1,220 passed, 1 skipped and 0 failed.
 - The disposable-PostgreSQL HTTP integration test covers the complete optional-offer path: attach a presentation to a DRAFT passport, generate from that same DRAFT version without approval, and verify that generated content history retains the exact presentation artifact, buyer-benefit summary and passport version.
 - This remains repository-level evidence. Actual browser/operator acceptance, live model quality and real offer fulfilment remain unverified.
+
+- CI run [50613444247](https://github.com/geelylearning-droid/Avito/actions/runs/50613444247) completed successfully; security scan [50613444271](https://github.com/geelylearning-droid/Avito/actions/runs/50613444271) completed successfully.
+- Full suite: 1,221 passed, 1 skipped, 0 failed. TypeScript and repository sanity passed.
+- Export UI now presents saved content as directly copyable, independent of compliance verdicts or passport freshness. Title, description, full listing and structured characteristics are separate copy actions; optional editorial notes are collapsed by default.
