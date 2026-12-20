@@ -2765,7 +2765,7 @@ const server = createServer(async (req, res) => {
         checkpoint: recoveredRun
           ? { ...previousCheckpoint, phase: "RESUMING", resumedFrom: previousCheckpoint.phase ?? "UNKNOWN", seedUrl }
           : { phase: "STARTED", seedUrl },
-        sourceCount: 0,
+        sourceCount: recoveredRun?.sourceCount ?? 0,
         fetchCount,
         cacheHitCount,
       };
@@ -2948,6 +2948,31 @@ const server = createServer(async (req, res) => {
           note: "Паспорт создан автоматически. Источник пока классифицирован как SECONDARY: его официальность не подтверждена. Все извлечённые сведения остаются CANDIDATE; страницы без явного структурированного scope не привязаны.",
         });
       } catch (error) {
+        const possiblyCommittedVersionId = typeof lastSafeCheckpoint.versionId === "string" ? lastSafeCheckpoint.versionId : "";
+        if (propertyResearchStore && possiblyCommittedVersionId) {
+          try {
+            if (await propertyResearchStore.hasPassportVersion(possiblyCommittedVersionId)) {
+              await propertyResearchStore.saveRun({
+                ...researchRun,
+                passportId: typeof lastSafeCheckpoint.passportId === "string" ? lastSafeCheckpoint.passportId : undefined,
+                status: "COMPLETED",
+                checkpoint: { ...lastSafeCheckpoint, phase: "RECOVERED_AFTER_COMMIT", recoveredAt: new Date().toISOString() },
+                fetchCount,
+                cacheHitCount,
+              });
+              sendJson(res, 200, {
+                runId,
+                passportId: lastSafeCheckpoint.passportId,
+                versionId: possiblyCommittedVersionId,
+                recovered: true,
+                note: "Версия паспорта уже сохранена. Повторная запись не выполнялась.",
+              });
+              return;
+            }
+          } catch {
+            // Preserve the original intake failure; the durable run can be inspected later.
+          }
+        }
         if (propertyResearchStore) {
           await propertyResearchStore.saveRun({
             ...researchRun,
