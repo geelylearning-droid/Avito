@@ -1,4 +1,6 @@
 # Roadmap — Content Studio MVP
+
+> **Requirements map:** [MVP requirements, implementation inventory and research decisions](MVP_REQUIREMENTS_MAP.md) is the working decomposition for the owner journey. It separates required outcomes from existing code, GitHub research candidates and deferred scope. Update it when a requirement or implementation status materially changes.
 ## Current verified checkpoint — 2026-12-20
 
 Last fully verified code baseline: `6b2a178795dc9650b95f5901395e65531d2f6587` ([commit](https://github.com/geelylearning-droid/Avito/commit/6b2a178795dc9650b95f5901395e65531d2f6587)). CI run [50644860177](https://github.com/geelylearning-droid/Avito/actions/runs/50644860177) passed repository sanity, TypeScript and **1,274 tests passed, 1 skipped, 0 failed**. Security scan [50644860243](https://github.com/geelylearning-droid/Avito/actions/runs/50644860243) passed. RTF WebAssembly native fixtures and Node WASM smoke tests passed in [50625520304](https://github.com/geelylearning-droid/Avito/actions/runs/50625520304).
