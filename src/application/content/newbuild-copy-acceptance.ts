@@ -162,15 +162,20 @@ export function evaluateNewBuildCopyAcceptance(input: {
     ...(input.leadMagnetAssets ? { leadMagnetAssets: input.leadMagnetAssets } : {}),
   });
   const relevantBriefItems = intelligence.buyerBrief.items;
-  const titleFactKeys = facts.filter((fact) =>
+  const titleFacts = facts.filter((fact) =>
     trusted(fact) && factExpressed(fact, content.title),
-  ).map((fact) => fact.key);
+  );
+  const titleFactKeys = titleFacts.map((fact) => fact.key);
+  const titleHasNumericProof = titleFacts.some((fact) =>
+    /^\\d+(?:[.,]\\d+)?$/.test(String(fact.value).trim()));
   const titleHasBuyerProof = relevantBriefItems.length > 0
     ? relevantBriefItems.some((item) =>
       item.evidenceStatus === "GROUNDED" &&
       item.evidenceFactKeys.some((key) => titleFactKeys.includes(key)))
-    : titleFactKeys.length >= 2;
-  const titleHasDistinctiveProof = titleFactKeys.length >= 2 && titleHasBuyerProof;
+    : titleFactKeys.some((key) => !new Set([
+      "rooms", "roomCount", "areaM2", "floor", "floorsTotal", "price", "priceRubles",
+    ]).has(key));
+  const titleHasDistinctiveProof = titleHasNumericProof && titleHasBuyerProof;
   const painFactInOpening = relevantBriefItems.some((item) =>
     item.evidenceStatus === "GROUNDED" &&
     item.evidenceFactKeys.some((key) => {
@@ -184,7 +189,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
   // Its preparation/delivery is the owner's responsibility, not generator readiness.
   // Do not infer presentation contents, file attachment or delivery timing.
   const presentationOfferPresent =
-    /(?:отправлю|отправим|пришлю|пришлём|вышлю|вышлем|направлю|получите|получить)[^.!?\n]{0,80}подробн[а-яё]*\\s+презентац[а-яё]*\\s+(?:жк|жилого\\s+комплекса)|подробн[а-яё]*\\s+презентац[а-яё]*\\s+(?:жк|жилого\\s+комплекса)[^.!?\n]{0,80}(?:отправлю|отправим|пришлю|пришлём|вышлю|вышлем|направлю|получите|получить)/i.test(ctaText);
+    /(?:отправлю|отправим|пришлю|пришлём|вышлю|вышлем|направлю|получите|получить)[^.!?\n]{0,80}подробн[а-яё]*\s+презентац[а-яё]*\s+(?:жк|жилого\s+комплекса)|подробн[а-яё]*\s+презентац[а-яё]*\s+(?:жк|жилого\s+комплекса)[^.!?\n]{0,80}(?:отправлю|отправим|пришлю|пришлём|вышлю|вышлем|направлю|получите|получить)/i.test(ctaText);
   const ctaSpecific = presentationOfferPresent &&
     !intelligence.quality.issues.some((issue) => issue.code === "cta_generic");
   const ctaDescribesValue = presentationOfferPresent;
@@ -210,7 +215,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
     deliveryExpressed, dealExpressed, moneyCovered, finishExpressed, locationExpressed,
   ].filter(Boolean).length;
   const fitSentence = description.split(/[.!?]+/u).find((sentence) =>
-    /(?:подойд[её]т|для\\s+(?:пары|тех|семьи|покупателя))/iu.test(sentence),
+    /(?:подойд[её]т|для\s+(?:пары|тех|семьи|покупателя))/iu.test(sentence),
   );
   const fitSentenceGrounded = !!fitSentence && facts.some((fact) =>
     trusted(fact) && factExpressed(fact, fitSentence),
@@ -228,7 +233,7 @@ export function evaluateNewBuildCopyAcceptance(input: {
         ...firstScreenFacts.map((fact) => "fact:" + fact.key),
         ...(opening.includes("?") ? ["opening_question"] : []),
       ],
-      failure: "Заголовок должен содержать минимум два подтверждённых факта и один факт, связанный с задачей покупателя; первый экран — ЖК и минимум два из трёх параметров: комнатность, площадь, этаж. Не начинайте с вопроса.",
+      failure: "В заголовке нужны точная цифра из подтверждённых фактов и одно конкретное отличие, важное выбранному покупателю; без Buyer Brief — отличие сверх базовых параметров. Первый экран должен быстро объяснять главное преимущество. Не используйте пустые эпитеты, фальшивую срочность и кликбейт.",
     },
     {
       id: "H2_SEGMENT_HOOK",

@@ -216,6 +216,20 @@ test("new-build first screen and title carry a buyer-relevant verified distincti
   assert.ok(report.checks.find((check) => check.id === "H1_FIRST_SCREEN")?.evidence.some((item) => item.includes("bedroomAreaM2")));
 });
 
+test("new-build acceptance rejects a numeric but non-distinctive title", () => {
+  const report = evaluateNewBuildCopyAcceptance({
+    content: { ...content("ЖК Метрополь, 1-комнатная квартира 42,6 м². Отдельная спальня — 13,1 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."), title: "1-комнатная квартира, 42,6 м²" },
+    facts: completeFacts,
+    asOf: at,
+    buyerBrief: {
+      audienceContext: "Пара, которой нужна отдельная спальня",
+      primaryGoal: "Подобрать квартиру с отдельной спальней и кухней-гостиной",
+      concerns: ["Нужна отдельная спальня", "Размер общей зоны", "Ежедневные маршруты"],
+    },
+  });
+  assert.ok(report.hardBlockers.includes("title_missing_buyer_relevant_distinction"));
+});
+
 test("new-build acceptance rejects a generic title that lacks a buyer-relevant verified distinction", () => {
   const report = evaluateNewBuildCopyAcceptance({
     content: { ...content("ЖК Метрополь, 1-комнатная квартира 42,6 м², 12 этаж. Отдельная спальня — 13,1 м². Цена — 8 950 000 ₽. Сдача — IV квартал 2027. Центральный район. ДДУ с эскроу. Предчистовая отделка. До школы № 12 — 8 минут пешком, до детского сада № 4 — 6 минут пешком, до остановки Центральная — 4 минуты пешком. Подойдёт паре, которой важно разделить личное и общее пространство. Напишите в чат «ПРЕЗЕНТАЦИЯ» — отправлю подробную презентацию ЖК."), title: "Квартира в хорошем ЖК" },

@@ -14,7 +14,7 @@ This benchmark is deliberately separate from production passport verification.
 
 Run on synthetic, incomplete or deliberately varied input. It evaluates:
 
-1. **Hook and headline (0–2):** title carries a clear, verified distinction that matters to the buyer; the first screen immediately explains the property's strongest relevant advantage. A bare category/area title or generic opener is weak.
+1. **Hook and headline (0–2):** title identifies the offer, uses an exact verified number when useful, and communicates one concrete buyer-relevant differentiator. A number alone, a bare category/area title, a generic adjective or a vague promise is weak. Use one dominant trigger, not a list. Respect a platform-supplied title limit; do not assume one universal editable Avito title field or character cap. The first visible description line continues the promise with a second, non-duplicative verified argument.
 2. **Buyer-specific value proposition (0–2):** the copy connects the strongest verified property feature to the selected buyer's actual task. A list of specifications, generic lifestyle language or unsupported claims is not an offer.
 3. **JTBD (0–2):** reflects the buyer's situation and desired progress; does not stereotype or promise outcomes.
 4. **Lead magnet and CTA (0–2):** exactly one final, low-friction Avito-chat action offering the detailed ЖК presentation. No generic «напишите/узнайте подробнее», no competing actions. The owner prepares and delivers the presentation; the generator must not condition the offer on file/readiness metadata or invent contents/timing.
@@ -22,7 +22,7 @@ Run on synthetic, incomplete or deliberately varied input. It evaluates:
 
 Target: **at least 9/10**, and the three commercial criteria—Hook/headline, buyer-specific value proposition, and lead magnet/CTA—must each score **2/2**. Hard blockers override the average. This is an editorial acceptance standard, not a factual verification or conversion score.
 
-A strong offer is not an invented discount or generic superlative. It is the strongest verified reason this exact property deserves attention from this buyer, expressed in the buyer's language. The presentation is the concrete value offered in exchange for contact; do not claim what it contains beyond calling it the detailed ЖК presentation.
+A strong offer is not an invented discount or generic superlative. It is the strongest verified reason this exact property deserves attention from this buyer, expressed in the buyer's language. Headline triggers such as monthly payment, subsidized rate, discount, savings versus developer price, keys/hand-over date, finish, layout dimensions or walking time are candidates only when the exact condition and source facts are present. Never claim "cheaper than the developer", savings, a payment, rate, eligibility, rent, yield, walking time, last lot or urgency without the corresponding verified evidence. A slightly lower CTR may be commercially better if the title filters out unqualified clicks; CTR is diagnostic and must be read with qualified-lead and deal outcomes. The presentation is the concrete value offered in exchange for contact; do not claim what it contains beyond calling it the detailed ЖК presentation.
 
 ### B. Production readiness — deferred until real objects enter publication
 
