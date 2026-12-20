@@ -1587,3 +1587,21 @@ test("passport copywriter blocks ambiguous aliases for the same output field", (
     issue.code === "passport_copywriter_fact_key_collision" && issue.severity === "BLOCK",
   ));
 });
+
+
+test("passport copywriter passes a version-bound marketing profile scoped to the selected lot", () => {
+  const snapshot = passport();
+  const version = versionFromPassport({
+    ...snapshot,
+    facts: [...snapshot.facts,
+      { id: "fact-complex-courtyard", factKey: "complex.courtyard", scope: "COMPLEX", subjectId: "complex-1", rawValue: "Закрытый двор без машин с озеленением", normalizedValue: "Закрытый двор без машин с озеленением", sourceId: "source-1", evidenceId: "evidence-1", status: "VERIFIED", extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp, reviewedBy: "manager-1", reviewedAt: timestamp },
+      { id: "fact-other-lot-layout", factKey: "lot.layout", scope: "LOT", subjectId: "lot-2", rawValue: "Планировка другого лота", normalizedValue: "Планировка другого лота", sourceId: "source-1", evidenceId: "evidence-1", status: "VERIFIED", extractionMethod: "MANUAL", confidence: 1, observedAt: timestamp, reviewedBy: "manager-1", reviewedAt: timestamp },
+    ],
+  });
+  const result = preparePassportNewBuildCopywriterInput({ version, selectedLotId: "lot-1", constructionStage: "UNDER_CONSTRUCTION" });
+  assert.equal(result.status, "READY_TO_GENERATE");
+  assert.equal(result.input?.marketingProfile?.passportId, version.passportId);
+  assert.equal(result.input?.marketingProfile?.passportVersion, version.version);
+  assert.ok(result.input?.marketingProfile?.characteristics.some((item) => item.sourceFactId === "fact-complex-courtyard"));
+  assert.equal(result.input?.marketingProfile?.characteristics.some((item) => item.sourceFactId === "fact-other-lot-layout"), false);
+});

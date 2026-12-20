@@ -11,6 +11,7 @@ import { readyLeadMagnetsFromPassportVersion } from "../property/passport-lead-m
 import type { ListingConversionObservation } from "./listing-conversion-intelligence.js";
 import { buildCopywriterPerformanceContext } from "./copywriter-performance-context.js";
 import { requiredNewBuildCopyAngles } from "./copy-critic.js";
+import { buildComplexMarketingProfile } from "../property/build-complex-marketing-profile.js";
 
 export interface PassportCopywriterPreparation {
   status: "READY_TO_GENERATE" | "BLOCKED";
@@ -226,6 +227,15 @@ export function preparePassportNewBuildCopywriterInput(
     });
   }
   const facts = copywriterFacts(version, lot?.facts ?? [], issues);
+  const selectedLot = version.snapshot.lots.find((item) => item.id === input.selectedLotId);
+  const scopedMarketingPassport = {
+    ...version.snapshot,
+    facts: version.snapshot.facts.filter((fact) =>
+      fact.scope === "COMPLEX" ||
+      (fact.scope === "BUILDING" && fact.subjectId === selectedLot?.buildingId) ||
+      (fact.scope === "LOT" && fact.subjectId === input.selectedLotId)),
+  };
+  const marketingProfile = buildComplexMarketingProfile(scopedMarketingPassport, { passportVersion: version.version });
   if (facts.length === 0) {
     issues.push({ code: "no_verified_facts_for_copywriter", severity: "REVIEW", message: "В паспорте пока нет подтверждённых фактов для контекста. Черновик можно создать и дополнить вручную.", recordId: input.selectedLotId });
   }
@@ -268,6 +278,7 @@ export function preparePassportNewBuildCopywriterInput(
     property,
     facts,
     passportVersion: version,
+    marketingProfile,
     ...(leadMagnetAssets.length ? { leadMagnetAssets } : {}),
     ...(input.audience ? { audience: input.audience } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),

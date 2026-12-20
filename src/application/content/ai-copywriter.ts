@@ -4,6 +4,7 @@ import { validateContent } from "./content-validator.js";
 import type { VerifiedPropertyFact } from "./content-engine.js";
 import type { CompetitorEditorialGuidanceItem } from "./competitor-editorial-guidance.js";
 import type { BuyerBriefInput, ReadyLeadMagnet } from "./description-intelligence.js";
+import type { ComplexMarketingProfile } from "../property/build-complex-marketing-profile.js";
 import type { PassportSourceAuthority, PassportSourceKind, EvidenceClass } from "../../domain/property-passport.js";
 
 export interface OwnerContextMaterial {
@@ -61,6 +62,7 @@ export interface CopywriterInput {
   maxTitleLength?: number;
   editorialGuidance?: readonly CompetitorEditorialGuidanceItem[];
   buyerBrief?: BuyerBriefInput;
+  marketingProfile?: ComplexMarketingProfile;
   newBuild?: boolean;
   leadMagnetAssets?: readonly ReadyLeadMagnet[];
   /** Exact immutable passport version selected for this listing/copy run. */
@@ -84,6 +86,7 @@ export interface CopywriterModel {
     requiredAngles: CopyVariant["angle"][];
     editorialGuidance?: readonly CompetitorEditorialGuidanceItem[];
     buyerBrief?: BuyerBriefInput;
+    marketingProfile?: ComplexMarketingProfile;
     leadMagnetAssets?: readonly ReadyLeadMagnet[];
     /** Exact values shown in structured listing characteristics for overlap review. */
     displayedCharacteristics?: readonly string[];
@@ -116,6 +119,7 @@ export async function generateCopyVariants(
     requiredAngles,
     ...(input.editorialGuidance?.length ? { editorialGuidance: input.editorialGuidance } : {}),
     ...(input.buyerBrief ? { buyerBrief: input.buyerBrief } : {}),
+    ...(input.marketingProfile ? { marketingProfile: input.marketingProfile } : {}),
     ...(input.leadMagnetAssets?.length ? { leadMagnetAssets: input.leadMagnetAssets.map(({ kind, title, ready, approved, deliverable, deliverySla, deliverableSummary }) => ({ kind, title, ready, approved, deliverable, ...(deliverySla ? { deliverySla } : {}), ...(deliverableSummary ? { deliverableSummary } : {}) })) } : {}),
     ...(input.displayedCharacteristics?.length ? { displayedCharacteristics: input.displayedCharacteristics } : {}),
     ...(input.ownerContext?.length ? { ownerContext: input.ownerContext } : {}),
