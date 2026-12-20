@@ -1599,7 +1599,7 @@ passportUploadButton.addEventListener("click",async()=>{
  try{
   for(const file of files){
    if(passportWorkspaceState?.passportId!==requestedPassportId)throw new Error("Паспорт изменился во время загрузки. Оставшиеся файлы не отправлены.");
-   const fileExpectedVersion=uploaded?nextExpectedVersion:expectedVersion;
+   const expectedVersion=uploaded?nextExpectedVersion:passportWorkspaceState.version,fileExpectedVersion=expectedVersion;
    passportStatus.textContent="Загружаем документ "+(uploaded+1)+" из "+files.length+": "+file.name+"…";
    const bytes=new Uint8Array(await file.arrayBuffer());let binary="";
    for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
@@ -1609,6 +1609,7 @@ passportUploadButton.addEventListener("click",async()=>{
    if(!uploaded&&(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion))throw new Error("Паспорт изменился во время загрузки.");
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==fileExpectedVersion)throw new Error("Версия паспорта изменилась во время загрузки. Повторите загрузку оставшихся файлов.");
    passportWorkspaceState.passport=data.passport;passportWorkspaceState.version=data.version.version;nextExpectedVersion=data.version.version;passportWorkspaceState.status=data.version.status||"DRAFT";
+   if(passportWorkspaceState?.version!==data.version.version)return;
    document.getElementById("passport-approve-version").disabled=passportWorkspaceState.status!=="DRAFT";
    passportRenderDocxArtifactOptions(data.artifactId);
    passportDocumentBlocks=data.extraction.blocks||[];

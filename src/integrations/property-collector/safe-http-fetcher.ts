@@ -267,7 +267,7 @@ export async function fetchPublicHtml(
       const contentType = (response.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
       const acceptedContentTypes = options.acceptedContentTypes ?? ["text/html", "application/xhtml+xml"];
       if (!acceptedContentTypes.includes(contentType)) {
-        throw new Error("The public resource returned a content type outside the configured allowlist.");
+        throw new Error("The public resource returned a content type outside the configured allowlist; HTML content types are required by default.");
       }
       const contentEncoding = response.headers["content-encoding"]?.trim().toLowerCase();
       if (contentEncoding && contentEncoding !== "identity") {

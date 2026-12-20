@@ -85,7 +85,7 @@ export async function collectDeveloperSiteCandidates(
   const documentArtifacts: PassportSourceArtifact[] = [];
   const documentRawArtifacts: DeveloperCollectionResult["rawArtifacts"] = [];
   if (!options.onlyAssignedPages) {
-    const docxCandidates = discoveredDocuments.filter((item) => /\\.docx$/i.test(new URL(item.url).pathname)).slice(0, 3);
+    const docxCandidates = discoveredDocuments.filter((item) => /\.docx$/i.test(new URL(item.url).pathname)).slice(0, 3);
     for (const candidate of docxCandidates) {
       try {
         const document = await fetchPublicHtml(candidate.url, {
@@ -104,7 +104,7 @@ export async function collectDeveloperSiteCandidates(
         const pathName = new URL(document.finalUrl).pathname.split("/").pop() || "";
         let fileName = pathName;
         try { fileName = decodeURIComponent(pathName); } catch { /* retain URL path segment */ }
-        fileName = fileName.replace(/[^\\p{L}\\p{N}._ -]/gu, "_").slice(0, 240);
+        fileName = fileName.replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 240);
         if (!fileName.toLowerCase().endsWith(".docx")) fileName = "developer-document-" + downloadedDocuments.length + ".docx";
         documentArtifacts.push({
           id: artifactId,

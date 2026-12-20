@@ -31,6 +31,7 @@ const collection: DeveloperCollectionResult = {
   pages: [],
   rawArtifacts: [],
   discoveredDocuments: [],
+  downloadedDocuments: [],
   skipped: [],
   unassignedPages: [],
   artifacts: [{
