@@ -625,7 +625,7 @@ test("passport-bound generic history copy cannot bypass the exact-version Avito 
   const actions = source.slice(actionsStart, actionsEnd);
   assert.ok(actions.includes('if(card.dataset.passportBound==="true"){'), "the generic clipboard handler must independently fail closed for passport-backed versions");
   assert.ok(actions.includes('acceptance?.status==="READY"') && actions.includes('current.operatorReview?.decision==="APPROVED"'), "the handler must revalidate automated acceptance and the exact-version manager decision before copying");
-  assert.ok(actions.includes("получите одобрение менеджера именно этой версии"), "the operator must be told how to unlock export");
+  assert.ok(actions.includes("одобрите менеджером именно эту сохранённую версию"), "the operator must receive an explicit next step to unlock export");
 });
 
 
