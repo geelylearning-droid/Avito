@@ -461,12 +461,8 @@ test("DOCX mapping renderer delegates semantic suggestions and keeps exact objec
   const rendererStart = source.indexOf("function passportRenderMappingRows");
   const rendererEnd = source.indexOf("function passportRenderSubjectOptions", rendererStart);
   const renderer = source.slice(rendererStart, rendererEnd);
-  assert.ok(source.includes('import { suggestDocxPassportField }'), "the server must use the isolated field matcher");
-  assert.ok(renderer.includes("suggestion:suggestDocxPassportField(labelCell.text)"), "the renderer must use the tested semantic matcher");
-  assert.ok(renderer.includes("rowCells.length===2&&rowCells.every(cell=>cell.text?.trim())"), "only a true two-cell row with both cells populated receives a field suggestion");
-  assert.ok(renderer.includes("simpleLabelValueRow&&index===1"), "only the value cell receives the label-derived suggestion");
-  assert.ok(renderer.includes("isLabelCell:simpleLabelValueRow&&index===0"), "the label cell is identified as context, not a fact value");
-  assert.ok(renderer.includes("item.isLabelCell?"), "simple-row label cells must not expose a fact-mapping control");
+  assert.ok(source.includes('import { buildDocxPassportMappingItems }'), "the server must delegate DOCX row interpretation to the isolated mapping module");
+  assert.ok(renderer.includes("buildDocxPassportMappingItems(blocks||[])"), "the renderer must consume normalized mapping items from the tested module");
   assert.ok(renderer.includes("matchingSubjects.length===1"), "a suggested selection may be prefilled only when the target scope has one subject");
   assert.ok(renderer.includes("система не угадывает объект"), "ambiguous lot/building targets must remain an explicit operator choice");
   assert.ok(renderer.includes("Проверьте выбранное сопоставление перед сохранением"), "prefilled suggestions must remain visibly reviewable");
