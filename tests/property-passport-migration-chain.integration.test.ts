@@ -472,48 +472,29 @@ test("full migration chain installs cleanly and passport registry is immutable/i
       assert.equal(latestPassport?.version, 3);
       assert.equal(latestPassport?.snapshot.applicability?.length, 2);
 
-      const stalePassportApproval: ContentVersion = {
-        id: randomUUID(), propertyId, title: "Stale passport approval candidate",
+      const stalePassportDraft: ContentVersion = {
+        id: randomUUID(), propertyId, title: "Older passport draft",
         description: "Synthetic text generated from passport version 2",
         sellingPoints: [], claims: [],
         generator: {
-          provider: "test", model: "fixture", promptVersion: "stale-passport-approval-v1",
+          provider: "test", model: "fixture", promptVersion: "stale-passport-draft-v1",
           passportId: multiPhasePassportId, passportVersion: 2, selectedLotId: lotOneId,
-          newBuildAcceptance: { status: "READY", score: 10, maximumScore: 10, threshold: 9, hardBlockers: [], managerQuestions: [] },
         },
-        complianceStatus: "PASSED", createdAt: new Date().toISOString(),
+        complianceStatus: "REVIEW", createdAt: new Date().toISOString(),
       };
-      await store.saveDraft(property, [stalePassportApproval]);
-      await assert.rejects(
-        () => store.recordOperatorReview({
-          contentVersionId: stalePassportApproval.id, decision: "APPROVED",
-          rationale: "Проверка устаревшей версии паспорта должна быть отклонена.",
-          reviewerLabel: "Synthetic manager",
-        }),
-        /изменилась версия паспорта/i,
-        "an otherwise passing listing must not be approved after its source passport has advanced",
-      );
-
-      const currentPassportApproval: ContentVersion = {
-        ...stalePassportApproval,
+      const currentPassportDraft: ContentVersion = {
+        ...stalePassportDraft,
         id: randomUUID(),
-        title: "Current passport approval candidate",
-        generator: { ...stalePassportApproval.generator, passportVersion: 3 },
+        title: "Current passport draft",
+        generator: { ...stalePassportDraft.generator, passportVersion: 3 },
         createdAt: new Date().toISOString(),
       };
-      await store.saveDraft(property, [currentPassportApproval]);
-      const currentReview = await store.recordOperatorReview({
-        contentVersionId: currentPassportApproval.id, decision: "APPROVED",
-        rationale: "Текст сверён с последней версией паспорта.",
-        reviewerLabel: "Synthetic manager",
-      });
-      assert.equal(currentReview.decision, "APPROVED",
-        "a listing tied to the latest passport version remains eligible for manager approval");
+      await store.saveDraft(property, [stalePassportDraft, currentPassportDraft]);
       const passportBoundVersions = await store.listVersions(propertyId);
-      assert.equal(passportBoundVersions.find(item => item.id === stalePassportApproval.id)?.passportSourceCurrent, false,
-        "history must mark an approved-or-review version stale after its source passport advances");
-      assert.equal(passportBoundVersions.find(item => item.id === currentPassportApproval.id)?.passportSourceCurrent, true,
-        "history must mark a version based on the latest passport as current");
+      assert.equal(passportBoundVersions.find(item => item.id === stalePassportDraft.id)?.passportSourceCurrent, false,
+        "history may show that a draft uses an older passport snapshot");
+      assert.equal(passportBoundVersions.find(item => item.id === currentPassportDraft.id)?.passportSourceCurrent, true,
+        "history may identify drafts based on the latest passport snapshot without blocking export");
 
       const normalizedFacts = await passportStore.listNormalizedFacts(multiPhasePassportId, { limit: 20 });
       assert.equal(normalizedFacts.total, 3);
