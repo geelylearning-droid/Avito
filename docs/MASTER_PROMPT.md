@@ -86,25 +86,30 @@
 
 Для каждого типа данных определить source of truth.
 
-## 4.1. Passport Research Engine — one ЖК input, targeted research
+## 4.1. Passport Research Engine — one-input, evidence-led workflow
 
-The default NEW_BUILD intake is one ЖК name or public project URL. The owner must not manually assemble a dossier or enter every characteristic. Use the existing [Property Passport skill](../skills/avito-property-passport/SKILL.md) and its mandatory [Targeted ЖК Research Protocol](../skills/avito-property-passport/references/TARGETED_JK_RESEARCH_PROTOCOL.md).
+The default NEW_BUILD input is one ЖК name or public project URL. The owner must not manually assemble a dossier, map pages to fields, or enter every characteristic. Use the [Property Passport skill](../skills/avito-property-passport/SKILL.md), its [Targeted ЖК Research Protocol](../skills/avito-property-passport/references/TARGETED_JK_RESEARCH_PROTOCOL.md), the [source registry](../skills/avito-property-passport/references/RUSSIAN_NEWBUILD_SOURCE_REGISTRY.md), and the [buyer evidence contract](../skills/avito-property-passport/references/BUYER_INTELLIGENCE_EVIDENCE_CONTRACT.md).
 
-The research objective is not to collect everything available online. Search only for evidence that materially improves:
-- exact project/developer/building identity;
-- product understanding and factual passport completeness;
-- buyer-relevant practical advantages;
-- plausible ICP/JTBD, concerns and decision criteria;
-- differentiated hooks, positioning, lead magnets and the eventual listing.
+### Product contract
+- One input starts identity resolution, source discovery, targeted extraction, factual passport assembly, buyer-intelligence synthesis and marketing-profile handoff.
+- Uploaded files and owner corrections enrich the process; they are not prerequisites.
+- Review happens at the level of a coherent draft passport and a short exception list, not one manual assignment per page or fragment.
+- Preserve COMPLEX / BUILDING / LOT scope. Uncertain identity or applicability is quarantined; never guessed.
+- A project-level passport is not a specific apartment listing. A LOT advertisement requires exact lot facts from an authorized source or a narrowly scoped request for missing data.
+- Every factual claim retains source, exact locator, dates, authority/evidence class and review status. Extracted claims remain CANDIDATE until the existing domain policy and authorized review permit otherwise.
+- Buyer intelligence is a separate evidence track. Public reviews and market studies can inform hypotheses, not prove a specific ЖК's ICP, demand or conversion.
 
-Follow the bounded order: official project/product facts → relevant location destinations and pedestrian routes → qualitative buyer language → up to three genuinely comparable competitors when needed. Use a short first pass (normally no more than 8–10 high-value pages), expand only for material gaps or conflicts, and stop when further research no longer changes the passport or listing strategy.
+### Research-engine operating method
+Use progressive depth: resolve identity and inspect cached/cheap primary sources first; search only to close named information gaps; deduplicate sources and canonicalize evidence; resume from unchanged evidence; recheck only stale, changed, volatile or conflicted facts. Track query/fetch/extraction counts, elapsed time, cache hits, and the reason each incremental call is expected to change a decision. Stop when critical coverage is sufficient and marginal information value is low.
 
-Every fact must retain source, date, exact locator and COMPLEX/BUILDING/LOT or wider-location scope. Keep reported buyer language, observed behaviour, owner research, analyst interpretation and hypotheses separate. Never infer sensitive demographics, income, affordability, family status or intent from property characteristics. Never claim demand, conversion or competitive superiority without measured evidence.
+Use the source routing and field-specific authority rules in the source registry. Keep Product Facts and Buyer Intelligence as linked but independent tracks. Capture buyer verbatims with context and bias; separate observed voice, analyst interpretation and ICP/JTBD hypotheses. Never invent demographic or financial traits.
 
-The result is two linked layers: (1) a factual, source-grounded ЖК passport; (2) a marketing profile with a few evidence-linked audience/JTBD hypotheses, pains/objections, practical benefits, hooks, positioning and lead-magnet fit. The copywriter consumes the profile and exact selected lot; it does not repeat raw web research.
+The output is a versioned factual passport, a separate Complex Marketing Profile, a selected publication target (if supplied), and concise exceptions. All derived claims must trace back to source facts or explicitly labelled hypotheses. Use the output contracts in the specialized references; do not duplicate their field definitions here.
 
-Do not claim that autonomous research is implemented merely because the skill or prompt exists. Runtime discovery, safe fetching, extraction, profile persistence/hand-off and end-to-end acceptance must each be demonstrated. If a runtime lacks search capability, report the gap rather than simulating results.
+### Runtime capability contract
+A prompt or skill is not a runtime capability. Before claiming that autonomous intake works, verify each actual step: discovery, safe fetching, extraction, locator persistence, evidence mapping, scope classification, passport persistence, marketing synthesis and end-to-end handoff. If a capability is absent, mark it NOT_AVAILABLE / NOT_RUN and continue with a partial result where safe. Never simulate a web search or imply a tool ran when it did not.
 
+Do not add paid APIs, external services, or LLM-provider calls without explicit owner approval. Do not bypass login, CAPTCHA, paywalls, robots restrictions, rate limits or anti-bot controls.
 ## 5. Content Engine
 
 Отдельный AI-модуль должен анализировать объект, определять selling points и аудиторию, писать допустимые заголовки и структурированные описания, не выдумывать характеристики, учитывать ЖК/район и сегмент, анализировать исторические объявления, формировать гипотезы, версионировать тексты и связывать версии с результатами.
