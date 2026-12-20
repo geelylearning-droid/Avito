@@ -1,0 +1,12 @@
+{
+  "name": "content-studio-rtf-wasm",
+  "version": "0.1.0",
+  "license": "MIT",
+  "files": [
+    "content_studio_rtf_wasm_bg.wasm",
+    "content_studio_rtf_wasm.js",
+    "content_studio_rtf_wasm.d.ts"
+  ],
+  "main": "content_studio_rtf_wasm.js",
+  "types": "content_studio_rtf_wasm.d.ts"
+}
