@@ -256,3 +256,16 @@ test("passport workspace offers a recent saved-passport picker backed by the aut
   assert.ok(routeStart >= 0 && route.includes("listLatestPassports(limit, offset)"), "the list API must return latest stored passport snapshots");
   assert.ok(route.includes("Number.isSafeInteger(limit)") && route.includes("Number.isSafeInteger(offset)"), "pagination must be validated");
 });
+
+test("applicability UI can bulk-select only hierarchy-eligible targets without saving automatically", () => {
+  assert.ok(source.includes('id="passport-app-select-all"'), "the operator must be able to select all currently eligible children");
+  assert.ok(source.includes('id="passport-app-clear"'), "the operator must be able to clear the target selection");
+  const rendererStart = source.indexOf("function passportRenderApplicability()");
+  const rendererEnd = source.indexOf('document.getElementById("passport-app-create").addEventListener', rendererStart);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes('document.getElementById("passport-app-select-all").addEventListener("click"'), "bulk selection must be wired to the current eligible target list");
+  assert.ok(renderer.includes("for(const option of targets.options)option.selected=true"), "bulk selection must only select options produced by the hierarchy filter");
+  assert.ok(renderer.includes('document.getElementById("passport-app-clear").addEventListener("click"'), "clear action must be wired");
+  assert.ok(renderer.includes("for(const option of targets.options)option.selected=false"), "clear action must not persist a relationship");
+  assert.ok(renderer.indexOf("targets.innerHTML=eligible.map") < renderer.indexOf('document.getElementById("passport-app-select-all")'), "bulk selection must act only after eligible targets are rendered");
+});
