@@ -26,6 +26,19 @@ test("copying a saved listing exports the visible text without a review or persi
   assert.ok(!handler.includes("newBuildAcceptance"), "editorial diagnostics must not participate in export");
 });
 
+test("reopening a historical passport version never disables export based on publication status", () => {
+  const handlerStart = source.indexOf('const openButton=target.closest("button[data-open-passport-editor]")');
+  const handlerEnd = source.indexOf("function diffParts", handlerStart);
+  const handler = source.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes('data-copy-passport="structured"'), "historical editor must expose structured characteristics");
+  assert.ok(handler.includes('data-copy-passport="title"'), "historical editor must expose title copy");
+  assert.ok(handler.includes('data-copy-passport="description"'), "historical editor must expose description copy");
+  assert.ok(handler.includes('data-copy-passport="all"'), "historical editor must expose full listing copy");
+  assert.ok(!handler.includes("publicationStatus.approved"), "publication status must not disable historical export");
+  assert.ok(!handler.includes('data-export-approved'), "historical export must not carry a permission flag");
+  assert.ok(handler.includes("Сохранённая версия доступна для копирования"), "historical version status must describe direct availability");
+});
+
 test("passport copy actions copy visible fields without checking saved history or review status", () => {
   const handlerStart = source.indexOf('const passportCopyResults=document.getElementById("passport-copy-results")');
   const handlerEnd = source.indexOf('const button=target?.closest("button[data-passport-edit-save]")', handlerStart);
