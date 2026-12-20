@@ -39,3 +39,33 @@ test("rejects malformed parser output and excessive text", () => {
   assert.throws(() => normalizeRtfParserDocument({ body: "bad" }, Buffer.from("{\\rtf1}")), /invalid document body/i);
   assert.throws(() => normalizeRtfParserDocument({ body: [{ text: "x".repeat(300_001) }] }, Buffer.from("{\\rtf1}")), /text output limit/i);
 });
+
+test("extracts original RTF bytes in the isolated WebAssembly worker", async () => {
+  const { extractRtfDocument } = await import("../src/integrations/property-collector/rtf-document-extractor.js");
+  const cp1251 = Buffer.concat([
+    Buffer.from("{\\rtf1\\ansi\\ansicpg1251 ", "ascii"),
+    Buffer.from([0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2]),
+    Buffer.from("}", "ascii"),
+  ]);
+  const result = await extractRtfDocument(cp1251);
+  assert.equal(result.format, "RTF");
+  assert.equal(result.blocks[0]?.text, "Привет");
+
+  const table = Buffer.from(
+    "{\\rtf1\\ansi ЖК Пример\\par\\trowd\\cellx1000\\cellx2000\\pard\\intbl Цена\\cell 12500000 руб.\\cell\\row\\trowd\\cellx1000\\cellx2000\\pard\\intbl Площадь\\cell 82 м2\\cell\\row}",
+    "utf8",
+  );
+  const tableResult = await extractRtfDocument(table);
+  assert.equal(tableResult.diagnostics.tableCount, 1);
+  assert.deepEqual(tableResult.blocks.find((block) => block.kind === "TABLE")?.rows?.map((row) =>
+    row.cells.map((cell) => cell.text)), [
+    ["Цена", "12500000 руб."],
+    ["Площадь", "82 м2"],
+  ]);
+});
+
+test("rejects malformed RTF and invalid input headers", async () => {
+  const { extractRtfDocument } = await import("../src/integrations/property-collector/rtf-document-extractor.js");
+  await assert.rejects(() => extractRtfDocument(Buffer.from("{\\rtf1\\ansi \\'zz}", "ascii")), /RTF Lexer/i);
+  await assert.rejects(() => extractRtfDocument(Buffer.from("not RTF")), /valid RTF document header/i);
+});

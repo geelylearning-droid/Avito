@@ -53,7 +53,7 @@ export async function mapStoredDocxIntoPassport(
   }
   if (!input.uploadedBy.trim()) throw new Error("An authenticated reviewer is required.");
   if (input.mappings.length < 1 || input.mappings.length > 200) {
-    throw new Error("Provide between 1 and 200 explicit DOCX fact mappings.");
+    throw new Error("Provide between 1 and 200 explicit document fact mappings.");
   }
 
   const stored = await store.getUploadArtifact(input.passport.passportId, input.artifactId);
@@ -74,7 +74,7 @@ export async function mapStoredDocxIntoPassport(
     if (!mapping.locator.trim() || !mapping.fieldKey.trim() || !mapping.subjectId.trim() ||
         !["COMPLEX", "BUILDING", "LOT"].includes(mapping.scope) ||
         !subjectExists(input.passport, mapping.scope, mapping.subjectId)) {
-      throw new Error("Every DOCX mapping must point to a valid existing passport subject and locator.");
+      throw new Error("Every document mapping must point to a valid existing passport subject and locator.");
     }
   }
 

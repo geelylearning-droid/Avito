@@ -46,8 +46,8 @@ function subjectExists(passport: PropertyPassportDraft, scope: PassportScope, su
 }
 
 /**
- * Ingests an operator-supplied DOCX into a new immutable DRAFT passport version.
- * The manager selects every fact locator and target scope; all mapped values
+ * Ingests an operator-supplied DOCX or RTF into a new immutable DRAFT passport version.
+ * The operator selects every fact locator and target scope; all mapped values
  * remain CANDIDATE until separately reviewed.
  */
 export async function ingestDocxIntoPassport(
