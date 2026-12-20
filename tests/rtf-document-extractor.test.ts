@@ -53,7 +53,7 @@ test("extracts original RTF bytes in the isolated WebAssembly worker", async () 
   assert.equal(result.blocks[0]?.text, "Привет");
 
   const table = Buffer.from(
-    "{\\rtf1\\ansi ЖК Пример\\par\\trowd\\cellx1000\\cellx2000\\pard\\intbl Цена квартиры\\cell 12500000 руб.\\cell\\row\\trowd\\cellx1000\\cellx2000\\pard\\intbl Площадь квартиры\\cell 82 м2\\cell\\row\\trowd\\cellx1000\\cellx2000\\cellx3000\\pard\\intbl Общая площадь\\cell 68,4\\cell м2\\cell\\row}",
+    "{\\rtf1\\ansi ЖК Пример\\par\\trowd\\cellx1000\\cellx2000\\pard\\intbl Цена квартиры\\cell 12500000 руб.\\cell\\row\\trowd\\cellx1000\\cellx2000\\pard\\intbl Количество комнат\\cell 2\\cell\\row\\trowd\\cellx1000\\cellx2000\\cellx3000\\pard\\intbl Общая площадь\\cell 68,4\\cell м2\\cell\\row}",
     "utf8",
   );
   const tableResult = await extractRtfDocument(table);
@@ -61,7 +61,7 @@ test("extracts original RTF bytes in the isolated WebAssembly worker", async () 
   assert.deepEqual(tableResult.blocks.find((block) => block.kind === "TABLE")?.rows?.map((row) =>
     row.cells.map((cell) => cell.text)), [
     ["Цена квартиры", "12500000 руб."],
-    ["Площадь квартиры", "82 м2"],
+    ["Количество комнат", "2"],
     ["Общая площадь", "68,4", "м2"],
   ]);
 
