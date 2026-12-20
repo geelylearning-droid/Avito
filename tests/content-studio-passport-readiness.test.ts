@@ -16,34 +16,10 @@ test("passport generation never reports publication approval from automated chec
   assert.ok(!source.includes("решение менеджера: не принято"), "the operator UI must not ask for a manager decision");
 });
 
-test("passport readiness preflight has one unambiguous module import", () => {
+test("passport copywriter preparation has one unambiguous module import", () => {
   const importLine = 'import { generateNewBuildVariantsFromLatestPassport, preparePassportNewBuildCopywriterInput } from "../src/application/content/passport-newbuild-copywriter.js";';
   assert.equal(source.split(importLine).length - 1, 1, "the shared preflight helper must be imported exactly once");
   assert.ok(!source.includes('import { preparePassportNewBuildCopywriterInput }'), "do not add a duplicate named import");
-});
-
-test("passport readiness endpoint reuses the exact generation preflight without calling the model", () => {
-  const authGate = source.indexOf("if (authConfigured && !isValidBasicAuth");
-  const route = source.indexOf("const passportReadinessMatch");
-  const end = source.indexOf("const passportArtifactMatch", route);
-  const body = source.slice(route, end);
-  assert.ok(route > authGate, "readiness must remain behind the existing auth gate");
-  assert.ok(body.includes('req.method === "GET"'), "readiness must be read-only");
-  assert.ok(body.includes("getLatestVersion"), "readiness must use the latest persisted passport version");
-  assert.ok(body.includes("preparePassportNewBuildCopywriterInput"), "readiness must reuse the generation preflight");
-  assert.ok(body.includes("selectedLotId"), "readiness must target one selected lot");
-  assert.ok(body.includes("constructionStage"), "readiness must use the selected construction stage");
-  assert.ok(body.includes("verifiedFactsCount"), "response must show how many trusted facts reach the copywriter");
-  assert.ok(!body.includes("OpenAICopywriterModel"), "preflight must not initialize or call the model");
-});
-
-test("passport readiness remains informational while stale responses are ignored", () => {
-  assert.ok(source.includes("let passportCopyReadinessBlocked=false,passportCopyReadinessRequest=0"), "preflight must start informational, not blocking");
-  assert.ok(source.includes("const requestId=++passportCopyReadinessRequest"), "each refresh must get a request sequence");
-  assert.ok(source.includes("if(requestId!==passportCopyReadinessRequest)return"), "stale responses must not overwrite the latest lot/stage state");
-  assert.ok(source.includes("passportCopyReadinessBlocked=false;"), "a failed preflight must not block generation");
-  assert.ok(!source.includes("||passportCopyReadinessBlocked;"), "generation completion must not depend on preflight");
-  assert.ok(!source.includes("if(passportCopyReadinessBlocked){status.textContent="), "generation handler must not enforce the preflight as a gate");
 });
 
 test("editing a generated variant refreshes its saved acceptance report instead of leaving stale checks visible", () => {
@@ -54,17 +30,17 @@ test("editing a generated variant refreshes its saved acceptance report instead 
   assert.ok(source.includes("Исходная версия сохранена в истории."), "the edit flow must explain that the previous version remains preserved");
 });
 
-test("opening or creating a passport refreshes the selected lot and readiness context", () => {
+test("opening or creating a passport refreshes the selected lot without retaining prior selections", () => {
   const openStart = source.indexOf('document.getElementById("passport-open").addEventListener("click"');
   const openEnd = source.indexOf("passportCreateButton.addEventListener", openStart);
   const openHandler = source.slice(openStart, openEnd);
-  assert.ok(openHandler.indexOf("passportRenderCopyLotOptions()") > openHandler.indexOf("passportRenderApplicability()"), "opening an existing passport must replace the lot selector and invalidate prior readiness");
+  assert.ok(openHandler.indexOf("passportRenderCopyLotOptions()") > openHandler.indexOf("passportRenderApplicability()"), "opening an existing passport must replace the lot selector");
 
   const createStart = source.indexOf("passportCreateButton.addEventListener");
   const createEnd = source.indexOf("passportUploadButton.addEventListener", createStart);
   const createHandler = source.slice(createStart, createEnd);
   assert.ok(createHandler.includes("passportRenderCopyLotOptions()"), "creating a passport must not leave the previous passport's lot selected");
-  assert.ok(createHandler.indexOf("passportRenderCopyLotOptions()") < createHandler.indexOf("passportRefreshVersions()"), "new passport lot/readiness context must refresh immediately after workspace replacement");
+  assert.ok(createHandler.indexOf("passportRenderCopyLotOptions()") < createHandler.indexOf("passportRefreshVersions()"), "new passport lot options must refresh immediately after workspace replacement");
 });
 
 test("passport workflow presents facts and applicability before generation and exposes result navigation", () => {
@@ -81,6 +57,19 @@ test("passport workflow presents facts and applicability before generation and e
   assert.ok(results > generation, "the review/export destination must be inside the generation result flow");
 });
 
+test("passport generation starts directly from the selected lot and stage without a readiness preflight", () => {
+  assert.ok(!source.includes('id="passport-copy-readiness"'), "the operator journey must not include a separate readiness panel");
+  assert.ok(!source.includes("passportRefreshCopyReadiness"), "lot and stage changes must not trigger redundant preflight requests");
+  assert.ok(!source.includes("/readiness"), "the operator journey must not call a readiness endpoint");
+  assert.ok(source.includes('document.getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;});'), "changing the lot still invalidates an in-flight generation");
+  assert.ok(source.includes('document.getElementById("passport-copy-stage").addEventListener("change",()=>{passportGenerationRequestSequence++;});'), "changing the stage still invalidates an in-flight generation");
+  const generationStart = source.indexOf("async function passportGenerateFromSelectedLot");
+  const generationEnd = source.indexOf("function passportFormatValue", generationStart);
+  const generation = source.slice(generationStart, generationEnd);
+  assert.ok(generation.includes("if(!selectedLotId)"), "generation still requires an explicitly selected apartment");
+  assert.ok(generation.includes("if(!requestedConstructionStage)"), "generation still requires an explicit stage or UNKNOWN");
+});
+
 test("passport generation presents one primary draft as the manager task, not variant selection", () => {
   assert.ok(source.includes('id="passport-copy-generate" type="button" disabled>Создать основной черновик</button>'), "the primary action must describe the manager's actual task");
   assert.ok(source.includes("Сравнивать их или выбирать победителя не нужно."), "the manager must not be assigned variant comparison or winner selection");
@@ -89,19 +78,6 @@ test("passport generation presents one primary draft as the manager task, not va
   assert.ok(source.includes("а не прогноз конверсии"), "editorial quality ranking must not be presented as proven conversion performance");
   assert.ok(source.includes("Дополнительные редакционные варианты — необязательно"), "additional variants remain available only on demand");
 });
-
-test("passport generation screen refreshes a manager-facing readiness summary on lot and stage changes", () => {
-  assert.ok(source.includes('id="passport-copy-readiness"'), "generation form must expose the readiness panel");
-  assert.ok(source.includes('getElementById("passport-copy-lot").addEventListener("change",()=>{passportGenerationRequestSequence++;passportRefreshCopyReadiness();})'), "changing lot must invalidate pending generation and refresh readiness");
-  assert.ok(source.includes('getElementById("passport-copy-stage").addEventListener("change",()=>{passportGenerationRequestSequence++;passportRefreshCopyReadiness();})'), "changing construction stage must invalidate pending generation and refresh readiness");
-  assert.ok(!source.includes("ГЕНЕРАЦИЯ ЗАБЛОКИРОВАНА"), "preflight findings must not block generation");
-  assert.ok(source.includes("Что стоит дополнить"), "preflight findings are advisory");
-  assert.ok(source.includes("После генерации варианты отдельно проходят Copy Critic и New Build Acceptance"), "preflight must be distinct from final copy review");
-});
-
-
-
-
 
 test("generic generated cards leave publication decisions to the owner", () => {
   assert.ok(!source.includes("Решение менеджера:</strong> не принято"), "generated cards do not request manager approval");
@@ -181,8 +157,3 @@ test("audience and buyer profile are optional enrichment, not a required step in
   assert.ok(!generation.includes("Например: семья с одним ребёнком"), "the UI must not prompt unsupported demographic stereotypes");
 });
 
-test("passport preflight remains advisory when the intake readiness report contains blockers", () => {
-  assert.ok(source.includes("passportCopyReadinessBlocked=false;"), "preflight findings must not disable the generation action");
-  assert.ok(!source.includes("ГЕНЕРАЦИЯ ЗАБЛОКИРОВАНА"), "the interface must not describe diagnostic findings as a generation block");
-  assert.ok(source.includes("Что стоит дополнить"), "the interface frames missing information as optional improvement");
-});
