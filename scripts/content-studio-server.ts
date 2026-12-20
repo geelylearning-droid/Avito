@@ -55,6 +55,7 @@ import { addPassportFact } from "../src/application/property/add-passport-fact.j
 import { ingestDocxIntoPassport } from "../src/application/property/ingest-docx-into-passport.js";
 import { mapStoredDocxIntoPassport } from "../src/application/property/map-stored-docx-into-passport.js";
 import { extractDocxDocument } from "../src/integrations/property-collector/docx-document-extractor.js";
+import { extractRtfDocument } from "../src/integrations/property-collector/rtf-document-extractor.js";
 import { buildDocxPassportMappingItems, buildDocxPassportSuggestedMappings } from "../src/integrations/property-collector/docx-passport-mapping.js";
 import { reviewPassportFact, type PassportFactDecision } from "../src/application/property/review-passport-fact.js";
 import { approvePropertyPassportVersion } from "../src/application/property/approve-property-passport-version.js";
@@ -156,7 +157,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
       <button class="primary" id="passport-create" type="button">Создать паспорт</button>
     </div>
     <div id="passport-upload-fields" hidden style="margin-top:20px">
-      <div class="field"><label>Материалы паспорта объекта (несколько DOCX)</label><input id="passport-docx-file" type="file" multiple accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><p class="hint">Можно выбрать до 10 документов за раз. Каждый файл — до 5 МБ; оригиналы сохраняются в паспорте, а сопоставление доступно отдельно для каждого документа.</p></div>
+      <div class="field"><label>Материалы паспорта объекта (DOCX и RTF)</label><input id="passport-docx-file" type="file" multiple accept=".docx,.rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf,text/rtf"><p class="hint">Можно выбрать до 10 документов за раз. Каждый файл — до 5 МБ; оригиналы сохраняются в паспорте, а сопоставление доступно отдельно для каждого документа.</p></div>
       <button class="primary" id="passport-upload" type="button">Загрузить документы</button>
     </div>
     <p class="hint" id="passport-workspace-status" aria-live="polite">Сначала создайте паспорт ЖК.</p>
@@ -178,7 +179,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <p class="hint" id="passport-subject-status" aria-live="polite"></p>
       </details>
       <div class="results-head"><h2>Фрагменты документа</h2><span class="muted" id="passport-extraction-meta"></span></div>
-      <div class="field"><label for="passport-docx-artifact">Документ для сопоставления</label><select id="passport-docx-artifact" class="field" disabled><option value="">Сначала загрузите DOCX</option></select></div>
+      <div class="field"><label for="passport-docx-artifact">Документ для сопоставления</label><select id="passport-docx-artifact" class="field" disabled><option value="">Сначала загрузите документ</option></select></div>
       <p class="hint">Однозначные пары «подпись — значение» уже сопоставлены, если для их уровня найден ровно один объект. Проверьте предложения; для неоднозначных фрагментов выберите характеристику и точный корпус или квартиру вручную. Ненужные фрагменты оставьте без сопоставления.</p>
       <div class="field"><label for="passport-docx-target-subject">Для неоднозначных подсказок выберите точный объект</label><select id="passport-docx-target-subject" class="field" disabled><option value="">Выберите точный объект</option></select></div>
       <p class="hint">После выбора объекта система автоматически заполнит подходящие распознанные сопоставления. Ничего не нужно нажимать дополнительно; неоднозначные строки останутся без выбора.</p>
@@ -270,7 +271,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <div id="passport-copy-results" class="facts"></div>
       </div>
       <div class="result-actions" style="margin-top:14px">
-        <a id="passport-download-original" class="copy" href="#" target="_blank" rel="noopener">Скачать исходный DOCX</a>
+        <a id="passport-download-original" class="copy" href="#" target="_blank" rel="noopener">Скачать исходный документ</a>
         <button id="passport-refresh-versions" class="copy" type="button">Обновить историю версий</button>
       </div>
       <div id="passport-version-history" class="facts"></div>
@@ -688,8 +689,8 @@ async function openPassportForHistory(passportId){
  const response=await fetch("/api/property-passport/"+encodeURIComponent(passportId),{cache:"no-store"});
  const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось открыть паспорт");
  passportWorkspaceState={passportId:data.version.passportId,passport:data.passport,version:data.version.version,status:data.version.status};document.getElementById("passport-copy-stage").value="";document.getElementById("passport-copy-results").innerHTML="";document.getElementById("passport-copy-status").textContent="";passportRenderDeveloperPageMappings([]);document.getElementById("passport-developer-collection-panel").hidden=!(data.passport.sources||[]).some(source=>source.kind==="DEVELOPER_WEBSITE"&&source.authority==="OFFICIAL_DEVELOPER"&&source.accessStatus==="ALLOWED"&&source.url);document.getElementById("passport-approve-version").disabled=data.version.status!=="DRAFT";document.getElementById("passport-approval-status").textContent=data.version.status==="APPROVED"?"Текущая версия уже утверждена менеджером.":"Текущая версия DRAFT может быть отправлена на утверждение после проверки всех фактов.";
- const docx=(data.passport.artifacts||[]).find(a=>a.mediaType==="application/vnd.openxmlformats-officedocument.wordprocessingml.document");
- passportArtifactId=docx?.id||"";
+ const editable=(data.passport.artifacts||[]).find(a=>a.mediaType==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||a.mediaType==="application/rtf"||a.mediaType==="text/rtf");
+ passportArtifactId=editable?.id||"";
  passportUploadFields.hidden=false;passportReviewFields.hidden=false;
  passportRenderReviewCards(data.passport.facts||[]);
  passportRenderApplicability();
@@ -916,8 +917,8 @@ function passportSubjectsForScope(scope){
 }
 function passportRenderDocxArtifactOptions(selectedArtifactId){
  const select=document.getElementById("passport-docx-artifact");
- const artifacts=(passportWorkspaceState?.passport?.artifacts||[]).filter(item=>item.mediaType==="application/vnd.openxmlformats-officedocument.wordprocessingml.document");
- select.innerHTML=artifacts.map((item,index)=>'<option value="'+esc(item.id)+'">Документ '+(index+1)+' · '+esc(item.capturedAt||item.id.slice(0,8))+'</option>').join("")||'<option value="">Нет загруженных DOCX</option>';
+ const artifacts=(passportWorkspaceState?.passport?.artifacts||[]).filter(item=>item.mediaType==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||item.mediaType==="application/rtf"||item.mediaType==="text/rtf");
+ select.innerHTML=artifacts.map((item,index)=>'<option value="'+esc(item.id)+'">Документ '+(index+1)+' · '+esc(item.capturedAt||item.id.slice(0,8))+'</option>').join("")||'<option value="">Нет загруженных документов</option>';
  select.disabled=artifacts.length===0;
  const selected=artifacts.find(item=>item.id===selectedArtifactId)?.id||artifacts[0]?.id||"";
  select.value=selected;
@@ -930,7 +931,7 @@ async function passportLoadStoredDocxExtraction(artifactId){
  if(!passportWorkspaceState||!artifactId)return;
  const requestedPassportId=passportWorkspaceState.passportId,requestedVersion=passportWorkspaceState.version;
  const response=await fetch("/api/property-passport/"+encodeURIComponent(requestedPassportId)+"/artifacts/"+encodeURIComponent(artifactId)+"/extract",{cache:"no-store"});
- const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось восстановить структуру DOCX");
+ const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось восстановить структуру документа");
  if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==requestedVersion||passportArtifactId!==artifactId)return;
  passportDocumentBlocks=data.extraction.blocks||[];
  passportRenderMappingRows(passportDocumentBlocks);
@@ -1590,10 +1591,10 @@ passportUploadButton.addEventListener("click",async()=>{
  let nextExpectedVersion=expectedVersion;
  const fileInput=document.getElementById("passport-docx-file");
  const files=Array.from(fileInput.files||[]);
- if(!files.length){passportStatus.textContent="Выберите один или несколько DOCX-файлов.";return;}
- if(files.length>10){passportStatus.textContent="За один раз можно загрузить не более 10 DOCX-файлов.";return;}
- const invalid=files.find(file=>!file.name.toLowerCase().endsWith(".docx")||file.size<1||file.size>5*1024*1024);
- if(invalid){passportStatus.textContent="Проверьте файл "+invalid.name+": нужен DOCX размером от 1 байта до 5 МБ.";return;}
+ if(!files.length){passportStatus.textContent="Выберите один или несколько DOCX- или RTF-файлов.";return;}
+ if(files.length>10){passportStatus.textContent="За один раз можно загрузить не более 10 документов.";return;}
+ const invalid=files.find(file=>(!file.name.toLowerCase().endsWith(".docx")&&!file.name.toLowerCase().endsWith(".rtf"))||file.size<1||file.size>5*1024*1024);
+ if(invalid){passportStatus.textContent="Проверьте файл "+invalid.name+": нужен DOCX или RTF размером от 1 байта до 5 МБ.";return;}
  passportUploadButton.disabled=true;
  let uploaded=0,lastData=null;
  try{
@@ -1604,7 +1605,7 @@ passportUploadButton.addEventListener("click",async()=>{
    const bytes=new Uint8Array(await file.arrayBuffer());let binary="";
    for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
    const contentBase64=btoa(binary);
-   const response=await fetch('/api/property-passport/'+encodeURIComponent(requestedPassportId)+'/docx',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify((()=>{const requestBody={fileName:file.name,contentBase64,expectedVersion};if(uploaded)requestBody.expectedVersion=fileExpectedVersion;return requestBody;})())});
+   const response=await fetch('/api/property-passport/'+encodeURIComponent(requestedPassportId)+'/documents',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify((()=>{const requestBody={fileName:file.name,contentBase64,expectedVersion};if(uploaded)requestBody.expectedVersion=fileExpectedVersion;return requestBody;})())});
    const data=await response.json();if(!response.ok)throw new Error(data.error||("Не удалось обработать "+file.name));
    if(!uploaded&&(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==expectedVersion))throw new Error("Паспорт изменился во время загрузки.");
   if(passportWorkspaceState?.passportId!==requestedPassportId||passportWorkspaceState?.version!==fileExpectedVersion)throw new Error("Версия паспорта изменилась во время загрузки. Повторите загрузку оставшихся файлов.");
@@ -3132,16 +3133,18 @@ const server = createServer(async (req, res) => {
         if (!latest) { sendJson(res, 404, { error: "Паспорт не найден." }); return; }
         const metadata = latest.snapshot.artifacts.find((item) => item.id === artifactId);
         const artifact = await store.getUploadArtifact(passportId, artifactId);
-        if (!metadata || !artifact) { sendJson(res, 404, { error: "DOCX не найден в актуальном паспорте." }); return; }
+        if (!metadata || !artifact) { sendJson(res, 404, { error: "Документ не найден в актуальном паспорте." }); return; }
         if (metadata.sourceId !== artifact.sourceId || metadata.mediaType !== artifact.mediaType ||
             metadata.sha256 !== artifact.sha256 || metadata.byteSize !== artifact.byteSize ||
             metadata.storageRef !== `artifact:${artifactId}`) {
-          sendJson(res, 409, { error: "Метаданные DOCX не совпадают с сохранённым оригиналом." }); return;
+          sendJson(res, 409, { error: "Метаданные документа не совпадают с сохранённым оригиналом." }); return;
         }
-        const extraction = await extractDocxDocument(artifact.content);
+        const extraction = artifact.mediaType === "application/rtf" || artifact.mediaType === "text/rtf"
+          ? await extractRtfDocument(artifact.content)
+          : await extractDocxDocument(artifact.content);
         sendJson(res, 200, { passportId, artifactId, fileName: artifact.fileName, sha256: artifact.sha256, extraction });
       } catch (error) {
-        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось восстановить структуру DOCX." });
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось восстановить структуру документа." });
       }
       return;
     }
@@ -3169,17 +3172,17 @@ const server = createServer(async (req, res) => {
       ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/docx$/.exec(req.url ?? "")
       : null;
     if (passportUploadMatch) {
-      if (!pool) { sendJson(res, 503, { error: "Для загрузки DOCX настройте DATABASE_URL и примените миграции." }); return; }
+      if (!pool) { sendJson(res, 503, { error: "Для загрузки документов настройте DATABASE_URL и примените миграции." }); return; }
       const raw = await readBody(req, 7_100_000);
       if (!isObject(raw) || typeof raw.fileName !== "string" || typeof raw.contentBase64 !== "string" ||
           !Number.isSafeInteger(raw.expectedVersion) || Number(raw.expectedVersion) < 1 ||
           raw.contentBase64.length > 7_000_000 ||
           !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64)) {
-        sendJson(res, 400, { error: "Передайте имя файла и корректный Base64 DOCX." }); return;
+        sendJson(res, 400, { error: "Передайте имя файла и корректный Base64 документа." }); return;
       }
       const bytes = Buffer.from(raw.contentBase64, "base64");
       if (bytes.length < 1 || bytes.length > 5 * 1024 * 1024 || bytes.toString("base64") !== raw.contentBase64) {
-        sendJson(res, 400, { error: "DOCX должен занимать от 1 байта до 5 МБ." }); return;
+        sendJson(res, 400, { error: "DOCX или RTF должен занимать от 1 байта до 5 МБ." }); return;
       }
       const store = new PostgresPropertyPassportStore(pool);
       const latest = await store.getLatestVersion(passportUploadMatch[1]!);
@@ -3216,7 +3219,7 @@ const server = createServer(async (req, res) => {
           persistence: result.persistence,
         });
       } catch (error) {
-        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось обработать DOCX." });
+        sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось обработать документ." });
       }
       return;
     }
@@ -3229,7 +3232,7 @@ const server = createServer(async (req, res) => {
       const raw = await readBody(req);
       const mappingInput: unknown = isObject(raw) && raw.mappings !== undefined ? raw.mappings : [];
       if (!Array.isArray(mappingInput) || mappingInput.length < 1 || mappingInput.length > 200) {
-        sendJson(res, 400, { error: "Передайте от 1 до 200 явных DOCX mappings." }); return;
+        sendJson(res, 400, { error: "Передайте от 1 до 200 явных document mappings." }); return;
       }
       const mappings: DocxPassportMapping[] = [];
       for (const item of mappingInput as unknown[]) {
@@ -3237,7 +3240,7 @@ const server = createServer(async (req, res) => {
             typeof item.subjectId !== "string" || !["COMPLEX", "BUILDING", "LOT"].includes(String(item.scope)) ||
             (item.confidence !== undefined && typeof item.confidence !== "number") ||
             (item.unit !== undefined && typeof item.unit !== "string")) {
-          sendJson(res, 400, { error: "Некорректный DOCX mapping." }); return;
+          sendJson(res, 400, { error: "Некорректный document mapping." }); return;
         }
         mappings.push({
           locator: item.locator,
@@ -3288,12 +3291,12 @@ const server = createServer(async (req, res) => {
       }
       if (raw.contentBase64.length > 7_000_000 ||
           !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.contentBase64)) {
-        sendJson(res, 400, { error: "DOCX должен быть передан как корректная Base64-строка." });
+        sendJson(res, 400, { error: "Документ должен быть передан как корректная Base64-строка." });
         return;
       }
       const bytes = Buffer.from(raw.contentBase64, "base64");
       if (bytes.length < 1 || bytes.length > 5 * 1024 * 1024 || bytes.toString("base64") !== raw.contentBase64) {
-        sendJson(res, 400, { error: "DOCX должен занимать от 1 байта до 5 МБ и иметь корректную Base64-кодировку." });
+        sendJson(res, 400, { error: "DOCX или RTF должен занимать от 1 байта до 5 МБ и иметь корректную Base64-кодировку." });
         return;
       }
 
@@ -3306,7 +3309,7 @@ const server = createServer(async (req, res) => {
       }
       const mappingInput: unknown = raw.mappings === undefined ? [] : raw.mappings;
       if (!Array.isArray(mappingInput) || mappingInput.length > 200) {
-        sendJson(res, 400, { error: "Передайте не более 200 явных DOCX mappings." });
+        sendJson(res, 400, { error: "Передайте не более 200 явных document mappings." });
         return;
       }
 
@@ -3354,7 +3357,7 @@ const server = createServer(async (req, res) => {
           factCandidates: result.mapping.factCandidates,
           skippedMappings: result.mapping.skipped,
           persistence: result.persistence,
-          note: "Оригинальный DOCX сохранён вместе с SHA-256 и uploader ID. Все извлечённые значения остаются CANDIDATE до отдельной проверки менеджером.",
+          note: "Оригинальный документ сохранён вместе с SHA-256 и uploader ID. Все извлечённые значения остаются CANDIDATE до отдельной проверки менеджером.",
         });
       } catch (error) {
         sendJson(res, 422, { error: error instanceof Error ? error.message : "Не удалось обработать DOCX." });
