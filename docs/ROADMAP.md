@@ -1,7 +1,7 @@
 # Roadmap — Content Studio MVP
 ## Current verified checkpoint — 2026-12-20
 
-Last fully verified code baseline: `791f1d2c07c91d406166c7ae8b3d86427027cf1d` ([commit](https://github.com/geelylearning-droid/Avito/commit/791f1d2c07c91d406166c7ae8b3d86427027cf1d)). CI run [50631074392](https://github.com/geelylearning-droid/Avito/actions/runs/50631074392) passed repository sanity, TypeScript and **1,263 tests passed, 1 skipped, 0 failed**. Security scan [50631074330](https://github.com/geelylearning-droid/Avito/actions/runs/50631074330) passed. RTF WebAssembly native fixtures and Node WASM smoke tests passed in [50625520304](https://github.com/geelylearning-droid/Avito/actions/runs/50625520304).
+Last fully verified code baseline: `3e30ea0132efc757c3e3ab520b0b5b633e992a49` ([commit](https://github.com/geelylearning-droid/Avito/commit/3e30ea0132efc757c3e3ab520b0b5b633e992a49)). CI run [50631495033](https://github.com/geelylearning-droid/Avito/actions/runs/50631495033) passed repository sanity, TypeScript and **1,265 tests passed, 1 skipped, 0 failed**. Security scan [50631494976](https://github.com/geelylearning-droid/Avito/actions/runs/50631494976) passed. RTF WebAssembly native fixtures and Node WASM smoke tests passed in [50625520304](https://github.com/geelylearning-droid/Avito/actions/runs/50625520304).
 
 The generation availability fix is verified: the UI requires an active passport, exact lot and explicit construction stage; selection changes and generation completion use one shared rule.
 
@@ -208,3 +208,8 @@ The passport mapper now handles the common three-cell developer-table shape “l
 ### Ambiguous passport aliases at generation — 2026-12-20
 
 When multiple verified passport fact keys resolve to the same canonical copywriter field, identical values are deduplicated and one evidence-backed fact is passed forward. Different values for the same output field remain a factual conflict and block generation rather than allowing array order to choose the advertised characteristic. Focused regression tests cover both matching and conflicting area aliases. This avoids unnecessary interruption when duplicate aliases corroborate the same value while preventing a wrong area or other characteristic from silently reaching the listing.
+
+
+### Owner-context Unicode truncation — 2026-12-20
+
+Bounded document-context excerpts now truncate only at Unicode code-point boundaries. A UTF-16 surrogate pair is never split, so supplementary characters cannot be corrupted at the excerpt budget edge. Regression coverage verifies the exact boundary and retains the existing truncation diagnostic.
