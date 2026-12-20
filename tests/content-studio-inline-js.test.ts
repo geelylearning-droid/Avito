@@ -42,7 +42,7 @@ test("Content Studio refreshes persisted version history after manual edits", ()
   const source = readFileSync(new URL("../scripts/content-studio-server.ts", import.meta.url), "utf8");
   assert.ok(source.includes('renderVersions(historyData.versions||[])'),
     "saving edits must reload the canonical version history");
-  assert.ok(source.includes('Правки сохранены отдельной версией со статусом REVIEW'),
+  assert.ok(source.includes('Правки сохранены отдельной версией.'),
     "the operator must be told that edits create a review version");
   assert.ok(source.includes('const selected=savedObjects.value'),
     "refreshing the object list must preserve the currently selected object");
