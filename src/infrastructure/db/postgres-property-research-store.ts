@@ -98,7 +98,7 @@ export class PostgresPropertyResearchStore {
     const fetchedAt = new Date(input.fetchedAt);
     const expiresAt = new Date(input.expiresAt);
     if (!Number.isFinite(fetchedAt.getTime()) || !Number.isFinite(expiresAt.getTime()) ||
-        expiresAt <= fetchedAt || body.byteLength > 2 * 1024 * 1024 ||
+        expiresAt <= fetchedAt || body.byteLength > 5 * 1024 * 1024 ||
         input.statusCode < 100 || input.statusCode > 599) {
       throw new Error("Cached response metadata is invalid.");
     }
