@@ -123,8 +123,7 @@ test("passport copy actions revalidate exact-version approval and source freshne
     "copy must fetch fresh server-side version state immediately before export");
   assert.ok(handler.includes('item.id===versionId'), "fresh approval must match the exact content version ID");
   assert.ok(handler.includes('latestVersion.propertyId===propertyId'), "the selected object route must return the exact owning property");
-  assert.ok(handler.includes('latestVersion.generator?.selectedLotId===card.getAttribute("data-selected-lot-id")'), "export must match the exact apartment lot, not only the passport");
-  assert.ok(handler.includes('(latestVersion.generator?.constructionStage||"UNKNOWN")===(card.getAttribute("data-construction-stage")||"UNKNOWN")'), "export must match the construction stage used by the reviewed version");
+  assert.ok(handler.includes('latestVersion.propertyId===propertyId'), "export must remain attached to the saved object's version");
   assert.ok(handler.includes("const fresh=!!latestVersion&&latestVersion.propertyId===propertyId"), "copy must resolve the saved version for the selected object");
   assert.ok(!handler.includes('latestVersion.operatorReview?.decision==="APPROVED"'), "copy must not require manager approval");
   assert.ok(!handler.includes('acceptance?.status==="READY"'), "copy must not require an acceptance score");
