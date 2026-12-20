@@ -405,6 +405,11 @@ function suggestedCopyForFact(fact: VerifiedPropertyFact): string {
   if (fact.key === "rooms" && /^\d+$/.test(value)) return value + "-комнатная квартира.";
   if (fact.key === "areaM2" && /^\d+(?:[.,]\d+)?$/.test(value)) return "Общая площадь — " + value + " м².";
   if (fact.key === "kitchenAreaM2" && /^\d+(?:[.,]\d+)?$/.test(value)) return "Площадь кухни — " + value + " м².";
+  if (fact.key === "bedroomAreaM2" && /^\d+(?:[.,]\d+)?$/.test(value)) return "Площадь спальни — " + value + " м².";
+  if (fact.key === "pricePerM2" && /^\d+(?:[.,]\d+)?$/.test(value)) {
+    const formatted = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(Number(value));
+    return "Цена за квадратный метр — " + formatted + " ₽/м².";
+  }
   if (fact.key === "floor") return "Этаж квартиры — " + value + ".";
   if (fact.key === "floorsTotal") return "Этажность дома — " + value + ".";
   if (fact.key === "balcony" && /^(?:есть|да|true|1)$/i.test(value)) return "В квартире есть балкон.";
@@ -766,6 +771,9 @@ function analyzeBuyerFit(content: ContentVersion, facts: readonly VerifiedProper
     address: { buyerNeed: "определить точное местоположение", editorialDirection: "Используйте только проверенный адрес или разрешённую степень раскрытия локации." },
     district: { buyerNeed: "соотнести район с привычными маршрутами", editorialDirection: "Назовите район только при подтверждённой геопривязке; не добавляйте оценочные эпитеты." },
     city: { buyerNeed: "понять город расположения объекта", editorialDirection: "Укажите фактический город; не подменяйте его более привлекательной соседней локацией." },
+    pricePerM2: { buyerNeed: "сопоставить цену квадратного метра с рынком", editorialDirection: "Покажите подтверждённую цену за м² отдельно от общей стоимости; не называйте её рыночной без сопоставимого анализа." },
+    kitchenAreaM2: { buyerNeed: "оценить размер кухонной зоны", editorialDirection: "Укажите подтверждённую площадь кухни; не делайте выводов о вместимости мебели без планировки." },
+    bedroomAreaM2: { buyerNeed: "оценить размер отдельной спальни", editorialDirection: "Укажите подтверждённую площадь спальни; не обещайте размещение конкретной мебели без плана." },
     priceRubles: { buyerNeed: "сопоставить стоимость с бюджетом", editorialDirection: "Покажите актуальную подтверждённую цену; не называйте её выгодной без сопоставимых предложений." },
     floor: { buyerNeed: "оценить расположение квартиры в доме", editorialDirection: "Укажите этаж вместе с этажностью дома, если оба значения подтверждены." },
     floorsTotal: { buyerNeed: "понять этажность дома", editorialDirection: "Укажите число этажей дома и не путайте его с этажом квартиры." },

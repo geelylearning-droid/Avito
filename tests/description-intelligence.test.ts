@@ -135,6 +135,29 @@ test("Buyer Brief keeps price per square metre separate from total property pric
   assert.ok(result.buyerFit.relevantFactKeys.includes("pricePerM2"));
   assert.equal(result.buyerFit.relevantFactKeys.includes("priceRubles"), false);
   assert.equal(result.buyerFit.verificationQuestions.some((question) => question.factKey === "pricePerM2"), false);
+  const priceArgument = result.buyerFit.argumentHypotheses.find((item) => item.factKey === "pricePerM2");
+  assert.ok(priceArgument);
+  assert.match(priceArgument.suggestedCopy, /145.?000 ₽\/м²/);
+  assert.equal(priceArgument.evidenceClass, "VERIFIED_FACT_EDITORIAL_HYPOTHESIS");
+
+});
+
+test("buyer-specific kitchen and bedroom areas become concrete arguments without a broad audience", () => {
+  const result = analyzeDescriptionIntelligence({
+    content: content("Квартира в ЖК Пример. Напишите в чат."),
+    facts: [
+      { key: "kitchenAreaM2", value: 14.2, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+      { key: "bedroomAreaM2", value: 12.6, provenance: { source: "operator" as const, observedAt: at, verifiedAt: at } },
+    ],
+    buyerBrief: {
+      preferences: ["Важна площадь кухни", "Нужна отдельная спальня"],
+    },
+  });
+  assert.equal(result.buyerFit.segment, "GENERAL");
+  assert.ok(result.buyerFit.relevantFactKeys.includes("kitchenAreaM2"));
+  assert.ok(result.buyerFit.relevantFactKeys.includes("bedroomAreaM2"));
+  assert.match(result.buyerFit.argumentHypotheses.find((item) => item.factKey === "kitchenAreaM2")?.suggestedCopy ?? "", /Площадь кухни — 14,2 м²/);
+  assert.match(result.buyerFit.argumentHypotheses.find((item) => item.factKey === "bedroomAreaM2")?.suggestedCopy ?? "", /Площадь спальни — 12,6 м²/);
 });
 
 test("missing Buyer Brief keeps the conservative existing BuyerFit behavior", () => {
