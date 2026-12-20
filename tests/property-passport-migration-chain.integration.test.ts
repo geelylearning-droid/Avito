@@ -627,6 +627,80 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.match(operatorPage, /Создать основной черновик/);
         assert.match(operatorPage, /Поля доступны для копирования в Avito/);
 
+        // Exercise the real version-bound subject-addition route against PostgreSQL.
+        // The fixture uses synthetic multi-building inventory and verifies immutable snapshots.
+        const subjectWorkflowPassportId = "subject-workflow-" + randomUUID();
+        const subjectWorkflowCreatedAt = new Date().toISOString();
+        const subjectWorkflowInitial: PropertyPassportVersion = {
+          id: "subject-workflow-version-1-" + randomUUID(),
+          passportId: subjectWorkflowPassportId,
+          version: 1,
+          status: "DRAFT",
+          snapshot: { ...baseSnapshot, passportId: subjectWorkflowPassportId },
+          createdAt: subjectWorkflowCreatedAt,
+          createdBy: "manager-acceptance",
+        };
+        const subjectWorkflowInitialSave = await passportStore.saveVersion({ version: subjectWorkflowInitial, rawArtifacts: [] });
+        assert.equal(subjectWorkflowInitialSave.validation.status, "VALID");
+
+        const addExistingBuildingLotResponse = await fetch(studioUrl + "/api/property-passport/" + subjectWorkflowPassportId + "/subjects", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ expectedVersion: 1, buildingId: buildingOneId, lotReference: "1-102" }),
+        });
+        assert.equal(addExistingBuildingLotResponse.status, 201,
+          "adding an apartment to an existing building must persist through the real HTTP route");
+        const addExistingBuildingLotBody = await addExistingBuildingLotResponse.json() as {
+          version: { version: number }; passport: { lots: Array<{ id: string; buildingId: string; unitReference: string }> };
+          buildingId: string; lotId: string | null;
+        };
+        assert.equal(addExistingBuildingLotBody.version.version, 2);
+        assert.equal(addExistingBuildingLotBody.buildingId, buildingOneId);
+        assert.ok(addExistingBuildingLotBody.lotId);
+        assert.ok(addExistingBuildingLotBody.passport.lots.some(lot =>
+          lot.id === addExistingBuildingLotBody.lotId && lot.buildingId === buildingOneId && lot.unitReference === "1-102"));
+
+        const addNewBuildingResponse = await fetch(studioUrl + "/api/property-passport/" + subjectWorkflowPassportId + "/subjects", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ expectedVersion: 2, buildingName: "Корпус 3", lotReference: "3-301" }),
+        });
+        assert.equal(addNewBuildingResponse.status, 201,
+          "adding a new building and its first apartment must persist as one version");
+        const addNewBuildingBody = await addNewBuildingResponse.json() as {
+          version: { version: number }; passport: { buildings: Array<{ id: string; name: string }>; lots: Array<{ id: string; buildingId: string; unitReference: string }> };
+          buildingId: string; lotId: string | null;
+        };
+        assert.equal(addNewBuildingBody.version.version, 3);
+        assert.ok(addNewBuildingBody.buildingId);
+        assert.ok(addNewBuildingBody.lotId);
+        assert.ok(addNewBuildingBody.passport.buildings.some(building =>
+          building.id === addNewBuildingBody.buildingId && building.name === "Корпус 3"));
+        assert.ok(addNewBuildingBody.passport.lots.some(lot =>
+          lot.id === addNewBuildingBody.lotId && lot.buildingId === addNewBuildingBody.buildingId && lot.unitReference === "3-301"));
+
+        const staleSubjectWriteResponse = await fetch(studioUrl + "/api/property-passport/" + subjectWorkflowPassportId + "/subjects", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ expectedVersion: 2, buildingId: buildingTwoId, lotReference: "2-203" }),
+        });
+        assert.equal(staleSubjectWriteResponse.status, 409,
+          "a stale subject-addition request must not overwrite the latest passport snapshot");
+        const staleSubjectWriteBody = await staleSubjectWriteResponse.json() as { latestVersion: number };
+        assert.equal(staleSubjectWriteBody.latestVersion, 3);
+
+        const subjectWorkflowHistory = await passportStore.listVersions(subjectWorkflowPassportId);
+        assert.deepEqual(subjectWorkflowHistory.map(item => item.version), [3, 2, 1],
+          "each successful subject addition must append an immutable passport version");
+        assert.equal(subjectWorkflowHistory[2]?.snapshot.buildings.length, 2,
+          "the original snapshot must remain unchanged after adding a new building");
+        assert.equal(subjectWorkflowHistory[2]?.snapshot.lots.length, 2,
+          "the original apartment inventory must remain unchanged");
+        assert.equal(subjectWorkflowHistory[1]?.snapshot.buildings.length, 2);
+        assert.equal(subjectWorkflowHistory[1]?.snapshot.lots.length, 3,
+          "the second snapshot must contain only the apartment added to the existing building");
+        assert.equal(subjectWorkflowHistory[0]?.snapshot.buildings.length, 3);
+        assert.equal(subjectWorkflowHistory[0]?.snapshot.lots.length, 4,
+          "the latest snapshot must contain the new building and its first apartment");
+        assert.equal((await passportStore.getLatestVersion(subjectWorkflowPassportId))?.version, 3);
+
         // Add a fresh, explicitly checked availability fact to a new immutable passport
         // version so the successful edit route exercises the real lot-readiness contract.
         const passportBeforeEdit = await passportStore.getLatestVersion(multiPhasePassportId);
