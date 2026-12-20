@@ -119,7 +119,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
     <a class="copy" href="#passport-fact-registry">2. Проверка фактов</a>
     <a class="copy" href="#passport-copy-generation">3. Создание объявления</a>
     <a class="copy" href="#passport-copy-results">4. Проверка и экспорт</a>
-    <a class="copy" href="#passport-version-history">5. История версий и решение менеджера</a>
+    <a class="copy" href="#passport-version-history">5. История версий и экспорт</a>
   </nav>
 </section>
 <section id="passport-workspace" style="margin:24px 0 0">
