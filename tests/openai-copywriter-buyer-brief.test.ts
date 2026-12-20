@@ -170,7 +170,8 @@ test("ready lead-magnet asset reaches the actual OpenAI request and prompt rules
   assert.match(request!.instructions, /ready, approved and deliverable flags/i);
   assert.match(request!.instructions, /CTA POLICY \(Avito-first\)/i);
   assert.match(request!.instructions, /Owner-defined hierarchy/i);
-  assert.match(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
+  assert.match(request!.instructions, /Name its exact deliverable and confirmed SLA/i);
+  assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
   assert.match(request!.instructions, /never guarantee bank approval/i);
   assert.match(request!.instructions, /built-in Avito chat/i);
   assert.match(request!.instructions, /WhatsApp\/Telegram\/another messenger/i);
@@ -325,4 +326,51 @@ test("OpenAI copywriter does not treat audience context as a confirmed buyer nee
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+test("missing buyer offer does not stop or mark a new-build copy not ready", async () => {
+  const originalFetch = globalThis.fetch;
+  let request: { instructions: string; input: string } | undefined;
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    const makeVariant = (angle: "FACT_FIRST" | "LIFESTYLE" | "INVESTMENT", suffix: string) => ({
+      angle,
+      title: "Квартира 56 м²",
+      description: "Квартира площадью 56 м² в выбранном жилом комплексе.",
+      usedFactKeys: ["areaM2"],
+      strategyMap: {
+        buyerNeed: null,
+        primaryArgument: "Площадь квартиры как проверяемый параметр " + suffix,
+        supportingFactKeys: ["areaM2"],
+        objectionAddressed: null,
+        narrativeLogic: "Сначала показать площадь, затем объяснить её значение " + suffix,
+      },
+    });
+    return new Response(JSON.stringify({
+      output_text: JSON.stringify({
+        variants: [
+          makeVariant("FACT_FIRST", "первый"),
+          makeVariant("LIFESTYLE", "второй"),
+          makeVariant("INVESTMENT", "третий"),
+        ],
+      }),
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const model = new OpenAICopywriterModel("test-api-key", "test-model");
+    const variants = await model.generate({
+      allowedFacts: { areaM2: 56 },
+      requiredAngles: ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"],
+    });
+    assert.equal(variants.length, 3, "the copywriter must still return a complete draft set without an offer");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.ok(request);
+  const payload = JSON.parse(request!.input) as Record<string, unknown>;
+  assert.equal("leadMagnetAssets" in payload, false, "the no-offer case must reach the model without a fabricated asset");
+  assert.match(request!.instructions, /still produce a complete, usable property listing/i);
+  assert.match(request!.instructions, /missing offer setup is never a reason to stop generation/i);
+  assert.match(request!.instructions, /truthful ordinary CTA/i);
+  assert.match(request!.instructions, /must not block drafting, editing, saving or export/i);
+  assert.doesNotMatch(request!.instructions, /keep the NEW_BUILD copy NOT_READY/i);
 });
