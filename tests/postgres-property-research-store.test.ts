@@ -125,7 +125,7 @@ test("stale research runs are claimed atomically with a database lease", async (
     cache_hit_count: 0,
   }];
   const cutoff = new Date("2026-12-21T11:58:00Z");
-  const claimed = await store.claimStaleRunForInput("https://example.org/project", cutoff);
+  const claimed = await store.claimRecoverableRunForInput("https://example.org/project", cutoff);
   assert.equal(claimed?.runId, "run-stale");
   assert.equal(claimed?.checkpoint.phase, "SEED_FETCHED");
   assert.match(pool.client.calls[0]?.sql ?? "", /FOR UPDATE SKIP LOCKED/);
