@@ -25,11 +25,19 @@ Live OpenAI generation quality, browser usability, live database persistence, ac
 
 **Purpose:** This is the short operational briefing for continuing work on the Avito Content Studio project. Read this first at the start of a development cycle. It is intentionally concise and contains only current decisions, state and next priorities.
 
+## Owner decision — one-input targeted ЖК research (2026-12-21)
+
+The default new-build workflow begins with one ЖК name or public URL. Content Studio must research the project itself through permitted, relevant sources; optional owner documents enrich the result but are not prerequisites. Search must be buyer- and listing-led, not an exhaustive crawl.
+
+The output is two linked layers: (1) a source-grounded factual passport; (2) a marketing profile with a small number of evidence-linked ICP/JTBD hypotheses, pains/objections, practical buyer benefits, hooks, positioning and lead-magnet fit. The full intended chain is **ЖК query → passport + marketing profile → ready listing → authorized publication**. Publication remains a later capability and is not implied by the passport research slice.
+
+The research method is specified in `skills/avito-property-passport/references/TARGETED_JK_RESEARCH_PROTOCOL.md` and wired into the existing `skills/avito-property-passport/SKILL.md`. This is a specification milestone, not proof that the application already performs autonomous web discovery. Current developer-site collection still requires a pre-existing passport/source and explicit page assignments. The next implementation priority is to close that gap using existing safe fetch, immutable passport storage and profile hand-off. Do not add paid APIs, live model calls, a second profile store or a parallel agent framework.
+
 ## Product objective and owner decision — 2026-12-19
 
 **First user:** the agency owner, working hands-on. The next operating model may add a person responsible for this process or move toward full automation; do not assume a multi-tenant SaaS or a large team workflow is required for the first release.
 
-**First release outcome:** the owner supplies the available property/developer information and receives a fact-grounded, ready-to-publish Avito listing package: ЖК passport, exact lot characteristics, buyer/audience analysis, headline, description, CTA and a substantiated lead-magnet proposal. The system should do the collection, structuring, analysis and drafting itself wherever evidence and available integrations allow. Unknown facts and uncertain audience insights must remain visibly uncertain rather than being invented. "Ready" means content and structured fields are ready for placement; it does not mean the system has already published externally.
+**First release outcome:** the owner supplies one ЖК name or public project URL (with optional supporting materials) and receives a fact-grounded, ready-to-publish Avito listing package: ЖК passport, exact lot characteristics, buyer/audience analysis, headline, description, CTA and a substantiated lead-magnet proposal. The system should do the collection, structuring, analysis and drafting itself wherever evidence and available integrations allow. Unknown facts and uncertain audience insights must remain visibly uncertain rather than being invented. "Ready" means content and structured fields are ready for placement; it does not mean the system has already published externally.
 
 **North-star product:** an autonomous real-estate advertising operating system. It ingests source materials, builds and refreshes property passports, analyzes ICP/JTBD/pains and lead magnets, creates and manages listings at scale, publishes them through authorized platform capabilities, measures the full conversion funnel, runs valid experiments, learns which creative and media work, and optimizes listings, photos, promotion and budget—including pausing or scaling campaigns when evidence and guardrails permit.
 
@@ -37,8 +45,8 @@ The north-star is deliberately broader than the first release. Build it as stage
 
 ## Canonical operator journey
 
-1. Create or reopen one ЖК passport; add source material or facts.
-2. Review facts, provenance, scope, freshness and applicability.
+1. Enter one ЖК name or public URL; the system discovers relevant permitted sources and creates/updates the passport and marketing profile. Optional source files enrich the result.
+2. Inspect only material exceptions while the system preserves facts, provenance, scope, freshness and applicability.
 3. Select the exact apartment and construction stage.
 4. System synthesizes ICP/JTBD, buyer tasks, pains, objections and purchase scenarios from all supplied context and the canonical marketing skills. Buyer Brief is optional enrichment/correction, not a mandatory questionnaire.
 5. Generate through the existing copywriter. The system selects one primary working draft; alternatives remain optional. Copy Critic and New Build Acceptance may provide editorial diagnostics, but they do not decide whether the owner may use the draft.
@@ -53,7 +61,7 @@ The north-star is deliberately broader than the first release. Build it as stage
 Implemented in the repository:
 - Passport create/open, recent passport discovery, DOCX/RTF fact intake and source/provenance handling. The manager can add further buildings and apartments to an existing DRAFT passport; each addition creates a successor passport version.
 - Fact review and applicability across complex/building/lot scopes. Managers can add allowlisted facts manually with an explicit provenance note; new observations remain CANDIDATE until separately reviewed.
-- Developer-site collection with registered source, bounded same-origin crawl, explicit page-to-subject mapping and CANDIDATE facts; no automatic fact verification.
+- Developer-site collection with registered source, bounded same-origin crawl, explicit page-to-subject mapping and CANDIDATE facts; no automatic fact verification. This is a collector foundation, not yet the one-input autonomous research flow.
 - Selected-lot readiness and Buyer Brief/JTBD evidence separation.
 - Existing copywriter pipeline with Copy Critic and New Build Acceptance.
 - Editing, immutable content versions, history and Avito-ready export. Manager decisions may be recorded as optional metadata, but are not part of the required operator journey.
@@ -102,13 +110,14 @@ The system should synthesize a best-available ICP/JTBD/buyer analysis itself. Th
 
 ## Product sequence and current priority
 
-1. **Ready-listing core (implemented in repository; browser/operator acceptance outstanding):** owner uploads or supplies source material → system builds the passport and evidence map → selects/identifies the exact lot → derives an evidence-labelled buyer/ICP/JTBD brief → creates a useful listing package → owner can edit, save and export it. Editorial diagnostics are optional suggestions, not a release gate. Reduce repeated data entry; the system should derive from already supplied evidence.
-2. **Operational automation:** add an operator only if needed; make routine intake, passport refresh, listing preparation and quality checks repeatable without transferring technical work to the owner.
-3. **Platform execution:** connect authorized Avito capabilities for bulk creation, publication, updates and moderation-aware lifecycle management. Keep approval, permissions, audit trail and rollback for external mutations.
-4. **Performance learning:** integrate trustworthy listing-level funnel and qualified-lead outcomes; unify existing title/description/photo experiment capabilities; distinguish observation, matched comparisons and randomized experiments.
-5. **Autonomous optimization:** recommend and, within explicit limits, execute creative/media changes, promotion allocation, scaling and pausing. Financially material actions require budget caps, evidence thresholds, audit logs, rollback and configurable autonomy.
+1. **Passport Builder research (next implementation priority):** owner enters one ЖК name or public URL → system discovers relevant permitted sources → builds the factual passport and marketing profile (ICP/JTBD hypotheses, buyer pains/objections, evidence-linked advantages and hooks) → saves a useful versioned result. The current research protocol is specified; runtime one-input discovery and end-to-end acceptance remain incomplete.
+2. **Ready-listing core (substantial implementation in repository; browser/operator acceptance outstanding):** system uses the passport, selected lot and buyer context → existing copywriter creates the listing package → owner can edit, save and export it. Editorial diagnostics are optional suggestions, not a release gate.
+3. **Operational automation:** add an operator only if needed; make routine intake, passport refresh, listing preparation and quality checks repeatable without transferring technical work to the owner.
+4. **Platform execution:** connect authorized Avito capabilities for bulk creation, publication, updates and moderation-aware lifecycle management. Keep approval, permissions, audit trail and rollback for external mutations.
+5. **Performance learning:** integrate trustworthy listing-level funnel and qualified-lead outcomes; unify existing title/description/photo experiment capabilities; distinguish observation, matched comparisons and randomized experiments.
+6. **Autonomous optimization:** recommend and, within explicit limits, execute creative/media changes, promotion allocation, scaling and pausing. Financially material actions require budget caps, evidence thresholds, audit logs, rollback and configurable autonomy.
 
-**Current repository priority:** close requirement J through the actual passport-first browser journey: intake → evidence review → exact lot/stage → generation → edit/save/history → export. The current package scripts and development dependencies contain no browser automation harness; existing UI regressions inspect inline source and HTTP tests exercise server routes, so neither proves browser interaction or clipboard behavior. First assess the smallest credible browser-acceptance route without introducing paid hosting, owner-side setup or a second test framework unnecessarily. Existing analytics/experiment code is prior implementation to inspect and reuse—not permission to claim live data, causal proof or autonomous execution. Do not add parallel subsystems.
+**Current repository priority:** implement the one-input targeted ЖК research path described above, then continue closing requirement J through the passport-first journey: exact lot/stage → generation → edit/save/history → export. The current package scripts and development dependencies contain no browser automation harness; existing UI regressions inspect inline source and HTTP tests exercise server routes, so neither proves browser interaction or clipboard behavior. First assess the smallest credible browser-acceptance route without introducing paid hosting, owner-side setup or a second test framework unnecessarily. Existing analytics/experiment code is prior implementation to inspect and reuse—not permission to claim live data, causal proof or autonomous execution. Do not add parallel subsystems.
 
 Before selecting the next task:
 1. Read the current [Roadmap](ROADMAP.md).
