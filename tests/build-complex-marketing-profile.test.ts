@@ -115,23 +115,33 @@ test("does not derive amenity advantages from explicit negative values", () => {
     normalizedValue: false,
     rawValue: false,
   };
-  const absentPark = {
-    ...input.facts[2]!,
-    id: "fact-park-absent",
-    factKey: "complex.park",
-    status: "CANDIDATE" as const,
-    normalizedValue: "Отсутствует",
-    rawValue: "Отсутствует",
-  };
-  const profile = buildComplexMarketingProfile({
-    ...input,
-    facts: [absentSchool, absentPark],
-  });
 
-  assert.equal(profile.characteristics.length, 2);
-  assert.equal(profile.advantages.length, 0);
-  assert.equal(profile.positioning.length, 0);
-  assert.equal(profile.uspHypotheses.length, 0);
+  const negativeParkValues = [
+    "Отсутствует",
+    "Парковка отсутствует",
+    "Нет парковки",
+    "Не предусмотрена",
+  ];
+
+  for (const [index, value] of negativeParkValues.entries()) {
+    const absentPark = {
+      ...input.facts[2]!,
+      id: `fact-park-absent-${index}`,
+      factKey: "complex.park",
+      status: "CANDIDATE" as const,
+      normalizedValue: value,
+      rawValue: value,
+    };
+    const profile = buildComplexMarketingProfile({
+      ...input,
+      facts: [absentSchool, absentPark],
+    });
+
+    assert.equal(profile.characteristics.length, 2);
+    assert.equal(profile.advantages.length, 0, `unexpected advantage for: ${value}`);
+    assert.equal(profile.positioning.length, 0);
+    assert.equal(profile.uspHypotheses.length, 0);
+  }
 });
 
 test("keeps characteristics even when no predefined benefit rule matches", () => {
