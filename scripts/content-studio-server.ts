@@ -3169,7 +3169,7 @@ const server = createServer(async (req, res) => {
     }
 
     const passportUploadMatch = req.method === "POST"
-      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/docx$/.exec(req.url ?? "")
+      ? /^\/api\/property-passport\/([A-Za-z0-9_-]+)\/(?:documents|docx)$/.exec(req.url ?? "")
       : null;
     if (passportUploadMatch) {
       if (!pool) { sendJson(res, 503, { error: "Для загрузки документов настройте DATABASE_URL и примените миграции." }); return; }
