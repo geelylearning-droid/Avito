@@ -1299,6 +1299,6 @@ test("approved passport lead magnet reaches the existing copywriter and immutabl
   const operationalEvidence = attestation.operationalEvidence;
   assert.equal(operationalEvidence?.passportVersionId, version.id);
   assert.equal(operationalEvidence?.passportArtifactId, "artifact-lead-magnet");
-  assert.equal(operationalEvidence?.approvedBy, "manager-1");
-  assert.equal(operationalEvidence?.ownerId, "operator-1");
+  assert.equal(operationalEvidence?.approvedBy, undefined, "a separate manager approval is not required");
+  assert.equal(operationalEvidence?.ownerId, undefined, "no separate delivery owner record is required");
 });
