@@ -156,7 +156,7 @@ export class PostgresPropertyResearchStore {
    * Atomically claims one abandoned RUNNING intake for the same input.
    * The updated_at lease prevents two concurrent retries from claiming it.
    */
-  async claimStaleRunForInput(inputValue: string, staleBefore: Date): Promise<ResearchRunRecord | null> {
+  async claimRecoverableRunForInput(inputValue: string, staleBefore: Date): Promise<ResearchRunRecord | null> {
     if (!inputValue.trim() || !Number.isFinite(staleBefore.getTime())) {
       throw new Error("A valid research input and stale cutoff are required.");
     }
