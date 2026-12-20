@@ -19,7 +19,7 @@ jobs:
       OPENAI_MODEL: gpt-4.1-mini
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Validate protected API secret
