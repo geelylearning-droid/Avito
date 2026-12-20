@@ -21,6 +21,8 @@ test("turns a recognized DOCX label/value row into a suggested value candidate",
   const [label, value] = buildDocxPassportMappingItems([
     tableRow("Площадь квартиры, м²", "68,4 м²"),
   ]);
+  assert.ok(label);
+  assert.ok(value);
 
   assert.equal(label.text, "Площадь квартиры, м²");
   assert.equal(label.isLabelCell, true);
@@ -42,12 +44,17 @@ test("does not turn a label cell into a fact value or infer a field from an unkn
   ]);
 
   assert.equal(items.length, 4);
-  assert.equal(items[0].isLabelCell, true);
-  assert.equal(items[1].suggestion, undefined);
-  assert.equal(items[1].context, "Площадь кухни");
-  assert.equal(items[2].isLabelCell, true);
-  assert.equal(items[3].suggestion, undefined);
-  assert.equal(items[3].context, "Комментарий менеджера");
+  const [first, second, third, fourth] = items;
+  assert.ok(first);
+  assert.ok(second);
+  assert.ok(third);
+  assert.ok(fourth);
+  assert.equal(first.isLabelCell, true);
+  assert.equal(second.suggestion, undefined);
+  assert.equal(second.context, "Площадь кухни");
+  assert.equal(third.isLabelCell, true);
+  assert.equal(fourth.suggestion, undefined);
+  assert.equal(fourth.context, "Комментарий менеджера");
 });
 
 test("does not infer label/value semantics when a table row has an empty cell", () => {
@@ -64,10 +71,12 @@ test("does not infer label/value semantics when a table row has an empty cell", 
   }]);
 
   assert.equal(items.length, 1);
-  assert.equal(items[0].text, "Цена");
-  assert.equal(items[0].isLabelCell, false);
-  assert.equal(items[0].context, undefined);
-  assert.equal(items[0].suggestion, undefined);
+  const item = items[0];
+  assert.ok(item);
+  assert.equal(item.text, "Цена");
+  assert.equal(item.isLabelCell, false);
+  assert.equal(item.context, undefined);
+  assert.equal(item.suggestion, undefined);
 });
 
 test("preserves non-table DOCX text blocks as independently mappable values", () => {
