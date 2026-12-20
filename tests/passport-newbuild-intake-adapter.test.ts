@@ -684,6 +684,69 @@ test("passport copywriter preserves verified kitchen area as a distinct buyer ar
   assert.equal(result.issues.some((issue) => issue.code === "passport_fact_key_not_mapped"), false);
 });
 
+test("passport aliases select only the editorial angles supported by the selected lot and buyer task", () => {
+  const snapshot = passport();
+  const version = versionFromPassport({
+    ...snapshot,
+    schemaVersion: "1.1",
+    facts: [...snapshot.facts,
+      {
+        id: "fact-lot-price",
+        factKey: "lot.price",
+        scope: "LOT",
+        subjectId: "lot-1",
+        rawValue: "12 400 000 ₽",
+        normalizedValue: 12400000,
+        unit: "RUB",
+        sourceId: "source-2",
+        evidenceId: "evidence-2",
+        status: "VERIFIED",
+        extractionMethod: "MANUAL",
+        confidence: 1,
+        observedAt: timestamp,
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+      },
+      {
+        id: "fact-lot-kitchen",
+        factKey: "lot.kitchen_area",
+        scope: "LOT",
+        subjectId: "lot-1",
+        rawValue: "18,2 м²",
+        normalizedValue: 18.2,
+        unit: "m²",
+        sourceId: "source-1",
+        evidenceId: "evidence-1",
+        status: "VERIFIED",
+        extractionMethod: "DOCUMENT_PARSE",
+        confidence: 0.99,
+        observedAt: timestamp,
+        reviewedBy: "manager-1",
+        reviewedAt: timestamp,
+      },
+    ],
+  });
+
+  const investment = preparePassportNewBuildCopywriterInput({
+    version,
+    selectedLotId: "lot-1",
+    constructionStage: "UNDER_CONSTRUCTION",
+    buyerBrief: { primaryGoal: "Оценить инвестиционную доходность и аренду" },
+  });
+  assert.equal(investment.status, "READY_TO_GENERATE");
+  assert.equal(investment.input?.facts.find((fact) => fact.key === "priceRubles")?.value, 12400000);
+  assert.equal(investment.input?.facts.find((fact) => fact.key === "kitchenAreaM2")?.value, 18.2);
+  assert.deepEqual(investment.input?.requiredAngles, ["FACT_FIRST", "LIFESTYLE", "INVESTMENT"]);
+
+  const ownerOccupier = preparePassportNewBuildCopywriterInput({
+    version,
+    selectedLotId: "lot-1",
+    constructionStage: "UNDER_CONSTRUCTION",
+    buyerBrief: { primaryGoal: "Найти квартиру для собственного проживания" },
+  });
+  assert.deepEqual(ownerOccupier.input?.requiredAngles, ["FACT_FIRST", "LIFESTYLE"]);
+});
+
 test("passport copywriter preparation uses only approved selected-lot facts and preserves evidence lineage", () => {
   const snapshot = passport();
   const version = versionFromPassport({
