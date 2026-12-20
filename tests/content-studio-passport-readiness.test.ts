@@ -234,7 +234,7 @@ test("Avito export has no approval state and exposes separate characteristics co
   assert.ok(!statusHandler.includes("button.disabled=true"), "missing history metadata must not disable copy");
 
   const variantStart = source.indexOf("function passportRenderCopyVariant");
-  const variantEnd = source.indexOf("const passportCopyResults", variantStart);
+  const variantEnd = source.indexOf("async function passportGenerateFromSelectedLot", variantStart);
   const variantRenderer = source.slice(variantStart, variantEnd);
   assert.ok(!variantRenderer.includes("variant.complianceStatus"), "the primary draft must not display a readiness verdict");
   assert.ok(!variantRenderer.includes('class="verdict'), "no BLOCKED badge is shown on the draft");
