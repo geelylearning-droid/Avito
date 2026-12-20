@@ -701,7 +701,6 @@ async function openPassportForHistory(passportId){
  if(passportArtifactId)document.getElementById("passport-download-original").href="/api/property-passport/"+encodeURIComponent(passportId)+"/artifacts/"+encodeURIComponent(passportArtifactId);
  else document.getElementById("passport-download-original").removeAttribute("href");
  passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+".";
-  await passportRefreshMarketingProfile();
  await passportRefreshVersions();await passportRefreshFactRegistry();
  return data.version.version;
 }
@@ -915,7 +914,7 @@ const marketingAudienceLabels={FAMILY_WITH_CHILDREN:"Семьи с детьми"
  async function passportRefreshMarketingProfile(){
   const state=passportWorkspaceState,status=document.getElementById("passport-marketing-profile-status"),content=document.getElementById("passport-marketing-profile-content"),button=document.getElementById("passport-marketing-profile-refresh");
   if(!state){status.textContent="Откройте паспорт, чтобы построить профиль.";content.innerHTML="";return;}
-  button.disabled=true;status.textContent="Формируем профиль из версии v"+state.version+"…";
+  button.disabled=true;content.innerHTML="";status.textContent="Формируем профиль из версии v"+state.version+"…";
   try{
    const response=await fetch("/api/property-passport/"+encodeURIComponent(state.passportId)+"/marketing-profile",{cache:"no-store"}),data=await response.json();
    if(!response.ok)throw new Error(data.error||"Не удалось построить профиль");
@@ -1516,6 +1515,7 @@ async function passportRefreshVersions(){
   versionSelect.innerHTML='<option value="">Последняя версия</option>'+(data.versions||[]).map(v=>'<option value="'+esc(String(v.version))+'">v'+esc(String(v.version))+' · '+esc(v.status)+' · '+esc(new Date(v.createdAt).toLocaleString("ru-RU"))+'</option>').join("");
   versionSelect.value="";
   passportVersionHistory.textContent="Версии: "+(data.versions||[]).map(v=>'v'+v.version+' · '+v.status+' · '+new Date(v.createdAt).toLocaleString("ru-RU")).join(" | ");
+  await passportRefreshMarketingProfile();
  }catch(error){if(requestSequence===passportVersionsRefreshSequence&&passportWorkspaceState?.passportId===requestedPassportId)passportVersionHistory.textContent=error.message;}
 }
 async function passportRefreshSavedList(){
@@ -1554,7 +1554,6 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
   passportRenderDocxArtifactOptions();passportRenderLeadMagnetChoices();
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;
   passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+" · фактов "+(data.passport.facts||[]).length+".";
-   await passportRefreshMarketingProfile();
   if(passportArtifactId){try{await passportLoadStoredDocxExtraction(passportArtifactId);}catch(error){passportStatus.textContent="Паспорт открыт, но структуру документа восстановить не удалось: "+(error instanceof Error?error.message:"ошибка чтения документа");}}
   await passportRefreshVersions();await passportRefreshFactRegistry();
  }catch(error){passportStatus.textContent=error.message;}

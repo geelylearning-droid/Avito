@@ -333,3 +333,26 @@ test("lot selector identifies each apartment by its parent building", () => {
   assert.ok(renderer.includes('building.name+" — "+(lot.unitReference||lot.id)'), "identical unit references in different buildings remain distinguishable");
   assert.ok(renderer.includes("return '<option value=\"'+esc(lot.id)+'\">'+esc(label)+'</option>';"), "the rendered option uses the exact lot ID as its value and escapes the visible label");
 });
+
+
+test("marketing profile preview refreshes from the current immutable passport version", () => {
+  const refreshStart = source.indexOf("async function passportRefreshVersions()");
+  const refreshEnd = source.indexOf("async function passportRefreshSavedList()", refreshStart);
+  const refresh = source.slice(refreshStart, refreshEnd);
+  assert.ok(refresh.includes("await passportRefreshMarketingProfile()"),
+    "every successful passport version refresh must rebuild the visible marketing profile");
+  const profileStart = source.indexOf("async function passportRefreshMarketingProfile()");
+  const profileEnd = source.indexOf('document.getElementById("passport-marketing-profile-refresh").addEventListener', profileStart);
+  const profile = source.slice(profileStart, profileEnd);
+  assert.ok(profile.includes('content.innerHTML=""'),
+    "a previous passport profile must not remain visible while another version is loading");
+  assert.ok(profile.includes("passportWorkspaceState?.version!==state.version"),
+    "a stale profile response must not overwrite the currently opened passport version");
+  const routeStart = source.indexOf("const passportMarketingProfileMatch =");
+  const routeEnd = source.indexOf("const passportLatestMatch =", routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(route.includes("getLatestVersion(passportMarketingProfileMatch[1]!)"),
+    "the profile must be derived from the latest immutable passport snapshot");
+  assert.ok(route.includes("passportVersion: latest.version"),
+    "the profile must carry the exact snapshot version it was derived from");
+});
