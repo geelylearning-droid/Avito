@@ -67,6 +67,10 @@ These distilled rules are the runtime application of the repository's canonical 
           normalizeBriefValue(value) === normalizeBriefValue(rawObjectionAddressed),
         ) ?? null;
         if(rawBuyerNeed !== null && buyerNeed === null) continue;
+        // If the operator supplied an explicit goal/requirement/preference/concern,
+        // a null strategy link would silently discard the Buyer Brief priority.
+        // Context-only briefs remain valid with buyerNeed=null.
+        if(buyerNeedOptions.length > 0 && rawBuyerNeed === null) continue;
         if(!input.buyerBrief && rawBuyerNeed !== null) continue;
         if(rawObjectionAddressed !== null && objectionAddressed === null) continue;
         variants.push({
