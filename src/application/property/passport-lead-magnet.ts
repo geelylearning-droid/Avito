@@ -6,18 +6,17 @@ import {
 } from "../content/description-intelligence.js";
 
 /**
- * Converts operator-attested media already stored in the exact immutable
- * passport snapshot into the existing ReadyLeadMagnet contract. DRAFT and
- * SUPERSEDED snapshots can never supply an operational lead magnet.
+ * Converts owner-attested media already stored in the exact immutable
+ * passport snapshot into the existing ReadyLeadMagnet contract. The exact asset
+ * attestation is sufficient; a separate passport-wide approval is not required.
+ * SUPERSEDED snapshots cannot supply an operational lead magnet.
  */
 export function readyLeadMagnetsFromPassportVersion(
   version: PropertyPassportVersion,
   selectedLotId: string,
   asOf = new Date().toISOString(),
 ): ReadyLeadMagnet[] {
-  if (version.status !== "APPROVED" || !version.approvedBy?.trim() ||
-      !version.approvedAt || !Number.isFinite(Date.parse(version.approvedAt)) ||
-      Date.parse(version.approvedAt) > Date.parse(asOf)) return [];
+  if (version.status === "SUPERSEDED") return [];
   const selectedLot = version.snapshot.lots.find((lot) => lot.id === selectedLotId);
   if (!selectedLot) return [];
   const artifacts = new Map(version.snapshot.artifacts.map((artifact) => [artifact.id, artifact]));
