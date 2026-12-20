@@ -1,23 +1,30 @@
 # ЖК Passport Builder — product intelligence contract
 
-**Status:** owner-confirmed product requirement; implementation not yet claimed.  
+**Status:** owner-confirmed product requirement; deterministic profile builder and Listing Studio hand-off are implemented, while autonomous source discovery/research and full marketing synthesis remain incomplete.  
 **Scope:** the ЖК-level knowledge and positioning process. This is separate from Listing Studio.
 
 ## 1. Product responsibility
 
-The owner is responsible for the completeness and factual correctness of the information supplied to the system. Passport Builder must treat owner-supplied project information as the working source of truth. It must not spend the workflow re-auditing, challenging or independently re-proving those facts unless the owner explicitly requests verification.
+The default operator input is one ЖК name or public project URL. Passport Builder is responsible for targeted research using permitted public sources, supported source adapters and any optional owner-supplied files. The owner must not have to pre-assemble a complete dossier or manually enter every characteristic.
 
-The system's responsibility is to transform the supplied information into a structured, commercially useful understanding of the residential complex:
+The system must search with a purpose: collect only information that helps identify the project, understand its residential product, explain buyer-relevant value, form defensible positioning hypotheses and prepare a strong listing. It must not perform an indiscriminate crawl or compile a directory of every nearby place.
 
-- organize the source material into a coherent ЖК passport;
-- understand what the project is as a real-estate product;
+The system's responsibility is to:
+- resolve the exact project, developer, location, phases and buildings;
+- collect source-grounded facts from relevant official and other competent sources;
+- structure a coherent factual ЖК passport with scope and provenance;
 - translate characteristics into practical buyer benefits;
-- describe the project's positioning and differentiators;
-- understand the surrounding area and walking accessibility;
-- formulate evidence-linked USP hypotheses and buyer-relevant arguments;
-- make this knowledge reusable by Listing Studio.
+- research relevant location context and walking accessibility;
+- develop a small, evidence-linked set of ICP/JTBD, pain/objection and buyer-use-case hypotheses;
+- produce differentiated hooks, positioning and USP hypotheses;
+- map lead-magnet fit and fulfilment dependencies;
+- make the resulting knowledge reusable by Listing Studio.
 
-Source references and fact scope should remain available for traceability and to prevent project/building/lot facts from being mixed. Traceability is not a mandate to re-verify owner-supplied facts.
+Owner-supplied materials and corrections are valuable evidence and enrichment, not prerequisites. Preserve their provenance and distinguish them from independently retrieved public information. Do not silently elevate a source claim to a verified fact.
+
+The factual passport and marketing profile remain separate layers. Research hypotheses must never become factual property claims. The final Avito advertisement remains the responsibility of Listing Studio, and external publication remains a separate authorized capability.
+
+**Mandatory research method:** [Targeted ЖК Research Protocol](../skills/avito-property-passport/references/TARGETED_JK_RESEARCH_PROTOCOL.md). The protocol defines the search order, bounded source budget, relevance filter, buyer synthesis and stop conditions.
 
 ## 2. Input boundary
 
@@ -73,36 +80,50 @@ These are separate semantic levels and must never be collapsed into one field.
 
 Every derived advantage and USP hypothesis must retain links to the source characteristics that support it. An interpretation must not add a new factual promise. Avoid generic transformations such as “near school = ideal for families” or “green courtyard = ecological lifestyle”. Explain the actual utility, keep the claim proportional, and state when a proposed advantage is only a hypothesis.
 
-## 5. Positioning and audience analysis
+## 5. Positioning, ICP and buyer psychology
 
-The system should build a small set of plausible audience/use-case hypotheses from the product itself and the supplied market context, not produce stereotypes or a large generic persona catalogue.
+Build a small set of project-specific audience hypotheses from the product, relevant public buyer language, owner-supplied research and any traceable CRM/interview evidence. Do not create a generic persona catalogue.
 
-For each candidate audience/use case, identify:
-- the relevant life or purchase situation;
-- the buyer's likely practical task;
-- the strongest matching project characteristics;
-- the resulting practical benefits;
-- the evidence-linked argument;
-- important limitations or missing information;
-- why this positioning is distinct from generic claims.
+For each candidate ICP/use case, record:
+- purchase situation and trigger, only when supported;
+- situation-based JTBD (functional progress, with emotional/social dimensions separated);
+- decision criteria, alternatives and trade-offs;
+- pains, concerns and objections found in evidence or explicitly labelled as hypotheses;
+- project characteristics that may answer each concern;
+- source/evidence references, limitations and confidence;
+- why the positioning is distinct from generic market language.
 
-Rank positioning directions by product fit, distinctiveness and strength of supporting information. Do not claim market demand, conversion, superiority or uniqueness without supplied evidence. “USP” here means a grounded, differentiated value proposition/hypothesis, not an objectively proven market monopoly.
+Do not infer age, income, family composition, occupation, creditworthiness, affordability, urgency or investment intent from apartment parameters. Without traceable qualified-lead/deal outcomes, do not claim an “ideal ICP”. Push / Pull / Anxiety / Habit are research lenses, not facts about an individual buyer.
+
+### 5.1 Marketing hooks
+
+Produce 3–5 candidate hooks only when supported. Each must preserve the chain:
+source characteristic → practical advantage → relevant buyer task → concise hook.
+Attach supporting fact/evidence IDs and limitations. Prefer specific proof over generic adjectives. Hooks and USP statements are editorial hypotheses, not proven CTR or conversion results.
+
+### 5.2 Lead magnets and CTA
+
+The primary new-build offer is the detailed ЖК presentation, with the canonical final CTA defined by the copywriting skill. The passport may describe buyer relevance and the value of the presentation, but must not invent its contents, availability metadata or delivery time.
+
+Mortgage comparison/calculation/approval is a secondary offer only when current terms, eligibility and a real fulfilment process are supplied. Viewing is offered only when a real booking process/availability exists. Other lead magnets require an actual asset and fulfilment owner/process. Record the buyer question, value exchanged for contact and fulfilment dependencies; do not promise unavailable services.
+
+Rank positioning directions by product fit, distinctiveness and strength of supporting information. Do not claim market demand, conversion, superiority or uniqueness without supplied evidence. “USP” means a grounded, differentiated value proposition hypothesis, not a proven market monopoly.
 
 ## 6. Output contract for Listing Studio
 
 Passport Builder produces a reusable **Complex Marketing Profile** alongside the structured factual passport. It is not an Avito listing and does not generate final ad copy.
 
 The profile should contain:
-- concise project/product summary;
-- product concept and positioning;
-- structured project characteristics;
-- characteristic-to-advantage mappings;
-- external environment and walking-accessibility catalogue;
-- ranked differentiators;
-- candidate buyer audiences/use cases and their matching arguments;
+- concise project/product summary and positioning;
+- structured project characteristics and characteristic-to-advantage mappings;
+- a prioritized, relevant external environment and sourced walking-accessibility information;
+- 2–4 ICP/use-case hypotheses with situation-based JTBD;
+- buyer pains/objections with matching proof or an explicit evidence gap;
+- 3–5 source-linked marketing hooks and ranked differentiators;
 - several concise USP/value-proposition hypotheses;
+- lead-magnet fit, required inputs and fulfilment dependencies;
 - source fact references for every factual assertion;
-- explicit assumptions, unknowns and limitations.
+- explicit assumptions, unknowns, conflicts and limitations.
 
 Listing Studio consumes the completed profile, the selected lot's facts, the buyer context and the separate editorial reference library. It selects only arguments relevant to the exact lot and buyer task. It must not re-parse raw developer files, redo the passport analysis, or treat editorial references as property facts.
 
@@ -122,7 +143,7 @@ A useful output must:
 
 ## 8. Explicit non-goals for this process
 
-- Auditing or fact-checking owner-supplied project information by default.
+- Treating qualitative buyer themes as representative survey results or measured demand.
 - Writing the final Avito advertisement.
 - Copying brochure language into listings.
 - Inventing project facts, amenities, distances, buyer demand or conversion results.
