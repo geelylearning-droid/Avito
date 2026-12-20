@@ -672,8 +672,8 @@ function wireCardActions(){
     if(!response.ok)throw new Error(data.error||"Не удалось проверить актуальность версии.");
     const current=(data.versions||[]).find(item=>item.id===versionId);
     const acceptance=current?.generator?.newBuildAcceptance;
-    const approved=!!current&&current.propertyId===propertyId&&current.title===title&&current.description===description;
-    if(!approved){
+    const savedVersionMatches=!!current&&current.propertyId===propertyId&&current.title===title&&current.description===description;
+    if(!savedVersionMatches){
      card.dataset.exportApproved="false";
      btn.disabled=true;
      historyStatus.textContent="Сохранённая версия не совпадает с текущим текстом. Сохраните изменения как новую версию перед копированием.";
