@@ -127,7 +127,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
 <section id="passport-workspace" style="margin:24px 0 0">
   <div class="results-head"><h2>Паспорт ЖК — загрузка и разбор документа</h2><span class="muted">Отдельный черновик паспорта</span></div>
   <div class="panel" style="position:static;max-width:none">
-    <p class="hint" style="margin-top:0">Создайте паспорт и загрузите DOCX до 5 МБ. Система автоматически предлагает поля для однозначных подписей; остальные фрагменты можно сопоставить вручную. Все извлечённые значения остаются кандидатами до проверки.</p>
+    <p class="hint" style="margin-top:0">Создайте паспорт и загрузите DOCX или RTF до 5 МБ. Система автоматически предлагает поля для однозначных подписей; остальные фрагменты можно сопоставить вручную. Все извлечённые значения остаются кандидатами до проверки.</p>
     <details class="result" style="margin-bottom:16px;padding:12px 16px">
       <summary style="cursor:pointer;font-size:12px;color:#66705f">Открыть паспорт по ID — ручной способ</summary>
       <div class="twocol" style="margin-top:12px">
@@ -1492,7 +1492,7 @@ document.getElementById("passport-open").addEventListener("click",async()=>{
   passportRenderDocxArtifactOptions();passportRenderLeadMagnetChoices();
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;
   passportStatus.textContent="Открыт паспорт "+passportId+" · версия "+data.version.version+" · фактов "+(data.passport.facts||[]).length+".";
-  if(passportArtifactId){try{await passportLoadStoredDocxExtraction(passportArtifactId);}catch(error){passportStatus.textContent="Паспорт открыт, но структуру DOCX восстановить не удалось: "+(error instanceof Error?error.message:"ошибка чтения документа");}}
+  if(passportArtifactId){try{await passportLoadStoredDocxExtraction(passportArtifactId);}catch(error){passportStatus.textContent="Паспорт открыт, но структуру документа восстановить не удалось: "+(error instanceof Error?error.message:"ошибка чтения документа");}}
   await passportRefreshVersions();await passportRefreshFactRegistry();
  }catch(error){passportStatus.textContent=error.message;}
  finally{button.disabled=false;}
@@ -1515,7 +1515,7 @@ passportCreateButton.addEventListener("click",async()=>{
   passportDocumentBlocks=[];passportMappingRows.innerHTML="";passportMapButton.disabled=true;passportRenderDocxArtifactOptions();
   passportUploadFields.hidden=false;passportReviewFields.hidden=false;
   passportRenderReviewCards(data.passport.facts||[]);passportRenderApplicability();passportRenderSubjectOptions();passportRenderManualFactOptions();passportRenderCopyLotOptions(true);passportRenderLeadMagnetChoices();
-  passportStatus.textContent="Паспорт создан: "+data.passportId+". Теперь загрузите DOCX. Версия 1 сохранена как DRAFT.";
+  passportStatus.textContent="Паспорт создан: "+data.passportId+". Теперь загрузите DOCX или RTF. Версия 1 сохранена как DRAFT.";
   await passportRefreshFactRegistry();
   await passportRefreshVersions();
   await passportRefreshSavedList();
@@ -1568,7 +1568,7 @@ document.getElementById("passport-developer-collect").addEventListener("click",a
  if(!state){status.textContent="Сначала откройте паспорт.";return;}
  const source=(state.passport.sources||[]).find(item=>item.kind==="DEVELOPER_WEBSITE"&&item.authority==="OFFICIAL_DEVELOPER"&&item.accessStatus==="ALLOWED"&&item.url);
  if(!source){status.textContent="В паспорте нет зарегистрированного официального сайта застройщика.";return;}
- const requestedPassportId=state.passportId,expectedVersion=state.version;button.disabled=true;status.textContent="Собираем страницы и загружаем найденные DOCX-документы…";
+ const requestedPassportId=state.passportId,expectedVersion=state.version;button.disabled=true;status.textContent="Собираем страницы и загружаем найденные DOCX/RTF-документы…";
  try{
   const response=await fetch("/api/property-passport/collect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passport:state.passport,seedUrl:source.url,sourceId:source.id,versionNumber:expectedVersion+1,pageAssignments:[]})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось собрать сайт застройщика");

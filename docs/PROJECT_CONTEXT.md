@@ -1,8 +1,8 @@
 # Project context — read this first
 ## Verified repository checkpoint — 2026-12-20
 
-- Current verified main baseline: `24f4e0e8312ed02653f51435a95ab21af2f86e66`.
-- CI run [50626613495](https://github.com/geelylearning-droid/Avito/actions/runs/50626613495) passed repository sanity, TypeScript and **1,256 tests passed, 1 skipped, 0 failed**. Security scan [50626613472](https://github.com/geelylearning-droid/Avito/actions/runs/50626613472) passed. RTF WebAssembly native fixtures and Node WASM smoke tests passed in [50625520304](https://github.com/geelylearning-droid/Avito/actions/runs/50625520304).
+- Last fully verified code baseline: `87cb286d6870f4ba10f78e6b1f94a3d191f4f14c`.
+- CI run [50626906233](https://github.com/geelylearning-droid/Avito/actions/runs/50626906233) passed repository sanity, TypeScript and **1,257 tests passed, 1 skipped, 0 failed**. Security scan [50626906212](https://github.com/geelylearning-droid/Avito/actions/runs/50626906212) passed. RTF WebAssembly native fixtures and Node WASM smoke tests passed in [50625520304](https://github.com/geelylearning-droid/Avito/actions/runs/50625520304).
 - The latest generation UI fix keeps the action disabled until a passport, exact lot and construction stage (including explicit UNKNOWN) are selected; lot/stage changes and generation completion share the same availability rule.
 - DOCX suggestions cover existing passport fields for area, rooms, price, currency, apartment name/description, city, address, developer, complex/building description and address, and postal code. DOCX field recognition and mapping-item construction live in separate modules with tests for exact labels, normalization, ambiguous labels, empty cells and ordinary text blocks. Batch application requires an explicitly selected passport subject and applies only matching-scope suggestions. The label cell is context only; only the value cell can be mapped. They apply only to true two-cell rows with both cells populated; generic area/price/room labels require exact matches, and ambiguous building/lot targets remain explicit.
 - Avito export is direct and owner-controlled: saved versions remain exportable after passport changes, and no compliance/readiness badge or approval state gates copy. Editorial notes are optional and collapsed; actual Avito placement remains manual.
@@ -39,7 +39,7 @@ The north-star is deliberately broader than the first release. Build it as stage
 **Repository state: substantial implementation; complete browser/operator acceptance is not established.**
 
 Implemented in the repository:
-- Passport create/open, recent passport discovery, DOCX fact intake and source/provenance handling. The manager can add further buildings and apartments to an existing DRAFT passport; each addition creates a successor passport version.
+- Passport create/open, recent passport discovery, DOCX/RTF fact intake and source/provenance handling. The manager can add further buildings and apartments to an existing DRAFT passport; each addition creates a successor passport version.
 - Fact review and applicability across complex/building/lot scopes. Managers can add allowlisted facts manually with an explicit provenance note; new observations remain CANDIDATE until separately reviewed.
 - Developer-site collection with registered source, bounded same-origin crawl, explicit page-to-subject mapping and CANDIDATE facts; no automatic fact verification.
 - Selected-lot readiness and Buyer Brief/JTBD evidence separation.
