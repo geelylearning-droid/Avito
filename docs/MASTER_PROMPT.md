@@ -86,6 +86,25 @@
 
 Для каждого типа данных определить source of truth.
 
+## 4.1. Passport Research Engine — one ЖК input, targeted research
+
+The default NEW_BUILD intake is one ЖК name or public project URL. The owner must not manually assemble a dossier or enter every characteristic. Use the existing [Property Passport skill](../skills/avito-property-passport/SKILL.md) and its mandatory [Targeted ЖК Research Protocol](../skills/avito-property-passport/references/TARGETED_JK_RESEARCH_PROTOCOL.md).
+
+The research objective is not to collect everything available online. Search only for evidence that materially improves:
+- exact project/developer/building identity;
+- product understanding and factual passport completeness;
+- buyer-relevant practical advantages;
+- plausible ICP/JTBD, concerns and decision criteria;
+- differentiated hooks, positioning, lead magnets and the eventual listing.
+
+Follow the bounded order: official project/product facts → relevant location destinations and pedestrian routes → qualitative buyer language → up to three genuinely comparable competitors when needed. Use a short first pass (normally no more than 8–10 high-value pages), expand only for material gaps or conflicts, and stop when further research no longer changes the passport or listing strategy.
+
+Every fact must retain source, date, exact locator and COMPLEX/BUILDING/LOT or wider-location scope. Keep reported buyer language, observed behaviour, owner research, analyst interpretation and hypotheses separate. Never infer sensitive demographics, income, affordability, family status or intent from property characteristics. Never claim demand, conversion or competitive superiority without measured evidence.
+
+The result is two linked layers: (1) a factual, source-grounded ЖК passport; (2) a marketing profile with a few evidence-linked audience/JTBD hypotheses, pains/objections, practical benefits, hooks, positioning and lead-magnet fit. The copywriter consumes the profile and exact selected lot; it does not repeat raw web research.
+
+Do not claim that autonomous research is implemented merely because the skill or prompt exists. Runtime discovery, safe fetching, extraction, profile persistence/hand-off and end-to-end acceptance must each be demonstrated. If a runtime lacks search capability, report the gap rather than simulating results.
+
 ## 5. Content Engine
 
 Отдельный AI-модуль должен анализировать объект, определять selling points и аудиторию, писать допустимые заголовки и структурированные описания, не выдумывать характеристики, учитывать ЖК/район и сегмент, анализировать исторические объявления, формировать гипотезы, версионировать тексты и связывать версии с результатами.
