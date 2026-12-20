@@ -217,7 +217,10 @@ test("missing CTA always requires work even when no operational asset is attache
   });
   assert.equal(result.quality.cta.present, false);
   assert.ok(result.quality.issues.some((issue) => issue.code === "cta_missing"));
-  assert.equal(result.quality.dimensions.find((dimension) => dimension.key === "CTA")?.status, "NEEDS_WORK");
+  const ctaDimension = result.quality.dimensions.find((dimension) => dimension.key === "CTA");
+  assert.equal(ctaDimension?.status, "NEEDS_WORK");
+  assert.match(ctaDimension?.explanation ?? "", /обязательного CTA/i);
+  assert.match(ctaDimension?.recommendation ?? "", /получить подробную презентацию ЖК/i);
 });
 
 test("missing CTA is reviewed when a ready buyer deliverable is attached", () => {
