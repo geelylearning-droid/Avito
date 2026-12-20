@@ -193,10 +193,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:1
         <p class="hint">Если у вас есть готовая подробная презентация ЖК, привяжите её здесь: система сможет выбрать её как основное предложение покупателю. Это необязательно — отсутствие презентации не мешает создать, сохранить или экспортировать объявление. Ипотечное сравнение и запись на просмотр подключим отдельно, когда появятся актуальные программы и реальное расписание.</p>
         <div class="field"><label for="passport-lead-magnet-artifact">Существующий артефакт</label><select id="passport-lead-magnet-artifact"><option value="">Откройте паспорт</option></select></div>
         <div class="field"><label for="passport-lead-magnet-subject">К какому объекту относится</label><select id="passport-lead-magnet-subject"><option value="">Откройте паспорт</option></select></div>
-        <div class="twocol">
-          <div class="field"><label for="passport-lead-magnet-kind">Тип материала</label><select id="passport-lead-magnet-kind"><option value="PRESENTATION">Подробная презентация ЖК</option></select></div>
-          <div class="field"><label for="passport-lead-magnet-title">Название</label><input id="passport-lead-magnet-title" maxlength="200" placeholder="Например, презентация ЖК"></div>
-        </div>
+        <div class="field"><label for="passport-lead-magnet-title">Название предложения</label><input id="passport-lead-magnet-title" maxlength="200" placeholder="Подробная презентация ЖК"></div>
         <div class="field"><label for="passport-lead-magnet-summary">Что именно получит покупатель</label><textarea id="passport-lead-magnet-summary" maxlength="1000" placeholder="Например: презентация ЖК с планировками, инфраструктурой и условиями покупки"></textarea></div>
         <button class="copy" id="passport-lead-magnet-save" type="button" disabled>Привязать материал к паспорту</button>
         <p class="hint" id="passport-lead-magnet-status" aria-live="polite">Откройте паспорт, чтобы выбрать артефакт.</p>
@@ -1639,7 +1636,7 @@ document.getElementById("passport-lead-magnet-save").addEventListener("click",as
  const [subjectScope,subjectId]=document.getElementById("passport-lead-magnet-subject").value.split("|");
  const payload={
   expectedVersion:passportWorkspaceState.version,artifactId,subjectScope,subjectId,
-  kind:document.getElementById("passport-lead-magnet-kind").value,
+  kind:"PRESENTATION",
   title:document.getElementById("passport-lead-magnet-title").value.trim(),
   deliverableSummary:document.getElementById("passport-lead-magnet-summary").value.trim(),
  };
