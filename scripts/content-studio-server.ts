@@ -816,9 +816,14 @@ cards.addEventListener("click",async(event)=>{
    const sourcePassportVersion=Number(meta.passportVersion);
    if(!Number.isSafeInteger(sourcePassportVersion)||sourcePassportVersion<1)throw new Error("У исходной версии не сохранена информация о версии паспорта.");
    const passportWasUpdated=currentVersion!==sourcePassportVersion;
-   const lotExists=(passportWorkspaceState.passport.lots||[]).some(lot=>lot.id===meta.selectedLotId);
-   if(!lotExists)throw new Error("Выбранная квартира отсутствует в текущей версии паспорта.");
-   document.getElementById("passport-copy-lot").value=meta.selectedLotId;
+   const lotSelect=document.getElementById("passport-copy-lot");
+   if(![...lotSelect.options].some(option=>option.value===meta.selectedLotId)){
+    const historicalLotOption=document.createElement("option");
+    historicalLotOption.value=meta.selectedLotId;
+    historicalLotOption.textContent="Исходная квартира из сохранённой версии";
+    lotSelect.appendChild(historicalLotOption);
+   }
+   lotSelect.value=meta.selectedLotId;
    document.getElementById("passport-copy-stage").value=meta.constructionStage||"UNKNOWN";
    const results=document.getElementById("passport-copy-results");
    const publicationStatus=passportPublicationStatus(version);
