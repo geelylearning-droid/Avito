@@ -75,7 +75,7 @@ function copywriterFacts(
   issues: PassportCopywriterPreparation["issues"],
 ): VerifiedPropertyFact[] {
   const result: VerifiedPropertyFact[] = [];
-  const seen = new Map<string, string>();
+  const seen = new Map<string, string | number>();
   for (const fact of facts) {
     if (!fact.verified) continue;
     const key = FACT_KEY_ALIASES[fact.key] ?? fact.key;
@@ -88,12 +88,17 @@ function copywriterFacts(
       });
       continue;
     }
-    const previousFactId = seen.get(key);
-    if (previousFactId) {
+    const previousValue = seen.get(key);
+    if (seen.has(key)) {
+      const sameValue = typeof previousValue === typeof fact.value &&
+        (typeof fact.value === "number"
+          ? previousValue === fact.value
+          : String(previousValue).trim() === fact.value.trim());
+      if (sameValue) continue;
       issues.push({
         code: "passport_copywriter_fact_key_collision",
         severity: "BLOCK",
-        message: `Несколько фактов паспорта преобразуются в одно поле генератора «${key}»; проверьте итоговое значение.`,
+        message: `Несколько фактов паспорта преобразуются в одно поле генератора «${key}» с разными значениями; требуется разрешить конфликт.`,
         recordId: fact.passportFactId,
       });
       continue;
@@ -108,7 +113,7 @@ function copywriterFacts(
       });
       continue;
     }
-    seen.set(key, fact.passportFactId);
+    seen.set(key, fact.value);
     result.push({
       key,
       value: fact.value,

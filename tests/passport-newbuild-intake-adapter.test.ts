@@ -1334,6 +1334,41 @@ test("owner-attached presentation reaches the copywriter without approval workfl
   assert.equal(operationalEvidence?.ownerId, undefined, "no separate delivery owner record is required");
 });
 
+test("passport copywriter deduplicates identical aliases for the same output field", () => {
+  const snapshot = passport();
+  const version = versionFromPassport({
+    ...snapshot,
+    schemaVersion: "1.1",
+    facts: [...snapshot.facts, {
+      id: "fact-area-alias-same-value",
+      factKey: "areaM2",
+      scope: "LOT",
+      subjectId: "lot-1",
+      rawValue: "42,6 м²",
+      normalizedValue: 42.6,
+      unit: "m²",
+      sourceId: "source-1",
+      evidenceId: "evidence-1",
+      status: "VERIFIED",
+      extractionMethod: "MANUAL",
+      confidence: 1,
+      observedAt: timestamp,
+      reviewedBy: "manager-1",
+      reviewedAt: timestamp,
+    }],
+  });
+
+  const result = preparePassportNewBuildCopywriterInput({
+    version,
+    selectedLotId: "lot-1",
+    constructionStage: "UNDER_CONSTRUCTION",
+  });
+
+  assert.equal(result.status, "READY_TO_GENERATE");
+  assert.equal(result.input?.facts.filter((fact) => fact.key === "areaM2").length, 1);
+  assert.equal(result.issues.some((issue) => issue.code === "passport_copywriter_fact_key_collision"), false);
+});
+
 test("passport copywriter blocks ambiguous aliases for the same output field", () => {
   const snapshot = passport();
   const version = versionFromPassport({
