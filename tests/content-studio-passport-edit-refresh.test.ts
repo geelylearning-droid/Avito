@@ -38,46 +38,32 @@ test("Avito export exposes separate fields, a full-copy action, and per-version 
 
 
 
-test("successful passport edit review refreshes all visible readiness signals", () => {
-  const handlerStart = source.indexOf('const passportCopyResults=document.getElementById("passport-copy-results")');
+test("saving a passport edit creates a new version without running editorial checks", () => {
+  const handlerStart = source.indexOf('const button=target?.closest("button[data-passport-edit-save]")');
   const handlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', handlerStart);
   const handler = source.slice(handlerStart, handlerEnd);
-  assert.ok(handler.includes('card.querySelector("[data-passport-edit-readiness]")'), "refresh the readiness sentence");
-  assert.ok(handler.includes('card.querySelector("[data-passport-edit-issue-summary]")'), "refresh the critic summary");
-  assert.ok(handler.includes('card.querySelector("[data-new-build-acceptance]")'), "refresh the acceptance report");
-  assert.ok(handler.includes('passportRenderNewBuildAcceptance(data.newBuildAcceptance,data.critique?.angleConformance)'), "render the new acceptance result");
-  assert.ok(!handler.includes('data.complianceStatus==="PASSED"&&data.newBuildAcceptance?.status==="READY"'), "editorial diagnostics must not be combined into an export gate");
+  assert.ok(handler.includes('fetch("/api/property-passport/review-edit"'), "the edit action must persist through the version endpoint");
+  assert.ok(handler.includes("Новая версия сохранена. Исходная версия осталась в истории."), "the owner receives a clear save result");
+  assert.ok(handler.includes("Автоматическая диагностика не запускалась"), "saving edits must not trigger self-review");
+  assert.ok(!handler.includes("passportRenderNewBuildAcceptance"), "saving must not rerun or require New Build Acceptance");
+  const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")');
+  const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/synthetic-demo")', routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.ok(route.includes("contentStore.updateVersion"), "the edit route must create an immutable successor directly");
+  assert.ok(!route.includes("preparePassportNewBuildCopywriterInput"), "saving an edit must not require current passport readiness");
+  assert.ok(!route.includes("createReviewedVariants"), "saving an edit must not rerun Copy Critic or New Build Acceptance");
 });
 
 
 
-test("repeated passport re-reviews replace the previous result instead of stacking stale summaries", () => {
-  const handlerStart = source.indexOf('const button=target?.closest("button[data-passport-edit-review]")');
+test("saving a new edit version clears stale diagnostics from the previous version", () => {
+  const handlerStart = source.indexOf('const button=target?.closest("button[data-passport-edit-save]")');
   const handlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', handlerStart);
   const handler = source.slice(handlerStart, handlerEnd);
-  assert.ok(handler.includes('issueDetails.setAttribute("data-passport-edit-review-result","true")'),
-    "the current re-review result must have a stable identity");
   assert.ok(handler.includes('card.querySelector("[data-passport-edit-review-result]")?.remove()'),
-    "a new review must replace the prior result so stale issues do not accumulate");
-});
-
-test("passport edits stay bound to the exact source passport snapshot and lot", () => {
-  const rendererStart = source.indexOf("function passportRenderCopyVariant");
-  const rendererEnd = source.indexOf("async function passportGenerateFromSelectedLot", rendererStart);
-  const renderer = source.slice(rendererStart, rendererEnd);
-  for (const attribute of ["data-passport-id", "data-passport-version", "data-selected-lot-id", "data-construction-stage"]) {
-    assert.ok(renderer.includes(attribute), "saved variant cards must retain " + attribute);
-  }
-  assert.ok(source.includes("constructionStage: raw.constructionStage"), "generation response must return the original construction stage");
-  assert.ok(source.includes("passportRenderCopyVariant(variant,data.saved,{passportId:data.passportId,passportVersion:data.passportVersion,selectedLotId:data.selectedLotId,constructionStage:data.constructionStage,displayedCharacteristics:data.displayedCharacteristics||[]})"), "rendering must bind the card to the server-returned source context and its own structured characteristics");
-  const handlerStart = source.indexOf('const button=target?.closest("button[data-passport-edit-review]")');
-  const handlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', handlerStart);
-  const handler = source.slice(handlerStart, handlerEnd);
-  assert.ok(handler.includes('passportId:card.getAttribute("data-passport-id")'), "edit must use the source card passport, not the currently open workspace");
-  assert.ok(handler.includes('passportVersion:Number(card.getAttribute("data-passport-version"))'), "edit must use the source card snapshot version");
-  assert.ok(handler.includes('selectedLotId:card.getAttribute("data-selected-lot-id")'), "edit must use the source card lot, not the currently selected lot");
-  assert.ok(handler.includes('constructionStage:card.getAttribute("data-construction-stage")'), "edit must use the source card construction stage");
-  assert.ok(!handler.includes("passportWorkspaceState.passportId") && !handler.includes('getElementById("passport-copy-lot").value'), "changing workspace selection must not silently retarget an existing draft");
+    "old review details must not be presented as if they applied to the new version");
+  assert.ok(handler.includes("Редакторская диагностика для этой версии не запускалась"),
+    "the new version must clearly state that diagnostics were not rerun");
 });
 
 
@@ -494,19 +480,16 @@ test("owner-controlled passport export is independent of acceptance, manager dec
   const openStart = source.indexOf('const openButton=target.closest("button[data-open-passport-editor]")');
   const openEnd = source.indexOf("function diffParts", openStart);
   const openHandler = source.slice(openStart, openEnd);
-test("older passport-backed drafts reopen and re-review against the latest snapshot without rewriting source lineage", () => {
-  assert.ok(openHandler.includes("const sourcePassportVersion=Number(meta.passportVersion)"), "the original snapshot version must be retained");
-  assert.ok(openHandler.includes("const passportWasUpdated=currentVersion!==sourcePassportVersion"), "a newer passport must be detected rather than blocking the editor");
-  assert.ok(openHandler.includes("data-passport-version=\"'+esc(currentVersion)+'\""), "the reopened editor must target the latest snapshot");
-  assert.ok(openHandler.includes(`data-source-passport-version="'+esc(sourcePassportVersion)+'"`), "the reopened editor must retain source snapshot lineage");
+test("older passport-backed drafts can be saved without a current-snapshot or readiness gate", () => {
   const routeStart = source.indexOf('if (req.method === "POST" && req.url === "/api/property-passport/review-edit")');
   const routeEnd = source.indexOf('if (req.method === "POST" && req.url === "/api/synthetic-demo")', routeStart);
   const route = source.slice(routeStart, routeEnd);
-  assert.ok(route.includes("raw.sourcePassportVersion"), "the edit endpoint must verify the original version separately");
-  assert.ok(route.includes("Number(metadata.passportVersion) !== Number(raw.sourcePassportVersion)"), "the source lineage must match the original draft, not the current snapshot");
-  assert.ok(route.includes("passportVersion: passportVersion.version"), "the successor must bind to the latest passport snapshot");
-  assert.ok(route.includes("sourcePassportVersion: Number(raw.sourcePassportVersion)"), "the successor must preserve the original snapshot version as provenance");
-  const editHandlerStart = source.indexOf('const button=target?.closest("button[data-passport-edit-review]")');
+  assert.ok(route.includes("Number(metadata.passportVersion) !== Number(raw.sourcePassportVersion)"), "the source snapshot must remain bound to its original version");
+  assert.ok(route.includes("contentStore.updateVersion"), "the historical version must be saved as an immutable successor");
+  assert.ok(!route.includes("getLatestVersion"), "a newer passport snapshot must not block editing the historical draft");
+  assert.ok(!route.includes("preparePassportNewBuildCopywriterInput"), "editing must not depend on current passport readiness");
+  assert.ok(route.includes("metadata.constructionStage !== raw.constructionStage"), "the exact source construction stage must not be relabelled");
+  const editHandlerStart = source.indexOf('const button=target?.closest("button[data-passport-edit-save]")');
   const editHandlerEnd = source.indexOf('document.getElementById("passport-copy-generate")', editHandlerStart);
   const editHandler = source.slice(editHandlerStart, editHandlerEnd);
   assert.ok(editHandler.includes("copy.disabled=false"), "a saved successor remains immediately exportable");
