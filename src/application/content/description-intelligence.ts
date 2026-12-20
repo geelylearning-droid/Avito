@@ -404,8 +404,14 @@ function suggestedCopyForFact(fact: VerifiedPropertyFact): string {
   if (!value) return "";
   if (fact.key === "rooms" && /^\d+$/.test(value)) return value + "-комнатная квартира.";
   if (fact.key === "areaM2" && /^\d+(?:[.,]\d+)?$/.test(value)) return "Общая площадь — " + value + " м².";
-  if (fact.key === "kitchenAreaM2" && /^\d+(?:[.,]\d+)?$/.test(value)) return "Площадь кухни — " + value + " м².";
-  if (fact.key === "bedroomAreaM2" && /^\d+(?:[.,]\d+)?$/.test(value)) return "Площадь спальни — " + value + " м².";
+  if (fact.key === "kitchenAreaM2" && /^\d+(?:[.,]\d+)?$/.test(value)) {
+    const formatted = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(Number(value));
+    return "Площадь кухни — " + formatted + " м².";
+  }
+  if (fact.key === "bedroomAreaM2" && /^\d+(?:[.,]\d+)?$/.test(value)) {
+    const formatted = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(Number(value));
+    return "Площадь спальни — " + formatted + " м².";
+  }
   if (fact.key === "pricePerM2" && /^\d+(?:[.,]\d+)?$/.test(value)) {
     const formatted = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(Number(value));
     return "Цена за квадратный метр — " + formatted + " ₽/м².";
