@@ -111,7 +111,7 @@ Previously identified open-source candidates (Docling, MarkItDown, Instructor, D
 ## 6. Initial findings and real gaps
 
 1. **The main Listing Studio pipeline is substantially implemented.** Rewriting its generator, critic, passport or export from scratch is unjustified without a demonstrated defect.
-2. **Passport Builder is not complete.** Its deterministic profile is now consumed by Listing Studio, but it is not yet surfaced to the owner as a readable product-positioning result; nearby destination enrichment is also not surfaced. Do not create a duplicate profile store: rebuild it from the selected immutable passport version.
+2. **Passport Builder is not complete.** Its deterministic profile is consumed by Listing Studio and is now visible in the Passport workspace as a read-only preview derived from the latest immutable snapshot. The remaining gap is semantic breadth and quality: unmatched characteristics are retained but do not yet yield richer product insights; nearby destination enrichment is still optional and not yet a full owner workflow. Do not create a duplicate profile store: rebuild it from the immutable passport version.
 3. **The versioned handoff now exists in the generation path.** The remaining product gap is owner visibility and quality of the marketing profile, not another storage subsystem.
 4. **The largest acceptance uncertainty is the full user journey.** Repository/HTTP tests are valuable but do not establish that the owner can use the browser workflow smoothly.
 5. **No need to expand analytics, CRM, publication automation or promotion to complete the first listing workflow.**
@@ -158,3 +158,12 @@ Commit `06e57f54a141c5cb856d7a1636a855edce72f605` connects the deterministic Com
 ### Next blocker: owner-visible marketing profile
 
 The current Passport workspace does not show the owner the derived product understanding, buyer advantages, positioning and USP hypotheses. The next MVP slice is a read-only profile preview derived from the active immutable passport snapshot. Present source-backed facts separately from analytical interpretations and USP hypotheses. No duplicate store or route integration is required for this first preview.
+
+
+### Owner-visible marketing profile preview — 2026-12-20
+
+Commit `698ac56b4a0a676e60180873628cc9714905f433` adds a read-only Complex Marketing Profile panel to the Passport workspace and a GET endpoint that derives the profile from the latest immutable passport snapshot. The preview separates source characteristics, practical advantages, positioning directions, USP hypotheses, nearby destinations and diagnostics. It displays source fact IDs and labels all positioning/USP statements as hypotheses. It introduces no separate profile persistence, additional model call, routing service or paid dependency.
+
+Commit `c73fd76c7bcff478a647281aaecbf8dd96890f65` centralizes profile refresh through the passport-version refresh path so new facts, corrections, applicability changes, document ingestion and other passport mutations refresh the preview. It also clears the previous profile while a new one loads and ignores stale responses. CI and Security Scan both passed for this follow-up commit.
+
+**Next targeted action:** improve the usefulness of the deterministic profile against representative synthetic ЖК facts. Current rules are intentionally narrow: unmatched characteristics remain traceable but do not produce buyer advantages, and the product summary is basic. Expand only mappings supported by clear practical buyer relevance; do not introduce a second model call or broad routing integration without a demonstrated requirement.
