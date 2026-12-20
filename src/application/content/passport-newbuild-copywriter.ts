@@ -42,6 +42,7 @@ const FACT_KEY_ALIASES: Readonly<Record<string, string>> = {
   "complex.city": "city",
   "complex.district": "district",
   "lot.total_area": "areaM2",
+  "lot.kitchen_area": "kitchenAreaM2",
   "lot.floor": "floor",
   "building.floors_total": "floorsTotal",
   "lot.rooms": "rooms",
@@ -53,7 +54,7 @@ const FACT_KEY_ALIASES: Readonly<Record<string, string>> = {
 
 const COPYWRITER_FACT_KEYS = new Set([
   "developer", "developerName", "city", "district", "microLocation", "complex", "complexName", "propertyType",
-  "rooms", "roomCount", "roomFormatConfirmed", "avitoRoomFormat", "areaM2", "floor", "floorsTotal",
+  "rooms", "roomCount", "roomFormatConfirmed", "avitoRoomFormat", "areaM2", "kitchenAreaM2", "bedroomAreaM2", "floor", "floorsTotal",
   "availability", "lotAvailability", "availabilityStatus", "lot.availability", "priceRubles", "price",
   "priceValidityDate", "priceCheckedAt", "delivery", "deliveryDate", "handoverDate", "dealScheme",
   "transactionScheme", "contractType", "finishComposition", "finishDetails", "schoolWalkTime", "school",
