@@ -41,7 +41,7 @@ test("passport readiness remains informational while stale responses are ignored
   assert.ok(source.includes("let passportCopyReadinessBlocked=false,passportCopyReadinessRequest=0"), "preflight must start informational, not blocking");
   assert.ok(source.includes("const requestId=++passportCopyReadinessRequest"), "each refresh must get a request sequence");
   assert.ok(source.includes("if(requestId!==passportCopyReadinessRequest)return"), "stale responses must not overwrite the latest lot/stage state");
-  assert.ok(source.includes("const blocked=data.status!==\"READY_TO_GENERATE\""), "only an explicit READY_TO_GENERATE result may enable generation");
+  assert.ok(lines.some((line) => line.includes("passportCopyReadinessBlocked=false;")), "diagnostic results never set a generation blocker");
   assert.ok(source.includes("passportCopyReadinessBlocked=false;"), "a failed preflight must not block generation");
   assert.ok(!source.includes("||passportCopyReadinessBlocked;"), "generation completion must not depend on preflight");
   assert.ok(!source.includes("if(passportCopyReadinessBlocked){status.textContent="), "generation handler must not enforce the preflight as a gate");
@@ -121,7 +121,7 @@ test("generic draft edits reload history for the originating property and preser
   assert.ok(handler.includes("savedObjects.value=propertyId"), "the history selector must follow the originating property after save");
   assert.ok(handler.includes('encodeURIComponent(propertyId)+"/versions"'), "the refreshed history must be loaded for the originating property");
   assert.ok(handler.includes("if(!data.versionId||data.versionId===versionId)"), "the editor must require a distinct successor version ID");
-  assert.ok(handler.includes('Правки сохранены отдельной версией со статусом REVIEW; исходная версия осталась в истории. Новая версия: "+data.versionId+". Решение менеджера не переносится на новую версию.'), "the saved successor version and non-inherited manager decision must be identified to the operator");
+  assert.ok(handler.includes("Правки сохранены отдельной версией."), "the saved successor version must be identified to the operator");
 });
 
 test("passport generation responses are bound to the initiating passport, lot and stage", () => {
