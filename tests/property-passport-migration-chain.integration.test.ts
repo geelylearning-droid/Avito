@@ -1255,6 +1255,70 @@ test("full migration chain installs cleanly and passport registry is immutable/i
         assert.equal(offerSuccessorVersion?.generator?.newBuildAcceptance, undefined,
           "editing must not carry stale automated diagnostics onto the successor");
 
+        // Restart the actual Content Studio process against the same disposable
+        // PostgreSQL database. A fresh process must recover the edited version,
+        // its exact passport-backed presentation and Avito export characteristics.
+        await stopChild(studio);
+        const restartedPort = await reserveLocalPort();
+        const restartedStudio = spawn(process.execPath, ["--import", "tsx", "scripts/content-studio-server.ts"], {
+          cwd: process.cwd(),
+          env: {
+            ...process.env,
+            DATABASE_URL: url,
+            CONTENT_STUDIO_HOST: "127.0.0.1",
+            CONTENT_STUDIO_ACCESS_PASSWORD: "",
+            PORT: String(restartedPort),
+            OPENAI_API_KEY: "",
+            CONTENT_STUDIO_TEST_COPYWRITER_FIXTURE: "1",
+          },
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+        let restartedOutput = "";
+        restartedStudio.stdout?.setEncoding("utf8").on("data", (chunk: string) => { restartedOutput += chunk; });
+        restartedStudio.stderr?.setEncoding("utf8").on("data", (chunk: string) => { restartedOutput += chunk; });
+        try {
+          const restartedUrl = "http://127.0.0.1:" + restartedPort;
+          let restartedReady = false;
+          for (let attempt = 0; attempt < 80; attempt++) {
+            if (restartedStudio.exitCode !== null || restartedStudio.signalCode !== null) break;
+            try {
+              const health = await fetch(restartedUrl + "/health");
+              if (health.ok) { restartedReady = true; break; }
+            } catch { /* Wait for the restarted server to bind. */ }
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+          assert.ok(restartedReady, "Content Studio did not restart against the persisted database: " + restartedOutput);
+
+          const restartedHistoryResponse = await fetch(restartedUrl + "/api/objects/" + lotOneId + "/versions", {
+            cache: "no-store",
+          });
+          assert.equal(restartedHistoryResponse.status, 200);
+          const restartedHistory = await restartedHistoryResponse.json() as {
+            versions: Array<{
+              id: string;
+              title: string;
+              description: string;
+              generator?: Record<string, unknown>;
+            }>;
+          };
+          const restartedSuccessor = restartedHistory.versions.find(item => item.id === offerEditBody.versionId);
+          assert.ok(restartedSuccessor, "the edited successor must survive a real application-process restart");
+          assert.equal(restartedSuccessor?.title, "Сохранённая версия с презентацией");
+          assert.equal(restartedSuccessor?.description,
+            "Отредактированное объявление. Подробная презентация ЖК содержит планировки, инфраструктуру и условия покупки.");
+          assert.deepEqual(restartedSuccessor?.generator?.displayedCharacteristics,
+            generatedWithOfferBody.displayedCharacteristics,
+            "the exact Avito export characteristics must survive application restart");
+          assert.deepEqual(restartedSuccessor?.generator?.leadMagnetAttestations,
+            offerOriginalVersion?.generator?.leadMagnetAttestations,
+            "the exact presentation attestation must survive application restart");
+          assert.equal(restartedSuccessor?.generator?.passportId, multiPhasePassportId);
+          assert.equal(restartedSuccessor?.generator?.selectedLotId, lotOneId);
+          assert.equal(restartedSuccessor?.generator?.constructionStage, "UNDER_CONSTRUCTION");
+        } finally {
+          await stopChild(restartedStudio);
+        }
+
       } finally {
         await stopChild(studio);
       }
