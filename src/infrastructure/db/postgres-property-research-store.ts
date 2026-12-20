@@ -36,8 +36,17 @@ export interface ResearchRunRecord {
 function sha256(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
+function canonicalHttpUrl(input: string): URL {
+  const url = new URL(input);
+  if ((url.protocol !== "https:" && url.protocol !== "http:") ||
+      url.username || url.password || !url.hostname) {
+    throw new Error("Only credential-free HTTP(S) URLs may be cached.");
+  }
+  url.hash = "";
+  return url;
+}
 function cacheKey(url: string): string {
-  return sha256(Buffer.from(url, "utf8"));
+  return sha256(Buffer.from(canonicalHttpUrl(url).toString(), "utf8"));
 }
 function safeJson(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
@@ -93,11 +102,7 @@ export class PostgresPropertyResearchStore {
         input.statusCode < 100 || input.statusCode > 599) {
       throw new Error("Cached response metadata is invalid.");
     }
-    const canonical = new URL(input.url);
-    if (canonical.protocol !== "https:" && canonical.protocol !== "http:") {
-      throw new Error("Only public HTTP(S) responses may be cached.");
-    }
-    canonical.hash = "";
+    const canonical = canonicalHttpUrl(input.url);
     const client = await this.pool.connect();
     try {
       await client.query(
