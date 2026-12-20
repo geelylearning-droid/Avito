@@ -516,3 +516,12 @@ The implementation package removes the New Build Acceptance-to-BLOCKED coupling,
 ## Operator workflow simplification — 2026-12-20
 
 The history and editor screens no longer ask the manager to approve, reject or return a version before copying/exporting. Copy Critic, New Build Acceptance and passport freshness remain informational diagnostics; they do not disable export. The UI shows saved versions and editorial notes without a publication permission state. Historical manager decisions remain in stored records for compatibility but are not part of the active operator journey. The owner independently decides whether to place the listing on Avito.
+
+## Deterministic listing export lifecycle — 2026-12-20
+
+- Removed the remaining publication-status dependency from the historical passport editor. Reopened saved versions expose direct copy actions for title, description, structured apartment characteristics and the complete listing; diagnostic and approval metadata do not disable those actions.
+- Copy handlers read the current visible editor values and structured values from the same version card. They do not perform a persistence lookup or publication preflight.
+- The PostgreSQL-backed HTTP integration fixture now asserts that passport generation returns non-empty structured Avito characteristics and persists the exact same values with the generated content version.
+- Regression coverage also verifies that historical reopening does not consult publication status to enable or disable export.
+- CI run [50608146044](https://github.com/geelylearning-droid/Avito/actions/runs/50608146044) completed successfully; security scan [50608146136](https://github.com/geelylearning-droid/Avito/actions/runs/50608146136) completed successfully.
+- This is repository-level HTTP, persistence and source-level UI evidence. It does not prove actual browser clipboard behavior, real Avito field placement, live model quality or operator acceptance; those remain explicitly unverified.
